@@ -36,6 +36,7 @@ members = [
     "crates/features/usage",
     "crates/features/writing",
     "crates/cli",
+    "crates/codeguard",
     "crates/app",
     "crates/pr-watch",
     "crates/ticket-workflow",

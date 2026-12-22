@@ -23,7 +23,7 @@ cargo test --doc                       # doctests (nextest runs none)
   `ticket-workflow` in a sandbox (`crates/testkit`): a temp state folder with a `config.json`, a temp HOME, and a PATH that finds
   only the fakes.
 - **The fakes** are small Rust programs (`crates/testprograms`), so they run on Mac, Windows and Linux: `fake-claude`, `fake-agy`, `fake-tmux`, `fake-launchctl`, `fake-installer`, `fake-docker`, `fake-tty` and `fake-security`; `FakeGithub` and `FakeJira` are HTTP servers inside the test.
-- **Nothing real**: a test never reaches GitHub, Jira, launchd or the Mac's screen (`code.rs` block `nothing_real`).
+- **Nothing real**: a test never reaches GitHub, Jira, launchd or the Mac's screen (`whole_app.rs` block `nothing_real`).
 - **The release cut**: `updates.rs` block `release_cut` runs `bin/release.sh` against a local bare remote with a stub `prw-dev`.
 - **Python stays gone**: `code.rs` block `python_gone` fails when a `.py` file outside `dev/`, a `skills/` folder, or a name of a
   deleted file in these docs, the README or the build scripts comes back.

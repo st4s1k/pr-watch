@@ -36,14 +36,14 @@ exit 0
 const CARGO: &str = r#"#!/bin/bash
 echo "cargo $*" >> "$CALLS"
 [ -d "$HOME/.cargo/prw-test.lock" ] && echo held >> "$CALLS.slot"
-if [ -n "${FAIL_RULES:-}" ]; then
+if [ -n "${FAIL_GUARD:-}" ]; then
   case "$*" in
-    *"-p prw-ui --test all --no-tests=fail -E test(/^rules::/)"*) echo "rules failed"; exit 1 ;;
+    *"-p codeguard"*) echo "guard failed"; exit 1 ;;
   esac
 fi
-if [ -n "${ZERO_RULES:-}" ]; then
+if [ -n "${ZERO_GUARD:-}" ]; then
   case "$*" in
-    *"-p prw-ui --test all --no-tests=fail -E test(/^rules::/)"*) echo "no tests to run"; exit 4 ;;
+    *"-p codeguard"*) echo "no tests to run"; exit 4 ;;
   esac
 fi
 if [ -n "${FAIL_TICKETBOARD:-}" ]; then
@@ -211,7 +211,6 @@ fn every_part_runs_unless_some_are_named() {
             &format!("claude plugin test {root}/settle-mod"),
             &format!("tsc -p {settle} --noEmit"),
             &format!("claude plugin validate {root}/settle-mod"),
-            &"cargo metadata --no-deps --format-version=1 --offline".to_string(),
             &format!("cargo test --doc --manifest-path {root}/board-window/Cargo.toml"),
             &format!("cargo nextest run --manifest-path {root}/board-window/Cargo.toml"),
         ]
@@ -512,33 +511,33 @@ fn committed(m: &Made, file: &str) {
     git(&["commit", "-qm", "second"]);
 }
 
+fn guard_call(root: &Path) -> String {
+    format!(
+        "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p codeguard",
+        root.display()
+    )
+}
+
 #[test]
-fn a_commit_that_changes_the_windows_code_runs_the_code_shape_and_rules_tests() {
+fn a_commit_that_changes_the_windows_code_runs_the_guard_tests_once() {
     let m = made("shape");
     committed(&m, "dev/board-window/src/x.rs");
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
-    let shape = format!(
-        "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p ticket-workflow --test testsuite -E test(/^code::/)",
-        m.root.display()
-    );
-    let rules = format!(
-        "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p prw-ui --test all --no-tests=fail -E test(/^rules::/)",
-        m.root.display()
-    );
-    assert!(r.calls.contains(&shape), "{:?}", r.calls);
-    assert!(r.calls.contains(&rules), "{:?}", r.calls);
+    let guard = guard_call(&m.root);
+    let ran = r.calls.iter().filter(|call| **call == guard).count();
+    assert_eq!(ran, 1, "{:?}", r.calls);
 
-    let bad = m.run(&["--no-update", "window"], &[("FAIL_RULES", "1")]);
+    let bad = m.run(&["--no-update", "window"], &[("FAIL_GUARD", "1")]);
     assert_eq!(bad.code, Some(1), "{}", bad.out);
     assert!(bad.out.contains("FAIL  window\n"), "{}", bad.out);
 }
 
 #[test]
-fn a_rules_guard_with_zero_tests_fails_the_window_check() {
-    let m = made("zero-rules");
+fn a_guard_with_zero_tests_fails_the_window_check() {
+    let m = made("zero-guard");
     committed(&m, "dev/board-window/src/x.rs");
-    let bad = m.run(&["--no-update", "window"], &[("ZERO_RULES", "1")]);
+    let bad = m.run(&["--no-update", "window"], &[("ZERO_GUARD", "1")]);
     assert_eq!(bad.code, Some(1), "{}", bad.out);
     assert!(bad.out.contains("FAIL  window\n"), "{}", bad.out);
 }
@@ -557,11 +556,11 @@ fn a_dev_rust_commit_runs_the_code_guard_tests() {
         committed(&m, path);
         let r = m.run(&["--no-update", "window"], &[]);
         assert_eq!(r.code, Some(0), "{path}: {}", r.out);
-        let shape = format!(
-            "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p ticket-workflow --test testsuite -E test(/^code::/)",
-            m.root.display()
+        assert!(
+            r.calls.contains(&guard_call(&m.root)),
+            "{path}: {:?}",
+            r.calls
         );
-        assert!(r.calls.contains(&shape), "{path}: {:?}", r.calls);
     }
 }
 
@@ -571,16 +570,7 @@ fn a_commit_that_changes_only_scripts_does_not() {
     committed(&m, "dev/scripts/x.sh");
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
-    assert!(
-        !r.calls.iter().any(|call| call.contains("test(/^code::/)")),
-        "{:?}",
-        r.calls
-    );
-    assert!(
-        !r.calls.iter().any(|call| call.contains("test(/^rules::/)")),
-        "{:?}",
-        r.calls
-    );
+    assert!(!r.calls.contains(&guard_call(&m.root)), "{:?}", r.calls);
     assert!(
         !r.calls.iter().any(|call| call.contains("ticketboard")),
         "{:?}",
@@ -606,8 +596,7 @@ fn a_clone_where_git_cannot_list_the_changed_files_runs_every_step_and_says_so()
     assert_eq!(r.code, Some(0), "{}", r.out);
     let root = m.root.display();
     let mut wanted = vec![
-        format!("cargo nextest run --no-fail-fast --manifest-path {root}/../Cargo.toml -p ticket-workflow --test testsuite -E test(/^code::/)"),
-        format!("cargo nextest run --no-fail-fast --manifest-path {root}/../Cargo.toml -p prw-ui --test all --no-tests=fail -E test(/^rules::/)"),
+        guard_call(&m.root),
         format!("cargo nextest run --no-fail-fast --manifest-path {root}/../Cargo.toml -p prw-window --features dev --test all -E test(/^devpanes::/)"),
         format!("cargo nextest run --manifest-path {root}/ticketboard/crates/ticketboard/Cargo.toml"),
     ];

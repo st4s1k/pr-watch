@@ -1,6 +1,6 @@
 use super::clock::Clock;
 use super::lints::Lints;
-use super::packages::Packages;
+use super::packages::{Packages, GUARD_PACKAGE};
 use super::process::Process;
 use super::release::ShipRelease;
 use super::steps::Steps;
@@ -18,8 +18,6 @@ use std::sync::LazyLock;
 use std::time::Instant;
 
 pub const CARGO_MISSING: &str = "cargo missing";
-pub const GUARD_TESTS: &str = "test(/^code::/)";
-pub const RULES_TESTS: &str = "test(/^rules::/)";
 pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
 const LOST: &str = "[double-spawn] failed to exec";
@@ -30,6 +28,7 @@ pub(crate) const CRATES: [&str; 3] = [
 ];
 const PACKAGES: [&str; 3] = ["prw-dev", "ticketboard", "prw-cargo-slot"];
 pub(super) const BOARD_CRATE: &str = "dev/board-window";
+const GUARD_CRATE: &str = "crates/codeguard";
 pub const BOARD_CRATES: [&str; 13] = [
     "crates/ui",
     "crates/core",
@@ -49,6 +48,10 @@ pub const BUILT_WITH_BOARD: [&str; 2] = ["crates/app", "crates/window"];
 const JOBS: &str = "4";
 const FMT: (&str, &[&str]) = ("fmt", &["fmt", "--check"]);
 const CLIPPY: (&str, &[&str]) = (Lints::STEP, &Lints::ARGS);
+const GUARD_TEST: (&str, &[&str]) = (
+    "guard test",
+    &["nextest", "run", "--no-fail-fast", "-p", GUARD_PACKAGE],
+);
 const DOCTEST: (&str, &[&str]) = ("doctest", &["test", "--doc"]);
 
 const CLOUD_CLIPPY: [&str; 7] = [
@@ -64,18 +67,6 @@ const CLOUD_CLIPPY: [&str; 7] = [
 static RUST: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(r"^(rust/|crates/|Cargo\.(toml|lock)$|\.config/nextest\.toml$)")
 });
-const RULES_ARGS: [&str; 10] = [
-    "nextest",
-    "run",
-    "--no-fail-fast",
-    "-p",
-    "prw-ui",
-    "--test",
-    "all",
-    "--no-tests=fail",
-    "-E",
-    RULES_TESTS,
-];
 static FAILED: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(
         r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)"
@@ -165,6 +156,10 @@ impl Checks {
     pub(super) fn build_with_board(files: &[String]) -> bool {
         let changed = |dir: &&str| files.iter().any(|path| Checks::touches(dir, path));
         BUILT_WITH_BOARD.iter().any(changed)
+    }
+
+    pub(super) fn change_guards(files: &[String]) -> bool {
+        files.iter().any(|path| Checks::touches(GUARD_CRATE, path))
     }
 
     fn touches(dir: &str, path: &str) -> bool {
@@ -258,8 +253,7 @@ pub(super) fn phases(checks: &Checks, packages: &Packages, doctests: bool) -> [V
         quick.push(of_crate(CLIPPY, dir));
     }
     if checks.app || checks.guard {
-        quick.push(("guard test", packages.guard_test(GUARD_TESTS)));
-        quick.push(("guard test", RULES_ARGS.map(String::from).to_vec()));
+        quick.push(owned(GUARD_TEST));
     }
     if checks.app {
         slow.push(("test", packages.app_test(&checks.touched)));

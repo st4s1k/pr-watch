@@ -312,7 +312,7 @@ fn no_direct_with_context_setup_outside_kit_harness() {
     let mut hits = vec![];
     for file in files {
         let rel = rel_path(&root, &file);
-        if rel == "crates/ui/src/kit_harness.rs" || rel == "crates/ui/tests/rules.rs" {
+        if rel == "crates/ui/src/kit_harness.rs" || rel == "crates/codeguard/tests/rules.rs" {
             continue;
         }
         let text = fs::read_to_string(&file).unwrap();
@@ -324,5 +324,15 @@ fn no_direct_with_context_setup_outside_kit_harness() {
         hits.is_empty(),
         "use prw_ui::kit_harness::builder instead of with_context_setup:\n{}",
         hits.join("\n")
+    );
+}
+
+#[test]
+fn the_code_rules_run_in_this_test_program() {
+    let all =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/all.rs")).unwrap();
+    assert!(
+        all.lines().any(|line| line == "mod code;"),
+        "crates/codeguard/tests/all.rs is missing `mod code;`: no code rule would run"
     );
 }

@@ -6,25 +6,21 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
-fn metadata(guard: &str, dev: &[&str]) -> String {
-    let mut packages = vec![
-        json!({"name": guard, "targets": [{"name": "testsuite"}], "features": {"dev": ["dep:prw-dev"]}}),
-        json!({"name": "prw-ui", "targets": [{"name": "all"}], "features": {}}),
-    ];
+fn metadata(dev: &[&str]) -> String {
+    let mut packages = vec![json!({"name": "prw-ui", "features": {}})];
     for name in dev {
-        packages.push(json!({"name": name, "targets": [], "features": {"dev": ["dep:puffin", "dep:prw-dev"]}}));
+        packages.push(json!({"name": name, "features": {"dev": ["dep:puffin", "dep:prw-dev"]}}));
     }
     json!({"packages": packages}).to_string()
 }
 
 #[test]
-fn a_renamed_guard_and_new_dev_packages_are_found() {
-    let found = Packages::of(&metadata("ticket-workflow", &["prw-window", "prw-app"])).unwrap();
-    assert_eq!(found.guard, "ticket-workflow");
-    assert_eq!(found.dev, ["ticket-workflow", "prw-window", "prw-app"]);
+fn new_dev_packages_are_found() {
+    let found = Packages::of(&metadata(&["prw-window", "prw-app"])).unwrap();
+    assert_eq!(found.dev, ["prw-window", "prw-app"]);
     assert_eq!(
         found.dev_clippy().join(" "),
-        "clippy -p ticket-workflow -p prw-window -p prw-app --all-targets --features dev --message-format=json"
+        "clippy -p prw-window -p prw-app --all-targets --features dev --message-format=json"
     );
     assert_eq!(
         found.dev_test().join(" "),
@@ -33,13 +29,9 @@ fn a_renamed_guard_and_new_dev_packages_are_found() {
         )
     );
     assert_eq!(
-        found.guard_test("test(/^code::/)").join(" "),
-        "nextest run --no-fail-fast -p ticket-workflow -E test(/^code::/)"
+        found.app_test(&[]).join(" "),
+        "nextest run --no-fail-fast -E not package(=codeguard)"
     );
-    assert!(found
-        .app_test(&[])
-        .join(" ")
-        .contains("package(=ticket-workflow) & test(/^code::/)"));
 }
 
 fn checks(files: &[&str]) -> Checks {
@@ -53,7 +45,7 @@ fn touched(files: &[&str]) -> Vec<String> {
 
 #[test]
 fn app_tests_run_only_for_the_changed_crates_and_what_uses_them() {
-    let package = |name: &str, dir: &str| json!({"name": name, "manifest_path": format!("/r/{dir}/Cargo.toml"), "targets": [{"name": if name == "ticket-workflow" { "testsuite" } else { "all" }}], "features": {"dev": ["dep:prw-dev"]}});
+    let package = |name: &str, dir: &str| json!({"name": name, "manifest_path": format!("/r/{dir}/Cargo.toml"), "features": {"dev": ["dep:prw-dev"]}});
     let metadata = json!({"workspace_root": "/r", "packages": [
         package("ticket-workflow", "crates/ticket-workflow"),
         package("prw-ui", "crates/ui"),
@@ -73,7 +65,7 @@ fn app_tests_run_only_for_the_changed_crates_and_what_uses_them() {
         narrow
             .last()
             .unwrap()
-            .starts_with("(rdeps(=prw-ui) | rdeps(=prw-chat)) & not ("),
+            .starts_with("(rdeps(=prw-ui) | rdeps(=prw-chat)) & not "),
         "{narrow:?}"
     );
     for wide in [
@@ -82,7 +74,7 @@ fn app_tests_run_only_for_the_changed_crates_and_what_uses_them() {
         &["rust/a.rs"][..],
     ] {
         let args = found.app_test(&touched(wide));
-        assert!(args.last().unwrap().starts_with("not ("), "{args:?}");
+        assert!(args.last().unwrap().starts_with("not "), "{args:?}");
     }
 }
 
@@ -197,23 +189,17 @@ fn the_app_crates_that_build_with_the_devboard_are_the_ones_that_depend_on_it() 
 }
 
 #[test]
-fn today_s_tree_keeps_prw_and_prw_window() {
-    let found = Packages::of(&metadata("prw", &["prw-window"])).unwrap();
-    assert_eq!(found.guard, "prw");
+fn one_dev_package_is_tested_alone() {
+    let found = Packages::of(&metadata(&["prw-window"])).unwrap();
     assert_eq!(
         found.dev_test().join(" "),
         format!("nextest run --no-fail-fast -p prw-window --features dev -E {DEV_FILTER}")
-    );
-    assert_eq!(
-        found,
-        Packages::of(&metadata("prw", &["prw-window"])).unwrap()
     );
 }
 
 #[test]
 fn no_metadata_means_the_old_names() {
     assert_eq!(Packages::of("nonsense"), None);
-    assert_eq!(Packages::default().guard, "ticket-workflow");
     assert_eq!(
         Packages::default().dev_clippy().join(" "),
         "clippy -p prw-app -p prw-window --all-targets --features dev --message-format=json"

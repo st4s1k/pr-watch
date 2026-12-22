@@ -23,10 +23,8 @@ use std::time::Duration;
 const SHA: &str = "abc1234def";
 const TITLE: &str = "First item.";
 const RUST_FILE: &str = "crates/prw/src/lib.rs";
-const GUARD_PRW: &str = "nextest run --no-fail-fast -p ticket-workflow -E test(/^code::/)";
-const GUARD_RULES: &str =
-    "nextest run --no-fail-fast -p prw-ui --test all --no-tests=fail -E test(/^rules::/)";
-const APP_TEST: &str = "nextest run --no-fail-fast -E not ((package(=ticket-workflow) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))";
+const GUARD: &str = "nextest run --no-fail-fast -p codeguard";
+const APP_TEST: &str = "nextest run --no-fail-fast -E not package(=codeguard)";
 
 fn lane(name: &str) -> Lane {
     Lane::of(name, "", "", "")
@@ -381,7 +379,7 @@ fn the_guard_alone_runs_its_tests_under_the_lock() {
             .unwrap()
             .lines()
             .collect::<Vec<_>>(),
-        [GUARD_PRW, GUARD_RULES,]
+        [GUARD]
     );
 }
 
@@ -1180,8 +1178,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
         "fmt --check",
         "clippy --all-targets --message-format=json",
         "clippy -p prw-app -p prw-window --all-targets --features dev --message-format=json",
-        GUARD_PRW,
-        GUARD_RULES,
+        GUARD,
         APP_TEST,
         &format!("nextest run --no-fail-fast --test-threads 4 -E {filter}"),
         dev_test.as_str(),
@@ -1206,7 +1203,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
             .iter()
             .filter(|l| l.starts_with("took ") && l.ends_with('s'))
             .count(),
-        7,
+        6,
         "{said}"
     );
     assert!(
@@ -1342,8 +1339,7 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
         "fmt --check",
         "clippy --all-targets --message-format=json",
         "clippy -p prw-app -p prw-window --all-targets --features dev --message-format=json",
-        GUARD_PRW,
-        GUARD_RULES,
+        GUARD,
         APP_TEST,
         APP_TEST,
         dev_test.as_str(),
@@ -1881,7 +1877,7 @@ const QUICK_CARGO: &str = r#"#!/bin/sh
 echo "$*" >> "${0%/*}/calls.txt"
 case "$*" in
   clippy*) echo "error: could not compile"; exit 101 ;;
-  "nextest run --no-fail-fast -p ticket-workflow -E"*|"nextest run --no-fail-fast --test-threads"*) echo "        FAIL [   0.9s] ( 3/9) prw::testsuite code::one"; exit 100 ;;
+  "nextest run --no-fail-fast -p codeguard"|"nextest run --no-fail-fast --test-threads"*) echo "        FAIL [   0.9s] ( 3/9) codeguard::all code::one"; exit 100 ;;
 esac
 echo ok
 "#;
@@ -1911,6 +1907,28 @@ fn a_slow_suite_stops_on_the_first_failure() {
     assert_eq!(bad, named);
     let prompt = Wrong::cargo_failing(SHA, &bad, "log", &checks).fix_prompt("f", "d", None);
     assert!(prompt.contains(&named.join("; ")), "{prompt}");
+}
+
+#[test]
+fn the_guard_tests_are_one_step_of_every_change_that_holds_code() {
+    let calls = |name: &str, file: &str| -> Vec<String> {
+        let script = "#!/bin/sh\necho \"$*\" >> \"${0%/*}/calls.txt\"\n";
+        let (dir, bad) = ran(name, script, &Checks::of(&[file.to_string()]));
+        assert_eq!(bad, Vec::<String>::new());
+        let said = fs::read_to_string(dir.join("calls.txt")).unwrap_or_default();
+        said.lines()
+            .filter(|call| call.contains("codeguard"))
+            .map(str::to_string)
+            .collect()
+    };
+    assert_eq!(calls("guardapp", "Cargo.lock"), [GUARD, APP_TEST]);
+    assert_eq!(calls("guarddev", "dev/board-window/src/x.rs"), [GUARD]);
+    assert_eq!(calls("guarddocs", "docs/a.md"), Vec::<String>::new());
+    let cloud = Cargo::cloud_steps();
+    let in_cloud = cloud
+        .iter()
+        .filter(|step| **step == format!("cargo {GUARD}"));
+    assert_eq!(in_cloud.count(), 1, "{cloud:?}");
 }
 
 const SMALL_CRATE_CARGO: &str = r#"#!/bin/sh
@@ -1958,7 +1976,7 @@ fn a_clippy_failure_stops_before_guard_and_slow_suites() {
 
 const FLAKY_GUARD_CARGO: &str = r#"#!/bin/sh
 case "$*" in
-  "nextest run --no-fail-fast -p ticket-workflow -E"*) echo "        FAIL [   0.9s] ( 3/9) prw::testsuite code::one"; exit 100 ;;
+  "nextest run --no-fail-fast -p codeguard") echo "        FAIL [   0.9s] ( 3/9) codeguard::all code::one"; exit 100 ;;
 esac
 echo ok
 "#;
@@ -1983,7 +2001,7 @@ fn a_guard_test_that_passes_alone_is_a_flake() {
         &mut |tests| flakes.extend_from_slice(tests),
     );
     assert_eq!(bad, Vec::<String>::new());
-    assert_eq!(flakes, ["FAIL prw::testsuite::code::one: (no error line)"]);
+    assert_eq!(flakes, ["FAIL codeguard::all::code::one: (no error line)"]);
 }
 
 #[test]

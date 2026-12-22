@@ -14,7 +14,6 @@ mod pending;
 mod procs;
 mod question;
 mod random_texts;
-mod rules;
 mod spin;
 mod splitrow;
 mod stepbar;

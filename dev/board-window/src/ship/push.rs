@@ -15,7 +15,6 @@ use std::path::Path;
 
 const REPLAYS: u32 = 3;
 const ROOT_MANIFESTS: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
-const BOARD_GUARD: &str = "crates/ticket-workflow/tests/testsuite/code.rs";
 
 pub struct Broke {
     pub sha: String,
@@ -79,13 +78,14 @@ impl Push {
         {
             return Checks::default();
         }
-        let gained_any = |paths: &[&str]| gained.iter().any(|path| paths.contains(&path.as_str()));
         let board_unmoved = !ci_moved
             && !delta.devboard
             && delta.crates.is_empty()
             && !Checks::build_with_board(&gained)
-            && !gained_any(&ROOT_MANIFESTS)
-            && !gained_any(&[BOARD_GUARD]);
+            && !Checks::change_guards(&gained)
+            && !gained
+                .iter()
+                .any(|path| ROOT_MANIFESTS.contains(&path.as_str()));
         if !own.app && board_unmoved {
             return Checks::default();
         }

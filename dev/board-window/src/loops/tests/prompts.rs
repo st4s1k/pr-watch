@@ -361,7 +361,10 @@ fn a_cloud_prompt_asks_all_lanes_for_the_full_check() {
             task.contains("cargo clippy --all-targets -- -D warnings"),
             "{lane}: {task}"
         );
-        assert!(task.contains("-E 'test(/^code::/)'"), "{lane}: {task}");
+        assert!(
+            task.contains("cargo nextest run --no-fail-fast -p codeguard\n"),
+            "{lane}: {task}"
+        );
         assert!(!task.contains("--message-format"), "{lane}: {task}");
     }
     let other = On::cloud_prompt("OWN", "Fix X.", "", "b", "other");

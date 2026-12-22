@@ -263,6 +263,7 @@
     "ticket-workflow -> prw-updates"
   ],
   "parts": {
+    "codeguard": "shared",
     "pr-watch": "reviews",
     "prw-action": "shared",
     "prw-activity": "shared",

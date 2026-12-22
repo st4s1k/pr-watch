@@ -15,9 +15,10 @@ pub const DEV_FILTER: &str = concat!(
     "not (package(=prw-app) | package(=prw-window))"
 );
 
+pub const GUARD_PACKAGE: &str = "codeguard";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Packages {
-    pub guard: String,
     pub dev: Vec<String>,
     pub crates: Vec<(String, String)>,
 }
@@ -25,7 +26,6 @@ pub struct Packages {
 impl Default for Packages {
     fn default() -> Self {
         Packages {
-            guard: "ticket-workflow".to_string(),
             dev: vec!["prw-app".to_string(), "prw-window".to_string()],
             crates: vec![],
         }
@@ -37,14 +37,6 @@ impl Packages {
         let json: Value = serde_json::from_str(metadata).ok()?;
         let packages = json["packages"].as_array()?;
         let named = |package: &Value| package["name"].as_str().map(str::to_string);
-        let guard = packages
-            .iter()
-            .find(|p| {
-                p["targets"]
-                    .as_array()
-                    .is_some_and(|targets| targets.iter().any(|t| t["name"] == "testsuite"))
-            })
-            .and_then(named)?;
         let dev: Vec<String> = packages
             .iter()
             .filter(|p| {
@@ -66,7 +58,7 @@ impl Packages {
                 Some((dir.to_str()?.to_string(), named(p)?))
             })
             .collect();
-        Some(Packages { guard, dev, crates })
+        Some(Packages { dev, crates })
     }
 
     pub fn read(folder: &Path) -> Packages {
@@ -103,7 +95,7 @@ impl Packages {
         let mut args: Vec<String> = ["nextest", "run", "--no-fail-fast"]
             .map(String::from)
             .to_vec();
-        for name in self.dev.iter().filter(|n| n.as_str() != self.guard) {
+        for name in &self.dev {
             args.extend(["-p".to_string(), name.clone()]);
         }
         args.extend([
@@ -115,28 +107,11 @@ impl Packages {
         args
     }
 
-    pub fn guard_test(&self, filter: &str) -> Vec<String> {
-        [
-            "nextest",
-            "run",
-            "--no-fail-fast",
-            "-p",
-            &self.guard,
-            "-E",
-            filter,
-        ]
-        .map(String::from)
-        .to_vec()
-    }
-
     pub fn app_test(&self, touched: &[String]) -> Vec<String> {
         let mut args: Vec<String> = ["nextest", "run", "--no-fail-fast"]
             .map(String::from)
             .to_vec();
-        let mut filter = format!(
-            "not ((package(={}) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))",
-            self.guard
-        );
+        let mut filter = format!("not package(={GUARD_PACKAGE})");
         if let Some(reached) = self.reached(touched) {
             args.push("--no-tests=pass".to_string());
             filter = format!("({reached}) & {filter}");

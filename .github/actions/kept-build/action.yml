@@ -108,8 +108,8 @@ runs:
           lint)
             cargo clippy --all-targets
             cargo clippy -p prw-app -p prw-window --all-targets --features dev
-            cargo nextest run --no-run -p ticket-workflow
-            cargo nextest run --no-run -p prw-ui --test all
+            cargo build -p testprograms --bins
+            cargo nextest run --no-run -p codeguard
             ;;
           dev)
             cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets

@@ -55,7 +55,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
   - The plan prints `lane <first> <second>`. `say`, `pause` and `resume` take the second word (queue, testfix ...).
     `queuedir done` and `park` take the first (app, tests ...). Never name the lane you happen to work by hand.
   - Before a push: `prw-dev run check`, `cargo fmt --check`, `prw-dev run lints <changed workspace folder>` and
-    `cargo nextest run -p prw code::` (the board check does not run the code-shape ratchets).
+    `cargo nextest run -p codeguard` (the board check does not run the code-shape ratchets).
   - Done: `prw-dev run queuedir done <lane> <id> <pushed sha>`. Not done after two tries:
     `prw-dev run queuedir park <lane> <id> "<why>"`, and go on to the next item.
   - The maintainer watches the session. Start no loop, timer, cron or background job, and nothing that runs after

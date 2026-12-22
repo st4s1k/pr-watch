@@ -1,0 +1,20 @@
+[package]
+name = "codeguard"
+description = "The code rules as tests: they read the sources, git and cargo's metadata, and build no crate of the app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+dunce.workspace = true
+regex.workspace = true
+serde_json.workspace = true

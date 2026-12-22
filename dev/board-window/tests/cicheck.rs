@@ -2,7 +2,7 @@ use crate::common::fresh;
 use prw_dev::cmds::systemsrun::COPY;
 use prw_dev::error::Error;
 use prw_dev::errors::runner::RunnerErrors;
-use prw_dev::ship::cargo::{Cargo, Checks, BOARD_CRATES, GUARD_TESTS, RULES_TESTS};
+use prw_dev::ship::cargo::{Cargo, Checks, BOARD_CRATES};
 use prw_dev::ship::cicheck::{
     CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, RunCancelled, FIND_POLL_SECS,
     FIND_SECS, OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, RUNNER_TRIES, RUNNER_WAIT_SECS,
@@ -707,8 +707,7 @@ fn a_kept_build_is_built_with_the_flags_of_the_jobs_that_read_it() {
     for (kind, reader, flags) in [
         ("lint", job(&linux, "lint"), "clippy --all-targets"),
         ("lint", job(&linux, "lint"), dev_clippy),
-        ("lint", job(&linux, "lint"), " -p ticket-workflow"),
-        ("lint", job(&linux, "lint"), " -p prw-ui --test all"),
+        ("lint", job(&linux, "lint"), " -p codeguard"),
         ("dev", job(&linux, "dev"), board_clippy),
         ("dev", job(&linux, "dev"), dev),
         ("linux", job(&linux, "linux"), "nextest run --no-run\n"),
@@ -971,13 +970,15 @@ fn the_guard_tests_run_for_every_change_and_for_a_replay() {
     let lint = job(&linux, "lint");
     let (head, steps) = lint.split_once("    steps:\n").unwrap();
     assert!(!head.contains("if:"), "{head}");
-    for filter in [GUARD_TESTS, RULES_TESTS] {
-        let step = steps
-            .split("\n\n")
-            .find(|step| step.contains(&format!("-E '{filter}'")))
-            .unwrap();
-        assert!(step.contains("if: ${{ !cancelled() }}\n"), "{step}");
-    }
+    let guards: Vec<&str> = steps
+        .split("\n\n")
+        .filter(|step| step.contains(" -p codeguard"))
+        .collect();
+    assert_eq!(guards.len(), 1, "{guards:?}");
+    assert!(
+        guards[0].contains("if: ${{ !cancelled() }}\n"),
+        "{guards:?}"
+    );
 }
 
 struct FakeApi {
@@ -1083,7 +1084,7 @@ fn a_red_run_names_the_failed_tests_of_every_failed_job_and_joins_their_logs() {
     );
     let board = format!("{at}        FAIL [   0.007s] (2617/3430) prw-dev::all ship::x\n");
     let lint = format!(
-        "{at}error: unused variable: `x`\n{at}  --> crates/ui/src/a.rs:3:5\n{at}        FAIL [   0.007s] ( 2/93) ticket-workflow::testsuite code::y\n{at}error: test run failed\n"
+        "{at}error: unused variable: `x`\n{at}  --> crates/ui/src/a.rs:3:5\n{at}        FAIL [   0.007s] ( 2/93) codeguard::all code::y\n{at}error: test run failed\n"
     );
     let api = FakeApi::start(
         "joins",
@@ -1103,7 +1104,7 @@ fn a_red_run_names_the_failed_tests_of_every_failed_job_and_joins_their_logs() {
             "prw::all a::b",
             "prw::all a::c",
             "prw-dev::all ship::x",
-            "ticket-workflow::testsuite code::y"
+            "codeguard::all code::y"
         ]
     );
     assert_eq!(bad.len(), 5, "{bad:?}");

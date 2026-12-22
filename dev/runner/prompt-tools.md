@@ -21,7 +21,7 @@ Write ../docs/development/dev-tools.md + specs by `writing-std` skill (`skills-p
    and `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run lints dev/board-window`
    (add `.` when root workspace changed). Then fast guard tests, each alone by own filter, only when you changed its files: change under dev/board-window/src → `$HOME/.cargo/bin/cargo nextest run --manifest-path
    dev/board-window/Cargo.toml -E '<filter>'` w/ `test(/^partsheet::/)`, `test(/^string_errors::/)`, `test(/^world_roles::/)`; Rust file under crates/ or dev/ changed → `$HOME/.cargo/bin/cargo nextest run
-   -p ticket-workflow -E '<filter>'` w/ `test(/^code::code_shape::/)`, `test(/^code::code_comments::/)`.
+   -p codeguard -E '<filter>'` w/ `test(/^code::code_shape::/)`, `test(/^code::code_comments::/)`.
 4. Review: none here. After you end, runner reviews L/XL and multi-part M items; finds come back to you.
 5. Commit all as ONE commit (1 per part of item in parts) on your branch, worktree clean: subject = item's title; blank line; 1 paragraph in plain words: what changed, what maintainer sees, what waits ("live at the runners' restart"; board reloads by itself). Paragraph stays the commit's own: no line in BUILDING.md for your item (runner moves its file after merge). No CHANGELOG.md line, no `## Unreleased`: tools work never cuts a release.
    Item in parts, or title changes: file stays in queue w/ new words → write whole new text (title, tag, body, Pinned + Queued lines) to file RUNNER NOTE names; runner queues it after merge (words w/ no bold title keep item's title + tag). Finished item: no such file.

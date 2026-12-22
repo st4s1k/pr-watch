@@ -6,8 +6,8 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::Setup;
 use crate::dayfixture::DayFixture;
 use crate::program::Program;
-use crate::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
-use crate::ship::packages::Packages;
+use crate::ship::cargo::Cargo;
+use crate::ship::packages::GUARD_PACKAGE;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
@@ -84,8 +84,7 @@ impl WindowTests {
         let cargo = Program::cargo_of_env();
         let manifest = tools.join("board-window/Cargo.toml");
         let root = tools.join("../Cargo.toml");
-        let packages = Packages::read(&tools.join(".."));
-        let guard = |more: &[&str]| {
+        let at_root = |more: &[&str]| {
             let mut cmd = Command::new(&cargo);
             cmd.args(["nextest", "run", "--no-fail-fast", "--manifest-path"])
                 .arg(&root)
@@ -96,27 +95,8 @@ impl WindowTests {
             Box::new(|| FmtTests::run(tools, tmp)),
             Box::new(|| LintTests::run(tools, tmp)),
             Box::new(|| {
-                let mut rules = guard(&[
-                    "-p",
-                    "prw-ui",
-                    "--test",
-                    "all",
-                    "--no-tests=fail",
-                    "-E",
-                    RULES_TESTS,
-                ]);
-                Self::when_shape_changed(tools, || Check::command(&mut rules, tmp))
-            }),
-            Box::new(|| {
-                let mut shape = guard(&[
-                    "-p",
-                    &packages.guard,
-                    "--test",
-                    "testsuite",
-                    "-E",
-                    GUARD_TESTS,
-                ]);
-                Self::when_shape_changed(tools, || Check::command(&mut shape, None))
+                let mut guard = at_root(&["-p", GUARD_PACKAGE]);
+                Self::when_shape_changed(tools, || Check::command(&mut guard, tmp))
             }),
             Box::new(|| {
                 let mut doc = Command::new(&cargo);
@@ -128,7 +108,7 @@ impl WindowTests {
         let mut slow: Vec<Step> = vec![
             Box::new(|| Self::nextest(tools, tmp)),
             Box::new(|| {
-                let mut devpanes = guard(Self::devpanes_args());
+                let mut devpanes = at_root(Self::devpanes_args());
                 Self::when_devpanes_changed(tools, || Check::command(&mut devpanes, None))
             }),
             Box::new(|| TicketboardTests::run(tools, tmp)),

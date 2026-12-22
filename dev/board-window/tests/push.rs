@@ -535,15 +535,22 @@ fn a_devboard_change_replayed_over_a_new_root_manifest_is_checked_again() {
 
 #[test]
 fn a_devboard_change_replayed_over_a_new_code_guard_is_checked_again() {
-    let mut w = moved_over(
-        "crates/ticket-workflow/tests/testsuite/code.rs",
-        "dev/board-window/src/x.rs",
-    );
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
+    for guard in ["code.rs", "rules.rs"] {
+        let mut w = moved_over(
+            &format!("crates/codeguard/tests/{guard}"),
+            "dev/board-window/src/x.rs",
+        );
+        assert_eq!(
+            shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+            Some("item'"),
+            "{guard}"
+        );
+        assert_eq!(
+            w.steps_of("cargo"),
+            ["cargo full dev/board-window item'"],
+            "{guard}"
+        );
+    }
 }
 
 #[test]
@@ -1109,7 +1116,7 @@ fn a_free_check_of_an_app_commit_runs_the_guard_tests() {
     let (cargo, log) = (dir.join("cargo"), dir.join("cargo.log"));
     fs::write(
         &cargo,
-        "#!/bin/sh\ncase \"$*\" in \"nextest run --no-fail-fast -p ticket-workflow -E\"*) exit 100 ;; esac\n",
+        "#!/bin/sh\ncase \"$*\" in \"nextest run --no-fail-fast -p codeguard\") exit 100 ;; esac\n",
     )
     .unwrap();
     fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
@@ -1159,10 +1166,7 @@ fn the_quick_steps_and_the_rest_make_each_call_of_a_full_run_once() {
     };
     let (quick, rest) = (calls_of(Steps::Quick), calls_of(Steps::Rest));
     let is_quick = |call: &String| {
-        call.starts_with("fmt")
-            || call.starts_with("clippy")
-            || call.ends_with("-E test(/^code::/)")
-            || call.ends_with("-E test(/^rules::/)")
+        call.starts_with("fmt") || call.starts_with("clippy") || call.ends_with("-p codeguard")
     };
     assert!(quick.iter().all(is_quick), "{quick:?}");
     assert!(!rest.iter().any(is_quick), "{rest:?}");
@@ -1319,9 +1323,7 @@ fn a_hand_push_whose_quick_check_is_red_names_the_step_and_cancels_the_clouds_ru
     w.ci_checks = vec![CiOutcome::Green {
         tree: "tree1".into(),
     }];
-    w.cargos = vec![vec![
-        "guard test: ticket-workflow::testsuite code::a_rule".into()
-    ]];
+    w.cargos = vec![vec!["guard test: codeguard::all code::a_rule".into()]];
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(
         w.steps,
@@ -1339,7 +1341,7 @@ fn a_hand_push_whose_quick_check_is_red_names_the_step_and_cancels_the_clouds_ru
     assert_eq!(
         w.said,
         [
-            "  item fails cargo: guard test: ticket-workflow::testsuite code::a_rule",
+            "  item fails cargo: guard test: codeguard::all code::a_rule",
             "  the quick check did not pass: nothing pushed"
         ]
     );

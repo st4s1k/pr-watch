@@ -609,7 +609,7 @@ The rule for every part is one line. A test with Claude Code picked must give to
 | Path | What it pins | What a second CLI needs | Size | Owner |
 |---|---|---|---|---|
 | `crates/testkit/src/bin/fake-claude.rs`, `crates/testkit/src/sandbox.rs:58` and `:218` | The fake `claude` program and `CLAUDE_CONFIG_DIR` | A fake `agy` beside it. It records its arguments and plays hook payloads. | M | app item |
-| `crates/prw/tests/testsuite/code.rs:1288` (`the_only_claude_a_sandbox_finds_is_the_fake_one`) | A sandbox finds only the fake `claude`. | The same test for `agy`. | S | app item |
+| `crates/ticket-workflow/tests/testsuite/whole_app.rs` (`the_only_claude_a_sandbox_finds_is_the_fake_one`) | A sandbox finds only the fake `claude`. | The same test for `agy`. | S | app item |
 | `crates/features/sessions/src/tests/launch.rs` | The launch command and the hook shape in `--settings` | The app item's launch tests (its Tests list) | M | app item |
 | `crates/prw/tests/testsuite/sessions.rs` (43 hits), `tickets.rs` (45), `push.rs`, `reviews.rs`, `chat.rs`, `common/mod.rs` | `--session-id`, `--resume`, `--plugin-dir`, the PreToolUse guard in `--settings` | They stay as the Claude Code row's proof. One end-to-end test per kind on the agy row. | L | app item |
 | `crates/prw/tests/testsuite/shapes/session_surface.txt` (365 lines) | Every `prw` word a running session may call | Nothing. The words are the same on both CLIs. | - | - |
@@ -618,7 +618,7 @@ The rule for every part is one line. A test with Claude Code picked must give to
 | `crates/prw/tests/testsuite/check_loop.rs`, `health.rs` | A logged-out or broken `claude`, the text "paused: can't reach Claude" | The same for `agy` when it is picked | S | app item |
 | `crates/features/install/src/tests/skills.rs`, `crates/prw/tests/testsuite/updates.rs` | `~/.claude/skills` links and backups | Nothing, unless question 7 picks a link for agy. | - | K3 |
 | `crates/window/tests/settingstools.rs`, `crates/window/tests/controls/` | The Settings › Claude Code page and its controls | A scene for the pick, and its line in `controls-list.md` | S | app item |
-| `crates/prw/tests/testsuite/code.rs` (shape and count baselines) | Counts of Rust shapes per crate. No test names a CLI. | New files move the counts. The build updates the baselines as BUILDING.md says. | S | app item |
+| `crates/codeguard/tests/code.rs` (shape and count baselines) | Counts of Rust shapes per crate. No test names a CLI. | New files move the counts. The build updates the baselines as BUILDING.md says. | S | app item |
 | `dev/board-window/tests/session.rs`, `sessionreal.rs`, `held.rs`, `devsetup.rs`, `replycheck.rs`, `sessionview.rs`, `devchat.rs` | The source "claude", a fake `claude` script, `.claude/settings.local.json`, `transcript_path` in a hook payload, `~/.claude/projects` | About 30 test files already name agy. New agy stages add cases there. | M | six sources, then new (D3, D4) |
 | `prw-dev run strings` | Words from `~/.pr-watch-dev/strings.txt`, a file outside the repo | Nothing, unless that file lists a Google word. | - | - |
 
@@ -1090,7 +1090,7 @@ After two failed tries, park the item with `prw-dev run queuedir park <lane> <id
 | A test you wrote in the devboard | `cargo nextest run --manifest-path dev/board-window/Cargo.toml -E 'test(<name>)'` |
 | A test you wrote in the app | `cargo nextest run -p <crate> -E 'test(<name>)'` |
 | A new `prw` word in a prompt or a skill | `PRW_SURFACE_WRITE=1 cargo nextest run -p ticket-workflow -E 'test(session_surface)'` |
-| Before every push | `cargo fmt --check`, `prw-dev run lints <changed workspace folder>`, `cargo nextest run -p ticket-workflow code::` |
+| Before every push | `cargo fmt --check`, `prw-dev run lints <changed workspace folder>`, `cargo nextest run -p codeguard` |
 
 Never run the whole suite by hand. The runner's check runs it.
 

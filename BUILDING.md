@@ -61,9 +61,9 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   board), never the whole suite: the runner's check runs it. The dev board's tests build into one binary,
   `dev/board-window/tests/all.rs`: a new test file needs its `mod name;` line there (a test fails naming a missing one), and a file's tests run alone by
   `-E 'test(/^name::/)'`. Every app crate with a `tests/all.rs` (`crates/window`, `crates/ui`, `crates/features/writing`)
-  builds into that one binary too; `crates/ticket-workflow` and `crates/core` keep their tests in a folder (`crates/ticket-workflow/tests/testsuite/code.rs`, block `one_program`, names any missing `mod name;`
+  builds into that one binary too; `crates/ticket-workflow` and `crates/core` keep their tests in a folder (`crates/codeguard/tests/code.rs`, block `one_program`, names any missing `mod name;`
   line). The app has no Python tests any more
-  (`crates/ticket-workflow/tests/testsuite/code.rs`, block `python_gone`, keeps it so).
+  (`crates/codeguard/tests/code.rs`, block `python_gone`, keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
   The runner's check runs nextest everywhere (`dev/board-window/src/testsjob/suite.rs`, `.config/nextest.toml`, decided on 2026-11-05).
 - Running sessions go on calling the new `prw` after an update, so a word or flag a session was told to use stays
@@ -73,7 +73,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - A change that adds, moves or renames a control of the window edits its line in `dev/specs/controls-list.md` in the same
   commit, and adds its scene to `crates/window/tests/controls/` (DECISIONS "The window's controls list is its feature
   map", 2026-11-23). That test presses each listed control by its label.
-- A commit adds no comment to a Rust file under `crates/` or `dev/`. `cargo nextest run -p ticket-workflow -E 'test(/^code::code_comments::/)'`
+- A commit adds no comment to a Rust file under `crates/` or `dev/`. `cargo nextest run -p codeguard -E 'test(/^code::code_comments::/)'`
   names each one (DECISIONS "The code carries no comments", 2026-11-24).
 - A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
   connection under load; rerun it before calling it a failure.

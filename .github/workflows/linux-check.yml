@@ -127,11 +127,7 @@ jobs:
 
       - name: Guard tests
         if: ${{ !cancelled() }}
-        run: cargo nextest run --no-fail-fast --profile ci -p ticket-workflow -E 'test(/^code::/)'
-
-      - name: Rules tests
-        if: ${{ !cancelled() }}
-        run: cargo nextest run --no-fail-fast --profile ci -p prw-ui --test all --no-tests=fail -E 'test(/^rules::/)'
+        run: cargo nextest run --no-fail-fast --profile ci -p codeguard
 
   dev:
     name: dev
@@ -201,7 +197,7 @@ jobs:
       - name: Nextest
         env:
           TMPDIR: /dev/shm
-        run: cargo nextest run --no-fail-fast --profile ci -E 'not ((package(=ticket-workflow) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))' --partition slice:${{ matrix.part }}/2
+        run: cargo nextest run --no-fail-fast --profile ci -E 'not package(=codeguard)' --partition slice:${{ matrix.part }}/2
 
   board:
     name: board ${{ matrix.part }}

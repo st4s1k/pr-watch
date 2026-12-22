@@ -10,7 +10,7 @@ state: in force
 No Rust file under `crates/` or `dev/` has a `//`, `///` or `//!` comment. Attributes such as `#![...]` and `#[...]` are
 not comments. The reasons live in `decisions/`, in the commit message and in a clear name, never in a comment.
 
-A code test in the `prw` crate (`code::`) fails on any comment outside a string literal. Its baseline counts them per
+A code test in the `codeguard` crate (`code::`) fails on any comment outside a string literal. Its baseline counts them per
 crate and only goes down, like the other ratchets, until it is zero.
 
 Why: on 2026-11-24, the maintainer asked to forbid code comments in the linter. They noted comments are for people, and nobody will read them since this is not a library. Clippy and rustc have no lint

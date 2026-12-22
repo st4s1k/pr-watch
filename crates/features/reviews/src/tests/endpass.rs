@@ -7,7 +7,7 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_core::HostError;
-use prw_pr::picture::{MainDiff, Picture, StaleMain};
+use prw_pr::picture::{MainDiff, Picture, PrFlags, StaleMain};
 use prw_store::door::Call;
 use prw_store::keep::Keep;
 use prw_store::registry::Registry;
@@ -536,6 +536,16 @@ fn conflicting() -> Picture {
     }
 }
 
+fn merge_unknown(picture: Picture) -> Picture {
+    Picture {
+        flags: PrFlags {
+            unsure: true,
+            ..PrFlags::default()
+        },
+        ..picture
+    }
+}
+
 fn red_stale_main() -> Picture {
     Picture {
         stale_main: Some(StaleMain {
@@ -550,6 +560,7 @@ fn red_stale_main() -> Picture {
 fn an_approval_on_a_branch_that_must_be_updated_is_refused_and_nothing_starts() {
     for (picture, why) in [
         (conflicting(), "conflicts with main"),
+        (merge_unknown(conflicting()), "conflicts with main"),
         (red_stale_main(), "has a red Stale main check"),
     ] {
         let mut w = World::new();
@@ -566,13 +577,17 @@ fn an_approval_on_a_branch_that_must_be_updated_is_refused_and_nothing_starts() 
 }
 
 #[test]
-fn a_picture_of_another_head_does_not_hold_the_approval() {
-    for picture in [conflicting(), red_stale_main()] {
+fn a_picture_with_nothing_known_against_this_head_does_not_hold_the_approval() {
+    for (head, picture) in [
+        ("b000302", conflicting()),
+        ("b000302", red_stale_main()),
+        ("a000301", merge_unknown(Picture::default())),
+    ] {
         let mut w = World::new();
         w.full();
         w.facts("a000301", "main");
         w.no_threads();
-        w.kept_at("b000302", picture);
+        w.kept_at(head, picture);
         w.programs
             .expect_prw()
             .times(1)

@@ -597,10 +597,11 @@ impl Repos {
                 continue;
             };
             picture.merge_facts.not_compared = before.merge_facts.not_compared;
-            if picture.head == before.head && before.merge_facts.head_at > 0 {
+            let same_head = picture.head == before.head;
+            if same_head && before.merge_facts.head_at > 0 {
                 picture.merge_facts.head_at = before.merge_facts.head_at;
             }
-            if picture.flags.unsure {
+            if picture.flags.unsure && (same_head || picture.mine) {
                 picture.main_diff.conflicts = before.main_diff.conflicts;
             }
             if picture.team_ask.unread {

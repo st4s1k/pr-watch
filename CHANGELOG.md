@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A teammate's PR whose conflict was just solved can be approved again at once
+
+- **Fixed** When the author of a PR pushes a commit that solves its conflict, a review can approve it at once. Before, while GitHub worked out whether the new commit merges, PR Watch refused the approval for the old conflict.
+
 ### A chat's session is told when the sessions of its card could not be read
 
 - **Fixed** When PR Watch cannot read its list of sessions, a chat's session now hears that, with the reason. Before, it was told that the card has no session, so it worked on as if none ran, and a message meant for one was not sent. The card a chat reads says the same under **Sessions**.

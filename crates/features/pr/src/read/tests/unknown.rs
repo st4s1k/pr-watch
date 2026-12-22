@@ -6,6 +6,7 @@ use super::repo::Got;
 use super::{waits, Repos};
 use crate::check::JiraStep;
 use crate::picture::Picture;
+use crate::pr::Pr;
 use prw_core::githost::remotepr::RemotePr;
 use prw_core::githost::Keyed;
 use prw_core::HostError;
@@ -83,6 +84,42 @@ fn a_good_team_read_ends_a_team_ask_that_is_gone() {
 #[test]
 fn unknown_after_conflicting_keeps_the_conflict_for_the_readers_of_it() {
     assert!(conflicts_after("UNKNOWN"));
+}
+
+fn read_of_a_new_head_after_a_conflict(answer: &str, mine: bool) -> Picture {
+    let mut earlier = picture("CONFLICTING");
+    earlier.mine = mine;
+    earlier.head = "aaaa001".parse().ok();
+    let mut read = picture(answer);
+    read.mine = mine;
+    read.head = "bbbb002".parse().ok();
+    read_after(read, earlier)
+}
+
+#[test]
+fn unknown_at_a_new_head_drops_a_teammates_old_conflict() {
+    let read = read_of_a_new_head_after_a_conflict("UNKNOWN", false);
+    assert!(!read.main_diff.conflicts);
+    assert_eq!(read.must_update(), None);
+}
+
+#[test]
+fn unknown_at_a_new_head_keeps_your_own_pr_in_conflicts_with_main() {
+    let mut read = read_of_a_new_head_after_a_conflict("UNKNOWN", true);
+    assert!(
+        read.main_diff.conflicts,
+        "the next check would tell the same conflict again"
+    );
+    for staged in [false, true] {
+        read.staged.fixes = staged;
+        assert_eq!(Pr::ConflictsWithMain.moved_by(&read), None, "{staged}");
+    }
+}
+
+#[test]
+fn mergeable_at_a_new_head_ends_your_own_conflict() {
+    let read = read_of_a_new_head_after_a_conflict("MERGEABLE", true);
+    assert!(!read.main_diff.conflicts);
 }
 
 #[test]

@@ -1,73 +1,73 @@
 {
   "docs/configuration/advanced/settings-advanced.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "9d90b3b94e860723ba57bdcb6a4de71ded73f63f49d2960cd76e2cbd613c0401"
+    "sha256": "8c1367ab5b25470e20824602a30b46030324e36a82ae987959f406a1886ddcbf"
   },
   "docs/configuration/automation/settings-automation.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "3d97982211140d9153b376f579853b8e45bcefafa105f3b1132bd6ec6474c4cf"
+    "sha256": "bd03a0668bb1bd3271eadf5b3ac4319e81cbdb4b520b742855f31e243544ff62"
   },
   "docs/configuration/checking/settings-checking.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "9d90b3b94e860723ba57bdcb6a4de71ded73f63f49d2960cd76e2cbd613c0401"
+    "sha256": "8c1367ab5b25470e20824602a30b46030324e36a82ae987959f406a1886ddcbf"
   },
   "docs/configuration/general/settings-general.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "9d90b3b94e860723ba57bdcb6a4de71ded73f63f49d2960cd76e2cbd613c0401"
+    "sha256": "8c1367ab5b25470e20824602a30b46030324e36a82ae987959f406a1886ddcbf"
   },
   "docs/configuration/github/settings-github.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "9d90b3b94e860723ba57bdcb6a4de71ded73f63f49d2960cd76e2cbd613c0401"
+    "sha256": "8c1367ab5b25470e20824602a30b46030324e36a82ae987959f406a1886ddcbf"
   },
   "docs/configuration/jira/settings-jira.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "a197383c0ea9e45e9f7251a82e0a9dacb998d0fbfa6fcfbb07a137a47ee2def8"
+    "sha256": "40be349ab99d5e3225fd712fe52085e752ff96fc9ac73dfd31027c8d88ef8178"
   },
   "docs/configuration/my-prs/settings-my-prs.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "f49b4ba3eee7c184906e6f035dc36741723acbbdc1f5506a37a5dc10341c2023"
+    "sha256": "c9fafe8a5500520345293142005483767fdd58e42ba65331b710e2098742ee2b"
   },
   "docs/configuration/repos-and-rules/settings-new-rule.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "7c21d826c4fd5ec5220f2b83db138573f662f18cc47ddecdd23557feeca3ea52"
+    "sha256": "d71adbfbf6cdda863edee94e3ccff9910516be3397b9500e03fbfef3e75f9c86"
   },
   "docs/configuration/repos-and-rules/settings-repos-and-rules.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "d271b71a89cf1ecfa6ac99dbeff5f169940753d73ec52e3a326fb83cb3b3cf0b"
+    "sha256": "a7f40d8910f98a0601c1f100e816d96af12c7ec26a2be03b22342c0ee5cb62d9"
   },
   "docs/configuration/reviews/settings-reviews.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "3d97982211140d9153b376f579853b8e45bcefafa105f3b1132bd6ec6474c4cf"
+    "sha256": "bd03a0668bb1bd3271eadf5b3ac4319e81cbdb4b520b742855f31e243544ff62"
   },
   "docs/configuration/tickets/settings-tickets.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "399ed3528c50cf27476ee5f4b40eb14f5e6b1d8feaf5dfaca810cdd9ecd3f369"
+    "sha256": "7470c76134104427343e5e25fc4a6f6b13e4a67a152f29da5323641129499292"
   },
   "docs/configuration/updates/settings-updates.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "9d90b3b94e860723ba57bdcb6a4de71ded73f63f49d2960cd76e2cbd613c0401"
+    "sha256": "8c1367ab5b25470e20824602a30b46030324e36a82ae987959f406a1886ddcbf"
   },
   "docs/configuration/usage/settings-usage.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "aa354cec2197952becdb7486c180dfff47a8e84956072ab7edc5aa731c18cf08"
+    "sha256": "9c88960fc815824251769a49c67e8bd8ef4d843f3eb455c04ff56e97995318b1"
   },
   "docs/development/devboard.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "dev",
-    "sha256": "512cdb459b9841c3fa4b4c909f60764a356b2700a182ab4fdeaa8e601adc2d92"
+    "sha256": "4b0b4963582d7fd418e4d6e65edb6b4dd097a9eb43a32753891eb75fe9a05b9e"
   },
   "docs/how-it-works/ticket-states/states.svg": {
     "version": "v1.448.0",
@@ -75,147 +75,147 @@
     "sha256": "0f6dcaad61cb44bd79e63d23f2ba18ead0e26771693aa35830eb0f37c16d1e56"
   },
   "docs/install/dashboard-update.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "a34d0bd9801bf5735f09f5c4d13f25dc8f91da24ccac5108b212b3b8b6507092"
   },
   "docs/using/activity/activity.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "cc0ae2027b149e7857952672e687e346553826ede318fdcca387c87fd1789785"
   },
   "docs/using/cards/cards-map.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "7d464863fd87b5e22ca2e8a0da2c24bda151e94ae8e5fe478285bc92eab716e1"
   },
   "docs/using/cards/cards.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "bdd6741b48b6f75bc660eac89431349d5cc9a5c71d359c34b5c2f4742939fab5"
   },
   "docs/using/dashboard-all.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "6aa15c08a90ada7ef1ad8693e8fe36bcee93c1f786751a1be7da35740c894d3e"
   },
   "docs/using/dashboard-tab.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "fd9b6a5a9d669b42aa5627e59b8a72057b9cb56781d67bc94acc216224a37d01"
   },
   "docs/using/errors/errors.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "3c17b0695c8797e6c403d9a45e758550161278160ab23b2ca4889b8cb1fb95f3"
   },
   "docs/using/header/header-check-menu.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "eec2feaf75538056579a970a65a9c210071d830065674b17881e431c147a278c"
   },
   "docs/using/header/header-check-steps.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "10ea420ce34b2727cdf2d5dc88a0226b292422fd8fe7184a8b08ee3f4acc8561"
   },
   "docs/using/header/header.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "dceca00985f11424307120e230f0f63cf742e9f1f21d8edb1d5b548c0865b0af"
   },
   "docs/using/logs/logs.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "071f7e6908c8bda6c18507a92708e9d660e1d0846c8085421057956598f3763b"
   },
   "docs/using/menu-bar-panel/menu-bar-panel-states.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "73de51351452130ad1d23e13f9687f8d999c7d6fb7d81903e2dae706786a6e11"
   },
   "docs/using/menu-bar-panel/menu-bar-panel.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "9e603c99a78b1cb79cbcb12cb166e7bcc0bad366ecbc3405d4c819eed0b4ebda"
   },
   "docs/using/my-prs/my-prs-chat.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "d4ad1a10a5546c493ea2fb5381f86bc988e5812e6cc803a797355b08c8c54930"
   },
   "docs/using/my-prs/my-prs-live-line-hover.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "c625935c0d3cf0ce32507a491e0ac7502e5fe84f2b5375305c4890c992c2cdae"
   },
   "docs/using/my-prs/my-prs-live-line.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "c1c5c325490bb7c09389ed5f7a946722729bcae78ee82538fe9673ce508a5891"
   },
   "docs/using/my-prs/my-prs-map.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "dfb8e2eb493d7c09a80e82f10b57768110c7558c303ece5aacfea011d605a695"
   },
   "docs/using/my-prs/my-prs-tickets.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "29f1c32f4172f1bac4de6dddad3b3f1af5161c9015f252e69415d8fc86d86550"
+    "sha256": "1a441f351e395aab6ae70decd756c1d493c3e0370e1cf0392b095dcf75631f61"
   },
   "docs/using/my-prs/my-prs.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "4151982bfcfcf1b5a3167fa0b2d4585e9b40e43f23344dea3310addffa83ac99"
   },
   "docs/using/my-tickets-map.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "c675cf0acaaa9a58731854f7f3b1aed9c1d9fb551cd48d24d699d705938b2d98"
+    "sha256": "8446cbf456e1a1181c2480dd941534994ec56a93521a384097d5b932b7cd9e08"
   },
   "docs/using/my-tickets.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "411d6f6f395dff44af9f89d0276d70f7b77af40dcbc5a0569cca93b0fbfeb6c4"
+    "sha256": "d2eb27ac25d114e37eba7d40d744ddc07410d68ee503cd4d886052d5e5d4160e"
   },
   "docs/using/new-ticket.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "a08b5c7dd892e7a85c1288228baf03437f3b60c302839eda40a81a2941226348"
+    "sha256": "b0c3282b3d340a8951d5bc50d8ed9059a24a2fcf08547ee262f58d1e2752e7da"
   },
   "docs/using/recent/recent.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "b9dd8ddd160f23e0ed60c0559e17edfc2f8a12a18a387a5c3568e2c6ac184392"
   },
   "docs/using/repos/repos.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "f881e3a0730fdcccecf263044d1b918010072d3035d477b13f554e48a8eb0725"
   },
   "docs/using/review-queue/review-queue.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "893934d4aed504be33aabb6cd210b81c67b9a900e37b7c5e51d783e476004082"
   },
   "docs/using/themes/themes.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "6b7ff47bf399308ce9dbbb3738be490f7fbe835cb7a84a6b18b394677e706700"
   },
   "docs/using/ticket-needed.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
-    "sha256": "78934fa246cdffa24532a89a69359ec34c381a7a739c9653ddb7fa6a44e28d37"
+    "sha256": "cde40e039df9a81aa7f1c8ca923def528c6bc158fcf6c3ee42c263b1b10bfb1d"
   },
   "docs/using/updates/updates-whats-new.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "5630a139dcf574f5b61fd2ea7b87a329b2e7ab2a89137fda86e5ad4975b36f67"
   },
   "docs/using/window.png": {
-    "version": "v1.454.0",
+    "version": "v1.455.0",
     "scene": "app",
     "sha256": "6aa15c08a90ada7ef1ad8693e8fe36bcee93c1f786751a1be7da35740c894d3e"
   }

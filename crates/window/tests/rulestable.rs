@@ -590,6 +590,8 @@ fn draft_row_draws_in_its_group_table_and_error_draws_under_its_row() {
         "draft with an author moves into the Authors table"
     );
 
+    h.get_by_label("Authors").scroll_to_me();
+    h.run_steps(4);
     h.get_by_label("Discard").scroll_to_me();
     h.run_steps(3);
     h.get_by_label("Discard").click();

@@ -60,6 +60,14 @@ fn draft_group(draft: &RuleDraft) -> &'static str {
     }
 }
 
+fn face_of(choice: &Choice) -> &str {
+    if choice.v.is_empty() {
+        short_of(&choice.l)
+    } else {
+        &choice.l
+    }
+}
+
 struct Head {
     words: &'static str,
     inset: f32,
@@ -229,7 +237,7 @@ impl RulesSection<'_> {
             .find(|c| c.on)
             .or_else(|| choices.iter().find(|c| c.v.is_empty()))?;
         let fallback = on.v.is_empty();
-        let shown = if fallback { short_of(&on.l) } else { &on.l };
+        let shown = face_of(on);
         ui.scope(|ui| {
             if fallback {
                 ui.visuals_mut().override_text_color = Some(t.muted);
@@ -361,6 +369,28 @@ impl RulesSection<'_> {
         });
     }
 
+    fn rule_cols(ui: &Ui, blank: &Blank) -> [Size; 9] {
+        let mut spacing = ui.spacing().clone();
+        spacing.button_padding.x = theme::ROW_GAP;
+        let fits = |choices: &mut dyn Iterator<Item = &Choice>| {
+            toolparts::pick_width(ui.ctx(), &spacing, choices.map(face_of))
+        };
+        let widest = fits(&mut blank.switches.iter().flat_map(|switch| &switch.choices));
+        let switch = |least: f32| Size::exact(widest.max(least));
+        let level = fits(&mut blank.levels.iter());
+        [
+            Size::exact(theme::RULE_COL_REPO),
+            Size::exact(theme::RULE_COL_AUTHOR),
+            Size::remainder().at_least(level.max(theme::RULE_COL_REVIEW)),
+            switch(theme::RULE_COL_APPROVAL),
+            switch(theme::RULE_COL_CONFLICTS),
+            switch(theme::RULE_COL_CHECKS),
+            Size::exact(theme::RULE_COL_TAG),
+            Size::exact(theme::RULE_COL_ORDER),
+            Size::exact(theme::RULE_COL_DROP),
+        ]
+    }
+
     fn rule_table(&mut self, ui: &mut Ui, table: &RuleTable<'_>, asks: &mut Vec<ToolAsk>) {
         let group_key = group_press_key(&table.group.key);
         if table.group.rows.is_empty() && !table.draft_here {
@@ -368,17 +398,7 @@ impl RulesSection<'_> {
             return;
         }
         let t = theme::tokens(ui.ctx());
-        let cols = [
-            Size::exact(theme::RULE_COL_REPO),
-            Size::exact(theme::RULE_COL_AUTHOR),
-            Size::remainder().at_least(theme::RULE_COL_REVIEW),
-            Size::exact(theme::RULE_COL_APPROVAL),
-            Size::exact(theme::RULE_COL_CONFLICTS),
-            Size::exact(theme::RULE_COL_CHECKS),
-            Size::exact(theme::RULE_COL_TAG),
-            Size::exact(theme::RULE_COL_ORDER),
-            Size::exact(theme::RULE_COL_DROP),
-        ];
+        let cols = Self::rule_cols(ui, table.blank);
         let mut edits = RowEdits::default();
         let mut draft_edit = DraftEdit {
             here: table.draft_here,

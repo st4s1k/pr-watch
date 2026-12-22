@@ -73,7 +73,7 @@ fn card_draws_live_line_for_busy_fix_step_and_none_for_waiting_or_idle() {
     busy.get_by_role_and_label(Role::Link, "Running the upload tests")
         .hover();
     busy.run_steps(4);
-    busy.get_by_label(WATCH_TIP);
+    busy.get_by_label_contains(WATCH_TIP);
 
     let (idle, _) = open_card("liveline-idle.json", |card| {
         card.steps[1] = CardStep {

@@ -1,7 +1,8 @@
 use crate::settings::SettingsAsk;
 use crate::toolfeed::Said;
 use crate::tools::ToolAsk;
-use eframe::egui::{AsIdSalt, IdSalt, Key, RichText, ScrollArea, Ui};
+use eframe::egui::{style::Spacing, AsIdSalt, Context, IdSalt, Key, RichText, ScrollArea, Ui};
+use prw_ui::parts::text_width;
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::borrow::Cow;
@@ -72,14 +73,27 @@ pub fn pick_fitted<S: AsRef<str>>(
     face: &str,
     options: &[S],
 ) -> Option<String> {
-    let spacing = ui.spacing();
-    let around = 2.0 * spacing.button_padding.x + spacing.icon_spacing + spacing.icon_width;
-    let room = ui.available_width() - around;
+    let room = ui.available_width() - around_words(ui.spacing());
     let font = theme::regular(theme::BODY);
     let cut = widgets::truncated(ui, face, font, theme::INHERITED, room);
     let fitted = cut.rows.first().map_or_else(String::new, |row| row.text());
     let whole = if cut.elided { face } else { "" };
     whole_on_hover(ui, whole, |ui| pick_face(ui, name, shown, &fitted, options))
+}
+
+fn around_words(spacing: &Spacing) -> f32 {
+    2.0 * spacing.button_padding.x + spacing.icon_spacing + spacing.icon_width
+}
+
+pub fn pick_width<'a>(
+    ctx: &Context,
+    spacing: &Spacing,
+    faces: impl Iterator<Item = &'a str>,
+) -> f32 {
+    let widest = faces
+        .map(|face| text_width(ctx, face, theme::regular(theme::BODY)))
+        .fold(theme::NO_GAP, f32::max);
+    widest.ceil() + around_words(spacing)
 }
 
 pub fn whole_on_hover<R>(ui: &mut Ui, whole: &str, add: impl FnOnce(&mut Ui) -> R) -> R {

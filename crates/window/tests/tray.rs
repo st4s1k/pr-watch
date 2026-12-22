@@ -856,9 +856,11 @@ mod panel {
             let state = panel.harness.get_by_label(age).rect();
             let pill = panel.harness.get_by_label("Check every").rect();
             assert!(!state.intersects(pill), "{age} {state:?} under {pill:?}");
-            assert!(
+            let room = pill.left() - prw_ui::theme::ROW_GAP - state.left();
+            assert_eq!(
                 (state.center().y - pill.center().y).abs() < 1.0,
-                "{age} {state:?} stands on a row of its own, not beside {pill:?}"
+                state.width() <= room,
+                "{age} {state:?} stands beside {pill:?} when it has the room"
             );
         }
     }

@@ -4,18 +4,34 @@ use prw_core::spans::Spans;
 use prw_core::started::Started;
 use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
+use prw_window::effort::Effort;
 use prw_window::frames::{Frames, Step};
+
+fn unknown() -> Effort {
+    Effort {
+        own: None,
+        load: 0.0,
+        busy: false,
+    }
+}
 
 #[test]
 fn a_slow_frame_writes_one_line() {
     let dir = fresh_dir("prw-frames");
     let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
-        Frames::after(Duration::from_millis(15), Duration::ZERO, None, None);
+        Frames::after(
+            Duration::from_millis(15),
+            Duration::ZERO,
+            None,
+            None,
+            unknown,
+        );
         Frames::after(
             Duration::from_millis(3),
             Duration::from_millis(20),
             None,
             None,
+            unknown,
         );
     });
     assert_eq!(lines.len(), 1, "only the frame of 16 ms or more is written");
@@ -80,6 +96,7 @@ fn a_slow_frame_carries_the_version_that_was_running_at_the_start() {
             Duration::from_millis(20),
             None,
             None,
+            unknown,
         );
     });
     assert_eq!(lines[0]["v"], "v1.442.1", "{lines:?}");
@@ -105,6 +122,7 @@ fn written(
             Duration::from_millis(ui),
             slowest,
             pane,
+            unknown,
         );
     });
     lines[0].clone()
@@ -148,4 +166,63 @@ fn a_frame_within_budget_names_no_pane() {
         line.get("pane").is_none_or(serde_json::Value::is_null),
         "{line:?}"
     );
+}
+
+fn worked(ui: u64, own: Option<u64>) -> serde_json::Map<String, serde_json::Value> {
+    let dir = fresh_dir(&format!("prw-frames-effort-{ui}-{own:?}"));
+    let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
+        Frames::after(
+            Duration::ZERO,
+            Duration::from_millis(ui),
+            None,
+            None,
+            || Effort {
+                own: own.map(Duration::from_millis),
+                load: 37.7,
+                busy: true,
+            },
+        );
+    });
+    lines[0].clone()
+}
+
+#[test]
+fn an_over_budget_frame_carries_its_own_time_and_the_load() {
+    let line = worked(140, Some(9));
+    assert_eq!(line["own_ms"], 9.0, "{line:?}");
+    assert_eq!(line["load"], 37.7, "{line:?}");
+    assert_eq!(line["busy"], true, "{line:?}");
+}
+
+#[test]
+fn a_frame_within_budget_carries_no_own_time_and_no_load() {
+    let line = worked(23, Some(9));
+    for field in ["own_ms", "load", "busy"] {
+        assert!(!line.contains_key(field), "{field}: {line:?}");
+    }
+}
+
+#[test]
+fn a_frame_whose_own_time_is_unknown_leaves_it_out() {
+    let line = worked(140, None);
+    assert!(!line.contains_key("own_ms"), "{line:?}");
+    assert_eq!(line["load"], 37.7, "{line:?}");
+    assert_eq!(line["busy"], true, "{line:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_frame_that_only_waits_has_little_time_of_its_own() {
+    let dir = fresh_dir("prw-frames-own");
+    let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
+        let mut frames = Frames::default();
+        frames.begin();
+        frames.pause();
+        frames.resume();
+        std::thread::sleep(Duration::from_millis(120));
+        frames.end();
+    });
+    let own = lines[0]["own_ms"].as_f64().expect("the own time is known");
+    println!("own_ms {own}");
+    assert!(own < 100.0, "a sleeping thread uses no processor: {own}");
 }

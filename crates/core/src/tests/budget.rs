@@ -13,3 +13,13 @@ fn a_span_with_no_budget_is_never_over() {
     assert!(Budget::ms_of("window.lag").is_none());
     assert_eq!(Budget::ms_of("check.round"), Some(120_000.0));
 }
+
+#[test]
+fn a_span_is_slowed_by_the_computer_only_when_it_is_busy_and_the_own_time_is_within_budget() {
+    let budget = Budget::of(BUDGETS, "window.frame").unwrap();
+    assert!(budget.slowed_by_the_computer(Some(9.0), true));
+    assert!(budget.slowed_by_the_computer(Some(100.0), true));
+    assert!(!budget.slowed_by_the_computer(Some(9.0), false));
+    assert!(!budget.slowed_by_the_computer(Some(101.0), true));
+    assert!(!budget.slowed_by_the_computer(None, true));
+}

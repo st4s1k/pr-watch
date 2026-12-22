@@ -74,7 +74,11 @@ impl Report {
             .as_ref()
             .map(|(name, ms)| format!(" Slowest step: {name}, {ms:.0} ms{pane}."))
             .unwrap_or_default();
-        report.detail = Some(format!("It took {:.0} ms.{step}", over.ms));
+        let own = over
+            .own_ms
+            .map(|ms| format!(", {ms:.0} ms of it the window's own work"))
+            .unwrap_or_default();
+        report.detail = Some(format!("It took {:.0} ms{own}.{step}", over.ms));
         report.reporter = "PR Watch".into();
         report.quiet = true;
         report

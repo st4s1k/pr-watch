@@ -3,6 +3,9 @@ use std::time::{Duration, Instant};
 use prw_core::budget::Budget;
 use prw_core::started::Started;
 use prw_types::clock;
+use prw_types::computer::Computer;
+
+use crate::effort::Effort;
 
 const SLOW: Duration = Duration::from_millis(16);
 
@@ -15,10 +18,17 @@ pub struct Step {
 }
 
 #[derive(Default)]
+struct Spent {
+    wall: Duration,
+    own: Option<Duration>,
+}
+
+#[derive(Default)]
 pub struct Frames {
     began: Option<Instant>,
+    cpu: Option<Duration>,
     lapped: Option<Instant>,
-    logic: Duration,
+    logic: Spent,
     slowest: Option<Step>,
     pane: Option<Step>,
 }
@@ -33,6 +43,7 @@ impl Frames {
         let now = clock::begin();
         self.began = Some(now);
         self.lapped = Some(now);
+        self.cpu = Computer::thread_cpu();
     }
 
     pub fn step(&mut self, name: &'static str) {
@@ -58,10 +69,19 @@ impl Frames {
     pub fn end(&mut self) {
         let ui = self.stop();
         let frame = std::mem::take(self);
-        Self::after(frame.logic, ui, frame.slowest, frame.pane);
+        let own = frame.logic.own.zip(ui.own).map(|(logic, ui)| logic + ui);
+        Self::after(frame.logic.wall, ui.wall, frame.slowest, frame.pane, || {
+            Effort::now(own)
+        });
     }
 
-    pub fn after(logic: Duration, ui: Duration, slowest: Option<Step>, pane: Option<Step>) {
+    pub fn after(
+        logic: Duration,
+        ui: Duration,
+        slowest: Option<Step>,
+        pane: Option<Step>,
+        effort: impl FnOnce() -> Effort,
+    ) {
         let took = logic + ui;
         if took < SLOW {
             return;
@@ -70,6 +90,7 @@ impl Frames {
         let over = Budget::ms_of(SPAN).is_some_and(|budget| ms > budget);
         let named = slowest.filter(|_| over);
         let drawn = pane.filter(|_| named.is_some_and(|step| step.name == "draw_frame"));
+        let effort = over.then(effort);
         tracing::info!(
             target: "spans",
             span = SPAN,
@@ -80,15 +101,22 @@ impl Frames {
             step_ms = named.map(|step| Self::ms(step.took)),
             pane = drawn.map(|step| step.name),
             pane_ms = drawn.map(|step| Self::ms(step.took)),
+            own_ms = effort.as_ref().and_then(|effort| effort.own).map(Self::ms),
+            load = effort.as_ref().map(|effort| (effort.load * 10.0).round() / 10.0),
+            busy = effort.as_ref().map(|effort| effort.busy),
             v = Started::version(),
         );
     }
 
-    fn stop(&mut self) -> Duration {
+    fn stop(&mut self) -> Spent {
         self.lapped = None;
-        self.began
-            .take()
-            .map_or(Duration::ZERO, |began| began.elapsed())
+        Spent {
+            wall: self
+                .began
+                .take()
+                .map_or(Duration::ZERO, |began| began.elapsed()),
+            own: Computer::thread_cpu_since(self.cpu.take()),
+        }
     }
 
     fn ms(took: Duration) -> f64 {

@@ -70,6 +70,12 @@ impl Computer {
         }
     }
 
+    pub fn thread_cpu_since(began: Option<Duration>) -> Option<Duration> {
+        began
+            .zip(Self::thread_cpu())
+            .map(|(began, now)| now.saturating_sub(began))
+    }
+
     pub fn child_cpu() -> Option<Duration> {
         #[cfg(unix)]
         {

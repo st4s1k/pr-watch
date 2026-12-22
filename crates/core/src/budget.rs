@@ -64,6 +64,7 @@ pub struct Over {
     pub words: &'static str,
     pub limit: &'static str,
     pub ms: f64,
+    pub own_ms: Option<f64>,
     pub step: Option<(String, f64)>,
     pub pane: Option<(String, f64)>,
 }
@@ -74,9 +75,14 @@ impl Budget {
             words: self.words,
             limit: self.limit,
             ms,
+            own_ms: None,
             step: None,
             pane: None,
         })
+    }
+
+    pub fn slowed_by_the_computer(&self, own_ms: Option<f64>, busy: bool) -> bool {
+        busy && own_ms.is_some_and(|own| own <= self.ms)
     }
 }
 

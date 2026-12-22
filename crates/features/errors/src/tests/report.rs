@@ -95,6 +95,7 @@ fn an_over_budget_span_keeps_one_quiet_slow_row() {
         words: "A GitHub call",
         limit: "10 s",
         ms,
+        own_ms: None,
         step: None,
         pane: None,
     };
@@ -140,6 +141,7 @@ fn a_slow_frame_names_its_slowest_step_in_the_detail() {
         words: "A window frame",
         limit: "0.1 s",
         ms: 312.4,
+        own_ms: None,
         step: Some(("dev_panes".into(), 307.0)),
         pane: None,
     };
@@ -216,6 +218,7 @@ fn a_slow_frame_names_its_slowest_pane_in_the_detail() {
         words: "A window frame",
         limit: "0.1 s",
         ms: 103.0,
+        own_ms: None,
         step: Some(("draw_frame".into(), 78.0)),
         pane: Some(("Sessions".into(), 70.0)),
     };
@@ -223,4 +226,22 @@ fn a_slow_frame_names_its_slowest_pane_in_the_detail() {
         Report::slow(&over).detail.as_deref(),
         Some("It took 103 ms. Slowest step: draw_frame, 78 ms; of it the Sessions pane, 70 ms.")
     );
+}
+
+#[test]
+fn a_slow_frame_says_how_much_of_the_time_was_its_own_work() {
+    let over = Over {
+        words: "A window frame",
+        limit: "0.1 s",
+        ms: 140.7,
+        own_ms: Some(9.2),
+        step: Some(("poll_panel".into(), 140.7)),
+        pane: None,
+    };
+    let report = Report::slow(&over);
+    assert_eq!(
+        report.detail.as_deref(),
+        Some("It took 141 ms, 9 ms of it the window's own work. Slowest step: poll_panel, 141 ms.")
+    );
+    assert_eq!(report.message, "A window frame took longer than 0.1 s");
 }

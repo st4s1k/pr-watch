@@ -52,6 +52,19 @@ fn the_own_cpu_grows_while_the_process_works() {
 }
 
 #[test]
+fn the_time_since_an_unknown_reading_is_unknown() {
+    assert_eq!(Computer::thread_cpu_since(None), None);
+}
+
+#[test]
+#[cfg(unix)]
+fn a_sleeping_thread_uses_less_processor_time_than_it_sleeps() {
+    let began = Computer::thread_cpu();
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(Computer::thread_cpu_since(began).unwrap() < Duration::from_millis(50));
+}
+
+#[test]
 #[cfg(unix)]
 #[allow(clippy::disallowed_methods)]
 fn the_child_cpu_grows_after_a_child_program_works() {

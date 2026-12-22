@@ -51,6 +51,7 @@ fn a_fast_frame_writes_nothing_and_allocates_nothing() {
             std::time::Duration::ZERO,
             None,
             None,
+            || unreachable!("the load is read only for a frame over its budget"),
         );
     });
     assert_eq!(allocated, 0, "a fast frame allocates nothing");

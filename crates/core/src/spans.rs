@@ -125,39 +125,28 @@ impl Spans {
     }
 
     fn write(&self, fields: Map<String, Value>) {
-        let name = fields.get("span").and_then(Value::as_str).map(String::from);
-        let ms = fields.get("ms").and_then(Value::as_f64);
-        let step = fields
-            .get("step")
-            .and_then(Value::as_str)
-            .zip(fields.get("step_ms").and_then(Value::as_f64))
-            .map(|(name, ms)| (name.to_string(), ms));
-        let pane = fields
-            .get("pane")
-            .and_then(Value::as_str)
-            .zip(fields.get("pane_ms").and_then(Value::as_f64))
-            .map(|(name, ms)| (name.to_string(), ms));
         let dir = self.state_dir();
-        Logs::new(&dir).line(SPANS, &Value::Object(fields).to_string());
-        if let (Some(name), Some(ms)) = (name, ms) {
-            self.check(&dir, &name, ms, step, pane);
-        }
+        let line = Value::Object(fields);
+        Logs::new(&dir).line(SPANS, &line.to_string());
+        self.check(&dir, &line);
     }
 
-    fn check(
-        &self,
-        dir: &StateDir,
-        name: &str,
-        ms: f64,
-        step: Option<(String, f64)>,
-        pane: Option<(String, f64)>,
-    ) {
-        let Some(mut over) = Budget::of(self.budgets, name).and_then(|budget| budget.passed_by(ms))
-        else {
+    fn check(&self, dir: &StateDir, line: &Value) {
+        let (Some(name), Some(ms)) = (line["span"].as_str(), line["ms"].as_f64()) else {
             return;
         };
-        over.step = step;
-        over.pane = pane;
+        let Some(budget) = Budget::of(self.budgets, name) else {
+            return;
+        };
+        let Some(mut over) = budget.passed_by(ms) else {
+            return;
+        };
+        over.own_ms = line["own_ms"].as_f64();
+        if budget.slowed_by_the_computer(over.own_ms, line["busy"] == true) {
+            return;
+        }
+        over.step = Self::part(line, "step", "step_ms");
+        over.pane = Self::part(line, "pane", "pane_ms");
         let Some(hook) = self.hook else { return };
         let due = self
             .overs
@@ -166,6 +155,10 @@ impl Spans {
         if due {
             hook(dir, &over);
         }
+    }
+
+    fn part(line: &Value, name: &str, ms: &str) -> Option<(String, f64)> {
+        Some((line[name].as_str()?.to_string(), line[ms].as_f64()?))
     }
 }
 

@@ -157,3 +157,36 @@ fn an_over_budget_span_without_a_pane_hands_none() {
     });
     assert!(text.trim_end().ends_with("none"), "{text}");
 }
+
+fn own_hook(state: &StateDir, over: &Over) {
+    Logs::new(state).line("hooked", &format!("own {:?}", over.own_ms));
+}
+
+#[test]
+fn a_span_slowed_by_a_busy_computer_is_written_and_leaves_the_report_of_the_hour_free() {
+    let state = state("busy");
+    with_hook(&state, || {
+        tracing::info!(target: "spans", span = "slow.thing", ms = 5.0, own_ms = 0.5, busy = true);
+        assert_eq!(hooked(&state), 0, "the computer was busy, not the span");
+        tracing::info!(target: "spans", span = "slow.thing", ms = 5.0, own_ms = 3.0, busy = true);
+        assert_eq!(hooked(&state), 1, "the span worked over its budget");
+    });
+    let lines = Spans::parsed(&std::fs::read_to_string(state.log(SPANS)).unwrap());
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0]["own_ms"], 0.5);
+    assert_eq!(lines[0]["busy"], true);
+}
+
+#[test]
+fn a_span_that_waits_on_a_calm_computer_hands_its_own_time_to_the_hook() {
+    let state = state("calm");
+    let layer = Spans::new(&state)
+        .with_budgets(TEST_BUDGETS)
+        .with_hook(own_hook)
+        .layer();
+    tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), || {
+        tracing::info!(target: "spans", span = "slow.thing", ms = 5.0, own_ms = 0.5, busy = false);
+    });
+    let text = std::fs::read_to_string(state.log("hooked")).unwrap();
+    assert!(text.trim_end().ends_with("own Some(0.5)"), "{text}");
+}

@@ -77,9 +77,7 @@ impl PageRead {
     fn timed(self, reader: &SliceReader) -> Result<Slices, FailedRead> {
         let (began, cpu) = (clock::begin(), Computer::thread_cpu());
         let answer = reader();
-        let cpu_ms = cpu
-            .zip(Computer::thread_cpu())
-            .map(|(began, ended)| Self::ms(ended.saturating_sub(began)));
+        let cpu_ms = Computer::thread_cpu_since(cpu).map(Self::ms);
         tracing::info!(
             target: "spans",
             span = SPAN,

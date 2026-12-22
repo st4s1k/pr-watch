@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A window frame that was slow only because the computer was busy is no longer an error
+
+- **Fixed** A slow window frame is no longer listed as an error when only the computer was busy.
+- **Changed** The error of a slow window frame now says how much of the time was the window's own work.
+
 ### Turning on Auto-merge or Auto-rebase in Settings asks first
 
 - **Fixed** One click on either switch, or on its name, turned it on at once. Now a question says what PR Watch does by itself from then on, and nothing is saved until you press **Turn on**. Turning one off still asks nothing.

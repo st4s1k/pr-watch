@@ -25,10 +25,11 @@ fn a_state_dir_flag_with_an_empty_folder_is_refused_by_name() {
 
 #[test]
 fn a_state_dir_flag_with_a_folder_names_that_folder() {
-    let found = args(&["read", "--state-dir", "/tmp/claude-1000/x"])
+    let folder = std::env::temp_dir().join("x");
+    let found = args(&["read", "--state-dir", folder.to_str().expect("a name")])
         .state_dir()
         .expect("a folder");
-    assert_eq!(found, StateDir::new("/tmp/claude-1000/x"));
+    assert_eq!(found, StateDir::new(folder));
 }
 
 #[test]

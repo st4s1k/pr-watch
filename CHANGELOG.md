@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A state folder given by a relative path is the same folder for the app and for its sessions
+
+- **Fixed** `PRW_STATE_DIR=state` or `--state-dir state` now names one folder, inside the folder where PR Watch was started. Before, each session looked for `state` in its own checkout and wrote its answers there. PR Watch never saw them, so the review or fix ended while PR Watch went on waiting for it.
+
 ### Review now gives a full review also when a look at a failing check or a conflict waits in line
 
 - **Fixed** A short look at a failing check or a conflict may wait in line for a teammate's PR. **Review now** on that PR now starts the full review it promises, in the look's place. The review still runs when you turn **Auto review** off after the press. Before, the press only moved the look to the front, so you got one comment and no review. Such a card now always says **Review now**, never **Go first**.

@@ -25,3 +25,28 @@ fn without_a_docker_stand_in_the_path_is_the_apps_folders_then_yours() {
 
     assert_eq!(entries(None), expected);
 }
+
+#[test]
+fn a_session_gets_the_full_path_of_a_state_folder_given_by_a_relative_one() {
+    let state_dir = StateDir::find(Some("state")).unwrap();
+    let job = Job {
+        kind: Kind::Review,
+        repo: "acme-orders",
+        pr: "171",
+        ..Job::default()
+    };
+
+    let vars = SessionEnv::of(&state_dir).vars(
+        Path::new("/orders/bin/prw"),
+        &job,
+        job.kind,
+        &job.name().parse().unwrap(),
+    );
+
+    let named: Vec<_> = vars
+        .into_iter()
+        .filter(|(key, _)| key == "PRW_STATE_DIR")
+        .map(|(_, folder)| PathBuf::from(folder))
+        .collect();
+    assert_eq!(named, [std::env::current_dir().unwrap().join("state")]);
+}

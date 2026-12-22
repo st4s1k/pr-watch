@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{fresh_dir, Named, StateDir, StateDirError};
 use crate::paths::ENTRIES;
@@ -9,6 +9,22 @@ fn state() -> StateDir {
 
 fn named(path: &Path) -> String {
     path.file_name().unwrap().to_string_lossy().into_owned()
+}
+
+fn full(unix: &str) -> PathBuf {
+    if cfg!(windows) {
+        PathBuf::from(format!("C:{}", unix.replace('/', "\\")))
+    } else {
+        PathBuf::from(unix)
+    }
+}
+
+fn flagged(flag: &str) -> Named<'_> {
+    Named {
+        flag: Some(flag),
+        current: Some(full("/w")),
+        ..Named::default()
+    }
 }
 
 fn second(config: &str) -> Named<'static> {
@@ -50,20 +66,90 @@ fn a_config_file_named_without_its_full_path_is_refused() {
 #[test]
 fn the_state_dir_variable_wins_over_a_named_config_file() {
     let named = Named {
-        state_dir: Some("/srv/first".into()),
+        state_dir: Some(full("/srv/first").into()),
         ..second("/srv/second/config.json")
     };
-    assert_eq!(named.state_dir(), Ok(StateDir::new("/srv/first")));
+    assert_eq!(named.state_dir(), Ok(StateDir::new(full("/srv/first"))));
 }
 
 #[test]
 fn the_state_dir_flag_wins_over_both_variables() {
+    let flag = full("/srv/flag");
     let named = Named {
-        flag: Some("/srv/flag"),
-        state_dir: Some("/srv/first".into()),
+        flag: flag.to_str(),
+        state_dir: Some(full("/srv/first").into()),
         ..second("/srv/second/config.json")
     };
-    assert_eq!(named.state_dir(), Ok(StateDir::new("/srv/flag")));
+    assert_eq!(named.state_dir(), Ok(StateDir::new(flag.as_path())));
+}
+
+#[test]
+fn a_relative_flag_names_a_folder_under_the_current_one() {
+    assert_eq!(
+        flagged("state").state_dir(),
+        Ok(StateDir::new(full("/w/state")))
+    );
+}
+
+#[test]
+fn a_relative_variable_names_a_folder_under_the_current_one() {
+    let named = Named {
+        state_dir: Some("state".into()),
+        current: Some(full("/w")),
+        ..Named::default()
+    };
+    assert_eq!(named.state_dir(), Ok(StateDir::new(full("/w/state"))));
+}
+
+#[test]
+fn a_dot_names_the_current_folder_itself_with_no_dot_left() {
+    let found = flagged(".").state_dir().expect("the current folder");
+    assert_eq!(found.as_os_str(), full("/w").as_os_str());
+}
+
+#[test]
+fn a_folder_beside_the_current_one_keeps_its_two_dots_except_on_windows() {
+    let beside = if cfg!(windows) { "/x" } else { "/w/../x" };
+    let found = flagged("../x").state_dir().expect("a folder beside");
+    assert_eq!(found.as_os_str(), full(beside).as_os_str());
+}
+
+#[test]
+fn a_full_path_stays_letter_for_letter_and_needs_no_current_folder() {
+    let flag = full("/srv//flag/./state/");
+    let named = Named {
+        flag: flag.to_str(),
+        ..Named::default()
+    };
+    let found = named.state_dir().expect("a full path");
+    assert_eq!(found.as_os_str(), flag.as_os_str());
+}
+
+#[test]
+fn a_relative_folder_with_no_current_folder_is_refused_with_its_value() {
+    let by_flag = Named {
+        flag: Some("state"),
+        home: Some("/home/me".into()),
+        ..Named::default()
+    };
+    let by_variable = Named {
+        state_dir: Some("state".into()),
+        home: Some("/home/me".into()),
+        ..Named::default()
+    };
+    for named in [by_flag, by_variable] {
+        let refused = named.state_dir().expect_err("no folder to start from");
+        assert_eq!(refused, StateDirError::NoCurrentFolder("state".into()));
+        assert_eq!(
+            refused.to_string(),
+            "the current folder is not known: name the state folder by its full path: state"
+        );
+    }
+}
+
+#[test]
+fn an_empty_flag_still_means_the_current_folder() {
+    assert_eq!(flagged("").state_dir(), Ok(StateDir::new(full("/w"))));
 }
 
 #[test]

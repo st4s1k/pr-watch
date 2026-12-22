@@ -12,6 +12,8 @@ pub enum StateDirError {
     NoHome,
     #[error("PR_WATCH_CONFIG must name a config.json file by its full path: {}", .0.display())]
     NotAConfigFile(PathBuf),
+    #[error("the current folder is not known: name the state folder by its full path: {}", .0.display())]
+    NoCurrentFolder(PathBuf),
 }
 
 #[derive(Default)]
@@ -20,15 +22,16 @@ struct Named<'a> {
     state_dir: Option<OsString>,
     config: Option<OsString>,
     home: Option<PathBuf>,
+    current: Option<PathBuf>,
 }
 
 impl Named<'_> {
     fn state_dir(self) -> Result<StateDir, StateDirError> {
         if let Some(dir) = self.flag {
-            return Ok(StateDir::new(dir));
+            return Self::full(PathBuf::from(dir), self.current);
         }
         if let Some(dir) = self.state_dir.filter(|dir| !dir.is_empty()) {
-            return Ok(StateDir::new(dir));
+            return Self::full(PathBuf::from(dir), self.current);
         }
         if let Some(file) = self.config.filter(|file| !file.is_empty()) {
             return Self::folder_of(PathBuf::from(file));
@@ -36,6 +39,16 @@ impl Named<'_> {
         self.home
             .map(|home| StateDir::new(home.join(StateDir::FOLDER)))
             .ok_or(StateDirError::NoHome)
+    }
+
+    fn full(folder: PathBuf, current: Option<PathBuf>) -> Result<StateDir, StateDirError> {
+        if folder.is_absolute() {
+            return Ok(StateDir::new(folder));
+        }
+        current
+            .and_then(|current| std::path::absolute(current.join(&folder)).ok())
+            .map(StateDir::new)
+            .ok_or(StateDirError::NoCurrentFolder(folder))
     }
 
     fn folder_of(config: PathBuf) -> Result<StateDir, StateDirError> {
@@ -66,6 +79,7 @@ impl StateDir {
             state_dir: std::env::var_os("PRW_STATE_DIR"),
             config: std::env::var_os("PR_WATCH_CONFIG"),
             home: dirs::home_dir(),
+            current: std::env::current_dir().ok(),
         }
         .state_dir()
     }

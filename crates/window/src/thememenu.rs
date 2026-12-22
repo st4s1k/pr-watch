@@ -5,10 +5,15 @@ use prw_ui::themes::{Mode, Scheme};
 
 pub struct ThemeMenu<'a> {
     pub look: &'a Appearance,
+    pub busy: bool,
 }
 
 impl ThemeMenu<'_> {
     pub fn ui(&self, ui: &mut Ui) -> Option<Appearance> {
+        ui.add_enabled_ui(!self.busy, |ui| self.rows(ui)).inner
+    }
+
+    fn rows(&self, ui: &mut Ui) -> Option<Appearance> {
         let t = theme::tokens(ui.ctx());
         let mut asked = None;
         ui.label(RichText::new("Mode").color(t.muted));

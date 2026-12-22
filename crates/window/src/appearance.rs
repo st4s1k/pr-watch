@@ -135,6 +135,10 @@ impl AppearanceState {
         self.keeping = Some((before, prw.keep_look(next)));
     }
 
+    pub fn saving(&self) -> bool {
+        self.keeping.is_some()
+    }
+
     pub fn poll(&mut self) {
         if let Some(rx) = self.reading.take() {
             match Reading::recv(&rx, "Reading appearance") {
@@ -208,7 +212,7 @@ impl AppearanceSection<'_> {
             });
             ui.add_space(theme::ROW_GAP);
         }
-        let busy = state.keeping.is_some();
+        let busy = state.saving();
         let look = state.look.clone();
         let system_motion = state.system_reduced_motion;
         ui.add_enabled_ui(!busy, |ui| {

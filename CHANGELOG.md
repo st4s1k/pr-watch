@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Theme menu waits while your last pick is being saved
+
+- **Fixed** In the top bar's Theme menu, every row is now off while PR Watch saves the theme or mode you just picked, as in Settings. Before, a second pick in that moment was dropped with no word, and the window kept the first one.
+
 ### A chat message that waits for a working session is no longer thrown away
 
 - **Fixed** A chat message to a working session waits until that session is free. When PR Watch cannot read the session, the message now keeps waiting, and PR Watch tries again at the next check. Before, it threw the message away and the chat said nothing. A question that session asked you stays open too, and the chat says your answer was not taken.

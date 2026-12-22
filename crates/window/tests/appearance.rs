@@ -1,5 +1,8 @@
 use eframe::egui::{self, Role, Theme};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use image::{imageops, RgbaImage};
 use prw_ui::theme::{self, Palette};
 use prw_ui::themes::{self, Mode, Scheme};
@@ -10,7 +13,7 @@ use prw_window::pane::Pane;
 use prw_window::prw::Prw;
 use prw_window::settings::Section;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 const WORLD: &str = include_str!("worlds/my-prs.json");
@@ -21,10 +24,13 @@ fn answered<T>(answer: T) -> Receiver<T> {
     receive
 }
 
+type Held = Arc<Mutex<Vec<Sender<Result<String, String>>>>>;
+
 struct Looking {
     read: Option<Appearance>,
     reply: Result<String, String>,
     keeps: Arc<Mutex<Vec<Appearance>>>,
+    held: Option<Held>,
 }
 
 impl Prw for Looking {
@@ -41,7 +47,12 @@ impl Prw for Looking {
 
     fn keep_look(&self, look: Appearance) -> Receiver<Result<String, String>> {
         self.keeps.lock().unwrap().push(look);
-        answered(self.reply.clone())
+        let Some(held) = &self.held else {
+            return answered(self.reply.clone());
+        };
+        let (send, receive) = mpsc::channel();
+        held.lock().unwrap().push(send);
+        receive
     }
 
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
@@ -92,6 +103,25 @@ impl Opened {
         self.harness.get_by_label(words).click();
         self.harness.run_steps(4);
     }
+
+    fn press_theme(&mut self) {
+        self.harness
+            .get_by_role_and_label(Role::Button, "Theme")
+            .click();
+        self.harness.run_steps(3);
+    }
+
+    fn press_row(&mut self, words: &str) {
+        self.harness.get_by_label(words).click();
+        self.harness.run_steps(4);
+    }
+
+    fn row_is_off(&self, words: &str) -> bool {
+        self.harness
+            .get_by_label(words)
+            .accesskit_node()
+            .is_disabled()
+    }
 }
 
 fn open(
@@ -100,11 +130,22 @@ fn open(
     reply: Result<String, String>,
     settings: bool,
 ) -> Opened {
+    open_held(name, read, reply, settings, None)
+}
+
+fn open_held(
+    name: &str,
+    read: Option<Appearance>,
+    reply: Result<String, String>,
+    settings: bool,
+    held: Option<Held>,
+) -> Opened {
     let keeps = Arc::new(Mutex::new(Vec::new()));
     let prw = Looking {
         read,
         reply,
         keeps: Arc::clone(&keeps),
+        held,
     };
     let layout = layout(name);
     let mut harness =
@@ -222,6 +263,56 @@ fn a_pick_prw_refuses_goes_back_and_says_why() {
     window.pick("Dark theme", "Darcula");
     assert_eq!(window.palette(), theme::SPRING_NIGHT, "the look before");
     window.harness.get_by_label_contains("not kept: darkTheme");
+}
+
+fn open_with_a_menu_pick_in_flight(name: &str) -> (Opened, Held) {
+    let held = Held::default();
+    let mut window = open_held(
+        name,
+        Some(look(Mode::Dark, "springnight", "spring")),
+        Ok(ok()),
+        false,
+        Some(Arc::clone(&held)),
+    );
+    window.press_theme();
+    assert!(!window.row_is_off("Darcula"), "no pick is being saved yet");
+    window.press_row("Darcula");
+    assert_eq!(window.palette(), themes::DARCULA);
+    window.press_theme();
+    (window, held)
+}
+
+#[test]
+fn the_theme_menu_is_off_while_a_pick_is_being_saved() {
+    let (mut window, _held) = open_with_a_menu_pick_in_flight("menu-busy.json");
+    for words in ["Dark", "Gruvbox Dark", "Catppuccin Latte"] {
+        assert!(window.row_is_off(words), "{words} waits for the save");
+    }
+    window.press_row("Gruvbox Dark");
+    assert_eq!(
+        window.keeps(),
+        vec![look(Mode::Dark, "darcula", "spring")],
+        "the first pick alone"
+    );
+    assert_eq!(window.palette(), themes::DARCULA);
+}
+
+#[test]
+fn the_theme_menu_takes_the_next_pick_once_the_first_is_saved() {
+    let (mut window, held) = open_with_a_menu_pick_in_flight("menu-saved.json");
+    let answer = held.lock().unwrap().remove(0);
+    answer.send(Ok(ok())).unwrap();
+    window.harness.run_steps(3);
+    assert!(!window.row_is_off("Gruvbox Dark"), "the save is over");
+    window.press_row("Gruvbox Dark");
+    assert_eq!(
+        window.keeps(),
+        vec![
+            look(Mode::Dark, "darcula", "spring"),
+            look(Mode::Dark, "gruvboxdark", "spring"),
+        ]
+    );
+    assert_eq!(window.palette(), themes::GRUVBOX_DARK);
 }
 
 #[test]

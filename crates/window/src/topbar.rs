@@ -567,9 +567,13 @@ impl TopBar<'_> {
 
     fn theme_button(&mut self, ui: &mut Ui) {
         let response = widgets::icon_button(ui, Icon::Moon, "Theme", false);
-        let look = &self.app.state.settings.appearance.look;
+        let appearance = &self.app.state.settings.appearance;
+        let menu = ThemeMenu {
+            look: &appearance.look,
+            busy: appearance.saving(),
+        };
         let asked = Popup::menu(&response)
-            .show(|ui| ThemeMenu { look }.ui(ui))
+            .show(|ui| menu.ui(ui))
             .and_then(|shown| shown.inner);
         if let Some(next) = asked {
             self.app.keep_look(next);

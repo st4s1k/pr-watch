@@ -4,6 +4,7 @@ use std::ops::{Deref, DerefMut};
 use crate::keep;
 use crate::store::{self, Db};
 use prw_core::log::OrLog;
+use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -63,17 +64,29 @@ impl<'a> SessionReads<'a> {
         let Ok(conn) = store::open(&self.state_dir.db()) else {
             return;
         };
-        let mut kept = Self::reads_of(&conn, &session);
-        let mine = kept.entry(repo.to_string()).or_default();
-        for one in paths {
-            mine.entry(one.clone())
-                .or_insert_with(|| commit.to_string());
-        }
-        if let Ok(text) = serde_json::to_string(&kept) {
-            keep::Keep::on(&conn)
-                .note_put(SESSION_READS, &session, &text)
-                .or_log("session reads note");
-        }
+        Self::note_paths(&conn, &session, repo, commit, paths).or_log("session reads note");
+    }
+
+    fn note_paths(
+        conn: &Db,
+        session: &str,
+        repo: &str,
+        commit: &str,
+        paths: &[String],
+    ) -> Result<(), Failure> {
+        conn.write(|tx| {
+            let mut kept: Reads = keep::Keep::on(tx)
+                .note_get(SESSION_READS, session)?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default();
+            let mine = kept.entry(repo.to_string()).or_default();
+            for one in paths {
+                mine.entry(one.clone())
+                    .or_insert_with(|| commit.to_string());
+            }
+            let text = serde_json::to_string(&kept).map_err(usage)?;
+            keep::put_note(tx, SESSION_READS, session, &text)
+        })
     }
 
     pub fn reads_of(conn: &Db, session: &str) -> Reads {
@@ -91,3 +104,7 @@ impl<'a> SessionReads<'a> {
             .or_log("session reads note");
     }
 }
+
+#[cfg(test)]
+#[path = "tests/sessionreads.rs"]
+mod tests;

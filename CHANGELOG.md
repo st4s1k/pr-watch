@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Two sessions that write at the same moment no longer lose a decision or a file they read
+
+- **Fixed** When two sessions keep a decision on the same story at the same moment, both decisions stay. Before, the later write could remove the other one.
+- **Fixed** A review's list of the reference files it read no longer loses files when the session reads several at once, or when PR Watch cannot read the list for a moment. Before, the review could miss that such a file changed.
+
 ### A ticket stays at its step when PR Watch cannot read the running sessions
 
 - **Fixed** When a check cannot read which sessions run, it now moves no ticket, closes no question and ends no session. It tries again at the next check. Before, it acted as if no session ran. A ticket could then move to "by hand" while its session was still writing the plan.

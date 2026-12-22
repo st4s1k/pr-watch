@@ -97,14 +97,23 @@ impl Story {
         said: &Decision,
         now: i64,
     ) -> Result<(), prw_types::failure::Failure> {
-        let mut all = self.decisions(conn);
-        let id = format!("d{}", all.len() + 1);
-        let mut one = json!({"id": id, "text": said.text, "link": said.link, "at": clock::stamp(now),
-            "question": said.question});
-        if let Some(old) = said.settles {
-            one["settles"] = json!(old);
-        }
-        all.push(one);
-        keep::Keep::on(conn).note_put(DECISIONS, self.key.as_str(), &Value::Array(all).to_string())
+        conn.write(|tx| {
+            let mut all: Vec<Value> = keep::Keep::on(tx)
+                .note_get(DECISIONS, self.key.as_str())?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default();
+            let id = format!("d{}", all.len() + 1);
+            let mut one = json!({"id": id, "text": said.text, "link": said.link, "at": clock::stamp(now),
+                "question": said.question});
+            if let Some(old) = said.settles {
+                one["settles"] = json!(old);
+            }
+            all.push(one);
+            keep::put_note(tx, DECISIONS, self.key.as_str(), &Value::Array(all).to_string())
+        })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/story.rs"]
+mod tests;

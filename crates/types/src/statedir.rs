@@ -27,7 +27,17 @@ struct Named<'a> {
     current: Option<PathBuf>,
 }
 
-impl Named<'_> {
+impl<'a> Named<'a> {
+    fn in_this_process(flag: Option<&'a str>) -> Self {
+        Named {
+            flag,
+            state_dir: std::env::var_os(StateDir::VARIABLE),
+            config: std::env::var_os("PR_WATCH_CONFIG"),
+            home: dirs::home_dir(),
+            current: std::env::current_dir().ok(),
+        }
+    }
+
     fn state_dir(self) -> Result<StateDir, StateDirError> {
         if let Some(dir) = self.flag {
             return Self::full(PathBuf::from(dir), self.current);
@@ -69,6 +79,7 @@ pub struct StateDir(PathBuf);
 
 impl StateDir {
     pub const FOLDER: &'static str = ".pr-watch";
+    pub const VARIABLE: &'static str = "PRW_STATE_DIR";
     const CONFIG: &'static str = "config.json";
     const DB: &'static str = "pr-watch.db";
 
@@ -81,14 +92,17 @@ impl StateDir {
     }
 
     pub fn find(flag: Option<&str>) -> Result<StateDir, StateDirError> {
-        Named {
-            flag,
-            state_dir: std::env::var_os("PRW_STATE_DIR"),
-            config: std::env::var_os("PR_WATCH_CONFIG"),
-            home: dirs::home_dir(),
-            current: std::env::current_dir().ok(),
+        Named::in_this_process(flag).state_dir()
+    }
+
+    pub fn variable_for_a_child(&self) -> Option<&Path> {
+        let found_without = Named {
+            state_dir: None,
+            ..Named::in_this_process(None)
         }
         .state_dir()
+        .is_ok_and(|found| found == *self);
+        (!found_without).then_some(self)
     }
 
     pub fn config(&self) -> PathBuf {

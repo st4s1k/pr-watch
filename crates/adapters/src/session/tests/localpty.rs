@@ -104,3 +104,33 @@ fn close_stops_a_program_and_its_child_process() {
         "grandchild process should be stopped on close"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn the_shell_reaches_the_copy_it_belongs_to_and_names_its_folder_only_when_it_must() {
+    std::env::set_var("HOME", "/home/me");
+    std::env::remove_var("PR_WATCH_CONFIG");
+    let named = |app: Option<&str>, folder: &str| {
+        match app {
+            Some(app) => std::env::set_var(StateDir::VARIABLE, app),
+            None => std::env::remove_var(StateDir::VARIABLE),
+        }
+        shell_command(Path::new("/"), &StateDir::new(folder))
+            .get_env(StateDir::VARIABLE)
+            .map(std::ffi::OsStr::to_os_string)
+    };
+
+    assert_eq!(named(None, "/work/flag"), Some("/work/flag".into()));
+    assert_eq!(
+        named(Some("/work/named"), "/work/named"),
+        Some("/work/named".into())
+    );
+    assert_eq!(named(None, "/home/me/.pr-watch"), None);
+    assert_eq!(
+        named(Some("/home/me/.pr-watch"), "/home/me/.pr-watch"),
+        None
+    );
+
+    std::env::set_var("PR_WATCH_CONFIG", "/work/second/config.json");
+    assert_eq!(named(None, "/work/second"), None);
+}

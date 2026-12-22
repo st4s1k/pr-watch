@@ -53,9 +53,10 @@ impl Here {
     }
 
     pub fn program(&self) -> Result<Option<PathBuf>, HereError> {
-        let Some(app) = &self.app else {
-            return Ok(None);
-        };
+        self.app.as_deref().map(Here::program_of).transpose()
+    }
+
+    pub fn program_of(app: &Path) -> Result<PathBuf, HereError> {
         let folder = app.join("Contents/MacOS");
         let paths = fs::read_dir(&folder)
             .and_then(|entries| {
@@ -69,7 +70,7 @@ impl Here {
             })?;
         let mut files: Vec<PathBuf> = paths.into_iter().filter(|path| path.is_file()).collect();
         match (files.len(), files.pop()) {
-            (1, only) => Ok(only),
+            (1, Some(only)) => Ok(only),
             (files, _) => Err(HereError::NotOneProgram { folder, files }),
         }
     }

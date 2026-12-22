@@ -34,6 +34,7 @@ impl LocalTerminal {
         self.pty
             .spawn(
                 cwd,
+                &self.state_dir,
                 LocalSize::new(size.cols, size.rows),
                 Arc::new(move || wake.now()),
             )

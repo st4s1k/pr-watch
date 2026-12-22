@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use portable_pty::{native_pty_system, Child, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use prw_core::processtree::ProcessTree;
 use prw_core::session::{env, LocalSize, LocalSnapshot, LocalTerm};
+use prw_types::statedir::StateDir;
 use thiserror::Error;
 
 use super::processgroup::ProcessGroup;
@@ -122,10 +123,11 @@ impl LocalPty {
     pub fn spawn(
         &self,
         cwd: &Path,
+        state_dir: &StateDir,
         size: LocalSize,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> Result<u64, LocalPtyError> {
-        let cmd = shell_command(cwd);
+        let cmd = shell_command(cwd, state_dir);
         self.spawn_command(cmd, size, wake)
     }
 
@@ -282,13 +284,17 @@ fn pty_size(size: LocalSize) -> PtySize {
     }
 }
 
-fn shell_command(cwd: &Path) -> CommandBuilder {
+fn shell_command(cwd: &Path, state_dir: &StateDir) -> CommandBuilder {
     let mut cmd = build_shell_command();
     if cwd.is_dir() {
         cmd.cwd(cwd);
     }
     for key in env::MARKS {
         cmd.env_remove(key);
+    }
+    match state_dir.variable_for_a_child() {
+        Some(folder) => cmd.env(StateDir::VARIABLE, folder),
+        None => cmd.env_remove(StateDir::VARIABLE),
     }
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");

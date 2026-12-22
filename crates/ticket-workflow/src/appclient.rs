@@ -34,7 +34,7 @@ impl<'a> AppClient<'a> {
             .app
             .ok_or_else(|| refused("no app to open: PR Watch runs from a checkout"))?;
         Target(&bundle)
-            .app(window, self.0)
+            .app_now(window, self.0)
             .map_err(|why| refused(format!("the app did not open: {why}")))?;
         Ok(format!("PR Watch opened {}\n", window.word()))
     }

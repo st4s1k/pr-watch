@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After an update, PR Watch's own Terminal can start a second copy again
+
+- **Fixed** In the Terminal inside PR Watch, a line that sets `PR_WATCH_CONFIG` starts or asks the second copy again, also after an update or a restart. Before, the first copy's window came to the front, or its data answered, and nothing said that the variable was not used.
+- **Fixed** In the Terminal of a copy that you started with `--state-dir`, `ticket-workflow` words now reach that copy. Before its first update or restart they reached the PR Watch in `~/.pr-watch`, so `ticket-workflow uninstall` removed the wrong one.
+- **Fixed** A switch between PR Watch and PR Watch Plus now waits until the old app has gone before it opens the new one, as an update does.
+
 ### Uninstall in a second copy leaves the app, its login item and the permission rule to the first copy
 
 - **Fixed** Two copies of PR Watch can run from one app, each with its own state folder. Uninstall in the second copy now removes only that copy. The app, its login item, the permission rule and the saved logins stay for the PR Watch in `~/.pr-watch`, and the dialog says so before you press. When your only copy has a folder of its own, its GitHub and Jira logins go again with **Keep my settings** unticked.

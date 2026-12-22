@@ -1,7 +1,11 @@
+use std::ffi::OsStr;
+use std::path::Path;
+
+use prw_types::statedir::StateDir;
+
 #[cfg(unix)]
 #[test]
 fn run_opener_times_out_with_timed_out_error() {
-    use std::path::Path;
     use std::process::Command;
     use std::time::Duration;
 
@@ -17,7 +21,6 @@ fn run_opener_times_out_with_timed_out_error() {
 #[test]
 fn run_opener_does_not_hang_when_child_forks_stdio_helper() {
     use std::os::unix::fs::PermissionsExt;
-    use std::path::Path;
     use std::process::Command;
     use std::time::{Duration, Instant};
 
@@ -58,21 +61,22 @@ fn run_opener_does_not_hang_when_child_forks_stdio_helper() {
     assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
 }
 
-#[cfg(unix)]
 #[test]
-fn waiter_command_names_the_old_pid_the_window_and_the_state_folder() {
-    use std::ffi::OsStr;
-    use std::path::Path;
-    let command = crate::open::Target(Path::new("/A/PR Watch.app")).waiter_command(
-        prw_types::window::Window::Hidden,
-        42,
-        &prw_types::statedir::StateDir::new("/work/second copy"),
-        OsStr::new("PR Watch"),
-    );
-    assert_eq!(
-        command.get_program(),
-        "/A/PR Watch.app/Contents/MacOS/PR Watch"
-    );
+fn the_waiter_is_the_program_of_the_app_it_opens_whatever_the_running_one_is_called() {
+    let root = prw_types::fresh_dir("prw-open-waiter");
+    let app = root.join("PR Watch Plus.app");
+    let program = app.join("Contents/MacOS/PR Watch Plus");
+    std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+    std::fs::write(&program, "").unwrap();
+    let command = super::Target(&app)
+        .waiter_command(
+            prw_types::window::Window::Hidden,
+            42,
+            &StateDir::new("/work/second copy"),
+        )
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(command.get_program(), program);
     let args: Vec<_> = command
         .get_args()
         .map(|a| a.to_string_lossy().into_owned())
@@ -92,8 +96,24 @@ fn waiter_command_names_the_old_pid_the_window_and_the_state_folder() {
 }
 
 #[test]
+fn an_app_without_a_program_gets_no_waiter_and_says_why() {
+    let root = prw_types::fresh_dir("prw-open-no-waiter");
+    let app = root.join("PR Watch Plus.app");
+    let refused = super::Target(&app)
+        .waiter_command(
+            prw_types::window::Window::Hidden,
+            42,
+            &StateDir::new("/work/second copy"),
+        )
+        .map(|_| ());
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(
+        matches!(refused, Err(crate::HereError::ProgramUnread { folder, .. }) if folder == app.join("Contents/MacOS"))
+    );
+}
+
+#[test]
 fn bundle_of_walks_up_from_the_executable() {
-    use std::path::Path;
     assert_eq!(
         super::bundle_of(Path::new("/A/PR Watch.app/Contents/MacOS/PR Watch")),
         Some(Path::new("/A/PR Watch.app").to_path_buf())
@@ -103,13 +123,11 @@ fn bundle_of_walks_up_from_the_executable() {
 #[test]
 fn the_bundle_opens_as_the_same_app_or_as_a_new_instance_with_its_state_folder() {
     use super::OpenAs;
-    use std::ffi::OsStr;
-    use std::path::Path;
     let args = |open_as| -> Vec<String> {
         let command = super::Target(Path::new("/A/PR Watch.app")).bundle_app_command(
             prw_types::window::Window::Shown,
             open_as,
-            Path::new("/work/second copy"),
+            &StateDir::new("/work/second copy"),
         );
         assert_eq!(command.get_program(), "open");
         assert_eq!(
@@ -130,6 +148,94 @@ fn the_bundle_opens_as_the_same_app_or_as_a_new_instance_with_its_state_folder()
         args(OpenAs::NewInstance),
         [&["-g", "-n"], &opened[..]].concat()
     );
+}
+
+#[cfg(unix)]
+mod the_state_folder {
+    use std::ffi::OsString;
+    use std::path::Path;
+
+    use prw_types::statedir::StateDir;
+
+    struct OldApp {
+        state_dir: Option<&'static str>,
+        config: Option<&'static str>,
+    }
+
+    impl OldApp {
+        fn names_to_the_new_app(&self, folder: &StateDir) -> Option<OsString> {
+            for (name, value) in [
+                ("HOME", Some("/home/me")),
+                ("PRW_STATE_DIR", self.state_dir),
+                ("PR_WATCH_CONFIG", self.config),
+            ] {
+                match value {
+                    Some(value) => std::env::set_var(name, value),
+                    None => std::env::remove_var(name),
+                }
+            }
+            crate::open::Target(Path::new("/A/PR Watch.app"))
+                .bundle_app_command(
+                    prw_types::window::Window::Shown,
+                    crate::open::OpenAs::SameApp,
+                    folder,
+                )
+                .get_envs()
+                .find(|(name, _)| *name == "PRW_STATE_DIR")
+                .map_or(self.state_dir.map(OsString::from), |(_, value)| {
+                    value.map(OsString::from)
+                })
+        }
+    }
+
+    #[test]
+    fn is_not_named_when_the_new_app_finds_it_so_its_terminal_can_start_a_second_copy() {
+        let normal = OldApp {
+            state_dir: None,
+            config: None,
+        };
+        let home = StateDir::new("/home/me/.pr-watch");
+        assert_eq!(normal.names_to_the_new_app(&home), None);
+    }
+
+    #[test]
+    fn is_not_named_when_the_new_app_finds_it_by_the_config_variable() {
+        let second = OldApp {
+            state_dir: None,
+            config: Some("/work/second copy/config.json"),
+        };
+        let folder = StateDir::new("/work/second copy");
+        assert_eq!(second.names_to_the_new_app(&folder), None);
+    }
+
+    #[test]
+    fn loses_the_name_an_earlier_update_gave_it_when_the_new_app_finds_it() {
+        let updated = OldApp {
+            state_dir: Some("/home/me/.pr-watch"),
+            config: None,
+        };
+        let home = StateDir::new("/home/me/.pr-watch");
+        assert_eq!(updated.names_to_the_new_app(&home), None);
+    }
+
+    #[test]
+    fn is_named_when_the_new_app_would_find_another_or_none() {
+        let config = Some("/work/second copy/config.json");
+        for (state_dir, config, folder) in [
+            (None, None, "/work/flag"),
+            (Some("/work/named"), None, "/work/named"),
+            (Some("/work/named"), config, "/work/named"),
+            (None, config, "/home/me/.pr-watch"),
+            (None, Some("/work/other.json"), "/home/me/.pr-watch"),
+        ] {
+            let old = OldApp { state_dir, config };
+            assert_eq!(
+                old.names_to_the_new_app(&StateDir::new(folder)),
+                Some(folder.into()),
+                "PRW_STATE_DIR={state_dir:?} PR_WATCH_CONFIG={config:?}"
+            );
+        }
+    }
 }
 
 fn opener(system: prw_types::System, ask: super::Ask, target: &str) -> super::Opener {

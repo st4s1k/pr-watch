@@ -522,7 +522,5 @@ impl ChatPress {
 pub struct ChatPressOutcome {
     pub chat_id: Option<String>,
     pub stored_n: Option<i64>,
-    pub seen: Option<i64>,
-    pub message: String,
     pub raw: Value,
 }

@@ -66,11 +66,6 @@ pub struct SignInPrompt {
 pub struct SignIn {
     #[serde(deserialize_with = "NullDefault::read")]
     pub target: String,
-    #[serde(
-        deserialize_with = "NullDefault::read",
-        skip_serializing_if = "String::is_empty"
-    )]
-    pub code: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub link: String,
     #[serde(flatten)]

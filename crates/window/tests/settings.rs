@@ -1360,6 +1360,32 @@ fn claude_row_signs_in_and_shows_account() {
 }
 
 #[test]
+fn a_sign_in_with_only_a_link_shows_the_link_and_cancel_and_no_code_field() {
+    let mut out = world();
+    out.provider.claude = Login {
+        signed_in: false,
+        why: "Not signed in".into(),
+        sign_in: Some(SignIn {
+            target: "claude".into(),
+            link: "https://auth.acme.test/login/9f3k".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut h = harness("claude-sign-in-link-only.json", Fake::new(out));
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
+        .click();
+    h.run_steps(3);
+
+    h.get_by_label("https://auth.acme.test/login/9f3k");
+    h.get_by_label("Cancel");
+    assert!(h.query_by_label("Paste the code").is_none());
+    assert!(h.query_by_label("Send code").is_none());
+}
+
+#[test]
 fn settings_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("Settings").draws_fewer_rows_than_it_holds();
 }

@@ -696,8 +696,6 @@ impl Watching {
         ChatPressOutcome {
             chat_id: value["chat"]["id"].as_str().map(str::to_string),
             stored_n: value["messages"][0]["n"].as_i64(),
-            seen: value["seen"].as_i64(),
-            message: value["message"].as_str().unwrap_or_default().to_string(),
             raw: value,
         }
     }

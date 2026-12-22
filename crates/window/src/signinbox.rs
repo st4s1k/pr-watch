@@ -1,6 +1,6 @@
 use crate::accounts::SignIn;
 use crate::settings::{SettingsAsk, SettingsState};
-use eframe::egui::{self, accesskit::Role, Frame, Key, RichText, Stroke, TextEdit, Ui, WidgetInfo};
+use eframe::egui::{accesskit::Role, Frame, Key, RichText, Stroke, TextEdit, Ui, WidgetInfo};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
@@ -52,11 +52,7 @@ impl SignInBox<'_> {
                     ui.set_width(
                         (ui.available_width() - f32::from(theme::KIT_MARGIN) * 2.0).max(200.0),
                     );
-                    if self.sign_in.code.is_empty() {
-                        self.browser_flow(ui, sending, asks);
-                    } else {
-                        self.device_code(ui);
-                    }
+                    self.browser_flow(ui, sending, asks);
                     ui.add_space(theme::ROW_GAP);
                     ui.add_enabled_ui(!cancelling, |ui| {
                         if widgets::link(ui, "Cancel", false).clicked() {
@@ -64,42 +60,6 @@ impl SignInBox<'_> {
                         }
                     });
                 });
-        });
-    }
-
-    fn device_code(&self, ui: &mut Ui) {
-        let t = theme::tokens(ui.ctx());
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Open").color(t.text));
-            controls::web_link(ui, &self.sign_in.link, &self.sign_in.link);
-            ui.label(RichText::new("and enter").color(t.text));
-        });
-        ui.add_space(theme::ROW_GAP);
-        ui.horizontal_wrapped(|ui| {
-            ui.add(
-                egui::Label::new(
-                    RichText::new(self.sign_in.code.as_str())
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                )
-                .selectable(true),
-            );
-            let copied_id = ui.make_persistent_id(("sign-in-copied", self.target));
-            let now = ui.input(|i| i.time);
-            let copied = ui
-                .data(|d| d.get_temp::<f64>(copied_id))
-                .is_some_and(|at| now - at < 2.0);
-            let label = if copied { "Copied" } else { "Copy code" };
-            if copied {
-                ui.ctx()
-                    .request_repaint_after(std::time::Duration::from_secs(2));
-            }
-            if controls::plain_button(ui, Icon::Copy.image(theme::ICON), label, Kind::Plain)
-                .clicked()
-            {
-                ui.ctx().copy_text(self.sign_in.code.clone());
-                ui.data_mut(|d| d.insert_temp(copied_id, now));
-            }
         });
     }
 

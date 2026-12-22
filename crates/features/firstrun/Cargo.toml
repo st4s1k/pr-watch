@@ -1,6 +1,6 @@
 [package]
 name = "prw-firstrun"
-description = "The first run: what blocks, the device-code sign-in, the repos you work in, and Start watching"
+description = "The first run: what the Welcome tab lists as missing, the sign-in of Claude Code and Antigravity, and the repos you can add"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

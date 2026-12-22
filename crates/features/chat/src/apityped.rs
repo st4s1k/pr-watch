@@ -102,16 +102,14 @@ impl PlainApi {
 
     fn seen_outcome(seen: i64) -> ChatPressOutcome {
         ChatPressOutcome {
-            seen: Some(seen),
             raw: json!({"ok": true, "seen": seen}),
             ..ChatPressOutcome::default()
         }
     }
 
-    fn undo_outcome(message: String) -> ChatPressOutcome {
+    fn undo_outcome(message: &str) -> ChatPressOutcome {
         ChatPressOutcome {
             raw: json!({"ok": true, "message": message}),
-            message,
             ..ChatPressOutcome::default()
         }
     }
@@ -145,7 +143,6 @@ impl<L: Lane> TypedApi<'_, '_, L> {
             chat_id: Some(chat.id.clone()),
             stored_n: messages.first().and_then(|one| one["n"].as_i64()),
             raw: json!({"ok": true, "messages": messages, "chat": Spec::public(&chat)}),
-            ..ChatPressOutcome::default()
         }
     }
 
@@ -440,7 +437,7 @@ impl<L: Lane> TypedApi<'_, '_, L> {
                     .lane
                     .write(move |conn| Chat::status(conn, &chat_id, &line, now))
                     .or_log("chat undone line");
-                Ok(PlainApi::undo_outcome(said))
+                Ok(PlainApi::undo_outcome(&said))
             }
             Err(why) => {
                 if matches!(why, Undo::Refused(_)) {

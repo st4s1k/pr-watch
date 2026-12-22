@@ -4,25 +4,25 @@ use prw_ui::dialogfoot::Press;
 use prw_ui::question::{self, Answer, Question};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Ask {
+pub struct Ask<Go = CardAction> {
     pub title: String,
     pub sub: String,
     pub words: String,
-    pub action: CardAction,
+    pub action: Go,
     calm: bool,
     fresh: bool,
 }
 
-impl Ask {
-    pub fn new(title: &str, sub: &str, words: &str, action: CardAction) -> Self {
+impl<Go> Ask<Go> {
+    pub fn new(title: &str, sub: &str, words: &str, action: Go) -> Self {
         Self::with_tone(title, sub, words, action, false)
     }
 
-    pub fn calm(title: &str, sub: &str, words: &str, action: CardAction) -> Self {
+    pub fn calm(title: &str, sub: &str, words: &str, action: Go) -> Self {
         Self::with_tone(title, sub, words, action, true)
     }
 
-    fn with_tone(title: &str, sub: &str, words: &str, action: CardAction, calm: bool) -> Self {
+    fn with_tone(title: &str, sub: &str, words: &str, action: Go, calm: bool) -> Self {
         Ask {
             title: title.into(),
             sub: sub.into(),
@@ -33,7 +33,7 @@ impl Ask {
         }
     }
 
-    pub fn show(ctx: &Context, asking: &mut Option<Ask>) -> Option<CardAction> {
+    pub fn show(ctx: &Context, asking: &mut Option<Self>) -> Option<Go> {
         let asked = asking.as_mut()?;
         let question = Question {
             title: &asked.title,

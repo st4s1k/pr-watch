@@ -16,6 +16,8 @@ Open Settings with the gear in the top bar and pick **My PRs**.
 | **Auto-rebase** | `auto_rebase.on` (`false`) | Rebases your behind PRs onto main and pushes during working hours ([My PRs](../../using/my-prs/README.md#auto-rebase)). |
 | **Auto-merge** | `auto_merge.on` (`false`) | Merges ready PRs into main once approved, green, and clear of open items. Cannot be undone. |
 
+Turning on **Auto-rebase** or **Auto-merge** asks first, because PR Watch then pushes or merges by itself; turning one off does not ask.
+
 ### Merge my PRs with
 
 How **Auto-merge** merges a PR of yours into main once it is approved and green. **Squash** is the default and makes one commit of the PR. **Merge commit** and **Rebase** keep its commits. The repo must allow the method on GitHub ([My PRs › Merge](../../using/my-prs/README.md#merge)).

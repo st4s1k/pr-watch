@@ -1,6 +1,6 @@
 use crate::common;
 
-use common::watching::{fields_world, usage_world, window, Seen, Watching};
+use common::watching::{fields_with, fields_world, usage_world, window, Seen, Watching};
 use eframe::egui::{Key, Role};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -229,6 +229,121 @@ fn a_list_saves_the_value_of_the_pick_and_shows_what_prw_gave() {
     assert_eq!(shown(&harness, "Merge my PRs with"), "Squash");
     pick(&mut harness, "Merge my PRs with", "Rebase");
     assert_eq!(saved(&seen), [pair("auto_merge.method", "rebase")]);
+}
+
+fn my_prs_with(key: &str, value: &str) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    let prw = prw.field_answers(vec![Ok(fields_with(key, value))]);
+    let name = format!("fields-turn-on-{key}-{value}.json");
+    (settings_window(&name, Section::MyPrs, prw), seen)
+}
+
+fn click_box(harness: &mut Harness<'static, App>, name: &str) {
+    harness.get_by_role_and_label(Role::CheckBox, name).click();
+    harness.run_steps(4);
+}
+
+fn click_name(harness: &mut Harness<'static, App>, name: &str) {
+    harness
+        .get_all_by_role(Role::Label)
+        .find(|node| node.accesskit_node().value().as_deref() == Some(name))
+        .expect("the row's label")
+        .click();
+    harness.run_steps(4);
+}
+
+fn is_on(harness: &Harness<'static, App>, name: &str) -> bool {
+    harness
+        .get_by_role_and_label(Role::CheckBox, name)
+        .accesskit_node()
+        .toggled()
+        == Some(eframe::egui::accesskit::Toggled::True)
+}
+
+fn answer(harness: &mut Harness<'static, App>, words: &str) {
+    harness.get_by_role_and_label(Role::Button, words).click();
+    harness.run_steps(4);
+}
+
+fn turning_on_asks_first(
+    name: &str,
+    key: &str,
+    title: &str,
+    click: fn(&mut Harness<'static, App>, &str),
+) {
+    let (mut harness, seen) = my_prs_with(key, "false");
+    click(&mut harness, name);
+    assert!(has(&harness, title), "the question shows");
+    assert_eq!(saved(&seen), [], "nothing is saved before the answer");
+
+    answer(&mut harness, "Cancel");
+    assert!(!has(&harness, title), "Cancel closes the question");
+    assert!(!is_on(&harness, name), "the box stays off");
+    assert_eq!(saved(&seen), []);
+
+    click(&mut harness, name);
+    harness.key_press(Key::Escape);
+    harness.run_steps(4);
+    assert!(!has(&harness, title), "Escape closes the question");
+    assert_eq!(saved(&seen), []);
+
+    click(&mut harness, name);
+    answer(&mut harness, "Turn on");
+    assert!(!has(&harness, title), "the yes closes the question");
+    assert_eq!(saved(&seen), [pair(key, "true")]);
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn turning_on_auto_merge_by_its_box_asks_first() {
+    turning_on_asks_first(
+        "Auto-merge",
+        "auto_merge.on",
+        "Turn on Auto-merge?",
+        click_box,
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn turning_on_auto_merge_by_its_label_asks_first() {
+    turning_on_asks_first(
+        "Auto-merge",
+        "auto_merge.on",
+        "Turn on Auto-merge?",
+        click_name,
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn turning_on_auto_rebase_asks_first() {
+    turning_on_asks_first(
+        "Auto-rebase",
+        "auto_rebase.on",
+        "Turn on Auto-rebase?",
+        click_box,
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn turning_auto_merge_off_saves_at_once() {
+    let (mut harness, seen) = my_prs_with("auto_merge.on", "true");
+    click_box(&mut harness, "Auto-merge");
+    assert_eq!(saved(&seen), [pair("auto_merge.on", "false")]);
+    assert!(!has(&harness, "Turn on Auto-merge?"));
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_switch_that_does_not_act_by_itself_saves_at_once_both_ways() {
+    for (before, after) in [("false", "true"), ("true", "false")] {
+        let (mut harness, seen) = my_prs_with("auto_fix.on", before);
+        click_box(&mut harness, "Auto-fix");
+        assert_eq!(saved(&seen), [pair("auto_fix.on", after)]);
+        assert!(!has(&harness, "Turn on"));
+    }
 }
 
 #[test]

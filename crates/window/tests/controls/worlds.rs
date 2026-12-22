@@ -1,4 +1,5 @@
 use crate::common::fixed::*;
+use crate::common::watching::fields_with;
 use prw_window::accounts::{Accounts, Login, SignIn, SignInPrompt};
 use prw_window::appearance::Appearance;
 use prw_window::busyask::{BusyQuestion, BusyWay};
@@ -169,6 +170,12 @@ impl Worlds {
                 kept: None,
             }),
         };
+        fixed
+    }
+
+    pub fn self_acting_off() -> Fixed {
+        let mut fixed = Self::prs();
+        fixed.fields = fields_with("auto_merge.on", "false");
         fixed
     }
 

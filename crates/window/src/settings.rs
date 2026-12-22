@@ -1,5 +1,6 @@
 use crate::accounts::{Access, Accounts};
 use crate::appearance::{Appearance, AppearanceSection, AppearanceState, LookRow};
+use crate::ask::Ask;
 use crate::fields::FieldsState;
 use crate::fieldssection::FieldsSection;
 use crate::folds::Folds;
@@ -9,6 +10,7 @@ use crate::longlist::LongList;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::savequeue::SaveQueue;
+use crate::selfacting::SelfActing;
 use crate::settingrow::SettingRow;
 use crate::tokenrow::{GithubTokens, TokenRow};
 use crate::toolparts;
@@ -175,6 +177,7 @@ pub enum SettingsAsk {
         key: String,
         value: String,
     },
+    TurnOn(SelfActing),
     SignIn(String),
     SendSignInCode {
         target: String,
@@ -237,6 +240,7 @@ pub struct SettingsState {
     pub fields: FieldsState,
     pub tools: Tools,
     pub find: String,
+    turning_on: Option<Ask<SelfActing>>,
     ensured: BTreeSet<Section>,
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
@@ -267,12 +271,11 @@ impl SettingsState {
                 self.read(prw);
                 self.fields.read(prw);
             }
-            SettingsAsk::Set { key, value } => {
-                self.clear_field_error(&key);
-                self.drafts.insert(key.clone(), value.clone());
-                self.saving
-                    .send(key, value, |k, v| prw.set_setting(k.clone(), v));
-            }
+            SettingsAsk::Set { key, value } => match self.turns_on(&key, &value) {
+                Some(switch) => self.turning_on = Some(switch.question()),
+                None => self.save(key, value, prw),
+            },
+            SettingsAsk::TurnOn(switch) => self.save(switch.key().into(), "true".into(), prw),
             SettingsAsk::SignIn(target) => {
                 if self.sign_in_starting.contains_key(&target)
                     || self.after_save.sign_in.as_ref() == Some(&target)
@@ -344,6 +347,17 @@ impl SettingsState {
                 self.fields.read_found(self.find.clone(), prw);
             }
         }
+    }
+
+    fn turns_on(&self, key: &str, value: &str) -> Option<SelfActing> {
+        SelfActing::of(key).filter(|_| value == "true" && self.saved_value(key) != "true")
+    }
+
+    fn save(&mut self, key: String, value: String, prw: &dyn Prw) {
+        self.clear_field_error(&key);
+        self.drafts.insert(key.clone(), value.clone());
+        self.saving
+            .send(key, value, |k, v| prw.set_setting(k.clone(), v));
     }
 
     pub fn read(&mut self, prw: &dyn Prw) {
@@ -848,6 +862,9 @@ impl Settings<'_> {
         }
         let t = theme::tokens(ui.ctx());
         let avail = ui.available_width().max(0.0);
+        if let Some(switch) = Ask::show(ui.ctx(), &mut self.state.turning_on) {
+            asks.push(SettingsAsk::TurnOn(switch));
+        }
         if let Some(mark) = UndoDialog::show(ui.ctx(), &mut self.state.tools.undo) {
             asks.push(SettingsAsk::Tool(Box::new(ToolAsk::UndoNow(mark))));
         }

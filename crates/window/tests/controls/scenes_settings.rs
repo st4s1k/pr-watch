@@ -12,6 +12,12 @@ impl SettingsScenes {
             .sends(saves)
     }
 
+    fn switch_that_asks(key: &'static str, saves: &'static str) -> Scene {
+        let mut scene = Self::switch(key, "My PRs", saves).asks(Target::last("Turn on"));
+        scene.world = Box::new(Worlds::self_acting_off);
+        scene
+    }
+
     pub fn all() -> Vec<Scene> {
         vec![
             Self::switch(
@@ -44,14 +50,12 @@ impl SettingsScenes {
                 "My PRs",
                 "POST /api/settings/set auto_push.on",
             ),
-            Self::switch(
+            Self::switch_that_asks(
                 "Settings › Auto-rebase",
-                "My PRs",
                 "POST /api/settings/set auto_rebase.on",
             ),
-            Self::switch(
+            Self::switch_that_asks(
                 "Settings › Auto-merge",
-                "My PRs",
                 "POST /api/settings/set auto_merge.on",
             ),
             Self::switch(

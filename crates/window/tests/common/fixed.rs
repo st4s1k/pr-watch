@@ -147,6 +147,7 @@ pub struct Fixed {
     pub panel: Option<PanelAnswer>,
     pub pressed: Pressed,
     pub accounts: Option<Accounts>,
+    pub fields: Fields,
     pub welcome: Option<Welcome>,
     pub look: Option<Appearance>,
     pub needed: Option<&'static str>,
@@ -175,6 +176,8 @@ impl Fixed {
             panel: None,
             pressed: Pressed::default(),
             accounts: None,
+            fields: serde_json::from_str(include_str!("../worlds/settings-fields.json"))
+                .expect("valid settings fields world fixture"),
             welcome: None,
             look: None,
             needed: None,
@@ -1188,12 +1191,7 @@ impl Prw for Fixed {
 
     fn fields(&self) -> Receiver<Result<prw_window::fields::Fields, String>> {
         let (send, receive) = mpsc::channel();
-        let _ = send.send(
-            serde_json::from_str::<prw_window::fields::Fields>(include_str!(
-                "../worlds/settings-fields.json"
-            ))
-            .map_err(|err| err.to_string()),
-        );
+        let _ = send.send(Ok(self.fields.clone()));
         receive
     }
 

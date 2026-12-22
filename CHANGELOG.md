@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Turning on Auto-merge or Auto-rebase in Settings asks first
+
+- **Fixed** One click on either switch, or on its name, turned it on at once. Now a question says what PR Watch does by itself from then on, and nothing is saved until you press **Turn on**. Turning one off still asks nothing.
+
 ### An author typed in Settings, Repos never ends up in another rule's row
 
 - **Fixed** An author you typed in a rule of Settings, Repos goes away when another rule takes that rule's place. This can happen when you use a team preset, when `config.json` changes outside the window, or when a save is refused. Before, the text stayed in the box over the other rule, and leaving the box saved it there. When every rule keeps its place, your text stays.

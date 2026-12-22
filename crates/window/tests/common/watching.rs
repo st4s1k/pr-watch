@@ -162,6 +162,19 @@ pub fn fields_world() -> Fields {
     serde_json::from_str(FIELDS_WORLD).expect("valid settings fields world fixture")
 }
 
+pub fn fields_with(key: &str, value: &str) -> Fields {
+    let mut fields = fields_world();
+    fields
+        .sections
+        .values_mut()
+        .flatten()
+        .flat_map(|setting| &mut setting.parts)
+        .find(|part| part.key == key)
+        .expect("the world has the setting")
+        .value = value.into();
+    fields
+}
+
 pub fn merged_world() -> MergedAnswer {
     serde_json::from_str::<MergedAnswer>(MERGED_WORLD).expect("valid merged world fixture")
 }

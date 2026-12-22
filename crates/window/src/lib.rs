@@ -183,6 +183,7 @@ pub mod said;
 pub mod savequeue;
 pub mod screendialog;
 pub mod search;
+pub mod selfacting;
 pub mod sendkey;
 pub mod sessionkeys;
 pub mod sessionrow;

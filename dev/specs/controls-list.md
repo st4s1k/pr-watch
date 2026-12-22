@@ -72,11 +72,11 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Mark a hold's condition met (button) · `POST /api/waits/met` · rust-pr-actions · test: pr_merge · window: My PRs › Mark met · at once: Marking…
 - From reviewers, mark a comment (menu) · `POST /api/teamcomments/mark` · rust-pr-actions · test: pr_fix · window: My PRs › Mark this comment · at once: Done
 - From reviewers, Post the answer (button) · `POST /api/teamcomments/post` · rust-pr-actions · test: act_post_reply · window: My PRs › Post the answer · at once: Posting…
-- Auto-rebase in the band's title (switch) · `POST /api/action auto-rebase-on` `POST /api/action auto-rebase-off` · rust-settings · test: settings · window: Settings › Auto-rebase · sends POST /api/settings/set auto_rebase.on
+- Auto-rebase in the band's title (switch) · `POST /api/action auto-rebase-on` `POST /api/action auto-rebase-off` · rust-settings · test: settings · window: Settings › Auto-rebase · asks first · sends POST /api/settings/set auto_rebase.on
 - Flow: Private review (switch) · `POST /api/action mine-review-on` `POST /api/action mine-review-off` · rust-settings · test: reviews_private · window: Settings › Private review · sends POST /api/settings/set auto_review.mine.on
 - Flow: Auto-fix (switch) · `POST /api/action auto-fix-on` `POST /api/action auto-fix-off` · rust-settings · test: settings · window: Settings › Auto-fix · sends POST /api/settings/set auto_fix.on
 - Flow: Auto-push (switch) · `POST /api/action auto-push-on` `POST /api/action auto-push-off` · rust-settings · test: settings · window: Settings › Auto-push · sends POST /api/settings/set auto_push.on
-- Flow: Auto-merge (switch) · `POST /api/action auto-merge-on` `POST /api/action auto-merge-off` · rust-settings · test: settings · window: Settings › Auto-merge · sends POST /api/settings/set auto_merge.on
+- Flow: Auto-merge (switch) · `POST /api/action auto-merge-on` `POST /api/action auto-merge-off` · rust-settings · test: settings · window: Settings › Auto-merge · asks first · sends POST /api/settings/set auto_merge.on
 - Stop a ticket's session on its PR card (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work · window: My PRs › Stop the ticket's session · asks first · at once: Stopping…
 - Claim a claimed ticket back for PR Watch (button) · `POST /api/tickets/unclaim` · rust-tickets · test: claims · window: My PRs › Claim · asks first · at once: Claiming…
 - The tickets of the PRs, their cards (read) · `GET /api/tickets/groups` · rust-tickets · test: tickets_jira · window: My PRs › [API-5] Cancel an order · sends GET /api/my-prs

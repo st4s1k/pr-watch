@@ -37,6 +37,7 @@ mod endedpage;
 mod fields;
 mod linelist;
 mod mainruns;
+mod numberedpr;
 mod openlist;
 mod pagebodies;
 mod pause;
@@ -66,6 +67,7 @@ use deadline::Deadline;
 use endedpage::EndedPage;
 use linelist::LineList;
 use mainruns::MainRunsAnswer;
+use numberedpr::NumberedPr;
 use openlist::OpenList;
 use pr::GithubPr;
 use pranswer::{DocumentRead, PrAnswer, ProbeRead};
@@ -1003,15 +1005,12 @@ impl GitHost for GithubApi {
         for side in [format!("base={quoted}"), format!("head={owner}:{quoted}")] {
             let path = format!("repos/{}/pulls?state=open&{side}&per_page=10", repo.repo);
             let out = self.read(repo, &path)?;
-            let listed: Vec<Value> = serde_json::from_str(&out).map_err(|why| Error::Garbled {
-                what: "GitHub's open PRs".into(),
-                why,
-            })?;
-            found.extend(
-                listed
-                    .iter()
-                    .filter_map(|one| one["number"].as_u64().map(|n| n.to_string())),
-            );
+            let listed: Vec<NumberedPr> =
+                serde_json::from_str(&out).map_err(|why| Error::Garbled {
+                    what: "GitHub's open PRs".into(),
+                    why,
+                })?;
+            found.extend(listed.iter().map(|one| one.number.to_string()));
         }
         found.sort();
         found.dedup();

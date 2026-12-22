@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Delete branch stops when GitHub's list of open PRs on the branch cannot be read whole
+
+- **Fixed** **Delete branch** now stops when GitHub's list of open PRs on the branch names a PR without its number. Before, that PR was left out, and the branch could be deleted under it.
+
 ### Auto-merge waits for the next check when a PR's comments could not be read at this one
 
 - **Fixed** With **Auto-merge** on, a PR whose new comments could not be read at a check is no longer merged at that check. It waits for the next one, and so do your later PRs in the same repo. Before, PR Watch could merge it over a teammate's comment it had not seen.

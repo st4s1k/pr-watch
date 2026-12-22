@@ -877,6 +877,48 @@ mod github_owner_merge {
     }
 
     #[test]
+    fn open_prs_on_refuses_a_pr_based_on_the_branch_without_a_number() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "GET repos/acme/orders/pulls?state=open&base=feature%2Fx&per_page=10",
+             "body": [{"title": "x"}]},
+            {"call": "GET repos/acme/orders/pulls?state=open&head=acme:feature%2Fx&per_page=10",
+             "body": []}
+        ]));
+        assert!(matches!(
+            GithubApi::new().open_prs_on(&repo(), "feature/x"),
+            Err(prw_core::HostError::Garbled { .. })
+        ));
+    }
+
+    #[test]
+    fn open_prs_on_refuses_a_pr_opened_from_the_branch_without_a_number() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "GET repos/acme/orders/pulls?state=open&base=feature%2Fx&per_page=10",
+             "body": [{"number": 5}]},
+            {"call": "GET repos/acme/orders/pulls?state=open&head=acme:feature%2Fx&per_page=10",
+             "body": [{"number": 9}, {"title": "x"}]}
+        ]));
+        assert!(matches!(
+            GithubApi::new().open_prs_on(&repo(), "feature/x"),
+            Err(prw_core::HostError::Garbled { .. })
+        ));
+    }
+
+    #[test]
+    fn open_prs_on_refuses_a_number_that_is_text() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "GET repos/acme/orders/pulls?state=open&base=feature%2Fx&per_page=10",
+             "body": [{"number": "5"}]},
+            {"call": "GET repos/acme/orders/pulls?state=open&head=acme:feature%2Fx&per_page=10",
+             "body": []}
+        ]));
+        assert!(matches!(
+            GithubApi::new().open_prs_on(&repo(), "feature/x"),
+            Err(prw_core::HostError::Garbled { .. })
+        ));
+    }
+
+    #[test]
     fn failed_runs_refuses_an_answer_that_is_no_json() {
         let _s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/actions/runs?head_sha=a000167&status=completed&per_page=100",

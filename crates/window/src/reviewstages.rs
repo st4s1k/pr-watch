@@ -1,6 +1,6 @@
 use crate::reviewdetail::ReviewDetail;
 use crate::reviewrow::ReviewRowView;
-use crate::reviews::{CardToneUi, ReviewCard, ReviewRow, ReviewStage, RowKind, StageAt};
+use crate::reviews::{CardToneUi, ReviewCard, ReviewRow, StageAt};
 use eframe::egui::{Frame, Margin, RichText, Stroke, Ui};
 use prw_ui::theme::{self, Tone};
 use prw_ui::{controls, parts};
@@ -89,13 +89,7 @@ impl ReviewStages<'_> {
     }
 
     fn stages(&self) -> (&str, [StageState; 4]) {
-        if let Some(stage) = &self.card.stage {
-            return Self::from_card(stage);
-        }
-        self.fallback_stages()
-    }
-
-    fn from_card(stage: &ReviewStage) -> (&str, [StageState; 4]) {
+        let stage = &self.card.stage;
         let verdict = if stage.verdict.is_empty() {
             "Approved"
         } else {
@@ -111,71 +105,6 @@ impl ReviewStages<'_> {
             StageAt::Review => [StageState::Done, active, StageState::Wait, StageState::Wait],
             StageAt::Verdict => [StageState::Done, StageState::Done, active, StageState::Wait],
             StageAt::Merge => [StageState::Done, StageState::Done, StageState::Done, active],
-        };
-        (verdict, states)
-    }
-
-    fn fallback_stages(&self) -> (&'static str, [StageState; 4]) {
-        let tag = self.row.tag.as_ref().map_or("", |t| t.words.as_str());
-        let changes_asked =
-            self.row.mark == RowKind::Fix || !self.card.gone.is_empty() || tag.contains("Changes");
-        let approved = !changes_asked
-            && (matches!(
-                tag,
-                "Ready to approve" | "Ready" | "Approved" | "All handled" | "Nothing found"
-            ) || self.card.approve.is_some());
-        let verdict = if changes_asked {
-            "Changes asked"
-        } else {
-            "Approved"
-        };
-        let states = if self.card.run.is_some() || self.row.mark == RowKind::Run {
-            [
-                StageState::Done,
-                StageState::Active(Tone::Blue, true),
-                StageState::Wait,
-                StageState::Wait,
-            ]
-        } else if self.card.queued.is_some() || tag == "Queued" {
-            [
-                StageState::Active(Tone::Amber, false),
-                StageState::Wait,
-                StageState::Wait,
-                StageState::Wait,
-            ]
-        } else if approved {
-            let verdict_state = if tag == "Approved" {
-                StageState::Done
-            } else {
-                StageState::Active(Tone::Green, false)
-            };
-            [
-                StageState::Done,
-                StageState::Done,
-                verdict_state,
-                StageState::Wait,
-            ]
-        } else if changes_asked {
-            [
-                StageState::Done,
-                StageState::Done,
-                StageState::Active(Tone::Red, false),
-                StageState::Wait,
-            ]
-        } else if matches!(tag, "New commits" | "Asked again" | "Stopped") {
-            [
-                StageState::Done,
-                StageState::Active(Tone::Amber, false),
-                StageState::Wait,
-                StageState::Wait,
-            ]
-        } else {
-            [
-                StageState::Active(Tone::Amber, false),
-                StageState::Wait,
-                StageState::Wait,
-                StageState::Wait,
-            ]
         };
         (verdict, states)
     }

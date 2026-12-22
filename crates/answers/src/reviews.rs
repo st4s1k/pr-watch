@@ -254,7 +254,8 @@ pub struct ReviewCard {
     pub auto_review: Option<AutoReviewLine>,
     #[serde(rename = "mergeAfter")]
     pub merge_after: Option<BlockedLine>,
-    pub stage: Option<ReviewStage>,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub stage: ReviewStage,
 }
 
 impl ReviewCard {

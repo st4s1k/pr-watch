@@ -133,11 +133,11 @@ fn the_hover_of_a_review_row_leaves_out_the_words_its_tag_says() {
 #[test]
 fn a_stage_wraps_with_its_dot_and_no_line_starts_with_an_arrow() {
     let mut world = cards_world();
-    row_of(&mut world, "api#209").card.as_mut().unwrap().stage = Some(ReviewStage {
+    row_of(&mut world, "api#209").card.as_mut().unwrap().stage = ReviewStage {
         at: StageAt::Verdict,
         verdict: "Nothing found".into(),
         ..ReviewStage::default()
-    });
+    };
     for width in [700.0, 760.0, 820.0, 900.0, 1000.0, 1100.0, 1200.0] {
         let size = egui::vec2(width, 900.0);
         let harness = detail_at("reviews-look-stage.json", size, world.clone(), "api#209");

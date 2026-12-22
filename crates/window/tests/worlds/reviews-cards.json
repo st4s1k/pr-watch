@@ -29,6 +29,7 @@
             "tag": null,
             "opens": true,
             "card": {
+              "stage": {"at": "queued", "verdict": "Approved", "tone": "amber", "live": false, "done": false},
               "pills": [],
               "more": null,
               "notes": "",
@@ -73,6 +74,7 @@
             "tag": {"words": "Ready to approve", "tone": "green"},
             "opens": true,
             "card": {
+              "stage": {"at": "verdict", "verdict": "Approved", "tone": "green", "live": false, "done": false},
               "autoReview": { "on": true, "words": "From the team rule" },
               "pills": [],
               "more": null,
@@ -118,6 +120,7 @@
             "tag": {"words": "Reviewing", "tone": "blue"},
             "opens": false,
             "card": {
+              "stage": {"at": "review", "verdict": "Approved", "tone": "blue", "live": true, "done": false},
               "autoReview": { "on": true, "words": "Set by you" },
               "pills": [
                 {"words": "Checks running", "tone": "plain", "url": "https://github.com/acme/web/pull/81/checks", "tip": "The PR's checks, on GitHub", "busy": true, "folded": false}
@@ -192,6 +195,7 @@
             "tag": {"words": "Queued", "tone": "muted"},
             "opens": false,
             "card": {
+              "stage": {"at": "queued", "verdict": "Approved", "tone": "amber", "live": false, "done": false},
               "pills": [],
               "more": null,
               "notes": "waits: 2 of your 3 comments unanswered · starts by 15:10 at the latest",
@@ -221,6 +225,7 @@
             "tag": {"words": "Changes asked", "tone": "muted"},
             "opens": false,
             "card": {
+              "stage": {"at": "verdict", "verdict": "Changes asked", "tone": "red", "live": false, "done": false},
               "autoReview": { "on": true, "words": "From the repo rule" },
               "pills": [
                 {"words": "Changes requested", "tone": "plain", "url": "https://github.com/acme/api/pull/209#pullrequestreview-9", "tip": "The change request, on GitHub", "busy": false, "folded": false},

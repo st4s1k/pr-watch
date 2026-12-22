@@ -1,7 +1,7 @@
 use crate::common;
 
 use common::watching::{
-    cards_world, fix_clock, reviews_world, window, with_row_in, words_of, Seen, Watching,
+    cards_world, fix_clock, reviews_world, window, with_row_in, Seen, Watching,
 };
 use eframe::egui;
 use egui_kittest::{
@@ -18,8 +18,8 @@ use prw_window::myprs::Cover;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
 use prw_window::reviews::{
-    Bands, CardGo, CardTone, Checks, Held, PillItem, QueuedLine, ReviewRowUi, Reviews,
-    ReviewsState, RowKind, RowKindUi, RunTone, Said, REVIEWS_EVERY,
+    Bands, CardGo, CardTone, Checks, Held, PillItem, QueuedLine, ReviewCard, ReviewRowUi,
+    ReviewStage, Reviews, ReviewsState, RowKind, RowKindUi, RunTone, Said, REVIEWS_EVERY,
 };
 use std::sync::{Arc, Mutex};
 
@@ -738,6 +738,45 @@ fn a_pr_that_needs_you_opens_no_card_by_itself() {
     harness.get_by_label("Pick a pull request in PR reviews");
 }
 
+#[test]
+fn a_review_card_with_no_stage_or_a_null_one_still_reads() {
+    for card in ["{}", r#"{"stage":null}"#] {
+        let card = serde_json::from_str::<ReviewCard>(card).unwrap();
+        assert_eq!(card.stage, ReviewStage::default());
+    }
+}
+
+#[test]
+fn every_review_card_of_the_worlds_says_its_stage() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/worlds");
+    let mut cards = 0;
+    let mut silent = Vec::new();
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        if !file.starts_with("reviews") {
+            continue;
+        }
+        let world: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let bands = world["band"]["bands"].as_array().unwrap();
+        for row in bands.iter().flat_map(|b| b["rows"].as_array().unwrap()) {
+            let Some(card) = row.get("card").filter(|card| !card.is_null()) else {
+                continue;
+            };
+            cards += 1;
+            if !card["stage"].is_object() {
+                silent.push(format!("{file}: {}", row["key"]));
+            }
+        }
+    }
+    assert!(cards > 0, "the worlds have review cards");
+    assert!(
+        silent.is_empty(),
+        "PR Watch sends a stage with every card, these have none: {silent:#?}"
+    );
+}
+
 fn said(words: &str) -> Said {
     Said {
         words: words.into(),
@@ -747,15 +786,11 @@ fn said(words: &str) -> Said {
 
 fn every_part() -> Reviews {
     let mut world = cards_world();
-    let run = world.band.bands[1].rows[1]
-        .card
-        .as_ref()
-        .unwrap()
-        .run
-        .clone();
+    let running = world.band.bands[1].rows[1].card.clone().unwrap();
     let card = world.band.bands[1].rows[3].card.as_mut().unwrap();
     card.notes = "stopped before its verdict".into();
-    card.run = run;
+    card.run = running.run;
+    card.stage = running.stage;
     card.queued = Some(QueuedLine {
         words: "Queued for a third try".into(),
         held: Some(Held {
@@ -1645,35 +1680,6 @@ fn review_detail_shows_others_pr_stages_open_blockers_and_collapsed_secondary_fo
             "verdict pill shows once in ReviewStages, not duplicated in head"
         );
     }
-}
-
-#[test]
-fn a_new_push_after_a_review_that_found_nothing_never_shows_changes_asked() {
-    let found_nothing = serde_json::from_str::<Reviews>(
-        r#"{"band":{"bands":[{"name":"in_review","title":"In review","count":1,"rows":[
-            {"key":"shop#41","repo":"shop","number":41,"title":"Show the delivery date",
-             "author":"lena","mark":"idle","tag":{"words":"New commits","tone":"amber"},
-             "card":{"line":[{"words":"Nothing found","tone":"green"},{"words":"3f9c2a1"}]}}
-        ]}]}}"#,
-    )
-    .unwrap();
-    let (prw, _) = Watching::new();
-    let mut harness = reviews_window(
-        "reviews-new-push-after-nothing-found.json",
-        prw.review_answers(vec![Ok(found_nothing.clone()), Ok(found_nothing)]),
-    );
-    harness.run_steps(4);
-    open_detail(&mut harness, "shop#41");
-    let detail = harness.state().pane_rect(Pane::Detail).unwrap();
-    let said: Vec<String> = harness
-        .query_all_by_label_contains("Changes")
-        .filter(|n| detail.contains_rect(n.rect()))
-        .map(|n| words_of(&n))
-        .collect();
-    assert!(
-        said.is_empty(),
-        "the last review found nothing and no one asked for changes: {said:?}"
-    );
 }
 
 #[test]

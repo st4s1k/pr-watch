@@ -29,6 +29,7 @@
             "tag": {"words": "Stopped", "tone": "red"},
             "opens": true,
             "card": {
+              "stage": {"at": "review", "verdict": "Approved", "tone": "amber", "live": false, "done": false},
               "pills": [],
               "more": null,
               "notes": "stopped before its verdict · head unchanged",

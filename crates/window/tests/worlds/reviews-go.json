@@ -29,6 +29,7 @@
             "tag": null,
             "opens": true,
             "card": {
+              "stage": {"at": "queued", "verdict": "Approved", "tone": "amber", "live": false, "done": false},
               "pills": [],
               "more": null,
               "notes": "",
@@ -83,6 +84,7 @@
             "tag": {"words": "Queued", "tone": "muted"},
             "opens": false,
             "card": {
+              "stage": {"at": "queued", "verdict": "Approved", "tone": "amber", "live": false, "done": false},
               "pills": [],
               "more": null,
               "notes": "",
@@ -125,6 +127,7 @@
             "tag": {"words": "Queued", "tone": "muted"},
             "opens": false,
             "card": {
+              "stage": {"at": "queued", "verdict": "Approved", "tone": "amber", "live": false, "done": false},
               "pills": [],
               "more": null,
               "notes": "review: next in the background",
@@ -163,6 +166,7 @@
             "tag": {"words": "Queued", "tone": "muted"},
             "opens": false,
             "card": {
+              "stage": {"at": "queued", "verdict": "Approved", "tone": "amber", "live": false, "done": false},
               "pills": [],
               "more": null,
               "notes": "",

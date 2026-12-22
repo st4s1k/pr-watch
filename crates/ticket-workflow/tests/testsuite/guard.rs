@@ -1515,9 +1515,16 @@ fn sed_in_place_allows_own_folder_and_refuses_outside_as_info() {
     assert_eq!(print.code, 0, "{}", print.err);
 
     let plain = bash(&s, &build, &folder, "sed 's/a/b/' a.txt");
-    assert!(refused(&plain), "{}", plain.err);
-    assert!(plain.err.contains("sed -n 'N,Mp'"), "{}", plain.err);
-    let gap = refusal_record(&s, "sed 's/a/b/'");
+    assert_eq!(plain.code, 0, "{}", plain.err);
+
+    let writes = bash(&s, &build, &folder, "sed 's/a/b/w out' a.txt");
+    assert!(refused(&writes), "{}", writes.err);
+    assert!(
+        writes.err.contains("only p, =, d, q and s"),
+        "{}",
+        writes.err
+    );
+    let gap = refusal_record(&s, "sed 's/a/b/w out'");
     assert_eq!(gap["severity"], "info", "{gap}");
 }
 

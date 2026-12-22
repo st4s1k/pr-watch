@@ -423,3 +423,14 @@ review	agy	run_command	which <folder>/f1	read_unlisted	y	n
 review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
 review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
 review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
+review	claude	Bash	pr-watch read pr team-repo-auth 1 && echo "---text---" && pr-watch read checks team-repo-auth 1	read_shell_form	y	n
+plan	claude	Bash	cat <read>/f1; echo ---; echo ---text---; cat <read>/f1	read_shell_form	y	n
+build	claude	Bash	printf '%s\n' ---text---	read_shell_form	y	n
+review	claude	Bash	pr-watch read code team-repo-auth show text | sed -n '1,1p'	read_shell_form	y	n
+fix	claude	Bash	cat <read>/f1 | sed 's/text/text/'	read_shell_form	y	n
+review	claude	Bash	nl -ba <read>/f1 | sed -n '1,1p'	read_unlisted	y	n
+review	claude	Bash	cut -d: -f1 <read>/f1 | sort | uniq -c	read_unlisted	y	n
+build	claude	Bash	stat -f '%m %Sm' <read>/f1	read_unlisted	y	n
+plan	claude	Bash	tail -n +1 <read>/f1 | head -n 1	read_unlisted	y	n
+build	claude	Bash	git rev-list --oneline origin/main..origin/b1	read_unlisted	y	n
+build	claude	Bash	git show-ref	read_unlisted	y	n

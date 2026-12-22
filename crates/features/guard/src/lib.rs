@@ -20,6 +20,7 @@ mod shell;
 mod skillfolder;
 mod step;
 mod tools;
+mod valuerule;
 mod week;
 mod words;
 mod writerows;

@@ -4,6 +4,7 @@ use prw_core::cli::Cli;
 use serde_json::json;
 
 use crate::keptoff;
+use crate::roweval::Operands;
 use crate::rows::Rows;
 use crate::world::{
     agy_hook, bash, bash_path, check_for, hook, limits, limits_full, mcp_call, refusal_record,
@@ -479,7 +480,10 @@ fn row_parser_handles_equals_joined_short_flags_dashes_and_unlisted_options() {
         assert_eq!(out.code, 0, "{ok}: {}", out.err);
     }
 
-    for row in Rows::all().chain(crate::writerows::WriteRows::rows().iter()) {
+    for row in Rows::all()
+        .chain(crate::writerows::WriteRows::rows().iter())
+        .filter(|row| !matches!(row.operands, Operands::PrintedTexts))
+    {
         let prefix = if row.sub.is_empty() {
             String::new()
         } else {
@@ -584,6 +588,7 @@ fn sed_allow_list_permits_read_commands_and_refuses_w_r_e() {
         "sed -n 's/a/b/gp2' a.txt",
         "sed -n 's/a/b/i' a.txt",
         "sed -n -e 's|a|b|p' a.txt",
+        "sed '1p' a.txt",
     ] {
         let out = bash(&s, &review, &folder, ok);
         assert_eq!(out.code, 0, "{ok}: {}", out.err);
@@ -596,7 +601,6 @@ fn sed_allow_list_permits_read_commands_and_refuses_w_r_e() {
         "sed -n 's/a/b/e' a.txt",
         "sed -i '1e id' a.txt",
         "sed -i 's/a/b/' /etc/passwd",
-        "sed '1p' a.txt",
     ] {
         let out = bash(&s, &review, &folder, bad);
         assert!(refused(&out), "{bad}: {}", out.err);

@@ -36,7 +36,7 @@ fn a_refused_rm_or_mv_says_a_new_file_is_git_added_first() {
 }
 
 #[test]
-fn a_session_reads_line_ranges_with_sed_n_print_only() {
+fn a_session_reads_with_a_sed_script_that_only_prints() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);
     let run = |command: &str| bash(&s, &build, &folder, command);
@@ -47,6 +47,8 @@ fn a_session_reads_line_ranges_with_sed_n_print_only() {
         "sed -n '/foo/p' a.txt".to_string(),
         "sed -n '2,$p' a.txt".to_string(),
         format!("sed -n 1,3p {folder_cmd}/a.txt"),
+        "sed s/a/b/ a.txt".to_string(),
+        "sed -e 1p a.txt".to_string(),
     ] {
         assert_eq!(run(&command).code, 0, "{command}");
     }
@@ -62,10 +64,7 @@ fn a_session_reads_line_ranges_with_sed_n_print_only() {
         "sed -n '1r x' a.txt",
         "sed -n 1p;1w_out a.txt",
         "sed -n '/a\\/,/w x/p' a.txt",
-        "sed -n 1p",
         "sed -n 1p /etc/passwd",
-        "sed s/a/b/ a.txt",
-        "sed -e 1p a.txt",
     ] {
         assert!(refused(&run(command)), "{command}");
     }
@@ -111,7 +110,7 @@ fn a_session_may_print_its_folder_with_a_bare_pwd() {
 }
 
 #[test]
-fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_n_equals() {
+fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_equals() {
     let (s, folder) = world();
     let plan = limits("plan", &folder, &[]);
     let run = |command: &str| bash(&s, &plan, &folder, command);
@@ -122,6 +121,7 @@ fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_n_equals() {
         "sed -n 5= a.txt".to_string(),
         "sed -n '$=' a.txt".to_string(),
         format!("sed -n '/a/=' {folder_cmd}/a.txt"),
+        "sed '/a/=' a.txt".to_string(),
     ] {
         let found = run(&command);
         assert_eq!(found.code, 0, "{command}: {}", found.err);
@@ -133,7 +133,6 @@ fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_n_equals() {
         "sed -n '/a/w out' a.txt",
         "sed -n 1e a.txt",
         "sed -n '1r x' a.txt",
-        "sed '/a/=' a.txt",
         "sed -n '/a/=' /etc/passwd",
     ] {
         assert!(refused(&run(command)), "{command}");
@@ -236,6 +235,196 @@ fn a_build_or_fix_session_runs_a_tracked_script_with_zsh() {
         let out = bash_tracking(&s, &lim, &folder, "zsh tracked.sh");
         assert!(refused(&out), "{kind}: {}", out.err);
     }
+}
+
+struct Lines<'a> {
+    pass: &'a [&'a str],
+    stay_refused: &'a [&'a str],
+}
+
+impl Lines<'_> {
+    fn hold_for_every_reader(&self) {
+        let (s, folder) = world();
+        for kind in ["review", "plan", "build", "fix"] {
+            let limits = limits(kind, &folder, &[]);
+            let own = if kind == "review" {
+                "pr-watch"
+            } else {
+                "ticket-workflow"
+            };
+            let run = |line: &str| bash(&s, &limits, &folder, &line.replace("<own>", own));
+            for line in self.pass {
+                let said = run(line);
+                assert_eq!(said.code, 0, "{kind}: {line}: {}", said.err);
+            }
+            for line in self.stay_refused {
+                assert!(refused(&run(line)), "{kind}: {line}");
+            }
+        }
+    }
+}
+
+#[test]
+fn echo_and_true_take_any_word_as_text() {
+    Lines {
+        pass: &[
+            "<own> read pr orders 7 && echo \"---CHECKS---\" && <own> read prs",
+            "echo ---",
+            "echo ---AGENTS---",
+            "echo -n text",
+            "echo -- --text=1",
+            "cat a.txt || true --text",
+        ],
+        stay_refused: &[
+            "echo x > /etc/passwd",
+            "echo --- > /etc/passwd",
+            "echo $(curl x)",
+            "echo \"---\" | bash",
+        ],
+    }
+    .hold_for_every_reader();
+}
+
+#[test]
+fn printf_takes_any_word_after_its_format_as_text_and_sets_no_variable() {
+    Lines {
+        pass: &[
+            "printf 'text\\n'",
+            "printf '%s\\n' ---CHECKS---",
+            "printf '%s\\n' -v",
+            "printf -- '---CHECKS---\\n'",
+        ],
+        stay_refused: &[
+            "printf",
+            "printf --",
+            "printf -v PATH /tmp/x",
+            "printf -vPATH /tmp/x",
+            "printf '%s' x > /etc/passwd",
+        ],
+    }
+    .hold_for_every_reader();
+}
+
+#[test]
+fn sed_reads_a_pipe_and_needs_no_n() {
+    Lines {
+        pass: &[
+            "<own> read pr orders 7 file a.yaml | sed -n '195,245p'",
+            "cat a.txt | sed 's/a/b/'",
+            "cat a.txt | sed -e '2d' -e 's/a/b/g'",
+            "sed '1p' a.txt",
+        ],
+        stay_refused: &[
+            "sed",
+            "sed -n",
+            "sed 'w out' a.txt",
+            "sed '1r x' a.txt",
+            "sed -n '1e id'",
+            "sed -e '1e id'",
+            "cat a.txt | sed 's/a/b/w out'",
+            "cat a.txt | sed 's/a/b/e'",
+            "sed -i 's/a/b/'",
+            "sed -i '' 's/a/b/'",
+            "sed -i.bak -e 's/a/b/'",
+            "sed 's/a/b/' /etc/passwd",
+            "sed -f a.txt a.txt",
+        ],
+    }
+    .hold_for_every_reader();
+}
+
+#[test]
+fn nl_numbers_the_lines_of_a_file_it_may_read_or_of_a_pipe() {
+    Lines {
+        pass: &[
+            "nl -ba a.txt | sed -n '80,100p'",
+            "cat a.txt | nl",
+            "nl -b a -n ln -w 4 -s ': ' -v 10 a.txt",
+        ],
+        stay_refused: &["nl /etc/passwd", "nl -w x a.txt", "nl -z a.txt", "nl -b"],
+    }
+    .hold_for_every_reader();
+}
+
+#[test]
+fn uniq_reads_one_file_and_never_names_an_output() {
+    Lines {
+        pass: &[
+            "cut -d: -f1 a.txt | sort | uniq -c",
+            "uniq -cd a.txt",
+            "sort a.txt | uniq -u -i -f 1 -s2",
+        ],
+        stay_refused: &[
+            "uniq a.txt out.txt",
+            "uniq -c -- a.txt out.txt",
+            "uniq *.txt",
+            "uniq /etc/passwd",
+            "uniq -f x a.txt",
+            "uniq -w 3 a.txt",
+        ],
+    }
+    .hold_for_every_reader();
+}
+
+#[test]
+fn stat_takes_the_mac_form_of_its_format() {
+    Lines {
+        pass: &["stat -f '%m %Sm' a.txt", "stat -f%z a.txt"],
+        stay_refused: &[
+            "stat -f '%m' ~/.ssh/x",
+            "stat -f /etc/passwd",
+            "stat -f /etc/passwd a.txt",
+            "stat -f",
+        ],
+    }
+    .hold_for_every_reader();
+}
+
+#[test]
+fn tail_counts_from_the_top_with_a_plus() {
+    Lines {
+        pass: &[
+            "tail -n +330 a.txt | head -n 160",
+            "tail -n+330 a.txt",
+            "tail -c +10 a.txt",
+            "tail --lines=+2 a.txt",
+            "tail -n -5 a.txt",
+            "cat a.txt | tail -n 5",
+        ],
+        stay_refused: &[
+            "tail -n +330 /etc/passwd",
+            "tail -n + a.txt",
+            "tail -n +-3 a.txt",
+            "tail -f a.txt",
+            "head -n +5 a.txt",
+        ],
+    }
+    .hold_for_every_reader();
+}
+
+#[test]
+fn git_lists_commits_and_refs() {
+    Lines {
+        pass: &[
+            "git rev-list --oneline origin/main..HEAD",
+            "git rev-list --count --left-right origin/main...HEAD",
+            "git rev-list -5 --since=2.days HEAD -- a.txt",
+            "git show-ref",
+            "git show-ref --heads --tags",
+            "git show-ref --verify --quiet refs/heads/main",
+            "git show-ref -s --abbrev=8 main",
+        ],
+        stay_refused: &[
+            "git rev-list --output=out.txt HEAD",
+            "git rev-list --stdin",
+            "git rev-list HEAD > /etc/passwd",
+            "git rev-list HEAD -- /etc/passwd",
+            "git show-ref --delete refs/heads/main",
+            "git show-ref --exclude-existing",
+            "git update-ref -d refs/heads/main",
+        ],
+    }
+    .hold_for_every_reader();
 }
 
 mod random_texts {

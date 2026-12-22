@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 
 use crate::inspectrows::InspectRows;
-use crate::roweval::{CwdAccess, Operands, Opt, OptKind, Row, ShortMode, ValueRule};
+use crate::roweval::{CwdAccess, Operands, Opt, OptKind, Row, ShortMode};
 use crate::shell::ShellWord;
 use crate::tools::ToolCall;
+use crate::valuerule::ValueRule;
 use crate::Error;
 
-const SED_USAGE: &str = "sed runs only as sed -n 'N,Mp' <file>, sed -n '/text/=' <file>, or sed -i '...' <file> in your folders";
+const SED_USAGE: &str = "sed runs only as sed [-n] '<script>' [<file>...] or sed -i '<script>' <file> in your folders, with only p, =, d, q and s in the script; without a file it reads the pipe";
 
 const LS_OPTS: &[Opt] = &[
     Opt {
@@ -62,6 +63,10 @@ const STAT_OPTS: &[Opt] = &[
         names: &["-c", "--format", "--printf"],
         kind: OptKind::Value(ValueRule::Any),
     },
+    Opt {
+        names: &["-f"],
+        kind: OptKind::Value(ValueRule::PercentFormat),
+    },
 ];
 
 const CAT_OPTS: &[Opt] = &[Opt {
@@ -87,14 +92,26 @@ const CAT_OPTS: &[Opt] = &[Opt {
     kind: OptKind::Flag,
 }];
 
-const HEAD_TAIL_OPTS: &[Opt] = &[
+const HEAD_TAIL_FLAGS: Opt = Opt {
+    names: &["-q", "-v", "-r", "--quiet", "--silent", "--verbose"],
+    kind: OptKind::Flag,
+};
+
+const COUNT_NAMES: &[&str] = &["-n", "-c", "--lines", "--bytes"];
+
+const HEAD_OPTS: &[Opt] = &[
+    HEAD_TAIL_FLAGS,
     Opt {
-        names: &["-q", "-v", "-r", "--quiet", "--silent", "--verbose"],
-        kind: OptKind::Flag,
-    },
-    Opt {
-        names: &["-n", "-c", "--lines", "--bytes"],
+        names: COUNT_NAMES,
         kind: OptKind::Value(ValueRule::Digits),
+    },
+];
+
+const TAIL_OPTS: &[Opt] = &[
+    HEAD_TAIL_FLAGS,
+    Opt {
+        names: COUNT_NAMES,
+        kind: OptKind::Value(ValueRule::SignedDigits),
     },
 ];
 
@@ -401,7 +418,7 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "head",
         sub: &[],
-        options: HEAD_TAIL_OPTS,
+        options: HEAD_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::ClustersAndDigits,
         require_flag: None,
@@ -411,7 +428,7 @@ pub(crate) const READ_ROWS: &[Row] = &[
     Row {
         program: "tail",
         sub: &[],
-        options: HEAD_TAIL_OPTS,
+        options: TAIL_OPTS,
         operands: Operands::ReadPaths,
         short_mode: ShortMode::ClustersAndDigits,
         require_flag: None,

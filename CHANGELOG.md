@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sessions are stopped less often on harmless reads
+
+- **Fixed** A session may now print a line of dashes between two reads, cut lines out of a pipe with `sed`, number lines with `nl`, count repeats with `uniq`, and list commits and refs with `git rev-list` and `git show-ref`. Before, PR Watch refused the whole line, and the session ran each read again on its own.
+
 ### A branch that cannot be deleted marks only its own line
 
 - **Fixed** When Delete merged branches cannot delete one of the branches, only that line says why. Before, every line of the list turned red, also those whose branch was deleted. The same now goes for Clear all. The reason no longer reads "Not deleted: Not deleted".

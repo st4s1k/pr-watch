@@ -1,12 +1,15 @@
-use crate::roweval::{CwdAccess, EvalSummary, Operands, Opt, OptKind, Row, ShortMode, ValueRule};
+use crate::roweval::{CwdAccess, EvalSummary, Operands, Opt, OptKind, Row, ShortMode};
 use crate::shell::{glob_dir, ShellWord};
 use crate::tools::ToolCall;
+use crate::valuerule::ValueRule;
 use crate::Error;
 
-pub(crate) const READ_SUBS: [&str; 18] = [
+pub(crate) const READ_SUBS: [&str; 20] = [
     "diff",
     "log",
+    "rev-list",
     "show",
+    "show-ref",
     "status",
     "blame",
     "rev-parse",
@@ -89,7 +92,60 @@ const DIFF_OPTS: &[Opt] = &[
     },
 ];
 
+const COMMIT_FLAGS: Opt = Opt {
+    names: &[
+        "--oneline",
+        "--graph",
+        "--abbrev-commit",
+        "--all",
+        "--branches",
+        "--tags",
+        "--remotes",
+        "--first-parent",
+        "--merges",
+        "--no-merges",
+        "--reverse",
+        "-E",
+        "-i",
+        "-F",
+        "--fixed-strings",
+        "--ancestry-path",
+        "--left-right",
+        "--cherry-pick",
+        "--cherry-mark",
+        "-q",
+        "--quiet",
+        "-g",
+    ],
+    kind: OptKind::Flag,
+};
+
+const COMMIT_FORMATS: Opt = Opt {
+    names: &["--format", "--pretty", "--abbrev"],
+    kind: OptKind::OptionalValue(ValueRule::Any),
+};
+
+const COMMIT_FILTERS: Opt = Opt {
+    names: &[
+        "-n",
+        "--max-count",
+        "--date",
+        "--since",
+        "--after",
+        "--until",
+        "--before",
+        "--author",
+        "--committer",
+        "--grep",
+        "--grep-reflog",
+    ],
+    kind: OptKind::Value(ValueRule::Any),
+};
+
 const LOG_OPTS: &[Opt] = &[
+    COMMIT_FLAGS,
+    COMMIT_FORMATS,
+    COMMIT_FILTERS,
     Opt {
         names: &[
             "-p",
@@ -100,63 +156,58 @@ const LOG_OPTS: &[Opt] = &[
             "--shortstat",
             "--name-only",
             "--name-status",
-            "--oneline",
-            "--graph",
-            "--abbrev-commit",
-            "--all",
-            "--branches",
-            "--tags",
-            "--remotes",
-            "--first-parent",
             "--follow",
-            "--merges",
-            "--no-merges",
-            "--reverse",
-            "-E",
-            "-i",
-            "-F",
-            "--fixed-strings",
-            "--ancestry-path",
-            "--left-right",
-            "--cherry-pick",
-            "--cherry-mark",
-            "-q",
-            "--quiet",
             "--raw",
             "--no-patch",
             "-s",
-            "-g",
             "--color",
             "--no-color",
         ],
         kind: OptKind::Flag,
     },
     Opt {
-        names: &["--format", "--pretty", "--decorate", "--abbrev", "-U"],
+        names: &["--decorate", "-U"],
         kind: OptKind::OptionalValue(ValueRule::Any),
     },
     Opt {
-        names: &[
-            "-n",
-            "--max-count",
-            "--date",
-            "--since",
-            "--after",
-            "--until",
-            "--before",
-            "--author",
-            "--committer",
-            "--grep",
-            "--grep-reflog",
-            "-S",
-            "-G",
-            "-L",
-        ],
+        names: &["-S", "-G", "-L"],
         kind: OptKind::Value(ValueRule::Any),
     },
     Opt {
         names: &["--output"],
         kind: OptKind::WritePath,
+    },
+];
+
+const REV_LIST_OPTS: &[Opt] = &[
+    COMMIT_FLAGS,
+    COMMIT_FORMATS,
+    COMMIT_FILTERS,
+    Opt {
+        names: &["--count"],
+        kind: OptKind::Flag,
+    },
+];
+
+const SHOW_REF_OPTS: &[Opt] = &[
+    Opt {
+        names: &[
+            "--head",
+            "--heads",
+            "--branches",
+            "--tags",
+            "--dereference",
+            "--verify",
+            "--exists",
+            "-q",
+            "--quiet",
+            "-s",
+        ],
+        kind: OptKind::Flag,
+    },
+    Opt {
+        names: &["--hash", "--abbrev"],
+        kind: OptKind::OptionalValue(ValueRule::Digits),
     },
 ];
 
@@ -445,7 +496,21 @@ const TAG_OPTS: &[Opt] = &[
 const GIT_ROWS: &[Row] = &[
     git_row("git diff", &[], DIFF_OPTS, Operands::OptionalTexts, false),
     git_row("git log", &[], LOG_OPTS, Operands::OptionalTexts, true),
+    git_row(
+        "git rev-list",
+        &[],
+        REV_LIST_OPTS,
+        Operands::OptionalTexts,
+        true,
+    ),
     git_row("git show", &[], LOG_OPTS, Operands::OptionalTexts, true),
+    git_row(
+        "git show-ref",
+        &[],
+        SHOW_REF_OPTS,
+        Operands::OptionalTexts,
+        false,
+    ),
     git_row(
         "git status",
         &[],

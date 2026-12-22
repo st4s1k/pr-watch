@@ -4,6 +4,7 @@ use crate::limits::{expand, resolve};
 use crate::sed::SedScript;
 use crate::shell::{glob_dir, ShellWord};
 use crate::tools::ToolCall;
+use crate::valuerule::ValueRule;
 use crate::Error;
 
 const LOOK_ONLY: [&str; 3] = [
@@ -11,45 +12,6 @@ const LOOK_ONLY: [&str; 3] = [
     "/var/run/docker.sock",
     "~/.docker/run/docker.sock",
 ];
-
-#[derive(Clone, Copy)]
-pub(crate) enum ValueRule {
-    Any,
-    NonOption,
-    Digits,
-    PsFields,
-    PsPids,
-    LoadNone,
-}
-
-impl ValueRule {
-    pub(crate) fn accepts(self, value: &str) -> bool {
-        match self {
-            Self::Any => !value.is_empty(),
-            Self::NonOption => !value.is_empty() && !value.starts_with('-'),
-            Self::Digits => {
-                let digits = value.strip_prefix('-').unwrap_or(value);
-                !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
-            }
-            Self::PsFields => {
-                !value.is_empty()
-                    && value.split(',').all(|part| {
-                        let (name, header) = part.split_once('=').unwrap_or((part, ""));
-                        !name.is_empty()
-                            && name.chars().all(|c| c.is_ascii_lowercase() || c == '%')
-                            && header.chars().all(|c| c.is_ascii_alphanumeric())
-                    })
-            }
-            Self::PsPids => {
-                !value.is_empty()
-                    && value
-                        .split(',')
-                        .all(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
-            }
-            Self::LoadNone => value == "LoadRestrictionsNone",
-        }
-    }
-}
 
 #[derive(Clone, Copy)]
 pub(crate) enum OptKind {
@@ -97,11 +59,21 @@ pub(crate) enum Operands {
     SinglePattern,
     SingleDateFormat,
     SingleReadPath,
+    OptionalReadPath,
     OptionalReadDir,
     FindExpr,
     NonEmptyTexts,
     OptionalTexts,
+    PrintedTexts,
+    FormatThenPrintedTexts,
     None,
+}
+
+impl Operands {
+    fn next_word_is_printed(self, before: &[Positional<'_>]) -> bool {
+        matches!(self, Self::PrintedTexts)
+            || (matches!(self, Self::FormatThenPrintedTexts) && !before.is_empty())
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -146,10 +118,6 @@ impl ScriptMode {
     fn has_in_place(self) -> bool {
         matches!(self, Self::InPlace | Self::Both)
     }
-
-    fn any_sed_mode(self) -> bool {
-        !matches!(self, Self::Default)
-    }
 }
 
 pub(crate) struct Positional<'a> {
@@ -176,7 +144,6 @@ struct ParsedArgs<'a> {
     in_place_suffix: InPlaceSuffix<'a>,
     script_mode: ScriptMode,
     has_explicit_pattern: bool,
-    invalid_required: bool,
     is_recursive: bool,
 }
 
@@ -226,7 +193,7 @@ impl Row {
         }
         let parsed = self.parse_args(args, call)?;
         if let Some(flag) = self.require_flag {
-            if !parsed.script_mode.has_quiet() || parsed.invalid_required {
+            if !parsed.script_mode.has_quiet() {
                 return Err(self.usage_error(&format!("{} requires {flag}", self.program)));
             }
         }
@@ -262,13 +229,16 @@ impl Row {
             in_place_suffix: InPlaceSuffix::None,
             script_mode: ScriptMode::Default,
             has_explicit_pattern: false,
-            invalid_required: false,
             is_recursive: false,
         };
         let mut after_dashes = false;
         let mut iter = args.iter().peekable();
         while let Some(word) = iter.next() {
             let arg = word.text.as_str();
+            if self.operands.next_word_is_printed(&parsed.positionals) {
+                parsed.positionals.push(Positional { word, after_dashes });
+                continue;
+            }
             if !after_dashes && arg == "--" {
                 after_dashes = true;
                 continue;
@@ -523,7 +493,6 @@ impl Row {
                     parsed.has_explicit_pattern = true;
                     Ok(())
                 } else {
-                    parsed.invalid_required = true;
                     Err(self.usage_error(&format!("sed script `{val}` uses an unlisted command")))
                 }
             }
@@ -639,9 +608,10 @@ impl Row {
             },
             Operands::SingleDateFormat => self.check_date_operands(parsed),
             Operands::SingleReadPath => self.check_single_read_file_operand(call, parsed),
+            Operands::OptionalReadPath => self.check_optional_read_path(call, parsed),
             Operands::OptionalReadDir => self.check_read_dir_operand(call, parsed),
             Operands::FindExpr => self.check_find_operands(call, parsed),
-            Operands::NonEmptyTexts => {
+            Operands::NonEmptyTexts | Operands::FormatThenPrintedTexts => {
                 if !parsed.positionals.is_empty()
                     && parsed.positionals.iter().all(|p| !p.word.text.is_empty())
                 {
@@ -650,7 +620,7 @@ impl Row {
                     Err(self.usage_error(&format!("{} needs at least one argument", self.program)))
                 }
             }
-            Operands::OptionalTexts => Ok(()),
+            Operands::OptionalTexts | Operands::PrintedTexts => Ok(()),
             Operands::None => {
                 if parsed.positionals.is_empty() {
                     Ok(())
@@ -701,13 +671,10 @@ impl Row {
         call: &ToolCall<'_>,
         parsed: &ParsedArgs<'_>,
     ) -> Result<(), Error> {
-        if !parsed.script_mode.any_sed_mode() || parsed.invalid_required {
-            return Err(self.usage_error("sed requires -n or -i"));
-        }
         let mut rest = parsed.positionals.as_slice();
         if !parsed.has_explicit_pattern {
             let Some((script, tail)) = rest.split_first() else {
-                return Err(self.usage_error("sed needs a script and file"));
+                return Err(self.usage_error("sed needs a script"));
             };
             if !SedScript::is_read_only(&script.word.text) {
                 return Err(self.usage_error(&format!(
@@ -717,6 +684,9 @@ impl Row {
             }
             rest = tail;
         }
+        if !parsed.script_mode.has_in_place() {
+            return self.check_all_read_paths(call, rest);
+        }
         if matches!(parsed.in_place_suffix, InPlaceSuffix::Bare)
             && (parsed.has_explicit_pattern || rest.len() != 1)
         {
@@ -725,20 +695,14 @@ impl Row {
             ));
         }
         if rest.is_empty() {
-            return Err(self.usage_error("sed needs at least one file"));
+            return Err(self.usage_error("sed -i needs at least one file"));
         }
-        if parsed.script_mode.has_in_place() {
-            for file in rest {
-                self.check_write_word(call, file.word)?;
-                if let InPlaceSuffix::Explicit(ext) = parsed.in_place_suffix {
-                    if !ext.is_empty() {
-                        call.write(&format!("{}{ext}", file.word.text))?;
-                    }
+        for file in rest {
+            self.check_write_word(call, file.word)?;
+            if let InPlaceSuffix::Explicit(ext) = parsed.in_place_suffix {
+                if !ext.is_empty() {
+                    call.write(&format!("{}{ext}", file.word.text))?;
                 }
-            }
-        } else {
-            for file in rest {
-                self.check_read_word(call, file.word)?;
             }
         }
         Ok(())
@@ -792,6 +756,21 @@ impl Row {
                 Ok(())
             }
             _ => Err(self.usage_error(&format!("{} path is outside read folders", self.program))),
+        }
+    }
+
+    fn check_optional_read_path(
+        &self,
+        call: &ToolCall<'_>,
+        parsed: &ParsedArgs<'_>,
+    ) -> Result<(), Error> {
+        match parsed.positionals.as_slice() {
+            [] => Ok(()),
+            [pos] if pos.word.glob_prefix.is_none() => self.check_read_word(call, pos.word),
+            _ => Err(self.usage_error(&format!(
+                "{} reads at most one file, named without wildcards",
+                self.program
+            ))),
         }
     }
 

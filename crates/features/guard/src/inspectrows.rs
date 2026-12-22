@@ -1,4 +1,5 @@
-use crate::roweval::{CwdAccess, Operands, Opt, OptKind, Row, ShortMode, ValueRule};
+use crate::roweval::{CwdAccess, Operands, Opt, OptKind, Row, ShortMode};
+use crate::valuerule::ValueRule;
 
 const KUBECTL_USAGE: &str = "kubectl runs only as kubectl kustomize [--load-restrictor LoadRestrictionsNone] [<dir>] in your folder or kubectl config current-context";
 const KUSTOMIZE_USAGE: &str = "kustomize runs only as kustomize build [--load-restrictor LoadRestrictionsNone] [<dir>] in your folder";
@@ -203,10 +204,27 @@ const SORT_OPTS: &[Opt] = &[
     },
 ];
 
-const ECHO_OPTS: &[Opt] = &[Opt {
-    names: &["-n", "-e", "-E"],
-    kind: OptKind::Flag,
-}];
+const NL_OPTS: &[Opt] = &[
+    Opt {
+        names: &["-b", "-n", "-s"],
+        kind: OptKind::Value(ValueRule::Any),
+    },
+    Opt {
+        names: &["-w", "-v"],
+        kind: OptKind::Value(ValueRule::Digits),
+    },
+];
+
+const UNIQ_OPTS: &[Opt] = &[
+    Opt {
+        names: &["-c", "-d", "-u", "-i"],
+        kind: OptKind::Flag,
+    },
+    Opt {
+        names: &["-f", "-s"],
+        kind: OptKind::Value(ValueRule::Digits),
+    },
+];
 
 const TREE_OPTS: &[Opt] = &[
     Opt {
@@ -452,6 +470,26 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
         usage: None,
     },
     Row {
+        program: "nl",
+        sub: &[],
+        options: NL_OPTS,
+        operands: Operands::ReadPaths,
+        short_mode: ShortMode::Clusters,
+        require_flag: None,
+        cwd_access: CwdAccess::MustRead,
+        usage: None,
+    },
+    Row {
+        program: "uniq",
+        sub: &[],
+        options: UNIQ_OPTS,
+        operands: Operands::OptionalReadPath,
+        short_mode: ShortMode::Clusters,
+        require_flag: None,
+        cwd_access: CwdAccess::MustRead,
+        usage: None,
+    },
+    Row {
         program: "tree",
         sub: &[],
         options: TREE_OPTS,
@@ -464,9 +502,9 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "echo",
         sub: &[],
-        options: ECHO_OPTS,
-        operands: Operands::OptionalTexts,
-        short_mode: ShortMode::Clusters,
+        options: &[],
+        operands: Operands::PrintedTexts,
+        short_mode: ShortMode::Plain,
         require_flag: None,
         cwd_access: CwdAccess::Any,
         usage: None,
@@ -475,7 +513,7 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
         program: "printf",
         sub: &[],
         options: &[],
-        operands: Operands::NonEmptyTexts,
+        operands: Operands::FormatThenPrintedTexts,
         short_mode: ShortMode::Plain,
         require_flag: None,
         cwd_access: CwdAccess::Any,
@@ -485,7 +523,7 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
         program: "true",
         sub: &[],
         options: &[],
-        operands: Operands::OptionalTexts,
+        operands: Operands::PrintedTexts,
         short_mode: ShortMode::Plain,
         require_flag: None,
         cwd_access: CwdAccess::Any,

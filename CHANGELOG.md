@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ask for reviewers tries again after a broken answer from GitHub
+
+- **Fixed** Ask for reviewers no longer gives up on a PR when GitHub's answer about past reviews is not readable, for example a proxy's sign-in page. It asks nobody at that check, says why, and the next check tries again. Before, it counted as "no reviewers", and that PR was never asked for again.
+- **Fixed** When GitHub's code search gives such an answer, PR Watch no longer picks a ticket's repo from it. Before, that repo counted as not having the code, so another repo could be picked.
+
 ### A ticket whose claim cannot be read can be claimed back
 
 - **Fixed** A ticket whose claim PR Watch cannot read now has the **Claim** button. The button and `ticket-workflow unclaim-ticket` free it, so PR Watch works on it again. Before, there was no button, and the command said "nobody claimed it" and left the claim there.

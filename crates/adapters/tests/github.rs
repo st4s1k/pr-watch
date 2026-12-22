@@ -698,6 +698,32 @@ mod github_owner_merge {
     }
 
     #[test]
+    fn merged_reviews_refuses_an_answer_that_is_no_json() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "body": "<html>Sign in</html>"}
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        assert!(matches!(
+            host.merged_reviews(&repo(), "2026-10-01"),
+            Err(prw_core::HostError::Garbled { .. })
+        ));
+    }
+
+    #[test]
+    fn merged_reviews_of_a_repo_with_no_merged_pr_is_an_empty_list() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "body": {"data": {"search": {"nodes": []}}}}
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        assert!(host
+            .merged_reviews(&repo(), "2026-10-01")
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
     fn failed_checks_counts_the_failed_runs_of_a_commit() {
         let s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/commits/release/1.0/check-runs?per_page=100",
@@ -1460,6 +1486,19 @@ mod github_owner_reviews {
         assert!(lists[0].contains("first: 100"), "{}", lists[0]);
         assert!(lists[1].contains("first: 1,"), "{}", lists[1]);
         assert!(lists[2].starts_with("GET search/code?q="), "{}", lists[2]);
+    }
+
+    #[test]
+    fn code_holds_refuses_an_answer_that_is_no_json() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "GET search/code?q=Name%20repo%3Aacme%2Forders&per_page=1",
+             "body": "<html>Sign in</html>"}
+        ]));
+        let github = GithubApi::new();
+        assert!(matches!(
+            github.code_holds(&repo(), "Name"),
+            Err(prw_core::HostError::Garbled { .. })
+        ));
     }
 
     #[test]

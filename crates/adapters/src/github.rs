@@ -452,7 +452,7 @@ impl GitHost for GithubApi {
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, Error> {
         let filter = format!("repo:{} is:pr is:merged merged:>={since}", repo.repo);
         let out = self.ask(&repo.host, reviews::MERGED, &json!({"q": filter}), LIMIT)?;
-        let found: Value = serde_json::from_str(&out).unwrap_or_default();
+        let found: Value = serde_json::from_str(&out).map_err(|why| Self::garbled(repo, why))?;
         let login = |node: &Value| {
             node["author"]["login"]
                 .as_str()
@@ -1151,7 +1151,7 @@ impl GitHost for GithubApi {
         let query = encode(&format!("{name} repo:{}", repo.repo), false);
         let path = format!("search/code?q={query}&per_page=1");
         let out = self.read(repo, &path)?;
-        let found: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
+        let found: Value = serde_json::from_str(&out).map_err(|why| Self::garbled(repo, why))?;
         Ok(found["total_count"].as_u64().is_some_and(|n| n > 0))
     }
 

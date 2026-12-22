@@ -1,24 +1,16 @@
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use prw_core::table::Who;
-use prw_pr::engine::{Ctx, PrivateHead, PR};
-use prw_pr::event::PrEvent;
+use prw_pr::engine::PrivateHead;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, DETAIL};
 use prw_pr::picture::{Picture, Review};
 use prw_pr::pr::Pr;
 use prw_pr::refusal::Refusal;
 use prw_pr::request::PullRequest;
-use prw_store::keep;
-use prw_store::registry::Registry;
-use prw_store::store::{self, Db};
-use prw_types::clock;
-use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use crate::status::Status;
-use prw_types::fresh_dir;
+use crate::seeded::Seeded;
 
 pub(crate) const KEY: &str = "orders#7";
 
@@ -51,38 +43,18 @@ pub(crate) fn ready() -> Picture {
 static RUNS: AtomicU32 = AtomicU32::new(0);
 
 pub(crate) struct Stored {
-    dir: PathBuf,
-    state_dir: StateDir,
-    conn: Db,
-    reg: Registry,
+    seeded: Seeded,
     now: i64,
 }
 
 impl Stored {
     pub(crate) fn new() -> Self {
         let run = RUNS.fetch_add(1, Ordering::Relaxed);
-        let dir = fresh_dir(&format!("prw-cards-stored-{run}"));
-        let state_dir = StateDir::new(&dir);
-        std::fs::write(
-            state_dir.config(),
-            json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
-        )
-        .unwrap();
-        let conn = store::open(&state_dir.db()).unwrap();
-        let mut reg = Registry::default();
-        prw_pr::register(&mut reg);
-        let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+        let seeded = Seeded::watching_repos(&format!("prw-cards-stored-{run}"), &["orders"]);
         Self {
-            dir,
-            state_dir,
-            conn,
-            reg,
-            now,
+            seeded,
+            now: Seeded::now(),
         }
-    }
-
-    fn ctx(&mut self) -> Ctx<'_> {
-        Ctx::at(&mut self.conn, &self.reg, &self.state_dir, self.now)
     }
 
     pub(crate) fn own_pr(&mut self, path: &[Pr], pic: Picture) -> &mut Self {
@@ -91,22 +63,15 @@ impl Stored {
             mine: true,
             ..pic
         };
-        keep::Keep::on(&self.conn)
-            .put_picture(PR, KEY, self.now, &serde_json::to_string(&pic).unwrap())
-            .unwrap();
-        PrivateHead::set(&self.conn, KEY, pic.head_str()).unwrap();
-        let mut ctx = self.ctx();
-        PullRequest::first_seen(&mut ctx, KEY, PrEvent::SeenDraft, Pr::Draft).unwrap();
-        for to in path {
-            let pr = PullRequest::load(&ctx, KEY).unwrap();
-            pr.enter(&mut ctx, *to, Who::App, "test").unwrap();
-        }
+        let steps: Vec<(Pr, Who)> = path.iter().map(|&to| (to, Who::App)).collect();
+        PrivateHead::set(&self.seeded.conn, KEY, pic.head_str()).unwrap();
+        self.seeded.entered(&pic, self.now, &steps);
         self
     }
 
     pub(crate) fn refused(&mut self, why: &str, head: &str) -> &mut Self {
         for _ in 0..2 {
-            Refusal::count(&mut self.conn, KEY, head, why).unwrap();
+            Refusal::count(&mut self.seeded.conn, KEY, head, why).unwrap();
         }
         self
     }
@@ -118,7 +83,7 @@ impl Stored {
         then: &[ItemEvent],
         said: &str,
     ) -> &mut Self {
-        let mut ctx = self.ctx();
+        let mut ctx = self.seeded.ctx(self.now);
         let job = PullRequest::load(&ctx, KEY).unwrap().into_kept().job;
         PrItem::of(KEY, id)
             .of_kind(Some(kind))
@@ -136,7 +101,8 @@ impl Stored {
     }
 
     pub(crate) fn ride(&mut self, id: &str, finding: &str) -> &mut Self {
-        keep::Keep::on(&self.conn)
+        self.seeded
+            .keep()
             .note_put(
                 DETAIL,
                 &format!("{KEY}/{id}"),
@@ -147,15 +113,6 @@ impl Stored {
     }
 
     pub(crate) fn shown(&self) -> Value {
-        let out = Status::of(&self.state_dir, &self.conn, &self.reg)
-            .json(self.now, None, &|_| Vec::new())
-            .unwrap();
-        out["myPrs"][0].clone()
-    }
-}
-
-impl Drop for Stored {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
+        self.seeded.status_json(self.now, None)["myPrs"][0].clone()
     }
 }

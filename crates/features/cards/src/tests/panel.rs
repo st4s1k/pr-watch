@@ -4,7 +4,7 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::Panel;
-use prw_types::fresh_dir;
+use crate::seeded::Seeded;
 
 fn now() -> i64 {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
@@ -485,40 +485,17 @@ fn the_panel_line_leaves_your_turn_to_its_tile() {
 #[test]
 fn the_counts_agree() {
     use prw_core::githost::MockGitHost;
-    use prw_pr::engine::{Ctx, PR};
-    use prw_pr::event::PrEvent;
     use prw_pr::picture::{Picture, Review};
     use prw_pr::pr::Pr;
-    use prw_pr::request::PullRequest;
-    use prw_store::registry::Registry;
-    use prw_store::{keep, store};
 
-    let dir = fresh_dir("prw-cards-counts");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [{"repo": "acme/api", "name": "api"}]}).to_string(),
-    )
-    .unwrap();
-
-    let mut conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
+    let mut seeded = Seeded::watching_repos("prw-cards-counts", &["api"]);
     let now_ts = now();
     let head = "a".repeat(40);
 
-    let seed = |conn: &mut prw_store::store::Db, key: &str, mut pic: Picture| {
+    let seed = |seeded: &mut Seeded, key: &str, mut pic: Picture| {
         pic.key = key.into();
         pic.mine = false;
-        keep::Keep::on(conn)
-            .put_picture(PR, key, now_ts, &serde_json::to_string(&pic).unwrap())
-            .unwrap();
-        let mut ctx = Ctx::at(conn, &reg, &state_dir, now_ts);
-        PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
-        let loaded = PullRequest::load(&ctx, key).unwrap();
-        loaded
-            .enter(&mut ctx, Pr::InReview, prw_core::table::Who::Check, "open")
-            .unwrap();
+        seeded.entered(&pic, now_ts, &[(Pr::InReview, prw_core::table::Who::Check)]);
     };
 
     let ready_pic = Picture {
@@ -535,8 +512,9 @@ fn the_counts_agree() {
         }],
         ..Picture::default()
     };
-    seed(&mut conn, "api#1", ready_pic);
-    keep::Keep::on(&conn)
+    seed(&mut seeded, "api#1", ready_pic);
+    seeded
+        .keep()
         .note_put("review-offered", "api#1", &head)
         .unwrap();
 
@@ -554,8 +532,9 @@ fn the_counts_agree() {
         }],
         ..Picture::default()
     };
-    seed(&mut conn, "api#2", stopped_pic);
-    keep::Keep::on(&conn)
+    seed(&mut seeded, "api#2", stopped_pic);
+    seeded
+        .keep()
         .note_put(
             "review-stopped",
             "api#2",
@@ -565,7 +544,7 @@ fn the_counts_agree() {
 
     let mut asked_pic = Picture::default();
     asked_pic.flags.review_requested = true;
-    seed(&mut conn, "api#3", asked_pic);
+    seed(&mut seeded, "api#3", asked_pic);
 
     let mut changes_pic = Picture::default();
     changes_pic.reviews.push(Review {
@@ -579,13 +558,10 @@ fn the_counts_agree() {
         lock: None,
     });
     changes_pic.checks.failing = 1;
-    seed(&mut conn, "api#4", changes_pic);
+    seed(&mut seeded, "api#4", changes_pic);
 
-    let status = crate::status::Status::of(&state_dir, &conn, &reg);
-    let summary = status.summary().unwrap();
-    let answer = status
-        .json(now_ts, Some(&MockGitHost::new()), &|_| Vec::new())
-        .unwrap();
+    let summary = seeded.status().summary().unwrap();
+    let answer = seeded.status_json(now_ts, Some(&MockGitHost::new()));
     let bands = crate::reviewband::ReviewBand::window(&answer, now_ts);
     let in_review = bands["bands"]
         .as_array()

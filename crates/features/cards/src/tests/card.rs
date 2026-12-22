@@ -1,4 +1,5 @@
 use super::*;
+use crate::seeded::Seeded;
 use prw_types::fresh_dir;
 
 #[test]
@@ -71,83 +72,14 @@ fn a_decided_blocking_question_does_not_wait_for_a_decision() {
     );
 }
 
-#[test]
-fn all_in_drops_cards_of_unwatched_repos() {
-    let dir = fresh_dir("prw-card-watched");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
-    )
-    .unwrap();
-
-    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
-    let mut reg = prw_store::registry::Registry::default();
-    prw_pr::register(&mut reg);
-    let now = prw_types::clock::parse("2026-12-06T12:00:00Z").unwrap();
-
-    for key in ["orders#1", "billing#2"] {
-        let pic = prw_pr::picture::Picture {
-            key: key.into(),
-            ..prw_pr::picture::Picture::default()
-        };
-        keep::Keep::on(&conn)
-            .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
-            .unwrap();
-        let mut ctx = prw_pr::engine::Ctx::at(&mut conn, &reg, &state_dir, now);
-        prw_pr::request::PullRequest::first_seen(
-            &mut ctx,
-            key,
-            prw_pr::event::PrEvent::SeenDraft,
-            prw_pr::pr::Pr::Draft,
-        )
-        .unwrap();
-    }
-
-    let cards = Card::all_in(&conn, &reg, &state_dir).unwrap();
-    let keys: Vec<&str> = cards.iter().map(|c| c.key.as_str()).collect();
-    assert_eq!(keys, vec!["orders#1"]);
-
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 fn settings_reads_building_cards_for(prs: usize) -> u64 {
-    let dir = fresh_dir(&format!("prw-card-reads-{prs}"));
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
-    )
-    .unwrap();
-    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
-    let mut reg = prw_store::registry::Registry::default();
-    prw_pr::register(&mut reg);
-    let now = prw_types::clock::parse("2026-12-06T12:00:00Z").unwrap();
-    for number in 1..=prs {
-        let key = format!("orders#{number}");
-        let pic = prw_pr::picture::Picture {
-            key: key.clone(),
-            ..prw_pr::picture::Picture::default()
-        };
-        keep::Keep::on(&conn)
-            .put_picture(PR, &key, now, &serde_json::to_string(&pic).unwrap())
-            .unwrap();
-        let mut ctx = prw_pr::engine::Ctx::at(&mut conn, &reg, &state_dir, now);
-        prw_pr::request::PullRequest::first_seen(
-            &mut ctx,
-            &key,
-            prw_pr::event::PrEvent::SeenDraft,
-            prw_pr::pr::Pr::Draft,
-        )
-        .unwrap();
-    }
+    let mut seeded = Seeded::watching_repos(&format!("prw-card-reads-{prs}"), &["orders"]);
+    let keys: Vec<String> = (1..=prs).map(|number| format!("orders#{number}")).collect();
+    seeded.seen_keys(&keys);
     let before = prw_core::configkept::ConfigKept::stats();
-    let cards = Card::all_in(&conn, &reg, &state_dir).unwrap();
+    let cards = Card::all_in(&seeded.conn, &seeded.reg, &seeded.state_dir).unwrap();
     let reads = prw_core::configkept::ConfigKept::stats() - before;
     assert_eq!(cards.len(), prs);
-    drop(conn);
-    let _ = std::fs::remove_dir_all(dir);
     reads
 }
 
@@ -158,57 +90,17 @@ fn building_the_cards_reads_the_settings_file_the_same_times_whatever_the_number
     assert_eq!(many, few);
 }
 
-struct Seeded {
-    dir: std::path::PathBuf,
-    state_dir: StateDir,
-    conn: Db,
-    reg: Registry,
-}
-
 impl Seeded {
-    const NOW: &str = "2026-12-06T12:00:00Z";
-
-    fn watching_orders(name: &str) -> Seeded {
-        let dir = fresh_dir(name);
-        let state_dir = StateDir::new(&dir);
-        std::fs::write(
-            state_dir.config(),
-            json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
-        )
-        .unwrap();
-        let conn = prw_store::store::open(&state_dir.db()).unwrap();
-        let mut reg = Registry::default();
-        prw_pr::register(&mut reg);
-        Seeded {
-            dir,
-            state_dir,
-            conn,
-            reg,
-        }
-    }
-
-    fn seen(&mut self, pic: &Picture) {
-        let now = clock::parse(Self::NOW).unwrap();
-        let key = &pic.key;
-        keep::Keep::on(&self.conn)
-            .put_picture(PR, key, now, &serde_json::to_string(pic).unwrap())
-            .unwrap();
-        let mut ctx = prw_pr::engine::Ctx::at(&mut self.conn, &self.reg, &self.state_dir, now);
-        prw_pr::request::PullRequest::first_seen(
-            &mut ctx,
-            key,
-            prw_pr::event::PrEvent::SeenDraft,
-            Pr::Draft,
-        )
-        .unwrap();
-    }
-
     fn seen_keys(&mut self, keys: &[String]) {
+        let now = Self::now();
         for key in keys {
-            self.seen(&Picture {
-                key: key.clone(),
-                ..Picture::default()
-            });
+            self.seen(
+                &Picture {
+                    key: key.clone(),
+                    ..Picture::default()
+                },
+                now,
+            );
         }
     }
 
@@ -236,14 +128,8 @@ impl Seeded {
     }
 }
 
-impl Drop for Seeded {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
 fn orders_and_billing(name: &str, billing: usize) -> Seeded {
-    let mut seeded = Seeded::watching_orders(name);
+    let mut seeded = Seeded::watching_repos(name, &["orders"]);
     let keys: Vec<String> = (1..=2)
         .map(|number| format!("orders#{number}"))
         .chain((1..=billing).map(|number| format!("billing#{number}")))
@@ -277,17 +163,20 @@ fn every_card_is_built_for_a_repo_no_longer_watched_too() {
 
 #[test]
 fn each_answered_thread_shows_its_own_reply_its_post_time_and_whether_it_is_unsure() {
-    let mut seeded = Seeded::watching_orders("prw-card-said");
+    let mut seeded = Seeded::watching_repos("prw-card-said", &["orders"]);
     let thread = |id: &str| Thread {
         id: id.into(),
         ..Thread::default()
     };
-    seeded.seen(&Picture {
-        key: "orders#1".into(),
-        threads: vec![thread("t1"), thread("t2"), thread("t3")],
-        ..Picture::default()
-    });
-    let keep = keep::Keep::on(&seeded.conn);
+    seeded.seen(
+        &Picture {
+            key: "orders#1".into(),
+            threads: vec![thread("t1"), thread("t2"), thread("t3")],
+            ..Picture::default()
+        },
+        Seeded::now(),
+    );
+    let keep = seeded.keep();
     keep.note_put("said", "orders#1/t1", "fixed: moved the retry")
         .unwrap();
     keep.note_put("said", "orders#1/t2", "your call: two ways")

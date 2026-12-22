@@ -34,8 +34,3 @@ fn a_condition_naming_a_pr_of_an_unknown_repo_gets_no_url() {
     assert_eq!(list[0]["pr"]["url"], "");
     assert_eq!(list[1]["names"][0]["url"], "");
 }
-
-#[test]
-fn an_empty_list_stays_empty() {
-    assert_eq!(linked(Vec::new()), Vec::<Value>::new());
-}

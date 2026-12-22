@@ -72,6 +72,9 @@ pub mod reviewqueue;
 mod reviewrow;
 mod reviewrun;
 pub mod section;
+#[cfg(test)]
+#[path = "tests/seeded.rs"]
+pub(crate) mod seeded;
 mod stagelit;
 mod stages;
 mod status;

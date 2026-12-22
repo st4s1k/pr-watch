@@ -2,22 +2,17 @@ use prw_answers::panel::{PanelAnswer, PanelTone};
 use prw_answers::updates::UpdateStatus;
 use prw_core::githost::MockGitHost;
 use prw_core::table::Who;
-use prw_pr::engine::{Ctx, PR};
-use prw_pr::event::PrEvent;
 use prw_pr::picture::{Picture, Review};
 use prw_pr::pr::Pr;
-use prw_pr::request::PullRequest;
-use prw_store::keep;
-use prw_store::registry::Registry;
-use prw_store::store;
+use prw_store::{keep, store};
 use prw_types::clock;
 use prw_types::loads::{Load, Loads};
 use serde_json::{json, Value};
 
-use super::{Shown, Status};
+use super::Shown;
 use crate::onecard::card;
 use crate::panel::Panel;
-use prw_types::fresh_dir;
+use crate::seeded::Seeded;
 
 fn panel(answer: &Value, now: i64) -> PanelAnswer {
     Panel::of_typed(
@@ -30,18 +25,8 @@ fn panel(answer: &Value, now: i64) -> PanelAnswer {
 
 #[test]
 fn merged_by_you_uses_gh_login_without_me_in_config() {
-    let dir = fresh_dir("prw-cards-status");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
-    )
-    .unwrap();
-
-    let mut conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let mut seeded = Seeded::watching_repos("prw-cards-status", &["orders"]);
+    let now = Seeded::now();
 
     for (key, merger) in [("orders#1", "me"), ("orders#2", "sam")] {
         let pic = Picture {
@@ -51,16 +36,11 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
             merged_by: merger.into(),
             ..Picture::default()
         };
-        keep::Keep::on(&conn)
-            .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
-            .unwrap();
-        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
-        PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
-        let pr = PullRequest::load(&ctx, key).unwrap();
-        pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
-        let pr = PullRequest::load(&ctx, key).unwrap();
-        pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged")
-            .unwrap();
+        seeded.entered(
+            &pic,
+            now,
+            &[(Pr::InReview, Who::App), (Pr::Merged, Who::Check)],
+        );
     }
 
     let mut account = MockGitHost::new();
@@ -70,23 +50,16 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
         .times(1)
         .returning(|_| Ok("me".parse().unwrap()));
 
-    let out = Status::of(&state_dir, &conn, &reg)
-        .json(now, Some(&account), &|_| Vec::new())
-        .unwrap();
+    let out = seeded.status_json(now, Some(&account));
     let mine = out["merged"]["mine"].as_array().unwrap();
     let first = mine.iter().find(|one| one["number"] == 1).unwrap();
     let second = mine.iter().find(|one| one["number"] == 2).unwrap();
     assert_eq!(first["byYou"], json!(true), "{first}");
     assert_eq!(second["byYou"], json!(false), "{second}");
-
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatched() {
-    let dir = fresh_dir("prw-cards-unwatched");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
     let both = json!({"repos": [
         {"repo": "acme/orders", "name": "orders", "me": "ann"},
         {"repo": "acme/billing", "name": "billing", "me": "ann"}
@@ -94,12 +67,8 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
     let only_orders = json!({"repos": [
         {"repo": "acme/orders", "name": "orders", "me": "ann"}
     ]});
-    std::fs::write(state_dir.config(), both.to_string()).unwrap();
-
-    let mut conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let mut seeded = Seeded::watching("prw-cards-unwatched", &both);
+    let now = Seeded::now();
 
     for (key, mine, merged) in [
         ("orders#1", false, false),
@@ -126,32 +95,27 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
                 at: String::new(),
                 lock: None,
             });
-            keep::Keep::on(&conn)
+            seeded
+                .keep()
                 .note_put("review-offered", key, "abc1234")
                 .unwrap();
         }
-        keep::Keep::on(&conn)
-            .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
-            .unwrap();
-        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
         if merged {
-            PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
-            let pr = PullRequest::load(&ctx, key).unwrap();
-            pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
-            let pr = PullRequest::load(&ctx, key).unwrap();
-            pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged")
-                .unwrap();
+            seeded.entered(
+                &pic,
+                now,
+                &[(Pr::InReview, Who::App), (Pr::Merged, Who::Check)],
+            );
         } else {
-            PullRequest::first_seen(&mut ctx, key, PrEvent::SeenOpen, Pr::InReview).unwrap();
+            seeded.seen_open(&pic, now);
         }
     }
 
-    std::fs::write(state_dir.config(), only_orders.to_string()).unwrap();
-    let status = Status::of(&state_dir, &conn, &reg);
-    let summary = status.summary().unwrap();
+    seeded.config(&only_orders);
+    let summary = seeded.status().summary().unwrap();
     assert_eq!(summary["yourTurn"], json!(1), "{summary}");
 
-    let out = status.json(now, None, &|_| Vec::new()).unwrap();
+    let out = seeded.status_json(now, None);
     let merged_mine = out["merged"]["mine"].as_array().unwrap();
     assert_eq!(merged_mine.len(), 1, "{merged_mine:?}");
     assert_eq!(merged_mine[0]["repo"], json!("orders"));
@@ -162,11 +126,11 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
     let panel = panel(&out, now);
     assert_eq!(panel.your_turn, 1, "{panel:?}");
 
-    std::fs::write(state_dir.config(), both.to_string()).unwrap();
-    let summary_both = status.summary().unwrap();
+    seeded.config(&both);
+    let summary_both = seeded.status().summary().unwrap();
     assert_eq!(summary_both["yourTurn"], json!(2), "{summary_both}");
 
-    let out_both = status.json(now, None, &|_| Vec::new()).unwrap();
+    let out_both = seeded.status_json(now, None);
     let merged_both = out_both["merged"]["mine"].as_array().unwrap();
     assert_eq!(merged_both.len(), 2, "{merged_both:?}");
     let billing = merged_both
@@ -177,9 +141,6 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
         billing["url"],
         json!("https://github.com/acme/billing/pull/2")
     );
-
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -211,18 +172,8 @@ fn a_reviewed_pr_sends_its_stored_summary() {
 #[test]
 fn status_json_uses_login_cache_without_calling_github_again() {
     prw_core::login::LoginCache::clear();
-    let dir = fresh_dir("prw-cards-cache");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
-    )
-    .unwrap();
-
-    let mut conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let mut seeded = Seeded::watching_repos("prw-cards-cache", &["orders"]);
+    let now = Seeded::now();
 
     let pic = Picture {
         key: "orders#1".into(),
@@ -231,46 +182,29 @@ fn status_json_uses_login_cache_without_calling_github_again() {
         merged_by: "me".into(),
         ..Picture::default()
     };
-    keep::Keep::on(&conn)
-        .put_picture(PR, "orders#1", now, &serde_json::to_string(&pic).unwrap())
-        .unwrap();
-    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
-    PullRequest::first_seen(&mut ctx, "orders#1", PrEvent::SeenDraft, Pr::Draft).unwrap();
-    let pr = PullRequest::load(&ctx, "orders#1").unwrap();
-    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
-    let pr = PullRequest::load(&ctx, "orders#1").unwrap();
-    pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged")
-        .unwrap();
+    seeded.entered(
+        &pic,
+        now,
+        &[(Pr::InReview, Who::App), (Pr::Merged, Who::Check)],
+    );
 
     prw_core::login::LoginCache::put("github.com", "me".parse().unwrap(), now);
     let mut account = MockGitHost::new();
     account.expect_login().times(0);
 
-    let out = Status::of(&state_dir, &conn, &reg)
-        .json(now, Some(&account), &|_| Vec::new())
-        .unwrap();
+    let out = seeded.status_json(now, Some(&account));
     let mine = out["merged"]["mine"].as_array().unwrap();
     assert_eq!(mine[0]["byYou"], json!(true));
-
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
-    let dir = fresh_dir("prw-cards-status-ttl");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
     let host = "ghe.status.test";
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [{"repo": "acme/orders", "name": "orders", "host": host}]}).to_string(),
-    )
-    .unwrap();
-
-    let mut conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let mut seeded = Seeded::watching(
+        "prw-cards-status-ttl",
+        &json!({"repos": [{"repo": "acme/orders", "name": "orders", "host": host}]}),
+    );
+    let now = Seeded::now();
 
     let pic = Picture {
         key: "orders#1".into(),
@@ -279,48 +213,37 @@ fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
         merged_by: "old".into(),
         ..Picture::default()
     };
-    keep::Keep::on(&conn)
-        .put_picture(PR, "orders#1", now, &serde_json::to_string(&pic).unwrap())
-        .unwrap();
-    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
-    PullRequest::first_seen(&mut ctx, "orders#1", PrEvent::SeenDraft, Pr::Draft).unwrap();
-    let pr = PullRequest::load(&ctx, "orders#1").unwrap();
-    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
-    let pr = PullRequest::load(&ctx, "orders#1").unwrap();
-    pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged")
-        .unwrap();
+    seeded.entered(
+        &pic,
+        now,
+        &[(Pr::InReview, Who::App), (Pr::Merged, Who::Check)],
+    );
 
     prw_core::login::LoginCache::forget(host);
-    keep::Keep::on(&conn)
-        .note_put("github_login", host, "old")
-        .unwrap();
-    let _ = Status::of(&state_dir, &conn, &reg)
-        .json(now, None, &|_| Vec::new())
-        .unwrap();
+    seeded.keep().note_put("github_login", host, "old").unwrap();
+    let _ = seeded.status_json(now, None);
     assert!(
         prw_core::login::LoginCache::get(host, now).is_none(),
         "un-timestamped note must not populate LoginCache"
     );
 
     prw_core::login::LoginCache::forget(host);
-    keep::Keep::on(&conn)
+    seeded
+        .keep()
         .note_put("github_login_at", host, &(now - 4000).to_string())
         .unwrap();
-    let _ = Status::of(&state_dir, &conn, &reg)
-        .json(now, None, &|_| Vec::new())
-        .unwrap();
+    let _ = seeded.status_json(now, None);
     assert!(
         prw_core::login::LoginCache::get(host, now).is_none(),
         "expired note must not populate LoginCache"
     );
 
     prw_core::login::LoginCache::forget(host);
-    keep::Keep::on(&conn)
+    seeded
+        .keep()
         .note_put("github_login_at", host, &(now - 100).to_string())
         .unwrap();
-    let _ = Status::of(&state_dir, &conn, &reg)
-        .json(now, None, &|_| Vec::new())
-        .unwrap();
+    let _ = seeded.status_json(now, None);
     assert_eq!(
         prw_core::login::LoginCache::get(host, now)
             .as_ref()
@@ -331,46 +254,25 @@ fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
         prw_core::login::LoginCache::get(host, now + 3550).is_none(),
         "real timestamp must preserve original expiry"
     );
-
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 fn teammate_line(findings: u32) -> serde_json::Value {
-    let dir = fresh_dir(&format!("prw-cards-findings-{findings}"));
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
-    )
-    .unwrap();
-    let mut conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
-    let key = "orders#7";
+    let mut seeded = Seeded::watching_repos(&format!("prw-cards-findings-{findings}"), &["orders"]);
+    let now = Seeded::now();
     let pic = Picture {
-        key: key.into(),
+        key: "orders#7".into(),
         mine: false,
         findings,
         ..Picture::default()
     };
-    keep::Keep::on(&conn)
-        .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
-        .unwrap();
-    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
-    PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
-    let pr = PullRequest::load(&ctx, key).unwrap();
-    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
-    let out = Status::of(&state_dir, &conn, &reg)
-        .json(now, None, &|_| Vec::new())
-        .unwrap();
+    seeded.entered(&pic, now, &[(Pr::InReview, Who::App)]);
+    let out = seeded.status_json(now, None);
     let mut shown = out["repos"][0]["prs"][0].clone();
     shown["past"] = json!({
         "reviewed": {"head": "9f8e7d6c5b4a", "steps": [{"state": "done", "actions": 4}]},
     });
     let answer = json!({"watcher": {"interval": 60}});
-    let line = crate::reviewcard::ReviewCard::of(
+    crate::reviewcard::ReviewCard::of(
         &shown,
         &answer,
         "in_review",
@@ -380,10 +282,7 @@ fn teammate_line(findings: u32) -> serde_json::Value {
         },
         now,
     )["line"][0]
-        .clone();
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
-    line
+        .clone()
 }
 
 fn dropped_on_card(level: &str) -> serde_json::Value {
@@ -391,18 +290,11 @@ fn dropped_on_card(level: &str) -> serde_json::Value {
 }
 
 fn dropped_after(level: &str, reviews: Vec<Review>) -> serde_json::Value {
-    let dir = fresh_dir(&format!("prw-cards-dropped-{level}-{}", reviews.len()));
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(
-        state_dir.config(),
-        json!({"review_level": level, "repos": [{"repo": "acme/orders", "name": "orders"}]})
-            .to_string(),
-    )
-    .unwrap();
-    let mut conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let mut seeded = Seeded::watching(
+        &format!("prw-cards-dropped-{level}-{}", reviews.len()),
+        &json!({"review_level": level, "repos": [{"repo": "acme/orders", "name": "orders"}]}),
+    );
+    let now = Seeded::now();
     let key = "orders#7";
     let pic = Picture {
         key: key.into(),
@@ -411,23 +303,12 @@ fn dropped_after(level: &str, reviews: Vec<Review>) -> serde_json::Value {
         reviews,
         ..Picture::default()
     };
-    keep::Keep::on(&conn)
-        .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
-        .unwrap();
-    keep::Keep::on(&conn)
+    seeded
+        .keep()
         .note_put("review-dropped", key, "abc1234")
         .unwrap();
-    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
-    PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
-    let pr = PullRequest::load(&ctx, key).unwrap();
-    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
-    let out = Status::of(&state_dir, &conn, &reg)
-        .json(now, None, &|_| Vec::new())
-        .unwrap();
-    let dropped = out["repos"][0]["prs"][0]["approvalDropped"].clone();
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
-    dropped
+    seeded.entered(&pic, now, &[(Pr::InReview, Who::App)]);
+    seeded.status_json(now, None)["repos"][0]["prs"][0]["approvalDropped"].clone()
 }
 
 #[test]
@@ -564,51 +445,27 @@ fn a_private_review_of_a_pr_with_no_ticket_says_so() {
 
 #[test]
 fn a_config_that_does_not_parse_is_in_the_state_until_it_is_fixed() {
-    let dir = fresh_dir("prw-cards-config");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    let conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
-    let read = || {
-        Status::of(&state_dir, &conn, &reg)
-            .json(now, None, &|_| Vec::new())
-            .unwrap()["configProblem"]
-            .clone()
-    };
-    std::fs::write(state_dir.config(), "{\"repos\": [").unwrap();
+    let seeded = Seeded::watching("prw-cards-config", &json!({}));
+    let now = Seeded::now();
+    let read = || seeded.status_json(now, None)["configProblem"].clone();
+    std::fs::write(seeded.state_dir.config(), "{\"repos\": [").unwrap();
     let problem = read();
     assert!(
         problem["text"].as_str().unwrap().contains("does not parse"),
         "{problem}"
     );
     assert_eq!(problem["hasBackup"], false);
-    std::fs::write(state_dir.config().with_extension("json.bak"), "{}").unwrap();
+    std::fs::write(seeded.state_dir.config().with_extension("json.bak"), "{}").unwrap();
     assert_eq!(read()["hasBackup"], true);
-    std::fs::write(state_dir.config(), "{}").unwrap();
+    seeded.config(&json!({}));
     assert!(read().is_null(), "a fixed file: no bar");
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it() {
-    let dir = fresh_dir("prw-cards-lastread");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [
-            {"repo": "acme/slow", "name": "slow"},
-            {"repo": "acme/good", "name": "good"}
-        ]})
-        .to_string(),
-    )
-    .unwrap();
-    let mut conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
+    let mut seeded = Seeded::watching_repos("prw-cards-lastread", &["slow", "good"]);
 
-    let t_read = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let t_read = Seeded::now();
     let t_now = t_read + 720;
     for (key, mine) in [("slow#1", true), ("slow#2", false), ("good#3", true)] {
         let pic = Picture {
@@ -616,21 +473,14 @@ fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it
             mine,
             ..Picture::default()
         };
-        keep::Keep::on(&conn)
-            .put_picture(PR, key, t_read, &serde_json::to_string(&pic).unwrap())
-            .unwrap();
-        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, t_read);
-        PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
-        let pr = PullRequest::load(&ctx, key).unwrap();
-        pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+        seeded.entered(&pic, t_read, &[(Pr::InReview, Who::App)]);
     }
 
-    keep::Keep::on(&conn)
+    seeded
+        .keep()
         .note_put(keep::READ_SLOW, "slow", "1")
         .unwrap();
-    let out = Status::of(&state_dir, &conn, &reg)
-        .json(t_now, None, &|_| Vec::new())
-        .unwrap();
+    let out = seeded.status_json(t_now, None);
     let slow_mine = out["myPrs"]
         .as_array()
         .unwrap()
@@ -648,21 +498,17 @@ fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it
     assert_eq!(slow_theirs["lastRead"], clock::stamp(t_read));
     assert!(good_mine["lastRead"].is_null());
 
-    keep::Keep::on(&conn)
-        .note_put(keep::READ_WELL, "slow", &t_read.to_string())
-        .unwrap();
+    read_well(&seeded, "slow", t_read);
     let opened_at = t_read + 600;
     Picture::opened(
-        &mut conn,
+        &mut seeded.conn,
         "slow#9",
         &"PRJ-9".parse().unwrap(),
         opened_at,
         true,
     )
     .unwrap();
-    let out2 = Status::of(&state_dir, &conn, &reg)
-        .json(t_now, None, &|_| Vec::new())
-        .unwrap();
+    let out2 = seeded.status_json(t_now, None);
     let slow_mine2 = out2["myPrs"]
         .as_array()
         .unwrap()
@@ -671,19 +517,16 @@ fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it
         .unwrap();
     assert_eq!(slow_mine2["lastRead"], clock::stamp(t_read));
 
-    keep::Keep::on(&conn)
-        .note_del(keep::READ_SLOW, "slow")
-        .unwrap();
-    keep::Keep::on(&conn)
+    seeded.keep().note_del(keep::READ_SLOW, "slow").unwrap();
+    seeded
+        .keep()
         .note_put(
             keep::READ_FAILING,
             "slow",
             &format!("{t_now}|{t_now}|HTTP 502"),
         )
         .unwrap();
-    let out_fail = Status::of(&state_dir, &conn, &reg)
-        .json(t_now, None, &|_| Vec::new())
-        .unwrap();
+    let out_fail = seeded.status_json(t_now, None);
     let slow_fail = out_fail["myPrs"]
         .as_array()
         .unwrap()
@@ -692,12 +535,8 @@ fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it
         .unwrap();
     assert_eq!(slow_fail["lastRead"], clock::stamp(t_read));
 
-    keep::Keep::on(&conn)
-        .note_del(keep::READ_FAILING, "slow")
-        .unwrap();
-    let out_good = Status::of(&state_dir, &conn, &reg)
-        .json(t_now, None, &|_| Vec::new())
-        .unwrap();
+    seeded.keep().note_del(keep::READ_FAILING, "slow").unwrap();
+    let out_good = seeded.status_json(t_now, None);
     let slow_good = out_good["myPrs"]
         .as_array()
         .unwrap()
@@ -705,71 +544,20 @@ fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it
         .find(|p| p["repo"] == "slow")
         .unwrap();
     assert!(slow_good["lastRead"].is_null());
-
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
-struct Quiet {
-    dir: std::path::PathBuf,
-    state_dir: prw_types::statedir::StateDir,
-    conn: store::Db,
-    reg: Registry,
-}
-
-impl Quiet {
-    fn with(name: &str, repos: &[&str]) -> Self {
-        let dir = fresh_dir(&format!("prw-cards-{name}"));
-        let state_dir = prw_types::statedir::StateDir::new(&dir);
-        let listed: Vec<_> = repos
-            .iter()
-            .map(|one| json!({"repo": format!("acme/{one}"), "name": one}))
-            .collect();
-        std::fs::write(state_dir.config(), json!({"repos": listed}).to_string()).unwrap();
-        let conn = store::open(&state_dir.db()).unwrap();
-        let mut reg = Registry::default();
-        prw_pr::register(&mut reg);
-        Self {
-            dir,
-            state_dir,
-            conn,
-            reg,
-        }
-    }
-
-    fn read_well(&self, repo: &str, at: i64) {
-        keep::Keep::on(&self.conn)
-            .note_put(keep::READ_WELL, repo, &at.to_string())
-            .unwrap();
-    }
-
-    fn first_seen(&mut self, pic: &Picture, at: i64) {
-        let key = pic.key.as_str();
-        keep::Keep::on(&self.conn)
-            .put_picture(PR, key, at, &serde_json::to_string(pic).unwrap())
-            .unwrap();
-        let mut ctx = Ctx::at(&mut self.conn, &self.reg, &self.state_dir, at);
-        PullRequest::first_seen(&mut ctx, key, PrEvent::SeenOpen, Pr::InReview).unwrap();
-    }
-
-    fn json(&self, now: i64) -> serde_json::Value {
-        Status::of(&self.state_dir, &self.conn, &self.reg)
-            .json(now, None, &|_| Vec::new())
-            .unwrap()
-    }
-}
-
-impl Drop for Quiet {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
+fn read_well(seeded: &Seeded, repo: &str, at: i64) {
+    seeded
+        .keep()
+        .note_put(keep::READ_WELL, repo, &at.to_string())
+        .unwrap();
 }
 
 #[test]
 fn the_timeline_is_the_last_80_moves_that_were_not_refused_newest_first() {
-    let quiet = Quiet::with("timeline", &["orders"]);
-    let start = clock::parse("2026-12-06T12:00:00Z").unwrap();
-    quiet
+    let seeded = Seeded::watching_repos("prw-cards-timeline", &["orders"]);
+    let start = Seeded::now();
+    seeded
         .conn
         .write(|tx| {
             for number in 1..=100_i64 {
@@ -783,7 +571,7 @@ fn the_timeline_is_the_last_80_moves_that_were_not_refused_newest_first() {
         })
         .unwrap();
     Loads::reset();
-    let out = quiet.json(start + 200);
+    let out = seeded.status_json(start + 200, None);
     assert_eq!(Loads::count(Load::MoveRows), 80);
     let lines = out["timeline"].as_array().unwrap();
     assert_eq!(lines.len(), 80);
@@ -807,11 +595,11 @@ fn the_timeline_is_the_last_80_moves_that_were_not_refused_newest_first() {
 
 #[test]
 fn a_repo_without_open_prs_counts_as_read_by_its_note() {
-    let quiet = Quiet::with("quiet-read", &["orders"]);
+    let seeded = Seeded::watching_repos("prw-cards-quiet-read", &["orders"]);
     let read = clock::parse("2026-12-06T11:56:00Z").unwrap();
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
-    quiet.read_well("orders", read);
-    let out = quiet.json(now);
+    let now = Seeded::now();
+    read_well(&seeded, "orders", read);
+    let out = seeded.status_json(now, None);
     assert_eq!(out["repos"][0]["waiting"], json!(false), "{out}");
     assert_eq!(out["repos"][0]["asOf"], json!(clock::stamp(read)));
     assert_eq!(out["loading"], json!(false));
@@ -831,28 +619,29 @@ fn a_repo_without_open_prs_counts_as_read_by_its_note() {
 
 #[test]
 fn a_repo_never_read_still_waits() {
-    let quiet = Quiet::with("quiet-never", &["orders"]);
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
-    let out = quiet.json(now);
+    let seeded = Seeded::watching_repos("prw-cards-quiet-never", &["orders"]);
+    let now = Seeded::now();
+    let out = seeded.status_json(now, None);
     assert_eq!(out["repos"][0]["waiting"], json!(true));
     assert_eq!(out["loading"], json!(true));
 }
 
 #[test]
 fn a_quiet_repo_read_once_and_now_failing_gets_the_cover() {
-    let quiet = Quiet::with("quiet-cover", &["orders"]);
+    let seeded = Seeded::watching_repos("prw-cards-quiet-cover", &["orders"]);
     let read = clock::parse("2026-12-06T11:56:00Z").unwrap();
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let now = Seeded::now();
     let since = now - 120;
-    quiet.read_well("orders", read);
-    keep::Keep::on(&quiet.conn)
+    read_well(&seeded, "orders", read);
+    seeded
+        .keep()
         .note_put(
             keep::READ_FAILING,
             "orders",
             &format!("{since}|{now}|dial tcp: no such host"),
         )
         .unwrap();
-    let mut out = quiet.json(now);
+    let mut out = seeded.status_json(now, None);
     assert_eq!(out["github"]["asOf"], json!(clock::stamp(read)), "{out}");
     assert_eq!(out["loading"], json!(false));
     out["watcher"] = json!({"checking": false, "interval": 60});
@@ -866,10 +655,10 @@ fn a_quiet_repo_read_once_and_now_failing_gets_the_cover() {
 
 #[test]
 fn one_read_quiet_repo_ends_the_page_wait_beside_a_never_read_one() {
-    let quiet = Quiet::with("quiet-two", &["orders", "web"]);
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
-    quiet.read_well("orders", now - 120);
-    let out = quiet.json(now);
+    let seeded = Seeded::watching_repos("prw-cards-quiet-two", &["orders", "web"]);
+    let now = Seeded::now();
+    read_well(&seeded, "orders", now - 120);
+    let out = seeded.status_json(now, None);
     assert_eq!(out["loading"], json!(false), "{out}");
     let waiting = |name: &str| {
         out["repos"]
@@ -886,15 +675,15 @@ fn one_read_quiet_repo_ends_the_page_wait_beside_a_never_read_one() {
 
 #[test]
 fn a_repo_with_open_prs_and_no_note_reads_by_its_cards() {
-    let mut quiet = Quiet::with("quiet-cards", &["orders"]);
+    let mut seeded = Seeded::watching_repos("prw-cards-quiet-cards", &["orders"]);
     let read = clock::parse("2026-12-06T11:50:00Z").unwrap();
-    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let now = Seeded::now();
     let pic = Picture {
         key: "orders#4".into(),
         ..Picture::default()
     };
-    quiet.first_seen(&pic, read);
-    let out = quiet.json(now);
+    seeded.seen_open(&pic, read);
+    let out = seeded.status_json(now, None);
     assert_eq!(out["repos"][0]["waiting"], json!(false), "{out}");
     assert_eq!(out["repos"][0]["asOf"], json!(clock::stamp(read)));
 }
@@ -910,12 +699,12 @@ fn moved_at(key: &str, mine: bool, updated_at: &str) -> Picture {
 
 #[test]
 fn a_prs_last_activity_is_githubs_time_and_its_state_keeps_its_own() {
-    let mut quiet = Quiet::with("last-activity", &["orders"]);
+    let mut seeded = Seeded::watching_repos("prw-cards-last-activity", &["orders"]);
     let seen = clock::parse("2026-11-02T10:00:00Z").unwrap();
     for (key, mine) in [("orders#1", true), ("orders#2", false)] {
-        quiet.first_seen(&moved_at(key, mine, "2026-11-02T07:00:00Z"), seen);
+        seeded.seen_open(&moved_at(key, mine, "2026-11-02T07:00:00Z"), seen);
     }
-    let out = quiet.json(seen);
+    let out = seeded.status_json(seen, None);
     for card in [&out["myPrs"][0], &out["repos"][0]["prs"][0]] {
         assert_eq!(card["activeAt"], "2026-11-02T07:00:00Z", "{card}");
         assert_eq!(card["since"], "2026-11-02T10:00:00Z", "{card}");
@@ -960,7 +749,7 @@ fn last_activity_falls_back_to_the_state_and_counts_a_check_turning_red() {
 
 #[test]
 fn both_pr_lists_follow_githubs_time_not_the_time_the_state_changed() {
-    let mut quiet = Quiet::with("activity-order", &["orders"]);
+    let mut seeded = Seeded::watching_repos("prw-cards-activity-order", &["orders"]);
     let at = |time: &str| clock::parse(time).unwrap();
     for (older, newer, mine) in [
         ("orders#1", "orders#2", true),
@@ -968,11 +757,11 @@ fn both_pr_lists_follow_githubs_time_not_the_time_the_state_changed() {
     ] {
         let newer = moved_at(newer, mine, "2026-11-02T07:00:00Z");
         let older = moved_at(older, mine, "2026-11-02T06:00:00Z");
-        quiet.first_seen(&newer, at("2026-11-02T08:00:00Z"));
-        quiet.first_seen(&older, at("2026-11-02T09:00:00Z"));
+        seeded.seen_open(&newer, at("2026-11-02T08:00:00Z"));
+        seeded.seen_open(&older, at("2026-11-02T09:00:00Z"));
     }
     let now = at("2026-11-02T10:00:00Z");
-    let out = quiet.json(now);
+    let out = seeded.status_json(now, None);
     let numbers = |rows: &serde_json::Value| -> Vec<u64> {
         let rows = rows.as_array().unwrap().iter();
         rows.map(|row| row["number"].as_u64().unwrap()).collect()
@@ -995,44 +784,33 @@ fn both_pr_lists_follow_githubs_time_not_the_time_the_state_changed() {
 #[test]
 fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let dir = fresh_dir("prw-cards-gone-banner");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [
+    let seeded = Seeded::watching(
+        "prw-cards-gone-banner",
+        &json!({"repos": [
             {"repo": "acme/orders", "name": "orders", "host": "github.com"},
             {"repo": "corp/tools", "name": "tools", "host": "git.corp.test"}
-        ]})
-        .to_string(),
-    )
-    .unwrap();
-    let conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
+        ]}),
+    );
 
     let as_of = clock::parse("2026-12-17T20:07:00Z").unwrap();
     let gone_at = clock::parse("2026-12-17T20:08:00Z").unwrap();
-    keep::Keep::on(&conn)
-        .note_put(keep::READ_WELL, "tools", &as_of.to_string())
-        .unwrap();
-    keep::Keep::on(&conn)
-        .note_put(keep::READ_WELL, "orders", &gone_at.to_string())
-        .unwrap();
-    keep::Keep::on(&conn)
+    read_well(&seeded, "tools", as_of);
+    read_well(&seeded, "orders", gone_at);
+    seeded
+        .keep()
         .note_put(keep::SERVER_GONE, "git.corp.test", &gone_at.to_string())
         .unwrap();
 
     let under_min = gone_at + 30;
-    let out_early = Status::of(&state_dir, &conn, &reg)
-        .json(under_min, None, &|_| Vec::new())
-        .unwrap();
+    let out_early = seeded.status_json(under_min, None);
     assert!(
         panel(&out_early, under_min).banner.is_none(),
         "gone under 1 min shows no bar: {out_early}"
     );
 
     let after_min = gone_at + 60;
-    keep::Keep::on(&conn)
+    seeded
+        .keep()
         .put_read_failing(
             "tools",
             &keep::ReadFailing {
@@ -1043,9 +821,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             },
         )
         .unwrap();
-    let out_gone = Status::of(&state_dir, &conn, &reg)
-        .json(after_min, None, &|_| Vec::new())
-        .unwrap();
+    let out_gone = seeded.status_json(after_min, None);
     let banner = panel(&out_gone, after_min).banner.unwrap();
     assert_eq!(banner.tone, PanelTone::Amber);
     assert_eq!(
@@ -1055,7 +831,8 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     assert_eq!(banner.detail, "");
 
     let later = gone_at + 180;
-    keep::Keep::on(&conn)
+    seeded
+        .keep()
         .put_read_failing(
             "tools",
             &keep::ReadFailing {
@@ -1066,15 +843,14 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             },
         )
         .unwrap();
-    let out_later = Status::of(&state_dir, &conn, &reg)
-        .json(later, None, &|_| Vec::new())
-        .unwrap();
+    let out_later = seeded.status_json(later, None);
     assert_eq!(
         panel(&out_later, later).banner.unwrap().text,
         "Can't reach git.corp.test from this Mac since 20:08 · check the VPN or the network · cards as of 20:07"
     );
 
-    keep::Keep::on(&conn)
+    seeded
+        .keep()
         .put_read_failing(
             "orders",
             &keep::ReadFailing {
@@ -1085,9 +861,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             },
         )
         .unwrap();
-    let out_mixed = Status::of(&state_dir, &conn, &reg)
-        .json(later, None, &|_| Vec::new())
-        .unwrap();
+    let out_mixed = seeded.status_json(later, None);
     let mixed_banner = panel(&out_mixed, later).banner.unwrap();
     assert_eq!(mixed_banner.tone, PanelTone::Red);
     assert_eq!(
@@ -1095,13 +869,13 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
         "GitHub is not signed in for orders · cards as of 20:08"
     );
 
-    keep::Keep::on(&conn)
+    seeded
+        .keep()
         .note_del(keep::SERVER_GONE, "git.corp.test")
         .unwrap();
-    keep::Keep::on(&conn)
-        .note_del(keep::READ_FAILING, "tools")
-        .unwrap();
-    keep::Keep::on(&conn)
+    seeded.keep().note_del(keep::READ_FAILING, "tools").unwrap();
+    seeded
+        .keep()
         .put_read_failing(
             "orders",
             &keep::ReadFailing {
@@ -1112,24 +886,18 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             },
         )
         .unwrap();
-    let out_err = Status::of(&state_dir, &conn, &reg)
-        .json(later, None, &|_| Vec::new())
-        .unwrap();
+    let out_err = seeded.status_json(later, None);
     let err_banner = panel(&out_err, later).banner.unwrap();
     assert_eq!(err_banner.tone, PanelTone::Red);
     assert_eq!(err_banner.detail, "unexpected schema answer");
 
-    std::fs::write(
-        state_dir.config(),
-        json!({"repos": [
-            {"repo": "acme/orders", "name": "orders", "host": "github.com"},
-            {"repo": "acme/billing", "name": "billing", "host": "github.com"}
-        ]})
-        .to_string(),
-    )
-    .unwrap();
+    seeded.config(&json!({"repos": [
+        {"repo": "acme/orders", "name": "orders", "host": "github.com"},
+        {"repo": "acme/billing", "name": "billing", "host": "github.com"}
+    ]}));
     for name in ["orders", "billing"] {
-        keep::Keep::on(&conn)
+        seeded
+            .keep()
             .put_read_failing(
                 name,
                 &keep::ReadFailing {
@@ -1141,9 +909,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             )
             .unwrap();
     }
-    let out_every = Status::of(&state_dir, &conn, &reg)
-        .json(later, None, &|_| Vec::new())
-        .unwrap();
+    let out_every = seeded.status_json(later, None);
     let every_banner = panel(&out_every, later).banner.unwrap();
     assert_eq!(every_banner.tone, PanelTone::Red);
     assert!(
@@ -1152,24 +918,12 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             .starts_with("GitHub is not signed in for every repo"),
         "{every_banner:?}"
     );
-
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn summary_interval_uses_config_least_value() {
-    let dir = fresh_dir("prw-cards-summary-interval");
-    let state_dir = prw_types::statedir::StateDir::new(&dir);
-    std::fs::write(state_dir.config(), json!({"check_interval": 5}).to_string()).unwrap();
+    let seeded = Seeded::watching("prw-cards-summary-interval", &json!({"check_interval": 5}));
 
-    let conn = store::open(&state_dir.db()).unwrap();
-    let mut reg = Registry::default();
-    prw_pr::register(&mut reg);
-
-    let summary = Status::of(&state_dir, &conn, &reg).summary().unwrap();
+    let summary = seeded.status().summary().unwrap();
     assert_eq!(summary["interval"], json!(30), "{summary}");
-
-    drop(conn);
-    let _ = std::fs::remove_dir_all(&dir);
 }

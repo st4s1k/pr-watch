@@ -10,7 +10,7 @@ use crate::card::Card;
 use crate::mineentry::Entry;
 use crate::minefold::MineFold;
 use crate::onecard::card;
-use prw_types::fresh_dir;
+use crate::seeded::Seeded;
 
 fn points(card: &Card, number: u64) -> Vec<Value> {
     let ready = Ready::new(card).json();
@@ -378,24 +378,14 @@ struct StagedRow {
 
 impl StagedRow {
     fn new(global: bool, own: bool) -> StagedRow {
-        let dir = fresh_dir(&format!("prw-cards-pushwho-{global}-{own}"));
-        let state_dir = prw_types::statedir::StateDir::new(&dir);
-        prw_core::config::Settings::put(
-            &state_dir,
-            &["auto_push", "on"],
-            serde_json::json!(global),
-        )
-        .unwrap();
-        prw_core::config::Settings::put(
-            &state_dir,
-            &["repos"],
-            serde_json::json!([{"name": "orders", "repo": "acme/orders"}]),
-        )
-        .unwrap();
-        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
-        let mut reg = prw_store::registry::Registry::default();
-        prw_pr::register(&mut reg);
-        let now = prw_types::clock::parse("2026-12-06T12:00:00Z").unwrap();
+        let mut seeded = Seeded::watching(
+            &format!("prw-cards-pushwho-{global}-{own}"),
+            &json!({
+                "auto_push": {"on": global},
+                "repos": [{"name": "orders", "repo": "acme/orders"}]
+            }),
+        );
+        let now = Seeded::now();
         let key = "orders#167";
         let pic = Picture {
             key: key.into(),
@@ -403,16 +393,9 @@ impl StagedRow {
             head: "abc1234".parse().ok(),
             ..Picture::default()
         };
-        prw_store::keep::Keep::on(&conn)
-            .put_picture(
-                prw_pr::engine::PR,
-                key,
-                now,
-                &serde_json::to_string(&pic).unwrap(),
-            )
-            .unwrap();
-        prw_pr::engine::PrivateHead::set(&conn, key, "abc1234").unwrap();
-        prw_store::keep::Keep::on(&conn)
+        prw_pr::engine::PrivateHead::set(&seeded.conn, key, "abc1234").unwrap();
+        seeded
+            .keep()
             .put_staged(
                 key,
                 &prw_store::keep::Staged {
@@ -423,37 +406,27 @@ impl StagedRow {
                 now,
             )
             .unwrap();
-        prw_store::keep::Keep::on(&conn)
-            .put_switch(key, "auto_push", own)
-            .unwrap();
-        let mut ctx = prw_pr::engine::Ctx::at(&mut conn, &reg, &state_dir, now);
-        prw_pr::request::PullRequest::first_seen(
-            &mut ctx,
-            key,
-            prw_pr::event::PrEvent::SeenDraft,
-            Pr::Draft,
-        )
-        .unwrap();
-        for (to, who) in [
-            (Pr::InReview, prw_core::table::Who::You),
-            (Pr::Fixing, prw_core::table::Who::App),
-            (Pr::Staged, prw_core::table::Who::ANY_SESSION),
-        ] {
-            let pr = prw_pr::request::PullRequest::load(&ctx, key).unwrap();
-            pr.enter(&mut ctx, to, who, "step").unwrap();
-        }
-        let settings = prw_core::config::Settings::of(&state_dir);
-        let seen = prw_pr::look::Look::new(&conn, &reg, &state_dir, &settings, now)
-            .picture(key)
-            .unwrap();
+        seeded.keep().put_switch(key, "auto_push", own).unwrap();
+        seeded.entered(
+            &pic,
+            now,
+            &[
+                (Pr::InReview, prw_core::table::Who::You),
+                (Pr::Fixing, prw_core::table::Who::App),
+                (Pr::Staged, prw_core::table::Who::ANY_SESSION),
+            ],
+        );
+        let settings = prw_core::config::Settings::of(&seeded.state_dir);
+        let seen =
+            prw_pr::look::Look::new(&seeded.conn, &seeded.reg, &seeded.state_dir, &settings, now)
+                .picture(key)
+                .unwrap();
         let pr_watch_pushes = Pr::Staged.answer(prw_pr::fact::Fact::first(&seen)).moves();
-        let card = Card::all_in(&conn, &reg, &state_dir)
+        let card = Card::all_in(&seeded.conn, &seeded.reg, &seeded.state_dir)
             .unwrap()
             .into_iter()
             .next()
             .unwrap();
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&dir);
         StagedRow {
             card,
             pr_watch_pushes,

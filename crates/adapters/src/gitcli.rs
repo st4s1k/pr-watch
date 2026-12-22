@@ -674,16 +674,22 @@ impl Git for GitCli {
             .find_map(|state| self.rebase_note(dir, state, "orig-head").ok().flatten())
     }
 
-    fn rebasing_branch(&self, dir: &Path) -> Result<Option<String>, Failed> {
+    fn rebasing_branches(&self, dir: &Path) -> Result<Vec<String>, Failed> {
         if gone_or_empty(dir)? {
-            return Ok(None);
+            return Ok(Vec::new());
         }
         for state in REBASE_STATES {
-            if let Some(branch) = self.rebase_note(dir, state, "head-name")? {
-                return Ok(Some(branch));
+            if let Some(started_on) = self.rebase_note(dir, state, "head-name")? {
+                let carried = self.rebase_note(dir, state, "update-refs")?;
+                return Ok(started_on
+                    .lines()
+                    .chain(carried.iter().flat_map(|refs| refs.lines()))
+                    .filter(|line| line.starts_with("refs/heads/"))
+                    .map(String::from)
+                    .collect());
             }
         }
-        Ok(None)
+        Ok(Vec::new())
     }
 
     fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError> {

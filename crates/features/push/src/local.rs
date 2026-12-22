@@ -36,7 +36,7 @@ impl<'a> Local<'a> {
     fn rebasing(&self, branch: &str) -> Result<bool, Failed> {
         let reference = format!("refs/heads/{branch}");
         for (place, _) in self.git.worktrees(&self.folder)? {
-            if self.git.rebasing_branch(&place)?.as_ref() == Some(&reference) {
+            if self.git.rebasing_branches(&place)?.contains(&reference) {
                 return Ok(true);
             }
         }

@@ -75,7 +75,7 @@ pub trait Git: Send + Sync {
     fn rebase_open(&self, dir: &Path) -> Result<bool, Failed>;
     fn merging(&self, dir: &Path) -> bool;
     fn rebasing_from(&self, dir: &Path) -> Option<String>;
-    fn rebasing_branch(&self, dir: &Path) -> Result<Option<String>, Failed>;
+    fn rebasing_branches(&self, dir: &Path) -> Result<Vec<String>, Failed>;
     fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError>;
     fn default_branch(&self, dir: &Path) -> String;
     fn amend(&self, dir: &Path, message: Option<String>) -> Result<(), Failed>;

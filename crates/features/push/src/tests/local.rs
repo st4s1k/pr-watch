@@ -8,7 +8,7 @@ const UNREAD: &str = "unable to read the worktree list";
 const NO_ANSWER: &str = "git could not start";
 
 type Listing = Result<Vec<(PathBuf, Option<String>)>, Failed>;
-type Rebased = Result<Option<String>, Failed>;
+type Rebased = Result<Vec<String>, Failed>;
 
 fn yours_where(
     tip: &'static str,
@@ -25,13 +25,18 @@ fn yours_where(
                 .flatten(),
         });
     git.expect_worktrees().returning(places);
-    git.expect_rebasing_branch().returning(move |_| rebasing());
+    git.expect_rebasing_branches()
+        .returning(move |_| rebasing());
     git.expect_clean().returning(move |_| clean);
     git.expect_is_ancestor().returning(|_, _, _| false);
     git
 }
 
-fn yours_with(tip: &'static str, clean: bool, rebasing: Option<String>) -> MockGit {
+fn yours_with(tip: &'static str, clean: bool, rebasing: &[&str]) -> MockGit {
+    let rebasing: Vec<String> = rebasing
+        .iter()
+        .map(|branch| format!("refs/heads/{branch}"))
+        .collect();
     let answer = move || Ok(rebasing.clone());
     yours_where(tip, clean, answer, |dir| {
         Ok(vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))])
@@ -40,7 +45,7 @@ fn yours_with(tip: &'static str, clean: bool, rebasing: Option<String>) -> MockG
 
 fn unread(tip: &'static str) -> MockGit {
     let listing = |_: &Path| Err(Failed::Said(UNREAD.into()));
-    yours_where(tip, true, || Ok(None), listing)
+    yours_where(tip, true, || Ok(Vec::new()), listing)
 }
 
 fn rebase_unread(tip: &'static str) -> MockGit {
@@ -49,7 +54,7 @@ fn rebase_unread(tip: &'static str) -> MockGit {
 }
 
 fn yours(tip: &'static str, clean: bool) -> MockGit {
-    yours_with(tip, clean, None)
+    yours_with(tip, clean, &[])
 }
 
 fn problem(world: &World, git: &MockGit, heads: [&str; 2]) -> Option<String> {
@@ -107,7 +112,7 @@ fn uncommitted_changes_in_your_checkout_of_the_branch_hold_the_push() {
 #[test]
 fn a_branch_mid_rebase_is_not_followed() {
     let world = World::new("mid-rebase");
-    let mut git = yours_with("aaaa111", true, Some(format!("refs/heads/{BRANCH}")));
+    let mut git = yours_with("aaaa111", true, &[BRANCH]);
     git.expect_fetch_branch().times(0);
     git.expect_reset_keep().times(0);
     let new = "bbbb222".parse().unwrap();
@@ -115,9 +120,31 @@ fn a_branch_mid_rebase_is_not_followed() {
 }
 
 #[test]
+fn a_branch_carried_by_the_rebase_of_a_stack_is_not_followed_and_holds_the_push() {
+    let world = World::new("mid-stack-rebase");
+    let mut git = yours_with("aaaa111", true, &["feature/top", "feature/low", BRANCH]);
+    git.expect_fetch_branch().times(0);
+    git.expect_reset_keep().times(0);
+    let new = "bbbb222".parse().unwrap();
+    assert!(!Local::follow(&git, &world.repo(), BRANCH, "aaaa111", &new));
+    let why = format!("you are rebasing {BRANCH} in your checkout");
+    assert_eq!(problem(&world, &git, ["staged", "aaaa111"]), Some(why));
+}
+
+#[test]
+fn a_branch_outside_the_stack_you_rebase_follows_the_push() {
+    let world = World::new("other-stack-rebase");
+    let mut git = yours_with("aaaa111", true, &["feature/top", "feature/low"]);
+    git.expect_fetch_branch().times(1).returning(|_, _| Ok(()));
+    git.expect_reset_keep().times(1).returning(|_, _| true);
+    let new = "bbbb222".parse().unwrap();
+    assert!(Local::follow(&git, &world.repo(), BRANCH, "aaaa111", &new));
+}
+
+#[test]
 fn a_branch_checked_out_nowhere_moves_to_the_pushed_head() {
     let world = World::new("nowhere");
-    let mut git = yours_where("aaaa111", true, || Ok(None), |_| Ok(Vec::new()));
+    let mut git = yours_where("aaaa111", true, || Ok(Vec::new()), |_| Ok(Vec::new()));
     git.expect_fetch_branch().times(1).returning(|_, _| Ok(()));
     git.expect_reset_keep().times(0);
     git.expect_move_branch()

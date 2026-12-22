@@ -316,7 +316,7 @@ fn rebase_open_is_an_error_when_git_fails_and_rebasing_reads_no() {
 
 #[cfg(unix)]
 #[test]
-fn worktrees_and_rebasing_branch_are_errors_when_git_fails() {
+fn worktrees_and_rebasing_branches_are_errors_when_git_fails() {
     use crate::gitcli::GitCli;
     use prw_core::git::Git;
     use std::os::unix::fs::PermissionsExt;
@@ -331,46 +331,91 @@ fn worktrees_and_rebasing_branch_are_errors_when_git_fails() {
 
     let git = GitCli::with_program(script, Duration::from_secs(10));
     let listed = git.worktrees(&dir);
-    let rebasing = git.rebasing_branch(&dir);
+    let rebasing = git.rebasing_branches(&dir);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(listed.is_err(), "{listed:?}");
     assert!(rebasing.is_err(), "{rebasing:?}");
 }
 
-#[test]
-fn a_stopped_rebase_is_open_and_names_its_branch_until_the_abort() {
-    use crate::gitcli::GitCli;
-    use prw_core::git::Git;
-
-    let dir = fresh_dir("prw-gitcli-open");
-    let git = GitCli::find().unwrap();
+fn stack_that_clashes_at_its_top(
+    name: &str,
+    stack: &[&str],
+) -> (crate::gitcli::GitCli, std::path::PathBuf) {
+    let dir = fresh_dir(name);
+    let git = crate::gitcli::GitCli::find().unwrap();
     let run = |args: &[&str]| git.run(&dir, args).unwrap();
+    let commit = |text: &str| {
+        std::fs::write(dir.join("order.txt"), text).unwrap();
+        run(&["add", "order.txt"]);
+        run(&["commit", "--quiet", "-m", text]);
+    };
     run(&["init", "--quiet", "--initial-branch=main"]);
     run(&["config", "user.email", "a@b.c"]);
     run(&["config", "user.name", "a"]);
-    std::fs::write(dir.join("order.txt"), "one\n").unwrap();
-    run(&["add", "order.txt"]);
-    run(&["commit", "--quiet", "-m", "One"]);
-    run(&["checkout", "--quiet", "-b", "feature"]);
-    std::fs::write(dir.join("order.txt"), "feature\n").unwrap();
-    run(&["commit", "--quiet", "-am", "Feature"]);
+    commit("one");
+    let (top, below) = stack.split_last().unwrap();
+    for branch in below {
+        run(&["checkout", "--quiet", "-b", branch]);
+        run(&["commit", "--quiet", "--allow-empty", "-m", branch]);
+    }
+    run(&["checkout", "--quiet", "-b", top]);
+    commit(top);
     run(&["checkout", "--quiet", "main"]);
-    std::fs::write(dir.join("order.txt"), "main\n").unwrap();
-    run(&["commit", "--quiet", "-am", "Main"]);
-    run(&["checkout", "--quiet", "feature"]);
-    let stopped = git.rebase_onto(&dir, "main", None);
+    commit("main");
+    run(&["checkout", "--quiet", top]);
+    (git, dir)
+}
 
+#[test]
+fn a_stopped_rebase_is_open_and_names_its_branch_until_the_abort() {
+    use prw_core::git::Git;
+
+    let (git, dir) = stack_that_clashes_at_its_top("prw-gitcli-open", &["feature"]);
+    let stopped = git.rebase_onto(&dir, "main", None);
     let open = git.rebase_open(&dir);
-    let branch = git.rebasing_branch(&dir);
-    run(&["rebase", "--abort"]);
+    let branches = git.rebasing_branches(&dir);
+    git.rebase_abort(&dir).unwrap();
     let closed = git.rebase_open(&dir);
-    let no_branch = git.rebasing_branch(&dir);
+    let no_branch = git.rebasing_branches(&dir);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stopped.is_err());
     assert!(open.unwrap());
     assert!(!closed.unwrap());
-    assert_eq!(branch.unwrap().as_deref(), Some("refs/heads/feature"));
-    assert_eq!(no_branch.unwrap(), None);
+    assert_eq!(branches.unwrap(), ["refs/heads/feature"]);
+    assert_eq!(no_branch.unwrap(), Vec::<String>::new());
+}
+
+#[test]
+fn a_stopped_rebase_of_a_stack_names_every_branch_it_carries_until_it_is_done() {
+    use prw_core::git::Git;
+
+    let (git, dir) = stack_that_clashes_at_its_top("prw-gitcli-stack", &["low", "middle", "top"]);
+    let stopped = git.run(&dir, &["rebase", "--update-refs", "main"]);
+    let branches = git.rebasing_branches(&dir);
+    std::fs::write(dir.join("order.txt"), "both").unwrap();
+    git.run(&dir, &["add", "order.txt"]).unwrap();
+    git.rebase_continue(&dir).unwrap();
+    let no_branch = git.rebasing_branches(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(stopped.is_err());
+    let mut branches = branches.unwrap();
+    branches.sort();
+    let stack = ["refs/heads/low", "refs/heads/middle", "refs/heads/top"];
+    assert_eq!(branches, stack);
+    assert_eq!(no_branch.unwrap(), Vec::<String>::new());
+}
+
+#[test]
+fn a_stopped_rebase_that_started_on_no_branch_names_none() {
+    use prw_core::git::Git;
+
+    let (git, dir) = stack_that_clashes_at_its_top("prw-gitcli-detached", &["feature"]);
+    git.run(&dir, &["checkout", "--quiet", "--detach"]).unwrap();
+    let stopped = git.rebase_onto(&dir, "main", None);
+    let branches = git.rebasing_branches(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(stopped.is_err());
+    assert_eq!(branches.unwrap(), Vec::<String>::new());
 }
 
 #[test]
@@ -382,11 +427,11 @@ fn a_checkout_whose_folder_is_gone_or_empty_has_no_branch_in_a_rebase() {
     let not_mounted = dir.join("not-mounted");
     std::fs::create_dir(&not_mounted).unwrap();
     let git = GitCli::find().unwrap();
-    let gone = git.rebasing_branch(&dir.join("gone"));
-    let empty = git.rebasing_branch(&not_mounted);
+    let gone = git.rebasing_branches(&dir.join("gone"));
+    let empty = git.rebasing_branches(&not_mounted);
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(gone.unwrap(), None);
-    assert_eq!(empty.unwrap(), None);
+    assert_eq!(gone.unwrap(), Vec::<String>::new());
+    assert_eq!(empty.unwrap(), Vec::<String>::new());
 }
 
 #[test]
@@ -436,10 +481,27 @@ fn a_rebase_whose_branch_cannot_be_read_is_an_error_with_the_path() {
     let git = GitCli::find().unwrap();
     git.run(&dir, &["init", "--quiet"]).unwrap();
     std::fs::create_dir_all(dir.join(".git/rebase-merge/head-name")).unwrap();
-    let branch = git.rebasing_branch(&dir);
+    let branch = git.rebasing_branches(&dir);
     let _ = std::fs::remove_dir_all(&dir);
     let why = branch.unwrap_err().to_string();
     assert!(why.contains("head-name"), "{why}");
+}
+
+#[test]
+fn a_rebase_whose_stack_cannot_be_read_is_an_error_with_the_path() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+
+    let dir = fresh_dir("prw-gitcli-update-refs-unread");
+    let git = GitCli::find().unwrap();
+    git.run(&dir, &["init", "--quiet"]).unwrap();
+    let rebase = dir.join(".git/rebase-merge");
+    std::fs::create_dir_all(rebase.join("update-refs")).unwrap();
+    std::fs::write(rebase.join("head-name"), "refs/heads/top\n").unwrap();
+    let branches = git.rebasing_branches(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    let why = branches.unwrap_err().to_string();
+    assert!(why.contains("update-refs"), "{why}");
 }
 
 #[cfg(unix)]

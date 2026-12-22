@@ -752,8 +752,12 @@ mod act_rebase_guards {
     use crate::common;
 
     use common::ghworld::{base_tip, mine, open_prs_with};
-    use common::gitworld::{git, remote, BRANCH};
+    use common::gitworld::{git, remote, BRANCH, STACK};
     use common::PRW;
+    use prw_adapters::gitcli::GitCli;
+    use prw_core::git::Git;
+    use prw_push::local::Local;
+    use prw_types::settings::Repo;
     use serde_json::json;
     use testkit::Sandbox;
 
@@ -873,6 +877,52 @@ mod act_rebase_guards {
         assert!(result(&s)["text"]
             .as_str()
             .is_some_and(|text| text.contains("uncommitted changes")));
+    }
+
+    #[test]
+    fn a_branch_inside_the_stack_you_rebase_gets_your_rebased_commit_not_the_pushed_head() {
+        const TOP: &str = "feature/z-169";
+
+        let s = Sandbox::new(PRW);
+        let remote = remote(&s);
+        let before = remote.stacked(&s);
+        remote.main_moves(&s, "c.txt", "from main\n");
+        let yours = with_your_checkout(&s, &remote, &json!({}));
+        let real = GitCli::find().unwrap();
+        let run = |args: &[&str]| git(&s, &yours, args);
+        run(&["config", "user.name", "Me"]);
+        run(&["config", "user.email", "me@example.test"]);
+        run(&["config", "rebase.updateRefs", "true"]);
+        run(&["branch", "-q", STACK, &format!("origin/{STACK}")]);
+        run(&["checkout", "-q", "-b", TOP, STACK]);
+        std::fs::write(yours.join("c.txt"), "from the top\n").unwrap();
+        run(&["add", "c.txt"]);
+        run(&["commit", "-q", "-m", "the top"]);
+        let stopped = real.rebase_onto(&yours, "origin/main", None);
+        assert!(stopped.is_err(), "the rebase stops at c.txt");
+        let rebased = run(&["rev-parse", "HEAD"]);
+
+        git(&s, &remote.teammate, &["checkout", "-q", STACK]);
+        let fix = ["commit", "-q", "--allow-empty", "-m", "a fix"];
+        git(&s, &remote.teammate, &fix);
+        git(&s, &remote.teammate, &["push", "-q", "origin", STACK]);
+        let new = remote.head_of(&s, STACK).parse().unwrap();
+        let repo = Repo {
+            repo: "acme/orders".parse().unwrap(),
+            name: "orders".parse().unwrap(),
+            host: String::new(),
+            me: None,
+            folder: yours.to_string_lossy().into_owned(),
+        };
+        let followed = Local::follow(&real, &repo, STACK, &before, &new);
+
+        std::fs::write(yours.join("c.txt"), "both\n").unwrap();
+        run(&["add", "c.txt"]);
+        let done = real.rebase_continue(&yours);
+        let middle = run(&["rev-parse", &format!("refs/heads/{STACK}")]);
+        assert_eq!(middle, rebased, "followed: {followed}, git said: {done:?}");
+        assert!(!followed);
+        assert!(done.is_ok(), "{done:?}");
     }
 
     #[test]

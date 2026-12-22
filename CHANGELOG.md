@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### While you rebase a stack with --update-refs, PR Watch moves none of its branches
+
+- **Fixed** While you rebase a stack of branches with `git rebase --update-refs`, PR Watch leaves every branch of the stack where it is and holds their pushes. Before, it saw only the branch you started on and could move another one. Git then left that branch at the pushed head, without your rebased commits.
+
 ### A session PR Watch ends is really gone, also when its program is slow to stop
 
 - **Fixed** When PR Watch ends a session whose program does not stop within 1.5 seconds, it now stops the program by force. Before, the session showed as ended while its program could still work in the same folder. It happened with Antigravity sessions.

@@ -149,6 +149,24 @@ impl World {
         Draft::new(&mut self.conn, &self.chat.id).load()
     }
 
+    pub fn changing(
+        &self,
+        change: impl Fn(&mut Value) + Send + 'static,
+    ) -> impl Fn() + Send + 'static {
+        let (db, chat) = (self.state_dir.db(), self.chat.id.clone());
+        move || {
+            let mut conn = store::open(&db).unwrap();
+            Draft::new(&mut conn, &chat).update(&change).unwrap();
+        }
+    }
+
+    pub fn setting(&self, pairs: &'static [&'static str]) -> impl Fn() + Send + 'static {
+        self.changing(move |one| {
+            let pairs: Result<Vec<_>, _> = pairs.iter().map(|pair| Draft::parse(pair)).collect();
+            Draft::set_fields(one, &pairs.unwrap());
+        })
+    }
+
     pub fn pressing(&mut self, pid: u32, at: i64) {
         Draft::new(&mut self.conn, &self.chat.id)
             .update(|one| one["pressing"] = json!({"pid": pid, "at": at}))

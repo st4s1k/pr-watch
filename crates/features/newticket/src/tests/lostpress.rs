@@ -430,13 +430,10 @@ fn links_and_answers_changed_after_a_quit_with_the_ticket_made_are_no_change() {
 #[test]
 fn a_title_changed_while_jira_was_asked_still_finds_the_ticket_jira_made() {
     let mut w = World::new("lost-title-meanwhile");
-    let (db, chat) = (w.state_dir.db(), w.chat.id.clone());
+    let change = w.setting(&["summary=Another title"]);
     let mut slow = screen_board();
     slow.expect_create_ticket().returning(move |_| {
-        let mut conn = store::open(&db).unwrap();
-        Draft::new(&mut conn, &chat)
-            .update(|one| one["fields"]["summary"] = json!("Another title"))
-            .unwrap();
+        change();
         Err(lost())
     });
     w.titled(&slow);

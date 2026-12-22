@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A change made to a draft while its ticket is being created is named, not lost
+
+- **Fixed** When a chat changes the draft while Jira is still making the ticket, PR Watch now says that the change is not in the ticket. The chat's session is told how to add it. A link added in that moment is named as "not linked", and an ask named in that moment is closed. Before, PR Watch only said that the ticket was created.
+
 ### A ticket whose links failed gets them when the same command runs again
 
 - **Fixed** When a session makes a ticket with `--relates` and a link fails, the same command run again adds the links that are missing. Before, it said "Already there" and the ticket stayed without them. The error now names the ticket and each link that failed, and a key that is not written like PROJECT-123 is refused before a ticket is made.

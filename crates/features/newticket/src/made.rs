@@ -30,7 +30,7 @@ impl Made {
         Ok(noted.map(|made| made.compared_with(draft)))
     }
 
-    fn compared_with(mut self, draft: &Value) -> Self {
+    pub fn compared_with(mut self, draft: &Value) -> Self {
         let now = LostPress::of(draft, None);
         let outdated = self.press.as_ref().filter(|one| !one.sent_the_same(&now));
         self.outdated_title = self

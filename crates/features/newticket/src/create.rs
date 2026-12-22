@@ -40,6 +40,7 @@ struct Assigned {
 }
 
 struct Finished {
+    made: Made,
     ask: Option<Value>,
     line: i64,
 }
@@ -132,20 +133,41 @@ impl<L: Lane> Press<'_, L> {
             })
     }
 
+    fn not_linked(link: &Value, why: &dyn std::fmt::Display) -> String {
+        format!(
+            "{} {} ({why})",
+            link["kind"].as_str().unwrap_or(""),
+            link["key"].as_str().unwrap_or("")
+        )
+    }
+
+    fn links_added_since(pressed: &Value, now: &Value) -> Vec<String> {
+        let links = |draft: &Value| {
+            draft["fields"]["links"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+        };
+        let sent = links(pressed);
+        links(now)
+            .iter()
+            .filter(|one| !sent.contains(one))
+            .map(|one| Self::not_linked(one, &"added after the press"))
+            .collect()
+    }
+
     fn links(board: &dyn TicketBoard, key: &TicketKey, given: &[Value]) -> Vec<String> {
         if given.is_empty() {
             return Vec::new();
         }
-        let said = |one: &Value, why: &dyn std::fmt::Display| {
-            format!(
-                "{} {} ({why})",
-                one["kind"].as_str().unwrap_or(""),
-                one["key"].as_str().unwrap_or("")
-            )
-        };
         let kinds = match Plan::new(board).link_types() {
             Ok(kinds) => kinds,
-            Err(why) => return given.iter().map(|one| said(one, &why)).collect(),
+            Err(why) => {
+                return given
+                    .iter()
+                    .map(|one| Self::not_linked(one, &why))
+                    .collect()
+            }
         };
         let mut undone = Vec::new();
         for one in given {
@@ -163,7 +185,7 @@ impl<L: Lane> Press<'_, L> {
                 },
             );
             if let Err(why) = sent {
-                undone.push(said(one, &why));
+                undone.push(Self::not_linked(one, &why));
             }
         }
         undone
@@ -282,19 +304,31 @@ impl<L: Lane> Press<'_, L> {
     fn created_in(
         conn: &mut Db,
         chat: &str,
-        made: &Made,
-        answers: &str,
-        shown: &Shown,
+        pressed: &Value,
+        made: Made,
+        link: &str,
+        mut unlinked: Vec<String>,
         now: i64,
     ) -> Result<Finished, Error> {
         Db::write_step_in(
             conn,
             |conn| conn,
             |conn| {
+                let still_pressed =
+                    Draft::find(conn, chat)?.filter(|one| !one["pressing"].is_null());
+                let draft = still_pressed.as_ref().unwrap_or(pressed);
+                let made = made.compared_with(draft);
+                unlinked.extend(Self::links_added_since(pressed, draft));
+                let answers = draft["fields"]["answers"].as_str().unwrap_or("");
                 let ask = Self::asked_in(conn, answers, made.key.as_str(), made.yours);
                 conn.write(|tx| MadeInChat::keep(tx, &made.key))?;
-                let line = Self::finish_in(conn, chat, shown, now)?;
-                Ok(Finished { ask, line })
+                let shown = Shown {
+                    line: made.line(link, &unlinked),
+                    link: link.to_string(),
+                    said: made.said(),
+                };
+                let line = Self::finish_in(conn, chat, &shown, now)?;
+                Ok(Finished { made, ask, line })
             },
         )
     }
@@ -430,21 +464,12 @@ impl<L: Lane> Press<'_, L> {
         };
         let link = format!("{}/browse/{}", self.board.site(), made.key);
         let undone = self.linked(&found, &made.key);
-        let said = made.said();
-        let shown = Shown {
-            line: made.line(&link, &undone),
-            link: link.clone(),
-            said: said.clone(),
-        };
-        let answers = found["fields"]["answers"]
-            .as_str()
-            .unwrap_or("")
-            .to_string();
         let (chat, now) = (self.chat.to_string(), self.now);
-        let kept = made.clone();
-        let finished =
-            self.write(move |conn| Self::created_in(conn, &chat, &kept, &answers, &shown, now));
-        let Finished { ask, line } = match finished {
+        let finished = self.write({
+            let link = link.clone();
+            move |conn| Self::created_in(conn, &chat, &found, made, &link, undone, now)
+        });
+        let Finished { made, ask, line } = match finished {
             Ok(done) => done,
             Err(why) => {
                 self.leave_unanswered();
@@ -455,7 +480,7 @@ impl<L: Lane> Press<'_, L> {
             prw_tickets::told::Told::over(self.state_dir, self.sessions, self.lane).tell(&ask);
         }
         self.told_chat(&made, &link, line);
-        Self::answer(200, &said, &json!({"key": made.key, "link": link}))
+        Self::answer(200, &made.said(), &json!({"key": made.key, "link": link}))
     }
 
     fn assigned(&self, given: &Value) -> Result<Assigned, (u16, Value)> {

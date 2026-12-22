@@ -14,6 +14,10 @@ pub mod words;
 mod world;
 
 #[cfg(test)]
+#[path = "tests/duringpress.rs"]
+mod duringpress;
+
+#[cfg(test)]
 #[path = "tests/lostpress.rs"]
 mod lostpress;
 

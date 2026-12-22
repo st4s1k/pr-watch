@@ -38,6 +38,7 @@ pub struct SettleItemSnap {
     pub about_description: bool,
     pub edited_kept: bool,
     pub debate_to_you: Option<String>,
+    pub said: String,
     pub rider: Option<RiderSnap>,
 }
 
@@ -325,8 +326,13 @@ impl SettledRule {
         match snap.state {
             Some(Item::Open | Item::Asked | Item::Debating) => {}
             Some(Item::YourCall) => {
+                let reason = if snap.said.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", snap.said)
+                };
                 return Err(refused(format!(
-                    "{} went to you ({why}): answer it no more, you pick on the card",
+                    "{} went to you{reason}: answer it no more, you pick on the card",
                     snap.id
                 )));
             }
@@ -423,6 +429,7 @@ impl SettledRule {
             about_description: false,
             edited_kept: false,
             debate_to_you: None,
+            said: String::new(),
             rider: None,
         }
     }

@@ -7966,7 +7966,12 @@ mod review_words {
             ],
         );
         assert_eq!(answer.code, 1, "{}", answer.out);
-        assert!(answer.err.contains("went to you"), "{}", answer.err);
+        assert!(
+            answer.err.contains("went to you (a position repeated)"),
+            "{}",
+            answer.err
+        );
+        assert!(!answer.err.contains("One more try"), "{}", answer.err);
         let verdict = w.run(
             &[("PR_WATCH_BACKGROUND", review_id())],
             "",

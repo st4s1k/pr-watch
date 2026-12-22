@@ -32,6 +32,7 @@ fn settled_rule_validates_threads_items_and_riders() {
         about_description: false,
         edited_kept: false,
         debate_to_you: None,
+        said: String::new(),
         rider: Some(RiderSnap {
             id: "f1".into(),
             state: Some(Item::Open),
@@ -74,6 +75,7 @@ fn settled_rule_validates_threads_items_and_riders() {
             about_description: false,
             edited_kept: false,
             debate_to_you: None,
+            said: String::new(),
             rider: None,
         },
         Outcome::Fixed,
@@ -184,6 +186,7 @@ fn finding(state: Item, about_description: bool, edited_kept: bool) -> SettleIte
         about_description,
         edited_kept,
         debate_to_you: None,
+        said: String::new(),
         rider: None,
     }
 }
@@ -243,5 +246,31 @@ fn fixed_on_a_finding_already_fixed_locally_moves_it_no_further() {
     assert_eq!(
         events,
         vec![ItemEvent::Agree.word(), ItemEvent::Fixed.word()]
+    );
+}
+
+fn your_call_refusal(kept_reason: &str) -> String {
+    let snap = SettleItemSnap {
+        said: kept_reason.into(),
+        ..finding(Item::YourCall, false, false)
+    };
+    SettledRule::decide_item(&snap, Outcome::NoChange, "One more try", "fix-1", None, 100)
+        .unwrap_err()
+        .line
+}
+
+#[test]
+fn a_finding_that_is_your_call_says_why_it_went_to_you_and_not_the_new_answer() {
+    assert_eq!(
+        your_call_refusal("3 rounds without agreement"),
+        "f1 went to you (3 rounds without agreement): answer it no more, you pick on the card"
+    );
+}
+
+#[test]
+fn a_finding_that_is_your_call_with_no_reason_kept_shows_no_empty_brackets() {
+    assert_eq!(
+        your_call_refusal(""),
+        "f1 went to you: answer it no more, you pick on the card"
     );
 }

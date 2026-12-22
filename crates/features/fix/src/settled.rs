@@ -346,7 +346,7 @@ impl Of<'_, '_> {
         let (decision, line) = SettledRule::decide_item(
             &snap,
             self.close.outcome,
-            &self.item_why(ctx, &row)?,
+            self.close.why,
             &job,
             at.as_deref(),
             ctx.now,
@@ -369,16 +369,6 @@ impl Of<'_, '_> {
             self.lend_if_change(ctx, &row)?;
         }
         Ok(format!("{key}: {line}\n"))
-    }
-
-    fn item_why(&self, ctx: &Ctx, row: &ItemRow) -> Result<String, Failure> {
-        if row.state == "your_call" {
-            Ok(PrItem::of(self.key, &row.item)
-                .said(ctx.conn)?
-                .unwrap_or_default())
-        } else {
-            Ok(self.close.why.to_string())
-        }
     }
 
     fn refuse_owner(&self, ctx: &Ctx, item: &str, job: &str) -> Result<(), Failure> {
@@ -464,6 +454,11 @@ impl Of<'_, '_> {
         } else {
             None
         };
+        let said = if state == Some(Item::YourCall) {
+            PrItem::of(key, id).said(ctx.conn)?.unwrap_or_default()
+        } else {
+            String::new()
+        };
         Ok((
             SettleItemSnap {
                 key: key.to_string(),
@@ -475,6 +470,7 @@ impl Of<'_, '_> {
                 about_description: row.kind != "change" && Finding::about_description(ctx, key, id),
                 edited_kept: Edited(key).is_kept(ctx.conn),
                 debate_to_you,
+                said,
                 rider,
             },
             at,

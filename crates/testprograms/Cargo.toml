@@ -1,6 +1,6 @@
 [package]
 name = "testprograms"
-description = "The small programs the tests start (the fakes of claude, agy, docker...) and the ones a test run starts first; no crate of the app, so they build in seconds"
+description = "The small programs the tests start (the fakes of claude, agy, docker...) and the ones a test run starts first; of the app's crates they name only prw-processes, so they build in seconds"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -21,13 +21,11 @@ doctest = false
 [dependencies]
 crossterm.workspace = true
 num-traits.workspace = true
+prw-processes.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { workspace = true, features = ["Win32_System_Diagnostics_ToolHelp"] }
 
 [[bin]]
 name = "fake-security"

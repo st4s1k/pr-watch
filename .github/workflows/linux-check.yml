@@ -54,7 +54,7 @@ jobs:
               dev/cargo-slot/*|dev/ticketboard/crates/*)
                 SMALL=true
                 ;;
-              crates/ui/*|crates/core/*|crates/types/*|crates/answers/*|crates/action/*|crates/store/*|crates/adapters/*|crates/features/install/*|crates/features/settings/*|crates/features/updates/*|crates/features/errors/*|crates/features/writing/*|crates/host/*|Cargo.toml|Cargo.lock)
+              crates/ui/*|crates/core/*|crates/types/*|crates/processes/*|crates/answers/*|crates/action/*|crates/store/*|crates/adapters/*|crates/features/install/*|crates/features/settings/*|crates/features/updates/*|crates/features/errors/*|crates/features/writing/*|crates/host/*|Cargo.toml|Cargo.lock)
                 LINUX=true
                 BOARD=true
                 ;;

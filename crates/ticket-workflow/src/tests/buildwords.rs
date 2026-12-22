@@ -1,47 +1,51 @@
 #![allow(clippy::disallowed_methods)]
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use super::*;
 
-struct Foreign(u32);
+struct Build(Child);
 
-impl Foreign {
+impl Build {
     fn start() -> Self {
-        let script =
-            format!("sh -c 'while :; do sleep 1; done' {LAUNCHER} >/dev/null 2>&1 & echo $!");
-        let out = Command::new("sh").args(["-c", &script]).output().unwrap();
-        let pid = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
-        let one = Self(pid);
-        let until = Instant::now() + Duration::from_secs(20);
-        while only(pid).map_or(true, |seen| seen.is_empty()) && Instant::now() < until {
-            thread::sleep(Duration::from_millis(20));
-        }
-        one
+        let child = Command::new("sh")
+            .args(["-c", "read line", LAUNCHER])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        Self(child)
     }
 
-    fn end(&self) {
-        let _ = Command::new("kill").arg(self.0.to_string()).status();
+    fn pid(&self) -> u32 {
+        self.0.id()
+    }
+
+    fn end(&mut self) {
+        drop(self.0.stdin.take());
+        let _ = self.0.kill();
+        let _ = self.0.wait();
     }
 }
 
 const ANOTHER_HOST: u32 = u32::MAX;
 
-fn another_host() -> Running {
-    Running {
+fn another_host() -> Process {
+    Process {
         pid: ANOTHER_HOST,
         ppid: 1,
         command: HOST.into(),
     }
 }
 
-fn under_another_host(all: Vec<Running>, pid: u32) -> Vec<Running> {
-    let found: Vec<Running> = all
+fn under_another_host(all: Vec<Process>, pid: u32) -> Vec<Process> {
+    let found: Vec<Process> = all
         .into_iter()
         .filter(|one| one.pid == pid)
-        .map(|one| Running {
+        .map(|one| Process {
             ppid: ANOTHER_HOST,
             ..one
         })
@@ -53,11 +57,11 @@ fn under_another_host(all: Vec<Running>, pid: u32) -> Vec<Running> {
     }
 }
 
-fn only(pid: u32) -> Result<Vec<Running>, Failure> {
-    Processes::list(&prw_adapters::programs::HostPrograms).map(|all| under_another_host(all.0, pid))
+fn only(pid: u32) -> Result<Vec<Process>, Failure> {
+    BuildWait::list(&prw_adapters::programs::HostPrograms).map(|all| under_another_host(all, pid))
 }
 
-impl Drop for Foreign {
+impl Drop for Build {
     fn drop(&mut self) {
         self.end();
     }
@@ -72,8 +76,8 @@ fn small(poll: u64, cap: u64) -> BuildWait {
 
 #[test]
 fn build_wait_holds_until_a_foreign_build_ends() {
-    let child = Foreign::start();
-    let pid = child.0;
+    let mut child = Build::start();
+    let pid = child.pid();
     let (tx, rx) = mpsc::channel();
     let (seen_tx, seen_rx) = mpsc::channel();
     thread::spawn(move || {
@@ -97,13 +101,13 @@ fn build_wait_holds_until_a_foreign_build_ends() {
 
 #[test]
 fn build_wait_gives_up_at_its_cap() {
-    let child = Foreign::start();
+    let child = Build::start();
     let began = Instant::now();
-    let failure = small(50, 300).wait(|| only(child.0)).unwrap_err();
+    let failure = small(50, 300).wait(|| only(child.pid())).unwrap_err();
     assert_eq!(failure.code, 1);
     assert!(failure.line.contains("gave up"), "{}", failure.line);
     assert!(
-        failure.line.contains(&format!("pid {}", child.0)),
+        failure.line.contains(&format!("pid {}", child.pid())),
         "{}",
         failure.line
     );
@@ -113,22 +117,14 @@ fn build_wait_gives_up_at_its_cap() {
 
 #[test]
 fn build_wait_skips_its_own_tree() {
-    let child = Foreign::start();
-    let own = Command::new("sh")
-        .args(["-c", "while :; do sleep 1; done", LAUNCHER])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let own = Own(own);
-    let mut seen: Vec<Running> = Processes::list(&prw_adapters::programs::HostPrograms)
+    let child = Build::start();
+    let own = Build::start();
+    let mut seen: Vec<Process> = BuildWait::list(&prw_adapters::programs::HostPrograms)
         .unwrap()
-        .0
         .into_iter()
         .map(|one| {
-            if one.pid == child.0 {
-                Running {
+            if one.pid == child.pid() {
+                Process {
                     ppid: ANOTHER_HOST,
                     ..one
                 }
@@ -139,20 +135,12 @@ fn build_wait_skips_its_own_tree() {
         .collect();
     seen.push(another_host());
     let pids: Vec<u32> = BuildWait::others(seen).iter().map(|one| one.pid).collect();
-    assert!(pids.contains(&child.0));
-    assert!(!pids.contains(&own.0.id()));
+    assert!(pids.contains(&child.pid()));
+    assert!(!pids.contains(&own.pid()));
     assert_eq!(
         small(50, 300).wait(|| Ok(vec![])).unwrap(),
         "no other build\n"
     );
-}
-
-struct Own(std::process::Child);
-
-impl Drop for Own {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-    }
 }
 
 #[test]
@@ -190,15 +178,15 @@ fn build_wait_sees_a_running_nextest() {
 
 const HOST: &str = "/Users/x/bin/pr-watch-session --state-dir /s/a/state -- claude";
 
-fn at(pid: u32, ppid: u32, command: &str) -> Running {
-    Running {
+fn at(pid: u32, ppid: u32, command: &str) -> Process {
+    Process {
         pid,
         ppid,
         command: command.into(),
     }
 }
 
-fn waited_on(all: Vec<Running>) -> Vec<u32> {
+fn waited_on(all: Vec<Process>) -> Vec<u32> {
     BuildWait::others(all).iter().map(|one| one.pid).collect()
 }
 
@@ -246,4 +234,11 @@ fn build_wait_ignores_the_build_of_its_own_job_session() {
         at(102, 101, &format!("java {LAUNCHER}")),
     ];
     assert_eq!(waited_on(all), Vec::<u32>::new());
+}
+
+#[test]
+fn the_program_of_a_command_is_its_name_with_no_folder() {
+    assert_eq!(BuildWait::program("/usr/bin/java -version"), "java");
+    assert_eq!(BuildWait::program("./gradlew test"), "./gradlew");
+    assert_eq!(BuildWait::program(""), "");
 }

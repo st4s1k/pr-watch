@@ -1,12 +1,12 @@
 use std::env;
 use std::fs::OpenOptions;
 use std::io::Write;
-use testprograms::{processes, AccountHome, RunHome};
+use testprograms::{AccountHome, RunHome, Running};
 
 fn run() -> std::io::Result<()> {
     let own = std::process::id();
-    let owner = processes()
-        .and_then(|all| all.iter().find(|one| one.pid == own).map(|one| one.ppid))
+    let owner = Running::read()
+        .and_then(|all| all.ancestors(own).first().copied())
         .unwrap_or(own);
     let home = RunHome::make(&RunHome::root(), owner)?;
     let real = AccountHome::path();

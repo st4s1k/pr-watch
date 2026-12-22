@@ -29,10 +29,12 @@ crates/
                  `DbWatch` reads the pages after a commit at once; while no window was drawn in the last 2 s it reads once, 30 s after the first change at the latest (a press or a drawn frame reads at once)
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-adapters' session module; on macOS the app starts each host as a launchd job of its own (`session/launchd.rs`, the job leaves launchd when its host ends; only a host that launchd started, one that finds its handoff file, leaves a job, so a label inherited from a runner never ends that runner), so a host does not keep the old app's icon in the Dock after an update; Linux and Windows start it as a child; macOS then asks for Documents, Desktop and Downloads in the host's own name
   pr-watch/      the Reviews binary: review passes, review reads and shared review-session words, with zero Delivery crate dependencies; its integration tests (tests/all.rs) check binary word parity
+  processes/     prw-processes: the processes of this computer: `Processes` (read from `ps`, on Windows from a snapshot) and `Ancestors`; it names no
+                 other crate of this repo, only `libc` and `windows-sys`, so the small test programs share it
   store/         prw-store: pr-watch.db, the door, shared `Decision`, `Change` and `Shell` types, and the rows kept in it; one write path, `Store::write`; it names
                  prw-types and prw-core
   testkit/       the tests' kit: the sandbox, and the GitHub and Jira servers inside a test; it names prw-types and prw-store, to make the sandbox's database
-  testprograms/  the small programs around the tests: the fakes (claude, agy, tmux, launchctl, docker...) and the ones a nextest run starts first; it names no crate of the app, so they build in seconds
+  testprograms/  the small programs around the tests: the fakes (claude, agy, tmux, launchctl, docker...) and the ones a nextest run starts first; of the app's crates it names only prw-processes, so they build in seconds
   ticket-workflow/ the Delivery CLI binary: all Delivery commands, `App` (src/app.rs), and `AppClient` (`status`, `run`, `shutdown`, `quit` through `asks`); its tests (tests/testsuite) are one program
   types/         prw-types: the ids and plain values (`PrKey`, `RepoName`, `StateDir`, `Settings`, the clock, `Failure`); it
                  names no other prw crate and no network crate, so an edit in core rebuilds none of it

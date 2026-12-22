@@ -1,5 +1,6 @@
-use crate::process::{kill_group, Process};
+use crate::processgroup::ProcessGroup;
 use crate::runhome::RunHome;
+use prw_processes::Processes;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -36,17 +37,17 @@ impl Leftover {
         is_host && flag == "--state-dir" && normalized.ends_with(&format!("/{}/state", self.name))
     }
 
-    fn end_hosts(&self, running: &[Process]) {
-        for host in running.iter().filter(|one| self.is_host(&one.command)) {
-            for program in running.iter().filter(|one| one.ppid == host.pid) {
-                kill_group(u64::from(program.pid));
+    fn end_hosts(&self, running: &Processes) {
+        for host in running.0.iter().filter(|one| self.is_host(&one.command)) {
+            for program in running.0.iter().filter(|one| one.ppid == host.pid) {
+                ProcessGroup(program.pid).kill();
             }
-            kill_group(u64::from(host.pid));
+            ProcessGroup(host.pid).kill();
         }
     }
 }
 
-pub fn sweep(temp: &Path, processes: impl FnOnce() -> Option<Vec<Process>>) -> Vec<PathBuf> {
+pub fn sweep(temp: &Path, read: impl FnOnce() -> Option<Processes>) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(temp) else {
         return Vec::new();
     };
@@ -55,12 +56,12 @@ pub fn sweep(temp: &Path, processes: impl FnOnce() -> Option<Vec<Process>>) -> V
         .filter(|entry| entry.path().is_dir())
         .filter_map(|entry| Leftover::named(entry.file_name().to_string_lossy().into_owned()))
         .collect();
-    let Some(running) = processes() else {
+    let Some(running) = read() else {
         return Vec::new();
     };
     let mut swept = Vec::new();
     for leftover in found {
-        if running.iter().any(|one| one.pid == leftover.owner) {
+        if running.has(leftover.owner) {
             continue;
         }
         leftover.end_hosts(&running);

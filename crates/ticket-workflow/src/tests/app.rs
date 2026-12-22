@@ -74,6 +74,8 @@ fn the_app_finds_a_watched_repo_by_name_and_gives_each_call_the_switches_of_its_
     let mut conn = app.open().unwrap();
     let ctx = app.ctx(&mut conn);
     assert!(ctx.auto_branch.merge && !ctx.auto_work.push);
+    drop(conn);
+    drop(app);
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

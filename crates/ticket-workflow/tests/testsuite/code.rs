@@ -2146,6 +2146,7 @@ mod crates_layout {
             "crates/ticket-workflow",
             "crates/testkit",
             "crates/testprograms",
+            "crates/processes",
         ] {
             assert!(
                 folders.iter().any(|folder| folder == part),
@@ -3564,11 +3565,28 @@ let d = foo::MockBoard::new();
             dependencies_of(&metadata(), "testprograms").expect("testprograms is in the workspace");
         let wrong: Vec<&String> = deps
             .iter()
-            .filter(|dep| dep.starts_with("prw-") || dep.as_str() == "testkit")
+            .filter(|dep| {
+                (dep.starts_with("prw-") && dep.as_str() != "prw-processes")
+                    || dep.as_str() == "testkit"
+            })
             .collect();
         assert!(
             wrong.is_empty(),
             "testprograms names {wrong:?}: each first test run would build them for a small program"
+        );
+    }
+
+    #[test]
+    fn the_processes_crate_names_only_the_systems_own_crates() {
+        let deps = dependencies_of(&metadata(), "prw-processes")
+            .expect("prw-processes is in the workspace");
+        let wrong: Vec<&String> = deps
+            .iter()
+            .filter(|dep| !["libc", "windows-sys"].contains(&dep.as_str()))
+            .collect();
+        assert!(
+            wrong.is_empty(),
+            "prw-processes names {wrong:?}: testprograms would build them in each first test run"
         );
     }
 
@@ -3904,12 +3922,13 @@ mod run_leftovers {
     use crate::common::session_id;
     use crate::common::{wait, World, CONFIG, PRW};
     use prw_core::session::Kind;
+    use prw_processes::Process;
     use std::env;
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::process::Command;
     use std::time::Duration;
-    use testkit::{processes, sweep, Process, Sandbox};
+    use testkit::{sweep, Running, Sandbox};
 
     const FILE: &str = "PRW_LEFTOVERS_FILE";
 
@@ -3933,12 +3952,12 @@ mod run_leftovers {
     }
 
     fn listed(pid: u32) -> bool {
-        processes().is_some_and(|all| all.iter().any(|one| one.pid == pid))
+        Running::read().is_some_and(|all| all.has(pid))
     }
 
     fn children(of: u32) -> Vec<Process> {
-        let all = processes().expect("the process list");
-        all.into_iter().filter(|one| one.ppid == of).collect()
+        let all = Running::read().expect("the process list");
+        all.0.into_iter().filter(|one| one.ppid == of).collect()
     }
 
     #[test]
@@ -3960,7 +3979,7 @@ mod run_leftovers {
     fn an_alone_folder_of_a_dead_process_is_swept_and_a_live_one_stays() {
         let s = Sandbox::new(PRW);
         let (temp, dead, live) = temp_with(&s, |pid| format!("prw-alone-{pid}"));
-        let swept = sweep(&temp, processes);
+        let swept = sweep(&temp, Running::read);
         assert_eq!(swept, vec![dead.clone()], "only the dead owner's folder");
         assert!(!dead.exists(), "the dead owner's folder is gone");
         assert!(live.exists(), "the live owner's folder stays");
@@ -3972,7 +3991,7 @@ mod run_leftovers {
         let (temp, dead, live) = temp_with(&s, |pid| format!("prw-sandbox-{pid}-3"));
         let other = temp.join(format!("prw-sandbox-{}-notes", dead_pid()));
         fs::create_dir_all(&other).unwrap();
-        let swept = sweep(&temp, processes);
+        let swept = sweep(&temp, Running::read);
         assert_eq!(swept, vec![dead.clone()], "only the dead owner's folder");
         assert!(!dead.exists(), "the dead owner's folder is gone");
         assert!(live.exists(), "the live owner's folder stays");
@@ -3983,7 +4002,7 @@ mod run_leftovers {
     fn a_run_home_of_a_dead_run_is_swept_and_a_live_one_stays() {
         let s = Sandbox::new(PRW);
         let (temp, dead, live) = temp_with(&s, |pid| format!("{}{pid}", testkit::RunHome::PREFIX));
-        let swept = sweep(&temp, processes);
+        let swept = sweep(&temp, Running::read);
         assert_eq!(swept, vec![dead.clone()], "only the dead run's home");
         assert!(live.exists(), "the live run's home stays");
     }
@@ -4010,7 +4029,7 @@ mod run_leftovers {
                 "--nocapture",
             ])
             .env(FILE, &file)
-            .env("TMPDIR", &temp)
+            .envs(testkit::Place::temp_env(temp.to_str().unwrap()))
             .spawn()
             .unwrap();
         let ends = std::time::Instant::now() + Duration::from_secs(180);
@@ -4032,7 +4051,7 @@ mod run_leftovers {
         sweep(&temp, || None);
         assert!(root.exists() && listed(host), "an unknown owner is kept");
 
-        sweep(&temp, processes);
+        sweep(&temp, Running::read);
         assert!(!root.exists(), "the dead owner's sandbox is gone");
         let ended = wait_30s(|| !listed(host) && programs.iter().all(|one| !listed(one.pid)));
         assert!(ended, "the host and its program have ended");
@@ -4042,7 +4061,12 @@ mod run_leftovers {
 
     impl OwnTemp {
         fn new() -> OwnTemp {
-            let folder = Path::new("/tmp").join(format!("prw-leftovers-{}", std::process::id()));
+            let short = if cfg!(windows) {
+                env::temp_dir()
+            } else {
+                PathBuf::from("/tmp")
+            };
+            let folder = short.join(format!("prw-leftovers-{}", std::process::id()));
             fs::create_dir_all(&folder).unwrap();
             OwnTemp(folder)
         }
@@ -4050,7 +4074,7 @@ mod run_leftovers {
 
     impl Drop for OwnTemp {
         fn drop(&mut self) {
-            sweep(&self.0, processes);
+            sweep(&self.0, Running::read);
             let _ = fs::remove_dir_all(&self.0);
         }
     }

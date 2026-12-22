@@ -12,6 +12,7 @@ use crate::cli::Cli;
 use crate::process::Failed;
 use crate::session::Tool;
 use crate::ProgramsError;
+use prw_processes::Processes;
 use prw_types::statedir::StateDir;
 
 pub use fix::*;
@@ -44,6 +45,7 @@ pub trait Programs: Send + Sync {
     fn docker_prune(&self, env: &[(String, String)]) -> Result<String, Failed>;
     fn prw(&self, tool: Tool, args: &[String]) -> io::Result<Child>;
     fn ps(&self, args: &[String]) -> Result<String, Failed>;
+    fn processes(&self) -> Result<Processes, Failed>;
     fn spawn_pty(
         &self,
         program: &str,

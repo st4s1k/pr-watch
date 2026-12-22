@@ -7,6 +7,7 @@ members = [
     "crates/core",
     "crates/store",
     "crates/types",
+    "crates/processes",
     "crates/host",
     "crates/features/cards",
     "crates/features/chat",
@@ -135,6 +136,7 @@ prw-libfile = { path = "crates/features/libfile" }
 prw-loop = { path = "crates/features/loop" }
 prw-merge = { path = "crates/features/merge" }
 prw-newticket = { path = "crates/features/newticket" }
+prw-processes = { path = "crates/processes" }
 prw-pr = { path = "crates/features/pr" }
 prw-push = { path = "crates/features/push" }
 prw-rebase = { path = "crates/features/rebase" }

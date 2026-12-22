@@ -28,16 +28,6 @@ impl Computer {
         0
     }
 
-    pub fn ancestors(pid: u32) -> Vec<u32> {
-        let mut found = Vec::new();
-        let mut at = pid;
-        while let Some(up) = parent(at).filter(|up| *up != 0 && !found.contains(up)) {
-            found.push(up);
-            at = up;
-        }
-        found
-    }
-
     pub fn user_dir() -> Option<PathBuf> {
         std::env::var_os("HOME")
             .or_else(|| std::env::var_os("USERPROFILE"))
@@ -130,34 +120,6 @@ impl Computer {
             true
         }
     }
-}
-
-#[cfg(target_os = "macos")]
-fn parent(pid: u32) -> Option<u32> {
-    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
-    let size = libc::c_int::try_from(std::mem::size_of::<libc::proc_bsdinfo>()).ok()?;
-    let got = unsafe {
-        libc::proc_pidinfo(
-            pid.cast_signed(),
-            libc::PROC_PIDTBSDINFO,
-            0,
-            std::ptr::from_mut(&mut info).cast(),
-            size,
-        )
-    };
-    (got == size).then_some(info.pbi_ppid)
-}
-
-#[cfg(target_os = "linux")]
-fn parent(pid: u32) -> Option<u32> {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let (_, after_name) = stat.rsplit_once(')')?;
-    after_name.split_whitespace().nth(1)?.parse().ok()
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn parent(_pid: u32) -> Option<u32> {
-    None
 }
 
 #[cfg(unix)]

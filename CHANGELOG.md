@@ -120,6 +120,11 @@ no line, or a file whose first heading differs from its line.
 - **Changed** Errors now has one row a week for the steps that sessions were refused, not a row for each step. Its details give the count for each reason, and up to three examples with the answer the session heard.
 - **Changed** The row closes when a new week's first step is refused. The single rows from before close at the next refused step. The errors log still has every step.
 
+### On Windows, a claim names your session, and a session's build waits its turn
+
+- **Fixed** On Windows, a ticket you claim from your own Claude session now carries that session's name. Before, it said "a terminal", so PR Watch did not know which session holds the ticket.
+- **Fixed** On Windows, a session of PR Watch now waits while another session's build runs. Before, `wait-build` failed each time with "ps did not answer".
+
 ### The support file also hides your repo names where they are part of a session or folder name
 
 - **Fixed** The support file from Logs now hides a repo's name inside a session name such as `orders-167-review` or `SHOP-12-orders-build`, in the folder of a PR or a ticket, and in a line about a reference repo. When config.json is missing, it takes the names to hide from the backup, and leaves the logs out if that backup cannot be read.

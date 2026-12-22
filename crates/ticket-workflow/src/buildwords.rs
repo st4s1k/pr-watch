@@ -3,9 +3,10 @@ use std::thread;
 use std::time::Duration;
 
 use prw_core::programs::Programs;
-use prw_types::failure::{refused, Failure, Reply};
-
-use crate::processes::{Processes, Running};
+use prw_processes::{Process, Processes};
+use prw_types::failure::{refused, usage, Failure, Reply};
+use prw_types::hostpath::HostPath;
+use prw_types::System;
 
 const LAUNCHER: &str = "org.codehaus.plexus.classworlds.launcher.Launcher";
 const LOOKERS: [&str; 6] = ["ps", "pgrep", "grep", "prw", "pr-watch", "ticket-workflow"];
@@ -30,15 +31,22 @@ impl BuildWait {
     }
 
     pub fn run(&self, programs: &dyn Programs) -> Reply {
-        self.wait(|| Processes::list(programs).map(|processes| processes.0))
+        self.wait(|| Self::list(programs))
+    }
+
+    fn list(programs: &dyn Programs) -> Result<Vec<Process>, Failure> {
+        programs
+            .processes()
+            .map(|all| all.0)
+            .map_err(|why| usage(format!("the list of processes did not answer: {why}")))
     }
 
     fn is_build(command: &str) -> bool {
         let mut words: Vec<&str> = command.split_whitespace().collect();
-        let mut name = Processes::program(command).to_lowercase();
+        let mut name = Self::program(command).to_lowercase();
         if INTERPRETERS.iter().any(|word| *word == name) && words.len() > 1 {
             words.remove(0);
-            name = Processes::program(words[0]).to_string();
+            name = Self::program(words[0]).to_string();
         }
         if LOOKERS.iter().any(|word| *word == name) {
             return false;
@@ -56,6 +64,15 @@ impl BuildWait {
         rest.contains(&LAUNCHER) || prw_guard::starts_build(&name, rest)
     }
 
+    fn program(command: &str) -> &str {
+        let first = command.split_whitespace().next().unwrap_or("");
+        if first.starts_with("./") {
+            first
+        } else {
+            HostPath::name(System::current(), first)
+        }
+    }
+
     fn looks(words: &[&str]) -> bool {
         words.iter().any(|word| {
             let word = word.trim_matches(|c: char| !c.is_alphanumeric());
@@ -63,14 +80,14 @@ impl BuildWait {
         })
     }
 
-    fn others(all: Vec<Running>) -> Vec<Running> {
+    fn others(all: Vec<Process>) -> Vec<Process> {
         let own = std::process::id();
         let processes = Processes(all);
         let ancestors = processes.ancestors(own);
         let all = &processes.0;
         let is_session = |pid: &&u32| {
             all.iter()
-                .any(|one| one.pid == **pid && Processes::program(&one.command) == SESSION)
+                .any(|one| one.pid == **pid && Self::program(&one.command) == SESSION)
         };
         let base = ancestors.iter().find(is_session).or(ancestors.first());
         let mut tree: HashSet<u32> = ancestors.iter().copied().chain([own]).collect();
@@ -100,9 +117,9 @@ impl BuildWait {
             .collect()
     }
 
-    fn wait(&self, list: impl Fn() -> Result<Vec<Running>, Failure>) -> Reply {
+    fn wait(&self, list: impl Fn() -> Result<Vec<Process>, Failure>) -> Reply {
         let began = prw_types::clock::begin();
-        let mut last: Option<Running> = None;
+        let mut last: Option<Process> = None;
         loop {
             let Some(build) = Self::others(list()?).into_iter().next() else {
                 return Ok(match last {

@@ -11,12 +11,14 @@ use prw_core::process::{self, Failed};
 use prw_core::programs::{find, Fix, Programs, SignatureFault, SpawnedPty};
 use prw_core::session::Tool;
 use prw_core::ProgramsError;
+use prw_processes::Processes;
 use prw_types::statedir::StateDir;
 
 use crate::session::processgroup::ProcessGroup;
 use crate::session::ptycommand::PtyCommand;
 use crate::session::ptyread::PtyRead;
 use crate::session::ptywrite::PtyWrite;
+use prw_core::processlist::ProcessList;
 use prw_core::processtree::ProcessTree;
 
 const LOOK: Duration = Duration::from_secs(15);
@@ -209,6 +211,10 @@ impl Programs for HostPrograms {
         let mut command = Command::new("ps");
         command.args(args);
         process::run(command, "ps", LOOK).map(|reply| reply.out)
+    }
+
+    fn processes(&self) -> Result<Processes, Failed> {
+        ProcessList::read()
     }
 
     fn spawn_pty(

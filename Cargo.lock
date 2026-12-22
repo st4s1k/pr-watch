@@ -4930,6 +4930,7 @@ dependencies = [
  "portable-pty",
  "proptest",
  "prw-core",
+ "prw-processes",
  "prw-types",
  "reqwest",
  "serde",
@@ -5100,6 +5101,7 @@ dependencies = [
  "libc",
  "mockall",
  "proptest",
+ "prw-processes",
  "prw-types",
  "regex",
  "reqwest",
@@ -5359,6 +5361,14 @@ dependencies = [
  "testkit",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "prw-processes"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6947,8 +6957,8 @@ dependencies = [
  "crossterm",
  "libc",
  "num-traits",
+ "prw-processes",
  "serde_json",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7024,6 +7034,7 @@ dependencies = [
  "prw-merge",
  "prw-newticket",
  "prw-pr",
+ "prw-processes",
  "prw-push",
  "prw-reads",
  "prw-rebase",

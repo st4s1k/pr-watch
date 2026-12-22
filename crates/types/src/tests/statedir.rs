@@ -69,3 +69,12 @@ fn the_folder_is_named_by_the_stem_and_the_process_id() {
     assert_eq!(dir, expected);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_stem_with_marks_that_a_windows_folder_name_refuses_still_names_a_folder() {
+    let dir = fresh_dir("prw-freshdir-a: b/c");
+    let expected = std::env::temp_dir().join(format!("prw-freshdir-a- b-c-{}", std::process::id()));
+    assert_eq!(dir, expected);
+    assert!(dir.is_dir());
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -2,6 +2,7 @@ use prw_action::action::{Parsed, Ticket, TicketButton, Word};
 use prw_action::wire::{self, Args};
 use prw_core::log::{self, Logs};
 use prw_core::ticketboard::TicketBoard;
+use prw_processes::Ancestors;
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
@@ -11,7 +12,6 @@ use prw_store::store;
 use prw_tickets::{Asked, Press, Restart, TicketRun};
 use prw_types::claim::Holder;
 use prw_types::clock;
-use prw_types::computer::Computer;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use serde_json::json;
 
@@ -39,7 +39,7 @@ impl TicketWords<'_> {
         }
         let called = Record::all(conn)
             .ok()
-            .and_then(|ours| Listed::calling(&ours, &Computer::ancestors(std::process::id())));
+            .and_then(|ours| Listed::calling(&ours, &Ancestors::of(std::process::id())));
         called.map_or(Holder::Terminal, |one| {
             Holder::Session(Owner::called(&one).to_string())
         })

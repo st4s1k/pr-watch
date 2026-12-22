@@ -39,14 +39,6 @@ fn alive_is_false_for_a_child_that_ended_with_code_259() {
 }
 
 #[test]
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-fn the_ancestors_start_with_the_parent_and_go_further_up() {
-    let found = Computer::ancestors(std::process::id());
-    assert_eq!(found.first(), Some(&std::os::unix::process::parent_id()));
-    assert!(found.len() > 1, "{found:?}");
-}
-
-#[test]
 #[cfg(unix)]
 fn the_own_cpu_grows_while_the_process_works() {
     let before = Computer::own_cpu().unwrap();

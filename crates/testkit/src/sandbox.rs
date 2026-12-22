@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Once;
 
 use serde_json::{json, Value};
-use testprograms::{kill_group, QuietStart};
+use testprograms::{ProcessGroup, QuietStart};
 
 use crate::github::FakeGithub;
 
@@ -59,13 +59,7 @@ impl Sandbox {
     }
 
     pub fn without_db(prw: &str) -> Sandbox {
-        let root = env::temp_dir().join(format!(
-            "prw-sandbox-{}-{}",
-            std::process::id(),
-            COUNT.fetch_add(1, Ordering::SeqCst)
-        ));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap_or_else(|why| panic!("the sandbox folder: {why}"));
+        let root = Self::unused_root();
         let github = FakeGithub::start(root.join("gh-world.json"), root.join("github-calls.log"));
         let sandbox = Sandbox {
             root,
@@ -82,6 +76,21 @@ impl Sandbox {
         sandbox.install("fake-agy", "agy");
         sandbox.world(r#"{"answers": []}"#);
         sandbox
+    }
+
+    fn unused_root() -> PathBuf {
+        loop {
+            let root = env::temp_dir().join(format!(
+                "prw-sandbox-{}-{}",
+                std::process::id(),
+                COUNT.fetch_add(1, Ordering::SeqCst)
+            ));
+            match fs::create_dir(&root) {
+                Ok(()) => return root,
+                Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(why) => panic!("the sandbox folder {}: {why}", root.display()),
+            }
+        }
     }
 
     pub fn github_token(&self, host: &str, token: Option<&str>) {
@@ -452,8 +461,11 @@ impl Sandbox {
         };
         let listed: Value = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
         for session in listed["sessions"].as_array().into_iter().flatten() {
-            if let Some(pid) = session["pid"].as_u64() {
-                kill_group(pid);
+            if let Some(pid) = session["pid"]
+                .as_u64()
+                .and_then(|pid| u32::try_from(pid).ok())
+            {
+                ProcessGroup(pid).kill();
             }
         }
     }

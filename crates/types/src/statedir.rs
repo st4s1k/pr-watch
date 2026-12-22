@@ -191,7 +191,11 @@ impl From<&Path> for StateDir {
 
 #[cfg(any(test, feature = "mocks"))]
 pub fn fresh_dir(stem: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("{stem}-{}", std::process::id()));
+    let name: String = stem
+        .chars()
+        .map(|c| if r#"<>:"/\|?*"#.contains(c) { '-' } else { c })
+        .collect();
+    let dir = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap_or_else(|err| panic!("{}: {err}", dir.display()));
     dir

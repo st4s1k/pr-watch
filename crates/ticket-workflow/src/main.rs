@@ -11,7 +11,6 @@ mod follow;
 mod help;
 mod installwords;
 mod mergewords;
-mod processes;
 mod pushwords;
 mod rebasewords;
 mod sessions;

@@ -43,6 +43,8 @@ pub enum Error {
     #[error("{0}")]
     NotAKey(#[from] prw_types::prkey::NotAKey),
     #[error("{0}")]
+    DbFailure(String),
+    #[error("{0}")]
     Stored(String),
     #[error("{}", crate::ticket::STALE)]
     Stale,
@@ -64,10 +66,10 @@ pub enum Error {
 
 impl Error {
     pub fn whole_mac(&self) -> bool {
-        self.of_session().map_or_else(
-            || matches!(self, Self::Db(_) | Self::Store(_)),
-            Self::mac_wide,
-        )
+        matches!(
+            self,
+            Self::Db(_) | Self::DbFailure(_) | Self::Store(_) | Self::Work(WorkError::DbFailure(_))
+        ) || self.of_session().is_some_and(Self::mac_wide)
     }
 
     pub fn usage_hold(&self) -> bool {
@@ -89,6 +91,7 @@ impl Error {
         matches!(
             why,
             prw_sessions::Error::Db(_)
+                | prw_sessions::Error::DbFailure(_)
                 | prw_sessions::Error::Store(_)
                 | prw_sessions::Error::Env(EnvError::NoClaude | EnvError::NoAgy)
         )
@@ -97,7 +100,11 @@ impl Error {
 
 impl From<prw_types::failure::Failure> for Error {
     fn from(failure: prw_types::failure::Failure) -> Self {
-        Self::Stored(failure.line)
+        if failure.store {
+            Self::DbFailure(failure.line)
+        } else {
+            Self::Stored(failure.line)
+        }
     }
 }
 

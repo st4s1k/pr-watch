@@ -19,6 +19,8 @@ pub enum WorkError {
     #[error(transparent)]
     Checkouts(#[from] prw_store::CheckoutsError),
     #[error("{0}")]
+    DbFailure(String),
+    #[error("{0}")]
     Stored(String),
     #[error("{0}")]
     Sessions(#[from] prw_sessions::Error),
@@ -28,7 +30,11 @@ pub enum WorkError {
 
 impl From<prw_types::failure::Failure> for WorkError {
     fn from(failure: prw_types::failure::Failure) -> Self {
-        Self::Stored(failure.line)
+        if failure.store {
+            Self::DbFailure(failure.line)
+        } else {
+            Self::Stored(failure.line)
+        }
     }
 }
 

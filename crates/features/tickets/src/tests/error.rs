@@ -141,6 +141,31 @@ fn only_an_error_of_the_whole_mac_stops_a_pass_over_the_tickets() {
 }
 
 #[test]
+fn a_database_error_that_came_as_a_failure_is_of_the_whole_mac_and_a_refusal_is_not() {
+    use prw_sessions::Error as Sessions;
+    use prw_types::failure::{refused, Failure};
+
+    fn every_way(failure: impl Fn() -> Failure) -> [Error; 4] {
+        [
+            Error::from(failure()),
+            Error::Work(WorkError::from(failure())),
+            Error::Sessions(Sessions::from(failure())),
+            Error::Work(WorkError::Sessions(Sessions::from(failure()))),
+        ]
+    }
+
+    let broken = || Failure::from(prw_store::store::SqlError::InvalidQuery);
+    for error in every_way(broken) {
+        assert!(error.whole_mac(), "{error:?}");
+        assert_eq!(error.to_string(), broken().line);
+    }
+    for error in every_way(|| refused("someone is on it")) {
+        assert!(!error.whole_mac(), "{error:?}");
+        assert_eq!(error.to_string(), "someone is on it");
+    }
+}
+
+#[test]
 fn only_a_usage_limit_that_resets_is_a_usage_hold() {
     use prw_sessions::Error as Sessions;
 

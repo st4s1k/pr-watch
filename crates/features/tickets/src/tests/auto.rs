@@ -414,7 +414,7 @@ mod plan_by_itself {
         std::env::set_var("PATH", &nowhere);
         std::env::set_var("PRW_PLACES", &nowhere);
 
-        let lines = follow_starting(MockSessions::new(), &dir, &reg, &mut conn, &data);
+        let lines = follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
 
         assert_eq!(lines.len(), 1, "{lines:?}");
         assert!(lines[0].contains("claude is not installed"), "{lines:?}");
@@ -498,6 +498,32 @@ mod plan_by_itself {
         let _ = std::fs::remove_dir_all(path);
     }
 
+    #[test]
+    fn a_database_that_refuses_the_first_ticket_stops_plan_by_itself_and_marks_no_ticket() {
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup("broken-database", 2, false, &data);
+        prw_store::testhelp::TestDb::refuse_inserts(&dir.db(), "states", "disk I/O error").unwrap();
+
+        let lines = follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
+
+        let keep = keep::Keep::on(&conn);
+        let notes = ["PRJ-40", "PRJ-41"].map(|key| keep.note_get("plan-refused", key).unwrap());
+        assert_eq!(
+            (lines, notes),
+            (
+                vec![
+                    "PRJ-40: Plan by itself did not start it: pr-watch.db: disk I/O error"
+                        .to_string()
+                ],
+                [None, None]
+            )
+        );
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
     fn one_free_ticket() -> Value {
         let mut data = two_free_tickets();
         data["rows"].as_array_mut().unwrap().truncate(1);
@@ -510,11 +536,17 @@ mod plan_by_itself {
         conn: &mut Db,
         data: &Value,
     ) -> Vec<String> {
+        let git = git_for_worktrees();
+        let branches = MockGitHost::new();
         let parts = RunParts {
             programs: claude_found(),
             ..RunParts::new()
         };
-        let run = parts.run(dir, None);
+        let run = TicketRun {
+            git: Some(&git),
+            branches: Some(&branches),
+            ..parts.run(dir, None)
+        };
         let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
         Auto { state_dir: dir }.follow(reg, conn, &run, data, now)
     }

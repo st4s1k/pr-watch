@@ -33,9 +33,7 @@ pub struct OfCtx<'l, L: CtxLane>(pub &'l L);
 
 impl<L: CtxLane> Lane for OfCtx<'_, L> {
     fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, Error> {
-        self.0
-            .read(|ctx| job(ctx.conn))
-            .map_err(|why| Error::Stored(why.line))
+        self.0.read(|ctx| job(ctx.conn)).map_err(Error::from)
     }
 
     #[track_caller]
@@ -43,9 +41,7 @@ impl<L: CtxLane> Lane for OfCtx<'_, L> {
         &self,
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
     ) -> Result<T, Error> {
-        self.0
-            .write(move |ctx| job(ctx.conn))
-            .map_err(|why| Error::Stored(why.line))
+        self.0.write(move |ctx| job(ctx.conn)).map_err(Error::from)
     }
 }
 
@@ -69,3 +65,7 @@ impl Lane for Direct<'_> {
         Ok(job(&mut self.0.borrow_mut()))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/lane.rs"]
+mod tests;

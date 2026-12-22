@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When PR Watch's database is busy, Plan by itself waits for the next check
+
+- **Fixed** When PR Watch cannot write to its database, Plan by itself now stops and tries again at the next check. The tickets keep "Queued". Before, each ticket in turn waited for the same database, and its row said "Plan by itself could not start it" with the database's error.
+
 ### A session that was at a question still hears which findings a push fixed
 
 - **Fixed** When PR Watch pushes while your session waits at a question or an approval, it tells the session after that. A late reply or a second push in between used to replace that message. The session then never heard of the first push, or which findings it fixed. Now it gets one message, with the newest push and the findings of every push it had not heard of.

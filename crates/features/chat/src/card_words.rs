@@ -1,5 +1,3 @@
-use std::borrow::Cow;
-
 use prw_action::action::{CardTalk, TalkWord};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -42,25 +40,23 @@ impl<'a> CardWords<'a> {
         if me != chat.session {
             return Err(usage(format!("only chat {id}'s own session runs `ticket-workflow sessions`; a told session may only ask or say while its ask is open")));
         }
-        let members = Members::with_yours(conn, &card(conn, &chat));
-        let not_there = |who: &str| {
-            let names: Vec<&str> = members.iter().map(|one| one.role.as_str()).collect();
-            usage(format!(
-                "no session called {who}: name one of this card's ({}) or a session's id from `ticket-workflow sessions --all`",
-                names.join(", ")
-            ))
-        };
+        let card = card(conn, &chat);
         let named = |who: &str| {
-            let member = match members.find(who) {
-                Some(member) => Some(Cow::Borrowed(member)),
-                None => Member::by_id(conn, who).map(Cow::Owned),
-            };
-            member
-                .filter(|member| member.record.id.as_str() != me)
-                .ok_or_else(|| not_there(who))
+            let other = |member: &Member| member.record.id.as_str() != me;
+            if let Some(member) = Member::by_id(conn, who)?.filter(other) {
+                return Ok(member);
+            }
+            let members = Members::with_yours(conn, &card)?;
+            members.find(who).filter(|one| other(one)).cloned().ok_or_else(|| {
+                let names: Vec<&str> = members.iter().map(|one| one.role.as_str()).collect();
+                usage(format!(
+                    "no session called {who}: name one of this card's ({}) or a session's id from `ticket-workflow sessions --all`",
+                    names.join(", ")
+                ))
+            })
         };
         match asks? {
-            TalkWord::List => Ok(members.list()),
+            TalkWord::List => Ok(Members::with_yours(conn, &card)?.list()),
             TalkWord::Read { who, last } => Ok(History::of(&named(who)?.record).read(last)),
             TalkWord::Tell { who, text } => {
                 let member = named(who)?;

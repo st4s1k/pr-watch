@@ -520,20 +520,34 @@ impl Record {
         takes: impl Fn(&Record) -> bool,
         may_take: impl Fn(&UnreadRow) -> bool,
     ) -> Result<Vec<Record>, Error> {
-        Self::among_live(conn, |rows| {
-            let mut taken = Vec::new();
-            for row in rows {
-                match row {
-                    Ok(one) if takes(one) => taken.push(one.clone()),
-                    Ok(_) => {}
-                    Err(unread) if may_take(unread) => {
-                        return Err(Error::Unread(unread.to_string()));
-                    }
-                    Err(unread) => unread.log_once(),
+        Self::among_live(conn, |rows| Self::taken(rows, &takes, &may_take))?
+    }
+
+    pub fn all_that(
+        conn: &impl AsRx,
+        takes: impl Fn(&Record) -> bool,
+        may_take: impl Fn(&UnreadRow) -> bool,
+    ) -> Result<Vec<Record>, Error> {
+        Self::taken(&Self::all_rows(conn)?, takes, may_take)
+    }
+
+    fn taken(
+        rows: &[Result<Record, UnreadRow>],
+        takes: impl Fn(&Record) -> bool,
+        may_take: impl Fn(&UnreadRow) -> bool,
+    ) -> Result<Vec<Record>, Error> {
+        let mut taken = Vec::new();
+        for row in rows {
+            match row {
+                Ok(one) if takes(one) => taken.push(one.clone()),
+                Ok(_) => {}
+                Err(unread) if may_take(unread) => {
+                    return Err(Error::Unread(unread.to_string()));
                 }
+                Err(unread) => unread.log_once(),
             }
-            Ok(taken)
-        })?
+        }
+        Ok(taken)
     }
 
     fn shelved_live<T>(

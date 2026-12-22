@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat's session is told when the sessions of its card could not be read
+
+- **Fixed** When PR Watch cannot read its list of sessions, a chat's session now hears that, with the reason. Before, it was told that the card has no session, so it worked on as if none ran, and a message meant for one was not sent. The card a chat reads says the same under **Sessions**.
+
 ### `writing check` says when a skill file breaks a shape rule, not that a sentence is too long
 
 - **Fixed** `prw writing check` on a `SKILL.md` that is only too long or badly shaped now ends with "a skill file breaks a shape rule: fix the lines listed". Before, it blamed a sentence over 25 words, an AI tell or a pronoun, and the file had none. When a text has both kinds of fault, the last line names both.

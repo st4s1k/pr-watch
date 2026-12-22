@@ -109,7 +109,7 @@ impl CardParts for CardSources<'_> {
                 .holder(&conn, self.state_dir)
                 .unwrap_or(None)
         });
-        Ok(Members::with_yours(&conn, &card).states_holding(holder.as_ref()))
+        Ok(Members::with_yours(&conn, &card)?.states_holding(holder.as_ref()))
     }
 
     fn actions(&self) -> Vec<String> {

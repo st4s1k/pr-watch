@@ -1,4 +1,4 @@
-use prw_sessions::record::Record;
+use prw_sessions::SessionKey;
 
 #[derive(Default)]
 pub struct Card {
@@ -8,9 +8,9 @@ pub struct Card {
 }
 
 impl Card {
-    pub(crate) fn holds(&self, record: &Record) -> bool {
-        self.ids.iter().any(|id| id == record.id.as_str())
-            || (!record.key.is_empty() && self.keys.contains(&record.key.to_string()))
-            || (!record.pr.is_empty() && self.prs.contains(&record.pr))
+    pub(crate) fn holds(&self, id: &str, key: Option<&SessionKey>, pr: &str) -> bool {
+        self.ids.iter().any(|own| own == id)
+            || key.is_some_and(|key| !key.is_empty() && self.keys.contains(&key.to_string()))
+            || (!pr.is_empty() && self.prs.iter().any(|own| own == pr))
     }
 }

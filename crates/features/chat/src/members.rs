@@ -8,6 +8,7 @@ use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use prw_store::store::Db;
 use prw_types::clock;
+use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 
 use crate::card::Card;
@@ -21,13 +22,19 @@ pub struct Member {
 }
 
 impl Member {
-    pub fn by_id(conn: &Db, id: &str) -> Option<Self> {
-        let sid = id.parse().ok()?;
-        let record = Record::get(conn, &sid).ok().flatten()?;
-        Some(Self {
+    pub fn by_id(conn: &Db, id: &str) -> Result<Option<Self>, Failure> {
+        let Ok(sid) = id.parse() else {
+            return Ok(None);
+        };
+        let record = Record::get(conn, &sid).map_err(|why| Self::unread(&why))?;
+        Ok(record.map(|record| Self {
             role: id.to_string(),
             record,
-        })
+        }))
+    }
+
+    fn unread(why: &prw_sessions::Error) -> Failure {
+        usage(format!("the sessions could not be read: {why}")).as_store()
     }
 
     fn number_of(record: &Record) -> String {
@@ -94,16 +101,20 @@ impl Deref for Members {
 }
 
 impl Members {
-    pub fn with_yours(conn: &Db, card: &Card) -> Self {
+    pub fn with_yours(conn: &Db, card: &Card) -> Result<Self, Failure> {
         Self::found(conn, card, &WITH_YOURS)
     }
 
-    fn found(conn: &Db, card: &Card, kinds: &[Kind]) -> Self {
-        let mut found: Vec<Record> = Record::all(conn)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|record| kinds.contains(&record.kind) && card.holds(record))
-            .collect();
+    fn found(conn: &Db, card: &Card, kinds: &[Kind]) -> Result<Self, Failure> {
+        let mut found = Record::all_that(
+            conn,
+            |one| kinds.contains(&one.kind) && card.holds(one.id.as_str(), Some(&one.key), &one.pr),
+            |row| {
+                row.kind.is_none_or(|kind| kinds.contains(&kind))
+                    && card.holds(&row.id, row.key.as_ref(), &row.pr)
+            },
+        )
+        .map_err(|why| Member::unread(&why))?;
         let goes_on: Vec<_> = found
             .iter()
             .filter(|one| one.kind == Kind::Build)
@@ -118,7 +129,7 @@ impl Members {
         });
         found.sort_by_key(|record| (record.kind != Kind::Mine, Reverse(record.began)));
         let mut stories = 0;
-        Self(
+        Ok(Self(
             found
                 .into_iter()
                 .map(|record| {
@@ -129,7 +140,7 @@ impl Members {
                     Member { role, record }
                 })
                 .collect(),
-        )
+        ))
     }
 
     pub fn find(&self, who: &str) -> Option<&Member> {

@@ -113,7 +113,7 @@ fn roles(members: &Members) -> Vec<&str> {
 #[test]
 fn a_chat_tells_the_story_fix_and_review_sessions_and_a_plan_that_went_on_is_the_build() {
     let (dir, conn, card) = world("tells");
-    let members = Members::with_yours(&conn, &card);
+    let members = Members::with_yours(&conn, &card).unwrap();
     let theirs: Vec<&str> = members
         .iter()
         .filter(|one| one.record.kind != Kind::Mine)
@@ -127,7 +127,7 @@ fn a_chat_tells_the_story_fix_and_review_sessions_and_a_plan_that_went_on_is_the
 #[test]
 fn your_own_session_comes_first_among_the_same_sessions_with_its_state_and_no_text() {
     let (dir, conn, card) = world("seen");
-    let members = Members::with_yours(&conn, &card);
+    let members = Members::with_yours(&conn, &card).unwrap();
     assert_eq!(roles(&members), ["yours", "review#5", "fix#5", "story"]);
     assert_eq!(
         members.states(),
@@ -183,8 +183,65 @@ fn a_state_with_an_underscore_reads_as_words() {
 #[test]
 fn a_card_with_no_session_lists_none() {
     let (dir, conn) = kept("none", &[]);
-    let members = Members::with_yours(&conn, &Card::default());
+    let members = Members::with_yours(&conn, &Card::default()).unwrap();
     assert_eq!(members.states(), Vec::<String>::new());
+    assert_eq!(members.list(), "No session of this card is known.\n");
+    drop(conn);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_sessions_read_that_fails_is_not_an_empty_card() {
+    let (dir, conn, card) = world("unread");
+    prw_store::testhelp::TestDb::rename_table(
+        &dir.join("pr-watch.db"),
+        "sessions",
+        "sessions_gone",
+    )
+    .unwrap();
+    let read = Members::with_yours(&conn, &card).map(|members| members.list());
+    let why = read.unwrap_err();
+    assert!(
+        why.line.starts_with("the sessions could not be read: "),
+        "{why}"
+    );
+    drop(conn);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_damaged_session_of_another_pr_leaves_the_cards_sessions_and_is_logged() {
+    let (dir, conn, card) = world("damaged");
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET kind = 'unread', state = 'ended', pr = 'billing#7' WHERE id = 'PRJ-9-build'",
+            [],
+        )
+    })
+    .unwrap();
+    let (members, lines) = prw_core::log::captured(|| Members::with_yours(&conn, &card).unwrap());
+    assert_eq!(roles(&members), ["yours", "review#5", "fix#5", "story"]);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].contains("billing#7: its session PRJ-9-build could not be read"),
+        "{lines:?}"
+    );
+    drop(conn);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_session_whose_read_fails_is_not_an_unknown_one() {
+    let (dir, conn, _) = world("unread-id");
+    assert!(Member::by_id(&conn, "PRJ-1-build").unwrap().is_some());
+    assert!(Member::by_id(&conn, "PRJ-1-gone").unwrap().is_none());
+    prw_store::testhelp::TestDb::rename_table(
+        &dir.join("pr-watch.db"),
+        "sessions",
+        "sessions_gone",
+    )
+    .unwrap();
+    assert!(Member::by_id(&conn, "PRJ-1-build").is_err());
     drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -206,7 +263,7 @@ fn listed(session: &str, name: &str, busy: bool, updated: i64) -> Listed {
 #[test]
 fn the_states_say_which_session_holds_the_ticket() {
     let (dir, conn, card) = world("holder");
-    let members = Members::with_yours(&conn, &card);
+    let members = Members::with_yours(&conn, &card).unwrap();
     let holder = listed("c9", "PRJ-1 keys", true, 500);
     let lines = members.states_holding(Some(&holder));
     assert_eq!(lines.len(), members.states().len() + 1);

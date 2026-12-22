@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The error of a story's status comment stays until the comment is right
+
+- **Fixed** When Jira fails a write to a story's status comment, its line in Errors now stays until the comment is right. Before, it went away at a check that did not get to that story, and came back later as a new error.
+
 ### An empty entry that an older PR Watch left in your Claude Code settings no longer keeps its hook out
 
 - **Fixed** An empty entry that an older PR Watch left in your Claude Code settings no longer keeps its hook out: it goes. Before, PR Watch refused such a file each time, whether it put its hook in or took it out.

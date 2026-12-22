@@ -204,6 +204,7 @@ impl StoryFollow<'_> {
         let mut lines = Vec::new();
         let mut tried = Vec::new();
         let mut reads = 0;
+        let mut login_refused = false;
         let rows = StoryRows::new(data);
         let stories = StoryDrawing::stories(&rows.all, &[]);
         let rows = if stories.is_empty() {
@@ -232,7 +233,9 @@ impl StoryFollow<'_> {
             else {
                 continue;
             };
-            if refused.hold(&due) {
+            let source = format!("{SOURCE}:{story}");
+            tried.push(source.clone());
+            if login_refused || refused.hold(&due) {
                 continue;
             }
             if Self::half_a_picture(&due.facts, read_repos) {
@@ -242,11 +245,9 @@ impl StoryFollow<'_> {
                 continue;
             }
             reads += 1;
-            let source = format!("{SOURCE}:{story}");
             match self.draw(conn, shelf, board, &rows, &due, &prs) {
                 Ok((Drawn::Busy, _)) => {}
                 Ok((drawn, plan)) => {
-                    tried.push(source.clone());
                     Record::recovered(self.state_dir, &source);
                     refused.forget(conn, story);
                     Self::remember(conn, &mut kept, due, plan, drawn);
@@ -259,7 +260,6 @@ impl StoryFollow<'_> {
                     });
                 }
                 Err(fail) => {
-                    tried.push(source.clone());
                     let hint = if fail.refuses_the_words() {
                         refused.put(conn, &due);
                         NEW_WORDS
@@ -268,9 +268,7 @@ impl StoryFollow<'_> {
                         NEXT_CHECK
                     };
                     lines.push(self.failed(story, &source, &fail.to_string(), hint));
-                    if matches!(fail, Fail::Refused(_)) {
-                        break;
-                    }
+                    login_refused = matches!(fail, Fail::Refused(_));
                 }
             }
         }

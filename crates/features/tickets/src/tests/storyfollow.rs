@@ -1812,9 +1812,13 @@ fn hint(conn: &Db) -> Option<String> {
 }
 
 fn refused_edit() -> (StateDir, Db, Value) {
+    failed_edit(400)
+}
+
+fn failed_edit(status: u16) -> (StateDir, Db, Value) {
     let (state_dir, mut conn) = world(true);
     let data = ready_story(&mut conn);
-    let (board, writes) = failing(wrong_row(), answers(400));
+    let (board, writes) = failing(wrong_row(), answers(status));
     follow(&state_dir, &conn, &board, &data);
     assert_eq!(writes.load(Ordering::SeqCst), 1);
     assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
@@ -1972,4 +1976,64 @@ fn the_hint_says_when_the_write_is_tried_again() {
         follow(&state_dir, &conn, &board, &data);
         assert_eq!(hint(&conn).as_deref(), Some(says), "{status}");
     }
+}
+
+fn every_draw_closes_its_error(state_dir: &StateDir, conn: &Db, data: &Value) {
+    let (board, _) = counting(|key| vec![status_of(key, 7, "Draft", "me-id")]);
+    follow(state_dir, conn, &board, data);
+    assert_eq!(open_errors(conn), Vec::<String>::new());
+}
+
+#[test]
+fn a_failed_write_stays_in_errors_while_its_repo_is_not_read() {
+    let (state_dir, conn, data) = failed_edit(500);
+    story_follow(&state_dir, T0).follow(&conn, &quiet(), &data, None);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+    every_draw_closes_its_error(&state_dir, &conn, &data);
+}
+
+#[test]
+fn a_failed_write_stays_in_errors_while_the_comment_lock_is_taken() {
+    let (state_dir, conn, data) = failed_edit(500);
+    let held = prw_core::filelock::FileLock::wait(&state_dir.comment_lock()).unwrap();
+    follow(&state_dir, &conn, &quiet(), &data);
+    drop(held);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+    every_draw_closes_its_error(&state_dir, &conn, &data);
+}
+
+#[test]
+fn a_failed_write_stays_in_errors_when_an_earlier_story_meets_a_refused_login() {
+    let (state_dir, mut conn, _) = failed_edit(500);
+    pull(&conn, 6, "ABC-11", true);
+    let data = read(
+        &mut conn,
+        &[
+            lone("ABC-11", true, "indeterminate", "t1"),
+            lone("ABC-12", true, "indeterminate", "t1"),
+        ],
+    );
+    follow(&state_dir, &conn, &login_refused(), &data);
+    let mut open = open_errors(&conn);
+    open.sort();
+    assert_eq!(open, ["story-comment:ABC-11", "story-comment:ABC-12"]);
+    every_draw_closes_its_error(&state_dir, &conn, &data);
+}
+
+#[test]
+fn a_failed_write_stays_in_errors_while_ten_other_stories_come_first() {
+    let (state_dir, mut conn, _) = failed_edit(500);
+    let mut rows = Vec::new();
+    for number in 20..30 {
+        let key = format!("ABC-{number}");
+        pull(&conn, number, &key, true);
+        rows.push(lone(&key, true, "indeterminate", "t1"));
+    }
+    rows.push(lone("ABC-12", true, "indeterminate", "t1"));
+    let data = read(&mut conn, &rows);
+    let (board, counted) = counting(|key| vec![status_of(key, 7, "Draft", "me-id")]);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!((counted.reads(), counted.reads_of("ABC-12")), (10, 0));
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+    every_draw_closes_its_error(&state_dir, &conn, &data);
 }

@@ -119,6 +119,59 @@ fn start_in_my_session_names_its_record() {
     );
 }
 
+fn story_with_a_subtask() -> Db {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    claimed::Claims(&conn)
+        .keep_read(Arc::new(serde_json::json!({
+            "rows": [{
+                "key": "ABC-102",
+                "subtask": true,
+                "parent": {"key": "ABC-100", "title": "Epic"}
+            }]
+        })))
+        .unwrap();
+    conn
+}
+
+fn put_note(conn: &Db, key: &str, text: &str) {
+    prw_store::keep::Keep::on(conn)
+        .note_put(claimed::NOTE, key, text)
+        .unwrap();
+}
+
+fn put_claim(conn: &Db, key: &str, holder: Holder) {
+    put_note(conn, key, &claim(holder).note().to_string());
+}
+
+#[test]
+fn a_storys_claim_that_cannot_be_read_is_someones_on_its_subtask() {
+    let conn = story_with_a_subtask();
+    put_note(&conn, "ABC-100", "{");
+
+    assert_eq!(
+        Claimer::card_of(&conn, "ABC-102"),
+        Some(json!({
+            "key": "ABC-100",
+            "name": "someone",
+            "line": "Claimed by someone · the claim cannot be read",
+            "closed": "claimed by someone",
+            "hover": "Claimed by someone. Claim hands it to PR Watch.",
+        }))
+    );
+    assert_eq!(
+        Claimer::row_of(&conn, "ABC-100").as_deref(),
+        Some("Claimed by someone · the claim cannot be read")
+    );
+}
+
+#[test]
+fn a_ticket_with_no_claim_has_none_on_its_card_and_row() {
+    let conn = story_with_a_subtask();
+
+    assert_eq!(Claimer::card_of(&conn, "ABC-102"), None);
+    assert_eq!(Claimer::row_of(&conn, "ABC-102"), None);
+}
+
 #[test]
 fn card_claim_words_working_idle_and_story_claim() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
@@ -129,21 +182,7 @@ fn card_claim_words_working_idle_and_story_claim() {
     std::env::set_var("CLAUDE_CONFIG_DIR", &claude);
     let since = clock::parse("2026-11-23T01:22:00Z").unwrap();
 
-    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
-    let put_claim = |conn: &prw_store::store::Db, key: &str, holder: Holder| {
-        prw_store::keep::Keep::on(conn)
-            .note_put(claimed::NOTE, key, &claim(holder).note().to_string())
-            .unwrap();
-    };
-    claimed::Claims(&conn)
-        .keep_read(Arc::new(serde_json::json!({
-            "rows": [{
-                "key": "ABC-102",
-                "subtask": true,
-                "parent": {"key": "ABC-100", "title": "Epic"}
-            }]
-        })))
-        .unwrap();
+    let mut conn = story_with_a_subtask();
 
     put_claim(&conn, "ABC-100", Holder::Session("ORD-734-orders".into()));
     let not_running = Claimer::card_of(&conn, "ABC-102").unwrap();

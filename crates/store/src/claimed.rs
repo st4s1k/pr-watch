@@ -268,6 +268,8 @@ impl Note {
 pub struct Claims<'a>(pub &'a Db);
 
 impl Claims<'_> {
+    pub const UNREAD_HOLDER: &'static str = "someone";
+
     pub fn held_in(conn: &impl AsRx, key: &TicketKey) -> Option<String> {
         let (claimed, claim) = Self::holding_in(conn, key)?;
         Some(match claim {
@@ -498,7 +500,11 @@ impl Claims<'_> {
     }
 
     pub fn by(&self, key: &TicketKey) -> Option<String> {
-        Some(self.kept(&self.holder(key)?)?.name().to_string())
+        let (_, claim) = Self::holding_in(self.0, key)?;
+        Some(claim.map_or_else(
+            |_| Self::UNREAD_HOLDER.to_string(),
+            |claim| claim.name().to_string(),
+        ))
     }
 
     pub fn children(&self, story: &str) -> Vec<String> {

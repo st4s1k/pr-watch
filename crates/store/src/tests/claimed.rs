@@ -106,7 +106,7 @@ fn a_story_whose_claim_is_not_json_holds_its_subtask() {
     assert!(line.ends_with("PR Watch's session stops here"), "{line}");
     assert_eq!(Claims::held_in(&conn, &tk("ORD-5")), Some(line));
     assert_eq!(Claims(&conn).holder(&tk("ORD-5")), Some(tk("ORD-1")));
-    assert_eq!(Claims(&conn).by(&tk("ORD-5")), None, "nobody is named");
+    assert_eq!(Claims(&conn).by(&tk("ORD-5")).as_deref(), Some("someone"));
     assert_eq!(
         Claims(&conn).held(&tk("ORD-9")),
         None,
@@ -145,6 +145,7 @@ fn a_ticket_with_no_claim_note_is_free() {
     assert_eq!(Claims(&conn).held(&tk("ORD-1")), None);
     assert_eq!(Claims::held_in(&conn, &tk("ORD-1")), None);
     assert_eq!(Claims(&conn).holder(&tk("ORD-1")), None);
+    assert_eq!(Claims(&conn).by(&tk("ORD-1")), None);
 }
 
 #[test]

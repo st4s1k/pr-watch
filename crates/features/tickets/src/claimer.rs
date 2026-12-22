@@ -6,6 +6,7 @@ use prw_store::claimed;
 use prw_store::store::Db;
 use prw_types::claim::{Claim, Holder};
 use prw_types::clock;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 use std::cell::OnceCell;
 
@@ -105,10 +106,12 @@ impl<'a> Claimer<'a> {
     }
 
     pub fn row_of(conn: &Db, key: &str) -> Option<String> {
-        let ticket: prw_types::TicketKey = key.parse().ok()?;
+        let ticket: TicketKey = key.parse().ok()?;
         let claims = claimed::Claims(conn);
         let held = claims.holder(&ticket)?;
-        let claim = claims.kept(&held)?;
+        let Some(claim) = claims.kept(&held) else {
+            return Some(Self::unread_row());
+        };
         let records = Record::all(conn).ok()?;
         let running = Listed::with_mine(&records);
         Some(
@@ -138,10 +141,13 @@ impl<'a> Claimer<'a> {
     }
 
     fn card_in(conn: &Db, ticket: &str, sessions: &OnceCell<Option<Sessions>>) -> Option<Value> {
-        let ticket: prw_types::TicketKey = ticket.parse().ok()?;
+        let ticket: TicketKey = ticket.parse().ok()?;
         let claims = claimed::Claims(conn);
         let held = claims.holder(&ticket)?;
-        let claim = claims.kept(&held)?;
+        let Some(claim) = claims.kept(&held) else {
+            let name = claimed::Claims::UNREAD_HOLDER;
+            return Some(Self::card(&held, name, &Self::unread_row()));
+        };
         if claim.own().is_some() {
             return None;
         }
@@ -188,13 +194,24 @@ impl<'a> Claimer<'a> {
             }
             (_, None) => format!("Claimed by {name} · not running"),
         };
-        Some(json!({
+        Some(Self::card(&held, name, &line))
+    }
+
+    fn card(held: &TicketKey, name: &str, line: &str) -> Value {
+        json!({
             "key": held,
             "name": name,
             "line": line,
             "closed": format!("claimed by {name}"),
             "hover": format!("Claimed by {name}. Claim hands it to PR Watch."),
-        }))
+        })
+    }
+
+    fn unread_row() -> String {
+        format!(
+            "Claimed by {} · the claim cannot be read",
+            claimed::Claims::UNREAD_HOLDER
+        )
     }
 }
 

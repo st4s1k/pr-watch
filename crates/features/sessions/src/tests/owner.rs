@@ -57,6 +57,22 @@ fn held_and_by_name_the_same_holds() {
 }
 
 #[test]
+fn a_claim_that_cannot_be_read_is_held_by_someone() {
+    let (conn, dir) = world("unread");
+    keep::Keep::on(&conn)
+        .note_put("ticket-claim", "ZZZ-1", "{")
+        .unwrap();
+
+    assert!(place().held(&conn, &dir).is_some());
+    assert_eq!(place().by(&conn, &dir).as_deref(), Some("someone"));
+    assert_eq!(
+        place().nothing_to(&conn, &dir, "stage").as_deref(),
+        Some("held by someone, nothing to stage")
+    );
+    drop(std::fs::remove_dir_all(&*dir));
+}
+
+#[test]
 fn one_pass_reads_your_sessions_and_each_folder_once() {
     let (conn, dir) = world("pass");
     std::fs::create_dir_all(dir.join("sessions")).unwrap();

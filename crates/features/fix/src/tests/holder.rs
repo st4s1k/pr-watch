@@ -1,11 +1,12 @@
 use prw_core::config::Settings;
 use prw_core::git::MockGit;
-use prw_pr::autofix;
+use prw_pr::autofix::{self, FixOwner};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_store::claimed;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -13,6 +14,7 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::Held;
+use crate::world::{World, KEY, NOW};
 
 #[test]
 fn marked_reuses_one_session_scan_across_open_prs() {
@@ -81,6 +83,34 @@ fn marked_reuses_one_session_scan_across_open_prs() {
     );
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_fixing_pr_whose_tickets_claim_cannot_be_read_waits_on_someone() {
+    let picture = Picture {
+        ticket: "ORD-5".parse().ok(),
+        ..crate::world::picture()
+    };
+    let mut world = World::holding("holder-unread-claim", Pr::Fixing, picture);
+    world.auto_fix();
+    let kept = keep::Keep::on(&world.conn);
+    kept.note_put(claimed::NOTE, "ORD-5", "{").unwrap();
+    kept.note_put(autofix::HELD_SINCE, KEY, &NOW.to_string())
+        .unwrap();
+    let state_dir = world.state_dir.clone();
+
+    Held::marked(&mut world.ctx(NOW), &state_dir, None).unwrap();
+
+    assert_eq!(
+        world.note(autofix::HELD_BY, KEY).as_deref(),
+        Some("someone")
+    );
+    assert_eq!(
+        FixOwner::of(&world.conn, true)
+            .waits_on(KEY, "fixing", NOW)
+            .as_deref(),
+        Some("someone")
+    );
 }
 
 mod unreached {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR whose ticket's claim cannot be read says that someone has the ticket
+
+- **Fixed** When PR Watch cannot read the claim on a PR's ticket, the PR's card now says "Claimed by someone" and has the **Claim** button. Before, PR Watch left the PR alone and the card did not say why. A PR in Fixing moved to Your call after 70 minutes.
+
 ### An open History list asks GitHub and Jira again only at the next check
 
 - **Fixed** While GitHub or Jira does not answer, an open History list in My PRs now asks each of them once per check. Before, it asked again every 10 seconds for as long as the outage lasted.

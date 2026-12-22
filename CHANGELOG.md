@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One session PR Watch cannot read no longer makes every other ticket look as if it never had a session
+
+- **Fixed** When PR Watch cannot read one saved session, only that session's own ticket is affected. Other tickets keep their Ended state, Resume and past sessions. Before, one such session hid these on every ticket.
+
 ### A story waits for main's checks when GitHub's answer about main was lost
 
 - **Fixed** When a check could not read main's own checks but read the rest of the repo, a story no longer moves on. It waits until main is read again and its checks have passed. Before, main's last green counted as read just now, so the next step could start while main was still running or red.

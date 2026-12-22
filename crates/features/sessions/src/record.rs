@@ -557,7 +557,7 @@ impl Record {
 
     pub fn worker_of_pr(conn: &impl AsRx, pr: &str) -> Result<Option<Record>, Error> {
         let rx = conn.as_rx();
-        if let Some(live) = rx.shelved(
+        if let Some(Ok(worker)) = rx.shelved(
             "sessions:live",
             || Self::live(&rx),
             |live: &Vec<Record>| {
@@ -566,7 +566,7 @@ impl Record {
                     .cloned()
             },
         ) {
-            return live;
+            return Ok(worker);
         }
         rx.query_opt(
             &format!(
@@ -607,7 +607,7 @@ impl Record {
         let [first, second, third] = Kind::ON_TICKET;
         let since = since.unwrap_or(i64::MIN);
         let rx = conn.as_rx();
-        rx.shelved(
+        if let Some(Ok(last)) = rx.shelved(
             "sessions:on_ticket",
             || Self::on_tickets(&rx),
             |on_tickets: &HashMap<String, Vec<Record>>| {
@@ -616,18 +616,18 @@ impl Record {
                     .and_then(|found| found.iter().find(|one| one.began >= since))
                     .cloned()
             },
+        ) {
+            return Ok(last);
+        }
+        rx.query_opt(
+            &format!(
+                "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN (?2, ?3, ?4) AND began >= ?5
+                 ORDER BY kind = ?6 DESC, began DESC, id DESC LIMIT 1"
+            ),
+            params![key, first, second, third, since, Kind::Build],
+            Self::read,
         )
-        .unwrap_or_else(|| {
-            rx.query_opt(
-                &format!(
-                    "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN (?2, ?3, ?4) AND began >= ?5
-                     ORDER BY kind = ?6 DESC, began DESC, id DESC LIMIT 1"
-                ),
-                params![key, first, second, third, since, Kind::Build],
-                Self::read,
-            )
-            .map_err(Error::Db)
-        })
+        .map_err(Error::Db)
     }
 
     fn on_tickets(rx: &Rx<'_>) -> Result<HashMap<String, Vec<Record>>, Error> {

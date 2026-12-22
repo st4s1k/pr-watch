@@ -189,6 +189,28 @@ fn follow_restarts_once_reports_second_end_and_resumes_and_recovers() {
 }
 
 #[test]
+fn an_ended_session_is_found_beside_another_tickets_session_that_cannot_be_read() {
+    let mut env = Env::new("beside-unread", true, &default_rows());
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plan_step("PRJ-1850", "PRJ-1850-orders-plan", "claude-ended-1850");
+    env.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET cli = 'unread' WHERE key = 'PRJ-1850'",
+                [],
+            )
+        })
+        .unwrap();
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+    let found = env
+        .conn
+        .read_step(|| ended.of(&env.conn, &TicketPrs::read(&env.conn), KEY));
+    assert_eq!(found.unwrap().id.as_str(), SESSION);
+}
+
+#[test]
 fn build_step_without_build_session_starts_build_never_plan() {
     let data = default_rows();
     let mut env = Env::new("build-missing", true, &data);

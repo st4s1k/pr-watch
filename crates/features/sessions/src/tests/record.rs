@@ -430,6 +430,11 @@ fn put(conn: &mut Db, id: &str, kind: Kind, key: &str, pr: &str, state: &str, be
     .unwrap();
 }
 
+fn damage(conn: &mut Db, id: &str) {
+    conn.write(|tx| tx.exec("UPDATE sessions SET cli = 'unread' WHERE id = ?1", [id]))
+        .unwrap();
+}
+
 fn mixed() -> Db {
     let mut conn = memory();
     let keys = ["PRJ-4", "PRJ-4@orders", "PRJ-5", ""];
@@ -503,6 +508,36 @@ fn the_last_session_on_a_ticket_is_what_the_filter_over_all_rows_picked() {
             "{key}"
         );
     }
+}
+
+#[test]
+fn a_session_that_cannot_be_read_fails_only_its_own_tickets_last_session() {
+    let mut conn = memory();
+    put(&mut conn, "bad", Kind::Build, "PRJ-1", "", "ended", 100);
+    put(&mut conn, "good", Kind::Build, "PRJ-2", "", "ended", 200);
+    damage(&mut conn, "bad");
+    let each_ticket_answers_for_itself = || {
+        let good = Record::last_on_ticket(&conn, "PRJ-2").unwrap().unwrap();
+        assert_eq!(good.id.as_str(), "good");
+        assert!(Record::last_on_ticket(&conn, "PRJ-1").is_err());
+    };
+    each_ticket_answers_for_itself();
+    conn.read_step(each_ticket_answers_for_itself);
+}
+
+#[test]
+fn a_session_that_cannot_be_read_fails_only_its_own_prs_worker() {
+    let mut conn = memory();
+    put(&mut conn, "bad", Kind::Fix, "", "orders#1", "working", 100);
+    put(&mut conn, "good", Kind::Fix, "", "orders#2", "working", 200);
+    damage(&mut conn, "bad");
+    let each_pr_answers_for_itself = || {
+        let good = Record::worker_of_pr(&conn, "orders#2").unwrap().unwrap();
+        assert_eq!(good.id.as_str(), "good");
+        assert!(Record::worker_of_pr(&conn, "orders#1").is_err());
+    };
+    each_pr_answers_for_itself();
+    conn.read_step(each_pr_answers_for_itself);
 }
 
 #[test]

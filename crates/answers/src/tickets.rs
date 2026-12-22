@@ -87,6 +87,16 @@ pub struct Tickets {
 }
 
 impl Tickets {
+    pub const JIRA_DID_NOT_ANSWER: &str = "Jira did not answer";
+    pub const JIRA_HAD_NO_TICKETS: &str = "Jira answered with no tickets";
+
+    pub fn failed_read(&self) -> Option<&str> {
+        [Self::JIRA_DID_NOT_ANSWER, Self::JIRA_HAD_NO_TICKETS]
+            .iter()
+            .any(|words| self.last_read.starts_with(words))
+            .then(|| self.last_read.trim_start_matches("Jira "))
+    }
+
     pub fn parse(body: &str) -> Result<Tickets, TicketsError> {
         let answer: TicketsAnswerWire = serde_json::from_str(body)?;
         if answer.ok == Some(false) {

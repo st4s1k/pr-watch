@@ -109,6 +109,19 @@ fn stuck_sessions_and_jira_not_answering_add_counts_and_tones() {
     );
     assert_eq!(summary(&jira_bad, None), (1, Tone::Amber));
 
+    let mut jira_empty = State::new();
+    jira_state(&mut jira_empty, "Jira answered with no tickets 02:00");
+    assert_eq!(
+        problems(&jira_empty),
+        vec![Problem {
+            name: "Jira",
+            words: "answered with no tickets 02:00".into(),
+            count: 1,
+            tone: Tone::Amber,
+            pane: Pane::Tickets,
+        }]
+    );
+
     let mut jira_ok = State::new();
     jira_state(&mut jira_ok, "as of 02:00");
     assert_eq!(problems(&jira_ok), []);

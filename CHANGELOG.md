@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When Jira answers with no tickets or refuses your login, My tickets and the check say that, not that Jira did not answer
+
+- **Fixed** When Jira suddenly answers with no tickets, the title of My tickets now says "Jira answered with no tickets", with the time. PR Watch keeps the last list until Jira has answered so for 15 minutes, and **Errors** says so. The check's **Read Jira** step also says when Jira refused your login, or when the read failed for another reason. Before, they all said "Jira did not answer".
+
 ### Log failed database opens during review reads
 
 - **Fixed** A failed database open during a review read now writes a line to `actions.log` naming the PR and the error.

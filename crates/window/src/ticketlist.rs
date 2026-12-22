@@ -30,8 +30,6 @@ use std::sync::mpsc::Receiver;
 
 const TICKETS_EVERY: f64 = 60.0;
 
-const DID_NOT_ANSWER: &str = "Jira did not answer";
-
 type Reading = (TicketsRead, Receiver<Result<Tickets, String>>);
 
 #[derive(Default)]
@@ -52,10 +50,6 @@ pub struct TicketsState {
 }
 
 impl TicketsState {
-    pub fn jira_did_not_answer(last_read: &str) -> Option<&str> {
-        last_read.strip_prefix(DID_NOT_ANSWER).map(str::trim)
-    }
-
     pub fn new() -> Self {
         Self::default()
     }
@@ -350,7 +344,7 @@ impl MyTickets<'_> {
                 job.append(&format!(" {}", answer.count), 0.0, plain(t.muted));
             }
             if !answer.last_read.is_empty() {
-                let colour = if TicketsState::jira_did_not_answer(&answer.last_read).is_some() {
+                let colour = if answer.failed_read().is_some() {
                     t.amber
                 } else {
                     t.faint

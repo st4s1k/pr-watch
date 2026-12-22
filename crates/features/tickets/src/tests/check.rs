@@ -894,7 +894,7 @@ fn states(steps: &[JiraStep]) -> Vec<(&str, &str)> {
         .collect()
 }
 
-const REFUSED: (&str, &str) = ("failed", "Jira did not answer");
+const NO_TICKETS: (&str, &str) = ("failed", "Jira answered with no tickets");
 
 #[test]
 fn three_empty_answers_over_15_minutes_empty_the_kept_read() {
@@ -903,7 +903,10 @@ fn three_empty_answers_over_15_minutes_empty_the_kept_read() {
         vec![(0, Vec::new()), (300, Vec::new()), (900, Vec::new())],
     );
 
-    assert_eq!(states(&steps), [REFUSED, REFUSED, ("done", "0 tickets")]);
+    assert_eq!(
+        states(&steps),
+        [NO_TICKETS, NO_TICKETS, ("done", "0 tickets")]
+    );
     assert_eq!(kept["rows"], json!([]));
     assert!(kept.get("failedAt").is_none(), "{kept}");
 }
@@ -929,7 +932,7 @@ fn a_read_with_a_ticket_starts_the_row_of_empty_answers_again() {
 
     assert_eq!(
         states(&steps),
-        [REFUSED, REFUSED, ("done", "1 tickets"), REFUSED]
+        [NO_TICKETS, NO_TICKETS, ("done", "1 tickets"), NO_TICKETS]
     );
     assert_eq!(
         steps[3].lines[0].0,

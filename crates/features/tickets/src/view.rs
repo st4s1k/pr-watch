@@ -23,6 +23,7 @@ use crate::prs::TicketPrs;
 use crate::read;
 use crate::read::Read;
 use crate::row::{Kept, Row};
+use crate::rules::check::JIRA_REFUSED_LOGIN;
 use crate::statusfolds::Folds;
 use crate::storystart::StoryStart;
 use crate::tabjson::TabJson;
@@ -45,9 +46,14 @@ fn last_read(read: &Value) -> String {
     if read["refused"] == true {
         return String::new();
     }
+    let what = if Read::last_was_empty(read) {
+        Tickets::JIRA_HAD_NO_TICKETS
+    } else {
+        Tickets::JIRA_DID_NOT_ANSWER
+    };
     match (failed, list) {
-        (Some(failed), Some(list)) => format!("Jira did not answer {failed} · as of {list}"),
-        (Some(failed), None) => format!("Jira did not answer {failed}"),
+        (Some(failed), Some(list)) => format!("{what} {failed} · as of {list}"),
+        (Some(failed), None) => format!("{what} {failed}"),
         (None, Some(list)) => format!("as of {list}"),
         (None, None) => "Reading Jira…".into(),
     }
@@ -239,7 +245,7 @@ impl Tab {
         let note = if let Err(SignedOut::Unread(fail)) = &sign_in {
             fail.to_string()
         } else if data["refused"] == true {
-            "Jira refused your login".to_string()
+            JIRA_REFUSED_LOGIN.to_string()
         } else if data["at"].is_string() && !failed && open == 0 {
             "No open ticket of yours".to_string()
         } else {

@@ -213,6 +213,29 @@ pub fn words_ink_in<S>(
         .find_map(|clipped| walk(&clipped.shape, words, within))
 }
 
+pub fn part_ink<S>(harness: &Harness<'static, S>, words: &str) -> Option<egui::Color32> {
+    fn walk(shape: &egui::Shape, words: &str) -> Option<egui::Color32> {
+        match shape {
+            egui::Shape::Vec(items) => items.iter().find_map(|item| walk(item, words)),
+            egui::Shape::Text(text) => {
+                let job = &text.galley.job;
+                job.sections
+                    .iter()
+                    .find(|part| {
+                        job.text[part.byte_range.start.0..part.byte_range.end.0].contains(words)
+                    })
+                    .map(|part| part.format.color)
+            }
+            _ => None,
+        }
+    }
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| walk(&clipped.shape, words))
+}
+
 pub fn label_shown(harness: &Harness<'static, App>, label: &str) -> bool {
     harness.query_all_by_label(label).next().is_some()
 }

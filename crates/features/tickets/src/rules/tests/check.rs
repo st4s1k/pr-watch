@@ -62,6 +62,64 @@ fn failed_read_reports_refused_http_and_stopped_errors() {
 }
 
 #[test]
+fn a_failed_read_says_what_jira_did() {
+    let tried_again = "It is tried again at the next check.";
+    for (fail, summary, hint) in [
+        (
+            Fail::Network {
+                reach: Reach::Lost,
+                line: "offline".into(),
+            },
+            "Jira did not answer",
+            None,
+        ),
+        (
+            Fail::Refused("Jira refused the login (HTTP 401)".into()),
+            "Jira refused your login",
+            Some(tried_again),
+        ),
+        (
+            Fail::Failed {
+                status: None,
+                line: "Jira answered with no tickets, after a read of 1".into(),
+            },
+            "Jira answered with no tickets",
+            Some(
+                "PR Watch keeps the last list. When Jira still answers so after 15 minutes, \
+                 My tickets shows no tickets.",
+            ),
+        ),
+        (
+            Fail::Failed {
+                status: Some(404),
+                line: "HTTP 404: Not Found".into(),
+            },
+            "The read of Jira failed",
+            Some(tried_again),
+        ),
+    ] {
+        let read = FailedRead {
+            kept: &Value::Null,
+            fail: &fail,
+            site: "https://jira.example",
+            now: NOW,
+            seconds: 0.2,
+        };
+
+        let step = read.step();
+        assert_eq!((step.state, step.summary.as_str()), ("failed", summary));
+        assert_eq!(step.lines, [(fail.to_string(), true)]);
+        let said = read.report_action().map(|action| {
+            let Action::Report { hint, .. } = action else {
+                panic!("not a report: {action:?}");
+            };
+            hint.unwrap()
+        });
+        assert_eq!(said.as_deref(), hint);
+    }
+}
+
+#[test]
 fn login_check_maps_missing_site_or_login_to_skip_reason() {
     assert_eq!(
         LoginCheck::skip_reason(&Fail::NoSite("any".into())),

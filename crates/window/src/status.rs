@@ -1,7 +1,7 @@
 use crate::errors::{Severity, SeverityUi};
 use crate::pane::Pane;
 use crate::state::State;
-use crate::ticketlist::TicketsState;
+use crate::tickets::Tickets;
 use eframe::egui::{
     Atoms, Color32, Id, Popup, RichText, Role, ScrollArea, Sense, Shape, Ui, WidgetInfo,
 };
@@ -161,20 +161,10 @@ pub fn problems(state: &State) -> Vec<Problem> {
             pane: Pane::Sessions,
         });
     }
-    if let Some(rest) = state
-        .tickets
-        .answer
-        .as_ref()
-        .and_then(|t| TicketsState::jira_did_not_answer(&t.last_read))
-    {
-        let words = if rest.is_empty() {
-            "did not answer".into()
-        } else {
-            format!("did not answer {rest}")
-        };
+    if let Some(words) = state.tickets.answer.as_ref().and_then(Tickets::failed_read) {
         out.push(Problem {
             name: "Jira",
-            words,
+            words: words.into(),
             count: 1,
             tone: Tone::Amber,
             pane: Pane::Tickets,

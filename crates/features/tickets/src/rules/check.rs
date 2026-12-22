@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use prw_answers::tickets::Tickets;
 use prw_core::cli::reset::Reset;
 use prw_core::jira::Fail;
 use prw_pr::check::JiraStep;
@@ -9,9 +10,10 @@ use prw_types::clock;
 use serde_json::Value;
 
 use crate::decision::Action;
-use crate::read::Read;
+use crate::read::{Read, EMPTY_SECONDS_TO_BELIEVE};
 
 pub const SOURCE: &str = "tickets";
+pub(crate) const JIRA_REFUSED_LOGIN: &str = "Jira refused your login";
 
 pub struct FailedRead<'a> {
     pub kept: &'a Value,
@@ -31,19 +33,42 @@ impl FailedRead<'_> {
         data
     }
 
+    fn hint(&self) -> String {
+        if Read::is_empty_answer(self.fail) {
+            format!(
+                "PR Watch keeps the last list. When Jira still answers so after {} minutes, \
+                 My tickets shows no tickets.",
+                EMPTY_SECONDS_TO_BELIEVE / 60
+            )
+        } else {
+            "It is tried again at the next check.".into()
+        }
+    }
+
+    fn summary(&self) -> &'static str {
+        match self.fail {
+            Fail::Network { .. } => Tickets::JIRA_DID_NOT_ANSWER,
+            Fail::Refused(_) => JIRA_REFUSED_LOGIN,
+            fail if Read::is_empty_answer(fail) => Tickets::JIRA_HAD_NO_TICKETS,
+            Fail::Failed { .. } | Fail::NoSite(_) | Fail::NoLogin(_) | Fail::Unsupported(_) => {
+                "The read of Jira failed"
+            }
+        }
+    }
+
     pub fn report_action(&self) -> Option<Action> {
         (!self.fail.is_network()).then(|| Action::Report {
             source: SOURCE.into(),
             what: "My tickets' read of Jira failed".into(),
             detail: self.fail.to_string(),
-            hint: Some("It is tried again at the next check.".into()),
+            hint: Some(self.hint()),
         })
     }
 
     pub fn step(&self) -> JiraStep {
         JiraStep {
             state: "failed",
-            summary: "Jira did not answer".into(),
+            summary: self.summary().into(),
             lines: vec![(self.fail.to_string(), true)],
             seconds: self.seconds,
         }

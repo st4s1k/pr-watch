@@ -212,6 +212,31 @@ fn a_failed_read_keeps_the_last_rows_and_says_why() {
 }
 
 #[test]
+fn the_title_says_a_failed_read_in_amber_and_a_good_one_in_faint() {
+    let palette = theme::SPRING_NIGHT;
+    for (name, last_read, colour) in [
+        (
+            "title-down.json",
+            "Jira did not answer 02:00",
+            palette.amber,
+        ),
+        (
+            "title-empty.json",
+            "Jira answered with no tickets 14:02 · as of 13:02",
+            palette.amber,
+        ),
+        ("title-good.json", "as of 13:02", palette.faint),
+    ] {
+        let answer = Tickets {
+            last_read: last_read.into(),
+            ..world()
+        };
+        let (harness, _) = tickets_window(name, vec![Ok(answer.clone()), Ok(answer)]);
+        assert_eq!(part_ink(&harness, last_read), Some(colour), "{last_read}");
+    }
+}
+
+#[test]
 fn a_fold_press_opens_it_and_a_new_answer_keeps_it() {
     let (mut harness, _) = tickets_window("fold.json", vec![]);
     assert!(

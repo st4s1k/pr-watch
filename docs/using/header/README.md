@@ -82,7 +82,7 @@ watcher on, unless you had pressed Shut down before: then it stays off until **P
 
 ## On the right
 
-- **Load** and **Status**: the Mac's load, and a count of open errors, stuck sessions and Jira not answering.
+- **Load** and **Status**: the Mac's load, and a count of open errors, stuck sessions and a failed read of Jira.
 - **The theme button**: a moon; it opens the themes. See [Themes](../themes/README.md).
 - **The bell**: notifications on (a bell) or off (a bell with a slash); a click switches at once. A critical error
   still notifies with them off. See below.

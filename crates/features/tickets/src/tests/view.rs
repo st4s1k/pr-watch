@@ -1212,6 +1212,14 @@ fn the_last_read_line_tells_the_clock_time_of_each_read() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let read = json!({"at": "2026-11-02T08:05:00Z", "failedAt": "2026-11-02T09:07:00Z"});
     assert_eq!(last_read(&read), "Jira did not answer 09:07 · as of 08:05");
+    let mut empty = read;
+    empty["emptyReads"] = json!(1);
+    assert_eq!(
+        last_read(&empty),
+        "Jira answered with no tickets 09:07 · as of 08:05"
+    );
+    empty["at"] = Value::Null;
+    assert_eq!(last_read(&empty), "Jira answered with no tickets 09:07");
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }
 

@@ -352,7 +352,7 @@ impl TicketsRead {
 
 const EMPTY_ANSWER: &str = "Jira answered with no tickets, after a read of ";
 const EMPTY_ANSWERS_TO_BELIEVE: u64 = 3;
-const EMPTY_SECONDS_TO_BELIEVE: i64 = 15 * 60;
+pub(crate) const EMPTY_SECONDS_TO_BELIEVE: i64 = 15 * 60;
 const EMPTY_READS: &str = "emptyReads";
 const EMPTY_SINCE: &str = "emptySince";
 
@@ -366,8 +366,12 @@ impl Read {
         }
     }
 
-    fn is_empty_answer(fail: &Fail) -> bool {
+    pub(crate) fn is_empty_answer(fail: &Fail) -> bool {
         matches!(fail, Fail::Failed { status: None, line } if line.starts_with(EMPTY_ANSWER))
+    }
+
+    pub(crate) fn last_was_empty(kept: &Value) -> bool {
+        kept["failedAt"].is_string() && !kept[EMPTY_READS].is_null()
     }
 
     fn empty_row(kept: &Value, now: i64) -> (u64, i64) {

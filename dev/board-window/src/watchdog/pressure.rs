@@ -167,8 +167,10 @@ pub fn tick(state: &dyn WatchState, world: &dyn PressureWorld) {
 
 fn cap(state: &dyn WatchState, world: &dyn PressureWorld) {
     let mut lanes = world.workers();
+    let mut counts = waiting(state, &lanes);
     lanes.retain(|&(_, workers)| workers > 1);
-    keep(state, &lanes);
+    counts.extend(&lanes);
+    keep(state, &counts);
     state.write(LEVEL, Level::High.text());
     let capped = Written::all(world, lanes.into_iter().map(|(lane, _)| (lane, 1)));
     if !capped.refused.is_empty() {
@@ -186,6 +188,14 @@ fn keep(state: &dyn WatchState, lanes: &[(LaneInfo, u32)]) {
         let _ = writeln!(kept, "{}={workers}", lane.id);
     }
     state.write(KEPT, &kept);
+}
+
+fn waiting(state: &dyn WatchState, now: &[(LaneInfo, u32)]) -> Vec<(LaneInfo, u32)> {
+    let kept = state.read(KEPT);
+    kept.lines()
+        .filter_map(kept_lane)
+        .filter(|&(lane, _)| now.contains(&(lane, 1)))
+        .collect()
 }
 
 fn kept_lane(line: &str) -> Option<(LaneInfo, u32)> {
@@ -225,7 +235,7 @@ impl Written {
 }
 
 fn restore(state: &dyn WatchState, world: &dyn PressureWorld) -> Written {
-    let restored = Written::all(world, state.read(KEPT).lines().filter_map(kept_lane));
+    let restored = Written::all(world, waiting(state, &world.workers()));
     keep(state, &restored.refused);
     restored
 }

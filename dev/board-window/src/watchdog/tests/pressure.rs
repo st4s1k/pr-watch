@@ -221,6 +221,59 @@ fn a_cap_that_cannot_be_written_says_so() {
 }
 
 #[test]
+fn crowded_again_keeps_the_count_that_still_waits() {
+    let w = calm_with_a_refused_write();
+    look(&w, 4300);
+    assert_eq!(w.read(KEPT), "bugs=3\n");
+    w.borrow_mut().refuse = false;
+    look(&w, 2600);
+    assert_eq!(w.borrow().workers["bugs"], 3);
+}
+
+#[test]
+fn a_count_set_while_the_kept_one_waits_stays() {
+    let w = calm_with_a_refused_write();
+    w.borrow_mut().refuse = false;
+    w.borrow_mut().workers.insert("bugs", 2);
+    let said = w.borrow().said.clone();
+    look(&w, 2600);
+    assert_eq!(w.borrow().workers["bugs"], 2);
+    assert_eq!(w.read(KEPT), "");
+    assert_eq!(w.borrow().said, said);
+}
+
+#[test]
+fn a_count_set_while_crowded_stays() {
+    let w = fake(0);
+    look(&w, 4300);
+    w.borrow_mut().workers.insert("bugs", 2);
+    look(&w, 2600);
+    assert_eq!(w.borrow().workers["bugs"], 2);
+}
+
+#[test]
+fn crowded_again_keeps_the_count_set_meanwhile() {
+    let w = calm_with_a_refused_write();
+    w.borrow_mut().refuse = false;
+    w.borrow_mut().workers.insert("bugs", 2);
+    look(&w, 4300);
+    assert_eq!(w.borrow().workers["bugs"], 1);
+    look(&w, 2600);
+    assert_eq!(w.borrow().workers["bugs"], 2);
+}
+
+#[test]
+fn a_lane_never_capped_keeps_its_count() {
+    let w = fake(0);
+    w.borrow_mut().refuse = true;
+    look(&w, 4300);
+    w.borrow_mut().refuse = false;
+    look(&w, 2600);
+    assert_eq!(w.borrow().workers["bugs"], 3);
+    assert_eq!(w.read(KEPT), "");
+}
+
+#[test]
 fn below_50_percent_takes_back_the_pauses_a_lanes_resume_copied_and_keeps_the_maintainers() {
     let w = fake(0);
     look(&w, 4300);

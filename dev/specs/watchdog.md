@@ -90,7 +90,8 @@ table is full, nothing can start until a reboot. `pressure.rs` counts the user's
 - At 80 %, all runners pause (`process count high`), and test-sweep removes what dead tests left. The board says "Paused
   by the watchdog" and shows 1 stuck row for it.
 - Below 50 %, the runners resume and get their workers back. The watchdog lifts only its own pause. A pause that you
-  made stays.
+  made stays. A lane that no longer has 1 worker keeps the count set meanwhile. A count that could not be written back
+  is tried again at each calm look, and stays kept when the Mac gets crowded again.
 
 ## The flow look
 

@@ -1,9 +1,11 @@
 use crate::common;
+use crate::ticketpictures::Pictured;
 
 use common::fixed::{Fixed, REVIEWS_WORLD, STAGES_TICKETS_WORLD, WORLD};
 use common::*;
 use eframe::egui::{self, Rect};
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_types::loads::{Load, Loads};
 use prw_ui::theme::{self, Palette};
 use prw_ui::themes::SPRING;
 use prw_window::adfmark::AdfMark;
@@ -14,6 +16,7 @@ use prw_window::folds::Folds;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::ticketbody::TicketBody;
+use prw_window::ticketcomments::TicketComments;
 use prw_window::ticketdetail::NONE_PICKED;
 use prw_window::tickets::{Side, StepState, TicketRow};
 use serde_json::{json, Value};
@@ -847,11 +850,14 @@ fn body_harness(
     };
     let fake = Fixed::new(MyPrs::default(), STAGES_TICKETS_WORLD, REVIEWS_WORLD);
     let mut view = ExpandView::open(&fake, "API-404".into());
-    view.comments = Some(Ok(Comments {
-        ok: Some(true),
-        message: String::new(),
-        rows: comments,
-    }));
+    view.comments = TicketComments::of(
+        "API-404",
+        Ok(Comments {
+            ok: Some(true),
+            message: String::new(),
+            rows: comments,
+        }),
+    );
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(egui::vec2(520.0, 900.0))
@@ -1323,4 +1329,148 @@ fn needs_your_answer_shows_multi_choices_and_question_reply_and_round() {
     assert!(in_rect(&harness, "Previous reply", rect));
     assert!(in_rect(&harness, "Sub-question?", rect));
     assert!(in_rect(&harness, "Recommended: Keep it", rect));
+}
+
+fn talk(key: &str, threads: usize, replies: usize) -> Vec<Comment> {
+    (0..threads)
+        .flat_map(|thread| {
+            let first = format!("{key}-{thread}");
+            (0..=replies).map(move |at| Comment {
+                key: key.into(),
+                id: if at == 0 {
+                    first.clone()
+                } else {
+                    format!("{first}-{at}")
+                },
+                who: format!("Writer {thread}.{at}"),
+                full: format!("2026-12-01T{:02}:{:02}:00.000+0000", 23 - thread % 24, at),
+                parent: (at > 0).then(|| first.clone()),
+                body: doc(&json!([text(&format!("Words {thread}.{at} on {key}"))])),
+                ..Comment::default()
+            })
+        })
+        .collect()
+}
+
+fn fold_row(harness: &Harness<'static, App>, title: &str) -> Vec<String> {
+    let row = harness
+        .get_by_role_and_label(egui::Role::Button, title)
+        .rect();
+    painted::painted(harness)
+        .into_iter()
+        .filter(|text| row.contains(text.rect.center()))
+        .map(|text| text.words)
+        .collect()
+}
+
+fn talked_about(name: &str, comments: Vec<Comment>) -> Harness<'static, App> {
+    Pictured::with(comments, &[]).window(name, "API-212").0
+}
+
+#[test]
+fn an_opened_ticket_threads_its_comments_once_and_not_at_every_frame() {
+    Loads::reset();
+    let mut harness = talked_about("td-threads-once", talk("API-212", 10, 2));
+
+    harness.run_steps(30);
+    assert_eq!(
+        fold_row(&harness, "Comments"),
+        ["Comments", " \u{b7} 30", "Writer 0.0, Writer 0.1"]
+    );
+    assert_eq!(Loads::count(Load::CommentThreads), 1, "all folds shut");
+
+    press(&mut harness, "Comments");
+    harness.run_steps(30);
+    assert!(in_rect(&harness, "Words 0.0 on API-212", detail(&harness)));
+    assert_eq!(Loads::count(Load::CommentThreads), 1, "the comments open");
+}
+
+#[test]
+fn an_opened_ticket_parses_each_text_once_and_its_description_only_when_opened() {
+    Loads::reset();
+    let mut harness = talked_about("td-texts-once", talk("API-212", 10, 2));
+
+    press(&mut harness, "Comments");
+    harness.run_steps(30);
+    assert_eq!(Loads::count(Load::TicketText), 30, "one per comment");
+
+    press(&mut harness, "Description");
+    harness.run_steps(30);
+    assert_eq!(Loads::count(Load::TicketText), 31, "and the description");
+}
+
+#[test]
+fn only_a_real_table_gives_the_description_its_hint_and_a_new_text_is_read_again() {
+    let mut world = stages_world();
+    let (mut harness, _, _) = window_answering("td-spec-hint.json", vec![Ok(world.clone())]);
+    pick(&mut harness, STORY);
+    press(&mut harness, "Description");
+    let words_only = |words: &str| doc(&json!([text(words)]));
+    let nested = doc(&json!([{"type": "expand", "content": heading_and_table()["content"]}]));
+    let plain = vec!["Description"];
+    let tabled = vec!["Description", "with a table"];
+    for (body, row, words) in [
+        (words_only("table"), &plain, "table"),
+        (heading_and_table(), &tabled, "Cell A1"),
+        (words_only("No grid"), &plain, "No grid"),
+        (nested, &tabled, "Cell B2"),
+        (json!("\"table\""), &plain, "\"table\""),
+    ] {
+        ticket_row(&mut world, "API-212")
+            .and_then(|row| row.side.as_mut())
+            .expect("the story has a side")
+            .doc = body;
+        harness.state_mut().state.tickets.answer = Some(world.clone());
+        harness.run_steps(3);
+        assert_eq!(&fold_row(&harness, "Description"), row, "{words}");
+        assert!(in_rect(&harness, words, detail(&harness)), "{words}");
+    }
+}
+
+#[test]
+fn another_ticket_shows_its_own_comments_count_and_writers() {
+    let mut comments = talk("API-212", 2, 1);
+    comments.extend(talk("API-213", 1, 0).into_iter().map(|one| Comment {
+        who: "Ana Lopes".into(),
+        ..one
+    }));
+    let mut harness = talked_about("td-other-ticket", comments);
+    press(&mut harness, "Comments");
+    assert_eq!(
+        fold_row(&harness, "Comments"),
+        ["Comments", " \u{b7} 4", "Writer 0.0, Writer 0.1"]
+    );
+    assert!(in_rect(&harness, "Words 1.1 on API-212", detail(&harness)));
+
+    harness.state_mut().state.tickets.picked = Some("API-213".into());
+    harness.run_steps(4);
+    press(&mut harness, "Comments");
+
+    assert_eq!(
+        fold_row(&harness, "Comments"),
+        ["Comments", " \u{b7} 1", "Ana Lopes"]
+    );
+    let rect = detail(&harness);
+    assert!(in_rect(&harness, "Words 0.0 on API-213", rect));
+    assert!(!in_rect(&harness, "Words 1.1 on API-212", rect));
+}
+
+#[test]
+fn a_failed_read_of_the_comments_keeps_its_own_words() {
+    let failed = |answer| match TicketComments::of("API-212", answer) {
+        TicketComments::Failed(why) => why,
+        TicketComments::Reading(_) | TicketComments::Read(_) => panic!("a failed read"),
+    };
+    assert_eq!(
+        failed(Err("no network".into())),
+        "Can't read Jira comments: no network"
+    );
+    assert_eq!(
+        failed(Ok(Comments {
+            ok: Some(false),
+            message: "Jira says no".into(),
+            rows: talk("API-212", 1, 0),
+        })),
+        "Jira says no"
+    );
 }

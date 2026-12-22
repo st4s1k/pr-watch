@@ -68,8 +68,10 @@ impl SummaryFold<'_> {
         let count_x = x + title.size().x;
         let hint_x = rect.right() - theme::PAD - hint.size().x;
         for (left, galley) in [(x, title), (count_x, count), (hint_x, hint)] {
-            let at = Pos2::new(left, rect.center().y - galley.size().y / 2.0);
-            ui.painter().galley(at, galley, t.text);
+            if !galley.text().is_empty() {
+                let at = Pos2::new(left, rect.center().y - galley.size().y / 2.0);
+                ui.painter().galley(at, galley, t.text);
+            }
         }
         ui.painter().hline(
             rect.x_range(),

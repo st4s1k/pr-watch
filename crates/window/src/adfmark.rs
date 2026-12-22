@@ -69,6 +69,10 @@ impl AdfMark {
         parts
     }
 
+    pub fn has_table(node: &Value) -> bool {
+        node["type"] == "table" || Self::children(node).iter().any(Self::has_table)
+    }
+
     fn pictures(node: &Value) -> Vec<AdfPicture> {
         if PICTURES.contains(&node["type"].as_str().unwrap_or("")) {
             return vec![AdfPicture::of(node)];

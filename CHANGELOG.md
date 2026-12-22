@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An open ticket on My tickets takes less work to draw
+
+- **Fixed** With a ticket open on My tickets, the window searched the whole description and sorted all the comments each time it drew, also with every fold shut. Now it does that once, when the text or the comments arrive. **Description** says "with a table" only when the text holds a real table, not just the word.
+
 ### A PR approved or left behind main outside your working hours is merged or rebased in the morning by itself
 
 - **Fixed** With **Working hours** on, a PR that became ready to merge or fell behind main in the evening no longer moves to **Your call** overnight. It waits, and PR Watch merges or rebases it once the hours start, if **Auto-merge** or **Auto-rebase** is on. Its time limit now counts only inside the hours.

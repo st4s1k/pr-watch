@@ -24,7 +24,7 @@ const CLOSE: &str = "Close the picture";
 type File = Result<Vec<u8>, String>;
 
 #[derive(Clone, Default)]
-struct Reads {
+pub(crate) struct Reads {
     asked: Arc<Mutex<Vec<String>>>,
     held: Arc<Mutex<Vec<Sender<File>>>>,
 }
@@ -42,8 +42,8 @@ impl Reads {
     }
 }
 
-struct Pictured {
-    tickets: Tickets,
+pub(crate) struct Pictured {
+    pub(crate) tickets: Tickets,
     comments: Vec<Comment>,
     list: Result<Vec<TicketPicture>, String>,
     file: File,
@@ -52,7 +52,7 @@ struct Pictured {
 }
 
 impl Pictured {
-    fn with(comments: Vec<Comment>, names: &[&str]) -> Self {
+    pub(crate) fn with(comments: Vec<Comment>, names: &[&str]) -> Self {
         Self {
             tickets: Tickets::parse(STAGES_TICKETS_WORLD).expect("a valid tickets world"),
             comments,
@@ -70,7 +70,7 @@ impl Pictured {
         }
     }
 
-    fn window(self, name: &str, key: &str) -> (Harness<'static, App>, Reads) {
+    pub(crate) fn window(self, name: &str, key: &str) -> (Harness<'static, App>, Reads) {
         let reads = self.reads.clone();
         let layout = fresh(&format!("ticketpictures-{name}.json"));
         let mut harness = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, common::setup)

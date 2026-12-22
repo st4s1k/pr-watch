@@ -1,41 +1,34 @@
 use crate::prw::Prw;
-use crate::reading::Reading as PollReading;
-use crate::ticketparts::TicketParts;
+use crate::reading::Reading;
+use crate::ticketcomments::TicketComments;
+use crate::ticketdescription::TicketDescription;
 use crate::ticketpictures::TicketPictures;
 pub use prw_answers::tickets::{Comment, Comments};
-use std::sync::mpsc::Receiver;
-
-type Reading = Receiver<Result<Comments, String>>;
 
 pub struct ExpandView {
     pub key: String,
-    pub comments: Option<Result<Comments, String>>,
-    reading: Option<Reading>,
-    pub parts: TicketParts,
+    pub comments: TicketComments,
+    pub description: Option<TicketDescription>,
     pub pictures: TicketPictures,
 }
 
 impl ExpandView {
     pub fn open(prw: &dyn Prw, key: String) -> ExpandView {
-        let reading = Some(prw.comments(key.clone()));
         ExpandView {
+            comments: TicketComments::Reading(prw.comments(key.clone())),
             key,
-            comments: None,
-            reading,
-            parts: TicketParts::default(),
+            description: None,
             pictures: TicketPictures::default(),
         }
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
         self.pictures.poll(prw);
-        let Some(receiver) = &self.reading else {
+        let TicketComments::Reading(receiver) = &self.comments else {
             return;
         };
-        let Some(result) = PollReading::recv(receiver, "Reading the comments") else {
-            return;
-        };
-        self.reading = None;
-        self.comments = Some(result);
+        if let Some(answer) = Reading::recv(receiver, "Reading the comments") {
+            self.comments = TicketComments::of(&self.key, answer);
+        }
     }
 }

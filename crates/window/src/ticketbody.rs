@@ -1,8 +1,10 @@
 use crate::chattext::{ChatText, ChatView};
 use crate::detail::Detail;
-use crate::expand::{Comment, ExpandView};
+use crate::expand::ExpandView;
 use crate::folds::Folds;
-use crate::ticketparts::{ShownPart, TicketParts};
+use crate::ticketcomments::{CommentThread, ShownComment, TicketComments};
+use crate::ticketdescription::TicketDescription;
+use crate::ticketparts::ShownPart;
 use crate::ticketpictures::TicketPictures;
 use crate::ticketrow::status_ink;
 use crate::tickets::{Decision, Side, TicketRow};
@@ -17,6 +19,7 @@ use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, selectable};
 use std::path::PathBuf;
 
+const READING_JIRA: &str = "Reading Jira\u{2026}";
 const BOX_RADIUS: u8 = 6;
 const BOX_PAD_X: i8 = 10;
 const HEAD_PAD_Y: i8 = 5;
@@ -87,7 +90,7 @@ impl TicketBody<'_> {
             Self::decisions(ui, t, &side.decisions);
             if !side.doc.is_null() {
                 ui.add_space(theme::KIT_SECTION_GAP);
-                let parts = view.parts.description(&side.doc);
+                let description = TicketDescription::kept(&mut view.description, &side.doc);
                 let pictures = &mut view.pictures;
                 Self::boxed(
                     ui,
@@ -99,7 +102,7 @@ impl TicketBody<'_> {
                                 .color(t.text),
                         );
                     },
-                    |ui| Self::parts(ui, parts, pictures, &row.key),
+                    |ui| Self::parts(ui, description.parts(), pictures, &row.key),
                 );
             }
         }
@@ -118,7 +121,8 @@ impl TicketBody<'_> {
             return;
         }
         let fold_key = Folds::ticket_part(&self.row.key, "description");
-        let hint = if side.doc.to_string().contains("\"table\"") {
+        let description = TicketDescription::kept(&mut self.view.description, &side.doc);
+        let hint = if description.has_table {
             "with a table"
         } else {
             ""
@@ -132,8 +136,12 @@ impl TicketBody<'_> {
             if let Some(parent) = &side.parent {
                 Self::parent_row(ui, t, parent);
             }
-            let parts = self.view.parts.description(&side.doc);
-            Self::parts(ui, parts, &mut self.view.pictures, &self.row.key);
+            Self::parts(
+                ui,
+                description.parts(),
+                &mut self.view.pictures,
+                &self.row.key,
+            );
         });
     }
 
@@ -169,8 +177,8 @@ impl TicketBody<'_> {
 
     pub fn comments_fold(&mut self, ui: &mut Ui, folds: &mut Folds) {
         let fold_key = Folds::ticket_part(&self.row.key, "comments");
-        let (count, hint) = Self::comments_meta(self.view);
-        let open = Detail::summary_fold(ui, folds, &fold_key, false, "Comments", &count, &hint);
+        let (count, hint) = Self::comments_meta(&self.view.comments);
+        let open = Detail::summary_fold(ui, folds, &fold_key, false, "Comments", &count, hint);
         if !open {
             return;
         }
@@ -178,26 +186,11 @@ impl TicketBody<'_> {
         SummaryFold::body(ui, |ui| Self::comments_body(ui, t, self.view));
     }
 
-    fn comments_meta(view: &ExpandView) -> (String, String) {
-        match &view.comments {
-            None => (String::new(), "Reading Jira\u{2026}".to_string()),
-            Some(Err(_)) => (String::new(), "error".to_string()),
-            Some(Ok(all)) if all.failure().is_some() => (String::new(), "error".to_string()),
-            Some(Ok(all)) => {
-                let count = all.count_of(&view.key);
-                let mut authors: Vec<&str> = Vec::new();
-                for (first, replies) in all.threads_of(&view.key) {
-                    for who in std::iter::once(first.who.as_str())
-                        .chain(replies.iter().map(|r| r.who.as_str()))
-                    {
-                        if !who.is_empty() && !authors.contains(&who) {
-                            authors.push(who);
-                        }
-                    }
-                }
-                let hint = authors.into_iter().take(2).collect::<Vec<_>>().join(", ");
-                (count.to_string(), hint)
-            }
+    fn comments_meta(comments: &TicketComments) -> (String, &str) {
+        match comments {
+            TicketComments::Reading(_) => (String::new(), READING_JIRA),
+            TicketComments::Failed(_) => (String::new(), "error"),
+            TicketComments::Read(all) => (all.count.to_string(), &all.writers),
         }
     }
 
@@ -345,12 +338,9 @@ impl TicketBody<'_> {
     }
 
     fn comments(ui: &mut Ui, t: &Palette, view: &mut ExpandView) {
-        let ExpandView { key, comments, .. } = view;
-        let count = match comments {
-            Some(Ok(all)) if all.failure().is_none() => {
-                format!(" \u{b7} {}", all.count_of(key))
-            }
-            _ => String::new(),
+        let count = match &view.comments {
+            TicketComments::Read(all) => format!(" \u{b7} {}", all.count),
+            TicketComments::Reading(_) | TicketComments::Failed(_) => String::new(),
         };
         Self::heading(ui, t, &format!("Comments{count}"));
         Self::comments_body(ui, t, view);
@@ -358,46 +348,39 @@ impl TicketBody<'_> {
 
     fn comments_body(ui: &mut Ui, t: &Palette, view: &mut ExpandView) {
         match &view.comments {
-            None => {
-                ui.label(RichText::new("Reading Jira\u{2026}").color(t.muted));
+            TicketComments::Reading(_) => {
+                ui.label(RichText::new(READING_JIRA).color(t.muted));
             }
-            Some(Err(why)) => {
-                ui.label(RichText::new(format!("Can't read Jira comments: {why}")).color(t.red));
+            TicketComments::Failed(why) => {
+                ui.label(RichText::new(why).color(t.red));
             }
-            Some(Ok(_)) => Self::thread(ui, t, view),
+            TicketComments::Read(all) => {
+                Self::threads(ui, t, &all.threads, &mut view.pictures, &view.key);
+            }
         }
     }
 
-    fn thread(ui: &mut Ui, t: &Palette, view: &mut ExpandView) {
-        let ExpandView {
-            key,
-            comments: Some(Ok(all)),
-            parts,
-            pictures,
-            ..
-        } = view
-        else {
-            return;
-        };
-        if let Some(why) = all.failure() {
-            ui.label(RichText::new(why).color(t.red));
-            return;
-        }
-        let threads = all.threads_of(key);
+    fn threads(
+        ui: &mut Ui,
+        t: &Palette,
+        threads: &[CommentThread],
+        pictures: &mut TicketPictures,
+        key: &str,
+    ) {
         if threads.is_empty() {
             ui.label(RichText::new("No comments yet.").color(t.muted));
         }
-        for (first, replies) in threads {
-            let parent = Self::comment(ui, t, first, parts, pictures);
+        for thread in threads {
+            let parent = Self::comment(ui, t, &thread.first, pictures, key);
             ui.add_space(theme::SECTION_GAP);
             let mut stem_top = parent.bottom();
-            for reply in replies {
+            for reply in &thread.replies {
                 let rect = Frame::new()
                     .inner_margin(Margin {
                         left: REPLY_INDENT,
                         ..Default::default()
                     })
-                    .show(ui, |ui| Self::comment(ui, t, reply, parts, pictures))
+                    .show(ui, |ui| Self::comment(ui, t, reply, pictures, key))
                     .inner;
                 Self::reply_line(ui, t, parent.left(), stem_top, rect);
                 stem_top = rect.top() + REPLY_JOIN_Y - REPLY_CORNER;
@@ -409,9 +392,9 @@ impl TicketBody<'_> {
     fn comment(
         ui: &mut Ui,
         t: &Palette,
-        one: &Comment,
-        parts: &mut TicketParts,
+        one: &ShownComment,
         pictures: &mut TicketPictures,
+        key: &str,
     ) -> Rect {
         Self::boxed(
             ui,
@@ -423,12 +406,12 @@ impl TicketBody<'_> {
                         .color(t.text),
                 );
                 if one.url.is_empty() {
-                    ui.label(RichText::new(one.when()).color(t.muted));
+                    ui.label(RichText::new(one.when.as_str()).color(t.muted));
                 } else {
-                    controls::web_link(ui, &one.when(), &one.url);
+                    controls::web_link(ui, &one.when, &one.url);
                 }
             },
-            |ui| Self::parts(ui, parts.comment(one), pictures, &one.key),
+            |ui| Self::parts(ui, &one.parts, pictures, key),
         )
     }
 

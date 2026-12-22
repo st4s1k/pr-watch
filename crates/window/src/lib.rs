@@ -229,6 +229,8 @@ pub mod ticketbranch;
 pub mod ticketcard;
 pub mod ticketchats;
 pub mod ticketcolumns;
+pub mod ticketcomments;
+pub mod ticketdescription;
 pub mod ticketdetail;
 pub mod ticketlist;
 pub mod ticketparts;

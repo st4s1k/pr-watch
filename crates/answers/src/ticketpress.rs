@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, FixedOffset};
+use prw_types::loads::{Load, Loads};
 use prw_types::StateVersion;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -83,6 +84,7 @@ impl Comments {
     }
 
     pub fn threads_of(&self, key: &str) -> Vec<(&Comment, Vec<&Comment>)> {
+        Loads::note(Load::CommentThreads);
         let own: Vec<&Comment> = self.rows.iter().filter(|row| row.key == key).collect();
         let first = |one: &Comment| {
             one.parent.as_ref().is_none_or(|parent| {

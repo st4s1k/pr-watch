@@ -2,7 +2,7 @@ use super::git::Git;
 use super::queue::ShipQueue;
 use super::release::ShipRelease;
 use super::shipped::Shipped;
-use super::{short, ShipWorld};
+use super::{short, ItemText, ShipWorld};
 use crate::reader::shipping::ITEM_CHANGED;
 use serde::{Deserialize, Serialize};
 
@@ -235,7 +235,10 @@ impl Flight {
         else {
             return;
         };
-        let (subject, text) = (git.subject(sha), w.item_text(title).unwrap_or_default());
+        let (subject, text) = (
+            git.subject(sha),
+            w.item_text(title).text().unwrap_or_default(),
+        );
         let (mut titles, mut later) = (record.titles.clone(), record.later.clone());
         titles.push(title.to_string());
         later.push((title.to_string(), text));
@@ -358,7 +361,7 @@ impl Flight {
         if title.is_empty() {
             None
         } else {
-            w.item_text(title)
+            w.item_text(title).text()
         }
     }
 
@@ -373,9 +376,19 @@ impl Flight {
         if seen.is_none() {
             return (ItemChange::Same, None);
         }
-        let current = w.item_text(title);
-        let change = Self::text_change(release, sha, seen, current.as_deref(), joined);
-        (change, current)
+        match w.item_text(title) {
+            ItemText::Unreadable => {
+                release.say(&format!(
+                    "  the queue could not be read for \"{title}\": taken as unchanged"
+                ));
+                (ItemChange::Same, seen.map(str::to_string))
+            }
+            ItemText::Gone => (Self::text_change(release, sha, seen, None, joined), None),
+            ItemText::Text(text) => (
+                Self::text_change(release, sha, seen, Some(&text), joined),
+                Some(text),
+            ),
+        }
     }
 
     pub fn text_change(
@@ -522,7 +535,7 @@ impl Flight {
         if w.item_done(title, sha) {
             return Some(Shipped::Shipped);
         }
-        (seen.is_some() && w.item_text(title).is_none()).then_some(Shipped::Held)
+        (seen.is_some() && w.item_text(title).is_gone()).then_some(Shipped::Held)
     }
 
     pub fn mark_pushed_in(

@@ -393,7 +393,11 @@ impl BuildQueue for Real {
     }
 
     fn item_text(&self, title: &str) -> String {
-        self.ship.borrow_mut().item_text(title).unwrap_or_default()
+        self.ship
+            .borrow_mut()
+            .item_text(title)
+            .text()
+            .unwrap_or_default()
     }
 
     fn first_item(&self, sha: &str) -> String {

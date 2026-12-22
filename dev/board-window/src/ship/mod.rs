@@ -63,7 +63,7 @@ pub use git::{CloudChecks, DraftRelease, Git, HandRefusal, ReleaseState};
 pub use joins::ShipJoins;
 pub use queue::ShipQueue;
 pub use release::ShipRelease;
-pub use shipworld::ShipWorld;
+pub use shipworld::{ItemText, ShipWorld};
 
 use crate::diskfull::DiskFull;
 

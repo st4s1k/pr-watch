@@ -22,7 +22,7 @@ use prw_dev::ship::steps::Steps;
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::train::TrainWorld;
 use prw_dev::ship::underway::{CiStart, CiUnderWay, NotStarted};
-use prw_dev::ship::{Commit, Replayed, ShipJoins, ShipWorld};
+use prw_dev::ship::{Commit, ItemText, Replayed, ShipJoins, ShipWorld};
 use prw_dev::testsjob::bugs::Found;
 use prw_dev::Error;
 use std::cell::RefCell;
@@ -96,6 +96,7 @@ pub struct Kit {
     pub commits: Vec<Commit>,
     pub names: fn(&str) -> bool,
     pub texts: Vec<Option<String>>,
+    pub unread_texts: Vec<bool>,
     pub dones: Vec<bool>,
     pub parked_as: Option<String>,
     pub bugs: Option<usize>,
@@ -215,6 +216,7 @@ pub fn kit() -> Kit {
         commits: vec![],
         names: |_| true,
         texts: vec![Some("The item's words.".into())],
+        unread_texts: vec![],
         dones: vec![],
         parked_as: None,
         bugs: Some(0),
@@ -1061,8 +1063,15 @@ impl ShipWorld for Roles {
     fn names_item(&self, subject: &str) -> bool {
         (self.borrow().names)(subject)
     }
-    fn item_text(&self, _title: &str) -> Option<String> {
-        look(&mut self.borrow_mut().texts, None)
+    fn item_text(&self, _title: &str) -> ItemText {
+        let mut w = self.borrow_mut();
+        let text = look(&mut w.texts, None);
+        let unread = look(&mut w.unread_texts, false);
+        match text {
+            Some(text) => ItemText::Text(text),
+            None if unread => ItemText::Unreadable,
+            None => ItemText::Gone,
+        }
     }
     fn item_done(&self, _title: &str, _sha: &str) -> bool {
         look(&mut self.borrow_mut().dones, false)

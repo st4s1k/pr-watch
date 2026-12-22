@@ -28,7 +28,7 @@ use super::symbols::{self, Symbols};
 use super::trylock::TryLock;
 use super::underway::{CiStart, NotStarted};
 use super::undoes::UndoesMain;
-use super::{short, Commit, Replayed, ShipJoins, ShipWorld, MAIN};
+use super::{short, Commit, ItemText, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::githubrelease::{GithubRelease, Repo};
 use crate::cmds::lanemark::LaneMark;
@@ -1576,12 +1576,22 @@ impl ShipWorld for Real {
             .any(|item| same_title(&item.title, subject))
     }
 
-    fn item_text(&self, title: &str) -> Option<String> {
+    fn item_text(&self, title: &str) -> ItemText {
         let names = self.q.exact(&self.lane.folder, title);
-        let [name] = names.as_slice() else {
-            return None;
-        };
-        self.words(&self.lane.folder, name)
+        match names.as_slice() {
+            [name] => match self.words(&self.lane.folder, name) {
+                Some(text) => ItemText::Text(text),
+                None => ItemText::Unreadable,
+            },
+            [] => {
+                if self.q.listed(&self.lane.folder, title) == Some(false) {
+                    ItemText::Gone
+                } else {
+                    ItemText::Unreadable
+                }
+            }
+            _ => ItemText::Unreadable,
+        }
     }
 
     fn item_done(&self, title: &str, sha: &str) -> bool {

@@ -14,7 +14,7 @@ use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::train::TrainResult;
 use prw_dev::ship::world::Real;
 use prw_dev::ship::wrong::{Failing, Wrong};
-use prw_dev::ship::{Commit, ShipRelease, ShipWorld};
+use prw_dev::ship::{Commit, ItemText, ShipRelease, ShipWorld};
 use serde_json::json;
 use shipkit::{ended, kit, Kit};
 use std::fs;
@@ -1588,7 +1588,7 @@ fn a_clean_ship_lands_on_a_real_origin() {
         w.item_done("Fix the test.", &sha),
         "done with this commit: a second ship checks nothing"
     );
-    assert_eq!(w.item_text("Fix the test."), None);
+    assert_eq!(w.item_text("Fix the test."), ItemText::Gone);
 }
 
 #[test]
@@ -3087,4 +3087,101 @@ fn every_check_is_the_app_the_guard_the_devboard_and_each_crate_with_no_crate_na
     assert!(every.touched.is_empty());
     let files = vec![RUST_FILE.to_string()];
     assert_eq!(Checks::of_changed(Some(&files)), Checks::of(&files));
+}
+
+#[test]
+fn unreadable_queue_does_not_end_stopped_fix_session() {
+    let mut w = cargo_fails(&[&["fmt"]]);
+    w.ends = vec![SessionEnd {
+        stopped: true,
+        ..ended("", "opus")
+    }];
+    w.texts = vec![Some("The item's words.".into()), None];
+    w.unread_texts = vec![false, true];
+    let outcome = shipkit::ship(&mut w, &lane(""), SHA, TITLE);
+    assert_ne!(outcome, Shipped::Held, "{:?}", w.said);
+    assert!(
+        !w.said.iter().any(|l| l.contains("parked or dropped")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn unreadable_queue_at_push_still_ships() {
+    let mut w = kit();
+    w.texts = vec![Some("The item's words.".into()), None];
+    w.unread_texts = vec![false, true];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.steps_of("push"), ["push abc1234def"]);
+    let line = format!("  the queue could not be read for \"{TITLE}\": taken as unchanged");
+    assert_eq!(
+        w.said.iter().filter(|l| **l == line).count(),
+        1,
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn gone_item_at_push_returns_held() {
+    let mut w = kit();
+    w.texts = vec![Some("The item's words.".into()), None];
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert!(w.steps_of("push").is_empty(), "{:?}", w.steps);
+    assert!(
+        said(
+            &w,
+            "  abc1234 not pushed: its item changed since the build began"
+        ),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn real_item_text_distinguishes_gone_from_unreadable_and_duplicate() {
+    let queueworld::World { tmp, clone, q, .. } = queueworld::ready("ship-item-text");
+    let env = ShipEnv {
+        lane: "testfix".into(),
+        home: tmp.join("home"),
+        ..ShipEnv::default()
+    };
+    let w = Real::on_with(queueworld::queue_of(&clone), lane("testfix"), &env);
+    assert_eq!(w.item_text("Fix the test."), ItemText::Gone);
+
+    queueworld::put(
+        &q,
+        "queued",
+        "tests",
+        "fix-the-test",
+        "Fix the test.",
+        json!({}),
+        false,
+    );
+    assert!(matches!(
+        w.item_text("Fix the test."),
+        ItemText::Text(text) if text.contains("Words of Fix the test.")
+    ));
+
+    queueworld::put(
+        &q,
+        "queued",
+        "tests",
+        "fix-the-test-2",
+        "Fix the test.",
+        json!({}),
+        false,
+    );
+    assert_eq!(w.item_text("Fix the test."), ItemText::Unreadable);
+
+    fs::remove_file(q.pairs.root.join("tests/fix-the-test-2.json")).unwrap();
+    fs::write(q.pairs.root.join("tests/fix-the-test.json"), "{broken").unwrap();
+    assert_eq!(w.item_text("Fix the test."), ItemText::Unreadable);
+
+    fs::remove_file(q.pairs.root.join("tests/fix-the-test.json")).unwrap();
+    assert_eq!(w.item_text("Fix the test."), ItemText::Gone);
 }

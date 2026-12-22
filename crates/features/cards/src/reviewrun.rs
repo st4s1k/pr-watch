@@ -1,7 +1,9 @@
 use prw_action::action::ButtonWord;
+use prw_answers::mineparts::{FoldPress, PressAsk, Watch};
+use prw_answers::myprs::{RunState, RunStep};
 use prw_pr::lockline::STEPS;
 use prw_types::clock;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, said, text, truthy};
 use crate::reviewqueue::Short;
@@ -20,13 +22,17 @@ impl ReviewRun {
             .then_some(background)
     }
 
-    fn row(name: &str, state: &str, words: impl Into<String>) -> Value {
-        json!({"name": name, "state": state, "words": words.into()})
+    fn row(name: &str, state: RunState, words: impl Into<String>) -> RunStep {
+        RunStep {
+            name: name.to_string(),
+            state,
+            words: words.into(),
+        }
     }
 
-    pub fn steps(pr: &Value, now: i64) -> Value {
+    pub fn steps(pr: &Value, now: i64) -> Vec<RunStep> {
         let Some(background) = Self::review(pr) else {
-            return json!([]);
+            return Vec::new();
         };
         let seen = said(&background["queuedAt"], now);
         let seen = if seen.is_empty() {
@@ -35,23 +41,23 @@ impl ReviewRun {
             format!("seen {seen}")
         };
         let mut rows = vec![
-            Self::row("Next check", "done", seen),
-            Self::row("Queue", "done", Self::waited(background)),
+            Self::row("Next check", RunState::Done, seen),
+            Self::row("Queue", RunState::Done, Self::waited(background)),
         ];
         let progress = &background["progress"];
         let held = truthy(&background["paused"]);
         if truthy(progress) {
             let head: String = text(&pr["head"]).chars().take(7).collect();
-            rows.push(Self::row("Get code", "done", head));
+            rows.push(Self::row("Get code", RunState::Done, head));
         } else {
-            let state = if held { "held" } else { "now" };
+            let state = if held { RunState::Held } else { RunState::Now };
             rows.push(Self::row("Get code", state, "starting the reviewer"));
         }
         rows.extend(STEPS.iter().enumerate().map(|(at, name)| {
             let step = list(&progress["steps"]).get(at).unwrap_or(&Value::Null);
             Self::review_step(name, step, text(&progress["detail"]), held)
         }));
-        json!(rows)
+        rows
     }
 
     fn waited(background: &Value) -> String {
@@ -62,34 +68,39 @@ impl ReviewRun {
         }
     }
 
-    fn review_step(name: &str, step: &Value, detail: &str, held: bool) -> Value {
+    fn review_step(name: &str, step: &Value, detail: &str, held: bool) -> RunStep {
         match text(&step["state"]) {
-            "done" => Self::row(name, "done", ""),
-            "skipped" => Self::row(name, "skip", text(&step["why"])),
+            "done" => Self::row(name, RunState::Done, ""),
+            "skipped" => Self::row(name, RunState::Skip, text(&step["why"])),
             "working" => {
                 let said = detail.rsplit(" · ").next().filter(|said| !said.is_empty());
                 let words = said.unwrap_or_else(|| text(&step["what"]));
-                Self::row(name, if held { "held" } else { "now" }, words)
+                Self::row(
+                    name,
+                    if held { RunState::Held } else { RunState::Now },
+                    words,
+                )
             }
-            _ => Self::row(name, "wait", ""),
+            _ => Self::row(name, RunState::Wait, ""),
         }
     }
 
-    pub fn session(pr: &Value) -> Value {
-        let Some(background) = Self::review(pr) else {
-            return Value::Null;
-        };
+    pub fn session(pr: &Value) -> Option<Watch> {
+        let background = Self::review(pr)?;
         let id = text(&background["session"]);
         if id.is_empty() {
-            return Value::Null;
+            return None;
         }
         let (repo, number) = (text(&pr["repo"]), pr["number"].as_i64().unwrap_or(0));
-        json!({"id": id, "name": format!("{repo} #{number}: its review session")})
+        Some(Watch {
+            id: id.to_string(),
+            name: format!("{repo} #{number}: its review session"),
+        })
     }
 
-    pub fn presses(pr: &Value, mine: bool) -> Value {
+    pub fn presses(pr: &Value, mine: bool) -> Vec<FoldPress> {
         let Some(background) = Self::review(pr) else {
-            return json!([]);
+            return Vec::new();
         };
         let still = truthy(&background["asking"]) || truthy(&background["ending"]);
         let go = if truthy(&background["paused"]) {
@@ -119,13 +130,22 @@ impl ReviewRun {
         } else {
             ", its claim and its lock come off"
         };
-        let stop = json!({
-            "do": ButtonWord::ReviewStop.as_str(), "words": "Stop", "tip": format!("{STOP_TIP}{ends}"),
-            "ask": {"title": format!("Stop the review of {repo} #{number}?"), "sub": sub},
+        let stop = FoldPress {
+            word: ButtonWord::ReviewStop.as_str().to_string(),
+            words: "Stop".to_string(),
+            tip: format!("{STOP_TIP}{ends}"),
+            ask: Some(PressAsk {
+                title: format!("Stop the review of {repo} #{number}?"),
+                sub: sub.to_string(),
+            }),
+        };
+        let go = go.map(|(word, words, tip)| FoldPress {
+            word: word.as_str().to_string(),
+            words: words.to_string(),
+            tip,
+            ask: None,
         });
-        let go =
-            go.map(|(word, words, tip)| json!({"do": word.as_str(), "words": words, "tip": tip}));
-        json!(go.into_iter().chain([stop]).collect::<Vec<_>>())
+        go.into_iter().chain([stop]).collect()
     }
 }
 

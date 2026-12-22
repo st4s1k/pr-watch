@@ -1,13 +1,20 @@
+use prw_answers::did::{DidPanel, DidResult};
+use prw_answers::mineparts::{AutoReviewLine, BlockedLine};
+use prw_answers::myprs::Run;
+use prw_answers::reviews::{
+    Approve, CardPill, CardRun, CardTone, MorePill, QueuedLine, ReviewCard as ReviewCardAnswer,
+    ReviewStage, Said, StageAt,
+};
+use prw_types::capital::capital;
 use prw_types::clock;
 use prw_types::whole::Whole;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy};
 use crate::minequeue::{hours_start, queued_review_starts};
 use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
-use prw_types::capital::capital;
 
 const SHOWN: usize = 3;
 const MODEL_TIP: &str = "The model it runs with: Settings › AI provider › Model per kind";
@@ -15,7 +22,7 @@ const NOTHING: &str = "Open terminal starts a closed review session again only w
 pub(crate) const COMMENTS_WHY: &str = ": the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request";
 
 struct Outcome {
-    tone: &'static str,
+    tone: CardTone,
     words: String,
 }
 
@@ -23,80 +30,104 @@ impl Outcome {
     fn found(open: u64) -> Outcome {
         match open {
             0 => Outcome {
-                tone: "green",
+                tone: CardTone::Green,
                 words: "Nothing found".to_string(),
             },
             1 => Outcome {
-                tone: "amber",
+                tone: CardTone::Amber,
                 words: "1 finding".to_string(),
             },
             many => Outcome {
-                tone: "amber",
+                tone: CardTone::Amber,
                 words: format!("{many} findings"),
             },
         }
     }
 }
 
-struct Stage {
-    at: &'static str,
-    verdict: &'static str,
-    tone: &'static str,
-    live: bool,
-    done: bool,
-}
+struct Stage;
 
 impl Stage {
-    fn active(at: &'static str, verdict: &'static str, tone: &'static str) -> Value {
-        Self {
+    fn active(at: StageAt, verdict: &str, tone: CardTone) -> ReviewStage {
+        ReviewStage {
             at,
-            verdict,
+            verdict: verdict.to_string(),
             tone,
             live: false,
             done: false,
         }
-        .json()
     }
 
-    fn live() -> Value {
-        Self {
-            at: "review",
-            verdict: "Approved",
-            tone: "blue",
+    fn live() -> ReviewStage {
+        ReviewStage {
+            at: StageAt::Review,
+            verdict: "Approved".to_string(),
+            tone: CardTone::Blue,
             live: true,
             done: false,
         }
-        .json()
     }
 
-    fn done() -> Value {
-        Self {
-            at: "verdict",
-            verdict: "Approved",
-            tone: "green",
+    fn done() -> ReviewStage {
+        ReviewStage {
+            at: StageAt::Verdict,
+            verdict: "Approved".to_string(),
+            tone: CardTone::Green,
             live: false,
             done: true,
         }
-        .json()
-    }
-
-    fn json(self) -> Value {
-        json!({
-            "at": self.at,
-            "verdict": self.verdict,
-            "tone": self.tone,
-            "live": self.live,
-            "done": self.done,
-        })
     }
 }
 
-fn item(words: impl Into<String>, tone: &str, tip: impl Into<String>) -> Value {
-    json!({"words": words.into(), "tone": tone, "tip": tip.into()})
+fn item(words: impl Into<String>, tone: CardTone, tip: impl Into<String>) -> Said {
+    Said {
+        words: words.into(),
+        tone,
+        tip: tip.into(),
+    }
 }
 
-fn pill(words: &str, tone: &str, url: &Value, tip: &str) -> Value {
-    json!({"words": words, "tone": tone, "url": url, "tip": tip, "busy": false, "folded": false})
+fn pill(words: &str, tone: CardTone, url: Option<String>, tip: &str) -> CardPill {
+    CardPill {
+        words: words.to_string(),
+        tone,
+        url,
+        tip: tip.to_string(),
+        busy: false,
+        folded: false,
+    }
+}
+
+fn url_of(value: &Value) -> Option<String> {
+    value.as_str().map(str::to_string)
+}
+
+fn stops_of(pr: &Value) -> Vec<String> {
+    list(&pr["stops"])
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect()
+}
+
+fn auto_review_of(pr: &Value) -> Option<AutoReviewLine> {
+    let line = &pr["autoReview"];
+    line.is_object().then(|| AutoReviewLine {
+        on: truthy(&line["on"]),
+        words: text(&line["words"]).to_string(),
+    })
+}
+
+fn merge_after_of(pr: &Value) -> Option<BlockedLine> {
+    let line = &pr["mergeAfter"];
+    line.is_object().then(|| BlockedLine {
+        lead: text(&line["lead"]).to_string(),
+        key: text(&line["key"]).to_string(),
+        url: text(&line["url"]).to_string(),
+        rest: text(&line["rest"]).to_string(),
+        text: text(&line["text"]).to_string(),
+        hover: text(&line["hover"]).to_string(),
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -120,9 +151,9 @@ impl<'a> ReviewCard<'a> {
         band: &'a str,
         runs: Runs,
         now: i64,
-    ) -> Value {
+    ) -> Option<ReviewCardAnswer> {
         if band == "draft" {
-            return Value::Null;
+            return None;
         }
         let card = ReviewCard {
             pr,
@@ -133,25 +164,37 @@ impl<'a> ReviewCard<'a> {
         };
         let go = card.go();
         if band == "not_reviewed" && pr["state"] == "held" {
-            return json!({
-                "pills": [], "more": Value::Null, "notes": "", "line": [],
-                "session": [], "gone": "", "approve": Value::Null, "run": Value::Null,
-                "did": Value::Null, "go": go.go(), "resume": Value::Null, "queued": Value::Null,
-                "quiet": Value::Null, "stamp": go.stamp(), "stops": [], "autoReview": pr["autoReview"],
-                "mergeAfter": pr["mergeAfter"],
-                "stage": Stage::active("queued", "Approved", "amber"),
+            return Some(ReviewCardAnswer {
+                go: go.go(),
+                stamp: go.stamp(),
+                auto_review: auto_review_of(pr),
+                merge_after: merge_after_of(pr),
+                stage: Stage::active(StageAt::Queued, "Approved", CardTone::Amber),
+                ..ReviewCardAnswer::default()
             });
         }
         let (pills, more) = card.pills();
         let queued = go.queued();
-        let stage = card.stage(&queued);
-        json!({
-            "pills": pills, "more": more, "notes": card.notes(), "line": card.line(),
-            "session": card.session(), "gone": card.gone(), "approve": card.approve(), "run": card.run(),
-            "did": card.did(),
-            "go": go.go(), "resume": go.resume(), "queued": queued, "quiet": go.quiet(), "stamp": go.stamp(),
-            "stops": pr["stops"], "autoReview": pr["autoReview"], "mergeAfter": pr["mergeAfter"],
-            "stage": stage,
+        let stage = card.stage(queued.as_ref());
+        Some(ReviewCardAnswer {
+            pills,
+            more,
+            notes: card.notes(),
+            line: card.line(),
+            session: card.session(),
+            gone: card.gone(),
+            approve: card.approve(),
+            run: card.run(),
+            did: card.did(),
+            go: go.go(),
+            resume: go.resume(),
+            queued,
+            quiet: go.quiet(),
+            stops: stops_of(pr),
+            stamp: go.stamp(),
+            auto_review: auto_review_of(pr),
+            merge_after: merge_after_of(pr),
+            stage,
         })
     }
 
@@ -169,7 +212,7 @@ impl<'a> ReviewCard<'a> {
             || self.band == "approved"
     }
 
-    fn pills(&self) -> (Vec<Value>, Value) {
+    fn pills(&self) -> (Vec<CardPill>, Option<MorePill>) {
         let pr = self.pr;
         let mut pills = Vec::new();
         if pr["staleMain"]["state"] == "red" {
@@ -177,45 +220,53 @@ impl<'a> ReviewCard<'a> {
                 "" => "Stale main: update this branch",
                 said => said,
             };
-            pills.push(pill("Stale main", "red", &pr["url"], tip));
+            pills.push(pill("Stale main", CardTone::Red, url_of(&pr["url"]), tip));
         }
         if pr["reviewDecision"] == "CHANGES_REQUESTED" {
             let tip = "The change request, on GitHub";
-            pills.push(pill("Changes requested", "plain", &pr["changesUrl"], tip));
+            pills.push(pill(
+                "Changes requested",
+                CardTone::Plain,
+                url_of(&pr["changesUrl"]),
+                tip,
+            ));
         }
         if truthy(&pr["behindMain"]["conflicts"]) {
-            pills.push(pill("Conflicts", "red", &Value::Null, ""));
+            pills.push(pill("Conflicts", CardTone::Red, None, ""));
         }
         let failing = list(&pr["ci"]["failing"]);
         for (at, check) in failing.iter().enumerate() {
             let required = truthy(&check["required"]);
-            let tone = if required { "red" } else { "amber" };
+            let tone = if required {
+                CardTone::Red
+            } else {
+                CardTone::Amber
+            };
             let tip = format!(
                 "{} failed. {}",
                 text(&check["name"]),
                 Self::needed(required)
             );
-            let mut one = pill(text(&check["name"]), tone, &check["url"], &tip);
-            one["folded"] = json!(at >= SHOWN);
+            let mut one = pill(text(&check["name"]), tone, url_of(&check["url"]), &tip);
+            one.folded = at >= SHOWN;
             pills.push(one);
         }
         if pr["ci"]["state"] == "running" {
-            let url = json!(format!("{}/checks", text(&pr["url"])));
             let mut one = pill(
                 "Checks running",
-                "plain",
-                &url,
+                CardTone::Plain,
+                Some(format!("{}/checks", text(&pr["url"]))),
                 "The PR's checks, on GitHub",
             );
-            one["busy"] = json!(true);
+            one.busy = true;
             pills.push(one);
         }
         let (base, main) = (text(&pr["base"]), text(&pr["defaultBranch"]));
         if !base.is_empty() && !main.is_empty() && base != main {
-            pills.push(pill(&format!("→ {base}"), "plain", &Value::Null, ""));
+            pills.push(pill(&format!("→ {base}"), CardTone::Plain, None, ""));
         }
         if let Some(words) = self.level_words().filter(|_| !self.says_comments_only()) {
-            pills.push(pill(words, "plain", &Value::Null, &self.level_tip()));
+            pills.push(pill(words, CardTone::Plain, None, &self.level_tip()));
         }
         (pills, Self::more(failing))
     }
@@ -228,10 +279,10 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    fn more(failing: &[Value]) -> Value {
+    fn more(failing: &[Value]) -> Option<MorePill> {
         let rest = failing.get(SHOWN..).unwrap_or_default();
         if rest.is_empty() {
-            return Value::Null;
+            return None;
         }
         let names: Vec<String> = rest
             .iter()
@@ -245,9 +296,12 @@ impl<'a> ReviewCard<'a> {
             })
             .collect();
         let red = rest.iter().any(|check| truthy(&check["required"]));
-        json!({
-            "words": format!("+{} more", rest.len()), "less": "Show less", "tip": names.join(", "),
-            "lessTip": "Show the first 3 only", "tone": if red { "red" } else { "amber" },
+        Some(MorePill {
+            words: format!("+{} more", rest.len()),
+            less: "Show less".into(),
+            tip: names.join(", "),
+            less_tip: "Show the first 3 only".into(),
+            tone: if red { CardTone::Red } else { CardTone::Amber },
         })
     }
 
@@ -346,51 +400,54 @@ impl<'a> ReviewCard<'a> {
             "Reviewed"
         };
         Some(Outcome {
-            tone: "green",
+            tone: CardTone::Green,
             words: words.to_string(),
         })
     }
 
-    fn stage(&self, queued: &Value) -> Value {
+    fn stage(&self, queued: Option<&QueuedLine>) -> ReviewStage {
         let pr = self.pr;
         let tag = text(&pr["tag"]["words"]);
         if self.runs.shown || matches!(tag, "Reviewing" | "Asks you") {
             return Stage::live();
         }
-        if !queued.is_null() || tag == "Queued" {
-            return Stage::active("queued", "Approved", "amber");
+        if queued.is_some() || tag == "Queued" {
+            return Stage::active(StageAt::Queued, "Approved", CardTone::Amber);
         }
         let dropped = !text(&pr["approvalDropped"]).is_empty();
         if !dropped && (self.band == "approved" || tag == "Approved") {
             return Stage::done();
         }
         if !dropped && tag == "Ready to approve" {
-            return Stage::active("verdict", "Approved", "green");
+            return Stage::active(StageAt::Verdict, "Approved", CardTone::Green);
         }
         let changes_asked = dropped
             || tag == "Changes asked"
             || pr["reviewDecision"] == "CHANGES_REQUESTED"
-            || self.result().is_some_and(|outcome| outcome.tone != "green");
+            || self
+                .result()
+                .is_some_and(|outcome| outcome.tone != CardTone::Green);
         if changes_asked {
-            return Stage::active("verdict", "Changes asked", "red");
+            return Stage::active(StageAt::Verdict, "Changes asked", CardTone::Red);
         }
-        if matches!(tag, "Ready" | "All handled" | "Nothing found") || !self.approve().is_null() {
-            return Stage::active("verdict", "Approved", "green");
+        if matches!(tag, "Ready" | "All handled" | "Nothing found") || self.approve().is_some() {
+            return Stage::active(StageAt::Verdict, "Approved", CardTone::Green);
         }
         if matches!(tag, "New commits" | "Asked again" | "Stopped") {
-            return Stage::active("review", "Approved", "amber");
+            return Stage::active(StageAt::Review, "Approved", CardTone::Amber);
         }
-        Stage::active("queued", "Approved", "amber")
+        Stage::active(StageAt::Queued, "Approved", CardTone::Amber)
     }
 
-    fn line(&self) -> Vec<Value> {
+    fn line(&self) -> Vec<Said> {
         if !self.has_line() || self.runs.shown {
             return Vec::new();
         }
         let pr = self.pr;
-        let only = (pr["level"] == "comments").then(|| item("comments only", "", self.level_tip()));
+        let only = (pr["level"] == "comments")
+            .then(|| item("comments only", CardTone::Muted, self.level_tip()));
         let Some(result) = self.result() else {
-            let said = item("Not reviewed yet", "", "");
+            let said = item("Not reviewed yet", CardTone::Muted, "");
             return only.map(|only| vec![said, only]).unwrap_or_default();
         };
         let past = &pr["past"];
@@ -404,9 +461,9 @@ impl<'a> ReviewCard<'a> {
         let parts = [
             Some(item(words, result.tone, "")),
             only,
-            (!head.is_empty()).then(|| item(head, "", "")),
-            (!at.is_empty()).then(|| item(at, "", "")),
-            Self::brief(done).map(|brief| item(brief, "", "")),
+            (!head.is_empty()).then(|| item(head, CardTone::Muted, "")),
+            (!at.is_empty()).then(|| item(at, CardTone::Muted, "")),
+            Self::brief(done).map(|brief| item(brief, CardTone::Muted, "")),
         ];
         parts.into_iter().flatten().collect()
     }
@@ -440,7 +497,7 @@ impl<'a> ReviewCard<'a> {
         (!said.is_empty()).then_some(said)
     }
 
-    fn facts(&self, by_line: bool) -> Vec<Value> {
+    fn facts(&self, by_line: bool) -> Vec<Said> {
         let (pr, now) = (self.pr, self.now);
         let (background, past) = (&pr["background"], &pr["past"]);
         if truthy(background) {
@@ -452,8 +509,8 @@ impl<'a> ReviewCard<'a> {
             let model = text(&background["model"]);
             let both = truthy(&self.answer["bothProviders"]);
             return [
-                (!what.is_empty()).then(|| item(what, "", self.tip_of(background))),
-                (!model.is_empty()).then(|| item(model, "", MODEL_TIP)),
+                (!what.is_empty()).then(|| item(what, CardTone::Muted, self.tip_of(background))),
+                (!model.is_empty()).then(|| item(model, CardTone::Muted, MODEL_TIP)),
             ]
             .into_iter()
             .flatten()
@@ -473,14 +530,20 @@ impl<'a> ReviewCard<'a> {
         let why = text(&past["why"]);
         let both = truthy(&self.answer["bothProviders"]);
         [
-            (!by_line).then(|| item(format!("{before}{ago}"), "", "")),
+            (!by_line).then(|| item(format!("{before}{ago}"), CardTone::Muted, "")),
             (truthy(&past["ended"]) && !truthy(&past["open"]))
-                .then(|| item(text(&past["ended"]), "", "")),
+                .then(|| item(text(&past["ended"]), CardTone::Muted, "")),
         ]
         .into_iter()
         .flatten()
         .chain(provider_items(both, past))
-        .chain((!why.is_empty()).then(|| item(format!("Nothing to reopen: {why}"), "", NOTHING)))
+        .chain((!why.is_empty()).then(|| {
+            item(
+                format!("Nothing to reopen: {why}"),
+                CardTone::Muted,
+                NOTHING,
+            )
+        }))
         .collect()
     }
 
@@ -498,7 +561,7 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    fn claim(&self) -> Option<Value> {
+    fn claim(&self) -> Option<Said> {
         let claim = &self.pr["claim"];
         let session = text(&claim["session"]);
         (!session.is_empty()).then(|| {
@@ -507,11 +570,11 @@ impl<'a> ReviewCard<'a> {
                 "Session {session} claimed this pass at {}",
                 said(&claim["at"], self.now)
             );
-            item(format!("by session {id}"), "", tip)
+            item(format!("by session {id}"), CardTone::Muted, tip)
         })
     }
 
-    fn session(&self) -> Vec<Value> {
+    fn session(&self) -> Vec<Said> {
         if self.runs.shown {
             Vec::new()
         } else {
@@ -528,7 +591,7 @@ impl<'a> ReviewCard<'a> {
         }
     }
 
-    fn approve(&self) -> Value {
+    fn approve(&self) -> Option<Approve> {
         let pr = self.pr;
         let head = text(&pr["head"]);
         let tag = text(&pr["tag"]["words"]);
@@ -539,17 +602,21 @@ impl<'a> ReviewCard<'a> {
             let tip = format!("Post your approval of {head} again, over the findings that stand. A new push takes this away.");
             ("Approve again", tip)
         } else {
-            return Value::Null;
+            return None;
         };
-        json!({"words": words, "tip": tip, "head": head})
+        Some(Approve {
+            words: words.into(),
+            tip,
+            head: head.into(),
+        })
     }
 
-    fn did(&self) -> Value {
+    fn did(&self) -> Option<DidPanel> {
         let (pr, key) = (
             self.pr,
             format!("{}#{}", text(&self.pr["repo"]), self.pr["number"]),
         );
-        let given = if self.runs.shown {
+        if self.runs.shown {
             let progress = &pr["background"]["progress"];
             let lock = &pr["lock"];
             let from = if list(&progress["steps"]).is_empty() {
@@ -557,47 +624,54 @@ impl<'a> ReviewCard<'a> {
             } else {
                 progress
             };
-            json!({"key": key, "running": true, "done": {"steps": from["steps"], "did": from["did"], "title": ""}, "result": null})
-        } else {
-            let done = &pr["past"]["reviewed"];
-            let Some(result) = self.result() else {
-                return Value::Null;
-            };
-            json!({"key": key, "running": false, "done": done, "result": {"tone": result.tone, "words": result.words}})
-        };
-        if list(&given["done"]["steps"]).is_empty() {
-            return Value::Null;
+            if list(&from["steps"]).is_empty() {
+                return None;
+            }
+            return Some(Did::of_parts(key, true, from, None, self.now));
         }
-        Did::panel(&given, self.now)
+        let done = &pr["past"]["reviewed"];
+        let result = self.result()?;
+        if list(&done["steps"]).is_empty() {
+            return None;
+        }
+        let result = DidResult {
+            tone: result.tone.as_str().to_string(),
+            words: result.words,
+        };
+        Some(Did::of_parts(key, false, done, Some(result), self.now))
     }
 
-    fn run(&self) -> Value {
+    fn run(&self) -> Option<CardRun> {
         if !self.runs.shown {
-            return Value::Null;
+            return None;
         }
         let pr = self.pr;
         let actions = pr["lock"]["actions"].as_i64().map(|actions| {
             let plural = if actions == 1 { "" } else { "s" };
-            item(format!("{actions} action{plural}"), "", "")
+            item(format!("{actions} action{plural}"), CardTone::Muted, "")
         });
         let claim = (!truthy(&pr["background"])).then(|| self.claim()).flatten();
-        let meta: Vec<Value> = actions
+        let meta: Vec<Said> = actions
             .into_iter()
             .chain(claim)
             .chain(self.facts(false))
             .collect();
         let steps = ReviewRun::steps(pr, self.now);
-        if meta.is_empty() && list(&steps).is_empty() {
-            return Value::Null;
+        if meta.is_empty() && steps.is_empty() {
+            return None;
         }
-        json!({
-            "meta": meta, "steps": steps, "presses": ReviewRun::presses(pr, false),
-            "session": ReviewRun::session(pr),
+        Some(CardRun {
+            meta,
+            run: Run {
+                steps,
+                presses: ReviewRun::presses(pr, false),
+                session: ReviewRun::session(pr),
+            },
         })
     }
 }
 
-fn provider_items(both: bool, holder: &Value) -> Vec<Value> {
+fn provider_items(both: bool, holder: &Value) -> Vec<Said> {
     if !both {
         return Vec::new();
     }
@@ -611,7 +685,11 @@ fn provider_items(both: bool, holder: &Value) -> Vec<Value> {
                     return None;
                 }
                 let why = text(&one["cliWhy"]);
-                Some(item(name, "", if why.is_empty() { name } else { why }))
+                Some(item(
+                    name,
+                    CardTone::Muted,
+                    if why.is_empty() { name } else { why },
+                ))
             })
             .collect();
     }
@@ -620,7 +698,11 @@ fn provider_items(both: bool, holder: &Value) -> Vec<Value> {
         return Vec::new();
     }
     let why = text(&holder["cliWhy"]);
-    vec![item(name, "", if why.is_empty() { name } else { why })]
+    vec![item(
+        name,
+        CardTone::Muted,
+        if why.is_empty() { name } else { why },
+    )]
 }
 
 fn first<const N: usize>(keys: [&Value; N]) -> &Value {

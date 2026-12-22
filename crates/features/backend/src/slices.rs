@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use arc_swap::ArcSwap;
 use prw_answers::myprs::MyPrs;
+use prw_answers::reviews::Reviews;
 pub use prw_answers::slices::Slices;
 use prw_cards::cover::Cover;
 use prw_cards::mineband::MineBand;
@@ -13,7 +14,7 @@ use prw_settings::file::ConfigFile;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde::de::DeserializeOwned;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::cards::CardRoutes;
 use crate::errorslice::ErrorSlice;
@@ -75,7 +76,7 @@ impl Sent {
         );
         let review_band = ReviewBand::window(&state.rest, now);
         let bands = Bands {
-            reviews: &review_band,
+            reviews: &review_band.bands,
             mine: &my_prs_raw["band"],
         };
         found.panel = Some(Panel::of_bands(
@@ -86,16 +87,15 @@ impl Sent {
             bands,
         ));
         found.my_prs = Self::decode_slice(&runtime.state_dir, "my_prs", my_prs_raw);
-        let reviews_raw = json!({
-            "band": review_band,
-            "cover": Cover::of(&state.rest, now),
+        found.reviews = Some(Reviews {
+            band: review_band,
+            cover: Cover::typed(&state.rest, now),
         });
-        found.reviews = Self::decode_slice(&runtime.state_dir, "reviews", reviews_raw);
-        found.queue = Self::decode_slice(
-            &runtime.state_dir,
-            "queue",
-            ReviewQueue::window_for(&state.rest, now, cfg!(feature = "plus")),
-        );
+        found.queue = Some(ReviewQueue::window_for(
+            &state.rest,
+            now,
+            cfg!(feature = "plus"),
+        ));
         found.merged_source = Some(Arc::new(std::mem::take(&mut state.merged)));
         found.mine_keys = Some(MineBand::keys(&state.rest));
         found.update_line = Some(prw_updates::Line(&state.rest["update"]).answer_typed());

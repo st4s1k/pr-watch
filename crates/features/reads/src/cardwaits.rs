@@ -1,27 +1,22 @@
+use prw_answers::queue::{QueueAnswer, QueueMark};
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
-use serde_json::Value;
 use std::fmt::Write as _;
 
-pub struct CardWaits<'a>(pub &'a Result<Value, Failure>);
+pub struct CardWaits<'a>(pub &'a Result<QueueAnswer, Failure>);
 
 impl CardWaits<'_> {
-    fn lines(queue: &Value, key: &str) -> Vec<String> {
-        let waiting = queue["queues"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .flat_map(|one| one["rows"].as_array().into_iter().flatten())
-            .find(|row| row["key"] == key && row["mark"] != "running");
+    fn lines(queue: &QueueAnswer, key: &str) -> Vec<String> {
+        let waiting = queue
+            .queues
+            .iter()
+            .flat_map(|one| &one.rows)
+            .find(|row| row.key == key && row.mark != QueueMark::Running);
         let Some(row) = waiting else {
             return Vec::new();
         };
-        let why = row["why"].as_str().unwrap_or("");
-        let notes = queue["notes"].as_array().into_iter().flatten();
-        let notes = notes
-            .filter_map(Value::as_str)
-            .map(|note| format!("  {note}"));
-        std::iter::once(format!("review waits: {why}"))
+        let notes = queue.notes.iter().map(|note| format!("  {note}"));
+        std::iter::once(format!("review waits: {}", row.why))
             .chain(notes)
             .collect()
     }

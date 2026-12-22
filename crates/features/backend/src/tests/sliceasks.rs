@@ -564,3 +564,27 @@ async fn a_config_that_does_not_parse_shows_its_problem_in_the_panel_slice() {
     .unwrap();
     world.end(runtime).await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_gives_the_reviews_and_the_queue_without_decode_failures() {
+    let world = World::build("reviews-queue-typed");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here) = (Arc::clone(&runtime), world.clone());
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        here.seed();
+        let slices = Sent::read(&rt).unwrap();
+        let reviews = slices.reviews.expect("reviews slice");
+        let queue = slices.queue.expect("queue slice");
+        assert!(reviews.row_of("orders#4").is_some(), "{reviews:?}");
+        assert!(!queue.queues.is_empty(), "{queue:?}");
+        let log =
+            fs::read_to_string(here.state_dir.log(prw_core::log::ACTIONS)).unwrap_or_default();
+        assert!(!log.contains("decode failed"), "unexpected log: {log:?}");
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
+}

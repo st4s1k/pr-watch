@@ -684,7 +684,7 @@ struct TimingSample {
 
 struct DecodeInput {
     my_prs: Value,
-    review_band: Value,
+    review_band: prw_answers::reviews::Bands,
     timeline: Value,
 }
 
@@ -765,7 +765,7 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
         let review_panel = median_of(9, || {
             let review_band = ReviewBand::window(&state, now);
             let bands = Bands {
-                reviews: &review_band,
+                reviews: &review_band.bands,
                 mine: &my_prs_raw["band"],
             };
             Panel::of_bands(&state, &update, now, cfg!(feature = "plus"), bands)
@@ -782,17 +782,12 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
             let input = decode_inputs.pop().unwrap();
             let my_prs_s: Option<MyPrs> =
                 Sent::decode_slice(&reading.state_dir, "my_prs", input.my_prs);
-            let reviews_raw = json!({
-                "band": input.review_band,
-                "cover": Cover::of(&state, now),
+            let reviews_s: Option<Reviews> = Some(Reviews {
+                band: input.review_band,
+                cover: Cover::typed(&state, now),
             });
-            let reviews_s: Option<Reviews> =
-                Sent::decode_slice(&reading.state_dir, "reviews", reviews_raw);
-            let queue_s: Option<QueueAnswer> = Sent::decode_slice(
-                &reading.state_dir,
-                "queue",
-                ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
-            );
+            let queue_s: Option<QueueAnswer> =
+                Some(ReviewQueue::window_for(&state, now, cfg!(feature = "plus")));
             let timeline_s: Option<Vec<TimelineEntry>> =
                 Sent::decode_slice(&reading.state_dir, "timeline", input.timeline);
             (my_prs_s, reviews_s, queue_s, timeline_s)

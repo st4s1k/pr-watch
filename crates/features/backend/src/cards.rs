@@ -183,10 +183,10 @@ impl CardRoutes {
         let now = clock::now();
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        Refusal::from_json(json!({
-            "band": ReviewBand::window(&answer.rest, now),
-            "cover": prw_cards::cover::Cover::of(&answer.rest, now),
-        }))
+        Ok(Reviews {
+            band: ReviewBand::window(&answer.rest, now),
+            cover: prw_cards::cover::Cover::typed(&answer.rest, now),
+        })
     }
 
     pub fn queue_typed(
@@ -198,7 +198,7 @@ impl CardRoutes {
         let now = clock::now();
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        Refusal::from_json(ReviewQueue::window_for(
+        Ok(ReviewQueue::window_for(
             &answer.rest,
             now,
             cfg!(feature = "plus"),

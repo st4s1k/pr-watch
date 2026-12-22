@@ -1,3 +1,4 @@
+use prw_answers::queue::QueueTone;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -43,7 +44,7 @@ fn mine_waiting(number: u32, queued: &Value) -> Value {
 }
 
 fn queues(answer: &Value) -> Value {
-    ReviewQueue::window_for(answer, now(), true)
+    serde_json::to_value(ReviewQueue::window_for(answer, now(), true)).unwrap()
 }
 
 fn queue(answer: &Value, name: &str) -> Value {
@@ -799,4 +800,31 @@ fn a_queued_row_held_by_a_session_names_it_instead_of_review_now() {
     let row = row_of(&status, "prs", 0);
     assert!(why(&row).contains("orders-201-fix"), "{row}");
     assert!(!why(&row).contains("Review now"), "{row}");
+}
+
+#[test]
+fn every_queue_tone_a_review_queue_builds_is_a_variant() {
+    let empty = ReviewQueue::window_for(&answer(), now(), false);
+    assert_eq!(empty.queues[0].bar.tone, QueueTone::Muted);
+
+    let mut paused = running(77);
+    paused["background"]["paused"] = json!(stamp(now() - 60));
+    let mut status = answer();
+    with_theirs(&mut status, &[running(76), paused]);
+    let built = ReviewQueue::window_for(&status, now(), false);
+    assert_eq!(built.queues[0].bar.tone, QueueTone::Blue);
+    assert_eq!(built.queues[0].rows[0].tone, QueueTone::Muted);
+    assert_eq!(built.queues[0].rows[1].tone, QueueTone::Amber);
+
+    for (word, expected) in [
+        ("blue", QueueTone::Blue),
+        ("amber", QueueTone::Amber),
+        ("muted", QueueTone::Muted),
+    ] {
+        assert_eq!(serde_json::to_value(expected).unwrap(), json!(word));
+        assert_eq!(
+            serde_json::from_value::<QueueTone>(json!(word)).unwrap(),
+            expected
+        );
+    }
 }

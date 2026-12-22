@@ -24,6 +24,10 @@ fn answer(prs: &[Value]) -> Value {
     json!({"loading": false, "repos": [{"name": "api", "prs": prs}]})
 }
 
+fn window_json(answer: &Value) -> Value {
+    serde_json::to_value(ReviewBand::window(answer, now())).unwrap()
+}
+
 fn names(band: &Value) -> Vec<&str> {
     let bands = band["bands"].as_array().unwrap();
     bands
@@ -60,7 +64,7 @@ fn bands_stand_in_order_and_empty_ones_go() {
             "2026-11-23T09:00:00Z",
         ),
     ];
-    let window = ReviewBand::window(&answer(&prs), now());
+    let window = window_json(&answer(&prs));
     assert_eq!(
         names(&window),
         [
@@ -90,7 +94,7 @@ fn a_band_says_what_it_holds_while_folded() {
         pr(3, "draft", None, false, "2026-11-23T09:00:00Z"),
         pr(4, "not_reviewed", None, false, "2026-11-23T09:00:00Z"),
     ];
-    let window = ReviewBand::window(&answer(&prs), now());
+    let window = window_json(&answer(&prs));
     assert_eq!(band(&window, "approved")["said"], "nothing needs you");
     assert_eq!(band(&window, "draft")["said"], "nothing needs you");
     assert_eq!(band(&window, "not_reviewed")["said"], "no review yet");
@@ -122,7 +126,7 @@ fn each_band_is_newest_first() {
             "2026-11-23T09:30:00Z",
         ),
     ];
-    let window = ReviewBand::window(&answer(&prs), now());
+    let window = window_json(&answer(&prs));
     assert_eq!(numbers(&window, "review_requested"), [2, 3, 1]);
     assert_eq!(numbers(&window, "in_review"), [5, 4]);
 }
@@ -159,7 +163,7 @@ fn in_review_puts_needs_you_first_then_newest_first() {
             "2026-11-23T11:45:00Z",
         ),
     ];
-    let window = ReviewBand::window(&answer(&prs), now());
+    let window = window_json(&answer(&prs));
     assert_eq!(numbers(&window, "in_review"), [3, 2, 4, 1]);
     assert_eq!(band(&window, "in_review")["needs"], 2);
 }
@@ -172,7 +176,7 @@ fn a_pr_with_no_known_time_goes_last() {
         unknown,
         pr(2, "review_requested", None, false, "2026-11-23T08:00:00Z"),
     ];
-    let window = ReviewBand::window(&answer(&prs), now());
+    let window = window_json(&answer(&prs));
     assert_eq!(numbers(&window, "review_requested"), [2, 1]);
 }
 
@@ -184,7 +188,7 @@ fn approved_draft_and_not_reviewed_start_folded() {
         pr(3, "draft", None, false, "2026-11-23T08:00:00Z"),
         pr(4, "not_reviewed", None, false, "2026-11-23T08:00:00Z"),
     ];
-    let window = ReviewBand::window(&answer(&prs), now());
+    let window = window_json(&answer(&prs));
     assert_eq!(band(&window, "review_requested")["folded"], false);
     assert_eq!(band(&window, "in_review")["folded"], false);
     assert_eq!(band(&window, "approved")["folded"], true);
@@ -195,13 +199,13 @@ fn approved_draft_and_not_reviewed_start_folded() {
 #[test]
 fn no_watched_repo_says_how_to_add_one() {
     let none = json!({"loading": false, "repos": []});
-    let window = ReviewBand::window(&none, now());
+    let window = window_json(&none);
     assert_eq!(
         window["none"],
         "No repos watched yet. Add one with + on the Repos line."
     );
 
-    let window = ReviewBand::window(&answer(&[]), now());
+    let window = window_json(&answer(&[]));
     assert!(window["none"].is_null(), "a watched repo with no PR");
 }
 
@@ -211,27 +215,27 @@ fn before_the_first_check_it_says_why_there_is_nothing() {
         "loading": true, "repos": [{"name": "api", "prs": []}],
         "watcher": {"checking": true, "interval": 60},
     });
-    let window = ReviewBand::window(&waiting, now());
+    let window = window_json(&waiting);
     assert_eq!(window["loading"], "Checking GitHub for the first time…");
 
     let waiting = json!({
         "loading": true, "repos": [{"name": "api", "prs": []}],
         "watcher": {"checking": false, "interval": 60, "manual": true},
     });
-    let window = ReviewBand::window(&waiting, now());
+    let window = window_json(&waiting);
     assert_eq!(window["loading"], "No cards yet · press Check now");
 
     let waiting = json!({
         "loading": true, "repos": [{"name": "api", "prs": []}],
         "watcher": {"checking": false, "interval": 60},
     });
-    let window = ReviewBand::window(&waiting, now());
+    let window = window_json(&waiting);
     assert_eq!(
         window["loading"],
         "No cards yet · they come with the first check"
     );
 
-    let window = ReviewBand::window(&answer(&[]), now());
+    let window = window_json(&answer(&[]));
     assert!(window["loading"].is_null());
 }
 
@@ -244,7 +248,7 @@ fn a_row_of_a_band_carries_its_card_from_the_status() {
         true,
         "2026-11-23T11:00:00Z",
     )];
-    let shown = ReviewBand::window(&answer(&prs), now());
+    let shown = window_json(&answer(&prs));
     let row = &band(&shown, "in_review")["rows"][0];
     assert_eq!(row["card"]["approve"]["words"], "Approve");
 }

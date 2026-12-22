@@ -75,17 +75,33 @@ pub enum CardTone {
     Muted,
 }
 
-impl Serialize for CardTone {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let word = match self {
+impl CardTone {
+    pub const fn as_str(self) -> &'static str {
+        match self {
             CardTone::Blue => "blue",
             CardTone::Green => "green",
             CardTone::Amber => "amber",
             CardTone::Red => "red",
             CardTone::Plain => "plain",
             CardTone::Muted => "",
-        };
-        serializer.serialize_str(word)
+        }
+    }
+
+    pub fn of(word: &str) -> Self {
+        match word {
+            "blue" => CardTone::Blue,
+            "green" => CardTone::Green,
+            "amber" => CardTone::Amber,
+            "red" => CardTone::Red,
+            "plain" => CardTone::Plain,
+            _ => CardTone::Muted,
+        }
+    }
+}
+
+impl Serialize for CardTone {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
     }
 }
 

@@ -1,5 +1,6 @@
+use prw_answers::reviews::{CardGo, CardPress, CardTone, Held, QueuedLine, Said};
 use prw_types::AskFor;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy};
 use crate::minequeue::{hours_on, ordinal, Queue, Workers};
@@ -49,13 +50,13 @@ impl<'a> ReviewGo<'a> {
         truthy(&background["active"]) || truthy(&background["asks"])
     }
 
-    pub(crate) fn go(&self) -> Value {
+    pub(crate) fn go(&self) -> Option<CardGo> {
         if self.asked() {
-            return Self::press("Queued", QUEUED_TIP, true);
+            return Some(Self::press("Queued", QUEUED_TIP, true));
         }
         let queued = &self.pr["queued"];
         if self.runs.live || truthy(&self.pr["claim"]) || !self.active() {
-            return Value::Null;
+            return None;
         }
         let in_line = truthy(queued)
             && !Self::sent_ahead(queued)
@@ -68,36 +69,49 @@ impl<'a> ReviewGo<'a> {
             || (!in_line && !Self::sent_ahead(queued));
         if waits_less {
             let mut now = Self::press("Review now", &self.now_tip(), false);
-            now["asks"] = json!(!truthy(&self.pr["autoReview"]["on"]));
-            return now;
+            now.asks = !truthy(&self.pr["autoReview"]["on"]);
+            return Some(now);
         }
         if in_line && !self.soon() {
-            return Self::first();
+            return Some(Self::first());
         }
-        Value::Null
+        None
     }
 
-    fn press(words: &str, tip: &str, off: bool) -> Value {
-        json!({"do": "review-now", "words": words, "tip": tip, "off": off, "asks": false, "askFor": AskFor::Full})
+    fn press(words: &str, tip: &str, off: bool) -> CardGo {
+        CardGo {
+            does: "review-now".into(),
+            words: words.into(),
+            tip: tip.into(),
+            off,
+            asks: false,
+            ask_for: AskFor::Full,
+        }
     }
 
-    fn first() -> Value {
-        let mut first = Self::press("Go first", FIRST_TIP, false);
-        first["askFor"] = json!(AskFor::First);
-        first
+    fn first() -> CardGo {
+        CardGo {
+            ask_for: AskFor::First,
+            ..Self::press("Go first", FIRST_TIP, false)
+        }
     }
 
-    pub(crate) fn resume(&self) -> Value {
+    pub(crate) fn resume(&self) -> Option<CardGo> {
         let stopped = text(&self.pr["stopped"]);
         if stopped.is_empty() || self.runs.live || truthy(&self.pr["queued"]) || !self.active() {
-            return Value::Null;
+            return None;
         }
         let tip = if stopped == text(&self.pr["head"]) {
             "Resume in the same conversation while this head is unchanged"
         } else {
             "The PR has a new head: Resume starts a fresh pass"
         };
-        json!({"do": "review-resume", "words": "Resume", "tip": tip})
+        Some(CardGo {
+            does: "review-resume".into(),
+            words: "Resume".into(),
+            tip: tip.into(),
+            ..CardGo::default()
+        })
     }
 
     fn now_tip(&self) -> String {
@@ -134,15 +148,16 @@ impl<'a> ReviewGo<'a> {
         }
     }
 
-    pub(crate) fn queued(&self) -> Value {
+    pub(crate) fn queued(&self) -> Option<QueuedLine> {
         if !self.asked() {
-            return Value::Null;
+            return None;
         }
         let words = self.waits();
-        json!({
-            "words": words.clone().unwrap_or_else(|| STARTING.to_string()),
-            "spin": words.is_none(),
-            "held": Self::held(self.pr),
+        let spin = words.is_none();
+        Some(QueuedLine {
+            words: words.unwrap_or_else(|| STARTING.to_string()),
+            spin,
+            held: Self::held(self.pr),
         })
     }
 
@@ -235,34 +250,38 @@ impl<'a> ReviewGo<'a> {
         Some(text(&from["why"])).filter(|why| !why.is_empty())
     }
 
-    pub(crate) fn held(pr: &Value) -> Value {
+    pub(crate) fn held(pr: &Value) -> Option<Held> {
         let prompt = text(&pr["queued"]["usageWait"]["prompt"]);
         if prompt.is_empty() {
-            return Value::Null;
+            return None;
         }
         let repo = text(&pr["repo"]);
         let key = format!("{repo}#{}", pr["number"]);
         let mine_tip = format!(
             "Your own session on this PR, in your folder of {repo}, started with that line"
         );
-        json!({
-            "prompt": prompt,
-            "key": key,
-            "copy": {"words": COPY_WORDS, "tip": COPY_TIP},
-            "mine": {"words": MINE_WORDS, "tip": mine_tip},
+        Some(Held {
+            prompt: prompt.to_string(),
+            key,
+            copy: Said {
+                words: COPY_WORDS.into(),
+                tone: CardTone::Muted,
+                tip: COPY_TIP.into(),
+            },
+            mine: Said {
+                words: MINE_WORDS.into(),
+                tone: CardTone::Muted,
+                tip: mine_tip,
+            },
         })
     }
 
-    pub(crate) fn quiet(&self) -> Value {
-        if truthy(&self.pr["move"]) {
-            json!({
-                "do": "quiet-move",
-                "words": "Move to Not reviewed",
-                "tip": "Move this PR to Not reviewed. It stays there until GitHub asks you again."
-            })
-        } else {
-            Value::Null
-        }
+    pub(crate) fn quiet(&self) -> Option<CardPress> {
+        truthy(&self.pr["move"]).then(|| CardPress {
+            does: "quiet-move".into(),
+            words: "Move to Not reviewed".into(),
+            tip: "Move this PR to Not reviewed. It stays there until GitHub asks you again.".into(),
+        })
     }
 
     pub(crate) fn stamp(&self) -> String {

@@ -1,3 +1,4 @@
+use prw_answers::queue::QueueAnswer;
 use prw_chat::card::Card;
 use prw_chat::members::Members;
 use prw_core::log::ACTIONS;
@@ -86,7 +87,7 @@ impl CardParts for CardSources<'_> {
         ))
     }
 
-    fn queue(&self) -> Result<Value, Failure> {
+    fn queue(&self) -> Result<QueueAnswer, Failure> {
         let conn = Store::open_read(&self.state_dir.db()).map_err(|why| usage(why.to_string()))?;
         let state = self.read_status(&conn)?;
         Ok(prw_cards::reviewqueue::ReviewQueue::window_for(

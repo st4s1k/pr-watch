@@ -563,15 +563,10 @@ fn the_counts_agree() {
     let summary = seeded.status().summary().unwrap();
     let answer = seeded.status_json(now_ts, Some(&MockGitHost::new()));
     let bands = crate::reviewband::ReviewBand::window(&answer, now_ts);
-    let in_review = bands["bands"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|b| b["name"] == "in_review")
-        .unwrap();
+    let in_review = bands.bands.iter().find(|b| b.name == "in_review").unwrap();
     let panel = typed(&answer, now_ts);
 
-    assert_eq!(in_review["needs"], 2);
+    assert_eq!(in_review.needs, 2);
     assert_eq!(panel.your_turn, 2);
     assert_eq!(summary["yourTurn"], 2);
 }

@@ -1,4 +1,6 @@
 use prw_action::action::ButtonWord;
+use prw_answers::mineparts::{FoldPress, Watch};
+use prw_answers::myprs::RunStep;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -44,30 +46,21 @@ fn running() -> Value {
     })
 }
 
-fn states(steps: &Value) -> Vec<&str> {
+fn states(steps: &[RunStep]) -> Vec<Value> {
     steps
-        .as_array()
-        .unwrap()
         .iter()
-        .map(|step| step["state"].as_str().unwrap())
+        .map(|step| serde_json::to_value(step.state).unwrap())
         .collect()
 }
 
-fn words(steps: &Value) -> Vec<&str> {
-    steps
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|step| step["words"].as_str().unwrap())
-        .collect()
+fn words(steps: &[RunStep]) -> Vec<&str> {
+    steps.iter().map(|step| step.words.as_str()).collect()
 }
 
 fn presses(pr: &Value, mine: bool) -> Vec<String> {
-    let given = ReviewRun::presses(pr, mine);
-    let given = given.as_array().unwrap();
-    given
-        .iter()
-        .map(|press| press["words"].as_str().unwrap().to_string())
+    ReviewRun::presses(pr, mine)
+        .into_iter()
+        .map(|press| press.words)
         .collect()
 }
 
@@ -82,12 +75,7 @@ fn with_background(extra: &Value) -> Value {
 #[test]
 fn a_running_review_gives_nine_steps_in_order() {
     let steps = ReviewRun::steps(&running(), now());
-    let names: Vec<&str> = steps
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|step| step["name"].as_str().unwrap())
-        .collect();
+    let names: Vec<&str> = steps.iter().map(|step| step.name.as_str()).collect();
     assert_eq!(names, NAMES);
     assert_eq!(
         states(&steps),
@@ -180,40 +168,40 @@ fn no_pause_while_it_asks_or_ends() {
 fn a_short_pass_has_no_steps_and_no_presses() {
     for short in [json!({"checks": true}), json!({"conflict": true})] {
         let pr = with_background(&short);
-        assert_eq!(ReviewRun::steps(&pr, now()), json!([]));
-        assert_eq!(ReviewRun::presses(&pr, true), json!([]));
+        assert_eq!(ReviewRun::steps(&pr, now()), Vec::new());
+        assert_eq!(ReviewRun::presses(&pr, true), Vec::new());
     }
 }
 
 #[test]
 fn no_review_running_has_no_steps_and_no_presses() {
     let pr = json!({"repo": "api", "number": 230, "queued": {"at": QUEUED}});
-    assert_eq!(ReviewRun::steps(&pr, now()), json!([]));
-    assert_eq!(ReviewRun::presses(&pr, true), json!([]));
+    assert_eq!(ReviewRun::steps(&pr, now()), Vec::new());
+    assert_eq!(ReviewRun::presses(&pr, true), Vec::new());
 }
 
 #[test]
 fn the_cards_pause_is_the_queues_press() {
-    let given = ReviewRun::presses(&running(), true);
-    assert_eq!(given[0]["do"], ButtonWord::ReviewPause.as_str());
-    assert_eq!(given[1]["do"], ButtonWord::ReviewStop.as_str());
+    let given: Vec<FoldPress> = ReviewRun::presses(&running(), true);
+    assert_eq!(given[0].word, ButtonWord::ReviewPause.as_str());
+    assert_eq!(given[1].word, ButtonWord::ReviewStop.as_str());
     let paused = ReviewRun::presses(&with_background(&json!({"paused": QUEUED})), true);
-    assert_eq!(paused[0]["do"], ButtonWord::ReviewResume.as_str());
+    assert_eq!(paused[0].word, ButtonWord::ReviewResume.as_str());
 }
 
 #[test]
 fn stop_asks_first_with_the_private_words() {
     let mine = ReviewRun::presses(&running(), true);
-    assert!(mine[0]["ask"].is_null(), "Pause asks nothing");
-    let ask = &mine[1]["ask"];
-    assert_eq!(ask["title"], "Stop the review of api #230?");
+    assert!(mine[0].ask.is_none(), "Pause asks nothing");
+    let ask = mine[1].ask.as_ref().unwrap();
+    assert_eq!(ask.title, "Stop the review of api #230?");
     assert_eq!(
-        ask["sub"],
+        ask.sub,
         "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review."
     );
     let theirs = ReviewRun::presses(&running(), false);
     assert_eq!(
-        theirs[1]["ask"]["sub"],
+        theirs[1].ask.as_ref().unwrap().sub,
         "Its session closes, its claim and its lock come off. Nothing starts by itself. Resume on its card goes on in the same conversation while the head is the same. A new push gets a new pass."
     );
 }
@@ -224,14 +212,17 @@ fn a_running_review_names_its_session_for_the_window() {
     pr["background"]["session"] = json!("review-api-230");
     assert_eq!(
         ReviewRun::session(&pr),
-        json!({"id": "review-api-230", "name": "api #230: its review session"})
+        Some(Watch {
+            id: "review-api-230".into(),
+            name: "api #230: its review session".into(),
+        })
     );
     pr["background"]["session"] = json!(null);
     assert_eq!(
         ReviewRun::session(&pr),
-        Value::Null,
+        None,
         "a review not yet started has no session to show"
     );
     let idle = json!({"repo": "api", "number": 230, "queued": {"at": QUEUED}});
-    assert_eq!(ReviewRun::session(&idle), Value::Null);
+    assert_eq!(ReviewRun::session(&idle), None);
 }

@@ -1396,16 +1396,14 @@ fn last_read_status_json_parses() {
     let mine = MineBand::window(&status, now);
     let reviews = ReviewBand::window(&status, now);
 
-    let row_val = reviews["bands"]
-        .as_array()
-        .unwrap()
+    let row = reviews
+        .bands
         .iter()
-        .flat_map(|band| band["rows"].as_array().into_iter().flatten())
-        .find(|row| row["key"] == "api#220")
-        .expect("api#220 in review bands")
-        .clone();
+        .flat_map(|band| &band.rows)
+        .find(|row| row.key == "api#220")
+        .expect("api#220 in review bands");
     assert_eq!(mine["cards"][0]["lastRead"]["age"], "12 min");
-    assert_eq!(row_val["lastRead"]["age"], "12 min");
+    assert_eq!(row.last_read.as_ref().unwrap().age, "12 min");
 }
 
 mod pr_type {

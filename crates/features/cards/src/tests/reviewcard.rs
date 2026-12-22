@@ -1,7 +1,16 @@
+use prw_answers::reviews::CardTone;
 use prw_types::clock;
 use serde_json::{json, Value};
 
-use super::{ReviewCard, Runs};
+use super::{ReviewCard as CardBuilder, Runs};
+
+struct ReviewCard;
+
+impl ReviewCard {
+    fn of(pr: &Value, answer: &Value, band: &str, runs: Runs, now: i64) -> Value {
+        serde_json::to_value(CardBuilder::of(pr, answer, band, runs, now)).unwrap()
+    }
+}
 
 const HEAD: &str = "abc1234def5678";
 const IDLE: Runs = Runs {
@@ -811,4 +820,42 @@ fn stage_follows_the_review_result_and_never_turns_red_after_nothing_found() {
         queued["stage"],
         json!({"at": "queued", "verdict": "Approved", "tone": "amber", "live": false, "done": false})
     );
+}
+
+#[test]
+fn every_card_tone_a_review_card_builds_is_a_variant() {
+    let mut with_checks = failing(&[check("test", true), check("lint", false)]);
+    with_checks["reviewDecision"] = json!("CHANGES_REQUESTED");
+    let built = CardBuilder::of(&with_checks, &answer(), "in_review", IDLE, now()).unwrap();
+    let tones: Vec<CardTone> = built.pills.iter().map(|pill| pill.tone).collect();
+    assert!(tones.contains(&CardTone::Red));
+    assert!(tones.contains(&CardTone::Amber));
+    assert!(tones.contains(&CardTone::Plain));
+
+    let live = CardBuilder::of(&running(), &answer(), "in_review", RUNNING, now()).unwrap();
+    assert_eq!(live.stage.tone, CardTone::Blue);
+
+    let ready = CardBuilder::of(&pr("ready"), &answer(), "in_review", IDLE, now()).unwrap();
+    assert_eq!(ready.stage.tone, CardTone::Green);
+
+    let mut plain_line = pr("author");
+    plain_line["level"] = json!("comments");
+    let muted = CardBuilder::of(&plain_line, &answer(), "in_review", IDLE, now()).unwrap();
+    assert_eq!(muted.line[0].tone, CardTone::Muted);
+
+    for (word, expected) in [
+        ("blue", CardTone::Blue),
+        ("green", CardTone::Green),
+        ("amber", CardTone::Amber),
+        ("red", CardTone::Red),
+        ("plain", CardTone::Plain),
+        ("muted", CardTone::Muted),
+        ("", CardTone::Muted),
+    ] {
+        assert_eq!(CardTone::of(word), expected);
+        assert_eq!(
+            serde_json::from_value::<CardTone>(json!(word)).unwrap(),
+            expected
+        );
+    }
 }

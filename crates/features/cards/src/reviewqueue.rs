@@ -1,7 +1,11 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use prw_types::clock;
+use prw_answers::queue::{
+    Moves, QueueAnswer, QueueBar, QueueList, QueueMark, QueueOpens, QueueRow, QueueTone,
+    QueueWorkers, Step,
+};
+use prw_types::{clock, PrNumber};
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, span, text, truthy};
@@ -211,13 +215,16 @@ impl Order {
         Some(Moved { order, first })
     }
 
-    fn moves(&self, line: &Line) -> Value {
+    fn moves(&self, line: &Line) -> Option<Moves> {
         if !line.movable() {
-            return Value::Null;
+            return None;
         }
         let own = if line.mine { &self.mine } else { &self.theirs };
         let key = line.key();
-        json!({"up": own.up(&key), "down": own.down(&key)})
+        Some(Moves {
+            up: own.up(&key),
+            down: own.down(&key),
+        })
     }
 }
 
@@ -239,18 +246,22 @@ impl ReviewQueue<'_> {
         Order::of(&queue.lines(&prs)).moved(key, down)
     }
 
-    pub fn window_for(answer: &Value, now: i64, plus: bool) -> Value {
+    pub fn window_for(answer: &Value, now: i64, plus: bool) -> QueueAnswer {
         let queue = ReviewQueue { answer, now, plus };
         let prs = queue.prs();
         let lines = queue.lines(&prs);
         let order = Order::of(&lines);
-        let queues: Vec<Value> = QUEUES
+        let queues: Vec<QueueList> = QUEUES
             .iter()
             .filter(|which| plus || !which.mine)
-            .map(|which| queue.json(which, &lines, &order))
+            .map(|which| queue.list(which, &lines, &order))
             .collect();
         let placed = prs.iter().any(|pr| truthy(&pr.value["queued"]["placed"]));
-        json!({"queues": queues, "notes": queue.notes(&lines), "placed": placed})
+        QueueAnswer {
+            queues,
+            notes: queue.notes(&lines),
+            placed,
+        }
     }
 
     fn prs(&self) -> Vec<Pr<'_>> {
@@ -369,21 +380,22 @@ impl ReviewQueue<'_> {
         kept
     }
 
-    fn json(&self, which: &Which, lines: &[Line], order: &Order) -> Value {
+    fn list(&self, which: &Which, lines: &[Line], order: &Order) -> QueueList {
         let own: Vec<&Line> = lines
             .iter()
             .filter(|line| line.mine == which.mine)
             .collect();
-        let rows: Vec<Value> = own.iter().map(|line| self.row(line, order)).collect();
+        let rows: Vec<QueueRow> = own.iter().map(|line| self.row(line, order)).collect();
         let workers = Workers::of(self.answer, which.name);
         let (most, busy) = (workers.most(), workers.busy());
-        let count = |wanted: &str| rows.iter().filter(|row| row["mark"] == wanted).count();
-        let (state, tone) = match (count("running"), count("place")) {
-            (0, 0) => ("idle".to_string(), "muted"),
-            (0, queued) => (format!("{queued} queued"), "muted"),
-            (running, _) => (format!("{running} running"), "blue"),
+        let count = |wanted: QueueMark| rows.iter().filter(|row| row.mark == wanted).count();
+        let (state, tone) = match (count(QueueMark::Running), count(QueueMark::Place)) {
+            (0, 0) => ("idle".to_string(), QueueTone::Muted),
+            (0, queued) => (format!("{queued} queued"), QueueTone::Muted),
+            (running, _) => (format!("{running} running"), QueueTone::Blue),
         };
-        let number = plural(u32::try_from(most.max(0)).unwrap_or(u32::MAX), "worker");
+        let n = u32::try_from(most.max(0)).unwrap_or(u32::MAX);
+        let number = plural(n, "worker");
         let tip = format!(
             "{number}: {busy} busy, {} free. Each worker is one session on the {}, side by side; each one uses usage at the same time",
             (most - busy).max(0),
@@ -392,31 +404,44 @@ impl ReviewQueue<'_> {
         let top = self.answer["background"]["atOnceMost"]
             .as_i64()
             .unwrap_or(most);
-        let step = |on: bool, tip: String| json!({"on": on, "tip": tip});
+        let step = |on: bool, tip: String| Step { on, tip };
         let word = if most == 1 { "worker" } else { "workers" };
-        json!({
-            "name": which.name, "title": which.title,
-            "workers": {
-                "words": format!("{word} · {busy} busy"), "tip": tip, "n": most,
-                "less": if most > 1 { step(true, "One worker less".into()) } else { step(false, "1 at least".into()) },
-                "more": if most < top {
-                    step(true, "One more worker: more usage at the same time, asks first".into())
+        QueueList {
+            name: which.name.into(),
+            title: which.title.into(),
+            workers: QueueWorkers {
+                words: format!("{word} · {busy} busy"),
+                tip,
+                n,
+                less: if most > 1 {
+                    step(true, "One worker less".into())
+                } else {
+                    step(false, "1 at least".into())
+                },
+                more: if most < top {
+                    step(
+                        true,
+                        "One more worker: more usage at the same time, asks first".into(),
+                    )
                 } else {
                     step(false, format!("{top} at most"))
                 },
             },
-            "empty": rows.is_empty().then_some("Nothing queued"),
-            "bar": {"words": format!("{}: {state}, {number}", which.title), "tone": tone},
-            "rows": rows,
-        })
+            empty: rows.is_empty().then(|| "Nothing queued".into()),
+            bar: QueueBar {
+                words: format!("{}: {state}, {number}", which.title),
+                tone,
+            },
+            rows,
+        }
     }
 
-    fn row(&self, line: &Line, order: &Order) -> Value {
+    fn row(&self, line: &Line, order: &Order) -> QueueRow {
         let pr = &*line.pr;
         let mark = match (line.running, truthy(&pr["background"]["paused"])) {
-            (true, true) => "paused",
-            (true, false) => "running",
-            (false, _) => "place",
+            (true, true) => QueueMark::Paused,
+            (true, false) => QueueMark::Running,
+            (false, _) => QueueMark::Place,
         };
         let what = format!("{} #{}", text(&pr["repo"]), pr["number"]);
         let what = match pr["lines"].as_u64() {
@@ -427,30 +452,42 @@ impl ReviewQueue<'_> {
             None => what,
         };
         let tone = if line.running && line.held() {
-            "amber"
+            QueueTone::Amber
         } else {
-            "muted"
+            QueueTone::Muted
         };
         let presses = match (line.running, line.stub) {
             (true, false) => ReviewRun::presses(pr, line.mine),
-            _ => json!([]),
+            _ => Vec::new(),
         };
         let opens = match (line.stub, line.mine) {
-            (true, _) => Value::Null,
-            (false, true) => json!("mine"),
-            (false, false) => json!("reviews"),
+            (true, _) => None,
+            (false, true) => Some(QueueOpens::Mine),
+            (false, false) => Some(QueueOpens::Reviews),
         };
         let held = if line.running || line.stub {
-            Value::Null
+            None
         } else {
             ReviewGo::held(pr)
         };
-        json!({
-            "key": line.key(), "repo": pr["repo"], "number": pr["number"], "title": text(&pr["title"]),
-            "mine": line.mine, "stub": line.stub,
-            "mark": mark, "place": line.place, "what": what, "why": self.why(line), "tone": tone, "next": line.next,
-            "held": held, "presses": presses, "opens": opens, "move": order.moves(line),
-        })
+        QueueRow {
+            key: line.key(),
+            repo: text(&pr["repo"]).to_string(),
+            number: PrNumber::new(pr["number"].as_u64().unwrap_or(0)),
+            title: text(&pr["title"]).to_string(),
+            mine: line.mine,
+            stub: line.stub,
+            mark,
+            place: line.place.clone(),
+            what,
+            why: self.why(line),
+            tone,
+            next: line.next.clone(),
+            held,
+            presses,
+            opens,
+            moves: order.moves(line),
+        }
     }
 
     fn why(&self, line: &Line) -> String {

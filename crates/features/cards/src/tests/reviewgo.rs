@@ -1,3 +1,4 @@
+use prw_answers::reviews::{CardTone, Held, Said};
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -39,7 +40,19 @@ fn go_of<'a>(pr: &'a Value, answer: &'a Value, runs: Runs) -> ReviewGo<'a> {
 }
 
 fn go(pr: &Value) -> Value {
-    go_of(pr, &answer(), IDLE).go()
+    serde_json::to_value(go_of(pr, &answer(), IDLE).go()).unwrap()
+}
+
+fn go_val(pr: &Value, answer: &Value, runs: Runs) -> Value {
+    serde_json::to_value(go_of(pr, answer, runs).go()).unwrap()
+}
+
+fn queued_val(pr: &Value, answer: &Value, runs: Runs) -> Value {
+    serde_json::to_value(go_of(pr, answer, runs).queued()).unwrap()
+}
+
+fn quiet_val(pr: &Value, answer: &Value, runs: Runs) -> Value {
+    serde_json::to_value(go_of(pr, answer, runs).quiet()).unwrap()
 }
 
 fn in_line(place: i64) -> Value {
@@ -130,7 +143,7 @@ fn review_now_stands_while_no_review_runs_or_waits() {
 #[test]
 fn none_while_a_review_runs_a_claim_holds_it_or_background_is_off() {
     assert!(
-        go_of(&pr(), &answer(), RUNNING).go().is_null(),
+        go_of(&pr(), &answer(), RUNNING).go().is_none(),
         "a review runs"
     );
 
@@ -141,13 +154,13 @@ fn none_while_a_review_runs_a_claim_holds_it_or_background_is_off() {
     let mut off = answer();
     off["background"]["active"] = json!(false);
     assert!(
-        go_of(&pr(), &off, IDLE).go().is_null(),
+        go_of(&pr(), &off, IDLE).go().is_none(),
         "no background review starts by itself"
     );
 
     off["background"]["asks"] = json!(true);
     assert_eq!(
-        words(&go_of(&pr(), &off, IDLE).go()),
+        words(&go_val(&pr(), &off, IDLE)),
         "Review now",
         "a background that asks first still takes the press"
     );
@@ -190,7 +203,7 @@ fn a_press_in_line_says_queued_and_is_off() {
 #[test]
 fn go_first_only_while_no_free_worker_takes_it() {
     let busy = with_workers(1, &["web#7"]);
-    let shown = go_of(&in_line(1), &busy, IDLE).go();
+    let shown = go_val(&in_line(1), &busy, IDLE);
     assert_eq!(
         (words(&shown), shown["off"].as_bool()),
         ("Go first", Some(false))
@@ -200,11 +213,11 @@ fn go_first_only_while_no_free_worker_takes_it() {
 
     let free = with_workers(2, &["web#7"]);
     assert!(
-        go_of(&in_line(1), &free, IDLE).go().is_null(),
+        go_of(&in_line(1), &free, IDLE).go().is_none(),
         "a free worker takes it at once"
     );
     assert_eq!(
-        words(&go_of(&in_line(2), &free, IDLE).go()),
+        words(&go_val(&in_line(2), &free, IDLE)),
         "Go first",
         "the second waits for the first"
     );
@@ -212,7 +225,7 @@ fn go_first_only_while_no_free_worker_takes_it() {
     let mut manual = free.clone();
     manual["watcher"]["manual"] = json!(true);
     assert_eq!(
-        words(&go_of(&in_line(1), &manual, IDLE).go()),
+        words(&go_val(&in_line(1), &manual, IDLE)),
         "Go first",
         "in Manual nothing starts by itself"
     );
@@ -220,7 +233,7 @@ fn go_first_only_while_no_free_worker_takes_it() {
     let mut hours_off = busy.clone();
     hours_off["autoReview"]["hours"]["active"] = json!(false);
     assert_eq!(
-        words(&go_of(&in_line(1), &hours_off, IDLE).go()),
+        words(&go_val(&in_line(1), &hours_off, IDLE)),
         "Review now",
         "with the hours off it is not in line for a pass"
     );
@@ -235,7 +248,7 @@ fn a_waiting_look_leaves_the_card_its_review_now() {
         let mut one = in_line(1);
         one["queued"][look] = json!(true);
         for status in [&answer(), &busy, &hours_off] {
-            let shown = go_of(&one, status, IDLE).go();
+            let shown = go_val(&one, status, IDLE);
             assert_eq!(words(&shown), "Review now", "{look}");
             assert_eq!(shown["do"], "review-now", "{look}");
         }
@@ -249,7 +262,7 @@ fn the_queued_line_names_the_pr_before_it_and_the_workers() {
         {"repo": "api", "number": 90, "queued": {"place": 1}},
         {"repo": "api", "number": 91, "queued": {"place": 2, "private": true}},
     ]}]);
-    let queued = go_of(&asked(2), &status, IDLE).queued();
+    let queued = queued_val(&asked(2), &status, IDLE);
     assert_eq!(
         queued["words"],
         "Review queued · 2nd · starts after api #90 · 2 workers, both busy"
@@ -258,7 +271,7 @@ fn the_queued_line_names_the_pr_before_it_and_the_workers() {
 
     let status = with_workers(1, &["web#7"]);
     assert_eq!(
-        go_of(&asked(1), &status, IDLE).queued()["words"],
+        queued_val(&asked(1), &status, IDLE)["words"],
         "Review queued · starts after web #7",
         "first in line: it starts after the pass that runs"
     );
@@ -266,12 +279,12 @@ fn the_queued_line_names_the_pr_before_it_and_the_workers() {
     let mut manual = status.clone();
     manual["watcher"]["manual"] = json!(true);
     assert_eq!(
-        go_of(&asked(1), &manual, IDLE).queued()["words"],
+        queued_val(&asked(1), &manual, IDLE)["words"],
         "Review queued · starts at the first Check now after web #7"
     );
 
     assert_eq!(
-        go_of(&asked(3), &status, IDLE).queued()["words"],
+        queued_val(&asked(3), &status, IDLE)["words"],
         "Review queued · 3rd · starts after the one before it",
         "no PR of the queue is third: the one before it"
     );
@@ -286,41 +299,45 @@ fn the_queued_line_says_a_limit_and_a_held_start() {
     let mut plan = asked(1);
     plan["queued"]["planUntil"] = json!(reset);
     assert_eq!(
-        go_of(&plan, &status, IDLE).queued()["words"],
+        queued_val(&plan, &status, IDLE)["words"],
         format!("Review queued · waits: your plan's limit · goes on about {at}")
     );
 
     let mut usage = asked(1);
     usage["queued"]["usageWait"] =
         json!({"limit": "week budget", "until": reset, "prompt": "run it for me"});
-    let queued = go_of(&usage, &status, IDLE).queued();
+    let queued = go_of(&usage, &status, IDLE).queued().unwrap();
     assert_eq!(
-        queued["words"],
+        queued.words,
         format!("Review queued · Waits: week budget · {at}")
     );
     assert_eq!(
-        queued["held"],
-        json!({
-            "prompt": "run it for me",
-            "key": "api#212",
-            "copy": {
-                "words": "Copy as prompt",
-                "tip": "The line that starts this review in a session of yours, to paste there"
+        queued.held,
+        Some(Held {
+            prompt: "run it for me".into(),
+            key: "api#212".into(),
+            copy: Said {
+                words: "Copy as prompt".into(),
+                tone: CardTone::Muted,
+                tip: "The line that starts this review in a session of yours, to paste there"
+                    .into(),
             },
-            "mine": {
-                "words": "Open in my session",
-                "tip": "Your own session on this PR, in your folder of api, started with that line"
-            }
+            mine: Said {
+                words: "Open in my session".into(),
+                tone: CardTone::Muted,
+                tip: "Your own session on this PR, in your folder of api, started with that line"
+                    .into(),
+            },
         }),
         "a limit's start can be carried on in a session of yours, with the words of both"
     );
-    assert!(go_of(&plan, &status, IDLE).queued()["held"].is_null());
+    assert!(go_of(&plan, &status, IDLE).queued().unwrap().held.is_none());
 
     let mut held = status.clone();
     held["background"]["held"] = json!({"api#212": {"why": "its checkout is dirty"}});
     held["background"]["failing"] = json!({"why": "tmux is not installed"});
     assert_eq!(
-        go_of(&asked(1), &held, IDLE).queued()["words"],
+        queued_val(&asked(1), &held, IDLE)["words"],
         "Review queued · can't start yet: its checkout is dirty",
         "its own start's why comes before every PR's"
     );
@@ -328,13 +345,13 @@ fn the_queued_line_says_a_limit_and_a_held_start() {
     let mut failing = status.clone();
     failing["background"]["failing"] = json!({"why": "tmux is not installed"});
     assert_eq!(
-        go_of(&asked(1), &failing, IDLE).queued()["words"],
+        queued_val(&asked(1), &failing, IDLE)["words"],
         "Review queued · can't start yet: tmux is not installed"
     );
     failing["background"]["runs"] = json!({"prs": ["web#7"]});
     failing["background"]["atOnce"] = json!({"prs": 1});
     assert_eq!(
-        go_of(&asked(1), &failing, IDLE).queued()["words"],
+        queued_val(&asked(1), &failing, IDLE)["words"],
         "Review queued · starts after web #7",
         "every PR's failure is said only while nothing runs"
     );
@@ -342,7 +359,7 @@ fn the_queued_line_says_a_limit_and_a_held_start() {
 
 #[test]
 fn with_nothing_to_say_it_is_starting() {
-    let queued = go_of(&asked(1), &answer(), IDLE).queued();
+    let queued = queued_val(&asked(1), &answer(), IDLE);
     assert_eq!(queued["words"], "Review starting…");
     assert_eq!(
         queued["spin"], true,
@@ -351,7 +368,7 @@ fn with_nothing_to_say_it_is_starting() {
     assert!(queued["held"].is_null());
 
     assert!(
-        go_of(&pr(), &answer(), IDLE).queued().is_null(),
+        go_of(&pr(), &answer(), IDLE).queued().is_none(),
         "no line while nothing was asked"
     );
 }
@@ -359,10 +376,10 @@ fn with_nothing_to_say_it_is_starting() {
 #[test]
 fn move_to_not_reviewed_only_shows_when_can_move_is_true() {
     let mut one = pr();
-    assert!(go_of(&one, &answer(), IDLE).quiet().is_null());
+    assert!(go_of(&one, &answer(), IDLE).quiet().is_none());
 
     one["move"] = json!(true);
-    let shown = go_of(&one, &answer(), IDLE).quiet();
+    let shown = quiet_val(&one, &answer(), IDLE);
     assert_eq!(
         (words(&shown), shown["do"].as_str()),
         ("Move to Not reviewed", Some("quiet-move"))

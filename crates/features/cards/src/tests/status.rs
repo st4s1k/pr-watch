@@ -272,7 +272,7 @@ fn teammate_line(findings: u32) -> serde_json::Value {
         "reviewed": {"head": "9f8e7d6c5b4a", "steps": [{"state": "done", "actions": 4}]},
     });
     let answer = json!({"watcher": {"interval": 60}});
-    crate::reviewcard::ReviewCard::of(
+    let card = crate::reviewcard::ReviewCard::of(
         &shown,
         &answer,
         "in_review",
@@ -281,8 +281,9 @@ fn teammate_line(findings: u32) -> serde_json::Value {
             shown: false,
         },
         now,
-    )["line"][0]
-        .clone()
+    )
+    .unwrap();
+    serde_json::to_value(&card.line[0]).unwrap()
 }
 
 fn dropped_on_card(level: &str) -> serde_json::Value {
@@ -604,17 +605,13 @@ fn a_repo_without_open_prs_counts_as_read_by_its_note() {
     assert_eq!(out["repos"][0]["asOf"], json!(clock::stamp(read)));
     assert_eq!(out["loading"], json!(false));
     let band = crate::reviewband::ReviewBand::window(&out, now);
-    assert!(band["loading"].is_null(), "{band}");
-    let asks = band["bands"]
-        .as_array()
-        .unwrap()
+    assert!(band.loading.is_none(), "{band:?}");
+    let asks = band
+        .bands
         .iter()
-        .find(|one| one["name"] == "review_requested")
+        .find(|one| one.name == "review_requested")
         .unwrap();
-    assert_eq!(
-        asks["empty"],
-        json!("Nobody asks you for a review right now")
-    );
+    assert_eq!(asks.empty, "Nobody asks you for a review right now");
 }
 
 #[test]
@@ -773,10 +770,11 @@ fn both_pr_lists_follow_githubs_time_not_the_time_the_state_changed() {
     let mine = crate::mineband::MineBand::window(&out, now);
     assert_eq!(numbers(&mine["cards"]), [2, 1]);
     let theirs = crate::reviewband::ReviewBand::window(&out, now);
-    let filled = theirs["bands"].as_array().unwrap().iter();
-    let filled: Vec<Vec<u64>> = filled
-        .map(|band| numbers(&band["rows"]))
-        .filter(|rows| !rows.is_empty())
+    let filled: Vec<Vec<u64>> = theirs
+        .bands
+        .iter()
+        .map(|band| band.rows.iter().map(|row| row.number.get()).collect())
+        .filter(|rows: &Vec<u64>| !rows.is_empty())
         .collect();
     assert_eq!(filled, [[4, 3]]);
 }

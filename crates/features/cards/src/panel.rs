@@ -2,6 +2,7 @@ use prw_answers::panel::{
     Badge, IconLook, PanelAfterHours, PanelAnswer, PanelChip, PanelErrors, PanelHours, PanelPreset,
     PanelRight, PanelRow, PanelSwitch, PanelTile, PanelTone, PanelUpdate,
 };
+use prw_answers::reviews::{ReviewBand as ReviewBandAnswer, ReviewRow};
 use prw_answers::updates::UpdateStatus;
 use prw_settings::actions::interval_text;
 use prw_types::clock;
@@ -30,7 +31,7 @@ pub struct IconInputs<'a> {
 }
 
 pub struct Bands<'a> {
-    pub reviews: &'a Value,
+    pub reviews: &'a [ReviewBandAnswer],
     pub mine: &'a Value,
 }
 
@@ -51,7 +52,7 @@ impl Panel<'_> {
             Value::Null
         };
         let bands = Bands {
-            reviews: &reviews,
+            reviews: &reviews.bands,
             mine: &mine,
         };
         Self::of_bands(answer, update, now, plus, bands)
@@ -277,44 +278,42 @@ impl Panel<'_> {
     }
 
     fn tiles(&self) -> Vec<PanelTile> {
-        let all_rows: Vec<Value> = list(&self.bands.reviews["bands"])
+        let all_rows: Vec<&ReviewRow> = self
+            .bands
+            .reviews
             .iter()
-            .flat_map(|band| list(&band["rows"]).to_vec())
+            .flat_map(|band| &band.rows)
             .collect();
-        let tag_is = |row: &Value, words: &str| text(&row["tag"]["words"]) == words;
-        let mut me: Vec<Value> = all_rows
+        let tag_is =
+            |row: &ReviewRow, words: &str| row.tag.as_ref().is_some_and(|tag| tag.words == words);
+        let mut me: Vec<&ReviewRow> = all_rows
             .iter()
-            .filter(|row| truthy(&row["needsYou"]))
-            .cloned()
+            .copied()
+            .filter(|row| row.needs_you.unwrap_or(false))
             .collect();
         me.sort_by_key(|row| {
             (
                 tag_is(row, "Ready to approve"),
-                row["lines"].as_i64().unwrap_or(0),
-                row["number"].as_i64().unwrap_or(0),
+                row.lines.unwrap_or(0),
+                row.number,
             )
         });
         let me: Vec<PanelRow> = me
-            .iter()
+            .into_iter()
             .map(|row| {
                 if tag_is(row, "Ready to approve") {
-                    Self::row(row, "ready".into(), PanelTone::Green)
+                    Self::review_row(row, "ready".into(), PanelTone::Green)
                 } else {
-                    Self::row(row, String::new(), PanelTone::Plain)
+                    Self::review_row(row, String::new(), PanelTone::Plain)
                 }
             })
             .collect();
         let with_tag = |name: &str| -> Vec<PanelRow> {
             all_rows
                 .iter()
+                .copied()
                 .filter(|row| tag_is(row, name))
-                .map(|row| {
-                    Self::row(
-                        row,
-                        text(&row["words"]).to_string(),
-                        PanelTone::of(text(&row["tone"])),
-                    )
-                })
+                .map(|row| Self::review_row(row, row.words.clone(), PanelTone::Plain))
                 .collect()
         };
         let mut tiles = vec![
@@ -338,6 +337,21 @@ impl Panel<'_> {
             tiles.push(Self::tile("mine", "my PRs", "My PRs", mine));
         }
         tiles
+    }
+
+    fn review_row(row: &ReviewRow, said: String, tone: PanelTone) -> PanelRow {
+        let said = if said.is_empty() {
+            format!("#{}", row.number)
+        } else {
+            said
+        };
+        PanelRow {
+            repo: row.repo.clone(),
+            number: row.number,
+            title: row.title.clone(),
+            url: row.url.clone(),
+            right: PanelRight { text: said, tone },
+        }
     }
 
     fn row(row: &Value, said: String, tone: PanelTone) -> PanelRow {

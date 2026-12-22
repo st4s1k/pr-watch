@@ -1,5 +1,8 @@
-use prw_types::clock;
-use serde_json::{json, Value};
+use prw_answers::reviews::{
+    CardTone, Checks, PassState, ReviewRow as ReviewRowAnswer, RowKind, RunTone, Said,
+};
+use prw_types::{clock, PrNumber};
+use serde_json::Value;
 
 use crate::mineentry::{text, truthy};
 use crate::minestate::MineState;
@@ -7,7 +10,7 @@ use crate::reviewcard::{ReviewCard, Runs};
 
 struct Running {
     words: String,
-    tone: &'static str,
+    tone: RunTone,
     at: Option<String>,
 }
 
@@ -18,11 +21,11 @@ pub(crate) struct ReviewRow<'a> {
 }
 
 impl<'a> ReviewRow<'a> {
-    pub(crate) fn of(pr: &'a Value, band: &'a str, answer: &'a Value, now: i64) -> Value {
-        ReviewRow { pr, band, now }.json(answer)
+    pub(crate) fn of(pr: &'a Value, band: &'a str, answer: &'a Value, now: i64) -> ReviewRowAnswer {
+        ReviewRow { pr, band, now }.typed(answer)
     }
 
-    fn json(&self, answer: &Value) -> Value {
+    fn typed(&self, answer: &Value) -> ReviewRowAnswer {
         let pr = self.pr;
         let (words, tone, at, old) = if self.running() {
             let run = self.lock();
@@ -31,19 +34,45 @@ impl<'a> ReviewRow<'a> {
             let moved = self.moved();
             let old = moved.is_some_and(|(_, secs)| self.now - secs > clock::AGE_OLD);
             let at = moved.map(|(at, _)| at.to_string());
-            (text(&pr["reason"]).to_string(), "", at, old)
+            (text(&pr["reason"]).to_string(), RunTone::Calm, at, old)
         };
-        json!({
-            "key": format!("{}#{}", text(&pr["repo"]), pr["number"]),
-            "repo": pr["repo"], "number": pr["number"], "title": pr["title"], "url": pr["url"],
-            "author": pr["author"], "authorName": pr["authorName"], "lines": pr["lines"],
-            "mark": self.mark(), "words": words, "tone": tone, "at": at, "old": old,
-            "lastRead": crate::github::last_read_json(&pr["lastRead"], self.now),
-            "checks": self.checks(),
-            "pass": self.pr["pass"],
-            "tag": self.pr["tag"],
-            "needsYou": truthy(&self.pr["needsYou"]),
-            "card": ReviewCard::of(pr, answer, self.band, self.runs(), self.now),
+        ReviewRowAnswer {
+            key: format!("{}#{}", text(&pr["repo"]), pr["number"]),
+            repo: text(&pr["repo"]).to_string(),
+            number: PrNumber::new(pr["number"].as_u64().unwrap_or(0)),
+            title: text(&pr["title"]).to_string(),
+            url: text(&pr["url"]).to_string(),
+            author: text(&pr["author"]).to_string(),
+            author_name: text(&pr["authorName"]).to_string(),
+            lines: pr["lines"].as_u64().and_then(|n| u32::try_from(n).ok()),
+            mark: self.mark(),
+            words,
+            tone,
+            at,
+            old,
+            last_read: crate::github::last_read(&pr["lastRead"], self.now),
+            checks: self.checks(),
+            pass: self.pass(),
+            tag: self.tag(),
+            needs_you: Some(truthy(&self.pr["needsYou"])),
+            card: ReviewCard::of(pr, answer, self.band, self.runs(), self.now),
+        }
+    }
+
+    fn pass(&self) -> Option<PassState> {
+        let pass = &self.pr["pass"];
+        pass.is_object().then(|| PassState {
+            state: text(&pass["state"]).to_string(),
+            since: pass["since"].as_i64().unwrap_or(0),
+        })
+    }
+
+    fn tag(&self) -> Option<Said> {
+        let tag = &self.pr["tag"];
+        tag.is_object().then(|| Said {
+            words: text(&tag["words"]).to_string(),
+            tone: CardTone::of(text(&tag["tone"])),
+            tip: text(&tag["tip"]).to_string(),
         })
     }
 
@@ -67,16 +96,16 @@ impl<'a> ReviewRow<'a> {
         }
     }
 
-    fn mark(&self) -> &'static str {
+    fn mark(&self) -> RowKind {
         match self.tag_words() {
-            "Stopped" => "fix",
-            "Asks you" | "Ready to approve" => "you",
-            "Reviewing" => "run",
-            "Changes asked" if self.fix() => "fix",
-            "" if self.band == "review_requested" => "you",
-            _ if truthy(&self.pr["needsYou"]) => "you",
-            _ if self.running() => "run",
-            _ => "idle",
+            "Stopped" => RowKind::Fix,
+            "Asks you" | "Ready to approve" => RowKind::You,
+            "Reviewing" => RowKind::Run,
+            "Changes asked" if self.fix() => RowKind::Fix,
+            "" if self.band == "review_requested" => RowKind::You,
+            _ if truthy(&self.pr["needsYou"]) => RowKind::You,
+            _ if self.running() => RowKind::Run,
+            _ => RowKind::Idle,
         }
     }
 
@@ -88,11 +117,11 @@ impl<'a> ReviewRow<'a> {
             || pr["staleMain"]["state"] == "red"
     }
 
-    fn checks(&self) -> &'static str {
+    fn checks(&self) -> Checks {
         match text(&self.pr["ci"]["state"]) {
-            "green" => "green",
-            "red" => "red",
-            _ => "",
+            "green" => Checks::Green,
+            "red" => Checks::Red,
+            _ => Checks::None,
         }
     }
 
@@ -112,22 +141,24 @@ impl<'a> ReviewRow<'a> {
         let asking = !locked && truthy(&background["asking"]);
         let held = MineState::held_word(background);
         let tone = if held.is_some() {
-            "paused"
+            RunTone::Paused
         } else if asking {
-            "slow"
+            RunTone::Slow
         } else if !locked {
-            ""
+            RunTone::Calm
         } else if quiet >= clock::LOCK_STUCK {
-            "stuck"
+            RunTone::Stuck
         } else if quiet >= clock::LOCK_SLOW {
-            "slow"
+            RunTone::Slow
         } else {
-            ""
+            RunTone::Calm
         };
         let words = match (held, tone) {
             (Some(held), _) => held,
-            (None, "stuck") => format!("Lock stuck: no update for {}", clock::span(quiet)),
-            (None, "slow") if !asking => format!("Reviewing · no update {}", clock::span(quiet)),
+            (None, RunTone::Stuck) => format!("Lock stuck: no update for {}", clock::span(quiet)),
+            (None, RunTone::Slow) if !asking => {
+                format!("Reviewing · no update {}", clock::span(quiet))
+            }
             (None, _) => self.while_it_runs(asking),
         };
         Running {

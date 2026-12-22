@@ -1,5 +1,6 @@
+use prw_answers::reviews::{Bands, ReviewBand as ReviewBandAnswer, ReviewRow as ReviewRowAnswer};
 use prw_types::clock;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy};
 use crate::reviewrow::ReviewRow;
@@ -20,14 +21,14 @@ impl ReviewBand {
         WINDOW_CALLS.get()
     }
 
-    pub fn window(answer: &Value, now: i64) -> Value {
+    pub fn window(answer: &Value, now: i64) -> Bands {
         #[cfg(any(test, feature = "mocks"))]
         WINDOW_CALLS.set(WINDOW_CALLS.get() + 1);
         let prs: Vec<&Value> = list(&answer["repos"])
             .iter()
             .flat_map(|repo| list(&repo["prs"]))
             .collect();
-        let bands: Vec<Value> = Section::ALL
+        let bands: Vec<ReviewBandAnswer> = Section::ALL
             .iter()
             .filter_map(|&section| {
                 let own: Vec<&Value> = prs
@@ -39,14 +40,16 @@ impl ReviewBand {
                     return None;
                 }
                 let own = Self::in_order(section, own);
-                Some(Self::json(section, &own, answer, now))
+                Some(Self::band(section, &own, answer, now))
             })
             .collect();
         let watched = !list(&answer["repos"]).is_empty();
-        json!({
-            "bands": bands, "loading": Self::loading(answer),
-            "none": (!watched).then_some("No repos watched yet. Add one with + on the Repos line."),
-        })
+        Bands {
+            bands,
+            loading: Self::loading(answer),
+            none: (!watched)
+                .then(|| "No repos watched yet. Add one with + on the Repos line.".into()),
+        }
     }
 
     fn in_order(section: Section, mut own: Vec<&Value>) -> Vec<&Value> {
@@ -60,23 +63,33 @@ impl ReviewBand {
         own
     }
 
-    fn json(section: Section, own: &[&Value], answer: &Value, now: i64) -> Value {
+    fn band(section: Section, own: &[&Value], answer: &Value, now: i64) -> ReviewBandAnswer {
         let id = section.id();
         let needs = own.iter().filter(|pr| truthy(&pr["needsYou"])).count();
-        let rows: Vec<Value> = own
+        let rows: Vec<ReviewRowAnswer> = own
             .iter()
             .map(|pr| ReviewRow::of(pr, id, answer, now))
             .collect();
-        json!({
-            "name": id, "title": section.title(), "count": rows.len(), "needs": needs,
-            "said": if rows.is_empty() { CALM } else { section.said() }, "empty": section.empty(),
-            "folded": section.folded(), "rows": rows,
-        })
+        let said = if rows.is_empty() {
+            CALM
+        } else {
+            section.said()
+        };
+        ReviewBandAnswer {
+            name: id.into(),
+            title: section.title().into(),
+            count: rows.len(),
+            needs,
+            said: said.into(),
+            empty: section.empty().into(),
+            folded: section.folded(),
+            rows,
+        }
     }
 
-    fn loading(answer: &Value) -> Value {
+    fn loading(answer: &Value) -> Option<String> {
         if !truthy(&answer["loading"]) {
-            return Value::Null;
+            return None;
         }
         let watcher = &answer["watcher"];
         let words = if truthy(&watcher["checking"]) {
@@ -86,7 +99,7 @@ impl ReviewBand {
         } else {
             "No cards yet · they come with the first check"
         };
-        json!(words)
+        Some(words.into())
     }
 }
 

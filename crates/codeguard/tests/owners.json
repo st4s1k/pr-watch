@@ -159,6 +159,7 @@
     "prw-push -> prw-sessions",
     "prw-push -> prw-store",
     "prw-push -> prw-types",
+    "prw-reads -> prw-answers",
     "prw-reads -> prw-core",
     "prw-reads -> prw-store",
     "prw-reads -> prw-types",

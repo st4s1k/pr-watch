@@ -1,4 +1,5 @@
 use mockall::predicate::eq;
+use prw_answers::queue::{QueueAnswer, QueueList, QueueMark, QueueRow};
 use prw_types::clock;
 use prw_types::failure::usage;
 use serde_json::{json, Value};
@@ -31,12 +32,29 @@ fn bare(cards: Vec<Value>, actions: Vec<String>) -> MockCardParts {
     parts.expect_actions().returning(move || actions.clone());
     parts
         .expect_queue()
-        .returning(|| Ok(json!({"queues": [], "notes": []})));
+        .returning(|| Ok(QueueAnswer::default()));
     parts
 }
 
-fn queue_of(rows: &Value, notes: &Value) -> Value {
-    json!({"queues": [{"name": "mine", "rows": rows}], "notes": notes, "placed": false})
+fn queue_of(rows: Vec<QueueRow>, notes: Vec<String>) -> QueueAnswer {
+    QueueAnswer {
+        queues: vec![QueueList {
+            name: "mine".into(),
+            rows,
+            ..QueueList::default()
+        }],
+        notes,
+        placed: false,
+    }
+}
+
+fn queue_row(key: &str, mark: QueueMark, why: &str) -> QueueRow {
+    QueueRow {
+        key: key.into(),
+        mark,
+        why: why.into(),
+        ..QueueRow::default()
+    }
 }
 
 fn ready(cards: Vec<Value>, sessions: Vec<String>, actions: Vec<String>) -> MockCardParts {
@@ -136,7 +154,7 @@ fn the_sessions_are_asked_for_by_the_tickets_and_prs_of_the_cards() {
     parts.expect_actions().returning(Vec::new);
     parts
         .expect_queue()
-        .returning(|| Ok(queue_of(&json!([]), &json!([]))));
+        .returning(|| Ok(queue_of(Vec::new(), Vec::new())));
     parts
         .expect_sessions()
         .withf(|keys, prs| keys == ["API-8121", "API-8120"] && prs == ["orders#186", "orders#187"])
@@ -229,7 +247,7 @@ fn a_story_takes_the_cards_of_its_subtasks() {
     parts.expect_actions().returning(Vec::new);
     parts
         .expect_queue()
-        .returning(|| Ok(queue_of(&json!([]), &json!([]))));
+        .returning(|| Ok(queue_of(Vec::new(), Vec::new())));
     with_texts(&mut parts, &[("orders", "186")]);
     let text = CardText::of(&parts).text("API-8120", NOW).unwrap();
     assert!(text.contains("PR orders#186\n"), "{text}");
@@ -373,12 +391,20 @@ fn a_review_that_waits_says_why_from_the_queue_and_the_notes_stand_under_it() {
     parts.expect_sessions().returning(|_, _| Ok(vec![]));
     parts.expect_queue().returning(|| {
         Ok(queue_of(
-            &json!([
-                {"key": "orders#186", "mark": "place", "why": "Queued · starts after api #90 · private"},
-                {"key": "orders#187", "mark": "running", "why": "Reviewing now · step 2 of 5"},
-                {"key": "orders#1860", "mark": "place", "why": "Queued · another PR"},
-            ]),
-            &json!(["Can't start yet: no Claude login"]),
+            vec![
+                queue_row(
+                    "orders#186",
+                    QueueMark::Place,
+                    "Queued · starts after api #90 · private",
+                ),
+                queue_row(
+                    "orders#187",
+                    QueueMark::Running,
+                    "Reviewing now · step 2 of 5",
+                ),
+                queue_row("orders#1860", QueueMark::Place, "Queued · another PR"),
+            ],
+            vec!["Can't start yet: no Claude login".into()],
         ))
     });
     with_texts(

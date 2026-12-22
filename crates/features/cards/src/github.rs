@@ -1,3 +1,4 @@
+use prw_answers::mineparts::LastRead;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -194,14 +195,18 @@ fn until_in(error: &str) -> Option<i64> {
         .and_then(clock::parse)
 }
 
-pub(crate) fn last_read_json(last_read: &Value, now: i64) -> Value {
-    let Some(at) = last_read.as_str().and_then(clock::parse) else {
-        return Value::Null;
-    };
-    json!({
-        "age": clock::span((now - at).max(0)),
-        "when": clock::when(at, now),
+pub(crate) fn last_read(last_read: &Value, now: i64) -> Option<LastRead> {
+    let at = last_read.as_str().and_then(clock::parse)?;
+    Some(LastRead {
+        age: clock::span((now - at).max(0)),
+        when: clock::when(at, now),
     })
+}
+
+pub(crate) fn last_read_json(last_read: &Value, now: i64) -> Value {
+    self::last_read(last_read, now)
+        .and_then(|read| serde_json::to_value(read).ok())
+        .unwrap_or(Value::Null)
 }
 
 #[cfg(test)]

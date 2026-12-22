@@ -15,7 +15,26 @@ impl Did {
     }
 
     pub fn panel_typed(given: &Value, now: i64) -> DidPanel {
-        let (done, running) = (&given["done"], given["running"] == true);
+        let result = given["result"].is_object().then(|| DidResult {
+            tone: text(&given["result"]["tone"]).to_string(),
+            words: text(&given["result"]["words"]).to_string(),
+        });
+        Self::of_parts(
+            text(&given["key"]).to_string(),
+            given["running"] == true,
+            &given["done"],
+            result,
+            now,
+        )
+    }
+
+    pub(crate) fn of_parts(
+        key: String,
+        running: bool,
+        done: &Value,
+        result: Option<DidResult>,
+        now: i64,
+    ) -> DidPanel {
         let steps = list(&done["steps"]);
         let rows = list(&done["did"]);
         let shown: Vec<DidStep> = steps.iter().map(|step| Self::step(step, rows)).collect();
@@ -24,12 +43,8 @@ impl Did {
             .position(|step| step["state"] == "working")
             .or_else(|| shown.iter().position(|step| !step.rows.is_empty()))
             .unwrap_or(0);
-        let result = given["result"].is_object().then(|| DidResult {
-            tone: text(&given["result"]["tone"]).to_string(),
-            words: text(&given["result"]["words"]).to_string(),
-        });
         DidPanel {
-            key: text(&given["key"]).to_string(),
+            key,
             running,
             title: if running {
                 "What the review is doing".into()

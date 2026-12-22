@@ -19,6 +19,7 @@ goes into the decision's file. When a Then changes the rule, its title is rewrit
 this list, in the same commit, and the old wording stays in the body as `Was: …`. A rule gone entirely moves its line to
 `## Retired`, keeps its title as **(Retired <date>) …**, sets `state: retired` and says what replaced it. The name stays.
 A check (`prw-dev run check`) fails on a line with no file, a file with no line, or two titles that differ.
+It also fails when a line's section, its **(Retired …)** mark and its file's `state` disagree.
 
 ## Product
 
@@ -44,8 +45,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Your own team presets live in `<state_dir>/presets.json`.](decisions/your-own-team-presets-live-in-state-dir-presets.md)** — 2026-09-26
 - **[pr-watch writes nothing into your repos.](decisions/pr-watch-writes-nothing-into-your-repos.md)** — 2026-09-28
 - **[Reviews run in the background.](decisions/reviews-run-in-the-background.md)** — 2026-09-25
-- **[pr-watch's tmux sessions run on its own tmux server (`tmux -L pr-watch`), started from your home folder.](decisions/pr-watchs-tmux-sessions-run-on-its-own-tmux-server.md)** — 2026-10-01
-- **[A new session's first text never goes on tmux's command line.](decisions/a-new-sessions-first-text-never-goes-on-tmuxs.md)** — 2026-10-09
 - **[The review advises; it does not rule.](decisions/the-review-advises-it-does-not-rule.md)** — 2026-09-25
 - **[A review approves only when it would let the head merge in good conscience](decisions/a-review-approves-only-when-it-would-let-the-head.md)** — 2026-11-25
 - **[The Stale-main check lives in each repo as a GitHub workflow, not in pr-watch.](decisions/the-stale-main-check-lives-in-each-repo-as-a.md)** — 2026-10-01
@@ -174,7 +173,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A background session's allowed list stays tight: the guard judges what a command does, and refuses what it cannot prove.](decisions/a-background-sessions-allowed-list-stays-tight-a.md)** — 2026-10-09
 - **[A hook of your own that rewrites Bash commands stays on in a background session; its lists hold the rewritten spelling too.](decisions/a-hook-of-your-own-that-rewrites-bash-commands.md)** — 2026-10-15
 - **[Reviews read the reference repos at their latest main](decisions/reviews-read-the-reference-repos-at-their-latest.md)** — 2026-11-10
-- **[The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS.](decisions/the-desktop-app-is-a-swift-app-today-and-moves-to.md)** — 2026-10-29
+- **[The window is drawn in Rust with egui on macOS, Windows and Linux, with no browser in it.](decisions/the-desktop-app-is-a-swift-app-today-and-moves-to.md)** — 2026-10-29
 - **[Two ways to install, both kept: the DMG app, and a git checkout with `install.sh`](decisions/two-ways-to-install-both-kept-the-dmg-app-and-a.md)** — 2026-09-26
 - **[The installed skills are your copy: edits stay, and an update merges them with the new release.](decisions/the-installed-skills-are-your-copy-edits-stay-and.md)** — 2026-10-06
 - **[open-channel no longer ships with pr-watch; a copy installed before stays yours.](decisions/open-channel-no-longer-ships-with-pr-watch-a-copy.md)** — 2026-10-05
@@ -190,7 +189,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[PR Watch keeps its settings and its state in ~/.pr-watch, one folder, named by one resolver (bin/core/home.py); PR_WATCH_CONFIG only overrides it.](decisions/pr-watch-keeps-its-settings-and-its-state-in-pr.md)** — 2026-10-22
 - **[PR Watch feels like a Mac app, not a web page in a window.](decisions/pr-watch-feels-like-a-mac-app-not-a-web-page-in-a.md)** — 2026-11-01
 - **[Squashing is never an ask.](decisions/squashing-is-never-an-ask.md)** — 2026-09-25
-- **[(Retired 2026-12-17) A support file ships with the app](decisions/a-support-file-ships-with-the-app.md)** — 2026-09-25
 - **[The header's buttons keep their words while its one row has room](decisions/the-headers-buttons-keep-their-words-while-its-one.md)** — 2026-10-09
 - **[The theme preview has no lines between the slices](decisions/the-theme-preview-has-no-lines-between-the-slices.md)** — 2026-09-25
 - **[Themes come in families, each with Light, Dark and Auto where it has them.](decisions/themes-come-in-families-each-with-light-dark-and.md)** — 2026-10-08
@@ -200,7 +198,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[README and docs pictures are in the Spring Night theme](decisions/readme-and-docs-pictures-are-in-the-spring-night.md)** — 2026-09-30
 - **[The update check runs when the dashboard starts and then every 6 hours](decisions/the-update-check-runs-when-the-dashboard-starts.md)** — 2026-09-26
 - **[Between two update checks, a quick look every 5 minutes and right after a wake: a conditional request for the release list.](decisions/between-two-update-checks-a-quick-look-every-5.md)** — 2026-09-30
-- **[A page that cannot start says so, and the dashboard always runs the code on disk.](decisions/a-page-that-cannot-start-says-so-and-the-dashboard.md)** — 2026-11-11
 - **[A page read that fails is tried once more after 2 seconds; a second failure in a row shows one line in Errors until a read works again (2026-12-21).](decisions/a-page-read-that-fails-is-tried-once-more-after-2.md)** — 2026-12-21
 - **[An update of the app says it will restart, then restarts within seconds.](decisions/an-update-of-the-app-says-it-will-restart-then.md)** — 2026-10-12
 - **[An update brings the window back as it was: shown stays shown, closed or hidden stays hidden.](decisions/an-update-brings-the-window-back-as-it-was.md)** — 2026-11-18
@@ -213,7 +210,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Beta updates: each version is a beta until its full tests pass, and an install takes betas only when it opts in.](decisions/beta-updates-each-version-is-a-beta-until-its-full.md)** — 2026-10-06
 - **[The lock shows the review's questions, its broad search and its limits.](decisions/the-lock-shows-the-reviews-questions-its-broad.md)** — 2026-10-09
 - **[A review's commands say why, and pr-watch's own sessions are held to it.](decisions/a-reviews-commands-say-why-and-pr-watchs-own.md)** — 2026-10-08
-- **[A review pass does pr-watch's bookkeeping in two commands: `watch-prs.py start-pass` and `end-pass`.](decisions/a-review-pass-does-pr-watchs-bookkeeping-in-two.md)** — 2026-10-30
+- **[A review pass does pr-watch's bookkeeping in two commands: `review start-pass` and `review end-pass`.](decisions/a-review-pass-does-pr-watchs-bookkeeping-in-two.md)** — 2026-10-30
 - **[Every review pass ends with one triage note](decisions/every-review-pass-ends-with-one-triage-note.md)** — 2026-11-10
 - **[Settings resolve per repo and author; the first is what a review may do.](decisions/settings-resolve-per-repo-and-author-the-first-is.md)** — 2026-10-02
 - **[The rules are four groups, checked as they are edited, with the effective settings under them.](decisions/the-rules-are-four-groups-checked-as-they-are.md)** — 2026-10-06
@@ -225,7 +222,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A finding about the PR's description or title alone never holds the approval.](decisions/a-finding-about-the-prs-description-or-title-alone.md)** — 2026-10-13
 - **[The approval is said in two words: auto approve and manual approve.](decisions/the-approval-is-said-in-two-words-auto-approve-and.md)** — 2026-10-01
 - **[A PR card shows its review's stages.](decisions/a-pr-card-shows-its-reviews-stages.md)** — 2026-10-06
-- **[The stage ring, its dot and the dot's glow are one SVG.](decisions/the-stage-ring-its-dot-and-the-dots-glow-are-one.md)** — 2026-10-08
 - **[Turning automatic review on checks at once.](decisions/turning-automatic-review-on-checks-at-once.md)** — 2026-10-06
 - **[The header holds the status and its buttons; the control bar holds Check now, the picker and Power; Automatic review is on the Repos heading.](decisions/the-header-holds-the-status-and-its-buttons-the.md)** — 2026-10-03
 - **[A PR card's controls are in one bar; each finding's two on one row under it.](decisions/a-pr-cards-controls-are-in-one-bar-each-findings.md)** — 2026-10-06
@@ -289,10 +285,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A test waits for what it checks, never for a time, and holds on a busy Mac.](decisions/a-test-waits-for-what-it-checks-never-for-a-time.md)** — 2026-10-03
 - **[No test shows a notification on the Mac's screen.](decisions/no-test-shows-a-notification-on-the-macs-screen.md)** — 2026-10-04
 - **[Words and logic are tested as plain functions; a server, tmux and Chrome only for what needs them.](decisions/words-and-logic-are-tested-as-plain-functions-a.md)** — 2026-10-04
-- **[The suite has a budget, held by counts, not by the clock.](decisions/the-suite-has-a-budget-held-by-counts-not-by-the.md)** — 2026-10-04
-- **[A test run compiles Python once: every process of the run reads one bytecode cache.](decisions/a-test-run-compiles-python-once-every-process-of.md)** — 2026-10-06
-- **[A test part sets up from copies: install.sh runs once per starting state for the whole run, and a part starts one Chrome with a private window per test.](decisions/a-test-part-sets-up-from-copies-install-sh-runs.md)** — 2026-10-04
-- **[A test class whose tests only read shares one sandbox and one dashboard; a test that writes gets its own.](decisions/a-test-class-whose-tests-only-read-shares-one.md)** — 2026-10-13
 - **[A flaky test is a bug: queued the same day, then fixed or deleted.](decisions/a-flaky-test-is-a-bug-queued-the-same-day-then.md)** — 2026-10-04
 - **[Shipping never waits for the full suite: builds run their changed files' tests; a tests job runs the rest after each release; failures come back as bug items.](decisions/shipping-never-waits-for-the-full-suite-builds-run.md)** — 2026-10-05
 - **[Bugs have their own queue and their own runner, and run before features.](decisions/bugs-have-their-own-queue-and-their-own-runner-and.md)** — 2026-10-06
@@ -309,8 +301,8 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.](decisions/one-folder-per-doc-docs-doc-readme-md-with-its.md)** — 2026-10-01
 - **[The README fits on one screen, under 400 words; a task goes on How do I… (`docs/using/how-do-i/`).](decisions/the-readme-fits-on-one-screen-under-400-words-a.md)** — 2026-10-12
 - **[Docs pictures are redrawn at every release from the window test scenes](decisions/readme-pictures-are-retaken-at-every-release-by.md)** — 2026-09-28
-- **[Every failure goes through one error model: `prwatch.report()`.](decisions/every-failure-goes-through-one-error-model-prwatch.md)** — 2026-09-26
-- **[Error records can be listed and acknowledged from pr-watch-ctl.sh.](decisions/error-records-can-be-listed-and-acknowledged-from.md)** — 2026-10-06
+- **[Every failure goes through one error model: the errors crate's `Report`.](decisions/every-failure-goes-through-one-error-model-prwatch.md)** — 2026-09-26
+- **[Error records can be listed and acknowledged from a terminal: `errors` and `errors-ack`.](decisions/error-records-can-be-listed-and-acknowledged-from.md)** — 2026-10-06
 - **[A session reports a PR Watch problem with one command, and asks nobody.](decisions/a-session-reports-a-pr-watch-problem-with-one.md)** — 2026-10-07
 - **[A private review's report goes to its story's session only.](decisions/a-private-reviews-report-goes-to-its-storys.md)** — 2026-10-16
 - **[Each session knows one level up and one down, from its skill and its first prompt.](decisions/each-session-knows-one-level-up-and-one-down-from.md)** — 2026-10-19
@@ -320,11 +312,8 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A foundation item may go ahead of its size](decisions/a-foundation-item-may-go-ahead-of-its-size.md)** — 2026-10-03
 - **[A cut queue item goes to later if valuable, else it is deleted (git keeps it); nothing is archived.](decisions/a-cut-queue-item-goes-to-later-if-valuable-else-it.md)** — 2026-10-23
 - **[What repeats becomes code.](decisions/what-repeats-becomes-code.md)** — 2026-10-03
-- **[The dashboard is built from components: Preact with htm, vendored, no build step.](decisions/the-dashboard-is-built-from-components-preact-with.md)** — 2026-10-03
-- **[The page's fonts are shipped and served without the token; nothing else is.](decisions/the-pages-fonts-are-shipped-and-served-without-the.md)** — 2026-10-08
 - **[Settings and the dialogs are look A's surface: flat, a section's corners, titles in Ubuntu Sans.](decisions/settings-and-the-dialogs-are-look-as-surface-flat.md)** — 2026-10-08
 - **[The other panels and the menus are look A too; every list pages with ‹ 1 2 ›.](decisions/the-other-panels-and-the-menus-are-look-a-too.md)** — 2026-10-09
-- **[CSS: plain modern CSS, no Sass.](decisions/css-plain-modern-css-no-sass.md)** — 2026-11-14
 - **[SOLID, in this app's terms; the maintainer leaves keeping it to the builder.](decisions/solid-in-this-apps-terms-the-maintainer-leaves.md)** — 2026-10-03
 - **[The boy-scout rule: each change leaves the code it touches a bit cleaner](decisions/the-boy-scout-rule-each-change-leaves-the-code-it.md)** — 2026-10-19
 - **[Guard tests hold the code to it, as ratchets that only go down](decisions/guard-tests-hold-the-code-to-it-as-ratchets-that.md)** — 2026-10-03
@@ -334,7 +323,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Speed and weight are budgets, measured by tests.](decisions/speed-and-weight-are-budgets-measured-by-tests.md)** — 2026-10-22
 - **[PR Watch measures itself with tracing spans, kept a week; slow parts become bugs through Errors triage (2026-11-27).](decisions/pr-watch-measures-itself-with-tracing-spans-kept-a.md)** — 2026-11-27
 - **[The hunt: the app gets quicker and more stable by numbers, and that work goes before new features (2026-12-17).](decisions/the-hunt-the-app-gets-quicker-and-more-stable-by.md)** — 2026-12-17
-- **[Push, not poll: the pages and the app hear each change from one event stream.](decisions/push-not-poll-the-pages-and-the-app-hear-each.md)** — 2026-10-03
 - **[Only a press makes PR Watch read its whole page at once; its own background writes wait for the page reader's next look (2026-12-21).](decisions/only-a-press-makes-pr-watch-read-its-whole-page-at.md)** — 2026-12-21
 - **[The window and the devboard share one egui toolkit, and its UI kit pane shows every part in five states (2026-11-21).](decisions/the-window-and-the-devboard-share-one-egui-toolkit.md)** — 2026-11-21
 - **[The window owns what is open; the data code owns the data (2026-11-23; one process, 2026-12-01).](decisions/the-window-owns-what-is-open-prw-owns-the-data.md)** — 2026-11-23
@@ -369,19 +357,16 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Reuse what time has tested: state in SQLite, each check sends the whole picture, logs rotated the logrotate way (2026-10-29).](decisions/reuse-what-time-has-tested-state-in-sqlite-each.md)** — 2026-10-29
 - **[The state machines get typed edges first, then a PR type and a ticket type (2026-11-07).](decisions/the-state-machines-get-typed-edges-first-then-a-pr.md)** — 2026-11-07
 - **[Code watches long sessions; a model looks only on a sign of trouble (2026-11-08).](decisions/code-watches-long-sessions-a-model-looks-only-on-a.md)** — 2026-11-08
-- **[PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw` subcommand (2026-10-29; one piece at a time until that evening).](decisions/pr-watchs-backend-is-rebuilt-in-rust-beside-the.md)** — 2026-10-13
 - **[The Rust move is ripped off like a bandaid (2026-10-30).](decisions/the-rust-move-is-ripped-off-like-a-bandaid.md)** — 2026-10-30
 - **[Rust for everything but UI (2026-10-30).](decisions/rust-for-everything-but-ui.md)** — 2026-10-30
 - **[The Rust plan's last calls (2026-10-30).](decisions/the-rust-plans-last-calls.md)** — 2026-10-30
 - **[The first run is one screen, two when something blocks, and Settings holds the rest; the Rust setup item builds both (2026-10-30).](decisions/the-first-run-is-one-screen-two-when-something.md)** — 2026-10-30
 - **[Every script that ships with the app becomes a `prw` command, the skills' Python helpers too; `watch-events.sh` goes (2026-10-30).](decisions/every-script-that-ships-with-the-app-becomes-a-prw.md)** — 2026-10-30
-- **[The pages' templates are minijinja's, read from files while developing and packed into the binary in a release (2026-10-30).](decisions/the-pages-templates-are-minijinjas-read-from-files.md)** — 2026-10-30
 - **[The page's small memory lives in pr-watch.db, not in the browser (2026-10-30).](decisions/the-pages-small-memory-lives-in-pr-watch-db-not-in.md)** — 2026-10-30
 - **[Every irreversible act has its own test, and the page's controls are listed before the switch (2026-10-30).](decisions/every-irreversible-act-has-its-own-test-and-the.md)** — 2026-10-30
 - **[The old app's files stay until the first update after the switch, and prw's history starts empty (2026-10-30).](decisions/the-old-apps-files-stay-until-the-first-update.md)** — 2026-10-30
 - **[prw updates itself from a zip of the app, installs at once also while sessions work, and merges the skills with git (2026-10-31).](decisions/prw-updates-itself-from-a-zip-of-the-app-installs.md)** — 2026-10-31
 - **[PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).](decisions/pr-watch-runs-on-windows-linux-and-macos-the-move.md)** — 2026-10-29
-- **[The page moves to htmx, card by card: Rust renders each card's HTML and the page swaps it in (2026-10-29).](decisions/the-page-moves-to-htmx-card-by-card-rust-renders.md)** — 2026-10-29
 - **[Sessions run in `prw host` and open in your own terminal with `prw attach`; tmux goes; the page only watches (2026-10-29).](decisions/sessions-run-in-prw-host-and-open-in-your-own.md)** — 2026-10-29
 - **[What people see is named PR Watch and PR Watch Session; `prw` stays the command you type (2026-10-29).](decisions/what-people-see-is-named-pr-watch-and-pr-watch.md)** — 2026-10-29
 - **[PR Watch is free and open source; its installers are not signed with paid certificates (2026-10-29).](decisions/pr-watch-is-free-and-open-source-its-installers.md)** — 2026-10-29
@@ -507,8 +492,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Claude's own files have one writer in prw: `prw_core::claude` (2026-10-31).](decisions/claudes-own-files-have-one-writer-in-prw-prw-core.md)** — 2026-10-31
 - **[The old board's losses: the build lock and the costly-build note come back (2026-10-31).](decisions/the-old-boards-losses-the-build-lock-and-the.md)** — 2026-10-31
 - **[Needs your answer lists only what waits on you (2026-10-31).](decisions/needs-your-answer-lists-only-what-waits-on-you.md)** — 2026-10-31
-- **[The first run is parts under /setup; screen 1 stays screen 1 until Continue (2026-10-31).](decisions/the-first-run-is-parts-under-setup-screen-1-stays.md)** — 2026-10-31
-- **[Settings wears the dashboard's look from one link, and General shows the page's name first (2026-11-04).](decisions/settings-wears-the-dashboards-look-from-one-link.md)** — 2026-11-04
 - **[The Sessions card's groups have air above them, and its fold looks like the devboard's other folds (2026-10-31).](decisions/the-sessions-cards-groups-have-air-above-them-and.md)** — 2026-10-31
 - **[Settings' tools: rules are rows, a preset saves at once, Uninstall is one press and a dialog (2026-10-31).](decisions/settings-tools-rules-are-rows-a-preset-saves-at.md)** — 2026-10-31
 - **[Settings › Jira and Claude Code act at once, and only on this computer (2026-10-31).](decisions/settings-jira-and-claude-code-act-at-once-and-only.md)** — 2026-10-31
@@ -516,7 +499,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Outside skills: we take nine changes, not the sets (2026-11-01, 2026-11-03).](decisions/outside-skills-we-take-nine-changes-not-the-sets.md)** — 2026-11-01
 - **[PR Watch's session-only skills load only in its sessions (2026-11-01).](decisions/pr-watchs-session-only-skills-load-only-in-its.md)** — 2026-11-01
 - **[writing-std and unslop are one standard, every unslop rule kept whole (2026-11-01, 2026-11-03).](decisions/writing-std-and-unslop-are-one-standard-every.md)** — 2026-11-01
-- **[No work goes into the old Python app after the switch (2026-11-02).](decisions/no-work-goes-into-the-old-python-app-after-the.md)** — 2026-11-02
 - **[An item that waits for another item is queued with `needs`, never parked; what waited for "the switch" moved (2026-11-02).](decisions/an-item-that-waits-for-another-item-is-queued-with.md)** — 2026-11-02
 - **[Linux and Windows gate a release from the start of the Windows work (2026-11-02).](decisions/linux-and-windows-gate-a-release-from-the-start-of.md)** — 2026-11-02
 - **[Test programs start without macOS's first-start check: the Rust tests are one program, and a developer's terminal is listed under Developer Tools (2026-11-02).](decisions/test-programs-start-without-macoss-first-start.md)** — 2026-11-02
@@ -541,7 +523,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A refused push or a fix start that fails 3 times goes to Your call with the reason (2026-11-05).](decisions/a-refused-push-or-a-fix-start-that-fails-3-times.md)** — 2026-11-05
 - **[A debate has three rounds, then the finding is yours (2026-11-06).](decisions/a-debate-has-three-rounds-then-the-finding-is.md)** — 2026-11-06
 - **[A telling is claimed before it is sent (2026-11-06).](decisions/a-telling-is-claimed-before-it-is-sent.md)** — 2026-11-06
-- **[The empty Rust lane first clears the way for the Python's end (2026-11-06).](decisions/the-empty-rust-lane-first-clears-the-way-for-the.md)** — 2026-11-06
 - **[Health has no Watcher check.](decisions/health-has-no-watcher-check.md)** — 2026-11-06
 - **[The old Python app is gone; `code.rs` block `python_gone` keeps it gone (2026-11-06).](decisions/the-old-python-app-is-gone-code-rs-block-python.md)** — 2026-11-06
 - **[A ticket chat hands itself over and starts fresh with `/settle`, a separate thing from the dev chat's /settle (2026-11-08).](decisions/a-ticket-chat-hands-itself-over-and-starts-fresh.md)** — 2026-11-08
@@ -551,7 +532,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The code is one tree of types under `App`; each job has one owner (2026-11-09).](decisions/the-code-is-one-tree-of-types-under-app-each-job.md)** — 2026-11-09
 - **[No outbox: the door is the outbox, and a write that waits is a state of its owner's machine (2026-11-09).](decisions/no-outbox-the-door-is-the-outbox-and-a-write-that.md)** — 2026-11-09
 - **[The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh (2026-11-10).](decisions/the-dev-chats-agents-run-on-sonnet-max-work-runs.md)** — 2026-11-10
-- **[(Retired 2026-11-30) Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).](decisions/their-own-rate-is-one-line-for-the-week-b-at-the.md)** — 2026-11-10
 - **[A queue item is written by the dev chat's `item` agent, never by hand in the dev chat (2026-11-10).](decisions/a-queue-item-is-written-by-prw-dev-item-in-its-own.md)** — 2026-11-10
 - **[The Day chart's floor is the day's lowest value, rounded down to a whole 10 % (2026-11-13).](decisions/the-day-charts-floor-is-the-days-lowest-value.md)** — 2026-11-13
 - **[A fix session that stalls shows it on the card, and a missing skill fails loud (2026-11-16).](decisions/a-fix-session-that-stalls-shows-it-on-the-card-and.md)** — 2026-11-16
@@ -597,11 +577,32 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[(Retired 2026-10-29) The tests job's bugs come after every other bug.](decisions/the-tests-jobs-bugs-come-after-every-other-bug.md)** — 2026-10-09
 - **[(Retired 2026-10-29) The architecture counts follow what shipped (2026-10-19).](decisions/the-architecture-counts-follow-what-shipped.md)** — 2026-10-19
 - **[(Retired 2026-11-08) The Rust lane builds the port first (2026-11-04).](decisions/the-rust-lane-builds-the-port-first.md)** — 2026-11-04
-- **[The devboard's Topics fold by state, and only the folds that need the maintainer start open (2026-11-19).](decisions/the-devboards-topics-fold-by-state-only-asking-starts.md)** — 2026-11-19
 - **[(Retired 2026-11-23) A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window](decisions/a-component-gallery-gallery-shows-every-component.md)** — 2026-11-13
 - **[(Retired 2026-11-23) The htmx pages' plumbing: pages.rs's crate, a fold sends the state it will have, the live stream is the one address without the token (2026-10-31).](decisions/the-htmx-pages-plumbing-pages-rss-crate-a-fold.md)** — 2026-10-31
 - **[(Retired 2026-11-23) The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.](decisions/the-tour-follows-the-page-an-item-that-adds.md)** — 2026-10-09
 - **[(Retired 2026-11-26) Antigravity's quota shows behind a Quota link by its switch (2026-10-30).](decisions/antigravitys-quota-shows-behind-a-quota-link-by.md)** — 2026-10-30
+- **[(Retired 2026-11-30) Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).](decisions/their-own-rate-is-one-line-for-the-week-b-at-the.md)** — 2026-11-10
 - **[(Retired 2026-12-01) `prw serve` takes its saved port again after a restart, a Quit or an update (2026-10-30).](decisions/prw-serve-takes-its-saved-port-again-after-a.md)** — 2026-10-30
 - **[(Retired 2026-12-01) Phone access is Same Wi-Fi only.](decisions/phone-access-is-same-wi-fi-only.md)** — 2026-09-30
+- **[(Retired 2026-12-17) A support file ships with the app](decisions/a-support-file-ships-with-the-app.md)** — 2026-09-25
 - **[(Retired 2026-12-21) the dev side is TypeScript, except the dev board's window (Rust, egui); PR Watch moves to Rust. New dev work is TypeScript from the start.](decisions/the-dev-side-is-typescript-except-the-dev-boards.md)** — 2026-10-06
+- **[(Retired 2026-12-22) pr-watch's tmux sessions run on its own tmux server (`tmux -L pr-watch`), started from your home folder.](decisions/pr-watchs-tmux-sessions-run-on-its-own-tmux-server.md)** — 2026-10-01
+- **[(Retired 2026-12-22) A new session's first text never goes on tmux's command line.](decisions/a-new-sessions-first-text-never-goes-on-tmuxs.md)** — 2026-10-09
+- **[(Retired 2026-12-22) A page that cannot start says so, and the dashboard always runs the code on disk.](decisions/a-page-that-cannot-start-says-so-and-the-dashboard.md)** — 2026-11-11
+- **[(Retired 2026-12-22) The stage ring, its dot and the dot's glow are one SVG.](decisions/the-stage-ring-its-dot-and-the-dots-glow-are-one.md)** — 2026-10-08
+- **[(Retired 2026-12-22) The suite has a budget, held by counts, not by the clock.](decisions/the-suite-has-a-budget-held-by-counts-not-by-the.md)** — 2026-10-04
+- **[(Retired 2026-12-22) A test run compiles Python once: every process of the run reads one bytecode cache.](decisions/a-test-run-compiles-python-once-every-process-of.md)** — 2026-10-06
+- **[(Retired 2026-12-22) A test part sets up from copies: install.sh runs once per starting state for the whole run, and a part starts one Chrome with a private window per test.](decisions/a-test-part-sets-up-from-copies-install-sh-runs.md)** — 2026-10-04
+- **[(Retired 2026-12-22) A test class whose tests only read shares one sandbox and one dashboard; a test that writes gets its own.](decisions/a-test-class-whose-tests-only-read-shares-one.md)** — 2026-10-13
+- **[(Retired 2026-12-22) The dashboard is built from components: Preact with htm, vendored, no build step.](decisions/the-dashboard-is-built-from-components-preact-with.md)** — 2026-10-03
+- **[(Retired 2026-12-22) The page's fonts are shipped and served without the token; nothing else is.](decisions/the-pages-fonts-are-shipped-and-served-without-the.md)** — 2026-10-08
+- **[(Retired 2026-12-22) CSS: plain modern CSS, no Sass.](decisions/css-plain-modern-css-no-sass.md)** — 2026-11-14
+- **[(Retired 2026-12-22) Push, not poll: the pages and the app hear each change from one event stream.](decisions/push-not-poll-the-pages-and-the-app-hear-each.md)** — 2026-10-03
+- **[(Retired 2026-12-22) PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw` subcommand (2026-10-29; one piece at a time until that evening).](decisions/pr-watchs-backend-is-rebuilt-in-rust-beside-the.md)** — 2026-10-13
+- **[(Retired 2026-12-22) The pages' templates are minijinja's, read from files while developing and packed into the binary in a release (2026-10-30).](decisions/the-pages-templates-are-minijinjas-read-from-files.md)** — 2026-10-30
+- **[(Retired 2026-12-22) The page moves to htmx, card by card: Rust renders each card's HTML and the page swaps it in (2026-10-29).](decisions/the-page-moves-to-htmx-card-by-card-rust-renders.md)** — 2026-10-29
+- **[(Retired 2026-12-22) The first run is parts under /setup; screen 1 stays screen 1 until Continue (2026-10-31).](decisions/the-first-run-is-parts-under-setup-screen-1-stays.md)** — 2026-10-31
+- **[(Retired 2026-12-22) Settings wears the dashboard's look from one link, and General shows the page's name first (2026-11-04).](decisions/settings-wears-the-dashboards-look-from-one-link.md)** — 2026-11-04
+- **[(Retired 2026-12-22) No work goes into the old Python app after the switch (2026-11-02).](decisions/no-work-goes-into-the-old-python-app-after-the.md)** — 2026-11-02
+- **[(Retired 2026-12-22) The empty Rust lane first clears the way for the Python's end (2026-11-06).](decisions/the-empty-rust-lane-first-clears-the-way-for-the.md)** — 2026-11-06
+- **[(Retired 2026-12-22) The devboard's Topics fold by state, and only the folds that need the maintainer start open (2026-11-19).](decisions/the-devboards-topics-fold-by-state-only-asking-starts.md)** — 2026-11-19

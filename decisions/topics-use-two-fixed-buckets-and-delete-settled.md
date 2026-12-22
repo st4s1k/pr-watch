@@ -19,3 +19,5 @@ Multi-step topics stay `State: open` until their final item is queued, so benchm
 
 Why: dynamic buckets spawned stray folds like `in`, `done`, and `no state`, and archived topic files piled up after their items shipped.
 On 2026-12-12, the maintainer asked for deterministic buckets, deleting topic files once an item is created, and approved this plan with the caveat addressed.
+
+Then (2026-12-22, kept from the rule this one replaced): only `Needs you` starts open, and `Open` starts folded. After that the board keeps your own folding.

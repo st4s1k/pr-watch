@@ -26,3 +26,5 @@ app's widgets from prw-ui and with the app's theme. Only the dev logic stays in 
 made the developer edition the highest priority and asked that it work like the standard edition. The maintainer
 approved queuing it at about 23:30. The before and after pictures of each pane go to the picture yes. Built by the item
 `the-devboard-s-panes-draw-with-the-app-s`.
+
+Then (2026-12-22, kept from the retired rule on the page's fonts): cards and sections are flat, with no lift, no bevel and no top light. Colour is only for state. A mockup of a look also shows other themes. A menu keeps its shadow.

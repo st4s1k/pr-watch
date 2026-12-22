@@ -235,9 +235,9 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Notifications and Working hours rows (switch) · same words as the header and Settings · rust-settings · test: settings · window: Menu-bar panel › Notifications · sends POST /api/action notify-off · window: Menu-bar panel › Working hours · sends POST /api/action hours
 
 ### Page, reads and reports
-- The state of every card (read) · `GET /api/status` · rust-serve · test: serve · window: dropped · DECISIONS "The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS"
-- Live changes (read) · in-process WAL and data_version watch (was GET /api/stream) · rust-backend · test: serve · window: dropped · DECISIONS "The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS"
-- A page error reported (read) · was POST /api/page-error · rust-check-loop · test: errors_health · window: dropped · DECISIONS "The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS"
+- The state of every card (read) · `GET /api/status` · rust-serve · test: serve · window: dropped · DECISIONS "The window is drawn in Rust with egui on macOS, Windows and Linux, with no browser in it"
+- Live changes (read) · in-process WAL and data_version watch (was GET /api/stream) · rust-backend · test: serve · window: dropped · DECISIONS "The window is drawn in Rust with egui on macOS, Windows and Linux, with no browser in it"
+- A page error reported (read) · was POST /api/page-error · rust-check-loop · test: errors_health · window: dropped · DECISIONS "The window is drawn in Rust with egui on macOS, Windows and Linux, with no browser in it"
 
 ## Replaced
 ### The old Settings dialog (index.html), now /settings

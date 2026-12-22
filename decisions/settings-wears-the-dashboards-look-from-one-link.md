@@ -2,10 +2,10 @@
 name: settings-wears-the-dashboards-look-from-one-link
 date: 2026-11-04
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# Settings wears the dashboard's look from one link, and General shows the page's name first (2026-11-04).
+# (Retired 2026-12-22) Settings wears the dashboard's look from one link, and General shows the page's name first (2026-11-04).
 
 Every htmx
 page links `/look.css` (the dashboard's fonts, shared rules, buttons and fold caret, read from its own files). So no
@@ -20,3 +20,5 @@ click away saves, as Finder's rename does. An empty title keeps the old one. The
 The maintainer asked to double-click the header title to edit it inline with an underline. It keeps its font style and size and saves on click away like Finder.
 Then (2026-12-15): there is no Title setting. General no longer shows the page's name, the header rename is gone, and
 notifications always say "PR Watch". A `title` left in `config.json` is ignored. Why: on 2026-12-15, the maintainer approved queuing the title removal.
+
+Retired (2026-12-22): `/look.css`, the page's header and its Title setting. That there is no Title setting stands in "Settings has 8 sections in Plus and 6 in base PR Watch".

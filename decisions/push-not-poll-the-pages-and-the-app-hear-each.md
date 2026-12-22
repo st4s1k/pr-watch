@@ -2,10 +2,10 @@
 name: push-not-poll-the-pages-and-the-app-hear-each
 date: 2026-10-03
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# Push, not poll: the pages and the app hear each change from one event stream.
+# (Retired 2026-12-22) Push, not poll: the pages and the app hear each change from one event stream.
 
 `GET /api/stream` (Server-Sent
 Events, stdlib, the token as every API call) sends one small event per change the server sees. It stats the files the
@@ -18,3 +18,5 @@ check writes them (one reader, above), so every listener (a page, the panel, a p
 costs the same. A hidden panel stops listening, and a phone's stream ends when phone access does.
 Why: the maintainer wanted fast callback-driven updates without heavy libraries or bloat. Most of
 the page's reads every 3, 5 and 10 s found nothing new.
+
+Retired (2026-12-22): `/api/stream`, `dashboard/watched.py` and the server. The app sees a change by `data_version`: "There is no server". The check alone reads GitHub: "One reader of GitHub". No read asks for the next one: "Only a press makes PR Watch read its whole page at once".

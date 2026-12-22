@@ -2,10 +2,10 @@
 name: css-plain-modern-css-no-sass
 date: 2026-11-14
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# CSS: plain modern CSS, no Sass.
+# (Retired 2026-12-22) CSS: plain modern CSS, no Sass.
 
 `@layer base, components, themes` (the pages' own CSS in base until
 it moves, each component's in components, the tokens in themes). A component uses the tokens only, never a
@@ -16,3 +16,5 @@ split into two columns). `ui/button/button.css` sits in base, served right after
 the pages' own CSS. So their button rules keep winning, until the button allow-list (the `buttons` rows
 of `KEPT` in `pages.rs` block `page_rules`) is empty.
 Why: the maintainer asked about using CSS, SCSS, or Sass; modern CSS gives layers and custom properties without a build step.
+
+Retired (2026-12-22): all CSS of the app. That a part uses only tokens stands in "Sizes, colours and spacing come only from shared tokens" and "Every visual component has a style sheet in every theme".

@@ -10,7 +10,7 @@ Back to the [README](../../README.md).
 
 ## Tests
 
-The program is Rust (`crates/`, one cargo workspace at the repo's root); run its tests there with cargo by its path (`$HOME/.cargo/bin/cargo`):
+The program is Rust (`crates/`, one cargo workspace at the repo's root); run its tests there with cargo by its path (`$HOME/.cargo/bin/cargo`), never through PATH:
 
 ```bash
 cargo fmt --check

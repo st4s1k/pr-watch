@@ -10,20 +10,21 @@ Values
 
 - "Sizes, colours and spacing come only from shared tokens": every size, colour and gap.
 - "Corners come in three sizes, 8 / 6 / 4 px, or round": a corner's radius.
-- "The page's fonts are shipped and served without the token": the fonts.
+- The fonts have no entry: `crates/ui/src/fonts.rs` takes the system's own font and adds two Noto fonts for symbols.
 - "Themes come in families": the themes.
 
 Surfaces
 
 - "Settings and the dialogs are look A's surface": Settings and the dialogs.
+- "The app's look has one page of rules": cards and sections are flat, with no lift, bevel or top light, and colour is only for state.
 - "The other panels and the menus are look A too": panels and menus.
 - "No pill rows": no row of pills.
 - "PR Watch feels like a Mac app": the window and the keys.
 
 Parts
 
-- "The dashboard is built from components": one part, one folder.
-- "CSS: plain modern CSS, no Sass": how the CSS is written.
+- "The window and the devboard share one egui toolkit": one part, drawn once for every place.
+- "Every visual component has a style sheet in every theme": each part's picture and its contrast.
 - "A UI kit": where each part is shown in each state. It was the parts page at `/ui-kit`; it is now the UI kit pane of the developer edition.
 - "Every close mark is one SVG X": the close mark. See the sheet `close-mark`.
 - "A tooltip sits at the end of the page": the hover text.

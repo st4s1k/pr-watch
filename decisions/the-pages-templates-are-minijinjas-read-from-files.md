@@ -2,10 +2,10 @@
 name: the-pages-templates-are-minijinjas-read-from-files
 date: 2026-10-30
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# The pages' templates are minijinja's, read from files while developing and packed into the binary in a release (2026-10-30).
+# (Retired 2026-12-22) The pages' templates are minijinja's, read from files while developing and packed into the binary in a release (2026-10-30).
 
 The setup screens, Settings and, after the switch, every htmx card are minijinja templates (Jinja
 syntax, `.html` files, every value escaped). A debug build reads the files at run time through minijinja-autoreload
@@ -20,3 +20,5 @@ compiles the templates into prw, so each HTML change needs a rebuild and a resta
 changes are made live on the real page" ("The Rust move is ripped off like a bandaid", 6cd17073f) would not hold.
 minijinja reads them at run time, like Thymeleaf.
 Why: on the 2026-10-30 quiz, the maintainer picked minijinja because they wanted live template reloading without rebuilding for every layout tweak.
+
+Retired (2026-12-22): the templates and the crates that read them. Nothing replaces it.

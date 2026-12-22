@@ -2,10 +2,10 @@
 name: the-empty-rust-lane-first-clears-the-way-for-the
 date: 2026-11-06
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# The empty Rust lane first clears the way for the Python's end (2026-11-06).
+# (Retired 2026-12-22) The empty Rust lane first clears the way for the Python's end (2026-11-06).
 
 The maintainer said yes to five picks on
 2026-11-06, four at 12:55 and the fifth at 12:59. They come from the dig in `dev/topics/queue-empty-next.md`.
@@ -30,3 +30,5 @@ Then (2026-11-08): (5) is moved to the app lane, see "The Refactor lane makes th
 Then (2026-11-22): its item (4) is dropped. The parked item ticketboard-logic-to-prw is removed, and the `prw ticketboard`
 words and the crate go with the ticket board's move to its own tool ("The dev tools are part of the repo, as `dev/`, with
 every commit kept."). Why: on 2026-11-22, the maintainer asked to keep this tool separate and independent.
+
+Retired (2026-12-22): its five picks are done, moved or dropped. Two rules came out of them: "Rust tests run under nextest everywhere" and "PR Watch logs the time worked on each subtask in Jira by itself".

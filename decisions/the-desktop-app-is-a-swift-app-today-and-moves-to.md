@@ -5,7 +5,7 @@ section: product
 state: in force
 ---
 
-# The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS.
+# The window is drawn in Rust with egui on macOS, Windows and Linux, with no browser in it.
 
 First launch opens
 the setup. App installs update by swapping the app from the release, git checkouts by fast-forward; both follow tags.
@@ -30,3 +30,6 @@ devboard can use it too. Every later part of the move reads state the same way.
 Then (2026-11-22): the window's keys are kept by `prw` in `memory`, row `keys`, only the changed ones; a look, with no
 Save and no Undo. Why: the window keeps nothing but its layout, and a key is a look like the theme. `prw` refuses a key
 on two actions, and a key with no Cmd, Ctrl or Alt. So the window and every later reader agree on what a key may be.
+
+Then (2026-12-22): the move is done. The Swift app and the web window are gone, and no Tauri window was built. The Then of 2026-11-21, that the window reads through `prw serve`, ended with "There is no server".
+Was: The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS.

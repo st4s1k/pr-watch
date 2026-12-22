@@ -2,10 +2,10 @@
 name: the-page-moves-to-htmx-card-by-card-rust-renders
 date: 2026-10-29
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# The page moves to htmx, card by card: Rust renders each card's HTML and the page swaps it in (2026-10-29).
+# (Retired 2026-12-22) The page moves to htmx, card by card: Rust renders each card's HTML and the page swaps it in (2026-10-29).
 
 As a
 route moves to Rust (`prw`, axum), it returns the HTML of its card or part. It is rendered from the same state and
@@ -48,3 +48,5 @@ Then (2026-11-20): the htmx move stops at My PRs part 7. The window is drawn wit
 app today and moves to a Tauri window", Then of 2026-11-20), so no card moves to htmx any more. The three htmx items
 are dropped. The state work stays, because `prw` works out each card's state (`crates/features/cards`) and egui draws
 that same state. A web page for the phone is set aside for later, since on 2026-11-20 the maintainer was unsure they needed it. Why: the maintainer approved egui on 2026-11-20.
+
+Retired (2026-12-22): the htmx pages; the move stopped on 2026-11-20 for the egui window. That the backend works out each card's state and the window draws it stands in "The window owns what is open; the data code owns the data".

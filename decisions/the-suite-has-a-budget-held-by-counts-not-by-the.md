@@ -2,10 +2,10 @@
 name: the-suite-has-a-budget-held-by-counts-not-by-the
 date: 2026-10-04
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# The suite has a budget, held by counts, not by the clock.
+# (Retired 2026-12-22) The suite has a budget, held by counts, not by the clock.
 
 A full run counts its installs, server starts and Chrome
 starts; a ratchet in `tests/architecture.json` lets them only go down. Its time goes into queue.log for each run; the
@@ -17,3 +17,5 @@ time starts from them.
 Why: the same "ok". A limit on the clock fails on a busy Mac, a flake of its own. The counts are the same on any Mac.
 On the slowest tests and the waits, a test of test_update waited 60 s for nothing in every run. A stopped child of the
 test still counted as running. It was found only by timing its class's tests one by one by hand.
+
+Retired (2026-12-22): the Python suite, with `tests/run.sh`, `tests/budget.py`, `tests/slowest.py` and `tests/architecture.json`. That no test hangs on the clock stands in "A test waits for what it checks, never for a time, and holds on a busy Mac".

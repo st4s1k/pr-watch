@@ -15,10 +15,50 @@ fn names_in(folder: &Path) -> Vec<String> {
     files
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Standing {
+    InForce,
+    Retired,
+}
+
+impl Standing {
+    const MARK: &str = "(Retired ";
+
+    fn of_section(heading: &str) -> Self {
+        if heading == "Retired" {
+            Self::Retired
+        } else {
+            Self::InForce
+        }
+    }
+
+    fn of_title(title: &str) -> Self {
+        if title.starts_with(Self::MARK) {
+            Self::Retired
+        } else {
+            Self::InForce
+        }
+    }
+
+    fn state(self) -> &'static str {
+        match self {
+            Self::InForce => "in force",
+            Self::Retired => "retired",
+        }
+    }
+}
+
 fn decisions_problems(repo: &Path) -> Vec<String> {
     let index = fs::read_to_string(repo.join("DECISIONS.md")).unwrap_or_default();
     let (mut out, mut listed) = (vec![], HashSet::new());
-    for l in index.lines().filter(|l| l.starts_with("- **")) {
+    let mut section = Standing::InForce;
+    for l in index.lines() {
+        if let Some(heading) = l.strip_prefix("## ") {
+            section = Standing::of_section(heading);
+        }
+        if !l.starts_with("- **") {
+            continue;
+        }
         let Some(c) = regex!(r"^- \*\*\[(.+)\]\(decisions/([^/)]+)\.md\)\*\*").captures(l) else {
             out.push(format!(
                 "DECISIONS.md: a line that links to no decisions/ file: {}",
@@ -28,6 +68,14 @@ fn decisions_problems(repo: &Path) -> Vec<String> {
         };
         let (title, name) = (c[1].to_string(), c[2].to_string());
         listed.insert(name.clone());
+        let marked = Standing::of_title(&title);
+        if marked != section {
+            out.push(format!(
+                "DECISIONS.md: {name}: its title says {}, its section says {}",
+                marked.state(),
+                section.state()
+            ));
+        }
         match fs::read_to_string(repo.join("decisions").join(format!("{name}.md"))) {
             Err(_) => out.push(format!("DECISIONS.md: {name}: no file decisions/{name}.md")),
             Ok(file) => {
@@ -40,6 +88,16 @@ fn decisions_problems(repo: &Path) -> Vec<String> {
                 {
                     out.push(format!(
                         "decisions/{name}.md: its title differs from the line in DECISIONS.md"
+                    ));
+                }
+                let state = file
+                    .lines()
+                    .find_map(|l| l.strip_prefix("state: "))
+                    .unwrap_or("missing");
+                if state != section.state() {
+                    out.push(format!(
+                        "decisions/{name}.md: its state is {state}, its section in DECISIONS.md says {}",
+                        section.state()
                     ));
                 }
             }
@@ -128,7 +186,11 @@ fn the_decisions_check_names_a_missing_file_a_differing_title_and_an_unlisted_fi
         "# Decisions\n\n## Product\n\n- **[Word stays.](decisions/word-stays.md)** — 2026-10-20\n",
     )
     .unwrap();
-    fs::write(folder.join("word-stays.md"), "# Word stays.\n").unwrap();
+    fs::write(
+        folder.join("word-stays.md"),
+        "---\nstate: in force\n---\n\n# Word stays.\n",
+    )
+    .unwrap();
     assert_eq!(decisions_problems(repo), Vec::<String>::new());
     fs::remove_file(folder.join("word-stays.md")).unwrap();
     assert_eq!(
@@ -137,7 +199,7 @@ fn the_decisions_check_names_a_missing_file_a_differing_title_and_an_unlisted_fi
     );
     fs::write(
         folder.join("word-stays.md"),
-        "# Word stays, said differently.\n",
+        "---\nstate: in force\n---\n\n# Word stays, said differently.\n",
     )
     .unwrap();
     assert_eq!(
@@ -147,6 +209,51 @@ fn the_decisions_check_names_a_missing_file_a_differing_title_and_an_unlisted_fi
     fs::write(folder.join("lonely.md"), "# Lonely\n").unwrap();
     assert!(decisions_problems(repo)
         .contains(&"decisions/lonely.md: no line in DECISIONS.md".to_string()));
+}
+
+#[test]
+fn the_decisions_check_names_a_line_whose_place_mark_and_state_disagree() {
+    let t = Tools::new("index-retired");
+    let repo = t.path().parent().unwrap();
+    let folder = repo.join("decisions");
+    fs::create_dir_all(&folder).unwrap();
+    let problems = |section: &str, title: &str, state: &str| {
+        fs::write(
+            repo.join("DECISIONS.md"),
+            format!(
+                "# Decisions\n\n## {section}\n\n- **[{title}](decisions/word.md)** — 2026-10-20\n"
+            ),
+        )
+        .unwrap();
+        fs::write(
+            folder.join("word.md"),
+            format!("---\nstate: {state}\n---\n\n# {title}\n"),
+        )
+        .unwrap();
+        decisions_problems(repo)
+    };
+    let marked = "(Retired 2026-11-08) Word stays.";
+    assert_eq!(
+        problems("Product", "Word stays.", "in force"),
+        Vec::<String>::new()
+    );
+    assert_eq!(problems("Retired", marked, "retired"), Vec::<String>::new());
+    assert_eq!(
+        problems("Retired", "Word stays.", "retired"),
+        ["DECISIONS.md: word: its title says in force, its section says retired"]
+    );
+    assert_eq!(
+        problems("Product", marked, "in force"),
+        ["DECISIONS.md: word: its title says retired, its section says in force"]
+    );
+    assert_eq!(
+        problems("Retired", marked, "in force"),
+        ["decisions/word.md: its state is in force, its section in DECISIONS.md says retired"]
+    );
+    assert_eq!(
+        problems("Product", "Word stays.", "retired"),
+        ["decisions/word.md: its state is retired, its section in DECISIONS.md says in force"]
+    );
 }
 
 #[test]

@@ -2,10 +2,10 @@
 name: no-work-goes-into-the-old-python-app-after-the
 date: 2026-11-02
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# No work goes into the old Python app after the switch (2026-11-02).
+# (Retired 2026-12-22) No work goes into the old Python app after the switch (2026-11-02).
 
 App and bug items build in Rust, in the Rust
 lane. The app runner and the bug runner rest, and the tests job and the tests runner are paused. One item
@@ -21,3 +21,5 @@ to port both to Rust and send app and bug work to the Rust lane. The second is t
 runner and queue "The Python goes". The third is to fold the two Settings items into the decided layout.
 Then (2026-11-08): the port and the Python are gone, so app and bug work builds in the app and bugs lanes again, in
 Rust. See "The Refactor lane makes the code better and changes no behaviour".
+
+Retired (2026-12-22): the old Python app. The rules now are "The old Python app is gone" and "The Refactor lane makes the code better and changes no behaviour".

@@ -2,10 +2,10 @@
 name: the-pages-fonts-are-shipped-and-served-without-the
 date: 2026-10-08
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# The page's fonts are shipped and served without the token; nothing else is.
+# (Retired 2026-12-22) The page's fonts are shipped and served without the token; nothing else is.
 
 Ubuntu Sans for titles, Noto Sans for the rest, chosen by the maintainer on 2026-10-08, live in `dashboard/fonts/` with their
 licences, Latin and Cyrillic. `GET /fonts/<file>` (`dashboard/fontfiles.py`) answers the four files without the
@@ -19,3 +19,5 @@ Also (2026-10-08): the maintainer chose mockup A over mockup B (lifted cards, li
 oldschool"). A CSS tweak of the old page was "barely changed" and disliked for its panels, cards and headings. Look
 mockups are built from scratch, not as overrides of the old CSS, and show the other themes too ("there are also
 other themes"). Flat surfaces, no shadows, no lifted cards, no top lights or bevels; colour only for state.
+
+Retired (2026-12-22): `dashboard/fonts/`, `fontfiles.py` and `GET /fonts`; the window's fonts are set in `crates/ui/src/fonts.rs`. The look rule stands in "The app's look has one page of rules, read before any mockup or build".

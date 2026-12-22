@@ -628,6 +628,36 @@ fn a_request_when_every_open_finding_is_already_there_is_refused() {
     assert!(said.unwrap_err().line.contains("Already there"));
 }
 
+fn request_noting(first: &str, base: Option<&str>) -> String {
+    let mut w = World::new();
+    w.full();
+    w.no_threads();
+    match base {
+        Some(base) => w.facts("a000301", base),
+        None => {
+            w.host.expect_facts().never();
+        }
+    }
+    w.programs
+        .expect_prw()
+        .returning(|_, _| Err(std::io::Error::other("not here")));
+    w.ask("request", Some(first)).unwrap_err().line
+}
+
+#[test]
+fn a_request_for_the_title_alone_reads_the_base_and_stands_only_on_a_stacked_pr() {
+    let into_main = request_noting("One ask on the title.", Some("main"));
+    assert!(into_main.contains("--verdict comment"), "{into_main}");
+    let stacked = request_noting("One ask on the title.", Some("release"));
+    assert_eq!(stacked, "the posting cannot start: not here");
+}
+
+#[test]
+fn an_ordinary_request_does_not_read_the_base() {
+    let said = request_noting("One ask on the tests.", None);
+    assert_eq!(said, "the posting cannot start: not here");
+}
+
 #[test]
 fn a_request_with_a_finding_on_a_changed_line_stands_beside_one_already_there() {
     let mut w = World::new();

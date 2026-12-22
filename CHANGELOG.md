@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review whose only open point is the PR's title can no longer end with a change request
+
+- **Fixed** A review that has nothing open but the PR's title no longer holds a teammate's PR with a change request. PR Watch refuses that end, and the session ends with a comment or an approval instead. A PR into another branch than the default one is as before.
+
 ### PR Watch never approves a PR that conflicts with main or has a red Stale main check
 
 - **Fixed** A review no longer approves a teammate's PR while it conflicts with `main` or its Stale main check is red. It posts its comments, and the approval waits until the author updates the branch. Before, the next update dismissed that approval.

@@ -170,7 +170,7 @@ impl<'a> EndPass<'a> {
         } else {
             Vec::new()
         };
-        let to_default = if ask.verdict == "approve" {
+        let to_default = if EndPassRule::needs_base(ask.verdict, ask.note.as_deref()) {
             Self::answered(&key, self.host.facts(repo, pr.number()))?.to_default()
         } else {
             true

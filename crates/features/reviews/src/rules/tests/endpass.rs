@@ -1,7 +1,26 @@
+use prw_core::githost::Thread;
 use prw_pr::mustupdate::MustUpdate;
 use prw_pr::readat::ReadAt;
 
 use super::*;
+
+const TITLE_ONLY: &str = "One ask on the title.\n\nTitle: name the ticket.";
+
+fn title_request() -> EndHostSnap {
+    EndHostSnap {
+        verdict: "request".into(),
+        note: Some(TITLE_ONLY.into()),
+        threads: Vec::new(),
+        to_default: true,
+        me: "me".into(),
+        must_update: None,
+    }
+}
+
+fn host_ready(snap: EndHostSnap) -> Result<(), Failure> {
+    let read = ReadAt::of("aaaa111".parse().ok(), 1, snap).unwrap();
+    EndPassRule::check_host_ready(&read, "orders#1")
+}
 
 #[test]
 fn end_ready_head_pinning_and_validation() {
@@ -119,5 +138,80 @@ fn the_note_says_nothing_outstanding_only_when_it_lists_no_open_head() {
     for listed in ["Spec: rename the helper", "Other reviewers: bob asked"] {
         let open = EndPassRule::note_body("aaaa1112222", &[], "me", listed);
         assert!(!open.contains("Nothing outstanding."), "{open}");
+    }
+}
+
+#[test]
+fn a_request_is_refused_when_asks_on_the_title_are_all_that_is_open() {
+    for note in [
+        TITLE_ONLY,
+        "Two asks on the title.",
+        "2 asks on the title",
+        "**One ask on the title.**",
+        "One ask on the description.",
+        "**Triage: head `aaaa111`.**\n\nOne ask on the title.",
+        "One ask on the title.\n\n**Other reviewers:**\n- bob asked for an enum",
+    ] {
+        let refusal = host_ready(EndHostSnap {
+            note: Some(note.into()),
+            ..title_request()
+        })
+        .expect_err(note);
+        assert!(
+            refusal.line.contains("--verdict comment"),
+            "{}",
+            refusal.line
+        );
+    }
+}
+
+#[test]
+fn a_request_stands_when_more_than_the_title_is_open_or_the_pr_is_stacked() {
+    let mine = Thread {
+        id: "t1".into(),
+        resolved_by: None,
+        outdated: false,
+        place: "src/a.rs:4".into(),
+        link: String::new(),
+        urls: Vec::new(),
+        comments: vec![("me".into(), "Rename this.".into())],
+    };
+    let noted = |note: &str| EndHostSnap {
+        note: Some(note.into()),
+        ..title_request()
+    };
+    for (case, snap) in [
+        (
+            "a thread of yours is open",
+            EndHostSnap {
+                threads: vec![mine],
+                ..title_request()
+            },
+        ),
+        (
+            "a stacked PR",
+            EndHostSnap {
+                to_default: false,
+                ..title_request()
+            },
+        ),
+        (
+            "a spec ask",
+            noted("One ask on the title.\n\n**Spec:**\n- Answer the timeout question."),
+        ),
+        ("another ask", noted("One ask on the tests.")),
+        (
+            "an ask beside the title's",
+            noted("One ask on the title and one on the tests."),
+        ),
+        (
+            "no note",
+            EndHostSnap {
+                note: None,
+                ..title_request()
+            },
+        ),
+    ] {
+        assert!(host_ready(snap).is_ok(), "{case}");
     }
 }

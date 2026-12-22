@@ -5,6 +5,9 @@ use prw_types::failure::{refused, Failure};
 
 const OURS: [&str; 3] = ["spec", "standards", "still open"];
 const OTHERS: &str = "other reviewers";
+const COUNTS: [&str; 10] = [
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+];
 
 pub struct EndLocalSnap {
     pub claim_head: String,
@@ -90,7 +93,47 @@ impl EndPassRule {
                 "{key}: every open finding of yours is Already there and holds no approval: end with --verdict comment, or approve while Approve by itself is on"
             )));
         }
+        if snap.verdict == "request" && snap.to_default && Self::only_title_open(snap) {
+            return Err(refused(format!(
+                "{key}: an ask on the title holds nothing: end with --verdict comment, or approve while Approve by itself is on"
+            )));
+        }
         Ok(())
+    }
+
+    pub fn needs_base(verdict: &str, note: Option<&str>) -> bool {
+        match verdict {
+            "approve" => true,
+            "request" => note.is_some_and(Self::only_title),
+            _ => false,
+        }
+    }
+
+    fn only_title_open(snap: &EndHostSnap) -> bool {
+        let note = snap.note.as_deref();
+        note.is_some_and(Self::only_title)
+            && !Self::holds_approval(note, &snap.threads)
+            && !Thread::any_open(&snap.threads, &snap.me)
+    }
+
+    fn only_title(note: &str) -> bool {
+        let first = Self::without_head_line(note.trim())
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .replace(['*', '_'], "")
+            .to_lowercase();
+        let first = first.trim();
+        let words: Vec<&str> = first
+            .strip_suffix('.')
+            .unwrap_or(first)
+            .split_whitespace()
+            .collect();
+        matches!(
+            words.as_slice(),
+            [count, "ask" | "asks", "on", "the", "title" | "description"]
+                if COUNTS.contains(count) || count.parse::<u32>().is_ok()
+        )
     }
 
     pub fn off_default(key: &str) -> String {

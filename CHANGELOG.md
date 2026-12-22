@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A subtask's by-hand checks stay one line in the story's For QA
+
+- **Fixed** When you tick one of a subtask's by-hand steps, its line under For QA in the story's status comment now changes to the steps that are left. Before, a second line came beside the old one, so QA read the ticked step as still to do. A comment that already has two lines for a subtask gets one the next time those steps change.
+
 ### A change handed to a session that cannot hear it now reaches it later
 
 - **Fixed** `ticket-workflow change` hands a change to a PR's fix session. When the session cannot take it at that moment, PR Watch keeps the change and tells it at a later check, also with Auto-fix off. The command says that it waits. Before, it said "handed to the fix session", and the session never heard of it.

@@ -24,6 +24,16 @@ impl ByHand<'_> {
         node["type"] == "paragraph" && adf::plain(node).starts_with(MARK)
     }
 
+    fn subtask(node: &Value) -> Option<String> {
+        if !Self::is_line(node) {
+            return None;
+        }
+        let said = adf::plain(node);
+        let rest = said.strip_prefix(MARK)?;
+        let key = rest.split_once("): ").map_or(rest, |(key, _)| key);
+        Some(key.to_string())
+    }
+
     fn line(key: &str, text: &str) -> Value {
         let said = format!("{MARK}{key}): {text}");
         json!({"type": "paragraph", "content": [{"type": "text", "text": said}]})
@@ -73,7 +83,19 @@ impl ByHand<'_> {
     fn with_line(doc: &Value, added: &Value) -> Vec<Value> {
         let mut nodes = doc["content"].as_array().cloned().unwrap_or_default();
         if let Some(part) = (Section { name: HEADING }).bounds(&nodes) {
-            if !nodes[part.clone()].contains(added) {
+            let subtask = Self::subtask(added);
+            let places: Vec<usize> = part
+                .clone()
+                .filter(|&at| Self::subtask(&nodes[at]) == subtask)
+                .collect();
+            if let Some((&first, others)) = places.split_first() {
+                if adf::plain(&nodes[first]) != adf::plain(added) {
+                    nodes[first] = added.clone();
+                }
+                for &at in others.iter().rev() {
+                    nodes.remove(at);
+                }
+            } else {
                 nodes.insert(part.end, added.clone());
             }
         } else {

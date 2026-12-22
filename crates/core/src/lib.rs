@@ -22,7 +22,6 @@ pub mod hosterror;
 pub mod jira;
 pub mod keymap;
 mod keymaperror;
-pub mod laststatus;
 pub mod lent;
 pub mod log;
 pub mod login;

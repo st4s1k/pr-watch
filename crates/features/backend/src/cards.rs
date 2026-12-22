@@ -16,7 +16,6 @@ use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
 use prw_cards::PageState;
 use prw_core::config::Settings;
-use prw_core::laststatus::LastStatus;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_loop::Timing;
@@ -42,7 +41,6 @@ use crate::statecache::StateCache;
 
 struct Window<'a> {
     watcher: &'a prw_loop::Watcher,
-    last: &'a LastStatus<PageState>,
     save_seen: &'a dyn Fn(&str),
 }
 
@@ -261,19 +259,12 @@ impl CardRoutes {
         if let Some(rt) = runtime {
             let slices = rt.slices.load();
             if let Some(timeline) = slices.timeline.as_deref() {
-                return Ok(Recent::page_entries(timeline, repo, ask.page));
-            }
-            if let Some(answer) = rt
-                .last
-                .recent()
-                .filter(|answer| answer.rest["timeline"].is_array())
-            {
-                return Ok(Recent::page_typed(&answer.rest["timeline"], repo, ask.page));
+                return Ok(Recent::page(timeline, repo, ask.page));
             }
         }
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        Ok(Recent::page_typed(&answer.rest["timeline"], repo, ask.page))
+        Ok(Recent::page(&answer.timeline, repo, ask.page))
     }
 
     pub fn summary_typed(
@@ -371,7 +362,6 @@ impl CardRoutes {
             errors,
             Some(&Window {
                 watcher: &runtime.watcher,
-                last: &runtime.last,
                 save_seen: &save_seen,
             }),
         )?;
@@ -405,10 +395,9 @@ impl CardRoutes {
         errors: Option<&ErrorsSlice>,
         window: Option<&Window>,
     ) -> Result<PageState, Read> {
-        let started = clock::begin();
         let now = clock::now();
         Loads::note(Load::State);
-        let answer = conn.read_step(|| {
+        conn.read_step(|| {
             let mut answer = StateCache::get_or_build(state_dir, conn, || {
                 prw_cards::Status::of(state_dir, conn, registry)
                     .json(now, parts.host(), &|key| {
@@ -432,12 +421,8 @@ impl CardRoutes {
             )?;
             prw_tickets::Claimer::on_cards(conn, &mut answer.rest);
             prw_cards::minestate::on_cards(&mut answer.rest, now);
-            Ok::<_, Read>(answer)
-        })?;
-        if let Some(window) = window {
-            window.last.keep(started, &answer);
-        }
-        Ok(answer)
+            Ok(answer)
+        })
     }
 
     fn offline_watcher_status(state_dir: &StateDir) -> Value {

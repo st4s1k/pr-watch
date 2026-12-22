@@ -1,11 +1,13 @@
+use prw_answers::recent::Doer;
+use prw_answers::slices::TimelineEntry;
 use prw_core::table::{Mover, Owner, StateDef, TableDef};
 use prw_store::door::MoveRow;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use super::Recent;
 
-fn paged(timeline: &Value, repo: Option<&str>, page: usize) -> Value {
-    serde_json::to_value(Recent::page_typed(timeline, repo, page)).unwrap()
+fn paged(timeline: &[TimelineEntry], repo: Option<&str>, page: usize) -> Value {
+    serde_json::to_value(Recent::page(timeline, repo, page)).unwrap()
 }
 
 fn state(id: &'static str, word: &'static str) -> StateDef {
@@ -46,14 +48,20 @@ fn moved(from: &str, to: &str) -> MoveRow {
     }
 }
 
-fn timeline(count: u64) -> Value {
-    let items: Vec<Value> = (1..=count)
+fn timeline(count: u64) -> Vec<TimelineEntry> {
+    (1..=count)
         .map(|n| {
             let repo = if n % 2 == 1 { "api" } else { "web" };
-            json!({"at": format!("2026-11-23T14:{:02}:00Z", 59 - n), "kind": "push", "text": format!("{repo}#{n}: new head"), "repo": repo})
+            TimelineEntry {
+                at: format!("2026-11-23T14:{:02}:00Z", 59 - n),
+                kind: "push".into(),
+                text: format!("{repo}#{n}: new head"),
+                repo: repo.into(),
+                url: None,
+                author: None,
+            }
         })
-        .collect();
-    Value::Array(items)
+        .collect()
 }
 
 fn texts(page: &Value) -> Vec<&str> {
@@ -92,7 +100,7 @@ fn a_page_past_the_end_gives_the_last_and_page_zero_the_first() {
 
 #[test]
 fn with_no_line_it_is_one_empty_page() {
-    let page = paged(&json!([]), None, 3);
+    let page = paged(&[], None, 3);
     assert_eq!(
         (page["page"].as_u64(), page["pages"].as_u64()),
         (Some(1), Some(1)),
@@ -104,8 +112,14 @@ fn with_no_line_it_is_one_empty_page() {
 #[test]
 fn the_repo_picked_narrows_the_lines_by_repo_or_by_the_name_that_starts_the_text() {
     let mut lines = timeline(6);
-    lines[1] =
-        json!({"at": "2026-11-23T14:00:00Z", "kind": "other", "text": "web held it", "repo": null});
+    lines[1] = TimelineEntry {
+        at: "2026-11-23T14:00:00Z".into(),
+        kind: "other".into(),
+        text: "web held it".into(),
+        repo: String::new(),
+        url: None,
+        author: None,
+    };
     let page = paged(&lines, Some("web"), 1);
     assert_eq!(page["total"], 3, "{page}");
     assert!(texts(&page).contains(&"web held it"), "{page}");
@@ -117,10 +131,24 @@ fn the_repo_picked_narrows_the_lines_by_repo_or_by_the_name_that_starts_the_text
 
 #[test]
 fn a_files_path_is_cut_to_the_files_name_and_the_whole_text_is_kept() {
-    let lines = json!([
-        {"at": "2026-11-23T14:00:00Z", "kind": "reply", "text": "api#3: reply on src/main/java/Foo.java from lena", "repo": "api"},
-        {"at": "2026-11-23T13:00:00Z", "kind": "new", "text": "acme/api#4: new PR", "repo": "api"},
-    ]);
+    let lines = vec![
+        TimelineEntry {
+            at: "2026-11-23T14:00:00Z".into(),
+            kind: "reply".into(),
+            text: "api#3: reply on src/main/java/Foo.java from lena".into(),
+            repo: "api".into(),
+            url: None,
+            author: None,
+        },
+        TimelineEntry {
+            at: "2026-11-23T13:00:00Z".into(),
+            kind: "new".into(),
+            text: "acme/api#4: new PR".into(),
+            repo: "api".into(),
+            url: None,
+            author: None,
+        },
+    ];
     let page = paged(&lines, None, 1);
     let first = &page["items"][0];
     assert_eq!(
@@ -141,10 +169,18 @@ fn a_files_path_is_cut_to_the_files_name_and_the_whole_text_is_kept() {
 
 #[test]
 fn a_line_keeps_its_kind_its_address_and_who_did_it() {
-    let lines = json!([{
-        "at": "2026-11-23T14:00:00Z", "kind": "new", "text": "api#3: new PR", "repo": "api",
-        "url": "https://github.com/acme/api/pull/3", "author": {"login": "lena", "name": "Lena Kim", "said": false},
-    }]);
+    let lines = vec![TimelineEntry {
+        at: "2026-11-23T14:00:00Z".into(),
+        kind: "new".into(),
+        text: "api#3: new PR".into(),
+        repo: "api".into(),
+        url: Some("https://github.com/acme/api/pull/3".into()),
+        author: Some(Doer {
+            login: "lena".into(),
+            name: Some("Lena Kim".into()),
+            said: false,
+        }),
+    }];
     let item = &paged(&lines, None, 1)["items"][0];
     assert_eq!(item["kind"], "new");
     assert_eq!(item["url"], "https://github.com/acme/api/pull/3");

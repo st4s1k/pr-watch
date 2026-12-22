@@ -2,7 +2,6 @@ use prw_answers::recent::{Doer, RecentAnswer, RecentItem};
 use prw_answers::slices::TimelineEntry;
 use prw_core::table::TableDef;
 use prw_store::door::MoveRow;
-use serde_json::Value;
 
 use crate::filenames::FileNames;
 
@@ -41,16 +40,10 @@ impl Recent {
         format!("{}: {from} → {} ({})", row.key, word(&row.to), row.by)
     }
 
-    pub fn page_entries(
-        timeline: &[TimelineEntry],
-        repo: Option<&str>,
-        page: usize,
-    ) -> RecentAnswer {
+    pub fn page(timeline: &[TimelineEntry], repo: Option<&str>, page: usize) -> RecentAnswer {
         let shown: Vec<&TimelineEntry> = timeline
             .iter()
-            .filter(|entry| {
-                repo.is_none_or(|repo| Self::of_repo_text(&entry.repo, &entry.text, repo))
-            })
+            .filter(|entry| repo.is_none_or(|repo| Self::of_repo(&entry.repo, &entry.text, repo)))
             .collect();
         let (pages, at) = Self::window(shown.len(), page);
         let items: Vec<RecentItem> = shown
@@ -75,40 +68,13 @@ impl Recent {
         }
     }
 
-    pub fn page_typed(timeline: &Value, repo: Option<&str>, page: usize) -> RecentAnswer {
-        let shown: Vec<&Value> = timeline
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|item| repo.is_none_or(|repo| Self::of_repo(item, repo)))
-            .collect();
-        let (pages, at) = Self::window(shown.len(), page);
-        let items: Vec<RecentItem> = shown
-            .iter()
-            .skip((at - 1) * PER_PAGE)
-            .take(PER_PAGE)
-            .map(|item| Self::line(item))
-            .collect();
-        RecentAnswer {
-            items,
-            page: at,
-            pages,
-            total: shown.len(),
-        }
-    }
-
     fn window(total: usize, page: usize) -> (usize, usize) {
         let pages = total.div_ceil(PER_PAGE).max(1);
         (pages, page.clamp(1, pages))
     }
 
-    fn of_repo_text(entry_repo: &str, text: &str, repo: &str) -> bool {
+    fn of_repo(entry_repo: &str, text: &str, repo: &str) -> bool {
         entry_repo == repo || text.starts_with(&format!("{repo} "))
-    }
-
-    fn of_repo(item: &Value, repo: &str) -> bool {
-        item["repo"] == repo
-            || Self::of_repo_text("", item["text"].as_str().unwrap_or_default(), repo)
     }
 
     fn item(
@@ -127,25 +93,6 @@ impl Recent {
             url,
             author,
         }
-    }
-
-    fn line(item: &Value) -> RecentItem {
-        let text = item["text"].as_str().unwrap_or_default();
-        let author = item["author"].is_object().then(|| Doer {
-            login: item["author"]["login"]
-                .as_str()
-                .unwrap_or_default()
-                .to_string(),
-            name: item["author"]["name"].as_str().map(str::to_string),
-            said: item["author"]["said"].as_bool().unwrap_or(false),
-        });
-        Self::item(
-            item["at"].as_str().unwrap_or_default(),
-            item["kind"].as_str().unwrap_or_default(),
-            text,
-            item["url"].as_str().map(str::to_string),
-            author,
-        )
     }
 }
 

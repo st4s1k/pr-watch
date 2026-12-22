@@ -11,6 +11,7 @@ fn the_whole_object_names_the_keys_of_a_merged_row_and_not_the_branch_there() {
             mine: vec![MergedFacts::default()],
             prs: Vec::new(),
         },
+        timeline: Vec::new(),
     };
     let whole = state.json();
     let mut keys: Vec<&str> = whole["merged"]["mine"][0]

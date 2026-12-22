@@ -1,3 +1,5 @@
+use prw_answers::recent::Doer;
+use prw_answers::slices::TimelineEntry;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::table::Owner;
@@ -57,27 +59,42 @@ impl Timeline {
         reg: &Registry,
         cards: &[Card],
         watched: &[prw_types::settings::Repo],
-    ) -> Result<Vec<Value>, Failure> {
+    ) -> Result<Vec<TimelineEntry>, Failure> {
         Ok(door::MoveRow::newest_first(conn, Self::LINES)?
             .iter()
             .map(|row| {
                 let repo = PrKey::repo_of(&row.key).unwrap_or(&row.key);
-                let mut line = json!({"at": row.at, "kind": "event", "text": Recent::said(row, reg.table(&row.tbl)), "repo": repo});
+                let mut kind = "event";
+                let mut url = None;
+                let mut author = None;
                 if row.tbl == prw_pr::engine::PR {
-                    let kind = Recent::kind_of(&row.event, &row.from);
-                    line["kind"] = json!(kind);
+                    kind = Recent::kind_of(&row.event, &row.from);
                     let (_, number) = PrKey::parts_of(&row.key);
-                    line["url"] = json!(watched
+                    url = watched
                         .iter()
                         .find(|one| one.name.as_str() == repo)
-                        .map(|one| one.pr_url(number)));
-                    let card = cards.iter().find(|card| card.key == row.key).filter(|card| !card.pic.mine);
+                        .map(|one| one.pr_url(number));
+                    let card = cards
+                        .iter()
+                        .find(|card| card.key == row.key)
+                        .filter(|card| !card.pic.mine);
                     if let (Some(card), "new" | "push") = (card, kind) {
                         let name = &card.author_name;
-                        line["author"] = json!({"login": card.pic.author, "name": (!name.is_empty()).then_some(name), "said": false});
+                        author = Some(Doer {
+                            login: card.pic.author.clone(),
+                            name: (!name.is_empty()).then(|| name.clone()),
+                            said: false,
+                        });
                     }
                 }
-                line
+                TimelineEntry {
+                    at: row.at.clone(),
+                    kind: kind.to_string(),
+                    text: Recent::said(row, reg.table(&row.tbl)),
+                    repo: repo.to_string(),
+                    url,
+                    author,
+                }
             })
             .collect())
     }
@@ -460,17 +477,19 @@ impl<'a> Status<'a> {
         });
         let github = github::block(&repos, &since_by_repo, tried, now);
         let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
+        let timeline = Timeline::of(self.conn, self.reg, &cards, &watched)?;
         let rest = json!({
             "configured": self.state_dir.config().is_file(), "loading": loading, "configProblem": ConfigFile::of(self.state_dir).problem(),
             "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
             "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(),
-            "timeline": Timeline::of(self.conn, self.reg, &cards, &watched)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
+            "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
             "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
             "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),
         });
         Ok(PageState {
             rest,
             merged: merged_prs,
+            timeline,
         })
     }
 

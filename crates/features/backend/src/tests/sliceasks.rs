@@ -179,6 +179,37 @@ async fn the_merged_lists_from_the_slice_equal_the_merged_lists_from_the_databas
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_happened_builds_the_state_once_before_and_once_after_a_page_read() {
+    let world = World::build("recent-once");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here, asked) = (Arc::clone(&runtime), world.clone(), Arc::clone(&parts));
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        let sd = here.state_dir.clone();
+        here.seed();
+        let ask = prw_answers::recent::RecentAsk::default();
+
+        let before = prw_cards::Card::all_in_calls();
+        let cold = CardRoutes::recent_typed(&sd, &rt.registry, &*asked, Some(&rt), &ask).unwrap();
+        assert_eq!(prw_cards::Card::all_in_calls() - before, 1);
+
+        here.change();
+        let before_read = prw_cards::Card::all_in_calls();
+        rt.slices.store(Arc::new(Sent::read(&rt).unwrap()));
+        let first = CardRoutes::recent_typed(&sd, &rt.registry, &*asked, Some(&rt), &ask).unwrap();
+        let second = CardRoutes::recent_typed(&sd, &rt.registry, &*asked, Some(&rt), &ask).unwrap();
+        assert_eq!(prw_cards::Card::all_in_calls() - before_read, 1);
+        assert_eq!(first, cold);
+        assert_eq!(second, cold);
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn two_asks_for_the_merged_lists_share_the_one_list_of_the_slice() {
     let world = World::build("merged-shared");
     let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);

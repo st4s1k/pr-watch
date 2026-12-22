@@ -99,11 +99,7 @@ impl Sent {
         found.merged_source = Some(Arc::new(std::mem::take(&mut state.merged)));
         found.mine_keys = Some(MineBand::keys(&state.rest));
         found.update_line = Some(prw_updates::Line(&state.rest["update"]).answer_typed());
-        found.timeline = Self::decode_slice(
-            &runtime.state_dir,
-            "timeline",
-            state.rest["timeline"].take(),
-        );
+        found.timeline = Some(std::mem::take(&mut state.timeline));
         Ok(found)
     }
 

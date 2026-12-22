@@ -18,20 +18,6 @@ fn a_review_is_told_its_folder_is_no_checkout_and_which_repo_to_name() {
 }
 
 #[test]
-fn a_pass_is_reported_after_ten_minutes_once() {
-    assert!(!Start::fault_due(0, FAULT_WAIT - 60, None), "9 minutes");
-    assert!(Start::fault_due(0, FAULT_WAIT + 60, None), "11 minutes");
-    assert!(
-        !Start::fault_due(0, FAULT_WAIT + 180, Some(0)),
-        "reported already"
-    );
-    assert!(
-        Start::fault_due(1000, 1000 + FAULT_WAIT + 60, Some(0)),
-        "a newer pass"
-    );
-}
-
-#[test]
 fn a_pass_is_chosen_from_what_was_seen() {
     let others = |ended, by_hand| Seen::Others { ended, by_hand };
     let mine = |text_only, recheck| Seen::Mine { text_only, recheck };
@@ -1647,6 +1633,116 @@ mod parts {
         assert!(!starts(&mut w, &posting_and_dismissing("a000301", 1)));
     }
 
+    fn second_try_with_its_lock_on(w: &mut World) {
+        setup_launch(w, false);
+        Entry {
+            at: NOW,
+            asked: Some(1),
+            retry: true,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        crate::lock::Lock {
+            id: "9001".into(),
+            session: ID.into(),
+            head: "a000301".into(),
+            step: 2,
+            began: NOW - 60,
+            at: NOW - 60,
+            ..crate::lock::Lock::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        let stop = crate::lockbody::Stop {
+            cause: crate::lockbody::StopCause::NoAnswer,
+            next: crate::lockbody::Next::TriesAgain,
+        };
+        crate::lock::Lock::record_stop(&mut w.conn, KEY, stop).unwrap();
+    }
+
+    fn check_at(w: &mut World, mocks: &Mocks, now: i64) {
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            ctx.now = now;
+            let parts = ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            };
+            let close = parts.close();
+            parts.session_words(&mocks.host, &close).sweep(ctx);
+            parts.start().next(ctx).unwrap();
+        });
+    }
+
+    fn lock_on_pr(w: &World) -> Option<String> {
+        crate::lock::Lock::get(&w.conn, KEY)
+            .unwrap()
+            .map(|lock| lock.id)
+    }
+
+    #[test]
+    fn a_second_try_whose_start_fails_for_ten_minutes_gives_its_lock_back_until_it_starts() {
+        const MINUTE: i64 = 60;
+        let mut w = World::new("second-try-cannot-start");
+        second_try_with_its_lock_on(&mut w);
+        let list = w.state_dir().join("instructions/list.json");
+        std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+        std::fs::write(&list, "{").unwrap();
+        w.gone_on_end();
+        let mut mocks = Mocks::default();
+        fake_facts(&mut mocks.host);
+        mocks.host.expect_review_off().returning(|_, _, _| false);
+        mocks
+            .host
+            .expect_edit_review()
+            .withf(|_, _, id, body| {
+                id == "9001"
+                    && body.contains("The session stopped answering. It tries once more by itself.")
+            })
+            .times(1)
+            .returning(|_, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
+        mocks
+            .host
+            .expect_dismiss()
+            .withf(|_, _, id, _| id == "9001")
+            .times(1)
+            .returning(|_, _, _, _| prw_core::githost::Wrote::Done(String::new()));
+
+        for minute in 0..=9 {
+            check_at(&mut w, &mocks, NOW + minute * MINUTE);
+        }
+        assert_eq!(lock_on_pr(&w).as_deref(), Some("9001"), "9 minutes");
+        for minute in 10..=13 {
+            check_at(&mut w, &mocks, NOW + minute * MINUTE);
+        }
+        assert_eq!(lock_on_pr(&w), None, "13 minutes");
+        let reported = prw_errors::Record::list(&w.conn, false)
+            .unwrap()
+            .iter()
+            .filter(|record| record.source == format!("review-start:{KEY}"))
+            .count();
+        assert_eq!(reported, 1);
+
+        std::fs::remove_file(&list).unwrap();
+        mocks
+            .host
+            .expect_review()
+            .times(1)
+            .returning(|_, _, _, _, _, _| prw_core::githost::Wrote::Done("9002".into()));
+        mocks
+            .host
+            .expect_fold_old_reviews()
+            .returning(|_, _, _| Ok(()));
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+        check_at(&mut w, &mocks, NOW + 14 * MINUTE);
+        let state = w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).state(ctx).unwrap());
+        assert_eq!(state.as_deref(), Some("running"));
+        assert_eq!(lock_on_pr(&w).as_deref(), Some("9002"));
+    }
+
     fn runs_beside(conn: &mut prw_store::store::Db, holder: &str) {
         let sid: prw_types::SessionId = holder.parse().unwrap();
         let running = Record {
@@ -1957,6 +2053,46 @@ mod parts {
         assert!(begin(&mut w, &posting("a000301", 0), false).is_err());
 
         assert_eq!(Holds::on(&w), Holds::all_of(ID, "9001"));
+    }
+
+    fn swept(w: &mut World, mocks: &Mocks) -> usize {
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let parts = ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            };
+            parts.session_words(&mocks.host, &parts.close()).sweep(ctx)
+        })
+    }
+
+    #[test]
+    fn a_lock_left_by_a_failed_start_comes_off_once_no_start_can_follow() {
+        let stopped: fn(&mut World) = |w| w.ctx(|_, _, _, ctx| Act::drop_queued(ctx, KEY).unwrap());
+        let over_the_days_limit: fn(&mut World) = |w| {
+            let hold = Hold {
+                reason: Reason::Limit,
+                since: NOW,
+                until: None,
+                limit: None,
+            };
+            Hold::put(&mut w.conn, KEY, vec![hold]).unwrap();
+        };
+        for (why, no_start_follows) in [
+            ("stopped", stopped),
+            ("over the day's limit", over_the_days_limit),
+        ] {
+            let mut w = World::new("pre-lock-no-next-start");
+            lock_left_by(&mut w, ID);
+            ended(&mut w, ID);
+            assert_eq!(swept(&mut w, &Mocks::default()), 0, "{why}");
+            assert_eq!(Holds::on(&w), Holds::all_of(ID, "9001"), "{why}");
+
+            no_start_follows(&mut w);
+            let mut mocks = dismissing(Mocks::default(), 1);
+            mocks.host.expect_review_off().returning(|_, _, _| false);
+            assert_eq!(swept(&mut w, &mocks), 1, "{why}");
+            assert_eq!(Holds::on(&w), Holds::default(), "{why}");
+        }
     }
 
     #[test]

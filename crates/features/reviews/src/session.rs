@@ -680,9 +680,8 @@ impl<'a> SessionWords<'a> {
             let Some((repo, pr)) = self.watched(&settings, &key) else {
                 continue;
             };
-            let Some(held) =
-                Lock::read_or_keep(&key, "claim", Claim::held(ctx.conn, &key, ctx.now))
-            else {
+            let held = pass.standing_claim(ctx, background);
+            let Some(held) = Lock::read_or_keep(&key, "claim", held) else {
                 continue;
             };
             let live = held.is_some_and(|claim| claim.session == lock.session);

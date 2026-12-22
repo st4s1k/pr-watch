@@ -1,5 +1,6 @@
 use prw_core::githost::GitHost;
 use prw_core::log;
+use prw_pr::engine::Ctx;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
@@ -9,6 +10,7 @@ use prw_types::uncounted;
 use serde::{Deserialize, Serialize};
 
 use crate::floor::Floor;
+use crate::hung::Hung;
 use crate::note::Note;
 use crate::pass::ReviewPass;
 
@@ -112,6 +114,24 @@ impl Claim {
             keep::Keep::on(conn).note_del(CLAIM, key)?;
         }
         Ok(mine)
+    }
+
+    pub(crate) fn release_if_ended(
+        self,
+        ctx: &mut Ctx,
+        key: &str,
+    ) -> Result<Option<Claim>, Failure> {
+        let ended =
+            Hung::read_session(ctx, &self.session)?.is_some_and(|session| session.state == "ended");
+        if !ended {
+            return Ok(Some(self));
+        }
+        Self::release(ctx.conn, key, &self.session)?;
+        log::action(&format!(
+            "{key}: {} has ended, so its claim is let go",
+            self.session
+        ));
+        Ok(None)
     }
 
     pub(crate) fn drop_broken(conn: &mut Db, key: &str) -> Result<(), Failure> {

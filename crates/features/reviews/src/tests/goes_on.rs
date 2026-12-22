@@ -1,10 +1,14 @@
 use super::*;
+use crate::sessionworld::PR_UNREAD;
 use prw_pr::event::PrEvent;
 use prw_pr::pr::Pr;
 use prw_store::door::MoveRow;
 
 const OTHER: &str = "orders#302";
 const OTHER_ID: &str = "orders-302-review";
+const THIRD: &str = "orders#303";
+const THIRD_ID: &str = "orders-303-review";
+const MINUTE: i64 = 60;
 
 fn world(name: &str, workers: u64) -> World {
     set_up(World::new(name), workers)
@@ -36,31 +40,39 @@ fn set_up(mut w: World, workers: u64) -> World {
 }
 
 fn other_queued(w: &mut World, mine: bool) {
+    queued(w, OTHER, mine);
+}
+
+fn queued(w: &mut World, key: &str, mine: bool) {
     w.picture(&Picture {
-        key: OTHER.into(),
+        key: key.into(),
         head: "def4560".parse().ok(),
         mine,
         ..Picture::default()
     });
     w.ctx(|_, _, _, ctx| {
-        PullRequest::first_seen(ctx, OTHER, PrEvent::SeenOpen, Pr::WaitsForApproval).unwrap();
-        ReviewPass::of(OTHER).queue(ctx).unwrap();
+        PullRequest::first_seen(ctx, key, PrEvent::SeenOpen, Pr::WaitsForApproval).unwrap();
+        ReviewPass::of(key).queue(ctx).unwrap();
         let entry = Entry {
             at: NOW,
             mine,
             ..Entry::default()
         };
-        entry.put(ctx.conn, OTHER).unwrap();
+        entry.put(ctx.conn, key).unwrap();
     });
 }
 
 fn other_starts(w: &mut World) {
+    starts(w, OTHER_ID);
+}
+
+fn starts(w: &mut World, session: &'static str) {
     w.sessions
         .expect_info()
         .returning(|_| Ok(json!({ "attached": false })));
     w.sessions
         .expect_start()
-        .withf(|id, _, _, _| id.as_str() == OTHER_ID)
+        .withf(move |id, _, _, _| id.as_str() == session)
         .times(1)
         .returning(|_, _, _, _| Ok(()));
 }
@@ -86,8 +98,13 @@ pub(super) fn other_ends(w: &mut World) {
 }
 
 fn turn(w: &mut World) {
+    turn_at(w, NOW);
+}
+
+fn turn_at(w: &mut World, now: i64) {
     let mocks = Mocks::default();
     w.ctx(|state_dir, sessions, programs, ctx| {
+        ctx.now = now;
         mocks
             .reviews(state_dir, sessions, programs)
             .start()
@@ -317,4 +334,108 @@ fn only_resume_puts_a_paused_review_first_on_its_card() {
     other_starts(&mut w);
     paused_by_hand(&mut w);
     assert_eq!(goes_on_next_on_card(&w), json!(false));
+}
+
+fn paused_for_one_that_cannot_start(name: &str) -> World {
+    let mut w = world(name, 1);
+    let list = instructions_list(&w);
+    std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+    std::fs::write(&list, "{").unwrap();
+    other_queued(&mut w, false);
+    paused_by_hand(&mut w);
+    for minute in 0..=9 {
+        turn_at(&mut w, NOW + minute * MINUTE);
+    }
+    assert_eq!(states(&mut w), ["paused", "queued"], "9 minutes");
+    sent(&mut w, "continue");
+    for minute in 10..=11 {
+        turn_at(&mut w, NOW + minute * MINUTE);
+    }
+    w
+}
+
+fn instructions_list(w: &World) -> std::path::PathBuf {
+    w.state_dir().join("instructions/list.json")
+}
+
+#[test]
+fn a_paused_review_goes_on_when_the_queued_one_cannot_start_for_ten_minutes() {
+    let mut w = paused_for_one_that_cannot_start("goes-on-start-fails");
+    assert_eq!(states(&mut w), ["running", "queued"]);
+}
+
+#[test]
+fn a_review_you_start_in_a_paused_ones_place_starts_first_also_after_its_start_failed() {
+    let mut w = paused_for_one_that_cannot_start("goes-on-sent-after-fault");
+    std::fs::remove_file(instructions_list(&w)).unwrap();
+    other_starts(&mut w);
+    w.sessions.expect_press().times(1).returning(|_, _| Ok(()));
+    let mocks = Mocks::default();
+    let other: PrKey = OTHER.parse().unwrap();
+    let said = w.ctx(|state_dir, sessions, programs, ctx| {
+        mocks
+            .reviews(state_dir, sessions, programs)
+            .press()
+            .busy_in(&DirectCtx::on(ctx), &other, "pause", false)
+    });
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(states(&mut w), ["paused", "running"]);
+}
+
+fn paused_for_a_third_that_waits_for_the_worker(name: &str) -> World {
+    let mut w = world_beside_other(name, 1);
+    queued(&mut w, THIRD, false);
+    paused_by_hand(&mut w);
+    turn(&mut w);
+    assert_eq!(states(&mut w), ["paused", "running"]);
+    assert_eq!(state_of(&mut w, THIRD), "queued");
+    w
+}
+
+#[test]
+fn a_paused_review_goes_on_when_the_pr_of_the_queued_one_cannot_be_read() {
+    for sql in PR_UNREAD {
+        let mut w = paused_for_a_third_that_waits_for_the_worker("goes-on-pr-unread");
+        w.conn.write(|tx| tx.exec(sql, [THIRD])).unwrap();
+        other_ends(&mut w);
+        sent(&mut w, "continue");
+        turn(&mut w);
+        assert_eq!(states(&mut w), ["running", "ended"], "{sql}");
+        assert_eq!(state_of(&mut w, THIRD), "queued", "{sql}");
+    }
+}
+
+#[test]
+fn a_paused_review_goes_on_when_the_queued_one_waits_for_hours() {
+    let mut w = paused_for_a_third_that_waits_for_the_worker("goes-on-long-hold");
+    Settings::put(&w.state_dir(), &["auto_review", "max_per_day"], json!(1)).unwrap();
+    w.ctx(|_, _, _, ctx| Day::count_start(ctx.conn, ctx.now).unwrap());
+    turn(&mut w);
+    other_ends(&mut w);
+    sent(&mut w, "continue");
+    turn(&mut w);
+    assert_eq!(states(&mut w), ["running", "ended"]);
+    assert_eq!(state_of(&mut w, THIRD), "queued");
+}
+
+#[test]
+fn a_review_paused_after_the_days_limit_is_reached_stays_paused() {
+    let mut w = world("goes-on-limit-before-pause", 1);
+    other_queued(&mut w, false);
+    Settings::put(&w.state_dir(), &["auto_review", "max_per_day"], json!(1)).unwrap();
+    w.ctx(|_, _, _, ctx| Day::count_start(ctx.conn, ctx.now).unwrap());
+    paused_by_hand(&mut w);
+    turn(&mut w);
+    turn(&mut w);
+    assert_eq!(states(&mut w), ["paused", "queued"]);
+}
+
+#[test]
+fn a_paused_review_lets_the_queued_one_start_first_when_another_ends() {
+    let mut w = paused_for_a_third_that_waits_for_the_worker("goes-on-keeps-order");
+    starts(&mut w, THIRD_ID);
+    other_ends(&mut w);
+    turn(&mut w);
+    assert_eq!(states(&mut w), ["paused", "ended"]);
+    assert_eq!(state_of(&mut w, THIRD), "running");
 }

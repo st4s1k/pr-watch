@@ -20,6 +20,7 @@ use prw_store::store::Db;
 use prw_types::failure::{refused, stale, Failure};
 use prw_types::loads::{Load, Loads};
 
+use crate::act::Act;
 use crate::claim::Claim;
 use crate::closes::Close;
 use crate::goeson::GoesOn;
@@ -32,6 +33,7 @@ use crate::rules::pass::{
 };
 use crate::runs::{Ended, How, Runs};
 use crate::start::Start;
+use crate::startfault::StartFault;
 use crate::wordsread::WordsRead;
 use crate::wrongs::Wrongs;
 
@@ -342,11 +344,11 @@ impl<'a> ReviewPass<'a> {
         }
     }
 
-    pub fn resumes_next(&self, ctx: &Ctx) -> Result<bool, Failure> {
+    pub fn resumes_next(&self, ctx: &Ctx, background: bool) -> Result<bool, Failure> {
         match self.goes_on(ctx)? {
             None => Ok(false),
             Some(GoesOn::First) => Ok(true),
-            Some(GoesOn::After(key)) => Ok(!ReviewPass::keys_in(ctx, "queued")?.contains(&key)),
+            Some(GoesOn::After(key)) => Ok(!ReviewPass::of(&key).can_start(ctx, background)?),
             Some(GoesOn::AfterNextEnd) => self.another_ended_since_pause(ctx),
         }
     }
@@ -410,10 +412,34 @@ impl<'a> ReviewPass<'a> {
     }
 
     pub fn waits_to_try_again(&self, ctx: &Ctx, background: bool) -> Result<bool, Failure> {
+        Ok(self.can_start(ctx, background)?
+            && Entry::get(ctx.conn, self.key)?.is_some_and(|entry| entry.retry))
+    }
+
+    pub(crate) fn can_start(&self, ctx: &Ctx, background: bool) -> Result<bool, Failure> {
         Ok(self.state(ctx)?.as_deref() == Some("queued")
-            && Entry::get(ctx.conn, self.key)?
-                .is_some_and(|entry| entry.retry && entry.may_start(background))
-            && !Hold::kept(ctx.conn, self.key)?.iter().any(Hold::is_long))
+            && Entry::get(ctx.conn, self.key)?.is_some_and(|entry| entry.may_start(background))
+            && !Hold::kept(ctx.conn, self.key)?.iter().any(Hold::is_long)
+            && !StartFault::read(ctx, self.key)?.is_some_and(|fault| fault.stands())
+            && Act::pr_reads(ctx, self.key))
+    }
+
+    pub(crate) fn standing_claim(
+        &self,
+        ctx: &mut Ctx,
+        background: bool,
+    ) -> Result<Option<Claim>, Failure> {
+        let Some(claim) = Claim::held(ctx.conn, self.key, ctx.now)? else {
+            return Ok(None);
+        };
+        let no_start_follows = matches!(self.state(ctx)?.as_deref(), Some("queued" | "ended"))
+            && !self.end_pending(ctx)
+            && !self.can_start(ctx, background)?;
+        if no_start_follows {
+            claim.release_if_ended(ctx, self.key)
+        } else {
+            Ok(Some(claim))
+        }
     }
 }
 

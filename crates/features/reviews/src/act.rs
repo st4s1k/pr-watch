@@ -275,6 +275,10 @@ impl Act {
         Self::reviewable_read(ctx, key, include_mine).unwrap_or(false)
     }
 
+    pub(crate) fn pr_reads(ctx: &Ctx, key: &str) -> bool {
+        Self::reviewable_read(ctx, key, true).is_ok()
+    }
+
     pub(crate) fn reviewable_read(
         ctx: &Ctx,
         key: &str,

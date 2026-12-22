@@ -33,6 +33,7 @@ use crate::reviewrules::{self, QUEUES};
 use crate::rules::press::{BusyFrontChoice, PressRule, TargetSnap};
 use crate::start::Start;
 use crate::start::MINE;
+use crate::startfault::StartFault;
 use crate::stops::Stops;
 use crate::time::Day;
 use crate::view::View;
@@ -491,34 +492,19 @@ impl<'a> Press<'a> {
             .map(|(_, _, key)| key.clone())
     }
 
-    fn next_to_start(ctx: &Ctx, queue: &str, rules: &Rules) -> Result<Option<String>, Failure> {
-        for key in Self::in_line(ctx, rules)? {
-            if Start::queue_of(ctx, &key) == queue
-                && Hold::kept(ctx.conn, &key)?.is_empty()
-                && Entry::get(ctx.conn, &key)?
-                    .is_some_and(|entry| entry.may_start(rules.background))
-            {
-                return Ok(Some(key));
-            }
-        }
-        Ok(None)
-    }
-
     fn pause_it_in(
         &self,
         lane: &impl CtxLane,
         key: &str,
-        next: Option<&str>,
-    ) -> Result<(), prw_types::failure::Failure> {
-        let (key_s, sent_first) = (key.to_string(), next.map(String::from));
-        let rules = Rules::read(self.start.parts.state_dir);
+        sent_first: Option<&str>,
+    ) -> Result<(), Failure> {
+        let (key_s, sent) = (key.to_string(), sent_first.map(String::from));
         lane.write(move |ctx| -> Result<(), Failure> {
             let pass = ReviewPass::of(&key_s);
-            let next = match sent_first {
-                Some(sent) => Some(sent),
-                None => Self::next_to_start(ctx, Start::queue_of(ctx, &key_s), &rules)?,
-            };
-            let goes_on = next.map_or(GoesOn::AfterNextEnd, GoesOn::After);
+            if let Some(sent) = &sent {
+                StartFault::forget(ctx.conn, sent)?;
+            }
+            let goes_on = sent.map_or(GoesOn::AfterNextEnd, GoesOn::After);
             pass.advance(ctx, PassEvent::Pause, Who::You)?;
             pass.resume_next(ctx, Some(&goes_on))?;
             Hold::put(
@@ -534,6 +520,21 @@ impl<'a> Press<'a> {
         })??;
         self.start.escape_in(lane, key);
         Ok(())
+    }
+
+    fn let_next_go_first_in(&self, lane: &impl CtxLane, key: &str) -> Result<(), Failure> {
+        let queue = lane.read(|ctx| Start::queue_of(ctx, key))?;
+        let Some(next) = self.start.next_due_in(lane, queue)? else {
+            return Ok(());
+        };
+        let key_s = key.to_string();
+        lane.write(move |ctx| {
+            let pass = ReviewPass::of(&key_s);
+            if pass.goes_on(ctx)? == Some(GoesOn::AfterNextEnd) {
+                pass.resume_next(ctx, Some(&GoesOn::After(next)))?;
+            }
+            Ok(())
+        })?
     }
 
     pub fn pause_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
@@ -561,6 +562,8 @@ impl<'a> Press<'a> {
         if let Err(why) = self.pause_it_in(lane, &on.key, None) {
             return Self::failed(&on.toast, why.line);
         }
+        self.let_next_go_first_in(lane, &on.key)
+            .or_log("the review a paused one waits for");
         self.next_and_write_in(lane);
         Said::new(
             true,

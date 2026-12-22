@@ -3,13 +3,13 @@ use std::time::Instant;
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_errors::Report;
-use prw_store::{door, keep};
+use prw_store::keep;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 
 use prw_core::session::Kind;
 use prw_core::table::Who;
-use prw_pr::engine::{Ctx, PASS};
+use prw_pr::engine::Ctx;
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
@@ -28,7 +28,6 @@ use crate::act::Act;
 use crate::claim::Claim;
 use crate::closes::{Close, Workers};
 use crate::holds::{Hold, Reason};
-use crate::hung::Hung;
 use crate::mine::PrivateReview;
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
@@ -40,6 +39,7 @@ use crate::reviewrules::Rules;
 use crate::rules::pass::ByHand;
 use crate::rules::start::{RoundHoldsSnap, Seen, StartRule};
 use crate::session::SessionWords;
+use crate::startfault::StartFault;
 use crate::textpass::TextPass;
 use crate::ticketmark::TicketMark;
 use crate::time::Day;
@@ -54,8 +54,6 @@ Another watched repo's full name is printed by `pr-watch read repo <repo>` (and 
 
 const CONTINUE_HELD: &str = "continue-held";
 const GO_ON: &str = "continue";
-const FAULT_KIND: &str = "pass start fault";
-const FAULT_WAIT: i64 = 600;
 const UNSTARTED: &str = "review-unstarted";
 
 pub struct Start<'a> {
@@ -693,7 +691,13 @@ impl<'a> Start<'a> {
             Record::next_id(ctx.conn, &base_id, &key, Kind::Review, resuming).map_err(refused)
         })??;
         let next = session_id.clone();
-        lane.write(move |ctx| Self::release_ended_claim(ctx, &key, &next))??;
+        lane.write(move |ctx| -> Result<(), Failure> {
+            let older = Claim::held(ctx.conn, &key, ctx.now)?.filter(|one| one.session != next);
+            if let Some(older) = older {
+                older.release_if_ended(ctx, &key)?;
+            }
+            Ok(())
+        })??;
         let close = self.close();
         let info = self.parts.session_words(host, &close).start_pass_in(
             lane,
@@ -707,24 +711,6 @@ impl<'a> Start<'a> {
             session_id,
             info,
         })
-    }
-
-    fn release_ended_claim(ctx: &mut Ctx, key: &str, next: &str) -> Result<(), Failure> {
-        let Some(claim) =
-            Claim::held(ctx.conn, key, ctx.now)?.filter(|claim| claim.session != next)
-        else {
-            return Ok(());
-        };
-        let ended = Hung::read_session(ctx, &claim.session)?
-            .is_some_and(|session| session.state == "ended");
-        if ended {
-            Claim::release(ctx.conn, key, &claim.session)?;
-            log::action(&format!(
-                "{key}: {} has ended, its claim makes room for {next}",
-                claim.session
-            ));
-        }
-        Ok(())
     }
 
     fn locks_its_pr(picture: &Picture, short: Option<&crate::short::Kind>) -> bool {
@@ -1129,14 +1115,12 @@ impl<'a> Start<'a> {
             }
             let mut paused_due = Vec::new();
             for key in ReviewPass::free_in(ctx, "paused")? {
-                if self.waits_for_network(ctx, &key)
-                    || Act::reviewable_read(ctx, &key, true).is_err()
-                {
+                if self.waits_for_network(ctx, &key) || !Act::pr_reads(ctx, &key) {
                     continue;
                 }
                 let queue = Self::queue_of(ctx, &key);
                 if free.get(queue).copied().unwrap_or(0) > 0
-                    && ReviewPass::of(&key).resumes_next(ctx)?
+                    && ReviewPass::of(&key).resumes_next(ctx, rules.background)?
                 {
                     paused_due.push((key, queue));
                 }
@@ -1154,6 +1138,26 @@ impl<'a> Start<'a> {
             .map(|due| (free, due))
     }
 
+    pub(crate) fn next_due_in(
+        &self,
+        lane: &impl CtxLane,
+        queue: &str,
+    ) -> Result<Option<String>, Failure> {
+        let rules = Rules::read(self.parts.state_dir);
+        let workers = self.close().workers_in_lane(lane)?;
+        let due = self.due_entries_in(lane, &rules, &workers, &mut None)?;
+        lane.read(|ctx| {
+            for Due { key, .. } in due {
+                if Self::queue_of(ctx, &key) == queue
+                    && ReviewPass::of(&key).can_start(ctx, rules.background)?
+                {
+                    return Ok(Some(key));
+                }
+            }
+            Ok(None)
+        })?
+    }
+
     fn due_entries_in(
         &self,
         lane: &impl CtxLane,
@@ -1165,9 +1169,7 @@ impl<'a> Start<'a> {
             let queued = ReviewPass::free_in(ctx, "queued")?;
             let entries: Vec<_> = Entry::all(ctx.conn)?
                 .into_iter()
-                .filter(|(key, _)| {
-                    queued.contains(key) && Act::reviewable_read(ctx, key, true).is_ok()
-                })
+                .filter(|(key, _)| queued.contains(key) && Act::pr_reads(ctx, key))
                 .collect();
             let ordered = Entry::in_order(entries.clone(), rules, ctx.now);
             let heads: std::collections::HashMap<String, CommitSha> = ordered
@@ -1277,28 +1279,15 @@ impl<'a> Start<'a> {
         }
     }
 
-    fn fault_due(since: i64, now: i64, reported: Option<i64>) -> bool {
-        now - since >= FAULT_WAIT && reported != Some(since)
-    }
-
     fn note_fault_in(&self, lane: &impl CtxLane, key: &str, why: &str) {
-        let Ok(Some((since, now, reported))) = lane.read(|ctx| {
-            let since = door::Kept::read(ctx.conn, PASS, key)
-                .ok()
-                .flatten()
-                .map(|kept| kept.since)?;
-            let reported = keep::Keep::on(ctx.conn)
-                .note_get(FAULT_KIND, key)
-                .ok()
-                .flatten()
-                .and_then(|text| text.parse().ok());
-            Some((since, ctx.now, reported))
-        }) else {
-            return;
+        let read = lane.read(|ctx| {
+            Ok::<_, Failure>(StartFault::read(ctx, key)?.filter(|fault| fault.is_due(ctx.now)))
+        });
+        let fault = match read.flatten() {
+            Ok(Some(fault)) => fault,
+            Ok(None) => return,
+            Err(unread) => return Err::<(), _>(unread).or_log("review fault note"),
         };
-        if !Self::fault_due(since, now, reported) {
-            return;
-        }
         let mut error = Report::new(
             &format!("review-start:{key}"),
             "error",
@@ -1308,9 +1297,7 @@ impl<'a> Start<'a> {
         error.send(self.parts.state_dir);
         let key_s = key.to_string();
         lane.write(move |ctx| {
-            keep::Keep::on(ctx.conn)
-                .note_put(FAULT_KIND, &key_s, &since.to_string())
-                .or_log("review fault note");
+            fault.tell(ctx.conn, &key_s).or_log("review fault note");
         })
         .or_log("review fault note");
     }

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that cannot start keeps no teammate's PR locked and no paused review waiting
+
+- **Fixed** A review can fail to start at every check, for example because your list of instructions cannot be read. After 10 minutes its second try now takes its "changes requested" off the teammate's PR, and puts it back once it starts. A review you paused for it goes on by itself. It also goes on when the other PR cannot be read, or waits for a limit or your working hours. Before, the merge stayed blocked and the paused review waited, with a worker free.
+- **Fixed** A start that fails half way can leave its "changes requested" on the teammate's PR. It now comes off at the next check when you stop that review, or when the review waits for a limit or your working hours. Before, it could stay for up to 3 hours.
+
 ### A review that stops because the PR became a draft or was put on hold says that it goes on when the PR is back
 
 - **Fixed** A teammate's PR can become a draft or be put on hold while its review is paused or waits for a second try. The review's note on GitHub now says "The review goes on when the PR is ready." Before, it told the author that a new push starts another review, although the review came back by itself. When the PR was merged or closed, the note now says that.

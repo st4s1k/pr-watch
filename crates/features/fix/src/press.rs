@@ -33,6 +33,7 @@ use crate::rules::press::{
     CardSwitchSnap, PressRule, PushSwitchSnap, Refused, SendOpenSnap, SendPlanSnap, SendRefusal,
     SentOnSnap, SwitchKind, UnsavedPressAction,
 };
+use crate::telling::Telling;
 use crate::{tell, Error};
 use prw_push::post::Delivery;
 use prw_store::shell::{Shell, ShellError};
@@ -57,14 +58,6 @@ pub enum Dispatched {
     Held(String),
     Typed,
     Failed(String),
-}
-
-struct Telling {
-    session: String,
-    name: String,
-    key: String,
-    toast: String,
-    stop: bool,
 }
 
 pub struct Readying {
@@ -125,7 +118,11 @@ impl Press {
                 }
             })
         });
-        let holder = tell::Tell::holder(ctx.conn, &key);
+        let unread = |why: String| {
+            let line = format!("{toast}: its session could not be read: {why}");
+            Refused::of(SendRefusal::Unreadable, line)
+        };
+        let holder = tell::Tell::holder(ctx.conn, &key).map_err(|why| unread(why.to_string()))?;
         let waiting_on = picture
             .as_ref()
             .map(|p| {
@@ -137,7 +134,10 @@ impl Press {
             .unwrap_or_default();
         let telling_stopped = holder
             .as_ref()
-            .is_some_and(|session| tell::Tell::of(session.id.as_str(), &key).stopped(ctx.conn));
+            .map(|session| tell::Tell::of(session.id.as_str(), &key).stopped(ctx.conn))
+            .transpose()
+            .map_err(|why| unread(why.line))?
+            .unwrap_or(false);
         PressRule::decide_send_gate(&SendPlanSnap {
             toast: toast.clone(),
             open: SendOpenSnap {
@@ -584,38 +584,8 @@ impl Press {
             toast: toast.to_string(),
             stop,
         };
-        lane.write(move |ctx| Self::tell_kept(telling, ctx.conn))
+        lane.write(move |ctx| telling.keep(ctx.conn))
             .unwrap_or_else(|why| (false, format!("{toast}: not kept: {}", why.line)))
-    }
-
-    fn tell_kept(telling: Telling, conn: &mut Db) -> Said {
-        let Telling {
-            session,
-            name,
-            key,
-            toast,
-            stop,
-        } = telling;
-        let telling = tell::Tell::of(&session, &key);
-        if !telling.is_yours_to_change(conn) {
-            return (false, format!("{toast}: {session} does not hold this PR"));
-        }
-        let done = if stop {
-            telling.stop(conn)
-        } else {
-            telling.again(conn)
-        };
-        match done {
-            Ok(()) if stop => (
-                true,
-                format!("{toast}: stopped telling {name}: nothing more about this PR goes to it"),
-            ),
-            Ok(()) => (
-                true,
-                format!("{toast}: telling {name} again: the open findings go first"),
-            ),
-            Err(why) => (false, format!("{toast}: not kept: {}", why.line)),
-        }
     }
 
     fn said(result: Result<String, prw_types::failure::Failure>) -> Said {

@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use prw_core::git::Git;
+use prw_core::log;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::SessionId;
@@ -19,6 +20,18 @@ pub struct Pulled<'a> {
 impl Pulled<'_> {
     fn has(&self, sha: &str) -> bool {
         self.git.is_ancestor(Path::new(self.folder), sha, "HEAD")
+    }
+
+    fn stays_silent(&self, conn: &Db, key: &str) -> bool {
+        Tell::of(self.session, key)
+            .stopped(conn)
+            .unwrap_or_else(|why| {
+                log::action(&format!(
+                    "{key}: {} was not told to pull: its notes could not be read: {why}",
+                    self.session
+                ));
+                true
+            })
     }
 
     pub fn note(&self, conn: &mut Db, prs: &[OpenPr]) -> String {
@@ -54,13 +67,13 @@ impl Pulled<'_> {
             || is_holder
             || sha.is_empty()
             || sha != pr.head
-            || Tell::of(session, &pr.key).stopped(conn)
             || self.has(sha)
             || keep::Keep::on(conn)
                 .serve_get(&told)
                 .ok()
                 .flatten()
                 .is_some()
+            || self.stays_silent(conn, &pr.key)
             || keep::Keep::on(conn).serve_put(&told, "1").is_err()
         {
             return String::new();

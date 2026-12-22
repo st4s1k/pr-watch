@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::lane::CtxLane;
-use prw_pr::picture::Picture;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_sessions::record::Record;
 use prw_sessions::tell::Tell;
 use prw_store::keep;
@@ -102,7 +102,12 @@ enum DeliveryTarget {
 #[derive(PartialEq, Eq)]
 enum Went {
     Done,
-    Nobody,
+    Moot,
+}
+
+struct Answered {
+    unresolved: BTreeMap<String, i64>,
+    pending: Vec<String>,
 }
 
 struct Claimed {
@@ -144,14 +149,14 @@ impl SettleWord<'_> {
         let Ok(named) = key.parse::<PrKey>() else {
             return;
         };
-        let nobody = match self.say_in(lane, &named, &word) {
-            Ok(went) => went == Went::Nobody,
+        let moot = match self.say_in(lane, &named, &word) {
+            Ok(went) => went == Went::Moot,
             Err(why) => {
                 log::action(&format!("{key}: the held word to its session broke: {why}"));
                 matches!(why, Error::Refused(_))
             }
         };
-        if nobody {
+        if moot {
             let key_s = key.to_string();
             lane.write(move |ctx| keep::Keep::on(ctx.conn).note_del(HELD, &key_s))
                 .and_then(|done| done)
@@ -179,23 +184,28 @@ impl SettleWord<'_> {
         let (key_s, held_s) = (named.to_string(), held.clone());
         let prepared = lane
             .write(move |ctx| {
-                let listener = Self::listener(ctx.conn, &key_s);
-                let claimed = Self::claim(ctx.conn, &key_s)?;
-                let listener = match listener {
-                    Ok(listener) => listener,
+                let answered = match Self::answered(ctx.conn, &key_s) {
+                    Ok(answered) => answered,
                     Err(why) => {
-                        Self::unclaim(ctx.conn, &key_s, &claimed)?;
-                        if push || !claimed.is_empty() {
-                            Self::hold_unread(ctx.conn, &key_s, &held_s, &why)?;
-                        }
+                        Self::hold_unread(ctx.conn, &key_s, &held_s, "replies", &why)?;
                         return Ok::<_, Error>(Err(Went::Done));
                     }
                 };
+                let listener = match Self::listener(ctx.conn, &key_s) {
+                    Ok(listener) => listener,
+                    Err(why) => {
+                        if push || !answered.unresolved.is_empty() {
+                            Self::hold_unread(ctx.conn, &key_s, &held_s, "session", &why)?;
+                        }
+                        return Ok(Err(Went::Done));
+                    }
+                };
+                let claimed = Self::claim(ctx.conn, &key_s, answered.unresolved)?;
                 if claimed.is_empty()
                     && !(push && matches!(listener, Some(DeliveryTarget::Tell(_))))
                 {
-                    return Ok(Err(if listener.is_none() {
-                        Went::Nobody
+                    return Ok(Err(if listener.is_none() || !push {
+                        Went::Moot
                     } else {
                         Went::Done
                     }));
@@ -204,12 +214,7 @@ impl SettleWord<'_> {
                     Self::unclaim(ctx.conn, &key_s, &claimed)?;
                     return Err(Error::Refused("it has no fix session".into()));
                 };
-                let pending = if push {
-                    Self::pending(ctx.conn, &key_s)
-                } else {
-                    Vec::new()
-                };
-                Ok(Ok((target, claimed, pending)))
+                Ok(Ok((target, claimed, answered.pending)))
             })
             .map_err(|why| Error::Stored(why.line))??;
         let (target, claimed, pending) = match prepared {
@@ -252,58 +257,57 @@ impl SettleWord<'_> {
         Ok(Went::Done)
     }
 
-    fn hold_unread(conn: &Db, key: &str, held: &str, why: &Error) -> Result<(), Error> {
+    fn hold_unread(conn: &Db, key: &str, held: &str, what: &str, why: &Error) -> Result<(), Error> {
         log::action(&format!(
-            "{key}: its word stays for the next check because its session was not read: {why}"
+            "{key}: its word stays for the next check because its {what} could not be read: {why}"
         ));
         Ok(keep::Keep::on(conn).note_put(HELD, key, held)?)
     }
 
     fn listener(conn: &Db, key: &str) -> Result<Option<DeliveryTarget>, Error> {
-        if let Some(holder) = Tell::holder_read(conn, key)? {
+        if let Some(holder) = Tell::holder(conn, key)? {
             return Ok(Some(DeliveryTarget::Tell(holder)));
         }
         Ok(Record::last_of_pr(conn, key, Kind::Fix)?.map(DeliveryTarget::Reopen))
     }
 
-    fn unresolved(conn: &Db, key: &str) -> BTreeMap<String, i64> {
-        let open = Picture::kept(conn, key)
-            .map(|picture| picture.threads)
-            .unwrap_or_default();
-        keep::Replies::on(conn)
-            .of(key)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|said| {
-                said.state == keep::Say::Posted
-                    && open
-                        .iter()
-                        .any(|one| one.id == said.reply.thread && one.kind.is_empty())
-                    && NoPush::speaks_of_change(conn, key, &said.reply.thread).unwrap_or(true)
+    fn answered(conn: &Db, key: &str) -> Result<Answered, Error> {
+        let picture = PictureShelf::new().get(conn, key)?;
+        let is_open = |thread: &str| {
+            picture.as_ref().is_some_and(|picture| {
+                let mut threads = picture.threads.iter();
+                threads.any(|one| one.id == thread && one.kind.is_empty())
             })
-            .map(|said| (said.reply.thread, said.reply.id))
-            .collect()
+        };
+        let mut answered = Answered {
+            unresolved: BTreeMap::new(),
+            pending: Vec::new(),
+        };
+        for said in keep::Replies::on(conn).of(key)? {
+            let thread = said.reply.thread;
+            match said.state {
+                keep::Say::Posted => {
+                    if is_open(&thread) && NoPush::speaks_of_change(conn, key, &thread)? {
+                        answered.unresolved.insert(thread, said.reply.id);
+                    }
+                }
+                keep::Say::Due | keep::Say::Sending | keep::Say::Unsure => {
+                    answered.pending.push(thread);
+                }
+                keep::Say::Written | keep::Say::Dropped => {}
+            }
+        }
+        Ok(answered)
     }
 
-    fn pending(conn: &Db, key: &str) -> Vec<String> {
-        keep::Replies::on(conn)
-            .of(key)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|said| {
-                matches!(
-                    said.state,
-                    keep::Say::Due | keep::Say::Sending | keep::Say::Unsure
-                )
-            })
-            .map(|said| said.reply.thread)
-            .collect()
-    }
-
-    fn claim(conn: &Db, key: &str) -> Result<Vec<Claimed>, Error> {
+    fn claim(
+        conn: &Db,
+        key: &str,
+        unresolved: BTreeMap<String, i64>,
+    ) -> Result<Vec<Claimed>, Error> {
         let notes = keep::Keep::on(conn);
         let mut claimed = Vec::new();
-        for (thread, reply) in Self::unresolved(conn, key) {
+        for (thread, reply) in unresolved {
             let note = format!("{key}/{thread}");
             let fresh = notes.note_claim(TOLD, &note, &reply.to_string())?;
             if let Some(before) = fresh {

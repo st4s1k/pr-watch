@@ -205,7 +205,8 @@ impl Act<'_> {
                 ticket: picture.ticket.as_ref(),
             }
             .silent(yours.as_ref(), &open.marks(), ctx.now);
-        if let Some(session) = Tell::holder(ctx.conn, key).filter(|session| {
+        let holder = Tell::holder(ctx.conn, key).map_err(Owner::unread)?;
+        if let Some(session) = holder.filter(|session| {
             ActRule::should_tell_holder(held.is_some(), silent, session.kind == Kind::Fix)
         }) {
             Self::tell_session(ctx, fixes, key, &picture, &open, &session);
@@ -314,7 +315,10 @@ impl Act<'_> {
         match told {
             Ok(true) => Press::unhold(ctx.conn, key, &open.ids()).or_log("held comment note"),
             Ok(false) => {}
-            Err(why) => log::action(&format!("{key}: {} was not told: {why}", session.id)),
+            Err(why) => {
+                log::action(&format!("{key}: {} was not told: {why}", session.id));
+                return;
+            }
         }
         let reminded = Nudge::run(
             ctx.conn,
@@ -669,7 +673,10 @@ impl Act<'_> {
             items: Vec::new(),
             threads: picture.threads.clone(),
         };
-        let Some(session) = Tell::holder(ctx.conn, key).filter(|_| !open.is_empty()) else {
+        if open.is_empty() {
+            return Ok(());
+        }
+        let Some(session) = Tell::holder(ctx.conn, key).map_err(Owner::unread)? else {
             return Ok(());
         };
         let text = Open::merged(key, &picture);
@@ -706,7 +713,7 @@ impl Act<'_> {
         if !ActRule::network_note_due(seen, ctx.now) {
             return Ok(());
         }
-        if let Some(session) = Tell::holder_read(ctx.conn, key).map_err(Owner::unread)? {
+        if let Some(session) = Tell::holder(ctx.conn, key).map_err(Owner::unread)? {
             let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
             let sent = Sender::new(state_dir, sessions)
                 .send(&session, &text)

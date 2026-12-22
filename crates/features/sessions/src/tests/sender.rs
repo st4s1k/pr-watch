@@ -441,3 +441,21 @@ fn a_first_message_the_record_does_not_take_waits_for_the_start() {
 
     assert_eq!(sent.unwrap(), Sent::NotNow(Wait::Start));
 }
+
+#[test]
+fn a_stop_that_cannot_be_read_sends_nothing_and_still_stops_after() {
+    let (dir, mut conn, session) = world("stop-unread");
+    Tell::of(session.id.as_str(), "orders#167")
+        .stop(&mut conn)
+        .unwrap();
+    let sessions = hears("fix c1", 0);
+    let sender = Sender::new(&dir, &sessions);
+
+    TestDb::hide_note(&conn, "tellstopped", "orders#167").unwrap();
+    let unread = sender.once(&mut conn, 10, &session, "orders#167", "c1", "fix c1");
+    TestDb::show_note(&conn, "tellstopped", "orders#167").unwrap();
+    let after = sender.once(&mut conn, 20, &session, "orders#167", "c1", "fix c1");
+
+    assert!(unread.is_err());
+    assert!(!after.unwrap());
+}

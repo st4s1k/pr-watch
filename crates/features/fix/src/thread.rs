@@ -69,7 +69,9 @@ impl Pass<'_> {
                 })
                 .unwrap_or_default(),
             at: get(TOLD_AT).and_then(|at| at.parse().ok()),
-            stopped: Tell::of(session.id.as_str(), key).stopped(conn),
+            stopped: Tell::of(session.id.as_str(), key)
+                .stopped(conn)
+                .unwrap_or(false),
             is_waiting: self.marks.holds(session),
         }
     }
@@ -278,7 +280,7 @@ impl Lines {
             .parse()
             .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
             .to_string();
-        let session = Tell::holder(conn, &key);
+        let session = Tell::holder(conn, &key).unwrap_or(None);
         let told = session.as_ref().map(|one| pass.told(conn, &key, one));
         let auto = Wait::on(conn, state_dir, &key)?;
         let state = match (&told, auto) {

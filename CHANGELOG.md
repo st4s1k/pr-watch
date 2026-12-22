@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session you told PR Watch to leave alone gets no message when that choice cannot be read
+
+- **Fixed** PR Watch no longer takes a failed read for "not stopped" or "no session". When it cannot read whether you stopped the messages to a session, it sends none and tries again at the next check. When it cannot read the open threads of a PR after a push or a posted reply, the session hears at a later check which ones to resolve. Before, it never did.
+
 ### After a repo gets a new short name, a failing check already looked into gets no second look
 
 - **Fixed** When you give a repo a new short name, PR Watch still knows which failing checks and conflicts of its PRs it looked into. Before, each got a second look, and a teammate's PR could get a second comment. The first comment now also goes away, or says "Out of date", once the check passes or the conflict is gone.

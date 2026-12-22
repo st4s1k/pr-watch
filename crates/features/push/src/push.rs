@@ -26,6 +26,8 @@ use prw_pr::pr::Pr;
 use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_pr::treeread::TreeRead;
+use prw_sessions::owner::Owner;
+use prw_sessions::tell::Tell;
 use prw_store::decision::Decision;
 use prw_store::door;
 use prw_store::keep::{self, Say};
@@ -349,7 +351,7 @@ impl Push<'_> {
                 }
                 PushAction::ForgetReadTree => TreeRead::forget(ctx, key)?,
                 PushAction::ForgetTold { session_id } => {
-                    prw_sessions::tell::Tell::of(&session_id, key).forget_told(ctx.conn)?;
+                    Tell::of(&session_id, key).forget_told(ctx.conn)?;
                 }
                 PushAction::MovePrYourCall { .. } | PushAction::DonePr { .. } => {}
             }
@@ -387,8 +389,9 @@ impl Push<'_> {
                 mark,
             });
         }
-        let holder_id =
-            prw_sessions::tell::Tell::holder(ctx.conn, key).map(|one| one.id.to_string());
+        let holder_id = Tell::holder(ctx.conn, key)
+            .map_err(Owner::unread)?
+            .map(|one| one.id.to_string());
         let has_read_tree = keep::Keep::on(ctx.conn)
             .note_get("read-tree", key)?
             .is_some();
@@ -491,8 +494,13 @@ impl Push<'_> {
     }
 
     fn record(ctx: &mut Ctx, key: &str, head: &str, ids: &[String]) -> Result<(), Failure> {
-        let own = prw_sessions::tell::Tell::holder(ctx.conn, key)
-            .map_or_else(String::new, |one| one.id.to_string());
+        let holder = Tell::holder(ctx.conn, key).unwrap_or_else(|why| {
+            log::action(&format!(
+                "{key}: the push is kept with no session: it could not be read: {why}"
+            ));
+            None
+        });
+        let own = holder.map_or_else(String::new, |one| one.id.to_string());
         let note = serde_json::json!({"sha": head, "ids": ids, "own": own}).to_string();
         keep::Keep::on(ctx.conn).note_put("pushed", key, &note)
     }

@@ -1,6 +1,7 @@
 use super::*;
 use prw_core::sessions::MockSessions;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 
 #[test]
 fn nudge_shell_skips_prompt_and_reminds_once_when_idle() {
@@ -52,4 +53,37 @@ fn nudge_shell_skips_prompt_and_reminds_once_when_idle() {
         .note_get(NUDGED, "orders#167/c1")
         .unwrap()
         .is_some());
+}
+
+#[test]
+fn a_stop_that_cannot_be_read_sends_no_reminder() {
+    let dir = StateDir::new(prw_types::fresh_dir("prw-nudge-stop-unread"));
+    let mut conn = store::open(&dir.db()).unwrap();
+    let id: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+    let session = Record {
+        host: Some(id.clone()),
+        state: "idle".into(),
+        ..Record::new(id.clone())
+    };
+    let note = format!("{id}/orders#167");
+    keep::Keep::on(&conn).note_put(TOLD_AT, &note, "0").unwrap();
+    keep::Keep::on(&conn).note_put(TOLD, &note, "c1").unwrap();
+    Tell::of(id.as_str(), "orders#167").stop(&mut conn).unwrap();
+    TestDb::hide_note(&conn, "tellstopped", "orders#167").unwrap();
+    let mut mocks = crate::world::Mocks::default();
+    mocks.sessions.expect_send().never();
+
+    let reminded = Nudge::run(
+        &mut conn,
+        &dir,
+        &mocks.sessions,
+        3600,
+        "orders#167",
+        &session,
+        "c1",
+    );
+
+    assert!(reminded.is_err());
+    let nudged = keep::Keep::on(&conn).note_get(NUDGED, "orders#167/c1");
+    assert_eq!(nudged.unwrap(), None);
 }

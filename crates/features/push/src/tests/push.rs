@@ -441,3 +441,34 @@ fn decide_outcome_sets_done_pr_why_only_when_non_empty() {
         } if !why.is_empty()
     )));
 }
+
+#[test]
+fn a_push_whose_session_cannot_be_read_is_recorded_with_no_owner() {
+    let mut world = pushing("record-unread");
+    world.session("fix-1", prw_core::session::Kind::Fix);
+    world.sessions_unreadable();
+
+    let (done, lines) = prw_core::log::captured(|| {
+        Push::record(&mut world.ctx(NOW), KEY, "bbbb222", &["f1".into()])
+    });
+
+    done.unwrap();
+    let kept: serde_json::Value =
+        serde_json::from_str(&world.note("pushed", KEY).unwrap()).unwrap();
+    assert_eq!(
+        kept,
+        serde_json::json!({"sha": "bbbb222", "ids": ["f1"], "own": ""})
+    );
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].starts_with(&format!("{KEY}: ")), "{lines:?}");
+}
+
+#[test]
+fn the_outcome_of_a_push_is_not_decided_while_its_session_cannot_be_read() {
+    let mut world = pushing("snap-unread");
+    let job = world.job(KEY);
+    world.session("fix-1", prw_core::session::Kind::Fix);
+    world.sessions_unreadable();
+
+    assert!(Push::outcome_snap(&world.ctx(NOW), KEY, &job, None, None).is_err());
+}

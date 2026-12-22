@@ -18,17 +18,14 @@ impl<'a> Tell<'a> {
         Self { session, key }
     }
 
-    pub fn holder(conn: &Db, key: &str) -> Option<Record> {
-        Self::holder_read(conn, key).ok().flatten()
-    }
-
-    pub fn holder_read(conn: &Db, key: &str) -> Result<Option<Record>, Error> {
+    pub fn holder(conn: &Db, key: &str) -> Result<Option<Record>, Error> {
         Ok(Record::worker_of_pr(conn, key)?.filter(Record::hears))
     }
 
-    pub fn is_yours_to_change(&self, conn: &Db) -> bool {
-        Self::holder(conn, self.key).is_some_and(|holder| holder.id.as_str() == self.session)
-            || self.stopped(conn)
+    pub fn is_yours_to_change(&self, conn: &Db) -> Result<bool, Error> {
+        let holds =
+            Self::holder(conn, self.key)?.is_some_and(|holder| holder.id.as_str() == self.session);
+        Ok(holds || self.stopped(conn)?)
     }
 
     pub fn stop(&self, conn: &mut Db) -> Result<(), Failure> {
@@ -52,10 +49,9 @@ impl<'a> Tell<'a> {
         keep::Keep::on(conn).note_put(TOLD_AT, &note, &now.to_string())
     }
 
-    pub fn stopped(&self, conn: &Db) -> bool {
-        keep::Keep::on(conn)
-            .note_get(STOPPED, self.key)
-            .is_ok_and(|kept| kept.as_deref() == Some(self.session))
+    pub fn stopped(&self, conn: &Db) -> Result<bool, Failure> {
+        let kept = keep::Keep::on(conn).note_get(STOPPED, self.key)?;
+        Ok(kept.as_deref() == Some(self.session))
     }
 
     pub(crate) fn note(&self) -> String {

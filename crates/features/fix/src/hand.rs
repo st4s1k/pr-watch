@@ -107,7 +107,7 @@ impl Hand<'_> {
     }
 
     fn notify(&self, ctx: &Ctx, key: &str, text: &str) -> Option<Wait> {
-        let session = match Tell::holder_read(ctx.conn, key) {
+        let session = match Tell::holder(ctx.conn, key) {
             Ok(session) => session?,
             Err(why) => {
                 log::action(&format!("{key}: its session was not read: {why}"));

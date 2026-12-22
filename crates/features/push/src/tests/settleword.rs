@@ -519,3 +519,71 @@ fn a_kept_word_of_a_pr_that_had_no_session_is_dropped_once_the_sessions_are_read
         assert!(heard.told.borrow().is_empty());
     }
 }
+
+#[test]
+fn a_word_said_while_the_open_threads_cannot_be_read_is_kept_and_told_once_after() {
+    let said_for = format!("{KEY}/thread-one");
+    for (name, is_push, first) in [
+        ("settle-picture-push", true, "PR Watch pushed"),
+        ("settle-picture-late", false, "PR Watch posted"),
+        ("settle-said-push", true, "PR Watch pushed"),
+        ("settle-said-late", false, "PR Watch posted"),
+    ] {
+        let mut world = pushed(name, &[]);
+        world.keep_note(prw_pr::items::SAID, &said_for, "fixed: renamed");
+        let facts = keep::Keep::on(&world.conn)
+            .picture(prw_pr::engine::PR, KEY)
+            .unwrap()
+            .unwrap();
+        let put = |world: &World, facts: &str| {
+            keep::Keep::on(&world.conn)
+                .put_picture(prw_pr::engine::PR, KEY, crate::pushworld::NOW, facts)
+                .unwrap();
+        };
+        let heard = Heard::default();
+
+        if name.contains("picture") {
+            put(&world, "not a picture");
+        } else {
+            TestDb::hide_note(&world.conn, prw_pr::items::SAID, &said_for).unwrap();
+        }
+        if is_push {
+            word(&mut world, &heard);
+        } else {
+            late(&mut world, &heard);
+        }
+        resend(&mut world, &heard);
+        assert!(heard.told.borrow().is_empty(), "{name}");
+        for thread in ["thread-one", "thread-two"] {
+            assert_eq!(world.note(TOLD, &format!("{KEY}/{thread}")), None, "{name}");
+        }
+
+        put(&world, &facts);
+        if !name.contains("picture") {
+            TestDb::show_note(&world.conn, prw_pr::items::SAID, &said_for).unwrap();
+        }
+        resend(&mut world, &heard);
+        resend(&mut world, &heard);
+        let told = heard.told.borrow();
+        assert_eq!(told.len(), 1, "{name}: {told:?}");
+        assert!(
+            told[0].starts_with(first)
+                && told[0].contains("thread-one")
+                && told[0].contains("thread-two"),
+            "{told:?}"
+        );
+        assert_eq!(world.note(HELD, KEY), None);
+    }
+}
+
+#[test]
+fn a_kept_late_word_with_nothing_to_resolve_is_dropped_once_the_threads_are_read() {
+    let mut world = pushed("settle-late-moot", &["thread-one", "thread-two"]);
+    world.keep_note(HELD, KEY, "\n");
+    let heard = Heard::default();
+
+    resend(&mut world, &heard);
+
+    assert_eq!(world.note(HELD, KEY), None);
+    assert!(heard.told.borrow().is_empty());
+}

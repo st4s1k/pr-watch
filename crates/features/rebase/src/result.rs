@@ -153,16 +153,23 @@ impl Last {
         };
         let Ok(check) = lane.read(|ctx| {
             let found = match Record::of_ticket(ctx.conn, ticket) {
-                Ok(found) => found,
+                Ok(found) => found.filter(|session| session.state != "ended"),
                 Err(why) => {
                     return TellCheck::Unread(format!("the ticket's session was not read: {why}"))
                 }
             };
-            let Some(session) = found.filter(|session| {
-                session.state != "ended" && !Tell::of(session.id.as_str(), key).stopped(ctx.conn)
-            }) else {
+            let Some(session) = found else {
                 return TellCheck::Clear;
             };
+            match Tell::of(session.id.as_str(), key).stopped(ctx.conn) {
+                Ok(true) => return TellCheck::Clear,
+                Ok(false) => {}
+                Err(why) => {
+                    return TellCheck::Unread(format!(
+                        "the stop of its messages was not read: {why}"
+                    ))
+                }
+            }
             match FixOwner::of(ctx.conn, Settings::of(state_dir).auto_fix()).on(key) {
                 Ok(true) => TellCheck::Send(Box::new(session)),
                 Ok(false) => TellCheck::Clear,

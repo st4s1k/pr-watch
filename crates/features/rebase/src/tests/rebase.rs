@@ -809,3 +809,21 @@ fn a_lost_lease_leaves_the_clone_unmarked() {
     ended(&mut world, &mocks, "rebase");
     assert!(!marker(&world).exists());
 }
+
+#[test]
+fn a_stopped_session_whose_stop_cannot_be_read_gets_no_line() {
+    let mut world = with_ticket_session("stop-unread", "idle");
+    prw_sessions::tell::Tell::of("fix-orders-167", KEY)
+        .stop(&mut world.conn)
+        .unwrap();
+
+    TestDb::hide_note(&world.conn, "tellstopped", KEY).unwrap();
+    skipped(&mut world, &no_send());
+    let lines = resent(&mut world, &no_send());
+    assert!(world.note("rebase-held", KEY).is_some());
+    assert_eq!(lines.len(), 1, "{lines:?}");
+
+    TestDb::show_note(&world.conn, "tellstopped", KEY).unwrap();
+    resent(&mut world, &no_send());
+    assert_eq!(world.note("rebase-held", KEY), None);
+}

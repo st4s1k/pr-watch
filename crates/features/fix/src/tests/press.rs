@@ -7,6 +7,7 @@ use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_store::checkouts::{REBASE_STOPPED, UNSAVED};
+use prw_store::testhelp::TestDb;
 use prw_types::prkey::PrKey;
 
 use crate::settled::{Close, Outcome, Place};
@@ -565,6 +566,54 @@ fn a_held_send_stays_kept_while_telling_is_stopped() {
 
     assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
     assert_eq!(lines.len(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_held_send_stays_kept_while_its_session_or_the_stop_cannot_be_read() {
+    for case in ["session", "stop"] {
+        let mut world = held_for(&format!("send-held-unread-{case}"), true);
+        tell::Tell::of("fix-orders-167", KEY)
+            .stop(&mut world.conn)
+            .unwrap();
+        if case == "session" {
+            world.session_kind("fix-orders-167", "unread");
+        } else {
+            TestDb::hide_note(&world.conn, "tellstopped", KEY).unwrap();
+        }
+        let mut mocks = Mocks::default();
+        mocks.sessions.expect_send().never();
+
+        let lines = resent(&mut world, &mocks);
+
+        assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
+        assert_eq!(lines.len(), 1, "{case}: {lines:?}");
+        assert!(
+            lines[0].contains("its session could not be read: "),
+            "{case}: {lines:?}"
+        );
+    }
+}
+
+#[test]
+fn a_press_on_a_session_that_cannot_be_read_says_so_and_changes_nothing() {
+    let mut world = held_for("tell-unread", true);
+    world.session_kind("fix-orders-167", "unread");
+
+    let (done, line) = pressed_row(
+        &mut world,
+        &Mocks::default(),
+        Tell::Session(Ok(Told::Stop {
+            session: "fix-orders-167",
+            name: "",
+        })),
+    );
+
+    assert!(!done);
+    assert!(
+        line.starts_with("orders #167: its session could not be read: "),
+        "{line}"
+    );
+    assert_eq!(world.note("tellstopped", KEY), None);
 }
 
 #[test]

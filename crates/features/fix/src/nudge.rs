@@ -61,7 +61,7 @@ impl Nudge {
             &NudgeSnap {
                 key: key.into(),
                 for_person: session.line.for_a_person(),
-                stopped: Tell::of(session.id.as_str(), key).stopped(conn),
+                stopped: Tell::of(session.id.as_str(), key).stopped(conn)?,
                 told_at,
                 due_ids,
                 now,

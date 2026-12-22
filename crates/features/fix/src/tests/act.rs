@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use prw_core::git::{Failed, Files};
 use prw_core::session::ClientError;
+use prw_core::table::Who;
 use prw_pr::pr::Pr;
 use prw_sessions::testhelp::TestSessions;
 use prw_store::checkouts::{FIX_STOPPED, UNSAVED};
@@ -472,4 +473,76 @@ fn a_damaged_session_that_ended_stops_no_fix_session() {
     checked(&mut world, &Mocks::default());
 
     assert_eq!(world.state(), Pr::Fixing);
+}
+
+fn fix_session_on(world: &mut World, id: &str, key: &str) {
+    let sid: prw_types::SessionId = id.parse().unwrap();
+    let session = Record {
+        kind: Kind::Fix,
+        pr: key.into(),
+        host: Some(sid.clone()),
+        ..Record::new(sid)
+    };
+    Record::claim(&mut world.conn, &session, false).unwrap();
+    world
+        .conn
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [id]))
+        .unwrap();
+}
+
+fn tells_only(id: &'static str) -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    mocks
+        .sessions
+        .expect_send()
+        .withf(move |host, _| host.as_str() == id)
+        .times(1)
+        .returning(|_, _| Ok(()));
+    mocks
+}
+
+#[test]
+fn a_merged_pr_whose_session_cannot_be_read_is_named_and_the_next_is_told() {
+    let mut world = World::holding("merged-unread", Pr::InReview, commented());
+    world.pr_at(FIRST, Pr::InReview, commented());
+    for key in [FIRST, KEY] {
+        let mut ctx = world.ctx(NOW);
+        let pr = PullRequest::load(&ctx, key).unwrap();
+        pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged on GitHub")
+            .unwrap();
+    }
+    fix_session_on(&mut world, "fix-1", FIRST);
+    fix_session_on(&mut world, "fix-2", KEY);
+    world.session_kind("fix-1", "unread");
+    let (state_dir, mocks) = (world.state_dir.clone(), tells_only("fix-2"));
+
+    let (done, lines) =
+        log::captured(|| Act::merged(&mut world.ctx(NOW), &state_dir, &mocks.sessions));
+
+    done.unwrap();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].starts_with(&format!("{FIRST}: ")), "{lines:?}");
+}
+
+#[test]
+fn a_session_whose_stop_cannot_be_read_is_told_nothing_in_one_line() {
+    let mut world = to_fix_beside_another("telling-stop-unread", Pr::InReview);
+    fix_session_on(&mut world, "fix-2", KEY);
+    Tell::of("fix-2", KEY).stop(&mut world.conn).unwrap();
+    prw_store::testhelp::TestDb::hide_note(&world.conn, "tellstopped", KEY).unwrap();
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+
+    let (state_dir, ctx) = (world.state_dir.clone(), &mut world.ctx(NOW));
+
+    let (done, log) = log::captured(|| Act::one(ctx, mocks.fixes(&state_dir), KEY));
+
+    done.unwrap();
+
+    let named = log.iter().filter(|line| line.contains("fix-2"));
+    assert_eq!(named.count(), 1, "{log:?}");
 }

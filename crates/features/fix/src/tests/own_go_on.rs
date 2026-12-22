@@ -159,3 +159,24 @@ fn a_move_that_fails_again_keeps_its_note_and_types_no_second_go_on() {
     assert_eq!(world.state(), Pr::YourCall);
     assert_eq!(OwnStop::of(&world.conn, ID).get(), Some(back_at_now()));
 }
+
+#[test]
+fn a_stop_that_cannot_be_read_sends_no_go_on_and_keeps_its_note() {
+    let mut world = waiting("own-stop-unread");
+    prw_sessions::tell::Tell::of(ID, KEY)
+        .stop(&mut world.conn)
+        .unwrap();
+    TestDb::hide_note(&world.conn, "tellstopped", KEY).unwrap();
+    let kept = OwnStop::of(&world.conn, ID).get();
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+    let state_dir = world.state_dir.clone();
+
+    let (done, lines) =
+        prw_core::log::captured(|| Stalled::run(&mut world.ctx(NOW), &state_dir, &mocks.sessions));
+
+    done.unwrap();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(kept.is_some());
+    assert_eq!(OwnStop::of(&world.conn, ID).get(), kept);
+}

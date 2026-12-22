@@ -143,7 +143,7 @@ impl<'a> Stalled<'a> {
             pr_why: base.pr_why,
             note: NetNote::parse(note),
             pr_runs: base.pr_runs,
-            session: Self::session_snap(ctx, id, base.session.as_ref()),
+            session: Self::session_snap(ctx, id, base.session.as_ref())?,
             cli_name: base
                 .session
                 .as_ref()
@@ -170,14 +170,18 @@ impl<'a> Stalled<'a> {
             pr_runs: base.pr_runs,
             parsed,
             is_fix_session: base.session.as_ref().is_some_and(|s| s.kind == Kind::Fix),
-            session: Self::session_snap(ctx, id, base.session.as_ref()),
+            session: Self::session_snap(ctx, id, base.session.as_ref())?,
             now: ctx.now,
         };
         let decision = StalledRule::decide_own_stop(&snap, base.back, base.call, OwnStop::COOLDOWN);
         self.finish_stop(ctx, id, base.session.as_ref(), decision)
     }
 
-    fn session_snap(ctx: &Ctx, id: &str, session: Option<&Record>) -> StopSessionSnap {
+    fn session_snap(
+        ctx: &Ctx,
+        id: &str,
+        session: Option<&Record>,
+    ) -> Result<StopSessionSnap, Failure> {
         let state = match session.map(|s| s.state.as_str()) {
             None => SessionState::Missing,
             Some("ended") => SessionState::Ended,
@@ -185,11 +189,16 @@ impl<'a> Stalled<'a> {
             Some("working") => SessionState::Working,
             Some(_) => SessionState::Other,
         };
-        StopSessionSnap {
+        let tell_stopped = session
+            .map(|session| Tell::of(id, &session.pr).stopped(ctx.conn))
+            .transpose()
+            .map_err(usage)?
+            .unwrap_or(false);
+        Ok(StopSessionSnap {
             state,
             hears: session.is_some_and(Record::hears),
-            tell_stopped: session.is_some_and(|s| Tell::of(id, &s.pr).stopped(ctx.conn)),
-        }
+            tell_stopped,
+        })
     }
 
     fn apply_actions(

@@ -2,6 +2,7 @@ use super::*;
 use mockall::predicate::eq;
 use prw_core::git::MockGit;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use prw_types::fresh_dir;
 use serde_json::json;
 
@@ -82,4 +83,23 @@ fn a_folder_on_no_branch_is_told_nothing() {
     git.expect_current_branch().returning(|_| None);
 
     assert_eq!(note(&mut conn, &git), "");
+}
+
+#[test]
+fn a_stop_that_cannot_be_read_says_nothing_until_it_is_read() {
+    let mut conn = world("stop-unread");
+    let git = git(false);
+    Tell::of("another-session", "orders#167")
+        .stop(&mut conn)
+        .unwrap();
+
+    TestDb::hide_note(&conn, "tellstopped", "orders#167").unwrap();
+    let (unread, lines) = prw_core::log::captured(|| note(&mut conn, &git));
+    TestDb::show_note(&conn, "tellstopped", "orders#167").unwrap();
+    let after = note(&mut conn, &git);
+
+    assert_eq!(unread, "");
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].starts_with("orders#167: "), "{lines:?}");
+    assert!(after.starts_with("PR Watch pushed abc1234"), "{after}");
 }

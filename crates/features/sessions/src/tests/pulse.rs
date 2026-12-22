@@ -367,6 +367,30 @@ fn a_session_you_stopped_telling_gets_no_message() {
 }
 
 #[test]
+fn a_stop_that_cannot_be_read_sends_no_nudge_and_closes_no_session() {
+    let mut w = world("stop-unread");
+    working(&mut w, "fix-1", Kind::Fix);
+    let session = stopped(&mut w, "fix-1", T0);
+    Tell::of("fix-1", "acme-orders#171")
+        .stop(&mut w.conn)
+        .unwrap();
+    let at = T0 + 2 * MINUTE;
+    assert!(!Pulse::holds(&w.conn, &w.dir, &session, at));
+
+    prw_store::testhelp::TestDb::hide_note(&w.conn, "tellstopped", "acme-orders#171").unwrap();
+    let (acts, lines) = prw_core::log::captured(|| look_at(&mut w, at));
+
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+    let said = lines
+        .iter()
+        .filter(|line| line.starts_with("fix-1: no nudge: its notes could not be read: "));
+    assert_eq!(said.count(), 1, "{lines:?}");
+    let (held, lines) = prw_core::log::captured(|| Pulse::holds(&w.conn, &w.dir, &session, at));
+    assert!(held);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+}
+
+#[test]
 fn a_session_beat_is_kept_under_its_own_id() {
     let mut w = world("session-beat");
     Pulse::apply_db(&mut w.conn, Act::SessionBeat("fix-1".into(), 100));

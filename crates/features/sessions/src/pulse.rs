@@ -168,9 +168,21 @@ impl Pulse {
             || OwnStop::of(conn, session.id.as_str()).is_held()
             || (session.state == "idle"
                 && Owed::of(session).items(conn).is_some()
-                && !Tell::of(session.id.as_str(), &session.pr).stopped(conn)
                 && !Pulse::is_asking(conn, session.id.as_str())
-                && Self::may_go_on(conn, session, transcript.as_ref(), now))
+                && Self::may_go_on(conn, session, transcript.as_ref(), now)
+                && !Self::is_stopped(conn, session))
+    }
+
+    fn is_stopped(conn: &Db, session: &Record) -> bool {
+        Tell::of(session.id.as_str(), &session.pr)
+            .stopped(conn)
+            .unwrap_or_else(|why| {
+                log::action(&format!(
+                    "{}: stays open: its notes could not be read: {why}",
+                    session.id
+                ));
+                false
+            })
     }
 
     fn may_go_on(conn: &Db, session: &Record, transcript: Option<&PathBuf>, now: i64) -> bool {
@@ -357,7 +369,7 @@ impl Pulse {
                     return Ok(Some(Act::Count(session.clone(), sign, now)));
                 }
                 if session.kind != Kind::Watch
-                    && Tell::of(session.id.as_str(), &session.pr).stopped(conn)
+                    && Tell::of(session.id.as_str(), &session.pr).stopped(conn)?
                 {
                     return Ok(None);
                 }

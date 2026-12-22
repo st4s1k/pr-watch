@@ -13,11 +13,6 @@ pub struct DraftWords {
 
 impl DraftWords {
     pub fn of(draft: &Draft) -> Self {
-        let mut under = draft.lines.first().cloned().unwrap_or_default();
-        for link in &draft.links {
-            under.push_str(" \u{b7} ");
-            under.push_str(link);
-        }
         let needs = if draft.missing.is_empty() {
             String::new()
         } else {
@@ -32,8 +27,8 @@ impl DraftWords {
             format!("Answers: {}", draft.answers)
         };
         DraftWords {
-            under,
-            place: format!("\u{b7} {}", draft.where_()),
+            under: draft.in_project(),
+            place: draft.where_(),
             answers,
             press: draft.press_word(),
             needs,

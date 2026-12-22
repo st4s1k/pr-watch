@@ -40,6 +40,8 @@ fn the_draft_read_names_its_fields_and_its_newest_change() {
 
     let draft = w.read();
 
+    assert_eq!(draft["project"], "PRJ", "{draft}");
+    assert_eq!(draft["lines"][0], "Sub-task in PRJ, under PRJ-2121");
     assert_eq!(draft["parent"], "PRJ-2121", "{draft}");
     assert_eq!(draft["like"], "PRJ-2121", "{draft}");
     assert!(draft["copied"].is_array(), "{draft}");

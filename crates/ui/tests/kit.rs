@@ -19,6 +19,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("chatbutton.rs::show", "chat-button"),
     ("codeblock.rs::show", "code-block"),
     ("draftrow.rs::show", "widget-draft-row"),
+    ("factdot.rs::show", "widget-draft-row"),
     ("controls.rs::button", "plain-button"),
     ("controls.rs::image_button", "plain-button"),
     ("controls.rs::button_face", "plain-button"),

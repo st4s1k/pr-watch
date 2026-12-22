@@ -1,18 +1,22 @@
 use crate::chattext::ChatView;
+use crate::detail::pick_text;
 use crate::draft::Draft;
 use crate::draftbody::DraftBodyView;
 use crate::draftrow::{DraftGo, WriteButton};
 use crate::draftstate::DraftState;
+use crate::pane::Pane;
 use crate::sendkey::SendKey;
+use crate::textline::TextLine;
 use eframe::egui::emath::GuiRounding;
 use eframe::egui::epaint::RectShape;
 use eframe::egui::{
     Align, Align2, Frame, Label, Margin, OpenUrl, Panel, Response, RichText, ScrollArea, Shape,
-    StrokeKind, TextEdit, TextStyle, Ui,
+    StrokeKind, TextEdit, TextStyle, Ui, Vec2,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
 use prw_ui::density::Density;
+use prw_ui::factdot::FactDot;
 use prw_ui::icons::Icon;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
@@ -20,7 +24,7 @@ use prw_ui::widgets;
 
 const FIELDS: f32 = 280.0;
 const TITLE_ROWS: usize = 2;
-const TITLE_MAX_ROWS: f32 = 3.0;
+const TITLE_MAX_ROWS: f32 = 6.0;
 
 pub struct DraftPane<'a> {
     pub state: &'a mut DraftState,
@@ -30,59 +34,55 @@ impl DraftPane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<DraftGo> {
         crate::profile_fn!();
         let mut go = None;
-        let Some(draft) = self.state.shown.clone() else {
-            let words = if self.state.is_created() {
-                "The ticket was created."
-            } else {
-                "No draft yet. The chat's session drafts it."
-            };
-            ui.add_space(theme::WIDE_GAP);
-            ui.horizontal(|ui| {
-                let t = theme::tokens(ui.ctx());
-                ui.add_space(theme::PAD);
-                ui.label(RichText::new(words).color(t.muted));
-            });
-            return None;
-        };
+        let shown = self.state.shown.clone();
         let margin = Margin::symmetric(theme::KIT_MARGIN, theme::SMALL_MARGIN);
         Frame::new().inner_margin(margin).show(ui, |ui| {
-            Self::head(ui, &draft, &mut go);
-            ui.add_space(theme::SMALL_GAP);
-            Panel::bottom("draft_foot")
-                .frame(Frame::new().inner_margin(Margin {
-                    top: theme::SMALL_MARGIN,
-                    ..Margin::ZERO
-                }))
-                .show_separator_line(false)
-                .show(ui, |ui| self.foot(ui, &draft, &mut go));
-            if Density::of_ui(ui).is_wide() {
-                StripBuilder::new(ui)
-                    .size(Size::exact(FIELDS))
-                    .size(Size::remainder())
-                    .horizontal(|mut strip| {
-                        strip.cell(|ui| self.fields(ui, &draft, &mut go));
-                        strip.cell(|ui| self.read(ui, &draft, &mut go));
-                    });
-            } else {
-                ScrollArea::vertical()
-                    .id_salt("draft_narrow")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        self.fields_content(ui, &draft, &mut go);
-                        ui.add_space(theme::SMALL_GAP);
-                        ui.separator();
-                        ui.add_space(theme::SMALL_GAP);
-                        self.read_content(ui, &draft, &mut go);
-                    });
+            Self::head(ui, shown.as_deref(), &mut go);
+            match &shown {
+                Some(draft) => self.drafted(ui, draft, &mut go),
+                None if self.state.is_created() => pick_text(ui, "The ticket was created."),
+                None => pick_text(ui, "No draft yet. The chat's session drafts it."),
             }
         });
         go
     }
 
-    fn head(ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
+    fn drafted(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
+        ui.add_space(theme::SMALL_GAP);
+        Panel::bottom("draft_foot")
+            .frame(Frame::new().inner_margin(Margin {
+                top: theme::SMALL_MARGIN,
+                ..Margin::ZERO
+            }))
+            .show_separator_line(false)
+            .show(ui, |ui| self.foot(ui, draft, go));
+        if Density::of_ui(ui).is_wide() {
+            StripBuilder::new(ui)
+                .size(Size::exact(FIELDS))
+                .size(Size::remainder())
+                .horizontal(|mut strip| {
+                    strip.cell(|ui| self.fields(ui, draft, go));
+                    strip.cell(|ui| self.read(ui, draft, go));
+                });
+        } else {
+            ScrollArea::vertical()
+                .id_salt("draft_narrow")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.fields_content(ui, draft, go);
+                    ui.add_space(theme::SMALL_GAP);
+                    ui.separator();
+                    ui.add_space(theme::SMALL_GAP);
+                    self.read_content(ui, draft, go);
+                });
+        }
+    }
+
+    fn head(ui: &mut Ui, draft: Option<&Draft>, go: &mut Option<DraftGo>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
+        let title = draft.map_or(Pane::Draft.title(), |draft| draft.heading());
         SplitRow::single(SplitRow::icon_button_w())
             .align(Align::Min)
             .show(
@@ -91,15 +91,16 @@ impl DraftPane<'_> {
                     ui.vertical(|ui| {
                         ui.add(
                             Label::new(
-                                RichText::new(draft.heading())
+                                RichText::new(title)
                                     .font(theme::semibold(theme::TITLE))
                                     .color(t.text),
                             )
                             .truncate(),
                         );
-                        ui.add(
-                            Label::new(RichText::new(&draft.words.under).color(t.muted)).truncate(),
-                        );
+                        if let Some(draft) = draft {
+                            let under = RichText::new(&draft.words.under).color(t.muted);
+                            ui.add(Label::new(under).truncate());
+                        }
                     });
                 },
                 |ui| {
@@ -319,23 +320,32 @@ impl DraftPane<'_> {
         crate::profile_fn!();
         if draft.links.is_empty() {
             ui.label("(none)");
+            return;
         }
         let named = draft.links.iter().zip(&draft.words.removes);
-        for ((link, name), words) in named.zip(shown) {
-            ui.horizontal(|ui| {
-                ui.label(*words);
-                let remove = ui.add_enabled_ui(!self.state.is_busy(), |ui| {
-                    widgets::icon_button(ui, Icon::Cross, name, false)
-                });
-                if remove
-                    .inner
-                    .on_hover_text("Take this link off the draft")
-                    .clicked()
-                {
-                    *go = Some(DraftGo::Unlink(Draft::link_key(link).to_string()));
+        TextLine::rows(ui, |ui| {
+            for (at, ((link, name), words)) in named.zip(shown).enumerate() {
+                if at > 0 {
+                    let gap = TextLine::gap_between_presses(ui, theme::ICON_BUTTON);
+                    ui.add_space(gap - ui.spacing().item_spacing.y);
                 }
-            });
-        }
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(*words);
+                    let remove = TextLine::press(ui, theme::ICON_BUTTON, |ui| {
+                        if self.state.is_busy() {
+                            ui.disable();
+                        }
+                        widgets::icon_button(ui, Icon::Cross, name, false)
+                    });
+                    if remove
+                        .on_hover_text("Take this link off the draft")
+                        .clicked()
+                    {
+                        *go = Some(DraftGo::Unlink(Draft::link_key(link).to_string()));
+                    }
+                });
+            }
+        });
     }
 
     fn read(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
@@ -350,17 +360,24 @@ impl DraftPane<'_> {
         let t = theme::tokens(ui.ctx());
         let noted = self.state.noted;
         if let Some(change) = draft.change.as_ref().filter(|change| change.n > noted) {
-            ui.horizontal_wrapped(|ui| {
+            TextLine::show(ui, |ui| {
+                ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
                 ui.label(
                     RichText::new(&draft.words.updated)
                         .font(theme::semibold(theme::BODY))
                         .color(t.text),
                 );
-                ui.label(RichText::new(format!("\u{b7} {} \u{b7}", change.what())).color(t.muted));
+                FactDot::show(ui);
+                ui.label(RichText::new(change.what()).color(t.muted));
                 if change.undone {
+                    FactDot::show(ui);
                     ui.label(RichText::new("Undone").color(t.faint));
-                } else if change.can_undo() && widgets::link(ui, "Undo", false).clicked() {
-                    *go = Some(DraftGo::Undo(change.n));
+                } else if change.can_undo() {
+                    FactDot::show(ui);
+                    let area = Vec2::new(SplitRow::link_w(ui, "Undo", false), theme::ROW);
+                    if TextLine::press(ui, area, |ui| widgets::link(ui, "Undo", false)).clicked() {
+                        *go = Some(DraftGo::Undo(change.n));
+                    }
                 }
             });
         }

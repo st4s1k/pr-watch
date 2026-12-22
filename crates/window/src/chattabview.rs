@@ -10,7 +10,7 @@ use crate::draftrow::DraftRow;
 use crate::longlist::LongList;
 use crate::picturedialog::PictureDialog;
 use crate::rowactions::RowAction;
-use eframe::egui::{Align, Frame, IdSalt, Label, Layout, Panel, RichText, Ui};
+use eframe::egui::{Align, Frame, IdSalt, Label, Layout, Margin, Panel, RichText, Ui};
 use prw_types::clock;
 use prw_ui::icons::Icon;
 use prw_ui::surface::Node;
@@ -18,6 +18,12 @@ use prw_ui::theme;
 use prw_ui::widgets;
 
 const NEAR: f32 = 80.0;
+const OVER_BOX_PAD: Margin = Margin {
+    left: theme::PAD_MARGIN,
+    right: theme::PAD_MARGIN,
+    top: theme::NO_MARGIN,
+    bottom: theme::SMALL_MARGIN,
+};
 
 pub const CLEAR_TITLE: &str = "Clear this chat?";
 pub const CLEAR_SUB: &str = "Its thread leaves this tab and cannot be brought back.";
@@ -91,35 +97,40 @@ impl ChatTabView<'_> {
         .then_some(ChatGo::AskClear)
     }
 
+    fn over_box<R>(ui: &mut Ui, part: impl FnOnce(&mut Ui) -> R) -> R {
+        Frame::new()
+            .inner_margin(OVER_BOX_PAD)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing = theme::GAP;
+                part(ui)
+            })
+            .inner
+    }
+
     fn foot(&mut self, ui: &mut Ui, go: &mut Option<ChatGo>) {
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-        let has_head = self.state.away || (self.state.drafts() && self.state.draft.is_shown());
-        if has_head {
-            Frame::new()
-                .inner_margin(theme::PANE_TIGHT_PAD)
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing = theme::GAP;
-                    if self.state.away && widgets::link(ui, "\u{2193} new", false).clicked() {
-                        self.state.scroll.down = true;
-                    }
-                    if self.state.drafts() && self.state.draft.is_shown() {
-                        if let Some(draft) = (DraftRow {
-                            state: &self.state.draft,
-                            presses: !self.draft_on,
-                        })
-                        .show(ui)
-                        {
-                            *go = Some(ChatGo::Draft(draft));
-                        }
-                    }
-                });
+        if self.state.away {
+            let to_end = Self::over_box(ui, |ui| widgets::link(ui, "\u{2193} new", false));
+            if to_end.clicked() {
+                self.state.scroll.down = true;
+            }
+        }
+        if self.state.drafts() && self.state.draft.is_shown() {
+            let row = DraftRow {
+                state: &self.state.draft,
+                presses: !self.draft_on,
+            };
+            if let Some(draft) = Self::over_box(ui, |ui| row.show(ui)) {
+                *go = Some(ChatGo::Draft(draft));
+            }
         }
         let off = self.state.record().map_or("", |chat| chat.off());
         let busy = self.state.is_sending();
         let thread = self.state.thread.clone();
         let ended = thread.as_deref().is_some_and(|t| t.chat.is_ended());
         if thread.is_some() && !ended && off.is_empty() {
-            if let Some(said) = Chips::show(ui, self.state.using.as_ref()) {
+            let using = self.state.using.as_ref();
+            if let Some(said) = Self::over_box(ui, |ui| Chips::show(ui, using)) {
                 *go = Some(ChatGo::Say(said));
             }
         }

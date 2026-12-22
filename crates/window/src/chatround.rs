@@ -1,4 +1,5 @@
 use crate::chatmessage::{MessageGo, BUBBLE_SHARE};
+use crate::chatstamp::Stamp;
 use eframe::egui::{CornerRadius, Frame, Id, Margin, RichText, Stroke, TextEdit, Ui};
 pub use prw_answers::chat::{RoundCard, RoundItem};
 use prw_types::clock;
@@ -10,6 +11,7 @@ use serde_json::{json, Value};
 
 const RULE: f32 = 3.0;
 const SEND_ROOM: f32 = 64.0;
+const REPLY: &str = "Reply in chat";
 const ANOTHER: &str = "Or type another answer\u{2026}";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -19,23 +21,18 @@ pub enum RoundState {
     Acting,
 }
 
-pub trait RoundCardShow {
-    fn show(&self, ui: &mut Ui, key: &str, state: RoundState) -> Option<MessageGo>;
+pub struct RoundView<'a> {
+    pub card: &'a RoundCard,
+    pub key: &'a str,
+    pub time: &'a str,
+    pub state: RoundState,
 }
-
-impl RoundCardShow for RoundCard {
-    fn show(&self, ui: &mut Ui, key: &str, state: RoundState) -> Option<MessageGo> {
-        RoundView(self).show(ui, key, state)
-    }
-}
-
-struct RoundView<'a>(&'a RoundCard);
 
 impl RoundView<'_> {
-    fn show(&self, ui: &mut Ui, key: &str, state: RoundState) -> Option<MessageGo> {
+    pub fn show(&self, ui: &mut Ui) -> Option<MessageGo> {
         let t = theme::tokens(ui.ctx());
         let wide = (ui.available_width() - theme::SMALL_GAP * 2.0).max(0.0) * BUBBLE_SHARE;
-        let (fill, edge) = if self.0.open {
+        let (fill, edge) = if self.card.open {
             (t.raised, t.amber)
         } else {
             (t.bg, t.edge)
@@ -50,8 +47,8 @@ impl RoundView<'_> {
             ))
             .show(ui, |ui| {
                 ui.set_width(wide);
-                if self.0.open {
-                    self.asking(ui, t, key, state)
+                if self.card.open {
+                    self.asking(ui, t)
                 } else {
                     self.settled(ui, t);
                     None
@@ -60,8 +57,9 @@ impl RoundView<'_> {
             .inner
     }
 
-    fn head(&self, key: &str, left: usize) -> String {
-        let all = self.0.items.len();
+    fn head(&self, left: usize) -> String {
+        let key = self.key;
+        let all = self.card.items.len();
         if left < all {
             format!("{key} asks \u{b7} {left} of {all} left")
         } else if all == 1 {
@@ -71,18 +69,18 @@ impl RoundView<'_> {
         }
     }
 
-    fn asking(&self, ui: &mut Ui, t: &Palette, key: &str, state: RoundState) -> Option<MessageGo> {
+    fn asking(&self, ui: &mut Ui, t: &Palette) -> Option<MessageGo> {
         let open: Vec<&RoundItem> = self
-            .0
+            .card
             .items
             .iter()
             .filter(|one| one.said.is_empty())
             .collect();
-        let untouched = open.len() == self.0.items.len();
-        let single = self.0.items.len() == 1;
+        let untouched = open.len() == self.card.items.len();
+        let single = self.card.items.len() == 1;
         let mut go = None;
-        ui.label(RichText::new(self.head(key, open.len())).color(t.amber));
-        for (at, item) in self.0.items.iter().enumerate() {
+        ui.label(RichText::new(self.head(open.len())).color(t.amber));
+        for (at, item) in self.card.items.iter().enumerate() {
             if at > 0 {
                 ui.separator();
             }
@@ -104,7 +102,7 @@ impl RoundView<'_> {
                 Self::recommended(ui, t, item);
             }
             if !untouched {
-                Self::another(ui, item, state, &mut go);
+                Self::another(ui, item, self.state, &mut go);
             } else if !single && !item.recommended.is_empty() {
                 Self::accept(ui, item, &mut go);
             }
@@ -117,22 +115,39 @@ impl RoundView<'_> {
         if !single && untouched {
             ui.separator();
         }
-        ui.horizontal(|ui| {
-            if single && untouched {
-                if widgets::main_button(ui, "Accept recommended").clicked() {
-                    go = Some(MessageGo::Round(json!(offered)));
-                }
-            } else if offered.len() > 1 {
-                let words = format!("Accept all ({})", offered.len());
-                if widgets::main_button(ui, &words).clicked() {
-                    go = Some(MessageGo::Round(json!(offered)));
-                }
-            }
-            if widgets::link(ui, "Reply in chat", false).clicked() {
-                go = Some(MessageGo::Reply);
-            }
-        });
-        go
+        let accept = if single && untouched {
+            Some("Accept recommended".to_string())
+        } else if offered.len() > 1 {
+            Some(format!("Accept all ({})", offered.len()))
+        } else {
+            None
+        };
+        self.presses(ui, accept.as_deref(), json!(offered)).or(go)
+    }
+
+    fn presses(&self, ui: &mut Ui, accept: Option<&str>, offered: Value) -> Option<MessageGo> {
+        let stamp = Stamp {
+            waits: true,
+            time: self.time,
+        };
+        let accept_w = accept.map_or(0.0, |words| SplitRow::main_button_w(ui, words));
+        let presses_w = SplitRow::sum_w(ui, &[accept_w, SplitRow::link_w(ui, REPLY, false)]);
+        SplitRow::wrap(stamp.width(ui), presses_w)
+            .show(
+                ui,
+                |ui| {
+                    let accepted =
+                        accept.is_some_and(|words| widgets::main_button(ui, words).clicked());
+                    let reply = widgets::link(ui, REPLY, false).clicked();
+                    if accepted {
+                        Some(MessageGo::Round(offered))
+                    } else {
+                        reply.then_some(MessageGo::Reply)
+                    }
+                },
+                |ui| stamp.show(ui),
+            )
+            .0
     }
 
     fn recommended(ui: &mut Ui, t: &Palette, item: &RoundItem) {
@@ -222,33 +237,28 @@ impl RoundView<'_> {
     }
 
     fn settled(&self, ui: &mut Ui, t: &Palette) {
-        let accepted = self.0.items.iter().filter(|one| one.accepted).count();
-        let time = clock::parse(&self.0.at).map_or_else(String::new, clock::local_time);
-        let time_w = if time.is_empty() {
-            0.0
-        } else {
-            SplitRow::small_w(ui, &time)
+        let accepted = self.card.items.iter().filter(|one| one.accepted).count();
+        let time = clock::parse(&self.card.at).map_or_else(String::new, clock::local_time);
+        let stamp = Stamp {
+            waits: false,
+            time: &time,
         };
-        SplitRow::wrap(time_w, theme::KIT_INLINE_WIDTH).show(
+        SplitRow::wrap(stamp.width(ui), theme::KIT_INLINE_WIDTH).show(
             ui,
             |ui| {
                 controls::dot(ui, t.green, true);
                 ui.label(
                     RichText::new(format!(
                         "Answered \u{b7} {accepted} of {} accepted",
-                        self.0.items.len()
+                        self.card.items.len()
                     ))
                     .font(theme::semibold(theme::BODY))
                     .color(t.text),
                 );
             },
-            |ui| {
-                if !time.is_empty() {
-                    ui.label(RichText::new(time).color(t.faint).small());
-                }
-            },
+            |ui| stamp.show(ui),
         );
-        for item in &self.0.items {
+        for item in &self.card.items {
             let said = item
                 .said
                 .split_once(": ")

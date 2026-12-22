@@ -1,4 +1,7 @@
-use eframe::egui::{epaint::TextShape, FontId, Rect, Shape};
+use eframe::egui::{
+    epaint::{RectShape, TextShape},
+    Color32, FontId, Rect, Shape,
+};
 use egui_kittest::Harness;
 
 #[derive(Clone, Debug)]
@@ -27,7 +30,12 @@ impl Painted {
             lines: galley.rows.len(),
             ink_left: text.pos.x + first.x,
             baseline: text.pos.y + first.y,
-            font: galley.job.sections[0].format.font_id.clone(),
+            font: galley
+                .job
+                .sections
+                .first()
+                .map(|section| section.format.font_id.clone())
+                .unwrap_or_default(),
         }
     }
 }
@@ -67,4 +75,34 @@ pub fn within<S>(harness: &Harness<'_, S>, words: &str, place: Rect) -> Painted 
 
 pub fn starting<S>(harness: &Harness<'_, S>, words: &str) -> Painted {
     first(harness, words, |said| said.starts_with(words))
+}
+
+pub fn count<S>(harness: &Harness<'_, S>, words: &str) -> usize {
+    painted(harness)
+        .iter()
+        .filter(|text| text.words == words)
+        .count()
+}
+
+pub fn filled<S>(harness: &Harness<'_, S>) -> Vec<RectShape> {
+    fn walk(shape: &Shape, found: &mut Vec<RectShape>) {
+        match shape {
+            Shape::Rect(rect) if rect.fill != Color32::TRANSPARENT => found.push(rect.clone()),
+            Shape::Vec(items) => items.iter().for_each(|item| walk(item, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for clipped in &harness.output().shapes {
+        walk(&clipped.shape, &mut found);
+    }
+    found
+}
+
+pub fn frame_around<S>(harness: &Harness<'_, S>, text: &Painted) -> RectShape {
+    filled(harness)
+        .into_iter()
+        .filter(|frame| frame.rect.contains_rect(text.rect))
+        .min_by(|one, other| one.rect.area().total_cmp(&other.rect.area()))
+        .unwrap_or_else(|| panic!("nothing filled around {:?}", text.words))
 }

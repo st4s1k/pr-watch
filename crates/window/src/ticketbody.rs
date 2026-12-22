@@ -76,11 +76,6 @@ impl TicketBody<'_> {
         });
     }
 
-    pub fn separator(ui: &mut Ui) {
-        let faint = theme::tokens(ui.ctx()).faint;
-        ui.label(RichText::new("\u{b7}").color(faint));
-    }
-
     pub fn show(self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let row = self.row;

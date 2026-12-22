@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The chat's foot is no longer squeezed, and a ticket's draft shows its whole title
+
+- **Fixed** In a chat, the quick questions and the draft now stand evenly apart over the message box. A question from a ticket's session shows its time and "Waits for you", like every other message, and all bubbles line up at their edges.
+- **Fixed** A ticket's draft says its epic and its links once. It shows a title of up to six lines whole, before it scrolls, and nothing in it is greyed out while it all fits. The draft's pane keeps its title and its × when there is no draft.
+
 ### A ticket's steps and the Stages map line up
 
 - **Fixed** On a ticket's card and in its Detail, each step's name stands under its own part of the bar, and headings such as "Question" and "Plan" look like headings. On the Stages map, "now" and the green tick no longer touch the name of their box.

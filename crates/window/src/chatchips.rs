@@ -1,6 +1,6 @@
 use crate::chatstate::ChatUse;
 use crate::rowactions::RowAction;
-use eframe::egui::{Frame, Ui};
+use eframe::egui::{Ui, Vec2};
 use prw_types::clock;
 use prw_ui::theme;
 
@@ -116,22 +116,18 @@ impl Chips {
             return None;
         }
         let mut said = None;
-        Frame::new()
-            .inner_margin(theme::PANE_TIGHT_PAD)
-            .show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = theme::GAP;
-                    for chip in chips {
-                        let question = chip.question.text();
-                        if RowAction::chip(ui, chip.label)
-                            .on_hover_text(&question)
-                            .clicked()
-                        {
-                            said = Some(question);
-                        }
-                    }
-                });
-            });
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::splat(theme::SMALL_GAP);
+            for chip in chips {
+                let question = chip.question.text();
+                if RowAction::chip(ui, chip.label)
+                    .on_hover_text(&question)
+                    .clicked()
+                {
+                    said = Some(question);
+                }
+            }
+        });
         said
     }
 }

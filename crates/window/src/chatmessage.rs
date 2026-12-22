@@ -1,7 +1,8 @@
 use crate::chat::{Attached, AttachedUi, Form, Message, Source};
 use crate::chatactivity::{ActivityView, TraceGo};
 use crate::chatcopy::ChatCopy;
-use crate::chatround::{RoundCardShow, RoundState};
+use crate::chatround::{RoundState, RoundView};
+use crate::chatstamp::Stamp;
 use crate::chatsurface::ChatSurface;
 use crate::chattext::{ChatText, ChatView};
 use crate::picturedialog::PictureDialog;
@@ -114,7 +115,13 @@ impl MessageView<'_> {
             Form::Working => None,
             Form::Surface => widget.and_then(|shown| self.surface(ui, shown)),
             Form::Asks => match self.message.fields.round.as_ref().filter(|one| one.drawn()) {
-                Some(round) => round.show(ui, &self.message.fields.key, self.round),
+                Some(card) => RoundView {
+                    card,
+                    key: &self.message.fields.key,
+                    time: &self.message.time,
+                    state: self.round,
+                }
+                .show(ui),
                 None => self.traced_bubble(ui),
             },
             Form::Says | Form::Card => self.traced_bubble(ui),
@@ -245,7 +252,7 @@ impl MessageView<'_> {
             Form::Card | Form::Surface => (t.bg, edge(t.edge)),
             Form::Says if self.message.is_yours() => (t.blue_wash, edge(t.blue_edge)),
             Form::Says | Form::Status | Form::Changed | Form::Compacted | Form::Working => {
-                (t.raised, Stroke::NONE)
+                (t.raised, edge(t.raised))
             }
         }
     }
@@ -423,23 +430,18 @@ impl MessageView<'_> {
     }
 
     fn foot(&self, ui: &mut Ui, go: &mut Option<MessageGo>) {
-        let t = theme::tokens(ui.ctx());
         let message = self.message;
         let says = matches!(message.form(), Form::Says | Form::Asks) && message.is_the_sessions();
-        let waits = message.form() == Form::Asks && self.last;
+        let stamp = Stamp {
+            waits: message.form() == Form::Asks && self.last,
+            time: &message.time,
+        };
         let hover_rect = Rect::from_min_size(
             ui.cursor().min,
             Vec2::new(ui.available_width().max(0.0), theme::ROW),
         )
         .expand(theme::SMALL_GAP);
         let show_actions = says && ui.rect_contains_pointer(hover_rect);
-        let waits_w = if waits {
-            SplitRow::small_w(ui, "Waits for you")
-        } else {
-            0.0
-        };
-        let time_w = SplitRow::small_w(ui, &message.time);
-        let right_w = SplitRow::sum_w(ui, &[waits_w, time_w]);
         let left_min = if show_actions {
             SplitRow::sum_w(
                 ui,
@@ -451,7 +453,7 @@ impl MessageView<'_> {
         } else {
             0.0
         };
-        SplitRow::wrap(right_w, left_min).show(
+        SplitRow::wrap(stamp.width(ui), left_min).show(
             ui,
             |ui| {
                 ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
@@ -464,18 +466,7 @@ impl MessageView<'_> {
                     }
                 }
             },
-            |ui| {
-                ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
-                if waits {
-                    ui.label(
-                        RichText::new("Waits for you")
-                            .color(t.amber)
-                            .small()
-                            .italics(),
-                    );
-                }
-                ui.label(RichText::new(&message.time).color(t.faint).small());
-            },
+            |ui| stamp.show(ui),
         );
     }
 }

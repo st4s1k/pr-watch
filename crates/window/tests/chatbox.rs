@@ -1,7 +1,8 @@
 use crate::common;
 
+use crate::common::painted::{filled, find, frame_around, painted};
 use crate::common::Told;
-use common::watching::{posted, window, Watching, CHAT_WORLD};
+use common::watching::{posted, window, window_sized, Watching, CHAT_WORLD};
 use eframe::egui::{self, accesskit::Toggled};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -395,4 +396,103 @@ fn the_face_keeps_the_effort_whole_at_chat_width() {
     assert!(picker.contains_rect(effort), "{effort:?} inside {picker:?}");
     let (cut, _) = galley_of(&harness, name).expect("the model name on its own");
     assert!(cut, "the model name gives way");
+}
+
+fn chat_at(name: &str, width: f32, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window_sized(name, prw, egui::vec2(width, 900.0));
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::clean());
+    harness.run_steps(10);
+    harness
+}
+
+fn box_top(harness: &Harness<'static, App>) -> f32 {
+    let field = harness.get_by_label("Message").rect();
+    let well = palette(harness).well;
+    filled(harness)
+        .into_iter()
+        .find(|one| one.fill == well && one.rect.contains(field.center()))
+        .expect("the message box")
+        .rect
+        .top()
+}
+
+fn chip_rows(harness: &Harness<'static, App>) -> Vec<egui::Rect> {
+    let mut rows: Vec<egui::Rect> = Vec::new();
+    for label in [
+        "Stand-up",
+        "What waits on whom",
+        "Overnight",
+        "Sprint end",
+        "Jira vs reality",
+    ] {
+        let chip = harness.get_by_label(label).rect();
+        match rows.last_mut() {
+            Some(row) if (row.top() - chip.top()).abs() < 1.0 => *row = row.union(chip),
+            _ => rows.push(chip),
+        }
+    }
+    rows
+}
+
+#[test]
+fn everything_over_the_message_box_stands_six_px_apart() {
+    for (width, rows) in [(800.0, 2..=3), (1100.0, 1..=3)] {
+        let (prw, _) = Watching::new();
+        let harness = chat_at(&format!("chatbox-foot-{width}.json"), width, prw);
+        let draft = frame_around(&harness, &find(&harness, "Create in Jira")).rect;
+        let chips = chip_rows(&harness);
+        assert!(rows.contains(&chips.len()), "{width}: {chips:?}");
+
+        let mut stack = vec![draft];
+        stack.extend(&chips);
+        let mut gaps: Vec<f32> = stack
+            .windows(2)
+            .map(|pair| pair[1].top() - pair[0].bottom())
+            .collect();
+        gaps.push(box_top(&harness) - stack[stack.len() - 1].bottom());
+
+        assert!(
+            gaps.iter().all(|gap| (gap - 6.0).abs() < 0.5),
+            "{width}: {gaps:?}"
+        );
+    }
+}
+
+#[test]
+fn a_foot_with_no_draft_and_no_chips_is_the_message_box_alone() {
+    let mut moving: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    moving["chat"]["hold"] = json!("moving");
+    let (prw, _) = Watching::new();
+    let prw = prw
+        .tool_read_answers(
+            "/api/chat",
+            vec![Told {
+                ok: true,
+                body: moving,
+            }],
+        )
+        .tool_read_answers(
+            "/api/newticket/draft",
+            vec![Told::failed("That draft is not there.")],
+        );
+    let harness = chat_at("chatbox-foot-bare.json", 1100.0, prw);
+    assert!(painted(&harness)
+        .iter()
+        .all(|text| text.words != "Create in Jira" && text.words != "Stand-up"));
+    let thread = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text().starts_with("We agreed the void") => {
+                Some(clipped.clip_rect)
+            }
+            _ => None,
+        })
+        .expect("the thread");
+    assert!(
+        (box_top(&harness) - thread.bottom()).abs() < 0.5,
+        "{thread:?}"
+    );
 }

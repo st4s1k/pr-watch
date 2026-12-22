@@ -228,7 +228,7 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
         let given = &found["fields"];
         let body = found["body"].as_str().unwrap_or("");
         let mut shown = json!({"ok": true, "mode": found["mode"], "key": found["key"], "version": found["version"],
-        "type": given["type"], "summary": given["summary"], "body": body, "criteria": Draft::criteria(body),
+        "type": given["type"], "project": given["project"], "summary": given["summary"], "body": body, "criteria": Draft::criteria(body),
         "lines": Self::lines(found), "labels": given["labels"],
         "links": given["links"].as_array().into_iter().flatten()
             .map(|one| format!("{} {}", one["kind"].as_str().unwrap_or(""), one["key"].as_str().unwrap_or(""))).collect::<Vec<_>>(),

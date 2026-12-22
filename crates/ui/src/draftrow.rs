@@ -1,5 +1,6 @@
+use crate::factdot::FactDot;
 use crate::{controls, theme, widgets};
-use egui::{Frame, Label, Margin, RichText, Ui};
+use egui::{CornerRadius, Frame, Label, Margin, RichText, Ui};
 
 pub const NO_TITLE: &str = "(no title yet)";
 
@@ -47,14 +48,17 @@ impl DraftRow<'_> {
                 let t = theme::tokens(ui.ctx());
                 Frame::new()
                     .fill(t.raised)
+                    .corner_radius(CornerRadius::same(theme::CARD_CORNER))
                     .inner_margin(Margin::same(theme::SMALL_MARGIN))
                     .show(ui, |ui| {
                         ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
                             ui.label(
                                 RichText::new(*heading)
                                     .font(theme::semibold(theme::BODY))
                                     .color(t.text),
                             );
+                            FactDot::show(ui);
                             ui.label(RichText::new(*place).color(t.muted));
                         });
                         let title = if title.is_empty() { NO_TITLE } else { title };

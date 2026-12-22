@@ -11,6 +11,7 @@ pub mod density;
 pub mod dialog;
 pub mod dialogfoot;
 pub mod draftrow;
+pub mod factdot;
 pub mod fivehourchart;
 pub mod fonts;
 pub mod gatecontrols;

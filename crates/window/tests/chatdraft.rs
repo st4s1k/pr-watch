@@ -1,8 +1,9 @@
 use crate::common;
 use common::label_shown;
 
+use crate::common::painted::{find, frame_around, painted, within, Painted};
 use crate::common::Told;
-use common::watching::{posted, window, Watching, CHAT_DRAFT_WORLD};
+use common::watching::{posted, window, window_sized, Watching, CHAT_DRAFT_WORLD};
 use eframe::egui::{self, Role, Shape};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -14,8 +15,15 @@ use prw_window::pane::Pane;
 use serde_json::{json, Value};
 use std::time::Duration;
 
+const WINDOW: f32 = 1400.0;
+const WIDTHS: [f32; 2] = [800.0, 1100.0];
+
 fn drafted(name: &str, prw: Watching) -> Harness<'static, App> {
-    let mut harness = window(name, prw);
+    drafted_at(name, WINDOW, prw)
+}
+
+fn drafted_at(name: &str, width: f32, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window_sized(name, prw, egui::vec2(width, 900.0));
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().open_chat(ChatUse::clean());
     harness.run_steps(10);
@@ -63,7 +71,7 @@ fn the_row_above_the_box_names_the_draft_and_what_jira_still_needs() {
         prw.tool_read_answers("/api/newticket/draft", vec![missing]),
     );
     harness.get_by_label("Create in Jira");
-    harness.get_by_label("\u{b7} Task under SHOP-8204");
+    harness.get_by_label("Task under SHOP-8204");
     harness.get_by_label("Close the payment check when an order is voided");
     harness.get_by_label("Jira still needs: Team. Ask for it in the chat.");
     harness.get_by_label("Create it");
@@ -170,7 +178,7 @@ fn an_edit_of_a_ticket_in_jira_is_updated_not_created() {
         prw.tool_read_answers("/api/newticket/draft", vec![edit()]),
     );
     harness.get_by_label("Update in Jira");
-    harness.get_by_label("\u{b7} Changing SHOP-8661");
+    harness.get_by_label("Changing SHOP-8661");
     assert!(!label_shown(&harness, "Create it"));
     harness.get_by_label("Update SHOP-8661").click();
     harness.run_steps(8);
@@ -288,7 +296,11 @@ fn the_title_is_the_one_field_you_edit_and_an_empty_title_is_refused_at_once() {
 }
 
 fn opened(name: &str, prw: Watching) -> Harness<'static, App> {
-    let mut harness = drafted(name, prw);
+    opened_at(name, WINDOW, prw)
+}
+
+fn opened_at(name: &str, width: f32, prw: Watching) -> Harness<'static, App> {
+    let mut harness = drafted_at(name, width, prw);
     harness.get_by_label("Open \u{203a}").click();
     harness.run_steps(8);
     harness
@@ -445,12 +457,13 @@ fn discard_is_red_on_the_row_as_in_the_draft() {
 }
 
 #[test]
-fn a_long_title_wraps_over_two_rows_grows_to_three_and_then_scrolls() {
+fn a_long_title_wraps_over_two_rows_grows_to_six_and_then_scrolls() {
     let (prw, _) = Watching::new();
     let mut harness = opened("draft-long-title.json", prw);
     let row = harness
         .ctx
-        .fonts_mut(|fonts| fonts.row_height(&theme::regular(theme::BODY)));
+        .fonts_mut(|fonts| fonts.row_height(&theme::regular(theme::BODY)))
+        .round();
     let margins = harness.ctx.global_style().spacing.button_padding.y * 2.0;
 
     *typed_title(&mut harness) = "Short".into();
@@ -468,8 +481,8 @@ fn a_long_title_wraps_over_two_rows_grows_to_three_and_then_scrolls() {
     harness.run_steps(4);
     let capped = title_to_type(&harness) - gap;
     assert!(
-        capped > short && capped <= row * 3.0 + margins + 1.0,
-        "three rows at most: {capped}, row {row}"
+        capped > row * 5.0 && capped <= row * 6.0 + margins + 1.0,
+        "six rows at most: {capped}, row {row}"
     );
     assert!(
         harness.get_by_label("Title").rect().height() > capped + row,
@@ -480,13 +493,15 @@ fn a_long_title_wraps_over_two_rows_grows_to_three_and_then_scrolls() {
 struct TitleBox {
     rows: usize,
     height: f32,
+    edge: egui::Rect,
+    text: egui::Rect,
     above: f32,
     below: f32,
 }
 
 impl TitleBox {
     fn with_rows(harness: &mut Harness<'static, App>, rows: usize) -> Self {
-        (1..=12)
+        (1..=25)
             .map(|times| Self::of(harness, "Close the payment check ".repeat(times).trim_end()))
             .find(|one| one.rows == rows)
             .unwrap_or_else(|| panic!("no title takes {rows} lines"))
@@ -523,10 +538,12 @@ impl TitleBox {
                 _ => None,
             })
             .expect("the title's text");
-        let shown = &text.galley.rows[..text.galley.rows.len().min(3)];
+        let shown = &text.galley.rows[..text.galley.rows.len().min(6)];
         TitleBox {
             rows: text.galley.rows.len(),
             height: edge.height(),
+            edge,
+            text: text.galley.rect.translate(text.pos.to_vec2()),
             above: text.pos.y + shown[0].min_y() - edge.top(),
             below: edge.bottom() - text.pos.y - shown[shown.len() - 1].max_y(),
         }
@@ -537,17 +554,17 @@ impl TitleBox {
 fn the_titles_box_keeps_the_same_space_above_its_first_line_and_below_its_last() {
     let (prw, _) = Watching::new();
     let mut harness = opened("draft-title-space.json", prw);
-    let boxes = [1, 2, 3, 4].map(|rows| TitleBox::with_rows(&mut harness, rows));
+    let boxes = [1, 2, 6, 7].map(|rows| TitleBox::with_rows(&mut harness, rows));
     let uneven: Vec<_> = boxes
         .iter()
         .filter(|one| (one.above - one.below).abs() > 0.5)
         .map(|one| (one.rows, one.above, one.below))
         .collect();
     assert_eq!(uneven, [], "lines, space above, space below");
-    let [one, two, three, four] = boxes.map(|one| one.height);
+    let [one, two, six, seven] = boxes.map(|one| one.height);
     assert!((one - two).abs() < 1.0, "two rows at least: {one}, {two}");
-    assert!(three > two + 10.0, "a third row grows it: {two}, {three}");
-    assert!((three - four).abs() < 0.5, "a fourth scrolls: {four}");
+    assert!(six > two + 40.0, "four more rows grow it: {two}, {six}");
+    assert!((six - seven).abs() < 0.5, "a seventh scrolls: {seven}");
 }
 
 #[test]
@@ -772,11 +789,8 @@ fn a_new_tickets_draft_is_read_with_its_words_and_its_body() {
     let world: Value = serde_json::from_str(CHAT_DRAFT_WORLD).unwrap();
     let draft = Draft::from_answer(serde_json::from_value(world).expect("a valid draft"));
     let words = &draft.words;
-    assert_eq!(
-        words.under,
-        "Task in SHOP, under SHOP-8204 \u{b7} relates to SHOP-8600"
-    );
-    assert_eq!(words.place, "\u{b7} Task under SHOP-8204");
+    assert_eq!(words.under, "Task in SHOP");
+    assert_eq!(words.place, "Task under SHOP-8204");
     assert_eq!(words.press, "Create it");
     assert_eq!(words.needs, "");
     assert_eq!(words.updated, "Updated 14:33");
@@ -795,7 +809,7 @@ fn an_edits_draft_is_read_with_its_words_and_no_blocks() {
     world["body"] = diff["body"].clone();
     world["diff"] = diff["diff"].clone();
     let draft = Draft::from_answer(serde_json::from_value(world).expect("a valid draft"));
-    assert_eq!(draft.words.place, "\u{b7} Changing SHOP-8661");
+    assert_eq!(draft.words.place, "Changing SHOP-8661");
     assert_eq!(draft.words.press, "Update SHOP-8661");
     assert_eq!(
         draft.words.needs,
@@ -1120,23 +1134,26 @@ fn a_ticket_made_or_a_draft_gone_while_the_question_stands_sends_nothing() {
     }
 }
 
-#[test]
-fn a_click_outside_the_question_keeps_the_draft() {
-    let (prw, seen) = Watching::new();
-    let mut harness = drafted("draft-discard-outside.json", prw);
-    asked(&mut harness);
-    let outside = egui::pos2(700.0, 860.0);
-    harness.hover_at(outside);
+fn press_at(harness: &mut Harness<'static, App>, pos: egui::Pos2) {
+    harness.hover_at(pos);
     harness.run_steps(2);
     for pressed in [true, false] {
         harness.input_mut().events.push(egui::Event::PointerButton {
-            pos: outside,
+            pos,
             button: egui::PointerButton::Primary,
             pressed,
             modifiers: egui::Modifiers::NONE,
         });
         harness.run_steps(2);
     }
+}
+
+#[test]
+fn a_click_outside_the_question_keeps_the_draft() {
+    let (prw, seen) = Watching::new();
+    let mut harness = drafted("draft-discard-outside.json", prw);
+    asked(&mut harness);
+    press_at(&mut harness, egui::pos2(700.0, 860.0));
     harness.run_steps(4);
     assert!(!label_shown(&harness, QUESTION));
     assert_eq!(posted(&seen, "/api/newticket/discard"), Vec::<Value>::new());
@@ -1157,7 +1174,7 @@ fn a_draft_open_beside_its_chat_shows_its_presses_once() {
     assert_eq!(shown_count(&harness, "Create it"), 1);
     assert_eq!(shown_count(&harness, "Discard"), 1);
     assert_eq!(shown_count(&harness, "Open \u{203a}"), 0);
-    harness.get_by_label("\u{b7} Task under SHOP-8204");
+    harness.get_by_label("Task under SHOP-8204");
 }
 
 #[test]
@@ -1218,4 +1235,249 @@ fn a_file_link_in_the_draft_body_opens_through_prw_and_says_when_it_could_not() 
     held.send(Err(why.clone())).unwrap();
     harness.run_steps(4);
     harness.get_by_label(&why);
+}
+
+fn pane(harness: &Harness<'static, App>) -> egui::Rect {
+    harness
+        .state()
+        .pane_rect(Pane::Draft)
+        .expect("the draft's pane")
+}
+
+fn in_pane(harness: &Harness<'static, App>) -> Vec<Painted> {
+    let pane = pane(harness);
+    painted(harness)
+        .into_iter()
+        .filter(|text| pane.contains_rect(text.rect))
+        .collect()
+}
+
+fn with_its_change(harness: &mut Harness<'static, App>) {
+    let chats = &mut harness.state_mut().state.chats;
+    chats.current_mut().unwrap().draft.noted = 0;
+    harness.run_steps(3);
+}
+
+#[test]
+fn the_pane_names_the_epic_and_each_link_once() {
+    for width in WIDTHS {
+        let (prw, _) = Watching::new();
+        let harness = opened_at(&format!("draft-once-{width}.json"), width, prw);
+        let texts = in_pane(&harness);
+        for key in ["SHOP-8204", "SHOP-8600"] {
+            let named = texts.iter().filter(|text| text.words.contains(key)).count();
+            assert_eq!(named, 1, "{width}: {key}");
+        }
+        let at = texts
+            .iter()
+            .position(|text| text.words == "Create in Jira")
+            .expect("the title");
+        assert_eq!(texts[at + 1].words, "Task in SHOP", "{width}");
+    }
+}
+
+#[test]
+fn an_edits_pane_says_which_ticket_it_changes() {
+    let (prw, _) = Watching::new();
+    let harness = opened(
+        "draft-edit-under.json",
+        prw.tool_read_answers("/api/newticket/draft", vec![edit()]),
+    );
+    within(&harness, "Changing SHOP-8661", pane(&harness));
+}
+
+#[test]
+fn the_time_of_a_change_stands_level_with_the_word_title() {
+    let (prw, _) = Watching::new();
+    let mut harness = opened("draft-level.json", prw);
+    with_its_change(&mut harness);
+    let title = within(&harness, "Title", pane(&harness)).baseline;
+    let updated = within(&harness, "Updated 14:33", pane(&harness)).baseline;
+    assert!((title - updated).abs() <= 1.0, "{title} {updated}");
+}
+
+#[test]
+fn a_fields_value_stands_as_far_under_its_name_with_a_link_as_without() {
+    for width in [WIDTHS[0], WINDOW] {
+        for keys in [&["SHOP-8600"][..], &["SHOP-8600", "SHOP-12", "SHOP-13"]] {
+            let (prw, _) = Watching::new();
+            let links: Vec<String> = keys.iter().map(|key| format!("relates to {key}")).collect();
+            let read = draft(|body| body["links"] = json!(links));
+            let harness = opened_at(
+                &format!("draft-values-{width}-{}.json", keys.len()),
+                width,
+                prw.tool_read_answers("/api/newticket/draft", vec![read]),
+            );
+            let line = |words: &str| within(&harness, words, pane(&harness)).baseline;
+            let steps = [
+                ("Type", "Task"),
+                ("Epic", "SHOP-8204"),
+                ("Relates to", keys[0]),
+            ]
+            .map(|(name, value)| line(value) - line(name));
+            assert!(
+                steps.iter().all(|step| (step - steps[0]).abs() < 0.5),
+                "{width}: {steps:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn each_links_x_takes_a_press_ten_px_over_and_under_its_middle() {
+    let keys = ["SHOP-8600", "SHOP-12", "SHOP-13"];
+    for (key, off) in keys.iter().flat_map(|key| [(key, -10.0), (key, 10.0)]) {
+        let (prw, seen) = Watching::new();
+        let links = keys.map(|key| format!("relates to {key}"));
+        let read = draft(|body| body["links"] = json!(links));
+        let mut harness = opened(
+            &format!("draft-x-area-{key}{off}.json"),
+            prw.tool_read_answers("/api/newticket/draft", vec![read]),
+        );
+        let name = format!("Remove relates to {key}");
+        let middle = harness.get_by_label(&name).rect().center();
+        press_at(&mut harness, middle + egui::vec2(0.0, off));
+        harness.run_steps(6);
+        assert_eq!(
+            posted(&seen, "/api/newticket/unlink"),
+            vec![json!({"chat": "ab12cd34", "version": 2, "key": key})],
+            "{off}"
+        );
+    }
+}
+
+#[test]
+fn undo_takes_a_press_ten_px_over_and_under_its_middle() {
+    for off in [-10.0, 10.0] {
+        let (prw, seen) = Watching::new();
+        let mut harness = opened(&format!("draft-undo-area-{off}.json"), prw);
+        with_its_change(&mut harness);
+        let undo = within(&harness, "Undo", pane(&harness)).rect.center();
+        press_at(&mut harness, undo + egui::vec2(0.0, off));
+        harness.run_steps(6);
+        assert_eq!(posted(&seen, "/api/chat/undo").len(), 1, "{off}");
+    }
+}
+
+#[test]
+fn a_pane_with_no_draft_has_its_title_its_x_and_its_words_in_the_middle() {
+    for width in WIDTHS {
+        let (prw, _) = Watching::new();
+        let reads = (0..200).map(|_| gone()).collect();
+        let mut harness = drafted_at(
+            &format!("draft-none-{width}.json"),
+            width,
+            prw.tool_read_answers("/api/newticket/draft", reads),
+        );
+        harness.state_mut().focus_pane(Pane::Draft);
+        harness.run_steps(6);
+        let pane = pane(&harness);
+        within(&harness, "Draft", pane);
+        let words = "No draft yet. The chat's session drafts it.";
+        let middle = within(&harness, words, pane).rect.center().x;
+        assert!(
+            (middle - pane.center().x).abs() <= 1.0,
+            "{width}: {middle} in {pane:?}"
+        );
+        harness.get_by_label("Close the draft").click();
+        harness.run_steps(4);
+        assert!(!harness.state().on_screen(Pane::Draft), "{width}");
+    }
+}
+
+fn is_faded(harness: &Harness<'static, App>, place: egui::Rect) -> bool {
+    harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, Shape::Mesh(mesh)
+            if mesh.vertices.iter().any(|corner| corner.color.a() > 0)
+                && place.contains(mesh.calc_bounds().center()))
+    })
+}
+
+#[test]
+fn a_title_of_five_lines_is_whole_and_unfaded_and_one_of_nine_scrolls() {
+    for width in [WIDTHS[0], WINDOW] {
+        let (prw, _) = Watching::new();
+        let mut harness = opened_at(&format!("draft-title-five-{width}.json"), width, prw);
+        for (lines, scrolls) in [(5, false), (6, false), (9, true)] {
+            let title = TitleBox::with_rows(&mut harness, lines);
+            let hidden = title.text.bottom() > title.edge.bottom();
+            assert_eq!(hidden, scrolls, "{width}: {lines} lines");
+            assert_eq!(
+                is_faded(&harness, title.edge),
+                scrolls,
+                "{width}: {lines} lines"
+            );
+        }
+    }
+}
+
+fn dot_gaps(texts: &[Painted], before: &str) -> [f32; 2] {
+    let at = texts
+        .iter()
+        .position(|text| text.words == before)
+        .unwrap_or_else(|| panic!("{before:?} is not drawn"));
+    let [left, dot, right] = &texts[at..at + 3] else {
+        panic!("nothing after {before:?}");
+    };
+    assert_eq!(dot.words, "\u{b7}", "after {before:?}");
+    [
+        dot.ink_left - left.rect.right(),
+        right.ink_left - dot.rect.right(),
+    ]
+}
+
+#[test]
+fn a_dot_between_two_facts_stands_in_their_middle() {
+    for width in WIDTHS {
+        let (prw, _) = Watching::new();
+        let mut harness = drafted_at(&format!("draft-dots-{width}.json"), width, prw);
+        let row = dot_gaps(&painted(&harness), "Create in Jira");
+        harness.get_by_label("Open \u{203a}").click();
+        harness.run_steps(8);
+        with_its_change(&mut harness);
+        let texts = in_pane(&harness);
+        let gaps = [
+            row,
+            dot_gaps(&texts, "Updated 14:33"),
+            dot_gaps(&texts, "type Task \u{2192} Story"),
+        ];
+        assert!(
+            gaps.iter()
+                .flatten()
+                .all(|gap| (gap - theme::ROW_GAP).abs() <= 1.0),
+            "{width}: {gaps:?}"
+        );
+    }
+}
+
+#[test]
+fn create_it_is_as_high_as_the_buttons_beside_it() {
+    for width in WIDTHS {
+        let (prw, _) = Watching::new();
+        let mut harness = drafted_at(&format!("draft-high-{width}.json"), width, prw);
+        for place in ["row", "pane"] {
+            let [create, discard] =
+                ["Create it", "Discard"].map(|label| harness.get_by_label(label).rect());
+            assert!(
+                (create.top() - discard.top()).abs() < 0.5
+                    && (create.bottom() - discard.bottom()).abs() < 0.5,
+                "{width} {place}: {create:?} {discard:?}"
+            );
+            if place == "row" {
+                harness.get_by_label("Open \u{203a}").click();
+                harness.run_steps(8);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_drafts_box_over_the_message_box_is_as_round_as_a_bubble() {
+    let (prw, _) = Watching::new();
+    let harness = drafted("draft-box-round.json", prw);
+    let shown = frame_around(&harness, &find(&harness, "Create in Jira"));
+    assert_eq!(
+        shown.corner_radius,
+        egui::CornerRadius::same(theme::CARD_CORNER)
+    );
 }

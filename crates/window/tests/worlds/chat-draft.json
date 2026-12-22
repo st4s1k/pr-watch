@@ -4,6 +4,7 @@
   "key": "",
   "version": 2,
   "type": "Task",
+  "project": "SHOP",
   "summary": "Close the payment check when an order is voided",
   "body": "## User story\n\n**As a** shop developer\n**I want** a voided order to close its payment check\n\n## Acceptance criteria\n\n1. **Void a paid order**\n2. **Void a free order**",
   "criteria": 2,

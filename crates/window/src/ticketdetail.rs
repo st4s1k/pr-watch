@@ -23,6 +23,7 @@ use crate::ticketsteps::TicketSteps;
 use eframe::egui::{containers::Sides, Frame, Margin, RichText, ScrollArea, Stroke, Ui};
 use prw_types::StateVersion;
 use prw_ui::controls;
+use prw_ui::factdot::FactDot;
 use prw_ui::icons::Icon;
 use prw_ui::summaryfold::SummaryFold;
 use prw_ui::theme;
@@ -119,16 +120,16 @@ impl TicketDetail<'_> {
                 TicketBody::key_link(ui, row);
                 if let Some(side) = &row.side {
                     if !side.kind.is_empty() {
-                        TicketBody::separator(ui);
+                        FactDot::show(ui);
                         ui.label(RichText::new(&side.kind).color(t.muted));
                     }
                 }
                 if !row.points.is_empty() {
-                    TicketBody::separator(ui);
+                    FactDot::show(ui);
                     ui.label(RichText::new(&row.points).color(t.muted));
                 }
                 if let Some(pr) = row.steps.as_ref().and_then(|steps| steps.pr.as_ref()) {
-                    TicketBody::separator(ui);
+                    FactDot::show(ui);
                     controls::web_link(ui, &format!("{} \u{2197}", pr.text), &pr.url);
                 }
             },

@@ -105,6 +105,8 @@ pub struct Draft {
     #[serde(deserialize_with = "NullDefault::read", rename = "type")]
     pub kind: String,
     #[serde(deserialize_with = "NullDefault::read")]
+    pub project: String,
+    #[serde(deserialize_with = "NullDefault::read")]
     pub summary: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub parent: String,
@@ -120,8 +122,6 @@ pub struct Draft {
     pub links: Vec<String>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub missing: Vec<String>,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub lines: Vec<String>,
     #[serde(
         deserialize_with = "NullDefault::read",
         skip_serializing_if = "DraftBefore::is_empty"
@@ -150,6 +150,14 @@ impl Draft {
     }
 
     pub fn where_(&self) -> String {
+        self.placed("under", &self.parent)
+    }
+
+    pub fn in_project(&self) -> String {
+        self.placed("in", &self.project)
+    }
+
+    fn placed(&self, word: &str, place: &str) -> String {
         if self.is_edit() {
             return format!("Changing {}", self.key);
         }
@@ -158,10 +166,10 @@ impl Draft {
         } else {
             &self.kind
         };
-        if self.parent.is_empty() {
+        if place.is_empty() {
             kind.to_string()
         } else {
-            format!("{kind} under {}", self.parent)
+            format!("{kind} {word} {place}")
         }
     }
 

@@ -1,7 +1,9 @@
 use crate::common;
 
+use crate::common::painted::{count, find, frame_around, starting, within};
 use crate::common::Told;
-use common::watching::{window, Seen, Watching};
+use common::watching::{window, window_sized, Seen, Watching};
+use eframe::egui::{vec2, Rect};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_window::app::App;
@@ -21,6 +23,17 @@ fn opened(name: &str, body: &str, change: impl FnOnce(&mut Value)) -> Chat {
     let answers = vec![Told { ok: true, body }];
     let mut harness = window(name, prw.tool_read_answers("/api/chat", answers));
     harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::clean());
+    harness.run_steps(10);
+    Chat { harness, seen }
+}
+
+fn beside_the_list(name: &str, width: f32, body: Value) -> Chat {
+    let (prw, seen) = Watching::new();
+    let answers = vec![Told { ok: true, body }];
+    let prw = prw.tool_read_answers("/api/chat", answers);
+    let mut harness = window_sized(name, prw, vec2(width, 900.0));
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().open_chat(ChatUse::clean());
     harness.run_steps(10);
@@ -247,4 +260,69 @@ fn the_recommended_answer_stands_a_space_after_its_label() {
     let answer = chat.harness.get_by_label("Start from now.").rect();
     let gap = answer.left() - label.right();
     assert!(gap > prw_ui::theme::ROW_GAP - 1.0, "{gap}");
+}
+
+const WIDTHS: [f32; 2] = [800.0, 1100.0];
+
+#[test]
+fn an_open_round_shows_its_time_and_that_it_waits_clear_of_its_buttons() {
+    for width in WIDTHS {
+        for (world, press) in [(SINGLE, "Accept recommended"), (ROUND, "Accept all (2)")] {
+            let mut body: Value = serde_json::from_str(world).unwrap();
+            body["messages"][0]["at"] = json!("2026-11-23T14:33:00Z");
+            let chat = beside_the_list(&format!("round-time-{width}-{press}.json"), width, body);
+            let bubble = frame_around(&chat.harness, &starting(&chat.harness, "PRJ-42 asks")).rect;
+            let time = within(&chat.harness, "14:33", bubble).rect;
+            let waits = within(&chat.harness, "Waits for you", bubble).rect;
+            for label in [press, "Reply in chat"] {
+                let button = chat.harness.get_by_label(label).rect();
+                assert!(
+                    !button.intersects(time) && !button.intersects(waits),
+                    "{width} {label}: {button:?} {waits:?} {time:?}"
+                );
+            }
+            let edge = bubble.right() - time.right();
+            assert!((edge - 7.0).abs() < 1.0, "{width} {press}: {edge}");
+            assert_eq!(count(&chat.harness, "14:33"), 1);
+            assert_eq!(count(&chat.harness, "Waits for you"), 1);
+        }
+    }
+}
+
+#[test]
+fn an_answered_round_shows_only_the_time_of_its_answer() {
+    let mut body: Value = serde_json::from_str(PARTIAL).unwrap();
+    body["messages"][0]["at"] = json!("2026-11-23T14:31:00Z");
+    body["messages"][0]["fields"]["round"]["open"] = json!(false);
+    body["messages"][0]["fields"]["round"]["at"] = json!("2026-11-23T14:33:00Z");
+    let chat = beside_the_list("round-time-answered.json", 1100.0, body);
+    let shown = ["14:33", "14:31", "Waits for you"].map(|words| count(&chat.harness, words));
+    assert_eq!(shown, [1, 0, 0]);
+}
+
+#[test]
+fn a_plain_answer_and_a_work_sessions_bubble_share_their_edges() {
+    const PLAIN: &str = "The void closes the payment check, and the order keeps its history as it was before the void.";
+    const ASKS: &str = "The plan asks which of the two routes should close the payment check of a voided order first.";
+    let mut body: Value = serde_json::from_str(SINGLE).unwrap();
+    let said = |n: i64, kind: &str, text: &str| {
+        json!({"n": n, "at": "2026-11-23T14:33:00Z", "who": "session", "kind": kind,
+            "run": false, "settled": false, "buttons": [], "fields": {}, "text": text})
+    };
+    body["messages"] = json!([said(1, "say", PLAIN), said(2, "ask", ASKS)]);
+    for width in WIDTHS {
+        let chat = beside_the_list(&format!("bubble-edges-{width}.json"), width, body.clone());
+        let [plain, asks] = [PLAIN, ASKS].map(|words| find(&chat.harness, words));
+        let [one, other]: [Rect; 2] =
+            [&plain, &asks].map(|text| frame_around(&chat.harness, text).rect);
+        let off = [
+            plain.ink_left - asks.ink_left,
+            one.left() - other.left(),
+            one.right() - other.right(),
+        ];
+        assert!(
+            off.iter().all(|px| px.abs() <= 0.25),
+            "{width}: ink, left and right edge differ by {off:?}"
+        );
+    }
 }

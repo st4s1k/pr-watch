@@ -16,7 +16,7 @@ use prw_pr::moves::{Moves, WHAT};
 use prw_pr::request::PullRequest;
 use prw_store::keep;
 use prw_store::shell::{Shell, ShellError};
-use prw_types::failure::{refused, Failure};
+use prw_types::failure::Failure;
 
 use crate::press::Press;
 use crate::rules::hand::{HandAction, HandChangeSnap, HandRule};
@@ -93,7 +93,7 @@ impl Hand<'_> {
                     Moves::of(&key).replace_older(ctx, &id)?;
                 }
                 HandAction::Lend => {
-                    Self::lend(ctx, state_dir, pr_key)?;
+                    out += &Self::lend(ctx, state_dir, pr_key)?;
                 }
                 HandAction::NotifySession { id, text } => {
                     if let Some(wait) = self.notify(ctx, &key, &text) {
@@ -123,7 +123,7 @@ impl Hand<'_> {
         }
     }
 
-    pub(crate) fn lend(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(), Failure> {
+    pub(crate) fn lend(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<String, Failure> {
         let key = pr.to_string();
         let mut commands: Vec<Vec<String>> = Vec::new();
         for row in ItemRow::list(ctx, &key)?
@@ -139,13 +139,12 @@ impl Hand<'_> {
                 }
             }
         }
-        Lent::new(state_dir)
-            .set(&key, &state_dir.pr_worktree(pr), &commands)
-            .map_err(|why| {
-                refused(format!(
-                    "{key}: the lending of the commands could not be saved ({why})"
-                ))
-            })
+        let saved = Lent::new(state_dir).set(&key, &state_dir.pr_worktree(pr), &commands);
+        Ok(saved.err().map_or_else(String::new, |why| {
+            let line = format!("{key}: the lending of the commands could not be saved ({why})");
+            log::action(&line);
+            line + "\n"
+        }))
     }
 }
 

@@ -71,16 +71,15 @@ impl<'a> Lent<'a> {
         Self { state }
     }
 
-    fn read(&self) -> Map<String, Value> {
-        std::fs::read_to_string(self.state.join(FILE))
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .and_then(|value| value.as_object().cloned())
-            .unwrap_or_default()
+    fn read(&self) -> std::io::Result<Map<String, Value>> {
+        match std::fs::read_to_string(self.state.join(FILE)) {
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Map::new()),
+            read => read.map(|text| serde_json::from_str(&text).unwrap_or_default()),
+        }
     }
 
     pub fn set(&self, key: &str, folder: &Path, commands: &[Vec<String>]) -> std::io::Result<()> {
-        let mut lent = self.read();
+        let mut lent = self.read()?;
         if commands.is_empty() {
             lent.remove(key);
         } else {
@@ -96,7 +95,10 @@ impl<'a> Lent<'a> {
         let Ok(folder) = prw_types::hostpath::HostPath::canonical(folder) else {
             return false;
         };
-        self.read().values().any(|entry| {
+        let Ok(lent) = self.read() else {
+            return false;
+        };
+        lent.values().any(|entry| {
             let inside = entry["folder"]
                 .as_str()
                 .and_then(|parent| prw_types::hostpath::HostPath::canonical(Path::new(parent)).ok())

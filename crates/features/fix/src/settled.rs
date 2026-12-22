@@ -416,13 +416,12 @@ impl Of<'_, '_> {
         }
         .apply_changes(ctx.conn, &decision.changes)
         .map_err(ShellError::into_failure)?;
-        let skip_lend = self.close.outcome == Outcome::NoChange
-            && (row.kind == "check" || (row.kind != "change" && snap.debate_to_you.is_some()));
-        if !skip_lend {
-            self.lend_if_change(ctx, row)?;
+        let mut line = format!("{}: {line}\n", self.key);
+        if row.kind == "change" {
+            line += &Hand::lend(ctx, self.state_dir, self.pr)?;
         }
         Ok(Closed {
-            line: format!("{}: {line}\n", self.key),
+            line,
             actions: decision.actions,
         })
     }
@@ -531,13 +530,6 @@ impl Of<'_, '_> {
             said,
             rider,
         })
-    }
-
-    fn lend_if_change(&self, ctx: &Ctx, row: &ItemRow) -> Result<(), Failure> {
-        if row.kind == "change" {
-            Hand::lend(ctx, self.state_dir, self.pr)?;
-        }
-        Ok(())
     }
 }
 

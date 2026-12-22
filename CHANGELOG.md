@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session keeps its right to edit its PR's text, and the commands lent to it, when PR Watch cannot read its sessions or the file for a moment
+
+- **Fixed** One failed read no longer takes away what a running session may do. It can still edit the text of a PR of its story or subtask, and run the Git commands lent to it. When the commands of a change you hand over cannot be lent, the answer says so, and the session is still told of the change.
+
 ### A PR whose fix session did not start 3 times goes to Your call at the next check, also when the first try to move it failed
 
 - **Fixed** When a fix session does not start 3 times, its PR moves to Your call. If that move fails, PR Watch now tries one more start at the next check. If that start fails too, the PR moves then. Before, it tried 3 more starts first.

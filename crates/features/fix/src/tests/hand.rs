@@ -141,6 +141,23 @@ fn a_change_handed_while_the_sessions_cannot_be_listed_is_told_once_after() {
 }
 
 #[test]
+fn a_change_whose_commands_cannot_be_lent_is_still_told_and_says_so() {
+    let mut world = with_fix_session("hand-unlent");
+    let typed = Arc::default();
+    let mocks = hearing(&typed);
+    std::fs::write(world.state_dir.join("lent.json"), [0xff, 0xfe]).unwrap();
+
+    let line = handed(&mut world, &mocks, "git cherry-pick abc1234");
+
+    assert_eq!(typed.lock().unwrap().len(), 1);
+    assert!(line.contains("h1 handed to the fix session"), "{line}");
+    assert!(
+        line.contains("the lending of the commands could not be saved"),
+        "{line}"
+    );
+}
+
+#[test]
 fn a_kept_change_outlives_a_send_of_another_item() {
     for held in [false, true] {
         let mut world = with_fix_session(if held { "hand-send-held" } else { "hand-send" });

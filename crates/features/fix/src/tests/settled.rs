@@ -552,6 +552,21 @@ fn no_change_on_a_change_does_not_skip_its_open_rider_in_all() {
 }
 
 #[test]
+fn a_change_whose_commands_cannot_be_lent_leaves_the_other_items_settled_too() {
+    let mut world = told("settled-unlent");
+    hand(&mut world, "h1 work");
+    std::fs::write(world.state_dir.join("lent.json"), [0xff, 0xfe]).unwrap();
+
+    let line = plainly(&mut world, "h1,f1", Outcome::NoChange, "still holds").unwrap();
+
+    assert_eq!(world.item_state("f1"), "debating");
+    assert!(
+        line.contains("the lending of the commands could not be saved"),
+        "{line}"
+    );
+}
+
+#[test]
 fn no_change_on_a_check_item_works_with_empty_pr_owner_job() {
     let mut world = World::holding("check-empty-job", Pr::Fixing, commented());
     let job = world.job();

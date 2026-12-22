@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_store::claimed::{self, Claims};
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -36,8 +36,16 @@ impl Keys<'_> {
     }
 
     pub fn renew(&self, data: &Value) {
-        let wanted: Vec<PathBuf> = Record::live(self.conn)
-            .unwrap_or_default()
+        let live = match Record::live(self.conn) {
+            Ok(live) => live,
+            Err(why) => {
+                log::action(&format!(
+                    "session keys: all stay, the running sessions could not be read: {why}"
+                ));
+                return;
+            }
+        };
+        let wanted: Vec<PathBuf> = live
             .iter()
             .filter_map(|session| self.write(session, data))
             .collect();

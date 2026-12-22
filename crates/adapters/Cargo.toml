@@ -17,6 +17,7 @@ workspace = true
 [dependencies]
 chrono.workspace = true
 crossterm.workspace = true
+getrandom4.workspace = true
 keyring.workspace = true
 portable-pty.workspace = true
 prw-core.workspace = true
@@ -29,6 +30,9 @@ thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 which.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+crossbeam-utils.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

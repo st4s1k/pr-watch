@@ -6,7 +6,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use prw_core::macwait::Mark;
-use prw_types::fresh_dir;
+use std::path::PathBuf;
+
+fn fresh_dir(stem: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("{stem}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
 
 use super::*;
 

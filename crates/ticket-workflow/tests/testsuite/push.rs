@@ -2294,7 +2294,9 @@ mod push_moved_mergeable {
             .unwrap();
         let reg = Registry::default();
         let state_dir = StateDir::new(s.state());
-        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 0);
+        let settings = prw_core::config::Settings::of(&state_dir);
+        let mut ctx = Ctx::new(&mut conn, &reg, &state_dir, &settings);
+        ctx.now = 0;
         ctx.auto_work.fix = true;
         ctx.auto_work.push = true;
         let new_head = "bbbb222".parse().unwrap();

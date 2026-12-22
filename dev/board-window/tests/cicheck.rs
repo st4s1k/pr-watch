@@ -720,7 +720,16 @@ fn a_kept_build_is_built_with_the_flags_of_the_jobs_that_read_it() {
         ),
         ("dev", job(&linux, "dev"), board_clippy),
         ("dev", job(&linux, "dev"), dev),
-        ("linux", job(&linux, "linux"), "nextest run --no-run\n"),
+        (
+            "linux",
+            job(&linux, "linux"),
+            "-p ticket-workflow -p pr-watch -p prw-host",
+        ),
+        (
+            "linux",
+            job(&linux, "linux"),
+            "--workspace --exclude ticket-workflow --exclude pr-watch --exclude prw-host --exclude codeguard",
+        ),
         ("board", job(&linux, "board"), "build -p prw-host\n"),
         (
             "board",
@@ -931,19 +940,95 @@ fn the_jobs_of_the_check_run_every_cloud_step_and_every_part_of_the_tests() {
     }
     let linux_without_profile = linux.replace(" --profile ci", "");
     for step in steps {
+        if step == "cargo nextest run --no-fail-fast -E 'not package(=codeguard)'" {
+            continue;
+        }
         assert!(linux_without_profile.contains(&step), "no job runs {step}");
     }
-    for (name, parts) in [("linux", "1, 2, 3"), ("board", "1, 2")] {
-        let held = job(&linux, name);
-        let last = parts.split(", ").last().unwrap();
-        assert!(held.contains(&format!("part: [{parts}]\n")), "{held}");
+    let board = job(&linux, "board");
+    assert!(board.contains("part: [1, 2]\n"), "{board}");
+    assert!(
+        board.contains(" --partition slice:${{ matrix.part }}/2\n"),
+        "{board}"
+    );
+}
+
+#[test]
+fn each_app_package_is_in_exactly_one_part_of_linux() {
+    let linux = workflow("linux-check.yml");
+    let held = job(&linux, "linux");
+    let parts: Vec<&str> = held
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("packages: "))
+        .collect();
+    assert_eq!(parts.len(), 2, "expected two linux package parts: {held}");
+    assert!(
+        held.contains("cargo nextest run --no-run ${{ matrix.packages }}\n"),
+        "{held}"
+    );
+    assert!(
+        held.contains("cargo nextest run --no-fail-fast --profile ci ${{ matrix.packages }}\n"),
+        "{held}"
+    );
+
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let out = std::process::Command::new(&cargo)
+        .current_dir(&repo)
+        .args(["metadata", "--no-deps", "--format-version", "1"])
+        .output()
+        .expect("cargo metadata runs");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let meta: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let all_members: BTreeSet<String> = meta["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|pkg| pkg["name"].as_str().map(String::from))
+        .collect();
+    let expected: BTreeSet<String> = all_members
+        .iter()
+        .filter(|name| name.as_str() != "codeguard")
+        .cloned()
+        .collect();
+
+    let mut seen = BTreeSet::new();
+    for spec in &parts {
+        let words: Vec<&str> = spec.split_whitespace().collect();
+        let selected: BTreeSet<String> = if words.contains(&"--workspace") {
+            let excluded: BTreeSet<&str> = words
+                .windows(2)
+                .filter(|pair| pair[0] == "--exclude")
+                .map(|pair| pair[1])
+                .collect();
+            all_members
+                .iter()
+                .filter(|name| !excluded.contains(name.as_str()))
+                .cloned()
+                .collect()
+        } else {
+            words
+                .windows(2)
+                .filter(|pair| pair[0] == "-p")
+                .map(|pair| pair[1].to_string())
+                .collect()
+        };
+        assert!(!selected.is_empty(), "empty part: {spec}");
+        let dupes: Vec<&String> = selected.intersection(&seen).collect();
         assert!(
-            held.contains(&format!(
-                " --partition slice:${{{{ matrix.part }}}}/{last}\n"
-            )),
-            "{held}"
+            dupes.is_empty(),
+            "duplicate packages across linux parts: {dupes:?}"
         );
+        seen.extend(selected);
     }
+    assert_eq!(
+        seen, expected,
+        "linux parts must cover every non-codeguard package"
+    );
 }
 
 #[test]

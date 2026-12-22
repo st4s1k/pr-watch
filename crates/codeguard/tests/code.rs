@@ -3205,6 +3205,40 @@ mod layers {
     }
 
     #[test]
+    fn ticket_workflow_dev_dependencies_name_neither_window_nor_mocks() {
+        let meta = metadata();
+        let pkg = meta["packages"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|package| package["name"] == "ticket-workflow")
+            .expect("ticket-workflow is in the workspace");
+        let bad: Vec<String> = pkg["dependencies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|dep| dep["kind"] == "dev")
+            .filter_map(|dep| {
+                let name = dep["name"].as_str()?;
+                let has_mocks = dep["features"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|f| f == "mocks");
+                if name == "prw-window" || has_mocks {
+                    Some(format!("{name} ({:?})", dep["features"]))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert!(
+            bad.is_empty(),
+            "ticket-workflow dev-dependencies must not name prw-window or feature mocks: {bad:?}"
+        );
+    }
+
+    #[test]
     fn a_transaction_begins_only_in_the_store_file() {
         let begins: Vec<String> = super::code_shape::sources()
             .into_iter()
@@ -4650,6 +4684,80 @@ mod release_devboard_isolation {
             assert!(
                 !tree.lines().any(|line| line.starts_with("prw-dev ")),
                 "default {pkg} links prw-dev:\n{tree}"
+            );
+        }
+    }
+
+    #[test]
+    fn programs_build_shares_features_with_the_process_test_build() {
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+        let allowed: &[(&str, &str)] = &[];
+        let run_tree = |args: &[&str]| -> std::collections::BTreeSet<String> {
+            let out = Command::new(&cargo)
+                .current_dir(root())
+                .args(args)
+                .output()
+                .expect("cargo tree runs");
+            assert!(
+                out.status.success(),
+                "cargo tree failed ({args:?}): {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .map(|line| line.strip_suffix(" (*)").unwrap_or(line).trim().to_string())
+                .filter(|line| !line.is_empty())
+                .collect()
+        };
+        for target in [None, Some("x86_64-unknown-linux-gnu")] {
+            let mut test_args = vec![
+                "tree",
+                "--offline",
+                "-p",
+                "ticket-workflow",
+                "-p",
+                "pr-watch",
+                "-p",
+                "prw-host",
+                "-f",
+                "{p} [{f}]",
+                "--prefix",
+                "none",
+            ];
+            let mut prog_args = vec![
+                "tree",
+                "--offline",
+                "-p",
+                "prw-host",
+                "-p",
+                "pr-watch",
+                "-p",
+                "ticket-workflow",
+                "--edges",
+                "normal,build",
+                "-f",
+                "{p} [{f}]",
+                "--prefix",
+                "none",
+            ];
+            if let Some(t) = target {
+                test_args.extend(["--target", t]);
+                prog_args.extend(["--target", t]);
+            }
+            let tests = run_tree(&test_args);
+            let progs = run_tree(&prog_args);
+            let diff: Vec<String> = progs
+                .difference(&tests)
+                .filter(|line| {
+                    let pkg = line.split_whitespace().next().unwrap_or("");
+                    !allowed.iter().any(|(name, _)| *name == pkg)
+                })
+                .cloned()
+                .collect();
+            assert!(
+                diff.is_empty(),
+                "programs build differs from process test build (target={target:?}):\n{}",
+                diff.join("\n")
             );
         }
     }

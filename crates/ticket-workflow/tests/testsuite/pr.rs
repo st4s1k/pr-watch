@@ -1375,7 +1375,9 @@ fn last_read_status_json_parses() {
         keep::Keep::on(&conn)
             .put_picture(PR, key, t_read, &serde_json::to_string(&pic).unwrap())
             .unwrap();
-        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, t_read);
+        let settings = prw_core::config::Settings::of(&state_dir);
+        let mut ctx = Ctx::new(&mut conn, &reg, &state_dir, &settings);
+        ctx.now = t_read;
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let pr = PullRequest::load(&ctx, key).unwrap();
         pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
@@ -1393,7 +1395,6 @@ fn last_read_status_json_parses() {
     let mine = MineBand::window(&status, now);
     let reviews = ReviewBand::window(&status, now);
 
-    let card: prw_window::myprs::Card = serde_json::from_value(mine["cards"][0].clone()).unwrap();
     let row_val = reviews["bands"]
         .as_array()
         .unwrap()
@@ -1402,9 +1403,8 @@ fn last_read_status_json_parses() {
         .find(|row| row["key"] == "api#220")
         .expect("api#220 in review bands")
         .clone();
-    let row: prw_window::reviews::ReviewRow = serde_json::from_value(row_val).unwrap();
-    assert_eq!(card.last_read.as_ref().unwrap().age, "12 min");
-    assert_eq!(row.last_read.as_ref().unwrap().age, "12 min");
+    assert_eq!(mine["cards"][0]["lastRead"]["age"], "12 min");
+    assert_eq!(row_val["lastRead"]["age"], "12 min");
 }
 
 mod pr_type {
@@ -1445,7 +1445,9 @@ mod pr_type {
         let mut reg = Registry::default();
         prw_pr::register(&mut reg);
         let state_dir = StateDir::new(s.state());
-        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 0);
+        let settings = prw_core::config::Settings::of(&state_dir);
+        let mut ctx = Ctx::new(&mut conn, &reg, &state_dir, &settings);
+        ctx.now = 0;
         ctx.auto_work.fix = true;
         ctx.auto_work.push = true;
         let pr = PullRequest::load(&ctx, "orders#182").unwrap();

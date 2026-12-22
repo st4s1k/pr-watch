@@ -202,7 +202,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        include:
+          - part: process
+            packages: -p ticket-workflow -p pr-watch -p prw-host
+          - part: rest
+            packages: --workspace --exclude ticket-workflow --exclude pr-watch --exclude prw-host --exclude codeguard
     env:
       NEXTEST_TEST_THREADS: "8"
     steps:
@@ -211,12 +215,12 @@ jobs:
       - *stubs
 
       - name: Build
-        run: cargo nextest run --no-run
+        run: cargo nextest run --no-run ${{ matrix.packages }}
 
       - name: Nextest
         env:
           TMPDIR: /dev/shm
-        run: cargo nextest run --no-fail-fast --profile ci -E 'not package(=codeguard)' --partition slice:${{ matrix.part }}/3
+        run: cargo nextest run --no-fail-fast --profile ci ${{ matrix.packages }}
 
   board:
     name: board ${{ matrix.part }}

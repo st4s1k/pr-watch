@@ -4933,7 +4933,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "crossbeam-utils",
  "crossterm",
+ "getrandom 0.4.3",
  "keyring",
  "libc",
  "portable-pty",
@@ -7042,7 +7044,6 @@ dependencies = [
  "prw-tickets",
  "prw-types",
  "prw-updates",
- "prw-window",
  "regex",
  "serde_json",
  "sha2",

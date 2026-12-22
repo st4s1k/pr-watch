@@ -550,3 +550,192 @@ fn the_open_of_a_chat_file_runs_on_its_own_thread_and_answers_the_openers_error(
     );
     tokio.block_on(runtime.shutdown("test"));
 }
+
+#[test]
+fn app_my_prs_answer_parses_into_window_type() {
+    Store::set_process_role(Role::App);
+    let s = Sandbox::answering(&json!([]));
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#);
+    let state_dir = StateDir::new(s.state());
+    let mut conn = Store::open_app(&state_dir).unwrap();
+    let mut reg = prw_store::registry::Registry::default();
+    prw_pr::register(&mut reg);
+    let pic = prw_pr::picture::Picture {
+        key: "api#214".into(),
+        mine: true,
+        ..prw_pr::picture::Picture::default()
+    };
+    Keep::on(&conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "api#214",
+            1_000,
+            &serde_json::to_string(&pic).unwrap(),
+        )
+        .unwrap();
+    let settings = prw_core::config::Settings::of(&state_dir);
+    let mut ctx = prw_pr::engine::Ctx::new(&mut conn, &reg, &state_dir, &settings);
+    ctx.now = 1_000;
+    prw_pr::request::PullRequest::first_seen(
+        &mut ctx,
+        "api#214",
+        prw_pr::event::PrEvent::SeenDraft,
+        prw_pr::pr::Pr::Draft,
+    )
+    .unwrap();
+    let pr = prw_pr::request::PullRequest::load(&ctx, "api#214").unwrap();
+    pr.enter(
+        &mut ctx,
+        prw_pr::pr::Pr::InReview,
+        prw_core::table::Who::App,
+        "open",
+    )
+    .unwrap();
+    drop(conn);
+
+    let lock = AppLock::acquire(&state_dir, false)
+        .unwrap()
+        .expect("initial lock");
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let parts = AppParts::new(&state_dir);
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            parts,
+            lock,
+            None,
+            None,
+        ))
+        .unwrap();
+    let prw = BackendPrw::new(Arc::clone(&runtime), Wake::default());
+    let my_prs: prw_window::myprs::MyPrs = prw.my_prs().recv().unwrap().unwrap();
+    assert_eq!(my_prs.band.count, 1);
+    assert_eq!(my_prs.band.cards.len(), 1);
+    let card: &prw_window::myprs::Card = &my_prs.band.cards[0];
+    assert_eq!(card.number, prw_types::PrNumber::new(214));
+    tokio.block_on(runtime.shutdown("test"));
+}
+
+#[test]
+fn app_reviews_answer_parses_into_window_type() {
+    Store::set_process_role(Role::App);
+    let s = Sandbox::answering(&json!([]));
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#);
+    let state_dir = StateDir::new(s.state());
+    let mut conn = Store::open_app(&state_dir).unwrap();
+    let mut reg = prw_store::registry::Registry::default();
+    prw_pr::register(&mut reg);
+    let pic = prw_pr::picture::Picture {
+        key: "api#220".into(),
+        mine: false,
+        ..prw_pr::picture::Picture::default()
+    };
+    Keep::on(&conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "api#220",
+            1_000,
+            &serde_json::to_string(&pic).unwrap(),
+        )
+        .unwrap();
+    let settings = prw_core::config::Settings::of(&state_dir);
+    let mut ctx = prw_pr::engine::Ctx::new(&mut conn, &reg, &state_dir, &settings);
+    ctx.now = 1_000;
+    prw_pr::request::PullRequest::first_seen(
+        &mut ctx,
+        "api#220",
+        prw_pr::event::PrEvent::SeenDraft,
+        prw_pr::pr::Pr::Draft,
+    )
+    .unwrap();
+    let pr = prw_pr::request::PullRequest::load(&ctx, "api#220").unwrap();
+    pr.enter(
+        &mut ctx,
+        prw_pr::pr::Pr::InReview,
+        prw_core::table::Who::App,
+        "open",
+    )
+    .unwrap();
+    drop(conn);
+
+    let lock = AppLock::acquire(&state_dir, false)
+        .unwrap()
+        .expect("initial lock");
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let parts = AppParts::new(&state_dir);
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            parts,
+            lock,
+            None,
+            None,
+        ))
+        .unwrap();
+    let prw = BackendPrw::new(Arc::clone(&runtime), Wake::default());
+    let reviews: prw_window::reviews::Reviews = prw.reviews().recv().unwrap().unwrap();
+    let row: &prw_window::reviews::ReviewRow = reviews
+        .band
+        .bands
+        .iter()
+        .flat_map(|band| band.rows.iter())
+        .find(|row| row.key == "api#220")
+        .expect("api#220 in review bands");
+    assert_eq!(row.number, prw_types::PrNumber::new(220));
+    tokio.block_on(runtime.shutdown("test"));
+}
+
+#[test]
+fn app_chat_answer_parses_into_window_thread() {
+    Store::set_process_role(Role::App);
+    let s = Sandbox::answering(&json!([]));
+    let state_dir = StateDir::new(s.state());
+    let mut conn = Store::open_app(&state_dir).unwrap();
+    let chat =
+        prw_store::chat::Chat::open_record(&mut conn, &json!({"name": "contract"}), 10).unwrap();
+    prw_store::chat::Chat::add(
+        &mut conn,
+        &chat.id,
+        "you",
+        "action",
+        "Create it",
+        &json!({}),
+        11,
+    )
+    .unwrap();
+    drop(conn);
+
+    let lock = AppLock::acquire(&state_dir, false)
+        .unwrap()
+        .expect("initial lock");
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let parts = AppParts::new(&state_dir);
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            parts,
+            lock,
+            None,
+            None,
+        ))
+        .unwrap();
+    let prw = BackendPrw::new(Arc::clone(&runtime), Wake::default());
+    let answer: prw_window::chat::ThreadAnswer =
+        prw.chat_read(chat.id.clone(), 0).recv().unwrap().unwrap();
+    let thread = prw_window::chat::Thread::from(answer);
+    assert!(
+        thread.messages.iter().any(|m| m.text == "Create it"),
+        "{:?}",
+        thread.messages
+    );
+    tokio.block_on(runtime.shutdown("test"));
+}

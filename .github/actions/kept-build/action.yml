@@ -134,7 +134,8 @@ runs:
             cargo nextest run --no-run -p prw-app -p prw-window --features dev
             ;;
           linux)
-            cargo nextest run --no-run
+            cargo nextest run --no-run -p ticket-workflow -p pr-watch -p prw-host
+            cargo nextest run --no-run --workspace --exclude ticket-workflow --exclude pr-watch --exclude prw-host --exclude codeguard
             set_up_of_the_app_tests
             ;;
           board)

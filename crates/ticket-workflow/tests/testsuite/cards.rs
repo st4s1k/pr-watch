@@ -1929,15 +1929,14 @@ mod my_prs_band {
         let reply = server.api("GET", "/api/my-prs", &Value::Null);
         server.stop();
         assert_eq!(reply.code, 200, "{}", reply.body);
-        let parsed = serde_json::from_str::<prw_window::myprs::MyPrs>(&reply.body)
-            .expect("parse /api/my-prs");
-        assert_eq!(parsed.band.count, 1);
-        assert_eq!(parsed.band.cards.len(), 1);
-        assert_eq!(parsed.band.cards[0].number, prw_types::PrNumber::new(401));
-        assert_eq!(parsed.band.cards[0].word, "Not reviewed yet");
-        assert!(parsed.cover.is_none());
         let raw: Value = serde_json::from_str(&reply.body).unwrap();
-        let card = &raw["band"]["cards"][0];
+        assert_eq!(raw["band"]["count"], 1);
+        let cards = raw["band"]["cards"].as_array().unwrap();
+        assert_eq!(cards.len(), 1);
+        let card = &cards[0];
+        assert_eq!(card["number"], 401);
+        assert_eq!(card["word"], "Not reviewed yet");
+        assert!(raw["cover"].is_null());
         assert!(card.get("open").is_none());
         assert!(card["steps"].as_array().is_some_and(|s| !s.is_empty()));
         assert!(card["fold"].is_object());
@@ -2090,18 +2089,16 @@ mod my_prs_band {
         let reply = server.api("GET", "/api/my-prs", &Value::Null);
         server.stop();
         assert_eq!(reply.code, 200, "{}", reply.body);
-        let parsed = serde_json::from_str::<prw_window::myprs::MyPrs>(&reply.body)
-            .expect("parse /api/my-prs");
-        assert_eq!(parsed.band.cards.len(), 1);
-        let card = &parsed.band.cards[0];
-        assert!(
-            card.fact_words()
-                .as_deref()
-                .is_some_and(|w| w.starts_with("Not ready")),
-            "row fact must stay populated on /api/my-prs even when card body is included: {card:?}"
+        let raw: Value = serde_json::from_str(&reply.body).unwrap();
+        let cards = raw["band"]["cards"].as_array().unwrap();
+        assert_eq!(cards.len(), 1);
+        let card = &cards[0];
+        assert_eq!(
+            card["fact"]["ready"], "not",
+            "row fact must stay populated on /api/my-prs even when card body is included: {card}"
         );
         assert!(
-            card.fold.is_some() && !card.steps.is_empty(),
+            card["fold"].is_object() && card["steps"].as_array().is_some_and(|s| !s.is_empty()),
             "opened detail body must still be populated alongside row fact"
         );
     }

@@ -125,7 +125,7 @@ impl TicketBoard for FakeSingle {
         Ok(Vec::new())
     }
 
-    fn recent_created(&self, _: &str, _: Option<TicketKey>) -> Result<Vec<Ticket>, Fail> {
+    fn recent_created(&self, _: &str, _: Option<TicketKey>, _: u64) -> Result<Vec<Ticket>, Fail> {
         Ok(Vec::new())
     }
 
@@ -618,7 +618,12 @@ fn round_me_serializes_concurrent_me_calls() {
         ) -> Result<Vec<Ticket>, Fail> {
             unreachable!()
         }
-        fn recent_created(&self, _: &str, _: Option<TicketKey>) -> Result<Vec<Ticket>, Fail> {
+        fn recent_created(
+            &self,
+            _: &str,
+            _: Option<TicketKey>,
+            _: u64,
+        ) -> Result<Vec<Ticket>, Fail> {
             unreachable!()
         }
         fn status_samples(&self, _: &str, _: &str, _: &[String]) -> Result<Vec<Ticket>, Fail> {

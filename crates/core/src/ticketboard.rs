@@ -108,8 +108,12 @@ pub trait TicketBoard: Send + Sync {
         query: Option<String>,
         max_results: usize,
     ) -> Result<Vec<Ticket>, Fail>;
-    fn recent_created(&self, project: &str, parent: Option<TicketKey>)
-        -> Result<Vec<Ticket>, Fail>;
+    fn recent_created(
+        &self,
+        project: &str,
+        parent: Option<TicketKey>,
+        minutes: u64,
+    ) -> Result<Vec<Ticket>, Fail>;
     fn status_samples(
         &self,
         project: &str,

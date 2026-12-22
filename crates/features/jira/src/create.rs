@@ -10,7 +10,7 @@ use prw_types::failure::{usage, Failure, Reply};
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
-use crate::madealready::MadeAlready;
+use crate::madealready::{LookBack, MadeAlready};
 use crate::wiki::Wiki;
 use crate::{failure, Word};
 
@@ -288,7 +288,7 @@ impl Create<'_> {
             return Ok(out);
         }
         let made = MadeAlready::new(self.board)
-            .find(project, parent.as_ref(), summary)
+            .find(project, parent.as_ref(), summary, LookBack::JustNow)
             .map_err(failure)?;
         if let Some(key) = made {
             let _ = writeln!(

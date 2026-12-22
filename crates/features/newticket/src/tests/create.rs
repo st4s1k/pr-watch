@@ -28,6 +28,7 @@ fn pressing(w: &mut World, pid: u32, at: i64) {
 }
 
 const GONE_PID: u32 = 2_147_483_647;
+const MINUTE: i64 = 60;
 
 #[test]
 fn a_create_sends_one_post_with_the_converted_body() {
@@ -563,8 +564,13 @@ fn lost() -> Fail {
 }
 
 fn yours_already(key: &str, summary: &str) -> prw_core::jira::ticket::Ticket {
+    yours_made_at(key, summary, NOW)
+}
+
+fn yours_made_at(key: &str, summary: &str, at: i64) -> prw_core::jira::ticket::Ticket {
     prw_core::jira::ticket::Ticket::from_rest(
-        json!({"key": key, "fields": {"summary": summary, "parent": {"key": "PRJ-2121"}}}),
+        json!({"key": key, "fields": {"summary": summary, "parent": {"key": "PRJ-2121"},
+            "created": prw_types::clock::stamp(at)}}),
         None,
         &[],
         false,
@@ -591,12 +597,13 @@ fn create_pressed_again_after_a_lost_answer_takes_the_ticket_jira_made() {
     let mut board = answering(vec![Err(lost())]);
     board
         .expect_recent_created()
-        .with(eq("PRJ"), eq(Some(parent())))
+        .with(eq("PRJ"), eq(Some(parent())), eq(12))
         .times(1)
-        .returning(|_, _| Ok(vec![yours_already("PRJ-2290", "A task")]));
+        .returning(|_, _, _| Ok(vec![yours_already("PRJ-2290", "A task")]));
     w.titled(&board);
 
     let first = w.press(&board);
+    w.now += 2 * MINUTE;
     let again = w.press(&board);
 
     assert_eq!(
@@ -613,6 +620,101 @@ fn create_pressed_again_after_a_lost_answer_takes_the_ticket_jira_made() {
         .any(|one| one["text"].as_str().unwrap().contains("PRJ-2290 created")));
 }
 
+fn listed_when_asked_for(board: &mut MockTicketBoard, reach: u64) {
+    board
+        .expect_recent_created()
+        .returning(move |_, _, minutes| {
+            Ok(if minutes >= reach {
+                vec![yours_already("PRJ-2290", "A task")]
+            } else {
+                Vec::new()
+            })
+        });
+}
+
+#[test]
+fn create_pressed_again_half_an_hour_after_a_lost_answer_takes_the_ticket_jira_made() {
+    let mut w = World::new("create-lost-half-an-hour");
+    let mut board = answering(vec![Err(lost()), Ok(made())]);
+    listed_when_asked_for(&mut board, 30);
+    w.titled(&board);
+
+    w.press(&board);
+    w.now += 30 * MINUTE;
+    let again = w.press(&board);
+
+    assert_eq!(again["key"], "PRJ-2290", "never a second ticket: {again}");
+}
+
+fn pressed_again_with_an_older_twin(name: &str, made_since: &[&str]) -> Value {
+    let mut w = World::new(name);
+    let mut board = answering(vec![Err(lost()), Ok(made())]);
+    let mut listed = vec![yours_made_at("PRJ-2280", "A task", NOW - 5 * MINUTE)];
+    listed.extend(
+        made_since
+            .iter()
+            .map(|key| yours_made_at(key, "A task", NOW + 1)),
+    );
+    board
+        .expect_recent_created()
+        .returning(move |_, _, _| Ok(listed.clone()));
+    w.titled(&board);
+
+    w.press(&board);
+    w.now += 5 * MINUTE;
+    w.press(&board)
+}
+
+#[test]
+fn a_ticket_of_the_same_title_made_before_the_press_is_not_taken_for_the_lost_one() {
+    let again = pressed_again_with_an_older_twin("create-lost-twin-both", &["PRJ-2290"]);
+
+    assert_eq!(again["key"], "PRJ-2290", "{again}");
+}
+
+#[test]
+fn when_only_a_ticket_made_before_the_press_is_there_a_new_one_is_posted() {
+    let again = pressed_again_with_an_older_twin("create-lost-twin-only", &[]);
+
+    assert_eq!(again["key"], "PRJ-2300", "{again}");
+}
+
+#[test]
+fn a_second_lost_answer_still_looks_back_to_the_first_press() {
+    let mut w = World::new("create-lost-twice");
+    let mut board = answering(vec![Err(lost()), Err(lost()), Ok(made())]);
+    listed_when_asked_for(&mut board, 40);
+    w.titled(&board);
+
+    w.press(&board);
+    w.now += 20 * MINUTE;
+    w.press(&board);
+    w.now += 20 * MINUTE;
+    let third = w.press(&board);
+
+    assert_eq!(third["key"], "PRJ-2290", "never a second ticket: {third}");
+}
+
+#[test]
+fn a_draft_marked_before_the_mark_had_a_time_looks_back_ten_minutes() {
+    let mut w = World::new("create-lost-no-time");
+    let mut board = answering(Vec::new());
+    board
+        .expect_recent_created()
+        .with(eq("PRJ"), eq(Some(parent())), eq(10))
+        .times(1)
+        .returning(|_, _, _| Ok(vec![yours_already("PRJ-2290", "A task")]));
+    w.titled(&board);
+    let chat = w.chat.id.clone();
+    Draft::new(&mut w.conn, &chat)
+        .update(|one| one["unanswered"] = json!(true))
+        .unwrap();
+
+    let pressed = w.press(&board);
+
+    assert_eq!(pressed["key"], "PRJ-2290", "{pressed}");
+}
+
 #[test]
 fn create_pressed_again_after_a_lost_answer_posts_when_jira_made_nothing() {
     let mut w = World::new("create-lost-none");
@@ -620,7 +722,7 @@ fn create_pressed_again_after_a_lost_answer_posts_when_jira_made_nothing() {
     board
         .expect_recent_created()
         .times(1)
-        .returning(|_, _| Ok(vec![yours_already("PRJ-2290", "Another task")]));
+        .returning(|_, _, _| Ok(vec![yours_already("PRJ-2290", "Another task")]));
     w.titled(&board);
 
     w.press(&board);
@@ -653,7 +755,7 @@ fn a_look_that_fails_after_a_lost_answer_keeps_the_draft_and_looks_again() {
     board
         .expect_recent_created()
         .times(2)
-        .returning(move |_, _| looks.lock().unwrap().next().unwrap());
+        .returning(move |_, _, _| looks.lock().unwrap().next().unwrap());
     w.titled(&board);
 
     w.press(&board);

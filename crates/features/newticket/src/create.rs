@@ -9,6 +9,7 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_errors::Report;
+use prw_jira::{LookBack, MadeAlready};
 use prw_sessions::lane::Lane;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
@@ -464,8 +465,11 @@ impl<L: Lane> Press<'_, L> {
             .map(|key| (key, yours))
             .map_err(|fail| {
                 if Self::unanswered(&fail) {
-                    self.keep("unanswered create note", |one| {
-                        one["unanswered"] = json!(true);
+                    let pressed = self.now;
+                    self.keep("unanswered create note", move |one| {
+                        if !one["unanswered"].is_i64() {
+                            one["unanswered"] = json!(pressed);
+                        }
                     });
                 }
                 Self::refused_assignee(found, &fail)
@@ -483,15 +487,25 @@ impl<L: Lane> Press<'_, L> {
         )
     }
 
-    fn made_before(&self, found: &Value) -> Result<Option<TicketKey>, (u16, Value)> {
-        if found["unanswered"] != true {
-            return Ok(None);
+    fn look_back(&self, found: &Value) -> Option<LookBack> {
+        match &found["unanswered"] {
+            Value::Bool(true) => Some(LookBack::JustNow),
+            mark => mark.as_i64().map(|pressed| LookBack::ToPress {
+                pressed,
+                now: self.now,
+            }),
         }
+    }
+
+    fn made_before(&self, found: &Value) -> Result<Option<TicketKey>, (u16, Value)> {
+        let Some(look) = self.look_back(found) else {
+            return Ok(None);
+        };
         let given = &found["fields"];
         let text = |name: &str| given[name].as_str().unwrap_or("");
         let parent: Option<TicketKey> = text("parent").parse().ok();
-        prw_jira::MadeAlready::new(self.board)
-            .find(text("project"), parent.as_ref(), text("summary"))
+        MadeAlready::new(self.board)
+            .find(text("project"), parent.as_ref(), text("summary"), look)
             .map_err(|fail| self.failed(&fail, "the new ticket"))
     }
 

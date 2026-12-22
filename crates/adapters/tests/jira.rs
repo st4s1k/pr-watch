@@ -585,6 +585,46 @@ fn rest_board_search_text_keeps_quotes_and_backslashes_inside_one_phrase() {
 }
 
 #[test]
+fn rest_board_recent_created_looks_back_the_minutes_asked_oldest_first() {
+    let fake = FakeJira::start(&[("POST /rest/api/3/search/jql", r#"{"issues":[]}"#)]);
+    let rest = RestBoard::with(&fake.url, "me@example.test", "secret");
+
+    rest.recent_created("PRJ", None, 40).unwrap();
+    rest.recent_created("PRJ", "PRJ-7".parse().ok(), 40)
+        .unwrap();
+
+    let asked: Vec<_> = fake
+        .seen()
+        .iter()
+        .map(|one| body(&one.body)["jql"].clone())
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            "project = PRJ AND creator = currentUser() AND created >= -40m ORDER BY created ASC",
+            "parent = PRJ-7 AND creator = currentUser() AND created >= -40m ORDER BY created ASC",
+        ]
+    );
+}
+
+#[test]
+fn rest_board_recent_created_says_when_each_ticket_was_made() {
+    let made = "2026-11-01T14:05:02.000+0000";
+    let page =
+        json!({"issues": [{"key": "PRJ-8", "fields": {"summary": "A task", "created": made}}]});
+    let fake = FakeJira::start(&[("POST /rest/api/3/search/jql", &page.to_string())]);
+    let rest = RestBoard::with(&fake.url, "me@example.test", "secret");
+
+    let found = rest.recent_created("PRJ", None, 40).unwrap();
+
+    assert_eq!(found[0].created, made);
+    assert_eq!(
+        body(&fake.seen()[0].body)["fields"],
+        json!(["summary", "parent", "created"])
+    );
+}
+
+#[test]
 fn rest_board_batches_sprints_in_hundreds_with_active_and_closed_sprints() {
     let fields_resp = json!([{"id": "customfield_10020", "name": "Sprint"}]).to_string();
     let issues: Vec<serde_json::Value> = (1..=150)

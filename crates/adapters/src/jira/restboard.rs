@@ -674,6 +674,7 @@ impl TicketBoard for RestBoard {
         &self,
         project: &str,
         parent: Option<TicketKey>,
+        minutes: u64,
     ) -> Result<Vec<Ticket>, Fail> {
         let place = parent.as_ref().map_or_else(
             || format!("project = {project}"),
@@ -681,8 +682,8 @@ impl TicketBoard for RestBoard {
         );
         let mut found = self.jira()?.search(
             &json!({
-                "jql": format!("{place} AND creator = currentUser() AND created >= -10m"),
-                "fields": ["summary", "parent"],
+                "jql": format!("{place} AND creator = currentUser() AND created >= -{minutes}m ORDER BY created ASC"),
+                "fields": ["summary", "parent", "created"],
                 "maxResults": 50
             }),
             1,

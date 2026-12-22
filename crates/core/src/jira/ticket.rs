@@ -51,6 +51,15 @@ pub struct TicketParent {
     pub summary: String,
 }
 
+impl TicketParent {
+    pub fn from_rest(raw: &Value) -> Option<Self> {
+        Some(Self {
+            key: raw["key"].as_str()?.parse().ok()?,
+            summary: raw["fields"]["summary"].as_str().unwrap_or("").to_string(),
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Sprint {
     pub id: Option<i64>,
@@ -183,6 +192,7 @@ pub struct Ticket {
     pub sprints: Option<Vec<Sprint>>,
     pub points: Option<f64>,
     pub description: Value,
+    pub created: String,
     pub updated: String,
     pub comments: Vec<Comment>,
     pub comment_total: Option<i64>,
@@ -208,6 +218,7 @@ impl Ticket {
             sprints: None,
             points: None,
             description: Value::Null,
+            created: String::new(),
             updated: String::new(),
             comments: Vec::new(),
             comment_total: None,
@@ -264,17 +275,6 @@ impl Ticket {
             .get_mut("description")
             .map_or(Value::Null, Value::take);
         let fields = &*fields;
-        let parent_value = &fields["parent"];
-        let parent = parent_value["key"]
-            .as_str()
-            .and_then(|key| key.parse::<TicketKey>().ok())
-            .map(|key| TicketParent {
-                key,
-                summary: parent_value["fields"]["summary"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string(),
-            });
         let sprints = sprint_field.map(|id| {
             fields[id]
                 .as_array()
@@ -336,12 +336,13 @@ impl Ticket {
             assignee: fields["assignee"]
                 .is_object()
                 .then(|| Person::from_rest(&fields["assignee"])),
-            parent,
+            parent: TicketParent::from_rest(&fields["parent"]),
             labels,
             components,
             sprints,
             points,
             description,
+            created: fields["created"].as_str().unwrap_or("").to_string(),
             updated: fields["updated"].as_str().unwrap_or("").to_string(),
             comments,
             comment_total: fields["comment"]["total"].as_i64(),

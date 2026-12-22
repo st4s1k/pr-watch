@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
 
+use mockall::predicate::eq;
 use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec};
 use prw_core::jira::ticket::{Person, Ticket};
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
@@ -58,7 +59,8 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
     });
     board
         .expect_recent_created()
-        .returning(move |_, _| Ok(found.clone()));
+        .with(eq("PRJ"), eq(Some(tk("PRJ-100"))), eq(10))
+        .returning(move |_, _, _| Ok(found.clone()));
     let sent = Sent::default();
     let seen = Arc::clone(&sent);
     board.expect_create_ticket().returning(move |fields| {

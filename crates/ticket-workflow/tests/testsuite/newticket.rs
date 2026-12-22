@@ -625,13 +625,9 @@ fn a_failed_create_tells_the_session_nothing() {
 
 #[test]
 fn create_pressed_again_after_a_lost_answer_takes_the_ticket_jira_made() {
-    let found = page(&[issue(
-        "PRJ-2290",
-        "A task",
-        "Sub-task",
-        ("To Do", "new"),
-        None,
-    )]);
+    let mut lost_one = issue("PRJ-2290", "A task", "Sub-task", ("To Do", "new"), None);
+    lost_one["fields"]["created"] = json!(T0);
+    let found = page(&[lost_one]);
     let lookup = format!("{SEARCH} ~created >= -10m");
     let (w, jira) = setup_people(&[("POST /rest/api/3/issue", "drop"), (&lookup, &found)]);
     let server = serve_at(&w, "nt", T0);

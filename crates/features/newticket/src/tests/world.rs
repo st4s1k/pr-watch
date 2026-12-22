@@ -32,6 +32,7 @@ pub(crate) struct World {
     pub state_dir: StateDir,
     pub conn: Db,
     pub chat: Chat,
+    pub now: i64,
     pub sessions: MockSessions,
     pub programs: MockPrograms,
     pub claude: MockProvider,
@@ -54,6 +55,7 @@ impl World {
             state_dir,
             conn,
             chat,
+            now: NOW,
             sessions: MockSessions::new(),
             programs: MockPrograms::new(),
             claude: MockProvider::new(),
@@ -82,7 +84,7 @@ impl World {
             claude: &self.claude,
             notifier: &self.notifier,
             conn: &mut self.conn,
-            now: NOW,
+            now: self.now,
             board,
         }
         .run(Ok(said), "")
@@ -124,7 +126,7 @@ impl World {
             &self.claude,
             &self.notifier,
             &mut self.conn,
-            NOW,
+            self.now,
         )
     }
 

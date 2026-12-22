@@ -45,7 +45,7 @@ pub use filing::Filing;
 pub use given::Given;
 pub use handover::HandOver;
 pub use issue::{time, Issue};
-pub use madealready::MadeAlready;
+pub use madealready::{LookBack, MadeAlready};
 pub use own::OwnComments;
 pub use people::{Match, Unnamed};
 pub use pulltable::{squeezed, PullTable};

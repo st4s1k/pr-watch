@@ -893,16 +893,6 @@ impl<'a> Start<'a> {
         .or_log("held continue note");
     }
 
-    pub fn escape(&self, ctx: &Ctx, key: &str) {
-        let host = {
-            keep::Keep::on(ctx.conn)
-                .note_del(CONTINUE_HELD, key)
-                .or_log("held continue note");
-            Self::host_of(ctx, key).ok().flatten()
-        };
-        self.escape_host(host);
-    }
-
     pub(crate) fn escape_in(&self, lane: &impl CtxLane, key: &str) {
         let key_s = key.to_string();
         let host = lane
@@ -910,19 +900,20 @@ impl<'a> Start<'a> {
                 keep::Keep::on(ctx.conn)
                     .note_del(CONTINUE_HELD, &key_s)
                     .or_log("held continue note");
-                Self::host_of(ctx, &key_s).ok().flatten()
+                Self::host_of(ctx, &key_s)
             })
-            .ok()
             .flatten();
-        self.escape_host(host);
-    }
-
-    fn escape_host(&self, host: Option<SessionId>) {
-        if let Some(host) = host {
-            self.parts
+        match host {
+            Ok(Some(host)) => self
+                .parts
                 .sessions
                 .press(&host, b"\x1b")
-                .or_log("escape review session");
+                .or_log("escape review session"),
+            Ok(None) => {}
+            Err(why) => log::action(&format!(
+                "{key}: no Escape pressed because its review session was not read: {}",
+                why.line
+            )),
         }
     }
 

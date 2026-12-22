@@ -430,6 +430,27 @@ mod parts {
         }
     }
 
+    #[test]
+    fn a_paused_pass_whose_session_cannot_be_looked_up_gets_no_escape_and_the_log_says_why() {
+        let mut w = World::new("escape-unread-host");
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.sessions.expect_press().times(0);
+        let mocks = Mocks::default();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let start = mocks.reviews(state_dir, sessions, programs).start();
+            TestDb::rename_table(&state_dir.db(), "sessions", "sessions_gone").unwrap();
+            let ((), lines) = prw_core::log::captured(|| start.escape_in(&DirectCtx::on(ctx), KEY));
+            assert!(
+                lines.len() == 1
+                    && lines[0].contains(KEY)
+                    && lines[0].contains("Escape")
+                    && lines[0].contains("no such table"),
+                "{lines:?}"
+            );
+        });
+    }
+
     fn in_state(ctx: &mut Ctx, state: &str) {
         ctx.conn
             .write(|tx| tx.exec("UPDATE sessions SET state = ?1", [state]))

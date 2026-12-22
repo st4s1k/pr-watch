@@ -130,7 +130,7 @@ impl BashCall<'_> {
             .check()
             .map(|()| Pass::Plain);
         }
-        if Tool::parse(base).is_some() || base == "prw" {
+        if Tool::is_own_program(base) {
             return Err(Error::NoGap(format!(
                 "run `{}`, not `{base}`, in a {} session",
                 limits.kind.binary(),
@@ -242,7 +242,7 @@ fn error_rank(err: &Error) -> u8 {
         Error::KeptOff(_) | Error::DeniedOption(_) | Error::ChatOnly(_) => 4,
         Error::WrongForm(_) | Error::NoGap(_) => 3,
         Error::Refused(_) | Error::UnknownProgram { .. } | Error::UnknownOption { .. } => 2,
-        Error::Expands | Error::Shell(_) => 1,
+        Error::Expands | Error::NoWhy | Error::Shell(_) => 1,
         Error::Stdin(_) | Error::Call(_) | Error::Limits(_) | Error::NoKind { .. } => 5,
     }
 }
@@ -276,6 +276,7 @@ fn label_error(err: Error, label: &str) -> Error {
         Error::WrongForm(_) => Error::WrongForm(msg),
         Error::Shell(_) => Error::Shell(msg),
         Error::Expands
+        | Error::NoWhy
         | Error::Stdin(_)
         | Error::Call(_)
         | Error::Limits(_)

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refused review commands that do not say why
+
+- **Fixed** A review session now gives a reason for every command in What it did. The guard refuses a Claude `Bash`
+  call in a review when its description misses " — to <why>", except for helper agents, PR Watch's own commands, and
+  `rm`.
+
 ### Stop, Pause and Resume on a review work right when PR Watch cannot read the PR, and Review now says why it cannot start
 
 - **Fixed** When PR Watch cannot read what it stored about a PR, Resume keeps your stopped review as it is and says why. Before, it could drop the stopped conversation and put a full review in the queue.

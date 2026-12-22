@@ -75,7 +75,11 @@ fn claude_guard_emits_allow_for_shell_read_and_write_and_silent_for_other_tools(
     for (lim, call, expected_reason) in [
         (
             review.as_str(),
-            claude_tool("Bash", "ls", &folder, ""),
+            json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": "ls", "description": "List files — to check layout"},
+                "cwd": folder
+            }),
             "passed PR Watch's guard",
         ),
         (
@@ -222,4 +226,141 @@ fn mac_waits_leaves_out_a_session_that_waits_for_a_build() {
         waiter: None,
     });
     assert_eq!(waits(), 0);
+}
+
+#[test]
+fn a_reviews_bash_command_without_a_why_is_refused_and_allowed_when_given_or_exempt() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let fix = limits("fix", &folder, &[]);
+    let run = |lim: &str, call: Value| {
+        let mut body = std::io::Cursor::new(call.to_string().into_bytes());
+        raw_hook(Cli::Claude, &s, lim, &mut body)
+    };
+
+    for missing in [
+        json!({
+            "tool_name": "Bash",
+            "tool_input": {"command": "git log", "description": "Read the log"},
+            "cwd": folder
+        }),
+        json!({
+            "tool_name": "Bash",
+            "tool_input": {"command": "git log", "description": "Read the log — to"},
+            "cwd": folder
+        }),
+        json!({
+            "tool_name": "Bash",
+            "tool_input": {"command": "git log"},
+            "cwd": folder
+        }),
+    ] {
+        let reply = run(&review, missing.clone());
+        assert_eq!(reply.code, 2, "{missing}: {:?}", reply.stderr);
+        assert!(
+            reply
+                .stderr
+                .as_deref()
+                .unwrap_or_default()
+                .contains("Add ' — to <why>' to the description: what you want to know"),
+            "{missing}: {:?}",
+            reply.stderr
+        );
+    }
+
+    for ok in [
+        (
+            review.as_str(),
+            json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": "git log", "description": "Read the log — to see what changed"},
+                "cwd": folder
+            }),
+        ),
+        (
+            review.as_str(),
+            json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": "git log", "description": "Read the log - to see what changed"},
+                "cwd": folder
+            }),
+        ),
+        (
+            review.as_str(),
+            json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": "git log"},
+                "agent_id": "helper-1",
+                "cwd": folder
+            }),
+        ),
+        (
+            review.as_str(),
+            json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": "pr-watch review heartbeat orders 1 --step 1"},
+                "cwd": folder
+            }),
+        ),
+        (
+            review.as_str(),
+            json!({
+                "tool_name": "Bash",
+                "tool_input": {
+                    "command": format!(
+                        "rm {}",
+                        crate::world::bash_path(
+                            &crate::world::World::scratchpad_for(
+                                Cli::Claude,
+                                std::path::Path::new(&folder),
+                                "sess-1"
+                            )
+                            .join("tmp.txt")
+                            .to_string_lossy()
+                        )
+                    )
+                },
+                "cwd": folder,
+                "session_id": "sess-1"
+            }),
+        ),
+        (
+            review.as_str(),
+            json!({
+                "tool_name": "Read",
+                "tool_input": {"file_path": format!("{folder}/a.txt")},
+                "cwd": folder
+            }),
+        ),
+        (
+            fix.as_str(),
+            json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": "git log"},
+                "cwd": folder
+            }),
+        ),
+    ] {
+        let reply = run(ok.0, ok.1.clone());
+        assert_eq!(reply.code, 0, "{}: {:?}", ok.1, reply.stderr);
+    }
+
+    let other_cause = run(
+        &review,
+        json!({
+            "tool_name": "Bash",
+            "tool_input": {"command": "yq x"},
+            "cwd": folder
+        }),
+    );
+    assert_eq!(other_cause.code, 2);
+    assert!(
+        !other_cause
+            .stderr
+            .as_deref()
+            .unwrap_or_default()
+            .contains("Add ' — to <why>'"),
+        "{:?}",
+        other_cause.stderr
+    );
 }

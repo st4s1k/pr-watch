@@ -146,7 +146,7 @@ pub fn bash(s: &Sandbox, limits: &str, folder: &str, command: &str) -> Run {
     hook(
         s,
         limits,
-        &json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder}),
+        &json!({"tool_name": "Bash", "tool_input": {"command": command, "description": "Run command — to check state"}, "cwd": folder}),
     )
 }
 

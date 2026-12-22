@@ -3993,7 +3993,7 @@ mod local_paths {
 
     const RECEIVERS: [&str; 6] = ["path", "folder", "file", "place", "dir", "program"];
 
-    const ALLOWED: [(&str, &str); 11] = [
+    const ALLOWED: [(&str, &str); 10] = [
         ("crates/action/src/a2ui/surface.rs", "path"),
         ("crates/adapters/src/github/api.rs", "path"),
         ("crates/core/src/here.rs", "path"),
@@ -4001,7 +4001,6 @@ mod local_paths {
         ("crates/features/cards/src/mineitems.rs", "path"),
         ("crates/features/guard/src/builds.rs", "program"),
         ("crates/features/reads/src/arg.rs", "path"),
-        ("crates/features/sessions/src/did.rs", "program"),
         ("crates/features/sessions/src/doing.rs", "program"),
         ("crates/features/sessions/src/learnedguard.rs", "file://"),
         ("crates/window/src/chattext.rs", "file://"),

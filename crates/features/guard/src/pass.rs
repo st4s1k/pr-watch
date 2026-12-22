@@ -17,6 +17,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::error::Fault;
+use crate::reason_given::ReasonGiven;
 use crate::refused::Refused;
 use crate::tools::ToolCall;
 use crate::{kinds, limits, Error};
@@ -59,7 +60,9 @@ impl Hook<'_> {
 
     pub(crate) fn run(&self, reader: &mut dyn Read, state_dir: Option<&StateDir>) -> GuardReply {
         self.run_with_judge(reader, state_dir, |call, parsed, dir| {
-            ToolCall::of(call, parsed, dir).check()
+            let pass = ToolCall::of(call, parsed, dir).check()?;
+            ReasonGiven::of(call, parsed).check()?;
+            Ok(pass)
         })
     }
 

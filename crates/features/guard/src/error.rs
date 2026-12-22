@@ -8,6 +8,7 @@ pub(crate) enum Reason {
     Unproved,
     UnknownProgram,
     UnknownOption,
+    NoWhy,
 }
 
 impl Reason {
@@ -21,6 +22,7 @@ impl Reason {
             Self::Unproved => "unproved",
             Self::UnknownProgram => "unknown program",
             Self::UnknownOption => "unknown option",
+            Self::NoWhy => "no why",
         }
     }
 }
@@ -55,6 +57,8 @@ pub enum Error {
     WrongForm(String),
     #[error("a $ or backtick inside double quotes is expanded by the shell: use single quotes")]
     Expands,
+    #[error("Add ' — to <why>' to the description: what you want to know")]
+    NoWhy,
     #[error("{0}")]
     Shell(String),
     #[error("it could not read this call ({0})")]
@@ -80,6 +84,7 @@ impl Error {
             Self::Refused(_) => Fault::Refusal(Reason::Unproved),
             Self::UnknownProgram { .. } => Fault::Refusal(Reason::UnknownProgram),
             Self::UnknownOption { .. } => Fault::Refusal(Reason::UnknownOption),
+            Self::NoWhy => Fault::Refusal(Reason::NoWhy),
             Self::Stdin(_) | Self::Call(_) | Self::Limits(_) | Self::NoKind { .. } => Fault::Broke,
         }
     }
@@ -97,6 +102,7 @@ impl Error {
             | Self::ChatOnly(_)
             | Self::WrongForm(_)
             | Self::Expands
+            | Self::NoWhy
             | Self::Shell(_)
             | Self::Stdin(_)
             | Self::Call(_)

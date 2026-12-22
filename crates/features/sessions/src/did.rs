@@ -94,8 +94,7 @@ impl Done {
     fn own_words(command: &str) -> Option<String> {
         let mut words = command.split_whitespace();
         let program = words.next()?;
-        let base = program.rsplit('/').next().unwrap_or(program);
-        (prw_core::session::Tool::parse(base).is_some() || base == "prw")
+        prw_core::session::Tool::is_own_program(program)
             .then(|| words.take(2).collect::<Vec<_>>().join(" "))
     }
 

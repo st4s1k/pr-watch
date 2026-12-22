@@ -496,7 +496,7 @@ fn a_session_reads_its_own_scratchpad_and_not_a_siblings() {
             let input = if tool == "Read" {
                 json!({"file_path": path})
             } else {
-                json!({"command": format!("cat {path}")})
+                json!({"command": format!("cat {path}"), "description": "Read scratchpad — to check fixture"})
             };
             let call = json!({"tool_name": tool, "tool_input": input,
                 "cwd": folder, "session_id": "s1"});
@@ -516,7 +516,7 @@ fn a_review_may_search_the_tickets_folder_and_read_a_repo_it_watches() {
     fs::create_dir_all(s.home().join("t-beside")).expect("a folder beside it");
     let limits = json!({"kind": "review", "folders": [folder], "tickets_dir": "~/t"}).to_string();
     let run = |command: &str| {
-        let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command, "description": "Search tickets — to check work"}, "cwd": folder});
         prw_apart(&s, &call.to_string(), &["guard", &limits])
     };
     for command in [
@@ -541,7 +541,7 @@ fn a_fix_session_reads_the_rules_file_of_pr_implement() {
         "read": ["~/.claude/skills/pr-implement/references"]})
     .to_string();
     let run = |command: &str| {
-        let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command, "description": "Search tickets — to check work"}, "cwd": folder});
         prw_apart(&s, &call.to_string(), &["guard", &limits])
     };
     assert_eq!(
@@ -872,7 +872,7 @@ fn a_refs_form_on_the_own_repo_by_its_full_name_names_its_checkout() {
 fn a_search_pattern_is_not_a_path_and_a_file_outside_stays_refused() {
     let (s, folder) = world();
     let run = |command: &str| {
-        let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command, "description": "Search code — to find matches"}, "cwd": folder});
         prw_apart(
             &s,
             &call.to_string(),
@@ -1115,7 +1115,7 @@ mod guard_own_output {
         for kind in KINDS {
             let limits = limits(kind, &folder, &[]);
             let run = |command: &str| {
-                let call = json!({"tool_name": "Bash", "tool_input": {"command": command},
+                let call = json!({"tool_name": "Bash", "tool_input": {"command": command, "description": "Read output — to inspect saved tool output"},
                 "cwd": folder, "session_id": "s1"});
                 prw_apart(&s, &call.to_string(), &["guard", &limits])
             };
@@ -1349,7 +1349,10 @@ mod leftovers_guard {
             let path = path.display().to_string();
             let read = run("Read", json!({"file_path": path}));
             assert_eq!(read.code, 0, "{}", read.err);
-            let cat = run("Bash", json!({"command": format!("cat {path}")}));
+            let cat = run(
+                "Bash",
+                json!({"command": format!("cat {path}"), "description": "Read skill — to follow its steps"}),
+            );
             assert_eq!(cat.code, 0, "{}", cat.err);
         }
         let settings = skills.join("../settings.json").display().to_string();
@@ -1360,7 +1363,10 @@ mod leftovers_guard {
                 "{outside}"
             );
             assert!(
-                refused(&run("Bash", json!({"command": format!("cat {outside}")}))),
+                refused(&run(
+                    "Bash",
+                    json!({"command": format!("cat {outside}"), "description": "Read file — to check"}),
+                )),
                 "{outside}"
             );
         }

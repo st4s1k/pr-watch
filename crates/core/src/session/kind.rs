@@ -24,6 +24,12 @@ impl Tool {
             None
         }
     }
+
+    pub fn is_own_program(token: &str) -> bool {
+        let name = token.rsplit(['/', '\\']).next().unwrap_or(token);
+        let base = name.strip_suffix(".exe").unwrap_or(name);
+        Self::parse(base).is_some() || base == "prw"
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]

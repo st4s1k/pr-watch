@@ -33,7 +33,7 @@ use super::ownpath::OwnPath;
 use super::providererror::ProviderError;
 use super::providerinfo::{
     ProviderInfo, FLAG_CLAUDE_MODEL_RULES, FLAG_GUARD_HELPER, FLAG_GUARD_MCP, FLAG_GUARD_OTHER,
-    FLAG_LOCAL_USAGE_HOLD, FLAG_SKILL_TOOL,
+    FLAG_GUARD_REQUIRES_WHY, FLAG_LOCAL_USAGE_HOLD, FLAG_SKILL_TOOL,
 };
 use super::runcommand::RunCommand;
 use super::stream::StreamEvent;
@@ -124,6 +124,7 @@ const INFO: ProviderInfo = ProviderInfo {
     flags: FLAG_GUARD_HELPER
         | FLAG_GUARD_MCP
         | FLAG_GUARD_OTHER
+        | FLAG_GUARD_REQUIRES_WHY
         | FLAG_SKILL_TOOL
         | FLAG_CLAUDE_MODEL_RULES
         | FLAG_LOCAL_USAGE_HOLD,

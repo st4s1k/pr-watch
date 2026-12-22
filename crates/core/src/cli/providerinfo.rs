@@ -5,14 +5,15 @@ use prw_types::conversationid::ConversationId;
 use super::modeldefault::ModelDefault;
 use super::Cli;
 
-pub const FLAG_SESSION_FOLDER: u8 = 1 << 0;
-pub const FLAG_GUARD_READS_AGENTS: u8 = 1 << 1;
-pub const FLAG_GUARD_HELPER: u8 = 1 << 2;
-pub const FLAG_GUARD_OTHER: u8 = 1 << 3;
-pub const FLAG_SKILL_TOOL: u8 = 1 << 4;
-pub const FLAG_CLAUDE_MODEL_RULES: u8 = 1 << 5;
-pub const FLAG_LOCAL_USAGE_HOLD: u8 = 1 << 6;
-pub const FLAG_GUARD_MCP: u8 = 1 << 7;
+pub const FLAG_SESSION_FOLDER: u16 = 1 << 0;
+pub const FLAG_GUARD_READS_AGENTS: u16 = 1 << 1;
+pub const FLAG_GUARD_HELPER: u16 = 1 << 2;
+pub const FLAG_GUARD_OTHER: u16 = 1 << 3;
+pub const FLAG_SKILL_TOOL: u16 = 1 << 4;
+pub const FLAG_CLAUDE_MODEL_RULES: u16 = 1 << 5;
+pub const FLAG_LOCAL_USAGE_HOLD: u16 = 1 << 6;
+pub const FLAG_GUARD_MCP: u16 = 1 << 7;
+pub const FLAG_GUARD_REQUIRES_WHY: u16 = 1 << 8;
 
 pub struct ProviderInfo {
     pub id: Cli,
@@ -24,7 +25,7 @@ pub struct ProviderInfo {
     pub probe_url: Option<&'static str>,
     pub probe_env: &'static [&'static str],
     pub login_probe_args: &'static [&'static str],
-    pub flags: u8,
+    pub flags: u16,
     pub guard_denies: &'static [&'static str],
     pub guard_web_denies: &'static [&'static str],
     pub refused_words: &'static str,
@@ -74,6 +75,10 @@ impl ProviderInfo {
 
     pub const fn guard_allows_mcp(&self) -> bool {
         self.flags & FLAG_GUARD_MCP != 0
+    }
+
+    pub const fn guard_requires_why(&self) -> bool {
+        self.flags & FLAG_GUARD_REQUIRES_WHY != 0
     }
 
     pub fn is_logged_out_error(&self, why: &str) -> bool {

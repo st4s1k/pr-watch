@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use crate::tail::Call;
 
 const DB_ERROR: &str = "pr-watch.db:";
-const OLD_NAME: &str = "prw";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OwnStopMark {
@@ -96,8 +95,7 @@ impl<'a> OwnStop<'a> {
     }
 
     fn is_own_program(token: &str) -> bool {
-        let base = token.rsplit(['/', '\\']).next().unwrap_or(token);
-        Tool::parse(base).is_some() || base == OLD_NAME
+        Tool::is_own_program(token)
     }
 
     fn own_word(what: &str) -> Option<String> {

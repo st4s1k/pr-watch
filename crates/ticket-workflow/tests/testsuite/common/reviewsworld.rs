@@ -236,6 +236,6 @@ pub fn bash(s: &Sandbox, command: &str) -> testkit::Run {
     guard(
         s,
         "review",
-        json!({"tool_name": "Bash", "tool_input": {"command": command}}),
+        json!({"tool_name": "Bash", "tool_input": {"command": command, "description": "Run command — to check the PR"}}),
     )
 }

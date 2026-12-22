@@ -1,5 +1,6 @@
 use crate::activity::{
-    ActivityAnswer, ActivityGo, ActivityKind, ActivityKindUi, ActivityRow, ActivityState, RowGo,
+    ActivityAnswer, ActivityGo, ActivityKind, ActivityKindUi, ActivityRow, ActivityState,
+    ModelLine, RowGo,
 };
 use crate::logrow::LogRow;
 use crate::longlist::LongList;
@@ -44,7 +45,6 @@ impl ActivityPane<'_> {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         self.head(ui);
-                        ui.add_space(theme::KIT_SECTION_GAP);
                         self.body(ui, &mut go);
                     });
             });
@@ -56,6 +56,7 @@ impl ActivityPane<'_> {
         if let Some(why) = self.state.failed() {
             let words = format!("Activity did not answer: {why}");
             ui.label(RichText::new(words).color(t.amber));
+            ui.add_space(theme::KIT_SECTION_GAP);
         }
     }
 
@@ -92,6 +93,9 @@ impl ActivityPane<'_> {
             *go = Some(ActivityGo::Page(page));
         }
         let all = answer.all();
+        if all == 0 {
+            return;
+        }
         let words = format!(
             "{all} {} · newest first",
             if all == 1 { "action" } else { "actions" }
@@ -145,85 +149,25 @@ impl ActivityPane<'_> {
         if !*open {
             return;
         }
-        let use_cells = answer.models.iter().any(|line| !line.cells.is_empty());
-        let mut col_w = [0.0_f32; 3];
-        if use_cells {
-            for line in &answer.models {
-                for (i, slot) in col_w.iter_mut().enumerate() {
-                    if let Some(cell) = line.cells.get(i).filter(|s| !s.is_empty()) {
-                        let w = ui
-                            .painter()
-                            .layout_no_wrap(cell.clone(), theme::regular(theme::BODY), t.muted)
-                            .size()
-                            .x;
-                        *slot = slot.max(w);
-                    }
-                }
+        let mut columns = [0.0_f32; 3];
+        for line in &answer.models {
+            for (width, cell) in columns.iter_mut().zip(&line.cells) {
+                let cell =
+                    ui.painter()
+                        .layout_no_wrap(cell.clone(), theme::regular(theme::BODY), t.muted);
+                *width = width.max(cell.size().x);
             }
         }
-        let avail = (ui.available_width() - theme::PAD).max(0.0);
-        let right_w: f32 = col_w.iter().copied().sum();
-        let gaps = theme::WIDE_GAP * 3.0;
-        let col1_w = (avail - right_w - gaps).max(40.0);
-        let row_h = ui.text_style_height(&egui::TextStyle::Body).max(theme::ROW);
+        let cells_w: f32 = columns.iter().sum::<f32>() + theme::WIDE_GAP * 3.0;
+        let name_w = ui.available_width() - theme::PAD - cells_w;
         ui.horizontal(|ui| {
             ui.add_space(theme::PAD);
             ui.vertical(|ui| {
-                egui::Grid::new("activity_models")
-                    .num_columns(if use_cells { 4 } else { 2 })
-                    .spacing(egui::vec2(theme::WIDE_GAP, theme::ROW_GAP))
-                    .show(ui, |ui| {
-                        for line in &answer.models {
-                            let full = format!("{} · {}", line.label, line.model);
-                            if use_cells {
-                                let galley = widgets::truncated(
-                                    ui,
-                                    &full,
-                                    theme::semibold(theme::BODY),
-                                    t.text,
-                                    col1_w,
-                                );
-                                let cut = galley.elided;
-                                let (rect, response) = ui.allocate_exact_size(
-                                    egui::vec2(col1_w, galley.size().y.max(row_h)),
-                                    Sense::hover(),
-                                );
-                                response
-                                    .widget_info(|| WidgetInfo::labeled(Role::Label, true, &full));
-                                ui.painter().galley(
-                                    egui::pos2(
-                                        rect.left(),
-                                        rect.center().y - galley.size().y / 2.0,
-                                    ),
-                                    galley,
-                                    t.text,
-                                );
-                                if cut {
-                                    response.on_hover_text(&full);
-                                }
-                                for (i, width) in col_w.iter().enumerate() {
-                                    let cell = line.cells.get(i).map_or("", String::as_str);
-                                    ui.allocate_ui_with_layout(
-                                        egui::vec2(*width, row_h),
-                                        egui::Layout::right_to_left(egui::Align::Center),
-                                        |ui| {
-                                            if !cell.is_empty() {
-                                                ui.label(RichText::new(cell).color(t.muted));
-                                            }
-                                        },
-                                    );
-                                }
-                            } else {
-                                ui.label(
-                                    RichText::new(&full)
-                                        .font(theme::semibold(theme::BODY))
-                                        .color(t.text),
-                                );
-                                ui.label(RichText::new(&line.facts).color(t.muted));
-                            }
-                            ui.end_row();
-                        }
-                    });
+                if name_w >= theme::KIT_CUT_WIDTH {
+                    Self::models_in_columns(ui, &answer.models, name_w, columns);
+                } else {
+                    Self::models_stacked(ui, &answer.models);
+                }
             });
         });
         let note = if answer.has_claude {
@@ -236,6 +180,65 @@ impl ActivityPane<'_> {
             ui.label(RichText::new(note).color(t.faint));
         });
         ui.add_space(theme::ROW_GAP);
+    }
+
+    fn model_name(line: &ModelLine) -> String {
+        format!("{} · {}", line.label, line.model)
+    }
+
+    fn models_in_columns(ui: &mut Ui, models: &[ModelLine], name_w: f32, columns: [f32; 3]) {
+        let t = theme::tokens(ui.ctx());
+        let row_h = ui.text_style_height(&egui::TextStyle::Body).max(theme::ROW);
+        egui::Grid::new("activity_models")
+            .num_columns(columns.len() + 1)
+            .spacing(egui::vec2(theme::WIDE_GAP, theme::ROW_GAP))
+            .show(ui, |ui| {
+                for line in models {
+                    let full = Self::model_name(line);
+                    let galley =
+                        widgets::truncated(ui, &full, theme::semibold(theme::BODY), t.text, name_w);
+                    let cut = galley.elided;
+                    let (rect, response) = ui.allocate_exact_size(
+                        egui::vec2(name_w, galley.size().y.max(row_h)),
+                        Sense::hover(),
+                    );
+                    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &full));
+                    ui.painter().galley(
+                        egui::pos2(rect.left(), rect.center().y - galley.size().y / 2.0),
+                        galley,
+                        t.text,
+                    );
+                    if cut {
+                        response.on_hover_text(&full);
+                    }
+                    for (i, width) in columns.iter().enumerate() {
+                        let cell = line.cells.get(i).map_or("", String::as_str);
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(*width, row_h),
+                            egui::Layout::right_to_left(egui::Align::Center),
+                            |ui| {
+                                if !cell.is_empty() {
+                                    ui.label(RichText::new(cell).color(t.muted));
+                                }
+                            },
+                        );
+                    }
+                    ui.end_row();
+                }
+            });
+    }
+
+    fn models_stacked(ui: &mut Ui, models: &[ModelLine]) {
+        let t = theme::tokens(ui.ctx());
+        ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+        for line in models {
+            let name = RichText::new(Self::model_name(line))
+                .font(theme::semibold(theme::BODY))
+                .color(t.text);
+            ui.label(name);
+            ui.label(RichText::new(&line.facts).color(t.muted));
+            ui.add_space(theme::ROW_GAP);
+        }
     }
 
     fn row(ui: &mut Ui, row: &ActivityRow, now: i64) -> Option<ActivityGo> {

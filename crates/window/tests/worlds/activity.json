@@ -13,8 +13,8 @@
   "repos": ["api", "web"],
   "path": "/home/user/.pr-watch",
   "models": [
-    {"kind": "full", "label": "Full review of others' PRs", "model": "Opus", "passes": 9, "found": null, "missed": null, "units": 2100000, "share": 61, "facts": "9 passes · 2.1 M units a pass · 61 % of the use"},
-    {"kind": "mine_first", "label": "Your first private review", "model": "Opus · high effort", "passes": 3, "found": null, "missed": null, "units": 1500000, "share": 21, "facts": "3 passes · 1.5 M units a pass · 21 % of the use"},
-    {"kind": "mine_recheck", "label": "Your private recheck", "model": "Sonnet", "passes": 1, "found": null, "missed": null, "units": null, "share": null, "facts": "1 pass"}
+    {"kind": "full", "label": "Full review of others' PRs", "model": "Opus", "passes": 9, "found": null, "missed": null, "units": 2100000, "share": 61, "facts": "9 passes · 2.1 M units a pass · 61 % of the use", "cells": ["9 passes", "2.1 M units a pass", "61 % of the use"]},
+    {"kind": "mine_first", "label": "Your first private review", "model": "Opus · high effort", "passes": 3, "found": null, "missed": null, "units": 1500000, "share": 21, "facts": "3 passes · 1.5 M units a pass · 21 % of the use", "cells": ["3 passes", "1.5 M units a pass", "21 % of the use"]},
+    {"kind": "mine_recheck", "label": "Your private recheck", "model": "Sonnet", "passes": 1, "found": null, "missed": null, "units": null, "share": null, "facts": "1 pass", "cells": ["1 pass", "", ""]}
   ]
 }

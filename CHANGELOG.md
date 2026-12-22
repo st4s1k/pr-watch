@@ -14,6 +14,7 @@ no line, or a file whose first heading differs from its line.
 ### Sessions, Activity, Terminal and Logs line up and read whole in a narrow panel
 
 - **Fixed** In a narrow Sessions panel, also at the right side, each session's name now shows whole, with **End session**, **Export**, **Stop** and **End it** on a line under it. Before, the presses covered the name. The reason for a refused press goes on a line of its own, at any width, when it would leave the name too little room.
+- **Fixed** In a narrow Activity panel, each line of **Models this week** shows the session's name whole over its figures. Before, the name was cut to a few letters.
 
 ### A session's screen and the empty Terminal say each thing once
 

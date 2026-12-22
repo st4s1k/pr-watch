@@ -82,7 +82,7 @@ It is read from the records in `pr-watch.db` and the session hosts.
 
 - A row has its kind's icon and what PR Watch did, and under it when and how long ago. A click opens the PR on GitHub, or Settings for a settings change. An update row opens nothing. A **Learned rules** row shows **Undo**, and **Move to Every repo** or **Dismiss** when a move is offered; a repeat turns amber with **Repeat**.
 - **Kind** and **Repo** filter the list and show its first page. Each kind says how many rows it has in all. The old Stale-main guard is listed only while it has rows.
-- **Models this week** starts folded and opens one table row for each kind of session and model of the last 7 days, with columns for passes, use a pass, and share of the use. Its note reads **Last 7 days, in plan units** (or **Last 7 days, in units** when Claude is not active). It stays as you leave it through each read.
+- **Models this week** starts folded and opens one table row for each kind of session and model of the last 7 days, with columns for passes, use a pass, and share of the use. In a narrow panel each name stands over its figures. Its note reads **Last 7 days, in plan units** (or **Last 7 days, in units** when Claude is not active). It stays as you leave it through each read.
 - **Newer**, **Page 2 of 3** and **Older** show only with more than one page. The foot counts every action, whatever the filters.
 - **Refresh Activity**, the round arrow, reads it again. A read that failed says why in amber and keeps the last rows.
 

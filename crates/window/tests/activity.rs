@@ -311,9 +311,7 @@ fn the_models_fold_lists_each_line_and_stays_as_you_leave_it() {
     assert!(harness
         .query_by_label("Full review of others' PRs · Opus")
         .is_some());
-    assert!(harness
-        .query_by_label("9 passes · 2.1 M units a pass · 61 % of the use")
-        .is_some());
+    assert!(harness.query_by_label("2.1 M units a pass").is_some());
     harness.get_by_label("Models this week").click();
     harness.run_steps(3);
     assert!(!harness.state().state.activity.models_open);
@@ -350,6 +348,7 @@ fn an_empty_page_says_whether_a_filter_hid_it() {
     assert!(harness
         .query_by_label("Nothing yet. Each review pass, update and settings change shows here.")
         .is_some());
+    assert!(harness.query_by_label_contains("0 actions").is_none());
     harness.state_mut().state.activity.ask.kind = Some(ActivityKind::Update);
     harness.run_steps(3);
     assert!(harness
@@ -443,7 +442,7 @@ fn models_fold_starts_closed_with_short_note_and_rows_in_view_at_520x900() {
 }
 
 #[test]
-fn models_table_aligns_columns_right_and_truncates_name_at_520() {
+fn models_table_aligns_columns_right_and_truncates_name_at_640() {
     let mut answer = activity_world();
     answer.models[0].label = "Full review of others' pull requests with a very long label".into();
     answer.models[0].cells = vec![
@@ -461,7 +460,7 @@ fn models_table_aligns_columns_right_and_truncates_name_at_520() {
     let mut harness = common::watching::window_sized(
         "activity-models-grid.json",
         prw.activity_answers(vec![Ok(answer)]),
-        eframe::egui::vec2(520.0, 900.0),
+        eframe::egui::vec2(640.0, 900.0),
     );
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
@@ -490,7 +489,7 @@ fn models_table_aligns_columns_right_and_truncates_name_at_520() {
         (s1.right() - s2.right()).abs() <= 1.0,
         "share column must right-align: {s1:?} {s2:?}"
     );
-    assert!(s1.right() <= 520.0, "share column overflows 520 px: {s1:?}");
+    assert!(s1.right() <= 640.0, "share column overflows 640 px: {s1:?}");
 
     harness
         .get_by_label_contains("Full review of others' pull requests")
@@ -505,6 +504,33 @@ fn models_table_aligns_columns_right_and_truncates_name_at_520() {
         2,
         "truncated model name must show whole on hover"
     );
+}
+
+#[test]
+fn in_a_narrow_pane_each_model_stands_whole_over_its_facts() {
+    let (prw, _) = Watching::new();
+    let size = eframe::egui::vec2(480.0, 900.0);
+    let mut harness = common::watching::window_sized("activity-models-narrow.json", prw, size);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().state.activity.models_open = true;
+    harness.state_mut().focus_pane(Pane::Activity);
+    harness.run_steps(6);
+    let pane = harness.state().pane_rect(Pane::Activity).unwrap();
+    for line in activity_world().models {
+        let name = harness
+            .get_by_label(&format!("{} · {}", line.label, line.model))
+            .rect();
+        let facts = harness.get_by_label(&line.facts).rect();
+        assert!(
+            facts.top() >= name.bottom() - 0.5 && (facts.left() - name.left()).abs() <= 0.5,
+            "{facts:?} stands under {name:?}"
+        );
+        assert!(
+            facts.right() <= pane.right() && name.right() <= pane.right(),
+            "{name:?} and {facts:?} end inside {pane:?}"
+        );
+    }
 }
 
 #[test]

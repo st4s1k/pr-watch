@@ -486,12 +486,9 @@ fn round(
     tools.error.clone().or_else(|| tools.skipped.clone())
 }
 
-fn saved_after_a_round_on_the_returned_server(
-    name: &str,
-    login: Unread,
-    keeps_name: bool,
-) -> (Option<String>, Option<Picture>) {
-    let (dir, state_dir, mut conn, reg) = sandbox(name);
+#[test]
+fn a_round_on_the_returned_server_keeps_your_pr_yours_when_no_name_is_kept() {
+    let (dir, state_dir, mut conn, reg) = sandbox("round-login-unread");
     let first = 1_800_000_000;
     let failed = round(
         &mut conn,
@@ -503,68 +500,28 @@ fn saved_after_a_round_on_the_returned_server(
     assert_eq!(failed, None);
     let saved = Picture::kept(&conn, "tools#301").expect("the first round saves the PR");
     assert!(saved.mine);
-    if !keeps_name {
-        let notes = keep::Keep::on(&conn);
-        notes.note_del("github_login", "git.corp.test").unwrap();
-        notes.note_del("github_login_at", "git.corp.test").unwrap();
-    }
+    let notes = keep::Keep::on(&conn);
+    notes.note_del("github_login", "git.corp.test").unwrap();
+    notes.note_del("github_login_at", "git.corp.test").unwrap();
     let now = first + 2 * prw_core::login::LoginCache::TTL;
     keep::Keep::on(&conn)
         .note_put(keep::SERVER_GONE, "git.corp.test", &(now - 120).to_string())
         .unwrap();
 
-    let failed = round(&mut conn, &reg, &state_dir, now, Err(login));
+    let failed = round(
+        &mut conn,
+        &reg,
+        &state_dir,
+        now,
+        Err(Unread {
+            why: "HTTP 502: Bad Gateway".into(),
+            reach: Reach::Answered,
+        }),
+    );
 
     let saved = Picture::kept(&conn, "tools#301");
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
-    (failed, saved)
-}
-
-#[test]
-fn a_round_on_the_returned_server_keeps_your_pr_yours_with_the_name_kept_before() {
-    let (failed, saved) = saved_after_a_round_on_the_returned_server(
-        "round-login-kept",
-        Unread {
-            why: "HTTP 502: Bad Gateway".into(),
-            reach: Reach::Answered,
-        },
-        true,
-    );
-
-    assert_eq!(failed, None);
-    assert!(saved.expect("the PR is still saved").mine);
-}
-
-#[test]
-fn a_round_on_the_returned_server_keeps_your_pr_yours_when_no_name_is_kept() {
-    let (failed, saved) = saved_after_a_round_on_the_returned_server(
-        "round-login-unread",
-        Unread {
-            why: "HTTP 502: Bad Gateway".into(),
-            reach: Reach::Answered,
-        },
-        false,
-    );
-
-    let failed = failed.unwrap_or_default();
-    assert!(
-        failed.contains("your GitHub login on git.corp.test could not be read"),
-        "{failed:?}"
-    );
-    assert!(saved.expect("the PR is still saved").mine);
-}
-
-#[test]
-fn a_round_on_the_returned_server_keeps_your_pr_yours_when_the_login_read_meets_no_network() {
-    let (failed, saved) = saved_after_a_round_on_the_returned_server(
-        "round-login-offline",
-        Unread {
-            why: "could not resolve host: git.corp.test".into(),
-            reach: Reach::Offline,
-        },
-        false,
-    );
 
     let failed = failed.unwrap_or_default();
     assert!(

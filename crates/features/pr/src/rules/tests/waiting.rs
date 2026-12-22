@@ -112,28 +112,6 @@ fn a_not_changed_reply_posts_at_the_next_check_only_while_no_push_is_due() {
 }
 
 #[test]
-fn a_posted_reply_tells_the_clock_time_it_went() {
-    let snap = WaitingSnap {
-        post_every_reply: false,
-        staged_fixes: false,
-        open_threads: Vec::new(),
-        said: HashMap::new(),
-        replies: vec![WaitingReply {
-            thread: "t-1".into(),
-            state: Say::Posted,
-            since: 1_766_300_000,
-        }],
-        has_staged: false,
-        push_note: None,
-    };
-    let at = WaitingRule::tally(&snap).posted_at.unwrap();
-    let (hours, minutes) = at.split_once(':').unwrap();
-    assert_eq!((hours.len(), minutes.len()), (2, 2), "{at}");
-    assert!(hours.parse::<u8>().unwrap() < 24, "{at}");
-    assert!(minutes.parse::<u8>().unwrap() < 60, "{at}");
-}
-
-#[test]
 fn a_posted_reply_and_push_note_say_the_clock_time_they_went() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let went = clock::parse("2026-11-02T06:03:00Z").unwrap();

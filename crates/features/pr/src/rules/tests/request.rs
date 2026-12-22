@@ -180,7 +180,7 @@ fn a_held_pr_released_moves_to_in_review_and_clears_its_held_note() {
 }
 
 #[test]
-fn push_now_moves_to_pushing_unless_its_own_push_job_already_runs() {
+fn push_now_moves_to_pushing_from_staged_and_from_another_jobs_push() {
     let table = table();
     let press = |state: Pr, job: &str| {
         RequestRule::push_now(&PushNowSnap {

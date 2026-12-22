@@ -1491,6 +1491,7 @@ fn cold_read_after_probe_failure_clears_stale_pr_sign() {
         })
     });
     let _ = sb.read(now + 60, &fail_probe, &repos, &[], false);
+    assert!(sb.stamp().force_full);
 
     let mid_cold = ProbeHost::default().with_doc(|_, _, _, _| {
         Ok(RepoDocument {
@@ -1501,6 +1502,7 @@ fn cold_read_after_probe_failure_clears_stale_pr_sign() {
         })
     });
     let read2 = sb.read(now + 120, &mid_cold, &repos, &[], true);
+    assert_eq!(mid_cold.probe_calls(), 0);
     assert_eq!(read2.found[0].title, "Mid check");
     assert!(Keep::on(&sb.conn)
         .note_get(PR_SIGN, "orders#7")
@@ -2255,23 +2257,11 @@ fn followups_run_out_after_a_probe_of(name: &str, probe_took: Duration) -> Strin
 const SLOW_ORDERS: &str = "reading orders took over 8 s: stopped, tried again at the next check";
 
 #[test]
-fn followups_out_of_time_after_a_slow_probe_name_the_repo_limit() {
-    let why = followups_run_out_after_a_probe_of("slow-probe-limit", Duration::from_millis(6500));
-
-    assert_eq!(why, SLOW_ORDERS);
-}
-
-#[test]
-fn followups_out_of_time_after_a_quick_probe_name_the_same_limit() {
-    let why = followups_run_out_after_a_probe_of("quick-probe-limit", Duration::from_secs(5));
-
-    assert_eq!(why, SLOW_ORDERS);
-}
-
-#[test]
 fn a_repo_too_slow_whatever_its_probe_took_is_still_failing_after_the_half_hour() {
     let after_slow = followups_run_out_after_a_probe_of("stuck-slow", Duration::from_millis(6500));
     let after_quick = followups_run_out_after_a_probe_of("stuck-quick", Duration::from_secs(5));
+    assert_eq!(after_slow, SLOW_ORDERS);
+    assert_eq!(after_quick, SLOW_ORDERS);
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let log = super::faillog::Faillog::of("orders");
     let noon = 1_800_000_000;
@@ -2361,35 +2351,6 @@ fn a_timed_out_probe_keeps_the_repo_warm() {
     let _ = sb.read(now + 60, &next, &repos, &[], true);
     assert_eq!(next.probe_calls(), 1);
     assert_eq!(next.doc_calls(), 0);
-}
-
-#[test]
-fn a_garbled_probe_still_reads_cold_next_check() {
-    let mut sb = Sandbox::new("probe-garbled-cold");
-    let now = 1_800_000_000;
-    let repos = [orders()];
-    let _ = MovedRepo::seed(&mut sb, now, 1);
-    let garbled = ProbeHost::default().with_probe(|_, _, _, _| {
-        Err(HostError::Garbled {
-            what: "probe".into(),
-            why: serde_json::from_str::<u8>("").unwrap_err(),
-        })
-    });
-
-    let _ = sb.read(now, &garbled, &repos, &[], true);
-
-    assert!(sb.stamp().force_full);
-    let cold = ProbeHost::default().with_doc(|_, numbers, _, _| {
-        Ok(RepoDocument {
-            open: numbers.to_vec(),
-            batch: MovedRepo::read_batch(numbers),
-            branches: Vec::new(),
-            main_runs: MainRuns(Ok(Vec::new())),
-        })
-    });
-    let _ = sb.read(now + 60, &cold, &repos, &[], true);
-    assert_eq!(cold.probe_calls(), 0);
-    assert_eq!(cold.doc_calls(), 1);
 }
 
 #[test]

@@ -437,12 +437,14 @@ fn catching_up_moves_a_stale_now_by_the_time_spent() {
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let reg = Registry::default();
     let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_000_000);
-    let began = clock::begin();
-    std::thread::sleep(std::time::Duration::from_millis(1000));
+    let began = clock::begin()
+        .checked_sub(std::time::Duration::from_millis(1000))
+        .unwrap();
     ctx.catch_up(began);
     assert_eq!(ctx.now, 1_000_001);
-    let half_plus = clock::begin();
-    std::thread::sleep(std::time::Duration::from_millis(600));
+    let half_plus = clock::begin()
+        .checked_sub(std::time::Duration::from_millis(600))
+        .unwrap();
     ctx.catch_up(half_plus);
     assert_eq!(ctx.now, 1_000_002);
     drop(conn);

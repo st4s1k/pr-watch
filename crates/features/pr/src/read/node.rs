@@ -258,7 +258,7 @@ impl<'a> Node<'a> {
                 name: name(one.author.as_ref()).into(),
                 mine: self.is_me(login(one.author.as_ref())),
                 text: prw_store::keep::Say::unmarked(&one.body),
-                at: one.created_at.clone(),
+                at: one.sent_at().into(),
                 url: one.url.clone(),
                 id: one.database_id.unwrap_or(0),
             })
@@ -266,7 +266,7 @@ impl<'a> Node<'a> {
     }
 
     fn open_thread(&self, thread: &ThreadNode, first: Option<&Line>) -> Thread {
-        let of_first = |read: fn(&Line) -> &String| first.map(read).cloned().unwrap_or_default();
+        let of_first = |read: fn(&Line) -> &str| first.map(read).unwrap_or_default().to_string();
         let author = first.and_then(|one| one.author.as_ref());
         let who = login(author);
         let is_bot = author.is_some_and(|one| one.kind == "Bot") || who.ends_with("[bot]");
@@ -282,7 +282,7 @@ impl<'a> Node<'a> {
             },
             body: of_first(|one| &one.body),
             url: of_first(|one| &one.url),
-            at: of_first(|one| &one.created_at),
+            at: of_first(Line::sent_at),
             answered: self.answered(thread),
             author_association: of_first(|one| &one.author_association),
             bot: is_bot,

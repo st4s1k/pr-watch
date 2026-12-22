@@ -86,7 +86,7 @@ fn new_threads<'a>(old: &Picture, new: &'a Picture) -> Vec<&'a Thread> {
             .iter()
             .chain(&old.resolved_threads)
             .any(|seen| seen.id == thread.id)
-            || old.said.iter().any(|said| said.url == thread.url)
+            || read_before(old, &thread.url)
     };
     new.threads.iter().filter(|thread| !seen(thread)).collect()
 }
@@ -94,8 +94,12 @@ fn new_threads<'a>(old: &Picture, new: &'a Picture) -> Vec<&'a Thread> {
 fn new_replies<'a>(old: &Picture, new: &'a Picture) -> Vec<&'a Said> {
     let newest_read = replies(old).map(|reply| &reply.at).max();
     replies(new)
-        .filter(|reply| Some(&reply.at) > newest_read)
+        .filter(|reply| Some(&reply.at) > newest_read && !read_before(old, &reply.url))
         .collect()
+}
+
+fn read_before(old: &Picture, url: &str) -> bool {
+    old.said.iter().any(|said| said.url == url)
 }
 
 fn replies(picture: &Picture) -> impl Iterator<Item = &Said> {

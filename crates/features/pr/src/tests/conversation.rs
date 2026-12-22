@@ -35,7 +35,7 @@ fn over(mut whole: Value, given: &Value) -> Value {
 }
 
 fn said(given: &Value) -> Value {
-    let whole = json!({"databaseId": null, "author": null, "body": "", "url": "", "createdAt": ""});
+    let whole = json!({"databaseId": null, "author": null, "body": "", "url": "", "createdAt": "", "publishedAt": null});
     over(whole, given)
 }
 
@@ -168,6 +168,26 @@ fn a_word_of_someone_else_counts_and_yours_a_bots_and_a_bare_approval_do_not() {
         .map(|s| (s.by.as_str(), s.at.as_str()))
         .collect();
     assert_eq!(found, [("eve", "2"), ("bob", "5"), ("eve", "6")]);
+}
+
+#[test]
+fn a_reply_written_in_a_review_is_said_when_the_review_was_sent() {
+    let pull = pull(&json!({"reviewThreads": {"nodes": [{"last": {"nodes": [
+        {"author": {"login": "dana"}, "createdAt": "2026-11-02T10:00:00Z", "publishedAt": "2026-11-02T10:30:00Z"},
+        {"author": {"login": "omar"}, "createdAt": "2026-11-02T10:15:00Z", "publishedAt": "2026-11-02T10:15:00Z"},
+    ]}}]}}));
+    let said = conversation(&pull).said();
+    let found: Vec<(&str, &str)> = said
+        .iter()
+        .map(|s| (s.by.as_str(), s.at.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("omar", "2026-11-02T10:15:00Z"),
+            ("dana", "2026-11-02T10:30:00Z")
+        ]
+    );
 }
 
 #[test]

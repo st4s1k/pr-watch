@@ -94,3 +94,30 @@ fn a_whole_page_with_no_page_info_reads_as_before() {
     assert_eq!(pull.contexts().len(), 2);
     assert_eq!(pull.checks_owed(), None);
 }
+
+fn first_say(published: Value) -> Result<String, serde_json::Error> {
+    let mut node = Whole::pr();
+    let say = &mut node["reviewThreads"]["nodes"][0]["comments"]["nodes"][0];
+    say["createdAt"] = json!("2026-11-02T10:00:00Z");
+    say["publishedAt"] = published;
+    let pull = RemotePr::read(&node)?;
+    Ok(pull.review_threads.nodes[0].comments.nodes[0]
+        .sent_at()
+        .to_string())
+}
+
+#[test]
+fn a_thread_comment_is_sent_when_it_was_published() {
+    assert_eq!(
+        first_say(json!("2026-11-02T10:30:00Z")).expect("a whole node"),
+        "2026-11-02T10:30:00Z"
+    );
+}
+
+#[test]
+fn a_thread_comment_with_no_published_time_is_sent_when_it_was_created() {
+    assert_eq!(
+        first_say(Value::Null).expect("a whole node"),
+        "2026-11-02T10:00:00Z"
+    );
+}

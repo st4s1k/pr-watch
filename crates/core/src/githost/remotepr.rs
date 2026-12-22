@@ -233,6 +233,10 @@ pub struct Comment {
     pub author: Option<Author>,
 }
 
+pub fn sent_at<'a>(sent: Option<&'a str>, created: &'a str) -> &'a str {
+    sent.filter(|at| !at.is_empty()).unwrap_or(created)
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewNode {
@@ -249,6 +253,12 @@ pub struct ReviewNode {
     pub author: Option<Author>,
     #[serde(deserialize_with = "Option::deserialize")]
     pub commit: Option<Commit>,
+}
+
+impl ReviewNode {
+    pub fn sent_at(&self) -> &str {
+        sent_at(self.submitted_at.as_deref(), &self.created_at)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -268,8 +278,16 @@ pub struct Say {
     pub body: String,
     pub url: String,
     pub created_at: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub published_at: Option<String>,
     #[serde(default)]
     pub pull_request_review: Option<ReviewOf>,
+}
+
+impl Say {
+    pub fn sent_at(&self) -> &str {
+        sent_at(self.published_at.as_deref(), &self.created_at)
+    }
 }
 
 #[derive(Debug, Deserialize)]

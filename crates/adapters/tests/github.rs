@@ -1435,6 +1435,22 @@ mod github_owner_reviews {
     }
 
     #[test]
+    fn a_threads_talk_asks_when_each_comment_was_published() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "has": ["nodes { createdAt publishedAt body"],
+             "body": {"data": {"node": {"isResolved": false, "comments": {"nodes": [
+                {"createdAt": "1970-01-01T00:01:00Z", "publishedAt": "1970-01-01T00:03:00Z",
+                 "body": "why?", "author": {"login": "ann"}}]}}}}}
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+
+        let talk = host.thread_talk(&repo(), "T1").expect("the talk");
+
+        assert_eq!(talk.expect("a thread").said, [("ann".to_string(), 180)]);
+    }
+
+    #[test]
     fn the_threads_are_one_graphql_read_and_a_thread_resolves_by_its_node() {
         let nodes = threads(vec![json!(
         {"id": "T1", "isResolved": true, "isOutdated": false, "path": "a.rs", "line": 3,

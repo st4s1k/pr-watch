@@ -49,14 +49,6 @@ fn wordless(review: &ReviewNode) -> bool {
     matches!(review.state.as_str(), "APPROVED" | "DISMISSED") && review.body.trim().is_empty()
 }
 
-fn given(review: &ReviewNode) -> &str {
-    review
-        .submitted_at
-        .as_deref()
-        .filter(|at| !at.is_empty())
-        .unwrap_or(&review.created_at)
-}
-
 struct Place<'a> {
     kind: &'a str,
     at: &'a str,
@@ -167,7 +159,7 @@ impl<'a> Conversation<'a> {
             };
             let place = Place {
                 kind: "review",
-                at: given(review),
+                at: review.sent_at(),
             };
             found.push(say(&words, &place, review.state == "APPROVED"));
         }
@@ -234,7 +226,7 @@ impl<'a> Conversation<'a> {
             let author = review.author.as_ref();
             if review.state != "PENDING" && teammate(author, &review.body, me) && !wordless(review)
             {
-                note(author, &review.url, "review", given(review));
+                note(author, &review.url, "review", review.sent_at());
             }
         }
         for thread in self.resolvable {
@@ -244,7 +236,7 @@ impl<'a> Conversation<'a> {
                 if !login(author).is_empty() && teammate(author, &one.body, me) {
                     let own_first = first.is_some() && one.database_id == first;
                     let kind = if own_first { "comment" } else { Said::REPLY };
-                    note(author, &one.url, kind, &one.created_at);
+                    note(author, &one.url, kind, one.sent_at());
                 }
             }
         }

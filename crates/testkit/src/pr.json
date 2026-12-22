@@ -53,23 +53,23 @@
     {"id": "T1", "isResolved": false, "isOutdated": true, "path": "a.rs", "line": 3, "resolvedBy": null,
      "comments": {"totalCount": 2, "nodes": [
        {"databaseId": 1, "author": {"login": "me", "__typename": "User", "name": "Mel Example"},
-        "body": "rename it", "url": "https://x/pull/301#discussion_r1", "createdAt": "2026-11-01T15:00:00Z"}
+        "body": "rename it", "url": "https://x/pull/301#discussion_r1", "createdAt": "2026-11-01T15:00:00Z", "publishedAt": "2026-11-01T15:00:00Z"}
      ]},
      "last": {"totalCount": 2, "nodes": [
        {"databaseId": 1, "author": {"login": "me", "__typename": "User", "name": "Mel Example"},
-        "body": "rename it", "url": "https://x/pull/301#discussion_r1", "createdAt": "2026-11-01T15:00:00Z"},
+        "body": "rename it", "url": "https://x/pull/301#discussion_r1", "createdAt": "2026-11-01T15:00:00Z", "publishedAt": "2026-11-01T15:00:00Z"},
        {"databaseId": 2, "author": {"login": "me", "__typename": "User", "name": "Mel Example"},
-        "body": "still there", "url": "https://x/pull/301#discussion_r2", "createdAt": "2026-11-01T16:00:00Z"}
+        "body": "still there", "url": "https://x/pull/301#discussion_r2", "createdAt": "2026-11-01T16:00:00Z", "publishedAt": "2026-11-01T16:00:00Z"}
      ]}},
     {"id": "T2", "isResolved": true, "isOutdated": false, "path": "b.rs", "line": null,
      "resolvedBy": {"login": "bo"},
      "comments": {"totalCount": 1, "nodes": [
        {"databaseId": 3, "author": {"login": "ann", "__typename": "User", "name": "Ann Example"},
-        "body": "why?", "url": "https://x/pull/301#discussion_r3", "createdAt": "2026-11-01T17:00:00Z"}
+        "body": "why?", "url": "https://x/pull/301#discussion_r3", "createdAt": "2026-11-01T17:00:00Z", "publishedAt": "2026-11-01T17:00:00Z"}
      ]},
      "last": {"totalCount": 1, "nodes": [
        {"databaseId": 3, "author": {"login": "ann", "__typename": "User", "name": "Ann Example"},
-        "body": "why?", "url": "https://x/pull/301#discussion_r3", "createdAt": "2026-11-01T17:00:00Z"}
+        "body": "why?", "url": "https://x/pull/301#discussion_r3", "createdAt": "2026-11-01T17:00:00Z", "publishedAt": "2026-11-01T17:00:00Z"}
      ]}}
   ]},
   "commits": {"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"totalCount": 2, "nodes": [

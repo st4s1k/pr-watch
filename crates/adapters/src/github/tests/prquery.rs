@@ -195,3 +195,14 @@ fn a_page_of_a_prs_checks_asks_its_head_by_number_and_reads_from_a_cursor() {
     );
     assert_eq!(depths(&query).last(), Some(&0), "{query}");
 }
+
+#[test]
+fn both_pages_of_a_threads_comments_ask_when_each_was_published() {
+    let query = PrQuery::of(&numbers(1)).text();
+    let (_, threads) = query.split_once("reviewThreads(").expect("the threads");
+    let (first, last) = threads.split_once("last: comments(").expect("both pages");
+    let (last, _) = last.split_once("commits(").expect("the checks after");
+    for page in [first, last] {
+        assert!(page.contains("createdAt publishedAt"), "{page}");
+    }
+}

@@ -87,6 +87,8 @@ fn whole_thread(thread: &mut Value) {
                 say,
                 json!({"databaseId": null, "author": null, "body": "", "url": "", "createdAt": ""}),
             );
+            let created = say["createdAt"].clone();
+            fill(say, json!({"publishedAt": created}));
             whole_author(say);
         });
     }

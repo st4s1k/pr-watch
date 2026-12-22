@@ -163,6 +163,40 @@ fn an_older_answer_that_a_deleted_one_uncovers_is_not_new() {
 }
 
 #[test]
+fn an_answer_sent_after_the_newest_one_read_is_told_and_that_one_is_not() {
+    let read = reply("omar", 15);
+    let sent_late = reply("dana", 30);
+    let before = Picture {
+        said: vec![read.clone()],
+        ..your_pr()
+    };
+    let found = Picture {
+        said: vec![read, sent_late],
+        ..your_pr()
+    };
+
+    assert_eq!(told(before, found), [comment_from("dana")]);
+}
+
+#[test]
+fn an_answer_already_read_is_not_told_again_when_its_time_moves_to_when_it_was_sent() {
+    let written = reply("dana", 0);
+    let before = Picture {
+        said: vec![written.clone()],
+        ..your_pr()
+    };
+    let found = Picture {
+        said: vec![Said {
+            at: at(30),
+            ..written
+        }],
+        ..your_pr()
+    };
+
+    assert_eq!(told(before, found), []);
+}
+
+#[test]
 fn an_answer_on_a_pr_you_are_not_in_is_no_news() {
     let found = Picture {
         said: vec![reply("dana", 5)],

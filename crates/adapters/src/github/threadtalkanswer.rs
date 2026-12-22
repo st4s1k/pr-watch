@@ -1,3 +1,4 @@
+use prw_core::githost::remotepr::sent_at;
 use prw_core::githost::ThreadTalk;
 use prw_types::clock;
 use serde_json::Value;
@@ -14,10 +15,11 @@ impl ThreadTalkAnswer {
             said: node.get("comments").each("nodes", |one| {
                 (
                     one.login_of("author").unwrap_or_default(),
-                    one.0["createdAt"]
-                        .as_str()
-                        .and_then(clock::parse)
-                        .unwrap_or(0),
+                    clock::parse(sent_at(
+                        one.some_text("publishedAt").as_deref(),
+                        &one.text("createdAt"),
+                    ))
+                    .unwrap_or(0),
                 )
             }),
             bodies: node.get("comments").each("nodes", |one| one.text("body")),

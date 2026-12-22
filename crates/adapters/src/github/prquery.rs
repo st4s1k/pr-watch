@@ -132,8 +132,8 @@ impl<'a> PrQuery<'a> {
              ... on ReviewRequestRemovedEvent {{ createdAt requestedReviewer {{ __typename ... on User {{ login }} ... on Team {{ slug }} }} }} }} }} \
              {conversation} \
              reviewThreads(first: {threads}) {{ totalCount nodes {{ id isResolved isOutdated path line resolvedBy {{ login }} comments(first: 1) {{ totalCount nodes {{ \
-             {AUTHOR} authorAssociation body url createdAt databaseId pullRequestReview {{ id }} }} }} \
-             last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} authorAssociation body url createdAt }} }} }} }} \
+             {AUTHOR} authorAssociation body url createdAt publishedAt databaseId pullRequestReview {{ id }} }} }} \
+             last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} authorAssociation body url createdAt publishedAt }} }} }} }} \
              {checks} }} "
         )
     }

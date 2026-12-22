@@ -82,6 +82,19 @@ fn a_thread_with_no_comments_key_is_an_error_not_a_thread_by_nobody() {
 }
 
 #[test]
+fn a_teammates_thread_and_its_comments_show_the_time_they_were_sent() {
+    let sent = "2026-11-01T18:00:00Z";
+    let mut node = node();
+    for list in ["comments", "last"] {
+        node["reviewThreads"]["nodes"][1][list]["nodes"][0]["publishedAt"] = json!(sent);
+    }
+    let (picture, _) = read(&node.to_string()).expect("the picture");
+    let thread = &picture.resolved_threads[0];
+    assert_eq!(thread.at, sent);
+    assert_eq!(thread.comments[0].at, sent);
+}
+
+#[test]
 fn an_emptied_comment_list_is_an_error_not_no_comments() {
     let mut node = node();
     node["comments"]["nodes"] = json!([]);

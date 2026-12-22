@@ -6,6 +6,29 @@ Two tests hold this page's tables (below). Back to [Development](README.md).
 
 PR Watch runs as one desktop app process (`PR Watch.app`, from `pr-watch-app`) with the egui window on the main thread and check and review loops on worker threads, plus two Rust CLI tools shipped off `PATH`: `pr-watch` (reviews) and `ticket-workflow` (delivery) and one session host. The app adds its `bin/` folder to each session's `PATH`. There is no local HTTP server. The old Python app is gone; its rules live in [`DECISIONS.md`](../../DECISIONS.md) and in the tests.
 
+![PR Watch architecture: one app process holding the check loop, feature crates, store, DbWatch, slices, and egui window, handing work over to PR Watch Session and the CLIs through pr-watch.db](architecture.png)
+
+Standalone light/dark SVG page: [architecture.html](architecture.html).
+
+### A scheduled check
+
+1. The check loop times each round, and its steps run in `prw-backend`.
+2. The feature crates read GitHub and Jira, decide, and act there.
+3. Every database change goes through `prw-store` into `pr-watch.db`.
+4. `DbWatch` notices the change and reads the main pages into memory.
+5. The window draws them every frame without waiting on the database.
+
+### A button press
+
+The window sends presses to the routes in `prw-backend`. They use the same feature crates as the check loop, and write through `prw-store`.
+
+### An AI session
+
+1. `prw-sessions` starts and follows the session.
+2. PR Watch Session hosts it, one terminal per session.
+3. Claude Code or Antigravity runs in that terminal.
+4. It calls the `pr-watch` and `ticket-workflow` CLIs, which use GitHub and Jira too and exchange asks and results through `pr-watch.db`.
+
 ## The map
 
 ```

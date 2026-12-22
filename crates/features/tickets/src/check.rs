@@ -237,7 +237,15 @@ impl Check<'_> {
             branches,
         }
         .look_with(conn, data, branches_prefetched);
-        let live = Record::live(conn).unwrap_or_default();
+        let live = match Record::live(conn) {
+            Ok(live) => live,
+            Err(why) => {
+                log::action(&format!(
+                    "tickets: the sessions could not be read, nothing followed in this check: {why}"
+                ));
+                return lines;
+            }
+        };
         lines.extend(flow::Flow { run, reg, now }.follow_on(conn, data, shelf, &live, &listing));
         lines.extend(self.stories(reg, conn, board, data, branches_prefetched, shelf));
         Others::close_done_on(state_dir, conn, data, shelf, &live);

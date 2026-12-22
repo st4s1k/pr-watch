@@ -474,3 +474,42 @@ fn answer_settles_non_blocking_or_done_without_waking_ended_session() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn a_failed_sessions_read_closes_no_question() {
+    let path = fresh_dir("prw-others-sessions-unread");
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    Question::add(
+        &mut conn,
+        "PRJ-403",
+        &NewQuestion {
+            role: "architect",
+            blocks: "none",
+            parts: &json!({"title": "A note"}),
+            pr: None,
+            decision: None,
+            note: true,
+        },
+        100,
+    )
+    .unwrap();
+    let live_id: prw_types::SessionId = "PRJ-403-orders-build".parse().unwrap();
+    let live = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-403"),
+        host: Some(live_id.clone()),
+        ..Record::new(live_id)
+    };
+    Record::claim(&mut conn, &live, false).unwrap();
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+
+    let data = json!({"rows": [{"key": "PRJ-403", "category": "done"}]});
+    let ((), logged) = prw_core::log::captured(|| Others::close_done(&dir, &mut conn, &data));
+
+    assert_eq!(Others::questions(&conn, &["PRJ-403"]).len(), 1);
+    assert_eq!(logged.len(), 1, "{logged:?}");
+    assert!(logged[0].contains("no such table"), "{logged:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

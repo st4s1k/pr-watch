@@ -9,6 +9,7 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::*;
+use crate::step::Step;
 use prw_types::fresh_dir;
 
 mod unmoved;
@@ -605,6 +606,123 @@ fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
 
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+struct Followed {
+    step: Option<Step>,
+    lines: Vec<String>,
+    logged: Vec<String>,
+}
+
+fn follow_a_plan_with_no_agent_step(
+    name: &str,
+    set_up: impl FnOnce(&StateDir, &mut Db),
+) -> Followed {
+    let dir = fresh_dir(name);
+    let state_dir = StateDir::new(&dir);
+    std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    let now = 1_762_074_000;
+    prw_store::door::Call {
+        tbl: flow::TABLE,
+        key: "PRJ-21",
+        event: "plan",
+        by: "session:PRJ-21-plan",
+        version: None,
+        why: Some("plan"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, now)
+    .unwrap();
+    let work = state_dir.ticket_work(&"PRJ-21".parse().unwrap());
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("plan.md"), "## Steps\n\n- You: Sign the form\n").unwrap();
+    set_up(&state_dir, &mut conn);
+
+    let data = Arc::new(json!({"rows": [{
+        "key": "PRJ-21", "title": "t", "mine": true, "components": [],
+        "status": "In Progress", "category": "indeterminate"
+    }]}));
+    let mut board = mock_board();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
+    let shelf = prw_pr::pictureshelf::PictureShelf::new();
+    Read::keep(&mut conn, Arc::clone(&data));
+    let (lines, logged) = with_check_sessions(
+        &state_dir,
+        now,
+        |sessions| {
+            sessions.expect_info().returning(|_| Ok(json!({})));
+            sessions.expect_list().returning(Vec::new);
+            sessions.expect_start().returning(|_, _, _, _| Ok(()));
+            sessions.expect_screen().returning(|_| Ok(json!({})));
+        },
+        |check| log::captured(|| check.follow_all(&reg, &mut conn, &board, &data, None, &shelf)),
+    );
+    let step = crate::ticket::Ticket::of(&conn, "PRJ-21").step();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+    Followed {
+        step,
+        lines,
+        logged,
+    }
+}
+
+const NO_AGENT_STEP: &str = "its plan has no step for an agent";
+
+#[test]
+fn a_failed_sessions_read_follows_nothing() {
+    let followed = follow_a_plan_with_no_agent_step("prw-check-unread", |state_dir, conn| {
+        let id: prw_types::SessionId = "PRJ-21-plan".parse().unwrap();
+        let live = prw_sessions::record::Record {
+            kind: Kind::Plan,
+            key: prw_sessions::SessionKey::parse("PRJ-21"),
+            host: Some(id.clone()),
+            ..prw_sessions::record::Record::new(id)
+        };
+        prw_sessions::record::Record::claim(conn, &live, false).unwrap();
+        prw_store::testhelp::TestDb::rename_table(&state_dir.db(), "sessions", "sessions_gone")
+            .unwrap();
+    });
+
+    assert_eq!(followed.step, Some(Step::Plan), "{:?}", followed.lines);
+    assert!(
+        !followed
+            .lines
+            .iter()
+            .any(|line| line.contains(NO_AGENT_STEP)),
+        "{:?}",
+        followed.lines
+    );
+    let said: Vec<&String> = followed
+        .logged
+        .iter()
+        .filter(|line| line.contains("nothing followed in this check"))
+        .collect();
+    assert_eq!(said.len(), 1, "{:?}", followed.logged);
+    assert!(said[0].contains("no such table"), "{said:?}");
+}
+
+#[test]
+fn a_sessions_read_that_works_follows_as_before() {
+    let followed = follow_a_plan_with_no_agent_step("prw-check-no-session", |_, _| {});
+
+    assert_eq!(followed.step, Some(Step::Local));
+    assert!(
+        followed
+            .lines
+            .iter()
+            .any(|line| line.contains(NO_AGENT_STEP)),
+        "{:?}",
+        followed.lines
+    );
 }
 
 #[test]

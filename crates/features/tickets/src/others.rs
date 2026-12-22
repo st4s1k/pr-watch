@@ -1,7 +1,7 @@
 use crate::read::Read;
 use crate::Error;
 use crate::Heard;
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::record::Record;
 use prw_store::store::Db;
@@ -104,7 +104,15 @@ impl Others<'_> {
     }
 
     pub fn close_done(state_dir: &StateDir, conn: &mut Db, data: &Value) {
-        let live = Record::live(conn).unwrap_or_default();
+        let live = match Record::live(conn) {
+            Ok(live) => live,
+            Err(why) => {
+                log::action(&format!(
+                    "tickets: the sessions could not be read, no question closed: {why}"
+                ));
+                return;
+            }
+        };
         Self::close_done_on(
             state_dir,
             conn,

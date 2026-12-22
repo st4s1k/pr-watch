@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket stays at its step when PR Watch cannot read the running sessions
+
+- **Fixed** When a check cannot read which sessions run, it now moves no ticket, closes no question and ends no session. It tries again at the next check. Before, it acted as if no session ran. A ticket could then move to "by hand" while its session was still writing the plan.
+
 ### A command typed in a terminal no longer keeps PR Watch busy until it is answered
 
 - **Fixed** When you type a command in a terminal, such as check now, PR Watch reads its page once for it. Before, it read the whole page again and again until the command was answered. For check now that could take 25 seconds, also with the window out of sight.

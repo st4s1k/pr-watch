@@ -1,3 +1,4 @@
+use prw_core::log;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
 use prw_sessions::record::Record;
@@ -45,8 +46,16 @@ impl Strays<'_> {
             data,
             now,
         } = *self;
-        let owned: Vec<String> = Record::live(conn)
-            .unwrap_or_default()
+        let live = match Record::live(conn) {
+            Ok(live) => live,
+            Err(why) => {
+                log::action(&format!(
+                    "tickets: the sessions could not be read, no session ended: {why}"
+                ));
+                return Vec::new();
+            }
+        };
+        let owned: Vec<String> = live
             .into_iter()
             .filter_map(|one| one.host.map(|host| host.to_string()))
             .collect();

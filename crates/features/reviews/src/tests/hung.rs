@@ -158,7 +158,7 @@ fn an_idle_stop_says_on_the_lock_whether_the_pass_is_tried_again() {
 
 #[test]
 fn a_lock_kept_by_an_older_version_is_read_with_its_time_limit() {
-    for word in ["TimeLimitRetry", "TimeLimitFinal"] {
+    for word in ["TimeLimit", "TimeLimitRetry", "TimeLimitFinal"] {
         let w = World::new("limit-older-lock");
         let kept = serde_json::json!({"id": "9001", "session": ID, "stop": word});
         prw_store::keep::Keep::on(&w.conn)

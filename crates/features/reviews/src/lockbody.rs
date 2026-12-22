@@ -20,7 +20,11 @@ const COLOURS: [(&str, &str); 6] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StopCause {
     UsageLimit,
-    #[serde(alias = "TimeLimitRetry", alias = "TimeLimitFinal")]
+    #[serde(
+        rename = "TimeLimitFinal",
+        alias = "TimeLimitRetry",
+        alias = "TimeLimit"
+    )]
     TimeLimit,
     NoAnswer,
     AppError,

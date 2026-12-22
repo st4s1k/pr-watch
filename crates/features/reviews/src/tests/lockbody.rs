@@ -84,6 +84,30 @@ fn stop_line(cause: StopCause, goes_on: Option<i64>, again: bool) -> String {
 }
 
 #[test]
+fn every_stop_is_kept_as_a_word_version_1_456_0_reads() {
+    let read_by_1_456_0 = [
+        "UsageLimit",
+        "TimeLimitRetry",
+        "TimeLimitFinal",
+        "NoAnswer",
+        "AppError",
+        "NewCommits",
+        "Interrupted",
+        "StopPressed",
+        "PrOver",
+        "Unknown",
+    ];
+    for cause in StopCause::ALL {
+        let kept = serde_json::to_value(cause).unwrap();
+        assert!(
+            kept.as_str()
+                .is_some_and(|word| read_by_1_456_0.contains(&word)),
+            "{cause:?} is kept as {kept}"
+        );
+    }
+}
+
+#[test]
 fn a_stop_that_can_be_tried_again_gives_its_reason_and_what_comes_next() {
     let reasons = [
         (StopCause::NoAnswer, "The session stopped answering."),

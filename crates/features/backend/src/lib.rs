@@ -50,6 +50,9 @@ mod quietread;
 mod readfaults;
 pub mod readhealth;
 pub mod readpath;
+#[cfg(test)]
+#[path = "tests/release.rs"]
+mod release;
 pub mod reports;
 pub mod repospress;
 pub mod reviewerspress;

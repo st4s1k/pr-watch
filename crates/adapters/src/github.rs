@@ -38,6 +38,7 @@ mod fields;
 mod linelist;
 mod mainruns;
 mod openlist;
+mod pagebodies;
 mod pause;
 mod postedanswer;
 mod pr;
@@ -272,7 +273,7 @@ impl GithubApi {
         let mut pages = 1;
         while let Some(cursor) = pull.checks_owed() {
             if pages == ChecksPage::MOST {
-                return Err(ChecksPage::too_many(number));
+                return Err(ChecksPage::too_many(&format!("PR {number}")));
             }
             let mut extra = Map::new();
             extra.insert("after".into(), cursor.into());
@@ -300,7 +301,25 @@ impl GithubApi {
             let page = MainRunsAnswer::page(&out).map_err(|why| Self::garbled(repo, why))?;
             runs.add(page);
         }
-        Err(Error::Said("main has more checks than are read".into()))
+        Err(ChecksPage::too_many("main"))
+    }
+
+    fn commit_runs(&self, repo: &Repo, commit: &str) -> Result<RunList, Error> {
+        let path = format!(
+            "repos/{}/commits/{commit}/check-runs?per_page=100",
+            repo.repo
+        );
+        let pages = self
+            .api
+            .page_bodies(&repo.host, &path, LIMIT, ChecksPage::MOST)
+            .map_err(Error::from_failed)?;
+        if pages.unread.is_some() {
+            return Err(ChecksPage::too_many(commit));
+        }
+        RunList::read(&pages.bodies).map_err(|why| Error::Garbled {
+            what: "GitHub's checks".into(),
+            why,
+        })
     }
 
     fn listed(&self, repo: &Repo, list: &PrList) -> Result<Vec<Value>, Error> {
@@ -475,12 +494,7 @@ impl GitHost for GithubApi {
     }
 
     fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, Error> {
-        let path = format!(
-            "repos/{}/commits/{commit}/check-runs?per_page=100",
-            repo.repo
-        );
-        let out = self.read(repo, &path)?;
-        Ok(RunList::failed(&out))
+        Ok(self.commit_runs(repo, commit)?.failed())
     }
 
     fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, Error> {
@@ -640,15 +654,7 @@ impl GitHost for GithubApi {
     }
 
     fn check_runs(&self, repo: &Repo, commit: &str) -> Result<Vec<CheckRun>, Error> {
-        let path = format!(
-            "repos/{}/commits/{commit}/check-runs?per_page=100",
-            repo.repo
-        );
-        let out = self.read(repo, &path)?;
-        RunList::read(&out).map_err(|why| Error::Garbled {
-            what: "GitHub's checks".into(),
-            why,
-        })
+        Ok(self.commit_runs(repo, commit)?.runs())
     }
 
     fn open_prs(&self, repo: &Repo) -> Result<Vec<OpenPr>, Error> {

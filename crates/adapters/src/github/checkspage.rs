@@ -44,8 +44,8 @@ impl ChecksPage {
             })
     }
 
-    pub fn too_many(number: PrNumber) -> HostError {
-        HostError::Said(format!("PR {number} has more checks than are read"))
+    pub fn too_many(of: &str) -> HostError {
+        HostError::Said(format!("{of} has more checks than are read"))
     }
 
     fn read(text: &str) -> Result<HeadCommit, serde_json::Error> {

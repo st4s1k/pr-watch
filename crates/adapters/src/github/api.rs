@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 pub(super) use super::answer::Answer;
 use super::call::Call;
+use super::pagebodies::PageBodies;
 use super::pause::{Pause, Resource};
 use crate::keychain::Keychain;
 use prw_core::process::{self, Failed};
@@ -210,20 +211,42 @@ impl Api {
 
     pub fn pages(&self, host: &str, path: &str, limit: Duration) -> Result<Vec<Value>, Failed> {
         let mut all = Vec::new();
-        let mut url = Self::url(host, path);
-        for _ in 0..PAGES {
-            let answer = self.fetch_saved(host, &Call::get(&url, limit))?.ok()?;
-            let next = answer.next_link();
-            let page: Vec<Value> = serde_json::from_str(&answer.body)
+        for body in self.page_bodies(host, path, limit, PAGES)?.bodies {
+            let page: Vec<Value> = serde_json::from_str(&body)
                 .map_err(|why| Failed::Said(format!("GitHub's page is no JSON array: {why}")))?;
             all.extend(page);
-            let Some(next) = next.and_then(|link| reqwest::Url::parse(&url).ok()?.join(&link).ok())
-            else {
-                break;
-            };
-            url = next.into();
         }
         Ok(all)
+    }
+
+    pub fn page_bodies(
+        &self,
+        host: &str,
+        path: &str,
+        limit: Duration,
+        most: usize,
+    ) -> Result<PageBodies, Failed> {
+        let mut bodies = Vec::new();
+        let mut unread = Some(Self::url(host, path));
+        while bodies.len() < most {
+            let Some(url) = unread else {
+                break;
+            };
+            let answer = self.fetch_saved(host, &Call::get(&url, limit))?.ok()?;
+            unread = answer
+                .next_link()
+                .map(|link| Self::joined(&url, &link))
+                .transpose()?;
+            bodies.push(answer.body);
+        }
+        Ok(PageBodies { bodies, unread })
+    }
+
+    fn joined(url: &str, link: &str) -> Result<String, Failed> {
+        reqwest::Url::parse(url)
+            .and_then(|url| url.join(link))
+            .map(String::from)
+            .map_err(|why| Failed::Said(format!("GitHub's next page has no address: {why}")))
     }
 
     pub fn graphql(

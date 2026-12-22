@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every check of a merge commit or a base branch counts, also past the 100th
+
+- **Fixed** A story no longer moves on while a check past the 100th of its merge commit is red or still runs, and a PR no longer gets a check session for a red check that its base branch has too, when that check is past the 100th or GitHub's answer cannot be read.
+
 ### A ticket that Jira lists twice shows once in My tickets, never as an empty row
 
 - **Fixed** A ticket that Jira lists twice shows once in My tickets, never as an empty row. Its group counts it once too.

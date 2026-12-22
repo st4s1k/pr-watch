@@ -249,6 +249,22 @@ fn pages_follow_the_next_link() {
 }
 
 #[test]
+fn a_next_link_that_is_no_address_is_an_error() {
+    let _s = testkit::Sandbox::answering(&json!([
+        {
+            "call": "GET user/teams?per_page=100",
+            "headers": {"Link": "<http://[>; rel=\"next\""},
+            "body": [{"slug": "core"}]
+        }
+    ]));
+    let pages =
+        Api::new()
+            .expect("the client")
+            .pages("github.com", "user/teams?per_page=100", LIMIT);
+    assert!(matches!(pages, Err(Failed::Said(_))), "{pages:?}");
+}
+
+#[test]
 fn read_with_replaces_the_default_accept_header() {
     let _s = testkit::Sandbox::answering(&json!([
         {"call": "GET repos/acme/orders/pulls/167", "has": ["vnd.github+json"], "status": 500, "body": {"message": "default accept still sent"}},

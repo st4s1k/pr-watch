@@ -12,7 +12,7 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
     ]})
     .to_string();
     assert_eq!(
-        RunList::read(&text).expect("the runs"),
+        RunList::read(&[text]).expect("the runs").runs(),
         [
             CheckRun {
                 name: Some("build".into()),
@@ -33,8 +33,8 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
 
 #[test]
 fn a_text_that_is_no_list_is_an_error() {
-    assert!(RunList::read("{}").is_err());
-    assert!(RunList::read(r#"{"check_runs": "nope"}"#).is_err());
+    assert!(RunList::read(&["{}".into()]).is_err());
+    assert!(RunList::read(&[r#"{"check_runs": "nope"}"#.into()]).is_err());
 }
 
 #[test]
@@ -46,8 +46,7 @@ fn failed_counts_failure_and_timed_out_runs() {
         {"conclusion": null}
     ]})
     .to_string();
-    assert_eq!(RunList::failed(&text), 2);
-    assert_eq!(RunList::failed(""), 0);
+    assert_eq!(RunList::read(&[text]).expect("the runs").failed(), 2);
 }
 
 #[test]
@@ -58,7 +57,7 @@ fn failed_counts_leave_out_a_cancelled_run() {
         {"conclusion": "cancelled"}
     ]})
     .to_string();
-    assert_eq!(RunList::failed(&text), 2);
+    assert_eq!(RunList::read(&[text]).expect("the runs").failed(), 2);
 }
 
 #[test]

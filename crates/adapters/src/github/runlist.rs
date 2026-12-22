@@ -14,25 +14,24 @@ struct RawWorkflowRuns {
     workflow_runs: Vec<Value>,
 }
 
-pub(super) struct RunList;
+pub(super) struct RunList(Vec<Value>);
 
 impl RunList {
-    pub(super) fn read(text: &str) -> Result<Vec<CheckRun>, serde_json::Error> {
-        let raw: RawRuns = serde_json::from_str(text)?;
-        Ok(raw
-            .check_runs
-            .iter()
-            .map(|one| Self::run(&Fields(one)))
-            .collect())
+    pub(super) fn read(pages: &[String]) -> Result<RunList, serde_json::Error> {
+        let mut all = Vec::new();
+        for page in pages {
+            let raw: RawRuns = serde_json::from_str(page)?;
+            all.extend(raw.check_runs);
+        }
+        Ok(RunList(all))
     }
 
-    pub(super) fn failed(text: &str) -> u64 {
-        serde_json::from_str::<RawRuns>(text).map_or(0, |raw| {
-            raw.check_runs
-                .iter()
-                .filter(|one| Self::is_failed(one))
-                .count() as u64
-        })
+    pub(super) fn runs(&self) -> Vec<CheckRun> {
+        self.0.iter().map(|one| Self::run(&Fields(one))).collect()
+    }
+
+    pub(super) fn failed(&self) -> u64 {
+        self.0.iter().filter(|one| Self::is_failed(one)).count() as u64
     }
 
     pub(super) fn failed_run_ids(text: &str) -> Result<Vec<String>, serde_json::Error> {

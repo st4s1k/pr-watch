@@ -1726,6 +1726,90 @@ mod github_owner_reviews {
         );
     }
 
+    const RUNS: &str = "GET repos/acme/orders/commits/main/check-runs?per_page=100";
+
+    fn runs_page(call: &str, next: Option<&str>, runs: &[Value]) -> Value {
+        let headers = next.map_or(json!({}), |next| {
+            let address = next.trim_start_matches("GET ");
+            json!({"Link": format!("</{address}>; rel=\"next\"")})
+        });
+        json!({"call": call, "headers": headers, "body": {"check_runs": runs}})
+    }
+
+    fn green_runs(count: usize) -> Vec<Value> {
+        (0..count)
+            .map(|at| json!({"name": format!("green {at}"), "status": "completed", "conclusion": "success"}))
+            .collect()
+    }
+
+    #[test]
+    fn a_red_check_past_the_100th_of_a_commit_is_read() {
+        let second = format!("{RUNS}&page=2");
+        let mut rest = green_runs(30);
+        rest[19] = json!({"name": "red", "status": "completed", "conclusion": "failure"});
+        let s = testkit::Sandbox::answering(&json!([
+            runs_page(&second, None, &rest),
+            runs_page(RUNS, Some(&second), &green_runs(100)),
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+
+        assert_eq!(host.failed_checks(&repo(), "main").expect("the count"), 1);
+        assert_eq!(s.github_seen(), [RUNS, second.as_str()]);
+
+        let runs = host.check_runs(&repo(), "main").expect("the runs");
+        assert_eq!(runs.len(), 130);
+        assert_eq!(runs[0].name.as_deref(), Some("green 0"));
+        assert_eq!(runs[99].name.as_deref(), Some("green 99"));
+        assert_eq!(runs[119].name.as_deref(), Some("red"));
+        assert_eq!(runs[119].conclusion, "failure");
+        assert_eq!(s.github_seen().len(), 4);
+    }
+
+    #[test]
+    fn an_answer_that_is_no_list_of_checks_is_an_error() {
+        let _s = testkit::Sandbox::answering(&json!([{"call": RUNS, "body": {}}]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let failed = host.failed_checks(&repo(), "main");
+        assert!(
+            matches!(failed, Err(HostError::Garbled { .. })),
+            "{failed:?}"
+        );
+        let runs = host.check_runs(&repo(), "main");
+        assert!(matches!(runs, Err(HostError::Garbled { .. })), "{runs:?}");
+    }
+
+    #[test]
+    fn a_second_page_of_checks_that_fails_is_an_error() {
+        let second = format!("{RUNS}&page=2");
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": second, "status": 500, "body": {"message": "Server Error"}},
+            runs_page(RUNS, Some(&second), &green_runs(100)),
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let failed = host.failed_checks(&repo(), "main");
+        assert!(
+            matches!(failed, Err(HostError::Unreached { .. })),
+            "{failed:?}"
+        );
+        let runs = host.check_runs(&repo(), "main");
+        assert!(matches!(runs, Err(HostError::Unreached { .. })), "{runs:?}");
+    }
+
+    #[test]
+    fn a_commit_past_twenty_pages_of_checks_is_an_error() {
+        let s = testkit::Sandbox::answering(&json!([runs_page(RUNS, Some(RUNS), &green_runs(1))]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let why = host
+            .check_runs(&repo(), "main")
+            .expect_err("more checks than are read");
+        assert_eq!(why.to_string(), "main has more checks than are read");
+        assert_eq!(s.github_seen().len(), 20);
+    }
+
     #[test]
     fn the_quick_login_and_repo_read_ask_the_api() {
         let s = testkit::Sandbox::answering(&json!([

@@ -795,7 +795,7 @@ mod reads {
                     ..
                 } = self;
                 with_flow(state_dir, reg, 1_000_010, |flow| {
-                    flow.passes(conn, &shelf, &[], &refs, listing)
+                    flow.passes(conn, &shelf, &[], &refs, &[], listing)
                 })
             }
 

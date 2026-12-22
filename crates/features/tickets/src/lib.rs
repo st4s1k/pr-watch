@@ -43,6 +43,7 @@ pub use firstprerror::FirstPrError;
 mod flow;
 pub use flow::TABLE as STEP_TABLE;
 mod flowact;
+mod gone;
 mod groups;
 mod heard;
 pub use prw_sessions::{Instructions, InstructionsError};

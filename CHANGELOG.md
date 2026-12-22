@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket that is taken from you in Jira goes to Not yours also when it leaves My tickets, and its session goes on when you get it back
+
+- **Fixed** A ticket without a parent, or a story, that goes to a teammate in Jira now moves to Not yours at the second check that sees it, as a subtask does. Before, it kept its step, for example Building, and PR Watch could start a session to look at it. When the ticket is yours again and its session still runs, PR Watch now tells that session to go on. Before, the row said "working" and nobody worked.
+
 ### A Save of an instruction or learned rules closes only the editor it saved
 
 - **Fixed** In Settings, Claude Code, a Save that lands closes only the editor it saved. An instruction or learned rules you opened since keep what you typed, and so does the same editor when you typed more. Before, the open editor closed and its text was lost.

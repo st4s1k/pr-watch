@@ -988,3 +988,54 @@ fn resume_on_stopped_reopened_ticket_ignores_old_merged_pr_and_checks_out_empty_
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+fn begin_plan_with_a_live_session(
+    name: &str,
+    state: &str,
+    sends: usize,
+    answer: fn() -> Result<(), ClientError>,
+) -> Result<String, Error> {
+    let (path, dir, mut conn, _) = setup(name, true);
+    session_state(&conn, state);
+    let said = with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(sends)
+                .with(
+                    eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+                    function(|text: &str| {
+                        text.contains("Go on with the plan: the ticket is yours to work on again.")
+                    }),
+                )
+                .returning(move |_, _| answer());
+        },
+        |run| run.begin_plan(&mut conn, KEY, &json!({"key": KEY})),
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    said
+}
+
+#[test]
+fn a_live_session_is_told_to_go_on_when_its_ticket_is_yours_again() {
+    let said = begin_plan_with_a_live_session("live-told", "running", 1, || Ok(()));
+    assert_eq!(said.unwrap(), "PRJ-2: session PRJ-2-orders-build goes on");
+}
+
+#[test]
+fn a_live_session_in_the_middle_of_something_goes_on_without_the_words() {
+    let said = begin_plan_with_a_live_session("live-waits", "waits_for_approval", 0, || Ok(()));
+    assert_eq!(said.unwrap(), "PRJ-2: session PRJ-2-orders-build goes on");
+}
+
+#[test]
+fn a_live_session_that_cannot_be_told_is_an_error() {
+    let said = begin_plan_with_a_live_session("live-fails", "running", 1, || {
+        Err(ClientError::NotRunning(SESSION.into()))
+    });
+    assert!(said.is_err(), "{said:?}");
+}

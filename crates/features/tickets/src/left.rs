@@ -40,16 +40,11 @@ impl Left<'_> {
         let board = self.board?;
         let me = board.me().ok()?;
         let ticket = board.read_ticket(&ticket_key, TicketScope::Check).ok()?;
-        let tested = Testing::given(self.state_dir).named(&ticket.status.name);
+        let yours = Testing::given(self.state_dir).yours(&ticket, me.account_id.as_ref());
         let kept = keep::Keep::on(conn)
             .note_get(SPRINT, ticket_key.as_str())
             .ok()
             .flatten();
-        let mine = ticket.assignee.as_ref().is_some_and(|one| {
-            me.account_id
-                .as_ref()
-                .is_some_and(|me_id| one.account_id.as_ref() == Some(me_id))
-        });
         let waiting = TeammateWait::of(conn, ticket_key.as_str()).map_or_else(
             |why| {
                 log::action(&format!(
@@ -59,7 +54,7 @@ impl Left<'_> {
             },
             |wait| wait.is_some(),
         );
-        let why = if !mine && !tested && !waiting {
+        let why = if !yours && !waiting {
             "it is not yours in Jira any more".to_string()
         } else if ticket.status.category == "done" {
             "it is Done in Jira".to_string()

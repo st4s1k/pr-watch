@@ -60,17 +60,13 @@ fn start_hold_and_row_gates_check_claims_ownership_and_origin() {
 fn begin_plan_guard_checks_live_session_on_it_and_last_session() {
     let guard = |live, on_it, has_last| {
         BeginPlanGuard {
-            key: "PRJ-1",
             has_live_session: live,
             on_it,
             has_last,
         }
         .decide()
     };
-    assert_eq!(
-        guard(true, None, true),
-        BeginPlanOutcome::Busy("PRJ-1: a session works on it".into())
-    );
+    assert_eq!(guard(true, None, true), BeginPlanOutcome::TellLive);
     assert_eq!(
         guard(false, Some("PRJ-1: open PR"), true),
         BeginPlanOutcome::Refused("PRJ-1: open PR".into())

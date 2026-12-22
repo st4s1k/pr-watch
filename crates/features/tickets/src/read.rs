@@ -11,7 +11,7 @@ use prw_core::ticketboard::{RoundMe, TicketBoard};
 use prw_store::claimed::ReadHead;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
-use prw_types::{clock, TicketKey};
+use prw_types::{clock, AccountId, TicketKey};
 
 use crate::testing::Testing;
 use serde_json::{json, Value};
@@ -93,16 +93,20 @@ pub fn blockers(row: &Value) -> impl Iterator<Item = &str> {
         .filter_map(|one| one.as_str().or_else(|| one["key"].as_str()))
 }
 
-fn row(site: &str, ticket: Ticket, me: Option<&prw_types::AccountId>) -> Value {
+pub(crate) fn assigned_to(ticket: &Ticket, me: Option<&AccountId>) -> bool {
+    ticket
+        .assignee
+        .as_ref()
+        .is_some_and(|one| me.is_some_and(|me_id| one.account_id.as_ref() == Some(me_id)))
+}
+
+fn row(site: &str, ticket: Ticket, me: Option<&AccountId>) -> Value {
     let url = format!("{site}/browse/{}", ticket.key);
     let sprints = ticket.sprints.as_deref().unwrap_or(&[]);
     let active_sprint = sprint(sprints);
     let past_sprint = past(sprints);
     let blocked = blocked_by(site, &ticket);
-    let mine = ticket
-        .assignee
-        .as_ref()
-        .is_some_and(|one| me.is_some_and(|me_id| one.account_id.as_ref() == Some(me_id)));
+    let mine = assigned_to(&ticket, me);
     let assignee = ticket
         .assignee
         .map_or_else(String::new, |one| one.display_name);
@@ -444,7 +448,7 @@ impl Read {
             "site": site,
             "at": clock::stamp(now),
             "me": me.display_name,
-            "meId": me_id.map_or("", prw_types::AccountId::as_str),
+            "meId": me_id.map_or("", AccountId::as_str),
             "sprints": list.has_sprints
         });
         let mut kept_descs = KeptDescriptions::from_slot(&mut kept_slot);
@@ -534,7 +538,7 @@ impl Read {
 
     fn family_of(
         site: &str,
-        me_id: Option<&prw_types::AccountId>,
+        me_id: Option<&AccountId>,
         mine: &[Value],
         found: Vec<Ticket>,
     ) -> Vec<Value> {

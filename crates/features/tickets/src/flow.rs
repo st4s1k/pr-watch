@@ -6,6 +6,7 @@ use std::collections::HashSet;
 
 use crate::children::Children;
 use crate::flowact::FlowAct;
+use crate::gone::Gone;
 use crate::listing::Listing;
 use crate::localwork::LocalWork;
 use crate::mover::REOPENED;
@@ -84,10 +85,12 @@ impl Flow<'_> {
         shelf: &prw_pr::pictureshelf::PictureShelf,
         live: &[Record],
         rows: &[&Value],
+        gone: &[Value],
         listing: &Listing,
     ) -> Vec<String> {
+        let with_gone: Vec<&Value> = rows.iter().copied().chain(gone).collect();
         let mut lines = Vec::new();
-        for siblings in [false, true] {
+        for (siblings, rows) in [(false, with_gone.as_slice()), (true, rows)] {
             match self.pass_on(conn, shelf, live, rows, siblings, listing) {
                 Ok(said) => lines.extend(said),
                 Err(unread) => {
@@ -235,7 +238,18 @@ impl Flow<'_> {
         }
         .run_on(conn, shelf);
         lines.extend(run.owed_finish(conn));
-        lines.extend(self.passes(conn, shelf, live, &rows, listing));
+        let gone = Gone {
+            run,
+            reg,
+            data,
+            rows: &rows,
+        }
+        .rows(conn)
+        .unwrap_or_else(|unread| {
+            lines.push(unread.line("no ticket that left My tickets moves"));
+            Vec::new()
+        });
+        lines.extend(self.passes(conn, shelf, live, &rows, &gone, listing));
         lines.extend(LocalWork::start_all_on(state_dir, conn, shelf, &rows, run));
         lines.extend(
             crate::stay::Stay {

@@ -8,6 +8,7 @@ use crate::Error;
 pub(crate) enum Unread {
     Claims(Failure),
     PullRequests(Error),
+    Steps(Failure),
 }
 
 impl Unread {
@@ -15,6 +16,7 @@ impl Unread {
         let (what, why): (_, &dyn Display) = match self {
             Self::Claims(why) => ("claims", why),
             Self::PullRequests(why) => ("pull requests", why),
+            Self::Steps(why) => ("steps", why),
         };
         format!("the {what} cannot be read: {so} in this check ({why})")
     }

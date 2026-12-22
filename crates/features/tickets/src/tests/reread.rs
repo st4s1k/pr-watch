@@ -9,6 +9,8 @@ use prw_store::door::Call;
 use prw_store::store;
 
 use super::*;
+use crate::flow::Flow;
+use crate::gone::tests::Jira;
 use crate::runparts::RunParts;
 use crate::step::Step;
 use prw_types::fresh_dir;
@@ -140,6 +142,33 @@ fn reread_wakes_watch_once_for_ended_session() {
         .filter(|one| one.kind == Kind::Watch)
         .count();
     assert_eq!(watches, 1);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_ticket_a_teammate_has_wakes_no_watch_at_its_old_steps_limit() {
+    let (path, dir, mut conn, reg) = setup("teammates", Step::Build, Some("ended"));
+    let parts = RunParts::new();
+    for minutes in [1, 2] {
+        let board = Jira::Teammates.asked_once_for(1);
+        Flow {
+            run: &parts.run(&dir, Some(&board)),
+            reg: &reg,
+            now: BEGAN + minutes * 60,
+        }
+        .follow(&mut conn, &serde_json::json!({"meId": "me", "rows": []}));
+    }
+
+    let lines = run_reread(&dir, &reg, &mut conn, 80, true, |s| {
+        s.expect_start().times(0);
+    });
+
+    assert_eq!(lines, Vec::<String>::new());
+    assert!(Record::all(&conn)
+        .unwrap()
+        .iter()
+        .all(|one| one.kind != Kind::Watch));
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

@@ -1,10 +1,14 @@
+use prw_core::jira::ticket::Ticket;
 use prw_core::log::{self, OrLog};
 use prw_core::ticketboard::TicketBoard;
 use prw_jira::HandOver;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
+use prw_types::AccountId;
 use serde_json::{json, Value};
+
+use crate::read;
 
 const KEPT: &str = "tickets-testing-statuses";
 const DAY: i64 = 86_400;
@@ -92,6 +96,10 @@ impl Testing {
 
     pub fn named(&self, name: &str) -> bool {
         HandOver::to_testers(name, &self.0)
+    }
+
+    pub(crate) fn yours(&self, ticket: &Ticket, me: Option<&AccountId>) -> bool {
+        read::assigned_to(ticket, me) || self.named(&ticket.status.name)
     }
 
     pub fn deployed(name: &str, category: &str) -> bool {

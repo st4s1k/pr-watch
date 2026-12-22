@@ -82,14 +82,13 @@ impl StartPlan {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum BeginPlanOutcome {
-    Busy(String),
+    TellLive,
     Refused(String),
     GoOnLast,
     LaunchFresh,
 }
 
 pub struct BeginPlanGuard<'a> {
-    pub key: &'a str,
     pub has_live_session: bool,
     pub on_it: Option<&'a str>,
     pub has_last: bool,
@@ -98,7 +97,7 @@ pub struct BeginPlanGuard<'a> {
 impl BeginPlanGuard<'_> {
     pub fn decide(&self) -> BeginPlanOutcome {
         if self.has_live_session {
-            BeginPlanOutcome::Busy(format!("{}: a session works on it", self.key))
+            BeginPlanOutcome::TellLive
         } else if let Some(line) = self.on_it {
             BeginPlanOutcome::Refused(line.to_string())
         } else if self.has_last {

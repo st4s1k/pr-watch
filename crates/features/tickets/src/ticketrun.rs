@@ -51,6 +51,8 @@ use crate::{
     Error, WorkError,
 };
 
+const YOURS_AGAIN: &str = "Go on with the plan: the ticket is yours to work on again.";
+
 #[derive(Clone)]
 struct Fresh {
     pinned: Option<i64>,
@@ -234,38 +236,38 @@ impl TicketRun<'_> {
         row: &Value,
     ) -> Result<String, Error> {
         let state_dir = self.state_dir;
-        let (outcome, last) = lane.read(|conn| {
+        let (outcome, session) = lane.read(|conn| {
             let ticket = Ticket::of(conn, key);
-            let has_live_session = !ticket.sessions(conn).is_empty();
-            let on_it = if has_live_session {
+            let live = ticket.sessions(conn).pop();
+            let on_it = if live.is_some() {
                 None
             } else {
                 ticket.on_it(state_dir, conn, self.branches)?
             };
-            let last = if !has_live_session && on_it.is_none() {
+            let last = if live.is_none() && on_it.is_none() {
                 ticket.last_session(conn)
             } else {
                 None
             };
             let outcome = BeginPlanGuard {
-                key,
-                has_live_session,
+                has_live_session: live.is_some(),
                 on_it: on_it.as_deref(),
                 has_last: last.is_some(),
             }
             .decide();
-            Ok::<_, Error>((outcome, last))
+            Ok::<_, Error>((outcome, live.or(last)))
         })??;
-        match (outcome, last) {
-            (BeginPlanOutcome::Busy(busy), _) => Ok(busy),
+        match (outcome, session) {
             (BeginPlanOutcome::Refused(line), _) => Err(Error::Refused(line)),
+            (BeginPlanOutcome::TellLive, Some(session)) => {
+                match lane.read(|conn| self.tell_session(conn, &session, YOURS_AGAIN))?? {
+                    Heard::Typed(id) | Heard::Waits(id, _) => {
+                        Ok(format!("{key}: session {id} goes on"))
+                    }
+                }
+            }
             (BeginPlanOutcome::GoOnLast, Some(session)) => {
-                self.go_on_in(
-                    lane,
-                    key,
-                    &session,
-                    "Go on with the plan: the ticket is yours to work on again.",
-                )?;
+                self.go_on_in(lane, key, &session, YOURS_AGAIN)?;
                 Ok(format!("{key}: session {} goes on", session.id))
             }
             _ => {

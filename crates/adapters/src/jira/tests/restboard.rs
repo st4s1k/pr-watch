@@ -368,6 +368,39 @@ fn my_tickets_reads_two_pages_with_descriptions_in_order() {
 }
 
 #[test]
+fn my_tickets_keeps_a_ticket_listed_on_two_pages_once_as_first_read() {
+    let page1 = json!({
+        "issues": [sample_issue("PRJ-1", "First"), sample_issue("PRJ-2", "Second")],
+        "nextPageToken": "tok-2",
+        "isLast": false
+    })
+    .to_string();
+    let page2 = json!({
+        "issues": [sample_issue("PRJ-2", "Second again"), sample_issue("PRJ-3", "Third")],
+        "isLast": true
+    })
+    .to_string();
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/field", "[]"),
+        ("POST /rest/api/3/search/jql ~tok-2", &page2),
+        ("POST /rest/api/3/search/jql", &page1),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+
+    let list = board.my_tickets(&[]).unwrap();
+
+    let read: Vec<(&str, &str)> = list
+        .tickets
+        .iter()
+        .map(|ticket| (ticket.key.as_str(), ticket.summary.as_str()))
+        .collect();
+    assert_eq!(
+        read,
+        [("PRJ-1", "First"), ("PRJ-2", "Second"), ("PRJ-3", "Third")]
+    );
+}
+
+#[test]
 fn list_reads_omit_description_field_while_print_batch_keeps_it() {
     let search = json!({"issues": [sample_issue("PRJ-1", "One")], "isLast": true}).to_string();
     let jira = FakeJira::start(&[

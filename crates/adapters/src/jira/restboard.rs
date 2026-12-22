@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::sync::{Mutex, OnceLock};
 
@@ -148,6 +148,7 @@ impl RestBoard {
 
     fn search_pages(jira: &Jira, jql: &str, fields: &[&str]) -> Result<Vec<Value>, Fail> {
         let (mut found, mut token) = (Vec::new(), None::<String>);
+        let mut seen: HashSet<String> = HashSet::new();
         for number in 1..=PAGES {
             let mut body = json!({"jql": jql, "fields": fields, "maxResults": 100});
             if let Some(token) = &token {
@@ -163,7 +164,11 @@ impl RestBoard {
                     line: "Jira's search answered with no list of issues".into(),
                 });
             };
-            found.extend(listed);
+            found.extend(listed.into_iter().filter(|issue| {
+                issue["key"]
+                    .as_str()
+                    .is_none_or(|key| seen.insert(key.to_string()))
+            }));
             token = next_token;
             if is_last || token.is_none() {
                 return Ok(found);

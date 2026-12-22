@@ -122,3 +122,93 @@ fn build_handles_flat_and_sprint_modes_with_waiting_and_older_sprints() {
     );
     assert_eq!(empty, Vec::<TicketGroup>::new());
 }
+
+fn lines_of(keys: &[&str]) -> HashMap<String, TicketRow> {
+    keys.iter()
+        .map(|key| (key.to_string(), Typed::of(json!({"key": key}))))
+        .collect()
+}
+
+#[derive(Debug, PartialEq)]
+struct Drawn {
+    group: String,
+    count: String,
+    keys: Vec<String>,
+}
+
+impl Drawn {
+    fn new(group: &str, count: &str, keys: &[&str]) -> Self {
+        Self {
+            group: group.to_string(),
+            count: count.to_string(),
+            keys: keys.iter().map(ToString::to_string).collect(),
+        }
+    }
+
+    fn all_in(groups: &[TicketGroup]) -> Vec<Self> {
+        groups
+            .iter()
+            .flat_map(|group| {
+                let keys: Vec<&str> = group.rows.iter().map(|row| row.key.as_str()).collect();
+                std::iter::once(Self::new(&group.id, &group.count, &keys))
+                    .chain(Self::all_in(&group.sprints))
+            })
+            .collect()
+    }
+}
+
+#[test]
+fn a_ticket_listed_twice_is_drawn_and_counted_once() {
+    let sprint = json!({"id": 20, "name": "Sprint 20", "state": "active"});
+    let first = json!({"key": "T-1", "status": "To Do", "category": "new", "mine": true,
+        "sprint": sprint});
+    let moved = json!({"key": "T-1", "status": "Done", "category": "done", "mine": true,
+        "sprint": sprint});
+    for again in [&first, &moved] {
+        let units = [&first, again].map(|head| Unit {
+            head,
+            subtasks: vec![],
+        });
+        let build = |read| Groups::build(&units, lines_of(&["T-1"]), &read, &Folds::none());
+
+        assert_eq!(
+            Drawn::all_in(&build(json!({"sprints": true}))),
+            [
+                Drawn::new("active:20", "1", &[]),
+                Drawn::new("status:20:to do", "1", &["T-1"])
+            ]
+        );
+        assert_eq!(
+            Drawn::all_in(&build(json!({"sprints": false}))),
+            [Drawn::new("open", "", &["T-1"])]
+        );
+    }
+}
+
+#[test]
+fn a_subtask_listed_twice_is_drawn_and_counted_once_under_its_story() {
+    let story = json!({"key": "T-1", "status": "To Do", "category": "new", "mine": true});
+    let subtask = json!({"key": "T-2", "status": "To Do", "category": "new", "mine": true});
+    let units = [Unit {
+        head: &story,
+        subtasks: vec![&subtask, &subtask],
+    }];
+
+    let shown = Groups::build(
+        &units,
+        lines_of(&["T-1", "T-2"]),
+        &json!({"sprints": true}),
+        &Folds::none(),
+    );
+
+    assert_eq!(
+        Drawn::all_in(&shown),
+        [Drawn::new("backlog", "2", &["T-1"])]
+    );
+    let subtasks: Vec<&str> = shown[0].rows[0]
+        .subtasks
+        .iter()
+        .map(|row| row.key.as_str())
+        .collect();
+    assert_eq!(subtasks, ["T-2"]);
+}

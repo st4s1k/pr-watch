@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use prw_answers::tickets::{OwnerLine, TicketGroup, TicketRow};
 use prw_types::clock;
@@ -85,22 +85,43 @@ impl Groups {
             .count()
     }
 
-    fn take(lines: &mut HashMap<String, TicketRow>, row: &Value) -> TicketRow {
-        lines.remove(Self::key(row)).unwrap_or_default()
+    fn with_lines<'a>(units: &[Unit<'a>], lines: &HashMap<String, TicketRow>) -> Vec<Unit<'a>> {
+        let mut left: HashSet<&str> = lines.keys().map(String::as_str).collect();
+        units
+            .iter()
+            .filter_map(|unit| {
+                let head = unit.head;
+                if !left.remove(Self::key(head)) {
+                    return None;
+                }
+                let subtasks = unit.subtasks.iter().copied();
+                Some(Unit {
+                    head,
+                    subtasks: subtasks.filter(|row| left.remove(Self::key(row))).collect(),
+                })
+            })
+            .collect()
     }
 
-    fn drawn(unit: &Unit, lines: &mut HashMap<String, TicketRow>) -> TicketRow {
-        let mut story = Self::take(lines, unit.head);
+    fn take(lines: &mut HashMap<String, TicketRow>, row: &Value) -> Option<TicketRow> {
+        lines.remove(Self::key(row))
+    }
+
+    fn drawn(unit: &Unit, lines: &mut HashMap<String, TicketRow>) -> Option<TicketRow> {
+        let mut story = Self::take(lines, unit.head)?;
         story.subtasks = unit
             .subtasks
             .iter()
-            .map(|row| Self::take(lines, row))
+            .filter_map(|row| Self::take(lines, row))
             .collect();
-        story
+        Some(story)
     }
 
     fn drawn_all(units: &[&Unit], lines: &mut HashMap<String, TicketRow>) -> Vec<TicketRow> {
-        units.iter().map(|unit| Self::drawn(unit, lines)).collect()
+        units
+            .iter()
+            .filter_map(|unit| Self::drawn(unit, lines))
+            .collect()
     }
 
     fn waits(unit: &Unit, lines: &HashMap<String, TicketRow>) -> bool {
@@ -335,15 +356,16 @@ impl Groups {
         out
     }
 
-    pub(crate) fn build<'a>(
-        units: &'a [Unit<'a>],
+    pub(crate) fn build(
+        units: &[Unit],
         mut lines: HashMap<String, TicketRow>,
         read: &Value,
         folds: &Folds,
     ) -> Vec<TicketGroup> {
+        let units = Self::with_lines(units, &lines);
         let mut band: Vec<&Unit> = Vec::new();
         let mut out = if read["sprints"] == true {
-            Self::sprint_groups(units, &mut lines, folds, &mut band)
+            Self::sprint_groups(&units, &mut lines, folds, &mut band)
         } else {
             let (waiting, rest) = Self::split(units.iter().collect(), &lines);
             band = waiting;

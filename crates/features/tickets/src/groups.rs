@@ -15,6 +15,16 @@ pub(crate) struct Unit<'a> {
     pub subtasks: Vec<&'a Value>,
 }
 
+impl<'a> Unit<'a> {
+    pub(crate) fn rows(&self) -> impl Iterator<Item = &'a Value> + '_ {
+        std::iter::once(self.head).chain(self.subtasks.iter().copied())
+    }
+
+    fn any_of(&self, keys: &HashSet<&str>) -> bool {
+        self.rows().any(|row| keys.contains(Groups::key(row)))
+    }
+}
+
 pub(crate) struct Groups;
 
 impl Groups {
@@ -77,7 +87,7 @@ impl Groups {
     fn count(units: &[&Unit], lines: &HashMap<String, TicketRow>, done: bool) -> usize {
         units
             .iter()
-            .flat_map(|unit| std::iter::once(unit.head).chain(unit.subtasks.iter().copied()))
+            .flat_map(|unit| unit.rows())
             .filter(|row| {
                 !lines.get(Self::key(row)).is_some_and(|line| line.theirs)
                     && read::done(row) == done
@@ -287,18 +297,14 @@ impl Groups {
     fn sprint_groups<'a>(
         units: &'a [Unit<'a>],
         lines: &mut HashMap<String, TicketRow>,
+        began: &HashSet<&str>,
         folds: &Folds,
         band: &mut Vec<&'a Unit<'a>>,
     ) -> Vec<TicketGroup> {
-        let began = |unit: &Unit| {
-            std::iter::once(unit.head)
-                .chain(unit.subtasks.iter().copied())
-                .any(|row| row["category"] == read::PROGRESS && row["mine"] == true)
-        };
         let found: Vec<(&str, String, Option<Value>, &Unit)> = units
             .iter()
             .map(|unit| {
-                let (kind, sprint) = Self::place(unit.head, began(unit));
+                let (kind, sprint) = Self::place(unit.head, unit.any_of(began));
                 let id = sprint.as_ref().map(Self::ident).unwrap_or_default();
                 (kind, id, sprint, unit)
             })
@@ -359,13 +365,14 @@ impl Groups {
     pub(crate) fn build(
         units: &[Unit],
         mut lines: HashMap<String, TicketRow>,
+        began: &HashSet<&str>,
         read: &Value,
         folds: &Folds,
     ) -> Vec<TicketGroup> {
         let units = Self::with_lines(units, &lines);
         let mut band: Vec<&Unit> = Vec::new();
         let mut out = if read["sprints"] == true {
-            Self::sprint_groups(&units, &mut lines, folds, &mut band)
+            Self::sprint_groups(&units, &mut lines, began, folds, &mut band)
         } else {
             let (waiting, rest) = Self::split(units.iter().collect(), &lines);
             band = waiting;

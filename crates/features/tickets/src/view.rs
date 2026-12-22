@@ -10,6 +10,7 @@ use prw_types::StateVersion;
 use serde_json::{json, Value};
 
 use crate::auto::Auto;
+use crate::began::Began;
 use crate::children::Children;
 use crate::family::{self, Family};
 use crate::groups::{Groups, Unit, WAITING};
@@ -52,6 +53,7 @@ fn last_read(read: &Value, signed: bool) -> String {
 struct Page<'a> {
     state_dir: &'a StateDir,
     conn: &'a Db,
+    prs: &'a TicketPrs,
     data: &'a Value,
     rows: &'a [&'a Value],
     steps: &'a HashMap<String, Ticket>,
@@ -61,16 +63,15 @@ struct Page<'a> {
 
 impl Page<'_> {
     fn lines(&self, units: &[Unit], whole: bool) -> HashMap<String, TicketRow> {
-        let (state_dir, conn, rows) = (self.state_dir, self.conn, self.rows);
-        let prs = TicketPrs::read(conn);
+        let (state_dir, conn, prs, rows) = (self.state_dir, self.conn, self.prs, self.rows);
         let needs = Needs::of(conn, rows);
         let children = Children::of(rows);
         let heads = Tab::heads_of(rows);
         let auto = Auto { state_dir };
         let menu = MenuFacts::read(state_dir, conn);
-        let (queue, most) = (auto.queue(conn, &prs, self.data), auto.most());
+        let (queue, most) = (auto.queue(conn, prs, self.data), auto.most());
         let refusals = auto.refusals(conn);
-        let sorted = Triage::words(conn, &prs, self.data);
+        let sorted = Triage::words(conn, prs, self.data);
         let families = family::all(rows);
         let teammates = TeammateWait::by_story(rows);
         let words = WordsWait::lines(conn);
@@ -88,7 +89,7 @@ impl Page<'_> {
                     state_dir,
                     conn,
                     me: self.data["me"].as_str().unwrap_or(""),
-                    all_prs: &prs,
+                    all_prs: prs,
                     prs: prs.of(&key),
                     blocker: needs.blocker(&children, self.steps, &key),
                     by_itself: self.by_itself,
@@ -114,7 +115,7 @@ impl Page<'_> {
         }
         for story in rows.iter().filter_map(|row| row["key"].as_str()) {
             if heads.contains(story) {
-                StoryStart::shown(conn, &prs, &children, self.steps, &needs, story, &mut lines);
+                StoryStart::shown(conn, prs, &children, self.steps, &needs, story, &mut lines);
             }
         }
         lines
@@ -205,9 +206,11 @@ impl Tab {
         let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
         let key_set: HashSet<&str> = keys.iter().copied().collect();
         let units = Self::units(rows, &Children::of(&all), &key_set);
+        let prs = TicketPrs::read(conn);
         let lines = Page {
             state_dir,
             conn,
+            prs: &prs,
             data: &data,
             rows: &all,
             steps: &steps,
@@ -215,7 +218,9 @@ impl Tab {
             by_itself: flow.build,
         }
         .lines(&units, true);
-        let mut shown = Groups::build(&units, lines, &data, &Folds::kept(state_dir, conn, &data));
+        let began = Began::read(conn, &prs, &steps).keys(&all);
+        let folds = Folds::kept(state_dir, conn, &data);
+        let mut shown = Groups::build(&units, lines, &began, &data, &folds);
         let versions = steps
             .iter()
             .map(|(key, ticket)| (key.clone(), StateVersion(ticket.version())))
@@ -348,13 +353,11 @@ impl Tab {
             .collect();
         let mut lines: HashMap<String, TicketRow> = HashMap::new();
         if !subset_units.is_empty() {
-            let subset_rows: Vec<&Value> = subset_units
-                .iter()
-                .flat_map(|unit| std::iter::once(unit.head).chain(unit.subtasks.iter().copied()))
-                .collect();
+            let subset_rows: Vec<&Value> = subset_units.iter().flat_map(Unit::rows).collect();
             lines = Page {
                 state_dir,
                 conn,
+                prs: &TicketPrs::read(conn),
                 data: &data,
                 rows: &subset_rows,
                 steps: &all_steps,
@@ -409,7 +412,9 @@ fn groups<'a>(
     read: &Value,
     folds: &Folds,
 ) -> Vec<Value> {
-    Groups::build(units, typed_lines(lines), read, folds)
+    let rows: Vec<&Value> = units.iter().flat_map(Unit::rows).collect();
+    let began = Began::read(&tests::memory(), &TicketPrs::default(), &HashMap::new()).keys(&rows);
+    Groups::build(units, typed_lines(lines), &began, read, folds)
         .iter()
         .map(|group| json!(group))
         .collect()
@@ -466,4 +471,4 @@ mod tests;
 
 #[cfg(test)]
 #[path = "tests/viewgolden.rs"]
-mod golden;
+pub(crate) mod golden;

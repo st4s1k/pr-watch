@@ -6,6 +6,7 @@ pub use askserror::AsksError;
 mod auto;
 mod autofix;
 mod back;
+mod began;
 mod branches;
 mod buildstart;
 mod button;

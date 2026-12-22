@@ -23,15 +23,15 @@ use crate::work::Work;
 const NOW: i64 = 1_762_074_000;
 const GOLDEN: &str = "src/tests/golden/tab.json";
 
-struct World {
+pub(crate) struct World {
     path: PathBuf,
-    dir: StateDir,
-    conn: Db,
+    pub dir: StateDir,
+    pub conn: Db,
     reg: Registry,
 }
 
 impl World {
-    fn new(name: &str) -> Self {
+    pub fn new(name: &str) -> Self {
         let path =
             std::env::temp_dir().join(format!("prw-tab-golden-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
@@ -53,7 +53,7 @@ impl World {
         }
     }
 
-    fn step(&mut self, key: &str, event: &str, by: &str) {
+    pub fn step(&mut self, key: &str, event: &str, by: &str) {
         Call {
             tbl: TABLE,
             key,
@@ -67,12 +67,22 @@ impl World {
         .unwrap();
     }
 
-    fn pr(&self, name: &str, ticket: &str) {
+    pub fn pr(&self, name: &str, ticket: &str) {
+        self.picture(
+            name,
+            ticket,
+            Picture {
+                mine: true,
+                author: "me".into(),
+                ..Picture::default()
+            },
+        );
+    }
+
+    pub fn picture(&self, name: &str, ticket: &str, picture: Picture) {
         let picture = Picture {
-            mine: true,
-            author: "me".into(),
             ticket: ticket.parse().ok(),
-            ..Picture::default()
+            ..picture
         };
         Keep::on(&self.conn)
             .put_picture(PR, name, 1000, &serde_json::to_string(&picture).unwrap())
@@ -91,7 +101,7 @@ impl World {
             .unwrap();
     }
 
-    fn keep(&mut self, rows: &[Value]) {
+    pub fn keep(&mut self, rows: &[Value]) {
         Read::keep(
             &mut self.conn,
             Arc::new(
@@ -101,7 +111,7 @@ impl World {
         );
     }
 
-    fn typed(&self) -> Tickets {
+    pub fn typed(&self) -> Tickets {
         Tab::tickets(&self.dir, &self.conn, &signed_in()).unwrap()
     }
 
@@ -116,23 +126,23 @@ impl Drop for World {
     }
 }
 
-fn sprint(id: u32, state: &str) -> Value {
+pub(crate) fn sprint(id: u32, state: &str) -> Value {
     json!({"id": id, "name": format!("Sprint {id}"), "state": state,
         "start": format!("2026-11-{:02}T09:00:00Z", 2 + 14 * (id - 1)),
         "end": format!("2026-11-{:02}T17:00:00Z", 13 + 14 * (id - 1))})
 }
 
-struct Ticket<'a> {
-    key: &'a str,
-    status: &'a str,
-    category: &'a str,
-    mine: bool,
-    parent: Option<&'a str>,
-    sprint: Value,
+pub(crate) struct Ticket<'a> {
+    pub key: &'a str,
+    pub status: &'a str,
+    pub category: &'a str,
+    pub mine: bool,
+    pub parent: Option<&'a str>,
+    pub sprint: Value,
 }
 
 impl Ticket<'_> {
-    fn row(&self) -> Value {
+    pub fn row(&self) -> Value {
         json!({
             "key": self.key,
             "title": format!("Gift flag part {}", self.key),
@@ -151,7 +161,7 @@ impl Ticket<'_> {
     }
 }
 
-fn open(key: &str) -> Ticket<'_> {
+pub(crate) fn open(key: &str) -> Ticket<'_> {
     Ticket {
         key,
         status: "Open",

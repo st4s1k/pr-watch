@@ -166,6 +166,22 @@ impl Step {
 
     const CLOSING_DRAWN: [Step; 3] = [Step::Pr, Step::Finishing, Step::Over];
 
+    pub(crate) fn began(self) -> bool {
+        match self {
+            Step::Plan
+            | Step::PlanReady
+            | Step::Build
+            | Step::Test
+            | Step::Pr
+            | Step::Finishing
+            | Step::Local
+            | Step::YourCall
+            | Step::Over
+            | Step::Stopped => true,
+            Step::Read | Step::Waits | Step::MovingJira | Step::Done | Step::NotYours => false,
+        }
+    }
+
     pub(crate) fn jira(self) -> Option<Column> {
         match self {
             Step::Read

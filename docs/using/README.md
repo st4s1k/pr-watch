@@ -17,6 +17,8 @@ What you see when you open PR Watch, and where each part lives. Back to the [REA
 
 **My tickets** lists your Jira tickets by section, including **Questions**, **Waiting for you**, active sprints, status folds, **Backlog**, and **Older sprints**. The header shows when Jira was last read (`as of 14:41`, `checking now`, or an amber fallback notice if Jira failed).
 
+**Started, outside this sprint** starts open. It holds your open tickets outside an active sprint once work on them began: Jira says in progress, your PR is open, a session on it is live, you claimed it, or its step has begun, such as Planning or Building. A teammate's PR or a session that ended does not count. A story goes there with all its subtasks when work on one of yours began.
+
 Each row shows a **You:** line in amber when you must act, or **Nothing for you now:** while work runs. Open Jira **is blocked by** or **depends on** links show as a grey line underneath.
 
 Fresh installs open with **Detail** closed and the right bar icon-only; saved layouts stay as left. Single-click a row or subtask to select it or toggle its fold. Double-click or press **Detail** on the row to open it in **Detail**.

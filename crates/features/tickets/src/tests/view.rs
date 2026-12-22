@@ -201,7 +201,7 @@ fn an_open_pr_has_an_on_my_prs_line() {
     assert_eq!(line["href"], "#my-prs/storage/300");
 }
 
-fn memory() -> Db {
+pub(super) fn memory() -> Db {
     prw_store::store::open(std::path::Path::new(":memory:")).expect("an in-memory db")
 }
 

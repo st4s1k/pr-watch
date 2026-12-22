@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket you work on shows under Started, not in a closed fold
+
+- **Fixed** On My tickets, a ticket of yours outside the active sprint now shows under **Started, outside this sprint** once work on it began: your PR is open, a session on it is live, you claimed it, or its step has begun, such as Planning or Building. Before, it stayed in the closed fold of its future sprint or in **Backlog** until Jira said it was in progress.
+
 ### A teammate's comment written in the seconds a review starts gets its own review pass
 
 - **Fixed** A review of a teammate's PR starts from what PR Watch last read of that PR. A comment written after that read and before the review's session started was never told to a review. Now it counts as new, and PR Watch starts a review for it. Reviews of your own PRs work as before.

@@ -52,6 +52,31 @@ fn the_jira_column_and_moving_in_jira() {
 }
 
 #[test]
+fn work_began_at_each_step_where_work_was_done_or_runs() {
+    let cases = [
+        (Step::Read, false),
+        (Step::Plan, true),
+        (Step::Waits, false),
+        (Step::PlanReady, true),
+        (Step::Build, true),
+        (Step::Test, true),
+        (Step::Pr, true),
+        (Step::Finishing, true),
+        (Step::Local, true),
+        (Step::MovingJira, false),
+        (Step::YourCall, true),
+        (Step::Done, false),
+        (Step::Over, true),
+        (Step::NotYours, false),
+        (Step::Stopped, true),
+    ];
+    assert_eq!(cases.map(|(step, _)| step).as_slice(), Step::ALL);
+    for (step, began) in cases {
+        assert_eq!(step.began(), began, "{step:?}");
+    }
+}
+
+#[test]
 fn local_work_comes_only_after_finishing_with_a_part_by_hand() {
     let table = table();
     let leads = |from: &str, event: &str| {

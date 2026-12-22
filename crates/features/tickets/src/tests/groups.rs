@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use prw_answers::tickets::{TicketGroup, TicketRow};
 use serde_json::json;
@@ -88,9 +88,12 @@ fn build_handles_flat_and_sprint_modes_with_waiting_and_older_sprints() {
         })
         .collect();
 
+    let began = HashSet::from(["T-1", "T-5"]);
+
     let sprint_out = Groups::build(
         &units,
         lines.clone(),
+        &began,
         &json!({"sprints": true}),
         &Folds::none(),
     );
@@ -109,7 +112,13 @@ fn build_handles_flat_and_sprint_modes_with_waiting_and_older_sprints() {
     );
     assert_eq!(Groups::waiting(&sprint_out), 1);
 
-    let flat_out = Groups::build(&units, lines, &json!({"sprints": false}), &Folds::none());
+    let flat_out = Groups::build(
+        &units,
+        lines,
+        &began,
+        &json!({"sprints": false}),
+        &Folds::none(),
+    );
     let flat_ids: Vec<&str> = flat_out.iter().map(|g| g.id.as_str()).collect();
     assert_eq!(flat_ids, ["waiting", "open", "done"]);
     assert_eq!(Groups::waiting(&flat_out), 1);
@@ -117,6 +126,7 @@ fn build_handles_flat_and_sprint_modes_with_waiting_and_older_sprints() {
     let empty = Groups::build(
         &[],
         HashMap::new(),
+        &began,
         &json!({"sprints": true}),
         &Folds::none(),
     );
@@ -169,7 +179,15 @@ fn a_ticket_listed_twice_is_drawn_and_counted_once() {
             head,
             subtasks: vec![],
         });
-        let build = |read| Groups::build(&units, lines_of(&["T-1"]), &read, &Folds::none());
+        let build = |read| {
+            Groups::build(
+                &units,
+                lines_of(&["T-1"]),
+                &HashSet::new(),
+                &read,
+                &Folds::none(),
+            )
+        };
 
         assert_eq!(
             Drawn::all_in(&build(json!({"sprints": true}))),
@@ -197,6 +215,7 @@ fn a_subtask_listed_twice_is_drawn_and_counted_once_under_its_story() {
     let shown = Groups::build(
         &units,
         lines_of(&["T-1", "T-2"]),
+        &HashSet::new(),
         &json!({"sprints": true}),
         &Folds::none(),
     );

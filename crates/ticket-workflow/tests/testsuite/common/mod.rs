@@ -10,7 +10,6 @@ pub mod privateworld;
 pub mod reviewsworld;
 pub mod server;
 pub mod shape;
-pub mod switchworld;
 pub mod term;
 pub mod ticketworld;
 pub mod usageworld;

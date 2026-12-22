@@ -172,7 +172,7 @@ pub const ENTRIES: [Entry; 51] = [
     },
     Entry {
         path: "backups/claude-settings-<stamp>.json",
-        owner: "prw-settings: ~/.claude/settings.json as it was before Add them for me",
+        owner: "prw-core's claude: ~/.claude/settings.json as it was before PR Watch changed it",
         lifetime: "a week, then the next start deletes it",
     },
     Entry {

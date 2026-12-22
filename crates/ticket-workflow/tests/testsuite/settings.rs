@@ -463,22 +463,6 @@ mod settings_keep {
         assert_eq!(after["repos"][0]["name"], "orders");
         assert_eq!(after["repos"][0]["review_level"], "comments");
     }
-
-    #[test]
-    fn the_switch_leaves_config_json_as_it_is() {
-        let s = Sandbox::new(PRW);
-        let before = full(&s);
-        s.config(&before.to_string());
-        world(&s);
-        fs::write(s.state().join("actions.log"), "old app ran\n").unwrap();
-        let text = fs::read_to_string(s.state().join("config.json")).unwrap();
-        let run = s.prw(&["install", "--switch"]);
-        assert_eq!(run.code, 0, "{}{}", run.out, run.err);
-        assert_eq!(
-            fs::read_to_string(s.state().join("config.json")).unwrap(),
-            text
-        );
-    }
 }
 
 mod act_rules_write {

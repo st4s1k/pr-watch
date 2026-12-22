@@ -33,8 +33,6 @@ pub trait Programs: Send + Sync {
         command: &str,
         limit: Duration,
     ) -> Result<(bool, String), Failed>;
-    fn tmux(&self, args: &[String]) -> Result<String, Failed>;
-    fn launchctl_bootout(&self, target: &str) -> Result<(), Failed>;
     fn mac_name(&self) -> String;
     fn spawn_piped(
         &self,

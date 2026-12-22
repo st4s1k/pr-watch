@@ -364,7 +364,6 @@ It also fails when a line's section, its **(Retired …)** mark and its file's `
 - **[Every script that ships with the app becomes a `prw` command, the skills' Python helpers too; `watch-events.sh` goes (2026-10-30).](decisions/every-script-that-ships-with-the-app-becomes-a-prw.md)** — 2026-10-30
 - **[The page's small memory lives in pr-watch.db, not in the browser (2026-10-30).](decisions/the-pages-small-memory-lives-in-pr-watch-db-not-in.md)** — 2026-10-30
 - **[Every irreversible act has its own test, and the page's controls are listed before the switch (2026-10-30).](decisions/every-irreversible-act-has-its-own-test-and-the.md)** — 2026-10-30
-- **[The old app's files stay until the first update after the switch, and prw's history starts empty (2026-10-30).](decisions/the-old-apps-files-stay-until-the-first-update.md)** — 2026-10-30
 - **[prw updates itself from a zip of the app, installs at once also while sessions work, and merges the skills with git (2026-10-31).](decisions/prw-updates-itself-from-a-zip-of-the-app-installs.md)** — 2026-10-31
 - **[PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).](decisions/pr-watch-runs-on-windows-linux-and-macos-the-move.md)** — 2026-10-29
 - **[Sessions run in `prw host` and open in your own terminal with `prw attach`; tmux goes; the page only watches (2026-10-29).](decisions/sessions-run-in-prw-host-and-open-in-your-own.md)** — 2026-10-29
@@ -606,3 +605,4 @@ It also fails when a line's section, its **(Retired …)** mark and its file's `
 - **[(Retired 2026-12-22) No work goes into the old Python app after the switch (2026-11-02).](decisions/no-work-goes-into-the-old-python-app-after-the.md)** — 2026-11-02
 - **[(Retired 2026-12-22) The empty Rust lane first clears the way for the Python's end (2026-11-06).](decisions/the-empty-rust-lane-first-clears-the-way-for-the.md)** — 2026-11-06
 - **[(Retired 2026-12-22) The devboard's Topics fold by state, and only the folds that need the maintainer start open (2026-11-19).](decisions/the-devboards-topics-fold-by-state-only-asking-starts.md)** — 2026-11-19
+- **[(Retired 2026-12-22) The old app's files stay until the first update after the switch, and prw's history starts empty (2026-10-30).](decisions/the-old-apps-files-stay-until-the-first-update.md)** — 2026-10-30

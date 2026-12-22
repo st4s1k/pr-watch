@@ -2,7 +2,6 @@ use prw_action::wire::{self, Args};
 use prw_install::check::Check;
 use prw_install::uninstall::{Ask, Uninstall};
 use prw_install::Install;
-use prw_switch::{OldFiles, Switch};
 use prw_types::failure::{refused, Reply};
 use serde_json::json;
 use std::fmt::Write as _;
@@ -80,29 +79,6 @@ impl InstallWords<'_> {
             )
             .map_err(|why| refused(why.to_string()))?;
         Ok(Self::finished(lines, ask.dry))
-    }
-
-    pub fn switch(&self) -> Reply {
-        let dry = self.args.has("--dry-run");
-        let adapters = self.app.adapters();
-        let lines = Switch::new(
-            self.app.state_dir(),
-            self.app.registry(),
-            adapters.programs(),
-            adapters.git(),
-        )
-        .run(dry)
-        .map_err(|why| refused(why.to_string()))?;
-        Ok(Self::finished(lines, dry))
-    }
-
-    pub fn old_files(&self) -> Reply {
-        let dry = self.args.has("--dry-run");
-        let adapters = self.app.adapters();
-        let lines = OldFiles::new(self.app.state_dir(), adapters.programs(), adapters.git())
-            .run(dry)
-            .map_err(|why| refused(why.to_string()))?;
-        Ok(Self::finished(lines, dry))
     }
 
     pub fn uninstall(&self) -> Reply {

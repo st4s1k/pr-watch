@@ -40,7 +40,6 @@ prw-dev = { path = "../../dev/board-window", optional = true }
 prw-errors.workspace = true
 prw-sessions.workspace = true
 prw-store.workspace = true
-prw-switch.workspace = true
 prw-types.workspace = true
 prw-window.workspace = true
 serde_json.workspace = true

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The copy of your Claude settings stays a full week
+
+- **Fixed** The copy PR Watch makes in `backups` before it changes `~/.claude/settings.json` now stays for a week from the day it was made. Before, on a Mac, settings you had not touched for a week lost that copy at the same start or the next one. Other files in that folder are left alone.
+
 ### A parked ticket at Local work says how to go on, instead of naming a Stop it does not have
 
 - **Fixed** A ticket parked at Local work now says "Do the part by hand, then close it in Jira", on its card and in Health. Before, both sent you to a Stop that this step does not have. The card of any other parked step with no Stop, such as an open PR, now says what it waits for. Health says whether that step waits for you or goes on by itself.

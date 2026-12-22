@@ -396,6 +396,9 @@ Source: Claude Code's page on cross-session messaging, read 2026-12-08.
 
 ## The switch
 
+Done: v1.273.0 made the switch on 2026-10-31 and v1.274.0 deleted the old files. The code of this section's part 2
+(`prw-switch`, `prw install --switch`) is gone since 2026-12-22.
+
 No run beside the old app comes first. The switch happens when the Rust items are done and their tests pass on this Mac;
 what breaks after it is fixed forward (DECISIONS 2b66712ac).
 

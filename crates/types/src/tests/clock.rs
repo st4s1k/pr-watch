@@ -29,6 +29,9 @@ fn the_seconds_spent_are_rounded_and_a_pinned_clock_spends_none() {
 fn stamps_and_days_round_trip() {
     let secs = parse("2028-02-29T23:59:58Z").unwrap();
     assert_eq!(stamp(secs), "2028-02-29T23:59:58Z");
+    assert_eq!(file_stamp(secs), "20280229T235958Z");
+    assert_eq!(parse_file_stamp("20280229T235958Z"), Some(secs));
+    assert_eq!(parse_file_stamp("20280229T235958Z-2"), None);
     assert_eq!(day(secs + 2), "2028-03-01");
     assert_eq!(parse("2026-13-01"), None);
 }

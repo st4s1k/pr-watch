@@ -4984,7 +4984,6 @@ dependencies = [
  "prw-pr",
  "prw-sessions",
  "prw-store",
- "prw-switch",
  "prw-types",
  "prw-window",
  "rusqlite",
@@ -5511,21 +5510,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
-]
-
-[[package]]
-name = "prw-switch"
-version = "0.1.0"
-dependencies = [
- "mockall",
- "num-traits",
- "prw-core",
- "prw-install",
- "prw-pr",
- "prw-store",
- "prw-types",
- "serde_json",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -7055,7 +7039,6 @@ dependencies = [
  "prw-sessions",
  "prw-settings",
  "prw-store",
- "prw-switch",
  "prw-tickets",
  "prw-types",
  "prw-updates",

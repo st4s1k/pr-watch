@@ -38,7 +38,7 @@ use prw_backend::settingspress::SettingsPress;
 use prw_backend::tickets::TicketRoutes;
 use prw_backend::toolspress::ToolRoutes;
 use prw_backend::updatepress::UpdatePress;
-use prw_backend::{AppRuntime, BackendParts, Checker};
+use prw_backend::{AppRuntime, BackendParts};
 use prw_cli::adapters::Adapters;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
@@ -54,7 +54,6 @@ use prw_core::tokens::Tokens;
 use prw_store::applock::AppLock;
 use prw_store::store::Store;
 use prw_store::Role;
-use prw_switch::{OldFiles, Switch};
 use prw_types::clocks::Clock;
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
@@ -192,8 +191,6 @@ impl Server {
         let adapters = Adapters::new(&state_dir);
         let sorting = prw_backend::Sorting::new(adapters.watcher_claude());
         let parts: Arc<dyn BackendParts> = Arc::new(TestParts(Arc::new(adapters), sorting));
-        let registry = Checker::full_registry(&parts);
-        Switch::new(&state_dir, &registry, parts.programs(), parts.git()).on_start();
         let lock = AppLock::acquire(&state_dir, false)
             .expect("app lock")
             .expect("app lock held by another test server");
@@ -203,23 +200,8 @@ impl Server {
             .build()
             .expect("tokio runtime");
         let runtime = tokio
-            .block_on(AppRuntime::start(
-                state_dir.clone(),
-                Arc::clone(&parts),
-                lock,
-                None,
-                None,
-            ))
+            .block_on(AppRuntime::start(state_dir, parts, lock, None, None))
             .expect("app runtime");
-
-        let old_dir = state_dir;
-        let old_parts = parts;
-        tokio.spawn(async move {
-            let _ = tokio::task::spawn_blocking(move || {
-                OldFiles::new(&old_dir, old_parts.programs(), old_parts.git()).on_listen();
-            })
-            .await;
-        });
 
         Server {
             runtime,

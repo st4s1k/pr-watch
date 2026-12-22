@@ -607,7 +607,7 @@ newticket | Edit of an existing ticket re-reads it first | in Rust: create.rs `u
 newticket | `ticket-needed` / `ticket-needed-done`, asks list, open (draft/chat), dismiss, told when created | in Rust: tickets/src/asks.rs, newticket/src/api.rs:194,265 |
 newticket | One press at a time (lock) | in Rust (part 2) | not seen
 newticket | Created keys kept so the ticket flow never plans them | in Rust: tickets/src/madeinchat.rs, kept by newticket/src/draft.rs `ticket_made` and create.rs `created_in` | one note per key; a press with no known ticket yet holds its project and title, also after its draft is gone (tickets/src/losttickets.rs); Start is yours
-oldstate | Old state folders named in the Errors panel (still used by <programs> / nothing uses it, `rm -rf` hint) | missing | no lsof/ps code; switch/src/old_files deletes the old app's files instead (a different job)
+oldstate | Old state folders named in the Errors panel (still used by <programs> / nothing uses it, `rm -rf` hint) | missing | no lsof/ps code; the old app's files were deleted once, at the first update after the switch (a different job)
 phone | Second listener on the local network address, private clients only, token needed | in Rust: serve/src/phone.rs |
 phone | Stops on another network, starts again when back | in Rust: phone.rs `reconcile` | status other-network
 phone | Settings shows address and QR code | in Rust: phone.rs `answer` |
@@ -725,7 +725,6 @@ sessions | Names <job>-<ticket>-<repo>-<pr>, jobs plan/build/review/fix/conflict
 sessions | Second session of same job gets -2, -3; a name is never reused | in Rust: sessions/src/record.rs `claim` (round suffix from db rows) | record.rs 126-137
 sessions | tmux-unsafe characters replaced | different (part 2): only spaces replaced; "." ":" not | options.rs
 sessions | Message for a PR goes to the session the table names, not by name | in Rust: record.rs `of_pr`, fix/src/tell.rs | record.rs
-sessions | Old-named sessions keep their name until they end | in Rust: types/src/oldpaths.rs, switch/ | switch crate
 sessions | Windows that are not jobs (chat, your own "mine") | in Rust: sessions/src/mine.rs, chat/src/session.rs | mine.rs
 
 ## settings
@@ -761,18 +760,17 @@ shortpasses | For YOUR PRs: conflict gets a solving session instead of a suggest
 skills | Review skills installed as your own writable copy, linked in ~/.claude/skills | in Rust: install/src/skills.rs | skills.rs
 skills | Update merges your edits with the release's (three-way), clash to Errors | in Rust: updates/src/apply.rs `merge_skills`, install/src/merge.rs | apply.rs 237-255
 skills | Ticket board as an extra, ticket-workflow skill switch | in Rust: install/src/board.rs, extras.rs | extras.rs
-skills | Channels of older versions closed at sync | in Rust: types/src/oldpaths.rs names "channels/", switch/src/old_files removes it | oldpaths.rs
-skills | Older install's skill links into a pr-watch copy replaced | in Rust: switch crate | switch/src
+skills | Older install's skill links into a pr-watch copy replaced | in Rust: install/src/skill.rs `install` | skill.rs, `Link::Elsewhere`
 skills | Which Claude session made an edit to an installed skill | missing | no skillauthor logic
 
 ## statefolder
 statefolder | One table of every path written, owner, lifetime | in Rust: core/src/paths.rs ENTRIES, `prw paths` | paths.rs
-statefolder | Sandbox test fails and names a path the table lacks | missing (part 2): ENTRIES used by prw paths and old_files; no such test seen | grep
+statefolder | Sandbox test fails and names a path the table lacks | missing (part 2): ENTRIES used by prw paths; no such test seen | grep
 
 ## stuckwatch
 stuckwatch | Check awake 10 minutes is stopped | in Rust: loop/src/watcher.rs LIMIT_SECS=600 (PRW_CHECK_LIMIT_SECS) | watcher.rs 120-130
 stuckwatch | Says so in actions.log and reports an error (once) | in Rust: watcher.rs log::action + round::reported | watcher.rs
-stuckwatch | Saves every thread's stack to watcher-stuck-<time>.txt | missing | file only cleaned by switch/old_files
+stuckwatch | Saves every thread's stack to watcher-stuck-<time>.txt | missing | the old files went at the first update after the switch
 stuckwatch | Ends the process and its child commands, restarts | different (part 2): tokio timeout drops the wait; spawn_blocking work may keep running | watcher.rs
 stuckwatch | Not counted while paused (network) | in Rust (part 2) | not seen
 

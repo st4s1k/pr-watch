@@ -101,10 +101,7 @@ impl<'a> Skill<'a> {
         let backups = claude::folder()
             .ok_or(SkillsError::NoHome)?
             .join("skill-backups");
-        let moved = backups.join(format!(
-            "{name}-{}",
-            clock::stamp(clock::now()).replace([':', '-', ' '], "")
-        ));
+        let moved = backups.join(format!("{name}-{}", clock::file_stamp(clock::now())));
         fs::create_dir_all(&backups)
             .and_then(|()| fs::rename(at, &moved))
             .map_err(self.error("the old folder is not moved"))?;

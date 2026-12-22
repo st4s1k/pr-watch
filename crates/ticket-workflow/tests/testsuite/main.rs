@@ -2,6 +2,7 @@
 
 mod common;
 
+mod appbuild;
 mod cards;
 mod chat;
 mod check_loop;
@@ -26,7 +27,6 @@ mod serve;
 mod sessions;
 mod settings;
 mod skills;
-mod switch;
 mod tickets;
 mod updates;
 mod usage;

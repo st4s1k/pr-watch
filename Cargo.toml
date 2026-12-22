@@ -29,7 +29,6 @@ members = [
     "crates/features/reviews",
     "crates/features/backend",
     "crates/features/settings",
-    "crates/features/switch",
     "crates/features/sessions",
     "crates/features/tickets",
     "crates/features/updates",
@@ -131,7 +130,6 @@ prw-fix = { path = "crates/features/fix" }
 prw-guard = { path = "crates/features/guard" }
 prw-health = { path = "crates/features/health" }
 prw-install = { path = "crates/features/install" }
-prw-switch = { path = "crates/features/switch" }
 prw-jira = { path = "crates/features/jira" }
 prw-libfile = { path = "crates/features/libfile" }
 prw-loop = { path = "crates/features/loop" }

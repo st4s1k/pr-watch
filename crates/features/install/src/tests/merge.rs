@@ -115,6 +115,27 @@ fn a_skill_with_no_copy_is_not_reported() {
 }
 
 #[test]
+fn a_helper_the_release_dropped_goes_unless_you_edited_it() {
+    let (state, release, home) = world("merge-dropped-helper");
+    for folder in ["skills/pr-fix", "skills-base/pr-fix"] {
+        for file in ["SKILL.md", "plain.sh", "edited.sh"] {
+            write(state.join(folder).join(file), "as shipped\n");
+        }
+    }
+    let copy = state.join("skills/pr-fix");
+    write(copy.join("edited.sh"), "yours\n");
+    write(release.join("skills/pr-fix/SKILL.md"), "as shipped\n");
+
+    let done = Merge::new(&state, None).update(&release).unwrap();
+
+    assert!(!copy.join("plain.sh").exists(), "you never edited it");
+    let kept = fs::read_to_string(copy.join("edited.sh")).unwrap();
+    assert_eq!(kept, "yours\n");
+    assert_eq!((done.merged, done.clashes.len()), (1, 0));
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
 fn a_users_edit_in_text_that_moved_to_references_survives_the_update() {
     let (state, release, home) = world("merge-moved");
     let skill = "prw-ticket-workflow";

@@ -36,16 +36,12 @@ fn assert_stopped(run: &Output, file: &Path) {
 fn a_fake_program_that_cannot_write_its_call_log_stops_and_names_it() {
     let folder = Folder::new("call-log");
     let log = folder.0.join("missing").join("calls.log");
-    let sessions = folder.0.join("sessions");
-    std::fs::write(&sessions, "").unwrap();
-    for (program, name) in [
-        (env!("CARGO_BIN_EXE_fake-docker"), "FAKE_DOCKER_LOG"),
-        (env!("CARGO_BIN_EXE_fake-tmux"), "FAKE_TMUX_LOG"),
-        (env!("CARGO_BIN_EXE_fake-launchctl"), "FAKE_LAUNCHCTL_LOG"),
-    ] {
-        let env = [("FAKE_TMUX_SESSIONS", sessions.as_path()), (name, &log)];
-        assert_stopped(&run_fake(program, &["list"], &env), &log);
-    }
+    let run = run_fake(
+        env!("CARGO_BIN_EXE_fake-docker"),
+        &["list"],
+        &[("FAKE_DOCKER_LOG", &log)],
+    );
+    assert_stopped(&run, &log);
 }
 
 #[test]

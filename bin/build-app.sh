@@ -16,9 +16,9 @@
 #   bin/build-app.sh --link <path>.app
 #       the app of this git checkout: it runs the checkout's own files with its config
 #       (~/.pr-watch/config.json, or $PR_WATCH_CONFIG). This Mac's CPU only, no DMG. The checkout's tools and session host
-#       are built here with cargo into its bin/ (signed ad hoc); the app's first start runs switch/old-files cleanup
-#       once. The old app is swapped out only once the new one is built. The programs carry
-#       the release they were built from; the app's updater runs this again when the checkout has another one.
+#       are built here with cargo into its bin/ (signed ad hoc). The old app is swapped out only once
+#       the new one is built. The programs carry the release they were built from; the app's updater runs this again
+#       when the checkout has another one.
 #   bin/build-app.sh --list
 #       the files a release app carries from this copy, one a line, and nothing is built.
 #   bin/build-app.sh --compile [--plus | --reviews-only | --dev] [--version vX.Y.Z] [--arch "arm64 x86_64"]

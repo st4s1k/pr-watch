@@ -151,8 +151,6 @@ pub enum Action<'a> {
     },
     Config(&'a str),
     Rules,
-    InstallOldFiles,
-    InstallSwitch,
     Install,
     Uninstall,
     Window {
@@ -395,8 +393,6 @@ impl<'a> Action<'a> {
             Word::Switches => two(rest).map(|(repo, number)| Action::Switches { repo, number }),
             Word::Config => one(rest).map(Action::Config),
             Word::Rules => bare(rest, Action::Rules),
-            Word::Install if args.has("--old-files") => bare(rest, Action::InstallOldFiles),
-            Word::Install if args.has("--switch") => bare(rest, Action::InstallSwitch),
             Word::Install => bare(rest, Action::Install),
             Word::Uninstall => bare(rest, Action::Uninstall),
             Word::Window => Self::window(rest, args),
@@ -445,7 +441,6 @@ impl<'a> Action<'a> {
             Word::Window => &["[--app]", "notify <json>", "icon <path> [--size <n>]"],
             Word::Writing => &["check <path>..."],
             Word::GitCredential => &["get", "store", "erase"],
-            Word::Install => &["", "--old-files", "--switch"],
             Word::Version
             | Word::Db
             | Word::Paths
@@ -469,6 +464,7 @@ impl<'a> Action<'a> {
             | Word::Claims
             | Word::NotifyTest
             | Word::Rules
+            | Word::Install
             | Word::Uninstall => &[""],
             Word::State
             | Word::Chat

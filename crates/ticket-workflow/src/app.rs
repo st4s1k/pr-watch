@@ -276,8 +276,6 @@ impl App {
             }
             Action::Config(key) => SettingsWords { app, args }.config(key),
             Action::Rules => Ok(SettingsWords { app, args }.rules()),
-            Action::InstallOldFiles => InstallWords { app, args }.old_files(),
-            Action::InstallSwitch => InstallWords { app, args }.switch(),
             Action::Install => InstallWords { app, args }.install(),
             Action::Uninstall => InstallWords { app, args }.uninstall(),
             Action::Window { .. } | Action::WindowNotify(_) | Action::WindowIcon { .. } => {

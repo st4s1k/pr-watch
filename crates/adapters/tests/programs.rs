@@ -3,7 +3,6 @@
 use std::time::Duration;
 
 use prw_adapters::programs::HostPrograms;
-use prw_core::process::Failed;
 use prw_core::programs::Programs;
 
 #[test]
@@ -52,44 +51,6 @@ fn calls(s: &testkit::Sandbox, log: &str) -> Vec<String> {
         .lines()
         .map(String::from)
         .collect()
-}
-
-#[test]
-fn tmux_is_asked_on_pr_watchs_own_server_and_says_when_none_runs() {
-    let s = faked("fake-tmux", "tmux");
-    std::env::set_var("FAKE_TMUX_LOG", s.root().join("tmux.log"));
-    std::env::set_var("FAKE_TMUX_SESSIONS", s.root().join("tmux-sessions"));
-    let list = ["list-sessions".to_string()];
-    assert!(HostPrograms.tmux(&list).is_err());
-
-    std::fs::write(s.root().join("tmux-sessions"), "review-1\tdone\n").expect("a session");
-    assert_eq!(HostPrograms.tmux(&list).expect("a list").trim(), "review-1");
-    assert_eq!(
-        calls(&s, "tmux.log").last().map(String::as_str),
-        Some(r#"["-L","pr-watch","list-sessions"]"#)
-    );
-}
-
-#[test]
-fn a_bootout_names_its_target_and_says_an_agent_that_is_not_loaded() {
-    let s = faked("fake-launchctl", "launchctl");
-    std::env::set_var("FAKE_LAUNCHCTL_LOG", s.root().join("launchctl.log"));
-    std::env::set_var("FAKE_LAUNCHCTL_LOADED", s.root().join("loaded"));
-    std::fs::write(s.root().join("loaded"), "").expect("loaded");
-
-    HostPrograms
-        .launchctl_bootout("gui/7/local.pr-watch")
-        .expect("booted out");
-    let again = HostPrograms.launchctl_bootout("gui/7/local.pr-watch");
-
-    assert!(
-        matches!(&again, Err(Failed::Said(said)) if said.contains("No such process")),
-        "{again:?}"
-    );
-    assert_eq!(
-        calls(&s, "launchctl.log")[0],
-        r#"["bootout","gui/7/local.pr-watch"]"#
-    );
 }
 
 #[test]

@@ -123,6 +123,16 @@ pub fn stamp(secs: i64) -> String {
         .to_string()
 }
 
+pub fn file_stamp(secs: i64) -> String {
+    stamp(secs).replace([':', '-'], "")
+}
+
+pub fn parse_file_stamp(text: &str) -> Option<i64> {
+    NaiveDateTime::parse_from_str(text, "%Y%m%dT%H%M%SZ")
+        .ok()
+        .map(|at| at.and_utc().timestamp())
+}
+
 pub fn utc_time(secs: i64) -> String {
     zoned(secs, local_offset(secs))
 }

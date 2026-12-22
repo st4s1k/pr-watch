@@ -2,10 +2,10 @@
 name: the-old-apps-files-stay-until-the-first-update
 date: 2026-10-30
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# The old app's files stay until the first update after the switch, and prw's history starts empty (2026-10-30).
+# (Retired 2026-12-22) The old app's files stay until the first update after the switch, and prw's history starts empty (2026-10-30).
 
 The switch release deletes nothing of the old app. Its LaunchAgent goes. Its JSON state, logs, records and leftovers
 stay where they are. The first update after the switch deletes them, once. It runs on the first start of a prw newer
@@ -21,3 +21,6 @@ release's What's new says that older history stays in the old app's logs until t
 `config.json` and its `.bak`, `pr-watch.db`, the Jira token, your skills and their edits, and a worktree that holds
 work.
 Why: on the 2026-10-30 quiz, the maintainer chose to clean up at the next update and start empty. The first keeps the way back open while the switch is new, and the switch itself takes nothing away. The second needs no import to write and test. It follows the 2026-10-29 choice that old logs stay behind ("PR Watch's backend is rebuilt in Rust beside the old app and switched in one go"). That entry's evening Then leaves old JSON state, logs and records behind.
+Retired 2026-12-22: the move is done and its code is gone. v1.273.0 made the switch on 2026-10-31, and v1.274.0 deleted
+the old files that evening. The crate `prw-switch`, `install --switch` and `install --old-files` went. Nothing replaced
+them.

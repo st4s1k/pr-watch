@@ -6,6 +6,7 @@ use std::path::Path;
 
 use common::server::Server;
 use common::PRW;
+use prw_types::clock;
 use serde_json::{json, Value};
 use testkit::{Run, Sandbox};
 
@@ -92,13 +93,22 @@ impl World {
         World { s, env }
     }
 
-    fn prw(&self, args: &[&str]) -> Run {
-        let env: Vec<(&str, &str)> = self
-            .env
+    fn env(&self) -> Vec<(&str, &str)> {
+        self.env
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
-            .collect();
-        self.s.prw_with(&env, "", args)
+            .collect()
+    }
+
+    fn prw(&self, args: &[&str]) -> Run {
+        self.s.prw_with(&self.env(), "", args)
+    }
+
+    fn start_app(&self, state: &Path) {
+        let state = state.to_string_lossy();
+        let mut env = self.env();
+        env.push(("PRW_STATE_DIR", &state));
+        Server::start(&self.s, &env).stop();
     }
 
     fn settings(&self) -> Value {
@@ -510,9 +520,52 @@ fn a_missing_tool_is_installed_by_the_systems_installer() {
 }
 
 #[test]
-fn the_ticket_board_flags_are_refused_as_unknown() {
+fn a_first_start_on_an_empty_state_folder_adds_no_skill_hook_or_rule_you_did_not_ask_for() {
     let w = World::new(&signed_in());
-    for flag in ["--ticket-board", "--no-ticket-board"] {
+    let own = w.s.home().join(".pr-watch");
+    let yours = json!({"permissions": {"allow": ["Bash(ls:*)"]}});
+    let file = w.s.home().join(".claude").join("settings.json");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, yours.to_string()).unwrap();
+
+    w.start_app(&own);
+
+    assert!(own.join("pr-watch.db").is_file(), "the app started there");
+    for folder in ["skills", "skills-base", "session-skills"] {
+        assert!(!own.join(folder).exists(), "{folder}");
+    }
+    assert!(!w.s.home().join(".claude/skills").exists());
+    assert_eq!(w.settings(), yours, "no hook and no rule of PR Watch");
+}
+
+#[test]
+fn a_start_deletes_the_copies_of_claudes_settings_that_are_a_week_old() {
+    let w = World::new(&signed_in());
+    let backups = w.s.state().join("backups");
+    fs::create_dir_all(&backups).unwrap();
+    let copy = |days: i64| {
+        let stamp = clock::file_stamp(clock::now() - days * clock::DAY);
+        let path = backups.join(format!("claude-settings-{stamp}.json"));
+        fs::write(&path, "{}\n").unwrap();
+        path
+    };
+    let (kept, old) = (copy(6), copy(8));
+
+    w.start_app(&w.s.state());
+
+    assert!(kept.exists());
+    assert!(!old.exists());
+}
+
+#[test]
+fn the_flags_of_gone_parts_are_refused_as_unknown() {
+    let w = World::new(&signed_in());
+    for flag in [
+        "--ticket-board",
+        "--no-ticket-board",
+        "--switch",
+        "--old-files",
+    ] {
         let run = w.prw(&["install", flag, "--repo", "acme/api"]);
         assert_eq!(run.code, 2, "{flag}: {}{}", run.out, run.err);
         assert!(
@@ -579,11 +632,7 @@ mod the_waiting_prs_hook_of_the_real_home {
         let file = home.join(".claude").join("settings.json");
         fs::write(&file, STALE).unwrap();
         let home_text = home.to_string_lossy().into_owned();
-        let mut env: Vec<(&str, &str)> = w
-            .env
-            .iter()
-            .map(|(k, v)| (k.as_str(), v.as_str()))
-            .collect();
+        let mut env = w.env();
         env.push(("HOME", &home_text));
         env.push(("USERPROFILE", &home_text));
         let run = w.s.prw_with(

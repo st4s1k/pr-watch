@@ -24,9 +24,6 @@ use prw_core::processtree::ProcessTree;
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_mins(15);
 const EXIT: &str = "prw-exit:";
-const TMUX_SERVER: &str = "pr-watch";
-const TMUX_LIMIT: Duration = Duration::from_secs(30);
-const LAUNCHCTL_LIMIT: Duration = Duration::from_secs(90);
 const DOCKER_LIMIT: Duration = Duration::from_secs(20);
 const CODESIGN_LIMIT: Duration = Duration::from_secs(10);
 const SCUTIL_LIMIT: Duration = Duration::from_secs(10);
@@ -136,22 +133,6 @@ impl Programs for HostPrograms {
         let reply = process::run(run, "the check", limit)?;
         let (said, code) = reply.out.trim_end().rsplit_once(EXIT).unwrap_or(("", "1"));
         Ok((code.trim() == "0", said.to_string()))
-    }
-
-    fn tmux(&self, args: &[String]) -> Result<String, Failed> {
-        let tmux = find("tmux").ok_or_else(|| Failed::Said("tmux is not installed".into()))?;
-        let mut command = Command::new(tmux);
-        command.args(["-L", TMUX_SERVER]).args(args);
-        process::run(command, "tmux", TMUX_LIMIT).map(|reply| reply.out)
-    }
-
-    fn launchctl_bootout(&self, target: &str) -> Result<(), Failed> {
-        let Some(launchctl) = find("launchctl") else {
-            return Ok(());
-        };
-        let mut command = Command::new(launchctl);
-        command.args(["bootout", target]);
-        process::run(command, "launchctl", LAUNCHCTL_LIMIT).map(drop)
     }
 
     fn mac_name(&self) -> String {

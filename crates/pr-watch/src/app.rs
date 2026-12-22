@@ -235,8 +235,6 @@ impl ReviewApp {
             | Action::NotifyTest
             | Action::Switches { .. }
             | Action::Rules
-            | Action::InstallOldFiles
-            | Action::InstallSwitch
             | Action::Install
             | Action::Uninstall
             | Action::Window { .. }

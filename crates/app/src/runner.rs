@@ -27,7 +27,6 @@ use prw_store::applock::{AppLock, RESTART_WAIT};
 use prw_store::asks::{Ask, Asks};
 use prw_store::store::Store;
 use prw_store::Role;
-use prw_switch::{OldFiles, Switch};
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::statedir::{StateDir, StateDirError};
@@ -386,9 +385,6 @@ impl Runner {
             &Self::tool_bin(&here.dir, "ticket-workflow", std::env::consts::EXE_SUFFIX),
         );
 
-        let registry = prw_backend::Checker::full_registry(&parts);
-        Switch::new(state_dir, &registry, parts.programs(), parts.git()).on_start();
-
         let tokio = Arc::new(
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
@@ -406,18 +402,12 @@ impl Runner {
         ));
         let runtime = Self::or_refuse(started, Self::no_database, Window::refuse)?;
 
-        let old_dir = state_dir.clone();
-        let old_parts = Arc::clone(&parts);
-        let old_app = here.app.clone();
-        tokio.spawn(async move {
-            let _ = tokio::task::spawn_blocking(move || {
-                if let Some(app) = old_app.as_deref() {
-                    AppRuntime::sweep_old_update(app);
-                }
-                OldFiles::new(&old_dir, old_parts.programs(), old_parts.git()).on_listen();
-            })
-            .await;
-        });
+        if let Some(app) = here.app.clone() {
+            tokio.spawn(async move {
+                let _ =
+                    tokio::task::spawn_blocking(move || AppRuntime::sweep_old_update(&app)).await;
+            });
+        }
 
         let left_dir = state_dir.clone();
         let left_parts = Arc::clone(&parts);

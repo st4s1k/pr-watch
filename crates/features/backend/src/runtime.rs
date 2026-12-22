@@ -130,6 +130,7 @@ impl AppRuntime {
         if let Some(done) = prw_install::hook::Hook::new(&state_dir).sync(wanted) {
             log::action(done);
         }
+        prw_core::claude::ClaudeSettings::new(&state_dir).drop_old_backups(clock::now());
         let writer = DbWriter::start(&state_dir)
             .inspect_err(|why| log::action(&format!("app: not started: {}", why.line)))?;
         Self::drop_asks_before(&writer, clock::stamp(lock.since())).await;

@@ -58,16 +58,6 @@ path = "src/bin/fake-installer.rs"
 test = false
 
 [[bin]]
-name = "fake-launchctl"
-path = "src/bin/fake-launchctl.rs"
-test = false
-
-[[bin]]
-name = "fake-tmux"
-path = "src/bin/fake-tmux.rs"
-test = false
-
-[[bin]]
 name = "warm-fakes"
 path = "src/bin/warm-fakes.rs"
 test = false

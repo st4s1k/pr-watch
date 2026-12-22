@@ -131,11 +131,7 @@ fn every_name_the_code_joins_to_the_state_folder_is_on_the_list() {
     }
     assert_eq!(
         unread,
-        BTreeSet::from([
-            "purge.rs: name);".to_string(),
-            "remove.rs: folder))".to_string(),
-            "remove.rs: name);".to_string(),
-        ]),
+        BTreeSet::from(["purge.rs: name);".to_string()]),
         "a name the scan cannot read: give it a const or a literal"
     );
 }

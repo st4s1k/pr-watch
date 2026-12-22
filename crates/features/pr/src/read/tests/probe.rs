@@ -2104,6 +2104,9 @@ fn a_failed_doc_job_asks_main_runs_again_next_check() {
     assert_eq!(next.doc_calls(), 1);
     assert_eq!(next.prs_calls(), 0);
     assert_eq!(sb.stamp().main_runs, main_moved.fingerprint());
+    let ci = Main::of("orders").ci(&sb.conn).unwrap();
+    assert_eq!(ci["state"], "none", "{ci}");
+    assert!(ci["error"].is_null(), "{ci}");
 }
 
 #[test]
@@ -2428,7 +2431,7 @@ fn a_failed_branches_job_keeps_the_old_branch_stamp_and_asks_again() {
     );
 }
 
-fn read_with_a_failed_document(name: &str, prs: Result<(), &'static str>) -> Repos {
+fn read_with_a_failed_document(name: &str, prs: Result<(), &'static str>) -> (Sandbox, Repos) {
     let mut sb = Sandbox::new(name);
     let now = 1_800_000_000;
     let key: TicketKey = "ACME-12".parse().unwrap();
@@ -2449,12 +2452,12 @@ fn read_with_a_failed_document(name: &str, prs: Result<(), &'static str>) -> Rep
     assert_eq!(host.doc_calls(), 1);
     assert_eq!(host.prs_calls(), 1);
     assert_eq!(host.branches_calls(), 0);
-    read
+    (sb, read)
 }
 
 #[test]
 fn a_failed_document_that_carried_the_branches_names_the_repo_as_cut() {
-    let read = read_with_a_failed_document("doc-carries-branches", Ok(()));
+    let (_sb, read) = read_with_a_failed_document("doc-carries-branches", Ok(()));
 
     assert!(read.failed.is_empty(), "{:?}", read.failed);
     assert!(read.branches.contains_key("orders"));
@@ -2465,8 +2468,18 @@ fn a_failed_document_that_carried_the_branches_names_the_repo_as_cut() {
 }
 
 #[test]
+fn a_failed_document_leaves_mains_note_at_its_last_read_with_the_error() {
+    let (sb, _) = read_with_a_failed_document("doc-carries-main-runs", Ok(()));
+
+    let ci = Main::of("orders").ci(&sb.conn).unwrap();
+    assert_eq!(ci["state"], "green", "{ci}");
+    assert_eq!(ci["readAt"], "2026-12-19T23:59:00Z", "{ci}");
+    assert_eq!(ci["error"], "HTTP 502", "{ci}");
+}
+
+#[test]
 fn a_repo_that_answered_nothing_is_unread_and_not_named_as_cut() {
-    let read = read_with_a_failed_document("doc-and-prs-fail", Err("HTTP 502"));
+    let (_sb, read) = read_with_a_failed_document("doc-and-prs-fail", Err("HTTP 502"));
 
     assert_eq!(read.failed.len(), 1, "{:?}", read.failed);
     assert_eq!(read.failed[0].0, "orders");

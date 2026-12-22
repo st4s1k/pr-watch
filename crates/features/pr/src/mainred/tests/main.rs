@@ -98,15 +98,15 @@ fn main_going_red_and_green_again_is_told_once_each() {
 fn check(
     conn: &mut Db,
     repos: &[Repo],
-    runs: &HashMap<String, MainRuns>,
+    runs: &HashMap<String, MainRead>,
     unread: &[FailedRepo],
     now: i64,
 ) -> Vec<Notice> {
     Reads::of(runs, unread).check(conn, repos, now)
 }
 
-fn read_of(runs: Vec<CheckRun>) -> HashMap<String, MainRuns> {
-    HashMap::from([("orders".to_string(), MainRuns(Ok(runs)))])
+fn read_of(runs: Vec<CheckRun>) -> HashMap<String, MainRead> {
+    HashMap::from([("orders".to_string(), MainRead::Read(MainRuns(Ok(runs))))])
 }
 
 fn unread(why: &str) -> Vec<FailedRepo> {
@@ -194,7 +194,7 @@ fn runs_that_could_not_be_read_keep_the_last_state_with_the_error() {
     assert_eq!(check(&mut conn, &[repo()], &green, &[], now), []);
     let cut = HashMap::from([(
         "orders".to_string(),
-        MainRuns(Err(prw_core::HostError::Said("HTTP 502".into()))),
+        MainRead::Read(MainRuns(Err(prw_core::HostError::Said("HTTP 502".into())))),
     )]);
     assert_eq!(check(&mut conn, &[repo()], &cut, &[], now + 60), []);
     let kept = Main::of("orders").ci(&conn).unwrap();

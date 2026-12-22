@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use crate::check::Call;
 use crate::compare::KeptCompare;
+use crate::mainred::MainRead;
 use crate::picture::Picture;
 use crate::rules::behind::BehindRule;
 use prw_core::githost::remotepr::RemotePr;
@@ -43,8 +44,7 @@ pub struct Got {
     pub main_sha: Option<CommitSha>,
     pub branches: Vec<String>,
     pub branches_cut: Option<String>,
-    pub main_runs: MainRuns,
-    pub main_runs_unchanged: bool,
+    pub main_runs: MainRead,
     pub new_signs: Vec<(PrNumber, String)>,
     pub ended_signs: Vec<PrNumber>,
     pub next_stamp: Option<RepoStamp>,
@@ -126,7 +126,7 @@ enum WarmOut {
 struct WarmFetch {
     branches: Option<Vec<String>>,
     branches_cut: Option<String>,
-    main_runs: Option<MainRuns>,
+    main_runs: MainRead,
     batches: Vec<PrBatch>,
     cut: Vec<(PrNumber, String)>,
 }
@@ -134,7 +134,7 @@ struct WarmFetch {
 struct ColdFetch {
     open: Vec<PrNumber>,
     branches: Vec<String>,
-    main_runs: MainRuns,
+    main_runs: MainRead,
     batches: Vec<PrBatch>,
 }
 
@@ -356,7 +356,7 @@ impl<'a> Repo<'a> {
         Ok(ColdFetch {
             open,
             branches: doc.branches,
-            main_runs: doc.main_runs,
+            main_runs: MainRead::Read(doc.main_runs),
             batches,
         })
     }
@@ -423,13 +423,12 @@ impl<'a> Repo<'a> {
         );
         let fetch = self.fetch_warm_followups(&plan, ask)?;
         let stamp = cache.stamp.clone().unwrap_or_default();
-        let main_runs_cut = plan.need_main_runs && fetch.main_runs.is_none();
+        let main_runs_cut = matches!(fetch.main_runs, MainRead::Read(MainRuns(Err(_))));
         let mut got = Got {
             main_sha: probed.main_sha.clone(),
             branches: fetch.branches.unwrap_or_else(|| stamp.branches.clone()),
             branches_cut: fetch.branches_cut,
-            main_runs_unchanged: fetch.main_runs.is_none(),
-            main_runs: fetch.main_runs.unwrap_or_default(),
+            main_runs: fetch.main_runs,
             ..Got::default()
         };
         let mut ran = Vec::new();
@@ -578,15 +577,19 @@ impl<'a> Repo<'a> {
                     if plan.need_branches {
                         fetch.branches = Some(doc.branches);
                     }
-                    fetch.main_runs = Some(doc.main_runs);
+                    fetch.main_runs = MainRead::Read(doc.main_runs);
                     fetch.batches.push(doc.batch);
                 }
                 (_, Ok(WarmOut::Prs(batch))) => fetch.batches.push(batch),
                 (_, Ok(WarmOut::Branches(found))) => fetch.branches = Some(found),
                 (WarmJob::Doc(numbers, _) | WarmJob::Prs(numbers), Err(error)) => {
                     let why = error.to_string();
-                    if plan.need_branches && matches!(job, WarmJob::Doc(..)) {
-                        fetch.branches_cut = Some(error.why());
+                    if matches!(job, WarmJob::Doc(..)) {
+                        fetch.main_runs =
+                            MainRead::Read(MainRuns(Err(HostError::Said(error.why()))));
+                        if plan.need_branches {
+                            fetch.branches_cut = Some(error.why());
+                        }
                     }
                     fetch
                         .cut

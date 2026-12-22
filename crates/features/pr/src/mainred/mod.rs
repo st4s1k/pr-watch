@@ -2,7 +2,7 @@ mod ci;
 mod reads;
 mod turn;
 
-pub use self::reads::Reads;
+pub use self::reads::{MainRead, Reads};
 
 use prw_core::githost::GitHost;
 use prw_core::log;

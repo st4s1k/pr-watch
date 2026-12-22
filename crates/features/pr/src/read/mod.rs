@@ -21,12 +21,13 @@ use std::time::Duration;
 use crate::check::{Call, JiraStep, RepoRead, Report};
 use crate::compare::KeptCompare;
 use crate::engine::{Answer, Ctx};
+use crate::mainred::{MainRead, Reads};
 use crate::opening::Opening;
 use crate::picture::Picture;
 use crate::readers::Readers;
 use crate::request::PullRequest;
 use crate::Error;
-use prw_core::githost::{GitHost, MainRuns};
+use prw_core::githost::GitHost;
 use prw_core::log::{self, OrLog};
 use prw_core::notify::Notice;
 use prw_core::process;
@@ -92,8 +93,7 @@ pub struct Repos {
     pub names: Vec<(prw_types::GitLogin, String)>,
     unread: Vec<(String, prw_types::PrNumber, String)>,
     pub main_shas: HashMap<String, CommitSha>,
-    main_runs: HashMap<String, MainRuns>,
-    main_runs_unchanged: HashSet<String>,
+    main_runs: HashMap<String, MainRead>,
     pub branches: HashMap<String, Vec<String>>,
     pub branches_cut: HashMap<String, String>,
     pub branch_keys: Vec<prw_types::TicketKey>,
@@ -529,9 +529,6 @@ impl Repos {
         if let Some(sha) = got.main_sha {
             self.main_shas.insert(repo.to_string(), sha);
         }
-        if got.main_runs_unchanged {
-            self.main_runs_unchanged.insert(repo.to_string());
-        }
         self.main_runs.insert(repo.to_string(), got.main_runs);
         self.branches.insert(repo.to_string(), got.branches);
         if let Some(why) = got.branches_cut {
@@ -573,9 +570,7 @@ impl Repos {
         let mut round = ctx.round(repos, &unread, &mut self.found);
         round.main_shas = &self.main_shas;
         round.run(Place::Read);
-        self.main = crate::mainred::Reads::of(&self.main_runs, &unread)
-            .with_unchanged(&self.main_runs_unchanged)
-            .check(ctx.conn, repos, ctx.now);
+        self.main = Reads::of(&self.main_runs, &unread).check(ctx.conn, repos, ctx.now);
         let mut round = ctx.round(repos, &unread, &mut self.found);
         round.main_shas = &self.main_shas;
         round.run(Place::Base);

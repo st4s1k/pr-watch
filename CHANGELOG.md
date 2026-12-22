@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A story waits for main's checks when GitHub's answer about main was lost
+
+- **Fixed** When a check could not read main's own checks but read the rest of the repo, a story no longer moves on. It waits until main is read again and its checks have passed. Before, main's last green counted as read just now, so the next step could start while main was still running or red.
+
 ### A repo's new short name keeps what PR Watch knew about its PRs
 
 - **Fixed** When you give a repo a short name in Settings, a review that runs then still takes its lock off GitHub. Before, the teammate's PR could stay blocked with "changes requested". The PR also keeps its push note, its staged commit message, what was reviewed and what sessions said in its threads.

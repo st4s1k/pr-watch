@@ -860,3 +860,219 @@ fn a_ticket_whose_project_is_called_like_a_repo_stays_a_ticket() {
         "TICKET-1 moved, repo-1#12 merged\n"
     );
 }
+
+fn failed_reference_repo(name: &str, path: &str, why: &str) -> Report {
+    let mut report = Report::new(
+        &format!("reference repos:{name}"),
+        "error",
+        &format!("{name}: {why}"),
+    );
+    report.detail = Some(path.into());
+    report.repo = Some(name.into());
+    report.quiet = true;
+    report
+}
+
+fn only_error(entries: &BTreeMap<String, String>) -> Value {
+    let parsed: Value = serde_json::from_str(&entries["errors.json"]).unwrap();
+    let errors = parsed["errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 1, "{errors:#?}");
+    errors[0].clone()
+}
+
+#[test]
+fn a_failed_reference_repos_error_carries_its_folders_stand_in_everywhere() {
+    let state = scratch("reference-error");
+    fs::write(
+        state.config(),
+        r#"{"reference_repos": ["~/work/contracts", "~/old/designs"]}"#,
+    )
+    .unwrap();
+    failed_reference_repo(
+        "designs",
+        "/Users/jordan/old/designs",
+        "fetch failed: 'https://git.example/x/designs.git' not found, see /Users/jordan/old/designs/.git",
+    )
+    .send(&state)
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let found = leaks(&entries, &["designs"]);
+    assert!(found.is_empty(), "{found:#?}");
+    let error = only_error(&entries);
+    assert_eq!(error["source"], "reference repos:path-2");
+    assert_eq!(error["repo"], "path-2");
+    assert_eq!(error["detail"], "path-2");
+    assert_eq!(
+        error["message"],
+        "path-2: fetch failed: 'https://git.example/x/path-2.git' not found, see path-2/.git"
+    );
+}
+
+#[test]
+fn a_failed_reference_pages_title_gets_the_stand_in_of_its_address() {
+    let state = scratch("reference-page-error");
+    let page = "https://acme.example/wiki/spaces/ENG/pages/42";
+    fs::write(
+        state.config(),
+        json!({"reference_repos": [page]}).to_string(),
+    )
+    .unwrap();
+    failed_reference_repo("Payment  rules", page, "HTTP 404")
+        .send(&state)
+        .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let error = only_error(&bundled(&state, &conn));
+    assert_eq!(error["source"], "reference repos:path-1");
+    assert_eq!(error["repo"], "path-1");
+    assert_eq!(error["message"], "path-1: HTTP 404");
+}
+
+#[test]
+fn a_reference_repo_named_with_its_parent_folder_hides_its_last_part_too() {
+    let state = scratch("reference-same-end");
+    fs::write(
+        state.config(),
+        r#"{"reference_repos": ["~/team/designs", "~/old/designs"]}"#,
+    )
+    .unwrap();
+    failed_reference_repo(
+        "old/designs",
+        "/Users/jordan/old/designs",
+        "fetch failed: 'https://git.example/x/designs.git' not found",
+    )
+    .send(&state)
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let found = leaks(&entries, &["designs"]);
+    assert!(found.is_empty(), "{found:#?}");
+    assert_eq!(
+        only_error(&entries)["message"],
+        "path-2: fetch failed: 'https://git.example/x/path-2.git' not found"
+    );
+}
+
+#[test]
+fn a_reference_pages_title_that_reads_like_a_secret_is_hidden() {
+    let state = scratch("reference-secret-title");
+    let page = "https://acme.example/wiki/spaces/ENG/pages/42";
+    fs::write(
+        state.config(),
+        json!({"reference_repos": [page]}).to_string(),
+    )
+    .unwrap();
+    failed_reference_repo("Rotate the token: runbook", page, "HTTP 404")
+        .send(&state)
+        .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let found = leaks(&entries, &["Rotate", "runbook"]);
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+#[test]
+fn an_error_of_a_reference_repo_no_longer_in_the_settings_hides_its_name() {
+    let state = scratch("reference-removed-error");
+    fs::write(
+        state.config(),
+        r#"{"reference_repos": ["~/work/contracts"]}"#,
+    )
+    .unwrap();
+    failed_reference_repo("designs", "/srv/old/designs", "fetch failed")
+        .send(&state)
+        .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let found = leaks(&entries, &["designs"]);
+    assert!(found.is_empty(), "{found:#?}");
+    let error = only_error(&entries);
+    assert_ne!(error["repo"], "path-1");
+    assert_eq!(
+        error["source"],
+        format!("reference repos:{}", error["repo"].as_str().unwrap())
+    );
+}
+
+#[test]
+fn a_plain_word_that_is_also_a_reference_repos_name_stays() {
+    let state = scratch("reference-plain-word");
+    fs::write(state.config(), r#"{"reference_repos": ["~/work/docs"]}"#).unwrap();
+    fs::write(state.log("actions"), "read the docs\n").unwrap();
+    let mut report = Report::new("loop", "error", "read the docs");
+    report.quiet = true;
+    report.send(&state).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    assert_eq!(entries["logs/actions.log"], "read the docs\n");
+    assert_eq!(only_error(&entries)["message"], "read the docs");
+}
+
+#[test]
+fn a_folder_under_an_unknown_home_is_hidden_in_its_whole_path() {
+    let state = scratch("unknown-home");
+    fs::write(
+        state.config(),
+        r#"{"tickets_dir": "~/acme/orders", "repos": [{"repo": "acme/orders"}], "reference_repos": ["~/old/designs"]}"#,
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "read /Users/jordan/old/designs/a.md and ~/old/designs\n\
+         read C:\\Users\\jordan\\old/designs/a.md\n\
+         kept /Users/jordan/old/designs-v2 and bold/designs\n\
+         cloned acme/orders\n",
+    )
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+
+    assert_eq!(
+        read_zip(&zip_path)["logs/actions.log"],
+        "read /Users/jordan/path-2/a.md and path-2\n\
+         read C:\\Users\\jordan\\path-2/a.md\n\
+         kept /Users/jordan/old/designs-v2 and bold/designs\n\
+         cloned repo-1\n"
+    );
+}
+
+#[test]
+fn two_hundred_names_each_get_their_own_stand_in() {
+    let state = scratch("many-names");
+    let numbers = 1..=100;
+    let logins: Vec<String> = numbers.clone().map(|n| format!("dev{n}")).collect();
+    let repos: Vec<Value> = numbers
+        .clone()
+        .map(|n| json!({"repo": format!("acme/orders{n}")}))
+        .collect();
+    fs::write(
+        state.config(),
+        json!({"groups": {"team": logins}, "repos": repos}).to_string(),
+    )
+    .unwrap();
+    let line = |login: &str, slug: &str, short: &str, n: i32| {
+        format!("{login}{n} read {slug}{n} in {short}{n}-7-review\n")
+    };
+    let written: String = numbers
+        .clone()
+        .map(|n| line("dev", "acme/orders", "orders", n))
+        .collect();
+    let expected: String = numbers
+        .map(|n| line("login-", "repo-", "repo-", n))
+        .collect();
+    fs::write(state.log("actions"), written).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    assert_eq!(bundled(&state, &conn)["logs/actions.log"], expected);
+}

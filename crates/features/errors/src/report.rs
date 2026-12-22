@@ -177,7 +177,7 @@ impl Report {
         } else {
             "error"
         };
-        let message = Message(&Redact(&given.message).text()).one_line();
+        let message = Message(&given.message).kept();
         let detail = given.detail.as_deref().and_then(Self::kept_text);
         let occurrence = given.occurrence.as_deref().and_then(Self::kept_text);
         let key = given
@@ -244,7 +244,7 @@ impl Report {
             record.fix_hint = given
                 .fix_hint
                 .as_deref()
-                .map(|hint| Message(&Redact(hint).text()).one_line());
+                .map(|hint| Message(hint).kept());
             record.link = link.map(|link| Redact(link).text()).or(record.link);
             record.pr = given.pr.or(record.pr);
             record.reporter.clone_from(&given.reporter);

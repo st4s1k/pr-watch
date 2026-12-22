@@ -61,8 +61,8 @@ impl Bundle<'_> {
                 }
             }
             let records: Vec<_> = Record::list(self.conn, true)?
-                .iter()
-                .map(Record::json)
+                .into_iter()
+                .map(|record| mask.error_record(record).json())
                 .collect();
             let errors_json = json!({"errors": records}).to_string();
             add("errors.json", &mask.json_text(&errors_json, false))?;

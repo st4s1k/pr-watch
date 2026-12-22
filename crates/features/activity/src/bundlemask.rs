@@ -3,16 +3,20 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use prw_core::redact::Redact;
+use prw_errors::{Message, Record, ReferenceSource};
 use prw_types::hostpath::HostPath;
 use prw_types::sessionid::SessionId;
 use prw_types::System;
 use serde_json::Value;
+
+use crate::firstbyte::{ByFirstByte, Needle};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Host,
     SlugOrPath,
     Word,
+    UnderAnyHome,
 }
 
 struct Entry {
@@ -21,19 +25,31 @@ struct Entry {
     kind: Kind,
 }
 
+impl Needle for Entry {
+    fn needle(&self) -> &str {
+        &self.needle
+    }
+}
+
 struct Name {
     needle: String,
     stand_in: String,
 }
 
+impl Needle for Name {
+    fn needle(&self) -> &str {
+        &self.needle
+    }
+}
+
 impl Name {
-    fn longest_first(names: BTreeMap<String, String>) -> Vec<Name> {
+    fn longest_first(names: BTreeMap<String, String>) -> ByFirstByte<Name> {
         let mut names: Vec<Name> = names
             .into_iter()
             .map(|(needle, stand_in)| Name { needle, stand_in })
             .collect();
         names.sort_by_key(|name| Reverse(name.needle.len()));
-        names
+        ByFirstByte::of(names)
     }
 }
 
@@ -179,13 +195,15 @@ impl MaskBuilder {
                 .len()
                 .cmp(&a.needle.len())
                 .then_with(|| a.needle.cmp(&b.needle))
+                .then_with(|| (a.kind == Kind::UnderAnyHome).cmp(&(b.kind == Kind::UnderAnyHome)))
         });
         self.entries.dedup_by(|a, b| a.needle == b.needle);
 
         BundleMask {
-            entries: self.entries,
+            entries: ByFirstByte::of(self.entries),
             short_repos: Name::longest_first(self.short_map),
             reference_names: Name::longest_first(self.reference_map),
+            paths: self.paths,
             tickets: BTreeMap::new(),
         }
     }
@@ -308,14 +326,18 @@ impl MaskBuilder {
     fn push_folder(&mut self, raw: &str, home: Option<&Path>) -> Option<String> {
         let clean = Self::clean_path(raw)?;
         let stand_in = self.assign_path(&clean);
-        let other_form = home
-            .and_then(|dir| Self::clean_path(&dir.to_string_lossy()))
-            .and_then(|home| Self::other_home_form(&clean, &home));
-        if let Some(needle) = other_form {
+        let other_form = match home.and_then(|dir| Self::clean_path(&dir.to_string_lossy())) {
+            Some(home) => {
+                Self::other_home_form(&clean, &home).map(|needle| (needle, Kind::SlugOrPath))
+            }
+            None => HostPath::strip_home(System::current(), &clean)
+                .map(|rest| (rest.to_string(), Kind::UnderAnyHome)),
+        };
+        if let Some((needle, kind)) = other_form {
             self.entries.push(Entry {
                 needle,
                 stand_in: stand_in.clone(),
-                kind: Kind::SlugOrPath,
+                kind,
             });
         }
         Some(stand_in)
@@ -325,7 +347,7 @@ impl MaskBuilder {
         if folder == "~" {
             return Some(home.to_string());
         }
-        if let Some(rest) = folder.strip_prefix("~/") {
+        if let Some(rest) = HostPath::strip_home(System::current(), folder) {
             return Some(format!("{home}/{rest}"));
         }
         let rest = folder.strip_prefix(home)?.strip_prefix('/')?;
@@ -371,9 +393,10 @@ impl MaskBuilder {
 }
 
 pub struct BundleMask {
-    entries: Vec<Entry>,
-    short_repos: Vec<Name>,
-    reference_names: Vec<Name>,
+    entries: ByFirstByte<Entry>,
+    short_repos: ByFirstByte<Name>,
+    reference_names: ByFirstByte<Name>,
+    paths: BTreeMap<String, String>,
     tickets: BTreeMap<String, String>,
 }
 
@@ -433,13 +456,12 @@ impl BundleMask {
                 return Some((name.needle.len(), name.stand_in.clone()));
             }
         }
-        for item in &self.entries {
-            if rest.starts_with(&item.needle) {
-                let next = rest[item.needle.len()..].chars().next();
-                if Self::boundary_ok(item.kind, prev, next) {
-                    return Some((item.needle.len(), item.stand_in.clone()));
-                }
-            }
+        let entry = self
+            .entries
+            .starting(rest)
+            .find(|(item, tail)| Self::boundary_ok(item.kind, prev, tail.chars().next()));
+        if let Some((item, _)) = entry {
+            return Some((item.needle.len(), item.stand_in.clone()));
         }
         if !prev.is_some_and(Self::is_ticket_neighbor) {
             if let Some(key) = Self::ticket_at(rest) {
@@ -452,10 +474,10 @@ impl BundleMask {
     }
 
     fn reference_name_at(&self, rest: &str) -> Option<&Name> {
-        self.reference_names.iter().find(|name| {
-            rest.strip_prefix(&name.needle)
-                .is_some_and(|tail| !tail.chars().next().is_some_and(Self::is_word_char))
-        })
+        self.reference_names
+            .starting(rest)
+            .find(|(_, tail)| !tail.starts_with(Self::is_word_char))
+            .map(|(name, _)| name)
     }
 
     fn short_repo_at(&self, before: &str, rest: &str) -> Option<&Name> {
@@ -464,14 +486,15 @@ impl BundleMask {
         }
         let after_dash = before.ends_with('-');
         let after_ticket = Self::ends_with_ticket_and_dash(before);
-        self.short_repos.iter().find(|name| {
-            rest.strip_prefix(&name.needle).is_some_and(|tail| {
+        self.short_repos
+            .starting(rest)
+            .find(|(_, tail)| {
                 Self::followed_by_dashed_number(tail)
                     || Self::followed_by_dashed_ticket(tail)
                     || (after_ticket && !tail.starts_with(Self::is_ticket_neighbor))
                     || (!after_dash && Self::followed_by_pr_number(tail))
             })
-        })
+            .map(|(name, _)| name)
     }
 
     fn is_host_char(c: char) -> bool {
@@ -493,6 +516,9 @@ impl BundleMask {
             }
             Kind::SlugOrPath | Kind::Word => {
                 !prev.is_some_and(Self::is_word_char) && !next.is_some_and(Self::is_word_char)
+            }
+            Kind::UnderAnyHome => {
+                matches!(prev, Some('/' | '\\')) && !next.is_some_and(Self::is_word_char)
             }
         }
     }
@@ -541,6 +567,62 @@ impl BundleMask {
             return None;
         }
         Some(&text[..project_len + 1 + digits])
+    }
+
+    pub fn error_record(&mut self, mut record: Record) -> Record {
+        let Some(name) = ReferenceSource::of(&record.source).map(|source| source.name.to_string())
+        else {
+            return record;
+        };
+        let stand_in = self.reference_stand_in(&name, record.detail.as_deref());
+        record.message = self.reference_message(&record.message, &Message(&name).kept(), &stand_in);
+        record.source = ReferenceSource { name: &stand_in }.to_string();
+        record.detail = record.detail.map(|_| stand_in.clone());
+        record.repo = Some(stand_in);
+        record
+    }
+
+    fn reference_stand_in(&mut self, name: &str, path: Option<&str>) -> String {
+        let by_path = path
+            .and_then(|path| self.entries.whole(path))
+            .map(|entry| &entry.stand_in);
+        let by_name = || self.reference_names.whole(name).map(|name| &name.stand_in);
+        if let Some(stand_in) = by_path.or_else(by_name) {
+            return stand_in.clone();
+        }
+        Self::next_stand_in("path", path.unwrap_or(name), &mut self.paths)
+    }
+
+    fn reference_message(&mut self, message: &str, name: &str, stand_in: &str) -> String {
+        let (lead, why) = message
+            .strip_prefix(name)
+            .map_or(("", message), |why| (stand_in, why));
+        let last_part = HostPath::name(System::current(), name);
+        let why = [name, last_part]
+            .into_iter()
+            .fold(self.text(why), |why, word| {
+                Self::with_word_replaced(&why, word, stand_in)
+            });
+        format!("{lead}{why}")
+    }
+
+    fn with_word_replaced(text: &str, word: &str, stand_in: &str) -> String {
+        if word.is_empty() {
+            return text.to_string();
+        }
+        let mut out = String::with_capacity(text.len());
+        let mut copied = 0;
+        for (at, _) in text.match_indices(word) {
+            let end = at + word.len();
+            let prev = text[..at].chars().next_back();
+            if Self::boundary_ok(Kind::Word, prev, text[end..].chars().next()) {
+                out.push_str(&text[copied..at]);
+                out.push_str(stand_in);
+                copied = end;
+            }
+        }
+        out.push_str(&text[copied..]);
+        out
     }
 
     pub fn json_text(&mut self, raw: &str, pretty: bool) -> String {
@@ -593,8 +675,7 @@ impl BundleMask {
                         | (Some("repos"), Some("name"))
                 );
                 if short_field {
-                    if let Some(found) = self.short_repos.iter().find(|short| short.needle == *text)
-                    {
+                    if let Some(found) = self.short_repos.whole(text) {
                         *text = found.stand_in.clone();
                         return;
                     }

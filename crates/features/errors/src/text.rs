@@ -1,9 +1,15 @@
+use prw_core::redact::Redact;
+
 pub struct Message<'a>(pub &'a str);
 
 impl Message<'_> {
     pub fn one_line(&self) -> String {
         let text = self.0;
         text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    pub fn kept(&self) -> String {
+        Message(&Redact(self.0).text()).one_line()
     }
 
     pub fn key(&self, source: &str, repo: Option<&str>) -> String {

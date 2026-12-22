@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The support file also hides a reference repo's name in the errors list, and is written faster with many repos
+
+- **Fixed** The support file now also hides the name of a reference repo that PR Watch could not fetch. Before, the errors list in the file still showed it. A folder written with `~` is hidden in its whole path too, also when PR Watch does not know your home folder. With many repos the file is written faster.
+
 ### The chat's foot is no longer squeezed, and a ticket's draft shows its whole title
 
 - **Fixed** In a chat, the quick questions and the draft now stand evenly apart over the message box. A question from a ticket's session shows its time and "Waits for you", like every other message, and all bubbles line up at their edges.

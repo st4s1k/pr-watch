@@ -1,5 +1,6 @@
 use prw_core::git::{Failed, Git};
 use prw_core::jira::confluence;
+use prw_errors::ReferenceSource;
 use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 use prw_types::System;
@@ -82,8 +83,6 @@ pub struct RefRepos<'a> {
 }
 
 impl<'a> RefRepos<'a> {
-    const SOURCE: &'static str = "reference repos:";
-
     pub fn of(state_dir: &'a StateDir) -> Self {
         Self { state_dir }
     }
@@ -262,8 +261,8 @@ impl<'a> RefRepos<'a> {
     }
 
     pub(crate) fn told(&self, record: &Value) {
-        let source = Self::source(record["name"].as_str().unwrap_or_default());
         let name = record["name"].as_str().unwrap_or_default();
+        let source = ReferenceSource { name }.to_string();
         let Some(why) = record["error"].as_str() else {
             return prw_errors::Record::recovered(self.state_dir, &source);
         };
@@ -294,10 +293,6 @@ impl<'a> RefRepos<'a> {
         error.send(self.state_dir);
     }
 
-    fn source(name: &str) -> String {
-        format!("{}{name}", Self::SOURCE)
-    }
-
     pub(crate) fn close_removed(&self, kept: &[(String, String)]) {
         if !self.state_dir.db().exists() {
             return;
@@ -306,10 +301,8 @@ impl<'a> RefRepos<'a> {
             return;
         };
         for record in prw_errors::Record::list(&conn, false).unwrap_or_default() {
-            let gone = record.source.starts_with(Self::SOURCE)
-                && !kept
-                    .iter()
-                    .any(|(_, name)| Self::source(name) == record.source);
+            let gone = ReferenceSource::of(&record.source)
+                .is_some_and(|source| !kept.iter().any(|(_, name)| name == source.name));
             if gone {
                 prw_errors::Record::recovered(self.state_dir, &record.source);
             }

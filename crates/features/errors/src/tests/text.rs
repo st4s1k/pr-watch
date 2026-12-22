@@ -17,6 +17,14 @@ fn two_occurrences_of_one_error_share_a_key() {
     );
 }
 
+#[test]
+fn a_kept_message_is_one_line_without_its_secret() {
+    assert_eq!(
+        Message("Rotate the\n  token: runbook").kept(),
+        "Rotate the token: <secret>"
+    );
+}
+
 mod random_texts {
     use proptest::prelude::*;
     use testkit::Texts;

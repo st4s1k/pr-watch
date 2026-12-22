@@ -2,6 +2,7 @@ pub mod bundle;
 mod bundleconfig;
 mod bundlemask;
 mod error;
+mod firstbyte;
 pub mod lines;
 pub mod logs;
 mod said;

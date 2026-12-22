@@ -1,4 +1,4 @@
-use crate::loadpanel::LoadPanel;
+use crate::loadpanel::{LoadFor, LoadPanel};
 use crate::loadreading::Reading;
 use crate::theme::{self, regular, semibold, Palette, Tone, BODY};
 use crate::whole::Whole;
@@ -14,7 +14,7 @@ const EVERY: f64 = 5.0;
 
 #[derive(Clone, Copy)]
 pub struct MeterSource {
-    pub show_builds: bool,
+    pub about: LoadFor,
     pub limit: Option<f32>,
     pub read_reading: fn() -> Reading,
     pub run_command: fn(&str, &[&str]) -> String,
@@ -183,18 +183,14 @@ pub fn show_with(ui: &mut Ui, shown: MeterShow, colours: MeterColours, source: M
         }
     }
     let at = draw_with(ui, meter, shown, colours, Some(source.run_command));
-    let panel_id = Id::unique(if source.show_builds {
-        "load-panel-dev"
-    } else {
-        "load-panel-std"
+    let panel_id = Id::unique(match source.about {
+        LoadFor::Builds => "load-panel-dev",
+        LoadFor::Reviews => "load-panel-std",
     });
     let panel = ui.data_mut(|d| {
-        d.get_temp_mut_or_insert_with(panel_id, || {
-            if source.show_builds {
-                LoadPanel::new(read_reading)
-            } else {
-                LoadPanel::without_builds(read_reading)
-            }
+        d.get_temp_mut_or_insert_with(panel_id, || match source.about {
+            LoadFor::Builds => LoadPanel::new(read_reading),
+            LoadFor::Reviews => LoadPanel::without_builds(read_reading),
         })
         .clone()
     });

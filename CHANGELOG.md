@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The load panel names no runners when you have no dev tools
+
+- **Fixed** The panel under Load said "Runners wait above 16." and "Busy · runners hold new work". PR Watch itself has no runners. Now it says the load, the number of cores and "Busy". With the dev tools on it says the same as before.
+- **Fixed** A program that uses no processor time shows "0 %", not "-0 %".
+
 ### An empty Recent says what will show there
 
 - **Changed** With nothing to show, **Recent** says that what happens on the PRs you watch shows there. Before, it said only "Nothing yet".

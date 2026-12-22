@@ -13,6 +13,7 @@ use eframe::egui::{self, Color32, Frame, Margin, Panel, Popup, Response, RichTex
 use prw_types::clock;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
+use prw_ui::loadpanel::LoadFor;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, ChromeLook};
 use std::fmt::Write;
@@ -473,19 +474,14 @@ impl TopBar<'_> {
             };
             let colours = prw_ui::loadmeter::MeterColours::from_palette(theme::tokens(ui.ctx()));
             #[cfg(feature = "dev")]
-            let (show_builds, read_reading): (
-                bool,
-                fn() -> prw_ui::loadreading::Reading,
-            ) = if dev_on {
-                (true, crate::devpanes::DevPanes::load_reading)
+            let (about, read_reading): (LoadFor, fn() -> prw_ui::loadreading::Reading) = if dev_on {
+                (LoadFor::Builds, crate::devpanes::DevPanes::load_reading)
             } else {
-                (false, Self::standard_load_reading)
+                (LoadFor::Reviews, Self::standard_load_reading)
             };
             #[cfg(not(feature = "dev"))]
-            let (show_builds, read_reading): (
-                bool,
-                fn() -> prw_ui::loadreading::Reading,
-            ) = (false, Self::standard_load_reading);
+            let (about, read_reading): (LoadFor, fn() -> prw_ui::loadreading::Reading) =
+                (LoadFor::Reviews, Self::standard_load_reading);
             #[cfg(feature = "dev")]
             let limit = dev_on
                 .then_some(&state.dev_panes)
@@ -498,7 +494,7 @@ impl TopBar<'_> {
                 shown,
                 colours,
                 prw_ui::loadmeter::MeterSource {
-                    show_builds,
+                    about,
                     limit,
                     read_reading,
                     run_command: prw_core::process::command_output,

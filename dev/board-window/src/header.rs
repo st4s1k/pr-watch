@@ -102,7 +102,7 @@ impl Header {
     pub fn strip(ui: &mut Ui, b: &Board) {
         let colours = loadmeter::MeterColours::from_palette(prw_ui::theme::tokens(ui.ctx()));
         let source = loadmeter::MeterSource {
-            show_builds: true,
+            about: prw_ui::loadpanel::LoadFor::Builds,
             limit: b.snap.load_limit,
             read_reading: crate::buildsdisk::BuildsDisk::reading,
             run_command: prw_core::process::command_output,
@@ -303,7 +303,7 @@ impl Header {
             },
             loadmeter::MeterColours::from_palette(prw_ui::theme::tokens(ui.ctx())),
             loadmeter::MeterSource {
-                show_builds: true,
+                about: prw_ui::loadpanel::LoadFor::Builds,
                 limit: b.snap.load_limit,
                 read_reading: crate::buildsdisk::BuildsDisk::reading,
                 run_command: prw_core::process::command_output,

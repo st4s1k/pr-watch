@@ -200,9 +200,7 @@ fn read_just_over_the_limit() -> Reading {
     Reading::parse([16.3, 15.0, 14.0], 8, 16.0, &texts, |_| false)
 }
 
-#[test]
-fn a_busy_panel_never_says_the_load_equals_the_limit() {
-    let panel = LoadPanel::without_builds(read_just_over_the_limit);
+fn opened(panel: LoadPanel) -> Harness<'static> {
     let mut h = Harness::builder()
         .allow_missing_glyphs()
         .with_size(vec2(700.0, 900.0))
@@ -218,6 +216,12 @@ fn a_busy_panel_never_says_the_load_equals_the_limit() {
         std::thread::sleep(Duration::from_millis(10));
         h.run_steps(1);
     }
+    h
+}
+
+#[test]
+fn a_busy_panel_never_says_the_load_equals_the_limit() {
+    let h = opened(LoadPanel::new(read_just_over_the_limit));
     assert!(h
         .query_by_label_contains("Busy \u{b7} runners hold new work")
         .is_some());
@@ -229,4 +233,18 @@ fn a_busy_panel_never_says_the_load_equals_the_limit() {
         .or_else(|| node.accesskit_node().value())
         .unwrap_or_default();
     assert_eq!(line, "Load 16.3 on 8 cores. Runners wait above 16.");
+}
+
+#[test]
+fn without_builds_the_panel_names_no_runner() {
+    let h = opened(LoadPanel::without_builds(read_just_over_the_limit));
+    h.get_by_label("Busy");
+    h.get_by_label("Load 16.3 on 8 cores.");
+    assert!(h.query_by_label_contains("unners").is_none());
+}
+
+#[test]
+fn a_load_of_nothing_is_a_plain_zero() {
+    let h = opened(LoadPanel::without_builds(read_just_over_the_limit));
+    h.get_by_label("0\u{a0}%");
 }

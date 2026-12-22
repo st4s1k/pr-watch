@@ -13,6 +13,7 @@ use egui::{
 };
 use egui_extras::Column;
 use num_traits::ToPrimitive;
+use std::fmt::Write;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -88,11 +89,17 @@ struct Shared {
     busy: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoadFor {
+    Builds,
+    Reviews,
+}
+
 #[derive(Clone)]
 pub struct LoadPanel {
     shared: Arc<Mutex<Shared>>,
     read: fn() -> Reading,
-    show_builds: bool,
+    about: LoadFor,
 }
 
 impl LoadPanel {
@@ -100,7 +107,7 @@ impl LoadPanel {
         LoadPanel {
             shared: Arc::default(),
             read,
-            show_builds: true,
+            about: LoadFor::Builds,
         }
     }
 
@@ -108,7 +115,7 @@ impl LoadPanel {
         LoadPanel {
             shared: Arc::default(),
             read,
-            show_builds: false,
+            about: LoadFor::Reviews,
         }
     }
 
@@ -143,7 +150,7 @@ impl LoadPanel {
                     .map(|s| s.reading.clone())
                     .unwrap_or_default();
                 match reading {
-                    Some(r) => Self::draw(ui, &r, self.show_builds),
+                    Some(r) => Self::draw(ui, &r, self.about),
                     None => Self::reading(ui),
                 }
             });
@@ -183,18 +190,18 @@ impl LoadPanel {
         });
     }
 
-    pub(crate) fn draw(ui: &mut Ui, r: &Reading, show_builds: bool) {
+    pub(crate) fn draw(ui: &mut Ui, r: &Reading, about: LoadFor) {
         let t = tokens(ui.ctx());
         let ours = r.procs.ours();
-        Self::summary(ui, r, &ours, t);
+        Self::summary(ui, r, &ours, t, about);
         ui.add_space(SECTION_GAP);
         Self::table(ui, &Self::rows(r, &ours, t), t);
         ui.add_space(SECTION_GAP);
-        Self::footer(ui, r, t, show_builds);
+        Self::footer(ui, r, t, about);
     }
 
-    fn summary(ui: &mut Ui, r: &Reading, ours: &[Group], t: &Palette) {
-        let (answer, colour) = Self::answer(r, t);
+    fn summary(ui: &mut Ui, r: &Reading, ours: &[Group], t: &Palette, about: LoadFor) {
+        let (answer, colour) = Self::answer(r, t, about);
         let tip = format!(
             "1 min {:.1} \u{b7} 5 min {:.1} \u{b7} 15 min {:.1}",
             r.load[0], r.load[1], r.load[2]
@@ -202,14 +209,11 @@ impl LoadPanel {
         ui.label(RichText::new(answer).font(semibold(HEADING)).color(colour))
             .on_hover_text(tip);
         ui.add_space(ROW_GAP);
-        ui.label(
-            RichText::new(format!(
-                "Load {:.1} on {} cores. Runners wait above {}.",
-                r.load[0], r.cores, r.limit
-            ))
-            .font(regular(BODY))
-            .color(t.muted),
-        );
+        let mut load = format!("Load {:.1} on {} cores.", r.load[0], r.cores);
+        if about == LoadFor::Builds {
+            let _ = write!(load, " Runners wait above {}.", r.limit);
+        }
+        ui.label(RichText::new(load).font(regular(BODY)).color(t.muted));
         let top_two: Vec<&str> = ours
             .iter()
             .filter(|g| g.name != ALL_OF_OURS)
@@ -225,10 +229,14 @@ impl LoadPanel {
         }
     }
 
-    fn answer(r: &Reading, t: &Palette) -> (&'static str, Color32) {
+    fn answer(r: &Reading, t: &Palette, about: LoadFor) -> (&'static str, Color32) {
         let load = r.load[0];
         if load > r.limit {
-            ("Busy \u{b7} runners hold new work", t.red)
+            let words = match about {
+                LoadFor::Builds => "Busy \u{b7} runners hold new work",
+                LoadFor::Reviews => "Busy",
+            };
+            (words, t.red)
         } else if load > r.cores.to_f32().unwrap_or_default() {
             ("Fine", t.amber)
         } else {
@@ -341,7 +349,7 @@ impl LoadPanel {
         }
     }
 
-    fn footer(ui: &mut Ui, r: &Reading, t: &Palette, show_builds: bool) {
+    fn footer(ui: &mut Ui, r: &Reading, t: &Palette, about: LoadFor) {
         let (mem_text, mem_colour) = Self::memory_line(r, t);
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Memory").font(semibold(BODY)).color(t.text));
@@ -352,7 +360,7 @@ impl LoadPanel {
             );
         });
         ui.add_space(ROW_GAP);
-        let (disk_text, disk_colour) = Self::disks_line(r, t, show_builds);
+        let (disk_text, disk_colour) = Self::disks_line(r, t, about);
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Disks").font(semibold(BODY)).color(t.text));
             ui.label(
@@ -385,12 +393,12 @@ impl LoadPanel {
         }
     }
 
-    fn disks_line(r: &Reading, t: &Palette, show_builds: bool) -> (String, Color32) {
+    fn disks_line(r: &Reading, t: &Palette, about: LoadFor) -> (String, Color32) {
         let main = match r.main {
             Some(s) => format!("Main {} free", Self::size(s.free)),
             None => "Main not read".into(),
         };
-        if !show_builds {
+        if about == LoadFor::Reviews {
             let colour = if r.main.is_none() { t.amber } else { t.muted };
             return (main, colour);
         }
@@ -407,7 +415,7 @@ impl LoadPanel {
     }
 
     fn percent(n: f32) -> String {
-        format!("{n:.0}\u{a0}%")
+        format!("{:.0}\u{a0}%", n.abs())
     }
 
     fn size(bytes: u64) -> String {

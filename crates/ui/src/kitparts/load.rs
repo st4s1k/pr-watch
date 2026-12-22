@@ -1,6 +1,6 @@
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::loadmeter::{self, Meter, MeterColours, MeterShow};
-use crate::loadpanel::LoadPanel;
+use crate::loadpanel::{LoadFor, LoadPanel};
 use crate::loadreading::{Reading, Texts};
 use crate::theme;
 use egui::{Frame, Margin, Stroke, Ui};
@@ -122,7 +122,11 @@ impl Part for LoadPanelPart {
 
     fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
         let t = theme::tokens(ui.ctx());
-        let show_builds = fixture.bool("show_builds");
+        let about = if fixture.bool("show_builds") {
+            LoadFor::Builds
+        } else {
+            LoadFor::Reviews
+        };
         Frame::popup(ui.style())
             .fill(t.panel)
             .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
@@ -155,7 +159,7 @@ impl Part for LoadPanelPart {
                     [6.0, 5.0, 4.0]
                 };
                 let reading = Reading::parse(load, 10, 20.0, &texts, |name| name == "agent");
-                LoadPanel::draw(ui, &reading, show_builds);
+                LoadPanel::draw(ui, &reading, about);
             });
     }
 }

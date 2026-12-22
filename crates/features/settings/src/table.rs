@@ -628,8 +628,8 @@ pub static SETTINGS: &[Setting] = &[
         "mine",
         true,
         "solve_conflicts.on",
-        "Send merge conflicts with main to fix.",
-        "Goes to the PR's session to solve automatically."
+        "Start a session for a PR in conflict with main.",
+        "It solves the conflict and PR Watch pushes. Off: a conflict waits for your Solve."
     ),
     jira_only(switch!(
         "Plan by itself",

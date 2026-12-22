@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Accurate help text for solving conflicts and failing checks
+
+- **Fixed** The **Solve conflicts by itself** setting now says it starts its own session and PR Watch pushes. The **My PRs** guide no longer ties your PR's check session to **Look into failing checks**.
+
 ### When PR Watch cannot read its list of pull requests, the check leaves your tickets, their questions, claims and Jira statuses as they are
 
 - **Fixed** A check that could not read PR Watch's own list of pull requests took it for "no pull request". It could then close a ticket's open questions or move a ticket in Jira while its PR was still a draft. It could also start a session again for finished work. A turn of the top Fully automatic switch could be lost for the open PRs. Now those steps wait for a check that can read the list, and the log says so.

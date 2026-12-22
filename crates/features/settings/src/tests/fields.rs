@@ -103,3 +103,25 @@ fn chat_and_fix_have_model_rows() {
         );
     }
 }
+
+#[test]
+fn solve_conflicts_help_describes_its_own_session() {
+    let setting = SETTINGS
+        .iter()
+        .find(|setting| {
+            setting
+                .parts
+                .iter()
+                .any(|part| part.key == "solve_conflicts.on")
+        })
+        .expect("solve_conflicts.on row");
+    assert!(!setting.more.contains("the PR's session"));
+    assert_eq!(
+        setting.help,
+        "Start a session for a PR in conflict with main."
+    );
+    assert_eq!(
+        setting.more,
+        "It solves the conflict and PR Watch pushes. Off: a conflict waits for your Solve."
+    );
+}

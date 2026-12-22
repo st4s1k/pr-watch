@@ -998,7 +998,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "Send merge conflicts with main to fix.",
+        "help": "Start a session for a PR in conflict with main.",
         "name": "Solve conflicts by itself",
         "parts": [
           {
@@ -1012,7 +1012,7 @@
           }
         ],
         "fold": "",
-        "more": ""
+        "more": "It solves the conflict and PR Watch pushes. Off: a conflict waits for your Solve."
       }
     ],
     "tickets": [

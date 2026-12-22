@@ -53,7 +53,7 @@ When **Not ready** reaches zero, the card turns green and reads **Ready to merge
 
 ![Pointer hovering the live progress line under the step strip](my-prs-live-line-hover.png)
 
-- **Failing checks.** PR Watch reruns a failing required check once per commit. If it fails again, a check investigation summarizes why in **Checks**. With **Look into failing checks** enabled, PR Watch starts a check session to fix it. If that session cannot fix it, the card goes to **Your call** with **Try the fix again**.
+- **Failing checks.** PR Watch reruns a failing required check once per commit. If it fails again, PR Watch starts a check session to fix it, regardless of **Look into failing checks**. If that session cannot fix it, the card goes to **Your call** with **Try the fix again**.
 - **Multi-commit warning.** If a PR has more than one commit, **Branch** warns you to fold them into one.
 - **Paused or stopped work.** Stopping a fix, conflict, or check session moves the PR to **Stopped by you** and pauses **Auto-fix** until you press **Resume**. Settled items fold into **Settled** at the bottom of **Review**.
 - **Failing network.** If GitHub is unreachable, a red cover with **Retry** sits over the list while stale rows stay visible underneath.

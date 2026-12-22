@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### No update installs while config.json does not read, and PR Watch says why
+
+- **Fixed** With a typo in `config.json`, an automatic update now waits. It installs by itself once the file reads again. **Update** and **Install PR Watch Plus** install nothing meanwhile. They say what is wrong in the file, and to correct it or press **Undo last save** in Settings. Before, the update installed and restarted PR Watch on the broken file.
+
 ### prw quit and prw uninstall wait until PR Watch has stopped, also while a check runs
 
 - **Fixed** `prw quit` and `prw uninstall` now wait up to 30 s for PR Watch to stop. A check that waits for GitHub or Jira can make the stop take more than 10 s. Before, both ended with "PR Watch did not stop within 10 s" while it was still stopping well, and the uninstall removed nothing. After 5 s they now say what PR Watch waits for.

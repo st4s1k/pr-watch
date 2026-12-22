@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 
-use crate::configkept::{ConfigKept, ConfigReadError};
+use crate::configkept::ConfigKept;
 use crate::configlock::ConfigLock;
 use crate::githost::GitHost;
 use crate::login::LoginCache;
@@ -100,12 +100,12 @@ impl Settings {
     }
 
     fn read(state: &StateDir) -> Arc<serde_json::Value> {
-        match ConfigKept::read(state) {
-            Ok(good) => {
+        match ConfigKept::read_if_there(state) {
+            Ok(Some(good)) => {
                 Self::remember(state, Some(&good));
                 good
             }
-            Err(ConfigReadError::Io(why)) if why.kind() == std::io::ErrorKind::NotFound => {
+            Ok(None) => {
                 Self::remember(state, None);
                 Arc::default()
             }

@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use crate::cause::Cause;
 use prw_answers::updateline::UpdateApplyAnswer;
+use prw_core::configkept::{ConfigKept, ConfigReadError};
 use prw_core::git::Git;
 use prw_core::here::{self, Here};
 use prw_core::notifier::Notifier;
@@ -112,6 +113,18 @@ impl Apply<'_> {
         )))
     }
 
+    pub(crate) fn config_problem(&self) -> Option<ConfigReadError> {
+        ConfigKept::read_if_there(self.state_dir).err()
+    }
+
+    fn config_refusal(&self) -> Option<UpdateApplyAnswer> {
+        self.config_problem().map(|why| {
+            Self::failed_typed(format!(
+                "not updated: {why}. Correct it, or press Undo last save in Settings."
+            ))
+        })
+    }
+
     pub fn run_typed(&self) -> UpdateApplyAnswer {
         let state_dir = self.state_dir;
         let dry = std::env::var("DRY_RUN").is_ok_and(|on| on == "1");
@@ -121,6 +134,9 @@ impl Apply<'_> {
         if !dry {
             Saved(state_dir).forget("installing");
             AppSwap::sweep(state_dir);
+        }
+        if let Some(refused) = self.config_refusal() {
+            return refused;
         }
         let look = self.look();
         let found = match look.fetch() {
@@ -206,6 +222,9 @@ impl Apply<'_> {
         };
         Saved(state_dir).forget("installing");
         AppSwap::sweep(state_dir);
+        if let Some(refused) = self.config_refusal() {
+            return refused;
+        }
         let mut look = self.look();
         look.edition = Edition::Plus;
         let found = match look.fetch() {

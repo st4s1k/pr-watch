@@ -1,3 +1,5 @@
+use prw_core::config::Settings;
+use prw_core::here::Here;
 use prw_core::log;
 use prw_errors::Record;
 use prw_store::store;
@@ -12,6 +14,62 @@ use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
 use crate::system::System;
 use crate::world::{World, LIST_UNREAD};
 use crate::{apply::Apply, How};
+
+fn auto<'a>(world: &'a World, here: &'a Here) -> Auto<'a> {
+    Auto {
+        apply: Apply {
+            state_dir: &world.state_dir,
+            how: How::Auto,
+            here,
+            git: Some(&world.git),
+            feed: Some(&world.feed),
+            programs: &world.programs,
+            notifier: &world.notifier,
+            system: System::Mac,
+            ops: &REAL_OPS,
+        },
+    }
+}
+
+#[test]
+fn an_automatic_update_waits_while_config_json_is_broken_and_installs_once_it_reads() {
+    let mut world = World::new("auto-config-typo");
+    let good = r#"{"auto_update": true}"#;
+    world.config(good);
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world.git.expect_merge_ff().times(0);
+    world.notifier.expect_send().times(0);
+    assert_eq!(Settings::of(&world.state_dir).setting("auto_update"), true);
+    let before = Saved(&world.state_dir).read();
+
+    world.config("{\"auto_update\": true,\n oops}");
+    let waits = auto(&world, &here).run();
+
+    assert_eq!(waits["action"], "deferred", "{waits}");
+    let message = waits["message"].as_str().unwrap_or_default();
+    assert!(
+        message.starts_with("the update waits: config.json does not parse: line 2: "),
+        "{message}"
+    );
+    assert_eq!(Saved(&world.state_dir).read(), before);
+    let conn = store::open(&world.state_dir.db()).unwrap();
+    assert!(Record::list(&conn, false).unwrap().is_empty());
+
+    world.git.checkpoint();
+    world.notifier.checkpoint();
+    world.one_release_behind(&[]);
+    world
+        .git
+        .expect_merge_ff()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    world.notifier.expect_send().times(1).return_const(());
+    world.config(good);
+    let installs = auto(&world, &here).run();
+
+    assert_eq!(installs["action"], "updated", "{installs}");
+}
 
 #[test]
 fn an_installed_update_is_told_once_and_not_tried_again() {

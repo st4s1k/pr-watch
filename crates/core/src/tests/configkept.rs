@@ -119,6 +119,21 @@ fn two_state_folders_keep_separate_values() {
 }
 
 #[test]
+fn a_missing_file_is_no_problem_and_a_broken_one_is() {
+    let _guard = COUNT_LOCK.lock().unwrap();
+    let state = scratch_state("if-there");
+    assert!(matches!(ConfigKept::read_if_there(&state), Ok(None)));
+
+    fs::write(state.config(), "{broken").unwrap();
+    assert!(matches!(
+        ConfigKept::read_if_there(&state),
+        Err(ConfigReadError::Parse(_))
+    ));
+
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn broken_file_is_never_kept_and_repaired_file_is_read() {
     let _guard = COUNT_LOCK.lock().unwrap();
     let state = scratch_state("broken");

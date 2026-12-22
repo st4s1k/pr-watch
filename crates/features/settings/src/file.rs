@@ -65,11 +65,7 @@ impl<'a> ConfigFile<'a> {
     }
 
     pub fn read_raw(&self) -> Result<Option<Value>, Error> {
-        match ConfigKept::read(self.state_dir) {
-            Ok(raw) => Ok(Some((*raw).clone())),
-            Err(ConfigReadError::Io(why)) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(why) => Err(why.into()),
-        }
+        Ok(ConfigKept::read_if_there(self.state_dir)?.map(|raw| (*raw).clone()))
     }
 
     pub fn read_or_empty(&self) -> Value {

@@ -96,6 +96,14 @@ impl ConfigKept {
         Ok(value)
     }
 
+    pub fn read_if_there(state: &StateDir) -> Result<Option<Arc<Value>>, ConfigReadError> {
+        match Self::read(state) {
+            Ok(good) => Ok(Some(good)),
+            Err(ConfigReadError::Io(why)) if why.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(why) => Err(why),
+        }
+    }
+
     pub fn parsed(bytes: &[u8]) -> Result<Value, ConfigReadError> {
         match serde_json::from_slice::<Value>(bytes) {
             Ok(value) if value.is_object() => Ok(value),

@@ -48,9 +48,65 @@ fn a_checkout_with_local_changes_is_not_updated() {
     assert!(message.contains("file.txt"), "{message}");
 }
 
+fn refused_for_config(said: &serde_json::Value, why: &str) {
+    assert_eq!(said["ok"], false, "{said}");
+    let message = said["message"].as_str().expect("a message");
+    assert!(
+        message.starts_with(&format!("not updated: config.json {why}")),
+        "{message}"
+    );
+    assert!(
+        message.ends_with(". Correct it, or press Undo last save in Settings."),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_press_on_update_installs_nothing_while_config_json_has_a_typo() {
+    let mut world = World::new("press-config-typo");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world.git.expect_merge_ff().times(0);
+    world.config("{\"auto_update\": true,\n oops}");
+
+    let said = apply(&world, &here).run();
+
+    refused_for_config(&said, "does not parse: line 2: ");
+}
+
+#[test]
+fn a_config_json_that_holds_a_list_or_cannot_be_opened_refuses_the_press() {
+    let mut world = World::new("press-config-list");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world.git.expect_merge_ff().times(0);
+
+    world.config("[]");
+    refused_for_config(&apply(&world, &here).run(), "is not a JSON object");
+
+    std::fs::remove_file(world.state_dir.config()).expect("removed");
+    std::fs::create_dir(world.state_dir.config()).expect("a folder in its place");
+    refused_for_config(&apply(&world, &here).run(), "cannot be read: ");
+}
+
+#[test]
+fn install_plus_asks_for_no_release_while_config_json_has_a_typo() {
+    let mut world = World::new("plus-config-typo");
+    let here = world.app("github.com/acme/pr-watch");
+    world.feed.expect_list().times(0);
+    world.feed.expect_download().times(0);
+    world.config("{\"auto_update\": true,\n oops}");
+
+    let said = apply(&world, &here).install_plus();
+
+    refused_for_config(&said, "does not parse: line 2: ");
+    assert!(!world.folder.join("Apps/PR Watch Plus.app").exists());
+}
+
 #[test]
 fn a_clean_checkout_behind_is_fast_forwarded_once_to_the_newest_release() {
     let mut world = World::new("forward");
+    assert!(!world.state_dir.config().exists());
     let here = world.checkout();
     world.one_release_behind(&[]);
     world

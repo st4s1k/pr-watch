@@ -1060,15 +1060,7 @@ fn a_chat_with_no_message_says_so() {
 }
 
 fn words_colour(harness: &Harness<'static, App>, words: &str) -> egui::Color32 {
-    let shapes = &harness.output().shapes;
-    shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            egui::Shape::Text(text) if text.galley.text() == words => {
-                Some(text.galley.job.sections[0].format.color)
-            }
-            _ => None,
-        })
+    crate::common::words_ink_in(harness, words, egui::Rect::EVERYTHING)
         .unwrap_or_else(|| panic!("no {words}"))
 }
 

@@ -437,14 +437,11 @@ fn discard_is_red_on_the_row_as_in_the_draft() {
     let (prw, _) = Watching::new();
     let harness = drafted("draft-row-danger.json", prw);
     let discard = harness.get_by_label("Discard").rect();
-    let red = harness.output().shapes.iter().any(|clipped| {
-        matches!(&clipped.shape, egui::Shape::Text(text)
-            if text.galley.text() == "Discard"
-                && discard.contains_rect(text.visual_bounding_rect())
-                && (text.override_text_color == Some(theme::SPRING_NIGHT.red)
-                    || text.galley.job.sections[0].format.color == theme::SPRING_NIGHT.red))
-    });
-    assert!(red, "Discard on the draft's row is not red");
+    assert_eq!(
+        crate::common::words_ink_in(&harness, "Discard", discard),
+        Some(theme::SPRING_NIGHT.red),
+        "Discard on the draft's row"
+    );
 }
 
 #[test]

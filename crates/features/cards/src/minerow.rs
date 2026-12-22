@@ -6,7 +6,6 @@ use serde_json::{json, Value};
 use crate::mineentry::{list, text, truthy, Entry};
 use crate::minefacts::Facts;
 use crate::minego::MineGo;
-use crate::mineopens;
 use crate::minequeue::Queue;
 use crate::minereview::MineReview;
 use crate::minetell::MineTell;
@@ -157,7 +156,7 @@ impl<'a> Row<'a> {
         let limit = answer["limits"]["ageOld"].as_i64();
         let fact = self.fact(answer, now);
         let steps = list(&pr["mineSteps"]);
-        let fold = mineopens::opened(pr["mineFold"].clone(), pr.0, answer, now);
+        let fold = pr["mineFold"].clone();
         let review = MineReview::json(pr.0, answer, now);
         let stopped = (self.kind() == "stopped").then(|| {
             let stays = match text(&pr["stopped"]["left"]) {

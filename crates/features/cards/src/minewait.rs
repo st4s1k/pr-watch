@@ -1,5 +1,8 @@
+use prw_answers::foldopens::{
+    HoldCheck, HoldCondition, HoldPr, WaitAfter, WaitLink, WaitMark, WaitOpens,
+};
 use prw_types::clock;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, said, text, truthy};
 
@@ -8,58 +11,85 @@ const STALE: i64 = 600;
 pub(crate) struct WaitBody;
 
 impl WaitBody {
-    pub(crate) fn json(pr: &Value, key: &str, now: i64) -> Value {
+    pub(crate) fn build(pr: &Value, key: &str, now: i64) -> WaitOpens {
         let wait = &pr["wait"];
         let after = &wait["after"];
         let closed = truthy(after) && truthy(&after["closed"]);
         let mark = &wait["mark"];
-        json!({
-            "kind": "wait", "key": key,
-            "after": closed.then(|| json!({"pr": text(&after["pr"])})),
-            "mark": truthy(mark).then(|| Self::line(mark, now)),
-        })
+        WaitOpens {
+            key: key.to_string(),
+            after: closed.then(|| WaitAfter {
+                pr: text(&after["pr"]).to_string(),
+            }),
+            mark: truthy(mark).then(|| Self::line(mark, now)),
+        }
     }
 
-    fn line(mark: &Value, now: i64) -> Value {
+    fn line(mark: &Value, now: i64) -> WaitMark {
         let link = truthy(&mark["link"]).then(|| {
             let name = if truthy(&mark["linkName"]) {
                 text(&mark["linkName"])
             } else {
                 "link"
             };
-            json!({"url": text(&mark["link"]), "name": name})
+            WaitLink {
+                url: text(&mark["link"]).to_string(),
+                name: name.to_string(),
+            }
         });
-        json!({
-            "yours": truthy(&mark["yours"]), "ticket": text(&mark["ticket"]), "who": text(&mark["who"]), "what": text(&mark["what"]), "link": link,
-            "by": format!("{}{}", Self::holds(mark), Self::set_by(mark, now)),
-            "conditions": list(&mark["conditions"]).iter().map(|one| Self::condition(one, now)).collect::<Vec<_>>(),
-        })
+        WaitMark {
+            yours: truthy(&mark["yours"]),
+            ticket: text(&mark["ticket"]).to_string(),
+            who: text(&mark["who"]).to_string(),
+            what: text(&mark["what"]).to_string(),
+            link,
+            by: format!("{}{}", Self::holds(mark), Self::set_by(mark, now)),
+            conditions: list(&mark["conditions"])
+                .iter()
+                .map(|one| Self::condition(one, now))
+                .collect(),
+        }
     }
 
-    fn condition(one: &Value, now: i64) -> Value {
-        let mut shown = one.clone();
-        if truthy(&one["by"]) {
+    fn condition(one: &Value, now: i64) -> HoldCondition {
+        let marked = if truthy(&one["by"]) {
             let at = said(&one["at"], now);
             let at = if at.is_empty() { at } else { format!(", {at}") };
-            shown["marked"] = json!(format!("marked by {}{at}", text(&one["by"])));
+            Some(format!("marked by {}{at}", text(&one["by"])))
+        } else {
+            one["marked"].as_str().map(str::to_string)
+        };
+        let check = one["check"].is_object().then(|| HoldCheck {
+            kind: one["check"]["kind"].as_str().map(str::to_string),
+            text: text(&one["check"]["text"]).to_string(),
+        });
+        HoldCondition {
+            status: text(&one["status"]).to_string(),
+            text: text(&one["text"]).to_string(),
+            check,
+            pr: one["pr"].is_object().then(|| Self::seen(&one["pr"], now)),
+            gone: truthy(&one["gone"]),
+            names: list(&one["names"])
+                .iter()
+                .map(|pr| Self::seen(pr, now))
+                .collect(),
+            marked,
         }
-        if one["pr"].is_object() {
-            shown["pr"] = Self::seen(&one["pr"], now);
-        }
-        shown["names"] = list(&one["names"])
-            .iter()
-            .map(|pr| Self::seen(pr, now))
-            .collect();
-        shown
     }
 
-    fn seen(row: &Value, now: i64) -> Value {
-        let mut shown = row.clone();
+    fn seen(row: &Value, now: i64) -> HoldPr {
         let at = row["readAt"].as_str().and_then(clock::parse);
-        if let Some(at) = at.filter(|at| now - at > STALE) {
-            shown["seen"] = json!(format!("seen {} ago", clock::span(now - at)));
+        let seen = match at.filter(|at| now - at > STALE) {
+            Some(at) => format!("seen {} ago", clock::span(now - at)),
+            None => text(&row["seen"]).to_string(),
+        };
+        HoldPr {
+            key: text(&row["key"]).to_string(),
+            state: text(&row["state"]).to_string(),
+            seen,
+            url: text(&row["url"]).to_string(),
+            mine: truthy(&row["mine"]),
         }
-        shown
     }
 
     fn holds(mark: &Value) -> String {

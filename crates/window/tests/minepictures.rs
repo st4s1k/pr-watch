@@ -12,7 +12,14 @@ use prw_window::myprs::{FoldMark, FoldOpens, FoldRow, MyPrs, Tell, TellMove, Tic
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-const MARKS: &str = r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"},{"value":"not relevant","label":"Not relevant"},{"value":"left as is","label":"Left as is"}]"#;
+fn marks() -> Value {
+    json!([
+        {"value": "", "label": "Open"},
+        {"value": "done", "label": "Done"},
+        {"value": "not relevant", "label": "Not relevant"},
+        {"value": "left as is", "label": "Left as is"},
+    ])
+}
 
 fn panel() -> DidPanel {
     let world: Value = serde_json::from_str(DID_RUN_WORLD).expect("a valid run world");
@@ -64,7 +71,7 @@ pub(crate) fn world() -> MyPrs {
         finding.send = true;
         finding.mark = Some(
             serde_json::from_value::<FoldMark>(
-                json!({"choices": MARKS, "label": "Open", "value": ""}),
+                json!({"choices": marks(), "label": "Open", "value": ""}),
             )
             .unwrap(),
         );
@@ -75,7 +82,7 @@ pub(crate) fn world() -> MyPrs {
         "Lena: run it in the transaction",
         &json!({"kind": "comment", "id": "PRRT_1", "first": null, "thread": null,
             "place": {"text": "src/upload.rs:42", "url": "https://github.example/acme/api/pull/221#discussion_r1"},
-            "mark": {"choices": MARKS, "label": "Open", "value": ""},
+            "mark": {"choices": marks(), "label": "Open", "value": ""},
             "draft": {"head": "reply to post", "text": "Good catch: the save is inside the transaction now.",
                 "post": {"thread": "PRRT_1", "title": "Posts this reply on GitHub in your name"}}}),
     ));

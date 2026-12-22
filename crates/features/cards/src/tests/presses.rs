@@ -296,17 +296,30 @@ fn every_button_stands_only_where_its_press_works() {
             } else {
                 "behind"
             };
-            let behind_body = BehindBody::of(&shown, &answer, NOW).json(behind_kind);
+            let behind_body = BehindBody::of(&shown, &answer, NOW).build(behind_kind);
+            let behind_opens = match &behind_body {
+                Some(
+                    prw_answers::foldopens::FoldOpens::Conflict(body)
+                    | prw_answers::foldopens::FoldOpens::Behind(body),
+                ) => Some(body.as_ref()),
+                _ => None,
+            };
 
-            let show_solve = behind_body["solve"]["state"] == "button";
-            let show_rebase = behind_body["now"]["state"] == "button";
+            let show_solve = behind_opens
+                .and_then(|body| body.solve.as_ref())
+                .is_some_and(|solve| solve.state == prw_answers::foldopens::FoldStep::Button);
+            let show_rebase = behind_opens
+                .and_then(|body| body.now.as_ref())
+                .is_some_and(|now| now.state == prw_answers::foldopens::FoldStep::Button);
             let show_rebase_all = BehindBody::all_behind(&[&shown], &answer)
                 .iter()
                 .any(|k| k == KEY);
-            let show_rerun_req =
-                CheckBody::of(&shown, KEY, NOW).json("check:test")["rerun"]["state"] == "button";
-            let show_rerun_opt =
-                CheckBody::of(&shown, KEY, NOW).json("check:lint")["rerun"]["state"] == "button";
+            let show_rerun_req = CheckBody::of(&shown, KEY, NOW)
+                .build("check:test")
+                .is_some_and(|check| check.rerun.state == prw_answers::foldopens::FoldStep::Button);
+            let show_rerun_opt = CheckBody::of(&shown, KEY, NOW)
+                .build("check:lint")
+                .is_some_and(|check| check.rerun.state == prw_answers::foldopens::FoldStep::Button);
 
             let act_rebase = ready_act(&ready, behind_kind).as_deref() == Some("Rebase now");
             let act_rerun = ready_act(&ready, "failing").as_deref() == Some("Re-run");

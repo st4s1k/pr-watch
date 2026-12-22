@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use crate::mineentry::{list, short, text, truthy, Entry};
 use crate::mineitems::{js_string, Item, MineItems};
+use crate::mineopens::row_body;
 use crate::mineowners::{Group, Groups};
 use prw_types::capital::capital;
 
@@ -26,20 +27,6 @@ const WAITING: [&str; 7] = [
     "approval",
 ];
 const SAID: [&str; 2] = ["go", "afterClosed"];
-const BODIES: [&str; 12] = [
-    "finding",
-    "comment",
-    "change",
-    "check",
-    "conflict",
-    "ended",
-    "wait",
-    "go",
-    "afterClosed",
-    "behind",
-    "merge",
-    SESSION_CALL,
-];
 pub(crate) const SESSION_CALL: &str = "sessioncall";
 
 type Own<'a> = &'a dyn Fn(Option<&str>, &dyn Fn(&Item) -> bool) -> Vec<Line>;
@@ -56,12 +43,17 @@ struct Line {
 
 pub struct MineFold<'a> {
     pr: Entry<'a>,
+    answer: &'a Value,
     now: i64,
 }
 
 impl<'a> MineFold<'a> {
-    pub fn json(pr: &'a Value, now: i64) -> Value {
-        let fold = MineFold { pr: Entry(pr), now };
+    pub fn json(pr: &'a Value, answer: &'a Value, now: i64) -> Value {
+        let fold = MineFold {
+            pr: Entry(pr),
+            answer,
+            now,
+        };
         if truthy(&pr["ready"]) {
             fold.draw()
         } else {
@@ -70,7 +62,11 @@ impl<'a> MineFold<'a> {
     }
 
     pub(crate) fn review_rows(pr: &'a Value, now: i64) -> Vec<Value> {
-        let fold = MineFold { pr: Entry(pr), now };
+        let fold = MineFold {
+            pr: Entry(pr),
+            answer: &Value::Null,
+            now,
+        };
         let tool = Groups::of(pr, now);
         let found = MineItems::of(pr).found().into_iter();
         found.map(|item| fold.review_row(item, &tool)).collect()
@@ -84,8 +80,7 @@ impl<'a> MineFold<'a> {
         } else {
             json!({"kind": "plain"})
         };
-        let mut row = self.row(&Line::of(item, None), &[], tool);
-        row["body"] = json!(false);
+        let mut row = self.row(&Line::of(item, None), &[], tool, false);
         row["part"] = json!(part);
         row["owner"] = owner;
         row
@@ -106,7 +101,7 @@ impl<'a> MineFold<'a> {
         } else {
             self.lines(&told, &groups)
         };
-        let mine = |at: usize| self.row(&lines[at], &told, &groups);
+        let mine = |at: usize| self.row(&lines[at], &told, &groups, true);
         let rows: Vec<Value> = (0..lines.len()).map(mine).collect();
         let green = if state == "ready" {
             String::new()
@@ -291,19 +286,23 @@ impl<'a> MineFold<'a> {
             .iter()
             .map(|item| {
                 let line = Line::of(item.clone(), None);
-                self.row(&line, &[], groups)
+                self.row(&line, &[], groups, true)
             })
             .collect();
         json!({"summary": format!("{count} optional check{plural} failed · {passed} passed"), "rows": rows})
     }
 
-    fn row(&self, line: &Line, groups: &[Group], tool: &Groups) -> Value {
+    fn row(&self, line: &Line, groups: &[Group], tool: &Groups, with_body: bool) -> Value {
         let item = &line.item;
+        let opens = with_body
+            .then(|| row_body(self.pr.0, self.answer, self.now, &item.kind, &item.id))
+            .flatten();
         json!({
             "id": item.id, "kind": item.kind, "mark": item.mark, "severity": item.severity,
             "title": item.title, "who": item.who, "words": item.words, "call": item.call,
-            "body": BODIES.iter().any(|body| *body == item.kind), "part": self.part(item),
+            "body": opens.is_some(), "part": self.part(item),
             "owner": self.owner(line, groups, tool),
+            "opens": opens,
         })
     }
 

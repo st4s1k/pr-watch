@@ -29,7 +29,7 @@ fn fold_opens_round_trips_production_variants_identically() {
             "id": "f1",
             "kind": "finding",
             "mark": {
-                "choices": "[{\"label\":\"Open\",\"value\":\"\"},{\"label\":\"Done\",\"value\":\"done\"}]",
+                "choices": [{"label": "Open", "value": ""}, {"label": "Done", "value": "done"}],
                 "label": "Open",
                 "value": ""
             },

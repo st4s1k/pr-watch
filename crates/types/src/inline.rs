@@ -2,10 +2,30 @@ use serde_json::{json, Value};
 
 const CODE: char = '\u{E000}';
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InlinePiece {
+    Text(String),
+    Code(String),
+    Bold(Vec<InlinePiece>),
+}
+
+impl InlinePiece {
+    fn into_json(self) -> Value {
+        match self {
+            InlinePiece::Text(text) => json!({"kind": "text", "text": text}),
+            InlinePiece::Code(text) => json!({"kind": "code", "text": text}),
+            InlinePiece::Bold(pieces) => {
+                let held: Vec<Value> = pieces.into_iter().map(Self::into_json).collect();
+                json!({"kind": "b", "pieces": held})
+            }
+        }
+    }
+}
+
 pub struct Inline;
 
 impl Inline {
-    pub fn pieces(words: &str) -> Vec<Value> {
+    pub fn parse(words: &str) -> Vec<InlinePiece> {
         let (marked, codes) = Self::cut_code(words);
         let mut codes = codes.into_iter();
         let mut pieces = Vec::new();
@@ -20,7 +40,7 @@ impl Inline {
                 Self::plain(&rest[..open], &mut codes, &mut pieces);
                 let mut held = Vec::new();
                 Self::plain(inner, &mut codes, &mut held);
-                pieces.push(json!({"kind": "b", "pieces": held}));
+                pieces.push(InlinePiece::Bold(held));
                 rest = &after[close + 2..];
             } else {
                 Self::plain(&rest[..=open], &mut codes, &mut pieces);
@@ -29,6 +49,13 @@ impl Inline {
         }
         Self::plain(rest, &mut codes, &mut pieces);
         pieces
+    }
+
+    pub fn pieces(words: &str) -> Vec<Value> {
+        Self::parse(words)
+            .into_iter()
+            .map(InlinePiece::into_json)
+            .collect()
     }
 
     fn cut_code(words: &str) -> (String, Vec<String>) {
@@ -53,14 +80,14 @@ impl Inline {
         (marked, codes)
     }
 
-    fn plain(words: &str, codes: &mut impl Iterator<Item = String>, pieces: &mut Vec<Value>) {
+    fn plain(words: &str, codes: &mut impl Iterator<Item = String>, pieces: &mut Vec<InlinePiece>) {
         for (n, part) in words.split(CODE).enumerate() {
             if n > 0 {
                 let code = codes.next().unwrap_or_default();
-                pieces.push(json!({"kind": "code", "text": code}));
+                pieces.push(InlinePiece::Code(code));
             }
             if !part.is_empty() {
-                pieces.push(json!({"kind": "text", "text": part}));
+                pieces.push(InlinePiece::Text(part.to_string()));
             }
         }
     }

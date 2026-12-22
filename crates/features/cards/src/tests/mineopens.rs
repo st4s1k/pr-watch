@@ -4,7 +4,6 @@ use prw_pr::pr::Pr;
 use prw_sessions::options::{Job, Pass};
 
 use crate::minefold::MineFold;
-use crate::mineopens::opened;
 use crate::team::Team;
 use prw_types::clock;
 use serde_json::{json, Value};
@@ -33,7 +32,7 @@ fn open_fold(pr: &Value) -> Value {
 fn open_answered(pr: &Value, answer: &Value) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let now = clock::parse(NOW).unwrap();
-    opened(MineFold::json(pr, now), pr, answer, now)
+    MineFold::json(pr, answer, now)
 }
 
 fn card(findings: Value, items: Value, more: Value) -> Value {
@@ -188,8 +187,7 @@ fn a_calls_positions_name_the_session_that_took_it() {
         opens["settle"]["by"],
         json!({"id": "s1", "name": "API-12-orders", "link": true})
     );
-    let choices: Vec<Value> =
-        serde_json::from_str(opens["mark"]["choices"].as_str().unwrap()).unwrap();
+    let choices = opens["mark"]["choices"].as_array().unwrap();
     let values: Vec<&str> = choices
         .iter()
         .map(|one| one["value"].as_str().unwrap())
@@ -1080,5 +1078,175 @@ fn a_long_stuck_owner_reads_in_hours_days_and_weeks() {
         assert_eq!(late["owner"]["title"], hover);
         let line = &late["opens"]["owner"]["pieces"][0]["text"];
         assert_eq!(*line, format!("Stuck {words}: "));
+    }
+}
+
+#[test]
+fn a_finding_whose_card_lacks_the_finding_gives_no_body() {
+    let items = json!([point(1, "finding", "missing · you", "you")]);
+    let pr = card(json!([]), items, json!({}));
+    let fold = open_fold(&pr);
+    let missing = row(&fold, "finding-missing · you");
+    assert_eq!(missing["body"], false);
+    assert!(missing["opens"].is_null());
+}
+
+#[test]
+fn every_fold_opens_variant_round_trips_through_json_identically() {
+    use prw_answers::foldopens::FoldOpens;
+
+    let cases: Vec<(&str, Value)> = vec![
+        (
+            "finding",
+            opens_of(
+                &card(
+                    json!([finding("f1", json!({"fix": "stop at 3", "why": "limit"}))]),
+                    json!([point(7, "calls", "1 call · you", "you")]),
+                    json!({
+                        "settle": {"findings": {"f1": {"kind": "call", "text": "your call", "review": "keep", "session": "drop"}}},
+                        "thread": {
+                            "tell": {"state": "started", "name": "API-12-orders", "session": "s1"},
+                            "threads": {"f1": [said("review", 55, "use `x` and **y**")]},
+                            "waiting": {},
+                            "owners": {"f1": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"}},
+                        }
+                    }),
+                ),
+                "f1",
+            ),
+        ),
+        (
+            "settledfinding",
+            serde_json::to_value(crate::mineopens::settled_body(
+                &card(
+                    json!([finding("f1", json!({"mark": "fixed"}))]),
+                    json!([]),
+                    json!({"settle": {"findings": {"f1": {"kind": "agreed", "text": "agreed: fixed"}}}}),
+                ),
+                clock::parse(NOW).unwrap(),
+                "finding",
+                "f1",
+            ))
+            .unwrap(),
+        ),
+        (
+            "comment",
+            row(
+                &comment_fold(thread(json!({
+                    "said": {"state": "fixed", "why": "done", "reply": "Done.", "pushed": "4a1b2c3d4e"}
+                }))),
+                "c1",
+            )["opens"]
+                .clone(),
+        ),
+        (
+            "ended",
+            row(
+                &open_fold(&card(
+                    json!([]),
+                    json!([point(7, "calls", "1 fix session ended · you", "you")]),
+                    json!({
+                        "state": "your_call",
+                        "fromReviewers": {"threads": [thread(json!({}))]},
+                        "endedFix": [{"id": "s1", "endedAt": "2026-11-02T09:50:00Z"}],
+                        "thread": {"tell": {"state": "none"}},
+                    }),
+                )),
+                "ended",
+            )["opens"]
+                .clone(),
+        ),
+        (
+            "check",
+            row(
+                &open_fold(&failing_card(
+                    red_test(json!({"session": {"name": "s1", "at": "2026-11-02T09:10:00Z"}})),
+                    json!({
+                        "thread": {
+                            "threads": {"check:test": [said("API-12", 55, "noted")]},
+                            "waiting": {},
+                            "owners": {"check:test": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"}},
+                        }
+                    }),
+                )),
+                "check:test",
+            )["opens"]
+                .clone(),
+        ),
+        (
+            "conflict",
+            behind_of(
+                &behind_card(
+                    "conflict",
+                    json!({"main": "a2f10b0", "conflicts": true}),
+                    json!({"conflict": {"files": ["src/a.rs"]}, "staleMain": {"state": "red", "text": "Stale main"}}),
+                ),
+                &json!({}),
+                "conflict",
+            ),
+        ),
+        (
+            "behind",
+            behind_of(
+                &behind_card(
+                    "behind",
+                    json!({"main": "a2f10b0", "behind": 3}),
+                    json!({"commits": 2}),
+                ),
+                &json!({"autoRebase": {"on": true}}),
+                "behind-behind · you",
+            ),
+        ),
+        (
+            "wait",
+            opens_of(
+                &wait_card(
+                    "wait",
+                    json!({"mark": {"who": "Lena", "what": "hold", "ticket": "ORD-5"}}),
+                ),
+                "wait-waits · Lena",
+            ),
+        ),
+        (
+            "change",
+            row(
+                &open_fold(&handed_card(json!({
+                    "id": "h1", "open": true, "what": SOLVE, "by": "API-10", "at": "2026-11-02T09:20:00Z", "why": "https://chat.example/p1"
+                }))),
+                "h1",
+            )["opens"]
+                .clone(),
+        ),
+        (
+            "merge",
+            opens_of(
+                &card(
+                    json!([]),
+                    json!([point(8, "merge", "Merge · GitHub", "GitHub")]),
+                    json!({"merge": {"kind": "held", "text": "held: waits for Lena"}}),
+                ),
+                "merge-Merge · GitHub",
+            ),
+        ),
+        (
+            "sessioncall",
+            opens_of(
+                &card(
+                    json!([]),
+                    json!([{"point": 7, "kind": "sessioncall", "say": "session asks · you", "owner": "you", "words": "Which branch?"}]),
+                    json!({}),
+                ),
+                "sessioncall-session asks · you",
+            ),
+        ),
+    ];
+
+    for (name, raw) in cases {
+        let parsed: FoldOpens = serde_json::from_value(raw.clone())
+            .unwrap_or_else(|err| panic!("{name}: decode failed: {err}\n{raw}"));
+        let encoded = serde_json::to_value(&parsed).unwrap();
+        assert_eq!(encoded, raw, "{name}: JSON round-trip mismatch");
+        let reparsed: FoldOpens = serde_json::from_value(encoded).unwrap();
+        assert_eq!(reparsed, parsed, "{name}: typed round-trip mismatch");
     }
 }

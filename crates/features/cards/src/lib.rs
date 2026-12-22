@@ -31,7 +31,7 @@ mod minego;
 pub mod minegroups;
 mod minehanded;
 mod mineitems;
-pub mod mineopens;
+mod mineopens;
 mod mineownerline;
 mod mineowners;
 mod minequeue;

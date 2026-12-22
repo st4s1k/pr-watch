@@ -13,7 +13,13 @@ fn conditions(read_at: &str) -> Value {
             "names": [], "pr": null},
         {"text": "Fix merged", "status": "not met", "names": [fix], "pr": fix},
     ]}}});
-    WaitBody::json(&pr, "orders#12", clock::parse(NOW).unwrap())["mark"]["conditions"].clone()
+    serde_json::to_value(WaitBody::build(
+        &pr,
+        "orders#12",
+        clock::parse(NOW).unwrap(),
+    ))
+    .unwrap()["mark"]["conditions"]
+        .clone()
 }
 
 #[test]

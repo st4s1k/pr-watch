@@ -6,7 +6,7 @@ const NOW: &str = "2026-11-02T10:00:00Z";
 
 fn fold(pr: &Value) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    MineFold::json(pr, clock::parse(NOW).unwrap())
+    MineFold::json(pr, &json!({}), clock::parse(NOW).unwrap())
 }
 
 fn card(findings: Value, items: Value, more: Value) -> Value {
@@ -308,7 +308,7 @@ fn claimed_pr_names_session_and_hides_acts() {
         );
     }
 
-    let opened = crate::mineopens::opened(drawn, &pr, &answer, now);
+    let opened = MineFold::json(&pr, &answer, now);
     let rows = opened["rows"].as_array().unwrap();
     let by_kind = |kind: &str| {
         rows.iter()

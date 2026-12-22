@@ -1,5 +1,6 @@
+use prw_answers::foldopens::{FoldOwnerLine, OwnerAct, OwnerPiece};
 use prw_types::clock;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, said, seconds_since, span, text, truthy, Entry};
 
@@ -38,12 +39,12 @@ impl<'a> OwnerLine<'a> {
         }
     }
 
-    fn words(&self, owner: &Value) -> Option<(Vec<Value>, &'static str)> {
+    fn words(&self, owner: &Value) -> Option<(Vec<OwnerPiece>, &'static str)> {
         let who = text(&owner["who"]);
-        let (text_of, session_of) = (
-            |words: String| json!({"kind": "text", "text": words}),
-            |who: &str| json!({"kind": "session", "text": who}),
-        );
+        let text_of = |words: String| OwnerPiece::Text { text: words };
+        let session_of = |who: &str| OwnerPiece::Session {
+            text: who.to_string(),
+        };
         Some(match text(&owner["kind"]) {
             "sent" => (
                 vec![
@@ -57,7 +58,9 @@ impl<'a> OwnerLine<'a> {
                 vec![
                     session_of(who),
                     text_of(" is idle · ".into()),
-                    json!({"kind": "tick", "text": span(text(&owner["since"]), self.now)}),
+                    OwnerPiece::Tick {
+                        text: span(text(&owner["since"]), self.now),
+                    },
                 ],
                 "amber",
             ),
@@ -65,7 +68,9 @@ impl<'a> OwnerLine<'a> {
                 vec![
                     session_of(who),
                     text_of(" is on it · ".into()),
-                    json!({"kind": "tick", "text": span(text(&owner["since"]), self.now)}),
+                    OwnerPiece::Tick {
+                        text: span(text(&owner["since"]), self.now),
+                    },
                 ],
                 "",
             ),
@@ -93,22 +98,30 @@ impl<'a> OwnerLine<'a> {
         tell["state"] == "started" || truthy(&tell["ours"])
     }
 
-    pub(crate) fn json(&self, id: &str) -> Value {
+    pub(crate) fn build(&self, id: &str) -> Option<FoldOwnerLine> {
         let owner = &self.pr["thread"]["owners"][id];
         if id.is_empty() || !truthy(owner) {
-            return Value::Null;
+            return None;
         }
-        let Some((pieces, tone)) = self.words(owner) else {
-            return Value::Null;
-        };
+        let (pieces, tone) = self.words(owner)?;
         let act = text(&owner["acts"]);
         let ids: Vec<&str> = list(&owner["ids"]).iter().map(text).collect();
         let moves = ACTS
             .iter()
             .filter(|(kind, _, _)| *kind == act && self.started());
-        let acts: Vec<Value> = moves
-            .map(|(_, said, title)| json!({"do": "term", "text": said, "title": title, "ids": ids.join(",")}))
+        let acts: Vec<OwnerAct> = moves
+            .map(|(_, said, title)| OwnerAct {
+                action: "term".to_string(),
+                text: (*said).to_string(),
+                title: (*title).to_string(),
+                ids: ids.join(","),
+            })
             .collect();
-        json!({"pieces": pieces, "tone": tone, "since": owner["since"], "acts": acts})
+        Some(FoldOwnerLine {
+            pieces,
+            tone: tone.to_string(),
+            since: owner["since"].as_str().map(str::to_string),
+            acts,
+        })
     }
 }

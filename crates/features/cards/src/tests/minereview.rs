@@ -558,10 +558,14 @@ fn a_settled_finding_opens_to_what_it_found_and_how() {
         opens["mark"]["label"], "Fixed",
         "a mark the box does not always list is listed once the finding holds it"
     );
-    let choices = opens["mark"]["choices"].as_str().unwrap();
+    let choices = opens["mark"]["choices"].as_array().unwrap();
+    let values: Vec<&str> = choices
+        .iter()
+        .map(|choice| choice["value"].as_str().unwrap())
+        .collect();
     assert!(
-        choices.contains(r#""value":"fixed""#) && choices.contains(r#""value":"left as is""#),
-        "{choices}"
+        values.contains(&"fixed") && values.contains(&"left as is"),
+        "{choices:?}"
     );
 
     let drawn = opens_of_second();

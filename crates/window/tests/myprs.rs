@@ -1871,7 +1871,7 @@ fn an_opened_ended_row_lists_its_ended_session_link_and_your_call_comment() {
                 "thread": {"label": "", "part": "", "older": 0, "newest": []},
                 "place": {"text": "src/a.rs:12", "url": "https://github.com/acme/api/pull/191#discussion_r1"},
                 "state": {"said": {"look": "call", "text": "your call · Did anyone change it?"}},
-                "mark": {"choices": "[]", "label": "Mark", "value": ""},
+                "mark": {"choices": [], "label": "Mark", "value": ""},
                 "draft": null
             }
         ]
@@ -3880,7 +3880,7 @@ fn fold_opens_parses_as_typed_enum_without_json_fallback() {
             "kind": "finding",
             "id": "f1",
             "problem": "Broken",
-            "mark": {"choices": r#"[{"value":"","label":"Open"}]"#, "label": "Open", "value": ""}
+            "mark": {"choices": [{"value": "", "label": "Open"}], "label": "Open", "value": ""}
         }
     }))
     .unwrap();

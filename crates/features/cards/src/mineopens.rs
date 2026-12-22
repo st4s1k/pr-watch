@@ -1,4 +1,10 @@
-use serde_json::{json, Value};
+use prw_answers::foldopens::{
+    CommentDraft, CommentOpens, CommentSaid, CommentState, DraftPost, EndedPart, EndedSession,
+    FindingOpens, FindingSettle, FindingSettleBy, FoldFix, FoldMark, FoldOpens, FoldPlace,
+    FoldReplies, MarkChoice, MergeLine, SettledFindingOpens,
+};
+use prw_types::capital::capital;
+use serde_json::Value;
 
 use crate::minebehind::BehindBody;
 use crate::minecheck::CheckBody;
@@ -9,7 +15,6 @@ use crate::mineitems::js_string;
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
 use crate::minewait::WaitBody;
-use prw_types::capital::capital;
 
 const FINDING_MARKS: [(&str, &str); 3] = [
     ("done", "Done"),
@@ -31,6 +36,7 @@ const SAID: [(&str, &str); 3] = [
     ("your call", "call"),
     ("not changed", "unchanged"),
 ];
+const FIXED: [&str; 3] = ["fixed", "done", "fixed locally"];
 
 struct Opens<'a> {
     pr: Entry<'a>,
@@ -38,59 +44,47 @@ struct Opens<'a> {
     now: i64,
 }
 
-pub fn opened(mut fold: Value, pr: &Value, answer: &Value, now: i64) -> Value {
-    if fold.is_null() {
-        return fold;
-    }
+pub(crate) fn row_body(
+    pr: &Value,
+    answer: &Value,
+    now: i64,
+    kind: &str,
+    id: &str,
+) -> Option<FoldOpens> {
     let opens = Opens::of(pr, now);
-    let fill = |rows: Option<&mut Value>| {
-        for row in rows.and_then(Value::as_array_mut).into_iter().flatten() {
-            let id = text(&row["id"]).to_string();
-            let body = match text(&row["kind"]) {
-                "finding" => opens.finding(&id),
-                "comment" => opens.comment(&id),
-                "ended" => opens.ended(),
-                SESSION_CALL => opens.session_call(),
-                "check" => CheckBody::of(opens.pr.0, &opens.key, now).json(&id),
-                "change" => HandedBody::json(opens.pr.0, &id, now),
-                kind @ ("conflict" | "behind") => {
-                    BehindBody::of(opens.pr.0, answer, now).json(kind)
-                }
-                "wait" | "go" | "afterClosed" => WaitBody::json(opens.pr.0, &opens.key, now),
-                "merge" => json!({"kind": "merge", "line": opens.merge()}),
-                _ => Value::Null,
-            };
-            if text(&row["kind"]) == "ended" && body["parts"].as_array().is_none_or(Vec::is_empty) {
-                row["body"] = json!(false);
-                row["opens"] = Value::Null;
-            } else {
-                row["opens"] = body;
-            }
-        }
-    };
-    fill(fold.get_mut("rows"));
-    fill(fold.get_mut("soft").and_then(|soft| soft.get_mut("rows")));
-    fold
+    match kind {
+        "finding" => opens.finding(id),
+        "comment" => opens.comment(id),
+        "ended" => opens.ended(),
+        SESSION_CALL => Some(opens.session_call()),
+        "check" => CheckBody::of(opens.pr.0, &opens.key, now)
+            .build(id)
+            .map(Box::new)
+            .map(FoldOpens::Check),
+        "change" => HandedBody::build(opens.pr.0, id, now)
+            .map(Box::new)
+            .map(FoldOpens::Change),
+        kind @ ("conflict" | "behind") => BehindBody::of(opens.pr.0, answer, now).build(kind),
+        "wait" | "go" | "afterClosed" => Some(FoldOpens::Wait(Box::new(WaitBody::build(
+            opens.pr.0, &opens.key, now,
+        )))),
+        "merge" => Some(FoldOpens::Merge {
+            line: opens.merge(),
+        }),
+        _ => None,
+    }
 }
 
-pub(crate) fn settled_body(pr: &Value, now: i64, kind: &str, id: &str) -> Value {
+pub(crate) fn settled_body(pr: &Value, now: i64, kind: &str, id: &str) -> Option<FoldOpens> {
     let opens = Opens::of(pr, now);
     match kind {
         "finding" => opens.settled_finding(id),
         "comment" => opens.comment(id),
-        "change" => HandedBody::json(pr, id, now),
-        _ => Value::Null,
+        "change" => HandedBody::build(pr, id, now)
+            .map(Box::new)
+            .map(FoldOpens::Change),
+        _ => None,
     }
-}
-
-const FIXED: [&str; 3] = ["fixed", "done", "fixed locally"];
-
-fn choices(list: &[(&str, String)]) -> String {
-    let each: Vec<Value> = list
-        .iter()
-        .map(|(value, label)| json!({"value": value, "label": label}))
-        .collect();
-    serde_json::to_string(&each).unwrap_or_default()
 }
 
 impl<'a> Opens<'a> {
@@ -102,11 +96,10 @@ impl<'a> Opens<'a> {
         }
     }
 
-    fn finding(&self, id: &str) -> Value {
-        let found = list(&self.pr["review"]["findings"]).iter();
-        let Some(f) = found.into_iter().find(|f| js_string(&f["id"]) == id) else {
-            return Value::Null;
-        };
+    fn finding(&self, id: &str) -> Option<FoldOpens> {
+        let f = list(&self.pr["review"]["findings"])
+            .iter()
+            .find(|f| js_string(&f["id"]) == id)?;
         let settle = &self.pr["settle"]["findings"][id];
         let call = settle["kind"] == "call";
         let tell = &self.pr["thread"]["tell"];
@@ -115,27 +108,41 @@ impl<'a> Opens<'a> {
             named => named,
         };
         let told = truthy(&self.pr["thread"]["told"][id]);
-        let settled = truthy(settle).then(|| {
-            let by = json!({"id": text(&tell["session"]), "name": name,
-                "link": truthy(&tell["name"]) && truthy(&tell["session"])});
-            json!({"kind": text(&settle["kind"]), "text": text(&settle["text"]), "call": call, "by": by,
-                "review": text(&settle["review"]), "session": text(&settle["session"])})
+        let settled = truthy(settle).then(|| FindingSettle {
+            kind: text(&settle["kind"]).to_string(),
+            text: text(&settle["text"]).to_string(),
+            call,
+            by: FindingSettleBy {
+                id: text(&tell["session"]).to_string(),
+                name: name.to_string(),
+                link: truthy(&tell["name"]) && truthy(&tell["session"]),
+            },
+            review: text(&settle["review"]).to_string(),
+            session: text(&settle["session"]).to_string(),
         });
-        let why = if truthy(settle) { "" } else { text(&f["why"]) };
-        json!({
-            "kind": "finding", "id": id, "problem": text(&f["problem"]), "settle": settled, "why": why,
-            "owner": OwnerLine::of(self.pr.0, self.now).json(id),
-            "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
-            "place": self.finding_place(f), "send": !truthy(&self.pr["ticketClaim"]) && !call && unmarked(f) && !told,
-            "mark": Self::finding_mark(call, name, ""), "fix": self.fix(f, id),
-        })
+        let why = if truthy(settle) {
+            String::new()
+        } else {
+            text(&f["why"]).to_string()
+        };
+        Some(FoldOpens::Finding(Box::new(FindingOpens {
+            id: id.to_string(),
+            problem: text(&f["problem"]).to_string(),
+            settle: settled,
+            why,
+            owner: OwnerLine::of(self.pr.0, self.now).build(id),
+            thread: Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
+            place: self.finding_place(f),
+            send: !truthy(&self.pr["ticketClaim"]) && !call && unmarked(f) && !told,
+            mark: Some(Self::finding_mark(call, name, "")),
+            fix: self.fix(f, id),
+        })))
     }
 
-    fn settled_finding(&self, id: &str) -> Value {
-        let found = list(&self.pr["review"]["findings"]).iter();
-        let Some(f) = found.into_iter().find(|f| js_string(&f["id"]) == id) else {
-            return Value::Null;
-        };
+    fn settled_finding(&self, id: &str) -> Option<FoldOpens> {
+        let f = list(&self.pr["review"]["findings"])
+            .iter()
+            .find(|f| js_string(&f["id"]) == id)?;
         let settle = &self.pr["settle"]["findings"][id];
         let (mark, why) = (text(&f["mark"]), text(&f["why"]));
         let said = [text(&settle["text"]), why]
@@ -147,20 +154,27 @@ impl<'a> Opens<'a> {
             named => named,
         };
         let count = list(&self.pr["thread"]["threads"][id]).len();
-        let part = format!("replies {id}");
         let replies = (count > 0).then(|| {
             let word = if count == 1 { "reply" } else { "replies" };
-            json!({"summary": format!("{count} {word}"), "key": format!("{} {id}", self.key), "part": part,
-                "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0)})
+            FoldReplies {
+                summary: format!("{count} {word}"),
+                key: format!("{} {id}", self.key),
+                part: format!("replies {id}"),
+                thread: Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
+            }
         });
-        json!({
-            "kind": "settledfinding", "id": id, "problem": text(&f["problem"]), "how": how, "fixed": FIXED.contains(&mark),
-            "place": self.finding_place(f), "replies": replies,
-            "mark": Self::finding_mark(settle["kind"] == "call", name, mark),
-        })
+        Some(FoldOpens::SettledFinding(Box::new(SettledFindingOpens {
+            id: id.to_string(),
+            problem: text(&f["problem"]).to_string(),
+            how,
+            fixed: FIXED.contains(&mark),
+            place: self.finding_place(f),
+            replies,
+            mark: Some(Self::finding_mark(settle["kind"] == "call", name, mark)),
+        })))
     }
 
-    fn finding_place(&self, f: &Value) -> Value {
+    fn finding_place(&self, f: &Value) -> FoldPlace {
         let url = &self.pr["url"];
         if truthy(&f["where"]) || !truthy(&f["file"]) {
             let said = if truthy(&f["where"]) {
@@ -168,15 +182,17 @@ impl<'a> Opens<'a> {
             } else {
                 "the PR"
             };
-            return json!({"url": text(url), "title": "The PR on GitHub", "text": said});
+            return FoldPlace {
+                url: text(url).to_string(),
+                title: "The PR on GitHub".to_string(),
+                text: said.to_string(),
+            };
         }
         let (file, line) = (text(&f["file"]), js_string(&f["line"]));
-        let at = |sep: &str| {
-            if truthy(&f["line"]) {
-                format!("{sep}{line}")
-            } else {
-                String::new()
-            }
+        let at = if truthy(&f["line"]) {
+            format!(":{line}")
+        } else {
+            String::new()
         };
         let link = if truthy(&f["link"]) { &f["link"] } else { url };
         let title = if truthy(&f["line"]) {
@@ -184,49 +200,74 @@ impl<'a> Opens<'a> {
         } else {
             file.to_string()
         };
-        json!({"url": text(link), "title": title, "text": format!("{file}{}", at(":"))})
+        FoldPlace {
+            url: text(link).to_string(),
+            title,
+            text: format!("{file}{at}"),
+        }
     }
 
-    fn finding_mark(call: bool, name: &str, held: &str) -> Value {
+    fn finding_mark(call: bool, name: &str, held: &str) -> FoldMark {
         let first = if call { "Your call" } else { "Open" };
-        let mut list = vec![("", first.to_string())];
+        let mut choices = vec![MarkChoice {
+            value: String::new(),
+            label: first.to_string(),
+        }];
         if call {
-            list.push(("pick:review", "The review's fix".to_string()));
-            list.push(("pick:session", format!("{name}'s fix")));
+            choices.push(MarkChoice {
+                value: "pick:review".to_string(),
+                label: "The review's fix".to_string(),
+            });
+            choices.push(MarkChoice {
+                value: "pick:session".to_string(),
+                label: format!("{name}'s fix"),
+            });
         }
-        let each = |marks: &[(&'static str, &str)]| {
-            let said = marks.iter();
-            said.map(|(value, label)| (*value, label.to_string()))
-                .collect::<Vec<_>>()
+        let push_all = |out: &mut Vec<MarkChoice>, marks: &[(&str, &str)]| {
+            out.extend(marks.iter().map(|(value, label)| MarkChoice {
+                value: (*value).to_string(),
+                label: (*label).to_string(),
+            }));
         };
         let (done, rest) = FINDING_MARKS.split_at(1);
-        list.extend(each(done));
+        push_all(&mut choices, done);
         if !held.is_empty() && FINDING_MARKS.iter().all(|(value, _)| *value != held) {
-            list.push((held, capital(held)));
+            choices.push(MarkChoice {
+                value: held.to_string(),
+                label: capital(held),
+            });
         }
-        list.extend(each(rest));
-        let shown = list
+        push_all(&mut choices, rest);
+        let shown = choices
             .iter()
-            .find(|(value, _)| *value == held)
-            .unwrap_or(&list[0]);
-        json!({"choices": choices(&list), "label": shown.1, "value": shown.0})
+            .find(|choice| choice.value == held)
+            .unwrap_or(&choices[0]);
+        let (label, value) = (shown.label.clone(), shown.value.clone());
+        FoldMark {
+            choices,
+            label,
+            value,
+        }
     }
 
-    fn fix(&self, f: &Value, id: &str) -> Value {
+    fn fix(&self, f: &Value, id: &str) -> Option<FoldFix> {
         let (fix, fallback) = (truthy(&f["fix"]), truthy(&f["fallback"]));
         if !fix && !fallback {
-            return Value::Null;
+            return None;
         }
         let head = text(&self.pr["review"]["head"]);
-        let part = format!("fix {head} {id}");
         let words = if truthy(&f["where"]) {
             "The suggested words"
         } else {
             "The fix"
         };
-        json!({
-            "words": words, "text": text(&f["fix"]), "fallback": text(&f["fallback"]), "stays": text(&f["stays"]),
-            "key": format!("{} {head} {id}", self.key), "part": part,
+        Some(FoldFix {
+            words: words.to_string(),
+            text: text(&f["fix"]).to_string(),
+            fallback: text(&f["fallback"]).to_string(),
+            stays: text(&f["stays"]).to_string(),
+            key: format!("{} {head} {id}", self.key),
+            part: format!("fix {head} {id}"),
         })
     }
 
@@ -239,69 +280,84 @@ impl<'a> Opens<'a> {
         threads.iter().find(named)
     }
 
-    fn comment(&self, id: &str) -> Value {
+    fn comment(&self, id: &str) -> Option<FoldOpens> {
         self.thread_of(id)
-            .map_or(Value::Null, |thread| self.one(thread))
+            .map(|thread| FoldOpens::Comment(Box::new(self.one(thread))))
     }
 
-    fn merge(&self) -> Value {
+    fn merge(&self) -> Option<MergeLine> {
         let merge = &self.pr["merge"];
-        if truthy(&merge["text"]) {
-            json!({"kind": text(&merge["kind"]), "text": text(&merge["text"])})
-        } else {
-            Value::Null
-        }
+        truthy(&merge["text"]).then(|| MergeLine {
+            kind: text(&merge["kind"]).to_string(),
+            text: text(&merge["text"]).to_string(),
+        })
     }
 
-    fn session_call(&self) -> Value {
+    fn session_call(&self) -> FoldOpens {
         let missing = &self.pr.0["ready"]["missing"];
         let words = list(missing)
             .iter()
             .find(|point| text(&point["kind"]) == SESSION_CALL)
             .map_or("", |point| text(&point["words"]));
-        json!({"kind": SESSION_CALL, "text": words})
+        FoldOpens::SessionCall {
+            text: words.to_string(),
+        }
     }
 
-    fn ended(&self) -> Value {
-        let mut parts: Vec<Value> = list(&self.pr["endedFix"])
+    fn ended(&self) -> Option<FoldOpens> {
+        let mut parts: Vec<EndedPart> = list(&self.pr["endedFix"])
             .iter()
             .filter(|session| !text(&session["id"]).is_empty())
             .map(|session| {
                 let id = text(&session["id"]);
-                json!({
-                    "kind": "session",
-                    "id": id,
-                    "name": id,
-                    "endedAt": said(&session["endedAt"], self.now),
+                EndedPart::Session(EndedSession {
+                    id: id.to_string(),
+                    name: id.to_string(),
+                    ended_at: said(&session["endedAt"], self.now),
                 })
             })
             .collect();
-        parts.extend(self.pr.open_comments().into_iter().map(|t| self.one(t)));
-        json!({"kind": "ended", "parts": parts})
+        parts.extend(
+            self.pr
+                .open_comments()
+                .into_iter()
+                .map(|t| EndedPart::Comment(Box::new(self.one(t)))),
+        );
+        (!parts.is_empty()).then_some(FoldOpens::Ended { parts })
     }
 
-    fn one(&self, thread: &Value) -> Value {
+    fn one(&self, thread: &Value) -> CommentOpens {
         let id = js_string(&thread["id"]);
         let replies = Replies::of_comment(thread, &self.key, self.now);
         let value = text(&thread["mark"]);
-        let marks: Vec<(&str, String)> = COMMENT_MARKS
+        let choices: Vec<MarkChoice> = COMMENT_MARKS
             .iter()
-            .map(|(v, l)| (*v, l.to_string()))
+            .map(|(v, l)| MarkChoice {
+                value: (*v).to_string(),
+                label: (*l).to_string(),
+            })
             .collect();
         let shown = COMMENT_MARKS
             .iter()
             .find(|(mark, _)| *mark == value)
             .unwrap_or(&COMMENT_MARKS[0]);
-        json!({
-            "kind": "comment", "id": id, "first": replies.first(), "state": Self::state(thread),
-            "owner": OwnerLine::of(self.pr.0, self.now).json(text(&thread["label"])),
-            "thread": replies.thread(1), "place": place_of(thread),
-            "mark": {"choices": choices(&marks), "label": shown.1, "value": shown.0},
-            "draft": self.draft(thread, &id),
-        })
+        CommentOpens {
+            id: id.clone(),
+            first: replies.first(),
+            state: Self::state(thread),
+            owner: OwnerLine::of(self.pr.0, self.now).build(text(&thread["label"])),
+            thread: replies.thread(1),
+            place: place_of(thread),
+            mark: Some(FoldMark {
+                choices,
+                label: shown.1.to_string(),
+                value: shown.0.to_string(),
+            }),
+            draft: self.draft(thread, &id),
+        }
     }
 
-    fn state(thread: &Value) -> Value {
+    fn state(thread: &Value) -> CommentState {
         let answered = if truthy(&thread["resolved"]) {
             "resolved".to_string()
         } else if truthy(&thread["unread"]) {
@@ -311,15 +367,18 @@ impl<'a> Opens<'a> {
         } else {
             String::new()
         };
-        json!({"outdated": truthy(&thread["outdated"]), "answered": answered,
-            "said": truthy(&thread["said"]).then(|| Self::said_words(&thread["said"]))})
+        CommentState {
+            outdated: truthy(&thread["outdated"]),
+            answered,
+            said: truthy(&thread["said"]).then(|| Self::said_words(&thread["said"])),
+        }
     }
 
     fn staged(word: &Value) -> bool {
         word["state"] == "fixed" && !truthy(&word["pushed"])
     }
 
-    fn said_words(word: &Value) -> Value {
+    fn said_words(word: &Value) -> CommentSaid {
         let state = text(&word["state"]);
         let what = if state != "fixed" {
             state.to_string()
@@ -342,24 +401,24 @@ impl<'a> Opens<'a> {
             .iter()
             .find(|(name, _)| *name == state)
             .map_or("unchanged", |(_, class)| class);
-        json!({"look": class, "text": format!("{what}{why}")})
+        CommentSaid {
+            look: class.to_string(),
+            text: format!("{what}{why}"),
+        }
     }
 
-    fn draft(&self, thread: &Value, id: &str) -> Value {
+    fn draft(&self, thread: &Value, id: &str) -> Option<CommentDraft> {
         let word = &thread["said"];
         if !truthy(&word["reply"]) || truthy(&thread["resolved"]) {
-            return Value::Null;
+            return None;
         }
         let (head, post) = if truthy(&word["posted"]) {
             (
                 format!("your reply, posted {}", said(&word["posted"], self.now)),
-                Value::Null,
+                None,
             )
         } else if Self::staged(word) {
-            (
-                "reply to post once the fix is pushed".to_string(),
-                Value::Null,
-            )
+            ("reply to post once the fix is pushed".to_string(), None)
         } else {
             let place = if truthy(&thread["kind"]) {
                 "in the PR's conversation"
@@ -369,10 +428,17 @@ impl<'a> Opens<'a> {
             let title = format!("Posts this reply on GitHub in your name, {place}");
             (
                 "reply to post".to_string(),
-                json!({"thread": id, "title": title}),
+                Some(DraftPost {
+                    thread: id.to_string(),
+                    title,
+                }),
             )
         };
-        json!({"head": head, "text": text(&word["reply"]), "post": post})
+        Some(CommentDraft {
+            head,
+            text: text(&word["reply"]).to_string(),
+            post,
+        })
     }
 }
 
@@ -384,7 +450,7 @@ fn waits_for(thread: &Value) -> &str {
     text(theirs.map_or(&thread["by"], |c| &c["by"]))
 }
 
-fn place_of(thread: &Value) -> Value {
+fn place_of(thread: &Value) -> FoldPlace {
     let kind = text(&thread["kind"]);
     let said = if let Some((_, said)) = ON_NO_LINE.iter().find(|(name, _)| *name == kind) {
         said.to_string()
@@ -405,7 +471,11 @@ fn place_of(thread: &Value) -> Value {
     } else {
         "This thread on GitHub"
     };
-    json!({"url": text(&thread["url"]), "title": title, "text": said})
+    FoldPlace {
+        url: text(&thread["url"]).to_string(),
+        title: title.to_string(),
+        text: said,
+    }
 }
 
 #[cfg(test)]

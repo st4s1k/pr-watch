@@ -1,4 +1,5 @@
-use serde_json::{json, Value};
+use prw_answers::foldopens::{ChangeOpens, HandedCommand, HandedDone, HandedFile, HandedWhy};
+use serde_json::Value;
 
 use crate::mineentry::{list, said, text, truthy};
 use crate::mineitems::js_string;
@@ -10,39 +11,48 @@ const SHA: usize = 40;
 pub(crate) struct HandedBody;
 
 impl HandedBody {
-    pub(crate) fn json(pr: &Value, id: &str, now: i64) -> Value {
-        let Some(change) = list(&pr["handed"])
+    pub(crate) fn build(pr: &Value, id: &str, now: i64) -> Option<ChangeOpens> {
+        let change = list(&pr["handed"])
             .iter()
-            .find(|change| js_string(&change["id"]) == id)
-        else {
-            return Value::Null;
-        };
+            .find(|change| js_string(&change["id"]) == id)?;
         let what = text(&change["what"]);
         let (said_words, files, run) = Self::parts(what);
-        let part = format!("hand {id}");
-        let paths: Vec<Value> = files
+        let paths: Vec<HandedFile> = files
             .iter()
-            .map(|path| {
-                json!({
-                    "name": prw_types::hostpath::HostPath::name(prw_types::System::Windows, path),
-                    "path": path
-                })
+            .map(|path| HandedFile {
+                name: prw_types::hostpath::HostPath::name(prw_types::System::Windows, path)
+                    .to_string(),
+                path: (*path).to_string(),
             })
             .collect();
-        let command =
-            run.map(|command| json!({"text": Self::short_shas(command), "title": command}));
+        let command = run.map(|command| HandedCommand {
+            text: Self::short_shas(command),
+            title: command.to_string(),
+        });
         let why = truthy(&change["why"]).then(|| {
             let link = text(&change["why"]).starts_with("http://")
                 || text(&change["why"]).starts_with("https://");
-            json!({"text": text(&change["why"]), "link": link})
+            HandedWhy {
+                text: text(&change["why"]).to_string(),
+                link,
+            }
         });
-        let done = truthy(&change["done"]).then(|| {
-            json!({"did": text(&change["done"]["did"]), "pushed": truthy(&change["done"]["pushed"])})
+        let done = truthy(&change["done"]).then(|| HandedDone {
+            did: text(&change["done"]["did"]).to_string(),
+            pushed: truthy(&change["done"]["pushed"]),
         });
         let open = done.is_none() && !truthy(&change["closed"]) && !truthy(&pr["ticketClaim"]);
-        json!({
-            "kind": "change", "id": id, "markDone": open, "said": said_words, "files": paths, "command": command, "part": part,
-            "by": text(&change["by"]), "at": said(&change["at"], now), "why": why, "done": done,
+        Some(ChangeOpens {
+            id: id.to_string(),
+            mark_done: open,
+            said: said_words,
+            files: paths,
+            command,
+            part: format!("hand {id}"),
+            by: text(&change["by"]).to_string(),
+            at: said(&change["at"], now),
+            why,
+            done,
         })
     }
 

@@ -1,4 +1,7 @@
-use serde_json::{json, Value};
+use prw_answers::foldopens::{
+    BehindNote, BehindNow, BehindOpens, BehindSolve, BehindStale, FoldOpens, FoldStep,
+};
+use serde_json::Value;
 
 use crate::mineentry::{list, said, text, truthy, Entry};
 use crate::mineitems::{js_string, MineItems};
@@ -53,10 +56,10 @@ impl<'a> BehindBody<'a> {
             .collect()
     }
 
-    pub(crate) fn json(&self, kind: &str) -> Value {
+    pub(crate) fn build(&self, kind: &str) -> Option<FoldOpens> {
         let behind = &self.pr["behindMain"];
         if !truthy(behind) {
-            return Value::Null;
+            return None;
         }
         let branch = match text(&behind["branch"]) {
             "" => "main",
@@ -73,25 +76,38 @@ impl<'a> BehindBody<'a> {
         };
         let commits = self.pr["commits"].as_i64().unwrap_or(0);
         let more = kind == "behind" && commits > ONE_COMMIT;
-        json!({
-            "kind": kind, "key": self.key(), "quiet": quiet, "what": what, "stale": self.stale(),
-            "tail": self.tail(behind, branch, conflicts), "solve": self.solve(), "now": self.now_button(),
-            "note": self.note(),
-            "commits": more.then(|| format!("{commits} commits: fold them into one")),
-        })
+        let body = Box::new(BehindOpens {
+            key: self.key(),
+            quiet,
+            what,
+            stale: self.stale(),
+            tail: self.tail(behind, branch, conflicts),
+            solve: self.solve(),
+            now: self.now_button(),
+            note: self.note(),
+            commits: more.then(|| format!("{commits} commits: fold them into one")),
+        });
+        match kind {
+            "conflict" => Some(FoldOpens::Conflict(body)),
+            "behind" => Some(FoldOpens::Behind(body)),
+            _ => None,
+        }
     }
 
-    fn stale(&self) -> Value {
+    fn stale(&self) -> Option<BehindStale> {
         let stale = &self.pr["staleMain"];
         if stale["state"] != "red" {
-            return Value::Null;
+            return None;
         }
         let title = if truthy(&stale["text"]) {
             text(&stale["text"])
         } else {
             "Stale main: update this branch"
         };
-        json!({"url": text(&self.pr["url"]), "title": title})
+        Some(BehindStale {
+            url: text(&self.pr["url"]).to_string(),
+            title: title.to_string(),
+        })
     }
 
     fn tail(&self, behind: &Value, branch: &str, conflicts: bool) -> String {
@@ -115,52 +131,70 @@ impl<'a> BehindBody<'a> {
         format!("{at}: {}.", lacking(behind, branch))
     }
 
-    fn solve(&self) -> Value {
+    fn solve(&self) -> Option<BehindSolve> {
         if !self.can_solve() || truthy(&self.pr["ticketClaim"]) {
-            return Value::Null;
+            return None;
         }
         let solve = &self.pr["solve"];
         if truthy(solve) {
-            json!({"state": "on", "who": text(&solve["who"]), "at": said(&solve["at"], self.now)})
+            Some(BehindSolve {
+                state: FoldStep::On,
+                who: text(&solve["who"]).to_string(),
+                at: said(&solve["at"], self.now),
+            })
         } else {
-            json!({"state": "button", "who": "", "at": ""})
+            Some(BehindSolve {
+                state: FoldStep::Button,
+                who: String::new(),
+                at: String::new(),
+            })
         }
     }
 
-    fn now_button(&self) -> Value {
+    fn now_button(&self) -> Option<BehindNow> {
         if truthy(&self.pr["ticketClaim"]) {
-            return Value::Null;
+            return None;
         }
         if self.running() {
-            return json!({"state": "running", "disabled": false, "title": ""});
+            return Some(BehindNow {
+                state: FoldStep::Running,
+                disabled: false,
+                title: String::new(),
+            });
         }
         if !self.can_rebase() {
-            return Value::Null;
+            return None;
         }
         let busy = self.pr["background"]["phase"] == "reviewing";
         let title = if busy {
-            "Its private review runs now: rebase it once that is done".to_string()
+            "Its private review runs now: rebase it once that is done"
         } else {
             "Rebase the branch on main and push it, now (asks first): CI reruns, approvals may drop"
-                .to_string()
         };
-        json!({"state": "button", "disabled": busy, "title": title})
+        Some(BehindNow {
+            state: FoldStep::Button,
+            disabled: busy,
+            title: title.to_string(),
+        })
     }
 
-    fn note(&self) -> Value {
+    fn note(&self) -> Option<BehindNote> {
         let rebase = &self.pr["rebase"];
         if rebase["state"] == "skipped" {
             let words = text(&rebase["text"]);
-            let part = format!("rebase {}", text(&self.pr["head"]));
-            return json!({
-                "kind": "skipped", "text": words.strip_prefix("not rebased: ").unwrap_or(words),
-                "at": said(&rebase["at"], self.now), "detail": text(&rebase["detail"]), "part": part,
+            return Some(BehindNote {
+                kind: "skipped".to_string(),
+                text: words.strip_prefix("not rebased: ").unwrap_or(words).into(),
+                at: said(&rebase["at"], self.now),
+                detail: text(&rebase["detail"]).to_string(),
+                part: format!("rebase {}", text(&self.pr["head"])),
             });
         }
-        if !self.auto_on() {
-            return Value::Null;
-        }
-        json!({"kind": "auto", "text": format!("Auto-rebase is on: rebased {}.", self.comes())})
+        self.auto_on().then(|| BehindNote {
+            kind: "auto".to_string(),
+            text: format!("Auto-rebase is on: rebased {}.", self.comes()),
+            ..BehindNote::default()
+        })
     }
 
     fn lifts(&self) -> bool {

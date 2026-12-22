@@ -34,7 +34,7 @@ proptest! {
     #[test]
     fn a_hand_over_text_is_split_into_words_files_and_a_command(what in words(), id in words()) {
         let pr = json!({"handed": [{"id": id.clone(), "what": what, "why": id.clone(), "by": "me"}]});
-        let _ = HandedBody::json(&pr, &id, NOW);
+        let _ = HandedBody::build(&pr, &id, NOW);
     }
 
     #[test]

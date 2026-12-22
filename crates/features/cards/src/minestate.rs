@@ -458,7 +458,7 @@ pub fn on_cards(answer: &mut Value, now: i64) {
             (
                 MineState::of(card, answer, now).json(),
                 MineSteps::json(card, now),
-                MineFold::json(card, now),
+                MineFold::json(card, answer, now),
             )
         })
         .collect();

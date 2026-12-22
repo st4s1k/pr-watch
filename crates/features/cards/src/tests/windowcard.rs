@@ -220,11 +220,29 @@ fn busy_fold() -> Value {
     let change = json!({"kind": "change", "id": "h1", "markDone": true, "said": "Name the key.",
         "command": {"text": "make key", "title": "make key"}, "part": "hand h1", "by": "API-10", "at": "09:20",
         "why": {"text": "the lock waits", "link": false}});
+    let owner_f1 = json!({
+        "pieces": [
+            {"kind": "session", "text": "API-12-orders"},
+            {"kind": "text", "text": " is on it · "},
+            {"kind": "tick", "text": "3 min"}
+        ],
+        "tone": "",
+        "since": "2026-11-02T09:57:00Z",
+        "acts": []
+    });
+    let settle_f2 = json!({
+        "kind": "call",
+        "text": "your call",
+        "call": true,
+        "by": {"id": "s1", "name": "API-12-orders", "link": true},
+        "review": "",
+        "session": ""
+    });
     json!({
         "line": {"state": "not", "left": 7}, "heads": ["the doc lags"], "green": "Criteria, questions: clear",
         "rows": [
             row("f1", "finding", "major", "Problem f1.", json!({"severity": "major", "owner": told,
-                "opens": finding_opens("f1", json!({"thread": thread, "send": true, "mark": marks(&OPEN, 0), "fix": fix}))})),
+                "opens": finding_opens("f1", json!({"owner": owner_f1, "thread": thread, "send": true, "mark": marks(&OPEN, 0), "fix": fix}))})),
             row("c1", "comment", "comment", "lena: “Why not reuse it?”", json!({"who": "lena",
                 "words": "Why not reuse it?", "owner": told, "opens": comment_opens("PRRT_1", "")})),
             row("wait-Waits for Lena · Lena", "wait", "wait", "Waits for Lena",
@@ -233,7 +251,7 @@ fn busy_fold() -> Value {
                 json!({"owner": you, "opens": check_opens("test", true, "button")})),
             row("f2", "finding", "crit", "It never stops", json!({"severity": "critical", "call": true,
                 "part": "row f2 PRRT_1", "owner": you,
-                "opens": finding_opens("f2", json!({"mark": marks(&call, 0)}))})),
+                "opens": finding_opens("f2", json!({"settle": settle_f2, "mark": marks(&call, 0)}))})),
             row("conflict", "conflict", "conflict", "Conflicts with main", json!({"owner": you,
                 "opens": {"kind": "conflict", "key": "orders#12", "what": "Conflicts with main",
                     "tail": " in src/a.rs, src/b.rs.", "solve": {"state": "button"}}})),

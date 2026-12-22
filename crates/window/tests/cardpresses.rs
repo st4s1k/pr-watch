@@ -23,7 +23,7 @@ fn world() -> MyPrs {
         finding.mark = Some(
             serde_json::from_value(json!({
                 "label": "Open",
-                "choices": r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"}]"#,
+                "choices": [{"value": "", "label": "Open"}, {"value": "done", "label": "Done"}],
             }))
             .unwrap(),
         );

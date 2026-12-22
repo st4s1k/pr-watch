@@ -1,5 +1,6 @@
-use prw_types::inline::inline;
-use serde_json::{json, Value};
+use prw_answers::foldopens::{ReplyLine, ReplyPart, ReplyThread, ReplyWait};
+use prw_answers::myprs::Piece;
+use serde_json::Value;
 
 use crate::mineentry::{list, said, text, truthy};
 use crate::mineitems::js_string;
@@ -33,69 +34,92 @@ impl<'a> Replies<'a> {
         }
     }
 
-    fn line(&self, said_line: &Value, n: usize) -> Value {
+    fn line(&self, said_line: &Value, n: usize) -> ReplyLine {
         let key = format!("{} {n}", self.place);
-        let parts: Vec<Value> = Self::parts(said_line, &key);
+        let parts = Self::parts(said_line, &key);
         let (who, at) = if truthy(&said_line["who"]) {
             (text(&said_line["who"]), &said_line["at"])
         } else {
             (text(&said_line["by"]), &said_line["at"])
         };
-        json!({"who": who, "at": said(at, self.now), "key": key, "parts": parts})
+        ReplyLine {
+            who: who.to_string(),
+            at: said(at, self.now),
+            key,
+            parts,
+        }
     }
 
-    fn parts(said_line: &Value, key: &str) -> Vec<Value> {
+    fn parts(said_line: &Value, key: &str) -> Vec<ReplyPart> {
         if !truthy(&said_line["parts"]) && said_line["text"].is_string() {
-            return vec![json!({"kind": "text", "pieces": inline(text(&said_line["text"]))})];
+            return vec![ReplyPart::Text {
+                pieces: Piece::parse(text(&said_line["text"])),
+            }];
         }
-        let parts = list(&said_line["parts"]).iter().enumerate();
-        parts
+        list(&said_line["parts"])
+            .iter()
+            .enumerate()
             .filter_map(|(p, part)| part_of(part, &format!("{key} {p}")))
             .collect()
     }
 
-    pub(crate) fn thread(&self, from: usize) -> Value {
+    pub(crate) fn thread(&self, from: usize) -> Option<ReplyThread> {
         let wait = truthy(self.wait);
-        let all = self.lines.iter().enumerate();
-        let lines: Vec<Value> = all.map(|(n, one)| self.line(one, n)).skip(from).collect();
+        let mut lines: Vec<ReplyLine> = self
+            .lines
+            .iter()
+            .enumerate()
+            .map(|(n, one)| self.line(one, n))
+            .skip(from)
+            .collect();
         if lines.is_empty() && !wait {
-            return Value::Null;
+            return None;
         }
         let cut = lines.len().saturating_sub(SHOWN);
-        let (older, newest) = lines.split_at(cut);
+        let newest = lines.split_off(cut);
+        let older = lines;
         let earlier = match older.len() {
             0 => String::new(),
             1 => "1 earlier reply".to_string(),
             many => format!("{many} earlier replies"),
         };
-        let waits = wait.then(|| {
-            json!({"since": said(&self.wait["since"], self.now), "why": text(&self.wait["why"])})
+        let waits = wait.then(|| ReplyWait {
+            since: said(&self.wait["since"], self.now),
+            why: text(&self.wait["why"]).to_string(),
         });
-        json!({"older": older, "earlier": earlier, "newest": newest, "wait": waits})
+        Some(ReplyThread {
+            older,
+            earlier,
+            newest,
+            wait: waits,
+        })
     }
 
-    pub(crate) fn first(&self) -> Value {
-        self.lines
-            .first()
-            .map_or(Value::Null, |one| self.line(one, 0))
+    pub(crate) fn first(&self) -> Option<ReplyLine> {
+        self.lines.first().map(|one| self.line(one, 0))
     }
 }
 
-fn part_of(part: &Value, key: &str) -> Option<Value> {
+fn part_of(part: &Value, key: &str) -> Option<ReplyPart> {
     match text(&part["kind"]) {
-        "text" => Some(json!({"kind": "text", "pieces": inline(text(&part["text"]))})),
-        "list" => {
-            let items: Vec<Vec<Value>> = list(&part["items"])
+        "text" => Some(ReplyPart::Text {
+            pieces: Piece::parse(text(&part["text"])),
+        }),
+        "list" => Some(ReplyPart::List {
+            start: part["start"].as_i64(),
+            items: list(&part["items"])
                 .iter()
-                .map(|item| inline(text(item)))
-                .collect();
-            let start = part["start"].as_i64();
-            Some(json!({"kind": "list", "start": start, "items": items}))
-        }
-        "code" => Some(json!({"kind": "code", "text": text(&part["text"])})),
-        "diff" => Some(
-            json!({"kind": "diff", "line": text(&part["line"]), "text": text(&part["text"]), "key": key}),
-        ),
+                .map(|item| Piece::parse(text(item)))
+                .collect(),
+        }),
+        "code" => Some(ReplyPart::Code {
+            text: text(&part["text"]).to_string(),
+        }),
+        "diff" => Some(ReplyPart::Diff {
+            line: text(&part["line"]).to_string(),
+            text: text(&part["text"]).to_string(),
+            key: key.to_string(),
+        }),
         _ => None,
     }
 }

@@ -9,7 +9,14 @@ use prw_window::myprs::{
 };
 use serde_json::{json, Value};
 
-const MARKS: &str = r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"},{"value":"not relevant","label":"Not relevant"},{"value":"left as is","label":"Left as is"}]"#;
+fn marks() -> Value {
+    json!([
+        {"value": "", "label": "Open"},
+        {"value": "done", "label": "Done"},
+        {"value": "not relevant", "label": "Not relevant"},
+        {"value": "left as is", "label": "Left as is"},
+    ])
+}
 
 fn panel() -> DidPanel {
     let world: Value = serde_json::from_str(DID_RUN_WORLD).expect("a valid run world");
@@ -101,8 +108,10 @@ impl Worlds {
                 finding.id = "f1".into();
                 finding.send = true;
                 finding.mark = Some(
-                    serde_json::from_value(json!({"choices": MARKS, "label": "Open", "value": ""}))
-                        .unwrap(),
+                    serde_json::from_value(
+                        json!({"choices": marks(), "label": "Open", "value": ""}),
+                    )
+                    .unwrap(),
                 );
             }
         })
@@ -229,7 +238,7 @@ impl Worlds {
             json!({
                 "kind": "comment", "id": "PRRT_1", "first": null, "thread": null,
                 "place": {"text": "src/upload.rs:42", "url": "https://github.example/acme/api/pull/221#discussion_r1"},
-                "mark": {"choices": MARKS, "label": "Open", "value": ""},
+                "mark": {"choices": marks(), "label": "Open", "value": ""},
                 "draft": {"head": "reply to post", "text": "Good catch: the save is inside the transaction now.",
                     "post": {"thread": "PRRT_1", "title": "Posts this reply on GitHub in your name, in this comment's thread"}},
             }),

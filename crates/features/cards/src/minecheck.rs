@@ -1,5 +1,6 @@
+use prw_answers::foldopens::{CheckOpens, CheckRan, CheckRerun, CheckTold, FoldStep};
 use prw_types::clock;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, said, text, truthy, Entry};
 use crate::mineownerline::OwnerLine;
@@ -20,19 +21,21 @@ impl<'a> CheckBody<'a> {
         }
     }
 
-    pub(crate) fn json(&self, id: &str) -> Value {
+    pub(crate) fn build(&self, id: &str) -> Option<CheckOpens> {
         let name = id.strip_prefix("check:").unwrap_or(id);
         let failing = list(&self.pr["ci"]["failing"]);
-        let Some(check) = failing.iter().find(|check| text(&check["name"]) == name) else {
-            return Value::Null;
-        };
-        let required = truthy(&check["required"]);
-        json!({
-            "kind": "check", "name": name, "url": text(&check["url"]), "required": required,
-            "at": said(&check["at"], self.now), "key": self.key, "rerun": self.rerun(check),
-            "ran": self.ran(check), "told": self.told(check),
-            "owner": OwnerLine::of(self.pr.0, self.now).json(id),
-            "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
+        let check = failing.iter().find(|check| text(&check["name"]) == name)?;
+        Some(CheckOpens {
+            name: name.to_string(),
+            url: text(&check["url"]).to_string(),
+            required: truthy(&check["required"]),
+            at: said(&check["at"], self.now),
+            key: self.key.clone(),
+            rerun: self.rerun(check),
+            ran: self.ran(check),
+            told: self.told(check),
+            owner: OwnerLine::of(self.pr.0, self.now).build(id),
+            thread: Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
         })
     }
 
@@ -48,27 +51,32 @@ impl<'a> CheckBody<'a> {
         truthy(rerun) && truthy(&rerun["ok"]) && !Self::ended_after(check)
     }
 
-    fn rerun(&self, check: &Value) -> Value {
+    fn rerun(&self, check: &Value) -> CheckRerun {
         if truthy(&self.pr["ticketClaim"]) {
-            return json!({"state": "", "started": ""});
+            return CheckRerun::default();
         }
         let running = Self::rerunning(check);
         if running && check["rerun"]["by"] == "you" {
-            let started = said(&check["rerun"]["at"], self.now);
-            return json!({"state": "running", "started": started});
+            return CheckRerun {
+                state: FoldStep::Running,
+                started: said(&check["rerun"]["at"], self.now),
+            };
         }
         let state = if truthy(&check["canRerun"]) && !running {
-            "button"
+            FoldStep::Button
         } else {
-            ""
+            FoldStep::Nothing
         };
-        json!({"state": state, "started": ""})
+        CheckRerun {
+            state,
+            started: String::new(),
+        }
     }
 
-    fn ran(&self, check: &Value) -> Value {
+    fn ran(&self, check: &Value) -> Option<CheckRan> {
         let rerun = &check["rerun"];
         if !truthy(rerun) || rerun["by"] == "you" {
-            return Value::Null;
+            return None;
         }
         if !truthy(&rerun["ok"]) {
             let why = if truthy(&rerun["why"]) {
@@ -76,22 +84,27 @@ impl<'a> CheckBody<'a> {
             } else {
                 "GitHub refused"
             };
-            return json!({"tone": "amber", "text": format!("PR Watch could not run it again: {why}")});
+            return Some(CheckRan {
+                tone: "amber".to_string(),
+                text: format!("PR Watch could not run it again: {why}"),
+            });
         }
         let again = Self::ended_after(check);
         let state = if again { "failed again" } else { "running" };
-        let words = format!(
-            "PR Watch ran it again at {} · {state}",
-            said(&rerun["at"], self.now)
-        );
-        json!({"tone": if again { "red" } else { "" }, "text": words})
+        Some(CheckRan {
+            tone: if again { "red" } else { "" }.to_string(),
+            text: format!(
+                "PR Watch ran it again at {} · {state}",
+                said(&rerun["at"], self.now)
+            ),
+        })
     }
 
-    fn told(&self, check: &Value) -> Value {
+    fn told(&self, check: &Value) -> Option<CheckTold> {
         let session = &check["session"];
-        if !truthy(session) {
-            return Value::Null;
-        }
-        json!({"name": text(&session["name"]), "at": said(&session["at"], self.now)})
+        truthy(session).then(|| CheckTold {
+            name: text(&session["name"]).to_string(),
+            at: said(&session["at"], self.now),
+        })
     }
 }

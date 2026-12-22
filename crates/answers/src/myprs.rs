@@ -223,6 +223,25 @@ pub enum Piece {
     },
 }
 
+impl Piece {
+    pub fn parse(words: &str) -> Vec<Piece> {
+        prw_types::inline::Inline::parse(words)
+            .into_iter()
+            .map(Self::from_inline)
+            .collect()
+    }
+
+    fn from_inline(piece: prw_types::inline::InlinePiece) -> Piece {
+        match piece {
+            prw_types::inline::InlinePiece::Text(text) => Piece::Text { text },
+            prw_types::inline::InlinePiece::Code(text) => Piece::Code { text },
+            prw_types::inline::InlinePiece::Bold(pieces) => Piece::Bold {
+                pieces: pieces.into_iter().map(Self::from_inline).collect(),
+            },
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PlanCriterion {

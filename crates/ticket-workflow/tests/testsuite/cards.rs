@@ -8,7 +8,6 @@ mod cards_calls {
     use common::server::Server;
     use prw_cards::mineband::MineBand;
     use prw_cards::minefold::MineFold;
-    use prw_cards::mineopens::opened;
     use serde_json::{json, Value};
 
     fn finding_to(w: &common::World, id: &str, event: &str) {
@@ -195,7 +194,7 @@ mod cards_calls {
     fn sends(w: &common::World) -> Value {
         let now = prw_types::clock::parse(B).unwrap();
         let card = my_card(w, B);
-        let fold = opened(MineFold::json(&card, now), &card, &json!({}), now);
+        let fold = MineFold::json(&card, &json!({}), now);
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         let each: serde_json::Map<String, Value> = rows
             .iter()
@@ -246,7 +245,7 @@ mod cards_calls {
         let run = at(&w, B, &moved);
         assert_eq!(run.code, 0, "{}", run.err);
         let now = prw_types::clock::parse(B).unwrap();
-        let fold = MineFold::json(&my_card(&w, B), now);
+        let fold = MineFold::json(&my_card(&w, B), &json!({}), now);
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         let change = rows
             .iter()
@@ -257,11 +256,9 @@ mod cards_calls {
             !rows.iter().any(|row| row["title"] == "Waits for your call"),
             "the change is the call: {fold}"
         );
-        let opened = opened(fold, &my_card(&w, B), &json!({}), now);
-        let rows = opened["rows"].as_array().cloned().unwrap_or_default();
         assert!(
             rows.iter().any(|row| row["opens"]["markDone"] == true),
-            "{opened}"
+            "{fold}"
         );
 
         let server = Server::start(&w.s, &[("PRW_NOW", B)]);
@@ -280,7 +277,7 @@ mod cards_calls {
         let card = my_card(&w, B);
         assert_ne!(card["state"], "your_call", "{card}");
         assert_eq!(card["handed"][0]["done"]["pushed"], false, "{card}");
-        let fold = MineFold::json(&card, now);
+        let fold = MineFold::json(&card, &json!({}), now);
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         assert!(!rows.iter().any(|row| row["id"] == "h1"), "{fold}");
     }

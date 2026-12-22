@@ -1,4 +1,4 @@
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::myprs::Piece;
@@ -13,38 +13,10 @@ pub struct MarkChoice {
     pub label: String,
 }
 
-impl MarkChoice {
-    pub fn read_list<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Self>, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        match value {
-            Value::Null => Ok(Vec::new()),
-            Value::String(raw) => {
-                if raw.trim().is_empty() {
-                    Ok(Vec::new())
-                } else {
-                    serde_json::from_str(&raw).map_err(serde::de::Error::custom)
-                }
-            }
-            Value::Array(_) => serde_json::from_value(value).map_err(serde::de::Error::custom),
-            Value::Bool(_) | Value::Number(_) | Value::Object(_) => {
-                Err(serde::de::Error::custom("expected string or array"))
-            }
-        }
-    }
-
-    pub fn write_list<S: Serializer>(choices: &[Self], serializer: S) -> Result<S::Ok, S::Error> {
-        let value = serde_json::to_value(choices).map_err(serde::ser::Error::custom)?;
-        serializer.serialize_str(&value.to_string())
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FoldMark {
-    #[serde(
-        deserialize_with = "MarkChoice::read_list",
-        serialize_with = "MarkChoice::write_list"
-    )]
+    #[serde(deserialize_with = "NullDefault::read")]
     pub choices: Vec<MarkChoice>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub label: String,
@@ -59,8 +31,78 @@ pub enum FoldStep {
     Running,
     Button,
     #[default]
-    #[serde(other)]
+    #[serde(rename(serialize = ""), other)]
     Nothing,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum OwnerPiece {
+    Text {
+        #[serde(default, deserialize_with = "NullDefault::read")]
+        text: String,
+    },
+    Session {
+        #[serde(default, deserialize_with = "NullDefault::read")]
+        text: String,
+    },
+    Tick {
+        #[serde(default, deserialize_with = "NullDefault::read")]
+        text: String,
+    },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OwnerAct {
+    #[serde(rename = "do", deserialize_with = "NullDefault::read")]
+    pub action: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub text: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub title: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub ids: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FoldOwnerLine {
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub pieces: Vec<OwnerPiece>,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub tone: String,
+    pub since: Option<String>,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub acts: Vec<OwnerAct>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FindingSettleBy {
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub id: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub name: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub link: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FindingSettle {
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub kind: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub text: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub call: bool,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub by: FindingSettleBy,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub review: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub session: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -186,6 +228,15 @@ pub struct FindingOpens {
     pub id: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub problem: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settle: Option<FindingSettle>,
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "String::is_empty"
+    )]
+    pub why: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<FoldOwnerLine>,
     pub thread: Option<ReplyThread>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub place: FoldPlace,
@@ -260,6 +311,8 @@ pub struct CommentOpens {
     pub first: Option<ReplyLine>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub state: CommentState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<FoldOwnerLine>,
     pub thread: Option<ReplyThread>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub place: FoldPlace,
@@ -330,6 +383,10 @@ pub struct CheckOpens {
     pub rerun: CheckRerun,
     pub ran: Option<CheckRan>,
     pub told: Option<CheckTold>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<FoldOwnerLine>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thread: Option<ReplyThread>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -427,7 +484,10 @@ pub struct HoldPr {
     pub key: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub state: String,
-    #[serde(deserialize_with = "NullDefault::read")]
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "String::is_empty"
+    )]
     pub seen: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub url: String,

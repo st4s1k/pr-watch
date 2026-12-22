@@ -487,7 +487,7 @@ fn long_rows_state() -> State {
             {"kind": "session", "id": "API-12-api-fix", "endedAt": "09:50"},
             {"kind": "comment", "id": "PRRT_1", "first": null, "thread": null,
                 "place": {"text": path, "url": "https://github.example/acme/api/pull/221#discussion_r1"},
-                "mark": {"choices": r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"}]"#,
+                "mark": {"choices": [{"value": "", "label": "Open"}, {"value": "done", "label": "Done"}],
                     "label": "Open", "value": ""}},
         ]},
     }))

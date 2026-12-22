@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Usage pace gate and charts share one owner for follow anchor, calendar percent and workday cap
+
+- **Changed** Nothing changes for you, only internal cleanup. `follow_anchor`, `calendar_pct`, `WEEK_SECS`, and `Limits::workday_cap` now live in `limits.rs` instead of being repeated across `hold.rs`, `sourcechart.rs`, and `day.rs`.
+
 ### When Jira answers with no tickets or refuses your login, My tickets and the check say that, not that Jira did not answer
 
 - **Fixed** When Jira suddenly answers with no tickets, the title of My tickets now says "Jira answered with no tickets", with the time. PR Watch keeps the last list until Jira has answered so for 15 minutes, and **Errors** says so. The check's **Read Jira** step also says when Jira refused your login, or when the read failed for another reason. Before, they all said "Jira did not answer".

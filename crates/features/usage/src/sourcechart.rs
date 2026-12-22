@@ -15,8 +15,6 @@ use crate::series::Snap;
 use crate::words::UsageWords;
 use crate::zigzag::{self, Lines, Point, Start, Zig};
 
-const WEEK_SECS: f64 = 7.0 * 86_400.0;
-
 pub struct SourceInput<'a> {
     pub id: SourceId,
     pub plan: &'a str,
@@ -53,8 +51,10 @@ impl<'a> SourceWeek<'a> {
         let now = input.now;
         let start = input.week_reset - 7 * DAY;
         let cal_now = SourceView::x_of(start, now);
-        let follow_anchor = (input.limits.mode == Mode::Calendar && input.limits.follow_line)
-            .then(|| SourceView::follow_anchor(start, now, input.snaps, input.week_used));
+        let follow_anchor =
+            (input.limits.mode == Mode::Calendar && input.limits.follow_line).then(|| {
+                limits::follow_anchor(start, input.week_reset, now, input.snaps, input.week_used)
+            });
         Self {
             input,
             start,
@@ -222,11 +222,15 @@ pub struct SourceView;
 
 impl SourceView {
     fn x_of(week_start: i64, at: i64) -> f64 {
-        ((at - week_start).to_f64().unwrap_or_default() / WEEK_SECS * 100.0).clamp(0.0, 100.0)
+        limits::calendar_pct(week_start, week_start + 7 * DAY, at)
     }
 
     fn at_x(week_start: i64, x: f64) -> i64 {
-        week_start + ((x / 100.0) * WEEK_SECS).round().to_i64().unwrap_or(0)
+        week_start
+            + ((x / 100.0) * limits::WEEK_SECS)
+                .round()
+                .to_i64()
+                .unwrap_or(0)
     }
 
     fn day_marks(week_start: i64) -> Vec<(f64, String)> {
@@ -243,24 +247,6 @@ impl SourceView {
             }
         }
         found
-    }
-
-    fn follow_anchor(week_start: i64, now: i64, snaps: &[Snap], week_used: f64) -> [f64; 2] {
-        let offset = clock::local_offset(now);
-        let midnight = (now + offset).div_euclid(DAY) * DAY - offset;
-        let anchor = snaps
-            .iter()
-            .rev()
-            .find(|s| s.at >= week_start && s.at <= midnight)
-            .or_else(|| {
-                snaps
-                    .iter()
-                    .find(|s| s.at >= week_start && s.at >= midnight)
-            });
-        match anchor {
-            Some(s) => [Self::x_of(week_start, s.at), s.total],
-            None => [Self::x_of(week_start, now), week_used],
-        }
     }
 
     fn curve_points(call: impl Fn(f64) -> f64) -> Vec<[f64; 2]> {
@@ -282,7 +268,7 @@ impl SourceView {
             let t1 = (t0 + DAY).min(week_reset);
             let x0 = Self::x_of(week_start, t0);
             let x1 = Self::x_of(week_start, t1);
-            let cap = (100.0 - limits.workdays_kept(t0, week_reset)).max(0.0);
+            let cap = limits.workday_cap(t0, week_reset);
             out.push([x0, cap]);
             out.push([x1, cap]);
         }
@@ -391,8 +377,9 @@ impl SourceView {
             ),
             Mode::Workdays => {
                 let cap_at = |x: f64| {
-                    let at = Self::at_x(week_start, x);
-                    (100.0 - input.limits.workdays_kept(at, week_reset)).max(0.0)
+                    input
+                        .limits
+                        .workday_cap(Self::at_x(week_start, x), week_reset)
                 };
                 Zig::of(
                     &Start {

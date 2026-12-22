@@ -5,7 +5,7 @@ use prw_core::errorreport::ErrorReporter;
 use prw_core::notifier::Notifier;
 use prw_core::notify::Notice;
 use prw_store::store::Db;
-use prw_types::clock::{self, DAY};
+use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -24,7 +24,6 @@ const TOLD_DAY: Note = Note {
     kind: "usage-told",
     key: "day",
 };
-const WEEK_SECS: f64 = 7.0 * 86_400.0;
 
 pub struct Hold<'a> {
     state_dir: &'a StateDir,
@@ -182,33 +181,6 @@ impl<'a> Hold<'a> {
         Ok(Some(made))
     }
 
-    fn follow_anchor(
-        conn: &Db,
-        source: SourceId,
-        start: i64,
-        reset: i64,
-        now: i64,
-        plan: f64,
-    ) -> Result<Option<[f64; 2]>, Failure> {
-        let snaps = Series::read_snaps(conn, source)?;
-        let offset = clock::local_offset(now);
-        let midnight = (now + offset).div_euclid(DAY) * DAY - offset;
-        let anchor = snaps
-            .iter()
-            .rev()
-            .find(|s| s.at >= start && s.at <= midnight)
-            .or_else(|| snaps.iter().find(|s| s.at >= start && s.at >= midnight));
-        let cal_of = |at: i64| {
-            ((at - start).to_f64().unwrap_or_default()
-                / (reset - start).max(1).to_f64().unwrap_or(WEEK_SECS))
-                * 100.0
-        };
-        Ok(Some(match anchor {
-            Some(s) => [cal_of(s.at), s.total],
-            None => [cal_of(now), plan],
-        }))
-    }
-
     fn set_source_week_in(
         lane: &impl UsageLane,
         source: SourceId,
@@ -238,15 +210,14 @@ impl<'a> Hold<'a> {
         let (was, anchor) = lane.read(|conn| {
             let was = Held::source_week(conn, source)?;
             let anchor = if follow {
-                Self::follow_anchor(conn, source, start, reset, now, plan)?
+                let snaps = Series::read_snaps(conn, source)?;
+                Some(limits::follow_anchor(start, reset, now, &snaps, plan))
             } else {
                 None
             };
             Ok::<_, Failure>((was, anchor))
         })??;
-        let cal_now = ((now - start).to_f64().unwrap_or_default()
-            / (reset - start).max(1).to_f64().unwrap_or(WEEK_SECS))
-            * 100.0;
+        let cal_now = limits::calendar_pct(start, reset, now);
         let pause_line = limits.pause_cal(cal_now, now, anchor, 0.0);
         let need = if limits.resume {
             let gap = limits.pace_gap();
@@ -313,7 +284,7 @@ impl<'a> Hold<'a> {
                 Mode::Workdays => {
                     Self::set_source_week_in(lane, source, false, dry_run)?;
                     if let Some(reset) = week_p.reset {
-                        let cap = (100.0 - limits.workdays_kept(now, reset)).max(0.0);
+                        let cap = limits.workday_cap(now, reset);
                         let need = week_p.plan + week_p.running + week_p.one;
                         if need > cap {
                             return Ok(Some(Held {

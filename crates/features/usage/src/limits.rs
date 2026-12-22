@@ -3,12 +3,15 @@ use prw_types::clock::{self, DAY};
 use prw_types::whole::Whole;
 use serde_json::Value;
 
+use crate::series::Snap;
+
 const CORNER: f64 = 1.0;
 const HEAD_START: f64 = 100.0 / 7.0;
 const HOURS_A_GAP: f64 = 8.0;
 const WORKDAY_END_SECS: i64 = 18 * 3600;
 pub const LAST_HOURS: u32 = 12;
 pub const WEEK_HOURS: f64 = 168.0;
+pub const WEEK_SECS: f64 = 7.0 * 86_400.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mode {
@@ -221,6 +224,10 @@ impl Limits {
         (Self::workdays_left(now, reset) * self.keep_day.max(0.0)).clamp(0.0, 100.0)
     }
 
+    pub fn workday_cap(&self, now: i64, reset: i64) -> f64 {
+        (100.0 - self.workdays_kept(now, reset)).max(0.0)
+    }
+
     pub fn until_pause(
         &self,
         start: i64,
@@ -236,7 +243,7 @@ impl Limits {
             return lo;
         }
         first(
-            |at| self.pause_cal(calendar(start, reset, at), at, follow_anchor, drop) >= need,
+            |at| self.pause_cal(calendar_pct(start, reset, at), at, follow_anchor, drop) >= need,
             lo,
             reset,
         )
@@ -249,13 +256,9 @@ impl Limits {
         if now >= free_at {
             return now;
         }
-        first(
-            |at| 100.0 - self.workdays_kept(at, reset) >= need,
-            now,
-            reset,
-        )
-        .unwrap_or(reset)
-        .min(free_at)
+        first(|at| self.workday_cap(at, reset) >= need, now, reset)
+            .unwrap_or(reset)
+            .min(free_at)
     }
 }
 
@@ -264,9 +267,23 @@ fn softmin(a: f64, b: f64, roundness: f64) -> f64 {
     -(top + roundness * (((-a - top) / roundness).exp() + ((-b - top) / roundness).exp()).ln())
 }
 
-fn calendar(start: i64, reset: i64, at: i64) -> f64 {
-    let seconds = |until: i64| (until - start).to_f64().unwrap_or_default();
-    seconds(at) / seconds(reset) * 100.0
+pub fn calendar_pct(start: i64, reset: i64, at: i64) -> f64 {
+    let span = (reset - start).max(1).to_f64().unwrap_or(WEEK_SECS);
+    ((at - start).to_f64().unwrap_or_default() / span * 100.0).clamp(0.0, 100.0)
+}
+
+pub fn follow_anchor(start: i64, reset: i64, now: i64, snaps: &[Snap], used: f64) -> [f64; 2] {
+    let offset = clock::local_offset(now);
+    let midnight = (now + offset).div_euclid(DAY) * DAY - offset;
+    let anchor = snaps
+        .iter()
+        .rev()
+        .find(|s| s.at >= start && s.at <= midnight)
+        .or_else(|| snaps.iter().find(|s| s.at >= start && s.at >= midnight));
+    match anchor {
+        Some(s) => [calendar_pct(start, reset, s.at), s.total],
+        None => [calendar_pct(start, reset, now), used],
+    }
 }
 
 pub fn line_at(budget: f64, cal: f64) -> f64 {
@@ -275,7 +292,7 @@ pub fn line_at(budget: f64, cal: f64) -> f64 {
 }
 
 pub fn budget_at(budget: f64, start: i64, reset: i64, at: i64) -> f64 {
-    line_at(budget, calendar(start, reset, at))
+    line_at(budget, calendar_pct(start, reset, at))
 }
 
 pub fn default_gap(budget: f64) -> f64 {

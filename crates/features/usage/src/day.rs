@@ -1,14 +1,12 @@
-use num_traits::ToPrimitive;
 use prw_answers::usage::{DayHourRow, DaySeries, DayTotalsRow};
 use prw_types::clock::{self, DAY};
 use prw_types::usagesums::UsageSums;
 use prw_types::whole::Whole;
 
-use crate::limits::{Limits, Mode};
+use crate::limits::{self, Limits, Mode};
 use crate::series::Snap;
 use crate::words::UsageWords;
 
-const WEEK_SECS: f64 = 7.0 * 86_400.0;
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
@@ -38,7 +36,7 @@ struct DaySpan {
 
 impl DayBuilder {
     fn x_of(week_start: i64, at: i64) -> f64 {
-        ((at - week_start).to_f64().unwrap_or_default() / WEEK_SECS * 100.0).clamp(0.0, 100.0)
+        limits::calendar_pct(week_start, week_start + 7 * DAY, at)
     }
 
     fn interp(series: &[[f64; 2]], x: f64) -> f64 {
@@ -191,7 +189,7 @@ impl DayBuilder {
             (Vec::new(), Vec::new())
         };
         let steps = if limits.mode == Mode::Workdays {
-            let cap = (100.0 - limits.workdays_kept(span.start, week_reset)).max(0.0);
+            let cap = limits.workday_cap(span.start, week_reset);
             vec![[span.from_x, cap], [span.to_x, cap]]
         } else {
             Vec::new()

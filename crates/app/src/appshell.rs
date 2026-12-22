@@ -7,6 +7,7 @@ use eframe::egui::Context;
 use prw_backend::AppRuntime;
 use prw_core::log::{Logs, OrLog, DASHBOARD};
 use prw_core::open::Target;
+use prw_core::process;
 use prw_core::OpenError;
 use prw_errors::Report;
 use prw_types::statedir::StateDir;
@@ -82,7 +83,7 @@ impl AppAround {
         std::thread::spawn(move || {
             tokio.block_on(runtime.shutdown(&reason));
             Logs::new(&state_dir).line(DASHBOARD, &format!("Quit: app stopped ({reason})"));
-            then(&state_dir);
+            process::beside_the_check(|| then(&state_dir));
             let _ = done.send("app stopped".into());
         });
         said

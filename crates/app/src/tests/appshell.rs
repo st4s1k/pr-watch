@@ -1,5 +1,6 @@
 use super::*;
 use crate::parts::AppParts;
+use prw_core::process;
 use prw_store::applock::AppLock;
 use prw_store::store::Store;
 use serde_json::json;
@@ -42,6 +43,20 @@ fn stop_everything_shuts_down_runtime_and_releases_lock() {
     let said = around.stop_everything("tray menu").recv().unwrap();
     assert_eq!(said, "app stopped");
     assert!(!AppLock::is_running(&state_dir).unwrap());
+}
+
+#[test]
+fn what_opens_after_a_stop_is_not_refused_when_a_check_was_ended() {
+    let (around, _state_dir, _s) = runtime_world();
+    let (tell, refused) = sync_channel(1);
+    process::halt(true);
+    around
+        .stop_then("switch to PR Watch Plus", move |_| {
+            tell.send(process::is_halted()).unwrap();
+        })
+        .recv()
+        .unwrap();
+    assert!(!refused.recv().unwrap());
 }
 
 #[test]

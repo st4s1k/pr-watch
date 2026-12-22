@@ -3,6 +3,7 @@ use prw_action::wire::Args;
 use prw_backend::BackendParts;
 use prw_cli::waiting::WaitingWord;
 use prw_core::config::Settings;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_fix::claim::Claim;
 use prw_fix::comments::Comments;
@@ -24,6 +25,7 @@ use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 
 use crate::app::App;
+use crate::notwritten::NotWritten;
 
 pub struct FixWords<'a> {
     pub(crate) app: &'a App,
@@ -128,7 +130,8 @@ impl FixWords<'_> {
             (folder, None) => Place::Folder(folder),
         };
         let outcome = Outcome::parse(outcome)?;
-        let given = Given::read(args.flag("--words"), None, self.jira())?;
+        let board = self.app.adapters().board().ready();
+        let given = Given::read(args.flag("--words"), None, board.as_ref().ok().copied())?;
         let ticket = Self::ticket(ctx, pr);
         if let Some(line) = ticket.as_ref().and_then(|key| {
             prw_tickets::words_early(&given, key.as_str(), self.app.state_dir(), ctx.conn)
@@ -144,38 +147,52 @@ impl FixWords<'_> {
             message: message.as_deref(),
             place,
             git,
-            words_missing: given == Given::Missing && self.keeps_status_comments(),
+            words_missing: given == Given::Missing && self.finishes() && board.is_ok(),
         };
         let said = close.settle(ctx, self.app.state_dir(), pr, ids)?;
         Ok(format!(
             "{said}{}",
-            self.words_up(ctx, ticket.as_ref(), &given)?
+            self.words_up(ctx, ticket.as_ref(), &given, board)?
         ))
     }
 
-    fn keeps_status_comments(&self) -> bool {
-        Settings::of(self.app.state_dir()).finishes_in_jira() && self.jira().is_some()
-    }
-
-    fn jira(&self) -> Option<&dyn TicketBoard> {
-        let board = self.app.adapters().board();
-        board.signed_in().then_some(board)
+    fn finishes(&self) -> bool {
+        Settings::of(self.app.state_dir()).finishes_in_jira()
     }
 
     fn ticket(ctx: &Ctx, pr: &PrKey) -> Option<TicketKey> {
         ctx.picture(&pr.to_string()).ok()?.ticket
     }
 
-    fn words_up(&self, ctx: &Ctx, ticket: Option<&TicketKey>, given: &Given) -> Reply {
+    fn written_on<'t>(
+        &self,
+        ticket: Option<&'t TicketKey>,
+        board: Result<&'t dyn TicketBoard, SignedOut>,
+    ) -> Result<(&'t TicketKey, &'t dyn TicketBoard), NotWritten> {
+        if !self.finishes() {
+            return Err(NotWritten::FinishOff);
+        }
+        let ticket = ticket.ok_or(NotWritten::NoTicket)?;
+        Ok((ticket, board?))
+    }
+
+    fn words_up(
+        &self,
+        ctx: &Ctx,
+        ticket: Option<&TicketKey>,
+        given: &Given,
+        board: Result<&dyn TicketBoard, SignedOut>,
+    ) -> Reply {
         let Given::Said(words) = given else {
             return Ok(String::new());
         };
-        let (Some(ticket), true) = (ticket, self.keeps_status_comments()) else {
-            return Ok("the words were not written: Finish in Jira is off, you are not signed in to Jira, or the PR has no ticket\n".into());
+        let (ticket, board) = match self.written_on(ticket, board) {
+            Ok(place) => place,
+            Err(why) => return Ok(format!("{why}\n")),
         };
         let story = WordsUp::story(ctx.conn, ticket.as_str())?;
         let up = WordsUp {
-            board: self.app.adapters().board(),
+            board,
             conn: ctx.conn,
             state_dir: self.app.state_dir(),
         };

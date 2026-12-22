@@ -92,7 +92,7 @@ impl World {
             state_dir: &state_dir,
             host: Some(&self.host),
             git: None,
-            board: None,
+            board: Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved),
             sessions: &self.sw.sessions,
             programs: &self.sw.programs,
             claude: &mocks.claude,

@@ -104,13 +104,13 @@ impl Act {
                 if let Some(host) = parts.host {
                     ReviewParts {
                         git: None,
-                        ..*parts
+                        ..parts.clone()
                     }
                     .session_words(host, &close)
                     .sweep(ctx);
                 }
             });
-        let tickets = TicketPrint::of(parts.board)
+        let tickets = TicketPrint::of(parts.board.clone().ok())
             .with_me(jira_me)
             .with_updated(jira_updated);
         Self::ran("tickets", tickets.watch(ctx));
@@ -118,7 +118,7 @@ impl Act {
             ctx,
             state_dir,
             parts.git,
-            parts.board,
+            parts.board.clone(),
             &known_tips,
             &unread_urls,
         );
@@ -158,7 +158,7 @@ impl Act {
         let state_dir = ctx.state_dir;
         let start = ReviewParts {
             state_dir,
-            ..*parts
+            ..parts.clone()
         }
         .start();
         start.start_one(ctx, key, resuming);

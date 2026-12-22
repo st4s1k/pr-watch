@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use prw_core::git::Git;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::{Ctx, PrivateHead};
 use prw_settings::refcommits::{RefCommits, RefDiff};
@@ -283,7 +284,7 @@ impl RefsChange {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         git: Option<&dyn Git>,
-        board: Option<&dyn TicketBoard>,
+        board: Result<&dyn TicketBoard, SignedOut>,
     ) -> Result<(), Failure> {
         Self::watch_with(ctx, state_dir, git, board, &HashMap::new(), &HashSet::new())
     }
@@ -361,7 +362,7 @@ impl RefsChange {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         git: Option<&dyn Git>,
-        board: Option<&dyn TicketBoard>,
+        board: Result<&dyn TicketBoard, SignedOut>,
         known_tips: &HashMap<String, String>,
         unread_urls: &HashSet<String>,
     ) -> Result<(), Failure> {

@@ -4,6 +4,7 @@ use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::launch::Launcher;
 use prw_types::statedir::StateDir;
@@ -17,12 +18,12 @@ use crate::session::SessionWords;
 use crate::shortpost::ShortPost;
 use crate::start::Start;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct ReviewParts<'a> {
     pub state_dir: &'a StateDir,
     pub host: Option<&'a dyn GitHost>,
     pub git: Option<&'a dyn Git>,
-    pub board: Option<&'a dyn TicketBoard>,
+    pub board: Result<&'a dyn TicketBoard, SignedOut>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
@@ -51,11 +52,11 @@ impl<'a> ReviewParts<'a> {
     }
 
     pub fn start(&self) -> Start<'a> {
-        Start::of(*self)
+        Start::of(self.clone())
     }
 
     pub fn press(&self) -> Press<'a> {
-        Press::of(*self)
+        Press::of(self.clone())
     }
 
     pub fn session_words<'c>(&self, host: &'c dyn GitHost, close: &'c Close<'c>) -> SessionWords<'c>
@@ -63,7 +64,7 @@ impl<'a> ReviewParts<'a> {
         'a: 'c,
     {
         SessionWords {
-            parts: *self,
+            parts: self.clone(),
             host,
             close,
         }
@@ -74,7 +75,7 @@ impl<'a> ReviewParts<'a> {
         'a: 'c,
     {
         EndPass {
-            parts: *self,
+            parts: self.clone(),
             host,
             close,
         }
@@ -85,7 +86,7 @@ impl<'a> ReviewParts<'a> {
         'a: 'c,
     {
         PrivateReview {
-            parts: *self,
+            parts: self.clone(),
             close,
         }
     }

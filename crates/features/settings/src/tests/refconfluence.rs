@@ -5,6 +5,7 @@ use prw_answers::repostool::{ReposAct, ReposPress, ReposPressOutcome};
 use prw_core::git::MockGit;
 use prw_core::jira::confluence::ConfluencePage;
 use prw_core::jira::Fail;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::MockTicketBoard;
 use serde_json::json;
 
@@ -76,10 +77,34 @@ fn check_address_requires_jira_site_and_matching_wiki_link() {
 #[test]
 fn fetch_maps_refused_token_to_settings_jira_words() {
     let board = board_with(Err(Fail::Refused("HTTP 401".into())));
-    let why = RefConfluence::fetch(URL, SITE, Some(&board))
+    let why = RefConfluence::fetch(URL, SITE, &Ok(&board))
         .unwrap_err()
         .to_string();
     assert_eq!(why, REFUSED);
+}
+
+#[test]
+fn a_synced_page_says_why_the_jira_login_is_not_there() {
+    let world = RefWorld::new("confluence-login");
+    configure_confluence(&world, &[URL]);
+    let error = |out: SignedOut| {
+        RefCommits::of(&world.state_dir, None)
+            .with_board(Err(out))
+            .sync()[0]["error"]
+            .clone()
+    };
+    let keychain = "the keychain did not give the Jira login: the keychain is locked";
+    assert_eq!(
+        error(SignedOut::Unread(Fail::Failed {
+            status: None,
+            line: keychain.into(),
+        })),
+        json!(keychain)
+    );
+    assert_eq!(
+        error(SignedOut::NothingSaved),
+        json!("no Jira login saved, sign in at Settings › Jira")
+    );
 }
 
 fn pressed(world: &RefWorld, board: &MockTicketBoard, act: ReposAct) -> ReposPressOutcome {
@@ -113,7 +138,7 @@ fn sync_saves_confluence_page_metadata_text_and_detects_version_change() {
 
     let board = board_with(Ok(sample_page(12, "Rule one: stay simple.\n")));
     let records = RefCommits::of(&world.state_dir, None)
-        .with_board(Some(&board))
+        .with_board(Ok(&board))
         .sync();
     assert_eq!(records.len(), 1);
     let record = &records[0];
@@ -144,7 +169,7 @@ fn sync_saves_confluence_page_metadata_text_and_detects_version_change() {
 
     let newer = board_with(Ok(sample_page(13, "Rule one: stay simple.\nRule two.\n")));
     RefCommits::of(&world.state_dir, None)
-        .with_board(Some(&newer))
+        .with_board(Ok(&newer))
         .sync();
     assert_eq!(
         RefCommits::of(&world.state_dir, None).changed("Architecture decisions", "12", &paths),
@@ -158,7 +183,7 @@ fn read_refs_ls_show_diff_grep_and_permalink_work_on_a_confluence_page() {
     configure_confluence(&world, &[URL]);
     let board = board_with(Ok(sample_page(12, "Rule one: stay simple.\n")));
     RefCommits::of(&world.state_dir, None)
-        .with_board(Some(&board))
+        .with_board(Ok(&board))
         .sync();
 
     let mut git = MockGit::new();
@@ -169,7 +194,7 @@ fn read_refs_ls_show_diff_grep_and_permalink_work_on_a_confluence_page() {
         })
         .returning(|_, _, _, _| Ok((true, "page.txt:1:Rule one: stay simple.\n".into())));
 
-    let read = RefRead::of(&world.state_dir, Some(&git)).with_board(Some(&board));
+    let read = RefRead::of(&world.state_dir, Some(&git)).with_board(Ok(&board));
     assert_eq!(
         read.run(
             false,

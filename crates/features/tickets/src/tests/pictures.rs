@@ -39,10 +39,25 @@ fn a_name_one_attachment_has_is_listed_and_a_name_two_have_is_not() {
 
 #[test]
 fn signed_out_of_jira_every_read_says_there_is_no_login() {
-    let out = Pictures { board: None };
+    let out = Pictures {
+        board: Err(SignedOut::NothingSaved),
+    };
     assert_eq!(why(out.listed("PRJ-1")), NO_LOGIN);
     assert_eq!(why(out.bytes("5", PictureSize::Thumb)), NO_LOGIN);
     assert_eq!(why(out.listed("bad")), "That is not a Jira key.");
+}
+
+#[test]
+fn a_login_that_cannot_be_read_is_not_a_missing_one() {
+    let out = Pictures {
+        board: Err(SignedOut::Unread(Fail::Failed {
+            status: None,
+            line: "the keychain is locked".into(),
+        })),
+    };
+    let locked = "Can't read Jira pictures: the keychain is locked";
+    assert_eq!(why(out.listed("PRJ-1")), locked);
+    assert_eq!(why(out.bytes("5", PictureSize::Thumb)), locked);
 }
 
 #[test]
@@ -69,9 +84,7 @@ fn each_read_asks_jira_for_its_own_part_and_a_failed_one_says_the_reason() {
         "5" => Ok(b"whole".to_vec()),
         _ => Err(Fail::Refused("403".into())),
     });
-    let pictures = Pictures {
-        board: Some(&board),
-    };
+    let pictures = Pictures { board: Ok(&board) };
     assert_eq!(
         pictures.listed("PRJ-1").unwrap(),
         [picture("5", "image-1.png")]

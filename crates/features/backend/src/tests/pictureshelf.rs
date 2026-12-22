@@ -90,7 +90,7 @@ impl RoundMocks {
             notifier: &self.notifier,
             host: None,
             git: None,
-            board: None,
+            board: Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved),
             resolve_login: false,
             include_mine: true,
         }

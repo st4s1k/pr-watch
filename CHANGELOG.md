@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A locked keychain is no longer called a missing Jira login on a ticket, a reference page and in a session
+
+- **Fixed** When the Mac's keychain is locked, a ticket's comments, its pictures and a Confluence reference page say what the keychain answered. Before, they said that there is no Jira login, so you could paste a new token for nothing. A session whose words did not go up to Jira hears the one reason. When it is the keychain, the session is told to run its command again later.
+
 ### "Keep logs for" also holds for a log that an older version began
 
 - **Fixed** The dashboard log is now put away once a day, like every other log. It is deleted after the days you set in **Keep logs for**. Before, a dashboard log that an older version of PR Watch had begun was never put away, so it kept growing.

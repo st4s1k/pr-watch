@@ -2529,9 +2529,10 @@ mod fixing_yours {
 }
 
 mod settled {
-    use crate::common::fixworld::{at, item_state, told, B};
+    use crate::common::fixworld::{at, item_state, told, B, FIXING};
+    use crate::common::ghworld::{answer, node, open_list, user, world_for};
     use crate::common::World;
-    use serde_json::Value;
+    use serde_json::{json, Value};
 
     fn run(w: &World, words: &[&str]) -> testkit::Run {
         at(w, B, words)
@@ -2567,6 +2568,117 @@ mod settled {
         );
         assert_eq!(done.code, 0, "{}", done.err);
         assert_eq!(item_state(&w, "f1"), "fixed_locally");
+    }
+
+    const WORDS: &str = "#### Differs from the ticket\nTwo columns.\n";
+    const LOCKED: &str = "the keychain is locked";
+
+    fn jira_config(w: &World, site: &str, finishes: bool) {
+        let mut config: Value = serde_json::from_str(FIXING).unwrap();
+        config["jira_site"] = json!(site);
+        config["tickets"] = json!({"finish_in_jira": finishes});
+        w.s.config(&config.to_string());
+    }
+
+    fn settled_with_words(w: &World, env: &[(&str, &str)]) -> testkit::Run {
+        let diff = w.folder("diffs").join("f1.diff");
+        std::fs::write(&diff, "the fix\n").unwrap();
+        let words = w.folder("words").join("words.md");
+        std::fs::write(&words, WORDS).unwrap();
+        let run = w.run(
+            env,
+            "",
+            &[
+                "settled",
+                "orders",
+                "167",
+                "f1",
+                "fixed",
+                "renamed",
+                "--diff",
+                diff.to_str().unwrap(),
+                "--words",
+                words.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(item_state(w, "f1"), "fixed_locally");
+        run
+    }
+
+    fn drop_the_ticket(w: &World) {
+        let bare = node(167, "me", "Add the thing", &json!({}));
+        w.s.world(
+            &json!({"answers": [
+                user("me"),
+                open_list("acme/orders", &[167]),
+                answer(
+                    &["api", "graphql"],
+                    &["name=orders"],
+                    &world_for(&[(167, bare)]).to_string(),
+                ),
+            ]})
+            .to_string(),
+        );
+        let checked = run(w, &["check", "--once"]);
+        assert_eq!(checked.code, 0, "{}", checked.err);
+    }
+
+    #[test]
+    fn words_not_written_say_the_one_reason_that_is_true() {
+        let w = told();
+        let answers = |w: &World, env: &[(&str, &str)], reason: &str| {
+            let out = settled_with_words(w, env).out;
+            let said = out.lines().last().unwrap_or_default().to_string();
+            assert_eq!(said, format!("the words were not written: {reason}"));
+        };
+
+        jira_config(&w, "https://acme.example.com", true);
+        answers(&w, &[], "no Jira login");
+
+        jira_config(&w, "https://acme.example.com", false);
+        let locked = [("FAKE_SECURITY_FAIL", LOCKED)];
+        answers(&w, &locked, "Finish in Jira is off");
+
+        jira_config(&w, "https://acme.example.com", true);
+        drop_the_ticket(&w);
+        answers(&w, &locked, "the PR has no ticket");
+    }
+
+    #[test]
+    fn words_a_locked_keychain_held_back_go_up_when_the_same_command_runs_again() {
+        let w = told();
+        let jira = testkit::FakeJira::start(&[
+            ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
+            (
+                "GET /rest/api/3/issue/ORD-5/comment?startAt=0&maxResults=100&orderBy=-created",
+                r#"{"comments": [], "total": 0}"#,
+            ),
+        ]);
+        jira_config(&w, &jira.url, true);
+        w.s.jira_login();
+        let asks = |w: &World| {
+            w.s.security_calls()
+                .iter()
+                .filter(|call| call.iter().any(|word| word == "pr-watch-jira"))
+                .count()
+        };
+
+        let before = asks(&w);
+        let locked = settled_with_words(&w, &[("FAKE_SECURITY_FAIL", LOCKED)]).out;
+        assert_eq!(asks(&w) - before, 1, "one ask for one command");
+        for told in [
+            "the words were not written",
+            "the keychain did not give the Jira login: the keychain is locked",
+            "Run the same command again later",
+        ] {
+            assert!(locked.contains(told), "{told}: {locked}");
+        }
+        assert!(!locked.contains("not signed in"), "{locked}");
+        assert!(!locked.contains("me@example.test"), "{locked}");
+
+        let again = settled_with_words(&w, &[]).out;
+        assert!(again.contains("the words wait"), "{again}");
     }
 
     #[test]

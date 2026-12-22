@@ -7,6 +7,7 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::tokens::Tokens;
 use prw_fix::Fixes;
@@ -58,8 +59,15 @@ pub trait BackendParts: Send + Sync {
     }
 
     fn jira(&self) -> Option<&dyn TicketBoard> {
-        let board = self.board();
-        (cfg!(feature = "plus") && board.signed_in()).then_some(board)
+        self.jira_or().ok()
+    }
+
+    fn jira_or(&self) -> Result<&dyn TicketBoard, SignedOut> {
+        if cfg!(feature = "plus") {
+            self.board().ready()
+        } else {
+            Err(SignedOut::NothingSaved)
+        }
     }
 
     fn pushes(&self) -> prw_push::Act<'_> {
@@ -79,7 +87,7 @@ pub trait BackendParts: Send + Sync {
             state_dir,
             host: self.host(),
             git: self.git(),
-            board: self.jira(),
+            board: self.jira_or(),
             sessions: self.sessions(),
             programs: self.programs(),
             claude: self.claude(),

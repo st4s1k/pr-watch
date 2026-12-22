@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use prw_core::git::{said, Git};
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
 use prw_types::clock;
@@ -19,7 +20,7 @@ pub(crate) struct RefSync<'a> {
     git: Option<&'a dyn Git>,
     state_dir: Option<&'a StateDir>,
     jira_site: String,
-    board: Option<&'a dyn TicketBoard>,
+    board: Result<&'a dyn TicketBoard, SignedOut>,
     known_tips: Option<&'a HashMap<String, String>>,
     unread_urls: Option<&'a HashSet<String>>,
 }
@@ -48,7 +49,7 @@ impl<'a> RefSync<'a> {
             git,
             state_dir: None,
             jira_site: String::new(),
-            board: None,
+            board: Err(SignedOut::NothingSaved),
             known_tips: None,
             unread_urls: None,
         }
@@ -72,7 +73,7 @@ impl<'a> RefSync<'a> {
         mut self,
         state_dir: &'a StateDir,
         jira_site: String,
-        board: Option<&'a dyn TicketBoard>,
+        board: Result<&'a dyn TicketBoard, SignedOut>,
     ) -> Self {
         self.state_dir = Some(state_dir);
         self.jira_site = jira_site;
@@ -274,7 +275,7 @@ impl<'a> RefSync<'a> {
                 Ok(sha) => recorded(&mut record, &sha, None, None, &now),
                 Err(why) => failed(&mut record, &why.to_string(), &now),
             },
-            Kind::Confluence => match RefConfluence::fetch(path, &self.jira_site, self.board) {
+            Kind::Confluence => match RefConfluence::fetch(path, &self.jira_site, &self.board) {
                 Ok(page) => {
                     let saved = self.state_dir.map_or(Ok(()), |dir| {
                         RefConfluence::of(dir).save_text(&page.id, &page.text)

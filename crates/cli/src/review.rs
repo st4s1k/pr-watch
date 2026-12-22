@@ -16,12 +16,11 @@ pub struct ReviewWords<'a> {
 impl ReviewWords<'_> {
     fn parts(&self) -> ReviewParts<'_> {
         let adapters = self.adapters;
-        let board = adapters.board();
         ReviewParts {
             state_dir: self.state_dir,
             host: adapters.host(),
             git: adapters.git(),
-            board: board.signed_in().then_some(board),
+            board: adapters.board().ready(),
             sessions: adapters.sessions(),
             programs: adapters.programs(),
             claude: adapters.claude(),

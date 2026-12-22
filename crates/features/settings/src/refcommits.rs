@@ -4,6 +4,7 @@ use std::path::Path;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::log::OrLog;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
@@ -77,7 +78,7 @@ pub struct RefCommits<'a> {
     state_dir: &'a StateDir,
     repos: RefRepos<'a>,
     git: Option<&'a dyn Git>,
-    board: Option<&'a dyn TicketBoard>,
+    board: Result<&'a dyn TicketBoard, SignedOut>,
     known_tips: Option<&'a HashMap<String, String>>,
     unread_urls: Option<&'a HashSet<String>>,
 }
@@ -88,14 +89,14 @@ impl<'a> RefCommits<'a> {
             state_dir,
             repos: RefRepos::of(state_dir),
             git,
-            board: None,
+            board: Err(SignedOut::NothingSaved),
             known_tips: None,
             unread_urls: None,
         }
     }
 
     #[must_use]
-    pub fn with_board(mut self, board: Option<&'a dyn TicketBoard>) -> Self {
+    pub fn with_board(mut self, board: Result<&'a dyn TicketBoard, SignedOut>) -> Self {
         self.board = board;
         self
     }
@@ -124,6 +125,7 @@ impl<'a> RefCommits<'a> {
             return configured;
         }
         self.board
+            .as_ref()
             .map(|board| board.site().trim().trim_end_matches('/').to_string())
             .unwrap_or_default()
     }
@@ -150,7 +152,7 @@ impl<'a> RefCommits<'a> {
                             let mut sync = RefSync::of(path, self.git).with_confluence(
                                 self.state_dir,
                                 site.to_string(),
-                                self.board,
+                                self.board.clone(),
                             );
                             if let Some(tips) = self.known_tips {
                                 sync = sync.with_known_tips(tips);
@@ -204,7 +206,7 @@ impl<'a> RefCommits<'a> {
         let _alone = self.repos.one_at_a_time();
         let known = self.repos.saved();
         let record = RefSync::of(path, self.git)
-            .with_confluence(self.state_dir, self.jira_site(), self.board)
+            .with_confluence(self.state_dir, self.jira_site(), self.board.clone())
             .sync_one(name, known.get(path).unwrap_or(&Value::Null));
         self.keep(known, std::slice::from_ref(&record));
         record

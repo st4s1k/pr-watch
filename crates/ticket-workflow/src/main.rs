@@ -11,6 +11,7 @@ mod follow;
 mod help;
 mod installwords;
 mod mergewords;
+mod notwritten;
 mod pushwords;
 mod rebasewords;
 mod sessions;

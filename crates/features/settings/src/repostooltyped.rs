@@ -6,6 +6,7 @@ use prw_answers::repostool::{
 };
 use prw_core::config::Settings;
 use prw_core::log;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -264,7 +265,7 @@ impl ReposToolTyped<'_> {
     fn refs_fetch(&self) -> ReposPressOutcome {
         let tool = self.0;
         let done = RefCommits::of(tool.state_dir, tool.git)
-            .with_board(tool.board)
+            .with_board(tool.board.ok_or(SignedOut::NothingSaved))
             .fetch_now();
         let message = done["message"].as_str().unwrap_or_default().to_string();
         let ok = done["ok"] == json!(true);

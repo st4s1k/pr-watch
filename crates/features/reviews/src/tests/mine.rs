@@ -217,7 +217,9 @@ mod passes {
         world.ctx(|state_dir, sessions, programs, ctx| {
             let close = Close::of(state_dir, sessions, programs);
             let parts = ReviewParts {
-                board: board.map(|board| board as &dyn TicketBoard),
+                board: board
+                    .map(|board| board as &dyn TicketBoard)
+                    .ok_or(prw_core::ticketboard::signedout::SignedOut::NothingSaved),
                 ..mocks.reviews(state_dir, sessions, programs)
             };
             parts

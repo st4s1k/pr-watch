@@ -3,12 +3,14 @@ use std::path::PathBuf;
 
 use prw_core::jira::confluence::{self, ConfluencePage, PageAddress};
 use prw_core::jira::Fail;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 
 use crate::Error;
 
 pub const PAGE_FILE: &str = "page.txt";
+const NO_LOGIN: &str = "no Jira login saved, sign in at Settings › Jira";
 pub const REFUSED: &str = "saved token refused, give one new token in Settings › Jira";
 
 pub struct RefConfluence<'a> {
@@ -37,13 +39,14 @@ impl<'a> RefConfluence<'a> {
     pub fn fetch(
         raw: &str,
         jira_site: &str,
-        board: Option<&dyn TicketBoard>,
+        board: &Result<&dyn TicketBoard, SignedOut>,
     ) -> Result<ConfluencePage, Error> {
         let addr = Self::check_address(raw, jira_site)?;
-        let board = board.ok_or_else(|| {
-            Error::Refused("no Jira login saved, sign in at Settings › Jira".into())
-        })?;
-        board.confluence_page(&addr.id).map_err(explain)
+        board
+            .as_ref()
+            .map_err(signed_out)?
+            .confluence_page(&addr.id)
+            .map_err(|fail| explain(&fail))
     }
 
     pub fn page_dir(&self, page_id: &str) -> PathBuf {
@@ -64,12 +67,17 @@ impl<'a> RefConfluence<'a> {
     }
 }
 
-fn explain(fail: Fail) -> Error {
+fn signed_out(out: &SignedOut) -> Error {
+    match out {
+        SignedOut::NothingSaved => Error::Refused(NO_LOGIN.into()),
+        SignedOut::Unread(fail) => explain(fail),
+    }
+}
+
+fn explain(fail: &Fail) -> Error {
     match fail {
         Fail::Refused(_) => Error::Refused(REFUSED.into()),
-        Fail::NoLogin(_) => {
-            Error::Refused("no Jira login saved, sign in at Settings › Jira".into())
-        }
+        Fail::NoLogin(_) => Error::Refused(NO_LOGIN.into()),
         Fail::Failed {
             status: Some(404), ..
         } => Error::Refused("page not found".into()),

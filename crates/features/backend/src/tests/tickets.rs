@@ -2,10 +2,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use prw_action::action::TicketWord;
+use prw_answers::ticketpictures::PictureSize;
 use prw_core::cli::Cli;
 use prw_core::jira::Fail;
 use prw_core::session::Kind;
 use prw_core::table::Who;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_sessions::record::Record;
 use prw_store::keep::Keep;
@@ -550,4 +552,64 @@ async fn a_ticket_refresh_finishing_after_shutdown_logs_no_save_error() {
         !actions.contains("save failed (apply fetched tickets)"),
         "{actions}"
     );
+}
+
+const KEYCHAIN: &str = "the keychain did not give the Jira login: the keychain is locked";
+
+fn signed_out_once(out: SignedOut) -> TestParts {
+    let mut parts = TestParts::new();
+    parts.board.checkpoint();
+    parts
+        .board
+        .expect_sign_in()
+        .times(1)
+        .return_once(move || Err(out));
+    parts
+}
+
+fn locked_once() -> TestParts {
+    signed_out_once(SignedOut::Unread(Fail::Failed {
+        status: None,
+        line: KEYCHAIN.into(),
+    }))
+}
+
+#[test]
+fn a_tickets_comments_and_pictures_say_why_the_jira_login_is_not_there_from_one_ask() {
+    let folder = std::env::temp_dir().join(format!("prw-login-reason-{}", std::process::id()));
+    let state_dir = prw_types::statedir::StateDir::new(folder.clone());
+    prw_store::store::Store::open_app(&state_dir).unwrap();
+    let comments = |parts: TestParts| {
+        TicketRoutes::comments_typed(&state_dir, &parts, KEY)
+            .unwrap()
+            .message
+    };
+    let pictures = |parts: TestParts| {
+        TicketRoutes::pictures_typed(&parts, KEY)
+            .unwrap_err()
+            .to_string()
+    };
+    let picture = |parts: TestParts| {
+        TicketRoutes::picture_typed(&parts, "5", PictureSize::Full)
+            .unwrap_err()
+            .to_string()
+    };
+
+    assert_eq!(
+        comments(locked_once()),
+        format!("Can't read Jira comments: {KEYCHAIN}")
+    );
+    for said in [pictures(locked_once()), picture(locked_once())] {
+        assert_eq!(said, format!("Can't read Jira pictures: {KEYCHAIN}"));
+    }
+
+    let nothing_saved = || signed_out_once(SignedOut::NothingSaved);
+    assert_eq!(
+        comments(nothing_saved()),
+        "Can't read Jira comments: no Jira login"
+    );
+    for said in [pictures(nothing_saved()), picture(nothing_saved())] {
+        assert_eq!(said, "Can't read Jira pictures: no Jira login");
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
 }

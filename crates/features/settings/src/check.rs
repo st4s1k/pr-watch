@@ -311,7 +311,7 @@ fn reference_problem(
         .filter_map(|path| {
             let why = if confluence::is_url(path) {
                 if let Some(board) = board {
-                    RefConfluence::fetch(path, jira_site, Some(board)).err()?
+                    RefConfluence::fetch(path, jira_site, &Ok(board)).err()?
                 } else {
                     RefConfluence::check_address(path, jira_site).err()?
                 }

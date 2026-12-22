@@ -277,7 +277,7 @@ impl<'a> PrivateReview<'a> {
             .ticket
             .as_ref()
             .map_or("", prw_types::TicketKey::as_str);
-        TicketPrint::of(self.parts.board).take(ctx, key, ticket, short)?;
+        TicketPrint::of(self.parts.board.clone().ok()).take(ctx, key, ticket, short)?;
         let rows = ItemRow::list(ctx, key)?;
         let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
         let mut said = format!(

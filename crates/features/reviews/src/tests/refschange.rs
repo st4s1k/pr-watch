@@ -1,12 +1,14 @@
 use std::fs;
 
 use prw_core::jira::confluence::ConfluencePage;
+use prw_core::jira::Fail;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_pr::engine::PrivateHead;
 use prw_pr::picture::Picture;
 use prw_settings::refcommits::RefCommits;
 use prw_settings::refconfluence::PAGE_FILE;
-use prw_settings::refs::Kind;
+use prw_settings::refs::{Kind, RefRepos};
 use prw_store::keep;
 use serde_json::json;
 
@@ -44,9 +46,7 @@ fn a_newer_confluence_page_version_marks_the_review_out_of_date_by_title() {
     fs::write(state_dir.config(), config.to_string()).unwrap();
 
     let v12 = board_at(12);
-    RefCommits::of(&state_dir, None)
-        .with_board(Some(&v12))
-        .sync();
+    RefCommits::of(&state_dir, None).with_board(Ok(&v12)).sync();
 
     world.picture(&Picture {
         key: KEY.into(),
@@ -66,17 +66,30 @@ fn a_newer_confluence_page_version_marks_the_review_out_of_date_by_title() {
                 .to_string(),
             )
             .unwrap();
-        RefsChange::watch(ctx, &state_dir, None, Some(&v12)).unwrap();
+        RefsChange::watch(ctx, &state_dir, None, Ok(&v12)).unwrap();
     });
     assert_eq!(RefsChange::marked(&world.conn, KEY), None);
 
     let v13 = board_at(13);
     world.ctx(|_, _, _, ctx| {
-        RefsChange::watch(ctx, &state_dir, None, Some(&v13)).unwrap();
+        RefsChange::watch(ctx, &state_dir, None, Ok(&v13)).unwrap();
     });
     assert_eq!(
         RefsChange::marked(&world.conn, KEY).as_deref(),
         Some("Architecture decisions changed")
+    );
+
+    let keychain = "the keychain did not give the Jira login: the keychain is locked";
+    let unread = SignedOut::Unread(Fail::Failed {
+        status: None,
+        line: keychain.into(),
+    });
+    world.ctx(|_, _, _, ctx| {
+        RefsChange::watch(ctx, &state_dir, None, Err(unread)).unwrap();
+    });
+    assert_eq!(
+        RefRepos::of(&state_dir).status()[0]["error"],
+        json!(keychain)
     );
     assert_eq!(PrivateHead::get(&world.conn, KEY).unwrap(), None);
 }
@@ -219,14 +232,30 @@ fn refs_watch_skips_diff_on_second_round_at_same_tip_and_diffs_on_new_tip() {
         .times(1)
         .returning(|_, _, _| Ok(vec!["docs/other.md".into()]));
     world.ctx(|_, _, _, ctx| {
-        RefsChange::watch_with(ctx, &state_dir, Some(&first_git), None, &tips, &unread).unwrap();
+        RefsChange::watch_with(
+            ctx,
+            &state_dir,
+            Some(&first_git),
+            Err(SignedOut::NothingSaved),
+            &tips,
+            &unread,
+        )
+        .unwrap();
     });
     assert_eq!(RefsChange::marked(&world.conn, KEY), None);
 
     let mut second_git = MockGit::default();
     second_git.expect_changed().times(0);
     world.ctx(|_, _, _, ctx| {
-        RefsChange::watch_with(ctx, &state_dir, Some(&second_git), None, &tips, &unread).unwrap();
+        RefsChange::watch_with(
+            ctx,
+            &state_dir,
+            Some(&second_git),
+            Err(SignedOut::NothingSaved),
+            &tips,
+            &unread,
+        )
+        .unwrap();
     });
     assert_eq!(RefsChange::marked(&world.conn, KEY), None);
 
@@ -271,7 +300,7 @@ fn refs_watch_skips_diff_on_second_round_at_same_tip_and_diffs_on_new_tip() {
             ctx,
             &state_dir,
             Some(&moved_git),
-            None,
+            Err(SignedOut::NothingSaved),
             &moved_tips,
             &unread,
         )
@@ -353,7 +382,15 @@ fn refs_watch_runs_one_diff_when_two_prs_share_repo_commit_and_tip() {
 
     let unread = HashSet::new();
     world.ctx(|_, _, _, ctx| {
-        RefsChange::watch_with(ctx, &state_dir, Some(&git), None, &tips, &unread).unwrap();
+        RefsChange::watch_with(
+            ctx,
+            &state_dir,
+            Some(&git),
+            Err(SignedOut::NothingSaved),
+            &tips,
+            &unread,
+        )
+        .unwrap();
     });
     assert_eq!(
         RefsChange::marked(&world.conn, KEY).as_deref(),

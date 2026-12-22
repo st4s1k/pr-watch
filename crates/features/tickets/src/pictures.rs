@@ -2,23 +2,23 @@ use std::collections::BTreeMap;
 
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_core::jira::ticket::Attachment;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::TicketKey;
 
 use crate::pictureserror::PicturesError;
 
 pub struct Pictures<'a> {
-    pub board: Option<&'a dyn TicketBoard>,
+    pub board: Result<&'a dyn TicketBoard, SignedOut>,
 }
 
 impl Pictures<'_> {
-    fn board(&self) -> Result<&dyn TicketBoard, PicturesError> {
-        self.board.ok_or(PicturesError::NoLogin)
-    }
-
     pub fn listed(&self, key: &str) -> Result<Vec<TicketPicture>, PicturesError> {
         let key: TicketKey = key.parse().map_err(|_| PicturesError::NotAKey)?;
-        let ticket = self.board()?.read_ticket(&key, TicketScope::Attachments)?;
+        let ticket = self
+            .board
+            .clone()?
+            .read_ticket(&key, TicketScope::Attachments)?;
         Ok(Self::singles(ticket.attachments))
     }
 
@@ -37,7 +37,7 @@ impl Pictures<'_> {
     }
 
     pub fn bytes(&self, id: &str, size: PictureSize) -> Result<Vec<u8>, PicturesError> {
-        let board = self.board()?;
+        let board = self.board.clone()?;
         Ok(match size {
             PictureSize::Thumb => {
                 board.attachment_thumb(id, PictureSize::THUMB_WIDTH, PictureSize::THUMB_HEIGHT)?

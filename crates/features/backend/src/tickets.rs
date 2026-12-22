@@ -127,10 +127,9 @@ impl TicketRoutes {
     ) -> Result<Comments, Refusal> {
         let conn =
             Store::open_read(&state_dir.db()).map_err(|why| Refusal::failed(why.to_string()))?;
-        let board = parts.board();
         let (code, value) = prw_tickets::Comments {
             key,
-            board: board.signed_in().then_some(board),
+            board: parts.board().ready(),
         }
         .listed(&conn);
         if code >= 400 {
@@ -159,9 +158,8 @@ impl TicketRoutes {
     }
 
     fn pictures(parts: &dyn BackendParts) -> prw_tickets::Pictures<'_> {
-        let board = parts.board();
         prw_tickets::Pictures {
-            board: board.signed_in().then_some(board),
+            board: parts.board().ready(),
         }
     }
 

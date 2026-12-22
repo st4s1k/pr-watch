@@ -4,6 +4,7 @@ use std::path::Path;
 use prw_action::action::{GrepWords, Refs};
 use prw_core::git::{self, Git};
 use prw_core::jira::confluence;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
 use prw_store::sessionreads::SessionReads;
@@ -24,7 +25,7 @@ pub type Said = Result<String, (u8, String)>;
 pub struct RefRead<'a> {
     state_dir: &'a StateDir,
     git: Option<&'a dyn Git>,
-    board: Option<&'a dyn TicketBoard>,
+    board: Result<&'a dyn TicketBoard, SignedOut>,
 }
 
 impl<'a> RefRead<'a> {
@@ -32,12 +33,12 @@ impl<'a> RefRead<'a> {
         Self {
             state_dir,
             git,
-            board: None,
+            board: Err(SignedOut::NothingSaved),
         }
     }
 
     #[must_use]
-    pub fn with_board(mut self, board: Option<&'a dyn TicketBoard>) -> Self {
+    pub fn with_board(mut self, board: Result<&'a dyn TicketBoard, SignedOut>) -> Self {
         self.board = board;
         self
     }
@@ -97,12 +98,12 @@ impl<'a> RefRead<'a> {
                 .is_none_or(|then| clock::now() - then > i64::from(clock::READ_FRESH));
             if stale {
                 RefCommits::of(self.state_dir, self.git)
-                    .with_board(self.board)
+                    .with_board(self.board.clone())
                     .sync_one(&path, &name);
             }
         }
         let (record, commit) = RefCommits::of(self.state_dir, self.git)
-            .with_board(self.board)
+            .with_board(self.board.clone())
             .commit_read(&path, &name)
             .map_err(Self::fail)?;
         if let Some(note) = Self::note(&record, &commit) {
@@ -148,7 +149,7 @@ impl<'a> RefRead<'a> {
         let now = clock::now();
         let records = if syncing {
             RefCommits::of(self.state_dir, self.git)
-                .with_board(self.board)
+                .with_board(self.board.clone())
                 .sync()
         } else {
             RefRepos::of(self.state_dir).status()

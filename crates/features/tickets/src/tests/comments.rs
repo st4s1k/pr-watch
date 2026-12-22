@@ -29,18 +29,32 @@ fn listed_validates_key_handles_no_login_and_sorts_story_and_subtask_comments() 
     let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
     let (code, body) = Comments {
         key: "bad",
-        board: None,
+        board: Err(SignedOut::NothingSaved),
     }
     .listed(&conn);
     assert_eq!((code, body["ok"].clone()), (400, json!(false)));
 
     let (code, body) = Comments {
         key: "PRJ-1",
-        board: None,
+        board: Err(SignedOut::NothingSaved),
     }
     .listed(&conn);
     assert_eq!((code, body["ok"].clone()), (200, json!(false)));
-    assert!(body["message"].as_str().unwrap().contains("no Jira login"));
+    assert_eq!(body["message"], "Can't read Jira comments: no Jira login");
+
+    let (code, body) = Comments {
+        key: "PRJ-1",
+        board: Err(SignedOut::Unread(Fail::Failed {
+            status: None,
+            line: "the keychain is locked".into(),
+        })),
+    }
+    .listed(&conn);
+    assert_eq!((code, body["ok"].clone()), (200, json!(false)));
+    assert_eq!(
+        body["message"],
+        "Can't read Jira comments: the keychain is locked"
+    );
 
     Read::keep(
         &mut conn,
@@ -82,7 +96,7 @@ fn listed_validates_key_handles_no_login_and_sorts_story_and_subtask_comments() 
     });
     let (code, body) = Comments {
         key: "PRJ-1",
-        board: Some(&board),
+        board: Ok(&board),
     }
     .listed(&conn);
     assert_eq!((code, body["ok"].clone()), (200, json!(true)));
@@ -91,7 +105,7 @@ fn listed_validates_key_handles_no_login_and_sorts_story_and_subtask_comments() 
 
     let (code, body) = Comments {
         key: "PRJ-9",
-        board: Some(&board),
+        board: Ok(&board),
     }
     .listed(&conn);
     assert_eq!((code, body["ok"].clone()), (200, json!(false)));

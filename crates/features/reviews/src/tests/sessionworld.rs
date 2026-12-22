@@ -45,7 +45,7 @@ impl Mocks {
             state_dir,
             host: None,
             git: None,
-            board: None,
+            board: Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved),
             sessions,
             programs,
             claude: &self.claude,

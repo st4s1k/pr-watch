@@ -75,7 +75,7 @@ impl<'a> PassWord<'a> {
         let host = self.host()?;
         Ok(ReviewParts {
             git: None,
-            ..self.parts
+            ..self.parts.clone()
         }
         .session_words(host, close))
     }

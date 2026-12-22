@@ -437,10 +437,12 @@ fn clicking_back_from_chat_restores_draft_with_its_title_kept() {
     assert!(harness.state().on_screen(Pane::Draft));
     assert!(harness.state().pane_rect(Pane::Draft).is_some());
     assert!(
-        harness.query_all_by_role(Role::TextInput).any(|n| n
-            .accesskit_node()
-            .value()
-            .is_some_and(|v| v == "Close the payment check when an order is voided")),
+        harness
+            .query_all_by_role(Role::MultilineTextInput)
+            .any(|n| n
+                .accesskit_node()
+                .value()
+                .is_some_and(|v| v == "Close the payment check when an order is voided")),
         "draft title input did not keep its title after returning from Chat"
     );
 }

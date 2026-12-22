@@ -324,9 +324,13 @@ fn draft_pane_has_no_collisions_across_width_matrix() {
     let draft = std::sync::Arc::new(Draft::from_answer(
         serde_json::from_value(draft_json).expect("valid draft fixture"),
     ));
-    for width in WIDTHS {
+    let long = "Close the payment check ".repeat(5);
+    for (width, title) in WIDTHS
+        .into_iter()
+        .flat_map(|width| [(width, &draft.summary), (width, &long)])
+    {
         let mut state = DraftState::default();
-        state.title = draft.summary.clone();
+        state.title.clone_from(title);
         state.shown = Some(std::sync::Arc::clone(&draft));
         let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
             .with_size(egui::vec2(width, 800.0))

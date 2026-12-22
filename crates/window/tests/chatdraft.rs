@@ -191,9 +191,13 @@ fn open_shows_the_draft_beside_the_chat_and_a_link_comes_off_with_its_x() {
     harness.get_by_label("Open \u{203a}").click();
     harness.run_steps(8);
     harness.get_by_label(
-        "The title is the only field you edit here. Everything else you change in the chat.",
+        "Edit the title here and take a link off with \u{d7}. Change the rest in the chat.",
     );
-    harness.get_by_label("relates to SHOP-8600");
+    harness.get_by_role_and_label(egui::accesskit::Role::Label, "SHOP-8600");
+    assert!(
+        !label_shown(&harness, "relates to SHOP-8600"),
+        "the field's name already says it"
+    );
     harness.get_by_label("Copied from SHOP-8441");
     harness.get_by_label("Remove relates to SHOP-8600").click();
     harness.run_steps(8);
@@ -225,7 +229,7 @@ fn a_link_the_draft_could_not_drop_stays_and_says_why() {
     harness.run_steps(8);
     assert_eq!(posted(&seen, "/api/newticket/unlink").len(), 1);
     assert!(label_shown(&harness, "That link is not there."));
-    harness.get_by_label("relates to SHOP-8600");
+    harness.get_by_role_and_label(egui::accesskit::Role::Label, "SHOP-8600");
 }
 
 #[test]
@@ -280,6 +284,214 @@ fn the_title_is_the_one_field_you_edit_and_an_empty_title_is_refused_at_once() {
     assert!(
         label_shown(&harness, "A title cannot be empty."),
         "the row and the view both say it"
+    );
+}
+
+fn opened(name: &str, prw: Watching) -> Harness<'static, App> {
+    let mut harness = drafted(name, prw);
+    harness.get_by_label("Open \u{203a}").click();
+    harness.run_steps(8);
+    harness
+}
+
+fn typed_title<'a>(harness: &'a mut Harness<'static, App>) -> &'a mut String {
+    let chats = &mut harness.state_mut().state.chats;
+    &mut chats.current_mut().unwrap().draft.title
+}
+
+fn title_to_type(harness: &Harness<'static, App>) -> f32 {
+    let title = harness.get_by_label("Title").rect();
+    harness.get_by_label("Type").rect().top() - title.top()
+}
+
+#[test]
+fn a_draft_with_no_link_and_an_edit_say_only_that_the_title_is_edited_here() {
+    let unlinked = draft(|body| body["links"] = json!([]));
+    for (name, read) in [
+        ("draft-note-unlinked.json", unlinked),
+        ("draft-note-edit.json", edit()),
+    ] {
+        let (prw, _) = Watching::new();
+        let harness = opened(
+            name,
+            prw.tool_read_answers("/api/newticket/draft", vec![read]),
+        );
+        harness.get_by_label("Edit the title here. Change the rest in the chat.");
+        assert!(
+            harness
+                .query_all_by_label_contains("take a link off")
+                .next()
+                .is_none(),
+            "{name}: no link is shown, so no \u{d7} is named"
+        );
+    }
+}
+
+#[test]
+fn a_link_of_another_kind_keeps_its_words() {
+    let (prw, _) = Watching::new();
+    let blocked = draft(|body| {
+        body["links"] = json!(["is blocked by SHOP-12", "relates to old SHOP-13"]);
+    });
+    let harness = opened(
+        "draft-blocked.json",
+        prw.tool_read_answers("/api/newticket/draft", vec![blocked]),
+    );
+    harness.get_by_label("is blocked by SHOP-12");
+    harness.get_by_label("relates to old SHOP-13");
+    harness.get_by_label("Remove is blocked by SHOP-12");
+}
+
+#[test]
+fn a_long_title_wraps_over_two_rows_grows_to_three_and_then_scrolls() {
+    let (prw, _) = Watching::new();
+    let mut harness = opened("draft-long-title.json", prw);
+    let row = harness
+        .ctx
+        .fonts_mut(|fonts| fonts.row_height(&theme::regular(theme::BODY)));
+    let margins = harness.ctx.global_style().spacing.button_padding.y * 2.0;
+
+    *typed_title(&mut harness) = "Short".into();
+    harness.run_steps(4);
+    let short = harness.get_by_label("Title").rect().height();
+    let gap = title_to_type(&harness) - short;
+    assert!(short >= row * 2.0, "two rows at least: {short}, row {row}");
+
+    *typed_title(&mut harness) = "Close the payment check ".repeat(5);
+    harness.run_steps(4);
+    let long = title_to_type(&harness) - gap;
+    assert!(long >= row * 2.0, "two rows at least: {long}, row {row}");
+
+    *typed_title(&mut harness) = "Close the payment check ".repeat(25);
+    harness.run_steps(4);
+    let capped = title_to_type(&harness) - gap;
+    assert!(
+        capped > short && capped <= row * 3.0 + margins + 1.0,
+        "three rows at most: {capped}, row {row}"
+    );
+    assert!(
+        harness.get_by_label("Title").rect().height() > capped + row,
+        "the rest scrolls inside"
+    );
+}
+
+struct TitleBox {
+    rows: usize,
+    height: f32,
+    above: f32,
+    below: f32,
+}
+
+impl TitleBox {
+    fn of(harness: &mut Harness<'static, App>, title: &str) -> Self {
+        *typed_title(harness) = title.into();
+        harness.run_steps(4);
+        let field = harness.get_by_label("Title").rect();
+        let shapes = &harness.output().shapes;
+        let edge = shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Rect(drawn)
+                    if !drawn.stroke.is_empty() && drawn.rect.contains(field.left_top()) =>
+                {
+                    (drawn.rect.width() <= field.width() + 1.0).then_some(drawn.rect)
+                }
+                _ => None,
+            })
+            .expect("the title's box");
+        assert!(
+            harness.get_by_label("Type").rect().top() >= edge.bottom(),
+            "the box of {title:?} runs over the next field"
+        );
+        let text = shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text)
+                    if text.galley.text() == title && edge.contains(text.pos) =>
+                {
+                    Some(text)
+                }
+                _ => None,
+            })
+            .expect("the title's text");
+        let shown = &text.galley.rows[..text.galley.rows.len().min(3)];
+        TitleBox {
+            rows: text.galley.rows.len(),
+            height: edge.height(),
+            above: text.pos.y + shown[0].min_y() - edge.top(),
+            below: edge.bottom() - text.pos.y - shown[shown.len() - 1].max_y(),
+        }
+    }
+}
+
+#[test]
+fn the_titles_box_keeps_the_same_space_above_its_first_line_and_below_its_last() {
+    let (prw, _) = Watching::new();
+    let mut harness = opened("draft-title-space.json", prw);
+    let long = "Close the payment check ".repeat(5);
+    let boxes = [
+        "Close the payment check",
+        "Close the payment check when an order is voided",
+        "Close the payment check when an order is voided, and say in its history who voided it",
+        &long,
+    ]
+    .map(|title| TitleBox::of(&mut harness, title));
+    assert_eq!(boxes.each_ref().map(|one| one.rows), [1, 2, 3, 4]);
+    let uneven: Vec<_> = boxes
+        .iter()
+        .filter(|one| (one.above - one.below).abs() > 0.5)
+        .map(|one| (one.rows, one.above, one.below))
+        .collect();
+    assert_eq!(uneven, [], "lines, space above, space below");
+    let [one, two, three, four] = boxes.map(|one| one.height);
+    assert!((one - two).abs() < 1.0, "two rows at least: {one}, {two}");
+    assert!(three > two + 10.0, "a third row grows it: {two}, {three}");
+    assert!((three - four).abs() < 0.5, "a fourth scrolls: {four}");
+}
+
+#[test]
+fn enter_ends_a_long_title_with_no_line_break_in_it() {
+    let (prw, seen) = Watching::new();
+    let mut harness = opened("draft-title-enter.json", prw);
+    typed_title(&mut harness).clear();
+    harness.get_by_label("Title").click();
+    harness.run_steps(2);
+    let words = "Close the payment check of a voided order, and say in its history who voided it";
+    harness.get_by_label("Title").type_text(words);
+    harness.run_steps(2);
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(1);
+    assert_eq!(typed_title(&mut harness), words);
+    harness.run_steps(7);
+    assert_eq!(
+        posted(&seen, "/api/newticket/title"),
+        vec![json!({"chat": "ab12cd34", "version": 2, "summary": words})]
+    );
+    assert!(!harness.get_by_label("Title").is_focused());
+}
+
+#[test]
+fn a_line_break_in_a_pasted_title_becomes_a_space() {
+    let (prw, seen) = Watching::new();
+    let mut harness = opened("draft-title-paste.json", prw);
+    typed_title(&mut harness).clear();
+    harness.get_by_label("Title").click();
+    harness.run_steps(2);
+    harness.event(egui::Event::Paste(
+        "Close the check\nof a voided order".into(),
+    ));
+    harness.run_steps(4);
+    assert_eq!(
+        typed_title(&mut harness),
+        "Close the check of a voided order"
+    );
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/newticket/title"),
+        vec![
+            json!({"chat": "ab12cd34", "version": 2, "summary": "Close the check of a voided order"})
+        ]
     );
 }
 

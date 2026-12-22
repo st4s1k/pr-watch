@@ -3,8 +3,12 @@ use crate::draft::Draft;
 use crate::draftbody::DraftBodyView;
 use crate::draftrow::{DraftGo, WriteButton};
 use crate::draftstate::DraftState;
+use crate::sendkey::SendKey;
+use eframe::egui::emath::GuiRounding;
+use eframe::egui::epaint::RectShape;
 use eframe::egui::{
-    Align, Frame, Label, Margin, OpenUrl, Panel, RichText, ScrollArea, TextEdit, Ui,
+    Align, Align2, Frame, Label, Margin, OpenUrl, Panel, Response, RichText, ScrollArea, Shape,
+    StrokeKind, TextEdit, TextStyle, Ui,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
@@ -15,6 +19,8 @@ use prw_ui::theme;
 use prw_ui::widgets;
 
 const FIELDS: f32 = 280.0;
+const TITLE_ROWS: usize = 2;
+const TITLE_MAX_ROWS: f32 = 3.0;
 
 pub struct DraftPane<'a> {
     pub state: &'a mut DraftState,
@@ -176,11 +182,60 @@ impl DraftPane<'_> {
             });
     }
 
+    fn title(ui: &mut Ui, title: &mut String) -> Response {
+        let id = ui.make_persistent_id("draft_title");
+        let padding = ui.spacing().button_padding;
+        let row = ui
+            .text_style_height(&TextStyle::Body)
+            .round_to_pixels(ui.pixels_per_point());
+        let max_height = row * TITLE_MAX_ROWS + padding.y * 2.0;
+        let ended = ui.memory(|memory| memory.has_focus(id)) && SendKey::take(ui, id);
+        let back = ui.painter().add(Shape::Noop);
+        let field = ScrollArea::vertical()
+            .id_salt((id, "scroll"))
+            .auto_shrink([false, true])
+            .min_scrolled_height(max_height)
+            .max_height(max_height)
+            .show(ui, |ui| {
+                ui.add(
+                    TextEdit::multiline(title)
+                        .id(id)
+                        .return_key(None)
+                        .align(Align2::LEFT_CENTER)
+                        .desired_rows(TITLE_ROWS)
+                        .desired_width(f32::INFINITY)
+                        .frame(Frame::NONE.inner_margin(padding)),
+                )
+            });
+        let edit = field.inner;
+        if edit.changed() {
+            *title = title.replace(['\r', '\n'], " ");
+        }
+        if ended {
+            edit.surrender_focus();
+        }
+        let visuals = ui.visuals();
+        let look = ui.style().interact(&edit);
+        let stroke = if edit.has_focus() {
+            visuals.selection.stroke
+        } else {
+            look.bg_stroke
+        };
+        let well = RectShape::new(
+            field.inner_rect.intersect(edit.rect),
+            look.corner_radius,
+            visuals.text_edit_bg_color(),
+            stroke,
+            StrokeKind::Inside,
+        );
+        ui.painter().set(back, well);
+        edit
+    }
+
     fn fields_content(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         let t = theme::tokens(ui.ctx());
         let label = ui.label(RichText::new("Title").color(t.muted).small());
-        let edit = ui.add(TextEdit::singleline(&mut self.state.title).desired_width(f32::INFINITY));
-        let edit = edit.labelled_by(label.id);
+        let edit = Self::title(ui, &mut self.state.title).labelled_by(label.id);
         if edit.lost_focus() {
             *go = Some(DraftGo::Title(self.state.title.clone()));
         }
@@ -227,13 +282,12 @@ impl DraftPane<'_> {
             });
         }
         ui.add_space(theme::SMALL_GAP);
-        ui.label(
-            RichText::new(
-                "The title is the only field you edit here. Everything else you change in the chat.",
-            )
-            .color(t.faint)
-            .small(),
-        );
+        let note = if draft.is_edit() || draft.links.is_empty() {
+            "Edit the title here. Change the rest in the chat."
+        } else {
+            "Edit the title here and take a link off with \u{d7}. Change the rest in the chat."
+        };
+        ui.label(RichText::new(note).color(t.faint).small());
     }
 
     fn links(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
@@ -242,8 +296,13 @@ impl DraftPane<'_> {
             ui.label("(none)");
         }
         for (link, name) in draft.links.iter().zip(&draft.words.removes) {
+            let key = Draft::link_key(link);
+            let shown = match link.strip_prefix("relates to ") {
+                Some(rest) if rest == key => key,
+                _ => link,
+            };
             ui.horizontal(|ui| {
-                ui.label(link);
+                ui.label(shown);
                 let remove = ui.add_enabled_ui(!self.state.is_busy(), |ui| {
                     widgets::icon_button(ui, Icon::Cross, name, false)
                 });
@@ -252,7 +311,7 @@ impl DraftPane<'_> {
                     .on_hover_text("Take this link off the draft")
                     .clicked()
                 {
-                    *go = Some(DraftGo::Unlink(Draft::link_key(link).to_string()));
+                    *go = Some(DraftGo::Unlink(key.to_string()));
                 }
             });
         }

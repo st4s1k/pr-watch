@@ -48,6 +48,12 @@ fn link_points_to_copy_survives_dangling_target_and_unlink_keeps_files() {
 }
 
 #[test]
+fn clean_path_strips_the_windows_verbatim_prefix() {
+    let got = SessionSkills::clean_path(Path::new(r"\\?\C:\work\x"));
+    assert_eq!(got, SessionSkills::clean_path(Path::new(r"C:\work\x")));
+}
+
+#[test]
 #[cfg(windows)]
 fn symlink_refuses_a_network_path_plainly() {
     let root = prw_types::fresh_dir("prw-sessionskills-unc");

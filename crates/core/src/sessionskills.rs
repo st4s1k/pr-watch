@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use crate::release::Release;
+use prw_types::hostpath::HostPath;
 use prw_types::paths;
 use prw_types::statedir::StateDir;
 
@@ -121,7 +122,10 @@ impl<'a> SessionSkills<'a> {
     }
 
     pub fn clean_path(path: &Path) -> PathBuf {
-        let base = strip_verbatim(path);
+        let base = path.to_str().map_or_else(
+            || path.to_path_buf(),
+            |text| PathBuf::from(HostPath::strip_verbatim(text)),
+        );
         let full = if base.is_absolute() {
             base
         } else if let Ok(cwd) = std::env::current_dir() {
@@ -169,23 +173,6 @@ impl<'a> SessionSkills<'a> {
             clean
         }
     }
-}
-
-#[cfg(windows)]
-fn strip_verbatim(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
-        PathBuf::from(format!(r"\\{rest}"))
-    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
-        PathBuf::from(rest)
-    } else {
-        path.to_path_buf()
-    }
-}
-
-#[cfg(not(windows))]
-fn strip_verbatim(path: &Path) -> PathBuf {
-    path.to_path_buf()
 }
 
 #[cfg(windows)]

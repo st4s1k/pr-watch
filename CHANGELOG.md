@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Review queue's workers read − 2 +
+
+- **Fixed** In the **Review queue**, the number of workers stands between **−** on its left and **+** on its right, then "workers". Before, the four were drawn in the opposite order.
+- **Fixed** When a narrow row of the queue leaves out its repo, number and size, they show on hover.
+
 ### The Detail of a teammate's PR says each thing once and wraps its stages whole
 
 - **Fixed** In the Detail of a teammate's PR, the stages wrap as whole stages. Before, a dot could stay on one line with its name on the next.

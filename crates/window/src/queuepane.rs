@@ -4,13 +4,13 @@ use crate::longlist::LongList;
 use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
-use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueRow, QueueState};
+use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueRow, QueueState, Step};
 use crate::queuepress::{self, QueuePress, ORDER};
 use crate::queuerow::QueueRowView;
 use eframe::egui::{containers::Sides, Frame, IdSalt, Label, Margin, RichText, Stroke, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme;
-use prw_ui::widgets;
+use prw_ui::{parts, widgets};
 
 const RESET_TIP: &str = "Forget your order: the queue goes by its own rules again (Review now first, then a long wait, then smallest first)";
 
@@ -70,8 +70,13 @@ impl QueuePane<'_> {
             }
             return;
         };
+        let words_room = answer
+            .queues
+            .iter()
+            .map(|queue| Self::words_width(ui, queue))
+            .fold(theme::NO_GAP, f32::max);
         for queue in &answer.queues {
-            self.queue(ui, queue, go);
+            self.queue(ui, queue, words_room, go);
         }
         Self::notes(ui, answer);
         if answer.placed {
@@ -100,7 +105,12 @@ impl QueuePane<'_> {
         }
     }
 
-    fn bar(&self, ui: &mut Ui, queue: &QueueList, go: &mut Option<QueueGo>) {
+    fn words_width(ui: &Ui, queue: &QueueList) -> f32 {
+        let font = theme::regular(theme::BODY);
+        parts::text_width(ui.ctx(), &queue.workers.words, font)
+    }
+
+    fn bar(&self, ui: &mut Ui, queue: &QueueList, words_room: f32, go: &mut Option<QueueGo>) {
         let t = theme::tokens(ui.ctx());
         let workers_place = InPlace::at(
             self.pending,
@@ -124,30 +134,12 @@ impl QueuePane<'_> {
                         ui.add(title).on_hover_text(&queue.title);
                     },
                     |ui| {
+                        let workers = &queue.workers;
                         ui.horizontal(|ui| {
-                            let workers = &queue.workers;
-                            let stepped = [
-                                (
-                                    Icon::Minus,
-                                    "one worker less",
-                                    &workers.less,
-                                    workers.n.saturating_sub(1),
-                                ),
-                                (Icon::Plus, "one more worker", &workers.more, workers.n + 1),
-                            ];
-                            for (at, (icon, what, step, to)) in stepped.into_iter().enumerate() {
-                                if at == 1 {
-                                    let count = workers_place
-                                        .picked()
-                                        .unwrap_or_else(|| workers.n.to_string());
-                                    widgets::pending(ui, setting, |ui| {
-                                        ui.label(
-                                            RichText::new(count)
-                                                .font(theme::semibold(theme::BODY))
-                                                .color(t.text),
-                                        )
-                                    });
-                                }
+                            let said = RichText::new(&workers.words).color(t.muted);
+                            ui.add_space(words_room - Self::words_width(ui, queue));
+                            ui.label(said).on_hover_text(&workers.tip);
+                            let mut step = |ui: &mut Ui, icon, what, step: &Step, n| {
                                 let name = format!("{}: {what}", queue.title);
                                 let pressed = ui
                                     .add_enabled_ui(step.on && !setting, |ui| {
@@ -158,14 +150,31 @@ impl QueuePane<'_> {
                                 if pressed {
                                     let press = QueuePress::Workers {
                                         queue: queue.name.clone(),
-                                        n: to,
+                                        n,
                                         ack: false,
                                     };
                                     *go = Some(press.into());
                                 }
-                            }
-                            let said = RichText::new(&workers.words).color(t.muted);
-                            ui.label(said).on_hover_text(&workers.tip);
+                            };
+                            step(
+                                ui,
+                                Icon::Plus,
+                                "one more worker",
+                                &workers.more,
+                                workers.n + 1,
+                            );
+                            let count = workers_place
+                                .picked()
+                                .unwrap_or_else(|| workers.n.to_string());
+                            widgets::pending(ui, setting, |ui| {
+                                ui.label(
+                                    RichText::new(count)
+                                        .font(theme::semibold(theme::BODY))
+                                        .color(t.text),
+                                )
+                            });
+                            let fewer = workers.n.saturating_sub(1);
+                            step(ui, Icon::Minus, "one worker less", &workers.less, fewer);
                             workers_place.reason(ui);
                         });
                     },
@@ -179,9 +188,9 @@ impl QueuePane<'_> {
         );
     }
 
-    fn queue(&self, ui: &mut Ui, queue: &QueueList, go: &mut Option<QueueGo>) {
+    fn queue(&self, ui: &mut Ui, queue: &QueueList, words_room: f32, go: &mut Option<QueueGo>) {
         let t = theme::tokens(ui.ctx());
-        self.bar(ui, queue, go);
+        self.bar(ui, queue, words_room, go);
         if let Some(empty) = &queue.empty {
             PaneHead::line(ui, empty, t.muted);
         }

@@ -8,6 +8,7 @@ use egui_kittest::{
     Harness,
 };
 use prw_answers::queue::{Cost, QueueOutcome, Raise};
+use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
@@ -152,6 +153,59 @@ fn a_long_queue_title_truncates_and_keeps_the_stepper_inside_the_pane() {
             less.min.x
         );
     }
+}
+
+#[test]
+fn the_workers_read_minus_number_plus_words_and_both_queues_line_up() {
+    let mut answer = queue_world();
+    answer.queues[0].workers.n = 2;
+    let words: Vec<String> = answer
+        .queues
+        .iter()
+        .map(|queue| queue.workers.words.clone())
+        .collect();
+    let (prw, _) = Watching::new();
+    let harness = queue_window("queue-steps.json", prw.queue_answers(vec![Ok(answer)]));
+    let left = |name: &str| harness.get_by_label(name).rect().left();
+    let less = "PR reviews: one worker less";
+    let more = "PR reviews: one more worker";
+    let count = harness
+        .query_all_by_label("2")
+        .map(|node| node.rect().left())
+        .find(|at| *at > left(less) && *at < left(more));
+    assert!(count.is_some(), "the number stands between - and +");
+    assert!(left(more) < left(&words[0]));
+    assert_ne!(words[0], words[1]);
+    let apart = (left(more) - left("My PRs: one more worker")).abs();
+    assert!(apart < theme::KIT_STROKE, "the steppers are {apart} apart");
+    let apart = (left(&words[0]) - left(&words[1])).abs();
+    assert!(apart < theme::KIT_STROKE, "the words are {apart} apart");
+}
+
+#[test]
+fn a_queue_row_with_no_room_for_its_repo_and_size_says_them_on_hover() {
+    let shown = |width: f32, repo: &str| {
+        let mut answer = queue_world();
+        let row = answer.queues[0].rows.last_mut().unwrap();
+        row.what = format!("{repo} #78 \u{b7} 45 lines");
+        let (what, label) = (row.what.clone(), row.label());
+        let (prw, _) = Watching::new();
+        let mut harness = common::watching::window_sized(
+            "queue-what.json",
+            prw.queue_answers(vec![Ok(answer)]),
+            eframe::egui::vec2(width, 700.0),
+        );
+        harness.state_mut().close_pane(Pane::List);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(Pane::Queue);
+        harness.run_steps(6);
+        let at = harness.get_by_label(&label).rect();
+        harness.hover_at(at.left_center() + eframe::egui::vec2(theme::PAD, 0.0));
+        harness.run_steps(8);
+        harness.query_all_by_label(&what).count()
+    };
+    assert_eq!(shown(480.0, "warehouse-shipping-notifications-api"), 1);
+    assert_eq!(shown(1400.0, "web"), 0, "the row draws them");
 }
 
 #[cfg(feature = "plus")]

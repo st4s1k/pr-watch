@@ -206,6 +206,7 @@ impl QueueRowView<'_> {
             top + line_one_height / 2.0,
         );
         self.mark(ui, first);
+        let what_left_out = what_galley.is_none() && !row.title.is_empty();
         let x = rect.left() + left;
         let at = self.paint_text(ui, x, top, title_galley, what_galley, lines);
         let mut painted = Painted {
@@ -229,8 +230,13 @@ impl QueueRowView<'_> {
         self.presses(ui, line_one(presses), &mut painted);
         let places = line_one(moves);
         self.places(ui, places, &mut painted);
-        if title_cut {
-            painted.response = painted.response.on_hover_text(&row.title);
+        let cut_title = title_cut.then_some(row.title.as_str());
+        let no_room = what_left_out.then_some(row.what.as_str());
+        let hover: Vec<&str> = cut_title.into_iter().chain(no_room).collect();
+        if !hover.is_empty() {
+            painted.response = painted
+                .response
+                .on_hover_ui(|ui| hover.iter().for_each(|text| _ = ui.label(*text)));
         }
         if opens {
             painted.response = painted.response.on_hover_cursor(CursorIcon::PointingHand);

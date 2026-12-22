@@ -16,7 +16,8 @@ The status at the left of the top bar says whether the watcher works. Look at it
   Before the first one, **no check yet**. There is no countdown.
 - In Manual: the same, the last check's result and age. The picker says **Manual**.
 - Amber: **Can't reach GitHub · VPN?** with its time (no network, VPN off, or GitHub answers 502 to 504). Checks, reviews, rebases and
-  the update check wait; PR Watch asks every 30 s and goes on by itself when GitHub answers. There is no Pause button:
+  the update check wait; PR Watch asks every 30 s and goes on by itself when GitHub answers. In Manual it asks too. The
+  line then goes away, and PRs still wait for **Check now**. There is no Pause button:
   Manual stays the only off switch. This line, the amber banner and the cover show once the drop has lasted a minute; a
   shorter drop shows nothing, and the window keeps its last cards meanwhile. When you watch more than one GitHub server
   and only one cannot be reached, checks go on for the other servers and an amber banner names the unreachable server.

@@ -20,6 +20,22 @@ pub enum Mode {
     Every(u64),
 }
 
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Round {
+    Look,
+    Check,
+}
+
+impl Round {
+    pub fn next(mode: Mode, asked: bool, paused: bool) -> Round {
+        if mode == Mode::Manual && paused && !asked {
+            Round::Look
+        } else {
+            Round::Check
+        }
+    }
+}
+
 impl Timing {
     pub fn read(state_dir: &StateDir) -> Timing {
         let settings = Settings::of(state_dir);
@@ -83,17 +99,16 @@ pub fn due(mode: Mode, since: Option<f64>, asked: bool, paused: bool) -> bool {
     if asked {
         return true;
     }
-    match mode {
-        Mode::Manual => false,
-        Mode::Every(secs) => {
-            let wait = if paused {
-                PAUSED_EVERY.min(secs.to_f64().unwrap_or_default())
-            } else {
-                secs.to_f64().unwrap_or_default()
-            };
-            since.is_none_or(|since| since >= wait)
-        }
-    }
+    let every = match mode {
+        Mode::Manual => None,
+        Mode::Every(secs) => Some(secs.to_f64().unwrap_or_default()),
+    };
+    let wait = if paused {
+        Some(every.map_or(PAUSED_EVERY, |every| every.min(PAUSED_EVERY)))
+    } else {
+        every
+    };
+    wait.is_some_and(|wait| since.is_none_or(|since| since >= wait))
 }
 
 pub fn starts_on_power_on(mode: Mode) -> bool {

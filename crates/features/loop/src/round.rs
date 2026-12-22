@@ -4,7 +4,7 @@ use prw_core::notifier::Notifier;
 use prw_core::started::Started;
 use prw_core::{log, process, reach};
 use prw_errors::Report;
-use prw_pr::check::{Check, Progress, Report as Checked};
+use prw_pr::check::{Check, Progress, Report as CheckReport};
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
@@ -17,21 +17,27 @@ use crate::probes::Probes;
 use crate::steps::Steps;
 use crate::teller::Teller;
 
-pub struct Outcome {
+#[derive(Debug, PartialEq, Eq)]
+pub struct Checked {
     pub said: String,
-    pub paused: Option<Place>,
     pub ok: bool,
     pub again: bool,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Paused(Place),
+    Answers,
+    Checked(Checked),
+}
+
 impl Outcome {
     pub fn failed(said: String) -> Outcome {
-        Outcome {
+        Outcome::Checked(Checked {
             said,
-            paused: None,
             ok: false,
             again: false,
-        }
+        })
     }
 
     pub fn reported(state_dir: &StateDir, repo: Option<&str>, why: &str) {
@@ -60,16 +66,7 @@ impl Outcome {
         error.send(state_dir);
     }
 
-    fn paused(place: Place) -> Outcome {
-        Outcome {
-            said: place.text(),
-            paused: Some(place),
-            ok: false,
-            again: false,
-        }
-    }
-
-    fn keep_errors(state_dir: &StateDir, report: &Checked) {
+    fn keep_errors(state_dir: &StateDir, report: &CheckReport) {
         for (repo, why) in &report.failed {
             Self::reported(state_dir, Some(repo), why);
         }
@@ -88,7 +85,7 @@ impl Outcome {
         clock: &dyn Clock,
         notifier: &dyn Notifier,
         steps: &Steps,
-        report: &Checked,
+        report: &CheckReport,
         logins: &dyn Logins,
     ) -> Self {
         if !process::is_halted() {
@@ -115,12 +112,18 @@ impl Outcome {
                 true,
             )
         };
-        Self {
-            said,
-            paused: None,
-            ok,
-            again,
-        }
+        Self::Checked(Checked { said, ok, again })
+    }
+
+    fn away(state_dir: &StateDir, checker: &dyn Check, probes: &Probes<'_>) -> Option<Place> {
+        probes.logins.look_again_at_misses();
+        let place = Place::waiting_for(state_dir, probes)?;
+        checker.offline();
+        Some(place)
+    }
+
+    pub fn look(state_dir: &StateDir, checker: &dyn Check, probes: &Probes<'_>) -> Self {
+        Self::away(state_dir, checker, probes).map_or(Self::Answers, Self::Paused)
     }
 
     pub fn run(
@@ -131,10 +134,8 @@ impl Outcome {
         probes: &Probes<'_>,
         gauge: &Gauge,
     ) -> Self {
-        probes.logins.look_again_at_misses();
-        if let Some(place) = Place::waiting_for(state_dir, probes) {
-            checker.offline();
-            return Self::paused(place);
+        if let Some(place) = Self::away(state_dir, checker, probes) {
+            return Self::Paused(place);
         }
         let span = tracing::info_span!(
             target: "spans",
@@ -183,12 +184,15 @@ impl Outcome {
             Ok(report) if Place::all_servers_gone(state_dir, &report.gone_servers) => {
                 steps.paused(&Place::GitHub.text(), clock.now());
                 checker.offline();
-                Self::paused(Place::GitHub)
+                Self::Paused(Place::GitHub)
             }
             Ok(report) => Self::told(state_dir, clock, notifier, &steps, &report, probes.logins),
         };
         lap.end();
-        span.record("ok", outcome.ok);
+        span.record(
+            "ok",
+            matches!(&outcome, Self::Checked(checked) if checked.ok),
+        );
         outcome
     }
 }

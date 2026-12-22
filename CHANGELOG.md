@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### In Manual, "Can't reach GitHub" goes away by itself once GitHub answers again
+
+- **Fixed** In Manual, PR Watch now asks every 30 s whether GitHub answers again, as it does with an interval. Once it does, the status shows your last check's result and age, and a running review's time limit counts again. Before, "Can't reach GitHub" stayed until you pressed **Check now**. The same holds when After hours is Manual. PRs are still checked only when you press **Check now**.
+
 ### A teammate's reply written in a review and sent later is told, also when another reply came in between
 
 - **Fixed** A teammate can write a reply in a review at 10:00 and send the review at 10:30. PR Watch now counts that reply from 10:30, when it was sent. Before, it never told you about the reply if another one had come at 10:15.

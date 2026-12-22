@@ -28,12 +28,13 @@ use crate::chip::Facts;
 use crate::configwatch::ConfigWatch;
 use crate::gauge::Gauge;
 use crate::logins::{LiveLogins, Logins};
+use crate::net::Place;
 use crate::nextcheck::NextCheck;
 use crate::pause::Pause;
 use crate::probes::Probes;
 use crate::reviewing::LastSwitches;
-use crate::round::Outcome;
-use crate::schedule::{self, Timing};
+use crate::round::{Checked, Outcome};
+use crate::schedule::{self, Round, Timing};
 use crate::steps::Steps;
 
 const SLICE: f64 = 5.0;
@@ -63,7 +64,8 @@ impl Bounds {
 struct Mark {
     begun: u64,
     asked: bool,
-    running: bool,
+    running: Option<Round>,
+    dropped: bool,
     last_end: Option<Instant>,
     tried: Option<i64>,
     last: Option<(i64, String, bool)>,
@@ -304,17 +306,21 @@ impl Watcher {
     }
 
     async fn check(&self) {
-        let probe_github = {
+        let (timing, minutes) = self.timing();
+        let (round, probe_github) = {
             let mut mark = self.mark();
             if self.off.load(Ordering::SeqCst) {
                 return;
             }
+            let round = Round::next(timing.mode(minutes), mark.asked, mark.paused.is_some());
             mark.begun += 1;
             mark.asked = false;
-            mark.running = true;
-            mark.paused
+            mark.running = Some(round);
+            let waits_for_github = mark
+                .paused
                 .as_ref()
-                .is_some_and(|pause| pause.place == crate::net::Place::GitHub)
+                .is_some_and(|pause| pause.place == Place::GitHub);
+            (round, waits_for_github || round == Round::Look)
         };
         #[cfg(test)]
         if let Some(hook) = &self.on_begun {
@@ -326,18 +332,17 @@ impl Watcher {
         let (gauge, logins) = (Arc::clone(&self.gauge), Arc::clone(&self.logins));
         let work = self.work.spawn_blocking(move || {
             let account = account();
-            Outcome::run(
-                &state_dir,
-                &*checker,
-                &*clock,
-                &*notifier,
-                &Probes {
-                    account: account.as_deref(),
-                    probe_github,
-                    logins: &*logins,
-                },
-                &gauge,
-            )
+            let probes = Probes {
+                account: account.as_deref(),
+                probe_github,
+                logins: &*logins,
+            };
+            match round {
+                Round::Look => Outcome::look(&state_dir, &*checker, &probes),
+                Round::Check => {
+                    Outcome::run(&state_dir, &*checker, &*clock, &*notifier, &probes, &gauge)
+                }
+            }
         });
         let outcome = match self.bounded(work, "check").await {
             Ran::Done(outcome) => outcome,
@@ -351,36 +356,45 @@ impl Watcher {
         let now = self.clock.now();
         {
             let mut mark = self.mark();
-            mark.asked |= outcome.again;
-            match (outcome.paused, mark.paused.take()) {
-                (Some(place), None) => {
-                    log::action(&format!("no network: waiting for {}", place.name()));
-                    mark.paused = Some(Pause::begin(now, place, &*self.clock));
-                    uncounted::paused(true, now);
+            match outcome {
+                Outcome::Paused(place) => {
+                    mark.dropped = true;
+                    self.wait_for(place, &mut mark, now);
                 }
-                (Some(place), Some(kept)) if kept.place != place => {
-                    log::action(&format!("no network: waiting for {}", place.name()));
-                    mark.paused = Some(Pause::begin(now, place, &*self.clock));
+                Outcome::Answers => Self::go_on(&mut mark, now),
+                Outcome::Checked(Checked { said, ok, again }) => {
+                    mark.dropped = false;
+                    mark.asked |= again;
+                    mark.last = Some((now, said, ok));
+                    Self::go_on(&mut mark, now);
                 }
-                (None, Some(pause)) => {
-                    log::action(&format!("{} answers again", pause.place.name()));
-                    uncounted::paused(false, now);
-                }
-                (_, kept) => mark.paused = kept,
             }
             if let Some(pause) = mark.paused.as_mut() {
                 if pause.tell_now(&*self.clock) {
                     log::action(&pause.place.text());
                 }
             }
-            mark.running = false;
+            mark.running = None;
             mark.last_end = Some(self.clock.begin());
             mark.tried = Some(now);
-            if outcome.paused.is_none() {
-                mark.last = Some((now, outcome.said, outcome.ok));
-            }
         }
         self.ended.send_modify(|ended| *ended += 1);
+    }
+
+    fn wait_for(&self, place: Place, mark: &mut Mark, now: i64) {
+        if mark.paused.as_ref().is_some_and(|kept| kept.place == place) {
+            return;
+        }
+        log::action(&format!("no network: waiting for {}", place.name()));
+        mark.paused = Some(Pause::begin(now, place, &*self.clock));
+        uncounted::paused(true, now);
+    }
+
+    fn go_on(mark: &mut Mark, now: i64) {
+        if let Some(pause) = mark.paused.take() {
+            log::action(&format!("{} answers again", pause.place.name()));
+            uncounted::paused(false, now);
+        }
     }
 
     async fn daily(&self) {
@@ -533,7 +547,7 @@ impl Watcher {
         let mark = self.mark();
         let facts = Facts {
             off: self.off.load(Ordering::SeqCst),
-            checking: mark.running,
+            checking: mark.running == Some(Round::Check),
             paused: mark
                 .paused
                 .as_ref()
@@ -543,7 +557,7 @@ impl Watcher {
             checks: *self.ended.borrow(),
         };
         let mut status = facts.watcher(&self.state_dir, &timing, minutes, self.clock.now());
-        if mark.paused.is_some() {
+        if mark.dropped {
             status["lastFinished"] = json!(mark
                 .last
                 .as_ref()

@@ -142,6 +142,10 @@ fn unprobed(logins: &MockLogins) -> Probes<'_> {
     }
 }
 
+fn ok(outcome: &Outcome) -> bool {
+    matches!(outcome, Outcome::Checked(checked) if checked.ok)
+}
+
 fn run_rounds(
     name: &str,
     count: usize,
@@ -183,7 +187,7 @@ fn a_check_round_writes_one_span() {
             &Gauge::own(),
         )
     });
-    assert!(!outcome.ok);
+    assert!(!ok(&outcome), "{outcome:?}");
     let rounds: Vec<_> = lines
         .iter()
         .filter(|line| line["span"] == "check.round")
@@ -208,7 +212,7 @@ fn check_step_spans_cover_three_steps_in_order() {
     });
     let _ = std::fs::remove_dir_all(&dir);
 
-    assert!(outcome.ok);
+    assert!(ok(&outcome), "{outcome:?}");
     let steps: Vec<_> = lines
         .iter()
         .filter(|line| line["span"] == "check.step")
@@ -297,8 +301,7 @@ fn offline_check_triggers_rate_limit_probe_and_pauses() {
         },
         &Gauge::own(),
     );
-    assert_eq!(outcome.paused, Some(Place::GitHub));
-    assert!(!outcome.ok);
+    assert_eq!(outcome, Outcome::Paused(Place::GitHub));
     assert_eq!(checker.0.load(Ordering::SeqCst), 1);
     let shown = Steps::new(&state_dir).shown();
     assert!(shown["endedAt"].is_string());
@@ -384,8 +387,7 @@ fn lost_answer_triggers_rate_limit_probe_and_pauses() {
         },
         &Gauge::own(),
     );
-    assert_eq!(outcome.paused, Some(Place::GitHub));
-    assert!(!outcome.ok);
+    assert_eq!(outcome, Outcome::Paused(Place::GitHub));
     assert_eq!(checker.0.load(Ordering::SeqCst), 1);
     let shown = Steps::new(&state_dir).shown();
     assert!(shown["endedAt"].is_string());
@@ -761,7 +763,8 @@ fn round_pauses_only_on_network_flag_not_error_words() {
             },
             &Gauge::own(),
         );
-        assert_eq!(outcome.paused.is_some(), expected_paused, "{name}");
+        let paused = matches!(outcome, Outcome::Paused(_));
+        assert_eq!(paused, expected_paused, "{name}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -817,8 +820,7 @@ fn a_round_pauses_for_claude_when_the_login_part_says_it_is_gone() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 
-    assert_eq!(outcome.paused, Some(Place::Claude));
-    assert_eq!(outcome.said, "paused: can't reach Claude");
+    assert_eq!(outcome, Outcome::Paused(Place::Claude));
 }
 
 #[test]
@@ -926,8 +928,7 @@ fn one_gone_server_of_two_runs_told_notifies_healthy_and_writes_no_errors_for_go
         )
     });
 
-    assert_eq!(outcome.paused, None);
-    assert!(outcome.ok);
+    assert!(ok(&outcome), "{outcome:?}");
     assert!(
         actions.iter().any(|line| line.starts_with("check:")),
         "{actions:?}"
@@ -1024,8 +1025,7 @@ fn all_servers_gone_pauses_even_when_repo_text_says_took_over_8_s() {
         },
         &Gauge::own(),
     );
-    assert_eq!(outcome.paused, Some(Place::GitHub));
-    assert!(!outcome.ok);
+    assert_eq!(outcome, Outcome::Paused(Place::GitHub));
     assert_eq!(checker.0.load(Ordering::SeqCst), 1);
 
     let _ = std::fs::remove_dir_all(&dir);

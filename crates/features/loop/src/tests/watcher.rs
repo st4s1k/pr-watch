@@ -1276,13 +1276,7 @@ async fn a_drop_a_minute_old_shows_cant_reach_github() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-async fn two_tries_into_a_pause(
-    dir: &Path,
-    timing: &str,
-    place: crate::net::Place,
-) -> (Value, i64) {
-    use prw_core::githost::MockGitHost;
-
+fn write_timing(dir: &Path, timing: &str) {
     std::fs::write(
         dir.join("config.json"),
         format!(
@@ -1291,6 +1285,43 @@ async fn two_tries_into_a_pause(
         ),
     )
     .unwrap();
+}
+
+fn reaching(
+    dir: &Path,
+    checker: Arc<Turns>,
+    clock: Arc<Stepped>,
+    github_gone: Arc<AtomicBool>,
+    claude_gone: Arc<AtomicBool>,
+) -> Arc<Watcher> {
+    use prw_core::githost::MockGitHost;
+
+    let account: HostLookup = Arc::new(move || {
+        let gone = github_gone.load(Ordering::SeqCst);
+        let mut account = MockGitHost::default();
+        account.expect_unreachable().return_const(gone);
+        Some(Arc::new(account) as Arc<dyn GitHost>)
+    });
+    claude_gone_when(
+        Watcher::with_parts(
+            StateDir::new(dir),
+            Arc::new(Registry::default()),
+            checker,
+            clock,
+            untold(),
+            account,
+            Arc::new(|| {}),
+        ),
+        claude_gone,
+    )
+}
+
+async fn two_tries_into_a_pause(
+    dir: &Path,
+    timing: &str,
+    place: crate::net::Place,
+) -> (Value, i64) {
+    write_timing(dir, timing);
     let github = place == crate::net::Place::GitHub;
     let turns = if github {
         vec![Turn::Good, Turn::Gone]
@@ -1299,20 +1330,11 @@ async fn two_tries_into_a_pause(
     };
     let clock = Arc::new(Stepped::at(OUTSIDE));
     let claude_gone = Arc::new(AtomicBool::new(false));
-    let watcher = claude_gone_when(
-        Watcher::with_parts(
-            StateDir::new(dir),
-            Arc::new(Registry::default()),
-            Arc::new(Turns(Mutex::new(turns.into()))),
-            Arc::<Stepped>::clone(&clock),
-            untold(),
-            Arc::new(move || {
-                let mut account = MockGitHost::default();
-                account.expect_unreachable().return_const(github);
-                Some(Arc::new(account) as Arc<dyn GitHost>)
-            }),
-            Arc::new(|| {}),
-        ),
+    let watcher = reaching(
+        dir,
+        Arc::new(Turns(Mutex::new(turns.into()))),
+        Arc::<Stepped>::clone(&clock),
+        Arc::new(AtomicBool::new(github)),
         Arc::clone(&claude_gone),
     );
 
@@ -1385,6 +1407,212 @@ async fn in_manual_a_pause_names_no_next_try() {
 
     assert_eq!(status["paused"].get("next"), Some(&Value::Null), "{status}");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+const MANUAL: &str = r#""check_interval": 0"#;
+const MANUAL_AT_NIGHT: &str = r#""check_interval": 60, "after_hours_interval": 0,
+    "working_hours": {"on": true, "from": "08:00", "to": "19:00"}"#;
+
+struct Dropped {
+    dir: PathBuf,
+    clock: Arc<Stepped>,
+    turns: Arc<Turns>,
+    github_gone: Arc<AtomicBool>,
+    claude_gone: Arc<AtomicBool>,
+    watcher: Arc<Watcher>,
+}
+
+impl Dropped {
+    fn new(name: &str, timing: &str, turns: Vec<Turn>) -> Dropped {
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        let dir = fresh_dir(&format!("prw-watcher-{name}"));
+        write_timing(&dir, timing);
+        let clock = Arc::new(Stepped::at(OUTSIDE));
+        let turns = Arc::new(Turns(Mutex::new(turns.into())));
+        let github_gone = Arc::new(AtomicBool::new(true));
+        let claude_gone = Arc::new(AtomicBool::new(false));
+        let watcher = reaching(
+            &dir,
+            Arc::clone(&turns),
+            Arc::clone(&clock),
+            Arc::clone(&github_gone),
+            Arc::clone(&claude_gone),
+        );
+        Dropped {
+            dir,
+            clock,
+            turns,
+            github_gone,
+            claude_gone,
+            watcher,
+        }
+    }
+
+    async fn pressed(&self) {
+        assert!(matches!(self.watcher.ask_check(), NextCheck::Now { .. }));
+        self.watcher.check().await;
+    }
+
+    async fn when_due_after(&self, secs: f64) {
+        self.clock.sleep(secs).await;
+        assert!(self.watcher.due(), "nothing looks after {secs} s");
+        self.watcher.check().await;
+    }
+
+    fn checks_left(&self) -> usize {
+        self.turns.0.lock().unwrap().len()
+    }
+
+    fn paused(&self) -> Option<(crate::net::Place, i64)> {
+        let mark = self.watcher.mark();
+        mark.paused.as_ref().map(|pause| (pause.place, pause.since))
+    }
+
+    fn end(self) {
+        std::fs::remove_dir_all(&self.dir).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn in_manual_a_look_that_finds_github_still_away_checks_nothing_and_keeps_the_pause() {
+    for (name, timing) in [("look-away", MANUAL), ("look-away-night", MANUAL_AT_NIGHT)] {
+        let dropped = Dropped::new(name, timing, vec![Turn::Gone, Turn::Good]);
+        let since = dropped.clock.now();
+        dropped.pressed().await;
+
+        for _ in 0..3 {
+            dropped.when_due_after(30.0).await;
+
+            assert_eq!(dropped.checks_left(), 1, "{name}: the look checked PRs");
+            let kept = Some((crate::net::Place::GitHub, since));
+            assert_eq!(dropped.paused(), kept, "{name}");
+        }
+        dropped.end();
+    }
+}
+
+#[tokio::test]
+async fn in_manual_a_look_that_reaches_github_ends_the_pause_and_shows_the_check_before_it() {
+    for (name, timing) in [("look-back", MANUAL), ("look-back-night", MANUAL_AT_NIGHT)] {
+        let turns = vec![Turn::Good, Turn::Gone, Turn::Good];
+        let dropped = Dropped::new(name, timing, turns);
+        dropped.pressed().await;
+        dropped.clock.sleep(600.0).await;
+        let since = dropped.clock.now();
+        dropped.pressed().await;
+        dropped.when_due_after(90.0).await;
+        let before = dropped.watcher.status();
+        assert_eq!(Facts::health(&before)["level"], "amber", "{name}: {before}");
+
+        dropped.github_gone.store(false, Ordering::SeqCst);
+        dropped.when_due_after(30.0).await;
+        dropped.clock.sleep(3600.0).await;
+
+        assert_eq!(dropped.paused(), None, "{name}");
+        assert_eq!(dropped.checks_left(), 1, "{name}: the look checked PRs");
+        assert!(!dropped.watcher.due(), "{name}: it checks by itself");
+        let status = dropped.watcher.status();
+        assert_eq!(Facts::health(&status)["text"], "OK", "{name}: {status}");
+        assert_eq!(status["last"]["at"], OUTSIDE, "{name}: {status}");
+        assert_eq!(status["lastFinished"], OUTSIDE, "{name}: {status}");
+        let counted = uncounted::awake(since, dropped.clock.now());
+        assert_eq!(counted, 3600, "{name}: time stands still");
+        dropped.end();
+    }
+}
+
+#[tokio::test]
+async fn a_first_check_that_found_github_away_never_shows_as_finished() {
+    let dropped = Dropped::new("look-back-first", MANUAL, vec![Turn::Gone]);
+    dropped.pressed().await;
+
+    dropped.github_gone.store(false, Ordering::SeqCst);
+    dropped.when_due_after(30.0).await;
+
+    let status = dropped.watcher.status();
+    assert_eq!(dropped.paused(), None);
+    assert!(status["lastFinished"].is_null(), "{status}");
+    dropped.end();
+}
+
+#[tokio::test]
+async fn in_manual_a_pause_for_claude_goes_on_while_github_is_away_too() {
+    let dropped = Dropped::new("look-both", MANUAL, vec![Turn::Good]);
+    dropped.claude_gone.store(true, Ordering::SeqCst);
+    dropped.pressed().await;
+    let place = |dropped: &Dropped| dropped.paused().map(|(place, _)| place);
+    assert_eq!(place(&dropped), Some(crate::net::Place::Claude));
+
+    dropped.claude_gone.store(false, Ordering::SeqCst);
+    dropped.when_due_after(30.0).await;
+
+    assert_eq!(place(&dropped), Some(crate::net::Place::GitHub));
+    assert_eq!(dropped.checks_left(), 1, "the look checked PRs");
+    dropped.end();
+}
+
+#[tokio::test]
+async fn a_press_during_a_look_gets_one_full_check_and_its_answer() {
+    let turns = vec![
+        Turn::Gone,
+        Turn::Failed("acme/orders: GitHub answered 502"),
+        Turn::Good,
+    ];
+    let mut dropped = Dropped::new("look-press", MANUAL, turns);
+    let target = Arc::new(AtomicU64::new(0));
+    let pressed = Arc::clone(&target);
+    Arc::get_mut(&mut dropped.watcher).unwrap().on_begun =
+        Some(Box::new(move |watcher: &Watcher| {
+            let looking = watcher.mark().paused.is_some();
+            if looking && pressed.load(Ordering::SeqCst) == 0 {
+                assert_eq!(watcher.status()["checking"], false, "a look is no check");
+                let NextCheck::Now { number } = watcher.ask_check() else {
+                    panic!("the press asked for no check");
+                };
+                pressed.store(number, Ordering::SeqCst);
+            }
+        }));
+    dropped.pressed().await;
+
+    dropped.github_gone.store(false, Ordering::SeqCst);
+    dropped.when_due_after(30.0).await;
+    let target = target.load(Ordering::SeqCst);
+    assert_eq!(dropped.checks_left(), 2, "the look checked PRs");
+    assert!(*dropped.watcher.ended.borrow() < target, "the look answers");
+    dropped.when_due_after(0.0).await;
+
+    assert_eq!(*dropped.watcher.ended.borrow(), target);
+    assert_eq!(dropped.checks_left(), 1);
+    assert!(!dropped.watcher.due(), "a second check for one press");
+    let last = &dropped.watcher.status()["last"];
+    assert_eq!(last["said"], "acme/orders: GitHub answered 502", "{last}");
+    dropped.end();
+}
+
+#[tokio::test]
+async fn with_an_interval_a_pause_that_ends_checks_at_once() {
+    let every = r#""check_interval": 60"#;
+    let dropped = Dropped::new("look-interval", every, vec![Turn::Gone, Turn::Good]);
+    dropped.pressed().await;
+
+    dropped.github_gone.store(false, Ordering::SeqCst);
+    dropped.when_due_after(30.0).await;
+
+    assert_eq!(dropped.paused(), None);
+    assert_eq!(dropped.checks_left(), 0);
+    dropped.end();
+}
+
+#[tokio::test]
+async fn while_shut_down_nothing_looks_for_the_network() {
+    let dropped = Dropped::new("look-off", MANUAL, vec![Turn::Gone]);
+    dropped.pressed().await;
+    dropped.watcher.act(LoopButton::Shutdown).await;
+
+    dropped.clock.sleep(3600.0).await;
+
+    assert!(!dropped.watcher.due());
+    dropped.end();
 }
 
 #[tokio::test]

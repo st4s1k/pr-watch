@@ -84,3 +84,12 @@ fn a_check_is_due_after_the_interval_from_the_last_end() {
         "a pause looks again sooner"
     );
 }
+
+#[test]
+fn in_manual_only_a_pause_makes_a_look_due() {
+    let manual = Mode::Manual;
+    assert!(!due(manual, Some(29.0), false, true));
+    assert!(due(manual, Some(30.0), false, true));
+    assert!(!due(manual, None, false, false));
+    assert!(!due(manual, Some(86_400.0), false, false));
+}

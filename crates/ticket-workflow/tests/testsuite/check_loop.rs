@@ -495,7 +495,9 @@ mod errors {
         std::thread::sleep(Duration::from_secs(4));
         assert_eq!(
             get(&server, "/api/errors")["summary"],
-            json!({"open": 0, "worst": null})
+            json!({"open": 0, "worst": null}),
+            "{:?}",
+            open_errors(&s)
         );
         assert!(
             !log(&s, "actions")
@@ -511,7 +513,8 @@ mod errors {
         assert_eq!(
             get(&server, "/api/errors")["summary"],
             json!({"open": 0, "worst": null}),
-            "nothing left open"
+            "nothing left open: {:?}",
+            open_errors(&s)
         );
     }
 
@@ -538,7 +541,9 @@ mod errors {
         );
         assert_eq!(
             get(&server, "/api/errors")["summary"],
-            json!({"open": 0, "worst": null})
+            json!({"open": 0, "worst": null}),
+            "{:?}",
+            open_errors(&s)
         );
     }
 
@@ -644,7 +649,9 @@ mod errors {
         assert!(has_pr(), "cards from the last good round stay");
         assert_eq!(
             get(&server, "/api/errors")["summary"],
-            json!({"open": 0, "worst": null})
+            json!({"open": 0, "worst": null}),
+            "{:?}",
+            open_errors(&s)
         );
 
         s.world(&world(0, None));

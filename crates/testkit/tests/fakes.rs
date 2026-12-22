@@ -181,6 +181,71 @@ fn fake_github_cut_after_bytes_closes_the_body_before_content_length() {
     assert!(err.starts_with("incomplete body: 5 of "), "{err}");
 }
 
+fn long_world(said: &str) -> String {
+    let mut answers: Vec<_> = (0..400)
+        .map(|at| json!({"call": format!("GET filler/{at}"), "body": {"said": said.repeat(100)}}))
+        .collect();
+    answers.push(json!({"call": "GET user", "body": {"login": said}}));
+    json!({ "answers": answers }).to_string()
+}
+
+#[test]
+fn a_world_swapped_while_github_is_asked_is_never_read_half_written() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let sandbox = Sandbox::new("");
+    let worlds = [long_world("a"), long_world("b")];
+    sandbox.world(&worlds[0]);
+    let gh = FakeGithub::start(
+        sandbox.root().join("gh-world.json"),
+        sandbox.root().join("github.log"),
+    );
+    let done = AtomicBool::new(false);
+    let asks = 500;
+    let torn: Vec<_> = thread::scope(|scope| {
+        scope.spawn(|| {
+            for world in worlds.iter().cycle() {
+                if done.load(Ordering::SeqCst) {
+                    break;
+                }
+                sandbox.world(world);
+            }
+        });
+        let answers: Vec<_> = (0..asks)
+            .map(|_| raw_get(&gh.url, "/user").map(|(status, _)| status))
+            .collect();
+        done.store(true, Ordering::SeqCst);
+        answers
+            .into_iter()
+            .filter(|answer| *answer != Ok(200))
+            .collect()
+    });
+    assert!(
+        torn.is_empty(),
+        "{} of {asks} answers were not 200, the first: {:?}",
+        torn.len(),
+        torn.first()
+    );
+}
+
+#[test]
+fn a_swapped_world_leaves_no_second_file_beside_it() {
+    let sandbox = Sandbox::new("");
+    let files = || {
+        let mut names: Vec<_> = std::fs::read_dir(sandbox.root())
+            .unwrap()
+            .map(|one| one.unwrap().file_name())
+            .collect();
+        names.sort();
+        names
+    };
+    let before = files();
+    assert!(before.iter().any(|name| name == "gh-world.json"));
+    for said in ["a", "b", "c"] {
+        sandbox.world(&long_world(said));
+    }
+    assert_eq!(files(), before);
+}
+
 fn one_answer_world(world: &std::path::Path, said: &str) {
     std::fs::write(
         world,

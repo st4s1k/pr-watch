@@ -16,6 +16,7 @@ const BUILD_FAKES: &str =
     "cargo build -p testkit -p prw-host -p pr-watch -p ticket-workflow --bins";
 
 static COUNT: AtomicUsize = AtomicUsize::new(0);
+static WORLDS: AtomicUsize = AtomicUsize::new(0);
 static BUILT: Once = Once::new();
 
 pub const QUIET_START: [(&str, &str); 7] = [
@@ -259,7 +260,14 @@ impl Sandbox {
     }
 
     pub fn world(&self, json: &str) {
-        fs::write(self.world_file(), json).unwrap_or_else(|why| panic!("the world file: {why}"));
+        let next = self.root.join(format!(
+            ".gh-world.json.tmp.{}.{}",
+            std::process::id(),
+            WORLDS.fetch_add(1, Ordering::SeqCst)
+        ));
+        fs::write(&next, json)
+            .and_then(|()| fs::rename(&next, self.world_file()))
+            .unwrap_or_else(|why| panic!("the world file: {why}"));
     }
 
     fn open_log(&self) -> PathBuf {

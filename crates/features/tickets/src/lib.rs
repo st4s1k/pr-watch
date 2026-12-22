@@ -79,6 +79,7 @@ mod prs;
 pub mod question;
 mod questioncopy;
 mod read;
+mod refusedwords;
 mod remind;
 mod reopen;
 mod repomove;

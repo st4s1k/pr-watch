@@ -17,6 +17,7 @@ use crate::factsof::FactsOf;
 use crate::followed::Followed;
 use crate::keptlines::{KeptLines, KIND};
 use crate::prs::Pr;
+use crate::refusedwords::RefusedWords;
 use crate::rules::pullstate::PullState;
 use crate::rules::storyfacts::StoryFacts;
 use crate::storydue::Due;
@@ -28,6 +29,8 @@ use crate::wordswait::WordsWait;
 const RULE: u32 = 2;
 const STORIES: usize = 10;
 const SOURCE: &str = "story-comment";
+const NEXT_CHECK: &str = "It is tried again at the next check.";
+const NEW_WORDS: &str = "Jira refused these words. It is tried again when the ticket or its pull requests change, or PR Watch is updated.";
 
 pub(crate) struct StoryFollow<'a> {
     pub state_dir: &'a StateDir,
@@ -208,8 +211,11 @@ impl StoryFollow<'_> {
         } else {
             rows.indexed()
         };
-        let mut kept = Self::sweep(conn, &rows, &stories);
+        let (mut kept, mut refused) = Self::sweep(conn, &rows, &stories);
         let finishes = Ticket::finishes(self.state_dir);
+        if !finishes {
+            refused.forget_all(conn);
+        }
         let drawn = if finishes { stories } else { Vec::new() };
         let mut ended: Vec<String> = drawn
             .iter()
@@ -226,6 +232,9 @@ impl StoryFollow<'_> {
             else {
                 continue;
             };
+            if refused.hold(&due) {
+                continue;
+            }
             if Self::half_a_picture(&due.facts, read_repos) {
                 continue;
             }
@@ -239,6 +248,7 @@ impl StoryFollow<'_> {
                 Ok((drawn, plan)) => {
                     tried.push(source.clone());
                     Record::recovered(self.state_dir, &source);
+                    refused.forget(conn, story);
                     Self::remember(conn, &mut kept, due, plan, drawn);
                     lines.extend(match drawn {
                         Drawn::Edited => Some(format!(
@@ -250,7 +260,14 @@ impl StoryFollow<'_> {
                 }
                 Err(fail) => {
                     tried.push(source.clone());
-                    lines.push(self.failed(story, &source, &fail.to_string()));
+                    let hint = if fail.refuses_the_words() {
+                        refused.put(conn, &due);
+                        NEW_WORDS
+                    } else {
+                        refused.forget(conn, story);
+                        NEXT_CHECK
+                    };
+                    lines.push(self.failed(story, &source, &fail.to_string(), hint));
                     if matches!(fail, Fail::Refused(_)) {
                         break;
                     }
@@ -260,6 +277,8 @@ impl StoryFollow<'_> {
         let (unsaid, said) = self.words_up(conn, board, &rows, &mut kept, &drawn, reads);
         lines.extend(said);
         tried.extend(unsaid.failed);
+        let held = refused.stories();
+        tried.extend(held.iter().map(|story| format!("{SOURCE}:{story}")));
         self.forget_failures(conn, &tried);
         ended.retain(|story| !Self::still_open(&kept, story));
         let mut followed = Followed {
@@ -320,7 +339,7 @@ impl StoryFollow<'_> {
                 Ok(None) => {}
                 Err(why) => {
                     let source = format!("{SOURCE}:{story}");
-                    lines.push(self.failed(story, &source, &why.line));
+                    lines.push(self.failed(story, &source, &why.line, NEXT_CHECK));
                     unsaid.failed.push(source);
                 }
             }
@@ -328,11 +347,11 @@ impl StoryFollow<'_> {
         (unsaid, lines)
     }
 
-    fn failed(&self, story: &str, source: &str, why: &str) -> String {
+    fn failed(&self, story: &str, source: &str, why: &str, hint: &str) -> String {
         let what = format!("{story}: its status comment was not brought up to date");
         let mut error = Report::new(source, "error", &what);
         error.detail = Some(why.to_string());
-        error.fix_hint = Some("It is tried again at the next check.".into());
+        error.fix_hint = Some(hint.into());
         error.send(self.state_dir);
         what
     }
@@ -349,9 +368,14 @@ impl StoryFollow<'_> {
         }
     }
 
-    fn sweep(conn: &Db, rows: &StoryRows, stories: &[String]) -> HashMap<String, KeptLines> {
+    fn sweep(
+        conn: &Db,
+        rows: &StoryRows,
+        stories: &[String],
+    ) -> (HashMap<String, KeptLines>, RefusedWords) {
         let notes = keep::Keep::on(conn);
         let mut kept = HashMap::new();
+        let mut refused = RefusedWords::default();
         for (key, text) in KeptLines::notes(conn) {
             let story = key.split(' ').next().unwrap_or_default();
             let open =
@@ -362,9 +386,11 @@ impl StoryFollow<'_> {
                 if let Some(one) = KeptLines::parse(&text) {
                     kept.insert(key, one);
                 }
+            } else {
+                refused.take_in(&key, &text);
             }
         }
-        kept
+        (kept, refused)
     }
 }
 

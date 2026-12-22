@@ -35,4 +35,8 @@ merged subtask's lines off is gone. With Finish in Jira off, those lines stay to
 Then (2026-12-20): part 2 is on main. PR Watch posts a missing status comment at the story's first ready PR, or when a
 subtask with no code ends. It posts none when somebody else's status comment is on the story.
 
+Then (2026-12-22, decided by the dev chat): words that Jira refuses (HTTP 400, 413, 422) are not sent again at the next
+check. They wait until the ticket, its pull requests or PR Watch's version change. The error stays open until a write
+goes through. Why: the same words get the same answer.
+
 Was: A subtask's merge takes its lines off its story's Waiting on and Not changed, by PR Watch's own code (2026-11-21).

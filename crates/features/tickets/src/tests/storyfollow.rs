@@ -322,6 +322,15 @@ fn twelve_changed_stories_are_ten_now_and_two_at_the_next_check() {
     );
 }
 
+fn login_refused() -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_comments()
+        .times(1)
+        .returning(|_| Err(Fail::Refused("401".into())));
+    board
+}
+
 #[test]
 fn a_refused_login_ends_the_round_after_the_first_story() {
     let (state_dir, mut conn) = world(true);
@@ -334,12 +343,7 @@ fn a_refused_login_ends_the_round_after_the_first_story() {
             lone("ABC-13", true, "indeterminate", "t1"),
         ],
     );
-    let mut board = MockTicketBoard::new();
-    board
-        .expect_comments()
-        .times(1)
-        .returning(|_| Err(Fail::Refused("401".into())));
-    let said = follow(&state_dir, &conn, &board, &data);
+    let said = follow(&state_dir, &conn, &login_refused(), &data);
     assert_eq!(said.len(), 1, "{said:?}");
 }
 
@@ -517,15 +521,9 @@ fn a_ready_pull_with_no_comment_is_posted_once() {
 fn a_failed_post_is_one_error_then_one_post_and_recovers() {
     let (state_dir, mut conn) = world(true);
     let data = ready_story(&mut conn);
-    let mut down = MockTicketBoard::new();
-    down.expect_comments().returning(|_| Ok(Vec::new()));
-    down.expect_add_comment().times(1).returning(|_, _, _| {
-        Err(Fail::Failed {
-            status: Some(500),
-            line: "down".into(),
-        })
-    });
+    let (down, writes) = failing(Vec::new(), answers(500));
     follow(&state_dir, &conn, &down, &data);
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
     assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
     follow(&state_dir, &conn, &posts(1), &data);
     assert_eq!(open_errors(&conn), Vec::<String>::new());
@@ -1620,4 +1618,215 @@ fn a_story_left_unread_by_a_busy_lock_is_read_at_the_next_check_because_nothing_
     assert_eq!(counted.reads(), 1);
     follow(&state_dir, &conn, &board, &data);
     assert_eq!(counted.reads(), 1);
+}
+
+const REFUSED_NOTE: &str = "ABC-12 refused";
+const NEW_WORDS_HINT: &str = "Jira refused these words. It is tried again when the ticket or its pull requests change, or PR Watch is updated.";
+const NEXT_CHECK_HINT: &str = "It is tried again at the next check.";
+
+fn answers(status: u16) -> Fail {
+    Fail::Failed {
+        status: Some(status),
+        line: format!("HTTP {status}"),
+    }
+}
+
+fn failing(comments: Vec<Comment>, fail: Fail) -> (MockTicketBoard, Arc<AtomicU32>) {
+    let writes = Arc::new(AtomicU32::new(0));
+    let (edits, posts) = (Arc::clone(&writes), Arc::clone(&writes));
+    let refusal = fail.clone();
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_comments()
+        .returning(move |_| Ok(comments.clone()));
+    board
+        .expect_edit_comment_quietly()
+        .returning(move |_, _, _| {
+            edits.fetch_add(1, Ordering::SeqCst);
+            Err(fail.clone())
+        });
+    board.expect_add_comment().returning(move |_, _, _| {
+        posts.fetch_add(1, Ordering::SeqCst);
+        Err(refusal.clone())
+    });
+    (board, writes)
+}
+
+fn wrong_row() -> Vec<Comment> {
+    vec![status_of("ABC-12", 7, "Draft", "me-id")]
+}
+
+fn refused_note(conn: &Db) -> Option<String> {
+    keep::Keep::on(conn)
+        .note_get(super::KIND, REFUSED_NOTE)
+        .unwrap()
+}
+
+fn hint(conn: &Db) -> Option<String> {
+    let mut open = Record::list(conn, false).unwrap();
+    assert_eq!(open.len(), 1, "{open:?}");
+    open.remove(0).fix_hint
+}
+
+fn refused_edit() -> (StateDir, Db, Value) {
+    let (state_dir, mut conn) = world(true);
+    let data = ready_story(&mut conn);
+    let (board, writes) = failing(wrong_row(), answers(400));
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+    (state_dir, conn, data)
+}
+
+fn finish_in_jira(state_dir: &StateDir, on: bool) {
+    fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/shop", "name": "shop"}],
+            "tickets": {"finish_in_jira": on}})
+        .to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn words_jira_refuses_are_sent_once_and_their_error_stays_open() {
+    for comments in [wrong_row(), Vec::new()] {
+        let (state_dir, mut conn) = world(true);
+        let data = ready_story(&mut conn);
+        let (board, writes) = failing(comments, answers(400));
+        for _ in 0..3 {
+            follow(&state_dir, &conn, &board, &data);
+            assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+        }
+        assert_eq!(writes.load(Ordering::SeqCst), 1, "writes in three checks");
+    }
+}
+
+#[test]
+fn refused_words_are_sent_again_when_a_pull_request_of_the_story_merges() {
+    let (state_dir, conn, data) = refused_edit();
+    pull(&conn, 7, "ABC-12", true);
+    let board = board_with(wrong_row().remove(0), 1);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+    assert_eq!(refused_note(&conn), None);
+}
+
+#[test]
+fn refused_words_are_sent_again_once_per_change_of_the_ticket() {
+    let (state_dir, mut conn, _) = refused_edit();
+    let moved = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
+    let (board, writes) = failing(wrong_row(), answers(400));
+    follow(&state_dir, &conn, &board, &moved);
+    follow(&state_dir, &conn, &board, &moved);
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+}
+
+#[test]
+fn a_failure_that_is_not_about_the_words_is_tried_at_every_check() {
+    let network = Fail::Network {
+        reach: prw_core::reach::Reach::Lost,
+        line: "no answer".into(),
+    };
+    for fail in [answers(500), answers(429), answers(403), network] {
+        let (state_dir, mut conn) = world(true);
+        let data = ready_story(&mut conn);
+        let (board, writes) = failing(wrong_row(), fail.clone());
+        for check in 1..=3 {
+            follow(&state_dir, &conn, &board, &data);
+            assert_eq!(writes.load(Ordering::SeqCst), check, "{fail:?}");
+            assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+        }
+        assert_eq!(refused_note(&conn), None);
+    }
+}
+
+#[test]
+fn another_failure_after_a_refusal_drops_the_refused_note() {
+    let (state_dir, mut conn, _) = refused_edit();
+    assert!(refused_note(&conn).is_some());
+    let moved = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
+    let (board, _) = failing(wrong_row(), answers(500));
+    follow(&state_dir, &conn, &board, &moved);
+    assert_eq!(refused_note(&conn), None);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+}
+
+#[test]
+fn the_error_of_refused_words_stays_open_when_the_story_is_not_reached() {
+    let (state_dir, mut conn, _) = refused_edit();
+    let ours = lone("ABC-12", true, "indeterminate", "t2");
+    let moved = read(&mut conn, std::slice::from_ref(&ours));
+    story_follow(&state_dir, T0).follow(&conn, &quiet(), &moved, None);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+
+    let held = prw_core::filelock::FileLock::wait(&state_dir.comment_lock()).unwrap();
+    follow(&state_dir, &conn, &quiet(), &moved);
+    drop(held);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+
+    pull(&conn, 6, "ABC-11", true);
+    let data = read(
+        &mut conn,
+        &[lone("ABC-11", true, "indeterminate", "t1"), ours],
+    );
+    follow(&state_dir, &conn, &login_refused(), &data);
+    let mut open = open_errors(&conn);
+    open.sort();
+    assert_eq!(open, ["story-comment:ABC-11", "story-comment:ABC-12"]);
+}
+
+#[test]
+fn a_story_closed_in_jira_drops_its_refused_note_and_its_error() {
+    let (state_dir, mut conn, _) = refused_edit();
+    assert!(refused_note(&conn).is_some());
+    let closed = read(&mut conn, &[lone("ABC-12", true, "done", "t2")]);
+    follow(&state_dir, &conn, &quiet(), &closed);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+    assert_eq!(refused_note(&conn), None);
+}
+
+#[test]
+fn finish_in_jira_off_drops_the_refusal_and_on_again_sends_once() {
+    let (state_dir, conn, data) = refused_edit();
+    assert!(refused_note(&conn).is_some());
+    finish_in_jira(&state_dir, false);
+    follow(&state_dir, &conn, &quiet(), &data);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+    assert_eq!(refused_note(&conn), None);
+    finish_in_jira(&state_dir, true);
+    let (board, writes) = failing(wrong_row(), answers(400));
+    follow(&state_dir, &conn, &board, &data);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn words_refused_under_another_version_are_sent_once_more() {
+    let (state_dir, conn, data) = refused_edit();
+    let mut note: Value = serde_json::from_str(&refused_note(&conn).unwrap()).unwrap();
+    note["version"] = json!("0.0.1");
+    keep::Keep::on(&conn)
+        .note_put(super::KIND, REFUSED_NOTE, &note.to_string())
+        .unwrap();
+    let (board, writes) = failing(wrong_row(), answers(400));
+    follow(&state_dir, &conn, &board, &data);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn the_hint_says_when_the_write_is_tried_again() {
+    let (state_dir, mut conn) = world(true);
+    let data = ready_story(&mut conn);
+    for (status, says) in [
+        (500, NEXT_CHECK_HINT),
+        (400, NEW_WORDS_HINT),
+        (400, NEW_WORDS_HINT),
+    ] {
+        let (board, _) = failing(wrong_row(), answers(status));
+        follow(&state_dir, &conn, &board, &data);
+        assert_eq!(hint(&conn).as_deref(), Some(says), "{status}");
+    }
 }

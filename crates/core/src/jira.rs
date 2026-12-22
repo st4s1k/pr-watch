@@ -56,6 +56,16 @@ impl Fail {
         }
     }
 
+    pub fn refuses_the_words(&self) -> bool {
+        matches!(
+            self,
+            Fail::Failed {
+                status: Some(400 | 413 | 422),
+                ..
+            }
+        )
+    }
+
     pub fn is_network(&self) -> bool {
         matches!(self, Fail::Network { .. })
     }
@@ -74,3 +84,7 @@ impl Fail {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/jira.rs"]
+mod tests;

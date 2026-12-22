@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A status comment Jira refuses is not sent again at every check
+
+- **Fixed** When Jira refuses the words of a story's status comment, PR Watch no longer sends the same words at every check. It sends them again when the ticket or its pull requests change, or PR Watch is updated. The error stays in Errors until a write goes through, and says so. Before, each check sent the refused words once more.
+
 ### A ticket that ends in Jira closes its open question
 
 - **Fixed** When a ticket ends while its question to you is open, the question now closes too. A ticket ends when Jira says Done, its PR closes without a merge, or it goes to someone else. Before, the question was only hidden: a week after Done it came back under Waiting for you.

@@ -279,6 +279,17 @@ pub fn stages_world() -> Tickets {
     Tickets::parse(STAGES_WORLD).expect("valid my-tickets-stages world fixture")
 }
 
+pub fn settle(harness: &mut Harness<'static, App>, done: impl Fn(&Harness<'static, App>) -> bool) {
+    for _ in 0..500 {
+        if done(harness) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        harness.run_steps(1);
+    }
+    panic!("the window never got there");
+}
+
 pub fn fresh(name: &str) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("mytickets");

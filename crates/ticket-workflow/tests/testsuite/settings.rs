@@ -1050,12 +1050,10 @@ fn signed_git_gets_the_token_from_prw() {
     let s = Sandbox::new(PRW);
     s.remove("gh");
     s.github_token("ghe.example.com", Some("test-token"));
-    let git = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-        .map(|dir| dir.join("git"))
-        .find(|path| path.is_file())
-        .expect("git");
+    let git = prw_core::programs::find("git").expect("git");
+    let sh = prw_core::programs::find("sh").expect("sh");
     let clean_path =
-        std::env::join_paths([s.bin().as_path(), Path::new("/usr/bin"), Path::new("/bin")])
+        std::env::join_paths([s.bin().as_path(), sh.parent().expect("the folder of sh")])
             .expect("path");
     let helper = format!("credential.helper=!'{PRW}' git-credential");
     let mut cmd = s.command(&git);

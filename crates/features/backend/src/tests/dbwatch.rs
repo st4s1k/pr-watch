@@ -6,7 +6,7 @@ use prw_store::asks::{Ask, Asks};
 use prw_store::store::{Db, Store};
 use prw_store::Role;
 use prw_types::statedir::StateDir;
-use serde_json::json;
+use serde_json::{json, Value};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
@@ -678,7 +678,11 @@ fn each_page_read_writes_one_page_read_span_with_its_time_cpu_kind_and_cause() {
     for line in reads {
         assert_eq!(line["ok"], true, "{line:?}");
         assert!(line["ms"].as_f64().is_some(), "{line:?}");
-        assert_eq!(line["cpu_ms"].as_f64().is_some(), cfg!(unix), "{line:?}");
+        assert_eq!(
+            line.get("cpu_ms").is_some_and(Value::is_f64),
+            cfg!(unix),
+            "{line:?}"
+        );
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

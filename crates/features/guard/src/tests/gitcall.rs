@@ -3,6 +3,7 @@ use std::path::Path;
 use prw_core::lent::{wanted, Lent};
 
 use crate::pass::Pass;
+use crate::shell::WINDOWS_BACKSLASH_HINT;
 use crate::world::{bash, bash_path, limits, pass, refused, world};
 
 #[test]
@@ -243,7 +244,7 @@ fn a_lent_rebase_passes_in_its_folder_and_no_other_command_does() {
 #[test]
 fn a_fix_session_reads_the_history_of_a_clone_it_may_read_and_writes_nowhere_in_it() {
     let (s, folder) = world();
-    let clone = "/opt/prw-clone".to_string();
+    let clone = bash_path(&testkit::Place::whole("/opt/prw-clone").to_string_lossy());
     let limits = serde_json::json!({
         "kind": "fix",
         "folders": [folder],
@@ -410,11 +411,12 @@ fn git_mv_and_git_rm_name_each_path_without_wildcards_or_pathspecs() {
             for command in commands {
                 let out = bash(&s, &own, &folder, command);
                 assert!(refused(&out), "{kind} {command}: {}", out.err);
-                assert!(
-                    out.err.contains("name each path"),
-                    "{kind} {command}: {}",
-                    out.err
-                );
+                let why = if cfg!(windows) && command.contains(r"\*") {
+                    WINDOWS_BACKSLASH_HINT
+                } else {
+                    "name each path"
+                };
+                assert!(out.err.contains(why), "{kind} {command}: {}", out.err);
             }
         }
     }

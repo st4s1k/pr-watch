@@ -10,7 +10,7 @@ use crate::Error;
 
 pub const PLAIN: &str = "only lists, pipelines, redirects, and plain arguments are allowed";
 
-const WINDOWS_BACKSLASH_HINT: &str =
+pub(crate) const WINDOWS_BACKSLASH_HINT: &str =
     "backslash in command on Windows changes between bash and PowerShell: use / or single quotes";
 
 #[derive(Clone, Debug, PartialEq, Eq)]

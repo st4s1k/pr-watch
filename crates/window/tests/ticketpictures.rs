@@ -1,7 +1,7 @@
 use crate::common;
 
 use common::fixed::STAGES_TICKETS_WORLD;
-use common::{fresh, label_shown, ticket_row};
+use common::{fresh, label_shown, settle, ticket_row};
 use eframe::egui::{self, vec2};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
@@ -191,17 +191,6 @@ fn open_fold(harness: &mut Harness<'static, App>, fold: &str) {
         .get_by_role_and_label(egui::Role::Button, fold)
         .click();
     harness.run_steps(4);
-}
-
-fn settle(harness: &mut Harness<'static, App>, done: impl Fn(&Harness<'static, App>) -> bool) {
-    for _ in 0..500 {
-        if done(harness) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(2));
-        harness.run_steps(1);
-    }
-    panic!("the window never got there");
 }
 
 fn wait_for(harness: &mut Harness<'static, App>, label: &str) {

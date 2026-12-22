@@ -1568,13 +1568,12 @@ mod sessions {
                 .starts_with(&format!("Saved {id}-")),
             "{said}"
         );
-        let path = said["path"].as_str().unwrap();
+        let path = std::path::Path::new(said["path"].as_str().unwrap());
         assert!(
-            path.contains("/exports/")
-                && std::path::Path::new(path)
-                    .extension()
-                    .is_some_and(|e| e == "md"),
-            "{path}"
+            path.parent().is_some_and(|dir| dir.ends_with("exports"))
+                && path.extension().is_some_and(|e| e == "md"),
+            "{}",
+            path.display()
         );
         let md = std::fs::read_to_string(path).unwrap();
         let order = [
@@ -1609,7 +1608,7 @@ mod sessions {
         assert!(
             shown
                 .iter()
-                .any(|call| call["what"] == "reveal" && call["path"] == path),
+                .any(|call| call["what"] == "reveal" && call["path"] == said["path"]),
             "{shown:?}"
         );
         std::fs::remove_dir_all(w.s.home().join(".claude/projects")).unwrap();

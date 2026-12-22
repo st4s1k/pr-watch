@@ -605,7 +605,7 @@ fn while_the_list_is_read_again_after_a_refused_undo_undo_these_changes_sends_no
     press(&mut harness, "Undo last save");
     let first = seen.lock().unwrap().held_reads.remove(0);
     first.send(done(undo_world())).unwrap();
-    harness.run_steps(4);
+    common::settle(&mut harness, |harness| has(harness, "Undo these changes"));
     press(&mut harness, "Undo these changes");
     harness.run_steps(4);
     assert_eq!(

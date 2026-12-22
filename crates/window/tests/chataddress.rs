@@ -279,17 +279,18 @@ fn a_second_click_before_the_first_answer_starts_its_own_open() {
 #[test]
 fn a_click_on_a_file_in_the_trace_hands_the_open_to_prw() {
     let (_, log) = plan_in("trace");
+    let file = testkit::Place::whole("/work/window.rs");
     let activity = json!({
         "durationSecs": 16,
         "thinking": "Read the window.",
         "commands": [],
-        "files": [{"path": "/work/window.rs", "name": "window.rs", "edited": false}]
+        "files": [{"path": file, "name": "window.rs", "edited": false}]
     });
     let (mut harness, seen) = chat_saying("chat-file-trace.json", "Done.", Some(activity));
     harness.get_by_label("Thought 16s \u{b7} 1 file").click();
     harness.run_steps(4);
     harness.get_by_label("window.rs").click();
     harness.run_steps(4);
-    assert_eq!(opened(&seen), [PathBuf::from("/work/window.rs")]);
+    assert_eq!(opened(&seen), [file]);
     assert_eq!(std::fs::read_to_string(&log).unwrap_or_default(), "");
 }

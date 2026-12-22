@@ -431,7 +431,8 @@ pub(crate) mod pr_fix {
             .unwrap()
             .last()
             .unwrap()
-            .to_string();
+            .as_str()
+            .unwrap();
         for told in ["f1", "f2", "t-1", "why?", "t-2", "and this?", &checkout(&w)] {
             assert!(prompt.contains(told), "{told}: {prompt}");
         }

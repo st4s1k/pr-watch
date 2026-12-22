@@ -400,7 +400,19 @@ mod start {
             .json();
         assert_eq!(started["ok"], true, "{started}");
         let (page, path) = page_of(&w.launched("t"));
-        assert!(path.contains("/instructions/pages/build-plan-"), "{path}");
+        let path = std::path::Path::new(&path);
+        assert!(
+            path.parent()
+                .is_some_and(|dir| dir.ends_with("instructions/pages")),
+            "{}",
+            path.display()
+        );
+        assert!(
+            path.file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("build-plan-")),
+            "{}",
+            path.display()
+        );
         let at: Vec<usize> = [
             "## Skill: prw-pr-implement",
             "## Append 1, Every repo: their text\n\nUse AssertJ",

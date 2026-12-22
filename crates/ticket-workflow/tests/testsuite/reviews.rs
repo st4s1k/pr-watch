@@ -3338,12 +3338,8 @@ mod reviews_paused_stays {
     #[test]
     fn a_review_you_paused_whose_host_is_gone_stays_paused_and_goes_on_after_resume() {
         let w = paused();
-        let host = w.session(review_id()).unwrap()["pid"].to_string();
-        let killed = std::process::Command::new("kill")
-            .args(["-9", &host])
-            .status()
-            .unwrap();
-        assert!(killed.success());
+        let host = w.session(review_id()).unwrap()["pid"].as_u64().unwrap();
+        testkit::ProcessGroup(u32::try_from(host).unwrap()).kill();
         assert!(
             wait(|| w.session(review_id()).is_none()),
             "the host is gone"
@@ -4140,10 +4136,11 @@ mod reviews_private {
         let limits =
             json!({"kind": "review", "folders": [w.s.home().join("own")], "reads_file": reads})
                 .to_string();
+        let no_temp = w.s.root().join("no-temp");
         let guarded = |tool: &str| {
             let call = json!({"tool_name": tool, "tool_input": {"file_path": folder.join("fix.txt")}, "cwd": w.s.home()});
             w.s.prw_with(
-                &[("TMPDIR", "/var/empty")],
+                &testkit::Place::temp_env(no_temp.to_str().unwrap()),
                 &call.to_string(),
                 &["guard", &limits],
             )
@@ -4162,19 +4159,15 @@ mod reviews_private_closes {
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{remote, BRANCH, TITLE};
     use common::server::Server;
+    use common::term::Term;
     use common::{tag_env, wait, World};
-    use portable_pty::{native_pty_system, Child, CommandBuilder, PtySize};
     use serde_json::{json, Value};
-    use std::io::Read;
-    use std::path::Path;
 
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
     fn review_id() -> &'static str {
         session_id(Kind::Review, "ORD-5", "orders", "167")
     }
-    const PRW: &str = env!("CARGO_BIN_EXE_ticket-workflow");
-
     fn at(min: i64) -> &'static str {
         let text = format!("2026-11-02T{:02}:{:02}:00Z", 10 + min / 60, min % 60);
         Box::leak(text.into_boxed_str())
@@ -4289,35 +4282,8 @@ mod reviews_private_closes {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
-    fn attach(w: &World) -> Box<dyn Child + Send + Sync> {
-        let pair = native_pty_system()
-            .openpty(PtySize {
-                rows: 24,
-                cols: 80,
-                pixel_width: 0,
-                pixel_height: 0,
-            })
-            .unwrap();
-        let from = w.s.command(Path::new(PRW));
-        let mut command = CommandBuilder::new(PRW);
-        command.args(["attach", review_id()]);
-        for (key, value) in from.get_envs() {
-            match value {
-                Some(value) => command.env(key, value),
-                None => command.env_remove(key),
-            }
-        }
-        let mut child = pair.slave.spawn_command(command).unwrap();
-        let mut reader = pair.master.try_clone_reader().unwrap();
-        let drawn = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let keep = std::sync::Arc::clone(&drawn);
-        std::thread::spawn(move || {
-            let mut chunk = [0u8; 4096];
-            while let Ok(n @ 1..) = reader.read(&mut chunk) {
-                keep.lock().unwrap().extend_from_slice(&chunk[..n]);
-            }
-        });
-        std::mem::forget(pair.master);
+    fn attach(w: &World) -> Term {
+        let mut terminal = Term::open(&w.s, &["attach", review_id()]);
         let attached = || {
             w.session(review_id())
                 .is_some_and(|one| one["attached"] == true)
@@ -4325,10 +4291,10 @@ mod reviews_private_closes {
         assert!(
             wait(attached),
             "attached: {:?} {}",
-            child.try_wait(),
-            String::from_utf8_lossy(&drawn.lock().unwrap())
+            terminal.ended(),
+            terminal.text()
         );
-        child
+        terminal
     }
 
     #[test]
@@ -4388,10 +4354,10 @@ mod reviews_private_closes {
             &json!([finding("Check it", "orders-167-f3")]),
         );
         stop(&w, 100);
-        let mut terminal = attach(&w);
+        let terminal = attach(&w);
         check(&w, 200);
         assert!(alive(&w), "its terminal is open");
-        terminal.kill().unwrap();
+        terminal.close();
         assert!(
             wait(|| w
                 .session(review_id())

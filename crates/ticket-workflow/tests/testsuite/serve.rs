@@ -3002,6 +3002,32 @@ mod json_answers {
         drop(fake);
     }
 
+    fn tagged(json: &str, folder: &Path, tag: &str) -> String {
+        let escaped = |text: &str| text.replace('\\', "\\\\");
+        let mut out = json.to_string();
+        let mut folder = folder.to_string_lossy().into_owned();
+        let mut separator = std::path::MAIN_SEPARATOR_STR.to_string();
+        for _escape_depth in 1..=2 {
+            folder = escaped(&folder);
+            separator = escaped(&separator);
+            let mut parts = out.split(&folder);
+            let mut next = parts.next().unwrap_or_default().to_string();
+            for rest in parts {
+                let end = rest.find(['"', ':', ' ']).unwrap_or(rest.len());
+                let (below, after) = rest.split_at(end);
+                let below = below.replace(&separator, "/");
+                let below = below
+                    .strip_suffix(std::env::consts::EXE_SUFFIX)
+                    .unwrap_or(&below);
+                next.push_str(tag);
+                next.push_str(below);
+                next.push_str(after);
+            }
+            out = next;
+        }
+        out
+    }
+
     #[test]
     fn all_48_read_addresses_match_recorded_world_byte_for_byte() {
         with_recorded_world(|w, server| {
@@ -3047,9 +3073,9 @@ mod json_answers {
                     (w.s.root().to_path_buf(), "<ROOT>"),
                 ] {
                     if let Ok(canon) = prw_types::hostpath::HostPath::canonical(&path) {
-                        out = out.replace(canon.to_string_lossy().as_ref(), tag);
+                        out = tagged(&out, &canon, tag);
                     }
-                    out = out.replace(path.to_string_lossy().as_ref(), tag);
+                    out = tagged(&out, &path, tag);
                 }
                 if let Some(start) = out.find("settings/tokens/new?scopes=") {
                     if let Some(desc_rel) = out[start..].find("&description=") {

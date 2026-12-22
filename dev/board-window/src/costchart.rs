@@ -11,6 +11,7 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use prw_ui::theme::{self, Palette, SMALL};
+use prw_ui::weekchart::Y_LABEL_FULL;
 
 const LINES_HIGH: f32 = 90.0;
 const BARS_HIGH: f32 = 60.0;
@@ -168,16 +169,22 @@ fn plot(
         marks,
         shown,
     } = frame;
-    let step_size = if marks.len() >= 2 {
-        (marks[1].0 - marks[0].0).abs()
-    } else {
-        1.0
+    let step = |named: bool| {
+        let mut at = marks.iter().filter(|(_, name)| !named || !name.is_empty());
+        at.next()
+            .zip(at.next())
+            .map_or(1.0, |((first, _), (second, _))| (second - first).abs())
     };
+    let (line_step, name_step) = (step(false), step(true));
     let grid: Vec<GridMark> = marks
         .iter()
-        .map(|(value, _)| GridMark {
+        .map(|(value, name)| GridMark {
             value: *value,
-            step_size,
+            step_size: if name.is_empty() {
+                line_step
+            } else {
+                name_step
+            },
         })
         .collect();
     ui.visuals_mut().override_text_color = Some(t.faint);
@@ -197,15 +204,16 @@ fn plot(
         .show_axes([false, true])
         .x_grid_spacer(|_| vec![])
         .y_grid_spacer(move |_| grid.clone())
-        .custom_y_axes(vec![AxisHints::new_y().min_thickness(AXIS_WIDE).formatter(
-            move |m, _| {
+        .custom_y_axes(vec![AxisHints::new_y()
+            .min_thickness(AXIS_WIDE)
+            .label_spacing(0.0..=Y_LABEL_FULL)
+            .formatter(move |m, _| {
                 marks
                     .iter()
                     .find(|(value, _)| (m.value - value).abs() < 1e-9)
                     .map(|(_, label)| label.clone())
                     .unwrap_or_default()
-            },
-        )])
+            })])
         .show(ui, |p| {
             draw(p);
             if let Some(i) = shown {
@@ -264,10 +272,15 @@ impl CostChart {
                 ],
             );
         });
-        let marks = [-100.0, 0.0, 100.0, 200.0, 300.0]
-            .iter()
-            .map(|m| (*m, format!("{m:+} %").replace("+0", "0")))
-            .collect();
+        let marks = [
+            (-100.0, ""),
+            (0.0, "0 %"),
+            (100.0, ""),
+            (200.0, "+200 %"),
+            (300.0, ""),
+        ]
+        .map(|(value, name)| (value, name.to_string()))
+        .to_vec();
         let error_bounds = Bounds {
             low: ERROR_LOW - 10.0,
             high: ERROR_HIGH + 10.0,

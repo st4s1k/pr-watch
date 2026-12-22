@@ -589,3 +589,75 @@ fn auto_scale_switch_on_estimates_header_toggles_and_syncs_with_runners() {
         "both switches stay in sync"
     );
 }
+
+#[test]
+fn both_estimate_charts_name_their_heights_in_full_ink() {
+    use prw_dev::costchart::CostChart;
+    use prw_ui::collision::{assert_no_collisions, watch};
+    use prw_ui::theme::SPRING_NIGHT;
+
+    let size = eframe::egui::vec2(420.0, 300.0);
+    let history = History {
+        rows: vec![
+            chart_row(Some(0.2), Some(0.3), Some(50.0)),
+            chart_row(Some(0.5), Some(0.4), Some(-20.0)),
+        ],
+        median: Some(15.0),
+        last10: Some(15.0),
+        ..History::default()
+    };
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, prw_dev::fonts::Fonts::install)
+        .with_size(size)
+        .build_ui(move |ui| {
+            watch(ui.ctx());
+            CostChart::show(ui, &history);
+        });
+    h.run_steps(3);
+    let painted = |wanted: &str| -> Vec<(eframe::egui::Color32, eframe::egui::Rect)> {
+        h.output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                eframe::egui::Shape::Text(text) if text.galley.text() == wanted => Some((
+                    text.override_text_color.unwrap_or(text.fallback_color),
+                    text.visual_bounding_rect(),
+                )),
+                _ => None,
+            })
+            .collect()
+    };
+    for height in ["0.01 %", "0.1 %", "1 %", "10 %", "0 %", "+200 %"] {
+        let inks: Vec<_> = painted(height).iter().map(|(ink, _)| *ink).collect();
+        assert_eq!(inks, [SPRING_NIGHT.faint], "{height}");
+    }
+    let guides = |high: f32| {
+        h.output()
+            .shapes
+            .iter()
+            .filter(|clipped| match &clipped.shape {
+                eframe::egui::Shape::LineSegment { points, .. } => {
+                    points.iter().all(|at| (at.y - high).abs() < 1.0)
+                        && (points[1].x - points[0].x).abs() > size.x / 2.0
+                }
+                _ => false,
+            })
+            .count()
+    };
+    let middle = |height: &str| painted(height)[0].1.center().y;
+    let (zero, two_hundred) = (middle("0 %"), middle("+200 %"));
+    for hundreds in [-1.0, 0.0, 1.0, 2.0, 3.0] {
+        let high = zero + (two_hundred - zero) / 2.0 * hundreds;
+        assert_eq!(guides(high), 1, "the line at {hundreds}00 %");
+    }
+    assert_no_collisions(
+        &h.ctx,
+        &h.output().shapes,
+        eframe::egui::Rect::from_min_size(eframe::egui::Pos2::ZERO, size),
+    );
+    if let Ok(folder) = std::env::var("BOARD_PICTURES") {
+        h.render()
+            .unwrap()
+            .save(format!("{folder}/cost.png"))
+            .unwrap();
+    }
+}

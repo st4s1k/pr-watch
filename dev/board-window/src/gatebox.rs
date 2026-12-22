@@ -9,6 +9,7 @@ use crate::reader::gaterule::{Mode, SPEND_LANES};
 use crate::reader::usage::Usage;
 use crate::run::cmd;
 use crate::spend::{end_ms, lane_eta_snap, read_key, sloping, spend_now, when_hm, SLOPE_MS};
+use crate::status::plural;
 use crate::whole::Whole;
 use crate::Board;
 use eframe::egui::{vec2, Align, Id, Label, Layout, RichText, Sense, Ui};
@@ -16,6 +17,7 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
 use prw_ui::theme::{self, Tone, CONTROL_HIGH};
+use prw_ui::usage::keep_beside_list;
 use serde_json::{json, Map, Value};
 use std::borrow::Cow;
 
@@ -26,6 +28,8 @@ const UNTILS: [(&str, &str); 5] = [
     ("tests", "the tests lane is empty"),
     ("time", "a time"),
 ];
+
+const SPEND_UNTIL: &str = "spend until";
 
 const HOURS: [&str; 24] = [
     "00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00",
@@ -306,7 +310,7 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
     let active = s.value > 0.0;
     let until = b
         .picks
-        .get("spend until")
+        .get(SPEND_UNTIL)
         .map(String::as_str)
         .filter(|k| !k.is_empty())
         .or_else(|| (!u.gate.spend_until.is_empty()).then_some(u.gate.spend_until.as_str()))
@@ -339,17 +343,18 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
         }
         return;
     }
+    keep_beside_list(ui, "until", SPEND_UNTIL);
     ui.label(RichText::new("until").color(t.faint));
     let labels: Vec<&str> = UNTILS.iter().map(|(_, l)| *l).collect();
     let prev_override = ui.visuals().override_text_color;
     if !active && refused.is_none() {
         ui.visuals_mut().override_text_color = Some(t.faint);
     }
-    let picked = Controls::dropdown(ui, "spend until", until_label(&until), &labels, &[]);
+    let picked = Controls::dropdown(ui, SPEND_UNTIL, until_label(&until), &labels, &[]);
     ui.visuals_mut().override_text_color = prev_override;
     if let Some(label) = picked {
         let next_until = until_key(&label);
-        b.picks.insert("spend until".into(), next_until.into());
+        b.picks.insert(SPEND_UNTIL.into(), next_until.into());
         ui.ctx().data_mut(|d| d.remove::<String>(refused_id()));
         if active {
             write_spend(ui, b, u, s, u.gate.spend, next_until, Some(target_ms));
@@ -401,14 +406,18 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
         ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
     } else if active {
         let (count, eta) = lane_eta_snap(&b.snap, u, &until, tz);
-        let status = match eta {
-            Some(at) => format!("Lane empty about {}, {count} items left", when_hm(at, tz)),
-            None => format!("{count} items left"),
-        };
-        amber_line(ui, t, status);
+        amber_line(ui, t, lane_left(count, eta, tz));
     }
     if let Some(why) = &s.bad {
         ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
+    }
+}
+
+fn lane_left(count: usize, eta: Option<i64>, tz: &TimeZone) -> String {
+    let left = format!("{} left", plural(count, "item", "items"));
+    match eta {
+        Some(at) => format!("Lane empty about {}, {left}", when_hm(at, tz)),
+        None => left,
     }
 }
 

@@ -742,3 +742,46 @@ fn a_gate_label_lines_up_with_its_field_over_a_red_line_that_wraps() {
         red.rect
     );
 }
+
+fn card_at(width: f32, read: Value) -> egui_kittest::Harness<'static> {
+    let mut board = Board::new(read);
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, prw_dev::fonts::Fonts::install)
+            .with_size(eframe::egui::vec2(width, 1200.0))
+            .build_ui(move |ui| prw_dev::usage::UsageCard::body(ui, &mut board));
+    h.run_steps(4);
+    h
+}
+
+#[test]
+fn a_name_and_its_control_go_to_the_next_row_together() {
+    for width in [360.0, 380.0, 460.0, 900.0] {
+        let h = card_at(width, spend_read(4.0, "tools", None, None, 7));
+        for (name, control) in [
+            (
+                "Follow pace to reset",
+                (Role::Switch, "Follow pace to reset"),
+            ),
+            ("until", (Role::ComboBox, "spend until")),
+        ] {
+            let name = h.get_by_role_and_label(Role::Label, name).rect();
+            let control = h.get_by_role_and_label(control.0, control.1).rect();
+            assert!(
+                (name.center().y - control.center().y).abs() < 4.0
+                    && name.right() <= control.left(),
+                "{width}: {name:?} beside {control:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn one_item_left_is_said_as_one() {
+    let h = running(
+        spend_read(4.0, "tools", None, None, 1),
+        &Recorder::new(),
+        WIDE,
+    );
+    let words = assert_amber_line_under_controls(&h, "1 item");
+    assert!(words.ends_with("1 item left"), "{words}");
+}

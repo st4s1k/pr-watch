@@ -333,6 +333,14 @@ fn estimated_usage_legend_shows_only_when_zig_present() {
         names_with.contains(&"Estimated usage".to_string()),
         "{names_with:?}"
     );
+    let used = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
+        .into_iter()
+        .find(|s| s.name == "Estimated usage");
+    assert_eq!(
+        used.map(|s| s.colour),
+        Some(prw_ui::theme::SPRING_NIGHT.muted),
+        "the key has the line's colour"
+    );
     u.chart["zig"] = json!([]);
     let names_without: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
         .into_iter()
@@ -456,4 +464,15 @@ fn the_day_chart_lifts_pause_go_on_and_zig_with_spend_now() {
     let zig0 = points(&day0["zig"]);
     let zig1 = points(&day1["zig"]);
     assert_ne!(zig0, zig1, "day zig reflects lifted pause line");
+}
+
+#[test]
+fn the_legend_leaves_out_the_pace_to_reset_a_week_does_not_draw() {
+    let (_, mut u) = read(Mode::Calendar);
+    u.chart["week_line"] = json!([]);
+    let names: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert!(!names.iter().any(|n| n == "Pace to reset"), "{names:?}");
 }

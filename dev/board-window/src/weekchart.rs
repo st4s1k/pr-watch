@@ -40,10 +40,12 @@ impl WeekChart {
         }
         all.push(Swatch::line("Calendar", t.faint));
         all.push(Swatch::stepped("Daily budget", t.amber));
-        all.push(Swatch::dashed("Pace to reset", t.builds));
+        if !Snapshot::points(&Self::chart(u)["week_line"]).is_empty() {
+            all.push(Swatch::dashed("Pace to reset", t.builds));
+        }
         all.push(Swatch::dashed("Builds stop", t.red));
         if !Snapshot::points(&Self::chart(u)["zig"]).is_empty() {
-            all.push(Swatch::dotted("Estimated usage", t.faint));
+            all.push(Swatch::dotted("Estimated usage", t.muted));
         }
         for (key, name, colour) in [("pause", "Pause", t.violet), ("go_on", "Go on", t.green)] {
             if !Self::chart(u)["limits"][key].is_null() {

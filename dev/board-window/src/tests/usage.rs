@@ -324,7 +324,7 @@ fn extra_usage_says_dollars_of_the_cap() {
     let rows = of(Some(12.4), Some(50.0));
     assert_eq!(
         (rows[0].words.as_str(), rows[0].colour),
-        ("$12.40 of $50 this month · 25 %", SPRING_NIGHT.violet)
+        ("$12.40 of $50 this month · 25\u{a0}%", SPRING_NIGHT.violet)
     );
     assert_eq!(of(Some(12.4), None)[0].words, "$12.40 this month");
     assert!(of(None, None).is_empty());

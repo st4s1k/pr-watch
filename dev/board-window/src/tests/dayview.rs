@@ -117,3 +117,19 @@ fn mid_hour_reset_keeps_exact_bounds_heading_and_pace_without_clock() {
         "pace line should have no clock"
     );
 }
+
+#[test]
+fn the_last_day_of_the_week_has_one_day_left() {
+    use egui_kittest::kittest::Queryable;
+
+    let week = 100.0 / 7.0;
+    let day = serde_json::json!({
+        "from": 6.0 * week, "to": 100.0, "start": 1, "base": 60.0, "allowed": [[0.0, 0.0], [100.0, 40.0]]
+    });
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(egui::vec2(600.0, 200.0))
+            .build_ui(move |ui| DayView::table(ui, &day));
+    h.run_ok();
+    h.get_by_label_contains("left over 1 day.");
+}

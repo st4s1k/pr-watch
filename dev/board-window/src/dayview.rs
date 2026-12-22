@@ -3,6 +3,7 @@ use crate::fivehour::{DayLadder, FiveHour};
 use crate::limits::Limits;
 use crate::reader::usage::Usage;
 use crate::snapshot::Snapshot;
+use crate::status::plural;
 use crate::usage::{swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
@@ -236,14 +237,14 @@ impl DayView {
             ui.add(Label::new(RichText::new(words).color(tok.faint)).wrap());
         }
         if d["today"].as_bool() == Some(true) {
-            ui.add_space(4.0);
+            ui.add_space(theme::ROW_GAP);
             Self::pace(ui, d);
             Self::room(ui, u, d);
         }
         if let Some(fh) = five.as_ref().filter(|_| clip.is_some()) {
             fh.day_summary(ui);
         }
-        ui.add_space(6.0);
+        ui.add_space(theme::SMALL_GAP);
         Self::table(ui, d);
     }
 
@@ -356,12 +357,13 @@ impl DayView {
         }
         let (from, to) = (Snapshot::num(d, "from"), Snapshot::num(d, "to"));
         let allowed = Snapshot::point(&d["allowed"][1]).map_or(0.0, |p| p[1]);
-        let days = ((100.0 - from) / (to - from).max(1e-9)).round();
+        let days = Whole::count(((100.0 - from) / (to - from).max(1e-9)).round());
         let left = 100.0 - Snapshot::num(d, "base");
         ui.add(
             Label::new(
                 RichText::new(format!(
-                    "The week allowed {allowed:.1}\u{a0}% that day: {left:.1}\u{a0}% left over {days:.0} days."
+                    "The week allowed {allowed:.1}\u{a0}% that day: {left:.1}\u{a0}% left over {}.",
+                    plural(days, "day", "days")
                 ))
                 .color(t.faint),
             )

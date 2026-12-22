@@ -18,8 +18,9 @@ use eframe::egui::{Label, RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_ui::theme::{self, Palette, Tone};
+use prw_ui::usage::{keep_beside, Figure, FigurePill};
 pub use prw_ui::usage::{legend, swatch, Mark, Swatch};
-use prw_ui::usage::{Figure, FigurePill};
+use prw_ui::widgets::SWITCH_WIDTH;
 
 pub struct UsageCard;
 
@@ -272,7 +273,7 @@ impl UsageCard {
                 if let Some(used) = line.extra_used {
                     let words = match line.extra_limit.filter(|c| *c > 0.0) {
                         Some(cap) => format!(
-                            "{} of {} this month · {:.0} %",
+                            "{} of {} this month · {:.0}\u{a0}%",
                             money(used),
                             money(cap),
                             used / cap * 100.0
@@ -448,7 +449,6 @@ impl UsageCard {
                 b.day = None;
             }
         }
-        ui.add_space(4.0);
     }
 
     pub fn tone(u: &Usage) -> Tone {
@@ -610,8 +610,10 @@ impl UsageCard {
             },
         );
         if u.gate.mode == Mode::Calendar {
-            ui.label(RichText::new("Follow pace to reset").color(t.muted));
-            Controls::flip(ui, b, "Follow pace to reset", u.gate.follow_line, |on| {
+            let name = "Follow pace to reset";
+            keep_beside(ui, name, SWITCH_WIDTH);
+            ui.label(RichText::new(name).color(t.muted));
+            Controls::flip(ui, b, name, u.gate.follow_line, |on| {
                 cmd(&["gate-set", &format!("{{\"follow_line\":{on}}}")])
             });
         }

@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unused dependency from prw-host
+- **Changed** Nothing changes for you. `prw-host` no longer depends on `prw-types`, which it never used.
+
 ### Window frames stay under 0.1 s during poll_panel
 
 - **Fixed** The menu-bar icon is now created at window startup instead of on the first frame. Rendered menu-bar icons are cached instead of re-parsed on every change.

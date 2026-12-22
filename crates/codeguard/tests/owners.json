@@ -119,7 +119,6 @@
     "prw-health -> prw-types",
     "prw-host -> prw-action",
     "prw-host -> prw-adapters",
-    "prw-host -> prw-types",
     "prw-install -> prw-answers",
     "prw-install -> prw-core",
     "prw-install -> prw-settings",

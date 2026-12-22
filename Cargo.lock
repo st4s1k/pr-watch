@@ -5258,7 +5258,6 @@ version = "0.1.0"
 dependencies = [
  "prw-action",
  "prw-adapters",
- "prw-types",
  "winresource",
 ]
 

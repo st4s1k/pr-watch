@@ -18,7 +18,6 @@ workspace = true
 [dependencies]
 prw-action.workspace = true
 prw-adapters.workspace = true
-prw-types.workspace = true
 
 [build-dependencies]
 winresource.workspace = true

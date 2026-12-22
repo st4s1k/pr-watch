@@ -91,7 +91,7 @@ impl Shown {
             .map(|l| {
                 let down = l.runner.as_ref().map_or(true, |x| !x.running);
                 let words = if down {
-                    RowState::of(snap, l.key, &l.runner).0
+                    RowState::of(snap, l.key, &l.runner).0.words
                 } else {
                     LaneHead::of(l, snap).pill.map(|p| p.0).unwrap_or_default()
                 };

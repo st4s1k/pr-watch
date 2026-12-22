@@ -8,6 +8,7 @@ use crate::reader::runner::State;
 use crate::reader::shares::Shares;
 use crate::rowstate::RowState;
 use crate::run::{cmd, Cmd};
+use crate::said::Said;
 use crate::sessionview::{Target, View};
 use crate::settings::settings;
 use crate::snapshot::Snapshot;
@@ -246,12 +247,12 @@ struct NowRow<'a> {
     key: &'a str,
     name: &'a str,
     words: String,
+    hover: String,
     tone: Tone,
     why: Option<String>,
     share: Share,
     running: bool,
     read: bool,
-    idle: Option<String>,
 }
 
 pub(crate) fn show_shares(snap: &Snapshot) -> bool {
@@ -293,10 +294,16 @@ impl NowRow<'static> {
                 let share = share(shares, id);
                 let err = Err(Error::Unread("not read".into()));
                 let runner = snap.lane(lane).map_or(&err, |l| &l.runner);
-                let (words, tone, building) = RowState::of(snap, lane, runner);
+                let (Said { words, tip }, tone, building) = RowState::of(snap, lane, runner);
                 let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting)
                     && words.starts_with("Waiting");
-                let idle = waits.then(|| idle_hover(snap, lane));
+                let hover = if waits {
+                    idle_hover(snap, lane)
+                } else if tip.is_empty() {
+                    words.clone()
+                } else {
+                    tip
+                };
                 let why = NoSession::row_why(snap, lane, runner, building);
                 let running = runner.as_ref().is_ok_and(|r| r.running);
                 let read = runner.is_ok();
@@ -304,12 +311,12 @@ impl NowRow<'static> {
                     key,
                     name,
                     words,
+                    hover,
                     tone,
                     why,
                     share,
                     running,
                     read,
-                    idle,
                 }
             })
             .collect()
@@ -352,16 +359,12 @@ impl NowRow<'static> {
         });
         row.col(|ui| {
             let t = theme::tokens(ui.ctx());
-            let label = ui.add(
+            ui.add(
                 Label::new(RichText::new(&self.words).color(self.tone.colour(t)))
                     .truncate()
                     .show_tooltip_when_elided(false),
-            );
-            if let Some(tip) = &self.idle {
-                label.on_hover_text(tip);
-            } else {
-                label.on_hover_text(&self.words);
-            }
+            )
+            .on_hover_text(&self.hover);
         });
         if has_shares {
             row.col(|ui| {

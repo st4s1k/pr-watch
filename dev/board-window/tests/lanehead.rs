@@ -339,6 +339,55 @@ mod saved_lanes {
         );
     }
 
+    fn paused_for(why: &str) -> prw_dev::cards::Head<'static> {
+        let mut r = common::saved();
+        common::set_lane_pauses(&mut r, &[("tools", "01:38")]);
+        common::hold(&mut r, |h| {
+            h.lane_why.insert("tools".into(), why.into());
+        });
+        LaneHead::of(&lane(State::Waiting), &Snapshot::of(&r))
+    }
+
+    fn cut_to(why: &str, shown: &str) {
+        let head = paused_for(why);
+        assert_eq!(
+            head.pill.unwrap().0,
+            format!("Paused by you · 01:38 · {shown}")
+        );
+        let whole = format!("Paused by you · 01:38 · {why}");
+        let tip = if shown == why { "" } else { whole.as_str() };
+        assert_eq!(head.pill_tip, tip);
+    }
+
+    #[test]
+    fn a_long_pause_reason_is_cut_at_a_words_end_and_hover_says_it_whole() {
+        cut_to(common::LONG_WHY, common::LONG_WHY_CUT);
+        cut_to("wait for the night's end now", "wait for the night's end…");
+    }
+
+    #[test]
+    fn a_pause_reason_of_24_characters_or_fewer_shows_whole_with_no_hover() {
+        cut_to("wait for the night's end", "wait for the night's end");
+        for preset in prw_dev::pausewhy::PRESETS {
+            cut_to(preset, preset);
+        }
+    }
+
+    #[test]
+    fn a_pause_reason_with_no_words_end_is_cut_inside_the_word() {
+        cut_to(&"x".repeat(25), &format!("{}…", "x".repeat(24)));
+    }
+
+    #[test]
+    fn a_pause_reason_is_cut_by_characters_not_bytes() {
+        cut_to(
+            "așteptăm până când toate construcțiile sunt gata",
+            "așteptăm până când toate…",
+        );
+        cut_to(&"ș".repeat(24), &"ș".repeat(24));
+        cut_to(&"ș".repeat(25), &format!("{}…", "ș".repeat(24)));
+    }
+
     #[test]
     fn a_held_lane_says_waits_for_room() {
         let mut l = lane(State::Waiting);
@@ -398,7 +447,7 @@ mod saved_lanes {
             let mut l = lane(State::Restarting);
             l.runner.as_mut().unwrap().building = with;
             let row = prw_dev::rowstate::RowState::of(&Snapshot::empty(), "tools", &l.runner).0;
-            assert_eq!(row, words(&l));
+            assert_eq!(row.words, words(&l));
         }
     }
 
@@ -656,6 +705,40 @@ mod drawn_tag {
                 pos2(520.0, tag.max.y + 120.0),
             )),
         );
+    }
+
+    #[test]
+    fn a_long_pause_reason_leaves_the_counts_their_room_and_hover_says_it_whole() {
+        const WINDOW: f32 = 1000.0;
+        let mut r = saved();
+        common::set_top_pause(&mut r, "01:38");
+        common::hold(&mut r, |h| {
+            h.pause.as_mut().unwrap().why = common::LONG_WHY.into();
+        });
+        let mut b = Board::new(r);
+        for lane in ["FEATURES", "BUGS", "TESTS", "REFACTOR"] {
+            b.fold(lane);
+        }
+        let mut h = drawn_from(b, WINDOW);
+        let heads = common::card(&h, "FEATURES")
+            .frame
+            .union(common::card(&h, "REFACTOR").frame);
+        picture(&mut h, "pause-reason", Some(heads));
+        let shown = format!("Paused by you · 01:38 · {}", common::LONG_WHY_CUT);
+        let tag = h
+            .query_all_by_label(&shown)
+            .map(|n| n.rect())
+            .find(|at| heads.contains(at.center()))
+            .expect("no lane head with the short reason");
+        assert!(tag.width() < WINDOW * 0.4, "the tag is too wide: {tag:?}");
+        h.hover_at(tag.center());
+        h.run_steps(8);
+        assert!(
+            h.query_by_label(&format!("Paused by you · 01:38 · {}", common::LONG_WHY))
+                .is_some(),
+            "no hover with the whole reason"
+        );
+        picture(&mut h, "pause-reason-hover", Some(heads));
     }
 
     #[test]

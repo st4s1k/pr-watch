@@ -465,3 +465,28 @@ fn pause_and_stop_reasons_show_on_runner_card() {
     says(&h, "App bugs", "Paused by you · 09:00", AMBER);
     says(&h, "Tools", "Not running · usage", AMBER);
 }
+
+#[test]
+fn a_long_reason_is_cut_on_the_runner_card_and_hover_says_it_whole() {
+    let mut r = read();
+    set_lane_pauses(&mut r, &[("queue", "09:00")]);
+    common::hold(&mut r, |h| {
+        h.lane_why.insert("queue".into(), LONG_WHY.into());
+        h.stops.insert("tools".into(), LONG_WHY.into());
+        h.stop_by_you.push("tools".into());
+    });
+    common::runner(&mut r, "tools", |x| x.running = false);
+    let mut h = rows(r, WIDE);
+    for (name, lead) in [
+        ("App features", "Paused by you · 09:00"),
+        ("Tools", "Not running"),
+    ] {
+        says(&h, name, &format!("{lead} · {LONG_WHY_CUT}"), AMBER);
+        h.hover_at(row(&h, name).state.center());
+        h.run_steps(8);
+        assert!(
+            h.query_by_label(&format!("{lead} · {LONG_WHY}")).is_some(),
+            "no hover with {name}'s whole reason"
+        );
+    }
+}

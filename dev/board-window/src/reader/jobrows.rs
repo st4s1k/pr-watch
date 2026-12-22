@@ -10,6 +10,7 @@ use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::optimizer::scorecard::{Scorecard, SCORECARD_FILE};
 use crate::cmds::refactorfind::READ_STAMP;
+use crate::said::Said;
 use crate::watchdog::daily::{FINDER, FINDER_TRIED, OPTIMIZER, OPTIMIZER_TRIED, SYSTEMS};
 use crate::watchdog::trouble::CUT;
 use jiff::civil::DateTime;
@@ -137,15 +138,17 @@ fn held_job(job: Job, at: &At, who: &str, why: &str) -> Job {
         Ok(hm) => format!("{lead} · {hm}"),
         Err(_) => lead,
     };
-    let state = if why.is_empty() {
-        state
-    } else {
-        format!("{state} · {why}")
-    };
+    let said = Said::with_why(state, why);
+    let tip = [said.tip, job.tip]
+        .into_iter()
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
     Job {
         paused: true,
-        state,
+        state: said.words,
         next: "on Resume".into(),
+        tip,
         ..job
     }
 }

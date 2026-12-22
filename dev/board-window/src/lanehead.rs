@@ -13,6 +13,7 @@ use crate::reader::sources::Step;
 use crate::reader::stages::StageName;
 use crate::reader::stuck::Tone as Stuck;
 use crate::rowstate::RowState;
+use crate::said::Said;
 use crate::snapshot::{Lane, Snapshot};
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
@@ -303,19 +304,22 @@ impl LaneHead {
         let held = &snap.holds;
         let why = held.why_by_you(l.key);
         let paused_by = format!("Paused by {}", held.who(l.key));
-        let (words, tone, busy) = match RowState::paused_by_you(snap, l.key) {
+        let (Said { words, tip: whole }, tone, busy) = match RowState::paused_by_you(snap, l.key) {
             Some(Ok(since)) if since.is_empty() => {
-                (RowState::with_why(paused_by, why), Tone::Amber, false)
+                (Said::with_why(paused_by, why), Tone::Amber, false)
             }
             Some(Ok(since)) => (
-                RowState::with_why(format!("{paused_by} · {since}"), why),
+                Said::with_why(format!("{paused_by} · {since}"), why),
                 Tone::Amber,
                 false,
             ),
             _ => match l.runner.as_ref().ok().and_then(RowState::restart) {
-                Some(words) => (words.into(), Tone::Amber, false),
-                None if Self::grooming(snap, l.key) => ("Grooming".into(), Tone::Green, true),
-                None => Self::state(l),
+                Some(words) => (Said::whole(words), Tone::Amber, false),
+                None if Self::grooming(snap, l.key) => (Said::whole("Grooming"), Tone::Green, true),
+                None => {
+                    let (words, tone, busy) = Self::state(l);
+                    (Said::whole(words), tone, busy)
+                }
             },
         };
         let stuck_tip = l
@@ -336,7 +340,7 @@ impl LaneHead {
         Head::new(l.title, l.name)
             .pill(words, tone, busy)
             .pill_short(short)
-            .pill_tip(tip.unwrap_or_default())
+            .pill_tip(tip.unwrap_or(whole))
             .priority_pill(urgent_flight)
             .facts(facts)
             .icon(Some(Self::icon(l.key)))

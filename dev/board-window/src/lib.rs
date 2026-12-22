@@ -105,6 +105,7 @@ mod room;
 pub mod rowstate;
 pub mod run;
 pub mod runners;
+pub mod said;
 pub mod seen;
 pub mod session;
 pub mod settings;

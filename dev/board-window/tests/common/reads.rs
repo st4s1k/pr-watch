@@ -10,6 +10,9 @@ use prw_dev::reader::testsjob::TestsJob;
 use prw_dev::reader::usage::Usage;
 use serde_json::Value;
 
+pub const LONG_WHY: &str = "Cloud builds are handling these items tonight, so I'll pause the queue and resume once the dev chat confirms they are done";
+pub const LONG_WHY_CUT: &str = "Cloud builds are…";
+
 pub fn holds_of(r: &Value) -> Holds {
     serde_json::from_value(r["holds"].clone()).unwrap_or_default()
 }

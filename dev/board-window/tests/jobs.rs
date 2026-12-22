@@ -420,6 +420,44 @@ fn a_paused_job_with_a_session_still_running_says_so() {
 }
 
 #[test]
+fn a_long_pause_reason_is_cut_in_the_jobs_state_and_hover_says_it_whole() {
+    let t = Tools::new("jobs-long-why");
+    let free = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    let held = |why: &str| json!({"at": "2026-11-06T13:20:00", "why": why});
+    t.file(
+        "state/holds.json",
+        &json!({"paused": {
+            "groom": held(common::LONG_WHY),
+            "doctor": held(common::LONG_WHY),
+            "docsweep": held("usage"),
+        }})
+        .to_string(),
+    );
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    let shown = format!("Paused by you · 13:20 · {}", common::LONG_WHY_CUT);
+    let whole = format!("Paused by you · 13:20 · {}", common::LONG_WHY);
+    for key in ["groom", "doctor"] {
+        let job = row(&rows, key);
+        let own = &row(&free, key).tip;
+        assert_eq!(job.state, shown);
+        assert_eq!(job.tip, format!("{whole}\n{own}"));
+    }
+    let docs = row(&rows, "docsweep");
+    assert_eq!(docs.state, "Paused by you · 13:20 · usage");
+    assert_eq!(
+        docs.tip,
+        row(&free, "docsweep").tip,
+        "a short reason adds no hover"
+    );
+    let mut h = drawn_from(Board::new(board_with_jobs(&rows)), WIDE);
+    let state = h.query_all_by_label(&shown).next().unwrap().rect();
+    h.hover_at(state.center());
+    common::settle(&mut h);
+    common::settle(&mut h);
+    h.get_by_label_contains(&whole);
+}
+
+#[test]
 fn a_paused_timer_and_the_tests_job_show_paused() {
     let t = Tools::new("jobs-timers-paused");
     t.file(

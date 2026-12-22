@@ -77,12 +77,15 @@ impl PresetsSection<'_> {
             }
         });
         for item in &view.presets.items {
-            ui.add_space(theme::ROW_GAP);
+            ui.add_space(theme::SECTION_GAP);
             self.item(ui, &item.title, &item.facts, asks);
         }
         if view.presets.items.is_empty() {
             ui.add_space(theme::ROW_GAP);
-            toolparts::muted(ui, "No team presets here.");
+            toolparts::muted(
+                ui,
+                "No team presets yet: New preset, above, makes the first one.",
+            );
         }
         toolparts::said(ui, self.state.presses.said("preset use"));
         toolparts::said(
@@ -161,10 +164,18 @@ impl PresetsSection<'_> {
         };
         let errors = self.state.preset_errors.clone();
         ui.label(RichText::new(&editor.heading).font(theme::semibold(theme::BODY)));
+        let label_width = FIELDS
+            .iter()
+            .map(|(_, _, label, _)| text_width(ui.ctx(), label, theme::regular(theme::BODY)))
+            .fold(0.0, f32::max);
         for (field, error_key, label, help) in FIELDS {
             ui.add_space(theme::ROW_GAP);
-            ui.horizontal_wrapped(|ui| {
-                toolparts::muted(ui, label);
+            ui.horizontal(|ui| {
+                let column = Vec2::new(label_width, theme::ICON_BUTTON.y);
+                ui.allocate_ui_with_layout(column, Layout::left_to_right(Align::Center), |ui| {
+                    ui.set_min_width(column.x);
+                    toolparts::muted(ui, label);
+                });
                 let value = Self::field(&mut editor, field);
                 let res = ui.add(TextEdit::singleline(value).desired_width(theme::KIT_PREVIEW_MIN));
                 res.widget_info(|| {
@@ -191,7 +202,7 @@ impl PresetsSection<'_> {
         });
         repos.on_hover_text("One repo a line: owner/name | short name | host | off | why. The host empty is the preset's; off leaves automatic review off for it.");
         for (key, why) in errors.iter().filter(|(key, _)| key.starts_with("repos")) {
-            toolparts::red(ui, format!("{key}: {why}"));
+            toolparts::red(ui, Self::repo_error(key, why));
         }
         let mut cancel = false;
         ui.add_space(theme::ROW_GAP);
@@ -222,6 +233,16 @@ impl PresetsSection<'_> {
         }
     }
 
+    fn repo_error(key: &str, why: &str) -> String {
+        let at = key
+            .strip_prefix("repos.")
+            .and_then(|at| at.parse::<usize>().ok());
+        match at {
+            Some(at) => format!("Repo {}: {why}", at + 1),
+            None => why.to_string(),
+        }
+    }
+
     fn field<'a>(editor: &'a mut PresetEditor, name: &str) -> &'a mut String {
         match name {
             "title" => &mut editor.title,
@@ -248,7 +269,10 @@ impl PresetsSection<'_> {
             Self::reference(ui, row, asks);
         }
         if view.refs.rows.is_empty() {
-            toolparts::muted(ui, "No reference repos yet.");
+            toolparts::muted(
+                ui,
+                "No reference repos yet: add a repo, a folder or a Confluence page below.",
+            );
         }
         ui.add_space(theme::SECTION_GAP);
         self.add_reference(ui, asks);
@@ -311,7 +335,7 @@ impl PresetsSection<'_> {
         let line = AddLine {
             key: "refs",
             button: "Add reference…",
-            hint: "~/work/decisions or https://.../wiki/...",
+            hint: "~/work/decisions or https://…",
             name: "Add a reference: folder or Confluence page",
             width: theme::KIT_PREVIEW_MIN,
         };

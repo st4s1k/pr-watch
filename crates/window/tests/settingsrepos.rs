@@ -250,7 +250,7 @@ fn the_rules_stand_in_their_groups_each_as_a_sentence_with_what_the_check_found(
     harness.get_by_role_and_label(Role::ComboBox, "How PRs of rule 1 are reviewed");
     assert!(has(&harness, "Everyone"));
     assert!(has(&harness, "the fallback"));
-    assert!(has(&harness, "Repos, above"));
+    assert!(has(&harness, "Repos tab"));
 }
 
 #[test]

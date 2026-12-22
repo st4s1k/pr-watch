@@ -218,7 +218,7 @@ fn fixed(config: &Value) -> Value {
         .map(|repo| {
             let level = level(&repo["level"]);
             json!({"name": repo["name"], "verb": words(&level), "level": named(&level),
-                "source": format!("Auto review switch {} · Repos, above", if repo["on"] == json!(true) { "on" } else { "off" })})
+                "source": format!("Auto review switch {} · Repos tab", if repo["on"] == json!(true) { "on" } else { "off" })})
         })
         .collect();
     let all = &given["everyone"];

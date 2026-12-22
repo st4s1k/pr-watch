@@ -331,13 +331,13 @@
         {
           "level": "Comments only",
           "name": "api",
-          "source": "Auto review switch on · Repos, above",
+          "source": "Auto review switch on · Repos tab",
           "verb": "get"
         },
         {
           "level": "Only when you ask",
           "name": "web",
-          "source": "Auto review switch off · Repos, above",
+          "source": "Auto review switch off · Repos tab",
           "verb": "are reviewed"
         }
       ]

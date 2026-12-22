@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings › Repos & rules stays in its window and is easy to read
+
+- **Fixed** In a narrow window, a long repo name or the rules table no longer pushes the page of Settings › Repos & rules past the edge of the window. The same holds for a wide **Effective settings** table at any width. A long name ends in "…" and shows whole when you point at it, and a wide table scrolls sideways.
+- **Fixed** In the rules table, each column head stands over its values, "Only when you ask" is no longer cut, and an error shows under the rule it is about. A rule that adds nothing now says "no effect", which fits its column; before, it said "changes nothing", cut short.
+- **Changed** An empty list of repos, rules, groups, team presets or reference repos says how to add the first one. In a team preset, an error names the repo by its place in the list ("Repo 1"), and the fields start in one column.
+- **Fixed** "Only when you ask" and "Not reviewed" are easy to read in every theme. In **Add reference…**, a long repo name stays visible beside the reason you cannot pick it.
+
 ### The menu bar panel keeps its words apart
 
 - **Fixed** After hours the state ("2 min ago") lay under the interval button. That button is now narrower, so the state, "until 08:00" and Check now stand side by side on one line. A state too long for that line stands whole on the line below.

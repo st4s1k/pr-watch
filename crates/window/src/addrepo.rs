@@ -11,6 +11,7 @@ use prw_ui::controls::{self, Kind};
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{self, Foot, Press};
 use prw_ui::icons::Icon;
+use prw_ui::parts;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::{theme, widgets};
 use std::sync::mpsc::Receiver;
@@ -319,48 +320,38 @@ impl AddRepo {
         }
         let name = if standing.open { t.text } else { t.faint };
         let inner = rect.shrink2(Vec2::new(theme::PAD, theme::NO_GAP));
-        if standing.note.is_empty() {
-            let galley = widgets::truncated(
-                ui,
-                &one.repo,
-                theme::regular(theme::BODY),
-                name,
-                inner.width().max(0.0),
-            );
-            let painter = ui.painter_at(inner.intersect(ui.clip_rect()));
-            painter.galley(
-                Pos2::new(inner.left(), inner.center().y - galley.size().y / 2.0),
-                galley,
-                name,
-            );
+        let font = theme::regular(theme::BODY);
+        let repo_width = parts::text_width(ui.ctx(), &one.repo, font.clone());
+        let note_width = SplitRow::small_w(ui, &standing.note);
+        let gap = if standing.note.is_empty() {
+            theme::NO_GAP
         } else {
-            let note_w = SplitRow::small_w(ui, &standing.note).min(inner.width().max(0.0));
-            let note_left = (inner.right() - note_w).max(inner.left());
-            let repo_room = (note_left - theme::SMALL_GAP - inner.left()).max(0.0);
-            let repo_rect = Rect::from_min_max(
-                inner.min,
-                Pos2::new(inner.left() + repo_room, inner.bottom()),
-            );
-            let galley =
-                widgets::truncated(ui, &one.repo, theme::regular(theme::BODY), name, repo_room);
-            let painter = ui.painter_at(repo_rect.intersect(ui.clip_rect()));
-            painter.galley(
-                Pos2::new(inner.left(), inner.center().y - galley.size().y / 2.0),
-                galley,
-                name,
-            );
-            let note_rect = Rect::from_min_max(Pos2::new(note_left, inner.top()), inner.max);
-            let mut child = ui.new_child(
-                UiBuilder::new()
-                    .max_rect(note_rect)
-                    .layout(Layout::left_to_right(Align::Center)),
-            );
-            child.set_clip_rect(note_rect.intersect(ui.clip_rect()));
-            let note = RichText::new(&standing.note)
-                .font(theme::regular(theme::SMALL))
-                .color(t.muted);
-            child.add(Label::new(note).selectable(false).truncate());
-        }
+            theme::SMALL_GAP
+        };
+        let room = (inner.width() - gap).max(0.0);
+        let note_room = note_width.min((room - repo_width).max(room / 2.0));
+        let repo_room = room - note_room;
+        let galley = widgets::truncated(ui, &one.repo, font, name, repo_room);
+        ui.painter_at(inner.intersect(ui.clip_rect())).galley(
+            Pos2::new(inner.left(), inner.center().y - galley.size().y / 2.0),
+            galley,
+            name,
+        );
+        let note_rect =
+            Rect::from_min_max(Pos2::new(inner.right() - note_room, inner.top()), inner.max);
+        let mut child = ui.new_child(
+            UiBuilder::new()
+                .max_rect(note_rect)
+                .layout(Layout::left_to_right(Align::Center)),
+        );
+        child.set_clip_rect(note_rect.intersect(ui.clip_rect()));
+        let note = RichText::new(&standing.note)
+            .font(theme::regular(theme::SMALL))
+            .color(t.muted);
+        child.add(Label::new(note).selectable(false).truncate());
+        let is_cut = repo_width > repo_room || note_width > note_room;
+        let whole = format!("{}\n{}", one.repo, standing.note);
+        let response = widgets::tooltip(response, if is_cut { whole.trim_end() } else { "" });
         pressable && response.clicked()
     }
 }

@@ -121,6 +121,7 @@ mod screenglyphs;
 mod search;
 mod sessions;
 mod settings;
+mod settingslook;
 mod settingsrepos;
 mod settingsrows;
 mod settingsstale;

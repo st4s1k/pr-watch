@@ -1,7 +1,7 @@
 use crate::settings::SettingsAsk;
 use crate::toolfeed::Said;
 use crate::tools::ToolAsk;
-use eframe::egui::{IdSalt, Key, RichText, Ui};
+use eframe::egui::{AsIdSalt, IdSalt, Key, RichText, ScrollArea, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::borrow::Cow;
@@ -63,6 +63,51 @@ impl ToolEdits {
 
 pub fn pick<S: AsRef<str>>(ui: &mut Ui, name: &str, shown: &str, options: &[S]) -> Option<String> {
     pick_response(ui, IdSalt::new(name), name, shown, options).0
+}
+
+pub fn pick_fitted<S: AsRef<str>>(
+    ui: &mut Ui,
+    name: &str,
+    shown: &str,
+    face: &str,
+    options: &[S],
+) -> Option<String> {
+    let spacing = ui.spacing();
+    let around = 2.0 * spacing.button_padding.x + spacing.icon_spacing + spacing.icon_width;
+    let room = ui.available_width() - around;
+    let font = theme::regular(theme::BODY);
+    let cut = widgets::truncated(ui, face, font, theme::INHERITED, room);
+    let fitted = cut.rows.first().map_or_else(String::new, |row| row.text());
+    let whole = if cut.elided { face } else { "" };
+    whole_on_hover(ui, whole, |ui| pick_face(ui, name, shown, &fitted, options))
+}
+
+pub fn whole_on_hover<R>(ui: &mut Ui, whole: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let drawn = ui.scope(add);
+    widgets::tooltip(drawn.response, whole);
+    drawn.inner
+}
+
+pub fn sideways<R>(
+    ui: &mut Ui,
+    key: impl AsIdSalt,
+    least: f32,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let width = ui.available_width().max(least);
+    ui.scope(|ui| {
+        let scroll = &mut ui.spacing_mut().scroll;
+        scroll.floating_allocated_width = scroll.bar_width;
+        ScrollArea::horizontal()
+            .id_salt(key)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                ui.set_width(width);
+                add(ui)
+            })
+            .inner
+    })
+    .inner
 }
 
 pub fn muted(ui: &mut Ui, words: impl Into<String>) {

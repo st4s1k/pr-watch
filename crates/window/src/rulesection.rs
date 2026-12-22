@@ -9,6 +9,7 @@ use eframe::egui::{self, IdSalt, RichText, Ui};
 use egui_extras::{Column, Size, Strip};
 use prw_answers::repostool::{MoveDir, ReposAct};
 use prw_ui::icons::Icon;
+use prw_ui::parts::text_width;
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -59,6 +60,42 @@ fn draft_group(draft: &RuleDraft) -> &'static str {
     }
 }
 
+struct Head {
+    words: &'static str,
+    inset: f32,
+}
+
+impl Head {
+    const fn of(words: &'static str, inset: f32) -> Self {
+        Head { words, inset }
+    }
+}
+
+const RULE_HEADS: [Head; 9] = [
+    Head::of("Repo", theme::PAD),
+    Head::of("Author", theme::PAD),
+    Head::of("Review", theme::ROW_GAP),
+    Head::of("Approval", theme::ROW_GAP),
+    Head::of("Conflicts", theme::ROW_GAP),
+    Head::of("Checks", theme::ROW_GAP),
+    Head::of("", theme::NO_GAP),
+    Head::of("Order", theme::PAD),
+    Head::of("", theme::NO_GAP),
+];
+const BUILTIN_HEADS: [Head; 4] = [
+    Head::of("Repo", theme::RULE_BAR_INDENT),
+    Head::of("Review", theme::NO_GAP),
+    Head::of("Auto review", theme::NO_GAP),
+    Head::of("From", theme::NO_GAP),
+];
+const EVERYONE_HEADS: [Head; 5] = [
+    Head::of("Review", theme::PAD),
+    Head::of("Approval", theme::NO_GAP),
+    Head::of("Conflicts", theme::NO_GAP),
+    Head::of("Checks", theme::NO_GAP),
+    Head::of("From", theme::NO_GAP),
+];
+
 struct DraftEdit {
     here: bool,
     next: Option<(RuleDraft, bool)>,
@@ -89,12 +126,15 @@ impl RulesSection<'_> {
         let labels = self.state.labels(&view);
         let lists = RuleLists::of(&view);
         ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
+            ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
             ui.add_space(theme::ROW_GAP);
-            toolparts::muted(
-                ui,
-                "Grey values are the default: they come from the rule below. Press one to set it.",
-            );
+            let no_rules = view.rules.groups.iter().all(|group| group.rows.is_empty());
+            let words = if no_rules && self.state.new_rule.is_none() {
+                "No rules yet: + Add rule, below, makes the first one."
+            } else {
+                "Grey values are the default: they come from the rule below. Press one to set it."
+            };
+            toolparts::muted(ui, words);
             ui.add_space(theme::ROW_GAP);
             for (group_at, group) in view.rules.groups.iter().enumerate() {
                 Self::band(ui, &group.title, &group.line);
@@ -114,7 +154,7 @@ impl RulesSection<'_> {
                     },
                     asks,
                 );
-                if group.key == "repo" {
+                if group.key == "repo" && !view.rules.fixed.repos.is_empty() {
                     Self::builtin(ui, &view);
                 }
                 ui.add_space(theme::SECTION_GAP);
@@ -150,26 +190,36 @@ impl RulesSection<'_> {
                 );
                 if !line.is_empty() {
                     ui.add_space(theme::ROW_GAP);
-                    toolparts::muted(ui, line);
+                    ui.add(egui::Label::new(RichText::new(line).color(t.muted)).truncate());
                 }
             },
         );
     }
 
-    fn head_text(ui: &mut Ui, words: &str) {
+    fn head_row(ui: &mut Ui, key: impl egui::AsIdSalt, cols: &[Size], heads: &[Head]) {
         let t = theme::tokens(ui.ctx());
-        let r = ui.max_rect();
-        let half = ui.spacing().item_spacing.x / 2.0;
-        ui.painter().hline(
-            egui::Rangef::new(r.left() - half, r.right() + half),
-            r.bottom() - theme::KIT_STROKE / 2.0,
-            egui::Stroke::new(theme::KIT_STROKE, t.hair),
-        );
-        ui.label(
-            RichText::new(words)
-                .font(theme::semibold(theme::SMALL))
-                .color(t.muted),
-        );
+        let row = ui.scope(|ui| {
+            TableParts::row_strip(ui, key, TableParts::HEAD_HIGH, cols, None, |strip| {
+                for head in heads {
+                    strip.cell(|ui| {
+                        ui.add_space(head.inset);
+                        ui.label(
+                            RichText::new(head.words)
+                                .font(theme::semibold(theme::SMALL))
+                                .color(t.muted),
+                        );
+                    });
+                }
+            });
+        });
+        let rect = row.response.rect;
+        Self::rule_line(ui, rect.x_range(), rect.bottom());
+    }
+
+    fn rule_line(ui: &Ui, across: egui::Rangef, y: f32) {
+        let stroke = egui::Stroke::new(theme::KIT_STROKE, theme::tokens(ui.ctx()).hair);
+        ui.painter()
+            .hline(across, y - theme::KIT_STROKE / 2.0, stroke);
     }
 
     fn face(ui: &mut Ui, choices: &[Choice], name: &str) -> Option<String> {
@@ -184,7 +234,7 @@ impl RulesSection<'_> {
             if fallback {
                 ui.visuals_mut().override_text_color = Some(t.muted);
             }
-            toolparts::pick_face(ui, name, &on.l, shown, choices)
+            toolparts::pick_fitted(ui, name, &on.l, shown, choices)
                 .and_then(|words| value_of(choices, &words))
         })
         .inner
@@ -207,18 +257,7 @@ impl RulesSection<'_> {
         ];
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-            TableParts::row_strip(
-                ui,
-                "everyone-head",
-                TableParts::HEAD_HIGH,
-                &cols,
-                None,
-                |strip| {
-                    for w in ["Review", "Approval", "Conflicts", "Checks", "From"] {
-                        strip.cell(|ui| Self::head_text(ui, w));
-                    }
-                },
-            );
+            Self::head_row(ui, "everyone-head", &cols, &EVERYONE_HEADS);
             TableParts::row_strip(
                 ui,
                 "everyone-row",
@@ -227,6 +266,7 @@ impl RulesSection<'_> {
                 None,
                 |strip| {
                     strip.cell(|ui| {
+                        ui.add_space(theme::PAD);
                         Self::tone(ui, &all.level);
                     });
                     for s in &all.switches {
@@ -245,7 +285,7 @@ impl RulesSection<'_> {
         let colour = match level {
             "Full review" => t.green,
             "Comments only" => t.blue,
-            _ => t.dim,
+            _ => t.muted,
         };
         ui.label(RichText::new(level).color(colour));
     }
@@ -265,28 +305,16 @@ impl RulesSection<'_> {
             Size::remainder(),
         ];
         let lines = &view.rules.fixed.repos;
-        let mut starts: Vec<usize> = Vec::new();
-        for (at, line) in lines.iter().enumerate() {
-            if at == 0 || lines[at - 1].level != line.level || lines[at - 1].source != line.source {
-                starts.push(at);
-            }
-        }
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-            TableParts::row_strip(
-                ui,
-                "builtin-head",
-                TableParts::HEAD_HIGH,
-                &cols,
-                None,
-                |strip| {
-                    for w in ["Repo", "Review", "Auto review", "From"] {
-                        strip.cell(|ui| Self::head_text(ui, w));
-                    }
-                },
-            );
+            Self::head_row(ui, "builtin-head", &cols, &BUILTIN_HEADS);
             for (at, line) in lines.iter().enumerate() {
-                let start = starts.contains(&at);
+                let start = at == 0
+                    || lines[at - 1].level != line.level
+                    || lines[at - 1].source != line.source;
+                if start && at > 0 {
+                    Self::rule_line(ui, ui.max_rect().x_range(), ui.cursor().top());
+                }
                 let (switch, from) = line
                     .source
                     .split_once(" · ")
@@ -304,32 +332,17 @@ impl RulesSection<'_> {
                     &cols,
                     None,
                     |strip| {
-                        let divider = |ui: &Ui| {
-                            if start && at > 0 {
-                                let r = ui
-                                    .max_rect()
-                                    .expand2(egui::vec2(theme::TIGHT_GAP, theme::NO_GAP));
-                                ui.painter().hline(
-                                    r.x_range(),
-                                    r.top(),
-                                    egui::Stroke::new(theme::KIT_STROKE, t.hair),
-                                );
-                            }
-                        };
                         strip.cell(|ui| {
-                            divider(ui);
                             TableParts::row_bar(ui, bar);
                             ui.add_space(theme::RULE_BAR_INDENT);
                             ui.label(RichText::new(&line.name).font(theme::semibold(theme::BODY)));
                         });
                         strip.cell(|ui| {
-                            divider(ui);
                             if start {
                                 Self::tone(ui, &line.level);
                             }
                         });
                         strip.cell(|ui| {
-                            divider(ui);
                             if start {
                                 let colour = if on { t.text } else { t.muted };
                                 ui.label(
@@ -338,7 +351,6 @@ impl RulesSection<'_> {
                             }
                         });
                         strip.cell(|ui| {
-                            divider(ui);
                             if start {
                                 toolparts::muted(ui, from);
                             }
@@ -373,30 +385,14 @@ impl RulesSection<'_> {
             next: None,
             discard: false,
         };
-        ui.scope(|ui| {
+        let room = ui.available_width();
+        let gap = ui.spacing().item_spacing.x;
+        let least = cols.iter().map(|col| col.range().min + gap).sum::<f32>() - gap;
+        toolparts::sideways(ui, ("rules", &table.group.key), least, |ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-            TableParts::row_strip(
-                ui,
-                ("rules-head", &table.group.key),
-                TableParts::HEAD_HIGH,
-                &cols,
-                None,
-                |strip| {
-                    for w in [
-                        "Repo",
-                        "Author",
-                        "Review",
-                        "Approval",
-                        "Conflicts",
-                        "Checks",
-                        "",
-                        "Order",
-                        "",
-                    ] {
-                        strip.cell(|ui| Self::head_text(ui, w));
-                    }
-                },
-            );
+            ui.spacing_mut().button_padding.x = theme::ROW_GAP;
+            let key = ("rules-head", &table.group.key);
+            Self::head_row(ui, key, &cols, &RULE_HEADS);
             let rows = &table.group.rows;
             let saving = self.state.presses.is_flying(&group_key);
             ui.add_enabled_ui(!saving, |ui| {
@@ -423,12 +419,18 @@ impl RulesSection<'_> {
                                 );
                             },
                         );
+                        if !row.error.is_empty() {
+                            ui.scope(|ui| {
+                                ui.set_max_width(room);
+                                toolparts::red(ui, &row.error);
+                            });
+                        }
                     },
                 );
             });
             draft_edit = self.draft_row(ui, table, &cols);
         });
-        self.apply_rule_edits(ui, table.group, &group_key, edits, draft_edit, asks);
+        self.apply_rule_edits(ui, &group_key, edits, draft_edit, asks);
     }
 
     fn draft_row(&self, ui: &mut Ui, table: &RuleTable<'_>, cols: &[Size]) -> DraftEdit {
@@ -457,7 +459,6 @@ impl RulesSection<'_> {
                         },
                     );
                 });
-                toolparts::muted(ui, "Pick what it changes");
             }
         }
         DraftEdit {
@@ -478,6 +479,7 @@ impl RulesSection<'_> {
     ) {
         crate::profile_fn!();
         r.cell(|ui| {
+            ui.add_space(theme::ROW_GAP);
             if let Some(picked) = Self::repo_cell(ui, lists, &row.repo, &names.repo) {
                 edits.word = Some((row, Word::Repo(picked)));
             }
@@ -522,7 +524,7 @@ impl RulesSection<'_> {
             if repo.is_empty() {
                 ui.visuals_mut().override_text_color = Some(t.muted);
             }
-            toolparts::pick(ui, name, shown, &options).map(|p| {
+            toolparts::pick_fitted(ui, name, shown, shown, &options).map(|p| {
                 if p == "any repo" {
                     String::new()
                 } else {
@@ -562,17 +564,23 @@ impl RulesSection<'_> {
     ) -> Option<ToolAsk> {
         let row_for_ask = row.clone();
         let key_for_ask = group_key.to_string();
-        let mut ask = toolparts::typed(
-            ui,
-            &mut self.state.drafts,
-            &mut self.state.edits,
-            [&names.who_key, &row.who, "anyone", &names.who],
-            theme::RULE_AUTHOR_FIELD,
-            move |who| ToolAsk::Repos {
-                key: key_for_ask,
-                act: Self::change(&row_for_ask, Word::Who(who)),
-            },
-        );
+        let shown = self.state.drafts.get(&names.who_key).unwrap_or(&row.who);
+        let wide = text_width(ui.ctx(), shown, theme::regular(theme::BODY));
+        let is_cut = wide > theme::RULE_AUTHOR_FIELD - 2.0 * theme::PAD;
+        let whole = if is_cut { shown.clone() } else { String::new() };
+        let mut ask = toolparts::whole_on_hover(ui, &whole, |ui| {
+            toolparts::typed(
+                ui,
+                &mut self.state.drafts,
+                &mut self.state.edits,
+                [&names.who_key, &row.who, "anyone", &names.who],
+                theme::RULE_AUTHOR_FIELD,
+                move |who| ToolAsk::Repos {
+                    key: key_for_ask,
+                    act: Self::change(&row_for_ask, Word::Who(who)),
+                },
+            )
+        });
         if let Some(picked) = Self::who_pick(ui, lists, &names.pick) {
             self.state.drafts.remove(&names.who_key);
             self.state.edits.cancel(&names.who_key);
@@ -595,7 +603,7 @@ impl RulesSection<'_> {
         if let Some(odd) = row.found.iter().find(|f| f.kind != "wins") {
             let name = match odd.kind.as_str() {
                 "never" => "never applies",
-                "nothing" => "changes nothing",
+                "nothing" => "no effect",
                 _ => "disagrees",
             };
             ui.add(
@@ -652,7 +660,7 @@ impl RulesSection<'_> {
         let mut discard = false;
         r.cell(|ui| {
             let t = theme::tokens(ui.ctx());
-            ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
+            ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new("New").small().color(t.amber));
             if let Some(repo) = Self::repo_cell(ui, lists, &draft.repo, "Repo of the new rule") {
                 draft.repo = repo;
@@ -741,7 +749,7 @@ impl RulesSection<'_> {
             if fallback {
                 ui.visuals_mut().override_text_color = Some(t.muted);
             }
-            toolparts::pick_face(ui, name, &selected.l, face, choices)
+            toolparts::pick_fitted(ui, name, &selected.l, face, choices)
                 .and_then(|words| value_of(choices, &words))
         })
         .inner
@@ -750,7 +758,6 @@ impl RulesSection<'_> {
     fn apply_rule_edits(
         &mut self,
         ui: &mut Ui,
-        group: &RuleGroup,
         group_key: &str,
         edits: RowEdits<'_>,
         draft: DraftEdit,
@@ -792,10 +799,8 @@ impl RulesSection<'_> {
                 self.state.new_rule = Some(next);
             }
         }
-        for row in &group.rows {
-            if !row.error.is_empty() {
-                toolparts::red(ui, &row.error);
-            }
+        if draft.here {
+            toolparts::muted(ui, "Pick what it changes");
         }
         toolparts::said(ui, self.state.presses.said(group_key).filter(|s| !s.ok));
         if draft.here {
@@ -845,7 +850,7 @@ impl RulesSection<'_> {
 
     fn table(ui: &mut Ui, grid: &Grid) {
         let t = theme::tokens(ui.ctx());
-        TableParts::inset(ui, |ui| {
+        toolparts::sideways(ui, "effective settings", theme::NO_GAP, |ui| {
             let mut table = TableParts::builder(ui, "effective settings")
                 .column(Column::auto().at_least(theme::KIT_TABLE_COL / 2.0));
             for _ in &grid.columns {
@@ -858,7 +863,7 @@ impl RulesSection<'_> {
                         header.col(|ui| {
                             TableParts::head_cell(ui);
                             let name = match column.count {
-                                Some(count) => format!("{} {count}", column.name),
+                                Some(count) => format!("{} · {count}", column.name),
                                 None => column.name.clone(),
                             };
                             let res = ui.label(RichText::new(name).color(t.muted));
@@ -900,7 +905,7 @@ impl RulesSection<'_> {
         let colour = match tone {
             "full" => t.green,
             "comments" => t.blue,
-            _ => t.dim,
+            _ => t.muted,
         };
         ui.label(RichText::new(words).color(colour))
     }

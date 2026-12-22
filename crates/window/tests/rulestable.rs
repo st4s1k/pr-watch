@@ -277,7 +277,7 @@ fn world_with_error(error_on_billing: &'static str) -> Value {
                 "name": name,
                 "verb": if ask { "are reviewed" } else { "get" },
                 "level": if ask { "Only when you ask" } else { "Comments only" },
-                "source": format!("Auto review switch {} · Repos, above", if ask { "off" } else { "on" })
+                "source": format!("Auto review switch {} · Repos tab", if ask { "off" } else { "on" })
             })
         })
         .collect();
@@ -471,7 +471,7 @@ fn conflicts_and_checks_heads_have_matching_gap_and_author_chevron_sits_next_to_
 fn builtin_rules_group_into_blocks_by_value_and_source() {
     let h = open_default("rules-builtin.json");
     assert_eq!(
-        h.query_all_by_label("Repos, above").count(),
+        h.query_all_by_label("Repos tab").count(),
         2,
         "12 repos with two Auto review states render two blocks with From shown once each"
     );
@@ -491,7 +491,7 @@ fn builtin_rules_group_into_blocks_by_value_and_source() {
 fn wins_over_tag_hovers_beaten_rules_and_finding_shows_amber_tag() {
     let mut h = open_default("rules-tags.json");
     to_rules(&mut h);
-    assert!(h.query_by_label("changes nothing").is_some());
+    assert!(h.query_by_label("no effect").is_some());
     assert_eq!(h.query_all_by_label("wins over 1").count(), 4);
     assert_eq!(h.query_all_by_label("wins over 2").count(), 3);
 
@@ -510,7 +510,7 @@ fn wins_over_tag_hovers_beaten_rules_and_finding_shows_amber_tag() {
 }
 
 #[test]
-fn draft_row_draws_in_its_group_table_and_error_draws_under_the_table() {
+fn draft_row_draws_in_its_group_table_and_error_draws_under_its_row() {
     let answers = vec![
         Told {
             ok: true,

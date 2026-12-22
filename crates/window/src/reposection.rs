@@ -50,6 +50,12 @@ impl ReposSection<'_> {
             self.unread(ui);
             return;
         };
+        if view.repos.is_empty() {
+            toolparts::muted(ui, "No repos yet: add the first one below.");
+            ui.add_space(theme::ROW_GAP);
+            self.add(ui, adding, asks);
+            return;
+        }
         let t = theme::tokens(ui.ctx());
         let details_w = Self::details_width(ui);
         let head_w = ui
@@ -95,17 +101,10 @@ impl ReposSection<'_> {
         asks: &mut Vec<ToolAsk>,
     ) {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
         let key = &names.key;
         let fold = Folds::repo(&repo.repo);
         let open = self.folds.open(&fold, false);
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(&repo.name)
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            );
-            ui.label(RichText::new(&repo.repo).color(t.muted));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let words = if open { "Hide details" } else { "Details" };
                 let details_w = Self::details_width(ui);
@@ -155,12 +154,31 @@ impl ReposSection<'_> {
                         }
                     },
                 );
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    Self::repo_words(ui, repo);
+                });
             });
         });
         if open {
             self.details(ui, view, repo, key, asks);
+            ui.add_space(theme::SECTION_GAP);
         }
         toolparts::said(ui, self.state.presses.said(key).filter(|said| !said.ok));
+    }
+
+    fn repo_words(ui: &mut Ui, repo: &crate::repostool::RepoRow) {
+        let t = theme::tokens(ui.ctx());
+        let (name_font, slug_font) = (theme::semibold(theme::BODY), theme::regular(theme::BODY));
+        let room = (ui.available_width() - ui.spacing().item_spacing.x).max(0.0);
+        let slug_width = parts::text_width(ui.ctx(), &repo.repo, slug_font.clone());
+        let name_room = (room - slug_width).max(room / 2.0);
+        ui.scope(|ui| {
+            ui.set_max_width(name_room);
+            let name = RichText::new(&repo.name).font(name_font).color(t.text);
+            ui.add(egui::Label::new(name).truncate());
+        });
+        let slug = RichText::new(&repo.repo).font(slug_font).color(t.muted);
+        ui.add(egui::Label::new(slug).truncate());
     }
 
     fn details(
@@ -282,7 +300,10 @@ impl ReposSection<'_> {
             return;
         };
         let t = theme::tokens(ui.ctx());
-        for group in &view.groups {
+        for (at, group) in view.groups.iter().enumerate() {
+            if at > 0 {
+                ui.add_space(theme::SECTION_GAP);
+            }
             let editing = self
                 .state
                 .group
@@ -346,7 +367,7 @@ impl ReposSection<'_> {
             self.editor(ui, &view, asks);
         }
         if view.groups.is_empty() && self.state.group.is_none() {
-            toolparts::muted(ui, "No groups yet.");
+            toolparts::muted(ui, "No groups yet: + Add group makes the first one.");
         }
         ui.add_space(theme::ROW_GAP);
         if widgets::link(ui, "+ Add group", false).clicked() {

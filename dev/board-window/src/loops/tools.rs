@@ -10,6 +10,7 @@ use crate::queue::text::{free_name, slug_of};
 use crate::session::End;
 use crate::ship::short;
 use crate::standing::{Stage, Stop, WaitWhy};
+use crate::toolsland::unfinished::Unfinished;
 
 pub const AGAIN_WAIT: u64 = 1800;
 
@@ -29,7 +30,7 @@ pub trait ToolsWorld: PassWorld {
     fn head(&mut self, dir: &str) -> String;
     fn part_path(&mut self, item: &str) -> String;
     fn drop_part(&mut self, item: &str);
-    fn drop_tree(&mut self, branch: &str);
+    fn leave_build(&mut self, branch: &str, how: Unfinished);
     fn land(&mut self, item: &str, branch: &str);
     fn park_item(&mut self, item: &str, branch: &str, why: &str);
     fn stopped_parked(&mut self, item: &str, branch: &str);
@@ -137,10 +138,14 @@ impl Tree<'_> {
 struct OneItem<'a> {
     w: &'a mut dyn ToolsWorld,
     pick: &'a Pick,
-    branch: &'a str,
+    branch: String,
 }
 
 impl OneItem<'_> {
+    fn free_branch(w: &mut dyn ToolsWorld, pick: &Pick) -> String {
+        Tree::free_branch(&pick.title, &mut |branch| w.branch_exists(branch))
+    }
+
     fn task(&mut self, part: &str, told: impl FnOnce(&Tree, &str) -> String) -> String {
         let wt = self.w.wt();
         let head = self.w.head(&wt);
@@ -148,7 +153,7 @@ impl OneItem<'_> {
         told(
             &Tree {
                 wt: &wt,
-                branch: self.branch,
+                branch: &self.branch,
                 head: &head,
             },
             &note,
@@ -224,8 +229,13 @@ impl Build for OneItem<'_> {
         if first {
             return true;
         }
-        self.w.drop_tree(self.branch);
-        self.w.fresh_tree(self.branch)
+        self.w.leave_build(&self.branch, Unfinished::WrongPlan);
+        let free = Self::free_branch(self.w, self.pick);
+        if free != self.branch {
+            self.branch = free;
+            self.w.flight(&["build", "--branch", &self.branch]);
+        }
+        self.w.fresh_tree(&self.branch)
     }
 
     fn review_file(&mut self) -> String {
@@ -381,35 +391,40 @@ impl ToolsLoop {
         true
     }
 
-    pub fn build_item(w: &mut dyn ToolsWorld, pick: &Pick) -> Built {
-        let item = pick.title.as_str();
-        let branch = Tree::free_branch(item, &mut |branch| w.branch_exists(branch));
-        let no_tree = format!(
+    fn no_tree(w: &mut dyn ToolsWorld, branch: &str) -> Built {
+        let line = format!(
             "stopping: no worktree at {} for {branch} (see queue.log)",
             w.wt()
         );
+        w.standing_stop(Stop::Error);
+        w.say(&line);
+        Built::Stopping
+    }
+
+    pub fn build_item(w: &mut dyn ToolsWorld, pick: &Pick) -> Built {
+        let item = pick.title.as_str();
+        let branch = OneItem::free_branch(w, pick);
         w.drop_part(item);
         if Self::resume_parked(w, item, &branch) {
             return Built::Built;
         }
         if !w.fresh_tree(&branch) {
-            w.standing_stop(Stop::Error);
-            w.say(&no_tree);
-            return Built::Stopping;
+            return Self::no_tree(w, &branch);
         }
         w.flight(&[
             "build", "--item", item, "--branch", &branch, "--by", "runner",
         ]);
         w.say(&format!("start: {item}"));
         w.turn(item);
-        let Some(end) = PlanBuild::run(&mut OneItem {
+        let mut one = OneItem {
             w: &mut *w,
             pick,
-            branch: &branch,
-        }) else {
-            w.standing_stop(Stop::Error);
-            w.say(&no_tree);
-            return Built::Stopping;
+            branch,
+        };
+        let end = PlanBuild::run(&mut one);
+        let branch = one.branch;
+        let Some(end) = end else {
+            return Self::no_tree(w, &branch);
         };
         if end.result.starts_with("READY") {
             w.hold_while();
@@ -435,7 +450,7 @@ impl ToolsLoop {
             } else {
                 "  the network or the API is down: the same item again in 30 min".to_string()
             });
-            w.drop_tree(&branch);
+            w.leave_build(&branch, Unfinished::CutOff);
             w.flight(&["clear"]);
             let why = if end.limited {
                 WaitWhy::Room

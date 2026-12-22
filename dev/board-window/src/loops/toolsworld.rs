@@ -17,6 +17,7 @@ use crate::ship::world::Real as Ship;
 use crate::toolsland::git::Git as _;
 use crate::toolsland::queue::LandQueue as _;
 use crate::toolsland::run::LandRun as _;
+use crate::toolsland::unfinished::Unfinished;
 use crate::toolsland::world::Real as Land;
 use crate::toolsland::ToolsLand;
 use std::cell::Ref;
@@ -57,6 +58,10 @@ impl Real {
 
     fn ship(&self) -> Ref<'_, Ship> {
         self.land.ship.borrow()
+    }
+
+    fn landing(&self) -> ToolsLand<'_> {
+        ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land)
     }
 
     fn tools(&self) -> PathBuf {
@@ -103,27 +108,24 @@ impl ToolsWorld for Real {
         self.land.drop_part(item);
     }
 
-    fn drop_tree(&mut self, branch: &str) {
-        self.land.drop_tree(branch);
+    fn leave_build(&mut self, branch: &str, how: Unfinished) {
+        self.landing().leave_build(branch, how);
     }
 
     fn land(&mut self, item: &str, branch: &str) {
-        ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land)
-            .land(item, branch);
+        self.landing().land(item, branch);
     }
 
     fn park_item(&mut self, item: &str, branch: &str, why: &str) {
-        ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land)
-            .park_item(item, branch, why);
+        self.landing().park_item(item, branch, why);
     }
 
     fn stopped_parked(&mut self, item: &str, branch: &str) {
-        ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land)
-            .stopped_parked(item, branch);
+        self.landing().stopped_parked(item, branch);
     }
 
     fn settle_live(&mut self) {
-        ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land).settle_live();
+        self.landing().settle_live();
     }
 
     fn off_subscription(&mut self) -> bool {

@@ -13,6 +13,7 @@ use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::waits::LOOK;
 use prw_dev::session::End;
+use prw_dev::toolsland::unfinished::Unfinished;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -44,6 +45,13 @@ enum Parked {
     None,
     Rebases(String),
     Clashes(String),
+}
+
+#[derive(Default, PartialEq)]
+enum Wrote {
+    #[default]
+    Nothing,
+    Commits,
 }
 
 #[derive(Default)]
@@ -86,6 +94,7 @@ struct Kit {
     over: Option<u32>,
     left: bool,
     parked: Parked,
+    wrote: Wrote,
 }
 
 type Claims = Rc<RefCell<BTreeMap<u32, String>>>;
@@ -328,12 +337,11 @@ impl ToolsWorld for Kit {
     fn drop_part(&mut self, _item: &str) {
         self.part.clear();
     }
-    fn drop_tree(&mut self, branch: &str) {
-        self.step(if branch.is_empty() {
-            "drop tree".into()
-        } else {
-            format!("drop tree {branch}")
-        });
+    fn leave_build(&mut self, branch: &str, how: Unfinished) {
+        self.step(format!("leave {branch} {how:?}"));
+        if self.wrote == Wrote::Commits {
+            self.branches.push(branch.into());
+        }
     }
     fn land(&mut self, item: &str, branch: &str) {
         self.step(format!("land {item} {branch}"));
@@ -524,8 +532,9 @@ fn a_session_that_asks_parks_its_item() {
 }
 
 #[test]
-fn a_cut_off_build_keeps_nothing() {
+fn a_cut_off_build_leaves_its_work_and_the_item_starts_afresh() {
     let mut w = kit();
+    w.wrote = Wrote::Commits;
     w.items = vec![Some(small()), Some(small()), Some(small())];
     let limit = LimitWait {
         seconds: 1500,
@@ -556,7 +565,26 @@ fn a_cut_off_build_keeps_nothing() {
             "  the network or the API is down: the same item again in 30 min"
         ]
     );
-    assert_eq!(w.count("drop tree tools/first-item"), 2);
+    let builds: Vec<&String> = w
+        .steps
+        .iter()
+        .filter(|step| {
+            ["fresh tree", "leave", "land"]
+                .iter()
+                .any(|start| step.starts_with(start))
+        })
+        .collect();
+    assert_eq!(
+        builds,
+        [
+            "fresh tree tools/first-item",
+            "leave tools/first-item CutOff",
+            "fresh tree tools/first-item-2",
+            "leave tools/first-item-2 CutOff",
+            "fresh tree tools/first-item-3",
+            "land First item. tools/first-item-3",
+        ]
+    );
     assert_eq!(
         w.flights.iter().filter(|flight| *flight == "clear").count(),
         2
@@ -577,7 +605,7 @@ fn a_cut_off_build_keeps_nothing() {
     ];
     assert_eq!(ToolsLoop::run(&mut login), LoopEnd::Stopped);
     assert!(login.says("  the login failed: the same item again once it works"));
-    assert_eq!(login.count("drop tree tools/first-item"), 1);
+    assert_eq!(login.count("leave tools/first-item CutOff"), 1);
     assert_eq!(login.slept, 2 * 30);
 }
 
@@ -945,7 +973,7 @@ fn a_wrong_plan_gets_one_more_plan() {
         .steps
         .iter()
         .filter(|s| {
-            ["drop tree", "fresh tree", "session"]
+            ["leave", "fresh tree", "session"]
                 .iter()
                 .any(|start| s.starts_with(start))
         })
@@ -957,7 +985,7 @@ fn a_wrong_plan_gets_one_more_plan() {
             "fresh tree tools/first-item",
             "session plan",
             "session build",
-            "drop tree tools/first-item",
+            "leave tools/first-item WrongPlan",
             "fresh tree tools/first-item",
             "session plan",
             "session build",
@@ -975,6 +1003,36 @@ fn a_wrong_plan_gets_one_more_plan() {
         }
     );
     assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+}
+
+#[test]
+fn the_second_try_of_a_wrong_plan_builds_beside_the_branch_the_first_one_keeps() {
+    let mut w = kit();
+    w.wrote = Wrote::Commits;
+    w.sessions = vec![
+        ended(&format!("READY {PLAN}"), "opus"),
+        ended("PARKED plan wrong: no such file", "sonnet"),
+        ended(&format!("READY {PLAN}"), "opus"),
+        ready_end(),
+        ended("READY 0 finds", "opus"),
+    ];
+    assert_eq!(
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
+        Built::Built
+    );
+    assert_eq!(w.count("fresh tree tools/first-item-2"), 1);
+    assert!(w.tasks[3].contains(", on branch tools/first-item-2, made from main"));
+    assert_eq!(
+        w.flights
+            .iter()
+            .filter(|flight| flight.contains("--branch"))
+            .collect::<Vec<_>>(),
+        [
+            "build --item First item. --branch tools/first-item --by runner",
+            "build --branch tools/first-item-2",
+        ]
+    );
+    assert_eq!(w.count("land First item. tools/first-item-2"), 1);
 }
 
 #[test]
@@ -1200,7 +1258,6 @@ fn an_item_parked_while_its_build_session_runs_is_saved_before_its_folder_goes()
     let mut w = kit();
     w.sessions = vec![End::stopped("/t/sessions/b.txt".into())];
     assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Again);
-    assert_eq!(w.count("drop tree tools/first-item"), 0, "{:?}", w.steps);
     assert_eq!(
         w.count(&format!("stopped parked {ITEM} {BRANCH}")),
         1,
@@ -1226,7 +1283,7 @@ fn a_stopped_review_keeps_the_built_commit_and_lands_it() {
         ["session plan", "session build", "session review"]
     );
     assert!(
-        w.count("drop tree tools/first-item") == 0
+        !w.steps.iter().any(|step| step.starts_with("leave"))
             && w.count(&format!("land {ITEM} {BRANCH}")) == 1,
         "{:?}",
         w.steps

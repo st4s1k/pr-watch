@@ -62,6 +62,8 @@ main; what the session left uncommitted is committed on its branch, which stays 
 A refused commit goes to a branch `stopped/tools-<time>`, and so does a commit no branch holds (made on a detached
 HEAD). If that fails too, the folder stays: it is renamed to `tools-kept` beside the runner's own (`tools-kept-2` when
 that is taken), and the log and the item's reason name it. An item parked while its session runs is saved the same way.
+So is a build cut off by the usage limit, the login or the network, and the first try of a wrong plan. The log names
+the branch that keeps their work, and the item's next build starts afresh on a new one. A branch with no commit goes.
 A folder that is still there when the next item starts is kept the same way first. If it can be neither saved nor
 renamed, the runner stops and leaves it.
 

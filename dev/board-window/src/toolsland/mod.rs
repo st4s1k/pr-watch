@@ -6,6 +6,7 @@ pub mod partsubject;
 pub mod queue;
 pub mod rebase;
 pub mod run;
+pub mod unfinished;
 pub mod unkept;
 pub mod world;
 
@@ -29,6 +30,7 @@ use regex::Regex;
 use run::LandRun;
 use std::path::Path;
 use std::sync::LazyLock;
+use unfinished::Unfinished;
 use unkept::Unkept;
 use world::Real;
 
@@ -402,20 +404,14 @@ impl ToolsLand<'_> {
 
     pub fn park_item(&self, item: &str, branch: &str, why: &str) {
         let left = self.clear_tree();
-        let count = self.git.ahead(branch);
-        let kept = count != Some(0);
-        if kept {
+        let kept = self.settle_branch(branch);
+        if kept.is_some() {
             self.queue.keep_parked(item, branch);
-        } else {
-            self.git.delete_branch(branch);
         }
         self.run.say(&format!(
             "  parked \"{item}\": {why}{}",
-            match count {
-                Some(0) => String::new(),
-                Some(_) => format!(" (its branch: {branch})"),
-                None => format!(" (its branch: {branch}; git could not count its commits)"),
-            }
+            kept.as_ref()
+                .map_or_else(String::new, |kept| format!(" (its branch: {kept})"))
         ));
         self.run.flight(&["clear"]);
         if self.queue.item_path(item).is_empty() {
@@ -425,7 +421,7 @@ impl ToolsLand<'_> {
             item,
             &format!(
                 "{why}{}{}",
-                if kept {
+                if kept.is_some() {
                     format!("; its branch: {branch}")
                 } else {
                     String::new()
@@ -446,11 +442,27 @@ impl ToolsLand<'_> {
         }
     }
 
-    pub fn stopped_parked(&self, item: &str, branch: &str) {
-        let _ = self.clear_tree();
-        if self.git.ahead(branch) == Some(0) {
-            self.git.delete_branch(branch);
+    fn settle_branch(&self, branch: &str) -> Option<String> {
+        match self.git.ahead(branch) {
+            Some(0) => {
+                self.git.delete_branch(branch);
+                None
+            }
+            Some(_) => Some(branch.to_string()),
+            None => Some(format!("{branch}; git could not count its commits")),
         }
+    }
+
+    pub fn leave_build(&self, branch: &str, how: Unfinished) {
+        let _ = self.clear_tree();
+        if let Some(kept) = self.settle_branch(branch) {
+            self.run
+                .say(&format!("  kept {}: branch {kept}", how.wrote()));
+        }
+    }
+
+    pub fn stopped_parked(&self, item: &str, branch: &str) {
+        self.leave_build(branch, Unfinished::Stopped);
         self.queue.drop_part(item);
         self.run.flight(&["clear"]);
         self.run

@@ -1201,7 +1201,13 @@ fn a_stop_that_could_not_keep_the_work_leaves_its_folder_and_names_it() {
 
 #[test]
 fn a_stop_deletes_the_branch_of_a_parked_item_only_when_it_holds_no_commit() {
-    for (count, deleted) in [(None, false), (Some(0), true), (Some(1), false)] {
+    let kept = format!("  kept what the build wrote before it was stopped: branch {BRANCH}");
+    let uncounted = format!("{kept}; git could not count its commits");
+    for (count, line) in [
+        (None, Some(uncounted)),
+        (Some(0), None),
+        (Some(1), Some(kept)),
+    ] {
         let mut w = kit();
         w.queue.parked = true;
         w.ahead_count = count;
@@ -1211,10 +1217,16 @@ fn a_stop_deletes_the_branch_of_a_parked_item_only_when_it_holds_no_commit() {
         assert!(w.says(&format!("  \"{ITEM}\" session stopped: not landed")));
         assert_eq!(
             w.has(&format!("delete {BRANCH}")),
-            deleted,
+            line.is_none(),
             "{count:?}: {:?}",
             w.steps
         );
+        let said: Vec<&String> = w
+            .said
+            .iter()
+            .filter(|said| said.starts_with("  kept what"))
+            .collect();
+        assert_eq!(said, line.iter().collect::<Vec<_>>());
     }
 }
 

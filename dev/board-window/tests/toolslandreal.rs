@@ -1,5 +1,6 @@
 use crate::clonekit::{commit, write, CloneKit};
 use crate::queueworld;
+use prw_dev::loops::tools::Tree;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::{End, Opts};
 use prw_dev::ship::cargo::Cargo;
@@ -7,6 +8,7 @@ use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::toolsland::rebase::LandRebase as _;
 use prw_dev::toolsland::run::LandRun as _;
+use prw_dev::toolsland::unfinished::Unfinished;
 use prw_dev::toolsland::world::Real;
 use prw_dev::toolsland::ToolsLand;
 use queueworld::{git, git_env, json_of, log, on_origin, put, queue_of, ready, world};
@@ -501,6 +503,91 @@ fn a_kept_folder_that_cannot_be_renamed_is_not_wiped_by_the_next_item() {
         log(&m.w.q).contains(&format!("its folder stays: {}", m.tree.display())),
         "{}",
         log(&m.w.q)
+    );
+}
+
+fn left_build(m: &Made, how: Unfinished) -> String {
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).leave_build(BRANCH, how);
+    log(&m.w.q)
+}
+
+fn the_next_build_starts(m: &Made) -> String {
+    let next = Tree::free_branch(ITEM, &mut |branch| m.real.branch_exists(branch));
+    assert!(m.real.fresh_tree(&next), "{}", log(&m.w.q));
+    assert_eq!(
+        git(&m.tree, &["rev-parse", "HEAD"]),
+        m.origin(&["rev-parse", "main"])
+    );
+    next
+}
+
+#[test]
+fn an_unfinished_build_keeps_its_commit_and_its_files_on_its_branch() {
+    for (name, how, line) in [
+        (
+            "leaves-cut-off",
+            Unfinished::CutOff,
+            "  kept what the build wrote before it was cut off: branch tools/first-item",
+        ),
+        (
+            "leaves-stopped",
+            Unfinished::Stopped,
+            "  kept what the build wrote before it was stopped: branch tools/first-item",
+        ),
+        (
+            "leaves-wrong-plan",
+            Unfinished::WrongPlan,
+            "  kept what the first try of a wrong plan wrote: branch tools/first-item",
+        ),
+    ] {
+        let mut m = made(name, &[]);
+        m.built(&[("devboard/y.ts", "built\n"), ("devboard/z.ts", "built\n")]);
+        write(&m.tree.join("dev/devboard/y.ts"), "changed after\n");
+        write(&m.tree.join("dev/half.ts"), "left uncommitted\n");
+        let log = left_build(&m, how);
+        for (path, text) in [
+            ("dev/devboard/z.ts", "built"),
+            ("dev/devboard/y.ts", "changed after"),
+            ("dev/half.ts", "left uncommitted"),
+        ] {
+            assert_eq!(m.clone(&["show", &format!("{BRANCH}:{path}")]), text);
+        }
+        assert!(!m.tree.exists(), "{log}");
+        assert_eq!(
+            log.lines().filter(|said| said.ends_with(line)).count(),
+            1,
+            "{log}"
+        );
+        assert_eq!(the_next_build_starts(&m), "tools/first-item-2");
+    }
+}
+
+#[test]
+fn a_cut_off_build_that_wrote_nothing_leaves_no_branch_and_no_line() {
+    let m = made("leaves-nothing", &[]);
+    assert!(m.real.fresh_tree(BRANCH));
+    let log = left_build(&m, Unfinished::CutOff);
+    assert!(!m.real.branch_exists(BRANCH) && !m.tree.exists(), "{log}");
+    assert_eq!(m.clone(&["branch", "--list", "stopped/*"]), "");
+    assert!(!log.contains("kept what"), "{log}");
+    assert_eq!(the_next_build_starts(&m), BRANCH);
+}
+
+#[test]
+fn a_cut_off_build_that_cannot_be_saved_stands_aside_and_the_next_one_starts() {
+    let m = made("leaves-locked", &[]);
+    assert!(m.real.fresh_tree(BRANCH));
+    left_under_a_lock(&m, "left uncommitted\n");
+    let log = left_build(&m, Unfinished::CutOff);
+    let aside = m.tree.with_file_name("tools-kept");
+    assert!(
+        log.contains(&format!("its folder stays: {}", aside.display())),
+        "{log}"
+    );
+    assert_eq!(the_next_build_starts(&m), "tools/first-item-2");
+    assert_eq!(
+        fs::read_to_string(aside.join("dev/half.ts")).unwrap(),
+        "left uncommitted\n"
     );
 }
 

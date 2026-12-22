@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The check's status shows three steps
+
+- **Changed** The status, and the panel it opens, now show three steps: Read GitHub, Act on each PR and Read Jira. The old Write the cards step is gone. Saving what the check read is part of Read GitHub, so its time counts there, and a save that fails shows there.
+
 ### A teammate's PR that was a draft, held or closed while its review was paused is reviewed when it comes back
 
 - **Fixed** A review of a teammate's PR can be paused by a network cut, a plan limit or your **Pause**. If its session then ended while the PR was a draft, held or closed, PR Watch counted that commit as reviewed. When the PR came back with no new commit, no review started, and the card did not say why. Now PR Watch queues a review for it when it comes back.

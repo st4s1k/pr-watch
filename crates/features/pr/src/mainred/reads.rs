@@ -29,7 +29,7 @@ impl<'a> Reads<'a> {
 
     pub fn check(&self, conn: &mut Db, repos: &[Repo], now: i64) -> Vec<Notice> {
         let _part =
-            tracing::info_span!(target: "spans", "check.part", step = "cards", part = "main_ci")
+            tracing::info_span!(target: "spans", "check.part", step = "github", part = "main_ci")
                 .entered();
         let stamp = clock::stamp(now);
         let at = stamp.as_str();

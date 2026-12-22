@@ -30,10 +30,7 @@ fn a_failure_after_the_round_ended_keeps_its_end_and_its_steps() {
         .iter()
         .map(|one| &one["summary"])
         .collect();
-    assert_eq!(
-        summaries,
-        [&json!("stopped"), &json!(""), &json!(""), &json!("")]
-    );
+    assert_eq!(summaries, [&json!("stopped"), &json!(""), &json!("")]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -91,7 +88,7 @@ fn act_summary_says_started_for_jobs_and_done_for_inline() {
         Steps::new(&dir).begin(clock::parse("2026-10-30T08:00:00Z").unwrap());
         let lines = said.iter().map(|text| ((*text).into(), false)).collect();
         Steps::new(&dir).progressed(Progress::Act { lines });
-        Steps::new(&dir).shown()["steps"][2]["summary"].clone()
+        Steps::new(&dir).shown()["steps"][1]["summary"].clone()
     };
     let idle = "Auto-rebase: nothing to move";
     let merged = "Auto-merge: orders #4 merged · squash";
@@ -104,20 +101,45 @@ fn act_summary_says_started_for_jobs_and_done_for_inline() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn a_skipped_repo_does_not_fail_the_read_step() {
-    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-skip-{}", std::process::id())));
-    Steps::new(&dir).begin(clock::parse("2026-10-30T08:00:00Z").unwrap());
-    let read = prw_pr::check::RepoRead {
+fn read_of(skipped: Option<&str>) -> prw_pr::check::RepoRead {
+    prw_pr::check::RepoRead {
         name: "web".into(),
         start: 0,
         end: 0,
         error: None,
-        skipped: Some("gh: HTTP 502".into()),
+        skipped: skipped.map(String::from),
         network: false,
         prs: 0,
         calls: Vec::new(),
+    }
+}
+
+#[test]
+fn a_check_reads_github_then_acts_on_each_pr_then_reads_jira() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-three-{}", std::process::id())));
+    let each = |field: &str| -> Vec<String> {
+        Steps::new(&dir).shown()["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| one[field].as_str().unwrap().to_string())
+            .collect()
     };
+    Steps::new(&dir).begin(clock::parse("2026-10-30T08:00:00Z").unwrap());
+    assert_eq!(each("name"), ["Read GitHub", "Act on each PR", "Read Jira"]);
+    assert_eq!(each("state"), ["running", "waiting", "waiting"]);
+    Steps::new(&dir).progressed(Progress::Read {
+        repos: &[read_of(None)],
+    });
+    assert_eq!(each("state"), ["done", "running", "waiting"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_skipped_repo_does_not_fail_the_read_step() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-skip-{}", std::process::id())));
+    Steps::new(&dir).begin(clock::parse("2026-10-30T08:00:00Z").unwrap());
+    let read = read_of(Some("gh: HTTP 502"));
     Steps::new(&dir).progressed(Progress::Read { repos: &[read] });
     assert_eq!(Steps::new(&dir).shown()["steps"][0]["state"], "done");
     let _ = std::fs::remove_dir_all(&dir);
@@ -128,14 +150,13 @@ fn the_check_line_gives_the_time_from_start_to_end() {
     let start = 1_000_000;
     let at = |ms: i64| clock::stamp_ms(ms);
     let round = json!({"steps": [
-        {"name": "Read GitHub", "startedAt": at(start), "seconds": 1.0},
-        {"name": "Write the cards", "startedAt": at(start + 1_000), "seconds": 2.0},
+        {"name": "Read GitHub", "startedAt": at(start), "seconds": 3.0},
         {"name": "Act on each PR", "startedAt": at(start + 3_000), "seconds": 3.0},
         {"name": "Read Jira", "startedAt": at(start + 6_000), "seconds": 4.0}
     ]});
     assert_eq!(
         told(&round, "check: 2 repos, 3 PRs, 5 calls", start + 10_000),
-        "check: 2 repos, 3 PRs, 5 calls, 10.0 s: Read GitHub 1.0 s, Write the cards 2.0 s, Act on each PR 3.0 s, Read Jira 4.0 s"
+        "check: 2 repos, 3 PRs, 5 calls, 10.0 s: Read GitHub 3.0 s, Act on each PR 3.0 s, Read Jira 4.0 s"
     );
 }
 
@@ -144,24 +165,22 @@ fn told_with_overlapping_steps_prints_round_wall_time() {
     let start = 1_000_000;
     let at = |ms: i64| clock::stamp_ms(ms);
     let round = json!({"steps": [
-        {"name": "Read GitHub", "startedAt": at(start), "seconds": 5.0},
-        {"name": "Write the cards", "startedAt": at(start + 5_000), "seconds": 1.0},
+        {"name": "Read GitHub", "startedAt": at(start), "seconds": 6.0},
         {"name": "Act on each PR", "startedAt": at(start + 6_000), "seconds": 1.0},
         {"name": "Read Jira", "startedAt": at(start), "seconds": 5.0}
     ]});
     assert_eq!(
         told(&round, "check: 1 repos, 1 PRs, 1 calls", start + 7_000),
-        "check: 1 repos, 1 PRs, 1 calls, 7.0 s: Read GitHub 5.0 s, Write the cards 1.0 s, Act on each PR 1.0 s, Read Jira 5.0 s"
+        "check: 1 repos, 1 PRs, 1 calls, 7.0 s: Read GitHub 6.0 s, Act on each PR 1.0 s, Read Jira 5.0 s"
     );
 
     let jira_first = json!({"steps": [
-        {"name": "Read GitHub", "startedAt": at(start + 1_000), "seconds": 4.0},
-        {"name": "Write the cards", "startedAt": at(start + 5_000), "seconds": 1.0},
+        {"name": "Read GitHub", "startedAt": at(start + 1_000), "seconds": 5.0},
         {"name": "Act on each PR", "startedAt": at(start + 6_000), "seconds": 1.0},
         {"name": "Read Jira", "startedAt": at(start), "seconds": 5.0}
     ]});
     assert_eq!(
         told(&jira_first, "check: 1 repos, 1 PRs, 1 calls", start + 7_000),
-        "check: 1 repos, 1 PRs, 1 calls, 7.0 s: Read GitHub 4.0 s, Write the cards 1.0 s, Act on each PR 1.0 s, Read Jira 5.0 s"
+        "check: 1 repos, 1 PRs, 1 calls, 7.0 s: Read GitHub 5.0 s, Act on each PR 1.0 s, Read Jira 5.0 s"
     );
 }

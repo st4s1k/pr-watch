@@ -392,7 +392,6 @@ fn working_day() -> Value {
         "steps": [
             {"key": "github", "name": "Read GitHub", "state": "done", "seconds": 11.0, "summary": "9 repos, 19 PRs",
                 "atOnce": 4, "lines": [{"text": "billing: 1 PR · 9 s", "amber": false}]},
-            {"key": "cards", "name": "Write the cards", "state": "done", "seconds": 5.0, "summary": "19 cards", "atOnce": null, "lines": []},
             {"key": "act", "name": "Act on each PR", "state": "done", "seconds": 12.0, "summary": "", "atOnce": null,
                 "lines": [{"text": "Auto-merge: reports #110 not merged: not mergeable", "amber": true}]},
             {"key": "jira", "name": "Read Jira", "state": "done", "seconds": 6.0, "summary": "7 tickets", "atOnce": null, "lines": []},

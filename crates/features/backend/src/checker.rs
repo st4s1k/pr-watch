@@ -398,7 +398,7 @@ impl Checker {
             round_me,
         } = self.check_with_jira(&mut ctx, &logins, now, progress);
         #[cfg(not(feature = "plus"))]
-        let step_res = self.read_cards_act(&mut ctx, &logins, &[], None, None, progress);
+        let step_res = self.read_save_act(&mut ctx, &logins, &[], None, None, progress);
 
         let (mut read, names, answers) = step_res?;
         let unread = read.unread_repos();
@@ -454,7 +454,7 @@ impl Checker {
         Repos::read_with_keys(ctx, &self.state_dir, logins, host, ticket_keys)
     }
 
-    fn cards(
+    fn save(
         &self,
         ctx: &mut Ctx,
         repos: &[Repo],
@@ -506,7 +506,7 @@ impl Checker {
         log::captured(|| round.run(place)).1
     }
 
-    fn read_cards_act(
+    fn read_save_act(
         &self,
         ctx: &mut Ctx,
         logins: &Logins,
@@ -520,15 +520,12 @@ impl Checker {
         let ran_at_read = ctx.reg.running();
         let mut read =
             Db::read_step_in(ctx, |ctx| ctx.conn, |ctx| self.read(ctx, logins, kept_keys))?;
-        progress(Progress::Read { repos: &read.timed });
         let (names, answers) = Db::read_step_in(
             ctx,
             |ctx| ctx.conn,
-            |ctx| self.cards(ctx, repos, &mut read, &ran_at_read),
+            |ctx| self.save(ctx, repos, &mut read, &ran_at_read),
         )?;
-        progress(Progress::Cards {
-            cards: read.found.len(),
-        });
+        progress(Progress::Read { repos: &read.timed });
         ctx.catch_up(began);
         let unread = read.unread_repos();
         let main_shas = &read.main_shas;
@@ -577,7 +574,7 @@ impl Checker {
                     })
                 })
             });
-            let step = self.read_cards_act(
+            let step = self.read_save_act(
                 ctx,
                 logins,
                 &kept_keys,

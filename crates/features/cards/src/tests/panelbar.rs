@@ -163,7 +163,7 @@ fn the_check_says_its_last_round_its_steps_and_when_the_next_is() {
         Some("2026-11-23T11:58:40Z"),
         &[
             step("github", "Read GitHub", "done", 11.0, "9 repos, 19 PRs"),
-            step("cards", "Write the cards", "done", 5.0, ""),
+            step("act", "Act on each PR", "done", 5.0, ""),
         ],
     );
     let check = &bar(&done)["check"];

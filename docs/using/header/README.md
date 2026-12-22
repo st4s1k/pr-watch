@@ -25,12 +25,12 @@ The status at the left of the top bar says whether the watcher works. Look at it
 - The cards are what the last check read: back at the window they stay sharp, and a check that runs never greys
   them. When the check could read no repo, a red line over the list says why, with when the cards were last read.
 
-Click the status to see what the check did. While a check runs it says **Checking · step 2 of 4**. The status bar says **Checking…** at its left until the check answers; a check that fails says why there in red, until its **×** or until a check works.
+Click the status to see what the check did. While a check runs it says **Checking · step 2 of 3**. The status bar says **Checking…** at its left until the check answers; a check that fails says why there in red, until its **×** or until a check works.
 
-![The status's panel open under the top bar: the check's four steps, with what each did](header-check-steps.png)
+![The status's panel open under the top bar: the check's three steps, with what each did](header-check-steps.png)
 
 - A row per step, in the order the check runs them: **Read GitHub** (12 repos at once, a bar per repo),
-  **Write the cards**, **Act on each PR** (one line per switch: Auto-rebase, Reviews, Auto-merge, Auto-push, with what it did or
+  **Act on each PR** (one line per switch: Auto-rebase, Reviews, Auto-merge, Auto-push, with what it did or
   what it waits for) and **Read Jira** (your tickets, or **not set up**). A green dot is done, a blue dot running, a ring waiting (a red dot failed); its seconds
   on the right.
 - A rebase, a push or a session start goes on after the check ends. Its line says **started**, and the result comes in

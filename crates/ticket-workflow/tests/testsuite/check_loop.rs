@@ -136,7 +136,7 @@ fn interval_events_steps_and_the_daily_step() {
         .iter()
         .map(|step| step["key"].as_str().unwrap())
         .collect();
-    assert_eq!(keys, ["github", "cards", "act", "jira"]);
+    assert_eq!(keys, ["github", "act", "jira"]);
     for step in steps["steps"].as_array().unwrap() {
         assert!(
             step["seconds"].is_number() && step["lines"].is_array(),
@@ -145,7 +145,7 @@ fn interval_events_steps_and_the_daily_step() {
     }
     assert_eq!(steps["steps"][0]["state"], "done");
     assert_eq!(steps["steps"][0]["summary"], "1 repo, 1 PRs");
-    assert_eq!(steps["steps"][3]["state"], "skipped");
+    assert_eq!(steps["steps"][2]["state"], "skipped");
     whole_steps(&steps);
     assert!(steps["last"].is_object(), "the check before is kept");
 
@@ -199,7 +199,7 @@ fn whole_steps(steps: &Value) {
         ms(&repo["start"]) <= ms(&repo["calls"][0]["start"])
             && ms(&repo["calls"][2]["end"]) <= ms(&repo["end"])
     );
-    let acts: Vec<&str> = list[2]["lines"]
+    let acts: Vec<&str> = list[1]["lines"]
         .as_array()
         .unwrap()
         .iter()
@@ -214,7 +214,7 @@ fn whole_steps(steps: &Value) {
             "Auto-push: nothing new"
         ]
     );
-    assert_eq!(list[2]["summary"], "nothing to do");
+    assert_eq!(list[1]["summary"], "nothing to do");
     let pr = &steps["prs"][0];
     assert_eq!(
         (pr["repo"].as_str(), pr["number"].as_u64()),

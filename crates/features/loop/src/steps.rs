@@ -11,9 +11,8 @@ use crate::changes::Changes;
 use crate::events::Event;
 use crate::reads::Reads;
 
-const ORDER: [(&str, &str); 4] = [
+const ORDER: [(&str, &str); 3] = [
     ("github", "Read GitHub"),
-    ("cards", "Write the cards"),
     ("act", "Act on each PR"),
     ("jira", "Read Jira"),
 ];
@@ -211,17 +210,6 @@ impl<'a> Steps<'a> {
                     &summary,
                     &lines,
                     &more,
-                    Some("cards"),
-                );
-            }
-            Progress::Cards { cards } => {
-                Self::advance(
-                    &mut round,
-                    "cards",
-                    "done",
-                    &format!("{cards} cards"),
-                    &[],
-                    &json!({}),
                     Some("act"),
                 );
             }

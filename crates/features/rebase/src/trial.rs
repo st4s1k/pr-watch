@@ -304,7 +304,7 @@ impl Trial<'_> {
         let _part = tracing::info_span!(
             target: "spans",
             "check.part",
-            step = "cards",
+            step = "github",
             part = "trial_merge"
         )
         .entered();
@@ -343,7 +343,7 @@ impl Trial<'_> {
                             let _part = tracing::info_span!(
                                 target: "spans",
                                 "check.part",
-                                step = "cards",
+                                step = "github",
                                 part = "trial_fetch",
                                 repo = name.as_str()
                             )

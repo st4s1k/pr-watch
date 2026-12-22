@@ -313,6 +313,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     use prw_core::ticketboard::MockTicketBoard;
     use prw_core::HostError;
     use prw_pr::check::{Check, Progress};
+    use prw_store::door::Kept;
     use serde_json::json;
 
     let sb = CheckerSandbox::new("overlap");
@@ -372,12 +373,12 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
     let mut events = Vec::new();
     let mut jira_before_act = false;
+    let mut saved_at_read = false;
     let report = checker
         .check(&mut |p| match p {
             Progress::JiraStarted => events.push("jira_started"),
-            Progress::Read { .. } => events.push("read"),
-            Progress::Cards { .. } => {
-                events.push("cards");
+            Progress::Read { .. } => {
+                events.push("read");
                 let conn = store::Store::open_read(&sb.state_dir.db()).unwrap();
                 if prw_tickets::Check::read_kept(&conn)
                     .tickets
@@ -386,6 +387,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
                 {
                     jira_before_act = true;
                 }
+                saved_at_read = Kept::read(&conn, "pr", "orders#7").unwrap().is_some();
             }
             Progress::Act { .. } => {
                 events.push("act");
@@ -401,7 +403,8 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         })
         .expect("check");
     assert!(!jira_before_act, "Jira data was applied before Act");
-    assert_eq!(events, ["jira_started", "read", "cards", "act"]);
+    assert!(saved_at_read, "Read GitHub ended before the PR was saved");
+    assert_eq!(events, ["jira_started", "read", "act"]);
     assert!(report.failed.is_empty(), "{:?}", report.failed);
     assert_eq!(report.jira.state, "done");
     assert_eq!(report.found.len(), 1);
@@ -529,7 +532,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
 
 #[cfg(feature = "plus")]
 #[test]
-fn slow_jira_does_not_block_read_cards_or_act() {
+fn slow_jira_does_not_block_read_or_act() {
     use std::sync::{Condvar, Mutex};
     use std::time::Duration;
 
@@ -590,7 +593,6 @@ fn slow_jira_does_not_block_read_cards_or_act() {
         .check(&mut |p| match p {
             Progress::JiraStarted => events.push("jira_started"),
             Progress::Read { .. } => events.push("read"),
-            Progress::Cards { .. } => events.push("cards"),
             Progress::Act { .. } => {
                 events.push("act");
                 let (lock, cv) = &*act_release;
@@ -599,7 +601,7 @@ fn slow_jira_does_not_block_read_cards_or_act() {
             }
         })
         .expect("check");
-    assert_eq!(events, ["jira_started", "read", "cards", "act"]);
+    assert_eq!(events, ["jira_started", "read", "act"]);
     assert!(report.failed.is_empty(), "{:?}", report.failed);
     assert_eq!(report.found.len(), 1);
     assert_eq!(report.found[0].key, "orders#7");
@@ -640,7 +642,7 @@ fn slow_repo_is_excluded_from_first_look_mark() {
     let mut ctx =
         prw_pr::engine::Ctx::new(&mut sb.conn, &checker.registry, &sb.state_dir, &settings);
     checker
-        .cards(
+        .save(
             &mut ctx,
             &repos,
             &mut read,
@@ -913,7 +915,7 @@ fn after_a_slow_github_read_the_card_keeps_the_rounds_start_and_the_pass_the_tim
     let card = since("pr", "waits_for_approval");
     assert_eq!(
         card, 0,
-        "the card the cards step moved is stamped {card} s after the round began, not at its start"
+        "the card the save moved is stamped {card} s after the round began, not at its start"
     );
     let pass = since("pass", "queued");
     assert!(

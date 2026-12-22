@@ -25,9 +25,9 @@ impl Check for Refusing {
     fn offline(&self) {}
 }
 
-struct FourSteps;
+struct ThreeSteps;
 
-impl Check for FourSteps {
+impl Check for ThreeSteps {
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
         let read = vec![RepoRead {
             name: "orders".into(),
@@ -40,7 +40,6 @@ impl Check for FourSteps {
             calls: Vec::new(),
         }];
         progress(Progress::Read { repos: &read });
-        progress(Progress::Cards { cards: 0 });
         progress(Progress::Act { lines: Vec::new() });
         Ok(Report {
             repos: 1,
@@ -194,13 +193,13 @@ fn a_check_round_writes_one_span() {
 }
 
 #[test]
-fn check_step_spans_cover_four_steps_in_order() {
+fn check_step_spans_cover_three_steps_in_order() {
     let dir = fresh_dir("prw-round-steps");
     let state_dir = StateDir::new(&dir);
     let (outcome, lines) = Spans::caught(&state_dir, || {
         Outcome::run(
             &state_dir,
-            &FourSteps,
+            &ThreeSteps,
             &FixedClock(1_800_000_000),
             &untold(),
             &unprobed(&quiet()),
@@ -218,7 +217,7 @@ fn check_step_spans_cover_four_steps_in_order() {
         .iter()
         .filter_map(|line| line["step"].as_str())
         .collect();
-    assert_eq!(names, ["github", "cards", "act", "jira"]);
+    assert_eq!(names, ["github", "act", "jira"]);
     let round_ms = lines
         .iter()
         .find(|line| line["span"] == "check.round")
@@ -481,7 +480,7 @@ fn a_good_round_writes_the_same_numbers() {
         &[Some(1), Some(2), Some(2), Some(4)],
         Some(50 * 1024 * 1024),
     );
-    let rounds = run_rounds("prw-round-good-gauge", 2, &FourSteps, &gauge);
+    let rounds = run_rounds("prw-round-good-gauge", 2, &ThreeSteps, &gauge);
     assert_eq!(rounds[0]["cpu_ms"], 1000.0);
     assert!(!rounds[0].contains_key("rest_ms"));
     assert_eq!(rounds[1]["cpu_ms"], 2000.0);
@@ -621,7 +620,7 @@ fn login_ends_notice_tells_once_per_day_in_working_hours() {
     for at in [now, now + 3600, now + day] {
         Outcome::run(
             &state_dir,
-            &FourSteps,
+            &ThreeSteps,
             &FixedClock(at),
             &notifier,
             &unprobed(&ending(Some(end))),
@@ -648,7 +647,7 @@ fn login_ends_notice_respects_notifications_off_and_working_hours_and_window() {
     notifier.expect_send().times(0);
     Outcome::run(
         &state_off,
-        &FourSteps,
+        &ThreeSteps,
         &FixedClock(end - 2 * day),
         &notifier,
         &unprobed(&ending(Some(end))),
@@ -675,7 +674,7 @@ fn login_ends_notice_respects_notifications_off_and_working_hours_and_window() {
     let morning = 1_797_933_600;
     Outcome::run(
         &state_hrs,
-        &FourSteps,
+        &ThreeSteps,
         &FixedClock(night),
         &notifier,
         &unprobed(&ending(Some(end))),
@@ -689,7 +688,7 @@ fn login_ends_notice_respects_notifications_off_and_working_hours_and_window() {
         .is_none());
     Outcome::run(
         &state_hrs,
-        &FourSteps,
+        &ThreeSteps,
         &FixedClock(morning),
         &notifier,
         &unprobed(&ending(Some(end))),
@@ -703,7 +702,7 @@ fn login_ends_notice_respects_notifications_off_and_working_hours_and_window() {
     notifier.expect_send().times(0);
     Outcome::run(
         &state_far,
-        &FourSteps,
+        &ThreeSteps,
         &FixedClock(end - 8 * day),
         &notifier,
         &unprobed(&ending(Some(end))),
@@ -716,7 +715,7 @@ fn login_ends_notice_respects_notifications_off_and_working_hours_and_window() {
     notifier.expect_send().times(0);
     Outcome::run(
         &state_none,
-        &FourSteps,
+        &ThreeSteps,
         &FixedClock(end - 2 * day),
         &notifier,
         &unprobed(&ending(None)),
@@ -844,7 +843,7 @@ fn each_check_looks_again_at_a_program_that_gave_no_answer_and_only_then() {
     for _ in 0..2 {
         Outcome::run(
             &state_dir,
-            &FourSteps,
+            &ThreeSteps,
             &FixedClock(1_798_000_000),
             &untold(),
             &unprobed(&logins),
@@ -867,7 +866,7 @@ fn a_round_pauses_for_claude_when_the_login_part_says_it_is_gone() {
 
     let outcome = Outcome::run(
         &state_dir,
-        &FourSteps,
+        &ThreeSteps,
         &FixedClock(1_800_000_000),
         &untold(),
         &unprobed(&logins),

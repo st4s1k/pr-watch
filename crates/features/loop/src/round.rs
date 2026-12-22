@@ -140,8 +140,7 @@ impl Outcome {
         let report = checker.check(&mut |progress| {
             let next_step = match &progress {
                 Progress::JiraStarted => None,
-                Progress::Read { .. } => Some("cards"),
-                Progress::Cards { .. } => Some("act"),
+                Progress::Read { .. } => Some("act"),
                 Progress::Act { .. } => Some("jira"),
             };
             if let Some(step_name) = next_step {

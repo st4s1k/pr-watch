@@ -459,7 +459,9 @@ impl ClaudeSection<'_> {
                 });
             }
             save = ui
-                .add_enabled_ui(!no_skill, |ui| widgets::main_button(ui, "Save"))
+                .add_enabled_ui(!no_skill && !self.state.is_saving(), |ui| {
+                    widgets::main_button(ui, "Save")
+                })
                 .inner
                 .clicked();
             cancel = widgets::link(ui, "Cancel", false).clicked();

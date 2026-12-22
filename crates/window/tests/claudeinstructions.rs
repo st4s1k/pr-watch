@@ -1,9 +1,10 @@
-use egui_kittest::kittest::Queryable;
+use eframe::egui::{Event, Role};
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::claudetool::{
-    ClaudeAnswer, ClaudeState, Editor, EditorKey, Instruction, InstructionReply, Instructions,
-    LearnedEditor, LearnedFile, SwitchOutcome,
+    ClaudeAnswer, ClaudeState, Editor, EditorKey, Instruction, InstructionAdd, InstructionEdit,
+    InstructionReply, Instructions, LearnedEditor, LearnedFile, SwitchOutcome,
 };
 use prw_window::editing::{Draft, Editing};
 use prw_window::prw::Prw;
@@ -25,7 +26,7 @@ fn ok() -> Receiver<Result<InstructionReply, String>> {
 impl Prw for OkPrw {
     fn edit_instruction(
         &self,
-        _edit: prw_window::claudetool::InstructionEdit,
+        _edit: InstructionEdit,
     ) -> Receiver<Result<InstructionReply, String>> {
         ok()
     }
@@ -50,10 +51,17 @@ impl Prw for OkPrw {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Save {
+    Add(InstructionAdd),
+    Edit(InstructionEdit),
+}
+
 #[derive(Default)]
 struct SlowPrw {
     held: RefCell<Vec<SyncSender<Result<InstructionReply, String>>>>,
     pages: RefCell<Vec<SyncSender<Result<ClaudeAnswer, String>>>>,
+    saves: RefCell<Vec<Save>>,
 }
 
 impl SlowPrw {
@@ -108,17 +116,16 @@ impl Prw for SlowPrw {
         receive
     }
 
-    fn add_instruction(
-        &self,
-        _add: prw_window::claudetool::InstructionAdd,
-    ) -> Receiver<Result<InstructionReply, String>> {
+    fn add_instruction(&self, add: InstructionAdd) -> Receiver<Result<InstructionReply, String>> {
+        self.saves.borrow_mut().push(Save::Add(add));
         self.hold()
     }
 
     fn edit_instruction(
         &self,
-        _edit: prw_window::claudetool::InstructionEdit,
+        edit: InstructionEdit,
     ) -> Receiver<Result<InstructionReply, String>> {
+        self.saves.borrow_mut().push(Save::Edit(edit));
         self.hold()
     }
 
@@ -861,6 +868,205 @@ fn a_switch_answered_while_the_lists_could_not_be_read_keeps_the_rows() {
     assert_eq!(now.learned, two_of_each().learned);
 }
 
+fn kept_text(id: i64, text: &str) -> Instruction {
+    Instruction {
+        id,
+        kind: "text".into(),
+        value: format!("text-{id}"),
+        text: format!("{text}\n"),
+        ..Default::default()
+    }
+}
+
+fn listing(items: Vec<Instruction>) -> Instructions {
+    Instructions {
+        items,
+        ..Default::default()
+    }
+}
+
+fn save_open(state: &mut ClaudeState, prw: &SlowPrw) {
+    let open = state.editor.draft().cloned().unwrap();
+    state.save_instruction(&open, prw);
+}
+
+fn saving_new_text(before: Vec<Instruction>, prw: &SlowPrw) -> ClaudeState {
+    let mut state = reading(listing(before));
+    type_in(&mut state.editor, new_text(""), new_text("Be brief"));
+    save_open(&mut state, prw);
+    state
+}
+
+fn adds(value: &str) -> Save {
+    Save::Add(InstructionAdd {
+        kind: "text".into(),
+        value: value.into(),
+        ..Default::default()
+    })
+}
+
+fn edits(id: i64, value: &str) -> Save {
+    Save::Edit(InstructionEdit {
+        id,
+        place: String::new(),
+        value: value.into(),
+    })
+}
+
+fn saves_when_typed_on(before: Vec<Instruction>, after: Vec<Instruction>) -> Vec<Save> {
+    let prw = SlowPrw::default();
+    let mut state = saving_new_text(before, &prw);
+    state.editor.type_in(new_text("Be brief and kind"));
+    prw.answer(Ok(accepted_with(listing(after))));
+    state.poll(&prw);
+    save_open(&mut state, &prw);
+    prw.saves.take()
+}
+
+#[test]
+fn a_new_text_typed_on_while_it_is_saved_is_added_once_and_then_edited() {
+    assert_eq!(
+        saves_when_typed_on(
+            vec![kept_text(1, "Old")],
+            vec![kept_text(1, "Old"), kept_text(2, "Be brief")],
+        ),
+        [adds("Be brief"), edits(2, "Be brief and kind")]
+    );
+}
+
+#[test]
+fn a_new_text_typed_on_takes_the_id_of_its_own_words_beside_another_windows_new_one() {
+    assert_eq!(
+        saves_when_typed_on(
+            vec![kept_text(1, "Old")],
+            vec![
+                kept_text(1, "Old"),
+                kept_text(2, "Be brief"),
+                kept_text(3, "From another window"),
+            ],
+        ),
+        [adds("Be brief"), edits(2, "Be brief and kind")]
+    );
+}
+
+#[test]
+fn a_new_text_the_list_already_showed_before_the_answer_is_found_by_its_words() {
+    let listed = vec![kept_text(1, "Old"), kept_text(2, "Be brief")];
+    assert_eq!(
+        saves_when_typed_on(listed.clone(), listed),
+        [adds("Be brief"), edits(2, "Be brief and kind")]
+    );
+}
+
+#[test]
+fn a_new_text_never_takes_the_id_of_the_only_new_one_when_its_words_are_not_its_own() {
+    let before = vec![kept_text(1, "Be brief")];
+    let after = vec![
+        kept_text(1, "Be brief"),
+        kept_text(2, "From another window"),
+    ];
+    assert_eq!(
+        saves_when_typed_on(before, after),
+        [adds("Be brief"), edits(1, "Be brief and kind")]
+    );
+}
+
+#[test]
+fn a_new_text_that_two_new_ones_match_stays_new() {
+    assert_eq!(
+        saves_when_typed_on(
+            vec![],
+            vec![kept_text(1, "Be brief"), kept_text(2, "Be brief")],
+        ),
+        [adds("Be brief"), adds("Be brief and kind")]
+    );
+}
+
+#[test]
+fn a_refused_new_text_stays_new_and_the_next_save_adds_it() {
+    let prw = SlowPrw::default();
+    let mut state = saving_new_text(vec![], &prw);
+    state.editor.type_in(new_text("Be brief and kind"));
+    prw.answer(Ok(refusal_listing(listing(vec![kept_text(
+        1,
+        "From another window",
+    )]))));
+    state.poll(&prw);
+    assert_eq!(state.editor.draft(), Some(&new_text("Be brief and kind")));
+    save_open(&mut state, &prw);
+    assert_eq!(
+        prw.saves.take(),
+        [adds("Be brief"), adds("Be brief and kind")]
+    );
+}
+
+#[test]
+fn a_new_text_typed_on_and_left_before_its_save_landed_waits_on_the_row_it_added() {
+    let prw = SlowPrw::default();
+    let mut state = saving_new_text(vec![kept_text(1, "Old")], &prw);
+    state.editor.type_in(new_text("Be brief and kind"));
+    state.editor.open(text_on(1, "Old"));
+    prw.answer(Ok(accepted_with(listing(vec![
+        kept_text(1, "Old"),
+        kept_text(2, "Be brief"),
+    ]))));
+    state.poll(&prw);
+    assert_eq!(
+        state.editor.unsaved(&EditorKey::Listed(2)),
+        Some(&text_on(2, "Be brief and kind"))
+    );
+    assert_eq!(state.editor.unsaved(&new_text("").key()), None);
+}
+
+#[test]
+fn a_new_text_opened_after_the_saved_one_was_left_is_an_instruction_of_its_own() {
+    let leaves: [fn(&mut ClaudeState); 2] = [|_| {}, |state| state.editor.close()];
+    for leave in leaves {
+        let prw = SlowPrw::default();
+        let mut state = saving_new_text(vec![], &prw);
+        leave(&mut state);
+        state.editor.open(new_text(""));
+        assert_eq!(state.editor.draft(), Some(&new_text("")));
+        state.editor.type_in(new_text("Use tabs"));
+        prw.answer(Ok(accepted_with(listing(vec![kept_text(1, "Be brief")]))));
+        state.poll(&prw);
+        assert_eq!(state.editor.draft(), Some(&new_text("Use tabs")));
+        save_open(&mut state, &prw);
+        assert_eq!(prw.saves.take(), [adds("Be brief"), adds("Use tabs")]);
+    }
+}
+
+#[test]
+fn a_refused_new_text_and_the_one_opened_since_are_both_kept() {
+    let prw = SlowPrw::default();
+    let mut state = saving_new_text(vec![], &prw);
+    state.editor.open(new_text(""));
+    state.editor.type_in(new_text("Use tabs"));
+    prw.answer(Err("the store is busy".into()));
+    state.poll(&prw);
+    assert_eq!(state.editor.draft(), Some(&new_text("Use tabs")));
+    for words in ["Be brief", "Use tabs", "Be brief"] {
+        state.editor.open(new_text(""));
+        assert_eq!(state.editor.draft(), Some(&new_text(words)));
+    }
+}
+
+#[test]
+fn old_words_typed_back_and_left_while_the_save_is_on_its_way_are_kept_when_it_lands() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    type_in(&mut state.editor, text_on(1, "saved"), text_on(1, "typed"));
+    save_open(&mut state, &prw);
+    state.editor.type_in(text_on(1, "saved"));
+    state.editor.open(text_on(2, "saved"));
+    prw.answer(Ok(accepted_with(two_of_each())));
+    state.poll(&prw);
+    assert_eq!(
+        state.editor.unsaved(&EditorKey::Listed(1)),
+        Some(&text_on(1, "saved"))
+    );
+}
+
 fn claude_window(name: &str) -> Harness<'static, App> {
     let (prw, _) = crate::common::watching::Watching::new();
     let mut h = crate::common::watching::window(name, prw);
@@ -936,6 +1142,40 @@ fn cancel_drops_the_text_that_was_not_saved() {
     }
     assert_eq!(claude(&mut h).editor.draft(), None);
     assert!(h.query_by_label("Not saved").is_none());
+}
+
+#[test]
+fn while_a_new_text_is_saved_save_is_off_and_typing_goes_on_through_the_answer() {
+    let mut h = claude_window("claude-typed-on.json");
+    h.get_by_label("Add text").scroll_to_me();
+    h.run_steps(3);
+    h.get_by_label("Add text").click();
+    h.run_steps(4);
+    let open = |h: &mut Harness<'static, App>| claude(h).editor.draft().cloned().unwrap();
+    let off = |h: &Harness<'static, App>| h.get_by_label("Save").accesskit_node().is_disabled();
+    h.get_by_role_and_label(Role::MultilineTextInput, "Text")
+        .click();
+    h.run_steps(2);
+    h.event(Event::Text("Be brief".into()));
+    h.run_steps(2);
+    assert!(!off(&h));
+
+    let slow = SlowPrw::default();
+    save_open(claude(&mut h), &slow);
+    h.run_steps(2);
+    assert!(off(&h));
+    h.event(Event::Text(" and".into()));
+    h.run_steps(2);
+    assert_eq!(open(&mut h).value, "Be brief and");
+
+    let mut items = shown(claude(&mut h)).items;
+    items.push(kept_text(9, "Be brief"));
+    slow.answer(Ok(accepted_with(listing(items))));
+    h.run_steps(3);
+    assert!(!off(&h));
+    h.event(Event::Text(" kind".into()));
+    h.run_steps(2);
+    assert_eq!(open(&mut h), text_on(9, "Be brief and kind"));
 }
 
 #[test]

@@ -45,6 +45,19 @@ impl Editor {
                 .unwrap_or_default(),
         }
     }
+
+    fn added_id(&self, before: &[Instruction], after: &[Instruction]) -> Option<i64> {
+        let same_kind = || after.iter().filter(|item| item.kind == self.kind);
+        let new = same_kind().filter(|item| before.iter().all(|kept| kept.id != item.id));
+        self.only_match(new)
+            .or_else(|| self.only_match(same_kind()))
+    }
+
+    fn only_match<'a>(&self, items: impl Iterator<Item = &'a Instruction>) -> Option<i64> {
+        let mut matching = items.filter(|item| item.editable().trim() == self.value.trim());
+        let first = matching.next()?;
+        matching.next().is_none().then_some(first.id)
+    }
 }
 
 impl Draft for Editor {
@@ -57,6 +70,10 @@ impl Draft for Editor {
                 kind: self.kind.clone(),
             },
         }
+    }
+
+    fn is_new(&self) -> bool {
+        self.id.is_none()
     }
 
     fn is_removed(&self, listed: &Instructions) -> bool {
@@ -87,6 +104,10 @@ impl Draft for LearnedEditor {
 
     fn key(&self) -> String {
         self.scope.clone()
+    }
+
+    fn is_new(&self) -> bool {
+        false
     }
 
     fn is_removed(&self, listed: &Instructions) -> bool {
@@ -151,6 +172,10 @@ impl ClaudeState {
 
     pub fn add_rules(&mut self, prw: &dyn Prw) {
         self.action_presses.send("rules", || prw.claude_rules());
+    }
+
+    pub fn is_saving(&self) -> bool {
+        self.instruction_presses.is_flying("instruction")
     }
 
     pub fn save_instruction(&mut self, editor: &Editor, prw: &dyn Prw) {
@@ -240,9 +265,17 @@ impl ClaudeState {
         }
     }
 
+    fn added_id(&self, after: &[Instruction]) -> Option<i64> {
+        let sent = self.editor.sent().filter(|sent| sent.is_new())?;
+        let before = Self::listed(&self.feed).map_or(&[][..], |listed| &listed.items);
+        sent.added_id(before, after)
+    }
+
     fn settle(&mut self, press: &str, result: Result<InstructionReply, String>, prw: &dyn Prw) {
         let accepted = matches!(&result, Ok(reply) if reply.ok);
+        let mut added = None;
         if let Ok(reply) = result {
+            added = self.added_id(&reply.instructions.items);
             self.show_instructions(reply.instructions);
         }
         let listed = Self::listed(&self.feed);
@@ -252,9 +285,11 @@ impl ClaudeState {
             _ => false,
         });
         match press {
-            "instruction" if accepted => self.editor.accepted(),
+            "instruction" if accepted => {
+                self.editor.accepted(|draft| draft.id = draft.id.or(added));
+            }
             "instruction" => self.editor.refused(listed),
-            "learned" if accepted => self.learned_editor.accepted(),
+            "learned" if accepted => self.learned_editor.accepted(|_| {}),
             "learned" => self.learned_editor.refused(listed),
             "instruction remove" => {
                 if let Some(id) = self.removal_sent.take().filter(|_| accepted) {

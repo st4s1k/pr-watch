@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A new instruction you go on typing in while it is saved is added once
+
+- **Fixed** In **Settings**, **AI provider**, you can go on typing in a new text while it is saved. The next Save now changes that text. Before, it added a second one, and every session started with both. **Save** is now grey until the answer comes, so no press is lost.
+
 ### An instruction whose Save failed keeps the text you typed
 
 - **Fixed** In Settings, AI provider, text you typed stays when its Save fails, also when you opened another instruction or learned rule meanwhile. Its row says "Not saved", and **Edit** brings the text back to try again. Text you never saved stays the same way when you press **Edit** on another row. Before, it was lost.

@@ -168,7 +168,7 @@ fn set_setting_writes_each_job_and_refuses_a_model_or_source_it_does_not_know() 
     assert_eq!(file["triage"], json!({"model": "opus", "effort": "max"}));
     let said = log(&t);
     assert!(
-        said.contains("setting: groom model: fable → sonnet, by you, on the board"),
+        said.contains("setting: groom model: opus → sonnet, by you, on the board"),
         "{said}"
     );
     assert!(

@@ -68,7 +68,7 @@ running session runs on.
   unknown). No floor under the build's model. An M review on Opus under a Fable build stays on Opus. A review
   runs as set, whatever model built (decided on 2026-11-26 to bar hidden model switching).
   "Runs on" names the review after its build.
-- The Groom job defaults to Fable at high till set (`reader/settings.rs`).
+- The Groom and Optimizer jobs default to Opus at high till set (`reader/settings.rs`).
 - A session that meets Fable's limit stops and says "Fable's limit is reached; it runs again after the reset"; its item
   waits. No other model takes its place.
 - Each build's queue.log line says model, effort and workflows, so the board's costs compare like with like.

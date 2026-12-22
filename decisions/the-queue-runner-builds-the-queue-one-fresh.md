@@ -56,3 +56,6 @@ left and smoothed over a few hours. The kept share counts Saturday and Sunday to
 work day. A first piece takes its slope from the look, never from the day's start.
 Was: the kept share counted work days only, and a piece kept the slope of the day's start. So builds
 got 15.3 % a day on Thursday night, while the week stood 37 % under the calendar. Why: at 00:03 the maintainer asked for an adaptive pace that smooths out and slows down to last until the week reset. At 01:32 they approved `[daily-pace-front-1]`. The gate runs on rate, 20 % a day, by hand since 01:33 until this lands. It folds into the tools item overrun-spread, first in tools.
+Then (2026-12-22, dev chat pick): the review's model and effort are what the By size row in Settings shows; till set
+they are the defaults in the dev board's code (M and L on Opus, XL on Fable). The numbers above are history. Why: since
+2026-11-26 a session runs on what Settings shows, and the text named other numbers than the code.

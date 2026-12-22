@@ -138,6 +138,25 @@ fn a_missing_value_is_the_runners_default() {
 }
 
 #[test]
+fn with_nothing_saved_only_the_finder_runs_on_fable() {
+    let t = Tools::new("set-jobs-none");
+    put(&t, &json!({}));
+    let s = read_in(&t);
+    for (key, model) in [
+        ("groom", "opus"),
+        ("optimizer", "opus"),
+        ("finder", "fable"),
+    ] {
+        let job = &s.jobs[key];
+        assert_eq!(
+            (job.model.as_deref(), job.effort.as_deref()),
+            (Ok(model), Ok("high")),
+            "{key}"
+        );
+    }
+}
+
+#[test]
 fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     let t = Tools::new("set-jobs");
     put(
@@ -161,8 +180,8 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     let optimizer = &s.jobs["optimizer"];
     assert_eq!(
         (optimizer.model.as_deref(), optimizer.effort.as_deref()),
-        (Ok("fable"), Ok("high")),
-        "the optimizer defaults to Fable at high"
+        (Ok("opus"), Ok("high")),
+        "the optimizer defaults to Opus at high, never Fable"
     );
     let groom = &s.jobs["groom"];
     assert_eq!(

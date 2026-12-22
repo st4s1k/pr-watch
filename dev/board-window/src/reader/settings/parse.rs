@@ -346,7 +346,6 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
 }
 
 pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
-    const FABLE_HIGH: (&str, &str) = ("fable", "high");
     let sizes = by_size(all);
     let app = lane(&record(all.get("app").or_else(|| all.get(""))), "app");
     let stage_name = JOB_SETTINGS
@@ -356,8 +355,8 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
     let (stage_model, stage_effort) =
         app.resolved(&sizes, Step::Subscription.word(), stage_name, "M");
     let (default_model, default_effort) = match key {
-        "groom" | "finder" | "optimizer" => FABLE_HIGH,
-        "dig" | "retry" => ("opus", "high"),
+        "finder" => ("fable", "high"),
+        "groom" | "optimizer" | "dig" | "retry" => ("opus", "high"),
         "queue-add" => ("sonnet", "low"),
         _ => (stage_model.as_str(), stage_effort.as_str()),
     };

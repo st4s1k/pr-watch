@@ -552,11 +552,11 @@ fn an_old_file_and_the_ids_read_the_same() {
 }
 
 #[test]
-fn the_groom_runs_on_fable_high_till_set() {
+fn the_groom_runs_on_opus_high_till_set() {
     let none = Value::Null;
-    assert_eq!(said(&["--job", "groom"], &none), "fable high off");
-    let set = json!({"groom": {"model": "opus"}});
-    assert_eq!(said(&["--job", "groom"], &set), "opus high off");
+    assert_eq!(said(&["--job", "groom"], &none), "opus high off");
+    let set = json!({"groom": {"model": "fable"}});
+    assert_eq!(said(&["--job", "groom"], &set), "fable high off");
 }
 
 #[test]

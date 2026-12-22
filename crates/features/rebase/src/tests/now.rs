@@ -1,5 +1,6 @@
 use prw_core::git::Files;
 use prw_core::githost::PrState;
+use prw_core::session::Kind;
 use prw_core::HostError;
 use serde_json::json;
 
@@ -169,7 +170,7 @@ fn the_question_before_a_rebase_leaves_out_a_pr_on_top_that_someone_holds() {
 fn the_question_before_a_rebase_leaves_out_a_pr_on_top_its_conflict_session_works_on() {
     let follow = asked_with_two_on_top("ask-solving", |world| {
         world.enter("orders#168", Pr::ConflictsWithMain);
-        world.conflict_session_on("orders#168");
+        world.session_on("orders#168", Kind::Conflict);
     });
     assert_eq!(
         follow,

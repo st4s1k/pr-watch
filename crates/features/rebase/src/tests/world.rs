@@ -402,34 +402,27 @@ impl World {
     }
 
     pub fn session(&mut self, folder: &str) {
-        let sid: prw_types::SessionId = "fix167".parse().unwrap();
-        let record = Record {
-            kind: Kind::Fix,
-            pr: KEY.into(),
-            host: Some(sid.clone()),
-            folder: folder.into(),
-            ..Record::new(sid)
-        };
-        Record::claim(&mut self.conn, &record, false).unwrap();
+        self.works_in(KEY, Kind::Fix, folder.into());
     }
 
     pub fn conflict_session(&mut self) {
         self.worktree();
-        self.conflict_session_on(KEY);
+        self.session_on(KEY, Kind::Conflict);
     }
 
-    pub fn conflict_session_on(&mut self, key: &str) {
+    pub fn session_on(&mut self, key: &str, kind: Kind) {
+        let place = self.state_dir.pr_worktree(&key.parse().unwrap());
+        self.works_in(key, kind, place.to_string_lossy().into_owned());
+    }
+
+    fn works_in(&mut self, key: &str, kind: Kind, folder: String) {
         let pr: PrKey = key.parse().unwrap();
-        let sid: prw_types::SessionId = format!("conflict{}", pr.number()).parse().unwrap();
+        let sid: prw_types::SessionId = format!("{}{}", kind.word(), pr.number()).parse().unwrap();
         let record = Record {
-            kind: Kind::Conflict,
+            kind,
             pr: key.into(),
             host: Some(sid.clone()),
-            folder: self
-                .state_dir
-                .pr_worktree(&pr)
-                .to_string_lossy()
-                .into_owned(),
+            folder,
             ..Record::new(sid)
         };
         Record::claim(&mut self.conn, &record, false).unwrap();

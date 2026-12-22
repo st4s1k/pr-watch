@@ -3,7 +3,9 @@ use std::sync::{Arc, Mutex};
 
 use prw_core::git::{Failed, Files};
 use prw_core::githost::{PrState, Wrote};
+use prw_core::session::Kind;
 use prw_pr::pr::Pr;
+use prw_sessions::record::Record;
 use prw_sessions::testhelp::TestSessions;
 use prw_store::keep;
 use prw_store::prjob::{MockJobSpawning, PrWork};
@@ -684,7 +686,7 @@ fn conflicted_above(world: &mut World) -> Stack {
 
 fn solving_above(world: &mut World) -> Stack {
     let mut stack = conflicted_above(world);
-    world.conflict_session_on(ABOVE);
+    world.session_on(ABOVE, Kind::Conflict);
     world.keep_note(START_KEPT, ABOVE, &started_above());
     stack.stopped.get_mut().unwrap().push(ABOVE);
     stack.changed.push(ABOVE);
@@ -797,6 +799,88 @@ fn a_follower_whose_own_job_runs_stays_until_the_job_ended() {
     moves_from_the_first_head(&stack);
 }
 
+fn follower_in(world: &mut World, state: Pr) -> Stack {
+    let mut stack = pushed_below(world);
+    stack.holds.push(("0000111", "dddd444"));
+    world.enter(ABOVE, state);
+    stack
+}
+
+fn moved_in(world: &mut World, mocks: &Mocks, by: By) {
+    let state_dir = world.state_dir.clone();
+    let mut ctx = world.ctx(NOW);
+    Followers::new(mocks.rebases(&state_dir)).move_in(&DirectCtx::on(&mut ctx), KEY, by);
+}
+
+#[test]
+fn a_follower_its_fix_session_works_on_stays_in_fixing() {
+    let mut world = World::new("follows-fixing");
+    let mut stack = follower_in(&mut world, Pr::Fixing);
+    world.session_on(ABOVE, Kind::Fix);
+    stack.changed.push(ABOVE);
+    let (mocks, stack) = moving(stack);
+    let before = world.moves(ABOVE);
+
+    checked(&mut world, &mocks);
+    assert_eq!(world.state(ABOVE), Pr::Fixing);
+
+    moved_in(&mut world, &mocks, By::Press);
+    assert_eq!(world.state(ABOVE), Pr::Fixing);
+    assert_eq!(world.moves(ABOVE), before);
+    assert_eq!(rebases_run(&stack), 0);
+}
+
+#[test]
+fn a_follower_in_fixing_moves_once_its_fix_session_ended() {
+    let mut world = World::new("follows-fixed");
+    let stack = follower_in(&mut world, Pr::Fixing);
+    world.session_on(ABOVE, Kind::Fix);
+    let (mocks, stack) = moving(stack);
+    checked(&mut world, &mocks);
+    assert_eq!(rebases_run(&stack), 0);
+
+    Record::remove(&mut world.conn, &"fix168".parse().unwrap()).unwrap();
+    checked(&mut world, &mocks);
+
+    moves_from_the_first_head(&stack);
+}
+
+#[test]
+fn a_fix_session_holds_no_follower_that_is_not_in_fixing() {
+    for (name, state) in [
+        ("follows-idle-review", Pr::InReview),
+        ("follows-idle-approval", Pr::WaitsForApproval),
+        ("follows-idle-behind", Pr::BehindMain),
+    ] {
+        let mut world = World::new(name);
+        let stack = follower_in(&mut world, state);
+        world.session_on(ABOVE, Kind::Fix);
+        let (mocks, stack) = moving(stack);
+
+        moved_in(&mut world, &mocks, By::Check);
+
+        moves_from_the_first_head(&stack);
+    }
+}
+
+#[test]
+fn a_follower_in_your_call_moves_by_a_press_only() {
+    for (name, by, rebases) in [
+        ("follows-call-check", By::Check, 0),
+        ("follows-call-job", By::Job, 0),
+        ("follows-call-press", By::Press, 1),
+    ] {
+        let mut world = World::new(name);
+        let stack = follower_in(&mut world, Pr::YourCall);
+        let (mocks, stack) = moving(stack);
+
+        moved_in(&mut world, &mocks, by);
+
+        assert_eq!(rebases_run(&stack), rebases, "{name}");
+        assert_eq!(world.state(ABOVE) == Pr::YourCall, rebases == 0, "{name}");
+    }
+}
+
 #[test]
 fn a_follower_stays_with_one_line_while_what_works_on_it_cannot_be_read() {
     type Breaks = fn(&mut World);
@@ -819,17 +903,9 @@ fn a_follower_stays_with_one_line_while_what_works_on_it_cannot_be_read() {
             let stack = solved_above(&mut world);
             breaks(&mut world);
             let (mocks, stack) = moving(stack);
-            let state_dir = world.state_dir.clone();
             let before = world.moves(ABOVE);
 
-            let ((), lines) = prw_core::log::captured(|| {
-                let mut ctx = world.ctx(NOW);
-                Followers::new(mocks.rebases(&state_dir)).move_in(
-                    &DirectCtx::on(&mut ctx),
-                    KEY,
-                    by,
-                );
-            });
+            let ((), lines) = prw_core::log::captured(|| moved_in(&mut world, &mocks, by));
 
             assert_eq!(world.moves(ABOVE), before, "{name}");
             assert_eq!(rebases_run(&stack), 0, "{name}");

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR in Fixing stays there while its fix session works, also when the PR below it moved
+
+- **Fixed** You have a PR built on another of yours, and Auto-rebase is on. When PR Watch pushed the lower PR, it moved the upper one to Behind main, even while a fix session worked on it. The finished fix was then refused and waited for you. Now the upper PR stays in Fixing until its session is done, and moves after that.
+- **Fixed** A PR in Your call stays there when the PR below it moves, until you answer. Before, each check took it out, met the same leftover files and asked you again. Rebase now still moves it.
+
 ### A plan that Build by itself cannot start says how long it waits and why
 
 - **Fixed** The row of a ready plan keeps the time its wait began: "Builds by itself · waiting since 09:00". Before, each failed try, about every 10 minutes, started the shown time again, so the row never looked late.

@@ -4,6 +4,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
+use prw_push::fixsession::FixSession;
 use prw_push::rebasedfrom::RebasedFrom;
 use prw_sessions::owner::Looked;
 use prw_types::failure::Failure;
@@ -60,9 +61,14 @@ impl<'a> Followers<'a> {
             return Ok(Hold::Yours(Box::new(held)));
         }
         let conflict = ConflictJob::of(self.rebases);
-        let at_work =
-            lane.read(|ctx| ctx.reg.is_running(&other.key))? || conflict.goes_on(lane, other)?;
+        let at_work = lane.read(|ctx| ctx.reg.is_running(&other.key))?
+            || lane.read(|ctx| Self::is_being_fixed(ctx, &other.key))??
+            || conflict.goes_on(lane, other)?;
         Ok(if at_work { Hold::AtWork } else { Hold::Free })
+    }
+
+    fn is_being_fixed(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+        Ok(PullRequest::load(ctx, key)?.is_fixing() && FixSession(key).lives(ctx)?)
     }
 
     fn of(ctx: &Ctx, below: &Picture) -> Vec<Picture> {
@@ -149,7 +155,8 @@ impl<'a> Followers<'a> {
     fn may_move(ctx: &Ctx, key: &str, by: By) -> Result<bool, Failure> {
         match by {
             By::Press => Ok(true),
-            By::Check | By::Job => Act::on_its_card(ctx, key, REBASE_SWITCH),
+            By::Check | By::Job => Ok(!PullRequest::load(ctx, key)?.is_your_call()
+                && Act::on_its_card(ctx, key, REBASE_SWITCH)?),
         }
     }
 }

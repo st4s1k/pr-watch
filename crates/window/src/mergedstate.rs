@@ -1,4 +1,6 @@
-use crate::merged::{MergedAnswer, MergedList, MergedPr, MergedPress, MergedRow, Sure, Which};
+use crate::merged::{
+    MergedAnswer, MergedList, MergedPr, MergedPress, MergedPressed, MergedRow, Sure, Which,
+};
 use crate::mergedview::MergedGo;
 use crate::prw::Prw;
 use crate::reading::Reading;
@@ -8,7 +10,7 @@ use std::sync::mpsc::Receiver;
 struct Pressing {
     press: MergedPress,
     keys: Vec<String>,
-    answer: Receiver<Result<String, String>>,
+    answer: Receiver<Result<MergedPressed, String>>,
 }
 
 pub struct MergedQuestion {
@@ -220,13 +222,19 @@ impl MergedState {
     ) -> Option<Result<String, String>> {
         self.opened(prw, shown, repo);
         let mut answered = None;
-        for mut one in std::mem::take(&mut self.pressing) {
+        for one in std::mem::take(&mut self.pressing) {
             let Some(result) = Reading::recv(&one.answer, "The press") else {
                 self.pressing.push(one);
                 continue;
             };
-            self.finished(&mut one, &result);
-            answered = Some(result);
+            self.finished(&one, &result);
+            answered = Some(result.and_then(|done| {
+                if done.refused.is_empty() {
+                    Ok(done.message)
+                } else {
+                    Err(done.message)
+                }
+            }));
             self.reading.cancel();
             let repo = self.repo.clone();
             self.read(prw, repo.as_deref());
@@ -235,31 +243,39 @@ impl MergedState {
         answered
     }
 
-    fn finished(&mut self, one: &mut Pressing, result: &Result<String, String>) {
+    fn finished(&mut self, one: &Pressing, result: &Result<MergedPressed, String>) {
+        let branches = matches!(one.press, MergedPress::Branches(_));
         match result {
-            Ok(_) => {
+            Ok(done) => {
                 self.settled.extend(one.keys.iter().cloned());
-                self.settled_all |= matches!(one.press, MergedPress::Branches(_));
+                self.settled_all |= branches;
+                for kept in &done.refused {
+                    let key = Self::key_of(&kept.pr);
+                    self.settled.remove(&key);
+                    self.refuse(&one.press, key, &kept.message);
+                }
             }
             Err(why) => {
-                for key in &one.keys {
-                    self.deleting.remove(key);
-                }
-                if matches!(one.press, MergedPress::Branches(_)) {
+                if branches {
                     self.deleting_all.clear();
                 }
-                let lead = match one.press {
-                    MergedPress::Remove(_) => "Not removed",
-                    MergedPress::Clear(_) => "Not cleared",
-                    MergedPress::Branch(_) | MergedPress::Branches(_) => "Not deleted",
-                    MergedPress::Hand(..) => "Not saved",
-                };
                 for key in &one.keys {
-                    self.removed.remove(key);
-                    self.refused.insert(key.clone(), format!("{lead}: {why}"));
+                    self.refuse(&one.press, key.clone(), why);
                 }
             }
         }
+    }
+
+    fn refuse(&mut self, press: &MergedPress, key: String, why: &str) {
+        self.deleting.remove(&key);
+        self.removed.remove(&key);
+        let words = match press {
+            MergedPress::Remove(_) => format!("Not removed: {why}"),
+            MergedPress::Clear(_) => format!("Not cleared: {why}"),
+            MergedPress::Branch(_) | MergedPress::Branches(_) => why.to_string(),
+            MergedPress::Hand(..) => format!("Not saved: {why}"),
+        };
+        self.refused.insert(key, words);
     }
 
     fn take_answer(&mut self, prw: &dyn Prw) {
@@ -267,6 +283,11 @@ impl MergedState {
         if self.reading.poll(|| prw.merged(repo)).is_none() {
             return;
         }
+        let refused = std::mem::take(&mut self.refused);
+        self.refused = refused
+            .into_iter()
+            .filter(|(key, _)| !self.row(key).is_some_and(|row| row.gone))
+            .collect();
         let settled = std::mem::take(&mut self.settled);
         let listed: BTreeSet<String> = settled
             .iter()

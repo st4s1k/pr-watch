@@ -444,32 +444,18 @@ impl Server {
     }
 
     pub fn merged_press(&self, press: &MergedPress) -> Reply {
-        match press {
-            MergedPress::Branches(list) => {
-                match MergePress::merged_branches_typed(&self.runtime, list) {
-                    Ok(done) => Reply {
-                        code: 200,
-                        head: String::new(),
-                        body: json!({"ok": true, "message": done.message, "results": done.results})
-                            .to_string(),
-                    },
-                    Err(err) => {
-                        let (code, mut body) = err.refusal.status_and_json();
-                        body["results"] = json!(err.results);
-                        Reply {
-                            code,
-                            head: String::new(),
-                            body: body.to_string(),
-                        }
-                    }
-                }
-            }
-            MergedPress::Remove(_)
-            | MergedPress::Branch(_)
-            | MergedPress::Clear(_)
-            | MergedPress::Hand(..) => {
-                Self::reply_msg(MergePress::merged_press_typed(&self.runtime, press))
-            }
+        match MergePress::merged_press_typed(&self.runtime, press) {
+            Ok(done) => Reply {
+                code: 200,
+                head: String::new(),
+                body: json!({
+                    "ok": done.refused.is_empty(),
+                    "message": done.message,
+                    "refused": done.refused,
+                })
+                .to_string(),
+            },
+            Err(refusal) => Self::reply_msg(Err(refusal)),
         }
     }
 

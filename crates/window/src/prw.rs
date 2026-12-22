@@ -12,7 +12,7 @@ use crate::health::Health;
 use crate::history::HistoryAnswer;
 use crate::layout::{LayoutStore, MemLayoutStore};
 use crate::logs::{LogsAnswer, LogsAsk};
-use crate::merged::{MergedAnswer, MergedPress};
+use crate::merged::{MergedAnswer, MergedPress, MergedPressed};
 use crate::minepress::{MinePress, MinePressUi};
 use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
@@ -505,7 +505,7 @@ pub trait Prw {
         never()
     }
 
-    fn merged_press(&self, _press: MergedPress) -> Receiver<Result<String, String>> {
+    fn merged_press(&self, _press: MergedPress) -> Receiver<Result<MergedPressed, String>> {
         never()
     }
 

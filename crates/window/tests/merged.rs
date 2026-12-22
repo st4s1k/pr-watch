@@ -6,7 +6,9 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::folds::Folds;
-use prw_window::merged::{Can, MergedAnswer, MergedPr, MergedPress};
+use prw_window::merged::{
+    Can, MergedAnswer, MergedBranchResult, MergedPr, MergedPress, MergedPressed,
+};
 use prw_window::pane::Pane;
 use std::sync::{Arc, Mutex};
 
@@ -235,13 +237,18 @@ fn without(key: &str) -> MergedAnswer {
     world
 }
 
-fn branch_gone(key: &str) -> MergedAnswer {
+fn branch_gone(keys: &[&str]) -> MergedAnswer {
     let mut world = merged_world();
     for list in [world.prs.as_mut(), world.mine.as_mut()]
         .into_iter()
         .flatten()
     {
-        for row in list.rows.iter_mut().filter(|row| row.key == key) {
+        for row in list
+            .rows
+            .iter_mut()
+            .chain(list.older.iter_mut())
+            .filter(|row| keys.contains(&row.key.as_str()))
+        {
             row.gone = true;
             row.delete = None;
         }
@@ -329,7 +336,7 @@ fn clear_all_keeps_every_line_off_while_the_read_after_the_press_still_holds_the
 #[test]
 fn a_deleted_branch_reads_deleting_until_a_read_shows_it_gone() {
     let (prw, seen) = Watching::new();
-    let prw = prw.merged_after_presses(vec![merged_world(), branch_gone("web#75")]);
+    let prw = prw.merged_after_presses(vec![merged_world(), branch_gone(&["web#75"])]);
     let mut harness = reviews_window("merged-yes-stale.json", prw);
     delete_cart_branch(&mut harness);
     assert_eq!(presses(&seen), [MergedPress::Branch(pr("web", 75))]);
@@ -345,7 +352,7 @@ fn a_deleted_branch_reads_deleting_until_a_read_shows_it_gone() {
 fn a_change_on_pr_reviews_shows_a_deleted_branch_gone_before_the_round() {
     let (prw, seen) = Watching::new();
     let (prw, notify) = prw.with_changes();
-    let prw = prw.merged_after_presses(vec![merged_world(), branch_gone("web#75")]);
+    let prw = prw.merged_after_presses(vec![merged_world(), branch_gone(&["web#75"])]);
     let mut harness = reviews_window("merged-yes-change.json", prw);
     delete_cart_branch(&mut harness);
     hover(&mut harness, CART);
@@ -496,11 +503,124 @@ fn the_yes_deletes_the_branch_once_and_the_line_reads_deleting_while_it_runs() {
         "it cannot be pressed twice"
     );
     let send = seen.lock().unwrap().held_merged.remove(0);
-    send.send(Err("Protected branch (HTTP 422)".into()))
-        .unwrap();
+    send.send(Err(
+        "feature/bump not deleted: Protected branch (HTTP 422)".into()
+    ))
+    .unwrap();
     harness.run_steps(8);
-    harness.get_by_label("Not deleted: Protected branch (HTTP 422)");
+    let why = "feature/bump not deleted: Protected branch (HTTP 422)";
+    assert_eq!(not_deleted(&harness), [why, why], "the line and the toast");
     assert!(harness.query_by_label("Deleting\u{2026}").is_none());
+}
+
+const ON_BUMP: &str = "Not deleted: #170 is open on feature/bump; GitHub would close it";
+
+fn not_deleted(harness: &Harness<'static, App>) -> Vec<String> {
+    let mut said: Vec<String> = harness
+        .query_all_by_label_contains("ot deleted:")
+        .filter_map(|node| node.accesskit_node().value())
+        .collect();
+    said.sort_unstable();
+    said
+}
+
+fn refused_for(number: u64, message: &str, why: &str) -> MergedPressed {
+    MergedPressed {
+        message: message.into(),
+        refused: vec![MergedBranchResult {
+            pr: pr("web", number),
+            ok: false,
+            message: why.into(),
+        }],
+    }
+}
+
+#[test]
+fn delete_merged_branches_marks_only_the_line_whose_branch_was_kept() {
+    let toast = format!("Deleted 2 of 3 merged branches on GitHub; {ON_BUMP}");
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .merged_press_answers(vec![Ok(refused_for(81, &toast, ON_BUMP))])
+        .merged_after_presses(vec![merged_world(), branch_gone(&["web#75", "web#70"])]);
+    let mut harness = reviews_window("merged-bulk-part.json", prw);
+    harness.get_by_label("1 more from yesterday").click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Delete merged branches\u{2026}")
+        .click();
+    harness.run_steps(6);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Delete 3 branches")
+        .click();
+    harness.run_steps(8);
+    assert_eq!(
+        not_deleted(&harness),
+        [toast.as_str(), ON_BUMP],
+        "the toast and one line"
+    );
+    let deleting = |harness: &Harness<'static, App>| {
+        harness
+            .query_all_by_role_and_label(egui::Role::Link, "Deleting\u{2026}")
+            .count()
+    };
+    assert_eq!(deleting(&harness), 3, "the heading, web#75 and web#70");
+    read_again(&mut harness, &seen);
+    assert_eq!(deleting(&harness), 0);
+    harness.get_by_label(ON_BUMP);
+    harness.get_by_role_and_label(egui::Role::Link, "Delete merged branches\u{2026}");
+}
+
+#[test]
+fn a_refused_branch_line_goes_once_a_read_shows_the_branch_gone() {
+    let why = "Not deleted: #170 is open on feature/cart; GitHub would close it";
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .merged_press_answers(vec![Err(why.into())])
+        .merged_after_presses(vec![merged_world(), branch_gone(&["web#75"])]);
+    let mut harness = reviews_window("merged-refused-gone.json", prw);
+    hover(&mut harness, CART);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Delete branch \u{b7} 2 new commits")
+        .click();
+    harness.run_steps(6);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Delete branch")
+        .click();
+    harness.run_steps(8);
+    let theirs = "feature/bump not deleted: Protected branch (HTTP 422)";
+    assert_eq!(
+        not_deleted(&harness),
+        [why, why, theirs],
+        "the line, the toast and the line of another"
+    );
+    read_again(&mut harness, &seen);
+    harness.get_by_label("web #75 \u{b7} by sam \u{b7} 14:41 \u{b7} branch deleted");
+    assert_eq!(
+        not_deleted(&harness),
+        [why, theirs],
+        "only the toast is left"
+    );
+}
+
+#[test]
+fn clear_all_brings_back_only_the_line_that_was_refused() {
+    let why = "web#75 is not a merged PR on this page";
+    let toast = format!("Removed 4 of 5 from this page; nothing changed on GitHub; {why}");
+    let (prw, _) = Watching::new();
+    let prw = prw
+        .merged_press_answers(vec![Ok(refused_for(75, &toast, why))])
+        .merged_after_presses(vec![merged_world()]);
+    let mut harness = reviews_window("merged-clear-part.json", prw);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Clear all")
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label(&toast);
+    harness.get_by_label(CART);
+    harness.get_by_label(&format!("Not cleared: {why}"));
+    for title in [PRICE, GONE, BUMP] {
+        assert!(!shown(&harness, title), "{title}");
+    }
 }
 
 #[test]

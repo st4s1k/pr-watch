@@ -177,3 +177,13 @@ fn the_delete_branch_presses_delete_the_branch() {
     assert_eq!(status, 200, "{said}");
     assert_eq!(said["ok"], true, "{said}");
 }
+
+#[test]
+fn a_press_with_no_way_to_github_says_not_deleted_once() {
+    let one = serde_json::json!({"repo": "orders", "pr": 167});
+    let (status, said) = Branch::branch_with(&one, Err("sign in to GitHub first"), &mut |_, _| {
+        panic!("no host to ask")
+    });
+    assert_eq!(status, 502, "{said}");
+    assert_eq!(said["message"], "Not deleted: sign in to GitHub first");
+}

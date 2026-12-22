@@ -2,7 +2,6 @@ use prw_types::PrNumber;
 use serde::{Deserialize, Serialize};
 
 use crate::handsteps::HandSteps;
-use crate::refusal::Refusal;
 use crate::wire::NullDefault;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -192,9 +191,8 @@ pub enum MergedPress {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MergedBranchResult {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub repo: String,
-    pub pr: u64,
+    #[serde(flatten)]
+    pub pr: MergedPr,
     #[serde(deserialize_with = "NullDefault::read")]
     pub ok: bool,
     #[serde(deserialize_with = "NullDefault::read")]
@@ -202,13 +200,16 @@ pub struct MergedBranchResult {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct MergedBranchesDone {
+pub struct MergedPressed {
     pub message: String,
-    pub results: Vec<MergedBranchResult>,
+    pub refused: Vec<MergedBranchResult>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MergedBranchesRefused {
-    pub refusal: Refusal,
-    pub results: Vec<MergedBranchResult>,
+impl MergedPressed {
+    pub fn in_full(message: String) -> Self {
+        Self {
+            message,
+            refused: Vec::new(),
+        }
+    }
 }

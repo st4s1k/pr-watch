@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A branch that cannot be deleted marks only its own line
+
+- **Fixed** When Delete merged branches cannot delete one of the branches, only that line says why. Before, every line of the list turned red, also those whose branch was deleted. The same now goes for Clear all. The reason no longer reads "Not deleted: Not deleted".
+
 ### An update on Windows and Linux takes a release that carries the licence files
 
 - **Fixed** On Windows and Linux, PR Watch now knows the two licence files that the next releases put in its folder, so updates go on past them. Before, it would have taken them for files of yours and refused every later update.

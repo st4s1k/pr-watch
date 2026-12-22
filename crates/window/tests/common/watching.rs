@@ -23,7 +23,7 @@ use prw_window::errors::{ErrorsAnswer, Reveal, Summary};
 use prw_window::fields::Fields;
 use prw_window::history::HistoryAnswer;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
-use prw_window::merged::{MergedAnswer, MergedPress};
+use prw_window::merged::{MergedAnswer, MergedPress, MergedPressed};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::queue::QueueAnswer;
@@ -208,7 +208,7 @@ pub struct Seen {
     pub merged_reads: Vec<Option<String>>,
     pub history_reads: Vec<bool>,
     pub merged_presses: Vec<MergedPress>,
-    pub held_merged: Vec<Sender<Answer<String>>>,
+    pub held_merged: Vec<Sender<Answer<MergedPressed>>>,
     pub recent: Vec<RecentAsk>,
     pub recent_pages: Option<usize>,
     pub queue_presses: Vec<QueuePress>,
@@ -293,7 +293,7 @@ pub struct Watching {
     update_now: Mutex<Queue<String>>,
     merged: Mutex<Queue<MergedAnswer>>,
     history: Mutex<Queue<HistoryAnswer>>,
-    merged_press: Mutex<Queue<String>>,
+    merged_press: Mutex<Queue<MergedPressed>>,
     merged_after: Mutex<Option<Queue<MergedAnswer>>>,
     recent: Mutex<Queue<RecentAnswer>>,
     sized: Mutex<ScreenSize>,
@@ -339,7 +339,7 @@ impl Watching {
             )),
             merged: Mutex::new(Queue::new(vec![], Ok(merged_world()))),
             history: Mutex::new(Queue::new(vec![], Ok(HistoryAnswer::default()))),
-            merged_press: Mutex::new(Queue::new(vec![], Ok("Done".into()))),
+            merged_press: Mutex::new(Queue::new(vec![], Ok(MergedPressed::default()))),
             merged_after: Mutex::new(None),
             recent: Mutex::new(Queue::new(vec![], Ok(RecentAnswer::default()))),
             sized: Mutex::new(ScreenSize { cols: 80, rows: 24 }),
@@ -473,8 +473,8 @@ impl Watching {
         self
     }
 
-    pub fn merged_press_answers(self, answers: Vec<Answer<String>>) -> Self {
-        *self.merged_press.lock().unwrap() = Queue::new(answers, Ok("Done".into()));
+    pub fn merged_press_answers(self, answers: Vec<Answer<MergedPressed>>) -> Self {
+        *self.merged_press.lock().unwrap() = Queue::new(answers, Ok(MergedPressed::default()));
         self
     }
 
@@ -1019,7 +1019,7 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    fn merged_press(&self, press: MergedPress) -> Receiver<Answer<String>> {
+    fn merged_press(&self, press: MergedPress) -> Receiver<Answer<MergedPressed>> {
         let mut seen = self.seen.lock().unwrap();
         seen.merged_presses.push(press);
         if self.holds.merged {

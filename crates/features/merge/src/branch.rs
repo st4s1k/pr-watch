@@ -251,7 +251,7 @@ impl Branch<'_> {
     fn hosted(branches: Result<&dyn GitHost, &str>, run: impl FnOnce(&Branch) -> Answer) -> Answer {
         match branches {
             Ok(branches) => run(&Branch { branches }),
-            Err(why) => Self::said(502, false, format!("not deleted: {why}")),
+            Err(why) => Self::said(502, false, format!("Not deleted: {why}")),
         }
     }
 

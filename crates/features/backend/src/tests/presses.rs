@@ -246,6 +246,22 @@ impl Seed {
 
 impl Lean {
     async fn start(name: &str, parts: Parts) -> Lean {
+        let (dir, state_dir, lock) = Self::home(name);
+        let runtime = AppRuntime::start(state_dir, Arc::new(parts), lock, None, None)
+            .await
+            .unwrap();
+        Lean { runtime, dir }
+    }
+
+    async fn start_idle(name: &str, parts: Parts) -> Lean {
+        let (dir, state_dir, lock) = Self::home(name);
+        let runtime = AppRuntime::start_idle(state_dir, Arc::new(parts), lock)
+            .await
+            .unwrap();
+        Lean { runtime, dir }
+    }
+
+    fn home(name: &str) -> (std::path::PathBuf, StateDir, AppLock) {
         let dir = fresh_dir(&format!("prw-presses-{name}"));
         std::env::set_var("HOME", &dir);
         std::env::set_var("PR_WATCH_DEV_HOME", &dir);
@@ -260,10 +276,7 @@ impl Lean {
         Logs::new(&state_dir).init();
         prw_store::power::Power::of(&state_dir).set(false).unwrap();
         let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
-        let runtime = AppRuntime::start(state_dir.clone(), Arc::new(parts), lock, None, None)
-            .await
-            .unwrap();
-        Lean { runtime, dir }
+        (dir, state_dir, lock)
     }
 
     async fn seed(&self, state: Pr) {
@@ -389,13 +402,60 @@ fn mark_ready(rt: &AppRuntime) -> (u16, Value) {
 }
 
 fn delete_branch(rt: &AppRuntime) -> (u16, Value) {
-    typed_reply(MergePress::merged_press_typed(
-        rt,
-        &MergedPress::Branch(MergedPr {
+    typed_reply(
+        MergePress::merged_press_typed(
+            rt,
+            &MergedPress::Branch(MergedPr {
+                repo: "orders".into(),
+                pr: prw_types::PrNumber::new(167),
+            }),
+        )
+        .map(|pressed| pressed.message),
+    )
+}
+
+fn merged_list(numbers: &[u64]) -> Vec<MergedPr> {
+    numbers
+        .iter()
+        .map(|number| MergedPr {
             repo: "orders".into(),
-            pr: prw_types::PrNumber::new(167),
-        }),
-    ))
+            pr: prw_types::PrNumber::new(*number),
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_list_press_names_what_was_refused_and_wakes_the_reader_when_one_was_done() {
+    let parts = Parts::host(|github| {
+        github.expect_open_prs_on().returning(|_, _| Ok(vec![]));
+        github
+            .expect_delete_branch()
+            .times(1)
+            .returning(|_, _| Wrote::Done(String::new()));
+    });
+    let lean = Lean::start_idle("list", parts).await;
+    lean.seed(Pr::Merged).await;
+    let rt = Arc::clone(&lean.runtime);
+    tokio::task::spawn_blocking(move || {
+        let refused = |press: MergedPress| -> Vec<MergedPr> {
+            let pressed = MergePress::merged_press_typed(&rt, &press).unwrap();
+            pressed.refused.into_iter().map(|one| one.pr).collect()
+        };
+        let none = merged_list(&[999]);
+        let both = merged_list(&[167, 999]);
+        assert_eq!(refused(MergedPress::Branches(both.clone())), none);
+
+        let _ = rt.woken();
+        assert_eq!(refused(MergedPress::Branches(none.clone())), none);
+        assert!(!rt.woken(), "nothing was done");
+        assert_eq!(refused(MergedPress::Branches(both.clone())), none);
+        assert!(rt.woken(), "one branch is deleted already, one was refused");
+
+        assert_eq!(refused(MergedPress::Clear(both)), none);
+    })
+    .await
+    .unwrap();
+    lean.end().await;
 }
 
 async fn held_press(

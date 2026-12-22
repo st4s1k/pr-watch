@@ -61,7 +61,7 @@ use prw_window::health::Health;
 use prw_window::history::HistoryAnswer;
 use prw_window::layout::LayoutStore;
 use prw_window::logs::{LogsAnswer, LogsAsk};
-use prw_window::merged::{MergedAnswer, MergedPress};
+use prw_window::merged::{MergedAnswer, MergedPress, MergedPressed};
 use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
 #[cfg(feature = "dev")]
@@ -223,7 +223,7 @@ impl Prw for BackendPrw {
         })
     }
 
-    fn merged_press(&self, press: MergedPress) -> Receiver<Result<String, String>> {
+    fn merged_press(&self, press: MergedPress) -> Receiver<Result<MergedPressed, String>> {
         self.on_thread(move |rt| MergePress::merged_press_typed(rt, &press).map_err(|r| r.words))
     }
 

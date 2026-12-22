@@ -705,6 +705,9 @@ pub(crate) mod pr_merge {
         let mut other = node.clone();
         other["number"] = json!(168);
         other["headRefName"] = json!("feature/y-168");
+        let mut third = node.clone();
+        third["number"] = json!(169);
+        third["headRefName"] = json!("feature/z-169");
         let more = vec![
             json!({"call": "DELETE repos/acme/orders/git/refs/heads/", "body": {}}),
             json!({"call": "GET repos/acme/orders/pulls?state=open&base=feature%2Fy-168", "body": [{"number": 170}]}),
@@ -713,13 +716,18 @@ pub(crate) mod pr_merge {
         ];
         open_prs_with(
             &s,
-            &[(number, node.clone()), (168, other.clone())],
+            &[
+                (number, node.clone()),
+                (168, other.clone()),
+                (169, third.clone()),
+            ],
             more.clone(),
         );
         check(&s);
         node["merged"] = json!(true);
         other["merged"] = json!(true);
-        open_prs_with(&s, &[(number, node), (168, other)], more);
+        third["merged"] = json!(true);
+        open_prs_with(&s, &[(number, node), (168, other), (169, third)], more);
         check(&s);
         let server = Server::start(&s, &[]);
         let listed = |server: &Server| {
@@ -728,7 +736,7 @@ pub(crate) mod pr_merge {
                 .unwrap()
                 .len()
         };
-        assert_eq!(listed(&server), 2);
+        assert_eq!(listed(&server), 3);
 
         let merged_pr = |repo: &str, pr: u64| prw_answers::merged::MergedPr {
             repo: repo.into(),
@@ -757,27 +765,34 @@ pub(crate) mod pr_merge {
             "orders", 167,
         )));
         assert_eq!(removed.json()["ok"], true, "{}", removed.body);
-        assert_eq!(listed(&server), 1);
+        assert_eq!(listed(&server), 2);
         let many = server.merged_press(&prw_answers::merged::MergedPress::Branches(vec![
+            merged_pr("orders", 169),
             merged_pr("orders", 168),
         ]));
-        assert_eq!(many.code, 409, "{}", many.body);
         assert_eq!(many.json()["ok"], false, "{}", many.body);
-        assert!(
-            many.json()["message"].as_str().unwrap().contains("#170"),
-            "{}",
-            many.body
-        );
-        assert_eq!(many.json()["results"].as_array().unwrap().len(), 1);
         assert_eq!(
-            calls(&s, "DELETE ").len(),
-            1,
-            "a branch with an open PR on it stays"
+            many.json()["message"],
+            "Deleted 1 of 2 merged branches on GitHub; Not deleted: #170 is open on feature/y-168; GitHub would close it"
         );
-        let cleared =
-            server.merged_press(&prw_answers::merged::MergedPress::Clear(vec![merged_pr(
-                "orders", 168,
-            )]));
+        let refused = many.json()["refused"].as_array().unwrap().clone();
+        assert_eq!(refused.len(), 1, "{}", many.body);
+        assert_eq!(refused[0]["pr"], 168, "{}", many.body);
+        assert_eq!(
+            refused[0]["message"],
+            "Not deleted: #170 is open on feature/y-168; GitHub would close it"
+        );
+        let sent = calls(&s, "DELETE ");
+        assert_eq!(
+            sent.len(),
+            2,
+            "a branch with an open PR on it stays: {sent:?}"
+        );
+        assert!(sent[1].contains("feature/z-169"), "{sent:?}");
+        let cleared = server.merged_press(&prw_answers::merged::MergedPress::Clear(vec![
+            merged_pr("orders", 168),
+            merged_pr("orders", 169),
+        ]));
         assert_eq!(cleared.json()["ok"], true, "{}", cleared.body);
         assert_eq!(listed(&server), 0);
         server.stop();

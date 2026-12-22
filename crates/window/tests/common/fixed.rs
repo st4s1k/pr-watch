@@ -27,7 +27,7 @@ use prw_window::fields::Fields;
 use prw_window::health::{Check, Health, Moved};
 use prw_window::history::HistoryAnswer;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk, Which};
-use prw_window::merged::MergedPress;
+use prw_window::merged::{MergedPress, MergedPressed};
 use prw_window::minepress::MinePress;
 use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
@@ -969,10 +969,10 @@ impl Prw for Fixed {
         receive
     }
 
-    fn merged_press(&self, press: MergedPress) -> Receiver<Result<String, String>> {
+    fn merged_press(&self, press: MergedPress) -> Receiver<Result<MergedPressed, String>> {
         self.log(Self::merged_request(&press));
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(String::new()));
+        let _ = send.send(Ok(MergedPressed::default()));
         receive
     }
 

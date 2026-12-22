@@ -163,6 +163,11 @@ impl<'a> Hung<'a> {
         })
     }
 
+    pub(crate) fn end_with_pr(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let retried = self.end_running(ctx, key, PassEvent::Hung, Who::App, StopCause::PrOver)?;
+        Self::after_end(ctx, key, retried, false)
+    }
+
     pub fn end_running(
         &self,
         ctx: &mut Ctx,

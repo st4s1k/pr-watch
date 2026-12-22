@@ -22,6 +22,8 @@ The sections stand in this order on screen. PR Watch matches a teammate's PR in 
 
 A review pass that stops at a time limit or because its session closed is tried once more by itself. If the second try stops too, the card shows **Stopped** in red, **Resume**, and why each try stopped.
 
+A review whose PR is merged or closed ends at the next check and is not tried again. If the PR is reopened, it is reviewed like any other.
+
 Each row has one state tag at most on the right of its title line. **Reviewing** shows live steps, **What it did**, and **Stop**. **Ready to approve** shows **Approve**. **Stopped** shows **Resume** and both stop reasons. **Move to Not reviewed** sits beside **Review now** on open cards in **Review requested** and **In review**. The PR stays in **Not reviewed** until GitHub asks you again or you press **Review now**.
 
 ## The review's stages

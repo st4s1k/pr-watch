@@ -399,6 +399,8 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     assert_eq!(lock.id, "new-lock");
 }
 
+mod pr_over;
+
 mod paused {
     use super::unread::{time_limit, unread_reports};
     use super::Act;
@@ -423,51 +425,49 @@ mod paused {
     use prw_types::loads::{Load, Loads};
     use std::sync::Arc;
 
-    const ID: &str = "orders-301-review";
+    pub(super) const ID: &str = "orders-301-review";
 
     fn paused(w: &mut World) {
         paused_by(w, Who::App);
     }
 
-    fn paused_by(w: &mut World, who: Who) {
+    pub(super) fn running(w: &mut World, picture: &Picture) {
+        w.picture(picture);
         w.running(ID);
         w.live(ID, Kind::Review, "working", NOW - 60);
-        w.picture(&Picture {
-            key: KEY.into(),
-            head: "abc1230".parse().ok(),
-            ..Picture::default()
-        });
         Claim::take(&mut w.conn, KEY, &Claim::new(ID, "h301", "ann", NOW), false).unwrap();
+        Hold::put(&mut w.conn, KEY, vec![queue_hold()]).unwrap();
+        Entry::default().put(&mut w.conn, KEY).unwrap();
+    }
+
+    fn paused_by(w: &mut World, who: Who) {
+        running(w, &open_picture());
         w.ctx(|_, _, _, ctx| {
             let pass = ReviewPass::of(KEY);
             pass.advance(ctx, PassEvent::Pause, who).unwrap();
             pass.resume_next(ctx, Some("")).unwrap();
-            let hold = Hold {
-                reason: Reason::Network,
-                since: NOW - 30,
-                until: None,
-                limit: None,
-            };
-            Hold::put(ctx.conn, KEY, vec![hold]).unwrap();
-            Entry::default().put(ctx.conn, KEY).unwrap();
         });
     }
 
-    fn discover(w: &mut World) {
+    pub(super) fn discover(w: &mut World) {
         discover_at(w, NOW);
     }
 
     pub(super) fn discover_at(w: &mut World, now: i64) -> String {
+        discover_with(w, now, false)
+    }
+
+    pub(super) fn discover_with(w: &mut World, now: i64, include_mine: bool) -> String {
         w.ctx(|state_dir, sessions, programs, ctx| {
             ctx.now = now;
             let close = Close::of(state_dir, sessions, programs);
             let hung = crate::hung::Hung::of(state_dir, sessions, programs);
-            Act::discover(ctx, state_dir, &close, &hung, false).unwrap();
+            Act::discover(ctx, state_dir, &close, &hung, include_mine).unwrap();
             ReviewPass::of(KEY).state(ctx).unwrap().unwrap_or_default()
         })
     }
 
-    fn session_kind(w: &mut World, kind: &str) {
+    pub(super) fn session_kind(w: &mut World, kind: &str) {
         w.conn
             .write(|tx| tx.exec("UPDATE sessions SET kind = ?1 WHERE id = ?2", [kind, ID]))
             .unwrap();
@@ -522,7 +522,7 @@ mod paused {
         said.iter().filter(|line| line.starts_with(KEY)).count()
     }
 
-    fn event(w: &mut World, event: &'static str) {
+    pub(super) fn event(w: &mut World, event: &'static str) {
         event_at(w, event, NOW);
     }
 
@@ -540,7 +540,7 @@ mod paused {
         .unwrap();
     }
 
-    fn gone(w: &mut World) {
+    pub(super) fn gone(w: &mut World) {
         let state =
             w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).state(ctx).unwrap().unwrap_or_default());
         assert!(state != "paused" && state != "queued", "{state}");

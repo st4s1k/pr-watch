@@ -27,12 +27,13 @@ pub enum StopCause {
     NewCommits,
     Interrupted,
     StopPressed,
+    PrOver,
     Unknown,
 }
 
 impl StopCause {
     #[cfg(test)]
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::UsageLimit,
         Self::TimeLimitRetry,
         Self::TimeLimitFinal,
@@ -41,6 +42,7 @@ impl StopCause {
         Self::NewCommits,
         Self::Interrupted,
         Self::StopPressed,
+        Self::PrOver,
         Self::Unknown,
     ];
 
@@ -72,17 +74,35 @@ impl StopCause {
             Self::StopPressed => {
                 "The reviewer stopped this pass. A new push starts another review.".into()
             }
+            Self::PrOver => "The PR was merged or closed during the review.".into(),
             Self::Unknown => "The review stopped early. A new push starts another review.".into(),
         }
     }
 
     pub fn retries(self) -> bool {
         match self {
-            Self::StopPressed | Self::UsageLimit | Self::NewCommits | Self::TimeLimitRetry => false,
+            Self::StopPressed
+            | Self::UsageLimit
+            | Self::NewCommits
+            | Self::TimeLimitRetry
+            | Self::PrOver => false,
             Self::TimeLimitFinal
             | Self::NoAnswer
             | Self::AppError
             | Self::Interrupted
+            | Self::Unknown => true,
+        }
+    }
+
+    pub fn waits_for_a_push(self) -> bool {
+        match self {
+            Self::UsageLimit | Self::NewCommits | Self::PrOver => false,
+            Self::TimeLimitRetry
+            | Self::TimeLimitFinal
+            | Self::NoAnswer
+            | Self::AppError
+            | Self::Interrupted
+            | Self::StopPressed
             | Self::Unknown => true,
         }
     }
@@ -105,6 +125,7 @@ impl StopCause {
                 None => "its session closed before the Verdict step".to_string(),
             },
             Self::StopPressed => "stopped by you".to_string(),
+            Self::PrOver => "its PR was merged or closed".to_string(),
             Self::UsageLimit => "AI usage limit".to_string(),
             Self::NewCommits => "new commits arrived".to_string(),
         }

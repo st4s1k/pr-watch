@@ -109,6 +109,10 @@ fn every_stop_cause_has_fixed_words_and_reset_time() {
             "The reviewer stopped this pass. A new push starts another review.".into(),
         ),
         (
+            StopCause::PrOver,
+            "The PR was merged or closed during the review.".into(),
+        ),
+        (
             StopCause::Unknown,
             "The review stopped early. A new push starts another review.".into(),
         ),

@@ -85,7 +85,7 @@ impl Stops {
             return Ok(true);
         }
         Self::clean(ctx, key, cause)?;
-        if !matches!(cause, StopCause::UsageLimit | StopCause::NewCommits) && !head.is_empty() {
+        if cause.waits_for_a_push() && !head.is_empty() {
             Self::hold(ctx.conn, key, &head)?;
             if !mine
                 && keep::Keep::on(ctx.conn)
@@ -100,10 +100,19 @@ impl Stops {
     }
 
     fn clean(ctx: &mut Ctx, key: &str, cause: StopCause) -> Result<(), Failure> {
-        if cause == StopCause::UsageLimit {
-            return Ok(());
+        let pass = ReviewPass::of(key);
+        match cause {
+            StopCause::UsageLimit => Ok(()),
+            StopCause::PrOver => pass.ended_unreviewed(ctx),
+            StopCause::TimeLimitRetry
+            | StopCause::TimeLimitFinal
+            | StopCause::NoAnswer
+            | StopCause::AppError
+            | StopCause::NewCommits
+            | StopCause::Interrupted
+            | StopCause::StopPressed
+            | StopCause::Unknown => pass.stopped_on(ctx),
         }
-        ReviewPass::of(key).stopped_on(ctx)
     }
 
     pub fn hold(conn: &Db, key: &str, head: &str) -> Result<(), Failure> {

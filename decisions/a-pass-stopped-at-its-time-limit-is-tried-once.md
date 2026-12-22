@@ -15,3 +15,4 @@ second stop the card shows Stopped and names why each try stopped. Why: four pas
 Was: A pass stopped at its time limit is tried once more by itself. A second stop there, or a Stop you press, is not
 tried again. Review now on its card, or its next event, starts another.
 Then (2026-12-22): its lock stays while the second try waits for a free worker. It comes off when the try waits for the usage reset, the working hours or the next day. Why: a teammate's PR stayed blocked with no review running. The dev chat added this.
+Then (2026-12-22): a review whose PR is merged or closed ends at the next check and is not tried again, running or paused. Why: nobody waits for its result, and it held a worker. A PR that is reopened is reviewed as any other.

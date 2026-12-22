@@ -322,6 +322,33 @@ impl Act {
         Hold::clear(ctx.conn, key)
     }
 
+    fn end_running_of_ended_prs(ctx: &mut Ctx, hung: &Hung) -> Result<(), Failure> {
+        for key in ReviewPass::free_in(ctx, "running")? {
+            let pr = match PullRequest::read(ctx, &key) {
+                Ok(Some(pr)) if !pr.is_open() => pr,
+                Ok(_) => continue,
+                Err(why) => {
+                    log::action(&format!(
+                        "{key}: its running review goes on, because its PR could not be read: {}",
+                        why.line
+                    ));
+                    continue;
+                }
+            };
+            match hung.end_with_pr(ctx, &key) {
+                Ok(()) => log::action(&format!(
+                    "{key}: its review ended, because its PR is {}",
+                    pr.id()
+                )),
+                Err(why) => log::action(&format!(
+                    "{key}: its running review could not end its session: {}",
+                    why.line
+                )),
+            }
+        }
+        Ok(())
+    }
+
     fn drop_paused(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -362,6 +389,7 @@ impl Act {
     ) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
         let open = PullRequest::free_keys(ctx)?;
+        Self::end_running_of_ended_prs(ctx, hung)?;
         for key in ReviewPass::free_in(ctx, "paused")? {
             match Self::reviewable_read(ctx, &key, include_mine) {
                 Ok(true) => {}

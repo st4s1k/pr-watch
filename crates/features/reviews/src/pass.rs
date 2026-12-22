@@ -252,6 +252,10 @@ impl<'a> ReviewPass<'a> {
         self.finish_cleanup(ctx, Some(head))
     }
 
+    pub fn ended_unreviewed(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        self.finish_cleanup(ctx, None)
+    }
+
     pub fn stopped_on(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let head = match ctx.picture(self.key) {
             Ok(picture) if picture.mine => Some(

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review ends when its PR is merged or closed
+
+- **Fixed** When a PR is merged or closed while its review runs, the next check ends the review, and its worker takes the next PR. Before, the review ran to its end and used tokens for a result nobody waits for. The same goes for the private review of your own PR.
+- **Fixed** A PR that is reopened after that is reviewed again like any other, also when it has no new commit.
+
 ### PR Watch Plus and PR Watch (Dev) show their Mac notifications again
 
 - **Fixed** On a Mac, PR Watch Plus and PR Watch (Dev) show their notifications again. Before, they showed none, and nothing said so.

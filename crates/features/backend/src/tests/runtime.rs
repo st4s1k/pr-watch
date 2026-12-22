@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use prw_action::action::Button;
-use prw_answers::actions::Pressed;
+use prw_answers::actions::{Pressed, WaitSet};
+use prw_answers::errors::Acknowledge;
 use prw_answers::refusal::Refusal;
 use prw_core::cli::provider::{MockProvider, Provider};
 use prw_core::git::{Git, MockGit};
@@ -37,8 +38,11 @@ use super::{slow_job_place, AppRuntime};
 use crate::action::Buttons;
 use crate::error::Write;
 use crate::eyes::SEEN_FOR;
+use crate::keyspress::KeyRoutes;
 use crate::lane::LaneJob;
+use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
+use crate::reports::Reports;
 use crate::sessions::SessionRoutes;
 use prw_types::fresh_dir;
 
@@ -544,6 +548,32 @@ impl Idle {
         self.reads.load(Ordering::SeqCst)
     }
 
+    async fn press(
+        &self,
+        press: impl FnOnce(&AppRuntime) -> Result<String, Refusal> + Send + 'static,
+    ) {
+        let rt = Arc::clone(&self.runtime);
+        let said = tokio::task::spawn_blocking(move || press(&rt))
+            .await
+            .unwrap();
+        assert!(said.is_ok(), "{:?}", said.err().map(|why| why.words));
+    }
+
+    async fn reads_of_one_press(
+        name: &str,
+        press: impl FnOnce(&AppRuntime) -> Result<String, Refusal> + Send + 'static,
+    ) -> usize {
+        let idle = Idle::start(name).await;
+        idle.runtime.drawn();
+        idle.pass(Duration::from_secs(3)).await;
+        let before = idle.reads();
+        idle.press(press).await;
+        idle.pass(Duration::from_secs(3)).await;
+        let read = idle.reads() - before;
+        idle.end().await;
+        read
+    }
+
     pub(crate) async fn end(self) {
         self.stop.cancel();
         self.watching.await.unwrap();
@@ -604,6 +634,41 @@ async fn a_quiet_write_while_the_window_is_away_is_read_after_30_s_once() {
     idle.pass(Duration::from_secs(60)).await;
     assert_eq!(idle.reads(), 2);
     idle.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn acknowledging_every_error_reads_the_page_once() {
+    let read = Idle::reads_of_one_press("press-acknowledge", |rt| {
+        Reports::acknowledge_typed(rt, &Acknowledge::All).map(|panel| format!("{panel:?}"))
+    })
+    .await;
+    assert_eq!(read, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn keeping_the_keys_reads_the_page_once() {
+    let read = Idle::reads_of_one_press("press-keys", |rt| {
+        KeyRoutes::keep_typed(rt, &std::collections::BTreeMap::new())
+    })
+    .await;
+    assert_eq!(read, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_wait_set_through_the_press_lane_reads_the_page_once() {
+    let read = Idle::reads_of_one_press("press-wait-set", |rt| {
+        let wait = WaitSet {
+            pr: "app#7".parse().unwrap(),
+            ticket: String::new(),
+            who: "design".into(),
+            what: "the new icons".into(),
+            link: String::new(),
+            story: false,
+        };
+        MergePress::wait_set_typed(rt, &wait)
+    })
+    .await;
+    assert_eq!(read, 1);
 }
 
 pub(crate) struct Lean {

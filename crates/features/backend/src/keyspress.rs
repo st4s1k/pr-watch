@@ -32,10 +32,7 @@ impl KeyRoutes {
         let parsed =
             KeyMap::parse_map(keys).map_err(|rule| Refusal::bad_input(rule.to_string()))?;
         match runtime.write_blocking(KeysKept { keys: parsed }) {
-            Ok(Ok(())) => {
-                runtime.nudge();
-                Ok("Kept.".into())
-            }
+            Ok(Ok(())) => Ok("Kept.".into()),
             Ok(Err(why)) => Err(Refusal::failed(why.line)),
             Err(why) => Err(Refusal::failed(why.to_string())),
         }

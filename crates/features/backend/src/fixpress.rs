@@ -37,7 +37,6 @@ impl FixPress {
             said.map_or_else(PressLane::crashed, Self::answer)
         });
         let message = MergePress::from_reply(reply.0, &reply.1)?;
-        runtime.nudge();
         Ok(message)
     }
 

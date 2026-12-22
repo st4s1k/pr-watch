@@ -72,7 +72,6 @@ impl Reports {
             .write_blocking(Acknowledged { ids })
             .map_err(|why| Refusal::failed(why.to_string()))?
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        runtime.nudge();
         let message = match done {
             0 => "Nothing to acknowledge".to_string(),
             1 => "Acknowledged 1 error".to_string(),
@@ -149,13 +148,10 @@ impl Reports {
             state_dir: runtime.state_dir.clone(),
             edit: build(rev_id),
         }) {
-            Ok(Ok(value)) => {
-                runtime.nudge();
-                Ok(match (value, empty_words) {
-                    (None, Some(alt)) => alt.into(),
-                    _ => words.into(),
-                })
-            }
+            Ok(Ok(value)) => Ok(match (value, empty_words) {
+                (None, Some(alt)) => alt.into(),
+                _ => words.into(),
+            }),
             Ok(Err(why)) => Err(Refusal::bad_input(why.line)),
             Err(why) => Err(Refusal::failed(why.to_string())),
         }

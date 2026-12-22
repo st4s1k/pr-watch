@@ -74,7 +74,6 @@ impl MergePress {
                 .unwrap_or_else(PressLane::crashed)
         });
         let message = Self::from_reply(reply.0, &reply.1)?;
-        runtime.nudge();
         Ok(message)
     }
 
@@ -91,7 +90,6 @@ impl MergePress {
         });
         let message = Self::from_reply(reply.0, &reply.1)?;
         runtime.wake_watcher();
-        runtime.nudge();
         Ok(message)
     }
 
@@ -103,7 +101,6 @@ impl MergePress {
                 .unwrap_or_else(PressLane::crashed)
         });
         let message = Self::from_reply(reply.0, &reply.1)?;
-        runtime.nudge();
         Ok(message)
     }
 
@@ -115,7 +112,6 @@ impl MergePress {
                 .unwrap_or_else(PressLane::crashed)
         });
         let message = Self::from_reply(reply.0, &reply.1)?;
-        runtime.nudge();
         Ok(message)
     }
 

@@ -70,21 +70,24 @@ fn send_pass(conn: &mut prw_store::store::Db, events: &[(&str, &str)], at: i64) 
     }
 }
 
-fn reread_while_press_lands(
-    name: &str,
-    initial_pass: &[(&str, &str)],
-    press: impl Fn(&mut prw_store::store::Db) + Send + Sync + 'static,
-) -> (String, Option<String>) {
+fn in_review_with_a_folder(name: &str, pass_events: &[(&str, &str)]) -> World {
     let mut world = World::new(name);
     world
         .reg
         .add(prw_core::state::table_of::<prw_store::pass::Pass>());
     world.pr(KEY, Pr::InReview, picture("old"));
-    if !initial_pass.is_empty() {
-        send_pass(&mut world.conn, initial_pass, NOW);
-    }
+    send_pass(&mut world.conn, pass_events, NOW);
     let pr_key: PrKey = KEY.parse().unwrap();
     std::fs::create_dir_all(world.state_dir.pr_worktree(&pr_key)).unwrap();
+    world
+}
+
+fn reread_while_press_lands(
+    name: &str,
+    initial_pass: &[(&str, &str)],
+    press: impl Fn(&mut prw_store::store::Db) + Send + Sync + 'static,
+) -> (String, Option<String>) {
+    let mut world = in_review_with_a_folder(name, initial_pass);
     let db_path = world.state_dir.db();
     let mut mocks = Mocks::default();
     mocks.git.expect_rebasing_from().returning(move |_| {
@@ -105,14 +108,21 @@ fn reread_while_press_lands(
 }
 
 #[test]
-fn reread_leaves_pr_in_review_when_pause_lands_mid_check() {
-    let (pr_state, pass_state) = reread_while_press_lands(
-        "reread-pause-race",
-        &[("queue", "app"), ("start", "app")],
-        |other| send_pass(other, &[("pause", "you")], NOW + 15 * 60),
-    );
-    assert_eq!(pr_state, Pr::InReview.id());
-    assert_eq!(pass_state.as_deref(), Some("paused"));
+fn a_pr_whose_review_runs_past_10_minutes_stays_in_review() {
+    let running = [("queue", "app"), ("start", "app")];
+    let mut world = in_review_with_a_folder("review-runs-long", &running);
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing_from().never();
+    let state_dir = world.state_dir.clone();
+    let reread = Reread {
+        parts: mocks.rebases(&state_dir),
+    };
+
+    reread.each(&mut world.ctx(NOW + 15 * 60), KEY).unwrap();
+
+    let kept = Kept::read(&world.conn, PR, KEY).unwrap().unwrap();
+    assert_eq!(kept.state, "in_review");
+    assert_eq!(Said::said(&world.conn, PR, KEY, kept.since), None);
 }
 
 #[test]
@@ -130,7 +140,11 @@ fn reread_leaves_pr_in_review_when_resume_lands_mid_check() {
 fn reread_leaves_pr_in_review_when_stop_lands_mid_check() {
     let (pr_state, pass_state) = reread_while_press_lands(
         "reread-stop-race",
-        &[("queue", "app"), ("start", "app")],
+        &[
+            ("queue", "app"),
+            ("start", "app"),
+            ("end", "session:review"),
+        ],
         |other| send_pass(other, &[("stop", "you")], NOW + 15 * 60),
     );
     assert_eq!(pr_state, Pr::InReview.id());

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR whose review takes more than 10 minutes stays In review
+
+- **Fixed** A PR now stays In review for as long as its review is queued, running or paused. Before, a review that took longer than 10 minutes moved its PR to Your call while it still ran. The PR stayed there after the review ended, though nobody had anything to decide.
+
 ### A ticket or fix session that meets the AI plan's limit waits for the reset and goes on by itself
 
 - **Fixed** A session that plans, builds or fixes your work can meet your AI plan's limit. PR Watch now leaves it alone until the reset the limit names, then tells it to go on. Before, it got messages it could not answer and was closed as idle after 30 minutes. A limit that names no reset, such as a spend limit, is tried again twice, an hour apart. When a ticket's session meets the limit, new sessions wait too, and **Errors** shows it.

@@ -59,14 +59,27 @@ impl<'a> Late<'a> {
             return Ok(Self::passed_long_wait(since, now).then_some(def));
         }
         let state = self.fix.lived(tbl, key, since, def);
-        let mut counted_from = since;
-        if tbl == PR && Pr::parse(def.id) == Some(Pr::InReview) {
-            if Pass::kept(self.conn, key)? == Some(Pass::Paused) {
-                return Ok(None);
-            }
-            counted_from = since.max(Beats::new(self.conn).of_owner(key));
-        }
-        Ok(state.overdue(counted_from, now, settings).then_some(state))
+        let in_review = tbl == PR && Pr::parse(def.id) == Some(Pr::InReview);
+        let counted_from = if in_review {
+            self.review_waits_from(key, since)?
+        } else {
+            Some(since)
+        };
+        Ok(counted_from
+            .is_some_and(|from| state.overdue(from, now, settings))
+            .then_some(state))
+    }
+
+    fn review_waits_from(&self, key: &str, since: i64) -> Result<Option<i64>, Failure> {
+        let quiet_from = since.max(Beats::new(self.conn).of_owner(key));
+        let Some(pass) = Kept::read(self.conn, Pass::TABLE, key)? else {
+            return Ok(Some(quiet_from));
+        };
+        Ok(match Pass::parse(&pass.state) {
+            Some(Pass::Queued | Pass::Running | Pass::Paused) => None,
+            Some(Pass::Ending) => Some(quiet_from),
+            Some(Pass::Ended) | None => Some(quiet_from.max(pass.since)),
+        })
     }
 
     fn step_counted_from(&self, key: &str, since: i64) -> Result<Option<i64>, Failure> {

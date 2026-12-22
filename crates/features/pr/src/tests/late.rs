@@ -92,45 +92,70 @@ fn in_review_with_a_beating_owner_is_not_late() {
     assert!(silent.is_some(), "the last beat 11 minutes ago");
 }
 
-#[test]
-fn in_review_with_an_open_pass_is_late_past_its_limit() {
-    let coming = |conn: &mut Db| {
-        let mut reg = Registry::default();
-        reg.add(prw_core::state::table_of::<prw_store::pass::Pass>());
-        let call = Call {
+fn send_pass(conn: &mut Db, events: &[(&str, &str)], minutes: i64) {
+    let mut reg = Registry::default();
+    reg.add(prw_core::state::table_of::<Pass>());
+    for &(event, by) in events {
+        Call {
             tbl: PASS,
             key: KEY,
-            event: "queue",
-            by: "app",
+            event,
+            by,
             version: None,
-            why: Some("queue"),
+            why: Some(event),
             job_kind: None,
-        };
-        call.send(conn, &reg, BEGAN).unwrap();
-    };
-    assert!(late_for("coming-in", Pr::InReview, false, coming, 9).is_none());
-    assert!(late_for("coming", Pr::InReview, false, coming, 11).is_some());
+        }
+        .send(conn, &reg, BEGAN + minutes * MINUTE)
+        .unwrap();
+    }
+}
+
+#[test]
+fn in_review_with_a_queued_pass_is_not_late() {
+    let queued = |conn: &mut Db| send_pass(conn, &[("queue", "app")], 0);
+    assert!(late_for("queued", Pr::InReview, false, queued, 60).is_none());
+}
+
+#[test]
+fn in_review_with_a_running_pass_is_not_late() {
+    let running = |conn: &mut Db| send_pass(conn, &[("queue", "app"), ("start", "app")], 0);
+    assert!(late_for("running", Pr::InReview, false, running, 60).is_none());
 }
 
 #[test]
 fn in_review_with_a_paused_pass_is_not_late() {
     let paused = |conn: &mut Db| {
-        let mut reg = Registry::default();
-        reg.add(prw_core::state::table_of::<prw_store::pass::Pass>());
-        for (event, by) in [("queue", "app"), ("start", "app"), ("pause", "you")] {
-            let call = Call {
-                tbl: PASS,
-                key: KEY,
-                event,
-                by,
-                version: None,
-                why: Some(event),
-                job_kind: None,
-            };
-            call.send(conn, &reg, BEGAN).unwrap();
-        }
+        send_pass(
+            conn,
+            &[("queue", "app"), ("start", "app"), ("pause", "you")],
+            0,
+        );
     };
     assert!(late_for("paused", Pr::InReview, false, paused, 11).is_none());
+}
+
+#[test]
+fn in_review_is_late_10_minutes_after_its_long_pass_ended() {
+    let ended = |conn: &mut Db| {
+        send_pass(conn, &[("queue", "app"), ("start", "app")], 0);
+        send_pass(conn, &[("stop", "you")], 40);
+    };
+    assert!(late_for("ended-in", Pr::InReview, false, ended, 49).is_none());
+    assert!(late_for("ended-out", Pr::InReview, false, ended, 51).is_some());
+}
+
+#[test]
+fn a_review_whose_end_keeps_failing_to_post_is_late_10_minutes_after_that_end() {
+    let refused = |conn: &mut Db| {
+        send_pass(conn, &[("queue", "app"), ("start", "app")], 0);
+        send_pass(conn, &[("end", "session:review")], 40);
+        beat(conn, 40);
+        for minutes in [45, 49] {
+            send_pass(conn, &[("take", "app"), ("fail", "app")], minutes);
+        }
+    };
+    assert!(late_for("refused-in", Pr::InReview, false, refused, 49).is_none());
+    assert!(late_for("refused-out", Pr::InReview, false, refused, 51).is_some());
 }
 
 #[test]

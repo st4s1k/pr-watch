@@ -1,6 +1,7 @@
 use super::*;
 use crate::sessionworld::{World, KEY, NOW};
 use prw_pr::debate::UNREAD;
+use prw_pr::engine::Beats;
 use prw_pr::picture::{Picture, Said};
 use prw_store::pass::def;
 use prw_types::clock;
@@ -115,4 +116,31 @@ fn a_pr_with_no_kept_picture_marks_the_start() {
     let mut w = World::new("no-picture");
     start_late(&mut w);
     assert_eq!(mark_at(&w), clock::stamp(STARTED));
+}
+
+#[test]
+fn the_end_of_a_review_beats_its_pr_and_a_failed_post_does_not() {
+    let mut w = World::new("end-beats");
+    let ended = NOW + 40 * 60;
+    let pass = ReviewPass::of(KEY);
+    w.ctx(|_, _, _, ctx| {
+        for (event, who, at) in [
+            (PassEvent::Queue, Who::App, NOW),
+            (PassEvent::Start, Who::App, NOW),
+            (PassEvent::End, Who::Session("s1"), ended),
+        ] {
+            ctx.now = at;
+            pass.advance(ctx, event, who).unwrap();
+        }
+    });
+    assert_eq!(Beats::new(&w.conn).of_owner(KEY), ended);
+
+    w.ctx(|_, _, _, ctx| {
+        ctx.now = ended + 5 * 60;
+        for event in [PassEvent::Take, PassEvent::Fail] {
+            let version = pass.version(ctx).unwrap();
+            pass.receipt(ctx, event, version, "refused").unwrap();
+        }
+    });
+    assert_eq!(Beats::new(&w.conn).of_owner(KEY), ended);
 }

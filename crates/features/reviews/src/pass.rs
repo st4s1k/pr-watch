@@ -140,7 +140,7 @@ impl<'a> ReviewPass<'a> {
         }
         if matches!(
             event,
-            PassEvent::Start | PassEvent::Resume | PassEvent::Again
+            PassEvent::Start | PassEvent::Resume | PassEvent::Again | PassEvent::End
         ) {
             Pulse::beat_owner(ctx.conn, self.key, ctx.now)?;
         }

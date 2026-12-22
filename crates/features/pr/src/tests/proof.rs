@@ -9,11 +9,12 @@ use proptest_state_machine::{prop_state_machine, ReferenceStateMachine, StateMac
 use prw_core::config::Settings;
 use prw_core::state::{table_of, State};
 use prw_core::table::{Mover, Who};
-use prw_store::door::{self, Call};
+use prw_store::door::{self, Call, Moved};
 use prw_store::keep;
 use prw_store::pass::{Pass, PassEvent};
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db};
+use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::CommitSha;
 use serde_json::json;
@@ -73,6 +74,7 @@ enum Event {
     GithubDown(bool),
     PassQueued,
     PassEnded,
+    PassPosts,
     AppRestart,
     Advance(i64),
 }
@@ -484,31 +486,14 @@ impl SimWorld {
                 };
             }
             Event::PassQueued => {
-                let _ = Call {
-                    tbl: PASS,
-                    key: KEY,
-                    event: PassEvent::Queue.as_str(),
-                    by: "app",
-                    version: None,
-                    why: Some("proof"),
-                    job_kind: None,
-                }
-                .send(&mut self.conn, &self.reg, self.now);
+                let _ = self.send_pass(PassEvent::Queue, "app");
             }
-            Event::PassEnded => {
-                if let Some(Pass::Queued | Pass::Running | Pass::Paused) =
-                    Pass::kept(&self.conn, KEY).unwrap()
-                {
-                    let _ = Call {
-                        tbl: PASS,
-                        key: KEY,
-                        event: PassEvent::Drop.as_str(),
-                        by: "app",
-                        version: None,
-                        why: Some("proof"),
-                        job_kind: None,
-                    }
-                    .send(&mut self.conn, &self.reg, self.now);
+            Event::PassEnded => self.end_pass(),
+            Event::PassPosts => {
+                if self.send_pass(PassEvent::End, "session:review").is_ok() {
+                    keep::Keep::on(&self.conn)
+                        .note_put(OWNER_BEAT, KEY, &self.now.to_string())
+                        .unwrap();
                 }
             }
             Event::SessionSilent | Event::AppRestart | Event::Advance(_) => {}
@@ -523,7 +508,37 @@ impl SimWorld {
         self.check_and_reread();
     }
 
+    fn end_pass(&mut self) {
+        if let Some(Pass::Queued | Pass::Running | Pass::Paused) =
+            Pass::kept(&self.conn, KEY).unwrap()
+        {
+            let _ = self.send_pass(PassEvent::Drop, "app");
+        }
+    }
+
+    fn github_refuses_the_post(&mut self) {
+        if Pass::kept(&self.conn, KEY).unwrap() == Some(Pass::Ending) {
+            for event in [PassEvent::Take, PassEvent::Fail] {
+                self.send_pass(event, "app").unwrap();
+            }
+        }
+    }
+
+    fn send_pass(&mut self, event: PassEvent, by: &str) -> Result<Moved, Failure> {
+        Call {
+            tbl: PASS,
+            key: KEY,
+            event: event.as_str(),
+            by,
+            version: None,
+            why: Some("proof"),
+            job_kind: None,
+        }
+        .send(&mut self.conn, &self.reg, self.now)
+    }
+
     fn drain_no_person(&mut self) {
+        let pass_ends_at = self.now + Settings::of(&self.state_dir).session_minutes() * 60;
         let end_at = self.now + SUM_OF_LIMITS_SECS;
         while self.now <= end_at {
             let state = self.state();
@@ -531,6 +546,10 @@ impl SimWorld {
                 return;
             }
             self.now += 5 * 60;
+            if self.now >= pass_ends_at {
+                self.end_pass();
+            }
+            self.github_refuses_the_post();
             self.check_and_reread();
         }
     }
@@ -605,6 +624,7 @@ impl ReferenceStateMachine for PrReference {
             1 => any::<bool>().prop_map(Event::GithubDown),
             1 => Just(Event::PassQueued),
             1 => Just(Event::PassEnded),
+            1 => Just(Event::PassPosts),
             1 => Just(Event::AppRestart),
             1 => select(&[5i64, 15, 65, 210][..]).prop_map(Event::Advance),
         ]
@@ -769,6 +789,11 @@ fn every_non_final_state_leaves_or_hits_a_known_hole() {
     pass_stuck.apply_event(Event::PassQueued);
     pass_stuck.drain_no_person();
     check_end("InReview pass-stuck".into(), &pass_stuck);
+
+    let mut post_refused = SimWorld::new("post-refused", Pr::InReview);
+    post_refused.apply_event(Event::PassPosts);
+    post_refused.drain_no_person();
+    check_end("InReview post-refused".into(), &post_refused);
 
     assert!(
         uncovered.is_empty(),

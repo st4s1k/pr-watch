@@ -17,8 +17,8 @@ use prw_chat::view::View;
 use prw_core::log::{self, OrLog};
 use prw_newticket::api::NewTicketApi;
 use prw_reads::cardtext::CardText;
+use prw_sessions::hosted::Hosted;
 use prw_sessions::lane::Lane;
-use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
 use prw_store::chat::Chat;
 use prw_store::store::{self, Store};
@@ -363,11 +363,11 @@ impl ChatRoutes {
             .unwrap_or_else(|why| Self::failed(&why))
     }
 
-    fn finish(runtime: &AppRuntime, record: Record) {
+    fn finish(runtime: &AppRuntime, ended: Hosted) {
         let state_dir = runtime.state_dir.clone();
         let parts = Arc::clone(&runtime.parts);
         runtime.tokio.spawn_blocking(move || {
-            ChatSession::finish(&state_dir, parts.sessions(), parts.programs(), &record);
+            ChatSession::finish(&state_dir, parts.sessions(), parts.programs(), &ended);
         });
     }
 

@@ -20,6 +20,7 @@ use prw_core::programs::Programs;
 use prw_core::session::start::use_program;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
+use prw_sessions::hosted::Hosted;
 use prw_sessions::record::Record;
 use prw_sessions::rogue::Rogue;
 use prw_sessions::Session;
@@ -103,14 +104,14 @@ impl DevChatApi {
         );
     }
 
-    fn finish_later(&self, record: Record) {
+    fn finish_later(&self, ended: Hosted) {
         let state_dir = self.dev_state_dir.clone();
         let sessions = Arc::clone(&self.sessions);
         let programs = Arc::clone(&self.programs);
         let spawned = std::thread::Builder::new()
             .name("prw-dev-chat-end".into())
             .spawn(move || {
-                ChatSession::finish(&state_dir, &*sessions, &*programs, &record);
+                ChatSession::finish(&state_dir, &*sessions, &*programs, &ended);
             });
         if let Err(why) = spawned {
             log::action(&format!("dev chat: its session did not end: {why}"));

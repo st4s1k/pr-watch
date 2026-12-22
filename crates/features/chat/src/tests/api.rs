@@ -686,3 +686,18 @@ fn a_second_undo_and_one_on_no_message_say_it_cannot_be_undone() {
     assert_eq!(again, cannot);
     assert_eq!(nothing, cannot);
 }
+
+#[test]
+fn stopping_a_chat_whose_session_is_damaged_hands_back_its_host_to_end() {
+    let mut w = World::new("stop-damaged-hands-back");
+    w.live("chat", "working");
+    let id = w.chat.id.clone();
+    w.conn
+        .write(|tx| tx.exec("UPDATE sessions SET cli = 'unread', kind = 'unread'", []))
+        .unwrap();
+
+    let (handed, answer) = to_finish(&mut w, &host_up(), |api| TypedApi(api).stop_typed(&id));
+
+    answer.unwrap();
+    assert_eq!(handed, [MINE]);
+}

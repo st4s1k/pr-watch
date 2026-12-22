@@ -981,7 +981,7 @@ fn a_failed_record_read_in_finish_keeps_the_sessions_folder() {
     .unwrap();
     let session = Record::new(id);
 
-    End::of(&state_dir, &gone_host(), &quiet_docker()).finish(&mut conn, &session);
+    End::of(&state_dir, &gone_host(), &quiet_docker()).finish(&mut conn, &session.hosted());
 
     assert!(folder.is_dir());
 }

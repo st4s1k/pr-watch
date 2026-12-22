@@ -13,6 +13,7 @@ mod error;
 pub mod event;
 pub mod handover;
 pub mod history;
+pub mod hosted;
 mod hostsplit;
 pub mod images;
 pub mod instructions;

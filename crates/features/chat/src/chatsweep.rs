@@ -73,7 +73,7 @@ impl Sweep<'_> {
                 continue;
             };
             if let Err(why) = act(&id) {
-                log::action(&format!("chat {id}: {why}"));
+                why.log_for(&id);
             }
         }
     }
@@ -81,29 +81,22 @@ impl Sweep<'_> {
     fn one(&self, lane: &impl Lane, id: &str, now: i64) -> Result<(), Error> {
         let fresh = lane.read(|conn| {
             let chat = Chat::get(conn, id).filter(|chat| chat.state == "started")?;
-            let found = ChatSession::found(conn, &chat);
-            Some((chat, found))
+            let live = ChatSession::read_live(conn, &chat);
+            Some((chat, live))
         })?;
-        let Some((chat, found)) = fresh else {
+        let Some((chat, live)) = fresh else {
             return Ok(());
         };
-        let found = match found {
-            Ok(found) => found.filter(|record| record.state != "ended"),
-            Err(why) => {
-                log::action(&format!("chat {id}: its session was not read: {why}"));
-                return Ok(());
-            }
-        };
         let session = self.session(&chat);
-        let Some(record) = found else {
+        let Some(record) = live? else {
             return session.cut_in(lane, now);
         };
         if let Some(why) = ChatSession::quiet_why(&record, chat.last, now) {
             session.idle_in(lane, why, now)
         } else {
             let restarted = session.restart_if_due(lane, now);
-            session.hear_again_in(lane);
-            restarted
+            let heard = session.hear_again_in(lane);
+            restarted.and(heard)
         }
     }
 
@@ -118,7 +111,7 @@ impl Sweep<'_> {
                 break;
             };
             if let Err(why) = self.session(&chat).wake_in(lane, &due, now) {
-                log::action(&format!("chat {id}: {why}"));
+                why.log_for(id);
             }
         }
         Ok(())

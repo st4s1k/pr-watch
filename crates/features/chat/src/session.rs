@@ -13,11 +13,13 @@ use prw_core::session::{ClientError, Kind, Life};
 use prw_core::sessions::Sessions;
 use prw_sessions::end::End;
 use prw_sessions::handover::Handover;
+use prw_sessions::hosted::Hosted;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Options, Pass};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::sender::{Sender, Sent};
+use prw_sessions::unreadrow::UnreadRow;
 use prw_sessions::wait::Wait;
 use prw_sessions::Session;
 use prw_store::chat::{Chat, ENDED};
@@ -109,18 +111,33 @@ impl<'a> ChatSession<'a> {
         Self { card, ..self }
     }
 
-    pub fn found(conn: &Db, chat: &Chat) -> Result<Option<Record>, Error> {
+    fn found(conn: &Db, chat: &Chat) -> Result<Option<Record>, Error> {
         let Ok(sid) = chat.session.parse() else {
             return Ok(None);
         };
         Ok(Record::get(conn, &sid)?)
     }
 
+    fn live_row(conn: &Db, chat: &Chat) -> Result<Option<Result<Record, UnreadRow>>, Error> {
+        let Ok(sid) = chat.session.parse() else {
+            return Ok(None);
+        };
+        Record::get_live(conn, &sid).map_err(Error::Unread)
+    }
+
+    pub(crate) fn read_live(conn: &Db, chat: &Chat) -> Result<Option<Record>, Error> {
+        Self::live_row(conn, chat)?
+            .transpose()
+            .map_err(|row| Error::Damaged(Box::new(row)))
+    }
+
+    fn live_in(&self, lane: &impl Lane) -> Result<Option<Record>, Error> {
+        lane.read(|conn| Self::read_live(conn, self.chat))
+            .map_err(Error::Unread)?
+    }
+
     pub fn live(conn: &Db, chat: &Chat) -> Option<Record> {
-        Self::found(conn, chat)
-            .ok()
-            .flatten()
-            .filter(|record| record.state != "ended")
+        Self::read_live(conn, chat).ok().flatten()
     }
 
     pub fn idle_over(last: i64, now: i64) -> bool {
@@ -142,10 +159,7 @@ impl<'a> ChatSession<'a> {
         Sender::new(self.state_dir, self.sessions)
     }
 
-    fn deliver(&self, conn: &Db, line: &str) -> Result<Sent, ClientError> {
-        let Some(record) = Self::live(conn, self.chat) else {
-            return Ok(Sent::Typed);
-        };
+    fn deliver(&self, record: &Record, line: &str) -> Result<Sent, ClientError> {
         let host = record
             .host
             .as_ref()
@@ -154,21 +168,26 @@ impl<'a> ChatSession<'a> {
     }
 
     pub fn hear(&self, lane: &impl Lane, key: &str, n: i64, line: &str, now: i64) {
-        let said = match lane.read(|conn| self.deliver(conn, line)) {
-            Ok(Ok(Sent::Typed)) => return,
-            Ok(Ok(Sent::NotNow(wait))) => Self::waits(wait),
-            Ok(Err(why)) => {
-                format!("Its session did not take the key {key}: {why}. PR Watch sends it again.")
-            }
+        let said = match self.live_in(lane) {
+            Ok(None) => return,
+            Ok(Some(record)) => match self.deliver(&record, line) {
+                Ok(Sent::Typed) => return,
+                Ok(Sent::NotNow(wait)) => Some(Self::waits(wait)),
+                Err(why) => Some(format!(
+                    "Its session did not take the key {key}: {why}. PR Watch sends it again."
+                )),
+            },
             Err(why) => {
-                log::action(&format!("chat {}: {why}", self.chat.id));
-                return;
+                why.log_for(&self.chat.id);
+                None
             }
         };
         let (id, line) = (self.chat.id.clone(), line.to_string());
         lane.write(move |conn| {
             Chat::mark(conn, &id, n, UNTOLD, json!(line));
-            Chat::status(conn, &id, &said, now);
+            if let Some(said) = said {
+                Chat::status(conn, &id, &said, now);
+            }
         })
         .or_log("chat untold line");
     }
@@ -185,28 +204,29 @@ impl<'a> ChatSession<'a> {
             .or_log("chat mark");
     }
 
-    pub(crate) fn hear_again_in(&self, lane: &impl Lane) {
+    fn untold(conn: &Db, id: &str) -> Vec<(i64, String)> {
+        Chat::messages(conn, id, 0)
+            .iter()
+            .filter_map(|message| {
+                let line = message["fields"][UNTOLD].as_str()?;
+                Some((message["n"].as_i64()?, line.to_string()))
+            })
+            .collect()
+    }
+
+    pub(crate) fn hear_again_in(&self, lane: &impl Lane) -> Result<(), Error> {
         let id = &self.chat.id;
-        let untold = lane.read(|conn| {
-            if Self::live(conn, self.chat).is_none() {
-                return Vec::new();
-            }
-            Chat::messages(conn, id, 0)
-                .iter()
-                .filter_map(|message| {
-                    let line = message["fields"][UNTOLD].as_str()?;
-                    Some((message["n"].as_i64()?, line.to_string()))
-                })
-                .collect()
-        });
-        for (n, line) in untold.unwrap_or_default() {
-            match lane.read(|conn| self.deliver(conn, &line)) {
-                Ok(Ok(Sent::Typed)) => self.mark(lane, n, UNTOLD, Value::Null),
-                Ok(Ok(Sent::NotNow(_))) => {}
-                Ok(Err(why)) => log::action(&format!("chat {id}: {why}")),
+        let Some(record) = self.live_in(lane)? else {
+            return Ok(());
+        };
+        for (n, line) in lane.read(|conn| Self::untold(conn, id))? {
+            match self.deliver(&record, &line) {
+                Ok(Sent::Typed) => self.mark(lane, n, UNTOLD, Value::Null),
+                Ok(Sent::NotNow(_)) => {}
                 Err(why) => log::action(&format!("chat {id}: {why}")),
             }
         }
+        Ok(())
     }
 
     pub(crate) fn wake_in(&self, lane: &impl Lane, due: &Due, now: i64) -> Result<(), Error> {
@@ -218,9 +238,9 @@ impl<'a> ChatSession<'a> {
             })?;
         }
         let first = due.unsaid.is_some();
-        if lane.read(|conn| Self::live(conn, self.chat))?.is_some() {
-            let sent = lane
-                .read(|conn| self.deliver(conn, &due.session_line))?
+        if let Some(record) = self.live_in(lane)? {
+            let sent = self
+                .deliver(&record, &due.session_line)
                 .inspect_err(|why| {
                     if first {
                         let line = format!(
@@ -378,7 +398,7 @@ impl<'a> ChatSession<'a> {
         if chat.model == model && chat.effort == effort {
             return Ok(());
         }
-        let live = lane.read(|conn| Self::live(conn, chat))?;
+        let live = self.live_in(lane)?;
         let (id, model, effort) = (chat.id.clone(), model.to_string(), effort.to_string());
         let was_live = live.is_some();
         lane.write(move |conn| Chat::choose(conn, &id, &model, &effort, was_live))??;
@@ -397,12 +417,13 @@ impl<'a> ChatSession<'a> {
     }
 
     pub(crate) fn restart_if_due(&self, lane: &impl Lane, now: i64) -> Result<(), Error> {
-        let found = lane.read(|conn| {
-            let chat = Chat::get(conn, &self.chat.id)?;
-            let record = Self::live(conn, &chat);
-            Some((chat, record))
-        })?;
-        let (chat, record) = found.ok_or(Error::Gone)?;
+        let (chat, record) = lane
+            .read(|conn| {
+                let chat = Chat::get(conn, &self.chat.id).ok_or(Error::Gone)?;
+                let record = Self::read_live(conn, &chat)?;
+                Ok::<_, Error>((chat, record))
+            })
+            .map_err(Error::Unread)??;
         let Some(record) = record.filter(|record| chat.restart && record.state == "idle") else {
             return Ok(());
         };
@@ -418,7 +439,7 @@ impl<'a> ChatSession<'a> {
         if !ended {
             return Ok(());
         }
-        self.finish_in(lane, &record)?;
+        self.finish_in(lane, &record.hosted())?;
         let again = ChatSession {
             chat: &chat,
             ..*self
@@ -461,49 +482,49 @@ impl<'a> ChatSession<'a> {
             .filter(|record| record.kind == Kind::Chat && record.state == "ended")
     }
 
-    fn hosted(sessions: &dyn Sessions, record: &Record) -> bool {
-        record
-            .host
-            .as_ref()
-            .is_some_and(|host| sessions.life(host) != Life::Gone)
-    }
-
-    pub fn unfinished(&self, conn: &Db) -> Option<Record> {
-        self.own_ended(conn)
-            .filter(|record| Self::hosted(self.sessions, record))
+    pub fn unfinished(&self, conn: &Db) -> Result<Option<Hosted>, Error> {
+        let Ok(sid) = self.chat.session.parse() else {
+            return Ok(None);
+        };
+        Ok(Hosted::ended_chat(conn, &sid)?.filter(|ended| {
+            ended
+                .host
+                .as_ref()
+                .is_some_and(|host| self.sessions.life(host) != Life::Gone)
+        }))
     }
 
     pub fn finish(
         state_dir: &StateDir,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        record: &Record,
+        ended: &Hosted,
     ) {
         let mut conn = match store::open(&state_dir.db()) {
             Ok(conn) => conn,
             Err(why) => {
-                log::action(&format!("{}: its session did not end: {why}", record.id));
+                log::action(&format!("{}: its session did not end: {why}", ended.id));
                 return;
             }
         };
-        End::of(state_dir, sessions, programs).finish(&mut conn, record);
+        End::of(state_dir, sessions, programs).finish(&mut conn, ended);
     }
 
-    fn finish_in(&self, lane: &impl Lane, record: &Record) -> Result<(), Error> {
+    fn finish_in(&self, lane: &impl Lane, ended: &Hosted) -> Result<(), Error> {
         let end = End::of(self.state_dir, self.sessions, self.programs);
-        end.finish_host(record);
-        lane.read(|conn| end.clean_up(conn, &record.id))?;
+        end.finish_host(ended);
+        lane.read(|conn| end.clean_up(conn, &ended.id))?;
         Ok(())
     }
 
     pub fn ensure(&self, lane: &impl Lane, now: i64) -> Result<(Record, bool), Error> {
-        if let Some(record) = lane.read(|conn| Self::live(conn, self.chat))? {
+        if let Some(record) = self.live_in(lane)? {
             return Ok((record, false));
         }
         let made = self.start(lane, now)?;
         let started = lane.read(|conn| {
             let chat = Chat::get(conn, &self.chat.id).ok_or(Error::Gone)?;
-            Self::live(conn, &chat).ok_or(Error::NotStarted)
+            Self::read_live(conn, &chat)?.ok_or(Error::NotStarted)
         })??;
         Ok((started, made))
     }
@@ -731,8 +752,10 @@ impl<'a> ChatSession<'a> {
         };
         if chat.restart && !in_prompt {
             self.mark(lane, n, HELD, json!(true));
-            self.restart_if_due(lane, now)
-                .inspect_err(|_| self.mark(lane, n, "sent", json!(false)))?;
+            match self.restart_if_due(lane, now) {
+                Err(why) if why.is_unread() => why.log_for(&chat.id),
+                done => done.inspect_err(|_| self.mark(lane, n, "sent", json!(false)))?,
+            }
         }
         if in_prompt || chat.restart {
             return Ok(None);
@@ -777,11 +800,26 @@ impl<'a> ChatSession<'a> {
         Ok(())
     }
 
+    fn end_live(conn: &mut Db, chat: &Chat) -> Result<bool, Error> {
+        let live = Self::live_row(conn, chat).map_err(|why| Error::NotStopped(Box::new(why)))?;
+        let id = match live {
+            None => return Ok(false),
+            Some(Ok(record)) => {
+                Record::set_state(conn, &record.id, Session::Ended)?;
+                record.id.to_string()
+            }
+            Some(Err(damaged)) => {
+                damaged.log_once();
+                damaged.end(conn)?;
+                damaged.id
+            }
+        };
+        prw_sessions::did::Done::clear(conn, &id).or_log("clear session turn");
+        Ok(true)
+    }
+
     fn stopped(conn: &mut Db, chat: &Chat) -> Result<(), Error> {
-        if let Some(record) = Self::live(conn, chat) {
-            Record::set_state(conn, &record.id, Session::Ended)?;
-            prw_sessions::did::Done::clear(conn, record.id.as_str()).or_log("clear session turn");
-        }
+        Self::end_live(conn, chat)?;
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         Ask::close_all(conn, &chat.id)?;
         Ok(())
@@ -906,11 +944,8 @@ impl<'a> ChatSession<'a> {
         if !ended {
             return Ok(());
         }
-        let unfinished = lane
-            .read(|conn| self.own_ended(conn))?
-            .filter(|record| Self::hosted(self.sessions, record));
-        match unfinished {
-            Some(record) => self.finish_in(lane, &record),
+        match lane.read(|conn| self.unfinished(conn))?? {
+            Some(ended) => self.finish_in(lane, &ended),
             None => Ok(()),
         }
     }
@@ -924,14 +959,8 @@ impl<'a> ChatSession<'a> {
     }
 
     pub fn stop(conn: &mut Db, chat: &Chat, now: i64) -> Result<(), Error> {
-        match Self::live(conn, chat) {
-            Some(record) => {
-                Record::set_state(conn, &record.id, Session::Ended)?;
-                prw_sessions::did::Done::clear(conn, record.id.as_str())
-                    .or_log("clear session turn");
-            }
-            None if chat.state == "started" => {}
-            None => return Ok(()),
+        if !Self::end_live(conn, chat)? && chat.state != "started" {
+            return Ok(());
         }
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         Chat::status(

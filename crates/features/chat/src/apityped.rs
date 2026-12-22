@@ -2,8 +2,8 @@ use prw_answers::chat::{ChatPressOutcome, ChatSend, WidgetAction};
 use prw_answers::refusal::Refusal;
 use prw_core::cli::models::Models;
 use prw_core::log::OrLog;
+use prw_sessions::hosted::Hosted;
 use prw_sessions::lane::{Direct, Lane};
-use prw_sessions::record::Record;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
 use serde_json::{json, Value};
@@ -19,13 +19,13 @@ use crate::Error;
 #[must_use = "a closed chat's program ends only when the caller finishes this"]
 pub struct ClosedTyped {
     outcome: Result<ChatPressOutcome, Refusal>,
-    ended: Option<Record>,
+    ended: Option<Hosted>,
 }
 
 impl ClosedTyped {
-    pub fn answered(self, finish: impl FnOnce(Record)) -> Result<ChatPressOutcome, Refusal> {
-        if let Some(record) = self.ended {
-            finish(record);
+    pub fn answered(self, finish: impl FnOnce(Hosted)) -> Result<ChatPressOutcome, Refusal> {
+        if let Some(ended) = self.ended {
+            finish(ended);
         }
         self.outcome
     }

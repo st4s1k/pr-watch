@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat keeps a line it could not send, and is not marked stopped, when its session's record cannot be read
+
+- **Fixed** When PR Watch could not read whether a chat's session still runs, it acted as if there was no session. A line for the session, such as a ticket's new key, was lost. A step left for after a push was marked done. **Stop** and **Close** marked the chat as ended while its session went on. Now PR Watch keeps the line and the step and sends them at a later check. **Stop** and **Close** change nothing and say why, so you can press again.
+- **Fixed** When the record of a chat's session is damaged for good, **Stop** and **Close** still end that session, and your next message starts a new one.
+
 ### A locked Mac keychain no longer reads as signed out of GitHub and Jira
 
 - **Fixed** When the Mac's keychain is locked or does not answer, PR Watch goes on with the GitHub token and the Jira login it read last, and asks the keychain again a minute later. When it starts while the keychain is locked, it says that the keychain did not give the login and does not ask you to paste one. Before, it called GitHub without the token, said "GitHub is not signed in for every repo", skipped Jira and asked you to paste logins that were saved.

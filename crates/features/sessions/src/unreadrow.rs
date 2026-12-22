@@ -4,7 +4,7 @@ use std::sync::{Mutex, PoisonError};
 
 use prw_core::log;
 use prw_core::session::Kind;
-use prw_store::store::{Row, SqlError, SqlResult};
+use prw_store::store::{Db, Row, SqlError, SqlResult};
 use prw_usage::Pass;
 
 use crate::record::Record;
@@ -38,6 +38,16 @@ impl UnreadRow {
     pub fn may_work_on(&self, key: &str) -> bool {
         self.kind.is_none_or(Kind::on_ticket)
             && self.key.as_ref().is_some_and(|own| own.to_string() == key)
+    }
+
+    pub fn end(&self, conn: &mut Db) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+                [&self.id],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn log_once(&self) {

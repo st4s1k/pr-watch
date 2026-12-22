@@ -2,11 +2,12 @@ use std::sync::Arc;
 
 use prw_answers::refusal::Refusal;
 use prw_core::cli::provider::Provider;
+use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
+use prw_sessions::hosted::Hosted;
 use prw_sessions::lane::{Direct, Lane};
-use prw_sessions::record::Record;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -155,13 +156,16 @@ impl<'a, L: Lane> Api<'a, L> {
                 .unwrap_or(false)
     }
 
-    pub(crate) fn ended_of(&self, id: &str) -> Option<Record> {
+    pub(crate) fn ended_of(&self, id: &str) -> Option<Hosted> {
         self.look_typed(|conn| {
-            let chat = Chat::get(conn, id)?;
-            self.session(&chat).unfinished(conn)
+            Chat::get(conn, id).map_or(Ok(None), |chat| self.session(&chat).unfinished(conn))
         })
-        .ok()
-        .flatten()
+        .map_err(|refusal| refusal.words)
+        .and_then(|read| read.map_err(|why| why.to_string()))
+        .unwrap_or_else(|why| {
+            log::action(&format!("chat {id}: its host was not ended: {why}"));
+            None
+        })
     }
 }
 

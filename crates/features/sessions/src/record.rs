@@ -18,6 +18,7 @@ use prw_types::{clock, ConversationId, SessionId, TicketKey};
 use std::collections::{HashMap, HashSet};
 
 use crate::debt::Debt;
+use crate::hosted::Hosted;
 use crate::launch::Launcher;
 use crate::options;
 use crate::sessionkey::SessionKey;
@@ -89,6 +90,14 @@ impl Record {
             ended_why: String::new(),
         }
     }
+
+    pub fn hosted(&self) -> Hosted {
+        Hosted {
+            id: self.id.clone(),
+            host: self.host.clone(),
+        }
+    }
+
     pub fn first_or<'a>(&'a self, otherwise: &'a str) -> &'a str {
         if self.first.is_empty() {
             otherwise
@@ -540,17 +549,21 @@ impl Record {
 
     pub fn live_rows(conn: &impl AsRx) -> Result<Vec<Result<Record, UnreadRow>>, Error> {
         Loads::note(Load::Live);
-        Self::rows_of(conn, LIVE)
+        Self::rows_of(conn, LIVE, &[])
     }
 
     pub fn all_rows(conn: &impl AsRx) -> Result<Vec<Result<Record, UnreadRow>>, Error> {
         Loads::note(Load::Sessions);
-        Self::rows_of(conn, ALL)
+        Self::rows_of(conn, ALL, &[])
     }
 
-    fn rows_of(conn: &impl AsRx, rows: &str) -> Result<Vec<Result<Record, UnreadRow>>, Error> {
+    fn rows_of(
+        conn: &impl AsRx,
+        rows: &str,
+        of: &[&dyn rusqlite::ToSql],
+    ) -> Result<Vec<Result<Record, UnreadRow>>, Error> {
         conn.as_rx()
-            .query_map(&format!("SELECT {COLUMNS} FROM {rows}"), [], |row| {
+            .query_map(&format!("SELECT {COLUMNS} FROM {rows}"), of, |row| {
                 Ok(Self::read(row).map_err(|why| UnreadRow::of(row, why)))
             })
             .map_err(Error::Db)
@@ -623,6 +636,14 @@ impl Record {
             Self::read,
         )
         .map_err(Error::Db)
+    }
+
+    pub fn get_live(
+        conn: &impl AsRx,
+        id: &SessionId,
+    ) -> Result<Option<Result<Record, UnreadRow>>, Error> {
+        let rows = "sessions WHERE id = ?1 AND state != 'ended'";
+        Ok(Self::rows_of(conn, rows, &[id])?.pop())
     }
 
     pub fn get(conn: &impl AsRx, id: &SessionId) -> Result<Option<Record>, Error> {

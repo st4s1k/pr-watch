@@ -885,3 +885,60 @@ fn an_unreadable_row_may_work_on_its_own_ticket_unless_its_kind_works_on_no_tick
     assert!(!held("PRJ-6"), "a chat works on no ticket");
     assert!(!held("PRJ-7"));
 }
+
+#[test]
+fn a_damaged_ended_row_is_no_live_session_and_a_damaged_live_one_ends_by_its_id() {
+    let mut conn = memory();
+    put(&mut conn, "over", Kind::Chat, "", "", "ended", 1);
+    put(&mut conn, "runs", Kind::Chat, "", "", "working", 2);
+    let (over, runs): (SessionId, SessionId) = ("over".parse().unwrap(), "runs".parse().unwrap());
+    assert_eq!(
+        Record::get_live(&conn, &runs).unwrap().unwrap().unwrap().id,
+        runs
+    );
+    damage(&mut conn, "over");
+    damage(&mut conn, "runs");
+
+    assert!(Record::get_live(&conn, &over).unwrap().is_none());
+    let damaged = Record::get_live(&conn, &runs).unwrap().unwrap();
+    let damaged = damaged.unwrap_err();
+    assert_eq!(damaged.id, "runs");
+    damaged.end(&mut conn).unwrap();
+
+    assert!(Record::get_live(&conn, &runs).unwrap().is_none());
+}
+
+#[test]
+fn the_host_of_an_ended_chat_is_found_though_its_row_is_damaged() {
+    let mut conn = memory();
+    for (id, kind, state) in [
+        ("chat", Kind::Chat, "ended"),
+        ("runs", Kind::Chat, "working"),
+        ("review", Kind::Review, "ended"),
+    ] {
+        put(&mut conn, id, kind, "", "", state, 1);
+        conn.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET host = 'h', job = kind WHERE id = ?1",
+                [id],
+            )
+        })
+        .unwrap();
+        conn.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET kind = 'unread', cli = 'unread' WHERE id = ?1",
+                [id],
+            )
+        })
+        .unwrap();
+    }
+    let host_of = |id: &str| {
+        Hosted::ended_chat(&conn, &id.parse().unwrap())
+            .unwrap()
+            .map(|ended| ended.host.unwrap().to_string())
+    };
+
+    assert_eq!(host_of("chat").as_deref(), Some("h"));
+    assert_eq!(host_of("runs"), None);
+    assert_eq!(host_of("review"), None);
+}

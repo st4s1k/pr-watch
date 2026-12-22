@@ -1,12 +1,16 @@
 use super::*;
+use crate::after_push::AfterPush;
 use crate::world::{hears, refuses, World, MINE, NOW};
 use prw_answers::chat::{ChatSend, ChatTextAttach};
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_sessions::lane::Direct;
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::pushoutcome::PushOutcome;
+use prw_store::testhelp::TestDb;
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 #[test]
@@ -151,18 +155,11 @@ fn type_after_types_the_stored_message() {
 fn a_message_is_typed_once_into_the_chats_live_session_and_marks_it_working() {
     let mut w = World::new("typed");
     w.live("chat", "idle");
-    let (sessions, programs) = (hears(MINE, "Add the gift flag", 1), MockPrograms::new());
-    let chat = w.chat.clone();
+    let sessions = hears(MINE, "Add the gift flag", 1);
 
-    ChatSession::of(
-        &w.state_dir,
-        &sessions,
-        &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &chat,
-    )
-    .send_now(&mut w.conn, "Add the gift flag", NOW)
+    on_chat(&mut w, &sessions, |session, conn| {
+        session.send_now(conn, "Add the gift flag", NOW)
+    })
     .unwrap();
 
     assert_eq!(w.record(MINE).state, "working");
@@ -173,18 +170,11 @@ fn a_message_is_typed_once_into_the_chats_live_session_and_marks_it_working() {
 fn a_message_the_session_did_not_take_says_so_in_the_thread() {
     let mut w = World::new("untaken");
     w.live("chat", "idle");
-    let (sessions, programs) = (refuses(MINE), MockPrograms::new());
-    let chat = w.chat.clone();
+    let sessions = refuses(MINE);
 
-    let sent = ChatSession::of(
-        &w.state_dir,
-        &sessions,
-        &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &chat,
-    )
-    .send_now(&mut w.conn, "Add the gift flag", NOW);
+    let sent = on_chat(&mut w, &sessions, |session, conn| {
+        session.send_now(conn, "Add the gift flag", NOW)
+    });
 
     assert!(sent.is_err());
     assert_eq!(
@@ -281,18 +271,11 @@ fn your_message_while_an_ask_waits_goes_to_the_told_session_with_the_ask_mark() 
     };
     assert!(asked.asked_back(&mut w.conn, NOW));
     let mark = format!("[chat {} · ask 1] The second one", w.chat.id);
-    let (sessions, programs) = (hears("PRJ-1-plan", &mark, 1), MockPrograms::new());
-    let chat = w.chat.clone();
+    let sessions = hears("PRJ-1-plan", &mark, 1);
 
-    ChatSession::of(
-        &w.state_dir,
-        &sessions,
-        &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &chat,
-    )
-    .send_now(&mut w.conn, "The second one", NOW)
+    on_chat(&mut w, &sessions, |session, conn| {
+        session.send_now(conn, "The second one", NOW)
+    })
     .unwrap();
 
     assert_eq!(w.record(MINE).state, "idle");
@@ -1069,18 +1052,11 @@ fn a_typing_that_fails_without_a_line_of_its_own_still_says_why() {
     w.conn
         .write(|tx| tx.exec("UPDATE sessions SET host = ''", []))
         .unwrap();
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let chat = w.chat.clone();
+    let sessions = MockSessions::new();
 
-    let sent = ChatSession::of(
-        &w.state_dir,
-        &sessions,
-        &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &chat,
-    )
-    .send_now(&mut w.conn, "Add the gift flag", NOW);
+    let sent = on_chat(&mut w, &sessions, |session, conn| {
+        session.send_now(conn, "Add the gift flag", NOW)
+    });
 
     let why = sent.unwrap_err();
     assert_eq!(
@@ -1393,4 +1369,351 @@ fn a_working_session_that_gave_a_sign_of_life_lately_is_kept() {
 
     assert_eq!(w.record(MINE).state, "working");
     assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
+}
+
+const CREATED: &str = "PR Watch: PRJ-9 is created in Jira";
+
+fn sessions_gone<T>(w: &mut World, work: impl FnOnce(&mut World) -> T) -> T {
+    hide_sessions(&w.state_dir.db());
+    let done = work(w);
+    show_sessions(&w.state_dir.db());
+    done
+}
+
+struct AfterOneRead<'a> {
+    lane: Direct<'a>,
+    reads: Cell<usize>,
+    then: fn(&Path),
+    db: PathBuf,
+}
+
+impl<'a> AfterOneRead<'a> {
+    fn on(conn: &'a mut Db, db: PathBuf, then: fn(&Path)) -> Self {
+        Self {
+            lane: Direct::on(conn),
+            reads: Cell::new(0),
+            then,
+            db,
+        }
+    }
+}
+
+impl Lane for AfterOneRead<'_> {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {
+        if self.reads.replace(self.reads.get() + 1) == 1 {
+            (self.then)(&self.db);
+        }
+        self.lane.read(job)
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, prw_sessions::Error> {
+        self.lane.write(job)
+    }
+}
+
+fn hide_sessions(db: &Path) {
+    TestDb::rename_table(db, "sessions", "sessions_gone").unwrap();
+}
+
+fn show_sessions(db: &Path) {
+    TestDb::rename_table(db, "sessions_gone", "sessions").unwrap();
+}
+
+fn end_sessions(db: &Path) {
+    store::open(db)
+        .unwrap()
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'ended'", []))
+        .unwrap();
+}
+
+fn damage(w: &World) {
+    w.conn
+        .write(|tx| tx.exec("UPDATE sessions SET cli = 'unread'", []))
+        .unwrap();
+}
+
+fn on_chat<T>(
+    w: &mut World,
+    sessions: &MockSessions,
+    work: impl FnOnce(&ChatSession<'_>, &mut Db) -> T,
+) -> T {
+    let chat = w.chat.clone();
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let session = ChatSession::of(&w.state_dir, sessions, &programs, &claude, &notifier, &chat);
+    work(&session, &mut w.conn)
+}
+
+fn changed(w: &mut World, fields: &Value) -> i64 {
+    let id = w.chat.id.clone();
+    Chat::add(&mut w.conn, &id, "app", "changed", "PRJ-9", fields, NOW).unwrap()
+}
+
+#[test]
+fn a_key_whose_session_cannot_be_read_is_kept_unsaid_and_sent_once_after() {
+    let mut w = World::new("key-unread");
+    w.live("chat", "idle");
+    let n = changed(&mut w, &json!({}));
+
+    let ((), logged) = prw_core::log::captured(|| {
+        sessions_gone(&mut w, |w| {
+            on_chat(w, &MockSessions::new(), |session, conn| {
+                session.hear(&Direct::on(conn), "PRJ-9", n, CREATED, NOW);
+            });
+        });
+    });
+
+    assert_eq!(w.thread()[0]["fields"]["untold"], CREATED);
+    assert_eq!(w.said("status"), [] as [String; 0]);
+    let unread = format!("chat {}: its session was not read: ", w.chat.id);
+    assert!(
+        logged.iter().any(|line| line.starts_with(&unread)),
+        "{logged:?}"
+    );
+
+    on_chat(&mut w, &hears(MINE, CREATED, 1), |session, conn| {
+        let lane = Direct::on(conn);
+        session.hear_again_in(&lane).unwrap();
+        session.hear_again_in(&lane).unwrap();
+    });
+
+    assert_eq!(w.thread()[0]["fields"]["untold"], Value::Null);
+}
+
+#[test]
+fn a_kept_line_stays_when_its_session_ends_before_the_send() {
+    let mut w = World::new("kept-unread");
+    w.live("chat", "idle");
+    changed(&mut w, &json!({"untold": CREATED}));
+    let db = w.state_dir.db();
+
+    on_chat(&mut w, &refuses(MINE), |session, conn| {
+        session.hear_again_in(&AfterOneRead::on(conn, db, end_sessions))
+    })
+    .unwrap();
+
+    assert_eq!(w.thread()[0]["fields"]["untold"], CREATED);
+}
+
+fn due_after_a_push(name: &str) -> (World, Due) {
+    let mut w = World::new(name);
+    w.live("chat", "idle");
+    left_for_after_a_push(&mut w);
+    push_ended(&w, "pushed", "", NOW + 60);
+    let due = AfterPush::due(&w.conn, &w.chat).remove(0);
+    (w, due)
+}
+
+const LANDED: &str =
+    "PR Watch pushed o/r#1 at bbbb222. Its session does the step left for after the push.";
+
+#[test]
+fn a_step_for_a_session_that_cannot_be_read_is_kept_and_starts_nothing() {
+    let (mut w, due) = due_after_a_push("afterpush-unread");
+
+    let woken = sessions_gone(&mut w, |w| {
+        on_chat(w, &MockSessions::new(), |session, conn| {
+            session.wake_in(&Direct::on(conn), &due, NOW + 120)
+        })
+    });
+
+    assert!(woken.is_err());
+    assert_eq!(w.thread()[0]["fields"]["after_push"]["pr"], "o/r#1");
+    assert_eq!(w.said("status"), [LANDED]);
+}
+
+#[test]
+fn a_step_whose_session_did_not_take_it_is_kept_though_it_ended_since() {
+    let (mut w, due) = due_after_a_push("afterpush-send-unread");
+    let db = w.state_dir.db();
+
+    let woken = on_chat(&mut w, &refuses(MINE), |session, conn| {
+        session.wake_in(&AfterOneRead::on(conn, db, end_sessions), &due, NOW + 120)
+    });
+
+    assert!(woken.is_err());
+    assert_eq!(w.thread()[0]["fields"]["after_push"]["pr"], "o/r#1");
+}
+
+fn an_end_that_cannot_read_the_session_changes_nothing(
+    name: &str,
+    end: impl FnOnce(&mut Db, &Chat) -> Result<(), Error>,
+) {
+    let mut w = World::new(name);
+    w.live("chat", "working");
+    let chat = w.chat.clone();
+    let asked = Ask {
+        chat: chat.id.clone(),
+        session: "PRJ-1-plan".into(),
+        n: 1,
+        at: NOW,
+        text: "Add it".into(),
+        state: "sent".into(),
+    };
+    assert!(asked.asked_back(&mut w.conn, NOW));
+    let before = w.thread();
+
+    let ended = sessions_gone(&mut w, |w| end(&mut w.conn, &chat));
+
+    let why = ended.unwrap_err().to_string();
+    assert!(
+        why.starts_with("nothing was stopped: its session was not read: "),
+        "{why}"
+    );
+    assert_eq!(Chat::get(&w.conn, &chat.id).unwrap().state, "started");
+    assert_eq!(w.record(MINE).state, "working");
+    assert_eq!(w.thread(), before);
+    assert!(Ask::waiting(&w.conn, &chat.id).is_some());
+}
+
+#[test]
+fn stop_with_a_session_that_cannot_be_read_changes_nothing() {
+    an_end_that_cannot_read_the_session_changes_nothing("stop-unread", |conn, chat| {
+        ChatSession::stop(conn, chat, NOW + 30)
+    });
+}
+
+#[test]
+fn close_with_a_session_that_cannot_be_read_changes_nothing() {
+    an_end_that_cannot_read_the_session_changes_nothing("close-unread", |conn, chat| {
+        ChatSession::close(conn, chat, NOW + 30)
+    });
+}
+
+#[test]
+fn a_pick_for_a_session_that_cannot_be_read_changes_nothing() {
+    let mut w = World::new("pick-unread");
+    w.live("chat", "working");
+
+    let chosen = sessions_gone(&mut w, |w| {
+        on_chat(w, &MockSessions::new(), |session, conn| {
+            session.choose(&Direct::on(conn), "sonnet", "high", NOW)
+        })
+    });
+
+    assert!(chosen.is_err());
+    let kept = Chat::get(&w.conn, &w.chat.id).unwrap();
+    assert_eq!((kept.model.as_str(), kept.restart), ("", false));
+}
+
+#[test]
+fn a_chat_whose_session_cannot_be_read_starts_no_other() {
+    let mut w = World::new("ensure-unread");
+    w.live("chat", "idle");
+
+    let ensured = sessions_gone(&mut w, |w| {
+        on_chat(w, &MockSessions::new(), |session, conn| {
+            session.ensure(&Direct::on(conn), NOW).map(|_| ())
+        })
+    });
+
+    assert!(ensured.is_err());
+    assert_eq!(w.said("status"), [] as [String; 0]);
+}
+
+fn takes_the_next_message(w: &mut World) {
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(w, &started);
+    w.chat = Chat::get(&w.conn, &w.chat.id).unwrap();
+
+    on_chat(w, &sessions, |session, conn| {
+        session.send_now(conn, "And now?", NOW + 60)
+    })
+    .unwrap();
+
+    let command = started.lock().unwrap()[0].clone();
+    assert!(
+        command.iter().any(|word| word.contains("You: And now?")),
+        "{command:?}"
+    );
+    let chat = Chat::get(&w.conn, &w.chat.id).unwrap();
+    assert_eq!(chat.state, "started");
+    assert_ne!(chat.session, MINE);
+}
+
+#[test]
+fn a_chat_whose_ended_session_is_damaged_takes_the_next_message() {
+    let mut w = World::new("damaged-ended-send");
+    w.live("chat", "ended");
+    damage(&w);
+
+    takes_the_next_message(&mut w);
+}
+
+#[test]
+fn a_chat_whose_ended_session_is_damaged_closes() {
+    let mut w = World::new("damaged-ended-close");
+    w.live("chat", "ended");
+    damage(&w);
+
+    ChatSession::close(&mut w.conn, &w.chat, NOW).unwrap();
+
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, ENDED);
+}
+
+#[test]
+fn stop_ends_a_damaged_live_session_and_the_chat_takes_the_next_message() {
+    let mut w = World::new("damaged-live-stop");
+    w.live("chat", "working");
+    damage(&w);
+
+    ChatSession::stop(&mut w.conn, &w.chat, NOW).unwrap();
+
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "stopped");
+    takes_the_next_message(&mut w);
+}
+
+#[test]
+fn a_damaged_live_session_is_logged_once_not_at_every_check() {
+    let mut w = World::new("damaged-live-log");
+    w.live("chat", "idle");
+    left_for_after_a_push(&mut w);
+    push_ended(&w, "pushed", "", NOW + 60);
+    damage(&w);
+    let sessions = MockSessions::new();
+
+    let ((), logged) = prw_core::log::captured(|| {
+        for at in [NOW + 120, NOW + 180] {
+            swept(&mut w, &sessions, at);
+        }
+    });
+
+    let named: Vec<&String> = logged.iter().filter(|line| line.contains(MINE)).collect();
+    assert_eq!(named.len(), 1, "{logged:?}");
+}
+
+#[test]
+fn a_message_whose_restart_cannot_read_the_session_waits_and_goes_out_once() {
+    let mut w = World::new("restart-unread");
+    w.live("chat", "idle");
+    w.conn
+        .write(|tx| tx.exec("UPDATE chats SET restart = 1", []))
+        .unwrap();
+    w.chat = Chat::get(&w.conn, &w.chat.id).unwrap();
+    line(&mut w, "you", "And now?");
+    let n = w.thread()[0]["n"].as_i64().unwrap();
+    let db = w.state_dir.db();
+
+    let typed = on_chat(&mut w, &MockSessions::new(), |session, conn| {
+        let lane = AfterOneRead::on(conn, db, hide_sessions);
+        session.prepare_type_in(&lane, n, NOW)
+    });
+    show_sessions(&w.state_dir.db());
+
+    assert!(typed.unwrap().is_none());
+    let fields = &w.thread()[0]["fields"];
+    assert_eq!(fields["held"], true);
+    assert_ne!(fields["sent"], false);
+    assert_eq!(w.said("status"), [] as [String; 0]);
+
+    let input = started_once(&mut w);
+
+    assert_eq!(input.matches("And now?").count(), 1, "{input}");
+    assert_ne!(w.thread()[0]["fields"]["held"], true);
 }

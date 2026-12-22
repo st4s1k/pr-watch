@@ -14,6 +14,7 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
 
+use crate::hosted::Hosted;
 use crate::images::Images;
 use crate::lane::{Direct, Lane};
 use crate::launch::Launcher;
@@ -120,21 +121,21 @@ impl<'a> End<'a> {
     pub fn close(&self, conn: &mut Db, session: &Record) -> Result<(), Error> {
         crate::event::Event::clear_asking(conn, &session.id);
         Record::set_state(conn, &session.id, Session::Ended)?;
-        self.finish(conn, session);
+        self.finish(conn, &session.hosted());
         Ok(())
     }
 
-    pub fn finish(&self, conn: &mut Db, session: &Record) {
+    pub fn finish(&self, conn: &mut Db, session: &Hosted) {
         let _span = tracing::info_span!(target: "spans", "session.end").entered();
         self.finish_host(session);
         self.clean_up(conn, &session.id);
     }
 
-    pub fn finish_host(&self, session: &Record) {
+    pub fn finish_host(&self, session: &Hosted) {
         let _ = Self::end_host(&RealHost(self), session);
     }
 
-    fn end_host(host: &dyn Host, session: &Record) -> Life {
+    fn end_host(host: &dyn Host, session: &Hosted) -> Life {
         let Some(ref sid) = session.host else {
             return Life::Gone;
         };
@@ -165,7 +166,7 @@ impl<'a> End<'a> {
 
     pub fn close_in(&self, lane: &impl Lane, session: &Record) -> Result<bool, Error> {
         let _span = tracing::info_span!(target: "spans", "session.end").entered();
-        self.finish_host(session);
+        self.finish_host(&session.hosted());
         let (id, began) = (session.id.clone(), session.began);
         if !lane.write(move |db| Self::mark_ended(db, &id, began))?? {
             return Ok(false);
@@ -235,7 +236,7 @@ impl<'a> End<'a> {
         let restarted = note_of(TRUST_RESTARTED);
         let since = session.since.to_string();
         if restarted.as_deref() != Some(since.as_str()) {
-            if Self::end_host(host, session) != Life::Gone {
+            if Self::end_host(host, &session.hosted()) != Life::Gone {
                 return false;
             }
             put(TRUST_RESTARTED, since, "trust restarted note");
@@ -372,7 +373,7 @@ impl<'a> End<'a> {
                 if !Self::end_if_same(lane, &session, &why)? {
                     continue;
                 }
-                let _ = Self::end_host(host, &session);
+                let _ = Self::end_host(host, &session.hosted());
                 Images::of(self.state_dir, self.programs).prune();
             } else if let Some(up) = up {
                 Self::open_again(lane, &session, host, up, now);

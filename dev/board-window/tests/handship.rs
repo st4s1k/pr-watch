@@ -71,6 +71,10 @@ impl Hand {
         sha
     }
 
+    fn queue_app(&self, slug: &str, title: &str) {
+        queueworld::put(&self.w.q, "queued", "app", slug, title, json!({}), true);
+    }
+
     fn main_moves(&self, file: &str, text: &str) {
         commit(&self.w.clone, file, text, "Main moved");
         git(&self.w.clone, &["push", "-q", "origin", "main"]);
@@ -179,11 +183,12 @@ fn each_ship_takes_its_lane_from_its_own_settings() {
     let by_hand = Hand::new("hand-own-lane");
     let mut app = Hand::new("app-own-lane");
     app.env.lane = "queue".into();
+    app.queue_app("a-broken-script", "A broken script.");
     let broken = |h: &Hand| h.built("bad.sh", "if then (\n", "A broken script");
     let (first, second) = (broken(&by_hand), broken(&app));
 
     assert_eq!(by_hand.ship(&first, "A broken script."), 1);
-    assert_eq!(app.ship(&second, "A broken script."), 1);
+    assert_eq!(app.ship(&second, "A broken script."), 2);
 
     assert!(
         by_hand.answered().starts_with("held: "),
@@ -192,7 +197,7 @@ fn each_ship_takes_its_lane_from_its_own_settings() {
     );
     assert_eq!(by_hand.sessions(), 0, "no session on a ship by hand");
     assert!(app.sessions() >= 1, "the app lane's fix session");
-    assert_eq!(app.answered(), "stopping\n");
+    assert_eq!(app.answered(), "parked\n");
 }
 
 #[test]
@@ -221,15 +226,7 @@ fn a_ship_by_hand_that_clashes_names_the_files_and_starts_no_session() {
 #[test]
 fn a_clean_ship_by_hand_lands_and_leaves_the_lanes_marks_alone() {
     let h = Hand::new("hand-clean");
-    queueworld::put(
-        &h.w.q,
-        "queued",
-        "app",
-        "the-item",
-        "The item.",
-        json!({}),
-        true,
-    );
+    h.queue_app("the-item", "The item.");
     let sha = h.built("item.sh", "echo hi\n", "The item");
 
     assert_eq!(h.ship(&sha, "The item."), 0);
@@ -358,16 +355,18 @@ fn a_train_led_by_a_lane_keeps_no_mark_for_a_car_by_hand() {
 #[test]
 fn the_app_lanes_red_ship_still_gets_its_fix_session() {
     let mut h = Hand::new("app-red");
+    h.queue_app("a-broken-script", "A broken script.");
     let sha = h.built("bad.sh", "if then (\n", "A broken script");
     h.env.lane = "queue".into();
 
-    assert_eq!(h.ship(&sha, "A broken script."), 1);
+    assert_eq!(h.ship(&sha, "A broken script."), 2);
 
     assert!(h.sessions() >= 1, "the app lane's fix session");
-    assert_eq!(h.answered(), "stopping\n");
+    assert_eq!(h.answered(), "parked\n");
     assert_eq!(git(&h.work.join("fix"), &["rev-parse", "HEAD"]), sha);
     assert!(
-        h.w.q.tools.join("state/shipping-app.json").exists()
+        queueworld::files(&h.w.q, "app").is_empty()
+            && !h.w.q.tools.join("state/shipping-app.json").exists()
             && !queueworld::log(&h.w.q).contains("[hand]")
     );
 }

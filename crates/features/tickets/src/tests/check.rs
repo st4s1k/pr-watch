@@ -3,6 +3,7 @@ use prw_core::jira::ticket::{IssueType, Person, Ticket, TicketList, TicketStatus
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
+use prw_core::spans::Spans;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_errors::Record;
 use prw_types::statedir::StateDir;
@@ -857,6 +858,54 @@ fn rounds_after_a_read_of_one_ticket(
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
     (steps, kept)
+}
+
+#[test]
+fn a_check_logs_how_long_each_part_of_its_jira_step_took_once_and_in_order() {
+    let spans_dir = fresh_dir("prw-check-parts-spans");
+
+    let ((steps, _), lines) = Spans::caught(&StateDir::new(&spans_dir), || {
+        rounds_after_a_read_of_one_ticket(
+            "prw-check-parts",
+            &json!({}),
+            vec![(0, vec![Ticket::stub("PRJ-1".parse().unwrap())])],
+        )
+    });
+
+    assert_eq!(states(&steps), [("done", "1 tickets")]);
+    let parts: Vec<&str> = lines
+        .iter()
+        .filter(|line| line["span"] == "check.part" && line["step"] == "jira")
+        .filter_map(|line| line["part"].as_str())
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            "jira_fetch",
+            "keep",
+            "ticket_branches",
+            "flow",
+            "stories",
+            "others",
+            "moves",
+            "auto",
+            "ended",
+            "handover",
+            "parts",
+            "on_base",
+            "back",
+            "triage",
+            "finish_late",
+            "reread",
+            "strays",
+            "new_comments",
+            "merge_afters",
+            "remind",
+            "jira_follow",
+        ],
+        "a line is written when its part ends, so jira_follow, around the followers, is last"
+    );
+    let _ = std::fs::remove_dir_all(&spans_dir);
 }
 
 fn states(steps: &[JiraStep]) -> Vec<(&str, &str)> {

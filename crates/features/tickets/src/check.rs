@@ -19,6 +19,7 @@ use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
+use tracing::Span;
 
 use crate::auto::Auto;
 use crate::back::Back;
@@ -87,6 +88,10 @@ pub struct Check<'a> {
 }
 
 impl Check<'_> {
+    fn part(name: &'static str) -> Span {
+        tracing::info_span!(target: "spans", "check.part", step = "jira", part = name)
+    }
+
     fn failed_read_after(&self, conn: &mut Db, site: &str, fail: &Fail, seconds: f64) -> JiraStep {
         Self::failed_read_at(self.run.state_dir, self.now, conn, site, fail, seconds)
     }
@@ -131,13 +136,7 @@ impl Check<'_> {
         updated: Option<&RoundUpdated>,
         now: i64,
     ) -> RoundFetch {
-        let _part = tracing::info_span!(
-            target: "spans",
-            "check.part",
-            step = "jira",
-            part = "jira_fetch"
-        )
-        .entered();
+        let _part = Self::part("jira_fetch").entered();
         let began = clock::begin();
         let (testing, statuses) = Testing::fetch(state_dir, &kept.statuses, board, now);
         let result = Read::fetch_with(board, kept.tickets, now, &testing, me);
@@ -194,16 +193,11 @@ impl Check<'_> {
         let own_shelf = prw_pr::pictureshelf::PictureShelf::new();
         let shelf = round.pictures.unwrap_or(&own_shelf);
         let follow_began = clock::begin();
-        let part = tracing::info_span!(
-            target: "spans",
-            "check.part",
-            step = "jira",
-            part = "jira_follow"
-        )
-        .entered();
-        let data = fetched.keep(conn);
-        let lines = self.follow_all(reg, conn, board, &data, round.branches, shelf);
-        drop(part);
+        let (data, lines) = Self::part("jira_follow").in_scope(|| {
+            let data = Self::part("keep").in_scope(|| self.keep(conn, board, fetched));
+            let lines = self.follow_all(reg, conn, board, &data, round.branches, shelf);
+            (data, lines)
+        });
         let count = data["rows"].as_array().map_or(0, Vec::len);
         log::action(&format!(
             "tickets: {count} tickets read from Jira, {} moves",
@@ -215,6 +209,16 @@ impl Check<'_> {
             lines: lines.into_iter().map(|line| (line, false)).collect(),
             seconds: fetch_seconds + clock::elapsed(follow_began),
         }
+    }
+
+    fn keep(&self, conn: &mut Db, board: &dyn TicketBoard, fetched: TicketsRead) -> Arc<Value> {
+        let state_dir = self.run.state_dir;
+        let data = fetched.keep(conn);
+        Worked::of(state_dir).pay(conn, board);
+        Columns::follow(state_dir, conn, board, &data, self.now);
+        Keys { state_dir, conn }.renew(&data);
+        prw_errors::Record::recovered(state_dir, SOURCE);
+        data
     }
 
     fn follow_all(
@@ -238,10 +242,6 @@ impl Check<'_> {
             branches,
             ..
         } = *run;
-        Worked::of(state_dir).pay(conn, board);
-        Columns::follow(state_dir, conn, board, data, now);
-        Keys { state_dir, conn }.renew(data);
-        prw_errors::Record::recovered(state_dir, SOURCE);
         let (mut lines, listing) = Branches {
             state_dir,
             branches,
@@ -256,39 +256,65 @@ impl Check<'_> {
                 return lines;
             }
         };
-        lines.extend(flow::Flow { run, reg, now }.follow_on(conn, data, shelf, &live, &listing));
-        lines.extend(self.stories(reg, conn, board, data, branches_prefetched, shelf));
-        Others::close_done_on(state_dir, conn, data, shelf, &live);
-        lines.extend(Moves { state_dir }.follow_on(reg, conn, run, data, now, shelf));
-        lines.extend(Auto { state_dir }.follow_on(reg, conn, run, data, now, shelf));
-        lines.extend(Ended { state_dir }.follow_on(reg, conn, run, data, now, shelf));
-        let launcher = run.launcher();
-        lines.extend(Self::handover_limited(conn, &launcher, &live, now));
-        lines.extend(Parts { run }.follow_on(conn, data, shelf, now));
-        lines.extend(OnBase::follow(conn, run));
-        lines.extend(Back { board, data }.follow(conn, run));
-        lines.extend(Triage::follow_on(run, conn, board, data, now, shelf));
+        lines.extend(Self::part("flow").in_scope(|| {
+            flow::Flow { run, reg, now }.follow_on(conn, data, shelf, &live, &listing)
+        }));
         lines.extend(
+            Self::part("stories")
+                .in_scope(|| self.stories(reg, conn, board, data, branches_prefetched, shelf)),
+        );
+        Self::part("others")
+            .in_scope(|| Others::close_done_on(state_dir, conn, data, shelf, &live));
+        lines.extend(
+            Self::part("moves")
+                .in_scope(|| Moves { state_dir }.follow_on(reg, conn, run, data, now, shelf)),
+        );
+        lines.extend(
+            Self::part("auto")
+                .in_scope(|| Auto { state_dir }.follow_on(reg, conn, run, data, now, shelf)),
+        );
+        lines.extend(
+            Self::part("ended")
+                .in_scope(|| Ended { state_dir }.follow_on(reg, conn, run, data, now, shelf)),
+        );
+        lines.extend(
+            Self::part("handover")
+                .in_scope(|| Self::handover_limited(conn, &run.launcher(), &live, now)),
+        );
+        lines.extend(
+            Self::part("parts").in_scope(|| Parts { run }.follow_on(conn, data, shelf, now)),
+        );
+        lines.extend(Self::part("on_base").in_scope(|| OnBase::follow(conn, run)));
+        lines.extend(Self::part("back").in_scope(|| Back { board, data }.follow(conn, run)));
+        lines.extend(
+            Self::part("triage").in_scope(|| Triage::follow_on(run, conn, board, data, now, shelf)),
+        );
+        lines.extend(Self::part("finish_late").in_scope(|| {
             FinishLate {
                 state_dir,
                 sessions,
                 programs,
                 now,
             }
-            .run(reg, conn),
-        );
-        lines.extend(Reread { run, now }.run_on(reg, conn, shelf, &live));
+            .run(reg, conn)
+        }));
         lines.extend(
+            Self::part("reread").in_scope(|| Reread { run, now }.run_on(reg, conn, shelf, &live)),
+        );
+        lines.extend(Self::part("strays").in_scope(|| {
             Strays {
                 sessions,
                 data,
                 now,
             }
-            .end(conn),
+            .end(conn)
+        }));
+        lines.extend(
+            Self::part("new_comments")
+                .in_scope(|| NewComments { board, data, now }.follow(reg, conn)),
         );
-        lines.extend(NewComments { board, data, now }.follow(reg, conn));
-        MergeAfters { board }.follow(conn);
-        lines.extend(Remind { run }.run(reg, conn, shelf, now));
+        Self::part("merge_afters").in_scope(|| MergeAfters { board }.follow(conn));
+        lines.extend(Self::part("remind").in_scope(|| Remind { run }.run(reg, conn, shelf, now)));
         lines
     }
 
@@ -367,13 +393,7 @@ impl Check<'_> {
     }
 
     pub fn fetch_now(&self, kept: Kept, board: &dyn TicketBoard) -> Option<Fetched> {
-        let _part = tracing::info_span!(
-            target: "spans",
-            "check.part",
-            step = "jira",
-            part = "jira_fetch"
-        )
-        .entered();
+        let _part = Self::part("jira_fetch").entered();
         let began = clock::begin();
         if board.check_login().is_err() {
             return None;

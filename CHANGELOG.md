@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The span log says how long each part of a check's Jira step took
+
+- **Added** Each part of a check's Jira step after the read, such as the Jira moves, the stories and the new comments, writes its own `check.part` line with its time to the span log. A slow check now names the part that held it. Before, one line covered them all.
+
 ### A click on a notification about a teammate's PR opens that PR
 
 - **Fixed** A click on a notification about a teammate's PR now opens that PR in PR reviews. Before, it opened My PRs, where the PR is not listed. If the PR is no longer open, Detail says so and links to it on GitHub.

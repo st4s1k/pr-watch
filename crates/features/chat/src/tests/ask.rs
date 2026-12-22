@@ -10,7 +10,9 @@ fn a_told_session_has_ten_minutes_to_answer() {
 mod tell {
     use super::*;
     use crate::world::{hears, refuses, World, NOW};
+    use prw_core::log::captured;
     use prw_core::sessions::MockSessions;
+    use prw_store::testhelp::TestDb;
 
     const STORY: &str = "PRJ-1-plan";
 
@@ -84,6 +86,82 @@ mod tell {
         );
 
         assert_eq!(state_of(&w, STORY), "sent");
+    }
+
+    fn queued(name: &str) -> World {
+        let mut w = World::new(name);
+        let story = w.session(STORY, "plan", "working");
+        Ask::tell(
+            &Sender::new(&w.state_dir, &hears(STORY, "Check the flag", 0)),
+            &mut w.conn,
+            &w.chat,
+            &story,
+            "Check the flag",
+            NOW,
+        )
+        .unwrap();
+        assert_eq!(state_of(&w, STORY), "queued");
+        w
+    }
+
+    fn session_row(w: &mut World, kind: &str, state: &str) {
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET kind = ?2, state = ?3 WHERE id = ?1",
+                    [STORY, kind, state],
+                )
+            })
+            .unwrap();
+    }
+
+    fn swept(w: &mut World, sessions: &MockSessions, now: i64) -> Vec<String> {
+        let door = Sender::new(&w.state_dir, sessions);
+        captured(|| {
+            Ask::deliver_queued_in(&door, &Direct::on(&mut w.conn), now, |_| Some(()));
+        })
+        .1
+    }
+
+    #[test]
+    fn a_queued_line_stays_while_its_session_cannot_be_read_and_goes_once_after() {
+        let mut w = queued("ask-unread");
+        session_row(&mut w, "unread", "idle");
+
+        let lines = swept(&mut w, &hears(STORY, "Check the flag", 0), NOW + 60);
+
+        assert_eq!(state_of(&w, STORY), "queued");
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].contains(&format!("{STORY} was not told")));
+        session_row(&mut w, "plan", "idle");
+        let sessions = hears(STORY, "Check the flag", 1);
+        swept(&mut w, &sessions, NOW + 120);
+        swept(&mut w, &sessions, NOW + 180);
+        assert_eq!(state_of(&w, STORY), "sent");
+    }
+
+    #[test]
+    fn a_queued_line_to_an_ended_session_is_closed() {
+        let mut w = queued("ask-queued-ended");
+        session_row(&mut w, "plan", "ended");
+
+        swept(&mut w, &hears(STORY, "Check the flag", 0), NOW + 60);
+
+        assert_eq!(state_of(&w, STORY), "replied");
+    }
+
+    #[test]
+    fn a_queue_that_cannot_be_read_is_said_in_the_log() {
+        let mut w = queued("ask-queue-unread");
+        let db = w.state_dir.db();
+        TestDb::rename_table(&db, "chat_asks", "chat_asks_gone").unwrap();
+
+        let lines = swept(&mut w, &hears(STORY, "Check the flag", 0), NOW + 60);
+
+        TestDb::rename_table(&db, "chat_asks_gone", "chat_asks").unwrap();
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].contains("the queue was not read"));
+        assert_eq!(state_of(&w, STORY), "queued");
     }
 
     #[test]
@@ -183,6 +261,27 @@ mod tell {
 
         assert!(answered.is_none());
         assert!(Ask::open(&w.conn, &w.chat.id, STORY).is_none());
+    }
+
+    #[test]
+    fn an_answer_to_a_session_that_cannot_be_read_leaves_its_ask_open() {
+        let mut w = World::new("ask-answer-unread");
+        w.session(STORY, "plan", "idle");
+        session_row(&mut w, "unread", "idle");
+        let asked = Ask {
+            chat: w.chat.id.clone(),
+            session: STORY.into(),
+            n: 1,
+            at: NOW,
+            text: "Which flag?".into(),
+            state: "asked".into(),
+        };
+        asked.put(&mut w.conn).unwrap();
+
+        let answered = asked.prepare_answer(&mut w.conn, &w.chat, "The void flag", NOW);
+
+        assert!(matches!(answered, Some(Err(_))));
+        assert_eq!(state_of(&w, STORY), "asked");
     }
 }
 

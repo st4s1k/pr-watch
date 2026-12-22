@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat message that waits for a working session is no longer thrown away
+
+- **Fixed** A chat message to a working session waits until that session is free. When PR Watch cannot read the session, the message now keeps waiting, and PR Watch tries again at the next check. Before, it threw the message away and the chat said nothing. A question that session asked you stays open too, and the chat says your answer was not taken.
+
 ### One session PR Watch cannot read no longer stops the reviews of other PRs
 
 - **Fixed** When PR Watch cannot read a session in its database, the reviews of other PRs go on, and it holds only the review place of its own PR.

@@ -71,14 +71,19 @@ impl Ask {
             .flatten()
     }
 
-    fn in_state(conn: &impl AsRx, state: &str) -> Vec<Ask> {
-        conn.as_rx()
-            .query_map(
-                "SELECT chat, session, n, at, text, state FROM chat_asks WHERE state = ?1",
-                [state],
-                Self::of_row,
-            )
-            .unwrap_or_default()
+    fn in_state(conn: &impl AsRx, state: &str) -> Result<Vec<Ask>, Error> {
+        Ok(conn.as_rx().query_map(
+            "SELECT chat, session, n, at, text, state FROM chat_asks WHERE state = ?1",
+            [state],
+            Self::of_row,
+        )?)
+    }
+
+    fn live_session(conn: &impl AsRx, session: &str) -> Result<Option<Record>, Error> {
+        let Ok(id) = session.parse() else {
+            return Ok(None);
+        };
+        Ok(Record::get(conn, &id)?.filter(|one| one.state != "ended"))
     }
 
     fn put(&self, conn: &mut Db) -> Result<(), Error> {
@@ -140,15 +145,13 @@ impl Ask {
         text: &str,
         now: i64,
     ) -> Option<Result<Option<PendingAskSend>, Error>> {
-        let Some(record) = self
-            .session
-            .parse()
-            .ok()
-            .and_then(|id| Record::get(conn, &id).ok().flatten())
-            .filter(|one| one.state != "ended")
-        else {
-            self.close(conn).or_log("close chat ask");
-            return None;
+        let record = match Self::live_session(conn, &self.session) {
+            Ok(Some(record)) => record,
+            Ok(None) => {
+                self.close(conn).or_log("close chat ask");
+                return None;
+            }
+            Err(why) => return Some(Err(why)),
         };
         Some(
             Self::prepare_tell(conn, chat, &record, text, now).map(|step| match step {
@@ -330,7 +333,11 @@ impl Ask {
         now: i64,
         try_chat: impl Fn(&str) -> Option<G>,
     ) {
-        let queued = match lane.read(|conn| Self::in_state(conn, "queued")) {
+        let queued = match lane
+            .read(|conn| Self::in_state(conn, "queued"))
+            .map_err(Error::from)
+            .and_then(|read| read)
+        {
             Ok(queued) => queued,
             Err(why) => {
                 prw_core::log::action(&format!("chat asks: the queue was not read: {why}"));
@@ -374,12 +381,7 @@ impl Ask {
         else {
             return Ok(None);
         };
-        let Some(record) = session
-            .parse()
-            .ok()
-            .and_then(|id| Record::get(conn, &id).ok().flatten())
-            .filter(|one| one.state != "ended")
-        else {
+        let Some(record) = Self::live_session(conn, session)? else {
             ask.close(conn).or_log("close chat ask");
             return Ok(None);
         };
@@ -394,7 +396,7 @@ impl Ask {
     }
 
     pub fn late(conn: &mut Db, now: i64) {
-        for ask in Self::in_state(conn, "sent") {
+        for ask in Self::in_state(conn, "sent").unwrap_or_default() {
             if Self::unanswered(ask.at, now) {
                 Chat::status(
                     conn,

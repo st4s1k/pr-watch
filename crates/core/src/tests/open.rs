@@ -113,3 +113,132 @@ fn open_runs_after_the_limit_when_the_pid_never_goes() {
     let at_open = super::wait_then(7, &|_| true, &pause, || paused.get());
     assert_eq!(at_open, 150);
 }
+
+fn opener(system: prw_types::System, ask: super::Ask, target: &str) -> super::Opener {
+    super::Opener::of(system, ask, std::path::Path::new(target)).unwrap()
+}
+
+fn words(system: prw_types::System, ask: super::Ask, target: &str) -> (&'static str, Vec<String>) {
+    let opener = opener(system, ask, target);
+    let args = opener
+        .args
+        .iter()
+        .map(|arg| match arg {
+            super::Arg::Plain(text) | super::Arg::Quoted(text) => {
+                text.to_string_lossy().into_owned()
+            }
+        })
+        .collect();
+    (opener.program, args)
+}
+
+#[test]
+fn windows_shows_a_script_in_its_folder_and_never_hands_it_over() {
+    use super::Ask::Reveal;
+    use prw_types::System::Windows;
+    let selected = [r#"/select,"C:\work\my tool.bat""#.to_string()];
+    for target in [r"C:\work\my tool.bat", "C:/work/my tool.bat"] {
+        let (program, args) = words(Windows, Reveal, target);
+        assert_eq!(program, "explorer.exe");
+        assert_eq!(args, selected);
+    }
+    let opener = opener(Windows, Reveal, r"C:\work\my tool.bat");
+    assert!(matches!(opener.args[..], [super::Arg::Quoted(_)]));
+    assert!(!opener.exit_counts);
+}
+
+#[test]
+fn windows_opens_a_file_whole_in_any_letters_without_a_shell() {
+    use super::Ask::Open;
+    use prw_types::System::Windows;
+    for (target, quoted) in [
+        (r"C:\work\a&calc.md", r#""C:\work\a&calc.md""#),
+        (
+            r"C:\work\Заметки\план 1.md",
+            r#""C:\work\Заметки\план 1.md""#,
+        ),
+        ("C:/work/notes.md", r#""C:\work\notes.md""#),
+        (r"C:\work\a,b=c.md", r#""C:\work\a,b=c.md""#),
+    ] {
+        let (program, args) = words(Windows, Open, target);
+        assert_eq!(program, "explorer.exe");
+        assert_eq!(args, [quoted]);
+        let opener = opener(Windows, Open, target);
+        assert!(matches!(opener.args[..], [super::Arg::Quoted(_)]));
+        assert!(!opener.exit_counts);
+    }
+}
+
+#[test]
+fn windows_refuses_a_path_that_would_end_its_own_quotes() {
+    use super::Ask::{Open, Reveal};
+    let target = std::path::Path::new(r#"C:\work\tool.bat",x\..\a.md"#);
+    for ask in [Open, Reveal] {
+        let said = super::Opener::of(prw_types::System::Windows, ask, target);
+        assert!(matches!(said, Err(super::OpenError::OpenerFailed(path)) if path == target));
+    }
+}
+
+#[test]
+fn macos_and_linux_keep_their_openers() {
+    use super::Ask::{Open, Reveal};
+    use prw_types::System::{Linux, Mac};
+    let target = "/work/my tool.sh";
+    for (system, ask, program, args) in [
+        (Mac, Open, "open", vec![target]),
+        (Mac, Reveal, "open", vec!["-R", target]),
+        (Linux, Open, "xdg-open", vec![target]),
+        (Linux, Reveal, "xdg-open", vec!["/work"]),
+    ] {
+        let (said, said_args) = words(system, ask, target);
+        assert_eq!(
+            (said, said_args),
+            (program, args.iter().map(ToString::to_string).collect())
+        );
+        assert!(opener(system, ask, target).exit_counts);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_opener_whose_exit_does_not_count_fails_only_unstarted_or_for_a_missing_file() {
+    let dir = prw_types::fresh_dir("prw-open-exit");
+    let gone = dir.join("gone.bat");
+    let fails = |program, exit_counts, target: &std::path::Path| {
+        let opener = super::Opener {
+            program,
+            args: Vec::new(),
+            exit_counts,
+        };
+        match opener.run(target) {
+            Ok(()) => false,
+            Err(super::OpenError::OpenerFailed(path)) => path == target,
+            Err(other) => panic!("{other}"),
+        }
+    };
+    let ignored = fails("false", false, &dir);
+    let counted = fails("false", true, &dir);
+    let unstarted = fails("prw-no-such-opener", false, &dir);
+    let missing = fails("true", false, &gone);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!ignored);
+    assert!(counted);
+    assert!(unstarted);
+    assert!(missing);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_that_is_not_there_is_neither_opened_nor_shown() {
+    let dir = prw_types::fresh_dir("prw-open-gone");
+    let gone = dir.join("gone.bat");
+    let done = [super::Ask::Open, super::Ask::Reveal].map(|ask| {
+        super::Opener::of(prw_types::System::Windows, ask, &gone)
+            .unwrap()
+            .run(&gone)
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    for said in done {
+        assert!(matches!(said, Err(super::OpenError::OpenerFailed(ref p)) if *p == gone));
+    }
+}

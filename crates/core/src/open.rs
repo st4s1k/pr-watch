@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
@@ -9,6 +10,7 @@ use serde_json::{json, Value};
 use crate::process::{self, Failed};
 use crate::OpenError;
 use prw_types::window::Window;
+use prw_types::System;
 
 const OPEN_LIMIT: Duration = Duration::from_secs(10);
 const RELAUNCH_WAIT: Duration = Duration::from_secs(30);
@@ -18,11 +20,11 @@ pub struct Target<'a>(pub &'a Path);
 
 impl Target<'_> {
     pub fn open(&self) -> Result<(), OpenError> {
-        run("open", self.0)
+        run(Ask::Open, self.0)
     }
 
     pub fn reveal(&self) -> Result<(), OpenError> {
-        run("reveal", self.0)
+        run(Ask::Reveal, self.0)
     }
 
     pub fn app(&self, window: Window) -> Result<(), OpenError> {
@@ -124,11 +126,14 @@ fn wait_then<T>(
 }
 
 fn run_opener(command: Command, target: &Path, limit: Duration) -> Result<(), OpenError> {
-    match process::run_quiet(command, "open", limit) {
-        Ok(()) => Ok(()),
-        Err(Failed::TimedOut) => Err(OpenError::TimedOut(target.to_path_buf())),
-        Err(Failed::Halted(_) | Failed::Reach { .. } | Failed::Said(_)) => {
-            Err(OpenError::OpenerFailed(target.to_path_buf()))
+    process::run_quiet(command, "open", limit).map_err(|why| refused(&why, target))
+}
+
+fn refused(why: &Failed, target: &Path) -> OpenError {
+    match why {
+        Failed::TimedOut => OpenError::TimedOut(target.to_path_buf()),
+        Failed::Halted(_) | Failed::Reach { .. } | Failed::Said(_) => {
+            OpenError::OpenerFailed(target.to_path_buf())
         }
     }
 }
@@ -168,35 +173,94 @@ fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
         .map_err(OpenError::OpenerNotStarted)
 }
 
-fn run(what: &str, target: &Path) -> Result<(), OpenError> {
-    if let Some(done) = logged(&json!({"what": what, "path": target})) {
+fn run(ask: Ask, target: &Path) -> Result<(), OpenError> {
+    if let Some(done) = logged(&json!({"what": ask.word(), "path": target})) {
         return done;
     }
-    run_opener(system(what == "reveal", target), target, OPEN_LIMIT)
+    Opener::of(System::current(), ask, target)?.run(target)
 }
 
-#[cfg(target_os = "macos")]
-fn system(reveal: bool, target: &Path) -> Command {
-    let mut command = Command::new("open");
-    if reveal {
-        command.arg("-R");
+#[derive(Clone, Copy)]
+enum Ask {
+    Open,
+    Reveal,
+}
+
+impl Ask {
+    fn word(self) -> &'static str {
+        match self {
+            Ask::Open => "open",
+            Ask::Reveal => "reveal",
+        }
     }
-    command.arg(target);
-    command
 }
 
-#[cfg(windows)]
-fn system(_reveal: bool, target: &Path) -> Command {
-    let mut command = Command::new("cmd");
-    command.args(["/C", "start", ""]).arg(target);
-    command
+enum Arg {
+    Plain(OsString),
+    Quoted(OsString),
 }
 
-#[cfg(all(not(target_os = "macos"), not(windows)))]
-fn system(reveal: bool, target: &Path) -> Command {
-    let mut command = Command::new("xdg-open");
-    command.arg(target.parent().filter(|_| reveal).unwrap_or(target));
-    command
+struct Opener {
+    program: &'static str,
+    args: Vec<Arg>,
+    exit_counts: bool,
+}
+
+impl Opener {
+    fn of(system: System, ask: Ask, target: &Path) -> Result<Opener, OpenError> {
+        let plain = |path: &Path| Arg::Plain(path.into());
+        let (program, args) = match (system, ask) {
+            (System::Mac, Ask::Open) => ("open", vec![plain(target)]),
+            (System::Mac, Ask::Reveal) => ("open", vec![Arg::Plain("-R".into()), plain(target)]),
+            (System::Linux, Ask::Open) => ("xdg-open", vec![plain(target)]),
+            (System::Linux, Ask::Reveal) => {
+                ("xdg-open", vec![plain(target.parent().unwrap_or(target))])
+            }
+            (System::Windows, _) => {
+                let select = match ask {
+                    Ask::Open => "",
+                    Ask::Reveal => "/select,",
+                };
+                let path = target.to_string_lossy().replace('/', "\\");
+                if path.contains('"') {
+                    return Err(OpenError::OpenerFailed(target.to_path_buf()));
+                }
+                let quoted = format!("{select}\"{path}\"");
+                ("explorer.exe", vec![Arg::Quoted(quoted.into())])
+            }
+        };
+        Ok(Opener {
+            program,
+            args,
+            exit_counts: system != System::Windows,
+        })
+    }
+
+    fn command(&self) -> Command {
+        let mut command = Command::new(self.program);
+        for arg in &self.args {
+            match arg {
+                Arg::Plain(text) => command.arg(text),
+                #[cfg(windows)]
+                Arg::Quoted(text) => {
+                    std::os::windows::process::CommandExt::raw_arg(&mut command, text)
+                }
+                #[cfg(not(windows))]
+                Arg::Quoted(text) => command.arg(text),
+            };
+        }
+        command
+    }
+
+    fn run(&self, target: &Path) -> Result<(), OpenError> {
+        if !self.exit_counts && !target.exists() {
+            return Err(OpenError::OpenerFailed(target.to_path_buf()));
+        }
+        match process::run_quiet(self.command(), "open", OPEN_LIMIT) {
+            Err(Failed::Said(_)) if !self.exit_counts => Ok(()),
+            done => done.map_err(|why| refused(&why, target)),
+        }
+    }
 }
 
 #[cfg(test)]

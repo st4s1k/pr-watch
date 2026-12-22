@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### On Windows, a click on a program or script shows it in its folder and never runs it
+
+- **Fixed** On Windows, a click on a link to a program, a script or an unknown file now shows it in its folder. Before, the click ran it. The presses that show a log, an export or a support bundle show the file in its folder too, where they opened it before.
+
 ### One session PR Watch cannot read no longer makes every other ticket look as if it never had a session
 
 - **Fixed** When PR Watch cannot read one saved session, only that session's own ticket is affected. Other tickets keep their Ended state, Resume and past sessions. Before, one such session hid these on every ticket.

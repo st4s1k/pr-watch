@@ -1,27 +1,28 @@
+use std::fmt::Write as _;
+
 use prw_answers::panel::{
-    BannerButton, PanelBack, PanelBanner, PanelCheck, PanelCliSource, PanelLine, PanelPauseNote,
-    PanelProviderNote, PanelStep, PanelTone,
+    BannerButton, PanelBanner, PanelCheck, PanelCliSource, PanelLine, PanelProviderNote, PanelStep,
+    PanelTone,
 };
 use prw_answers::updates::UpdateStatus;
 use prw_settings::actions::interval_text;
 use prw_types::clock;
-use serde_json::Value;
-use std::fmt::Write as _;
 
+use crate::github::{GithubIssue, GithubKind};
 use crate::mineentry::{list, text, truthy};
-use crate::status::CHECK_PRESETS;
+use crate::pageheader::PageHeader;
 use crate::timeline::Timeline;
 
 pub struct PanelBar<'a> {
-    answer: &'a Value,
+    header: &'a PageHeader,
     update: &'a UpdateStatus,
     now: i64,
 }
 
 impl<'a> PanelBar<'a> {
-    pub fn new(answer: &'a Value, update: &'a UpdateStatus, now: i64) -> Self {
+    pub fn new(header: &'a PageHeader, update: &'a UpdateStatus, now: i64) -> Self {
         PanelBar {
-            answer,
+            header,
             update,
             now,
         }
@@ -32,112 +33,71 @@ impl<'a> PanelBar<'a> {
     }
 
     pub fn cli_source_typed(&self) -> PanelCliSource {
-        let source = &self.answer["cliSource"];
-        let label = text(&source["label"]).to_string();
-        if label.is_empty() {
+        let source = &self.header.providers.cli_source;
+        if source.label.is_empty() {
             return PanelCliSource::default();
         }
-        let hover = list(&source["hover"])
-            .iter()
-            .map(|one| text(one).to_string())
-            .collect();
-        PanelCliSource { label, hover }
-    }
-
-    pub fn pause_note_typed(&self) -> Option<PanelPauseNote> {
-        let watcher = &self.answer["watcher"];
-        let seconds = watcher["pauseNote"]["interval"].as_i64()?;
-        let gap = interval_text(seconds);
-        let back =
-            (truthy(&watcher["manual"]) && CHECK_PRESETS.contains(&seconds)).then(|| PanelBack {
-                seconds,
-                text: format!("Back to {gap}"),
-            });
-        Some(PanelPauseNote {
-            text: format!(
-                "Pause is now Manual: press Check now, or pick {gap} to check by itself again."
-            ),
-            back,
-        })
+        PanelCliSource {
+            label: source.label.clone(),
+            hover: source.hover.clone(),
+        }
     }
 
     pub fn provider_note_typed(&self) -> Option<PanelProviderNote> {
-        let note = &self.answer["providerNote"];
-        let (other, default) = (text(&note["other"]), text(&note["default"]));
-        if other.is_empty() || default.is_empty() {
+        let note = self.header.providers.note.as_ref()?;
+        if note.other.is_empty() || note.default.is_empty() {
             return None;
         }
         Some(PanelProviderNote {
-            text: format!("{other} is signed in too. New sessions still run on {default}."),
+            text: format!(
+                "{} is signed in too. New sessions still run on {}.",
+                note.other, note.default
+            ),
         })
     }
 
     pub fn banner_typed(&self) -> Option<PanelBanner> {
-        let answer = self.answer;
-        let bad = &answer["configProblem"];
-        if truthy(bad) {
-            let detail = if truthy(&bad["hasBackup"]) {
+        if let Some(bad) = &self.header.config_problem {
+            let detail = if bad.has_backup {
                 "Undo last save is there".to_string()
             } else {
-                format!("fix {} by hand", text(&bad["path"]))
+                format!("fix {} by hand", bad.path.display())
             };
             return Some(PanelBanner {
                 text: format!(
                     "{} · using the last good settings until it reads again.",
-                    text(&bad["text"])
+                    bad.text
                 ),
                 detail,
                 tone: PanelTone::Red,
                 button: BannerButton::Settings,
             });
         }
-        let away = &answer["watcher"]["elsewhere"];
-        if truthy(away) {
-            return Some(PanelBanner {
-                text: format!(
-                    "The watcher runs {}, with its settings, not this copy.",
-                    text(&away["where"])
-                ),
-                detail: String::new(),
-                tone: PanelTone::Amber,
-                button: BannerButton::Take,
-            });
-        }
-        let github = &answer["github"];
-        if !truthy(github) {
-            return None;
-        }
+        let github = self.header.github.as_ref()?;
         Some(self.github_banner(github))
     }
 
-    fn github_banner(&self, github: &Value) -> PanelBanner {
-        let list_of = if truthy(&github["every"]) {
+    fn github_banner(&self, github: &GithubIssue) -> PanelBanner {
+        let list_of = if github.every {
             "every repo".to_string()
         } else {
-            list(&github["repos"])
-                .iter()
-                .map(text)
-                .collect::<Vec<_>>()
-                .join(", ")
+            github.repos.join(", ")
         };
-        let at = |stamp: &Value| clock::parse(text(stamp)).map(|at| clock::when(at, self.now));
-        let kind = text(&github["kind"]);
-        let mut said = match kind {
-            "offline" => {
-                let hosts: Vec<&str> = list(&github["hosts"]).iter().map(text).collect();
-                let hosts = if hosts.is_empty() {
+        let at = |secs: Option<i64>| secs.map(|at| clock::when(at, self.now));
+        let mut said = match github.kind {
+            GithubKind::Offline => {
+                let hosts = if github.hosts.is_empty() {
                     "GitHub".to_string()
                 } else {
-                    hosts.join(", ")
+                    github.hosts.join(", ")
                 };
-                let since =
-                    at(&github["since"]).map_or(String::new(), |when| format!(" since {when}"));
+                let since = at(github.since).map_or(String::new(), |when| format!(" since {when}"));
                 format!("Can't reach {hosts} from this Mac{since} · check the VPN or the network")
             }
-            "auth" => format!("GitHub is not signed in for {list_of}"),
-            "down" => format!("GitHub down for {list_of}"),
-            "slow" => format!("GitHub is slow for {list_of}"),
-            "rate" => match at(&github["until"]) {
+            GithubKind::Auth => format!("GitHub is not signed in for {list_of}"),
+            GithubKind::Down => format!("GitHub down for {list_of}"),
+            GithubKind::Slow => format!("GitHub is slow for {list_of}"),
+            GithubKind::Rate => match at(github.until) {
                 Some(when) => {
                     format!("GitHub's rate limit used up for {list_of} · checks go on at {when}")
                 }
@@ -145,22 +105,29 @@ impl<'a> PanelBar<'a> {
                     "GitHub's rate limit used up for {list_of} · the checks go on once it resets"
                 ),
             },
-            "pause" => match at(&github["until"]) {
+            GithubKind::Pause => match at(github.until) {
                 Some(when) => {
                     format!("GitHub asks for a pause for {list_of} · checks go on at {when}")
                 }
                 None => format!("GitHub asks for a pause for {list_of}"),
             },
-            "repo" => format!("{list_of}: repo not found or no access"),
-            _ => format!("GitHub error in {list_of}"),
+            GithubKind::Repo => format!("{list_of}: repo not found or no access"),
+            GithubKind::Error => format!("GitHub error in {list_of}"),
         };
-        if let Some(when) = at(&github["asOf"]) {
+        if let Some(when) = at(github.as_of) {
             let _ = write!(said, " · cards as of {when}");
         }
-        let amber = matches!(kind, "down" | "offline" | "rate" | "pause" | "slow");
+        let amber = matches!(
+            github.kind,
+            GithubKind::Down
+                | GithubKind::Offline
+                | GithubKind::Rate
+                | GithubKind::Pause
+                | GithubKind::Slow
+        );
         PanelBanner {
             text: said,
-            detail: text(&github["detail"]).to_string(),
+            detail: github.detail.clone(),
             tone: if amber {
                 PanelTone::Amber
             } else {
@@ -171,11 +138,12 @@ impl<'a> PanelBar<'a> {
     }
 
     pub fn check_typed(&self) -> PanelCheck {
-        let (watcher, round) = (&self.answer["watcher"], &self.answer["watcher"]["steps"]);
+        let watcher = &self.header.watcher;
+        let round = &watcher.steps;
         let rows = list(&round["steps"]);
         let started = clock::parse(text(&round["startedAt"]));
         let ended = clock::parse(text(&round["endedAt"]));
-        let live = truthy(&watcher["checking"])
+        let live = watcher.checking
             && ended.is_none()
             && rows.iter().any(|step| step["state"] == "running");
         let lapse = |from: i64, to: i64| (to - from).max(0);
@@ -234,8 +202,9 @@ impl<'a> PanelBar<'a> {
     }
 
     fn foot(&self, live: bool) -> String {
-        let (watcher, round) = (&self.answer["watcher"], &self.answer["watcher"]["steps"]);
-        if truthy(&watcher["off"]) {
+        let watcher = &self.header.watcher;
+        let round = &watcher.steps;
+        if watcher.off_since.is_some() {
             return String::new();
         }
         if live {
@@ -253,25 +222,25 @@ impl<'a> PanelBar<'a> {
                 _ => String::new(),
             };
         }
-        let after = &watcher["afterHours"];
-        let every = if truthy(after) {
-            after["every"].as_i64().unwrap_or(0)
-        } else {
-            watcher["interval"].as_i64().unwrap_or(0)
-        };
+        let after = watcher.after_hours.as_ref();
+        let every = after.map_or(watcher.interval, |after| after.every);
         if every == 0 {
-            return match text(&after["from"]) {
+            return match after.and_then(|after| after.from.as_deref()).unwrap_or("") {
                 "" => "Manual: only Check now checks".to_string(),
                 from => format!("Manual until {from}"),
             };
         }
-        let next = clock::parse(text(&watcher["paused"]["next"])).or_else(|| {
-            if truthy(after) {
-                clock::parse(text(&after["next"]))
-            } else {
-                clock::parse(text(&watcher["lastEnd"])).map(|end| end + every)
-            }
-        });
+        let next = watcher
+            .paused
+            .as_ref()
+            .and_then(|paused| paused.next)
+            .or_else(|| {
+                if let Some(after) = after {
+                    after.next
+                } else {
+                    watcher.last_end.map(|end| end + every)
+                }
+            });
         next.map_or(String::new(), |at| {
             format!(
                 "Next check {} · {} between checks",

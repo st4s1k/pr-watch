@@ -1,9 +1,12 @@
 use num_traits::ToPrimitive;
+use prw_answers::panel::PanelTone;
+use prw_answers::watcher::{
+    HealthKind, WatcherAfterHours, WatcherHealth, WatcherLast, WatcherPaused, WatcherState,
+};
 use prw_core::config::Settings;
 use prw_store::power::Power;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
 
 use crate::net::Place;
 use crate::schedule::{Timing, PAUSED_EVERY};
@@ -19,12 +22,17 @@ pub struct Facts {
 }
 
 impl Facts {
-    pub fn watcher(&self, state_dir: &StateDir, timing: &Timing, minutes: u32, now: i64) -> Value {
+    pub fn watcher(
+        &self,
+        state_dir: &StateDir,
+        timing: &Timing,
+        minutes: u32,
+        now: i64,
+    ) -> WatcherState {
         let facts = self;
         let round = Steps::new(state_dir).shown();
-        let ended = round["endedAt"].as_str();
+        let end = round["endedAt"].as_str().and_then(clock::parse);
         let night = !timing.working(minutes);
-        let end = ended.and_then(clock::parse);
         let secs = timing.secs(minutes);
         let next_try = (facts.paused.is_some() && secs != 0).then(|| {
             let wait = PAUSED_EVERY.to_u64().unwrap_or_default().min(secs);
@@ -38,34 +46,72 @@ impl Facts {
             })
         });
         let finished = facts.last.as_ref().is_none_or(|(_, _, ok)| *ok);
-        json!({
-            "power": if facts.off { "shut down" } else { "on" },
-            "paused": facts.paused.map(|(since, place)| json!({"since": clock::stamp(since), "text": place.text(), "waitingFor": [place.name()], "next": next_try.map(clock::stamp)})),
-            "last": facts.last.as_ref().map(|(at, said, ok)| json!({"at": clock::stamp(*at), "said": said, "ok": ok})),
-            "checks": facts.checks,
-            "running": !facts.off, "elsewhere": false,
-            "lastFinished": ended.filter(|_| finished), "lastEnd": ended,
-            "interval": timing.interval(), "manual": timing.manual(minutes), "checking": facts.checking,
-            "afterHours": night.then(|| json!({"every": timing.after_hours(), "next": next.map(clock::stamp), "from": timing.hours_from()})),
-            "steps": round,
-            "off": facts.off.then(|| json!({"since": clock::stamp(Power::of(state_dir).off_since().unwrap_or(now))})),
-            "pauseNote": null, "notify": Settings::of(state_dir).notifications_on(),
-        })
+        WatcherState {
+            off_since: facts
+                .off
+                .then(|| Power::of(state_dir).off_since().unwrap_or(now)),
+            paused: facts.paused.map(|(since, place)| WatcherPaused {
+                since,
+                text: place.text(),
+                waiting_for: vec![place.name().to_owned()],
+                next: next_try,
+            }),
+            last: facts.last.as_ref().map(|(at, said, ok)| WatcherLast {
+                at: *at,
+                said: said.clone(),
+                ok: *ok,
+            }),
+            checks: facts.checks,
+            last_finished: end.filter(|_| finished),
+            last_end: end,
+            interval: i64::try_from(timing.interval()).unwrap_or(0),
+            manual: timing.manual(minutes),
+            checking: facts.checking,
+            after_hours: night.then(|| WatcherAfterHours {
+                every: i64::try_from(timing.after_hours()).unwrap_or(0),
+                next,
+                from: timing.hours_from(),
+            }),
+            steps: round,
+            notify: Settings::of(state_dir).notifications_on(),
+        }
     }
 
-    pub fn health(watcher: &Value) -> Value {
-        if let Some(off) = watcher["off"].as_object() {
-            return json!({"level": "grey", "kind": "off", "text": "Off", "since": off["since"], "detail": ""});
+    pub fn health(watcher: &WatcherState) -> WatcherHealth {
+        if let Some(since) = watcher.off_since {
+            return WatcherHealth {
+                level: PanelTone::Grey,
+                kind: HealthKind::Off,
+                text: "Off".into(),
+                since: Some(since),
+                detail: String::new(),
+            };
         }
-        if let Some(paused) = watcher["paused"].as_object() {
-            let place = paused["waitingFor"][0].as_str().unwrap_or("GitHub");
-            return json!({"level": "amber", "kind": "down", "text": format!("Can't reach {place} · VPN?"), "since": paused["since"], "detail": paused["text"]});
+        if let Some(paused) = &watcher.paused {
+            let place = paused.waiting_for.first().map_or("GitHub", String::as_str);
+            return WatcherHealth {
+                level: PanelTone::Amber,
+                kind: HealthKind::Down,
+                text: format!("Can't reach {place} · VPN?"),
+                since: Some(paused.since),
+                detail: paused.text.clone(),
+            };
         }
-        match watcher["last"].as_object() {
-            Some(last) if last["ok"] == false => {
-                json!({"level": "red", "kind": "plain", "text": "Last check failed", "detail": last["said"]})
-            }
-            _ => json!({"level": "green", "kind": "ok", "text": "OK", "detail": ""}),
+        match &watcher.last {
+            Some(last) if !last.ok => WatcherHealth {
+                level: PanelTone::Red,
+                kind: HealthKind::Plain,
+                text: "Last check failed".into(),
+                since: None,
+                detail: last.said.clone(),
+            },
+            _ => WatcherHealth {
+                level: PanelTone::Green,
+                kind: HealthKind::Ok,
+                text: "OK".into(),
+                since: None,
+                detail: String::new(),
+            },
         }
     }
 }

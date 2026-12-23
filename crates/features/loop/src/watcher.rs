@@ -542,7 +542,7 @@ impl Watcher {
         json!({"ok": ok, "message": message})
     }
 
-    pub fn status(&self) -> Value {
+    pub fn status(&self) -> prw_answers::watcher::WatcherState {
         let (timing, minutes) = self.timing();
         let mark = self.mark();
         let facts = Facts {
@@ -558,11 +558,11 @@ impl Watcher {
         };
         let mut status = facts.watcher(&self.state_dir, &timing, minutes, self.clock.now());
         if mark.dropped {
-            status["lastFinished"] = json!(mark
+            status.last_finished = mark
                 .last
                 .as_ref()
                 .filter(|(_, _, ok)| *ok)
-                .map(|(at, _, _)| clock::stamp(*at)));
+                .map(|(at, _, _)| *at);
         }
         status
     }

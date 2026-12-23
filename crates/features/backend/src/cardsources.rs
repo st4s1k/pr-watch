@@ -14,7 +14,6 @@ use prw_types::clock;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use serde_json::Value;
 
 use crate::cards::CardRoutes;
 use crate::checker::Checker;
@@ -41,7 +40,7 @@ impl<'a> CardSources<'a> {
         self
     }
 
-    fn read_status(&self, conn: &prw_store::store::Db) -> Result<Value, Failure> {
+    fn read_status(&self, conn: &prw_store::store::Db) -> Result<prw_cards::PageState, Failure> {
         let owned;
         let reg = if let Some(reg) = self.registry {
             reg
@@ -50,7 +49,6 @@ impl<'a> CardSources<'a> {
             &owned
         };
         CardRoutes::read_state_without_window(self.state_dir, conn, reg, self.parts)
-            .map(|state| state.rest)
             .map_err(|why| usage(why.to_string()))
     }
 }
@@ -83,7 +81,8 @@ impl CardParts for CardSources<'_> {
             self.state_dir,
             &conn,
             self.parts.board(),
-            &state,
+            &state.header,
+            &state.rest,
             clock::now(),
         ))
     }
@@ -92,7 +91,8 @@ impl CardParts for CardSources<'_> {
         let conn = Store::open_read(&self.state_dir.db()).map_err(|why| usage(why.to_string()))?;
         let state = self.read_status(&conn)?;
         Ok(prw_cards::reviewqueue::ReviewQueue::window_for(
-            &state,
+            &state.header,
+            &state.rest,
             clock::now(),
             cfg!(feature = "plus"),
         ))

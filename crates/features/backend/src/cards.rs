@@ -15,7 +15,7 @@ use prw_cards::minegroups::MineGroups;
 use prw_cards::recent::Recent;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
-use prw_cards::PageState;
+use prw_cards::{AutoRebase, PageHeader, PageState, ProviderNote};
 use prw_core::config::Settings;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
@@ -105,6 +105,7 @@ impl CardRoutes {
         state_dir: &StateDir,
         conn: &Db,
         board: &dyn TicketBoard,
+        header: &PageHeader,
         answer: &Value,
         now: i64,
     ) -> MyPrs {
@@ -113,16 +114,16 @@ impl CardRoutes {
             let _ = (state_dir, conn, board);
             return MyPrs {
                 band: Band::default(),
-                cover: prw_cards::cover::Cover::typed(answer, now),
+                cover: prw_cards::cover::Cover::typed(header, answer, now),
                 watched: prw_cards::watched::Watched::typed(answer),
-                auto_review: answer["autoReview"]["enabled"].as_bool().unwrap_or(true),
+                auto_review: header.auto_review.enabled,
                 jira_signed_in: false,
                 config_stamp: String::new(),
             };
         }
         #[cfg(feature = "plus")]
         {
-            let mut band = MineBand::window(answer, now);
+            let mut band = MineBand::window(header, answer, now);
             for card in &mut band.cards {
                 if let Some(ticket) = card.ticket.as_deref().filter(|t| !t.is_empty()) {
                     card.plan = prw_tickets::Card::plan_criteria(state_dir, ticket);
@@ -133,9 +134,9 @@ impl CardRoutes {
             band.groups = MineGroups::of(&band.cards, &asked);
             MyPrs {
                 band,
-                cover: prw_cards::cover::Cover::typed(answer, now),
+                cover: prw_cards::cover::Cover::typed(header, answer, now),
                 watched: prw_cards::watched::Watched::typed(answer),
-                auto_review: answer["autoReview"]["enabled"].as_bool().unwrap_or(true),
+                auto_review: header.auto_review.enabled,
                 jira_signed_in: !board.nothing_saved(),
                 config_stamp: String::new(),
             }
@@ -151,7 +152,14 @@ impl CardRoutes {
         let now = clock::now();
         let (conn, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        let my_prs = Self::my_prs_from(state_dir, &conn, parts.board(), &answer.rest, now);
+        let my_prs = Self::my_prs_from(
+            state_dir,
+            &conn,
+            parts.board(),
+            &answer.header,
+            &answer.rest,
+            now,
+        );
         Ok(SliceStore::stamp_my_prs(state_dir, my_prs))
     }
 
@@ -176,8 +184,8 @@ impl CardRoutes {
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Ok(Reviews {
-            band: ReviewBand::window(&answer.rest, now),
-            cover: prw_cards::cover::Cover::typed(&answer.rest, now),
+            band: ReviewBand::window(&answer.header, &answer.rest, now),
+            cover: prw_cards::cover::Cover::typed(&answer.header, &answer.rest, now),
         })
     }
 
@@ -191,6 +199,7 @@ impl CardRoutes {
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Ok(ReviewQueue::window_for(
+            &answer.header,
             &answer.rest,
             now,
             cfg!(feature = "plus"),
@@ -207,6 +216,7 @@ impl CardRoutes {
         let (_, answer, update) = Self::read_state_with_update(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Ok(prw_cards::panel::Panel::of_typed(
+            &answer.header,
             &answer.rest,
             &update,
             now,
@@ -398,7 +408,7 @@ impl CardRoutes {
                     .map_err(Read::from)
             })?;
             answer.rest["now"] = json!(clock::stamp(now));
-            Self::add_header(state_dir, conn, errors, window, &mut answer.rest);
+            Self::add_header(state_dir, conn, errors, window, &mut answer.header);
             let marks = WaitMarks::live(state_dir);
             prw_sessions::page::Page::on_cards(conn, &marks, &mut answer.rest)?;
             prw_reviews::Runs::on_cards(conn, &mut answer.rest)?;
@@ -412,12 +422,12 @@ impl CardRoutes {
                 &mut answer.rest,
             )?;
             prw_tickets::Claimer::on_cards(conn, &mut answer.rest);
-            prw_cards::minestate::on_cards(&mut answer.rest, now);
+            prw_cards::minestate::on_cards(&answer.header, &mut answer.rest, now);
             Ok(answer)
         })
     }
 
-    fn offline_watcher_status(state_dir: &StateDir) -> Value {
+    fn offline_watcher_status(state_dir: &StateDir) -> prw_answers::watcher::WatcherState {
         let now = clock::now();
         let (timing, minutes) = (Timing::read(state_dir), clock::local_minutes(now));
         prw_loop::Facts {
@@ -436,62 +446,60 @@ impl CardRoutes {
         conn: &Db,
         errors: Option<&ErrorsSlice>,
         window: Option<&Window>,
-        answer: &mut Value,
+        header: &mut PageHeader,
     ) {
         let now = clock::now();
         let (timing, minutes) = (Timing::read(state_dir), clock::local_minutes(now));
-        let watcher_json = window.map_or_else(
+        let watcher = window.map_or_else(
             || Self::offline_watcher_status(state_dir),
             |window| window.watcher.status(),
         );
-        answer["health"] = prw_loop::Facts::health(&watcher_json);
-        answer["watcher"] = watcher_json;
+        header.health = prw_loop::Facts::health(&watcher);
+        header.watcher = watcher;
         let today = prw_reviews::Day::started(conn, now).unwrap_or(0);
-        answer["autoReview"] =
+        header.auto_review =
             ConfigFile::of(state_dir).auto_review(today, minutes, timing.after_hours());
-        answer["background"] = prw_reviews::View::background(conn, state_dir);
+        header.background = prw_reviews::View::background(conn, state_dir);
         let mut running: Vec<String> = prw_sessions::page::Page::solving(conn)
             .map(|solving| solving.into_keys().collect())
             .unwrap_or_default();
         running.sort();
-        answer["autoRebase"] =
-            json!({"on": Settings::of(state_dir).auto_rebase(), "running": running});
-        if let Some(errors) = errors {
-            answer["errors"] = json!(errors.errors);
-        }
-        answer["bothProviders"] =
-            json!(prw_core::cli::providers::Providers::new(state_dir).both_signed_in());
-        answer["providerNote"] = Self::provider_note(state_dir, conn, &|seen| {
+        header.auto_rebase = AutoRebase {
+            on: Settings::of(state_dir).auto_rebase(),
+            running,
+        };
+        header.errors = errors.map(|slice| slice.errors.clone());
+        header.providers.both =
+            prw_core::cli::providers::Providers::new(state_dir).both_signed_in();
+        header.providers.note = Self::provider_note(state_dir, conn, &|seen| {
             if let Some(window) = window {
                 (window.save_seen)(seen);
             }
         });
-        answer["cliSource"] = json!(prw_core::cli::sourcewords::SourceWords::for_state(
+        header.providers.cli_source = prw_core::cli::sourcewords::SourceWords::for_state(
             state_dir,
             &Settings::of(state_dir),
-            &|kind, pick| prw_sessions::handover::Handover::starts_on(
-                conn, state_dir, pick, kind, now
-            ),
-        ));
-        answer["plusMigration"] = json!(
-            !cfg!(feature = "plus")
-                && prw_updates::Migration::uses_plus_features(state_dir, Some(conn))
-                && !prw_updates::Migration::is_dismissed(conn)
+            &|kind, pick| {
+                prw_sessions::handover::Handover::starts_on(conn, state_dir, pick, kind, now)
+            },
         );
+        header.plus_migration = !cfg!(feature = "plus")
+            && prw_updates::Migration::uses_plus_features(state_dir, Some(conn))
+            && !prw_updates::Migration::is_dismissed(conn);
     }
 
     pub(crate) fn provider_note(
         state_dir: &StateDir,
         conn: &Db,
         save_seen: &dyn Fn(&str),
-    ) -> Value {
+    ) -> Option<ProviderNote> {
         let net = prw_core::cli::providers::Providers::new(state_dir);
         let standings = prw_core::cli::Cli::ALL.map(|cli| (cli, net.standing_for(cli)));
         if standings
             .iter()
             .any(|(_, standing)| *standing == prw_core::cli::standing::Standing::Unknown)
         {
-            return Value::Null;
+            return None;
         }
         let signed: Vec<&str> = standings
             .iter()
@@ -506,12 +514,12 @@ impl CardRoutes {
         conn: &Db,
         signed: &[&str],
         save_seen: &dyn Fn(&str),
-    ) -> Value {
+    ) -> Option<ProviderNote> {
         let kept = match prw_store::keep::Keep::on(conn).serve_get("providers_seen") {
             Ok(kept) => kept,
             Err(why) => {
                 prw_core::log::action(&format!("AI tools note: could not read it: {why}"));
-                return Value::Null;
+                return None;
             }
         };
         let note = kept.map(|raw| {
@@ -530,11 +538,11 @@ impl CardRoutes {
                     let note = json!({"seen": signed, "dismissed": signed.len() > 1});
                     save_seen(&note.to_string());
                 }
-                Value::Null
+                None
             }
             Some(note) => {
                 if note["dismissed"] == true || signed.len() < 2 {
-                    return Value::Null;
+                    return None;
                 }
                 let seen: Vec<&str> = note["seen"]
                     .as_array()
@@ -548,16 +556,17 @@ impl CardRoutes {
                 let new_cli = prw_core::cli::Cli::ALL
                     .into_iter()
                     .find(|cli| !seen.contains(&cli.word()));
-                let Some(other) = new_cli else {
-                    return Value::Null;
-                };
+                let other = new_cli?;
                 let default_cli = prw_core::cli::Cli::picked(&Settings::of(state_dir));
                 let default = if default_cli == other {
                     other.other()
                 } else {
                     default_cli
                 };
-                json!({"other": other.name(), "default": default.name()})
+                Some(ProviderNote {
+                    other: other.name().to_string(),
+                    default: default.name().to_string(),
+                })
             }
         }
     }

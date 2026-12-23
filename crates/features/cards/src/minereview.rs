@@ -7,14 +7,15 @@ use crate::mineentry::{list, text, truthy, Entry};
 use crate::minefacts::Facts;
 use crate::minefold::MineFold;
 use crate::minesettled::SettledFold;
+use crate::pageheader::PageHeader;
 use crate::reviewrun::ReviewRun;
 
 pub struct MineReview;
 
 impl MineReview {
-    pub fn of(pr: &Value, answer: &Value, now: i64) -> Option<CardReview> {
+    pub fn of(pr: &Value, header: &PageHeader, now: i64) -> Option<CardReview> {
         let entry = Entry(pr);
-        let facts = Facts::of(pr, answer, now);
+        let facts = Facts::of(pr, header, now);
         if facts.running() {
             return Some(CardReview {
                 running: true,

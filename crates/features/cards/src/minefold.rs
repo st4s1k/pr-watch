@@ -11,6 +11,7 @@ use crate::mineentry::{list, short, text, truthy, Entry};
 use crate::mineitems::{js_string, Item, MineItems};
 use crate::mineopens::row_body;
 use crate::mineowners::{Group, Groups};
+use crate::pageheader::PageHeader;
 
 const NAMES: [&str; 7] = [
     "Review",
@@ -47,15 +48,15 @@ struct Line {
 
 pub struct MineFold<'a> {
     pr: Entry<'a>,
-    answer: &'a Value,
+    header: Option<&'a PageHeader>,
     now: i64,
 }
 
 impl<'a> MineFold<'a> {
-    pub fn of(pr: &'a Value, answer: &'a Value, now: i64) -> Option<CardFold> {
+    pub fn of(pr: &'a Value, header: &'a PageHeader, now: i64) -> Option<CardFold> {
         let fold = MineFold {
             pr: Entry(pr),
-            answer,
+            header: Some(header),
             now,
         };
         truthy(&pr["ready"]).then(|| fold.draw())
@@ -64,7 +65,7 @@ impl<'a> MineFold<'a> {
     pub(crate) fn review_rows(pr: &'a Value, now: i64) -> Vec<FoldRow> {
         let fold = MineFold {
             pr: Entry(pr),
-            answer: &Value::Null,
+            header: None,
             now,
         };
         let tool = Groups::of(pr, now);
@@ -317,7 +318,10 @@ impl<'a> MineFold<'a> {
     fn row(&self, line: &Line, groups: &[Group], tool: &Groups, with_body: bool) -> FoldRow {
         let item = &line.item;
         let opens = with_body
-            .then(|| row_body(self.pr.0, self.answer, self.now, &item.kind, &item.id))
+            .then(|| {
+                self.header
+                    .and_then(|header| row_body(self.pr.0, header, self.now, &item.kind, &item.id))
+            })
             .flatten();
         FoldRow {
             id: item.id.clone(),

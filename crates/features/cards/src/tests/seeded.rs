@@ -95,11 +95,12 @@ impl Seeded {
         Status::of(&self.state_dir, &self.conn, &self.reg)
     }
 
+    pub(crate) fn status_state(&self, now: i64, account: Option<&dyn GitHost>) -> crate::PageState {
+        self.status().json(now, account, &|_| Vec::new()).unwrap()
+    }
+
     pub(crate) fn status_json(&self, now: i64, account: Option<&dyn GitHost>) -> Value {
-        self.status()
-            .json(now, account, &|_| Vec::new())
-            .unwrap()
-            .json()
+        self.status_state(now, account).json()
     }
 }
 

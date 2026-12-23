@@ -58,6 +58,6 @@ proptest! {
             "mineState": {"kind": "clean"},
             "review": {"head": head, "previousHead": head, "summary": summary, "findings": [finding], "fixed": [fixed]},
         });
-        let _ = MineReview::of(&pr, &json!({}), NOW);
+        let _ = MineReview::of(&pr, &crate::pageheader::PageHeader::default(), NOW);
     }
 }

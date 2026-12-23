@@ -9,7 +9,6 @@
  "autoFix.on",
  "autoPush.on",
  "mineReview.on",
- "autoMerge.on",
  "repos[].name",
  "repos[].host",
  "repos[].repo",

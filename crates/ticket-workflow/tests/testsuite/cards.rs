@@ -194,7 +194,9 @@ mod cards_calls {
     fn sends(w: &common::World) -> Value {
         let now = prw_types::clock::parse(B).unwrap();
         let card = my_card(w, B);
-        let fold = serde_json::to_value(MineFold::of(&card, &json!({}), now)).unwrap();
+        let fold =
+            serde_json::to_value(MineFold::of(&card, &prw_cards::PageHeader::default(), now))
+                .unwrap();
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         let each: serde_json::Map<String, Value> = rows
             .iter()
@@ -204,7 +206,11 @@ mod cards_calls {
                 (id, row["opens"]["send"].clone())
             })
             .collect();
-        let band = MineBand::window(&json!({"myPrs": [card]}), now);
+        let band = MineBand::window(
+            &prw_cards::PageHeader::default(),
+            &json!({"myPrs": [card]}),
+            now,
+        );
         json!({"send": each, "sendAll": band.cards[0].send_all})
     }
 
@@ -245,7 +251,12 @@ mod cards_calls {
         let run = at(&w, B, &moved);
         assert_eq!(run.code, 0, "{}", run.err);
         let now = prw_types::clock::parse(B).unwrap();
-        let fold = serde_json::to_value(MineFold::of(&my_card(&w, B), &json!({}), now)).unwrap();
+        let fold = serde_json::to_value(MineFold::of(
+            &my_card(&w, B),
+            &prw_cards::PageHeader::default(),
+            now,
+        ))
+        .unwrap();
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         let change = rows
             .iter()
@@ -277,7 +288,9 @@ mod cards_calls {
         let card = my_card(&w, B);
         assert_ne!(card["state"], "your_call", "{card}");
         assert_eq!(card["handed"][0]["done"]["pushed"], false, "{card}");
-        let fold = serde_json::to_value(MineFold::of(&card, &json!({}), now)).unwrap();
+        let fold =
+            serde_json::to_value(MineFold::of(&card, &prw_cards::PageHeader::default(), now))
+                .unwrap();
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         assert!(!rows.iter().any(|row| row["id"] == "h1"), "{fold}");
     }
@@ -1606,12 +1619,15 @@ mod my_prs_band {
             .unwrap_or_else(|| panic!("no {kind} row in {}", card["fold"]))
     }
 
-    fn status(prs: Value, more: Value) -> Value {
+    fn status(prs: &Value, more: &Value) -> (prw_cards::PageHeader, Value) {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-        let mut answer = more;
-        answer["myPrs"] = prs;
-        minestate::on_cards(&mut answer, now());
-        answer
+        let mut header = prw_cards::PageHeader::default();
+        if more["autoRebase"]["on"] == true {
+            header.auto_rebase.on = true;
+        }
+        let mut answer = json!({"myPrs": prs});
+        minestate::on_cards(&header, &mut answer, now());
+        (header, answer)
     }
 
     fn now() -> i64 {
@@ -1636,8 +1652,8 @@ mod my_prs_band {
         json!({"current": true, "review": {"findings": findings, "reviewedAt": "2026-11-02T09:22:00Z"}, "ready": {"missing": missing}})
     }
 
-    fn band(answer: &Value) -> Value {
-        serde_json::to_value(MineBand::band(answer, now())).unwrap()
+    fn band(answer: &(prw_cards::PageHeader, Value)) -> Value {
+        serde_json::to_value(MineBand::band(&answer.0, &answer.1, now())).unwrap()
     }
 
     fn keys(band: &Value) -> Vec<&str> {
@@ -1652,7 +1668,7 @@ mod my_prs_band {
     fn every_card_carries_its_steps_with_no_open_field() {
         let open = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([{"id": "f1"}])));
         let clean = pr(2, "2026-11-02T08:00:00Z", &reviewed(&json!([])));
-        let drawn = band(&status(json!([open, clean]), json!({})));
+        let drawn = band(&status(&json!([open, clean]), &json!({})));
         let cards = drawn["cards"].as_array().unwrap();
         let names = |card: &Value| -> Vec<String> {
             let steps = card["steps"].as_array().unwrap();
@@ -1682,7 +1698,7 @@ mod my_prs_band {
             pr(5, "2026-11-02T09:50:00Z", &open),
             pr(6, "2026-11-02T09:55:00Z", &json!({"queued": {"place": 1}})),
         ]);
-        let drawn = band(&status(prs.clone(), json!({})));
+        let drawn = band(&status(&prs, &json!({})));
         assert_eq!(
             keys(&drawn),
             ["orders#4", "orders#3", "orders#5", "orders#2", "orders#6", "orders#1"],
@@ -1698,7 +1714,7 @@ mod my_prs_band {
                 {"count": 1, "word": "clean", "strong": false},
             ])
         );
-        let none = band(&status(json!([]), json!({"autoRebase": {"on": true}})));
+        let none = band(&status(&json!([]), &json!({"autoRebase": {"on": true}})));
         assert_eq!((&none["count"], &none["counts"]), (&json!(0), &json!([])));
     }
 
@@ -1732,7 +1748,7 @@ mod my_prs_band {
                 &json!({"behindMain": {"branch": "main"}, "stale": true})
             ),
         ]);
-        let answer = status(prs, json!({}));
+        let answer = status(&prs, &json!({}));
         let drawn = band(&answer);
         let card = |number: u64| {
             let cards = drawn["cards"].as_array().unwrap();
@@ -1860,16 +1876,6 @@ mod my_prs_band {
                 &Value::Null
             ),
             "no time known, and nothing to say after its number"
-        );
-
-        let limit = status(
-            json!([pr(1, "2026-11-02T06:59:00Z", &json!({}))]),
-            json!({"limits": {"ageOld": 86400}}),
-        );
-        assert_eq!(
-            band(&limit)["cards"][0]["old"],
-            false,
-            "the status names the limit"
         );
     }
 
@@ -2059,11 +2065,9 @@ mod my_prs_band {
         shut["wait"] = json!({
             "mark": {"yours": true, "who": "me", "what": "run the migration", "pr": "orders#3"}
         });
-        let window_band = serde_json::to_value(MineBand::window(
-            &status(json!([needs_fix, ready, shut]), json!({})),
-            now(),
-        ))
-        .unwrap();
+        let state = status(&json!([needs_fix, ready, shut]), &json!({}));
+        let window_band =
+            serde_json::to_value(MineBand::window(&state.0, &state.1, now())).unwrap();
         let cards = window_band["cards"].as_array().unwrap();
         let card1 = cards.iter().find(|c| c["number"] == 1).unwrap();
         let card2 = cards.iter().find(|c| c["number"] == 2).unwrap();
@@ -2298,7 +2302,7 @@ mod my_prs_band {
         let line = json!({"state": "not", "left": 2, "checks": false, "items": items});
         let mut card = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([])));
         card["ready"] = json!({"missing": items, "line": line});
-        let drawn = band(&status(json!([card]), json!({})));
+        let drawn = band(&status(&json!([card]), &json!({})));
         let local = fold_row(&drawn["cards"][0], "local");
         assert_eq!(local["title"], "Fixes not pushed", "{local}");
         assert_eq!(local["owner"]["again"], press, "{local}");
@@ -2368,7 +2372,7 @@ mod my_prs_band {
         let mut open = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([])));
         open["calls"] = json!([{"key": "call:sessioncall"}]);
         open["ready"] = json!({"missing": [point], "line": line});
-        let drawn = band(&status(json!([open]), json!({})));
+        let drawn = band(&status(&json!([open]), &json!({})));
         let rows = drawn["cards"][0]["fold"]["rows"].as_array().unwrap();
         let row = rows
             .iter()

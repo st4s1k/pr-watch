@@ -1,16 +1,17 @@
 use crate::minereview::MineReview;
+use crate::pageheader::PageHeader;
 use prw_types::clock;
 use serde_json::{json, Value};
 
 const NOW: &str = "2026-11-02T10:00:00Z";
 
-fn row_with(pr: &Value, answer: &Value) -> Value {
+fn row_with(pr: &Value, header: &PageHeader) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    serde_json::to_value(MineReview::of(pr, answer, clock::parse(NOW).unwrap())).unwrap()
+    serde_json::to_value(MineReview::of(pr, header, clock::parse(NOW).unwrap())).unwrap()
 }
 
 fn row(pr: &Value) -> Value {
-    row_with(pr, &json!({}))
+    row_with(pr, &PageHeader::default())
 }
 
 fn card(review: Value, more: Value) -> Value {
@@ -185,12 +186,13 @@ fn fixed_since_groups_by_file() {
     );
 }
 
-fn mac(pr: &Value, answer: &Value) -> Vec<String> {
-    said(&row_with(pr, answer)["facts"]["mac"])
+fn mac(pr: &Value, header: &PageHeader) -> Vec<String> {
+    said(&row_with(pr, header)["facts"]["mac"])
 }
 
 #[test]
 fn the_facts_say_findings_open_fixed_locally_since_and_carried() {
+    let default = PageHeader::default();
     let findings = json!([
         finding("f1", json!({"since": "new"})),
         finding("f2", json!({"mark": "fixed locally"})),
@@ -201,7 +203,7 @@ fn the_facts_say_findings_open_fixed_locally_since_and_carried() {
         "fixed": [finding("f9", json!({}))], "carried": {"from": "2222222bbbb", "base": "develop", "main": "3333333cccc"}}),
         json!({}),
     );
-    let facts = mac(&pr, &json!({}));
+    let facts = mac(&pr, &default);
     assert_eq!(
         facts[0],
         "reviewed at abc1234: 3 findings, 1 open, 1 fixed locally · no ticket · recheck since 1111111: 1 fixed, 1 new · carried over from 2222222 after a rebase on develop 3333333"
@@ -212,12 +214,12 @@ fn the_facts_say_findings_open_fixed_locally_since_and_carried() {
         json!({"mineState": {"kind": "findings"}}),
     );
     assert_eq!(
-        mac(&before, &json!({}))[0],
+        mac(&before, &default)[0],
         "reviewed at abc1234 · reviewed before the push"
     );
     let clean = card(json!({}), json!({}));
     assert_eq!(
-        mac(&clean, &json!({}))[0],
+        mac(&clean, &default)[0],
         "reviewed at abc1234: nothing found"
     );
     let open = card(
@@ -225,7 +227,7 @@ fn the_facts_say_findings_open_fixed_locally_since_and_carried() {
         json!({"mineState": {"kind": "findings"}}),
     );
     assert_eq!(
-        mac(&open, &json!({}))[0],
+        mac(&open, &default)[0],
         "reviewed at abc1234",
         "every finding open under a findings card says nothing more"
     );
@@ -234,7 +236,7 @@ fn the_facts_say_findings_open_fixed_locally_since_and_carried() {
         json!({}),
     );
     assert_eq!(
-        mac(&one, &json!({}))[0],
+        mac(&one, &default)[0],
         "reviewed at abc1234: 1 finding, 0 open"
     );
 }
@@ -251,7 +253,7 @@ fn a_push_since_the_review_says_review_now() {
                 pr[key] = value;
             }
         }
-        mac(&pr, &json!({}))
+        mac(&pr, &PageHeader::default())
     };
     assert_eq!(
         stale(json!({}), "unreviewed"),
@@ -346,8 +348,8 @@ fn the_facts_of_a_closed_session_say_when_it_ended_and_why_it_cannot_reopen() {
     );
 }
 
-fn hint(pr: &Value, answer: &Value) -> Option<Vec<String>> {
-    let after_the_review = mac(pr, answer).split_off(1);
+fn hint(pr: &Value, header: &PageHeader) -> Option<Vec<String>> {
+    let after_the_review = mac(pr, header).split_off(1);
     (!after_the_review.is_empty()).then_some(after_the_review)
 }
 
@@ -357,14 +359,14 @@ fn the_hint_says_what_the_next_push_starts() {
         json!({"findings": [finding("f1", json!({}))]}),
         json!({"lines": 40}),
     );
-    let on = json!({"background": {"active": true}, "repos": [{"name": "orders"}]});
+    let on = PageHeader::calm();
     assert_eq!(
         hint(&open, &on),
         Some(vec![
             "The next private review starts after a push.".to_string()
         ])
     );
-    let off = json!({"repos": [{"name": "orders"}]});
+    let off = PageHeader::default();
     assert_eq!(
         hint(&open, &off),
         Some(vec![
@@ -391,14 +393,17 @@ fn the_hint_says_what_the_next_push_starts() {
             "The next private review starts after a push.".to_string()
         ])
     );
-    let big = json!({"background": {"active": true}, "autoReview": {"maxLines": 30}});
+    let mut big = on.clone();
+    big.auto_review.max_lines = Some(30);
     assert_eq!(
         hint(&open, &big),
         Some(vec![
             "The next private review reads what is on GitHub.".to_string()
         ])
     );
-    let spent = json!({"background": {"active": true}, "autoReview": {"maxPerDay": 3, "today": 3}});
+    let mut spent = on.clone();
+    spent.auto_review.max_per_day = Some(3);
+    spent.auto_review.today = 3;
     assert_eq!(
         hint(&open, &spent),
         Some(vec![

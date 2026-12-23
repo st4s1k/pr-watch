@@ -1,9 +1,11 @@
+use prw_answers::background::ReviewSide;
 use prw_answers::reviews::{CardGo, CardPress, CardTone, Held, QueuedLine, Said};
 use prw_types::AskFor;
 use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy};
 use crate::minequeue::{hours_on, ordinal, Queue, Workers};
+use crate::pageheader::PageHeader;
 use crate::reviewcard::{Runs, COMMENTS_WHY};
 use crate::reviewqueue::Short;
 
@@ -18,16 +20,24 @@ const STARTING: &str = "Review starting…";
 
 pub(crate) struct ReviewGo<'a> {
     pr: &'a Value,
-    answer: &'a Value,
+    header: &'a PageHeader,
+    cards: &'a Value,
     runs: Runs,
     now: i64,
 }
 
 impl<'a> ReviewGo<'a> {
-    pub(crate) fn new(pr: &'a Value, answer: &'a Value, runs: Runs, now: i64) -> Self {
+    pub(crate) fn new(
+        pr: &'a Value,
+        header: &'a PageHeader,
+        cards: &'a Value,
+        runs: Runs,
+        now: i64,
+    ) -> Self {
         ReviewGo {
             pr,
-            answer,
+            header,
+            cards,
             runs,
             now,
         }
@@ -46,8 +56,8 @@ impl<'a> ReviewGo<'a> {
     }
 
     pub(crate) fn active(&self) -> bool {
-        let background = &self.answer["background"];
-        truthy(&background["active"]) || truthy(&background["asks"])
+        let background = &self.header.background;
+        background.active || background.asks
     }
 
     pub(crate) fn go(&self) -> Option<CardGo> {
@@ -62,7 +72,7 @@ impl<'a> ReviewGo<'a> {
             && !Self::sent_ahead(queued)
             && !truthy(&queued["quietUntil"])
             && queued["why"] == "auto"
-            && hours_on(self.answer);
+            && hours_on(self.header);
         let waits_less = !truthy(queued)
             || Short::of(queued).is_some()
             || truthy(&queued["quietUntil"])
@@ -127,24 +137,22 @@ impl<'a> ReviewGo<'a> {
     }
 
     pub(crate) fn soon(&self) -> bool {
-        let (queued, answer) = (&self.pr["queued"], self.answer);
-        let background = &answer["background"];
-        let watcher = &answer["watcher"];
-        let free = Workers::of(answer, Self::queue_of(queued)).free();
+        let (queued, header) = (&self.pr["queued"], self.header);
+        let watcher = &header.watcher;
+        let free = Workers::of(header, Self::queue_of(queued)).free();
         truthy(&queued["place"])
             && self.active()
-            && !truthy(&background["failing"])
-            && !truthy(&watcher["off"])
-            && !truthy(&watcher["manual"])
-            && hours_on(self.answer)
+            && watcher.off_since.is_none()
+            && !watcher.manual
+            && hours_on(header)
             && queued["place"].as_i64().unwrap_or(0) <= free
     }
 
-    fn queue_of(queued: &Value) -> &'static str {
+    fn queue_of(queued: &Value) -> ReviewSide {
         if truthy(&queued["private"]) {
-            "mine"
+            ReviewSide::Mine
         } else {
-            "prs"
+            ReviewSide::Prs
         }
     }
 
@@ -164,19 +172,17 @@ impl<'a> ReviewGo<'a> {
     fn waits(&self) -> Option<String> {
         let (pr, queued) = (self.pr, &self.pr["queued"]);
         let queue = Self::queue_of(queued);
-        let workers = Workers::of(self.answer, queue);
+        let workers = Workers::of(self.header, queue);
         let running = self.running(queue);
-        let limit = Queue::of(pr, self.answer, self.now).filter(Queue::limited);
+        let limit = Queue::of(pr, self.header, self.now).filter(Queue::limited);
         let place = queued["place"].as_i64().unwrap_or(0);
         let words = if let Some(limit) = limit {
             limit.limit()
-        } else if let Some(why) = self.stuck(running.len()) {
-            format!("can't start yet: {why}")
         } else {
             let ahead = self.ahead(place, workers.free(), running);
             let note = workers.note();
             let first = Self::place_words(place);
-            let manual = truthy(&self.answer["watcher"]["manual"]);
+            let manual = self.header.watcher.manual;
             if !ahead.is_empty() {
                 let check = if manual {
                     "at the first Check now "
@@ -201,15 +207,18 @@ impl<'a> ReviewGo<'a> {
         }
     }
 
-    fn running(&self, queue: &str) -> Vec<String> {
-        let background = &self.answer["background"];
-        let runs = &background["runs"][queue];
-        let keys = if runs.is_array() {
-            list(runs)
+    fn running(&self, side: ReviewSide) -> Vec<String> {
+        let background = &self.header.background;
+        let runs = background.runs.for_side(side);
+        let keys = if !runs.is_empty()
+            || !background.runs.prs.is_empty()
+            || !background.runs.mine.is_empty()
+        {
+            runs
         } else {
-            list(&background["running"])
+            &background.running
         };
-        keys.iter().map(|key| Self::spaced(text(key))).collect()
+        keys.iter().map(|key| Self::spaced(key)).collect()
     }
 
     fn spaced(key: &str) -> String {
@@ -224,7 +233,7 @@ impl<'a> ReviewGo<'a> {
         if place <= 1 {
             return running;
         }
-        list(&self.answer["repos"])
+        list(&self.cards["repos"])
             .iter()
             .flat_map(|repo| list(&repo["prs"]))
             .filter(|other| {
@@ -235,19 +244,6 @@ impl<'a> ReviewGo<'a> {
             })
             .map(|other| format!("{} #{}", text(&other["repo"]), other["number"]))
             .collect()
-    }
-
-    fn stuck(&self, running: usize) -> Option<&'a str> {
-        let background = &self.answer["background"];
-        let pr = self.pr;
-        let key = format!("{}#{}", text(&pr["repo"]), pr["number"]);
-        let held = &background["held"][key.as_str()];
-        let from = match (truthy(held), running) {
-            (true, _) => held,
-            (false, 0) => &background["failing"],
-            (false, _) => &Value::Null,
-        };
-        Some(text(&from["why"])).filter(|why| !why.is_empty())
     }
 
     pub(crate) fn held(pr: &Value) -> Option<Held> {

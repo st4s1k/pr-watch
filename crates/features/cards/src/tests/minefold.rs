@@ -1,4 +1,5 @@
 use crate::minefold::MineFold;
+use crate::pageheader::PageHeader;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -6,7 +7,12 @@ const NOW: &str = "2026-11-02T10:00:00Z";
 
 fn fold(pr: &Value) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    serde_json::to_value(MineFold::of(pr, &json!({}), clock::parse(NOW).unwrap())).unwrap()
+    serde_json::to_value(MineFold::of(
+        pr,
+        &PageHeader::default(),
+        clock::parse(NOW).unwrap(),
+    ))
+    .unwrap()
 }
 
 fn card(findings: Value, items: Value, more: Value) -> Value {
@@ -297,8 +303,7 @@ fn claimed_pr_names_session_and_hides_acts() {
         }),
     );
     let now = clock::parse(NOW).unwrap();
-    let answer =
-        json!({"background": {"active": true}, "autoRebase": {"on": false, "running": []}});
+    let answer = PageHeader::calm();
 
     let drawn = fold(&pr);
     for row in drawn["rows"].as_array().unwrap() {

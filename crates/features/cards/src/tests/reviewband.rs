@@ -2,6 +2,7 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::ReviewBand;
+use crate::pageheader::PageHeader;
 
 fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
@@ -21,11 +22,15 @@ fn pr(number: u32, section: &str, tag: Option<(&str, &str)>, needs: bool, active
 }
 
 fn answer(prs: &[Value]) -> Value {
-    json!({"loading": false, "repos": [{"name": "api", "prs": prs}]})
+    json!({"repos": [{"name": "api", "prs": prs}]})
 }
 
-fn window_json(answer: &Value) -> Value {
-    serde_json::to_value(ReviewBand::window(answer, now())).unwrap()
+fn window_json(cards: &Value) -> Value {
+    window_with(&PageHeader::calm(), cards)
+}
+
+fn window_with(header: &PageHeader, cards: &Value) -> Value {
+    serde_json::to_value(ReviewBand::window(header, cards, now())).unwrap()
 }
 
 fn names(band: &Value) -> Vec<&str> {
@@ -211,31 +216,28 @@ fn no_watched_repo_says_how_to_add_one() {
 
 #[test]
 fn before_the_first_check_it_says_why_there_is_nothing() {
-    let waiting = json!({
-        "loading": true, "repos": [{"name": "api", "prs": []}],
-        "watcher": {"checking": true, "interval": 60},
-    });
-    let window = window_json(&waiting);
+    let empty = answer(&[]);
+    let mut header = PageHeader::calm();
+    header.loading = true;
+    header.watcher.checking = true;
+    let window = window_with(&header, &empty);
     assert_eq!(window["loading"], "Checking GitHub for the first time…");
 
-    let waiting = json!({
-        "loading": true, "repos": [{"name": "api", "prs": []}],
-        "watcher": {"checking": false, "interval": 60, "manual": true},
-    });
-    let window = window_json(&waiting);
+    let mut header = PageHeader::calm();
+    header.loading = true;
+    header.watcher.manual = true;
+    let window = window_with(&header, &empty);
     assert_eq!(window["loading"], "No cards yet · press Check now");
 
-    let waiting = json!({
-        "loading": true, "repos": [{"name": "api", "prs": []}],
-        "watcher": {"checking": false, "interval": 60},
-    });
-    let window = window_json(&waiting);
+    let mut header = PageHeader::calm();
+    header.loading = true;
+    let window = window_with(&header, &empty);
     assert_eq!(
         window["loading"],
         "No cards yet · they come with the first check"
     );
 
-    let window = window_json(&answer(&[]));
+    let window = window_json(&empty);
     assert!(window["loading"].is_null());
 }
 

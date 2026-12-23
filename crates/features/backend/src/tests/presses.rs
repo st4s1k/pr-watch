@@ -1341,7 +1341,7 @@ impl ManualNight {
 
     async fn ended(&self, checks: u64) {
         for _ in 0..1000 {
-            if self.lean.runtime.watcher.status()["checks"].as_u64() >= Some(checks) {
+            if self.lean.runtime.watcher.status().checks >= checks {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;

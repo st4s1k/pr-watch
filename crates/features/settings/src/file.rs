@@ -22,6 +22,74 @@ use crate::merge::Merge;
 use crate::workinghours::WorkingHours;
 use crate::{fields, Error};
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ConfigProblem {
+    pub text: String,
+    pub has_backup: bool,
+    pub path: PathBuf,
+}
+
+impl ConfigProblem {
+    pub fn json(&self) -> Value {
+        json!({
+            "text": self.text,
+            "hasBackup": self.has_backup,
+            "path": self.path,
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AutoReviewHours {
+    pub on: bool,
+    pub active: bool,
+    pub text: String,
+    pub from: String,
+    pub to: String,
+    pub after_every: i64,
+}
+
+impl Default for AutoReviewHours {
+    fn default() -> Self {
+        Self {
+            on: false,
+            active: true,
+            text: String::new(),
+            from: String::new(),
+            to: String::new(),
+            after_every: 3600,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AutoReview {
+    pub enabled: bool,
+    pub max_lines: Option<u64>,
+    pub max_per_day: Option<u64>,
+    pub today: u32,
+    pub hours: AutoReviewHours,
+}
+
+impl AutoReview {
+    pub fn json(&self) -> Value {
+        json!({
+            "enabled": self.enabled,
+            "maxLines": self.max_lines,
+            "maxPerDay": self.max_per_day,
+            "today": self.today,
+            "hours": {
+                "on": self.hours.on,
+                "active": self.hours.active,
+                "text": self.hours.text,
+                "from": self.hours.from,
+                "to": self.hours.to,
+                "afterEvery": self.hours.after_every,
+            },
+        })
+    }
+}
+
 pub struct ConfigFile<'a> {
     state_dir: &'a StateDir,
 }
@@ -77,14 +145,12 @@ impl<'a> ConfigFile<'a> {
         (stamp, raw.ok().flatten().unwrap_or_default())
     }
 
-    pub fn problem(&self) -> Value {
-        match self.broken() {
-            Some(text) => json!({
-                "text": text, "hasBackup": self.state_dir.config().with_extension("json.bak").exists(),
-                "path": self.state_dir.config(),
-            }),
-            None => Value::Null,
-        }
+    pub fn problem(&self) -> Option<ConfigProblem> {
+        self.broken().map(|text| ConfigProblem {
+            text,
+            has_backup: self.state_dir.config().with_extension("json.bak").exists(),
+            path: self.state_dir.config(),
+        })
     }
 
     pub fn broken(&self) -> Option<String> {
@@ -379,17 +445,25 @@ impl<'a> ConfigFile<'a> {
         })
     }
 
-    pub fn auto_review(&self, today: u32, minutes: u32, after_every: u64) -> Value {
+    pub fn auto_review(&self, today: u32, minutes: u32, after_every: u64) -> AutoReview {
         let raw = self.read_raw().ok().flatten().unwrap_or_default();
         let own = &raw["auto_review"];
         let hours = WorkingHours::of(&raw);
         let (_, active) = hours.now(minutes);
-        json!({
-            "enabled": own["on"].as_bool().unwrap_or(true), "maxLines": own["max_lines"], "maxPerDay": own["max_per_day"],
-            "today": today,
-            "hours": {"on": hours.on, "active": active, "text": hours.text(active, minutes),
-                "from": hours.from, "to": hours.to, "afterEvery": after_every},
-        })
+        AutoReview {
+            enabled: own["on"].as_bool().unwrap_or(true),
+            max_lines: own["max_lines"].as_u64(),
+            max_per_day: own["max_per_day"].as_u64(),
+            today,
+            hours: AutoReviewHours {
+                on: hours.on,
+                active,
+                text: hours.text(active, minutes),
+                from: hours.from,
+                to: hours.to,
+                after_every: i64::try_from(after_every).unwrap_or(0),
+            },
+        }
     }
 }
 

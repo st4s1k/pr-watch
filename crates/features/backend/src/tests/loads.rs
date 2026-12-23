@@ -395,10 +395,9 @@ async fn a_page_read_builds_each_band_once_and_its_panel_is_the_one_built_from_i
         let conn = reading.reader().unwrap();
         let (state, update) =
             CardRoutes::state_on_with_update(&reading, &conn, slices.errors.as_ref()).unwrap();
-        let state = state.rest;
         let some = |rows: &Value| rows.as_array().is_some_and(|rows| !rows.is_empty());
-        assert!(some(&state["myPrs"]));
-        assert!(state["repos"]
+        assert!(some(&state.rest["myPrs"]));
+        assert!(state.rest["repos"]
             .as_array()
             .unwrap()
             .iter()
@@ -411,7 +410,13 @@ async fn a_page_read_builds_each_band_once_and_its_panel_is_the_one_built_from_i
         );
         assert_eq!(
             panel,
-            Panel::of_typed(&state, &update, clock::now(), cfg!(feature = "plus"))
+            Panel::of_typed(
+                &state.header,
+                &state.rest,
+                &update,
+                clock::now(),
+                cfg!(feature = "plus")
+            )
         );
     })
     .await
@@ -722,13 +727,13 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
         });
         let (state, update) =
             CardRoutes::state_on_with_update(&reading, &conn, errors.as_ref()).unwrap();
-        let state = state.rest;
         let my_prs = median_of(9, || {
             CardRoutes::my_prs_from(
                 &reading.state_dir,
                 &conn,
                 reading.parts.board(),
-                &state,
+                &state.header,
+                &state.rest,
                 now,
             )
         });
@@ -736,33 +741,45 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
             &reading.state_dir,
             &conn,
             reading.parts.board(),
-            &state,
+            &state.header,
+            &state.rest,
             now,
         );
         let review_panel = median_of(9, || {
-            let review_band = ReviewBand::window(&state, now);
+            let review_band = ReviewBand::window(&state.header, &state.rest, now);
             let bands = Bands {
                 reviews: &review_band.bands,
                 mine: &my_prs_raw.band,
             };
-            Panel::of_bands(&state, &update, now, cfg!(feature = "plus"), bands)
+            Panel::of_bands(
+                &state.header,
+                &state.rest,
+                &update,
+                now,
+                cfg!(feature = "plus"),
+                bands,
+            )
         });
-        let review_band = ReviewBand::window(&state, now);
+        let review_band = ReviewBand::window(&state.header, &state.rest, now);
         let mut review_bands: Vec<prw_answers::reviews::Bands> =
             (0..9).map(|_| review_band.clone()).collect();
         let decodes = median_of(9, || {
             let reviews_s: Option<Reviews> = Some(Reviews {
                 band: review_bands.pop().unwrap(),
-                cover: Cover::typed(&state, now),
+                cover: Cover::typed(&state.header, &state.rest, now),
             });
-            let queue_s: Option<QueueAnswer> =
-                Some(ReviewQueue::window_for(&state, now, cfg!(feature = "plus")));
+            let queue_s: Option<QueueAnswer> = Some(ReviewQueue::window_for(
+                &state.header,
+                &state.rest,
+                now,
+                cfg!(feature = "plus"),
+            ));
             (reviews_s, queue_s)
         });
         let keys_update = median_of(9, || {
             (
-                MineBand::keys(&state),
-                prw_updates::Line(&state["update"]).answer_typed(),
+                MineBand::keys(&state.rest),
+                prw_updates::Line(&state.rest["update"]).answer_typed(),
             )
         });
 

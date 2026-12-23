@@ -5,6 +5,7 @@ use crate::minebehind::BehindBody;
 use crate::mineentry::list;
 use crate::minerow::Row;
 use crate::minestate::Kind;
+use crate::pageheader::PageHeader;
 
 #[cfg(any(test, feature = "mocks"))]
 thread_local! {
@@ -19,22 +20,22 @@ impl MineBand {
         BAND_CALLS.get()
     }
 
-    pub fn band(answer: &Value, now: i64) -> Band {
-        Self::band_of(&Self::rows(answer), answer, now, false)
+    pub fn band(header: &PageHeader, cards: &Value, now: i64) -> Band {
+        Self::band_of(&Self::rows(cards), header, now, false)
     }
 
-    fn rows(answer: &Value) -> Vec<Row<'_>> {
-        let mut rows: Vec<Row> = list(&answer["myPrs"]).iter().map(Row::of).collect();
+    fn rows(cards: &Value) -> Vec<Row<'_>> {
+        let mut rows: Vec<Row> = list(&cards["myPrs"]).iter().map(Row::of).collect();
         rows.sort_by(Row::order);
         rows
     }
 
-    fn band_of(rows: &[Row], answer: &Value, now: i64, with_extras: bool) -> Band {
+    fn band_of(rows: &[Row], header: &PageHeader, now: i64, with_extras: bool) -> Band {
         #[cfg(any(test, feature = "mocks"))]
         BAND_CALLS.set(BAND_CALLS.get() + 1);
         let cards: Vec<Card> = rows
             .iter()
-            .map(|row| row.card(answer, now, with_extras))
+            .map(|row| row.card(header, now, with_extras))
             .collect();
         Band {
             count: rows.len(),
@@ -45,18 +46,18 @@ impl MineBand {
         }
     }
 
-    pub fn keys(answer: &Value) -> Vec<String> {
-        list(&answer["myPrs"])
+    pub fn keys(cards: &Value) -> Vec<String> {
+        list(&cards["myPrs"])
             .iter()
             .map(|pr| Row::of(pr).key())
             .collect()
     }
 
-    pub fn window(answer: &Value, now: i64) -> Band {
-        let rows = Self::rows(answer);
-        let mut band = Self::band_of(&rows, answer, now, true);
-        let prs: Vec<&Value> = list(&answer["myPrs"]).iter().collect();
-        let behind = BehindBody::all_behind(&prs, answer);
+    pub fn window(header: &PageHeader, cards: &Value, now: i64) -> Band {
+        let rows = Self::rows(cards);
+        let mut band = Self::band_of(&rows, header, now, true);
+        let prs: Vec<&Value> = list(&cards["myPrs"]).iter().collect();
+        let behind = BehindBody::all_behind(&prs, header);
         if behind.len() > 1 {
             band.rebase_all = behind;
         }

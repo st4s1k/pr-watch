@@ -136,12 +136,21 @@ fn a_sign_in_check_that_gets_no_answer_while_the_servers_are_gone_still_pauses_t
 
 #[test]
 fn a_press_and_the_health_line_say_a_pause_in_the_same_words() {
+    let since = prw_types::clock::parse("2026-11-02T22:00:00Z").unwrap();
     for place in [Place::GitHub, Place::Claude] {
-        let watcher = serde_json::json!({"paused": {"since": "2026-11-02T22:00:00Z", "waitingFor": [place.name()], "text": place.text()}});
+        let watcher = prw_answers::watcher::WatcherState {
+            paused: Some(prw_answers::watcher::WatcherPaused {
+                since,
+                text: place.text(),
+                waiting_for: vec![place.name().to_owned()],
+                next: None,
+            }),
+            ..prw_answers::watcher::WatcherState::default()
+        };
 
         let health = crate::chip::Facts::health(&watcher);
 
-        assert_eq!(health["text"], place.cant_reach(), "{health}");
+        assert_eq!(health.text, place.cant_reach(), "{health:?}");
     }
     assert_eq!(Place::GitHub.cant_reach(), "Can't reach GitHub · VPN?");
 }

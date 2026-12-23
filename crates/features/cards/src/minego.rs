@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::mineentry::{text, truthy};
 use crate::minequeue::{hours_on, queued_review_starts};
+use crate::pageheader::PageHeader;
 use crate::reviewcard::Runs;
 use crate::reviewgo::ReviewGo;
 
@@ -13,10 +14,11 @@ const FIRST_TIP: &str = "Review this one next, ahead of your others in the queue
 pub(crate) struct MineGo;
 
 impl MineGo {
-    pub(crate) fn of(pr: &Value, answer: &Value, now: i64) -> Option<Go> {
+    pub(crate) fn of(pr: &Value, header: &PageHeader, now: i64) -> Option<Go> {
         let go = ReviewGo::new(
             pr,
-            answer,
+            header,
+            &Value::Null,
             Runs {
                 live: false,
                 shown: false,
@@ -24,7 +26,7 @@ impl MineGo {
             now,
         );
         let queued = &pr["queued"];
-        let background = &answer["background"];
+        let background = &header.background;
         let running = pr["background"]["phase"] == "reviewing";
         if truthy(&pr["ticketClaim"]) {
             return (!running)
@@ -32,11 +34,11 @@ impl MineGo {
         }
         let in_line = truthy(queued) && !running;
         let pushing = in_line && truthy(&queued["pushes"]) && truthy(&queued["quietUntil"]);
-        let by_itself = queued["why"] == "auto" && hours_on(answer);
+        let by_itself = queued["why"] == "auto" && hours_on(header);
         if in_line
             && !pushing
             && !ReviewGo::sent_ahead(queued)
-            && queued_review_starts(pr, answer)
+            && queued_review_starts(pr, header)
             && by_itself
             && !go.soon()
         {
@@ -52,10 +54,11 @@ impl MineGo {
                 now
             });
         }
-        let why = match text(&background["why"]) {
-            "" => "they are off",
-            said => said,
-        };
+        let why = background
+            .why
+            .as_deref()
+            .filter(|said| !said.is_empty())
+            .unwrap_or("they are off");
         Some(Self::press(
             "Review now",
             &format!("Private reviews run in the background: {why}"),

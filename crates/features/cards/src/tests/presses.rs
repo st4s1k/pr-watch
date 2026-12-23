@@ -281,7 +281,7 @@ fn every_button_stands_only_where_its_press_works() {
 
     let rebases = mocks.rebases(&state_dir);
     let pr_key: PrKey = KEY.parse().unwrap();
-    let answer = json!({"autoRebase": {"on": false, "running": []}});
+    let header = crate::pageheader::PageHeader::calm();
     let mut mismatches = Vec::new();
 
     for &state in Pr::ALL {
@@ -296,7 +296,7 @@ fn every_button_stands_only_where_its_press_works() {
             } else {
                 "behind"
             };
-            let behind_body = BehindBody::of(&shown, &answer, NOW).build(behind_kind);
+            let behind_body = BehindBody::of(&shown, &header, NOW).build(behind_kind);
             let behind_opens = match &behind_body {
                 Some(
                     prw_answers::foldopens::FoldOpens::Conflict(body)
@@ -311,7 +311,7 @@ fn every_button_stands_only_where_its_press_works() {
             let show_rebase = behind_opens
                 .and_then(|body| body.now.as_ref())
                 .is_some_and(|now| now.state == prw_answers::foldopens::FoldStep::Button);
-            let show_rebase_all = BehindBody::all_behind(&[&shown], &answer)
+            let show_rebase_all = BehindBody::all_behind(&[&shown], &header)
                 .iter()
                 .any(|k| k == KEY);
             let show_rerun_req = CheckBody::of(&shown, KEY, NOW)

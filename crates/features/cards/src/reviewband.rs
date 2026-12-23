@@ -3,6 +3,7 @@ use prw_types::clock;
 use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy};
+use crate::pageheader::PageHeader;
 use crate::reviewrow::ReviewRow;
 use crate::section::Section;
 
@@ -21,10 +22,10 @@ impl ReviewBand {
         WINDOW_CALLS.get()
     }
 
-    pub fn window(answer: &Value, now: i64) -> Bands {
+    pub fn window(header: &PageHeader, cards: &Value, now: i64) -> Bands {
         #[cfg(any(test, feature = "mocks"))]
         WINDOW_CALLS.set(WINDOW_CALLS.get() + 1);
-        let prs: Vec<&Value> = list(&answer["repos"])
+        let prs: Vec<&Value> = list(&cards["repos"])
             .iter()
             .flat_map(|repo| list(&repo["prs"]))
             .collect();
@@ -40,13 +41,13 @@ impl ReviewBand {
                     return None;
                 }
                 let own = Self::in_order(section, own);
-                Some(Self::band(section, &own, answer, now))
+                Some(Self::band(section, &own, header, cards, now))
             })
             .collect();
-        let watched = !list(&answer["repos"]).is_empty();
+        let watched = !list(&cards["repos"]).is_empty();
         Bands {
             bands,
-            loading: Self::loading(answer),
+            loading: Self::loading(header),
             none: (!watched)
                 .then(|| "No repos watched yet. Add one with + on the Repos line.".into()),
         }
@@ -63,12 +64,18 @@ impl ReviewBand {
         own
     }
 
-    fn band(section: Section, own: &[&Value], answer: &Value, now: i64) -> ReviewBandAnswer {
+    fn band(
+        section: Section,
+        own: &[&Value],
+        header: &PageHeader,
+        cards: &Value,
+        now: i64,
+    ) -> ReviewBandAnswer {
         let id = section.id();
         let needs = own.iter().filter(|pr| truthy(&pr["needsYou"])).count();
         let rows: Vec<ReviewRowAnswer> = own
             .iter()
-            .map(|pr| ReviewRow::of(pr, id, answer, now))
+            .map(|pr| ReviewRow::of(pr, id, header, cards, now))
             .collect();
         let said = if rows.is_empty() {
             CALM
@@ -87,14 +94,14 @@ impl ReviewBand {
         }
     }
 
-    fn loading(answer: &Value) -> Option<String> {
-        if !truthy(&answer["loading"]) {
+    fn loading(header: &PageHeader) -> Option<String> {
+        if !header.loading {
             return None;
         }
-        let watcher = &answer["watcher"];
-        let words = if truthy(&watcher["checking"]) {
+        let watcher = &header.watcher;
+        let words = if watcher.checking {
             "Checking GitHub for the first time…"
-        } else if truthy(&watcher["manual"]) {
+        } else if watcher.manual {
             "No cards yet · press Check now"
         } else {
             "No cards yet · they come with the first check"

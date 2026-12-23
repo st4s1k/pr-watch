@@ -3,12 +3,13 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::ReviewRow as Row;
+use crate::pageheader::PageHeader;
 
 struct ReviewRow;
 
 impl ReviewRow {
     fn of(pr: &Value, band: &str, now: i64) -> Value {
-        serde_json::to_value(Row::of(pr, band, &json!({}), now)).unwrap()
+        serde_json::to_value(Row::of(pr, band, &PageHeader::default(), &json!({}), now)).unwrap()
     }
 }
 
@@ -49,6 +50,7 @@ fn a_row_carries_what_its_line_says() {
     let typed = Row::of(
         &tagged("Changes asked", "muted", false),
         "in_review",
+        &PageHeader::default(),
         &json!({}),
         now(),
     );
@@ -285,11 +287,13 @@ fn a_not_reviewed_row_that_runs_is_a_running_row() {
 
 #[test]
 fn a_row_carries_its_card_and_a_draft_row_has_none() {
-    let status = json!({"background": {"active": true}});
+    let status = PageHeader::calm();
+    let cards = json!({});
     let row = Row::of(
         &tagged("Ready to approve", "green", true),
         "in_review",
         &status,
+        &cards,
         now(),
     );
     assert_eq!(
@@ -300,16 +304,17 @@ fn a_row_carries_its_card_and_a_draft_row_has_none() {
         Some("Approve")
     );
 
-    let draft = Row::of(&plain("draft"), "draft", &status, now());
+    let draft = Row::of(&plain("draft"), "draft", &status, &cards, now());
     assert!(draft.card.is_none(), "a Draft row has no card");
 }
 
 #[test]
 fn a_running_row_hands_its_running_state_to_its_card() {
-    let status = json!({"background": {"active": true}});
+    let status = PageHeader::calm();
+    let cards = json!({});
     let mut one = running(30);
     one["background"]["progress"] = json!({"steps": [{"name": "Lock", "state": "working"}]});
-    let row = Row::of(&one, "in_review", &status, now());
+    let row = Row::of(&one, "in_review", &status, &cards, now());
     assert_eq!(
         row.card
             .as_ref()
@@ -322,6 +327,7 @@ fn a_running_row_hands_its_running_state_to_its_card() {
         &tagged("Changes asked", "muted", false),
         "in_review",
         &status,
+        &cards,
         now(),
     );
     assert!(
@@ -365,7 +371,7 @@ fn every_run_tone_a_review_row_builds_is_a_variant() {
         (paused, RunTone::Paused, "paused"),
     ];
     for (pr, expected, word) in cases {
-        let row = Row::of(&pr, "in_review", &json!({}), now());
+        let row = Row::of(&pr, "in_review", &PageHeader::default(), &json!({}), now());
         assert_eq!(row.tone, expected);
         assert_eq!(serde_json::to_value(row.tone).unwrap(), json!(word));
         assert_eq!(
@@ -399,7 +405,7 @@ fn every_row_kind_a_review_row_builds_is_a_variant() {
         (plain("approved"), "approved", RowKind::Idle, "idle"),
     ];
     for (pr, band, expected, word) in cases {
-        let row = Row::of(&pr, band, &json!({}), now());
+        let row = Row::of(&pr, band, &PageHeader::default(), &json!({}), now());
         assert_eq!(row.mark, expected);
         assert_eq!(serde_json::to_value(row.mark).unwrap(), json!(word));
         assert_eq!(

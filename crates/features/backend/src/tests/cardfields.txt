@@ -44,6 +44,7 @@ minestate.rs own answer
 minesteps.rs own
 minetell.rs own
 minewait.rs own
+pageheader.rs none
 pagestate.rs none
 panel.rs answer own teammate
 panelbar.rs answer

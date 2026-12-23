@@ -15,6 +15,7 @@ use crate::minego::MineGo;
 use crate::minequeue::Queue;
 use crate::minereview::MineReview;
 use crate::minetell::MineTell;
+use crate::pageheader::PageHeader;
 
 const OWN_LINE: [&str; 2] = ["reviewing", "unreviewed"];
 
@@ -95,7 +96,7 @@ impl<'a> Row<'a> {
         OWN_LINE.contains(&text(&first["kind"]))
     }
 
-    fn fact(&self, answer: &Value, now: i64) -> Option<Fact> {
+    fn fact(&self, header: &PageHeader, now: i64) -> Option<Fact> {
         let (state, ready) = (self.state(), &self.pr["ready"]);
         if self.kind() == "stopped" {
             let when = text(&state["when"]);
@@ -128,7 +129,7 @@ impl<'a> Row<'a> {
         let when = text(&state["when"]);
         let after = when.strip_prefix(number.as_str()).unwrap_or(when);
         let said = after.strip_prefix(" · ").unwrap_or(after);
-        let ticks = Queue::of(&self.pr, answer, now).and_then(|queue| queue.ticks());
+        let ticks = Queue::of(&self.pr, header, now).and_then(|queue| queue.ticks());
         (!said.is_empty()).then(|| Fact {
             text: said.to_string(),
             quiet: ticks.map(str::to_string),
@@ -136,13 +137,12 @@ impl<'a> Row<'a> {
         })
     }
 
-    pub(crate) fn card(&self, answer: &Value, now: i64, with_extras: bool) -> Card {
+    pub(crate) fn card(&self, header: &PageHeader, now: i64, with_extras: bool) -> Card {
         let (pr, state) = (&self.pr, self.state());
         let repo = text(&pr["repo"]);
         let number = PrNumber::new(pr["number"].as_u64().unwrap_or(0));
         let moved = Some(self.active()).filter(|at| *at != 0);
         let age = moved.map(|at| (now - at).max(0));
-        let limit = answer["limits"]["ageOld"].as_i64();
         let key = self.key();
         let stopped = (self.kind() == "stopped").then(|| {
             let stays = match text(&pr["stopped"]["left"]) {
@@ -174,12 +174,12 @@ impl<'a> Row<'a> {
             mark: self.mark(),
             calls: self.calls(),
             age: age.map(clock::span),
-            old: age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)),
+            old: age.is_some_and(|age| age > clock::AGE_OLD),
             last_read: crate::github::last_read(&pr["lastRead"], now),
-            fact: self.fact(answer, now),
+            fact: self.fact(header, now),
             steps: steps_of(&pr["mineSteps"]),
-            fold: MineFold::of(pr.0, answer, now),
-            review: MineReview::of(pr.0, answer, now),
+            fold: MineFold::of(pr.0, header, now),
+            review: MineReview::of(pr.0, header, now),
             auto: CardAuto {
                 auto_fix: truthy(&pr["autoFix"]["on"]),
                 auto_push: truthy(&pr["fixPush"]["on"]),
@@ -188,7 +188,7 @@ impl<'a> Row<'a> {
             merge_after: crate::reviewcard::merge_after_of(pr.0),
             ticket: pr["ticket"].as_str().map(str::to_string),
             plan: Vec::new(),
-            go: with_extras.then(|| MineGo::of(pr.0, answer, now)).flatten(),
+            go: with_extras.then(|| MineGo::of(pr.0, header, now)).flatten(),
             send_all: with_extras && tell.send_all(),
             tell: with_extras.then(|| tell.typed()).flatten(),
             wait_ticket: if with_extras {
@@ -199,7 +199,7 @@ impl<'a> Row<'a> {
             ticket_stop: None,
             stopped,
             did: with_extras
-                .then(|| Facts::of(pr.0, answer, now).did(&key))
+                .then(|| Facts::of(pr.0, header, now).did(&key))
                 .flatten(),
             hand: hand_of(&pr["hand"]),
             ticket_claim: ticket_claim_of(&pr["ticketClaim"]),

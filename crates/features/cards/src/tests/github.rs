@@ -119,9 +119,12 @@ fn failing_and_block_recognize_pause_kind_and_latest_until_stamp() {
             "asOf": "2026-12-17T14:03:00Z",
         }),
     ];
-    let got = block(&repos, &[None, None], None, 1_800_000_000);
-    assert_eq!(got["kind"], "rate");
-    assert_eq!(got["until"], "2026-12-17T14:45:00Z");
+    let got = block(&repos, &[None, None], None, 1_800_000_000).unwrap();
+    assert_eq!(got.kind, super::GithubKind::Rate);
+    assert_eq!(
+        got.until.map(prw_types::clock::stamp).as_deref(),
+        Some("2026-12-17T14:45:00Z")
+    );
 
     let no_stamp = vec![json!({
         "name": "orders",
@@ -129,7 +132,10 @@ fn failing_and_block_recognize_pause_kind_and_latest_until_stamp() {
         "error": "API rate limit exceeded (HTTP 403)",
         "errorKind": "rate",
     })];
-    assert!(block(&no_stamp, &[None], None, 1_800_000_000)["until"].is_null());
+    assert!(block(&no_stamp, &[None], None, 1_800_000_000)
+        .unwrap()
+        .until
+        .is_none());
 }
 
 #[test]
@@ -156,8 +162,8 @@ fn an_outage_of_minutes_that_ends_on_a_network_text_shows_offline_since_its_star
         "errorKind": failing.kind,
     })];
 
-    let got = block(&repos, &[Some(failing.since)], None, now);
+    let got = block(&repos, &[Some(failing.since)], None, now).unwrap();
 
-    assert_eq!(got["kind"], "offline");
-    assert_eq!(got["since"], prw_types::clock::stamp(started));
+    assert_eq!(got.kind, super::GithubKind::Offline);
+    assert_eq!(got.since, Some(started));
 }

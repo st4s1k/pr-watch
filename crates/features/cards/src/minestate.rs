@@ -5,6 +5,7 @@ use crate::mineentry::{findings_word, list, said, seconds_since, text, truthy, E
 use crate::minefold::MineFold;
 use crate::minequeue::Queue;
 use crate::minesteps::MineSteps;
+use crate::pageheader::PageHeader;
 use crate::tag::Tag;
 
 const FIXES: [&str; 3] = ["findings", "local", "comments"];
@@ -120,7 +121,7 @@ pub struct MineState {
 }
 
 impl MineState {
-    pub fn of(pr: &Value, answer: &Value, now: i64) -> MineState {
+    pub fn of(pr: &Value, header: &PageHeader, now: i64) -> MineState {
         let pr = Entry(pr);
         Self::review(&pr, now)
             .calm(&pr)
@@ -130,7 +131,7 @@ impl MineState {
             .running(&pr)
             .waiting(&pr, now)
             .stopped(&pr)
-            .in_line(Queue::of(&pr, answer, now))
+            .in_line(Queue::of(&pr, header, now))
     }
 
     fn in_line(mut self, queue: Option<Queue>) -> Self {
@@ -451,18 +452,18 @@ fn set_by(mark: &Value, now: i64) -> String {
     }
 }
 
-pub fn on_cards(answer: &mut Value, now: i64) {
-    let states: Vec<(Value, Value, Value)> = list(&answer["myPrs"])
+pub fn on_cards(header: &PageHeader, cards: &mut Value, now: i64) {
+    let states: Vec<(Value, Value, Value)> = list(&cards["myPrs"])
         .iter()
         .map(|card| {
             (
-                MineState::of(card, answer, now).json(),
+                MineState::of(card, header, now).json(),
                 MineSteps::json(card, now),
-                serde_json::to_value(MineFold::of(card, answer, now)).unwrap_or(Value::Null),
+                serde_json::to_value(MineFold::of(card, header, now)).unwrap_or(Value::Null),
             )
         })
         .collect();
-    for (card, (state, steps, fold)) in answer["myPrs"]
+    for (card, (state, steps, fold)) in cards["myPrs"]
         .as_array_mut()
         .into_iter()
         .flatten()

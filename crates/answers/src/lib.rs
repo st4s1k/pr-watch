@@ -1,6 +1,7 @@
 pub mod accounts;
 pub mod actions;
 pub mod activity;
+pub mod background;
 pub mod chat;
 pub mod claudetool;
 pub mod did;
@@ -38,6 +39,7 @@ pub mod uninstall;
 pub mod updateline;
 pub mod updates;
 pub mod usage;
+pub mod watcher;
 pub mod welcome;
 pub mod whatsnew;
 pub mod wire;

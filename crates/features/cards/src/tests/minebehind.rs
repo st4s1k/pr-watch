@@ -1,12 +1,13 @@
 use serde_json::json;
 
 use super::BehindBody;
+use crate::pageheader::PageHeader;
 
 #[test]
 fn a_conflict_on_main_with_no_tip_has_no_rebase_now() {
     let pr = json!({"repo": "orders", "number": 301, "behindMain": {"branch": "main", "onMain": true, "conflicts": true}, "can": {"solve": true, "rebase": false}});
-    let answer = json!({});
-    let body = BehindBody::of(&pr, &answer, 0);
+    let header = PageHeader::default();
+    let body = BehindBody::of(&pr, &header, 0);
     let built = serde_json::to_value(body.build("conflict")).unwrap();
     assert!(built["now"].is_null());
 }
@@ -17,25 +18,27 @@ fn rebase_all_takes_the_cards_behind_main_that_no_rebase_runs_on() {
     let fork = json!({"repo": "orders", "number": 9, "fork": true, "behindMain": {"branch": "main", "main": "a2f10b0"}, "can": {"rebase": false}});
     let level = json!({"repo": "orders", "number": 8});
     let (one, two, running) = (behind("api", 1), behind("api", 2), behind("web", 3));
-    let answer = json!({"autoRebase": {"running": ["web#3"]}});
+    let mut header = PageHeader::calm();
+    header.auto_rebase.running = vec!["web#3".into()];
     let all = [&one, &two, &running, &fork, &level];
-    assert_eq!(BehindBody::all_behind(&all, &answer), ["api#1", "api#2"]);
+    assert_eq!(BehindBody::all_behind(&all, &header), ["api#1", "api#2"]);
 }
 
 #[test]
 fn auto_rebase_line_stays_in_fixing_without_live_session_and_hides_on_a_fork() {
-    let answer = json!({"autoRebase": {"on": true}});
+    let mut header = PageHeader::calm();
+    header.auto_rebase.on = true;
     let fixing = json!({
         "repo": "orders", "number": 301, "state": "fixing", "live": [],
         "behindMain": {"branch": "main", "main": "a2f10b0"},
         "can": {"solve": false, "rebase": false}, "fork": false,
     });
-    let body = serde_json::to_value(BehindBody::of(&fixing, &answer, 0).build("behind")).unwrap();
+    let body = serde_json::to_value(BehindBody::of(&fixing, &header, 0).build("behind")).unwrap();
     assert_eq!(body["note"]["kind"], "auto");
     assert!(body["now"].is_null());
 
     let mut fork = fixing;
     fork["fork"] = json!(true);
-    let body = serde_json::to_value(BehindBody::of(&fork, &answer, 0).build("behind")).unwrap();
+    let body = serde_json::to_value(BehindBody::of(&fork, &header, 0).build("behind")).unwrap();
     assert!(body["note"].is_null());
 }

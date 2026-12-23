@@ -1,7 +1,9 @@
+use prw_answers::background::ReviewSide;
 use prw_types::clock;
 use serde_json::Value;
 
-use crate::mineentry::{list, said, text, truthy};
+use crate::mineentry::{said, text, truthy};
+use crate::pageheader::PageHeader;
 
 const BLOCKED: [(&str, &str); 4] = [
     ("working", "working"),
@@ -12,16 +14,16 @@ const BLOCKED: [(&str, &str); 4] = [
 
 pub(crate) struct Queue<'a> {
     queued: &'a Value,
-    answer: &'a Value,
+    header: &'a PageHeader,
     now: i64,
 }
 
 impl<'a> Queue<'a> {
-    pub(crate) fn of(pr: &'a Value, answer: &'a Value, now: i64) -> Option<Queue<'a>> {
+    pub(crate) fn of(pr: &'a Value, header: &'a PageHeader, now: i64) -> Option<Queue<'a>> {
         let waits = truthy(&pr["queued"]) && pr["background"]["phase"] != "reviewing";
         waits.then_some(Queue {
             queued: &pr["queued"],
-            answer,
+            header,
             now,
         })
     }
@@ -36,7 +38,7 @@ impl<'a> Queue<'a> {
             };
         }
         let place = queued["place"].as_i64().unwrap_or(0);
-        let workers = Workers::of(self.answer, "mine");
+        let workers = Workers::of(self.header, ReviewSide::Mine);
         if self.limited() {
             self.limit()
         } else if queued["why"] == "hours" {
@@ -64,11 +66,11 @@ impl<'a> Queue<'a> {
     }
 
     fn by_hours(&self) -> bool {
-        self.queued["why"] == "hours" || truthy(&self.answer["watcher"]["afterHours"])
+        self.queued["why"] == "hours" || self.header.watcher.after_hours.is_some()
     }
 
     fn at_hours(&self) -> String {
-        format!("starts at {}", hours_start(self.answer))
+        format!("starts at {}", hours_start(self.header))
     }
 
     pub(crate) fn limit(&self) -> String {
@@ -85,7 +87,7 @@ impl<'a> Queue<'a> {
         let until = &self.queued["quietUntil"];
         let end = until.as_str().and_then(clock::parse);
         let over = end.is_some_and(|end| end <= self.now);
-        let manual = truthy(&self.answer["watcher"]["manual"]);
+        let manual = self.header.watcher.manual;
         let at = said(until, self.now);
         match (over, manual) {
             (true, _) => "starts next".to_string(),
@@ -117,12 +119,12 @@ pub(crate) struct Workers {
 }
 
 impl Workers {
-    pub(crate) fn of(answer: &Value, queue: &str) -> Workers {
-        let background = &answer["background"];
-        let most = background["atOnce"][queue].as_i64().filter(|n| *n != 0);
-        let busy = i64::try_from(list(&background["runs"][queue]).len()).unwrap_or(i64::MAX);
+    pub(crate) fn of(header: &PageHeader, side: ReviewSide) -> Workers {
+        let background = &header.background;
+        let most = i64::from(background.at_once.for_side(side));
+        let busy = i64::try_from(background.runs.for_side(side).len()).unwrap_or(i64::MAX);
         Workers {
-            most: most.unwrap_or(1),
+            most: if most == 0 { 1 } else { most },
             busy,
         }
     }
@@ -153,22 +155,23 @@ impl Workers {
     }
 }
 
-pub(crate) fn reviews_start_for(pr: &Value, answer: &Value) -> bool {
-    truthy(&answer["background"]["active"]) || truthy(&pr["autoReview"]["on"])
+pub(crate) fn reviews_start_for(pr: &Value, header: &PageHeader) -> bool {
+    header.background.active || truthy(&pr["autoReview"]["on"])
 }
 
-pub(crate) fn queued_review_starts(pr: &Value, answer: &Value) -> bool {
-    truthy(&pr["queued"]["asked"]) || reviews_start_for(pr, answer)
+pub(crate) fn queued_review_starts(pr: &Value, header: &PageHeader) -> bool {
+    truthy(&pr["queued"]["asked"]) || reviews_start_for(pr, header)
 }
 
-pub(crate) fn hours_on(answer: &Value) -> bool {
-    answer["autoReview"]["hours"]["active"] != false
+pub(crate) fn hours_on(header: &PageHeader) -> bool {
+    header.auto_review.hours.active
 }
 
-pub(crate) fn hours_start(answer: &Value) -> &str {
-    match text(&answer["autoReview"]["hours"]["from"]) {
-        "" => "the start of the hours",
-        from => from,
+pub(crate) fn hours_start(header: &PageHeader) -> &str {
+    if header.auto_review.hours.from.is_empty() {
+        "the start of the hours"
+    } else {
+        &header.auto_review.hours.from
     }
 }
 

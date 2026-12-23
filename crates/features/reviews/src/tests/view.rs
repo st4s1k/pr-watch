@@ -149,8 +149,8 @@ fn a_pass_started_before_view_writes_is_not_overwritten_with_empty() {
     )
     .unwrap();
     let bg = View::background(&conn, &state_dir);
-    assert_eq!(bg["running"], json!([PR_KEY]), "{bg}");
-    assert_eq!(bg["runs"]["mine"], json!([PR_KEY]), "{bg}");
+    assert_eq!(bg.running, [PR_KEY], "{bg:?}");
+    assert_eq!(bg.runs.mine, [PR_KEY], "{bg:?}");
     drop(std::fs::remove_dir_all(&dir));
 }
 
@@ -423,19 +423,19 @@ fn a_waiting_pr_whose_session_cannot_be_read_keeps_no_other_card_from_being_writ
 fn a_rule_that_starts_reviews_keeps_the_background_active_with_both_switches_off() {
     let state_dir = StateDir::new(prw_types::fresh_dir("prw-rv-view-rule"));
     let conn = store::open(std::path::Path::new(":memory:")).unwrap();
-    let off = json!("automatic review is off");
+    let off = Some("automatic review is off".to_string());
     let rule = |level: &str| json!([{"author": "lena", "review_level": level}]);
     for (rules, active, why) in [
-        (rule("full"), true, Value::Null),
-        (rule("comments"), true, Value::Null),
+        (rule("full"), true, None),
+        (rule("comments"), true, None),
         (rule("ask"), false, off.clone()),
         (json!([]), false, off),
     ] {
         let config = json!({"auto_review": {"on": false, "mine": {"on": false}}, "rules": rules});
         std::fs::write(state_dir.config(), config.to_string()).unwrap();
         let shown = View::background(&conn, &state_dir);
-        assert_eq!(shown["active"], active, "{config}");
-        assert_eq!(shown["why"], why, "{config}");
+        assert_eq!(shown.active, active, "{config}");
+        assert_eq!(shown.why, why, "{config}");
     }
 }
 
@@ -446,6 +446,6 @@ fn private_review_alone_starts_nothing_while_automatic_review_is_off() {
     let config = json!({"auto_review": {"on": false, "mine": {"on": true}}});
     std::fs::write(state_dir.config(), config.to_string()).unwrap();
     let shown = View::background(&conn, &state_dir);
-    assert_eq!(shown["active"], false);
-    assert_eq!(shown["why"], "automatic review is off");
+    assert!(!shown.active);
+    assert_eq!(shown.why.as_deref(), Some("automatic review is off"));
 }

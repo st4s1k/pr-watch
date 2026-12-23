@@ -15,6 +15,7 @@ use crate::mineitems::js_string;
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
 use crate::minewait::WaitBody;
+use crate::pageheader::PageHeader;
 
 const FINDING_MARKS: [(&str, &str); 3] = [
     ("done", "Done"),
@@ -46,7 +47,7 @@ struct Opens<'a> {
 
 pub(crate) fn row_body(
     pr: &Value,
-    answer: &Value,
+    header: &PageHeader,
     now: i64,
     kind: &str,
     id: &str,
@@ -64,7 +65,7 @@ pub(crate) fn row_body(
         "change" => HandedBody::build(opens.pr.0, id, now)
             .map(Box::new)
             .map(FoldOpens::Change),
-        kind @ ("conflict" | "behind") => BehindBody::of(opens.pr.0, answer, now).build(kind),
+        kind @ ("conflict" | "behind") => BehindBody::of(opens.pr.0, header, now).build(kind),
         "wait" | "go" | "afterClosed" => Some(FoldOpens::Wait(Box::new(WaitBody::build(
             opens.pr.0, &opens.key, now,
         )))),

@@ -42,7 +42,7 @@ fn first_seen_single_provider_persists_default_cli_so_later_second_sign_in_keeps
     let first = CardRoutes::provider_note_for(&state_dir, &conn, &["agy"], &|value| {
         Keep::on(&conn).serve_put("providers_seen", value).unwrap();
     });
-    assert_eq!(first, Value::Null);
+    assert_eq!(first, None);
     assert_eq!(
         Cli::default_for(&Settings::of(&state_dir), &|_| {
             prw_core::cli::standing::Standing::In
@@ -55,7 +55,10 @@ fn first_seen_single_provider_persists_default_cli_so_later_second_sign_in_keeps
     });
     assert_eq!(
         second,
-        json!({"other": "Claude Code", "default": "Antigravity"})
+        Some(prw_cards::ProviderNote {
+            other: "Claude Code".into(),
+            default: "Antigravity".into(),
+        })
     );
     assert_eq!(
         Cli::default_for(&Settings::of(&state_dir), &|_| {
@@ -74,7 +77,7 @@ fn first_seen_default_provider_does_not_rewrite_config_until_second_signs_in() {
     let first = CardRoutes::provider_note_for(&state_dir, &conn, &["claude"], &|value| {
         Keep::on(&conn).serve_put("providers_seen", value).unwrap();
     });
-    assert_eq!(first, Value::Null);
+    assert_eq!(first, None);
     assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), "{}");
 
     let second = CardRoutes::provider_note_for(&state_dir, &conn, &["claude", "agy"], &|value| {
@@ -82,7 +85,10 @@ fn first_seen_default_provider_does_not_rewrite_config_until_second_signs_in() {
     });
     assert_eq!(
         second,
-        json!({"other": "Antigravity", "default": "Claude Code"})
+        Some(prw_cards::ProviderNote {
+            other: "Antigravity".into(),
+            default: "Claude Code".into(),
+        })
     );
     assert_eq!(
         Settings::of(&state_dir)
@@ -102,7 +108,7 @@ fn both_signed_in_on_first_run_does_not_persist_default_cli() {
     let first = CardRoutes::provider_note_for(&state_dir, &conn, &["claude", "agy"], &|value| {
         Keep::on(&conn).serve_put("providers_seen", value).unwrap();
     });
-    assert_eq!(first, Value::Null);
+    assert_eq!(first, None);
     assert!(Settings::of(&state_dir)
         .setting("sessions")
         .get("cli")
@@ -117,7 +123,7 @@ fn agy_alone_writes_nothing(state_dir: &StateDir, conn: &store::Db) {
         saved.borrow_mut().push(value.to_string());
     });
 
-    assert_eq!(note, Value::Null);
+    assert_eq!(note, None);
     assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), "{}");
     assert!(saved.borrow().is_empty(), "{:?}", saved.borrow());
 }
@@ -401,7 +407,7 @@ fn a_provider_without_an_answer_writes_no_first_look_and_no_default_program() {
         Keep::on(&conn).serve_put("providers_seen", value).unwrap();
     });
 
-    assert_eq!(note, Value::Null);
+    assert_eq!(note, None);
     assert_eq!(Keep::on(&conn).serve_get("providers_seen").unwrap(), None);
     assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), "{}");
     prw_core::cli::providers::Providers::clear_cache();
@@ -611,7 +617,7 @@ fn only_the_status_answer_adds_the_sessions_badge_the_notices_and_the_look() {
     let parts = FakeParts::new();
 
     let (_, page) = CardRoutes::read_state(&state_dir, &registry, &parts, None).unwrap();
-    let page = page.rest;
+    let page = page.json();
     Loads::reset();
     let status = CardRoutes::status_typed(&state_dir, &registry, &parts, None).unwrap();
     let errors_read = Loads::count(Load::Errors);

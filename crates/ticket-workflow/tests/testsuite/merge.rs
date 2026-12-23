@@ -1608,7 +1608,7 @@ mod act_merge_guards {
     }
 
     fn checks(server: &Server) -> u64 {
-        server.runtime.watcher.status()["checks"].as_u64().unwrap()
+        server.runtime.watcher.status().checks
     }
 
     fn soon(what: &str, done: impl Fn() -> bool) {

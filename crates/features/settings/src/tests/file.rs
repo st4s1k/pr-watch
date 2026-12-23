@@ -76,27 +76,24 @@ fn me_keeps_legacy_config_me_when_present() {
 #[test]
 fn a_config_that_does_not_parse_is_a_problem_with_or_without_its_backup() {
     let state_dir = world("problem", &json!({"repos": []}));
-    assert!(ConfigFile::of(&state_dir).problem().is_null());
+    assert!(ConfigFile::of(&state_dir).problem().is_none());
 
     fs::write(
         state_dir.config(),
         "{\"repos\": [\n  {\"repo\": \"acme/api\"\n  {}]}",
     )
     .unwrap();
-    let problem = ConfigFile::of(&state_dir).problem();
-    assert!(
-        problem["text"].as_str().unwrap().contains("parse"),
-        "{problem}"
-    );
-    assert_eq!(problem["hasBackup"], false);
-    assert_eq!(problem["path"], json!(state_dir.config()));
+    let problem = ConfigFile::of(&state_dir).problem().unwrap();
+    assert!(problem.text.contains("parse"), "{problem:?}");
+    assert!(!problem.has_backup);
+    assert_eq!(problem.path, state_dir.config());
 
     fs::write(state_dir.config().with_extension("json.bak"), "{}").unwrap();
-    assert_eq!(ConfigFile::of(&state_dir).problem()["hasBackup"], true);
+    assert!(ConfigFile::of(&state_dir).problem().unwrap().has_backup);
 
     fs::write(state_dir.config(), "{}").unwrap();
     assert!(
-        ConfigFile::of(&state_dir).problem().is_null(),
+        ConfigFile::of(&state_dir).problem().is_none(),
         "a fixed file: no bar"
     );
 }

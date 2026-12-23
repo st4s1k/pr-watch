@@ -626,7 +626,7 @@ fn a_blocked_pr_with_an_open_finding_shows_only_the_finding() {
 fn a_blocked_merge_is_one_merge_row_that_is_not_yours() {
     let card = merge_misses(blocked(), approved_at_head());
     let pr = json!({"repo": "orders", "number": 167, "ready": Ready::new(&card).json()});
-    let fold = MineFold::of(&pr, &json!({}), 0).unwrap();
+    let fold = MineFold::of(&pr, &crate::pageheader::PageHeader::default(), 0).unwrap();
     assert_eq!(fold.rows.len(), 1, "{fold:#?}");
     assert_eq!(fold.rows[0].kind, "merge");
     assert_eq!(fold.rows[0].title, BLOCKED_SAYS);

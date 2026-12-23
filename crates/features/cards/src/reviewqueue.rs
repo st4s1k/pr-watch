@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+use prw_answers::background::ReviewSide;
 use prw_answers::queue::{
     Moves, QueueAnswer, QueueBar, QueueList, QueueMark, QueueOpens, QueueRow, QueueTone,
     QueueWorkers, Step,
@@ -11,6 +12,7 @@ use serde_json::{json, Value};
 use crate::mineentry::{list, said, span, text, truthy};
 use crate::minequeue::{hours_on, hours_start, reviews_start_for, Queue, Workers};
 use crate::minestate::MineState;
+use crate::pageheader::PageHeader;
 use crate::queueorder::QueueOrder;
 use crate::ready::plural;
 use crate::reviewgo::ReviewGo;
@@ -47,6 +49,7 @@ impl Short {
 }
 
 struct Which {
+    side: ReviewSide,
     name: &'static str,
     title: &'static str,
     whose: &'static str,
@@ -55,12 +58,14 @@ struct Which {
 
 const QUEUES: [Which; 2] = [
     Which {
+        side: ReviewSide::Prs,
         name: "prs",
         title: "PR reviews",
         whose: "reviews of other people's PRs",
         mine: false,
     },
     Which {
+        side: ReviewSide::Mine,
         name: "mine",
         title: "My PRs",
         whose: "private reviews of your PRs",
@@ -229,25 +234,43 @@ impl Order {
 }
 
 pub struct ReviewQueue<'a> {
-    answer: &'a Value,
+    header: &'a PageHeader,
+    cards: &'a Value,
     now: i64,
     plus: bool,
 }
 
 impl ReviewQueue<'_> {
-    pub fn moved(answer: &Value, now: i64, plus: bool, key: &str, dir: &str) -> Option<Moved> {
+    pub fn moved(
+        header: &PageHeader,
+        cards: &Value,
+        now: i64,
+        plus: bool,
+        key: &str,
+        dir: &str,
+    ) -> Option<Moved> {
         let down = match dir {
             "up" => false,
             "down" => true,
             _ => return None,
         };
-        let queue = ReviewQueue { answer, now, plus };
+        let queue = ReviewQueue {
+            header,
+            cards,
+            now,
+            plus,
+        };
         let prs = queue.prs();
         Order::of(&queue.lines(&prs)).moved(key, down)
     }
 
-    pub fn window_for(answer: &Value, now: i64, plus: bool) -> QueueAnswer {
-        let queue = ReviewQueue { answer, now, plus };
+    pub fn window_for(header: &PageHeader, cards: &Value, now: i64, plus: bool) -> QueueAnswer {
+        let queue = ReviewQueue {
+            header,
+            cards,
+            now,
+            plus,
+        };
         let prs = queue.prs();
         let lines = queue.lines(&prs);
         let order = Order::of(&lines);
@@ -265,14 +288,14 @@ impl ReviewQueue<'_> {
     }
 
     fn prs(&self) -> Vec<Pr<'_>> {
-        let others = list(&self.answer["repos"])
+        let others = list(&self.cards["repos"])
             .iter()
             .flat_map(|repo| list(&repo["prs"]))
             .map(|value| Pr { value, mine: false });
         if !self.plus {
             return others.collect();
         }
-        let mine = list(&self.answer["myPrs"])
+        let mine = list(&self.cards["myPrs"])
             .iter()
             .map(|value| Pr { value, mine: true });
         others.chain(mine).collect()
@@ -311,9 +334,7 @@ impl ReviewQueue<'_> {
     }
 
     fn running<'p>(&self, prs: &[Pr<'p>]) -> Vec<Line<'p>> {
-        let named = list(&self.answer["background"]["running"])
-            .iter()
-            .map(|key| text(key).to_string());
+        let named = self.header.background.running.iter().cloned();
         let mut keys: Vec<String> = Vec::new();
         for key in named.chain(prs.iter().filter(|pr| pr.runs()).map(Pr::key)) {
             if !keys.contains(&key) {
@@ -338,9 +359,13 @@ impl ReviewQueue<'_> {
             return Line::new(Cow::Owned(value), pr.mine, true, false);
         }
         let (repo, number) = key.split_once('#').unwrap_or((key, ""));
-        let yours = list(&self.answer["background"]["runs"]["mine"])
+        let yours = self
+            .header
+            .background
+            .runs
+            .mine
             .iter()
-            .any(|one| text(one) == key);
+            .any(|one| one == key);
         let stub = json!({
             "repo": repo, "number": number.parse::<i64>().unwrap_or(0), "background": {"phase": "reviewing"},
         });
@@ -386,7 +411,7 @@ impl ReviewQueue<'_> {
             .filter(|line| line.mine == which.mine)
             .collect();
         let rows: Vec<QueueRow> = own.iter().map(|line| self.row(line, order)).collect();
-        let workers = Workers::of(self.answer, which.name);
+        let workers = Workers::of(self.header, which.side);
         let (most, busy) = (workers.most(), workers.busy());
         let count = |wanted: QueueMark| rows.iter().filter(|row| row.mark == wanted).count();
         let (state, tone) = match (count(QueueMark::Running), count(QueueMark::Place)) {
@@ -401,9 +426,11 @@ impl ReviewQueue<'_> {
             (most - busy).max(0),
             which.whose
         );
-        let top = self.answer["background"]["atOnceMost"]
-            .as_i64()
-            .unwrap_or(most);
+        let top = if self.header.background.at_once_most > 0 {
+            i64::from(self.header.background.at_once_most)
+        } else {
+            most
+        };
         let step = |on: bool, tip: String| Step { on, tip };
         let word = if most == 1 { "worker" } else { "workers" };
         QueueList {
@@ -533,7 +560,7 @@ impl ReviewQueue<'_> {
         if let Some(short) = line.short() {
             parts.push(short.queued.to_string());
         }
-        let limit = Queue::of(pr, self.answer, self.now).filter(Queue::limited);
+        let limit = Queue::of(pr, self.header, self.now).filter(Queue::limited);
         if let Some(limit) = limit {
             parts.push(limit.limit());
         } else if truthy(&queued["quietUntil"]) {
@@ -545,11 +572,11 @@ impl ReviewQueue<'_> {
             });
         } else if !truthy(&queued["place"])
             && !truthy(&queued["asked"])
-            && (queued["why"] == "hours" || !hours_on(self.answer))
+            && (queued["why"] == "hours" || !hours_on(self.header))
         {
-            parts.push(format!("starts at {}", hours_start(self.answer)));
+            parts.push(format!("starts at {}", hours_start(self.header)));
         }
-        let held = Queue::of(pr, self.answer, self.now).filter(|_| truthy(&queued["blockedBy"]));
+        let held = Queue::of(pr, self.header, self.now).filter(|_| truthy(&queued["blockedBy"]));
         let holds = held.is_some();
         parts.extend(held.map(|held| held.blocked()));
         if !truthy(&queued["placed"]) && truthy(&queued["asked"]) && !holds {
@@ -571,34 +598,28 @@ impl ReviewQueue<'_> {
     }
 
     fn notes(&self, lines: &[Line]) -> Vec<String> {
-        let (background, watcher) = (&self.answer["background"], &self.answer["watcher"]);
-        let why = match text(&background["why"]) {
-            "" => "automatic review is off",
-            why => why,
-        };
-        let note = if truthy(&watcher["off"]) {
+        let (background, watcher) = (&self.header.background, &self.header.watcher);
+        let why = background
+            .why
+            .as_deref()
+            .filter(|why| !why.is_empty())
+            .unwrap_or("automatic review is off");
+        let note = if watcher.off_since.is_some() {
             "The watcher is off: nothing starts until Power on".to_string()
-        } else if truthy(&background["failing"]) {
-            format!("Can't start yet: {}", text(&background["failing"]["why"]))
         } else if !lines
             .iter()
-            .any(|line| reviews_start_for(&line.pr, self.answer))
+            .any(|line| reviews_start_for(&line.pr, self.header))
         {
             format!("Nothing starts by itself: {why}")
-        } else if truthy(&watcher["manual"]) {
+        } else if watcher.manual {
             "Manual: Check now starts the next one".to_string()
         } else {
             String::new()
         };
-        let limit = &self.answer["autoReview"];
-        let today = if truthy(&limit["maxPerDay"]) {
-            format!(
-                "{} of {} passes today",
-                limit["today"].as_i64().unwrap_or(0),
-                limit["maxPerDay"]
-            )
-        } else {
-            String::new()
+        let limit = &self.header.auto_review;
+        let today = match limit.max_per_day {
+            Some(max) if max > 0 => format!("{} of {max} passes today", limit.today),
+            _ => String::new(),
         };
         let mut notes = Vec::new();
         if !lines.is_empty() && !note.is_empty() {

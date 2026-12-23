@@ -2,17 +2,18 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::MineState;
+use crate::pageheader::PageHeader;
 
 const NOW: &str = "2026-11-02T10:00:00Z";
 const REVIEWED: &str = "2026-11-02T09:22:00Z";
 
 fn state(pr: &Value) -> Value {
-    state_in(pr, &json!({}))
+    state_in(pr, &PageHeader::default())
 }
 
-fn state_in(pr: &Value, answer: &Value) -> Value {
+fn state_in(pr: &Value, header: &PageHeader) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    MineState::of(pr, answer, clock::parse(NOW).unwrap()).json()
+    MineState::of(pr, header, clock::parse(NOW).unwrap()).json()
 }
 
 fn card(more: Value) -> Value {
@@ -120,19 +121,23 @@ fn a_queued_pr_is_grey_and_needs_you_only_when_behind() {
 
 #[test]
 fn a_queued_pr_says_where_it_waits() {
-    let when = |queued: Value, answer: Value| {
-        state_in(&card(json!({"queued": queued})), &answer)["when"].clone()
+    let when = |queued: Value, header: PageHeader| {
+        state_in(&card(json!({"queued": queued})), &header)["when"].clone()
     };
-    let busy = json!({"background": {"runs": {"mine": ["orders#9"]}}});
+    let mut busy = PageHeader::default();
+    busy.background.runs.mine = vec!["orders#9".into()];
     assert_eq!(when(json!({"place": 2}), busy.clone()), "#12 · 2nd");
     assert_eq!(when(json!({"place": 1}), busy), "#12 · starts next");
-    let two =
-        json!({"background": {"atOnce": {"mine": 2}, "runs": {"mine": ["orders#9", "orders#8"]}}});
+    let mut two = PageHeader::default();
+    two.background.at_once.mine = 2;
+    two.background.runs.mine = vec!["orders#9".into(), "orders#8".into()];
     assert_eq!(
         when(json!({"place": 3}), two),
         "#12 · 3rd · 2 workers, both busy"
     );
-    let three = json!({"background": {"atOnce": {"mine": 3}, "runs": {"mine": ["orders#9"]}}});
+    let mut three = PageHeader::default();
+    three.background.at_once.mine = 3;
+    three.background.runs.mine = vec!["orders#9".into()];
     assert_eq!(
         when(json!({"place": 2}), three.clone()),
         "#12 · starts next",
@@ -143,31 +148,35 @@ fn a_queued_pr_says_where_it_waits() {
         "#12 · 11th · 3 workers, 1 busy"
     );
 
-    let hours = json!({"autoReview": {"hours": {"from": "09:00"}}});
+    let mut hours = PageHeader::default();
+    hours.auto_review.hours.from = "09:00".into();
     assert_eq!(
         when(json!({"place": 2, "why": "hours"}), hours),
         "#12 · starts at 09:00"
     );
     assert_eq!(
-        when(json!({"why": "hours"}), json!({})),
+        when(json!({"why": "hours"}), PageHeader::default()),
         "#12 · starts at the start of the hours"
     );
     assert_eq!(
         when(
             json!({"place": 1, "planUntil": "2026-11-02T11:30:00Z"}),
-            json!({})
+            PageHeader::default()
         ),
         "#12 · waits: your plan's limit · goes on about 11:30"
     );
     let week = json!({"usageWait": {"limit": "week budget", "until": "2026-11-03T23:30:00Z"}});
     assert_eq!(
-        when(week, json!({})),
+        when(week, PageHeader::default()),
         "#12 · Waits: week budget · tomorrow 23:30"
     );
     let blocked =
         json!({"session": "fix-x-1", "state": "waits_for_answer", "at": "2026-11-02T09:03:00Z"});
     assert_eq!(
-        when(json!({"place": 1, "blockedBy": blocked}), json!({})),
+        when(
+            json!({"place": 1, "blockedBy": blocked}),
+            PageHeader::default()
+        ),
         "#12 · Review waits for fix-x-1 to close (waits for your answer, last heard 09:03)"
     );
 
@@ -181,32 +190,33 @@ fn a_queued_pr_says_where_it_waits() {
         queued
     };
     assert_eq!(
-        when(pushing(json!({})), json!({})),
+        when(pushing(json!({})), PageHeader::default()),
         "#12 · waits until you stop pushing · starts 10:07"
     );
+    let mut manual = PageHeader::calm();
+    manual.watcher.manual = true;
     assert_eq!(
-        when(
-            pushing(json!({})),
-            json!({"watcher": {"interval": 60, "manual": true}})
-        ),
+        when(pushing(json!({})), manual),
         "#12 · waits until you stop pushing · starts at a Check now from 10:07"
     );
     assert_eq!(
         when(
             pushing(json!({"quietUntil": "2026-11-02T09:59:00Z"})),
-            json!({})
+            PageHeader::default()
         ),
         "#12 · starts next",
         "the wait is over"
     );
+    let mut after = PageHeader::default();
+    after.watcher.after_hours = Some(prw_answers::watcher::WatcherAfterHours::default());
     assert_eq!(
-        when(pushing(json!({})), json!({"watcher": {"afterHours": true}})),
+        when(pushing(json!({})), after),
         "#12 · starts at the start of the hours"
     );
     assert_eq!(
         when(
             pushing(json!({"planUntil": "2026-11-02T11:30:00Z"})),
-            json!({})
+            PageHeader::default()
         ),
         "#12 · waits: your plan's limit · goes on about 11:30",
         "a limit holds every start"
@@ -797,7 +807,7 @@ fn the_state_and_the_row_say_the_stopped_word_the_status_sent() {
         let mut pr = card(json!({"state": "stopped", "stopped": stopped}));
         pr["mineState"] = state(&pr);
         assert_eq!(pr["mineState"]["when"], format!("left at {word}"));
-        let row = crate::minerow::Row::of(&pr).card(&json!({}), 0, false);
+        let row = crate::minerow::Row::of(&pr).card(&PageHeader::default(), 0, false);
         let stopped = row.stopped.as_ref().unwrap();
         assert_eq!(stopped.left, word);
         assert_eq!(stopped.stays, "Its branch, worktree and plan stay.");

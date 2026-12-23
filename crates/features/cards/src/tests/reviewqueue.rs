@@ -3,21 +3,28 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::{Moved, ReviewQueue};
+use crate::pageheader::PageHeader;
 
 const STARTED: &str = "2026-11-23T11:15:00Z";
+
+struct World {
+    header: PageHeader,
+    cards: Value,
+}
 
 fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-fn answer() -> Value {
-    json!({
-        "background": {"active": true, "atOnce": {"prs": 2, "mine": 1}, "runs": {"prs": [], "mine": []}, "running": []},
-        "autoReview": {"hours": {"from": "09:00", "active": true}},
-        "watcher": {"interval": 60, "off": false},
-        "repos": [{"repo": "web", "prs": []}],
-        "myPrs": [],
-    })
+fn answer() -> World {
+    let mut header = PageHeader::calm();
+    header.background.at_once.prs = 2;
+    header.background.at_once.mine = 1;
+    header.auto_review.hours.from = "09:00".into();
+    World {
+        header,
+        cards: json!({"repos": [{"repo": "web", "prs": []}], "myPrs": []}),
+    }
 }
 
 fn waiting(number: u32, queued: &Value) -> Value {
@@ -31,24 +38,30 @@ fn running(number: u32) -> Value {
     })
 }
 
-fn with_theirs(answer: &mut Value, prs: &[Value]) {
-    answer["repos"][0]["prs"] = json!(prs);
+fn with_theirs(world: &mut World, prs: &[Value]) {
+    world.cards["repos"][0]["prs"] = json!(prs);
 }
 
-fn with_mine(answer: &mut Value, prs: &[Value]) {
-    answer["myPrs"] = json!(prs);
+fn with_mine(world: &mut World, prs: &[Value]) {
+    world.cards["myPrs"] = json!(prs);
 }
 
 fn mine_waiting(number: u32, queued: &Value) -> Value {
     json!({"repo": "api", "number": number, "queued": queued})
 }
 
-fn queues(answer: &Value) -> Value {
-    serde_json::to_value(ReviewQueue::window_for(answer, now(), true)).unwrap()
+fn queues(world: &World) -> Value {
+    serde_json::to_value(ReviewQueue::window_for(
+        &world.header,
+        &world.cards,
+        now(),
+        true,
+    ))
+    .unwrap()
 }
 
-fn queue(answer: &Value, name: &str) -> Value {
-    let all = queues(answer);
+fn queue(world: &World, name: &str) -> Value {
+    let all = queues(world);
     all["queues"]
         .as_array()
         .unwrap()
@@ -69,8 +82,8 @@ fn keys(queue: &Value) -> Vec<String> {
         .collect()
 }
 
-fn row_of(answer: &Value, name: &str, at: usize) -> Value {
-    rows(&queue(answer, name))[at].clone()
+fn row_of(world: &World, name: &str, at: usize) -> Value {
+    rows(&queue(world, name))[at].clone()
 }
 
 fn why(row: &Value) -> &str {
@@ -365,8 +378,8 @@ fn with_no_order_of_yours_a_row_has_the_server_place_else_the_next_number() {
 #[test]
 fn a_pass_with_no_card_is_a_stub_with_no_presses_and_nothing_to_open() {
     let mut status = answer();
-    status["background"]["running"] = json!(["web#90", "api#91"]);
-    status["background"]["runs"]["mine"] = json!(["api#91"]);
+    status.header.background.running = vec!["web#90".into(), "api#91".into()];
+    status.header.background.runs.mine = vec!["api#91".into()];
     let theirs = row_of(&status, "prs", 0);
     assert_eq!(
         (
@@ -412,7 +425,7 @@ fn a_pr_that_runs_and_waits_again_is_one_row_with_a_next_line() {
 #[test]
 fn a_pass_that_started_after_its_card_was_read_is_a_row_that_runs_and_opens() {
     let mut status = answer();
-    status["background"]["running"] = json!(["web#78"]);
+    status.header.background.running = vec!["web#78".into()];
     with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     let theirs = queue(&status, "prs");
     assert_eq!(keys(&theirs), ["web#78"]);
@@ -455,7 +468,7 @@ fn a_queued_pass_a_limit_holds_carries_the_lines_to_carry_on_yourself() {
 #[test]
 fn a_queue_says_its_workers_and_how_many_are_busy() {
     let mut status = answer();
-    status["background"]["runs"]["prs"] = json!(["web#77"]);
+    status.header.background.runs.prs = vec!["web#77".into()];
     with_theirs(&mut status, &[running(77)]);
     let theirs = queue(&status, "prs");
     assert_eq!(theirs["workers"]["words"], "workers · 1 busy");
@@ -520,8 +533,8 @@ fn a_paused_review_is_not_counted_as_running_in_the_status_bar() {
     assert_eq!(theirs["bar"]["tone"], "muted");
 }
 
-fn notes(answer: &Value) -> Vec<String> {
-    queues(answer)["notes"]
+fn notes(world: &World) -> Vec<String> {
+    queues(world)["notes"]
         .as_array()
         .unwrap()
         .iter()
@@ -532,7 +545,7 @@ fn notes(answer: &Value) -> Vec<String> {
 #[test]
 fn manual_says_check_now_starts_the_next_one() {
     let mut status = answer();
-    status["watcher"]["manual"] = json!(true);
+    status.header.watcher.manual = true;
     with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     assert_eq!(notes(&status), ["Manual: Check now starts the next one"]);
 }
@@ -543,7 +556,7 @@ fn a_row_carries_the_pr_title_and_a_stub_carries_empty_title() {
     let mut pr = running(77);
     pr["title"] = json!("Keep the cart across sign-in");
     with_theirs(&mut status, &[pr]);
-    status["background"]["running"] = json!(["web#88"]);
+    status.header.background.running = vec!["web#88".into()];
     let rows = rows(&queue(&status, "prs"));
     let named = rows.iter().find(|r| r["key"] == "web#77").unwrap();
     let stub = rows.iter().find(|r| r["key"] == "web#88").unwrap();
@@ -554,8 +567,8 @@ fn a_row_carries_the_pr_title_and_a_stub_carries_empty_title() {
 #[test]
 fn a_daily_limit_says_how_many_passes_ran_today() {
     let mut status = answer();
-    status["autoReview"]["maxPerDay"] = json!(10);
-    status["autoReview"]["today"] = json!(4);
+    status.header.auto_review.max_per_day = Some(10);
+    status.header.auto_review.today = 4;
     assert_eq!(notes(&status), ["4 of 10 passes today"]);
 }
 
@@ -563,7 +576,7 @@ fn a_daily_limit_says_how_many_passes_ran_today() {
 fn nothing_to_say_gives_no_note_and_a_shut_down_watcher_says_so() {
     let mut status = answer();
     assert_eq!(notes(&status), Vec::<String>::new());
-    status["watcher"]["off"] = json!(true);
+    status.header.watcher.off_since = Some(1);
     with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     assert_eq!(
         notes(&status),
@@ -574,8 +587,8 @@ fn nothing_to_say_gives_no_note_and_a_shut_down_watcher_says_so() {
 #[test]
 fn a_why_nothing_starts_is_said_only_while_a_row_stands() {
     let mut status = answer();
-    status["background"]["active"] = json!(false);
-    status["background"]["why"] = json!("a rule in Settings leaves it off");
+    status.header.background.active = false;
+    status.header.background.why = Some("a rule in Settings leaves it off".into());
     assert_eq!(notes(&status), Vec::<String>::new());
     with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     assert_eq!(
@@ -587,8 +600,8 @@ fn a_why_nothing_starts_is_said_only_while_a_row_stands() {
 #[test]
 fn nothing_starts_is_not_said_while_a_pr_in_line_has_its_own_switch_on() {
     let mut status = answer();
-    status["background"]["active"] = json!(false);
-    status["background"]["why"] = json!("automatic review is off");
+    status.header.background.active = false;
+    status.header.background.why = Some("automatic review is off".into());
     let mut own = mine_waiting(221, &json!({"place": 1}));
     own["autoReview"] = json!({"on": true});
     let mut other = waiting(78, &json!({"place": 1}));
@@ -602,11 +615,11 @@ fn nothing_starts_is_not_said_while_a_pr_in_line_has_its_own_switch_on() {
     assert_eq!(notes(&status), Vec::<String>::new());
 }
 
-fn order_after(answer: &Value, key: &str, way: &str) -> Option<Moved> {
-    ReviewQueue::moved(answer, now(), true, key, way)
+fn order_after(world: &World, key: &str, way: &str) -> Option<Moved> {
+    ReviewQueue::moved(&world.header, &world.cards, now(), true, key, way)
 }
 
-fn three_waiting() -> Value {
+fn three_waiting() -> World {
     let mut status = answer();
     with_theirs(
         &mut status,
@@ -729,7 +742,7 @@ fn a_short_pass_waits_in_the_queue_but_has_no_place_to_move_to() {
     );
 }
 
-fn queued_prs(count: u32) -> Value {
+fn queued_prs(count: u32) -> World {
     let mut status = answer();
     let prs: Vec<Value> = (0..count)
         .map(|at| waiting(100 + at, &json!({"place": at + 1})))
@@ -759,14 +772,14 @@ fn a_row_weighs_the_same_however_many_cards_are_queued() {
 fn your_own_order_is_said_so_that_it_can_be_given_up() {
     let mut status = three_waiting();
     assert_eq!(queues(&status)["placed"], false);
-    status["repos"][0]["prs"][0]["queued"]["placed"] = json!(true);
+    status.cards["repos"][0]["prs"][0]["queued"]["placed"] = json!(true);
     assert_eq!(queues(&status)["placed"], true);
 }
 
 #[test]
 fn a_queues_workers_say_their_number_and_how_far_it_goes_each_way() {
     let mut status = three_waiting();
-    status["background"]["atOnceMost"] = json!(8);
+    status.header.background.at_once_most = 8;
     let theirs = queue(&status, "prs");
     assert_eq!(theirs["workers"]["n"], 2);
     assert_eq!(theirs["workers"]["less"]["on"], true);
@@ -779,7 +792,7 @@ fn a_queues_workers_say_their_number_and_how_far_it_goes_each_way() {
     let mine = queue(&status, "mine");
     assert_eq!(mine["workers"]["less"]["on"], false);
     assert_eq!(mine["workers"]["less"]["tip"], "1 at least");
-    status["background"]["atOnce"]["prs"] = json!(8);
+    status.header.background.at_once.prs = 8;
     let full = queue(&status, "prs");
     assert_eq!(full["workers"]["more"]["on"], false);
     assert_eq!(full["workers"]["more"]["tip"], "8 at most");
@@ -804,14 +817,15 @@ fn a_queued_row_held_by_a_session_names_it_instead_of_review_now() {
 
 #[test]
 fn every_queue_tone_a_review_queue_builds_is_a_variant() {
-    let empty = ReviewQueue::window_for(&answer(), now(), false);
+    let status = answer();
+    let empty = ReviewQueue::window_for(&status.header, &status.cards, now(), false);
     assert_eq!(empty.queues[0].bar.tone, QueueTone::Muted);
 
     let mut paused = running(77);
     paused["background"]["paused"] = json!(stamp(now() - 60));
     let mut status = answer();
     with_theirs(&mut status, &[running(76), paused]);
-    let built = ReviewQueue::window_for(&status, now(), false);
+    let built = ReviewQueue::window_for(&status.header, &status.cards, now(), false);
     assert_eq!(built.queues[0].bar.tone, QueueTone::Blue);
     assert_eq!(built.queues[0].rows[0].tone, QueueTone::Muted);
     assert_eq!(built.queues[0].rows[1].tone, QueueTone::Amber);

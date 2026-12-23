@@ -478,15 +478,22 @@ impl<'a> Status<'a> {
         let github = github::block(&repos, &since_by_repo, tried, now);
         let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
         let timeline = Timeline::of(self.conn, self.reg, &cards, &watched)?;
+        let header = crate::pageheader::PageHeader {
+            configured: self.state_dir.config().is_file(),
+            loading,
+            config_problem: ConfigFile::of(self.state_dir).problem(),
+            github,
+            ..crate::pageheader::PageHeader::default()
+        };
         let rest = json!({
-            "configured": self.state_dir.config().is_file(), "loading": loading, "configProblem": ConfigFile::of(self.state_dir).problem(),
             "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
-            "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(),
+            "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(),
             "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
             "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
-            "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),
+            "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}),
         });
         Ok(PageState {
+            header,
             rest,
             merged: merged_prs,
             timeline,

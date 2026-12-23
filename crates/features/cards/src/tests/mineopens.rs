@@ -26,13 +26,13 @@ fn session_id(kind: Kind, ticket: &str, repo: &str, pr: &str) -> String {
 const NOW: &str = "2026-11-02T10:00:00Z";
 
 fn open_fold(pr: &Value) -> Value {
-    open_answered(pr, &json!({}))
+    open_answered(pr, &crate::pageheader::PageHeader::default())
 }
 
-fn open_answered(pr: &Value, answer: &Value) -> Value {
+fn open_answered(pr: &Value, header: &crate::pageheader::PageHeader) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let now = clock::parse(NOW).unwrap();
-    serde_json::to_value(MineFold::of(pr, answer, now)).unwrap()
+    serde_json::to_value(MineFold::of(pr, header, now)).unwrap()
 }
 
 fn card(findings: Value, items: Value, more: Value) -> Value {
@@ -710,12 +710,13 @@ fn behind_card(kind: &str, behind: Value, more: Value) -> Value {
     card(json!([]), items, shown)
 }
 
-fn behind_of(shown: &Value, answer: &Value, id: &str) -> Value {
-    row(&open_answered(shown, answer), id)["opens"].clone()
+fn behind_of(shown: &Value, header: &crate::pageheader::PageHeader, id: &str) -> Value {
+    row(&open_answered(shown, header), id)["opens"].clone()
 }
 
 #[test]
 fn the_conflict_and_behind_rows_open_to_the_branch_line() {
+    let default = crate::pageheader::PageHeader::default();
     let conflict = json!({"main": "a2f10b0", "conflicts": true});
     let shown = behind_card(
         "conflict",
@@ -723,7 +724,7 @@ fn the_conflict_and_behind_rows_open_to_the_branch_line() {
         json!({"conflict": {"files": ["src/a.rs", "src/b.rs"]},
         "staleMain": {"state": "red", "text": "Stale main"}, "url": "https://github.example/12"}),
     );
-    let opens = behind_of(&shown, &json!({}), "conflict");
+    let opens = behind_of(&shown, &default, "conflict");
     assert_eq!(opens["kind"], "conflict");
     assert_eq!(opens["what"], "Conflicts with main");
     assert_eq!(opens["tail"], " in src/a.rs, src/b.rs.");
@@ -739,7 +740,7 @@ fn the_conflict_and_behind_rows_open_to_the_branch_line() {
         conflict,
         json!({"solve": {"who": "API-3-orders", "at": "2026-11-02T09:00:00Z"}}),
     );
-    let opens = behind_of(&solving, &json!({}), "conflict");
+    let opens = behind_of(&solving, &default, "conflict");
     assert_eq!(
         opens["solve"],
         json!({"state": "on", "who": "API-3-orders", "at": "09:00"})
@@ -753,9 +754,10 @@ fn the_conflict_and_behind_rows_open_to_the_branch_line() {
 
 #[test]
 fn a_behind_row_says_what_the_branch_lacks_and_how_many_commits_it_has() {
+    let default = crate::pageheader::PageHeader::default();
     let behind = json!({"main": "a2f10b0", "behind": 3});
     let shown = behind_card("behind", behind, json!({"commits": 2}));
-    let opens = behind_of(&shown, &json!({}), "behind-behind · you");
+    let opens = behind_of(&shown, &default, "behind-behind · you");
     assert_eq!(opens["what"], "Behind main");
     assert_eq!(
         opens["tail"],
@@ -768,7 +770,7 @@ fn a_behind_row_says_what_the_branch_lacks_and_how_many_commits_it_has() {
     let one = json!({"main": "a2f10b0", "behind": 1, "branch": "feature/x", "pr": 72});
     let opens = behind_of(
         &behind_card("behind", one, json!({"commits": 1})),
-        &json!({}),
+        &default,
         "behind-behind · you",
     );
     assert_eq!(
@@ -785,7 +787,7 @@ fn a_behind_row_says_what_the_branch_lacks_and_how_many_commits_it_has() {
     let none = json!({"main": "a2f10b0"});
     let opens = behind_of(
         &behind_card("behind", none, json!({})),
-        &json!({}),
+        &default,
         "behind-behind · you",
     );
     assert_eq!(
@@ -796,17 +798,19 @@ fn a_behind_row_says_what_the_branch_lacks_and_how_many_commits_it_has() {
 
 #[test]
 fn rebase_now_says_what_it_does_and_when_it_cannot() {
+    let default = crate::pageheader::PageHeader::default();
     let behind = json!({"main": "a2f10b0", "behind": 3});
     let id = "behind-behind · you";
     let shown = behind_card("behind", behind.clone(), json!({}));
-    let now = &behind_of(&shown, &json!({}), id)["now"];
+    let now = &behind_of(&shown, &default, id)["now"];
     assert_eq!(now["state"], "button");
     assert_eq!(now["disabled"], false);
     assert_eq!(
         now["title"],
         "Rebase the branch on main and push it, now (asks first): CI reruns, approvals may drop"
     );
-    let running = json!({"autoRebase": {"running": ["orders#12"]}});
+    let mut running = crate::pageheader::PageHeader::default();
+    running.auto_rebase.running = vec!["orders#12".into()];
     assert_eq!(behind_of(&shown, &running, id)["now"]["state"], "running");
 
     let reviewing = behind_card(
@@ -814,7 +818,7 @@ fn rebase_now_says_what_it_does_and_when_it_cannot() {
         behind.clone(),
         json!({"background": {"phase": "reviewing"}}),
     );
-    let now = &behind_of(&reviewing, &json!({}), id)["now"];
+    let now = &behind_of(&reviewing, &default, id)["now"];
     assert_eq!(now["disabled"], true);
     assert_eq!(
         now["title"],
@@ -827,13 +831,14 @@ fn rebase_now_says_what_it_does_and_when_it_cannot() {
         json!({"fork": true, "can": {"solve": false, "rebase": false}}),
     );
     assert!(
-        behind_of(&fork, &json!({}), id)["now"].is_null(),
+        behind_of(&fork, &default, id)["now"].is_null(),
         "a fork's is not rebased here"
     );
 }
 
 #[test]
 fn a_skipped_rebase_says_why_with_its_details_and_auto_rebase_says_when_it_comes() {
+    let default = crate::pageheader::PageHeader::default();
     let behind = json!({"main": "a2f10b0", "behind": 3});
     let id = "behind-behind · you";
     let skipped = json!({"state": "skipped", "text": "not rebased: the check failed", "at": "2026-11-02T09:30:00Z", "detail": "last lines"});
@@ -842,7 +847,7 @@ fn a_skipped_rebase_says_why_with_its_details_and_auto_rebase_says_when_it_comes
         behind.clone(),
         json!({"rebase": skipped, "head": "abcdef0123"}),
     );
-    let fold = open_answered(&shown, &json!({}));
+    let fold = open_answered(&shown, &default);
     let note = &row(&fold, id)["opens"]["note"];
     assert_eq!(note["kind"], "skipped");
     assert_eq!(note["text"], "the check failed");
@@ -852,35 +857,38 @@ fn a_skipped_rebase_says_why_with_its_details_and_auto_rebase_says_when_it_comes
     assert!(note.get("open").is_none());
 
     let plain = behind_card("behind", behind, json!({}));
-    let auto = |answer: Value| behind_of(&plain, &answer, id)["note"].clone();
-    assert!(auto(json!({})).is_null(), "Auto-rebase off says nothing");
-    let on = json!({"autoRebase": {"on": true}});
+    let auto =
+        |header: crate::pageheader::PageHeader| behind_of(&plain, &header, id)["note"].clone();
+    assert!(
+        auto(crate::pageheader::PageHeader::default()).is_null(),
+        "Auto-rebase off says nothing"
+    );
+    let mut on = crate::pageheader::PageHeader::calm();
+    on.auto_rebase.on = true;
     assert_eq!(
         auto(on.clone())["text"],
         "Auto-rebase is on: rebased at the next check."
     );
-    let answer = |more: Value| {
-        let mut answer = on.clone();
-        if let Value::Object(fields) = more {
-            for (key, value) in fields {
-                answer[key] = value;
-            }
-        }
-        answer
-    };
-    let off = auto(answer(json!({"watcher": {"off": true}})));
+    let mut off_h = on.clone();
+    off_h.watcher.off_since = Some(1);
+    let off = auto(off_h);
     assert_eq!(off["text"], "Auto-rebase is on: rebased once you power on.");
-    let hours = json!({"autoReview": {"hours": {"active": false, "from": "09:00"}}});
+    let mut hours_h = on.clone();
+    hours_h.auto_review.hours.active = false;
+    hours_h.auto_review.hours.from = "09:00".into();
     assert_eq!(
-        auto(answer(hours))["text"],
+        auto(hours_h)["text"],
         "Auto-rebase is on: rebased when the working hours start (09:00)."
     );
-    let manual = auto(answer(json!({"watcher": {"interval": 60, "manual": true}})));
+    let mut manual_h = on.clone();
+    manual_h.watcher.manual = true;
+    let manual = auto(manual_h);
     assert_eq!(
         manual["text"],
         "Auto-rebase is on: rebased at the next Check now."
     );
-    let running = answer(json!({"autoRebase": {"on": true, "running": ["orders#12"]}}));
+    let mut running = on;
+    running.auto_rebase.running = vec!["orders#12".into()];
     assert!(auto(running).is_null(), "it runs already");
 }
 
@@ -1181,7 +1189,7 @@ fn every_fold_opens_variant_round_trips_through_json_identically() {
                     json!({"main": "a2f10b0", "conflicts": true}),
                     json!({"conflict": {"files": ["src/a.rs"]}, "staleMain": {"state": "red", "text": "Stale main"}}),
                 ),
-                &json!({}),
+                &crate::pageheader::PageHeader::default(),
                 "conflict",
             ),
         ),
@@ -1193,7 +1201,11 @@ fn every_fold_opens_variant_round_trips_through_json_identically() {
                     json!({"main": "a2f10b0", "behind": 3}),
                     json!({"commits": 2}),
                 ),
-                &json!({"autoRebase": {"on": true}}),
+                &{
+                    let mut h = crate::pageheader::PageHeader::default();
+                    h.auto_rebase.on = true;
+                    h
+                },
                 "behind-behind · you",
             ),
         ),

@@ -5,6 +5,7 @@ use serde_json::Value;
 use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy, Entry};
 use crate::minequeue::reviews_start_for;
+use crate::pageheader::PageHeader;
 
 const NO_REVIEW: &str = "The next private review reads what is on GitHub.";
 const LOCAL_ONLY: &str = "A push of what the review read locally needs no new review.";
@@ -40,15 +41,15 @@ fn at_for_done(mut fact: ReviewFact) -> ReviewFact {
 
 pub(crate) struct Facts<'a> {
     pr: Entry<'a>,
-    answer: &'a Value,
+    header: &'a PageHeader,
     now: i64,
 }
 
 impl<'a> Facts<'a> {
-    pub(crate) fn of(pr: &'a Value, answer: &'a Value, now: i64) -> Facts<'a> {
+    pub(crate) fn of(pr: &'a Value, header: &'a PageHeader, now: i64) -> Facts<'a> {
         Facts {
             pr: Entry(pr),
-            answer,
+            header,
             now,
         }
     }
@@ -241,11 +242,15 @@ impl<'a> Facts<'a> {
     }
 
     fn next(&self, what: &str) -> Vec<ReviewFactPiece> {
-        let (answer, pr) = (self.answer, &self.pr);
-        let (auto, lines) = (&answer["autoReview"], &pr["lines"]);
-        let too_big = truthy(&auto["maxLines"]) && more(lines, &auto["maxLines"], true);
-        let busy = truthy(&auto["maxPerDay"]) && more(&auto["today"], &auto["maxPerDay"], false);
-        if !reviews_start_for(pr, answer) || too_big || busy {
+        let (header, pr) = (self.header, &self.pr);
+        let auto = &header.auto_review;
+        let too_big = auto
+            .max_lines
+            .is_some_and(|limit| pr["lines"].as_u64().is_some_and(|lines| lines > limit));
+        let busy = auto
+            .max_per_day
+            .is_some_and(|limit| u64::from(auto.today) >= limit);
+        if !reviews_start_for(pr, header) || too_big || busy {
             return vec![plain_piece(NO_REVIEW)];
         }
         if pr["autoReview"]["on"] == false {
@@ -280,7 +285,7 @@ impl<'a> Facts<'a> {
             "{past_head}{}",
             said(&past["at"], self.now)
         ))];
-        facts.extend(provider_facts(truthy(&self.answer["bothProviders"]), past));
+        facts.extend(provider_facts(self.header.providers.both, past));
         if truthy(&past["ended"]) && !truthy(&past["open"]) {
             facts.push(plain_fact(text(&past["ended"])));
         }
@@ -300,10 +305,7 @@ impl<'a> Facts<'a> {
         if truthy(&background["model"]) {
             facts.push(plain_fact(text(&background["model"])));
         }
-        facts.extend(provider_facts(
-            truthy(&self.answer["bothProviders"]),
-            background,
-        ));
+        facts.extend(provider_facts(self.header.providers.both, background));
         if truthy(&background["asking"]) {
             facts.push(plain_fact("open the terminal to answer"));
         }
@@ -313,13 +315,6 @@ impl<'a> Facts<'a> {
             facts.push(plain_fact(format!("by session {id}")));
         }
         facts
-    }
-}
-
-fn more(a: &Value, b: &Value, strict: bool) -> bool {
-    match (a.as_f64(), b.as_f64()) {
-        (Some(a), Some(b)) => a > b || (!strict && (a - b).abs() < f64::EPSILON),
-        _ => false,
     }
 }
 

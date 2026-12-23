@@ -3,12 +3,13 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::{ReviewCard as CardBuilder, Runs};
+use crate::pageheader::PageHeader;
 
 struct ReviewCard;
 
 impl ReviewCard {
-    fn of(pr: &Value, answer: &Value, band: &str, runs: Runs, now: i64) -> Value {
-        serde_json::to_value(CardBuilder::of(pr, answer, band, runs, now)).unwrap()
+    fn of(pr: &Value, header: &PageHeader, band: &str, runs: Runs, now: i64) -> Value {
+        serde_json::to_value(CardBuilder::of(pr, header, &json!({}), band, runs, now)).unwrap()
     }
 }
 
@@ -26,12 +27,10 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-fn answer() -> Value {
-    json!({
-        "background": {"active": true},
-        "autoReview": {"hours": {"from": "09:00"}},
-        "watcher": {"interval": 60},
-    })
+fn answer() -> PageHeader {
+    let mut header = PageHeader::calm();
+    header.auto_review.hours.from = "09:00".into();
+    header
 }
 
 fn pr(turn: &str) -> Value {
@@ -263,7 +262,7 @@ fn a_queued_pr_waits_for_its_author() {
     );
 
     let mut manual = answer();
-    manual["watcher"]["manual"] = json!(true);
+    manual.watcher.manual = true;
     let said = ReviewCard::of(&one, &manual, "queued", IDLE, now());
     assert_eq!(
         said["notes"],
@@ -304,7 +303,7 @@ fn a_queued_pr_says_what_the_background_does_next() {
         "review: next in the background · waited 5 min, goes first"
     );
     let mut off = answer();
-    off["background"]["active"] = json!(false);
+    off.background.active = false;
     let mut one = pr("queued");
     one["queued"] = json!({"why": "auto"});
     assert_eq!(
@@ -715,7 +714,7 @@ fn provider_shows_only_when_both_signed_in_and_continuations_show_in_order() {
     one["background"]["cliWhy"] = json!("Antigravity, by a rule for Review");
 
     let mut single = answer();
-    single["bothProviders"] = json!(false);
+    single.providers.both = false;
     let hidden = ReviewCard::of(&one, &single, "reviewing", RUNNING, now());
     let hidden_meta = hidden["run"]["meta"].as_array().unwrap();
     assert!(
@@ -724,7 +723,7 @@ fn provider_shows_only_when_both_signed_in_and_continuations_show_in_order() {
     );
 
     let mut both = answer();
-    both["bothProviders"] = json!(true);
+    both.providers.both = true;
     let shown = ReviewCard::of(&one, &both, "reviewing", RUNNING, now());
     let shown_meta = shown["run"]["meta"].as_array().unwrap();
     let item = shown_meta
@@ -826,21 +825,46 @@ fn stage_follows_the_review_result_and_never_turns_red_after_nothing_found() {
 fn every_card_tone_a_review_card_builds_is_a_variant() {
     let mut with_checks = failing(&[check("test", true), check("lint", false)]);
     with_checks["reviewDecision"] = json!("CHANGES_REQUESTED");
-    let built = CardBuilder::of(&with_checks, &answer(), "in_review", IDLE, now()).unwrap();
+    let built = CardBuilder::of(
+        &with_checks,
+        &answer(),
+        &json!({}),
+        "in_review",
+        IDLE,
+        now(),
+    )
+    .unwrap();
     let tones: Vec<CardTone> = built.pills.iter().map(|pill| pill.tone).collect();
     assert!(tones.contains(&CardTone::Red));
     assert!(tones.contains(&CardTone::Amber));
     assert!(tones.contains(&CardTone::Plain));
 
-    let live = CardBuilder::of(&running(), &answer(), "in_review", RUNNING, now()).unwrap();
+    let live = CardBuilder::of(
+        &running(),
+        &answer(),
+        &json!({}),
+        "in_review",
+        RUNNING,
+        now(),
+    )
+    .unwrap();
     assert_eq!(live.stage.tone, CardTone::Blue);
 
-    let ready = CardBuilder::of(&pr("ready"), &answer(), "in_review", IDLE, now()).unwrap();
+    let ready = CardBuilder::of(
+        &pr("ready"),
+        &answer(),
+        &json!({}),
+        "in_review",
+        IDLE,
+        now(),
+    )
+    .unwrap();
     assert_eq!(ready.stage.tone, CardTone::Green);
 
     let mut plain_line = pr("author");
     plain_line["level"] = json!("comments");
-    let muted = CardBuilder::of(&plain_line, &answer(), "in_review", IDLE, now()).unwrap();
+    let muted =
+        CardBuilder::of(&plain_line, &answer(), &json!({}), "in_review", IDLE, now()).unwrap();
     assert_eq!(muted.line[0].tone, CardTone::Muted);
 
     for (word, expected) in [

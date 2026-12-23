@@ -46,6 +46,7 @@ mod minewait;
 #[cfg(test)]
 #[path = "tests/onecard.rs"]
 mod onecard;
+mod pageheader;
 mod pagestate;
 pub mod panel;
 mod panelbar;
@@ -94,7 +95,9 @@ mod windowcard;
 pub use card::Card;
 pub use deployread::DeployRead;
 pub use did::Did;
+pub use github::{GithubIssue, GithubKind};
 pub use map::Which;
+pub use pageheader::{AutoRebase, PageHeader, ProviderNote, ProvidersState};
 pub use pagestate::PageState;
 pub use picture::Part;
 pub use review_map::ReviewMap;

@@ -7,17 +7,18 @@ use prw_pr::pr::Pr;
 use prw_store::{keep, store};
 use prw_types::clock;
 use prw_types::loads::{Load, Loads};
-use serde_json::{json, Value};
+use serde_json::json;
 
 use super::Shown;
 use crate::onecard::card;
 use crate::panel::Panel;
 use crate::seeded::Seeded;
 
-fn panel(answer: &Value, now: i64) -> PanelAnswer {
+fn panel(state: &crate::PageState, now: i64) -> PanelAnswer {
     Panel::of_typed(
-        answer,
-        &UpdateStatus::from_json(&answer["update"]),
+        &state.header,
+        &state.rest,
+        &UpdateStatus::from_json(&state.rest["update"]),
         now,
         true,
     )
@@ -115,7 +116,8 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
     let summary = seeded.status().summary().unwrap();
     assert_eq!(summary["yourTurn"], json!(1), "{summary}");
 
-    let out = seeded.status_json(now, None);
+    let state = seeded.status_state(now, None);
+    let out = state.json();
     let merged_mine = out["merged"]["mine"].as_array().unwrap();
     assert_eq!(merged_mine.len(), 1, "{merged_mine:?}");
     assert_eq!(merged_mine[0]["repo"], json!("orders"));
@@ -123,7 +125,7 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
         merged_mine[0]["url"],
         json!("https://github.com/acme/orders/pull/2")
     );
-    let panel = panel(&out, now);
+    let panel = panel(&state, now);
     assert_eq!(panel.your_turn, 1, "{panel:?}");
 
     seeded.config(&both);
@@ -271,10 +273,11 @@ fn teammate_line(findings: u32) -> serde_json::Value {
     shown["past"] = json!({
         "reviewed": {"head": "9f8e7d6c5b4a", "steps": [{"state": "done", "actions": 4}]},
     });
-    let answer = json!({"watcher": {"interval": 60}});
+    let header = crate::pageheader::PageHeader::calm();
     let card = crate::reviewcard::ReviewCard::of(
         &shown,
-        &answer,
+        &header,
+        &json!({}),
         "in_review",
         crate::reviewcard::Runs {
             live: false,
@@ -385,7 +388,7 @@ fn mine_state(row: &serde_json::Value) -> serde_json::Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     crate::minestate::MineState::of(
         row,
-        &json!({}),
+        &crate::pageheader::PageHeader::default(),
         clock::parse("2026-11-02T10:00:00Z").unwrap(),
     )
     .json()
@@ -600,11 +603,12 @@ fn a_repo_without_open_prs_counts_as_read_by_its_note() {
     let read = clock::parse("2026-12-06T11:56:00Z").unwrap();
     let now = Seeded::now();
     read_well(&seeded, "orders", read);
-    let out = seeded.status_json(now, None);
+    let state = seeded.status_state(now, None);
+    let out = state.json();
     assert_eq!(out["repos"][0]["waiting"], json!(false), "{out}");
     assert_eq!(out["repos"][0]["asOf"], json!(clock::stamp(read)));
     assert_eq!(out["loading"], json!(false));
-    let band = crate::reviewband::ReviewBand::window(&out, now);
+    let band = crate::reviewband::ReviewBand::window(&state.header, &state.rest, now);
     assert!(band.loading.is_none(), "{band:?}");
     let asks = band
         .bands
@@ -638,11 +642,13 @@ fn a_quiet_repo_read_once_and_now_failing_gets_the_cover() {
             &format!("{since}|{now}|dial tcp: no such host"),
         )
         .unwrap();
-    let mut out = seeded.status_json(now, None);
+    let mut state = seeded.status_state(now, None);
+    let out = state.json();
     assert_eq!(out["github"]["asOf"], json!(clock::stamp(read)), "{out}");
     assert_eq!(out["loading"], json!(false));
-    out["watcher"] = json!({"checking": false, "interval": 60});
-    let cover = crate::cover::Cover::of(&out, now).expect("cover");
+    state.header.watcher.checking = false;
+    state.header.watcher.interval = 60;
+    let cover = crate::cover::Cover::of(&state.header, &state.rest, now).expect("cover");
     assert_eq!(cover["line"], "Can't reach github.com · VPN or network?");
     assert!(
         cover["sub"].as_str().unwrap().contains("last read"),
@@ -758,15 +764,15 @@ fn both_pr_lists_follow_githubs_time_not_the_time_the_state_changed() {
         seeded.seen_open(&older, at("2026-11-02T09:00:00Z"));
     }
     let now = at("2026-11-02T10:00:00Z");
-    let out = seeded.status_json(now, None);
+    let state = seeded.status_state(now, None);
     assert_eq!(
-        crate::mineband::MineBand::keys(&out),
+        crate::mineband::MineBand::keys(&state.rest),
         ["orders#2", "orders#1"]
     );
-    let mine = crate::mineband::MineBand::window(&out, now);
+    let mine = crate::mineband::MineBand::window(&state.header, &state.rest, now);
     let mine_numbers: Vec<u64> = mine.cards.iter().map(|card| card.number.get()).collect();
     assert_eq!(mine_numbers, [2, 1]);
-    let theirs = crate::reviewband::ReviewBand::window(&out, now);
+    let theirs = crate::reviewband::ReviewBand::window(&state.header, &state.rest, now);
     let filled: Vec<Vec<u64>> = theirs
         .bands
         .iter()
@@ -797,10 +803,11 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
         .unwrap();
 
     let under_min = gone_at + 30;
-    let out_early = seeded.status_json(under_min, None);
+    let out_early = seeded.status_state(under_min, None);
     assert!(
         panel(&out_early, under_min).banner.is_none(),
-        "gone under 1 min shows no bar: {out_early}"
+        "gone under 1 min shows no bar: {}",
+        out_early.json()
     );
 
     let after_min = gone_at + 60;
@@ -816,7 +823,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             },
         )
         .unwrap();
-    let out_gone = seeded.status_json(after_min, None);
+    let out_gone = seeded.status_state(after_min, None);
     let banner = panel(&out_gone, after_min).banner.unwrap();
     assert_eq!(banner.tone, PanelTone::Amber);
     assert_eq!(
@@ -838,7 +845,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             },
         )
         .unwrap();
-    let out_later = seeded.status_json(later, None);
+    let out_later = seeded.status_state(later, None);
     assert_eq!(
         panel(&out_later, later).banner.unwrap().text,
         "Can't reach git.corp.test from this Mac since 20:08 · check the VPN or the network · cards as of 20:07"
@@ -856,7 +863,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             },
         )
         .unwrap();
-    let out_mixed = seeded.status_json(later, None);
+    let out_mixed = seeded.status_state(later, None);
     let mixed_banner = panel(&out_mixed, later).banner.unwrap();
     assert_eq!(mixed_banner.tone, PanelTone::Red);
     assert_eq!(
@@ -881,7 +888,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             },
         )
         .unwrap();
-    let out_err = seeded.status_json(later, None);
+    let out_err = seeded.status_state(later, None);
     let err_banner = panel(&out_err, later).banner.unwrap();
     assert_eq!(err_banner.tone, PanelTone::Red);
     assert_eq!(err_banner.detail, "unexpected schema answer");
@@ -904,7 +911,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
             )
             .unwrap();
     }
-    let out_every = seeded.status_json(later, None);
+    let out_every = seeded.status_state(later, None);
     let every_banner = panel(&out_every, later).banner.unwrap();
     assert_eq!(every_banner.tone, PanelTone::Red);
     assert!(

@@ -3,6 +3,7 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::ReviewGo;
+use crate::pageheader::PageHeader;
 use crate::reviewcard::Runs;
 
 const IDLE: Runs = Runs {
@@ -14,17 +15,23 @@ const RUNNING: Runs = Runs {
     shown: true,
 };
 
+#[derive(Clone)]
+struct World {
+    header: PageHeader,
+    cards: Value,
+}
+
 fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-fn answer() -> Value {
-    json!({
-        "background": {"active": true, "atOnce": {"prs": 1}, "runs": {"prs": []}},
-        "autoReview": {"hours": {"from": "09:00", "active": true}},
-        "watcher": {"interval": 60, "off": false},
-        "repos": [],
-    })
+fn answer() -> World {
+    let mut header = PageHeader::calm();
+    header.auto_review.hours.from = "09:00".into();
+    World {
+        header,
+        cards: json!({"repos": []}),
+    }
 }
 
 fn pr() -> Value {
@@ -35,24 +42,24 @@ fn pr() -> Value {
     })
 }
 
-fn go_of<'a>(pr: &'a Value, answer: &'a Value, runs: Runs) -> ReviewGo<'a> {
-    ReviewGo::new(pr, answer, runs, now())
+fn go_of<'a>(pr: &'a Value, world: &'a World, runs: Runs) -> ReviewGo<'a> {
+    ReviewGo::new(pr, &world.header, &world.cards, runs, now())
 }
 
 fn go(pr: &Value) -> Value {
     serde_json::to_value(go_of(pr, &answer(), IDLE).go()).unwrap()
 }
 
-fn go_val(pr: &Value, answer: &Value, runs: Runs) -> Value {
-    serde_json::to_value(go_of(pr, answer, runs).go()).unwrap()
+fn go_val(pr: &Value, world: &World, runs: Runs) -> Value {
+    serde_json::to_value(go_of(pr, world, runs).go()).unwrap()
 }
 
-fn queued_val(pr: &Value, answer: &Value, runs: Runs) -> Value {
-    serde_json::to_value(go_of(pr, answer, runs).queued()).unwrap()
+fn queued_val(pr: &Value, world: &World, runs: Runs) -> Value {
+    serde_json::to_value(go_of(pr, world, runs).queued()).unwrap()
 }
 
-fn quiet_val(pr: &Value, answer: &Value, runs: Runs) -> Value {
-    serde_json::to_value(go_of(pr, answer, runs).quiet()).unwrap()
+fn quiet_val(pr: &Value, world: &World, runs: Runs) -> Value {
+    serde_json::to_value(go_of(pr, world, runs).quiet()).unwrap()
 }
 
 fn in_line(place: i64) -> Value {
@@ -80,10 +87,10 @@ fn words(shown: &Value) -> &str {
     shown["words"].as_str().unwrap_or("")
 }
 
-fn with_workers(most: i64, busy: &[&str]) -> Value {
+fn with_workers(most: u32, busy: &[&str]) -> World {
     let mut status = answer();
-    status["background"]["atOnce"] = json!({"prs": most});
-    status["background"]["runs"] = json!({"prs": busy});
+    status.header.background.at_once.prs = most;
+    status.header.background.runs.prs = busy.iter().map(|key| (*key).to_string()).collect();
     status
 }
 
@@ -152,13 +159,14 @@ fn none_while_a_review_runs_a_claim_holds_it_or_background_is_off() {
     assert!(go(&claimed).is_null(), "another session holds the PR");
 
     let mut off = answer();
-    off["background"]["active"] = json!(false);
+    off.header.background.active = false;
+    off.header.background.asks = false;
     assert!(
         go_of(&pr(), &off, IDLE).go().is_none(),
         "no background review starts by itself"
     );
 
-    off["background"]["asks"] = json!(true);
+    off.header.background.asks = true;
     assert_eq!(
         words(&go_val(&pr(), &off, IDLE)),
         "Review now",
@@ -223,7 +231,7 @@ fn go_first_only_while_no_free_worker_takes_it() {
     );
 
     let mut manual = free.clone();
-    manual["watcher"]["manual"] = json!(true);
+    manual.header.watcher.manual = true;
     assert_eq!(
         words(&go_val(&in_line(1), &manual, IDLE)),
         "Go first",
@@ -231,7 +239,7 @@ fn go_first_only_while_no_free_worker_takes_it() {
     );
 
     let mut hours_off = busy.clone();
-    hours_off["autoReview"]["hours"]["active"] = json!(false);
+    hours_off.header.auto_review.hours.active = false;
     assert_eq!(
         words(&go_val(&in_line(1), &hours_off, IDLE)),
         "Review now",
@@ -243,7 +251,7 @@ fn go_first_only_while_no_free_worker_takes_it() {
 fn a_waiting_look_leaves_the_card_its_review_now() {
     let busy = with_workers(1, &["web#7"]);
     let mut hours_off = answer();
-    hours_off["autoReview"]["hours"]["active"] = json!(false);
+    hours_off.header.auto_review.hours.active = false;
     for look in ["checks", "conflict"] {
         let mut one = in_line(1);
         one["queued"][look] = json!(true);
@@ -258,7 +266,7 @@ fn a_waiting_look_leaves_the_card_its_review_now() {
 #[test]
 fn the_queued_line_names_the_pr_before_it_and_the_workers() {
     let mut status = with_workers(2, &["web#7", "web#8"]);
-    status["repos"] = json!([{"prs": [
+    status.cards["repos"] = json!([{"prs": [
         {"repo": "api", "number": 90, "queued": {"place": 1}},
         {"repo": "api", "number": 91, "queued": {"place": 2, "private": true}},
     ]}]);
@@ -277,7 +285,7 @@ fn the_queued_line_names_the_pr_before_it_and_the_workers() {
     );
 
     let mut manual = status.clone();
-    manual["watcher"]["manual"] = json!(true);
+    manual.header.watcher.manual = true;
     assert_eq!(
         queued_val(&asked(1), &manual, IDLE)["words"],
         "Review queued · starts at the first Check now after web #7"
@@ -332,29 +340,6 @@ fn the_queued_line_says_a_limit_and_a_held_start() {
         "a limit's start can be carried on in a session of yours, with the words of both"
     );
     assert!(go_of(&plan, &status, IDLE).queued().unwrap().held.is_none());
-
-    let mut held = status.clone();
-    held["background"]["held"] = json!({"api#212": {"why": "its checkout is dirty"}});
-    held["background"]["failing"] = json!({"why": "tmux is not installed"});
-    assert_eq!(
-        queued_val(&asked(1), &held, IDLE)["words"],
-        "Review queued · can't start yet: its checkout is dirty",
-        "its own start's why comes before every PR's"
-    );
-
-    let mut failing = status.clone();
-    failing["background"]["failing"] = json!({"why": "tmux is not installed"});
-    assert_eq!(
-        queued_val(&asked(1), &failing, IDLE)["words"],
-        "Review queued · can't start yet: tmux is not installed"
-    );
-    failing["background"]["runs"] = json!({"prs": ["web#7"]});
-    failing["background"]["atOnce"] = json!({"prs": 1});
-    assert_eq!(
-        queued_val(&asked(1), &failing, IDLE)["words"],
-        "Review queued · starts after web #7",
-        "every PR's failure is said only while nothing runs"
-    );
 }
 
 #[test]

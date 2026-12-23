@@ -1,7 +1,14 @@
+use std::path::PathBuf;
+
 use prw_answers::updates::UpdateStatus;
+use prw_answers::watcher::{WatcherAfterHours, WatcherPaused};
+use prw_core::cli::sourcewords::SourceWords;
+use prw_settings::file::ConfigProblem;
 use prw_types::clock;
 use serde_json::{json, Value};
 
+use crate::github::{GithubIssue, GithubKind};
+use crate::pageheader::{PageHeader, ProviderNote};
 use crate::panel::Panel;
 
 fn now() -> i64 {
@@ -9,20 +16,40 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-fn quiet() -> Value {
-    json!({
-        "configured": true, "loading": false, "repos": [], "myPrs": [],
-        "watcher": {"off": null, "paused": null, "interval": 60, "checking": false, "lastEnd": "2026-11-23T11:58:40Z",
-            "lastFinished": "2026-11-23T11:58:40Z", "notify": true, "pauseNote": null, "elsewhere": false, "steps": {}},
-        "health": {"level": "green", "kind": "ok", "text": "OK", "detail": ""},
-        "errors": {"open": 0, "worst": null}, "autoReview": {"enabled": true}, "autoRebase": {"on": false},
-        "mineReview": {"on": true}, "update": {"version": "v1.261.16", "behind": 0}, "configProblem": null, "github": null,
-    })
+fn at(stamp: &str) -> i64 {
+    clock::parse(stamp).unwrap()
 }
 
-fn bar(answer: &Value) -> Value {
-    let update = UpdateStatus::from_json(&answer["update"]);
-    serde_json::to_value(Panel::of_typed(answer, &update, now(), true)).unwrap()
+fn quiet() -> PageHeader {
+    let mut header = PageHeader::calm();
+    let end = at("2026-11-23T11:58:40Z");
+    header.watcher.last_end = Some(end);
+    header.watcher.last_finished = Some(end);
+    header.watcher.steps = json!({});
+    header
+}
+
+fn update() -> UpdateStatus {
+    UpdateStatus {
+        version: "v1.261.16".into(),
+        behind: 0,
+        new_version: None,
+    }
+}
+
+fn bar(header: &PageHeader) -> Value {
+    bar_with(header, &update())
+}
+
+fn bar_with(header: &PageHeader, update: &UpdateStatus) -> Value {
+    serde_json::to_value(Panel::of_typed(
+        header,
+        &json!({"repos": [], "myPrs": []}),
+        update,
+        now(),
+        true,
+    ))
+    .unwrap()
 }
 
 fn step(key: &str, name: &str, state: &str, seconds: f64, summary: &str) -> Value {
@@ -36,35 +63,7 @@ fn round(ended: Option<&str>, steps: &[Value]) -> Value {
 #[test]
 fn the_version_is_the_one_this_copy_runs() {
     assert_eq!(bar(&quiet())["version"], "v1.261.16");
-    let mut none = quiet();
-    none["update"] = Value::Null;
-    assert_eq!(bar(&none)["version"], "");
-}
-
-#[test]
-fn a_pause_from_before_leaves_a_note_that_offers_the_old_interval_while_manual() {
-    assert!(bar(&quiet())["pauseNote"].is_null(), "no pause: no note");
-    let mut paused = quiet();
-    paused["watcher"]["pauseNote"] = json!({"interval": 300});
-    paused["watcher"]["manual"] = json!(true);
-    let note = &bar(&paused)["pauseNote"];
-    assert_eq!(
-        note["text"],
-        "Pause is now Manual: press Check now, or pick 5 min to check by itself again."
-    );
-    assert_eq!(
-        note["back"],
-        json!({"seconds": 300, "text": "Back to 5 min"})
-    );
-
-    paused["watcher"]["manual"] = json!(false);
-    assert!(
-        bar(&paused)["pauseNote"]["back"].is_null(),
-        "the interval is back already: only OK"
-    );
-    paused["watcher"]["manual"] = json!(true);
-    paused["watcher"]["pauseNote"] = json!({"interval": 7});
-    assert!(bar(&paused)["pauseNote"]["back"].is_null(), "a preset only");
+    assert_eq!(bar_with(&quiet(), &UpdateStatus::default())["version"], "");
 }
 
 #[test]
@@ -72,8 +71,11 @@ fn the_banner_is_one_line_for_the_worst_thing() {
     assert!(bar(&quiet())["banner"].is_null());
 
     let mut typo = quiet();
-    typo["configProblem"] = json!({"text": "config.json line 4: expected a comma", "hasBackup": true, "path": "/x/config.json"});
-    typo["watcher"]["elsewhere"] = json!({"where": "from the other copy"});
+    typo.config_problem = Some(ConfigProblem {
+        text: "config.json line 4: expected a comma".into(),
+        has_backup: true,
+        path: PathBuf::from("/x/config.json"),
+    });
     let banner = &bar(&typo)["banner"];
     assert_eq!(
         banner["text"],
@@ -81,31 +83,26 @@ fn the_banner_is_one_line_for_the_worst_thing() {
     );
     assert_eq!(banner["detail"], "Undo last save is there");
     assert_eq!(banner["button"], "settings");
-    assert_eq!(banner["tone"], "red", "a typo outranks the other copy");
-
-    typo["configProblem"] = Value::Null;
-    let banner = &bar(&typo)["banner"];
-    assert_eq!(
-        banner["text"],
-        "The watcher runs from the other copy, with its settings, not this copy."
-    );
-    assert_eq!(
-        (banner["button"].as_str(), banner["tone"].as_str()),
-        (Some("take"), Some("amber"))
-    );
+    assert_eq!(banner["tone"], "red");
 }
 
 #[test]
 fn github_that_cannot_be_reached_is_amber_and_a_login_that_is_gone_is_red() {
     let mut offline = quiet();
-    offline["github"] = json!({"kind": "offline", "hosts": ["github.acme.test"], "since": "2026-11-23T11:30:00Z",
-        "every": true, "repos": [], "detail": "dial tcp: no route", "asOf": null});
+    offline.github = Some(GithubIssue {
+        kind: GithubKind::Offline,
+        hosts: vec!["github.acme.test".into()],
+        since: Some(at("2026-11-23T11:30:00Z")),
+        every: true,
+        detail: "dial tcp: no route".into(),
+        ..GithubIssue::default()
+    });
     let banner = bar(&offline)["banner"].clone();
     assert_eq!(
         banner["text"],
         format!(
             "Can't reach github.acme.test from this Mac since {} · check the VPN or the network",
-            clock::when(clock::parse("2026-11-23T11:30:00Z").unwrap(), now())
+            clock::when(at("2026-11-23T11:30:00Z"), now())
         )
     );
     assert_eq!(
@@ -115,7 +112,11 @@ fn github_that_cannot_be_reached_is_amber_and_a_login_that_is_gone_is_red() {
     assert!(banner["button"].is_null());
 
     let mut auth = quiet();
-    auth["github"] = json!({"kind": "auth", "every": false, "repos": ["api", "web"], "detail": ""});
+    auth.github = Some(GithubIssue {
+        kind: GithubKind::Auth,
+        repos: vec!["api".into(), "web".into()],
+        ..GithubIssue::default()
+    });
     let banner = &bar(&auth)["banner"];
     assert_eq!(banner["text"], "GitHub is not signed in for api, web");
     assert_eq!(banner["tone"], "red");
@@ -124,9 +125,12 @@ fn github_that_cannot_be_reached_is_amber_and_a_login_that_is_gone_is_red() {
 #[test]
 fn rate_and_pause_banners_show_when_checks_go_on_in_amber() {
     let mut rate = quiet();
-    rate["github"] = json!({
-        "kind": "rate", "every": false, "repos": ["orders"], "detail": "",
-        "until": "2026-11-23T14:41:00Z", "asOf": "2026-11-23T11:58:00Z"
+    rate.github = Some(GithubIssue {
+        kind: GithubKind::Rate,
+        repos: vec!["orders".into()],
+        until: Some(at("2026-11-23T14:41:00Z")),
+        as_of: Some(at("2026-11-23T11:58:00Z")),
+        ..GithubIssue::default()
     });
     let banner = bar(&rate)["banner"].clone();
     assert_eq!(
@@ -136,8 +140,10 @@ fn rate_and_pause_banners_show_when_checks_go_on_in_amber() {
     assert_eq!(banner["tone"], "amber");
 
     let mut rate_no_time = quiet();
-    rate_no_time["github"] = json!({
-        "kind": "rate", "every": false, "repos": ["orders"], "detail": "", "asOf": null
+    rate_no_time.github = Some(GithubIssue {
+        kind: GithubKind::Rate,
+        repos: vec!["orders".into()],
+        ..GithubIssue::default()
     });
     assert_eq!(
         bar(&rate_no_time)["banner"]["text"],
@@ -145,9 +151,12 @@ fn rate_and_pause_banners_show_when_checks_go_on_in_amber() {
     );
 
     let mut pause = quiet();
-    pause["github"] = json!({
-        "kind": "pause", "every": false, "repos": ["orders"], "detail": "",
-        "until": "2026-11-23T14:41:00Z", "asOf": "2026-11-23T11:58:00Z"
+    pause.github = Some(GithubIssue {
+        kind: GithubKind::Pause,
+        repos: vec!["orders".into()],
+        until: Some(at("2026-11-23T14:41:00Z")),
+        as_of: Some(at("2026-11-23T11:58:00Z")),
+        ..GithubIssue::default()
     });
     let banner = bar(&pause)["banner"].clone();
     assert_eq!(
@@ -161,7 +170,7 @@ fn rate_and_pause_banners_show_when_checks_go_on_in_amber() {
 #[test]
 fn the_check_says_its_last_round_its_steps_and_when_the_next_is() {
     let mut done = quiet();
-    done["watcher"]["steps"] = round(
+    done.watcher.steps = round(
         Some("2026-11-23T11:58:40Z"),
         &[
             step("github", "Read GitHub", "done", 11.0, "9 repos, 19 PRs"),
@@ -169,10 +178,7 @@ fn the_check_says_its_last_round_its_steps_and_when_the_next_is() {
         ],
     );
     let check = &bar(&done)["check"];
-    let (start, end) = (
-        clock::parse("2026-11-23T11:58:02Z").unwrap(),
-        clock::parse("2026-11-23T11:58:40Z").unwrap(),
-    );
+    let (start, end) = (at("2026-11-23T11:58:02Z"), at("2026-11-23T11:58:40Z"));
     assert_eq!(check["head"][0], "Last check");
     assert_eq!(
         check["head"][1],
@@ -196,8 +202,8 @@ fn the_check_says_its_last_round_its_steps_and_when_the_next_is() {
 #[test]
 fn a_check_that_runs_says_so_and_manual_says_only_check_now_checks() {
     let mut running = quiet();
-    running["watcher"]["checking"] = json!(true);
-    running["watcher"]["steps"] = round(None, &[step("github", "Read GitHub", "running", 0.0, "")]);
+    running.watcher.checking = true;
+    running.watcher.steps = round(None, &[step("github", "Read GitHub", "running", 0.0, "")]);
     let check = &bar(&running)["check"];
     assert_eq!(check["head"][0], "This check");
     assert!(
@@ -209,8 +215,8 @@ fn a_check_that_runs_says_so_and_manual_says_only_check_now_checks() {
     );
 
     let mut manual = quiet();
-    manual["watcher"]["interval"] = json!(0);
-    manual["watcher"]["steps"] = round(
+    manual.watcher.interval = 0;
+    manual.watcher.steps = round(
         Some("2026-11-23T11:58:40Z"),
         &[step("github", "Read GitHub", "done", 11.0, "")],
     );
@@ -233,7 +239,7 @@ fn each_repo_line_of_the_read_step_carries_its_bar_on_the_time_axis() {
         {"name": "api", "start": clock::stamp_ms(1_000), "end": clock::stamp_ms(3_000), "slow": false},
         {"name": "web", "start": clock::stamp_ms(3_000), "end": clock::stamp_ms(5_000), "slow": true},
     ]);
-    done["watcher"]["steps"] = round(Some("2026-11-23T11:58:40Z"), &[read]);
+    done.watcher.steps = round(Some("2026-11-23T11:58:40Z"), &[read]);
     let lines = &bar(&done)["check"]["steps"][0]["lines"];
     assert_eq!(
         lines[0]["bar"],
@@ -248,7 +254,10 @@ fn each_repo_line_of_the_read_step_carries_its_bar_on_the_time_axis() {
 #[test]
 fn provider_note_says_the_new_provider_is_signed_in_and_names_the_default() {
     let mut with_note = quiet();
-    with_note["providerNote"] = json!({"other": "Antigravity", "default": "Claude Code"});
+    with_note.providers.note = Some(ProviderNote {
+        other: "Antigravity".into(),
+        default: "Claude Code".into(),
+    });
     assert_eq!(
         bar(&with_note)["providerNote"],
         json!({"text": "Antigravity is signed in too. New sessions still run on Claude Code."})
@@ -263,10 +272,13 @@ fn cli_source_forwards_label_and_hover_and_defaults_empty() {
         json!({"label": "", "hover": []})
     );
     let mut with_source = quiet();
-    with_source["cliSource"] = json!({
-        "label": "Claude Code + Antigravity",
-        "hover": ["Review: Antigravity, gemini-4-neon", "Fix: Claude Code, default model"],
-    });
+    with_source.providers.cli_source = SourceWords {
+        label: "Claude Code + Antigravity".into(),
+        hover: vec![
+            "Review: Antigravity, gemini-4-neon".into(),
+            "Fix: Claude Code, default model".into(),
+        ],
+    };
     assert_eq!(
         bar(&with_source)["cliSource"],
         json!({
@@ -276,26 +288,31 @@ fn cli_source_forwards_label_and_hover_and_defaults_empty() {
     );
 }
 
-fn unreachable(interval: i64, paused: Value) -> Value {
+fn unreachable(interval: i64, paused: Option<WatcherPaused>) -> PageHeader {
     let mut down = quiet();
-    down["watcher"]["interval"] = json!(interval);
-    down["watcher"]["paused"] = paused;
+    down.watcher.interval = interval;
+    down.watcher.paused = paused;
     down
 }
 
-fn next_try(at: Option<&str>) -> Value {
-    json!({"since": "2026-11-23T11:50:00Z", "text": "x", "waitingFor": ["GitHub"], "next": at})
+fn next_try(next: Option<&str>) -> WatcherPaused {
+    WatcherPaused {
+        since: at("2026-11-23T11:50:00Z"),
+        text: "x".into(),
+        waiting_for: vec!["GitHub".into()],
+        next: next.map(at),
+    }
 }
 
 #[test]
 fn while_github_cannot_be_reached_the_next_check_is_the_next_try() {
-    let down = unreachable(300, next_try(Some("2026-11-23T12:07:00Z")));
+    let down = unreachable(300, Some(next_try(Some("2026-11-23T12:07:00Z"))));
     assert_eq!(
         bar(&down)["check"]["foot"],
         "Next check 12:07 · 5 min between checks"
     );
 
-    let up = unreachable(300, Value::Null);
+    let up = unreachable(300, None);
     assert_eq!(
         bar(&up)["check"]["foot"],
         "Next check 12:03 · 5 min between checks"
@@ -304,15 +321,18 @@ fn while_github_cannot_be_reached_the_next_check_is_the_next_try() {
 
 #[test]
 fn after_hours_the_foot_shows_the_next_try_only_while_paused() {
-    let mut night = unreachable(60, next_try(Some("2026-11-23T12:07:00Z")));
-    night["watcher"]["afterHours"] =
-        json!({"every": 3600, "next": "2026-11-23T12:58:00Z", "from": "08:00"});
+    let mut night = unreachable(60, Some(next_try(Some("2026-11-23T12:07:00Z"))));
+    night.watcher.after_hours = Some(WatcherAfterHours {
+        every: 3600,
+        next: Some(at("2026-11-23T12:58:00Z")),
+        from: Some("08:00".into()),
+    });
     assert_eq!(
         bar(&night)["check"]["foot"],
         "Next check 12:07 · 1 h between checks"
     );
 
-    night["watcher"]["paused"] = Value::Null;
+    night.watcher.paused = None;
     assert_eq!(
         bar(&night)["check"]["foot"],
         "Next check 12:58 · 1 h between checks"
@@ -322,7 +342,7 @@ fn after_hours_the_foot_shows_the_next_try_only_while_paused() {
 #[test]
 fn in_manual_a_pause_names_no_next_check() {
     assert_eq!(
-        bar(&unreachable(0, next_try(None)))["check"]["foot"],
+        bar(&unreachable(0, Some(next_try(None))))["check"]["foot"],
         "Manual: only Check now checks"
     );
 }

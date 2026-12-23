@@ -243,8 +243,12 @@ fn an_open_conflict_with_nothing_staged_is_not_ready_and_does_not_light_push() {
         pair("wait", "Auto-push")
     );
     assert_eq!(
-        crate::minestate::MineState::of(&waiting, &json!({}), clock::parse(NOW).unwrap()).json()
-            ["word"],
+        crate::minestate::MineState::of(
+            &waiting,
+            &crate::pageheader::PageHeader::default(),
+            clock::parse(NOW).unwrap()
+        )
+        .json()["word"],
         "Not ready · 1 left"
     );
     let staged = open(json!({"staged": true}));
@@ -361,14 +365,17 @@ fn the_header_the_review_step_and_the_list_count_the_same_findings() {
     );
     let now = clock::parse(NOW).unwrap();
     assert_eq!(said(&steps(&pr), "Review"), pair("done", "09:22 · 2 found"));
-    let header = crate::minestate::MineState::of(&pr, &json!({}), now).json();
+    let header =
+        crate::minestate::MineState::of(&pr, &crate::pageheader::PageHeader::default(), now).json();
     assert_eq!(header["word"], "2 findings · 1 already there");
     assert_eq!(crate::minefold::MineFold::review_rows(&pr, now).len(), 2);
 
     let mut stale = pr;
     stale["current"] = json!(false);
     assert_eq!(said(&steps(&stale), "Review"), pair("wait", "new push"));
-    let header = crate::minestate::MineState::of(&stale, &json!({}), now).json();
+    let header =
+        crate::minestate::MineState::of(&stale, &crate::pageheader::PageHeader::default(), now)
+            .json();
     assert_eq!(header["word"], "Not reviewed yet");
     assert_eq!(crate::minefold::MineFold::review_rows(&stale, now).len(), 0);
 }

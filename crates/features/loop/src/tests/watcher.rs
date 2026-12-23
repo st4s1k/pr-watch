@@ -145,7 +145,9 @@ fn claude_gone_when(mut watcher: Arc<Watcher>, gone: Arc<AtomicBool>) -> Arc<Wat
 
 fn status_at(dir: &Path, at: &str) -> Value {
     let clock = FixedClock(clock::parse(at).unwrap());
-    watcher(dir, Arc::new(NoCheck), Arc::new(clock)).status()
+    watcher(dir, Arc::new(NoCheck), Arc::new(clock))
+        .status()
+        .json()
 }
 
 #[test]
@@ -831,7 +833,7 @@ async fn a_shutdown_that_cannot_be_saved_stops_the_checks_and_says_it_comes_back
         said.ends_with("PR Watch checks again after its next start"),
         "{said}"
     );
-    assert_eq!(watcher.status()["power"], "shut down");
+    assert_eq!(watcher.status().json()["power"], "shut down");
     watcher.check().await;
     assert_eq!(watcher.mark().begun, 0, "a check ran while shut down");
 
@@ -855,7 +857,7 @@ async fn a_power_on_that_cannot_be_saved_runs_and_says_it_shuts_down_again() {
         said.ends_with("PR Watch is shut down again after its next start"),
         "{said}"
     );
-    assert_eq!(watcher.status()["power"], "on");
+    assert_eq!(watcher.status().json()["power"], "on");
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -873,7 +875,7 @@ async fn a_reopen_while_on_that_cannot_be_saved_says_powered_on_as_the_choice_is
 
     let reopened = watcher.act(LoopButton::Reopen).await;
     assert_eq!(reopened, json!({"ok": true, "message": "powered on"}));
-    assert_eq!(watcher.status()["power"], "on");
+    assert_eq!(watcher.status().json()["power"], "on");
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -895,7 +897,7 @@ async fn a_power_on_with_an_unreadable_database_warns_as_the_next_start_is_shut_
         said.ends_with("PR Watch is shut down again after its next start"),
         "{said}"
     );
-    assert_eq!(watcher.status()["power"], "on");
+    assert_eq!(watcher.status().json()["power"], "on");
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -921,7 +923,7 @@ async fn a_start_that_cannot_read_the_power_state_stays_shut_down() {
     let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
     let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
 
-    assert_eq!(watcher.status()["power"], "shut down");
+    assert_eq!(watcher.status().json()["power"], "shut down");
     watcher.check().await;
     assert_eq!(watcher.mark().begun, 0, "a check ran with the power unread");
 
@@ -936,7 +938,7 @@ async fn a_shut_down_read_late_keeps_it_shut_down() {
     readable_again(&dir);
 
     watcher.power_again();
-    assert_eq!(watcher.status()["power"], "shut down");
+    assert_eq!(watcher.status().json()["power"], "shut down");
     watcher.check().await;
     assert_eq!(watcher.mark().begun, 0, "a check ran while shut down");
 
@@ -952,7 +954,7 @@ async fn an_on_read_late_starts_the_checks_by_itself() {
         readable_again(&dir);
 
         watcher.power_again();
-        assert_eq!(watcher.status()["power"], "on", "{name}");
+        assert_eq!(watcher.status().json()["power"], "on", "{name}");
         watcher.check().await;
         assert_eq!(watcher.mark().begun, 1, "{name}: no check began");
 
@@ -967,10 +969,10 @@ async fn a_read_after_power_on_never_shuts_it_down_again() {
     let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
 
     let _ = watcher.act(LoopButton::PowerOn).await;
-    assert_eq!(watcher.status()["power"], "on");
+    assert_eq!(watcher.status().json()["power"], "on");
     readable_again(&dir);
     watcher.power_again();
-    assert_eq!(watcher.status()["power"], "on");
+    assert_eq!(watcher.status().json()["power"], "on");
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -1146,7 +1148,7 @@ async fn pause_place_switches_between_claude_and_github_and_keeps_since_when_sam
     clock.sleep(65.0).await;
     watcher.check().await;
     assert_eq!(probe_calls.load(Ordering::SeqCst), 1);
-    let status = watcher.status();
+    let status = watcher.status().json();
     assert_eq!(status["paused"]["waitingFor"], json!(["GitHub"]));
     assert_eq!(
         watcher.mark().paused.as_ref().map(|p| (p.place, p.since)),
@@ -1180,7 +1182,9 @@ fn after_hours_answer(name: &str, paused: Option<(i64, crate::net::Place)>) -> (
         last: None,
         checks: 1,
     };
-    let answer = facts.watcher(&state_dir, &Timing::read(&state_dir), 22 * 60, end + 5);
+    let answer = facts
+        .watcher(&state_dir, &Timing::read(&state_dir), 22 * 60, end + 5)
+        .json();
     std::fs::remove_dir_all(&dir).unwrap();
     (answer, end)
 }
@@ -1250,7 +1254,7 @@ async fn a_drop_under_a_minute_after_a_good_check_leaves_the_chip_green() {
     watcher.check().await;
 
     assert!(watcher.mark().paused.is_some(), "the pause did not begin");
-    let health = Facts::health(&watcher.status());
+    let health = Facts::health(&watcher.status()).json();
     assert_eq!(health["level"], "green", "{health}");
     assert_eq!(health["text"], "OK", "{health}");
     std::fs::remove_dir_all(&dir).unwrap();
@@ -1270,7 +1274,7 @@ async fn a_drop_a_minute_old_shows_cant_reach_github() {
     watcher.check().await;
     clock.sleep(60.0).await;
 
-    let health = Facts::health(&watcher.status());
+    let health = Facts::health(&watcher.status()).json();
     assert_eq!(health["level"], "amber", "{health}");
     assert_eq!(health["text"], "Can't reach GitHub · VPN?", "{health}");
     std::fs::remove_dir_all(&dir).unwrap();
@@ -1349,7 +1353,7 @@ async fn two_tries_into_a_pause(
     }
     clock.sleep(5.0).await;
 
-    let status = watcher.status();
+    let status = watcher.status().json();
     assert_eq!(
         status["paused"]["waitingFor"],
         json!([place.name()]),
@@ -1502,7 +1506,11 @@ async fn in_manual_a_look_that_reaches_github_ends_the_pause_and_shows_the_check
         dropped.pressed().await;
         dropped.when_due_after(90.0).await;
         let before = dropped.watcher.status();
-        assert_eq!(Facts::health(&before)["level"], "amber", "{name}: {before}");
+        assert_eq!(
+            Facts::health(&before).json()["level"],
+            "amber",
+            "{name}: {before:?}"
+        );
 
         dropped.github_gone.store(false, Ordering::SeqCst);
         dropped.when_due_after(30.0).await;
@@ -1512,9 +1520,17 @@ async fn in_manual_a_look_that_reaches_github_ends_the_pause_and_shows_the_check
         assert_eq!(dropped.checks_left(), 1, "{name}: the look checked PRs");
         assert!(!dropped.watcher.due(), "{name}: it checks by itself");
         let status = dropped.watcher.status();
-        assert_eq!(Facts::health(&status)["text"], "OK", "{name}: {status}");
-        assert_eq!(status["last"]["at"], OUTSIDE, "{name}: {status}");
-        assert_eq!(status["lastFinished"], OUTSIDE, "{name}: {status}");
+        let status_json = status.json();
+        assert_eq!(
+            Facts::health(&status).json()["text"],
+            "OK",
+            "{name}: {status_json}"
+        );
+        assert_eq!(status_json["last"]["at"], OUTSIDE, "{name}: {status_json}");
+        assert_eq!(
+            status_json["lastFinished"], OUTSIDE,
+            "{name}: {status_json}"
+        );
         let counted = uncounted::awake(since, dropped.clock.now());
         assert_eq!(counted, 3600, "{name}: time stands still");
         dropped.end();
@@ -1529,7 +1545,7 @@ async fn a_first_check_that_found_github_away_never_shows_as_finished() {
     dropped.github_gone.store(false, Ordering::SeqCst);
     dropped.when_due_after(30.0).await;
 
-    let status = dropped.watcher.status();
+    let status = dropped.watcher.status().json();
     assert_eq!(dropped.paused(), None);
     assert!(status["lastFinished"].is_null(), "{status}");
     dropped.end();
@@ -1565,7 +1581,7 @@ async fn a_press_during_a_look_gets_one_full_check_and_its_answer() {
         Some(Box::new(move |watcher: &Watcher| {
             let looking = watcher.mark().paused.is_some();
             if looking && pressed.load(Ordering::SeqCst) == 0 {
-                assert_eq!(watcher.status()["checking"], false, "a look is no check");
+                assert!(!watcher.status().checking, "a look is no check");
                 let NextCheck::Now { number } = watcher.ask_check() else {
                     panic!("the press asked for no check");
                 };
@@ -1584,7 +1600,8 @@ async fn a_press_during_a_look_gets_one_full_check_and_its_answer() {
     assert_eq!(*dropped.watcher.ended.borrow(), target);
     assert_eq!(dropped.checks_left(), 1);
     assert!(!dropped.watcher.due(), "a second check for one press");
-    let last = &dropped.watcher.status()["last"];
+    let status = dropped.watcher.status().json();
+    let last = &status["last"];
     assert_eq!(last["said"], "acme/orders: GitHub answered 502", "{last}");
     dropped.end();
 }
@@ -1628,7 +1645,7 @@ async fn a_drop_under_a_minute_after_a_failed_check_keeps_that_failure() {
     watcher.check().await;
     watcher.check().await;
 
-    let health = Facts::health(&watcher.status());
+    let health = Facts::health(&watcher.status()).json();
     assert_eq!(health["level"], "red", "{health}");
     assert_eq!(health["text"], "Last check failed", "{health}");
     assert_eq!(
@@ -1652,7 +1669,7 @@ async fn a_drop_under_a_minute_keeps_the_last_finished_check_before_it() {
     clock.sleep(10.0).await;
     watcher.check().await;
 
-    assert_eq!(watcher.status()["lastFinished"], OUTSIDE);
+    assert_eq!(watcher.status().json()["lastFinished"], OUTSIDE);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

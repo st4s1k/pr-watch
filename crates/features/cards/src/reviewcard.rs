@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy};
 use crate::minequeue::{hours_start, queued_review_starts};
+use crate::pageheader::PageHeader;
 use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
 
@@ -138,7 +139,8 @@ pub(crate) struct Runs {
 
 pub(crate) struct ReviewCard<'a> {
     pr: &'a Value,
-    answer: &'a Value,
+    header: &'a PageHeader,
+    cards: &'a Value,
     band: &'a str,
     runs: Runs,
     now: i64,
@@ -147,7 +149,8 @@ pub(crate) struct ReviewCard<'a> {
 impl<'a> ReviewCard<'a> {
     pub(crate) fn of(
         pr: &'a Value,
-        answer: &'a Value,
+        header: &'a PageHeader,
+        cards: &'a Value,
         band: &'a str,
         runs: Runs,
         now: i64,
@@ -157,7 +160,8 @@ impl<'a> ReviewCard<'a> {
         }
         let card = ReviewCard {
             pr,
-            answer,
+            header,
+            cards,
             band,
             runs,
             now,
@@ -199,7 +203,7 @@ impl<'a> ReviewCard<'a> {
     }
 
     fn go(&self) -> ReviewGo<'a> {
-        ReviewGo::new(self.pr, self.answer, self.runs, self.now)
+        ReviewGo::new(self.pr, self.header, self.cards, self.runs, self.now)
     }
 
     fn has_line(&self) -> bool {
@@ -337,7 +341,7 @@ impl<'a> ReviewCard<'a> {
         if self.runs.live || self.go().asked() {
             return String::new();
         }
-        if truthy(queued) && queued_review_starts(pr, self.answer) {
+        if truthy(queued) && queued_review_starts(pr, self.header) {
             return self.waiting(queued);
         }
         String::new()
@@ -348,7 +352,7 @@ impl<'a> ReviewCard<'a> {
             return self.quiet(queued);
         }
         if queued["why"] == "hours" {
-            return format!("review: at {}, in the background", hours_start(self.answer));
+            return format!("review: at {}, in the background", hours_start(self.header));
         }
         if truthy(&queued["retried"]) {
             return "review: once more in the background (stopped at its time limit)".to_string();
@@ -374,7 +378,7 @@ impl<'a> ReviewCard<'a> {
             (_, 1) => "waits: your comment unanswered".to_string(),
             (unanswered, open) => format!("waits: {unanswered} of your {open} comments unanswered"),
         };
-        if truthy(&self.answer["watcher"]["manual"]) {
+        if self.header.watcher.manual {
             format!("{what} · starts at a Check now once all are answered, or from {at}")
         } else {
             format!("{what} · starts by {at} at the latest")
@@ -507,7 +511,7 @@ impl<'a> ReviewCard<'a> {
                 String::new()
             };
             let model = text(&background["model"]);
-            let both = truthy(&self.answer["bothProviders"]);
+            let both = self.header.providers.both;
             return [
                 (!what.is_empty()).then(|| item(what, CardTone::Muted, self.tip_of(background))),
                 (!model.is_empty()).then(|| item(model, CardTone::Muted, MODEL_TIP)),
@@ -528,7 +532,7 @@ impl<'a> ReviewCard<'a> {
             String::new()
         };
         let why = text(&past["why"]);
-        let both = truthy(&self.answer["bothProviders"]);
+        let both = self.header.providers.both;
         [
             (!by_line).then(|| item(format!("{before}{ago}"), CardTone::Muted, "")),
             (truthy(&past["ended"]) && !truthy(&past["open"]))

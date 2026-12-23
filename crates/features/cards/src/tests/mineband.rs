@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use super::MineBand;
 use crate::minestate::Kind;
+use crate::pageheader::PageHeader;
 
 fn answer() -> Value {
     let behind = |number: u32| {
@@ -20,7 +21,7 @@ fn answer() -> Value {
 
 #[test]
 fn the_window_band_carries_what_the_window_draws_on_each_card() {
-    let band = MineBand::window(&answer(), 0);
+    let band = MineBand::window(&PageHeader::calm(), &answer(), 0);
     let card = &band.cards[0];
     assert_eq!(card.go.as_ref().unwrap().word, "review-mine");
     assert_eq!(card.wait_ticket, "API-12");
@@ -30,16 +31,19 @@ fn the_window_band_carries_what_the_window_draws_on_each_card() {
 
 #[test]
 fn the_window_band_names_the_prs_rebase_all_behind_takes_when_there_are_two() {
-    let band = MineBand::window(&answer(), 0);
+    let band = MineBand::window(&PageHeader::calm(), &answer(), 0);
     assert_eq!(band.rebase_all, ["api#1", "api#2"]);
     let mut one = answer();
     one["myPrs"].as_array_mut().unwrap().pop();
-    assert_eq!(MineBand::window(&one, 0).rebase_all, Vec::<String>::new());
+    assert_eq!(
+        MineBand::window(&PageHeader::calm(), &one, 0).rebase_all,
+        Vec::<String>::new()
+    );
 }
 
 #[test]
 fn the_web_band_stays_as_it_was() {
-    let band = MineBand::band(&answer(), 0);
+    let band = MineBand::band(&PageHeader::calm(), &answer(), 0);
     assert!(band.cards[0].go.is_none());
     assert_eq!(band.rebase_all, Vec::<String>::new());
 }
@@ -52,7 +56,7 @@ fn a_card_with_a_finished_pass_carries_what_it_did_as_the_panel() {
         "steps": [{"name": "Code", "what": "reads the changed files", "state": "done", "why": null, "actions": 2}],
         "did": [["Code", "read `src/upload.rs`", "to see the loop", 2, "read"]],
     }});
-    let band = MineBand::window(&one, 0);
+    let band = MineBand::window(&PageHeader::calm(), &one, 0);
     let panel = band.cards[0].did.as_ref().unwrap();
     assert_eq!(panel.title, "What the review did");
     assert_eq!(panel.steps[0].name, "Code");
@@ -102,8 +106,8 @@ fn detail_names_one_owner_when_fixing_and_when_your_call() {
     });
     let now = prw_types::clock::parse("2026-11-23T10:02:00Z").unwrap();
     let mut world = json!({"myPrs": [pr.clone()], "background": {"active": true}});
-    crate::minestate::on_cards(&mut world, now);
-    let band = MineBand::window(&world, now);
+    crate::minestate::on_cards(&PageHeader::calm(), &mut world, now);
+    let band = MineBand::window(&PageHeader::calm(), &world, now);
     let card = &band.cards[0];
     assert_eq!(
         card.calls, 0,
@@ -133,8 +137,8 @@ fn detail_names_one_owner_when_fixing_and_when_your_call() {
     pr["ready"]["line"]["items"] =
         json!([{"point": 7, "kind": "calls", "say": "Waits for your call · you", "owner": "you"}]);
     let mut world = json!({"myPrs": [pr], "background": {"active": true}});
-    crate::minestate::on_cards(&mut world, now);
-    let band = MineBand::window(&world, now);
+    crate::minestate::on_cards(&PageHeader::calm(), &mut world, now);
+    let band = MineBand::window(&PageHeader::calm(), &world, now);
     let card = &band.cards[0];
     assert_eq!(card.calls, 1, "{card:?}");
     assert_eq!(card.steps[1].state, "you", "{:?}", card.steps[1]);
@@ -153,8 +157,8 @@ fn a_stopped_pr_counts_under_stopped_and_carries_stays_and_left() {
         "review": {"findings": [{"id": "f1", "severity": "major", "state": "open"}]}
     });
     let mut world = json!({"myPrs": [pr], "background": {"active": true}});
-    crate::minestate::on_cards(&mut world, 0);
-    let band = MineBand::band(&world, 0);
+    crate::minestate::on_cards(&PageHeader::calm(), &mut world, 0);
+    let band = MineBand::band(&PageHeader::calm(), &world, 0);
     assert_eq!(
         band.counts,
         vec![Count {
@@ -194,8 +198,8 @@ fn a_stopped_pr_shows_where_it_left_even_with_ready_and_wait_mark() {
         }
     });
     let mut world = json!({"myPrs": [pr], "background": {"active": true}});
-    crate::minestate::on_cards(&mut world, 0);
-    let band = MineBand::band(&world, 0);
+    crate::minestate::on_cards(&PageHeader::calm(), &mut world, 0);
+    let band = MineBand::band(&PageHeader::calm(), &world, 0);
     let fact = band.cards[0].fact.as_ref().unwrap();
     assert_eq!(fact.text, "left at Conflicts with main · 1 finding open");
     assert_eq!(fact.ready, None);
@@ -207,13 +211,13 @@ fn last_read_reaches_mine_card_and_grows_with_now() {
     let at = now - 12 * 60;
     let mut one = answer();
     one["myPrs"][0]["lastRead"] = json!(prw_types::clock::stamp(at));
-    let band = MineBand::window(&one, now);
+    let band = MineBand::window(&PageHeader::calm(), &one, now);
     let last_read = band.cards[0].last_read.as_ref().unwrap();
     assert_eq!(last_read.age, "12 min");
     assert_eq!(last_read.when, prw_types::clock::when(at, now));
     assert_eq!(band.cards[1].last_read, None);
 
-    let later = MineBand::window(&one, at + 3600);
+    let later = MineBand::window(&PageHeader::calm(), &one, at + 3600);
     assert_eq!(later.cards[0].last_read.as_ref().unwrap().age, "1 h");
 }
 
@@ -223,7 +227,7 @@ fn pills(cards: Vec<Value>) -> Band {
         .enumerate()
         .map(|(at, state)| json!({"repo": "orders", "number": at + 1, "mineState": state}))
         .collect();
-    MineBand::band(&json!({"myPrs": rows}), 0)
+    MineBand::band(&PageHeader::calm(), &json!({"myPrs": rows}), 0)
 }
 
 fn shaped(kind: Kind, needs: bool) -> Value {
@@ -292,7 +296,7 @@ fn needs_you_uses_singular_at_one_and_plural_at_two() {
 
 #[test]
 fn the_keys_are_the_keys_of_the_window_cards() {
-    let mut window_keys: Vec<String> = MineBand::window(&answer(), 0)
+    let mut window_keys: Vec<String> = MineBand::window(&PageHeader::calm(), &answer(), 0)
         .cards
         .into_iter()
         .map(|card| card.key)
@@ -335,7 +339,8 @@ fn ordered_three() -> Value {
 fn each_window_card_carries_the_extras_of_its_own_pr_when_the_sort_moves_them() {
     let world = ordered_three();
     let now = prw_types::clock::parse("2026-11-23T13:00:00Z").unwrap();
-    let band = MineBand::window(&world, now);
+    let header = PageHeader::calm();
+    let band = MineBand::window(&header, &world, now);
     let keys: Vec<&str> = band.cards.iter().map(|card| card.key.as_str()).collect();
     assert_eq!(keys, ["api#2", "api#3", "api#1"]);
     let card_of = |key: &str| {
@@ -345,7 +350,7 @@ fn each_window_card_carries_the_extras_of_its_own_pr_when_the_sort_moves_them() 
             .iter()
             .find(|pr| crate::minerow::Row::of(pr).key() == key)
             .unwrap();
-        crate::minerow::Row::of(pr).card(&world, now, true)
+        crate::minerow::Row::of(pr).card(&header, now, true)
     };
     let singles: Vec<_> = keys.iter().map(|key| card_of(key)).collect();
     assert!(singles[0].go != singles[1].go && singles[1].go != singles[2].go);
@@ -361,7 +366,7 @@ fn each_window_card_carries_the_extras_of_its_own_pr_when_the_sort_moves_them() 
 #[test]
 fn a_card_says_its_age_without_a_copy_of_when_it_moved() {
     let now = prw_types::clock::parse("2026-11-23T13:00:00Z").unwrap();
-    let band = MineBand::window(&ordered_three(), now);
+    let band = MineBand::window(&PageHeader::calm(), &ordered_three(), now);
     let card = band.cards.iter().find(|card| card.key == "api#1").unwrap();
     assert_eq!(card.age.as_deref(), Some("3 h"));
 }

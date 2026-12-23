@@ -37,9 +37,10 @@ fn pr(items: &Value, more: Value) -> Value {
 
 fn drawn(pr: &Value) -> Card {
     let now = now();
+    let header = crate::pageheader::PageHeader::default();
     let mut answer = json!({"myPrs": [pr]});
-    on_cards(&mut answer, now);
-    let band = MineBand::window(&answer, now);
+    on_cards(&header, &mut answer, now);
+    let band = MineBand::window(&header, &answer, now);
     band.cards.into_iter().next().unwrap()
 }
 
@@ -429,7 +430,14 @@ fn a_card_with_nobody_at_work_reaches_the_window_whole() {
 
 #[test]
 fn a_card_with_no_review_has_a_review_part_only_when_its_mac_line_says_something() {
-    let answers = [json!({}), json!({"bothProviders": true})];
+    let both = crate::pageheader::PageHeader {
+        providers: crate::pageheader::ProvidersState {
+            both: true,
+            ..crate::pageheader::ProvidersState::default()
+        },
+        ..crate::pageheader::PageHeader::default()
+    };
+    let headers = [crate::pageheader::PageHeader::default(), both];
     let backgrounds = [
         json!(null),
         json!({"phase": "waiting"}),
@@ -447,15 +455,19 @@ fn a_card_with_no_review_has_a_review_part_only_when_its_mac_line_says_something
     ];
     let claims = [json!(null), json!({"session": "0123456789"})];
     let (mut bare, mut said) = (0, 0);
-    for answer in &answers {
+    for header in &headers {
         for background in &backgrounds {
             for past in &pasts {
                 for claim in &claims {
                     let pr = json!({"repo": "orders", "number": 12, "background": background,
                         "past": past, "claim": claim});
-                    let line = Facts::of(&pr, answer, now()).typed().mac.mode;
-                    let drawn = MineReview::of(&pr, answer, now());
-                    assert_eq!(drawn.is_none(), line == "none", "{answer} {pr}: {drawn:?}");
+                    let line = Facts::of(&pr, header, now()).typed().mac.mode;
+                    let drawn = MineReview::of(&pr, header, now());
+                    assert_eq!(
+                        drawn.is_none(),
+                        line == "none",
+                        "{header:?} {pr}: {drawn:?}"
+                    );
                     if drawn.is_none() {
                         bare += 1;
                     } else {

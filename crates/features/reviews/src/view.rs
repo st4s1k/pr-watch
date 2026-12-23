@@ -375,7 +375,10 @@ impl View {
             .map(String::from)
     }
 
-    pub fn background(conn: &prw_store::store::Db, state_dir: &StateDir) -> Value {
+    pub fn background(
+        conn: &prw_store::store::Db,
+        state_dir: &StateDir,
+    ) -> prw_answers::background::BackgroundState {
         let kept: Value = keep::Keep::on(conn)
             .note_get(RUNNING, "all")
             .ok()
@@ -383,17 +386,30 @@ impl View {
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_else(|| json!({}));
         let wanted = Settings::of(state_dir).reviews_start_by_themselves();
-        let at_once: serde_json::Map<String, Value> = QUEUES
-            .iter()
-            .map(|(name, _)| ((*name).into(), json!(Rules::at_once(state_dir, name))))
-            .collect();
-        json!({
-            "active": wanted, "asks": true, "wanted": wanted, "failing": null, "held": {},
-            "why": if wanted { Value::Null } else { json!("automatic review is off") },
-            "running": kept.get("running").cloned().unwrap_or_else(|| json!([])),
-            "runs": kept.get("runs").cloned().unwrap_or_else(|| json!({"prs": [], "mine": []})),
-            "atOnce": at_once, "atOnceMost": reviewrules::MOST,
-        })
+        let strings = |value: &Value| -> Vec<String> {
+            value
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        };
+        prw_answers::background::BackgroundState {
+            active: wanted,
+            asks: true,
+            why: (!wanted).then(|| "automatic review is off".to_string()),
+            running: strings(&kept["running"]),
+            runs: prw_answers::background::BackgroundRuns {
+                prs: strings(&kept["runs"]["prs"]),
+                mine: strings(&kept["runs"]["mine"]),
+            },
+            at_once: prw_answers::background::BackgroundAtOnce {
+                prs: u32::try_from(Rules::at_once(state_dir, "prs")).unwrap_or(1),
+                mine: u32::try_from(Rules::at_once(state_dir, "mine")).unwrap_or(1),
+            },
+            at_once_most: u32::try_from(reviewrules::MOST).unwrap_or(u32::MAX),
+        }
     }
 }
 

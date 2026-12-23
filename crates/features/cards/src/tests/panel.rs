@@ -1,14 +1,27 @@
+use prw_answers::errors::Summary;
 use prw_answers::panel::{Badge, IconLook, PanelAnswer, PanelTone};
 use prw_answers::updates::UpdateStatus;
+use prw_answers::watcher::{HealthKind, WatcherAfterHours, WatcherHealth, WatcherPaused};
 use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::Panel;
+use crate::pageheader::PageHeader;
 use crate::seeded::Seeded;
 
 fn now() -> i64 {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     clock::parse("2026-11-23T12:00:00Z").unwrap()
+}
+
+fn at(stamp: &str) -> i64 {
+    clock::parse(stamp).unwrap()
+}
+
+struct World {
+    header: PageHeader,
+    cards: Value,
+    update: UpdateStatus,
 }
 
 fn pr(number: u32, turn: &str) -> Value {
@@ -57,29 +70,26 @@ fn mine(number: u32, needs: bool) -> Value {
     })
 }
 
-fn state(prs: &[Value], my: &[Value]) -> Value {
-    json!({
-        "configured": true, "loading": false,
-        "repos": [{"name": "api", "prs": prs}], "myPrs": my,
-        "watcher": {"off": null, "paused": null, "interval": 60, "checking": false, "lastFinished": "2026-11-23T11:58:00Z", "notify": true},
-        "health": {"level": "green", "kind": "ok", "text": "OK", "detail": ""},
-        "errors": {"open": 0, "worst": null},
-        "autoReview": {"enabled": true}, "autoRebase": {"on": false, "running": []},
-        "mineReview": {"on": true}, "update": null,
-    })
+fn state(prs: &[Value], my: &[Value]) -> World {
+    let mut header = PageHeader::calm();
+    header.watcher.last_finished = Some(at("2026-11-23T11:58:00Z"));
+    header.errors = Some(Summary {
+        open: 0,
+        worst: None,
+    });
+    World {
+        header,
+        cards: json!({"repos": [{"name": "api", "prs": prs}], "myPrs": my}),
+        update: UpdateStatus::default(),
+    }
 }
 
-fn typed(answer: &Value, now: i64) -> PanelAnswer {
-    Panel::of_typed(
-        answer,
-        &UpdateStatus::from_json(&answer["update"]),
-        now,
-        true,
-    )
+fn typed(world: &World, now: i64) -> PanelAnswer {
+    Panel::of_typed(&world.header, &world.cards, &world.update, now, true)
 }
 
-fn of(answer: &Value, now: i64) -> Value {
-    serde_json::to_value(typed(answer, now)).unwrap()
+fn of(world: &World, now: i64) -> Value {
+    serde_json::to_value(typed(world, now)).unwrap()
 }
 
 fn tile<'a>(panel: &'a Value, id: &str) -> &'a Value {
@@ -112,7 +122,7 @@ fn the_line_says_when_nothing_waits_or_it_is_not_set_up() {
     assert_eq!(panel.line, "Nothing waits for you");
 
     let mut fresh = state(&[], &[]);
-    fresh["configured"] = json!(false);
+    fresh.header.configured = false;
     assert_eq!(typed(&fresh, now()).line, "Not set up yet");
 
     let one = typed(
@@ -135,7 +145,7 @@ fn the_icon_look_is_a_badge_a_dot_and_grey() {
     );
 
     let mut off = state(&[], &[]);
-    off["watcher"]["off"] = json!({"since": "2026-11-23T10:00:00Z"});
+    off.header.watcher.off_since = Some(at("2026-11-23T10:00:00Z"));
     let look = &typed(&off, now()).look;
     assert_eq!(
         look.badge,
@@ -145,36 +155,49 @@ fn the_icon_look_is_a_badge_a_dot_and_grey() {
     assert!(look.grey);
 
     let mut manual = state(&[], &[]);
-    manual["watcher"]["manual"] = json!(true);
+    manual.header.watcher.manual = true;
     let look = &typed(&manual, now()).look;
     assert!(look.grey, "Manual only greys it");
     assert!(look.badge.is_none());
 
     let mut paused = state(&[], &[]);
-    paused["watcher"]["paused"] = json!({"since": "2026-11-23T10:00:00Z", "text": "no network"});
+    paused.header.watcher.paused = Some(WatcherPaused {
+        since: at("2026-11-23T10:00:00Z"),
+        text: "no network".into(),
+        ..WatcherPaused::default()
+    });
     assert!(typed(&paused, now()).look.grey);
 
     let mut critical = state(&[], &[]);
-    critical["errors"] = json!({"open": 1, "worst": "critical"});
+    critical.header.errors = Some(Summary {
+        open: 1,
+        worst: Some("critical".into()),
+    });
     let look = &typed(&critical, now()).look;
     assert!(look.dot, "a critical error: the red mark");
     assert!(!look.grey);
 
     let mut minor = state(&[], &[]);
-    minor["errors"] = json!({"open": 2, "worst": "warning"});
+    minor.header.errors = Some(Summary {
+        open: 2,
+        worst: Some("warning".into()),
+    });
     assert!(!typed(&minor, now()).look.dot);
 }
 
 #[test]
 fn the_tip_names_the_state_in_full() {
     let mut off = state(&[], &[]);
-    off["watcher"]["off"] = json!({"since": "2026-11-23T10:00:00Z"});
+    off.header.watcher.off_since = Some(at("2026-11-23T10:00:00Z"));
     let tip = typed(&off, now()).tip;
     assert!(tip.starts_with("PR Watch: shut down since "), "{tip}");
 
     let mut manual = state(&[pr(1, "me")], &[]);
-    manual["watcher"]["manual"] = json!(true);
-    manual["errors"] = json!({"open": 1, "worst": "critical"});
+    manual.header.watcher.manual = true;
+    manual.header.errors = Some(Summary {
+        open: 1,
+        worst: Some("critical".into()),
+    });
     assert_eq!(
         typed(&manual, now()).tip,
         "PR Watch: 1 PR needs you · Manual · a critical error: see Errors"
@@ -187,21 +210,27 @@ fn the_state_words_are_short() {
     assert_eq!(words(&typed(&state(&[], &[]), now())), "2 min ago");
 
     let mut never = state(&[], &[]);
-    never["watcher"]["lastFinished"] = Value::Null;
+    never.header.watcher.last_finished = None;
     assert_eq!(words(&typed(&never, now())), "no check yet");
 
     let mut checking = state(&[], &[]);
-    checking["watcher"]["checking"] = json!(true);
+    checking.header.watcher.checking = true;
     assert_eq!(words(&typed(&checking, now())), "Checking");
 
     let mut down = state(&[], &[]);
-    down["health"] = json!({"level": "amber", "kind": "down", "text": "Can't reach GitHub · VPN?"});
+    down.header.health = WatcherHealth {
+        level: PanelTone::Amber,
+        kind: HealthKind::Down,
+        text: "Can't reach GitHub · VPN?".into(),
+        since: None,
+        detail: String::new(),
+    };
     let panel = typed(&down, now());
     assert_eq!(words(&panel), "Can't reach GitHub · VPN?");
     assert_eq!(panel.state.tone, PanelTone::Amber);
 
     let mut off = state(&[], &[]);
-    off["watcher"]["off"] = json!({"since": "2026-11-23T10:00:00Z"});
+    off.header.watcher.off_since = Some(at("2026-11-23T10:00:00Z"));
     let panel = typed(&off, now());
     assert_eq!(words(&panel), "Shut down");
     assert!(panel.state.off);
@@ -256,10 +285,11 @@ fn a_list_stops_at_five_and_counts_the_rest() {
 #[test]
 fn the_switches_follow_the_state() {
     let mut on = state(&[], &[]);
-    on["autoReview"] = json!({
-        "enabled": false,
-        "hours": {"on": true, "from": "09:00", "to": "18:00", "afterEvery": 3600},
-    });
+    on.header.auto_review.enabled = false;
+    on.header.auto_review.hours.on = true;
+    on.header.auto_review.hours.from = "09:00".into();
+    on.header.auto_review.hours.to = "18:00".into();
+    on.header.auto_review.hours.after_every = 3600;
     let panel = of(&on, now());
     let switches = panel["switches"].as_array().unwrap();
     let word = |id: &str| switches.iter().find(|one| one["id"] == id).unwrap().clone();
@@ -300,10 +330,13 @@ fn after_hours_and_working_hours_are_forwarded_to_the_panel() {
     );
 
     let mut night = state(&[], &[]);
-    night["watcher"]["afterHours"] =
-        json!({"every": 900, "next": "2026-11-23T22:15:00Z", "from": "08:00"});
-    night["autoReview"]["hours"] =
-        json!({"on": true, "from": "08:00", "to": "19:00", "afterEvery": 900});
+    night.header.watcher.after_hours = Some(WatcherAfterHours {
+        every: 900,
+        next: Some(at("2026-11-23T22:15:00Z")),
+        from: Some("08:00".into()),
+    });
+    night.header.auto_review.hours.on = true;
+    night.header.auto_review.hours.after_every = 900;
     let panel = of(&night, now());
     assert_eq!(
         panel["afterHours"],
@@ -318,7 +351,7 @@ fn after_hours_and_working_hours_are_forwarded_to_the_panel() {
 #[test]
 fn a_review_that_runs_is_named_for_quit() {
     let mut running = state(&[pr(3, "reviewing")], &[]);
-    running["background"] = json!({"running": ["api#3"]});
+    running.header.background.running = vec!["api#3".into()];
     assert_eq!(typed(&running, now()).running, ["api #3"]);
     assert_eq!(typed(&state(&[], &[]), now()).running, [""; 0]);
 }
@@ -341,8 +374,8 @@ fn yours(repo: &str, number: u32, title: &str, needs: bool, word: &str, colour: 
     })
 }
 
-fn working_day() -> Value {
-    let mut answer = state(
+fn working_day() -> World {
+    let mut world = state(
         &[
             theirs("api", 212, "Cancel an order", "me", 40, "waits for you"),
             theirs(
@@ -407,10 +440,17 @@ fn working_day() -> Value {
             ),
         ],
     );
-    answer["errors"] = json!({"open": 2, "worst": "warning"});
-    answer["update"] = json!({"behind": 1, "newVersion": "v1.261.17", "version": "v1.261.16"});
-    answer["watcher"]["lastEnd"] = json!("2026-11-23T11:58:40Z");
-    answer["watcher"]["steps"] = json!({
+    world.header.errors = Some(Summary {
+        open: 2,
+        worst: Some("warning".into()),
+    });
+    world.update = UpdateStatus {
+        behind: 1,
+        new_version: Some("v1.261.17".into()),
+        version: "v1.261.16".into(),
+    };
+    world.header.watcher.last_end = Some(at("2026-11-23T11:58:40Z"));
+    world.header.watcher.steps = json!({
         "startedAt": "2026-11-23T11:58:02Z", "endedAt": "2026-11-23T11:58:40Z",
         "steps": [
             {"key": "github", "name": "Read GitHub", "state": "done", "seconds": 11.0, "summary": "9 repos, 19 PRs",
@@ -420,26 +460,35 @@ fn working_day() -> Value {
             {"key": "jira", "name": "Read Jira", "state": "done", "seconds": 6.0, "summary": "7 tickets", "atOnce": null, "lines": []},
         ],
     });
-    answer
+    world
 }
 
-fn shut_down() -> Value {
-    let mut answer = working_day();
-    answer["watcher"]["off"] = json!({"since": "2026-11-23T10:30:00Z"});
-    answer["health"] =
-        json!({"level": "grey", "kind": "off", "text": "Off", "since": "2026-11-23T10:30:00Z"});
-    answer["errors"] = json!({"open": 1, "worst": "critical"});
-    answer
+fn shut_down() -> World {
+    let mut world = working_day();
+    let since = at("2026-11-23T10:30:00Z");
+    world.header.watcher.off_since = Some(since);
+    world.header.health = WatcherHealth {
+        level: PanelTone::Grey,
+        kind: HealthKind::Off,
+        text: "Off".into(),
+        since: Some(since),
+        detail: String::new(),
+    };
+    world.header.errors = Some(Summary {
+        open: 1,
+        worst: Some("critical".into()),
+    });
+    world
 }
 
 #[test]
 fn the_windows_worlds_are_what_the_panel_answers() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../window/tests/worlds");
-    for (name, answer) in [
+    for (name, world) in [
         ("panel.json", working_day()),
         ("panel-off.json", shut_down()),
     ] {
-        let want = format!("{}\n", of(&answer, now()));
+        let want = format!("{}\n", of(&world, now()));
         let file = dir.join(name);
         if std::env::var_os("PRW_WORLD_WRITE").is_some() {
             std::fs::write(&file, &want).unwrap_or_else(|why| panic!("{name}: {why}"));
@@ -454,21 +503,27 @@ fn the_windows_worlds_are_what_the_panel_answers() {
 
 #[test]
 fn the_state_carries_the_time_of_the_last_check_for_the_window_to_count_from() {
-    let at = |panel: &PanelAnswer| panel.state.at;
-    let finished = clock::parse("2026-11-23T11:58:00Z").unwrap();
-    assert_eq!(at(&typed(&state(&[], &[]), now())), Some(finished));
+    let at_time = |panel: &PanelAnswer| panel.state.at;
+    let finished = at("2026-11-23T11:58:00Z");
+    assert_eq!(at_time(&typed(&state(&[], &[]), now())), Some(finished));
 
     let mut checking = state(&[], &[]);
-    checking["watcher"]["checking"] = json!(true);
-    assert_eq!(at(&typed(&checking, now())), None);
+    checking.header.watcher.checking = true;
+    assert_eq!(at_time(&typed(&checking, now())), None);
 
     let mut never = state(&[], &[]);
-    never["watcher"]["lastFinished"] = Value::Null;
-    assert_eq!(at(&typed(&never, now())), None);
+    never.header.watcher.last_finished = None;
+    assert_eq!(at_time(&typed(&never, now())), None);
 
     let mut down = state(&[], &[]);
-    down["health"] = json!({"level": "amber", "kind": "down", "text": "Can't reach GitHub · VPN?"});
-    assert_eq!(at(&typed(&down, now())), None);
+    down.header.health = WatcherHealth {
+        level: PanelTone::Amber,
+        kind: HealthKind::Down,
+        text: "Can't reach GitHub · VPN?".into(),
+        since: None,
+        detail: String::new(),
+    };
+    assert_eq!(at_time(&typed(&down, now())), None);
 }
 
 #[test]
@@ -561,10 +616,16 @@ fn the_counts_agree() {
     seed(&mut seeded, "api#4", changes_pic);
 
     let summary = seeded.status().summary().unwrap();
-    let answer = seeded.status_json(now_ts, Some(&MockGitHost::new()));
-    let bands = crate::reviewband::ReviewBand::window(&answer, now_ts);
+    let page = seeded.status_state(now_ts, Some(&MockGitHost::new()));
+    let bands = crate::reviewband::ReviewBand::window(&page.header, &page.rest, now_ts);
     let in_review = bands.bands.iter().find(|b| b.name == "in_review").unwrap();
-    let panel = typed(&answer, now_ts);
+    let panel = Panel::of_typed(
+        &page.header,
+        &page.rest,
+        &UpdateStatus::default(),
+        now_ts,
+        true,
+    );
 
     assert_eq!(in_review.needs, 2);
     assert_eq!(panel.your_turn, 2);
@@ -574,16 +635,16 @@ fn the_counts_agree() {
 #[test]
 fn the_panel_is_manual_by_the_watchers_own_answer_not_its_daytime_interval() {
     let mut night = state(&[], &[]);
-    night["watcher"]["interval"] = json!(60);
-    night["watcher"]["manual"] = json!(true);
+    night.header.watcher.interval = 60;
+    night.header.watcher.manual = true;
     let panel = typed(&night, now());
     assert!(panel.manual);
     assert!(panel.look.grey);
     assert_eq!(panel.interval, 60);
 
     let mut day = state(&[], &[]);
-    day["watcher"]["interval"] = json!(0);
-    day["watcher"]["manual"] = json!(false);
+    day.header.watcher.interval = 0;
+    day.header.watcher.manual = false;
     let panel = typed(&day, now());
     assert!(!panel.manual);
     assert!(!panel.look.grey);
@@ -593,15 +654,13 @@ fn the_panel_is_manual_by_the_watchers_own_answer_not_its_daytime_interval() {
 fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
     use prw_answers::panel::PanelUpdate;
 
-    let mut answer = state(&[], &[]);
-    answer.as_object_mut().unwrap().remove("update");
-
+    let world = state(&[], &[]);
     let offered = UpdateStatus {
         version: "v1.9.0".into(),
         behind: 1,
         new_version: Some("v2.0.0".into()),
     };
-    let panel = Panel::of_typed(&answer, &offered, now(), true);
+    let panel = Panel::of_typed(&world.header, &world.cards, &offered, now(), true);
     assert_eq!(panel.version, "v1.9.0");
     assert_eq!(
         panel.update,
@@ -615,7 +674,7 @@ fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
         behind: 0,
         new_version: Some("v2.0.0".into()),
     };
-    let panel = Panel::of_typed(&answer, &current, now(), true);
+    let panel = Panel::of_typed(&world.header, &world.cards, &current, now(), true);
     assert_eq!(panel.version, "v1.9.0");
     assert_eq!(panel.update, None);
 }
@@ -623,19 +682,25 @@ fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
 #[test]
 fn of_icon_matches_of_typed_for_paused_off_critical_and_update() {
     let mut paused = state(&[pr(1, "me")], &[mine(2, true)]);
-    paused["watcher"]["paused"] = json!({"since": "2026-11-23T11:30:00Z"});
-    paused["errors"] = json!({"open": 2, "worst": "critical"});
+    paused.header.watcher.paused = Some(WatcherPaused {
+        since: at("2026-11-23T11:30:00Z"),
+        ..WatcherPaused::default()
+    });
+    paused.header.errors = Some(Summary {
+        open: 2,
+        worst: Some("critical".into()),
+    });
     let update = UpdateStatus {
         behind: 1,
         new_version: Some("v2.0.0".into()),
         ..Default::default()
     };
-    let full = Panel::of_typed(&paused, &update, now(), true);
+    let full = Panel::of_typed(&paused.header, &paused.cards, &update, now(), true);
     let icon = Panel::of_icon(&super::IconInputs {
         configured: true,
         your_turn: 1,
         needs_you: 1,
-        watcher: &paused["watcher"],
+        watcher: &paused.header.watcher,
         errors_open: 2,
         errors_worst: Some("critical"),
         update: &update,

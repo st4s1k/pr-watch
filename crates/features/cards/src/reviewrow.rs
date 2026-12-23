@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::mineentry::{text, truthy};
 use crate::minestate::MineState;
+use crate::pageheader::PageHeader;
 use crate::reviewcard::{ReviewCard, Runs};
 
 struct Running {
@@ -21,11 +22,17 @@ pub(crate) struct ReviewRow<'a> {
 }
 
 impl<'a> ReviewRow<'a> {
-    pub(crate) fn of(pr: &'a Value, band: &'a str, answer: &'a Value, now: i64) -> ReviewRowAnswer {
-        ReviewRow { pr, band, now }.typed(answer)
+    pub(crate) fn of(
+        pr: &'a Value,
+        band: &'a str,
+        header: &'a PageHeader,
+        cards: &'a Value,
+        now: i64,
+    ) -> ReviewRowAnswer {
+        ReviewRow { pr, band, now }.typed(header, cards)
     }
 
-    fn typed(&self, answer: &Value) -> ReviewRowAnswer {
+    fn typed(&self, header: &PageHeader, cards: &Value) -> ReviewRowAnswer {
         let pr = self.pr;
         let (words, tone, at, old) = if self.running() {
             let run = self.lock();
@@ -55,7 +62,7 @@ impl<'a> ReviewRow<'a> {
             pass: self.pass(),
             tag: self.tag(),
             needs_you: Some(truthy(&self.pr["needsYou"])),
-            card: ReviewCard::of(pr, answer, self.band, self.runs(), self.now),
+            card: ReviewCard::of(pr, header, cards, self.band, self.runs(), self.now),
         }
     }
 

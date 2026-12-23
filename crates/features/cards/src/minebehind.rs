@@ -5,20 +5,21 @@ use serde_json::Value;
 
 use crate::mineentry::{list, said, text, truthy, Entry};
 use crate::mineitems::{js_string, MineItems};
+use crate::pageheader::PageHeader;
 
 const ONE_COMMIT: i64 = 1;
 
 pub(crate) struct BehindBody<'a> {
     pr: Entry<'a>,
-    answer: &'a Value,
+    header: &'a PageHeader,
     now: i64,
 }
 
 impl<'a> BehindBody<'a> {
-    pub(crate) fn of(pr: &'a Value, answer: &'a Value, now: i64) -> BehindBody<'a> {
+    pub(crate) fn of(pr: &'a Value, header: &'a PageHeader, now: i64) -> BehindBody<'a> {
         BehindBody {
             pr: Entry(pr),
-            answer,
+            header,
             now,
         }
     }
@@ -41,16 +42,18 @@ impl<'a> BehindBody<'a> {
 
     fn running(&self) -> bool {
         let key = self.key();
-        list(&self.answer["autoRebase"]["running"])
+        self.header
+            .auto_rebase
+            .running
             .iter()
-            .any(|one| text(one) == key)
+            .any(|one| one == &key)
     }
 
-    pub(crate) fn all_behind(cards: &[&Value], answer: &Value) -> Vec<String> {
+    pub(crate) fn all_behind(cards: &[&Value], header: &PageHeader) -> Vec<String> {
         cards
             .iter()
             .filter(|card| !truthy(&card["ticketClaim"]))
-            .map(|card| BehindBody::of(card, answer, 0))
+            .map(|card| BehindBody::of(card, header, 0))
             .filter(|body| body.can_rebase() && !body.running())
             .map(|body| body.key())
             .collect()
@@ -206,7 +209,7 @@ impl<'a> BehindBody<'a> {
     }
 
     fn auto_on(&self) -> bool {
-        truthy(&self.answer["autoRebase"]["on"])
+        self.header.auto_rebase.on
             && truthy(&self.pr["behindMain"])
             && !truthy(&self.pr["fork"])
             && !self.running()
@@ -214,17 +217,17 @@ impl<'a> BehindBody<'a> {
     }
 
     fn comes(&self) -> String {
-        let watcher = &self.answer["watcher"];
-        let hours = &self.answer["autoReview"]["hours"];
-        if truthy(&watcher["off"]) {
+        let watcher = &self.header.watcher;
+        let hours = &self.header.auto_review.hours;
+        if watcher.off_since.is_some() {
             "once you power on".to_string()
-        } else if hours["active"] == false {
-            if truthy(&hours["from"]) {
-                format!("when the working hours start ({})", text(&hours["from"]))
-            } else {
+        } else if !hours.active {
+            if hours.from.is_empty() {
                 "when the working hours start".to_string()
+            } else {
+                format!("when the working hours start ({})", hours.from)
             }
-        } else if truthy(&watcher["manual"]) {
+        } else if watcher.manual {
             "at the next Check now".to_string()
         } else {
             "at the next check".to_string()

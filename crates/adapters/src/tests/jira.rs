@@ -21,13 +21,13 @@ fn jira_403_is_failed_with_status_403_and_401_is_refused() {
         ("GET /denied", "403 {\"errorMessages\":[\"No permission\"]}"),
         ("GET /unauth", "401 {\"errorMessages\":[\"Bad token\"]}"),
     ]);
-    let jira = Jira::with_client(
+    let jira = Jira::with_pool(
         &fake.url,
         Login {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::client().unwrap(),
+        Jira::pool(),
     );
     let err403 = jira.get("/denied").unwrap_err();
     match &err403 {
@@ -57,13 +57,13 @@ fn jira_call_span_records_status_ok_and_why() {
         ("GET /bad-json", "not json"),
         ("GET /ok", "{\"ok\":true}"),
     ]);
-    let jira = Jira::with_client(
+    let jira = Jira::with_pool(
         &fake.url,
         Login {
             email: "a@b.c".into(),
             token: "SECRET-JIRA-TOKEN".into(),
         },
-        Jira::client().unwrap(),
+        Jira::pool(),
     );
 
     let ((), lines) = Spans::caught(&state, || {
@@ -93,13 +93,13 @@ fn jira_call_span_records_status_ok_and_why() {
     let closed_listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let closed_addr = closed_listener.local_addr().unwrap();
     drop(closed_listener);
-    let closed_jira = Jira::with_client(
+    let closed_jira = Jira::with_pool(
         &format!("http://{closed_addr}"),
         Login {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::client().unwrap(),
+        Jira::pool(),
     );
     let state_conn = StateDir::new(root.join("conn"));
     fs::create_dir_all(state_conn.logs()).unwrap();
@@ -121,18 +121,22 @@ fn jira_call_span_records_status_ok_and_why() {
             let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
         }
     });
-    let slow_jira = Jira::with_client(
+    let slow_jira = Jira::with_pool(
         &format!("http://{slow_addr}"),
         Login {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::client().unwrap(),
+        Jira::pool(),
     );
     let state_timeout = StateDir::new(root.join("timeout"));
     fs::create_dir_all(state_timeout.logs()).unwrap();
     let ((), timeout_lines) = Spans::caught(&state_timeout, || {
-        let req = slow_jira.http.get(format!("{}/slow", slow_jira.site()));
+        let req = slow_jira
+            .http
+            .client()
+            .unwrap()
+            .get(format!("{}/slow", slow_jira.site()));
         let _ = slow_jira.answer(
             &JiraCall::of("GET", "/slow"),
             req,
@@ -163,13 +167,13 @@ fn jira_call_span_names_its_call_and_search_page() {
         ("GET /rest/agile/1.0/board/42/configuration", "{}"),
         ("POST /rest/api/3/search/jql", "{\"issues\":[]}"),
     ]);
-    let jira = Jira::with_client(
+    let jira = Jira::with_pool(
         &fake.url,
         Login {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::client().unwrap(),
+        Jira::pool(),
     );
 
     let ((), lines) = Spans::caught(&state, || {
@@ -202,13 +206,13 @@ fn jira_drop_cut_and_timeout_are_network_failures() {
         ("GET /cut", r#"cut 5 {"ok":true,"more":"body"}"#),
         ("GET /slow", r#"sleep 400 {"ok":true}"#),
     ]);
-    let jira = Jira::with_client(
+    let jira = Jira::with_pool(
         &fake.url,
         Login {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::client().unwrap(),
+        Jira::pool(),
     );
     let cases = [
         ("drop", "/drop", Duration::from_secs(5)),
@@ -217,7 +221,10 @@ fn jira_drop_cut_and_timeout_are_network_failures() {
     ];
     for (name, path, limit) in cases {
         let req = jira.asking(
-            jira.http.get(format!("{}{path}", jira.site())),
+            jira.http
+                .client()
+                .unwrap()
+                .get(format!("{}{path}", jira.site())),
             "application/json",
         );
         let err = jira
@@ -326,4 +333,137 @@ fn a_keychain_that_fails_is_not_a_missing_jira_login() {
             .map(drop),
     );
     assert!(matches!(board.sign_in(), Err(SignedOut::Unread(_))));
+}
+
+fn serve_keep_alive(mut stream: std::net::TcpStream, body: &[u8]) {
+    use std::io::{Read, Write};
+
+    let mut buf = [0u8; 2048];
+    let reply = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+        body.len()
+    );
+    loop {
+        let mut received = Vec::new();
+        loop {
+            match stream.read(&mut buf) {
+                Ok(0) | Err(_) => return,
+                Ok(n) => {
+                    received.extend_from_slice(&buf[..n]);
+                    if received.windows(4).any(|w| w == b"\r\n\r\n") {
+                        break;
+                    }
+                }
+            }
+        }
+        if stream.write_all(reply.as_bytes()).is_err() || stream.write_all(body).is_err() {
+            return;
+        }
+    }
+}
+
+#[test]
+fn jira_opens_fresh_connection_after_sleep() {
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+
+    use crate::httppool::Stamp;
+    use prw_core::ticketboard::TicketBoard;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let accepts = Arc::new(AtomicUsize::new(0));
+    let accepts_in = Arc::clone(&accepts);
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            accepts_in.fetch_add(1, Ordering::SeqCst);
+            std::thread::spawn(move || {
+                serve_keep_alive(stream, br#"{"accountId":"1","displayName":"A"}"#);
+            });
+        }
+    });
+
+    let stamp = Arc::new(Mutex::new(Stamp {
+        wall: 1_000,
+        awake: Duration::from_secs(100),
+    }));
+    let stamp_in = Arc::clone(&stamp);
+    let url = format!("http://{addr}");
+    let board = RestBoard::with(&url, "a@b.c", "t").with_clock(move || *stamp_in.lock().unwrap());
+
+    board.test_login(&url, "a@b.c", "t").unwrap();
+    assert_eq!(accepts.load(Ordering::SeqCst), 1);
+
+    *stamp.lock().unwrap() = Stamp {
+        wall: 1_010,
+        awake: Duration::from_secs(110),
+    };
+    board.test_login(&url, "a@b.c", "t").unwrap();
+    assert_eq!(accepts.load(Ordering::SeqCst), 1);
+
+    *stamp.lock().unwrap() = Stamp {
+        wall: 1_910,
+        awake: Duration::from_secs(110),
+    };
+    board.test_login(&url, "a@b.c", "t").unwrap();
+    assert_eq!(accepts.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn jira_get_retries_once_on_dropped_socket_and_post_does_not() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let start_drop_then_ok = || {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let accepts = Arc::new(AtomicUsize::new(0));
+        let accepts_in = Arc::clone(&accepts);
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let n = accepts_in.fetch_add(1, Ordering::SeqCst) + 1;
+                let mut stream = stream;
+                let mut buf = [0u8; 512];
+                let _ = stream.read(&mut buf);
+                if n == 1 {
+                    drop(stream);
+                    continue;
+                }
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}",
+                );
+            }
+        });
+        (format!("http://{addr}"), accepts)
+    };
+
+    let (get_url, get_accepts) = start_drop_then_ok();
+    let get_jira = Jira::with_pool(
+        &get_url,
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::pool(),
+    );
+    let body = get_jira.get("/ok").unwrap();
+    assert_eq!(body["ok"], true);
+    assert_eq!(get_accepts.load(Ordering::SeqCst), 2);
+
+    let (post_url, post_accepts) = start_drop_then_ok();
+    let post_jira = Jira::with_pool(
+        &post_url,
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::pool(),
+    );
+    let err = post_jira
+        .post("/write", &serde_json::json!({"a": 1}))
+        .unwrap_err();
+    assert!(err.is_network(), "{err:?}");
+    assert_eq!(post_accepts.load(Ordering::SeqCst), 1);
 }

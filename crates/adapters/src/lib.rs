@@ -1,6 +1,7 @@
 pub mod gitcli;
 pub mod github;
 pub mod handles;
+pub(crate) mod httppool;
 pub mod jira;
 pub mod keychain;
 pub mod notify;

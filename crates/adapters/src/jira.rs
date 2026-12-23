@@ -1,8 +1,10 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::blocking::{Client, RequestBuilder};
 use serde_json::Value;
 
+use crate::httppool::{self, HttpPool};
 use crate::keychain::{jira::KeptJira, Keychain};
 use prw_core::config::Settings;
 use prw_core::jira::{adf, Fail, Wrote};
@@ -33,7 +35,7 @@ const LOGIN_HINT: &str = "paste a token in Settings › Accounts";
 struct Jira {
     site: String,
     login: Login,
-    http: Client,
+    http: Arc<HttpPool>,
 }
 
 struct JiraReply {
@@ -85,17 +87,26 @@ impl Jira {
         ))
     }
 
-    fn client() -> Result<Client, Fail> {
+    fn client() -> Result<Client, reqwest::Error> {
         Client::builder()
+            .connect_timeout(httppool::CONNECT_LIMIT)
+            .pool_idle_timeout(httppool::IDLE_LIMIT)
             .timeout(LONG)
             .build()
-            .map_err(|why| Fail::Failed {
-                status: None,
-                line: format!("the Jira client did not start: {why}"),
-            })
     }
 
-    fn with_client(site: &str, login: Login, http: Client) -> Self {
+    fn pool() -> Arc<HttpPool> {
+        Arc::new(HttpPool::new(Self::client))
+    }
+
+    fn http_client(&self) -> Result<Client, Fail> {
+        self.http.client().map_err(|why| Fail::Failed {
+            status: None,
+            line: format!("the Jira client did not start: {why}"),
+        })
+    }
+
+    fn with_pool(site: &str, login: Login, http: Arc<HttpPool>) -> Self {
         let site = site.trim().trim_end_matches('/').to_string();
         Self { site, login, http }
     }
@@ -135,14 +146,9 @@ impl Jira {
         }
     }
 
-    fn answer(
-        &self,
-        call: &JiraCall,
-        request: RequestBuilder,
-        limit: Duration,
-    ) -> Result<Vec<u8>, Fail> {
+    fn finish_bytes(call: &JiraCall, result: Result<JiraReply, JiraErr>) -> Result<Vec<u8>, Fail> {
         let span = call.span();
-        match self.read_answer(request, limit) {
+        match result {
             Ok(reply) => {
                 Self::record_span(&span, Some(reply.status), true, None);
                 Ok(reply.body)
@@ -154,14 +160,9 @@ impl Jira {
         }
     }
 
-    fn answer_json(
-        &self,
-        call: &JiraCall,
-        request: RequestBuilder,
-        limit: Duration,
-    ) -> Result<Value, Fail> {
+    fn finish_json(call: &JiraCall, result: Result<JiraReply, JiraErr>) -> Result<Value, Fail> {
         let span = call.span();
-        let reply = match self.read_answer(request, limit) {
+        let reply = match result {
             Ok(reply) => reply,
             Err(err) => {
                 Self::record_span(&span, err.status, false, Some(err.why));
@@ -178,6 +179,68 @@ impl Jira {
                 Err(fail)
             }
         }
+    }
+
+    #[cfg(test)]
+    fn answer(
+        &self,
+        call: &JiraCall,
+        request: RequestBuilder,
+        limit: Duration,
+    ) -> Result<Vec<u8>, Fail> {
+        Self::finish_bytes(call, self.read_answer(request, limit))
+    }
+
+    fn read_get(
+        &self,
+        build: impl Fn(&Client) -> RequestBuilder,
+        limit: Duration,
+    ) -> Result<JiraReply, JiraErr> {
+        let client = self.http_client().map_err(|fail| JiraErr {
+            status: None,
+            why: "client",
+            fail,
+        })?;
+        match self.read_answer(build(&client), limit) {
+            Ok(reply) => Ok(reply),
+            Err(err) if matches!(err.why, "closed" | "timeout") => {
+                self.http.reset();
+                let fresh = self.http_client().map_err(|fail| JiraErr {
+                    status: None,
+                    why: "client",
+                    fail,
+                })?;
+                self.read_answer(build(&fresh), limit)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    fn answer_get(
+        &self,
+        call: &JiraCall,
+        build: impl Fn(&Client) -> RequestBuilder,
+        limit: Duration,
+    ) -> Result<Vec<u8>, Fail> {
+        Self::finish_bytes(call, self.read_get(build, limit))
+    }
+
+    fn answer_get_json(
+        &self,
+        call: &JiraCall,
+        build: impl Fn(&Client) -> RequestBuilder,
+        limit: Duration,
+    ) -> Result<Value, Fail> {
+        Self::finish_json(call, self.read_get(build, limit))
+    }
+
+    fn answer_json(
+        &self,
+        call: &JiraCall,
+        request: RequestBuilder,
+        limit: Duration,
+    ) -> Result<Value, Fail> {
+        Self::finish_json(call, self.read_answer(request, limit))
     }
 
     fn limit(default: Duration) -> Duration {
@@ -255,28 +318,38 @@ impl Jira {
     }
 
     fn get(&self, path: &str) -> Result<Value, Fail> {
-        let request = self.asking(
-            self.http.get(format!("{}{path}", self.site)),
-            "application/json",
-        );
-        self.answer_json(&JiraCall::of("GET", path), request, TIMEOUT)
+        let url = format!("{}{path}", self.site);
+        self.answer_get_json(
+            &JiraCall::of("GET", path),
+            |client| self.asking(client.get(&url), "application/json"),
+            TIMEOUT,
+        )
     }
 
     fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
-        let request = self.asking(self.http.get(format!("{}{path}", self.site)), accept);
-        let body = self.answer(&JiraCall::of("GET", path), request, LONG)?;
+        let url = format!("{}{path}", self.site);
+        let body = self.answer_get(
+            &JiraCall::of("GET", path),
+            |client| self.asking(client.get(&url), accept),
+            LONG,
+        )?;
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
     fn bytes(&self, path: &str) -> Result<Vec<u8>, Fail> {
-        let request = self.asking(self.http.get(format!("{}{path}", self.site)), "*/*");
-        self.answer(&JiraCall::of("GET", path), request, LONG)
+        let url = format!("{}{path}", self.site);
+        self.answer_get(
+            &JiraCall::of("GET", path),
+            |client| self.asking(client.get(&url), "*/*"),
+            LONG,
+        )
     }
 
     fn search(&self, body: &Value, page: usize) -> Result<Value, Fail> {
+        let client = self.http_client()?;
         let request = self
             .asking(
-                self.http.post(format!("{}{SEARCH}", self.site)),
+                client.post(format!("{}{SEARCH}", self.site)),
                 "application/json",
             )
             .json(body);
@@ -284,9 +357,10 @@ impl Jira {
     }
 
     fn post(&self, path: &str, body: &Value) -> Result<Value, Fail> {
+        let client = self.http_client()?;
         let request = self
             .asking(
-                self.http.post(format!("{}{path}", self.site)),
+                client.post(format!("{}{path}", self.site)),
                 "application/json",
             )
             .json(body);
@@ -294,9 +368,10 @@ impl Jira {
     }
 
     fn put(&self, path: &str, body: &Value) -> Result<Value, Fail> {
+        let client = self.http_client()?;
         let request = self
             .asking(
-                self.http.put(format!("{}{path}", self.site)),
+                client.put(format!("{}{path}", self.site)),
                 "application/json",
             )
             .json(body);

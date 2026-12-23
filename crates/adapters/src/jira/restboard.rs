@@ -1,11 +1,13 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
-use reqwest::blocking::Client;
 use serde_json::{json, Value};
 
 use super::{Jira, Login, LOGIN_HINT};
+use crate::httppool::HttpPool;
+#[cfg(test)]
+use crate::httppool::Stamp;
 use crate::keychain::Keychain;
 use prw_core::jira::confluence::{parse_page_json, ConfluencePage};
 use prw_core::jira::metadata::{
@@ -49,7 +51,7 @@ struct FieldIds {
 
 pub struct RestBoard {
     mode: Mode,
-    http: OnceLock<Client>,
+    http: Arc<HttpPool>,
     fields: Mutex<Option<(String, FieldIds)>>,
 }
 
@@ -57,7 +59,7 @@ impl RestBoard {
     pub fn new(state_dir: &StateDir) -> Self {
         Self {
             mode: Mode::State(state_dir.clone()),
-            http: OnceLock::new(),
+            http: Jira::pool(),
             fields: Mutex::new(None),
         }
     }
@@ -71,14 +73,20 @@ impl RestBoard {
                     token: token.to_string(),
                 },
             },
-            http: OnceLock::new(),
+            http: Jira::pool(),
             fields: Mutex::new(None),
         }
     }
 
     #[cfg(test)]
     pub(crate) fn client_started(&self) -> bool {
-        self.http.get().is_some()
+        self.http.is_started()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_clock(mut self, clock: impl Fn() -> Stamp + Send + Sync + 'static) -> Self {
+        self.http = Arc::new(HttpPool::new(Jira::client).with_clock(clock));
+        self
     }
 
     fn credentials(&self) -> Result<(String, Login), Fail> {
@@ -98,17 +106,9 @@ impl RestBoard {
         }
     }
 
-    fn client(&self) -> Result<Client, Fail> {
-        if let Some(http) = self.http.get() {
-            return Ok(http.clone());
-        }
-        let built = Jira::client()?;
-        Ok(self.http.get_or_init(|| built).clone())
-    }
-
     fn jira(&self) -> Result<Jira, Fail> {
         let (site, login) = self.credentials()?;
-        Ok(Jira::with_client(&site, login, self.client()?))
+        Ok(Jira::with_pool(&site, login, Arc::clone(&self.http)))
     }
 
     fn field_ids(&self, jira: &Jira) -> Result<FieldIds, Fail> {
@@ -389,7 +389,7 @@ impl TicketBoard for RestBoard {
                 "Write your work email and paste the token first.".into(),
             ));
         }
-        let jira = Jira::with_client(site, login, self.client()?);
+        let jira = Jira::with_pool(site, login, Arc::clone(&self.http));
         let body = jira.get("/rest/api/3/myself")?;
         Ok(Person::from_rest(&body))
     }

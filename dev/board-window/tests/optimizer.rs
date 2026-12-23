@@ -471,6 +471,89 @@ fn shipped_fix_verifies_on_a_later_day_and_reopens_if_still_over_budget() {
 }
 
 #[test]
+fn open_item_with_older_shipped_same_id_waits_for_its_own_ship() {
+    let refusals = |day: &str, count: usize| -> String {
+        (0..count)
+            .map(|i| {
+                format!(
+                    r#"{day}T10:{i:02}:00Z {{"name":"hook","ms":10,"id":"1.{i}","hook":"guard","verdict":"deny","rule":"stash"}}"#
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let mut w = FakeWorld::base();
+    let id = "check-why-guard-stash-refuses-so-often";
+    w.existing = vec![id.into()];
+    w.shipped.insert(id.into(), "2026-12-16".into());
+    w.card.tracked.push(TrackedFix {
+        key: "refusals:guard stash".into(),
+        item_id: id.into(),
+        queued_day: "2026-12-17".into(),
+        baseline: 10,
+        allowed: 4,
+        shipped_day: None,
+        after: None,
+        reopened: false,
+    });
+
+    pass_on(
+        &mut w,
+        &refusals("2026-12-18", 8),
+        "2026-12-18",
+        "2026-12-19",
+    );
+    assert_eq!(w.card.tracked[0].shipped_day, None);
+    assert_eq!(w.card.tracked[0].after, None);
+    assert!(!w.said.iter().any(|line| line.contains("reopening")));
+
+    w.existing.clear();
+    w.shipped.insert(id.into(), "2026-12-20".into());
+    pass_on(
+        &mut w,
+        &refusals("2026-12-21", 2),
+        "2026-12-21",
+        "2026-12-22",
+    );
+    assert_eq!(w.card.tracked[0].shipped_day.as_deref(), Some("2026-12-20"));
+    assert_eq!(w.card.tracked[0].after, Some(2));
+    assert!(!w.card.tracked[0].reopened);
+
+    let mut w_app = FakeWorld::base();
+    let app_id = "cut-app-round-time";
+    w_app.existing = vec![app_id.into()];
+    w_app.shipped.insert(app_id.into(), "2026-12-16".into());
+    w_app.card.tracked.push(TrackedFix {
+        key: "app:round".into(),
+        item_id: app_id.into(),
+        queued_day: "2026-12-17".into(),
+        baseline: 50_000,
+        allowed: 20_000,
+        shipped_day: None,
+        after: None,
+        reopened: false,
+    });
+    w_app.today = "2026-12-19".into();
+    let spans18 = app_spans_day("2026-12-18", None, 40_000.0, None, 1.0, 2_000.0, 200.0);
+    OptimizerEngine::pass(&mut w_app, "", "2026-12-18", Some(&spans18), "");
+    assert_eq!(w_app.card.tracked[0].shipped_day, None);
+    assert_eq!(w_app.card.tracked[0].after, None);
+    assert!(!w_app.said.iter().any(|line| line.contains("reopening")));
+
+    w_app.existing.clear();
+    w_app.shipped.insert(app_id.into(), "2026-12-20".into());
+    w_app.today = "2026-12-22".into();
+    let spans21 = app_spans_day("2026-12-21", None, 15_000.0, None, 1.0, 2_000.0, 200.0);
+    OptimizerEngine::pass(&mut w_app, "", "2026-12-21", Some(&spans21), "");
+    assert_eq!(
+        w_app.card.tracked[0].shipped_day.as_deref(),
+        Some("2026-12-20")
+    );
+    assert_eq!(w_app.card.tracked[0].after, Some(15_000));
+    assert!(!w_app.card.tracked[0].reopened);
+}
+
+#[test]
 fn a_key_the_day_never_measured_is_not_verified_as_zero() {
     let mut card = Scorecard::default();
     card.budgets.ensure_defaults();
@@ -1213,7 +1296,7 @@ fn app_hunt_round_130s_produces_single_app_round_finding() {
 }
 
 #[test]
-fn old_scorecard_loads_keeps_history_and_seeds_once() {
+fn old_scorecard_keeps_history_and_gets_new_limits() {
     let base = std::env::temp_dir().join("prw-opt-old-scorecard");
     let _ = fs::remove_dir_all(&base);
     fs::create_dir_all(&base).unwrap();
@@ -1251,21 +1334,13 @@ fn old_scorecard_loads_keeps_history_and_seeds_once() {
     });
     fs::write(&path, serde_json::to_string_pretty(&old_json).unwrap()).unwrap();
 
-    let mut card = Scorecard::read(&path).unwrap();
+    let card = Scorecard::read(&path).unwrap();
     assert_eq!(card.days.len(), 1);
     assert_eq!(card.days[0].day, "2026-12-16");
     assert_eq!(card.budgets.limit_for("step:cargo"), Some(12));
     assert_eq!(card.budgets.limit_for("app:round"), Some(20_000));
-    assert!(card.tracked.iter().any(|t| t.item_id == "old-fix"));
-    assert!(card
-        .tracked
-        .iter()
-        .any(|t| t.key == "app:frames" && t.item_id == "the-window-draws-a-ready-snapshot-and-re"));
-
-    card.tracked.retain(|t| t.key != "app:frames");
-    card.write(&path);
-    let reloaded = Scorecard::read(&path).unwrap();
-    assert!(!reloaded.tracked.iter().any(|t| t.key == "app:frames"));
+    assert_eq!(card.tracked.len(), 1);
+    assert_eq!(card.tracked[0].item_id, "old-fix");
     let _ = fs::remove_dir_all(&base);
 }
 

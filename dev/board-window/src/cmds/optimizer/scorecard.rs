@@ -254,55 +254,8 @@ pub struct Scorecard {
 impl Scorecard {
     pub fn read(path: &Path) -> Result<Self, crate::Error> {
         let mut card: Self = crate::cmds::files::strict_json(path, "perf-scorecard.json")?;
-        card.ensure_defaults();
+        card.budgets.ensure_defaults();
         Ok(card)
-    }
-
-    pub fn ensure_defaults(&mut self) {
-        let adding_app_rules = !self.budgets.rules.contains_key("app:round");
-        self.budgets.ensure_defaults();
-        if adding_app_rules {
-            self.seed_hunt_tracked();
-        }
-    }
-
-    fn seed_hunt_tracked(&mut self) {
-        for (key, item_id) in [
-            ("app:round", "measure-check-rounds-ask-github-and-jira"),
-            ("app:round", "a-check-ends-while-a-rebase-a-push-or-a"),
-            ("app:round", "a-slow-repo-keeps-its-last-cards-shows-t"),
-            ("app:rest-cpu", "the-board-reads-only-when-something-it-s"),
-            ("app:round-cpu", "the-board-reads-only-when-something-it-s"),
-            ("app:frames", "the-window-draws-a-ready-snapshot-and-re"),
-        ] {
-            if self
-                .tracked
-                .iter()
-                .any(|fix| fix.key == key && fix.item_id == item_id)
-            {
-                continue;
-            }
-            self.tracked.push(TrackedFix {
-                key: key.to_string(),
-                item_id: item_id.to_string(),
-                queued_day: "2026-12-17".to_string(),
-                baseline: 0,
-                allowed: self.budgets.limit_for(key).unwrap_or(0),
-                shipped_day: None,
-                after: None,
-                reopened: false,
-            });
-        }
-    }
-
-    pub fn fill_seed_baselines(&mut self, app_observed: &BTreeMap<String, u64>) {
-        for fix in &mut self.tracked {
-            if fix.key.starts_with("app:") && fix.baseline == 0 && fix.after.is_none() {
-                if let Some(&val) = app_observed.get(&fix.key) {
-                    fix.baseline = val;
-                }
-            }
-        }
     }
 
     pub fn write(&self, path: &Path) {

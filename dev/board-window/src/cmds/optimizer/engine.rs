@@ -242,7 +242,6 @@ impl OptimizerEngine {
                 analysis.metrics.app_spans_p95_ms.clone(),
             );
             if analysis.app.is_some() {
-                card.fill_seed_baselines(&analysis.app_observed);
                 tightened.extend(card.budgets.apply_app_day(&analysis.app_observed));
             }
         }
@@ -279,6 +278,15 @@ impl OptimizerEngine {
         (tightened, verified)
     }
 
+    fn shipped_without_open(
+        w: &mut dyn OptimizerWorld,
+        existing: &[String],
+    ) -> BTreeMap<String, String> {
+        let mut shipped = w.shipped_ids();
+        shipped.retain(|id, _| !existing.contains(id));
+        shipped
+    }
+
     pub fn pass(
         w: &mut dyn OptimizerWorld,
         trace_text: &str,
@@ -304,7 +312,7 @@ impl OptimizerEngine {
         );
         let today = w.today();
         let mut existing = w.existing_ids();
-        let shipped = w.shipped_ids();
+        let shipped = Self::shipped_without_open(w, &existing);
         let (tightened, verified) =
             Self::record_and_verify(w, &mut card, &analysis, day, &today, &existing, &shipped);
 

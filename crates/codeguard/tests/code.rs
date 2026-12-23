@@ -583,6 +583,48 @@ mod shape_base {
             );
             assert!(found.red[0].contains("x.rs:2 unwrap"), "{}", found.red[0]);
         }
+
+        #[test]
+        fn one_swallowed_read_more_than_base_is_red_fewer_or_moved_is_green() {
+            let (planted, _) = based(&file_with(
+                "impl A { fn f(&self, conn: &Db) { let _ = Keep::on(conn).notes(\"a\").unwrap_or_default(); } }\n",
+            ));
+            planted.write(
+                "crates/x/src/a.rs",
+                &file_with(
+                    "impl A {\n    fn f(&self, conn: &Db) {\n        let _ = Keep::on(conn).notes(\"a\").unwrap_or_default();\n        let _ = Record::all(conn).ok();\n    }\n}\n",
+                ),
+            );
+            planted.commit("plus one");
+            let plus = judged(&planted, None);
+            assert_eq!(plus.red.len(), 1, "{:?}", plus.red);
+            assert!(
+                plus.red[0].contains("`x` has 2 `swallowed_reads`, base 1"),
+                "{}",
+                plus.red[0]
+            );
+            assert!(
+                plus.red[0].contains("crates/x/src/a.rs:4 swallowed read"),
+                "{}",
+                plus.red[0]
+            );
+
+            planted.write(
+                "crates/x/src/a.rs",
+                &file_with("impl A { fn f(&self, _conn: &Db) {} }\n"),
+            );
+            planted.commit("minus one");
+            let minus = judged(&planted, None);
+            assert!(minus.red.is_empty(), "{:?}", minus.red);
+
+            planted.write(
+                "crates/x/src/b.rs",
+                "pub struct B;\nimpl B { fn g(&self, conn: &Db) { let _ = Record::all(conn).unwrap_or_default(); } }\n",
+            );
+            planted.commit("moved");
+            let moved = judged(&planted, None);
+            assert!(moved.red.is_empty(), "{:?}", moved.red);
+        }
     }
 }
 
@@ -1197,6 +1239,7 @@ mod code_shape {
         pub inline_tests: Vec<String>,
         pub allow_lines: Vec<String>,
         pub unwraps: Vec<String>,
+        pub swallowed_reads: Vec<String>,
         pub big_files: Vec<String>,
         pub long_lines: usize,
         pub long_places: Vec<String>,
@@ -1216,6 +1259,7 @@ mod code_shape {
                 "string_errors" => &self.string_errors,
                 "allow_lines" => &self.allow_lines,
                 "unwraps" => &self.unwraps,
+                "swallowed_reads" => &self.swallowed_reads,
                 "big_files" => &self.big_files,
                 "long_lines" => &self.long_places,
                 "near_same_lines" => &self.near_same_places,
@@ -1385,6 +1429,249 @@ mod code_shape {
             .collect()
     }
 
+    const DOT_READS: &[&str] = &[
+        "note_get",
+        "notes",
+        "notes_under",
+        "serve_get",
+        "picture",
+        "picture_at",
+        "picture_keys",
+        "switch",
+        "done_state",
+        "waiting_done",
+        "change_open",
+        "item_owners",
+        "items_of",
+        "items_in",
+        "staged",
+        "ended_fixes",
+        "session_lives",
+        "session_asks",
+        "keys_with_unsent",
+        "done_since",
+    ];
+
+    const RECORD_READS: &[&str] = &[
+        "get",
+        "live",
+        "live_rows",
+        "all",
+        "all_rows",
+        "all_but_lost",
+        "list",
+        "of_pr",
+        "worker_of_pr",
+        "last_of_pr",
+        "of_ticket",
+        "of_key",
+        "of_conversation",
+        "story_of",
+        "last_on_ticket",
+        "has_ticket_session",
+        "solving",
+        "of_word",
+        "free_id",
+    ];
+
+    const SCOPED_READS: &[(&str, &str)] =
+        &[("Kept", "read"), ("Kept", "table"), ("KeyState", "list")];
+
+    enum Postfix {
+        Swallowed,
+        Checked,
+        None,
+    }
+
+    fn skip_turbofish(b: &[u8], mut i: usize) -> usize {
+        if !b[i..].starts_with(b"::<") {
+            return i;
+        }
+        i += 2;
+        let mut depth = 0usize;
+        while i < b.len() {
+            match b[i] {
+                b'<' => depth += 1,
+                b'>' if i > 0 && b[i - 1] != b'-' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            i += 1;
+            if depth == 0 {
+                break;
+            }
+        }
+        skip_space(b, i)
+    }
+
+    fn read_call_at(b: &[u8], i: usize) -> Option<(usize, usize)> {
+        if b[i] == b'.' {
+            let name_start = skip_space(b, i + 1);
+            let name = ident_at(b, name_start);
+            let open = skip_turbofish(b, skip_space(b, name_start + name.len()));
+            if b.get(open) == Some(&b'(') && DOT_READS.contains(&name) {
+                return Some((name_start, open));
+            }
+        } else if b[i..].starts_with(b"::") && i > 0 && is_ident(b[i - 1]) {
+            let mut ty_start = i;
+            while ty_start > 0 && is_ident(b[ty_start - 1]) {
+                ty_start -= 1;
+            }
+            let ty = std::str::from_utf8(&b[ty_start..i]).unwrap_or("");
+            let name_start = skip_space(b, i + 2);
+            let name = ident_at(b, name_start);
+            let open = skip_turbofish(b, skip_space(b, name_start + name.len()));
+            if b.get(open) == Some(&b'(')
+                && ((ty == "MoveRow" && !name.is_empty())
+                    || (ty == "Record" && RECORD_READS.contains(&name))
+                    || SCOPED_READS.contains(&(ty, name)))
+            {
+                return Some((ty_start, open));
+            }
+        }
+        None
+    }
+
+    fn drops_err_arg(args: &str) -> bool {
+        let Some(rest) = args.trim_start().strip_prefix('|') else {
+            return false;
+        };
+        let Some(rest) = rest.trim_start().strip_prefix('_') else {
+            return false;
+        };
+        matches!(rest.trim_start().as_bytes().first(), Some(b'|' | b':'))
+    }
+
+    fn postfix_outcome(stmt: &str, open_paren: usize) -> Postfix {
+        let b = stmt.as_bytes();
+        let (_, mut pos) = parens(b, open_paren);
+        loop {
+            pos = skip_space(b, pos);
+            match b.get(pos) {
+                Some(b'?') => return Postfix::Checked,
+                Some(b'.') => {
+                    let name_start = skip_space(b, pos + 1);
+                    let method = ident_at(b, name_start);
+                    let next = skip_turbofish(b, skip_space(b, name_start + method.len()));
+                    if b.get(next) != Some(&b'(') {
+                        pos = next;
+                        continue;
+                    }
+                    let (args, after_call) = parens(b, next);
+                    match method {
+                        "ok" | "unwrap_or_default" | "unwrap_or" | "is_ok_and" | "map_or" => {
+                            return Postfix::Swallowed;
+                        }
+                        "unwrap_or_else" => {
+                            return if drops_err_arg(args) {
+                                Postfix::Swallowed
+                            } else {
+                                Postfix::Checked
+                            };
+                        }
+                        _ => pos = after_call,
+                    }
+                }
+                _ => return Postfix::None,
+            }
+        }
+    }
+
+    fn has_let_ok_prefix(before: &str) -> bool {
+        let b = before.as_bytes();
+        let mut depth = 0usize;
+        let mut eq = None;
+        for i in 0..b.len() {
+            match b[i] {
+                b'(' | b'[' => depth += 1,
+                b')' | b']' => depth = depth.saturating_sub(1),
+                b'=' if depth == 0
+                    && !matches!(b.get(i.wrapping_sub(1)), Some(b'=' | b'!' | b'<' | b'>'))
+                    && !matches!(b.get(i + 1), Some(b'=' | b'>')) =>
+                {
+                    eq = Some(i);
+                }
+                _ => {}
+            }
+        }
+        let Some(eq) = eq else {
+            return false;
+        };
+        let rhs = &b[eq + 1..];
+        let mut rhs_depth = 0usize;
+        for i in 0..rhs.len() {
+            match rhs[i] {
+                b'(' | b'[' => rhs_depth += 1,
+                b')' | b']' => rhs_depth = rhs_depth.saturating_sub(1),
+                b'&' if rhs_depth == 0 && rhs.get(i + 1) == Some(&b'&') => return false,
+                b'|' if rhs_depth == 0 && rhs.get(i + 1) == Some(&b'|') => return false,
+                _ => {}
+            }
+        }
+        if rhs_depth != 0 {
+            return false;
+        }
+        let lhs = &before[..eq];
+        let part = lhs
+            .rsplit("&&")
+            .next()
+            .unwrap_or(lhs)
+            .rsplit("||")
+            .next()
+            .unwrap_or(lhs);
+        let pb = part.as_bytes();
+        for i in 0..pb.len() {
+            if starts_word(pb, i, "let") {
+                let rest = &part[skip_space(pb, i + 3)..];
+                if rest.starts_with("Ok(") || rest.starts_with("Result::Ok(") {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn scan_statement(file: &str, stmt: &str, stmt_line: usize, found: &mut Vec<String>) {
+        let b = stmt.as_bytes();
+        for i in 0..b.len() {
+            let Some((read_pos, open_paren)) = read_call_at(b, i) else {
+                continue;
+            };
+            let swallowed = match postfix_outcome(stmt, open_paren) {
+                Postfix::Swallowed => true,
+                Postfix::Checked => false,
+                Postfix::None => has_let_ok_prefix(&stmt[..read_pos]),
+            };
+            if swallowed {
+                let read_line =
+                    stmt_line + stmt[..read_pos].bytes().filter(|c| *c == b'\n').count();
+                found.push(format!("{file}:{read_line} swallowed read"));
+            }
+        }
+    }
+
+    fn swallowed_read_lines(file: &str, code: &str) -> Vec<String> {
+        let b = code.as_bytes();
+        let (mut found, mut paren_depth, mut stmt_start, mut stmt_line, mut line) =
+            (Vec::new(), 0usize, 0usize, 1usize, 1usize);
+        for i in 0..b.len() {
+            match b[i] {
+                b'\n' => line += 1,
+                b'(' | b'[' => paren_depth += 1,
+                b')' | b']' => paren_depth = paren_depth.saturating_sub(1),
+                b';' | b'{' | b'}' if paren_depth == 0 => {
+                    scan_statement(file, &code[stmt_start..i], stmt_line, &mut found);
+                    stmt_start = i + 1;
+                    stmt_line = line;
+                }
+                _ => {}
+            }
+        }
+        if stmt_start < b.len() {
+            scan_statement(file, &code[stmt_start..], stmt_line, &mut found);
+        }
+        found
+    }
+
     pub(crate) fn shape(file: &str, code: &str) -> Counts {
         let b = code.as_bytes();
         let (mut found, mut stack, mut head, mut line) = (Counts::default(), Vec::new(), 0, 1);
@@ -1456,6 +1743,8 @@ connection, Ctx, repo or card (DECISIONS \"The code is types with methods\"). An
 made with thiserror, never a `String`. A change may not raise a count above the main it was made on, and \
 no file holds a number to raise (DECISIONS \"The architecture check is never raised\").";
 
+    pub(crate) const SWALLOWED_READ_RULE: &str = "A failed read is not an empty one: pass the error up with ?, or keep what is there and log one line. Code that only shows may take the default through one named function.";
+
     pub(crate) fn off_line(
         name: &str,
         what: &str,
@@ -1477,6 +1766,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
     struct Seen {
         allow: Vec<String>,
         unwraps: Vec<String>,
+        swallowed_reads: Vec<String>,
         big_file: Option<String>,
         shape: Counts,
         declared: Option<Declared>,
@@ -1489,6 +1779,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
             let mut seen = Seen {
                 allow: Vec::new(),
                 unwraps: Vec::new(),
+                swallowed_reads: Vec::new(),
                 big_file: None,
                 shape: Counts::default(),
                 declared: None,
@@ -1503,6 +1794,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                 seen.unwraps = unwrap_lines(path, &blanked);
                 seen.declared = Some(declared_in(text, &blanked));
                 if key != "board-window" {
+                    seen.swallowed_reads = swallowed_read_lines(path, &blanked);
                     seen.shape = shape(path, &blanked);
                 }
             }
@@ -1593,6 +1885,8 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
             }
             all.allow_lines.extend(seen.allow.iter().cloned());
             all.unwraps.extend(seen.unwraps.iter().cloned());
+            all.swallowed_reads
+                .extend(seen.swallowed_reads.iter().cloned());
             if let Some(big) = &seen.big_file {
                 all.big_files.push(big.clone());
             }
@@ -1650,6 +1944,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                         ("inline_tests", c.inline_tests.len()),
                         ("allow_lines", c.allow_lines.len()),
                         ("unwraps", c.unwraps.len()),
+                        ("swallowed_reads", c.swallowed_reads.len()),
                         ("big_files", c.big_files.len()),
                         ("long_lines", c.long_lines),
                         ("near_same_lines", c.near_same_lines),
@@ -1748,13 +2043,85 @@ fn t() { z.unwrap(); }
     }
 
     #[test]
+    fn a_planted_swallowed_read_is_counted_and_checked_reads_are_not() {
+        let text = r#"
+fn f(conn: &Db, ctx: &Ctx) {
+    let a = Keep::on(conn).note_get("k", "v").ok();
+    let b = Keep::on(conn).notes("k").unwrap_or_default();
+    let c = Keep::on(conn).switch("k", "s").unwrap_or(None);
+    let d = Record::all(conn).unwrap_or_else(|_| Vec::new());
+    let e = Record::get(conn, &id).is_ok_and(|r| r.is_some());
+    let g = door::Kept::read(conn, "t", "k").map_or(false, |v| v.is_some());
+    let Ok(Some(h)) = door::MoveRow::last(conn, "t", "k") else { return; };
+    if let Ok(Some(i)) = Record::of_pr(conn, "1") {}
+    let j = Keep::on(conn)
+        .notes_under("k", "p")
+        .unwrap_or_default();
+    let k = ctx.picture("1").ok();
+    let ok1 = Keep::on(conn).note_get("k", "v")?.unwrap_or_default();
+    let ok2 = Keep::on(conn).note_get("k", "v")?.map_or(false, |_| true);
+    let ok3 = match Keep::on(conn).note_get("k", "v") {
+        Ok(v) => v,
+        Err(why) => {
+            log(why);
+            None
+        }
+    };
+    let ok4 = Record::all(conn).unwrap_or_else(|why| {
+        log(why);
+        Vec::new()
+    });
+    let lit = "Keep::on(conn).notes(\"a\").unwrap_or_default()";
+    // Keep::on(conn).notes("a").unwrap_or_default();
+}
+#[cfg(test)]
+fn t(conn: &Db) {
+    let _ = Keep::on(conn).notes("a").unwrap_or_default();
+}
+"#;
+        assert_eq!(
+            swallowed_read_lines("x.rs", &code(text)),
+            vec![
+                "x.rs:3 swallowed read",
+                "x.rs:4 swallowed read",
+                "x.rs:5 swallowed read",
+                "x.rs:6 swallowed read",
+                "x.rs:7 swallowed read",
+                "x.rs:8 swallowed read",
+                "x.rs:9 swallowed read",
+                "x.rs:10 swallowed read",
+                "x.rs:12 swallowed read",
+                "x.rs:14 swallowed read",
+            ]
+        );
+        for (key, path) in [
+            ("board-window", "dev/board-window/src/x.rs"),
+            ("ticketboard", "dev/ticketboard/crates/ticketboard/src/x.rs"),
+        ] {
+            let planted = (
+                key.to_string(),
+                path.to_string(),
+                "fn a(conn: &Db) { let _ = Keep::on(conn).notes(\"a\").unwrap_or_default(); }\n"
+                    .to_string(),
+            );
+            let row = count(&[planted], &Memo::default()).0;
+            assert!(
+                row.get(key)
+                    .and_then(|cells| cells.get("swallowed_reads"))
+                    .is_none(),
+                "{key} should not count swallowed_reads"
+            );
+        }
+    }
+
+    #[test]
     fn no_crate_has_more_strays_than_the_main_it_was_made_on() {
         let memo = Memo::default();
         let judged = Repo::here().judge(Repo::handed().as_deref(), |files| table(files, &memo));
         eprintln!("shape guard: {}", judged.note);
         assert!(
             judged.red.is_empty(),
-            "{}\n{NOBODY}\n{}\n{}",
+            "{}\n{NOBODY}\n{SWALLOWED_READ_RULE}\n{}\n{}",
             judged.red.join("\n"),
             super::code_growth::RULE_TEXT,
             judged.note

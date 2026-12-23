@@ -75,6 +75,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   map", 2026-11-23). That test presses each listed control by its label.
 - A commit adds no comment to a Rust file under `crates/` or `dev/`. `cargo nextest run -p codeguard -E 'test(/^code::code_comments::/)'`
   names each one (DECISIONS "The code carries no comments", 2026-11-24).
+- A commit adds no swallowed store read under `crates/`. `cargo nextest run -p codeguard -E 'test(/^code::code_shape::/)'`
+  catches any rise against main.
 - A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
   connection under load; rerun it before calling it a failure.
 - Each type is tested alone (DECISIONS "Each type is tested alone: its parts come in through traits, and its test

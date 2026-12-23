@@ -9,7 +9,7 @@ fn change(id: &str, state: &str, said: &str) -> Item {
         kind: "change".into(),
         state: state.into(),
         word: String::new(),
-        detail: json!({"finding": ""}),
+        detail: ItemDetail::default(),
         said: said.into(),
         what: format!("what {id} asks"),
         closed: String::new(),
@@ -30,12 +30,8 @@ fn all_states() -> Items {
     ])
 }
 
-fn handed_of(items: &Items, id: &str) -> Value {
-    items
-        .handed()
-        .into_iter()
-        .find(|one| one["id"] == id)
-        .unwrap()
+fn handed_of(items: &Items, id: &str) -> HandedChange {
+    items.handed().into_iter().find(|one| one.id == id).unwrap()
 }
 
 fn ids(items: Vec<crate::mineitems::Item>) -> Vec<String> {
@@ -46,8 +42,8 @@ fn ids(items: Vec<crate::mineitems::Item>) -> Vec<String> {
 fn a_handed_change_is_open_only_in_state_open() {
     let items = all_states();
     for item in items.iter() {
-        let open = handed_of(&items, &item.id)["open"].clone();
-        assert_eq!(open, json!(item.state == "open"), "{}", item.id);
+        let open = handed_of(&items, &item.id).open;
+        assert_eq!(open, item.state == "open", "{}", item.id);
     }
 }
 
@@ -57,24 +53,31 @@ fn a_change_that_is_not_open_has_a_word_whatever_its_note() {
     for item in items.iter().filter(|item| item.state != "open") {
         let one = handed_of(&items, &item.id);
         assert!(
-            !one["done"].is_null() || !one["closed"].is_null(),
-            "{} has no word: {one}",
+            one.done.is_some() || one.closed.is_some(),
+            "{} has no word: {one:?}",
             item.id
         );
     }
     assert_eq!(
-        handed_of(&items, "c-staged-empty")["done"]["did"],
+        handed_of(&items, "c-staged-empty").done.unwrap().did,
         "no note"
     );
-    assert_eq!(handed_of(&items, "c-staged-said")["done"]["did"], "renamed");
-    assert_eq!(handed_of(&items, "c-pushed-empty")["done"]["pushed"], false);
-    assert_eq!(handed_of(&items, "c-left")["closed"], "left as is");
+    assert_eq!(
+        handed_of(&items, "c-staged-said").done.unwrap().did,
+        "renamed"
+    );
+    assert!(!handed_of(&items, "c-pushed-empty").done.unwrap().pushed);
+    assert_eq!(
+        handed_of(&items, "c-left").closed.as_deref(),
+        Some("left as is")
+    );
 }
 
 #[test]
 fn the_card_lists_the_open_change_and_settles_every_other_one() {
     let items = all_states();
-    let pr = json!({"handed": items.handed()});
+    let handed: Vec<Value> = items.handed().iter().map(HandedChange::json).collect();
+    let pr = json!({"handed": handed});
     let mine = MineItems::of(&pr);
     let open: Vec<String> = ids(mine.open());
     assert_eq!(open, ["c-open"]);

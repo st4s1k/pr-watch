@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use prw_store::checkouts;
 use prw_types::capital::capital;
@@ -13,7 +13,10 @@ use prw_pr::presses;
 use crate::asks::Asks;
 use crate::card::Card;
 use crate::mergeline::MergeLine;
-use crate::minefold::SESSION_CALL;
+pub use crate::readystate::{
+    ReadyAgain, ReadyKind, ReadyLine, ReadyLineState, ReadyLink, ReadyOwner, ReadyPoint,
+    ReadyPress, ReadyState,
+};
 
 pub(crate) fn tally(len: usize) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX)
@@ -23,17 +26,37 @@ pub(crate) fn plural(count: u32, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
 }
 
-fn point(number: u32, kind: &str, say: &str, owner: &str, act: Option<&str>) -> Value {
-    let mut item =
-        json!({"point": number, "kind": kind, "say": format!("{say} · {owner}"), "owner": owner});
-    if let Some(act) = act {
-        item["act"] = json!(act);
+fn plain(number: u32, kind: ReadyKind, say: String, owner: ReadyOwner) -> ReadyPoint {
+    ReadyPoint {
+        point: number,
+        kind,
+        say,
+        owner,
+        act: None,
+        n: None,
+        again: ReadyAgain::None,
+        words: None,
+        link: None,
+        asked: None,
+        since: None,
     }
+}
+
+fn point(
+    number: u32,
+    kind: ReadyKind,
+    say: &str,
+    owner: ReadyOwner,
+    act: Option<&str>,
+) -> ReadyPoint {
+    let label = format!("{say} · {}", owner.as_str());
+    let mut item = plain(number, kind, label, owner);
+    item.act = act.map(str::to_string);
     item
 }
 
-fn counted(mut item: Value, rows: u32) -> Value {
-    item["n"] = json!(rows);
+fn counted(mut item: ReadyPoint, rows: u32) -> ReadyPoint {
+    item.n = Some(rows);
     item
 }
 
@@ -43,53 +66,70 @@ const PUSH: &str = "Push";
 const CALL_CHARS: usize = 300;
 const BARE_CALL: &str = "Waits for your call · you";
 
-fn press(word: &str, words: &str, tip: &str) -> Value {
-    json!({"do": word, "words": words, "tip": tip})
+fn press(word: &'static str, words: &'static str, tip: &'static str) -> ReadyAgain {
+    ReadyAgain::Press(ReadyPress { word, words, tip })
 }
 
-fn plain(number: u32, kind: &str, say: &str, owner: &str) -> Value {
-    json!({"point": number, "kind": kind, "say": say, "owner": owner})
-}
-
-fn line(items: &[Value]) -> Value {
-    let kind = |item: &Value| item["kind"].as_str().unwrap_or_default().to_string();
+fn line(items: Vec<ReadyPoint>) -> ReadyLine {
     let only_approval = items
         .iter()
-        .all(|item| ["approval", "running"].contains(&kind(item).as_str()))
-        && items.iter().any(|item| kind(item) == "approval");
+        .all(|item| matches!(item.kind, ReadyKind::Approval | ReadyKind::Running))
+        && items.iter().any(|item| item.kind == ReadyKind::Approval);
     let state = if items.is_empty() {
-        "ready"
+        ReadyLineState::Ready
     } else if only_approval {
-        "review"
+        ReadyLineState::Review
     } else {
-        "not"
+        ReadyLineState::Not
     };
-    json!({
-        "state": state, "left": items.iter().map(|item| item["n"].as_u64().unwrap_or(1)).sum::<u64>(),
-        "checks": items.iter().any(|item| kind(item) == "running"), "items": items,
-    })
+    let left = items
+        .iter()
+        .map(|item| u64::from(item.n.unwrap_or(1)))
+        .sum();
+    let checks = items.iter().any(|item| item.kind == ReadyKind::Running);
+    ReadyLine {
+        state,
+        left,
+        checks,
+        items,
+        say: None,
+        asked: None,
+    }
 }
 
-pub(crate) struct Ready<'a> {
+pub struct Ready<'a> {
     card: &'a Card,
+    solver: Option<&'a str>,
 }
 
 impl<'a> Ready<'a> {
-    pub(crate) fn new(card: &'a Card) -> Self {
-        Self { card }
+    pub fn new(card: &'a Card) -> Self {
+        Self { card, solver: None }
     }
 
-    fn wait_points(&self) -> Vec<Value> {
+    #[must_use]
+    pub fn with_solver(mut self, solver: Option<&'a str>) -> Self {
+        self.solver = solver;
+        self
+    }
+
+    fn wait_points(&self) -> Vec<ReadyPoint> {
         let mut found = Vec::new();
         for login in self.card.readers() {
             let say = format!("Waits for {login} to read your reply");
-            found.push(plain(2, "readers", &say, login));
+            found.push(plain(2, ReadyKind::Readers, say, ReadyOwner::of(login)));
         }
         if self.card.pic.your_draft()
             || (self.card.pic.flags.draft && self.card.state == Pr::YourCall)
         {
-            let mut item = point(4, "draft", "It is a draft", "you", Some(MARK_READY));
-            item["again"] = press(
+            let mut item = point(
+                4,
+                ReadyKind::Draft,
+                "It is a draft",
+                ReadyOwner::You,
+                Some(MARK_READY),
+            );
+            item.again = press(
                 "pr-ready",
                 MARK_READY,
                 "PR Watch marks the draft ready for review on GitHub now",
@@ -99,35 +139,35 @@ impl<'a> Ready<'a> {
         if let Some(held) = &self.card.merge.held {
             match (&held.mark, &held.after) {
                 (Some(mark), _) if held.yours => {
-                    let mut go = plain(4, "go", "Your go", "you");
-                    go["act"] = json!(if mark.what.is_empty() {
-                        "Clear"
+                    let mut go = plain(4, ReadyKind::Go, "Your go".into(), ReadyOwner::You);
+                    go.act = Some(if mark.what.is_empty() {
+                        "Clear".into()
                     } else {
-                        &mark.what
+                        mark.what.clone()
                     });
                     found.push(go);
                 }
                 (Some(mark), _) => found.push(plain(
                     4,
-                    "wait",
-                    &format!("Waits for {}", mark.who),
-                    &mark.who,
+                    ReadyKind::Wait,
+                    format!("Waits for {}", mark.who),
+                    ReadyOwner::of(&mark.who),
                 )),
                 (None, Some(other)) if held.text.contains("closed unmerged") => {
                     found.push(point(
                         4,
-                        "afterClosed",
+                        ReadyKind::AfterClosed,
                         &format!("{other} closed unmerged"),
-                        "you",
+                        ReadyOwner::You,
                         Some("Clear"),
                     ));
                 }
                 (None, Some(other)) => {
                     found.push(plain(
                         4,
-                        "after",
-                        &format!("Waits for {other} to merge"),
-                        other,
+                        ReadyKind::After,
+                        format!("Waits for {other} to merge"),
+                        ReadyOwner::of(other),
                     ));
                 }
                 (None, None) => {}
@@ -137,15 +177,15 @@ impl<'a> Ready<'a> {
             let under = format!("#{}", self.card.pic.base_pr);
             found.push(plain(
                 4,
-                "base",
-                &format!("Waits for {under} to merge"),
-                &under,
+                ReadyKind::Base,
+                format!("Waits for {under} to merge"),
+                ReadyOwner::Named(under),
             ));
         }
         found
     }
 
-    fn question_points(&self) -> Option<Value> {
+    fn question_points(&self) -> Option<ReadyPoint> {
         let mut roles: Vec<String> = Vec::new();
         for role in &self.card.questions {
             let role = format!("the {role}");
@@ -160,48 +200,53 @@ impl<'a> Ready<'a> {
             format!("{count} wait for a decision")
         };
         (count > 0).then(|| {
+            let joined = roles.join(", ");
             plain(
                 5,
-                "questions",
-                &format!("{say} · {}", roles.join(", ")),
-                &roles.join(", "),
+                ReadyKind::Questions,
+                format!("{say} · {joined}"),
+                ReadyOwner::Named(joined),
             )
         })
     }
 
-    fn missing_points(&self) -> Vec<Value> {
-        let (pic, owner) = (&self.card.pic, self.card.owner_name());
-        let fixer = if self.card.state == Pr::YourCall || !self.card.auto_fix {
-            "you".to_string()
-        } else {
-            owner.clone()
-        };
-        let mut found = Vec::new();
+    fn review_points(&self, fixer: &ReadyOwner, found: &mut Vec<ReadyPoint>) {
+        let pic = &self.card.pic;
         if self.card.review.waits() {
-            found.push(plain(1, "reviewing", "Private review runs", "the review"));
+            found.push(plain(
+                1,
+                ReadyKind::Reviewing,
+                "Private review runs".into(),
+                ReadyOwner::TheReview,
+            ));
         } else if !pic.reviewed() {
-            found.push(json!({"point": 1, "kind": "unreviewed", "say": "No private review of this head", "owner": "the review"}));
+            found.push(plain(
+                1,
+                ReadyKind::Unreviewed,
+                "No private review of this head".into(),
+                ReadyOwner::TheReview,
+            ));
         } else if self.card.open_findings() > 0 {
             found.push(counted(
                 point(
                     1,
-                    "findings",
+                    ReadyKind::Findings,
                     &plural(self.card.open_findings(), "finding"),
-                    &fixer,
+                    fixer.clone(),
                     Some("Send to my session"),
                 ),
                 self.card.open_findings(),
             ));
         }
         if !self.card.review.lock_live && pic.reviewed() && self.card.state == Pr::Staged {
-            let (owner, act) = if pic.staged.hold_push {
-                ("you", Some(PUSH))
+            let (who, act) = if pic.staged.hold_push {
+                (ReadyOwner::You, Some(PUSH))
             } else {
-                ("PR Watch", None)
+                (ReadyOwner::PrWatch, None)
             };
-            let mut item = point(1, "local", "Fixes not pushed", owner, act);
+            let mut item = point(1, ReadyKind::Local, "Fixes not pushed", who, act);
             if act.is_some() {
-                item["again"] = press(
+                item.again = press(
                     "pr-push",
                     PUSH,
                     "PR Watch pushes the staged fixes to the PR now",
@@ -209,13 +254,81 @@ impl<'a> Ready<'a> {
             }
             found.push(item);
         }
+    }
+
+    fn check_and_diff_points(&self, owner: &str, fixer: &ReadyOwner, found: &mut Vec<ReadyPoint>) {
+        let pic = &self.card.pic;
+        if pic.checks.failing > 0 {
+            if pic.checks.rows.is_empty() {
+                let say = plural(pic.checks.failing, "required check failing");
+                found.push(point(6, ReadyKind::Failing, &say, fixer.clone(), None));
+            } else {
+                for row in &pic.checks.rows {
+                    let act = presses::rerun(pic, row).is_ok().then_some("Re-run");
+                    found.push(point(
+                        6,
+                        ReadyKind::Failing,
+                        &format!("{} failed", row.name),
+                        fixer.clone(),
+                        act,
+                    ));
+                }
+            }
+        } else if pic.checks.pending > 0 {
+            found.push(counted(
+                point(
+                    6,
+                    ReadyKind::Running,
+                    "Required checks run",
+                    ReadyOwner::GitHub,
+                    None,
+                ),
+                pic.checks.pending,
+            ));
+        }
+        if pic.main_diff.conflicts || pic.main_diff.behind_main {
+            let (kind, say, who) = if pic.main_diff.conflicts {
+                let base = if pic.base.is_empty() {
+                    "main"
+                } else {
+                    &pic.base
+                };
+                let who = self.solver.unwrap_or(owner);
+                (
+                    ReadyKind::Conflict,
+                    format!("Conflicts with {base}"),
+                    ReadyOwner::of(who),
+                )
+            } else {
+                (
+                    ReadyKind::Behind,
+                    "Behind main".to_string(),
+                    ReadyOwner::of(owner),
+                )
+            };
+            let act = presses::rebase_now(self.card.state, pic)
+                .is_ok()
+                .then_some("Rebase now");
+            found.push(point(6, kind, &say, who, act));
+        }
+    }
+
+    fn missing_points(&self) -> Vec<ReadyPoint> {
+        let (pic, owner) = (&self.card.pic, self.card.owner_name());
+        let fixer = if self.card.state == Pr::YourCall || !self.card.auto_fix {
+            ReadyOwner::You
+        } else {
+            ReadyOwner::of(&owner)
+        };
+        let mut found = Vec::new();
+        self.review_points(&fixer, &mut found);
         if pic.teammate_comments > 0 {
             found.push(counted(
                 point(
                     2,
-                    "comments",
+                    ReadyKind::Comments,
                     &format!("{} open", plural(pic.teammate_comments, "comment")),
-                    &fixer,
+                    fixer.clone(),
                     Some("Send to my session"),
                 ),
                 pic.teammate_comments,
@@ -224,48 +337,14 @@ impl<'a> Ready<'a> {
         let changes = self.card.items.changes_alone();
         if changes > 0 {
             let say = format!("{} handed", plural(changes, "change"));
-            found.push(counted(point(9, "change", &say, &fixer, None), changes));
+            found.push(counted(
+                point(9, ReadyKind::Change, &say, fixer.clone(), None),
+                changes,
+            ));
         }
         found.extend(self.wait_points());
         found.extend(self.question_points());
-        if pic.checks.failing > 0 {
-            if pic.checks.rows.is_empty() {
-                let say = plural(pic.checks.failing, "required check failing");
-                found.push(point(6, "failing", &say, &fixer, None));
-            } else {
-                for row in &pic.checks.rows {
-                    let act = presses::rerun(pic, row).is_ok().then_some("Re-run");
-                    found.push(point(
-                        6,
-                        "failing",
-                        &format!("{} failed", row.name),
-                        &fixer,
-                        act,
-                    ));
-                }
-            }
-        } else if pic.checks.pending > 0 {
-            found.push(counted(
-                point(6, "running", "Required checks run", "GitHub", None),
-                pic.checks.pending,
-            ));
-        }
-        if pic.main_diff.conflicts || pic.main_diff.behind_main {
-            let (kind, say) = if pic.main_diff.conflicts {
-                let base = if pic.base.is_empty() {
-                    "main"
-                } else {
-                    &pic.base
-                };
-                ("conflict", format!("Conflicts with {base}"))
-            } else {
-                ("behind", "Behind main".to_string())
-            };
-            let act = presses::rebase_now(self.card.state, pic)
-                .is_ok()
-                .then_some("Rebase now");
-            found.push(point(6, kind, &say, &owner, act));
-        }
+        self.check_and_diff_points(&owner, &fixer, &mut found);
         found.extend(self.refused_point());
         let blocked = [
             (checkouts::FIX_STOPPED, "fix"),
@@ -278,19 +357,24 @@ impl<'a> Ready<'a> {
             blocked,
             self.card.why.contains(checkouts::UNSAVED),
         ) {
-            let mut item = plain(7, "calls", &checkouts::leftovers_block(what), "you");
-            item["act"] = json!(checkouts::LEFTOVERS_ACT);
+            let mut item = plain(
+                7,
+                ReadyKind::Calls,
+                checkouts::leftovers_block(what),
+                ReadyOwner::You,
+            );
+            item.act = Some(checkouts::LEFTOVERS_ACT.into());
             found.push(item);
         } else if self.card.state.needs_your_call() || self.card.items.finding_for_you() {
             let call = self.call_point();
-            if changes == 0 || call["say"] != BARE_CALL {
+            if changes == 0 || call.say != BARE_CALL {
                 found.push(call);
             }
         }
         found
     }
 
-    fn refused_point(&self) -> Option<Value> {
+    fn refused_point(&self) -> Option<ReadyPoint> {
         if self.card.state != Pr::MergeRefused {
             return None;
         }
@@ -301,15 +385,21 @@ impl<'a> Ready<'a> {
             } else {
                 format!("Not merged: {why} · tried again at the next check")
             };
-            return Some(plain(7, "merge", &say, "GitHub"));
+            return Some(plain(7, ReadyKind::Merge, say, ReadyOwner::GitHub));
         }
         let say = if why.is_empty() {
             "Merge refused".to_string()
         } else {
             format!("Merge refused: {why}")
         };
-        let mut item = point(7, "merge", &say, "you", Some(MERGE_AGAIN));
-        item["again"] = press(
+        let mut item = point(
+            7,
+            ReadyKind::Merge,
+            &say,
+            ReadyOwner::You,
+            Some(MERGE_AGAIN),
+        );
+        item.again = press(
             "merge-again",
             MERGE_AGAIN,
             "PR Watch tries the merge again now",
@@ -317,7 +407,7 @@ impl<'a> Ready<'a> {
         Some(item)
     }
 
-    fn merge_point(&self) -> Option<Value> {
+    fn merge_point(&self) -> Option<ReadyPoint> {
         let missing = self
             .card
             .missing
@@ -326,12 +416,14 @@ impl<'a> Ready<'a> {
         let mover = self.card.owner_name();
         let (number, owner) = match missing {
             Missing::Blocked(_) | Missing::FirstCheck(_) | Missing::NotReadWhole(_) => {
-                (6, "GitHub")
+                (6, ReadyOwner::GitHub)
             }
-            Missing::Compare | Missing::Main | Missing::Behind | Missing::Draft => (6, "PR Watch"),
-            Missing::Base(_) | Missing::Held(_) => (4, "you"),
-            Missing::Findings(_) => (1, "the review"),
-            Missing::ChangeAsked => (9, mover.as_str()),
+            Missing::Compare | Missing::Main | Missing::Behind | Missing::Draft => {
+                (6, ReadyOwner::PrWatch)
+            }
+            Missing::Base(_) | Missing::Held(_) => (4, ReadyOwner::You),
+            Missing::Findings(_) => (1, ReadyOwner::TheReview),
+            Missing::ChangeAsked => (9, ReadyOwner::of(&mover)),
             Missing::PrivateReview
             | Missing::Push
             | Missing::Comments(_)
@@ -342,27 +434,30 @@ impl<'a> Ready<'a> {
             | Missing::Conflicts
             | Missing::CheckFailed
             | Missing::Checks
-            | Missing::Mergeable => (6, mover.as_str()),
+            | Missing::Mergeable => (6, ReadyOwner::of(&mover)),
         };
         let say = capital(&MergeLine::words(missing));
-        Some(plain(number, "merge", &say, owner))
+        Some(plain(number, ReadyKind::Merge, say, owner))
     }
 
-    fn call_point(&self) -> Value {
+    fn call_point(&self) -> ReadyPoint {
         if let Some(item) = self.session_call_point() {
             return item;
         }
         let reason = call::reason(&self.card.why);
         if self.card.state != Pr::YourCall || reason.is_empty() {
-            return plain(7, "calls", BARE_CALL, "you");
+            return plain(7, ReadyKind::Calls, BARE_CALL.into(), ReadyOwner::You);
         }
-        let mut item = plain(7, "calls", &Self::call_say(self.card, reason), "you");
+        let mut item = plain(
+            7,
+            ReadyKind::Calls,
+            Self::call_say(self.card, reason),
+            ReadyOwner::You,
+        );
         if reason != self.card.why {
-            item["words"] = json!(self.card.why);
+            item.words = Some(self.card.why.clone());
         }
-        if let Some(link) = self.open_comment() {
-            item["link"] = link;
-        }
+        item.link = self.open_comment();
         item
     }
 
@@ -395,7 +490,7 @@ impl<'a> Ready<'a> {
         })
     }
 
-    fn session_call_point(&self) -> Option<Value> {
+    fn session_call_point(&self) -> Option<ReadyPoint> {
         let (job, call) = self.card.session_call()?;
         let pic = &self.card.pic;
         let say = if job == Job::Conflict {
@@ -423,21 +518,21 @@ impl<'a> Ready<'a> {
                 }
             )
         };
-        let mut item = plain(7, SESSION_CALL, &say, "you");
-        item["words"] = json!(call.why);
-        item["again"] = if job == Job::Check {
+        let mut item = plain(7, ReadyKind::SessionCall, say, ReadyOwner::You);
+        item.words = Some(call.why.clone());
+        item.again = if job == Job::Check {
             press(
                 "check-again",
                 "Try the fix again",
                 "PR Watch takes up the check session again in its own conversation",
             )
         } else {
-            Value::Null
+            ReadyAgain::Null
         };
         Some(item)
     }
 
-    fn open_comment(&self) -> Option<Value> {
+    fn open_comment(&self) -> Option<ReadyLink> {
         let first = self
             .card
             .pic
@@ -462,41 +557,57 @@ impl<'a> Ready<'a> {
             0 => format!("{who}'s comment"),
             n => format!("{who}'s comment and {n} more"),
         };
-        Some(json!({"text": text, "url": first.url}))
+        Some(ReadyLink {
+            text,
+            url: first.url.clone(),
+        })
     }
 
-    pub(crate) fn nothing_left(&self) -> bool {
+    pub fn nothing_left(&self) -> bool {
         self.missing_points().is_empty()
     }
 
-    pub(crate) fn json(&self) -> Value {
+    pub fn build(&self) -> ReadyState {
         let mut missing = self.missing_points();
         let approved = self.card.pic.approved();
         if missing.is_empty() && approved {
             missing.extend(self.merge_point());
         }
         let mut items = missing.clone();
-        let mut said = Value::Null;
+        let mut said_review: Option<(String, Vec<String>)> = None;
         if !approved {
             let asks = Asks::of(self.card);
             let people = asks.people();
-            let since = asks.since(&people);
-            said = json!({"say": asks.say(), "asked": people});
-            items.push(json!({
-                "point": 0, "kind": "approval", "say": said["say"], "owner": "a teammate",
-                "asked": said["asked"], "since": since.map(clock::stamp),
-            }));
+            let since = asks.since(&people).map(clock::stamp);
+            let say = asks.say();
+            let mut approval = plain(0, ReadyKind::Approval, say.clone(), ReadyOwner::Teammate);
+            approval.asked = Some(people.clone());
+            approval.since = Some(since);
+            items.push(approval);
+            said_review = Some((say, people));
         }
-        let mut line = line(&items);
-        if line["state"] == "review" {
-            line["say"] = said["say"].clone();
-            line["asked"] = said["asked"].clone();
+        let mut ready_line = line(items);
+        if ready_line.state == ReadyLineState::Review {
+            if let Some((say, asked)) = said_review {
+                ready_line.say = Some(say);
+                ready_line.asked = Some(asked);
+            }
         }
-        let mut heads: Vec<String> = self.card.fix_fault.iter().cloned().collect();
+        let mut heads_up: Vec<String> = self.card.fix_fault.iter().cloned().collect();
         if self.card.pic.reviewed() {
-            heads.extend(self.card.review.heads_up.iter().cloned());
+            heads_up.extend(self.card.review.heads_up.iter().cloned());
         }
-        json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line, "headsUp": heads})
+        ReadyState {
+            ready: missing.is_empty(),
+            approval: approved,
+            missing,
+            line: ready_line,
+            heads_up,
+        }
+    }
+
+    pub fn json(&self) -> Value {
+        self.build().json()
     }
 }
 

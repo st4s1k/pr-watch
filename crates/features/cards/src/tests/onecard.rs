@@ -1,8 +1,9 @@
+use std::collections::BTreeMap;
+
 use prw_pr::missing::Missing;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_store::store;
-use serde_json::json;
 
 use crate::ask_notes::AskNotes;
 use crate::card::Card;
@@ -35,7 +36,7 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
             .unwrap(),
         asking: AskNotes::of(&conn, KEY).unwrap(),
         questions: Vec::new(),
-        said: json!({}),
+        said: BTreeMap::new(),
         author_name: String::new(),
         level: "",
         level_why: String::new(),

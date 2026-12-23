@@ -982,7 +982,17 @@ fn produced_fold(kind: &str) -> Value {
         ..Picture::default()
     };
     let mut made = crate::onecard::card(Pr::InReview, "", pic);
-    made.said = json!({"PRRT_1": {"state": "fixed", "why": "it reuses it now", "reply": "Reused it.", "pushed": "4a1b2c3d4e"}});
+    made.said.insert(
+        "PRRT_1".into(),
+        crate::card::ThreadSaid {
+            state: "fixed".into(),
+            why: "it reuses it now".into(),
+            reply: "Reused it.".into(),
+            posted: None,
+            pushed: Some("4a1b2c3d4e".into()),
+            unsure: false,
+        },
+    );
     let items = json!([point(2, "comments", "1 comment · you", "you")]);
     let more = json!({"fromReviewers": Team::new(&made).json()});
     open_fold(&card(json!([]), items, more))

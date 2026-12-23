@@ -641,3 +641,28 @@ fn a_blocked_merge_is_one_merge_row_that_is_not_yours() {
         assert!(!Entry(&pr).yours(&[]), "{pr:#}");
     }
 }
+
+#[test]
+fn a_conflict_solved_by_a_session_names_the_session_in_the_line_and_points() {
+    let card = card(Pr::ConflictsWithMain, "", behind(true));
+    let built = Ready::new(&card)
+        .with_solver(Some("conflict-orders#167-1"))
+        .build();
+    let in_missing = built
+        .missing
+        .iter()
+        .find(|point| point.kind == super::ReadyKind::Conflict)
+        .unwrap();
+    let in_line = built
+        .line
+        .items
+        .iter()
+        .find(|point| point.kind == super::ReadyKind::Conflict)
+        .unwrap();
+    assert_eq!(in_missing.owner.as_str(), "conflict-orders#167-1");
+    assert_eq!(
+        in_missing.say,
+        "Conflicts with main · conflict-orders#167-1"
+    );
+    assert_eq!(in_line, in_missing);
+}

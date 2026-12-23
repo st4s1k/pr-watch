@@ -1050,3 +1050,265 @@ fn prw_cards_json_pins_every_key_of_a_teammates_card() {
     assert_eq!(card["section"], json!("review_requested"));
     assert_eq!(card["move"], json!(true));
 }
+
+#[test]
+fn prw_cards_json_pins_every_key_of_your_own_card() {
+    let mut seeded = Seeded::watching_repos("prw-cards-public-own", &["orders"]);
+    let now = Seeded::now();
+    let pic = Picture {
+        key: "orders#12".into(),
+        mine: true,
+        title: "Add typed cards".into(),
+        branch: "feat/typed".into(),
+        base: "main".into(),
+        main: "main".into(),
+        author: "me".into(),
+        head: Some("abcdef1234567890".parse().unwrap()),
+        private_head: Some("abcdef1234567890".parse().unwrap()),
+        size: 42,
+        commits: 2,
+        created_at: "2026-11-20T09:00:00Z".into(),
+        updated_at: "2026-11-20T10:00:00Z".into(),
+        merge_state: "CLEAN".into(),
+        requested: vec!["sam".into()],
+        teammate_comments: 1,
+        checks: prw_pr::picture::Checks {
+            total: 1,
+            failing: 1,
+            rows: vec![prw_pr::picture::FailedCheck {
+                name: "ci/build".into(),
+                url: "https://github.com/acme/orders/actions/runs/10".into(),
+                at: "2026-11-20T10:01:00Z".into(),
+            }],
+            ..prw_pr::picture::Checks::default()
+        },
+        threads: vec![prw_pr::picture::Thread {
+            id: "PRRT_1".into(),
+            path: "src/lib.rs".into(),
+            line: 7,
+            by: "sam".into(),
+            name: "Sam".into(),
+            url: "https://github.com/acme/orders/pull/12#discussion_r1".into(),
+            body: "Check this edge.".into(),
+            ..prw_pr::picture::Thread::default()
+        }],
+        ..Picture::default()
+    };
+    seeded.seen_open(&pic, now);
+    prw_pr::engine::PrivateHead::set(&seeded.conn, "orders#12", "abcdef1234567890").unwrap();
+    seeded
+        .keep()
+        .note_put("said", "orders#12/PRRT_1", "your call: two options")
+        .unwrap();
+    seeded
+        .keep()
+        .note_put(prw_pr::items::SUMMARY, "orders#12", "Looks mostly good.")
+        .unwrap();
+    let mut ctx = seeded.ctx(now);
+    let job = prw_pr::request::PullRequest::load(&ctx, "orders#12")
+        .unwrap()
+        .into_kept()
+        .job;
+    prw_pr::items::PrItem::of("orders#12", "f1")
+        .of_kind(Some("finding"))
+        .advance(&mut ctx, prw_pr::item::ItemEvent::Found, Who::App, &job)
+        .unwrap();
+    prw_pr::items::PrItem::of("orders#12", "f2")
+        .of_kind(Some("finding"))
+        .advance(&mut ctx, prw_pr::item::ItemEvent::Found, Who::App, &job)
+        .unwrap();
+    prw_pr::items::PrItem::of("orders#12", "f2")
+        .advance(&mut ctx, prw_pr::item::ItemEvent::MarkDone, Who::You, "")
+        .unwrap();
+    prw_pr::items::PrItem::of("orders#12", "c1")
+        .of_kind(Some("change"))
+        .advance(&mut ctx, prw_pr::item::ItemEvent::Found, Who::App, &job)
+        .unwrap();
+    drop(ctx);
+    seeded
+        .keep()
+        .note_put(
+            prw_pr::items::DETAIL,
+            "orders#12/f1",
+            &json!({"title": "Edge case", "file": "src/lib.rs", "line": 10, "where": "", "problem": "Panics on empty", "fix": "Guard empty", "severity": "major", "ac": ""}).to_string(),
+        )
+        .unwrap();
+    seeded
+        .keep()
+        .note_put(
+            prw_pr::items::DETAIL,
+            "orders#12/f2",
+            &json!({"title": "Typo", "file": "src/lib.rs", "line": 3, "where": "", "problem": "Misspelled", "fix": "Rename", "severity": "minor", "ac": ""}).to_string(),
+        )
+        .unwrap();
+    seeded
+        .keep()
+        .note_put(
+            prw_pr::items::DETAIL,
+            "orders#12/c1",
+            &json!({"why": "cleaner", "by": "me", "finding": ""}).to_string(),
+        )
+        .unwrap();
+
+    let public = seeded.status().public().unwrap();
+    assert_eq!(public["version"], json!(1));
+    let card = &public["cards"][0];
+    let sorted_keys = |value: &serde_json::Value| -> Vec<String> {
+        let mut keys: Vec<String> = value.as_object().unwrap().keys().cloned().collect();
+        keys.sort_unstable();
+        keys
+    };
+    assert_eq!(
+        sorted_keys(card),
+        [
+            "activeAt",
+            "author",
+            "authorName",
+            "autoFix",
+            "autoReview",
+            "background",
+            "behindMain",
+            "branch",
+            "calls",
+            "can",
+            "changedSince",
+            "changesUrl",
+            "ci",
+            "claim",
+            "commits",
+            "conflict",
+            "createdAt",
+            "current",
+            "draft",
+            "edited",
+            "endedFix",
+            "fixPush",
+            "fork",
+            "fromReviewers",
+            "hand",
+            "handed",
+            "head",
+            "key",
+            "lastRead",
+            "lines",
+            "live",
+            "merge",
+            "mergeAfter",
+            "mergeState",
+            "mine",
+            "missingChecks",
+            "myOpenThreads",
+            "notStarted",
+            "number",
+            "owner",
+            "parked",
+            "pass",
+            "past",
+            "queued",
+            "ready",
+            "rebase",
+            "repo",
+            "review",
+            "reviewDecision",
+            "reviewers",
+            "settle",
+            "since",
+            "solve",
+            "staged",
+            "stale",
+            "staleMain",
+            "startsByItself",
+            "state",
+            "stateName",
+            "stateWord",
+            "steps",
+            "stopped",
+            "thread",
+            "ticket",
+            "title",
+            "url",
+            "wait",
+            "why",
+        ]
+    );
+    assert_eq!(
+        sorted_keys(&card["ci"]),
+        ["failing", "passed", "pending", "runningChecks", "state"]
+    );
+    assert_eq!(
+        sorted_keys(&card["ci"]["failing"][0]),
+        ["at", "canRerun", "name", "required", "rerun", "run", "session", "url"]
+    );
+    assert_eq!(
+        sorted_keys(&card["ready"]),
+        ["approval", "headsUp", "line", "missing", "ready"]
+    );
+    assert_eq!(
+        sorted_keys(&card["ready"]["line"]),
+        ["checks", "items", "left", "state"]
+    );
+    assert_eq!(
+        sorted_keys(&card["ready"]["missing"][0]),
+        ["act", "kind", "n", "owner", "point", "say"]
+    );
+    assert_eq!(
+        sorted_keys(&card["fromReviewers"]),
+        ["changesRequested", "count", "groups", "items", "threads"]
+    );
+    assert_eq!(
+        sorted_keys(&card["fromReviewers"]["threads"][0]),
+        [
+            "answered", "by", "comments", "heard", "id", "kind", "label", "line", "mark", "name",
+            "noted", "open", "outdated", "path", "resolved", "said", "unread", "url", "words",
+        ]
+    );
+    assert_eq!(
+        sorted_keys(&card["fromReviewers"]["threads"][0]["said"]),
+        ["posted", "pushed", "reply", "state", "unsure", "why"]
+    );
+    assert_eq!(
+        sorted_keys(&card["fromReviewers"]["groups"][0]),
+        ["by", "count", "ids", "name"]
+    );
+    assert_eq!(
+        sorted_keys(&card["review"]),
+        [
+            "acs",
+            "carried",
+            "findings",
+            "fixed",
+            "head",
+            "noTicket",
+            "reviewedAt",
+            "summary",
+            "ticket",
+        ]
+    );
+    assert_eq!(
+        sorted_keys(&card["review"]["findings"][0]),
+        [
+            "ac", "existing", "fallback", "file", "fix", "id", "line", "link", "mark", "problem",
+            "severity", "state", "stays", "title", "where", "why",
+        ]
+    );
+    assert_eq!(
+        sorted_keys(&card["review"]["fixed"][0]),
+        ["file", "id", "line", "link", "problem"]
+    );
+    assert_eq!(
+        sorted_keys(&card["handed"][0]),
+        ["at", "by", "closed", "done", "finding", "id", "open", "what", "why"]
+    );
+    assert_eq!(sorted_keys(&card["settle"]), ["findings", "top"]);
+    assert_eq!(sorted_keys(&card["calls"][0]), ["id", "key", "text"]);
+    assert_eq!(sorted_keys(&card["can"]), ["rebase", "solve"]);
+    assert_eq!(sorted_keys(&card["thread"]), ["owners", "tell"]);
+    assert_eq!(sorted_keys(&card["wait"]), ["after", "mark"]);
+    assert_eq!(
+        sorted_keys(&card["reviewers"]),
+        ["askedLine", "default", "groups", "off", "people"]
+    );
+    assert_eq!(sorted_keys(&card["autoFix"]), ["on"]);
+    assert_eq!(sorted_keys(&card["fixPush"]), ["on"]);
+    assert_eq!(card["mine"], json!(true));
+}

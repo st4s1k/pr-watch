@@ -25,6 +25,7 @@ use std::collections::BTreeMap;
 use crate::card::Card;
 use crate::deploys::Deploys;
 use crate::github::{self, Failing, GithubKind};
+use crate::items::{CardCall, FixedFinding, HandedChange, ListedFinding};
 use crate::merged;
 use crate::mergeline::MergeLine;
 use crate::pagestate::PageState;
@@ -183,7 +184,7 @@ impl<'a> Shown<'a> {
         })
     }
 
-    fn review_part(&self, findings: &[Value]) -> Value {
+    fn review_part(&self, findings: &[ListedFinding]) -> Value {
         let card = self.card;
         let pic = &card.pic;
         let head = [&pic.private_head, &pic.ended_head]
@@ -195,33 +196,33 @@ impl<'a> Shown<'a> {
         }
         let reviewed = head.map(ToString::to_string).unwrap_or_default();
         let last = card.review.last_pass.as_ref();
-        let is_new = |row: &Value| {
-            last.is_some_and(|pass| pass.new.iter().any(|id| row["id"] == id.as_str()))
-        };
-        let closed = |row: &Value| {
-            last.is_none_or(|pass| pass.fixed.iter().any(|id| row["id"] == id.as_str()))
-        };
+        let is_new = |id: &str| last.is_some_and(|pass| pass.new.iter().any(|one| one == id));
+        let closed =
+            |row: &FixedFinding| last.is_none_or(|pass| pass.fixed.iter().any(|id| id == &row.id));
+        let links = ReviewLinks::of(self.host, self.repo, &reviewed);
         let findings: Vec<Value> = findings
             .iter()
             .cloned()
             .map(|mut row| {
-                if is_new(&row) {
-                    row["since"] = json!("new");
+                if is_new(&row.id) {
+                    row.since = Some("new".into());
                 }
-                row
+                row.link = links.url_for(row.file.as_deref(), row.line);
+                row.json()
             })
             .collect();
-        let links = ReviewLinks::of(self.host, self.repo, &reviewed);
-        let linked = |rows: Vec<Value>| -> Vec<Value> {
-            rows.into_iter()
-                .map(|mut row| {
-                    links.add(&mut row);
-                    row
-                })
-                .collect()
-        };
+        let fixed: Vec<Value> = card
+            .items
+            .fixed()
+            .into_iter()
+            .filter(closed)
+            .map(|mut row| {
+                row.link = links.url_for(row.file.as_deref(), row.line);
+                row.json()
+            })
+            .collect();
         let mut shown = json!({
-            "findings": linked(findings), "summary": card.review.summary, "head": head, "fixed": linked(card.items.fixed().into_iter().filter(closed).collect()), "carried": card.push.carried(pic.head_str()),
+            "findings": findings, "summary": card.review.summary, "head": head, "fixed": fixed, "carried": card.push.carried(pic.head_str()),
             "reviewedAt": (!card.review.reviewed_at.is_empty()).then_some(&card.review.reviewed_at),
             "ticket": pic.ticket.as_ref().map(prw_types::TicketKey::as_str),
             "noTicket": pic.ticket.is_none(),
@@ -243,11 +244,13 @@ impl<'a> Shown<'a> {
         let card = self.card;
         let pic = &card.pic;
         let mut card_json = self.facts();
+        let calls: Vec<Value> = card.calls().iter().map(CardCall::json).collect();
+        let handed: Vec<Value> = card.items.handed().iter().map(HandedChange::json).collect();
         let extra = json!({
             "commits": (pic.commits > 0).then_some(pic.commits),
             "review": self.review_part(&card.items.listed()), "current": pic.reviewed(), "edited": false,
             "changedSince": (!card.review.changed_since.is_empty()).then_some(&card.review.changed_since), "startsByItself": by_itself, "ready": Ready::new(card).json(),
-            "thread": {"owners": [], "tell": null}, "calls": card.calls(), "handed": card.items.handed(), "staged": pic.staged.fixes,
+            "thread": {"owners": [], "tell": null}, "calls": calls, "handed": handed, "staged": pic.staged.fixes,
             "endedFix": card.ended_fixes.iter().map(|fix| json!({
                 "id": fix.id,
                 "endedAt": (fix.ended_at > 0).then(|| clock::stamp(fix.ended_at)),
@@ -255,7 +258,7 @@ impl<'a> Shown<'a> {
             "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, pic.head_str(), pic.staged.hold_push),
             "conflict": card.push.conflict_part(pic.head_str()), "fork": pic.branch_state.fork,
             "can": {"solve": presses::solve(card.state, pic).is_ok(), "rebase": presses::rebase_now(card.state, pic).is_ok()},
-            "settle": card.items.settle(pic), "solve": null, "wait": card.merge.wait(pic.ticket.as_ref()),
+            "settle": card.items.settle(pic).json(), "solve": null, "wait": card.merge.wait(pic.ticket.as_ref()),
             "fromReviewers": Team::new(card).json(), "steps": steps,
             "reviewers": ReviewersRow::of(card, clock::now()).json(),
             "mine": true, "hand": card.hand,

@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::*;
 use crate::seeded::Seeded;
 use prw_types::fresh_dir;
@@ -189,23 +191,14 @@ fn each_answered_thread_shows_its_own_reply_its_post_time_and_whether_it_is_unsu
 
     let said = &cards[0].said;
     let shown = |id: &str| {
-        (
-            said[id]["reply"].clone(),
-            said[id]["posted"].clone(),
-            said[id]["unsure"].clone(),
-        )
+        let one = &said[id];
+        (one.reply.as_str(), one.posted.as_deref(), one.unsure)
     };
+    let expected_at = clock::stamp(500);
     assert_eq!(
         shown("t1"),
-        (
-            json!("Moved the retry."),
-            json!(clock::stamp(500)),
-            json!(false)
-        )
+        ("Moved the retry.", Some(expected_at.as_str()), false)
     );
-    assert_eq!(
-        shown("t2"),
-        (json!("Either works."), Value::Null, json!(true))
-    );
+    assert_eq!(shown("t2"), ("Either works.", None, true));
     assert!(said.get("t3").is_none());
 }

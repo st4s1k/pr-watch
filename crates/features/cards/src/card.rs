@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use prw_core::config::Settings;
 use prw_core::state::State;
 use prw_core::table::Owner;
@@ -19,13 +21,13 @@ use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, TicketKey};
-use serde_json::{json, Map, Value};
+use serde_json::Value;
 
 use crate::ask_notes::AskNotes;
 use crate::asks::Asks;
 use crate::handsteps::HandSteps;
 use crate::holdconditions::HoldConditions;
-use crate::items::Items;
+use crate::items::{CardCall, Items};
 use crate::merge_notes::MergeNotes;
 use crate::push_notes::PushNotes;
 use crate::ready::{plural, tally};
@@ -43,6 +45,29 @@ thread_local! {
 pub struct EndedFix {
     pub id: String,
     pub ended_at: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ThreadSaid {
+    pub state: String,
+    pub why: String,
+    pub reply: String,
+    pub posted: Option<String>,
+    pub pushed: Option<String>,
+    pub unsure: bool,
+}
+
+impl ThreadSaid {
+    pub fn json(&self) -> Value {
+        serde_json::json!({
+            "state": self.state,
+            "why": self.why,
+            "reply": self.reply,
+            "posted": self.posted,
+            "pushed": self.pushed,
+            "unsure": self.unsure,
+        })
+    }
 }
 
 pub struct Card {
@@ -65,7 +90,7 @@ pub struct Card {
     pub merge: MergeNotes,
     pub asking: AskNotes,
     pub questions: Vec<String>,
-    pub said: Value,
+    pub said: BTreeMap<String, ThreadSaid>,
     pub author_name: String,
     pub level: &'static str,
     pub level_why: String,
@@ -100,12 +125,20 @@ impl Card {
                 .reruns
                 .iter()
                 .find(|(check, kept)| check == name && kept.head == pic.head_str())
-                .map(|(_, kept)| json!({"at": kept.at, "ok": kept.ok, "why": kept.why, "by": kept.by}))
+                .map(|(_, kept)| crate::teammate::CheckRerun {
+                    at: kept.at.clone(),
+                    ok: kept.ok,
+                    why: kept.why.clone(),
+                    by: kept.by.clone(),
+                })
         };
         let session = self
             .session_call()
             .filter(|(job, call)| *job == Job::Check && !call.session.is_empty())
-            .map(|(_, call)| json!({"name": call.session, "at": call.at}));
+            .map(|(_, call)| crate::teammate::CheckSession {
+                name: call.session.clone(),
+                at: call.at.clone(),
+            });
         let required = pic.checks.rows.iter().map(|row| (row, true));
         let optional = pic.checks.optional.iter().map(|row| (row, false));
         required
@@ -240,16 +273,27 @@ impl Card {
         self.unsettled() - self.items.for_you()
     }
 
-    pub fn calls(&self) -> Vec<Value> {
+    pub fn calls(&self) -> Vec<CardCall> {
         let comments = self
             .pic
             .threads
             .iter()
-            .filter(|thread| self.said[&thread.id]["state"] == "your call")
-            .map(|thread| {
-                let (label, why) = (self.pic.label(&thread.id), self.said[&thread.id]["why"].as_str().unwrap_or_default());
-                let why = if why.is_empty() { "your session asks you" } else { why };
-                json!({"key": format!("comment:{}:{}", thread.id, why), "id": label, "text": format!("{label} from {}: {why}", thread.by)})
+            .filter_map(|thread| {
+                let said = self.said.get(&thread.id)?;
+                (said.state == "your call").then_some((thread, said))
+            })
+            .map(|(thread, said)| {
+                let label = self.pic.label(&thread.id);
+                let why = if said.why.is_empty() {
+                    "your session asks you"
+                } else {
+                    said.why.as_str()
+                };
+                CardCall {
+                    key: format!("comment:{}:{why}", thread.id),
+                    text: format!("{label} from {}: {why}", thread.by),
+                    id: label,
+                }
             });
         self.items
             .calls(self.since)
@@ -474,8 +518,13 @@ impl Card {
             .unwrap_or(0)
     }
 
-    fn said(conn: &Db, key: &str, threads: &[Thread], pushed: &Value) -> Result<Value, Failure> {
-        let mut found = Map::new();
+    fn said(
+        conn: &Db,
+        key: &str,
+        threads: &[Thread],
+        pushed: &Value,
+    ) -> Result<BTreeMap<String, ThreadSaid>, Failure> {
+        let mut found = BTreeMap::new();
         let mut lasts = None;
         for thread in threads {
             let at = format!("{key}/{}", thread.id);
@@ -496,14 +545,22 @@ impl Card {
                 .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(thread.id.as_str())));
             found.insert(
                 thread.id.clone(),
-                json!({
-                    "state": word, "why": why, "reply": reply.map(|last| last.reply.body.as_str()).unwrap_or_default(), "posted": posted,
-                    "pushed": pushed["sha"].as_str().filter(|_| carried),
-                    "unsure": state == Some(keep::Say::Unsure),
-                }),
+                ThreadSaid {
+                    state: word.to_string(),
+                    why: why.to_string(),
+                    reply: reply
+                        .map(|last| last.reply.body.clone())
+                        .unwrap_or_default(),
+                    posted,
+                    pushed: pushed["sha"]
+                        .as_str()
+                        .filter(|_| carried)
+                        .map(str::to_string),
+                    unsure: state == Some(keep::Say::Unsure),
+                },
             );
         }
-        Ok(Value::Object(found))
+        Ok(found)
     }
 
     fn blocking_questions(conn: &Db, ticket: Option<&TicketKey>) -> Vec<String> {

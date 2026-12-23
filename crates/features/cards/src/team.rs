@@ -1,8 +1,131 @@
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use prw_pr::picture::{Review, Say, Thread};
 
-use crate::card::Card;
+use crate::card::{Card, ThreadSaid};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThreadComment {
+    pub by: String,
+    pub mine: bool,
+    pub text: String,
+    pub at: String,
+    pub url: String,
+}
+
+impl ThreadComment {
+    pub fn json(&self) -> Value {
+        json!({
+            "by": self.by,
+            "mine": self.mine,
+            "text": self.text,
+            "at": self.at,
+            "url": self.url,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ThreadLifecycle {
+    pub resolved: bool,
+    pub open: bool,
+    pub noted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReviewerThread {
+    pub id: String,
+    pub path: String,
+    pub line: u32,
+    pub by: String,
+    pub name: String,
+    pub url: String,
+    pub kind: String,
+    pub lifecycle: ThreadLifecycle,
+    pub outdated: bool,
+    pub answered: bool,
+    pub mark: String,
+    pub heard: String,
+    pub unread: Option<String>,
+    pub comments: Vec<ThreadComment>,
+    pub words: String,
+    pub label: Option<String>,
+    pub said: Option<ThreadSaid>,
+}
+
+impl ReviewerThread {
+    pub fn json(&self) -> Value {
+        let mut map = Map::new();
+        map.insert("id".into(), json!(self.id));
+        map.insert("path".into(), json!(self.path));
+        map.insert("line".into(), json!(self.line));
+        map.insert("by".into(), json!(self.by));
+        map.insert("name".into(), json!(self.name));
+        map.insert("url".into(), json!(self.url));
+        map.insert("kind".into(), json!(self.kind));
+        map.insert("resolved".into(), json!(self.lifecycle.resolved));
+        map.insert("outdated".into(), json!(self.outdated));
+        map.insert("answered".into(), json!(self.answered));
+        map.insert("open".into(), json!(self.lifecycle.open));
+        map.insert("mark".into(), json!(self.mark));
+        map.insert("heard".into(), json!(self.heard));
+        map.insert("noted".into(), json!(self.lifecycle.noted));
+        map.insert("unread".into(), json!(self.unread));
+        map.insert(
+            "comments".into(),
+            Value::Array(self.comments.iter().map(ThreadComment::json).collect()),
+        );
+        map.insert("words".into(), json!(self.words));
+        if !self.lifecycle.resolved {
+            map.insert("label".into(), json!(self.label));
+            map.insert(
+                "said".into(),
+                self.said.as_ref().map_or(Value::Null, ThreadSaid::json),
+            );
+        }
+        Value::Object(map)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReviewerGroup {
+    pub by: String,
+    pub name: String,
+    pub count: usize,
+    pub ids: Vec<String>,
+}
+
+impl ReviewerGroup {
+    pub fn json(&self) -> Value {
+        json!({
+            "by": self.by,
+            "name": self.name,
+            "count": self.count,
+            "ids": self.ids,
+        })
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FromReviewers {
+    pub count: u32,
+    pub items: usize,
+    pub changes_requested: Vec<String>,
+    pub threads: Vec<ReviewerThread>,
+    pub groups: Vec<ReviewerGroup>,
+}
+
+impl FromReviewers {
+    pub fn json(&self) -> Value {
+        json!({
+            "count": self.count,
+            "items": self.items,
+            "changesRequested": self.changes_requested,
+            "threads": self.threads.iter().map(ReviewerThread::json).collect::<Vec<_>>(),
+            "groups": self.groups.iter().map(ReviewerGroup::json).collect::<Vec<_>>(),
+        })
+    }
+}
 
 fn first_line(body: &str) -> String {
     let lines: Vec<&str> = body
@@ -25,22 +148,53 @@ fn first_line(body: &str) -> String {
     }
 }
 
-fn comment(t: &Thread, resolved: bool) -> Value {
-    let said = |one: &Say| json!({"by": one.by, "mine": one.mine, "text": one.text, "at": one.at, "url": one.url});
-    let comments: Vec<Value> = if t.comments.is_empty() {
-        vec![json!({"by": t.by, "mine": false, "text": t.body, "at": t.at, "url": t.url})]
-    } else {
-        t.comments.iter().map(said).collect()
+fn comment(
+    t: &Thread,
+    resolved: bool,
+    label: Option<String>,
+    said: Option<ThreadSaid>,
+) -> ReviewerThread {
+    let said_one = |one: &Say| ThreadComment {
+        by: one.by.clone(),
+        mine: one.mine,
+        text: one.text.clone(),
+        at: one.at.clone(),
+        url: one.url.clone(),
     };
-    json!({
-        "id": t.id, "path": t.path, "line": t.line, "by": t.by, "name": t.name,
-        "url": t.url, "kind": t.kind, "resolved": resolved,
-        "outdated": t.flags.outdated, "answered": t.answered, "open": !resolved && t.open(), "mark": t.marked, "heard": t.mark(),
-        "noted": t.closed && t.marked.is_empty(),
-        "unread": (!t.unread.is_empty()).then_some(&t.unread),
-        "comments": comments,
-        "words": first_line(&t.body),
-    })
+    let comments: Vec<ThreadComment> = if t.comments.is_empty() {
+        vec![ThreadComment {
+            by: t.by.clone(),
+            mine: false,
+            text: t.body.clone(),
+            at: t.at.clone(),
+            url: t.url.clone(),
+        }]
+    } else {
+        t.comments.iter().map(said_one).collect()
+    };
+    ReviewerThread {
+        id: t.id.clone(),
+        path: t.path.clone(),
+        line: t.line,
+        by: t.by.clone(),
+        name: t.name.clone(),
+        url: t.url.clone(),
+        kind: t.kind.clone(),
+        lifecycle: ThreadLifecycle {
+            resolved,
+            open: !resolved && t.open(),
+            noted: t.closed && t.marked.is_empty(),
+        },
+        outdated: t.flags.outdated,
+        answered: t.answered,
+        mark: t.marked.clone(),
+        heard: t.mark(),
+        unread: (!t.unread.is_empty()).then(|| t.unread.clone()),
+        comments,
+        words: first_line(&t.body),
+        label,
+        said,
+    }
 }
 
 pub(crate) struct Team<'a> {
@@ -52,7 +206,7 @@ impl<'a> Team<'a> {
         Self { card }
     }
 
-    fn changes_asked(&self) -> Vec<&str> {
+    fn changes_asked(&self) -> Vec<String> {
         let mut last: Vec<&Review> = Vec::new();
         for review in
             self.card.pic.reviews.iter().filter(|r| {
@@ -66,7 +220,7 @@ impl<'a> Team<'a> {
         last.into_iter()
             .filter(|review| review.state == "CHANGES_REQUESTED")
             .filter(|review| !self.stale_changes_asked(review, head))
-            .map(|review| review.by.as_str())
+            .map(|review| review.by.clone())
             .collect()
     }
 
@@ -91,44 +245,58 @@ impl<'a> Team<'a> {
         old_head && no_open_threads && rerequested
     }
 
-    fn groups(&self) -> Vec<Value> {
-        let mut found: Vec<(&str, &str, Vec<&str>)> = Vec::new();
+    fn groups(&self) -> Vec<ReviewerGroup> {
+        let mut found: Vec<ReviewerGroup> = Vec::new();
         for thread in &self.card.pic.threads {
-            match found.iter_mut().find(|(by, ..)| *by == thread.by) {
-                Some((.., ids)) => ids.push(&thread.id),
-                None => found.push((&thread.by, &thread.name, vec![&thread.id])),
+            match found.iter_mut().find(|group| group.by == thread.by) {
+                Some(group) => {
+                    group.ids.push(thread.id.clone());
+                    group.count = group.ids.len();
+                }
+                None => found.push(ReviewerGroup {
+                    by: thread.by.clone(),
+                    name: thread.name.clone(),
+                    count: 1,
+                    ids: vec![thread.id.clone()],
+                }),
             }
         }
         found
-            .into_iter()
-            .map(|(by, name, ids)| json!({"by": by, "name": name, "count": ids.len(), "ids": ids}))
-            .collect()
     }
 
-    pub(crate) fn json(&self) -> Value {
-        let threads: Vec<Value> = self
+    pub(crate) fn build(&self) -> FromReviewers {
+        let threads: Vec<ReviewerThread> = self
             .card
             .pic
             .threads
             .iter()
             .map(|t| {
-                let mut found = comment(t, false);
-                found["label"] = json!(self.card.pic.label(&t.id));
-                found["said"] = self.card.said[&t.id].clone();
-                found
+                comment(
+                    t,
+                    false,
+                    Some(self.card.pic.label(&t.id)),
+                    self.card.said.get(&t.id).cloned(),
+                )
             })
             .chain(
                 self.card
                     .pic
                     .resolved_threads
                     .iter()
-                    .map(|t| comment(t, true)),
+                    .map(|t| comment(t, true, None, None)),
             )
             .collect();
-        json!({
-            "count": self.card.pic.teammate_comments, "items": self.card.items.comments(), "changesRequested": self.changes_asked(),
-            "threads": threads, "groups": self.groups(),
-        })
+        FromReviewers {
+            count: self.card.pic.teammate_comments,
+            items: self.card.items.comments(),
+            changes_requested: self.changes_asked(),
+            threads,
+            groups: self.groups(),
+        }
+    }
+
+    pub(crate) fn json(&self) -> Value {
+        self.build().json()
     }
 }
 

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::ops::Deref;
 
 use prw_pr::items::{mark_of, DETAIL};
@@ -8,12 +9,236 @@ use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde_json::{json, Map, Value};
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ItemDetail {
+    pub title: Option<String>,
+    pub file: Option<String>,
+    pub line: Option<u32>,
+    pub area: Option<String>,
+    pub problem: Option<String>,
+    pub fix: Option<String>,
+    pub fallback: Option<String>,
+    pub stays: Option<String>,
+    pub severity: Option<String>,
+    pub ac: Option<String>,
+    pub existing: Option<bool>,
+    pub why: String,
+    pub by: String,
+    pub finding: String,
+}
+
+impl ItemDetail {
+    fn from_json(text: &str) -> Self {
+        let Ok(value) = serde_json::from_str::<Value>(text) else {
+            return Self::default();
+        };
+        let text_of = |name: &str| value[name].as_str().map(str::to_string);
+        Self {
+            title: text_of("title"),
+            file: text_of("file"),
+            line: value["line"]
+                .as_u64()
+                .and_then(|line| u32::try_from(line).ok()),
+            area: text_of("where"),
+            problem: text_of("problem"),
+            fix: text_of("fix"),
+            fallback: text_of("fallback"),
+            stays: text_of("stays"),
+            severity: text_of("severity"),
+            ac: text_of("ac"),
+            existing: value["existing"].as_bool(),
+            why: text_of("why").unwrap_or_default(),
+            by: text_of("by").unwrap_or_default(),
+            finding: text_of("finding").unwrap_or_default(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CardCall {
+    pub key: String,
+    pub id: String,
+    pub text: String,
+}
+
+impl CardCall {
+    pub fn json(&self) -> Value {
+        json!({"key": self.key, "id": self.id, "text": self.text})
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HandedDone {
+    pub did: String,
+    pub pushed: bool,
+}
+
+impl HandedDone {
+    pub fn json(&self) -> Value {
+        json!({"did": self.did, "pushed": self.pushed})
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HandedChange {
+    pub id: String,
+    pub closed: Option<String>,
+    pub what: String,
+    pub why: String,
+    pub by: String,
+    pub finding: String,
+    pub at: String,
+    pub open: bool,
+    pub done: Option<HandedDone>,
+}
+
+impl HandedChange {
+    pub fn json(&self) -> Value {
+        json!({
+            "id": self.id,
+            "closed": self.closed,
+            "what": self.what,
+            "why": self.why,
+            "by": self.by,
+            "finding": self.finding,
+            "at": self.at,
+            "open": self.open,
+            "done": self.done.as_ref().map(HandedDone::json),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettleKind {
+    Fixed,
+    Settled,
+    Left,
+    Call,
+    Agreed,
+    Debating,
+}
+
+impl SettleKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            SettleKind::Fixed => "fixed",
+            SettleKind::Settled => "settled",
+            SettleKind::Left => "left",
+            SettleKind::Call => "call",
+            SettleKind::Agreed => "agreed",
+            SettleKind::Debating => "debating",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SettleLine {
+    pub kind: SettleKind,
+    pub text: String,
+}
+
+impl SettleLine {
+    pub fn json(&self) -> Value {
+        let mut one = json!({"kind": self.kind.as_str(), "text": self.text});
+        if self.kind == SettleKind::Call {
+            one["review"] = json!("");
+            one["session"] = json!("");
+        }
+        one
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SettleState {
+    pub findings: BTreeMap<String, SettleLine>,
+    pub top: String,
+}
+
+impl SettleState {
+    pub fn json(&self) -> Value {
+        let lines: Map<String, Value> = self
+            .findings
+            .iter()
+            .map(|(id, line)| (id.clone(), line.json()))
+            .collect();
+        json!({"findings": lines, "top": self.top})
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ListedFinding {
+    pub id: String,
+    pub title: Option<String>,
+    pub file: Option<String>,
+    pub line: Option<u32>,
+    pub area: Option<String>,
+    pub problem: Option<String>,
+    pub fix: Option<String>,
+    pub fallback: Option<String>,
+    pub stays: Option<String>,
+    pub severity: Option<String>,
+    pub ac: Option<String>,
+    pub existing: Option<bool>,
+    pub state: String,
+    pub mark: String,
+    pub why: String,
+    pub since: Option<String>,
+    pub link: Option<String>,
+}
+
+impl ListedFinding {
+    pub fn json(&self) -> Value {
+        let mut map = Map::new();
+        map.insert("id".into(), json!(self.id));
+        map.insert("title".into(), json!(self.title));
+        map.insert("file".into(), json!(self.file));
+        map.insert("line".into(), json!(self.line));
+        map.insert("where".into(), json!(self.area));
+        map.insert("problem".into(), json!(self.problem));
+        map.insert("fix".into(), json!(self.fix));
+        map.insert("fallback".into(), json!(self.fallback));
+        map.insert("stays".into(), json!(self.stays));
+        map.insert("severity".into(), json!(self.severity));
+        map.insert("ac".into(), json!(self.ac));
+        map.insert("existing".into(), json!(self.existing));
+        map.insert("state".into(), json!(self.state));
+        map.insert("mark".into(), json!(self.mark));
+        map.insert("why".into(), json!(self.why));
+        if let Some(since) = &self.since {
+            map.insert("since".into(), json!(since));
+        }
+        map.insert("link".into(), json!(self.link));
+        Value::Object(map)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FixedFinding {
+    pub id: String,
+    pub file: Option<String>,
+    pub line: Option<u32>,
+    pub problem: Option<String>,
+    pub link: Option<String>,
+}
+
+impl FixedFinding {
+    pub fn json(&self) -> Value {
+        json!({
+            "id": self.id,
+            "file": self.file,
+            "line": self.line,
+            "problem": self.problem,
+            "link": self.link,
+        })
+    }
+}
+
 pub struct Item {
     pub id: String,
     pub kind: String,
     pub state: String,
     pub word: String,
-    pub detail: Value,
+    pub detail: ItemDetail,
     pub said: String,
     pub what: String,
     pub closed: String,
@@ -31,14 +256,14 @@ impl Deref for Items {
 }
 
 fn holds(item: &Item) -> bool {
-    item.kind == "finding" && item.detail["existing"] != true
+    item.kind == "finding" && item.detail.existing != Some(true)
 }
 
 fn open_change(item: &Item) -> bool {
     item.kind == "change" && item.state == "open"
 }
 
-fn line(item: &Item) -> Option<Value> {
+fn line(item: &Item) -> Option<SettleLine> {
     let said = |otherwise: &str| {
         if item.said.is_empty() {
             otherwise.to_string()
@@ -47,23 +272,24 @@ fn line(item: &Item) -> Option<Value> {
         }
     };
     let (kind, text) = match (mark_of(&item.state), item.state.as_str()) {
-        ("done" | "fixed locally", _) => ("fixed", "fixed, checked by the review".to_string()),
-        ("not relevant", _) => ("settled", "agreed: not a problem".to_string()),
+        ("done" | "fixed locally", _) => (
+            SettleKind::Fixed,
+            "fixed, checked by the review".to_string(),
+        ),
+        ("not relevant", _) => (SettleKind::Settled, "agreed: not a problem".to_string()),
         ("left as is", _) => (
-            "left",
+            SettleKind::Left,
             format!("left as is: {}", said("what stays open was not said")),
         ),
-        (_, "your_call") => ("call", format!("your call · {}", said("no agreement"))),
-        (_, "agreed") => ("agreed", "your session builds it".to_string()),
-        (_, "debating") => ("debating", "debating".to_string()),
+        (_, "your_call") => (
+            SettleKind::Call,
+            format!("your call · {}", said("no agreement")),
+        ),
+        (_, "agreed") => (SettleKind::Agreed, "your session builds it".to_string()),
+        (_, "debating") => (SettleKind::Debating, "debating".to_string()),
         _ => return None,
     };
-    let mut one = json!({"kind": kind, "text": text});
-    if kind == "call" {
-        one["review"] = json!("");
-        one["session"] = json!("");
-    }
-    Some(one)
+    Some(SettleLine { kind, text })
 }
 
 impl Items {
@@ -81,7 +307,7 @@ impl Items {
                 state: item.state.clone(),
                 word: item.word.clone(),
                 detail: note(DETAIL)
-                    .and_then(|text| serde_json::from_str(&text).ok())
+                    .map(|text| ItemDetail::from_json(&text))
                     .unwrap_or_default(),
                 said: note("said").unwrap_or_default(),
                 what: note(WHAT).unwrap_or_default(),
@@ -125,12 +351,20 @@ impl Items {
             .collect()
     }
 
-    pub fn calls(&self, since: i64) -> Vec<Value> {
+    pub fn calls(&self, since: i64) -> Vec<CardCall> {
         self.findings()
             .filter(|item| item.state == "your_call")
             .map(|item| {
-                let why = if item.said.is_empty() { "no agreement" } else { &item.said };
-                json!({"key": format!("call:{}:{}", item.id, since), "id": item.id, "text": format!("{}: {why}", item.id)})
+                let why = if item.said.is_empty() {
+                    "no agreement"
+                } else {
+                    &item.said
+                };
+                CardCall {
+                    key: format!("call:{}:{since}", item.id),
+                    id: item.id.clone(),
+                    text: format!("{}: {why}", item.id),
+                }
             })
             .collect()
     }
@@ -138,39 +372,49 @@ impl Items {
     pub fn changes_alone(&self) -> u32 {
         let rides = |change: &Item| {
             self.findings().any(|finding| {
-                change.detail["finding"] == finding.id.as_str()
-                    && mark_of(&finding.state).is_empty()
+                change.detail.finding == finding.id && mark_of(&finding.state).is_empty()
             })
         };
         let alone = self.iter().filter(|item| open_change(item) && !rides(item));
         u32::try_from(alone.count()).unwrap_or(u32::MAX)
     }
 
-    pub fn handed(&self) -> Vec<Value> {
+    pub fn handed(&self) -> Vec<HandedChange> {
         self.iter()
             .filter(|item| item.kind == "change")
             .map(|item| {
-                let pushed = ["pushed", "done"].contains(&item.state.as_str()) && !item.said.is_empty();
+                let pushed =
+                    ["pushed", "done"].contains(&item.state.as_str()) && !item.said.is_empty();
                 let over = matches!(item.state.as_str(), "left_as_is" | "not_relevant");
                 let open = open_change(item);
-                let did = if item.said.is_empty() { "no note" } else { item.said.as_str() };
-                let done = (!open && !over).then(|| json!({"did": did, "pushed": pushed}));
+                let did = if item.said.is_empty() {
+                    "no note".to_string()
+                } else {
+                    item.said.clone()
+                };
+                let done = (!open && !over).then_some(HandedDone { did, pushed });
                 let closed = match (item.closed.is_empty(), over) {
                     (false, _) => Some(item.closed.clone()),
                     (true, true) => Some(mark_of(&item.state).to_string()),
                     (true, false) => None,
                 };
-                let said = |name: &str| item.detail[name].as_str().unwrap_or_default().to_string();
-                json!({
-                    "id": item.id, "closed": closed, "what": item.what, "why": said("why"), "by": said("by"),
-                    "finding": said("finding"), "at": item.found, "open": open, "done": done,
-                })
+                HandedChange {
+                    id: item.id.clone(),
+                    closed,
+                    what: item.what.clone(),
+                    why: item.detail.why.clone(),
+                    by: item.detail.by.clone(),
+                    finding: item.detail.finding.clone(),
+                    at: item.found.clone(),
+                    open,
+                    done,
+                }
             })
             .collect()
     }
 
-    pub fn settle(&self, pic: &prw_pr::picture::Picture) -> Value {
-        let lines: Map<String, Value> = self
+    pub fn settle(&self, pic: &prw_pr::picture::Picture) -> SettleState {
+        let findings: BTreeMap<String, SettleLine> = self
             .findings()
             .filter_map(|item| Some((item.id.clone(), line(item)?)))
             .collect();
@@ -193,28 +437,42 @@ impl Items {
         } else {
             "all agreed · ready to push".to_string()
         };
-        json!({"findings": lines, "top": top})
+        SettleState { findings, top }
     }
 
-    pub fn listed(&self) -> Vec<Value> {
+    pub fn listed(&self) -> Vec<ListedFinding> {
         self.findings()
-            .map(|item| {
-                let said = |name: &str| item.detail[name].clone();
-                json!({
-                    "id": item.id, "title": said("title"), "file": said("file"), "line": said("line"), "where": said("where"),
-                    "problem": said("problem"), "fix": said("fix"), "fallback": said("fallback"), "stays": said("stays"), "severity": said("severity"), "ac": said("ac"), "existing": said("existing"),
-                    "state": item.state, "mark": mark_of(&item.state), "why": item.said,
-                })
+            .map(|item| ListedFinding {
+                id: item.id.clone(),
+                title: item.detail.title.clone(),
+                file: item.detail.file.clone(),
+                line: item.detail.line,
+                area: item.detail.area.clone(),
+                problem: item.detail.problem.clone(),
+                fix: item.detail.fix.clone(),
+                fallback: item.detail.fallback.clone(),
+                stays: item.detail.stays.clone(),
+                severity: item.detail.severity.clone(),
+                ac: item.detail.ac.clone(),
+                existing: item.detail.existing,
+                state: item.state.clone(),
+                mark: mark_of(&item.state).to_string(),
+                why: item.said.clone(),
+                since: None,
+                link: None,
             })
             .collect()
     }
 
-    pub fn fixed(&self) -> Vec<Value> {
+    pub fn fixed(&self) -> Vec<FixedFinding> {
         self.findings()
             .filter(|item| ["done", "fixed locally"].contains(&mark_of(&item.state)))
-            .map(|item| {
-                let said = |name: &str| item.detail[name].clone();
-                json!({"id": item.id, "file": said("file"), "line": said("line"), "problem": said("problem")})
+            .map(|item| FixedFinding {
+                id: item.id.clone(),
+                file: item.detail.file.clone(),
+                line: item.detail.line,
+                problem: item.detail.problem.clone(),
+                link: None,
             })
             .collect()
     }

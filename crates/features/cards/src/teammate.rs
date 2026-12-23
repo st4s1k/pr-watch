@@ -47,7 +47,33 @@ impl CiState {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CheckRerun {
+    pub at: String,
+    pub ok: bool,
+    pub why: String,
+    pub by: String,
+}
+
+impl CheckRerun {
+    pub fn json(&self) -> Value {
+        json!({"at": self.at, "ok": self.ok, "why": self.why, "by": self.by})
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CheckSession {
+    pub name: String,
+    pub at: String,
+}
+
+impl CheckSession {
+    pub fn json(&self) -> Value {
+        json!({"name": self.name, "at": self.at})
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FailingCheck {
     pub name: String,
     pub required: bool,
@@ -55,8 +81,8 @@ pub struct FailingCheck {
     pub at: String,
     pub run: Option<String>,
     pub can_rerun: bool,
-    pub rerun: Option<Value>,
-    pub session: Option<Value>,
+    pub rerun: Option<CheckRerun>,
+    pub session: Option<CheckSession>,
 }
 
 impl FailingCheck {
@@ -68,8 +94,8 @@ impl FailingCheck {
             "at": self.at,
             "run": self.run,
             "canRerun": self.can_rerun,
-            "rerun": self.rerun,
-            "session": self.session,
+            "rerun": self.rerun.as_ref().map(CheckRerun::json),
+            "session": self.session.as_ref().map(CheckSession::json),
         })
     }
 }

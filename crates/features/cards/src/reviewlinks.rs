@@ -14,17 +14,23 @@ impl ReviewLinks {
         }
     }
 
+    pub(crate) fn url_for(&self, file: Option<&str>, line: Option<u32>) -> Option<String> {
+        let file = file.filter(|file| !file.is_empty())?;
+        let line = line.filter(|line| *line > 0);
+        self.repo
+            .as_ref()
+            .filter(|_| !self.head.is_empty())
+            .map(|repo| repo.blob_url(&self.head, file, line))
+    }
+
     pub(crate) fn add(&self, row: &mut Value) {
-        let file = row["file"].as_str().unwrap_or("");
+        let file = row["file"].as_str();
         let line = row["line"]
             .as_u64()
-            .and_then(|line| u32::try_from(line).ok())
-            .filter(|line| *line > 0);
-        row["link"] = match &self.repo {
-            Some(repo) if !file.is_empty() && !self.head.is_empty() => {
-                Value::String(repo.blob_url(&self.head, file, line))
-            }
-            _ => Value::Null,
+            .and_then(|line| u32::try_from(line).ok());
+        row["link"] = match self.url_for(file, line) {
+            Some(url) => Value::String(url),
+            None => Value::Null,
         };
     }
 }

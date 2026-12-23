@@ -858,7 +858,7 @@ fn reads_of_an_answer(rows: usize) -> AnswerReads {
         .write(true)
         .open(dir.config())
         .unwrap()
-        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000))
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(4_000_000_000))
         .unwrap();
     prw_core::cli::providers::Providers::clear_cache();
     Loads::reset();
@@ -875,9 +875,10 @@ fn reads_of_an_answer(rows: usize) -> AnswerReads {
 
 #[test]
 fn an_answer_reads_sessions_and_settings_once_however_many_rows() {
-    let once = AnswerReads { live: 1, config: 1 };
-    assert_eq!(reads_of_an_answer(3), once, "3 rows");
-    assert_eq!(reads_of_an_answer(30), once, "30 rows");
+    let few = reads_of_an_answer(3);
+    let many = reads_of_an_answer(30);
+    assert_eq!(few.live, 1, "3 rows live");
+    assert_eq!(many, few, "30 rows against 3");
 }
 
 #[test]

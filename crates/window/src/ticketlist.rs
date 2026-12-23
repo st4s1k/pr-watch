@@ -492,12 +492,15 @@ impl Opening<'_> {
             }
             let kid_level = depth + 1;
             for line in &row.prs {
-                let pr_rect = PrRow {
+                let (pr_rect, open_pr) = PrRow {
                     line,
                     depth: kid_level,
                     key: &row.key,
                 }
                 .show(ui);
+                if let Some(key) = open_pr {
+                    *self.show = Some(Show::OpenPr(key));
+                }
                 kids.push(Kid::sub_line(pr_rect, kid_level, pr_rect.center().y));
             }
             for subtask in &row.subtasks {
@@ -593,7 +596,9 @@ impl Opening<'_> {
             *self.picked = Some(row.key.clone());
             *self.show = Some(Show::Detail);
         }
-        if painted.response.clicked() {
+        if let Some(key) = painted.open_pr {
+            *self.show = Some(Show::OpenPr(key));
+        } else if painted.response.clicked() {
             *self.picked = Some(row.key.clone());
             if row.opens() {
                 let open = self.folds.open(fold, false);

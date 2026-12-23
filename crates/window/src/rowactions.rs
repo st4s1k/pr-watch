@@ -65,6 +65,7 @@ pub enum Show {
     Chat(ChatUse),
     Ask(ChatUse, String),
     Mine(String),
+    OpenPr(String),
     Detail,
 }
 
@@ -362,6 +363,7 @@ impl Show {
             Show::Chat(using) => Self::open_ticket_chat(app, using, None),
             Show::Ask(using, row) => Self::open_ticket_chat(app, using, Some(row)),
             Show::Mine(key) => app.show_mine(key),
+            Show::OpenPr(key) => app.open_pr(key),
             Show::Detail => app.focus_pane(Pane::Detail),
         }
     }

@@ -26,6 +26,12 @@ struct ReadFlags {
     was_shown: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MergedSpot {
+    Today,
+    Older,
+}
+
 #[derive(Default)]
 pub struct MergedState {
     pub asking: Option<MergedQuestion>,
@@ -56,6 +62,20 @@ impl MergedState {
 
     pub fn is_removed(&self, key: &str) -> bool {
         self.removed.contains(key)
+    }
+
+    pub fn mine_spot(&self, key: &str) -> Option<MergedSpot> {
+        if self.is_removed(key) {
+            return None;
+        }
+        let list = self.answer()?.list(Which::Mine)?;
+        if list.rows.iter().any(|row| row.key == key) {
+            Some(MergedSpot::Today)
+        } else if list.older.iter().any(|row| row.key == key) {
+            Some(MergedSpot::Older)
+        } else {
+            None
+        }
     }
 
     pub fn is_deleting(&self, key: &str) -> bool {

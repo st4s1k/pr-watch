@@ -8,6 +8,7 @@ use prw_ui::controls;
 pub enum PrPlace {
     Mine,
     Reviews,
+    Merged { older: bool, pr: UnlistedPr },
     Unlisted(UnlistedPr),
 }
 

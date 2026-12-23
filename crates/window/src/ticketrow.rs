@@ -67,6 +67,7 @@ pub struct Painted {
     pub response: Response,
     pub pressed: Option<usize>,
     pub detail: bool,
+    pub open_pr: Option<String>,
     pub sub_kids: Vec<Kid>,
 }
 
@@ -152,10 +153,11 @@ impl RowView<'_> {
         } else {
             edge
         };
+        let mut open_pr = None;
         for (line, high) in under {
             let cy = top + theme::SUB_ROW / 2.0;
             sub_kids.push(Kid::sub_line(rect, self.look.depth + 1, cy));
-            line.paint(ui, left, right, cy, &row.key);
+            open_pr = line.paint(ui, left, right, cy, &row.key).or(open_pr);
             right = edge;
             top += high;
         }
@@ -168,6 +170,7 @@ impl RowView<'_> {
             response,
             pressed: head.pressed,
             detail: head.detail,
+            open_pr,
             sub_kids,
         }
     }
@@ -458,7 +461,7 @@ pub struct PrRow<'a> {
 }
 
 impl PrRow<'_> {
-    pub fn show(&self, ui: &mut Ui) -> Rect {
+    pub fn show(&self, ui: &mut Ui) -> (Rect, Option<String>) {
         let t = theme::tokens(ui.ctx());
         let (rect, response) = ui.allocate_exact_size(
             egui::vec2(ui.available_width(), theme::SUB_ROW),
@@ -467,7 +470,8 @@ impl PrRow<'_> {
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, self.line.text.as_str()));
         let left = rect.left() + theme::PAD + f32::from(self.depth) * theme::TREE_STEP;
         let right = rect.right() - theme::PAD;
-        TicketUnder::owner(self.line, t).paint(ui, left, right, rect.center().y, self.key);
-        rect
+        let open_pr =
+            TicketUnder::owner(self.line, t).paint(ui, left, right, rect.center().y, self.key);
+        (rect, open_pr)
     }
 }

@@ -16,7 +16,7 @@ use crate::folds::Folds;
 use crate::framelayout::FrameLayout;
 use crate::historystate::HistoryState;
 use crate::logs::LogsState;
-use crate::mergedstate::MergedState;
+use crate::mergedstate::{MergedSpot, MergedState};
 use crate::myprs::MyPrs;
 use crate::pane::Pane;
 use crate::panelstate::PanelState;
@@ -184,6 +184,13 @@ impl State {
         }
         if self.reviews.lists(key) {
             return PrPlace::Reviews;
+        }
+        if let Some(spot) = self.merged.mine_spot(key) {
+            let watched = mine.map_or(&[][..], |prs| &prs.watched);
+            return PrPlace::Merged {
+                older: matches!(spot, MergedSpot::Older),
+                pr: UnlistedPr::gone(key, watched),
+            };
         }
         match self.read_failed.as_deref() {
             Some(_) if cfg!(feature = "plus") => PrPlace::Mine,

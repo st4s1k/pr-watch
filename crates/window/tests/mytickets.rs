@@ -2461,3 +2461,204 @@ fn guides_meet_the_lines_of_a_narrow_row_with_only_icons() {
         "a tee meets the first of two lines at {first}"
     );
 }
+
+fn opened_urls(harness: &Harness<'static, App>) -> Vec<String> {
+    harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|cmd| match cmd {
+            egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn tickets_with_row(row: &serde_json::Value) -> Tickets {
+    let body = serde_json::json!({
+        "login": true,
+        "count": 1,
+        "lastRead": "as of 14:41",
+        "groups": [{
+            "id": "sprint:24",
+            "title": "Sprint 24",
+            "fold": true,
+            "open": true,
+            "rows": [row]
+        }]
+    });
+    Tickets::parse(&body.to_string()).expect("valid tickets fixture")
+}
+
+#[test]
+fn clicking_an_open_pr_link_in_my_tickets_opens_my_prs() {
+    let prs = serde_json::from_str::<prw_window::myprs::MyPrs>(common::fixed::WORLD)
+        .expect("valid my-prs fixture");
+    let key = prs.band.cards[0].key.clone();
+    let (repo, num) = key.split_once('#').expect("key has #");
+    let tickets = tickets_with_row(&serde_json::json!({
+        "key": "API-11",
+        "title": "Open PR ticket",
+        "status": "In Progress",
+        "tone": "prog",
+        "now": {
+            "kind": "pr",
+            "tone": "run",
+            "label": "",
+            "text": "PR #101",
+            "href": format!("#my-prs/{repo}/{num}")
+        }
+    }));
+    let (mut harness, _, _) = window_with("pr-link-mine.json", vec![Ok(tickets)]);
+    harness.state_mut().state.my_prs = Some(prs);
+    harness.run_steps(2);
+    assert!(harness.query_by_label("PR #101 \u{2197}").is_none());
+    harness.get_by_label("PR #101").click();
+    harness.step();
+    assert_eq!(opened_urls(&harness), Vec::<String>::new());
+    harness.run_steps(3);
+    assert!(harness.state().on_screen(Pane::List));
+    assert!(harness.state().on_screen(Pane::Detail));
+    assert_eq!(
+        harness.state().state.selected.as_deref(),
+        Some(key.as_str())
+    );
+}
+
+#[test]
+fn clicking_a_teammate_pr_link_in_my_tickets_opens_reviews() {
+    let reviews = common::watching::cards_world();
+    let key = reviews.band.bands[0].rows[0].key.clone();
+    let (repo, num) = key.split_once('#').expect("key has #");
+    let tickets = tickets_with_row(&serde_json::json!({
+        "key": "API-12",
+        "title": "Teammate PR ticket",
+        "status": "In Progress",
+        "tone": "prog",
+        "now": {
+            "kind": "pr",
+            "tone": "run",
+            "label": "",
+            "text": "Teammate PR",
+            "href": format!("#{repo}/{num}")
+        }
+    }));
+    let (mut harness, _, _) = window_with("pr-link-reviews.json", vec![Ok(tickets)]);
+    harness.state_mut().state.reviews.set_answer(Some(reviews));
+    harness.run_steps(2);
+    assert!(harness.query_by_label("Teammate PR \u{2197}").is_none());
+    harness.get_by_label("Teammate PR").click();
+    harness.step();
+    assert_eq!(opened_urls(&harness), Vec::<String>::new());
+    harness.run_steps(3);
+    assert!(harness.state().on_screen(Pane::Reviews));
+    assert_eq!(harness.state().state.reviews.picked(), Some(key.as_str()));
+}
+
+#[test]
+fn clicking_a_merged_pr_link_opens_merged_today_or_unlisted_detail() {
+    let merged = common::watching::merged_world();
+    let key = merged
+        .list(prw_window::merged::Which::Mine)
+        .expect("mine merged list")
+        .rows[0]
+        .key
+        .clone();
+    let (repo, num) = key.split_once('#').expect("key has #");
+    let tickets = tickets_with_row(&serde_json::json!({
+        "key": "API-13",
+        "title": "Merged PR ticket",
+        "status": "In Progress",
+        "tone": "prog",
+        "stage": {
+            "state": "done",
+            "word": "",
+            "text": "#99 merged \u{00b7} after-merge waits",
+            "href": format!("#my-prs/{repo}/{num}")
+        }
+    }));
+    let (mut harness, _, _) = window_with("pr-link-merged.json", vec![Ok(tickets)]);
+    let heading = format!("{}-heading", prw_window::merged::Which::Mine.key());
+    harness.state_mut().state.my_prs = Some(prw_window::myprs::MyPrs::default());
+    harness.state_mut().state.merged.set_answer(Some(merged));
+    harness
+        .state_mut()
+        .state
+        .folds
+        .keep(&Folds::merged(&heading), false);
+    harness.run_steps(2);
+    assert!(harness
+        .query_by_label("#99 merged \u{00b7} after-merge waits \u{2197}")
+        .is_none());
+    harness
+        .get_by_label("#99 merged \u{00b7} after-merge waits")
+        .click();
+    harness.step();
+    assert_eq!(opened_urls(&harness), Vec::<String>::new());
+    harness.run_steps(3);
+    assert!(harness.state().on_screen(Pane::List));
+    assert!(harness.state().on_screen(Pane::Detail));
+    assert!(harness
+        .state()
+        .state
+        .folds
+        .open(&Folds::merged(&heading), false));
+    assert!(harness.state().state.unlisted_pr().is_some());
+}
+
+#[test]
+fn clicking_an_internal_pr_link_in_detail_linked_prs_opens_that_pr() {
+    let prs = serde_json::from_str::<prw_window::myprs::MyPrs>(common::fixed::WORLD)
+        .expect("valid my-prs fixture");
+    let key = prs.band.cards[0].key.clone();
+    let (repo, num) = key.split_once('#').expect("key has #");
+    let tickets = tickets_with_row(&serde_json::json!({
+        "key": "API-14",
+        "title": "Detail linked PRs",
+        "status": "In Progress",
+        "tone": "prog",
+        "prs": [
+            {
+                "kind": "pr",
+                "tone": "run",
+                "label": "",
+                "text": "api #194",
+                "href": format!("#my-prs/{repo}/{num}")
+            },
+            {
+                "kind": "pr",
+                "tone": "run",
+                "label": "",
+                "text": "docs #88",
+                "href": "https://github.example/acme/docs/pull/88"
+            }
+        ]
+    }));
+    let (mut harness, _, _) = window_with("pr-link-detail.json", vec![Ok(tickets)]);
+    harness.state_mut().state.my_prs = Some(prs);
+    harness.run_steps(2);
+    harness.get_by_label("Open Detail for API-14").click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Linked PRs")
+        .click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label("api #194 \u{2197}").is_none());
+    harness.get_by_label("docs #88 \u{2197}").click();
+    harness.step();
+    assert_eq!(
+        opened_urls(&harness),
+        vec!["https://github.example/acme/docs/pull/88".to_string()]
+    );
+    harness.get_by_label("api #194").click();
+    harness.step();
+    assert_eq!(opened_urls(&harness), Vec::<String>::new());
+    harness.run_steps(3);
+    assert!(harness.state().on_screen(Pane::List));
+    assert!(harness.state().on_screen(Pane::Detail));
+    assert_eq!(
+        harness.state().state.selected.as_deref(),
+        Some(key.as_str())
+    );
+}

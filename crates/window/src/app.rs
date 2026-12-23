@@ -8,6 +8,7 @@ use crate::dialogs::Dialogs;
 use crate::did::DidView;
 use crate::draft::NamedDraft;
 use crate::draftstate::Discarded;
+use crate::folds::Folds;
 use crate::framelayout::FrameLayout;
 use crate::frames::Frames;
 use crate::heard::Heard;
@@ -16,6 +17,7 @@ use crate::layout::Layout;
 use crate::list::ListAction;
 use crate::mainview::MainView;
 use crate::menuaction::MenuAction;
+use crate::merged::Which;
 use crate::myprsread::MyPrsRead;
 use crate::pane::Pane;
 use crate::panelstate::{Outside, PanelGo};
@@ -520,6 +522,41 @@ impl App {
         self.state.clicked = Some(ClickedPr::reading(key, self.frame.view));
     }
 
+    pub(crate) fn open_pr(&mut self, key: String) {
+        let listed = self
+            .state
+            .my_prs
+            .as_ref()
+            .is_some_and(|prs| prs.band.card(&key).is_some())
+            || self.state.reviews.lists(&key)
+            || self.state.merged.mine_spot(&key).is_some();
+        if listed {
+            self.show_placed(key);
+        } else if self.state.my_prs.is_none() || self.state.reviews.is_unknown() {
+            self.read_for_click(key);
+        } else {
+            self.show_placed(key);
+        }
+    }
+
+    fn show_placed(&mut self, key: String) {
+        match self.state.place_of(&key) {
+            PrPlace::Mine => self.show_mine(key),
+            PrPlace::Reviews => self.show_review(&key),
+            PrPlace::Merged { older, pr } => {
+                let heading = format!("{}-heading", Which::Mine.key());
+                self.state.folds.keep(&Folds::merged(&heading), true);
+                if older {
+                    self.state
+                        .folds
+                        .keep(&Folds::merged(Which::Mine.key()), true);
+                }
+                self.show_unlisted(pr);
+            }
+            PrPlace::Unlisted(pr) => self.show_unlisted(pr),
+        }
+    }
+
     fn follow_click(&mut self) {
         let Some(clicked) = &self.state.clicked else {
             return;
@@ -534,11 +571,7 @@ impl App {
         let Some(key) = clicked.waiting_key().map(str::to_string) else {
             return;
         };
-        match self.state.place_of(&key) {
-            PrPlace::Mine => self.show_mine(key),
-            PrPlace::Reviews => self.show_review(&key),
-            PrPlace::Unlisted(pr) => self.show_unlisted(pr),
-        }
+        self.show_placed(key);
     }
 
     pub fn open_setting(&mut self, section: Section) {

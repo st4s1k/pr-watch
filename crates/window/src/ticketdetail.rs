@@ -22,7 +22,7 @@ use crate::tickets::{
     CardDialog, CardQuestion, OtherQuestion, OwnerLine, PrState, TicketRow, Tickets,
 };
 use crate::ticketsteps::TicketSteps;
-use crate::ticketunder::TicketUnder;
+use crate::ticketunder::{pr_key_from_href, TicketUnder};
 use eframe::egui::{containers::Sides, Frame, Margin, RichText, ScrollArea, Stroke, Ui};
 use prw_types::StateVersion;
 use prw_ui::controls;
@@ -149,7 +149,9 @@ impl TicketDetail<'_> {
         TicketBody::status(ui, row, &more);
         let amber_shown = Self::has_needs_answer(row, tickets);
         for line in TicketUnder::for_detail(row, amber_shown, t) {
-            line.show(ui);
+            if let Some(key) = line.show(ui) {
+                *outs.show = Some(Show::OpenPr(key));
+            }
         }
     }
 
@@ -412,7 +414,7 @@ impl TicketDetail<'_> {
             TicketBody { row, view }.description_fold(ui, outs.folds);
         }
         Self::plan_fold(ui, row, outs.folds);
-        Self::prs_fold(ui, row, outs.folds);
+        Self::prs_fold(ui, row, outs);
         if let Some(view) = body {
             TicketBody { row, view }.decisions_fold(ui, outs.folds);
             TicketBody { row, view }.comments_fold(ui, outs.folds);
@@ -453,7 +455,7 @@ impl TicketDetail<'_> {
         });
     }
 
-    fn prs_fold(ui: &mut Ui, row: &TicketRow, folds: &mut Folds) {
+    fn prs_fold(ui: &mut Ui, row: &TicketRow, outs: &mut DetailOuts<'_>) {
         let prs: Vec<&OwnerLine> = row
             .prs
             .iter()
@@ -473,7 +475,15 @@ impl TicketDetail<'_> {
         } else {
             String::new()
         };
-        let open = Detail::summary_fold(ui, folds, &fold_key, false, "Linked PRs", &count, &hint);
+        let open = Detail::summary_fold(
+            ui,
+            outs.folds,
+            &fold_key,
+            false,
+            "Linked PRs",
+            &count,
+            &hint,
+        );
         if !open {
             return;
         }
@@ -482,6 +492,10 @@ impl TicketDetail<'_> {
             for pr in prs {
                 if pr.href.is_empty() {
                     ui.label(RichText::new(&pr.text).color(t.text));
+                } else if let Some(key) = pr_key_from_href(&pr.href) {
+                    if widgets::link(ui, &pr.text, false).clicked() {
+                        *outs.show = Some(Show::OpenPr(key));
+                    }
                 } else {
                     controls::web_link(ui, &format!("{} \u{2197}", pr.text), &pr.href);
                 }

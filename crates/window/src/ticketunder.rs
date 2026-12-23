@@ -196,7 +196,7 @@ impl<'a> TicketUnder<'a> {
         }
     }
 
-    pub fn paint(self, ui: &mut Ui, left: f32, right: f32, cy: f32, key: &str) {
+    pub fn paint(self, ui: &mut Ui, left: f32, right: f32, cy: f32, key: &str) -> Option<String> {
         let x = if let Some(colour) = self.dot {
             ui.painter().circle_filled(
                 Pos2::new(left + theme::STATUS_DOT_BOX / 2.0, cy),
@@ -216,18 +216,22 @@ impl<'a> TicketUnder<'a> {
             let mut child = Self::line_ui(ui, spot, "ticket-blocked", key);
             child.style_mut().override_font_id = Some(theme::regular(theme::SUB_TEXT));
             line.show(&mut child, theme::tokens(ui.ctx()).muted);
-            return;
+            return None;
         }
         if let Some(url) = self.link {
             let mut child = Self::line_ui(ui, spot, "ticket-line", key);
+            if let Some(pr_key) = pr_key_from_href(url) {
+                return widgets::link(&mut child, &self.words.text, false)
+                    .clicked()
+                    .then_some(pr_key);
+            }
             controls::web_link(&mut child, &self.words.text, url);
-            return;
+            return None;
         }
         if let Some(url) = self.hover_link {
             let mut child = Self::line_ui(ui, spot, "ticket-wait-link", key);
             child.style_mut().override_font_id = Some(theme::regular(theme::SUB_TEXT));
-            Self::inline_link(&mut child, &self.words.text, &url, true);
-            return;
+            return Self::inline_link(&mut child, &self.words.text, &url, true);
         }
         let galley = self.galley(ui, room);
         if self.wraps {
@@ -237,27 +241,34 @@ impl<'a> TicketUnder<'a> {
         } else {
             RowSpot { left: x, cy }.words(ui, galley, &self.words.text, (key, &self.words.text));
         }
+        None
     }
 
-    pub fn show(self, ui: &mut Ui) {
+    pub fn show(self, ui: &mut Ui) -> Option<String> {
         let t = theme::tokens(ui.ctx());
         if let Some(line) = self.blocked {
             ui.scope(|ui| {
                 ui.style_mut().override_font_id = Some(theme::regular(theme::SUB_TEXT));
                 line.show(ui, t.muted);
             });
-            return;
+            return None;
         }
         if let Some(url) = self.link {
+            if let Some(pr_key) = pr_key_from_href(url) {
+                return widgets::link(ui, &self.words.text, false)
+                    .clicked()
+                    .then_some(pr_key);
+            }
             controls::web_link(ui, &self.words.text, url);
-            return;
+            return None;
         }
         if let Some(url) = self.hover_link {
+            let mut open_pr = None;
             ui.scope(|ui| {
                 ui.style_mut().override_font_id = Some(theme::regular(theme::SUB_TEXT));
-                Self::inline_link(ui, &self.words.text, &url, false);
+                open_pr = Self::inline_link(ui, &self.words.text, &url, false);
             });
-            return;
+            return open_pr;
         }
         let x_offset = self.dot_offset();
         let room = (ui.available_width() - x_offset).max(0.0);
@@ -285,9 +296,21 @@ impl<'a> TicketUnder<'a> {
         }
         ui.painter()
             .galley(Pos2::new(rect.left() + x_offset, top), galley, t.text);
+        None
     }
 
-    fn inline_link(ui: &mut Ui, text: &str, url: &str, truncate: bool) {
+    fn inline_link(ui: &mut Ui, text: &str, url: &str, truncate: bool) -> Option<String> {
+        if let Some(key) = pr_key_from_href(url) {
+            let label = if text.is_empty() { url } else { text };
+            let clicked = if truncate {
+                ui.horizontal(|ui| widgets::link(ui, label, false).clicked())
+                    .inner
+            } else {
+                ui.horizontal_wrapped(|ui| widgets::link(ui, label, false).clicked())
+                    .inner
+            };
+            return clicked.then_some(key);
+        }
         let colour = theme::tokens(ui.ctx()).muted;
         let draw = |ui: &mut Ui| {
             ui.spacing_mut().item_spacing.x = theme::NO_GAP;
@@ -318,6 +341,7 @@ impl<'a> TicketUnder<'a> {
             ui.horizontal_wrapped(draw)
         };
         widgets::tooltip(line.response.interact(Sense::hover()), url);
+        None
     }
 
     fn line_ui(ui: &mut Ui, spot: Rect, kind: &str, key: &str) -> Ui {
@@ -353,6 +377,16 @@ impl<'a> TicketUnder<'a> {
         words.wrap.break_anywhere = true;
         ui.painter().layout_job(words)
     }
+}
+
+pub fn pr_key_from_href(href: &str) -> Option<String> {
+    let rest = href.strip_prefix('#')?;
+    let rest = rest.strip_prefix("my-prs/").unwrap_or(rest);
+    let (repo, num) = rest.rsplit_once('/')?;
+    if repo.is_empty() || num.is_empty() || !num.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some(format!("{repo}#{num}"))
 }
 
 fn split_inline_link<'a>(text: &'a str, url: &str) -> Option<(&'a str, &'a str, &'a str)> {

@@ -1,4 +1,4 @@
-use super::cargo::Checks;
+use super::cargo::{CargoEnd, Checks, SlotWait};
 use super::clock::Clock;
 use super::devchecks::DevParts;
 use super::flight::Flight;
@@ -48,7 +48,8 @@ pub trait ShipRelease: LandingTurn + CutLock + ScanStop + SymbolsKeep + DevParts
         sha: &str,
         checks: &Checks,
         steps: Steps,
-    ) -> Option<(Vec<String>, String)>;
+        wait: SlotWait,
+    ) -> Option<(CargoEnd, String)>;
     fn flight(&self, folder: &str) -> Option<Flight>;
     fn set_flight(&self, folder: &str, record: Option<&Flight>);
     fn suite(&self, sha: &str) -> Suite;

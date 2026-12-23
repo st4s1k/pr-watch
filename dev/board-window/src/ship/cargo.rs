@@ -1,9 +1,10 @@
 use super::clock::Clock;
 use super::lints::Lints;
-use super::packages::{Packages, GUARD_PACKAGE};
+use super::packages::Packages;
 use super::process::Process;
 use super::release::ShipRelease;
-use super::steps::Steps;
+use super::steps::{phases, Step, Steps};
+pub use super::steps::{CargoEnd, SlotWait};
 use super::{short, wait_for_room, ShipWorld};
 use crate::diskfull::DiskFull;
 use crate::program::Program;
@@ -46,13 +47,6 @@ pub const BOARD_CRATES: [&str; 13] = [
 ];
 pub const BUILT_WITH_BOARD: [&str; 2] = ["crates/app", "crates/window"];
 const JOBS: &str = "4";
-const FMT: (&str, &[&str]) = ("fmt", &["fmt", "--check"]);
-const CLIPPY: (&str, &[&str]) = (Lints::STEP, &Lints::ARGS);
-const GUARD_TEST: (&str, &[&str]) = (
-    "guard test",
-    &["nextest", "run", "--no-fail-fast", "-p", GUARD_PACKAGE],
-);
-const DOCTEST: (&str, &[&str]) = ("doctest", &["test", "--doc"]);
 
 const CLOUD_CLIPPY: [&str; 7] = [
     "--",
@@ -177,31 +171,6 @@ impl Checks {
     }
 }
 
-pub(super) type Step = (&'static str, Vec<String>);
-
-fn owned((name, args): (&'static str, &[&str])) -> Step {
-    (name, args.iter().map(ToString::to_string).collect())
-}
-
-fn of_crate(step: (&'static str, &[&str]), dir: &str) -> Step {
-    let (name, mut words) = owned(step);
-    let manifest = format!("{dir}/Cargo.toml");
-    words.splice(1..1, ["--manifest-path".to_string(), manifest]);
-    (name, words)
-}
-
-fn crate_test(name: &'static str, dir: &str) -> Step {
-    let manifest = format!("{dir}/Cargo.toml");
-    let words = [
-        "nextest",
-        "run",
-        "--no-fail-fast",
-        "--manifest-path",
-        &manifest,
-    ];
-    owned((name, &words))
-}
-
 fn shell_word(word: &str) -> String {
     let plain = |c: char| c.is_ascii_alphanumeric() || "-_=./".contains(c);
     if word.chars().all(plain) {
@@ -239,35 +208,6 @@ fn dir_has_doctests(dir: &Path, in_src: bool) -> bool {
         }
     }
     false
-}
-
-pub(super) fn phases(checks: &Checks, packages: &Packages, doctests: bool) -> [Vec<Step>; 3] {
-    let (mut fmt, mut quick, mut slow) = (vec![], vec![], vec![]);
-    if checks.app {
-        fmt.push(owned(FMT));
-        quick.push(owned(CLIPPY));
-        quick.push((Lints::DEV_STEP, packages.dev_clippy()));
-    }
-    for dir in &checks.crates {
-        fmt.push(of_crate(FMT, dir));
-        quick.push(of_crate(CLIPPY, dir));
-    }
-    if checks.app || checks.guard {
-        quick.push(owned(GUARD_TEST));
-    }
-    if checks.app {
-        slow.push(("test", packages.app_test(&checks.touched)));
-        slow.push(("dev test", packages.dev_test()));
-        if doctests {
-            slow.push(owned(DOCTEST));
-        }
-    }
-    let small = checks.crates.iter().filter(|dir| **dir != BOARD_CRATE);
-    slow.extend(small.map(|dir| crate_test("crate test", dir)));
-    if checks.devboard {
-        slow.push(crate_test("devboard test", BOARD_CRATE));
-    }
-    [fmt, quick, slow]
 }
 
 pub struct Cargo<'a> {
@@ -541,6 +481,17 @@ impl Cargo<'_> {
         around: &mut Around,
         on_flakes: &mut dyn FnMut(&[String]),
     ) -> Vec<String> {
+        self.run_or_skip(steps, checks, &mut |run| Some(around(run)), on_flakes)
+            .into_bad()
+    }
+
+    pub fn run_or_skip(
+        &self,
+        steps: Steps,
+        checks: &Checks,
+        around: &mut dyn FnMut(&mut Run) -> Option<Vec<String>>,
+        on_flakes: &mut dyn FnMut(&[String]),
+    ) -> CargoEnd {
         let doctests = Self::has_doctests(self.root);
         let all = phases(checks, &Packages::read(self.root), doctests);
         let phases = steps.of(all);
@@ -551,23 +502,19 @@ impl Cargo<'_> {
             result = tracing::field::Empty,
             failed = tracing::field::Empty,
         );
-        let bad = span.in_scope(|| self.phases(&phases, around, on_flakes));
-        let result = match bad.first() {
-            None => "pass",
-            Some(step) if step == CARGO_MISSING => "missing",
-            Some(_) => "fail",
-        };
+        let end = span.in_scope(|| self.phases(&phases, around, on_flakes));
+        let (result, failed) = end.span_fields();
         span.record("result", result);
-        span.record("failed", bad.len());
-        bad
+        span.record("failed", failed);
+        end
     }
 
     fn phases(
         &self,
         [fmt, quick, slow]: &[Vec<Step>; 3],
-        around: &mut Around,
+        around: &mut dyn FnMut(&mut Run) -> Option<Vec<String>>,
         on_flakes: &mut dyn FnMut(&[String]),
-    ) -> Vec<String> {
+    ) -> CargoEnd {
         let _ = self.log.parent().map(fs::create_dir_all);
         if let Err(why) = fs::write(self.log, "") {
             Process::give_up(&format!("{}: {why}", self.log.display()));
@@ -577,11 +524,14 @@ impl Cargo<'_> {
                 self.log,
                 &format!("{}: not found\n", self.program.display()),
             );
-            return vec![CARGO_MISSING.to_string()];
+            return CargoEnd::Ran(vec![CARGO_MISSING.to_string()]);
         }
         let unformatted = self.all_failing(fmt, on_flakes);
         if !unformatted.is_empty() {
-            return unformatted;
+            return CargoEnd::Ran(unformatted);
+        }
+        if quick.is_empty() && slow.is_empty() {
+            return CargoEnd::Ran(vec![]);
         }
         around(&mut || {
             let bad = self.all_failing(quick, on_flakes);
@@ -591,6 +541,7 @@ impl Cargo<'_> {
                 bad
             }
         })
+        .map_or(CargoEnd::Skipped, CargoEnd::Ran)
     }
 
     fn spawn<S: AsRef<OsStr>>(&self, args: &[S], into: &Path, afresh: bool) -> (i32, String) {

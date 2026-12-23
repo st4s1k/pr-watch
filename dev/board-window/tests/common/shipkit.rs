@@ -1,4 +1,4 @@
-use prw_dev::ship::cargo::{Cargo, Checks};
+use prw_dev::ship::cargo::{Cargo, CargoEnd, Checks, SlotWait};
 use prw_dev::ship::cicheck::{CiOutcome, RunCancelled};
 use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
@@ -94,6 +94,7 @@ pub struct Kit {
     pub written: Vec<(String, String)>,
     pub fix_trees: Vec<bool>,
     pub cargos: Vec<Vec<String>>,
+    pub busy_slots: usize,
     pub commits: Vec<Commit>,
     pub names: fn(&str) -> bool,
     pub texts: Vec<Option<String>>,
@@ -215,6 +216,7 @@ pub fn kit() -> Kit {
         written: vec![],
         fix_trees: vec![],
         cargos: vec![],
+        busy_slots: 0,
         commits: vec![],
         names: |_| true,
         texts: vec![Some("The item's words.".into())],
@@ -894,7 +896,8 @@ impl ShipRelease for Roles {
         sha: &str,
         checks: &Checks,
         steps: Steps,
-    ) -> Option<(Vec<String>, String)> {
+        wait: SlotWait,
+    ) -> Option<(CargoEnd, String)> {
         let which = match steps {
             Steps::All => "full",
             Steps::Quick => "quick",
@@ -912,14 +915,15 @@ impl ShipRelease for Roles {
             w.standing_log.push(("cargo", stage, kind));
         }
         w.step(format!("cargo {which}{crates} {sha}"));
-        Some((
-            if w.cargos.is_empty() {
-                vec![]
-            } else {
-                w.cargos.remove(0)
-            },
-            "/t/sessions/cargo.log".into(),
-        ))
+        if wait == SlotWait::SkipIfBusy && w.busy_slots > 0 {
+            return Some((CargoEnd::Skipped, "/t/sessions/cargo.log".into()));
+        }
+        let bad = if w.cargos.is_empty() {
+            vec![]
+        } else {
+            w.cargos.remove(0)
+        };
+        Some((CargoEnd::Ran(bad), "/t/sessions/cargo.log".into()))
     }
     fn flight(&self, folder: &str) -> Option<Flight> {
         self.borrow()

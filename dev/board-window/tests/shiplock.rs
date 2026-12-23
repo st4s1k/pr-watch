@@ -415,3 +415,48 @@ fn a_ship_that_joins_after_a_hand_check_waits_behind_it() {
     let (taken, _, _) = take_slot(&slots, &["41", "42", "50"], true, &ends);
     assert_eq!(taken, slots[1]);
 }
+
+#[test]
+fn try_hold_any_takes_slot_only_when_every_slot_is_free_and_no_live_waiter_is_in_line() {
+    let try_take = |slots: &[PathBuf; 2], alive: &[&str]| {
+        let w = LockWorld {
+            stopped: &String::new,
+            alive: &|pid| alive.contains(&pid),
+            sleep: &|_| panic!("try_hold_any must never sleep"),
+            say: &|_| panic!("try_hold_any must never log"),
+            ahead: false,
+        };
+        w.try_hold_any(slots, "77", &QUEUE_CHANGE)
+    };
+
+    let free = slots_at("try-free");
+    assert_eq!(try_take(&free, &[]), Some(free[0].clone()));
+    assert_eq!(text(&free[0], "pid"), "77\n");
+
+    let first_busy = slots_at("try-first-busy");
+    held(&first_busy[0], "41", "the bug runner: cargo tests");
+    assert_eq!(try_take(&first_busy, &["41"]), None);
+    assert!(!first_busy[1].exists());
+
+    let second_busy = slots_at("try-second-busy");
+    held(&second_busy[1], "42", "the tests runner: release suite");
+    assert_eq!(try_take(&second_busy, &["42"]), None);
+    assert!(!second_busy[0].exists());
+
+    let live_waiter = slots_at("try-live-waiter");
+    let waiter = waits_in_line(&live_waiter[0], "50");
+    assert_eq!(try_take(&live_waiter, &["50"]), None);
+    assert!(!live_waiter[0].exists() && waiter.exists());
+
+    let dead_waiter = slots_at("try-dead-waiter");
+    let gone_waiter = waits_in_line(&dead_waiter[0], "60");
+    assert_eq!(try_take(&dead_waiter, &[]), Some(dead_waiter[0].clone()));
+    assert!(!gone_waiter.exists());
+
+    let dead_slot = slots_at("try-dead-slot");
+    held(&dead_slot[0], "41", "the bug runner: cargo tests");
+    held(&dead_slot[1], "42", "the tests runner: release suite");
+    assert_eq!(try_take(&dead_slot, &[]), Some(dead_slot[0].clone()));
+    assert_eq!(text(&dead_slot[0], "pid"), "77\n");
+    assert!(!dead_slot[1].exists());
+}

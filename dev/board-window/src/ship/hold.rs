@@ -122,6 +122,62 @@ impl LockWorld<'_> {
         at.map(Lines::hm).unwrap_or_default()
     }
 
+    fn reclaim_dead(&self, locks: &[PathBuf]) -> bool {
+        let gone: Vec<&PathBuf> = locks
+            .iter()
+            .filter(|lock| {
+                let holder = Self::read(lock, "pid");
+                !holder.is_empty() && !(self.alive)(&holder)
+            })
+            .collect();
+        for lock in &gone {
+            let _ = fs::remove_dir_all(lock);
+        }
+        !gone.is_empty()
+    }
+
+    fn has_live_waiter(&self, first: &Path) -> bool {
+        let Ok(entries) = fs::read_dir(line_of(first)) else {
+            return false;
+        };
+        for place in entries.flatten().map(|entry| entry.path()) {
+            let name = place.to_string_lossy();
+            let gone = name
+                .rsplit_once('-')
+                .is_some_and(|(_, pid)| !(self.alive)(pid));
+            if gone {
+                let _ = fs::remove_file(&place);
+            } else {
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn try_hold_any(&self, locks: &[PathBuf], pid: &str, step: &Step) -> Option<PathBuf> {
+        let first = locks.first()?;
+        if StopAll::stops_now(&(self.stopped)()) {
+            return None;
+        }
+        self.reclaim_dead(locks);
+        if self.has_live_waiter(first) || locks.iter().any(|lock| lock.exists()) {
+            return None;
+        }
+        if fs::create_dir(first).is_err() {
+            return None;
+        }
+        Self::put(first, "for", &Self::note_of(step.who, step.what));
+        Self::put(first, "pid", pid);
+        if StopAll::stops_now(&(self.stopped)())
+            || locks[1..].iter().any(|lock| lock.exists())
+            || self.has_live_waiter(first)
+        {
+            let _ = fs::remove_dir_all(first);
+            return None;
+        }
+        Some(first.clone())
+    }
+
     pub fn hold(&self, lock: &Path, pid: &str, step: &Step) {
         self.hold_any(&[lock.to_path_buf()], pid, step);
     }
@@ -155,15 +211,7 @@ impl LockWorld<'_> {
                     }
                 }
             }
-            let gone = locks.iter().filter(|lock| {
-                let holder = Self::read(lock, "pid");
-                !holder.is_empty() && !(self.alive)(&holder)
-            });
-            let gone: Vec<&PathBuf> = gone.collect();
-            if !gone.is_empty() {
-                for lock in &gone {
-                    drop(fs::remove_dir_all(lock));
-                }
+            if self.reclaim_dead(locks) {
                 continue;
             }
             let holder = Self::read(&locks[0], "pid");

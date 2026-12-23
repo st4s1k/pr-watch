@@ -1,4 +1,4 @@
-use super::cargo::{Cargo, Checks, Run};
+use super::cargo::{Cargo, CargoEnd, Checks, Run, SlotWait};
 use super::cicheck::CiCheck;
 use super::ciworld::RealCi;
 use super::clash::Clash;
@@ -265,6 +265,93 @@ impl Real {
             log,
             OnStop::EndWait,
         ))
+    }
+
+    pub fn try_take_slot(&self, first: &Path, what: &str, next: &str) -> Option<Slot> {
+        let state = DevHome::of(&self.q.tools).join("state");
+        if pressure::held_in(&state) {
+            return None;
+        }
+        let locks = Cargo::slots_beside(first);
+        let _ = locks[0].parent().map(fs::create_dir_all);
+        let stopped = self.state(crate::control::start::STOPPED);
+        let pid = std::process::id().to_string();
+        let w = LockWorld {
+            stopped: &|| fs::read_to_string(&stopped).unwrap_or_default(),
+            alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
+            sleep: &|_| {},
+            say: &|_| {},
+            ahead: false,
+        };
+        w.try_hold_any(
+            &locks,
+            &pid,
+            &Step {
+                who: &self.lane.who,
+                what,
+                next,
+            },
+        )
+        .map(Slot)
+    }
+
+    fn run_cargo(
+        &self,
+        sha: &str,
+        log: &str,
+        checks: &Checks,
+        steps: Steps,
+        wait: SlotWait,
+    ) -> CargoEnd {
+        let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
+        let lock = Cargo::slots_in(&self.cargo)[0].clone();
+        let sweeper = self.cargo.clone();
+        if let Err(why) = TargetSweep::stamp(&sweeper, &tools, &fix) {
+            self.say(&format!("  target-sweep: {why}"));
+        }
+        let mut flakes: Vec<String> = vec![];
+        let mut around = |run: &mut Run| {
+            let what = format!("cargo of {build}");
+            let _slot = match wait {
+                SlotWait::Block => {
+                    self.say(&format!("  {build} waits for the cargo lock"));
+                    self.take_slot(&lock, &what, &format!("runs {what}"), Some(Path::new(log)))
+                }
+                SlotWait::SkipIfBusy => {
+                    let Some(slot) = self.try_take_slot(&lock, &what, &format!("runs {what}"))
+                    else {
+                        self.say(&format!(
+                            "  {build} skips quick checks (cargo slots busy, cloud check runs)"
+                        ));
+                        return None;
+                    };
+                    slot
+                }
+            };
+            self.say(&format!("  {build} runs {}", steps.name()));
+            let bad = run();
+            let ended = Leftovers::end(&fix, "cargo check", &tools);
+            if !ended.is_empty() {
+                self.say(&ended);
+            }
+            let _ = TestSweep::run(&tools, &[fix.display().to_string()]);
+            Some(bad)
+        };
+        let (root, program) = (Cargo::rust_root(&fix), Program::cargo());
+        let cargo = Cargo {
+            root: &root,
+            log: Path::new(log),
+            program: &program,
+        };
+        let mut on_flakes = |tests: &[String]| flakes.extend_from_slice(tests);
+        let end = cargo.run_or_skip(steps, checks, &mut around, &mut on_flakes);
+        if !flakes.is_empty() {
+            self.flaky(sha, &flakes);
+        }
+        if let Err(why) = TargetSweep::used(&tools, &sweeper, &fix) {
+            self.say(&format!("  target-sweep: {why}"));
+        }
+        end
     }
 
     fn wait_for_processes(&self, what: &str) {
@@ -1432,10 +1519,11 @@ impl ShipRelease for Real {
         sha: &str,
         checks: &Checks,
         steps: Steps,
-    ) -> Option<(Vec<String>, String)> {
+        wait: SlotWait,
+    ) -> Option<(CargoEnd, String)> {
         let log = self.log_of(steps.log(), sha);
         self.fix_tree(sha)
-            .then(|| (self.cargo(sha, &log, checks, steps), log))
+            .then(|| (self.run_cargo(sha, &log, checks, steps, wait), log))
     }
 
     fn flight(&self, folder: &str) -> Option<Flight> {
@@ -1561,41 +1649,10 @@ impl ShipWorld for Real {
     }
 
     fn cargo(&self, sha: &str, log: &str, checks: &Checks, steps: Steps) -> Vec<String> {
-        let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
-        let lock = Cargo::slots_in(&self.cargo)[0].clone();
-        let sweeper = self.cargo.clone();
-        if let Err(why) = TargetSweep::stamp(&sweeper, &tools, &fix) {
-            self.say(&format!("  target-sweep: {why}"));
+        match self.run_cargo(sha, log, checks, steps, SlotWait::Block) {
+            CargoEnd::Ran(bad) => bad,
+            CargoEnd::Skipped => vec![],
         }
-        let mut flakes: Vec<String> = vec![];
-        let mut around = |run: &mut Run| {
-            self.say(&format!("  {build} waits for the cargo lock"));
-            let what = format!("cargo of {build}");
-            let _slot = self.take_slot(&lock, &what, &format!("runs {what}"), Some(Path::new(log)));
-            self.say(&format!("  {build} runs {}", steps.name()));
-            let bad = run();
-            let ended = Leftovers::end(&fix, "cargo check", &tools);
-            if !ended.is_empty() {
-                self.say(&ended);
-            }
-            let _ = TestSweep::run(&tools, &[fix.display().to_string()]);
-            bad
-        };
-        let (root, program) = (Cargo::rust_root(&fix), Program::cargo());
-        let cargo = Cargo {
-            root: &root,
-            log: Path::new(log),
-            program: &program,
-        };
-        let mut on_flakes = |tests: &[String]| flakes.extend_from_slice(tests);
-        let bad = cargo.run_only(steps, checks, &mut around, &mut on_flakes);
-        if !flakes.is_empty() {
-            self.flaky(sha, &flakes);
-        }
-        if let Err(why) = TargetSweep::used(&tools, &sweeper, &fix) {
-            self.say(&format!("  target-sweep: {why}"));
-        }
-        bad
     }
 
     fn base_commits(&self, sha: &str) -> Vec<Commit> {

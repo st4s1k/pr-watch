@@ -1,4 +1,4 @@
-use super::cargo::{Cargo, Checks, BOARD_CRATE, CARGO_MISSING};
+use super::cargo::{Cargo, CargoEnd, Checks, SlotWait, BOARD_CRATE, CARGO_MISSING};
 use super::cicheck::{CiCheck, CiOutcome};
 use super::clock::Clock;
 use super::devchecks::{CheckParts, DevEnd};
@@ -26,6 +26,12 @@ pub struct Broke {
 }
 
 pub type Landing = Result<String, Option<Broke>>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuickEnd {
+    Passed,
+    Skipped,
+}
 
 #[derive(Clone, Copy)]
 pub struct Who<'a> {
@@ -176,12 +182,19 @@ impl Push {
         release: &dyn ShipRelease,
         sha: &str,
         checks: &Checks,
-    ) -> Result<(), Option<Broke>> {
+        wait: SlotWait,
+    ) -> Result<QuickEnd, Option<Broke>> {
         if !Steps::Quick.any(checks) {
-            return Ok(());
+            return Ok(QuickEnd::Passed);
         }
-        let (bad, log) = Self::cargo_here(clock, release, sha, checks, Steps::Quick)?;
-        Self::verdict(release, sha, checks.clone(), bad, log)
+        let (end, log) = Self::cargo_here(clock, release, sha, checks, Steps::Quick, wait)?;
+        match end {
+            CargoEnd::Skipped => Ok(QuickEnd::Skipped),
+            CargoEnd::Ran(bad) => {
+                Self::verdict(release, sha, checks.clone(), bad, log)?;
+                Ok(QuickEnd::Passed)
+            }
+        }
     }
 
     pub(super) fn fully_checked(
@@ -209,7 +222,12 @@ impl Push {
         let (bad, log) = match cloud {
             CiOutcome::Green { .. } => return Ok(()),
             CiOutcome::Red { bad, log } => (bad, log),
-            CiOutcome::Unavailable(_) => Self::cargo_here(clock, release, sha, &checks, here)?,
+            CiOutcome::Unavailable(_) => {
+                match Self::cargo_here(clock, release, sha, &checks, here, SlotWait::Block)? {
+                    (CargoEnd::Ran(bad), log) => (bad, log),
+                    (CargoEnd::Skipped, _) => return Ok(()),
+                }
+            }
         };
         Self::verdict(release, sha, checks, bad, log)
     }
@@ -248,17 +266,21 @@ impl Push {
         sha: &str,
         checks: &Checks,
         steps: Steps,
-    ) -> Result<(Vec<String>, String), Option<Broke>> {
+        wait: SlotWait,
+    ) -> Result<(CargoEnd, String), Option<Broke>> {
         crate::standing::update_current(|s, now| {
             s.set_check(crate::standing::CheckKind::Cargo, now);
         });
         loop {
-            let Some((bad, log)) = release.cargo_steps(sha, checks, steps) else {
+            let Some((end, log)) = release.cargo_steps(sha, checks, steps, wait) else {
                 release.say(&format!(
                     "  the fix folder could not be put at {} for cargo: stopping",
                     short(sha)
                 ));
                 return Err(None);
+            };
+            let CargoEnd::Ran(bad) = end else {
+                return Ok((CargoEnd::Skipped, log));
             };
             if bad.first().is_some_and(|step| step == CARGO_MISSING) {
                 release.say(&format!(
@@ -268,7 +290,7 @@ impl Push {
                 return Err(None);
             }
             if !Cargo::no_room(&bad) {
-                return Ok((bad, log));
+                return Ok((CargoEnd::Ran(bad), log));
             }
             wait_for_room(clock, release, sha);
         }

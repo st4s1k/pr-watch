@@ -1,11 +1,11 @@
-use super::cargo::Checks;
+use super::cargo::{Checks, SlotWait};
 use super::cicheck::CiCheck;
 use super::clash::Clash;
 use super::clock::Clock;
 use super::git::Git;
 use super::held::{Door, Held};
 use super::lane::Lane;
-use super::push::Push;
+use super::push::{Push, QuickEnd};
 use super::release::ShipRelease;
 use super::steps::Steps;
 use super::trylock::{TryLock, TryLockGuard};
@@ -238,15 +238,24 @@ impl HandPush {
     ) -> bool {
         let never = || false;
         let cloud = git.ci_start(sha, &never);
-        if Push::quick_checked(clock, release, sha, &checks).is_err() {
-            if let Ok(run) = cloud {
-                run.cancel();
+        let wait = if cloud.is_ok() {
+            SlotWait::SkipIfBusy
+        } else {
+            SlotWait::Block
+        };
+        let fallback = match Push::quick_checked(clock, release, sha, &checks, wait) {
+            Ok(QuickEnd::Passed) => Steps::Rest,
+            Ok(QuickEnd::Skipped) => Steps::All,
+            Err(_) => {
+                if let Ok(run) = cloud {
+                    run.cancel();
+                }
+                Self::unchecked(release, "quick");
+                return false;
             }
-            Self::unchecked(release, "quick");
-            return false;
-        }
+        };
         let cloud = CiCheck::settled(CiCheck::finished(cloud, &never));
-        let passed = Push::judged(clock, release, sha, checks, cloud, Steps::Rest).is_ok();
+        let passed = Push::judged(clock, release, sha, checks, cloud, fallback).is_ok();
         if !passed {
             Self::unchecked(release, "full");
         }

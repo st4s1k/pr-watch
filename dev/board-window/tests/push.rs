@@ -1161,7 +1161,7 @@ fn the_quick_steps_and_the_rest_make_each_call_of_a_full_run_once() {
 
 #[test]
 fn the_quick_check_keeps_a_log_of_its_own_beside_the_rests() {
-    use prw_dev::ship::cargo::Checks;
+    use prw_dev::ship::cargo::{CargoEnd, Checks, SlotWait};
     use prw_dev::ship::steps::Steps;
     use prw_dev::ship::ShipRelease;
     use std::os::unix::fs::PermissionsExt;
@@ -1188,8 +1188,10 @@ fn the_quick_check_keeps_a_log_of_its_own_beside_the_rests() {
     let sha = queueworld::git(&world.clone, &["rev-parse", "HEAD"]);
     let checks = Checks::of(&["dev/board-window/src/a.rs".to_string()]);
 
-    let (bad, quick) = real.cargo_steps(&sha, &checks, Steps::Quick).unwrap();
-    assert!(bad.is_empty(), "{bad:?}");
+    let (end, quick) = real
+        .cargo_steps(&sha, &checks, Steps::Quick, SlotWait::Block)
+        .unwrap();
+    assert_eq!(end, CargoEnd::Ran(vec![]));
     let build = &sha[..7];
     let log = queueworld::log(&world.q);
     assert!(
@@ -1199,8 +1201,10 @@ fn the_quick_check_keeps_a_log_of_its_own_beside_the_rests() {
         "{log}"
     );
     assert!(!log.contains("runs cargo tests"), "{log}");
-    let (bad, rest) = real.cargo_steps(&sha, &checks, Steps::Rest).unwrap();
-    assert!(bad.is_empty(), "{bad:?}");
+    let (end, rest) = real
+        .cargo_steps(&sha, &checks, Steps::Rest, SlotWait::Block)
+        .unwrap();
+    assert_eq!(end, CargoEnd::Ran(vec![]));
 
     assert!(
         quick.ends_with(&format!("sessions/quick-{}.log", &sha[..7])),
@@ -2495,4 +2499,207 @@ fn the_doctors_push_is_a_landing_too() {
     assert!(shipkit::push_and_mark(&mut w, "", "app", "item"));
     assert_eq!(w.steps[..2], ["enter", "fetch"]);
     assert_eq!(w.steps_of("leave").len(), 1);
+}
+
+#[test]
+fn a_hand_push_with_busy_cargo_slot_skips_clippy_and_guard_while_fmt_still_runs() {
+    use prw_dev::ship::cargo::{Cargo, CargoEnd, Checks, SlotWait};
+    use prw_dev::ship::steps::Steps;
+    use prw_dev::ship::ShipRelease;
+    use std::os::unix::fs::PermissionsExt;
+    let world = queueworld::ready("push-quick-skip-busy");
+    let cargo_home = world.tmp.join("cargo");
+    let bin = cargo_home.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let calls = world.tmp.join("calls");
+    let fail_fmt = world.tmp.join("fail-fmt");
+    fs::write(
+        bin.join("cargo"),
+        format!(
+            "#!/bin/sh\necho \"$*\" >> '{}'\nif [ -f '{}' ] && [ \"$1\" = fmt ]; then exit 1; fi\n",
+            calls.display(),
+            fail_fmt.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(bin.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+    std::env::set_var("CARGO_HOME", &cargo_home);
+    std::env::set_var("HOME", world.tmp.join("home"));
+    let env = ShipEnv {
+        work: Some(world.tmp.join("work")),
+        home: world.tmp.join("home"),
+        ..ShipEnv::default()
+    };
+    let mut real = Real::on_with(
+        queueworld::queue_of(&world.clone),
+        HandPush::lane("item"),
+        &env,
+    );
+    real.cargo = cargo_home.clone();
+    fs::write(world.clone.join("Cargo.toml"), "[workspace]\n").unwrap();
+    queueworld::git(&world.clone, &["add", "Cargo.toml"]);
+    queueworld::git(&world.clone, &["commit", "-q", "-m", "A workspace"]);
+    let sha = queueworld::git(&world.clone, &["rev-parse", "HEAD"]);
+    let checks = Checks::of(&["dev/board-window/src/a.rs".to_string()]);
+
+    let slot = Cargo::slots_in(&cargo_home)[0].clone();
+    fs::create_dir_all(&slot).unwrap();
+    fs::write(slot.join("pid"), format!("{}\n", std::process::id())).unwrap();
+    let trace_path = world.tmp.join("trace.log");
+
+    let (end, _) =
+        tracing::subscriber::with_default(prw_core::trace::subscriber(&trace_path), || {
+            real.cargo_steps(&sha, &checks, Steps::Quick, SlotWait::SkipIfBusy)
+                .unwrap()
+        });
+    assert_eq!(end, CargoEnd::Skipped);
+    let ran = fs::read_to_string(&calls).unwrap();
+    assert!(
+        ran.contains("fmt --manifest-path dev/board-window/Cargo.toml --check"),
+        "{ran}"
+    );
+    assert!(
+        !ran.contains("clippy") && !ran.contains("codeguard"),
+        "{ran}"
+    );
+    let build = &sha[..7];
+    assert!(
+        real.said.borrow().iter().any(|line| {
+            line == &format!("  {build} skips quick checks (cargo slots busy, cloud check runs)")
+        }),
+        "{:?}",
+        real.said.borrow()
+    );
+    let wait_spans: Vec<String> = fs::read_to_string(&trace_path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(prw_core::trace::Line::parse)
+        .filter(|line| line.name == "wait")
+        .filter_map(|line| line.fields.get("for")?.as_str().map(String::from))
+        .collect();
+    assert!(wait_spans.is_empty(), "{wait_spans:?}");
+
+    fs::write(&fail_fmt, "").unwrap();
+    let (end, _) = real
+        .cargo_steps(&sha, &checks, Steps::Quick, SlotWait::SkipIfBusy)
+        .unwrap();
+    assert_eq!(end, CargoEnd::Ran(vec!["fmt".to_string()]));
+    let _ = fs::remove_dir_all(&slot);
+}
+
+#[test]
+fn try_take_slot_skips_immediately_under_process_pressure_without_wait_span() {
+    use prw_dev::cmds::devhome::DevHome;
+    use prw_dev::ship::cargo::Cargo;
+    let world = queueworld::ready("push-try-slot-pressure");
+    let cargo_home = world.tmp.join("cargo");
+    fs::create_dir_all(&cargo_home).unwrap();
+    let mut real = Real::on_with(
+        queueworld::queue_of(&world.clone),
+        HandPush::lane("item"),
+        &ShipEnv {
+            work: Some(world.tmp.join("work")),
+            home: world.tmp.join("home"),
+            ..ShipEnv::default()
+        },
+    );
+    real.cargo = cargo_home.clone();
+    let state = DevHome::of(&real.q.tools).join("state");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(state.join(".process-high"), "high\n").unwrap();
+    fs::write(state.join(".watchdog-up"), "").unwrap();
+    let trace_path = world.tmp.join("trace.log");
+    let lock = Cargo::slots_in(&cargo_home)[0].clone();
+    let slot = tracing::subscriber::with_default(prw_core::trace::subscriber(&trace_path), || {
+        real.try_take_slot(&lock, "cargo of item", "runs cargo of item")
+    });
+    assert!(slot.is_none());
+    let wait_spans: Vec<String> = fs::read_to_string(&trace_path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(prw_core::trace::Line::parse)
+        .filter(|line| line.name == "wait")
+        .filter_map(|line| line.fields.get("for")?.as_str().map(String::from))
+        .collect();
+    assert!(wait_spans.is_empty(), "{wait_spans:?}");
+}
+
+#[test]
+fn a_hand_push_with_busy_cargo_slot_and_green_cloud_lands_without_waiting() {
+    let mut w = hand_push_of_code();
+    w.busy_slots = 1;
+    w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "ci start",
+            "cargo quick item",
+            "ci finish",
+            "enter",
+            "fetch",
+            "hold",
+            "push HEAD",
+            "let go",
+            "leave"
+        ]
+    );
+    assert_eq!(w.hand_pushed, ["item"]);
+}
+
+#[test]
+fn a_hand_push_with_busy_cargo_slot_and_unavailable_cloud_falls_back_to_all_steps() {
+    let mut w = hand_push_of_code();
+    w.busy_slots = 1;
+    w.ci_checks = vec![CiOutcome::Unavailable("off".into())];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(
+        w.steps[4..8],
+        [
+            "ci start",
+            "cargo quick item",
+            "ci finish",
+            "cargo full item"
+        ]
+    );
+    assert_eq!(w.hand_pushed, ["item"]);
+}
+
+#[test]
+fn a_hand_push_with_busy_cargo_slot_and_no_cloud_at_start_keeps_blocking_quick_and_rest() {
+    let mut w = hand_push_of_code();
+    w.busy_slots = 1;
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(w.steps_of("cargo"), ["cargo quick item", "cargo rest item"]);
+    assert_eq!(w.hand_pushed, ["item"]);
+}
+
+#[test]
+fn a_hand_push_with_free_slots_runs_quick_and_cancels_cloud_on_red() {
+    let mut w = hand_push_of_code();
+    w.busy_slots = 0;
+    w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
+    w.cargos = vec![vec!["clippy".into()]];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "ci start",
+            "cargo quick item",
+            "ci cancel"
+        ]
+    );
+    assert!(w.hand_pushed.is_empty(), "{:?}", w.hand_pushed);
 }

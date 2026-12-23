@@ -129,19 +129,40 @@ impl StopAll<'_> {
             return lines(&["stopped already: prw-dev run start starts everything".to_string()]);
         }
         let why = why.trim();
-        let _ = std::fs::create_dir_all(w.dir());
+        let dir = w.dir();
+        if let Err(err) = std::fs::create_dir_all(&dir) {
+            return refused(format!(
+                "Stop was not recorded: {}: {err}. Nothing stops.",
+                dir.display()
+            ));
+        }
+        let mark = w.state(STOPPED);
+        let prev = (how == "after")
+            .then(|| std::fs::read(&mark).ok())
+            .flatten();
+        if let Err(err) = std::fs::write(&mark, format!("{} {how}\n", w.stamp())) {
+            return refused(format!(
+                "Stop was not recorded: {}: {err}. Nothing stops.",
+                mark.display()
+            ));
+        }
         if how == "after" {
             let ids: Vec<&str> = LANES.iter().take(RUNNERS).map(|l| l.0).collect();
             if let Err(why) = Holds::set_many(
-                &w.dir(),
+                &dir,
                 Kind::Stopped,
                 &ids,
                 &json!({"at": w.stamp(), "why": why, "by": "you"}),
             ) {
+                match prev {
+                    Some(bytes) => {
+                        let _ = std::fs::write(&mark, bytes);
+                    }
+                    None => w.remove(STOPPED),
+                }
                 return not_saved(w, "stopped", &why);
             }
         }
-        let _ = std::fs::write(w.state(STOPPED), format!("{} {how}\n", w.stamp()));
         if how == "now" {
             self.say("Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends");
         } else {

@@ -1510,6 +1510,35 @@ fn stop_is_stop_after_and_holds_every_runner() {
 }
 
 #[test]
+fn stop_all_now_refuses_when_mark_cannot_be_written() {
+    let lab = Lab::new("stop-now-unwritable", &[]);
+    fs::create_dir_all(lab.state("STOPPED")).unwrap();
+    let Told { code, out, .. } = lab.run(&["stop-all", "now"]);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("Stop was not recorded"), "{out}");
+    assert!(!lab.log().contains("Stop pressed"), "{}", lab.log());
+    assert!(lab.calls().is_empty(), "{:?}", lab.calls());
+}
+
+#[test]
+fn stop_all_after_refuses_when_mark_cannot_be_written() {
+    let lab = Lab::new("stop-after-unwritable", &[]);
+    fs::create_dir_all(lab.state("STOPPED")).unwrap();
+    let Told { code, out, .. } = lab.run(&["stop-all", "after"]);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("Stop was not recorded"), "{out}");
+    assert!(
+        lab.holds()["stopped"]
+            .as_object()
+            .is_none_or(serde_json::Map::is_empty),
+        "{}",
+        lab.holds()
+    );
+    assert!(!lab.log().contains("Stop pressed"), "{}", lab.log());
+    assert!(lab.calls().is_empty(), "{:?}", lab.calls());
+}
+
+#[test]
 fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions() {
     let alive: Vec<&str> = LOOPS
         .iter()

@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use prw_core::git::OwnWork;
+
 use crate::InstructionsError;
 
 #[derive(Debug, thiserror::Error)]
@@ -12,6 +14,8 @@ pub enum WorkError {
     },
     #[error("its age cannot be read: {0}")]
     NotDated(#[source] std::io::Error),
+    #[error("{} was being removed and is not whole, but {own}: save what you need from it, then delete that folder", place.display())]
+    HalfRemoved { place: PathBuf, own: OwnWork },
     #[error("{0}")]
     Git(String),
     #[error(transparent)]

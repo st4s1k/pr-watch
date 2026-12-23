@@ -23,6 +23,7 @@ use crate::pick::RepoPick;
 use crate::prs::Pr;
 use crate::read;
 use crate::steps::Steps;
+use crate::takenup::TakenUp;
 use crate::ticket::Ticket;
 
 const NOTE: &str = "ticket-work";
@@ -75,13 +76,14 @@ impl Work {
             .map_err(WorkError::from)
     }
 
-    pub fn checkout(
-        state_dir: &StateDir,
-        git: Option<&dyn Git>,
-        branches: Option<&dyn GitHost>,
+    pub fn checkout<'a>(
+        state_dir: &'a StateDir,
+        conn: &impl AsRx,
+        git: Option<&'a dyn Git>,
+        branches: Option<&'a dyn GitHost>,
         repo: &str,
         key: &str,
-    ) -> Result<Option<String>, WorkError> {
+    ) -> Result<Option<TakenUp<'a>>, WorkError> {
         if repo.is_empty() {
             return Ok(None);
         }
@@ -94,9 +96,8 @@ impl Work {
         let branches = branches.ok_or(HostError::NoProgram)?;
         let (ticket, _) =
             TicketKey::parse_unit(key).map_err(|err| WorkError::Stored(err.to_string()))?;
-        let folder =
-            checkouts::Checkouts::new(state_dir, git, branches).for_ticket(&watched, &ticket)?;
-        Ok(Some(folder.display().to_string()))
+        let turn = checkouts::Checkouts::new(state_dir, git, branches).turn(&watched)?;
+        TakenUp::of(conn, turn, &ticket).map(Some)
     }
 
     fn folder_stands(&self, state_dir: &StateDir) -> Result<bool, WorkError> {
@@ -110,6 +111,7 @@ impl Work {
     pub(crate) fn ensure_folder(
         &mut self,
         state_dir: &StateDir,
+        conn: &impl AsRx,
         git: Option<&dyn Git>,
         branches: Option<&dyn GitHost>,
         key: &str,
@@ -117,8 +119,8 @@ impl Work {
         if self.repo.is_empty() || self.folder_stands(state_dir)? {
             return Ok(false);
         }
-        self.folder =
-            Self::checkout(state_dir, git, branches, &self.repo, key)?.unwrap_or_default();
+        self.folder = Self::checkout(state_dir, conn, git, branches, &self.repo, key)?
+            .map_or_else(String::new, |taken| taken.folder);
         Ok(!self.folder.is_empty())
     }
 
@@ -182,10 +184,10 @@ impl Work {
     ) -> Result<Work, WorkError> {
         let key = row["key"].as_str().unwrap_or("");
         let picked = Work::pick_repo(state_dir, conn, branches, reads, row);
-        let folder = Work::checkout(state_dir, git, branches, &picked, key)?;
+        let taken = Work::checkout(state_dir, conn, git, branches, &picked, key)?;
         Ok(Work {
             repo: picked,
-            folder: folder.unwrap_or_default(),
+            folder: taken.map_or_else(String::new, |taken| taken.folder),
             branch: String::new(),
         })
     }

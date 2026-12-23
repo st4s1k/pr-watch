@@ -130,7 +130,7 @@ impl Reopen<'_> {
             if work.branch.is_empty() {
                 work.branch = Self::next_fix(key);
             }
-            work.ensure_folder(state_dir, run.git, run.branches, key)?;
+            work.ensure_folder(state_dir, conn, run.git, run.branches, key)?;
             Ok(Ok((work, row.clone())))
         })??;
         let (work, row) = match planned {

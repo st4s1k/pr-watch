@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use mockall::predicate::eq;
+use prw_core::filelock::FileLock;
 use prw_core::git::{Failed, Files, MockGit};
 use prw_core::githost::MockGitHost;
 use prw_core::state::table_of;
@@ -308,6 +309,10 @@ fn a_removal_git_refuses_leaves_the_old_checkout_for_good() {
 
     let lines = cleaned_up(&dir, &mut conn, |git| {
         holds(git, &folder, &[], false);
+        lists(git, &folder);
+        git.expect_files()
+            .with(eq(folder.clone()), eq(Files::Deleted))
+            .returning(|_, _| Ok(Vec::new()));
         git.expect_drop_clean_worktree()
             .times(1)
             .returning(|_, _| Err(Failed::Said("it is locked".into())));
@@ -327,7 +332,7 @@ fn a_removal_git_refuses_leaves_the_old_checkout_for_good() {
 }
 
 #[test]
-fn a_checkout_a_move_left_waits_while_something_still_works_in_it() {
+fn a_checkout_a_move_left_waits_while_something_still_works_in_it_also_when_half_removed() {
     type Setup = fn(&mut Db, &Path);
     let cases: [(&str, Setup); 4] = [
         ("left-session", |conn, folder| {
@@ -348,8 +353,14 @@ fn a_checkout_a_move_left_waits_while_something_still_works_in_it() {
             works_in(conn, "PRJ-1@orders", "orders", folder);
         }),
     ];
-    for (name, setup) in cases {
+    for ((name, setup), half) in cases
+        .into_iter()
+        .flat_map(|case| [(case, false), (case, true)])
+    {
         let (root, dir, mut conn, folder) = left_by_a_move(name);
+        if half {
+            cut_off(&dir, &mut conn, &folder);
+        }
         setup(&mut conn, &folder);
 
         let lines = cleaned_up(&dir, &mut conn, |_| {});
@@ -426,4 +437,179 @@ fn a_note_that_names_no_checkout_to_remove_is_dropped_and_no_folder_is_touched()
         drop(conn);
         let _ = std::fs::remove_dir_all(root);
     }
+}
+
+fn lists(git: &mut MockGit, folder: &Path) {
+    let at = folder.to_path_buf();
+    git.expect_worktrees()
+        .returning(move |_| Ok(vec![(at.clone(), None)]));
+}
+
+fn half_gone(git: &mut MockGit, folder: &Path, changed: &'static [&'static str], unpushed: bool) {
+    lists(git, folder);
+    git.expect_files().returning(move |_, which| {
+        let named = match which {
+            Files::Deleted => &["a.txt"][..],
+            Files::Changed => changed,
+            Files::Unmerged | Files::Unsaved | Files::Staged | Files::Replayed | Files::Tracked => {
+                &[][..]
+            }
+        };
+        Ok(named.iter().map(ToString::to_string).collect())
+    });
+    git.expect_unpushed().returning(move |_| Ok(unpushed));
+}
+
+fn cut_off(dir: &StateDir, conn: &mut Db, folder: &Path) {
+    let lines = cleaned_up(dir, conn, |git| {
+        holds(git, folder, &[], false);
+        git.expect_drop_clean_worktree()
+            .times(1)
+            .returning(|_, _| Err(Failed::Halted("PR Watch stops".into())));
+    });
+    assert_eq!(
+        lines,
+        ["PRJ-1: its old checkout in orders is asked again: PR Watch stops"]
+    );
+}
+
+#[test]
+fn a_removal_that_was_cut_off_is_finished_at_the_next_check() {
+    let (root, dir, mut conn, folder) = left_by_a_move("left-cut");
+    cut_off(&dir, &mut conn, &folder);
+
+    let lines = cleaned_up(&dir, &mut conn, |git| {
+        half_gone(git, &folder, &["a.txt"], false);
+        git.expect_remove_worktree()
+            .times(1)
+            .with(
+                eq(dir.checkouts().join(".repos").join("orders")),
+                eq(folder.clone()),
+            )
+            .returning(|_, gone| {
+                std::fs::remove_dir_all(gone).unwrap();
+                Ok(())
+            });
+    });
+
+    assert_eq!(lines, ["PRJ-1: its checkout in orders is removed"]);
+    assert!(!folder.exists());
+    assert!(!noted(&conn));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_ticket_that_moves_back_while_its_old_checkout_is_asked_keeps_it() {
+    let (root, dir, mut conn, folder) = left_by_a_move("left-back");
+
+    let lines = cleaned_up(&dir, &mut conn, |git| {
+        let (db, back) = (dir.db(), folder.clone());
+        git.expect_files().returning(|_, _| Ok(Vec::new()));
+        git.expect_unpushed().times(1).returning(move |_| {
+            let mut other = store::open(&db).unwrap();
+            works_in(&mut other, "PRJ-1", "orders", &back);
+            runs(&mut other, "PRJ-1-orders-plan", "PRJ-1-orders-plan", &back);
+            Ok(false)
+        });
+        git.expect_drop_clean_worktree().times(0);
+    });
+
+    assert_eq!(lines, Vec::<String>::new());
+    assert!(folder.is_dir());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_half_removed_checkout_with_work_of_a_person_stays_and_is_removed_once_that_is_gone() {
+    for (name, changed, unpushed, why) in [
+        (
+            "half-changed",
+            &["a.txt", "notes.txt"][..],
+            false,
+            "it has a change",
+        ),
+        (
+            "half-unpushed",
+            &["a.txt"][..],
+            true,
+            "it has a commit on no remote branch",
+        ),
+    ] {
+        let (root, dir, mut conn, folder) = left_by_a_move(name);
+        cut_off(&dir, &mut conn, &folder);
+
+        let lines = cleaned_up(&dir, &mut conn, |git| {
+            half_gone(git, &folder, changed, unpushed);
+        });
+
+        assert_eq!(
+            lines,
+            [format!(
+                "PRJ-1: its old checkout in orders is half removed and stays, {why}: {}",
+                folder.display()
+            )]
+        );
+        assert!(folder.is_dir(), "{name}");
+        let lines = cleaned_up(&dir, &mut conn, |git| {
+            half_gone(git, &folder, &["a.txt"], false);
+            git.expect_remove_worktree()
+                .times(1)
+                .returning(|_, _| Ok(()));
+        });
+        assert_eq!(lines, ["PRJ-1: its checkout in orders is removed"]);
+        assert!(!noted(&conn), "{name}");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn a_removal_git_gave_up_half_way_is_finished_at_the_next_check() {
+    let (root, dir, mut conn, folder) = left_by_a_move("left-half");
+
+    let lines = cleaned_up(&dir, &mut conn, |git| {
+        holds(git, &folder, &[], false);
+        git.expect_worktrees().returning(|_| Ok(Vec::new()));
+        git.expect_drop_clean_worktree()
+            .times(1)
+            .returning(|_, _| Err(Failed::Said("Directory not empty".into())));
+    });
+
+    assert_eq!(
+        lines,
+        ["PRJ-1: its old checkout in orders is asked again: Directory not empty"]
+    );
+    let lines = cleaned_up(&dir, &mut conn, |git| {
+        git.expect_worktrees().returning(|_| Ok(Vec::new()));
+        git.expect_repair_worktrees().returning(|_| Ok(()));
+        git.expect_prune_worktrees().return_const(());
+        git.expect_remove_worktree()
+            .returning(|_, _| Err(Failed::Said("not a working tree".into())));
+    });
+    assert_eq!(lines, ["PRJ-1: its checkout in orders is removed"]);
+    assert!(!folder.exists());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_old_checkout_is_removed_while_no_other_work_can_take_its_repo() {
+    let (root, dir, mut conn, folder) = left_by_a_move("left-alone");
+    let lock = dir.checkouts().join(".repos/orders.lock");
+
+    let lines = cleaned_up(&dir, &mut conn, |git| {
+        holds(git, &folder, &[], false);
+        git.expect_drop_clean_worktree()
+            .times(1)
+            .returning(move |_, _| {
+                assert!(FileLock::try_take(&lock).unwrap().is_none());
+                Ok(())
+            });
+    });
+
+    assert_eq!(lines, ["PRJ-1: its checkout in orders is removed"]);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
 }

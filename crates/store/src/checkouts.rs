@@ -4,6 +4,7 @@ use std::time::SystemTime;
 
 use crate::keep;
 use crate::ondemand::OnDemand;
+use crate::repoturn::RepoTurn;
 use crate::stamps::Stamps;
 use crate::store::{AsRx, Db};
 use crate::CheckoutsError;
@@ -24,7 +25,7 @@ use prw_types::ticketkey::TicketKey;
 const PUSHED: &str = "pushed";
 const HALF: &str = "#new-";
 
-fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
+pub(crate) fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
     GitError::Git(format!("{repo}: {}", said(why))).into()
 }
 
@@ -57,8 +58,8 @@ pub enum TicketCheckout {
 
 #[derive(Clone, Copy)]
 pub struct Checkouts<'a> {
-    state: &'a StateDir,
-    git: &'a dyn Git,
+    pub(crate) state: &'a StateDir,
+    pub(crate) git: &'a dyn Git,
     branches: &'a dyn GitHost,
 }
 
@@ -170,9 +171,25 @@ impl<'a> Checkouts<'a> {
         tracking: &[String],
         reading: bool,
     ) -> Result<PathBuf, CheckoutsError> {
+        self.turn(repo)?.fetched(tracking, reading)
+    }
+
+    pub fn turn(&self, repo: &Repo) -> Result<RepoTurn<'a>, CheckoutsError> {
+        Ok(RepoTurn::new(
+            *self,
+            repo.clone(),
+            Self::alone(self.state, &repo.name)?,
+        ))
+    }
+
+    pub(crate) fn fetched_alone(
+        &self,
+        repo: &Repo,
+        tracking: &[String],
+        reading: bool,
+    ) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_dir(repo);
         let broken = |why| repo_said(repo.name.as_str(), why);
-        let _alone = Self::alone(self.state, &repo.name)?;
         if reading && self.fresh(&clone, tracking) {
             return Ok(clone);
         }
@@ -245,7 +262,7 @@ impl<'a> Checkouts<'a> {
         })
     }
 
-    fn worktree_added(
+    pub(crate) fn worktree_added(
         &self,
         repo: &Repo,
         clone: &Path,
@@ -397,17 +414,6 @@ impl<'a> Checkouts<'a> {
         self.drop_worktree(repo, &self.state.pr_worktree(pr))
     }
 
-    pub fn for_ticket(&self, repo: &Repo, key: &TicketKey) -> Result<PathBuf, CheckoutsError> {
-        let clone = self.clone_fetch(repo, &[])?;
-        let place = self.state.ticket_worktree(&repo.name, key);
-        if place.join(".git").exists() {
-            return Ok(place);
-        }
-        let target = format!("origin/{}", self.git.default_branch(&clone));
-        self.worktree_added(repo, &clone, &place, &target)?;
-        Ok(place)
-    }
-
     pub fn alone(state: &StateDir, repo: &RepoName) -> Result<FileLock, CheckoutsError> {
         let folder = state.checkouts().join(".repos");
         fs::create_dir_all(&folder).map_err(|why| CheckoutsError::NotMade {
@@ -443,16 +449,13 @@ impl<'a> Checkouts<'a> {
             return Ok(TicketCheckout::InUse);
         }
         if made {
-            self.drop_clean(repo, &place)
+            self.git
+                .drop_clean_worktree(&self.clone_dir(repo), &place)
                 .map_err(|why| CheckoutsError::from(GitError::Git(not_removed(why))))?;
         } else {
             Self::empty_dropped(&place)?;
         }
         Ok(TicketCheckout::Removed)
-    }
-
-    pub fn drop_clean(&self, repo: &Repo, place: &Path) -> Result<(), Failed> {
-        self.git.drop_clean_worktree(&self.clone_dir(repo), place)
     }
 
     fn drop_leftovers(&self, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {
@@ -492,7 +495,7 @@ impl<'a> Checkouts<'a> {
         fs::remove_dir(place)
     }
 
-    fn drop_worktree(&self, repo: &Repo, place: &Path) -> Result<(), CheckoutsError> {
+    pub(crate) fn drop_worktree(&self, repo: &Repo, place: &Path) -> Result<(), CheckoutsError> {
         let clone = self.clone_dir(repo);
         if self.git.remove_worktree(&clone, place).is_err() {
             fs::remove_dir_all(place).map_err(|why| CheckoutsError::NotRemoved {
@@ -574,4 +577,4 @@ fn leftovers_mark(pr: &PrKey) -> String {
 
 #[cfg(test)]
 #[path = "tests/checkouts.rs"]
-mod tests;
+pub(crate) mod tests;

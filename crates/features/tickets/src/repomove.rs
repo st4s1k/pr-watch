@@ -1,4 +1,4 @@
-use crate::Error;
+use crate::{Error, InstructionsError};
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
@@ -87,25 +87,27 @@ impl RepoMove<'_> {
         how: &Restart,
     ) -> Result<String, Error> {
         let state_dir = self.state_dir;
-        let (session, work, takes_up) = lane.read(|conn| {
+        let (session, work) = lane.read(|conn| {
             let work = Words { session: "", key }.move_check(state_dir, conn, name)?;
             let session = Ticket::of(conn, key)
                 .last_session(conn)?
                 .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
-            let takes_up = LeftCheckout::noted(conn, key, name)?;
-            Ok::<_, Error>((session, work, takes_up))
+            Ok::<_, Error>((session, work))
         })??;
-        let folder =
-            Work::checkout(state_dir, self.git, self.branches, name, key)?.unwrap_or_default();
+        let taken = lane
+            .read(|conn| Work::checkout(state_dir, conn, self.git, self.branches, name, key))??
+            .ok_or_else(|| InstructionsError::NotYourRepo(name.to_string()))?;
+        let folder = taken.folder.clone();
         let before = BeforeMove {
             key: key.to_string(),
             session,
             leaves: LeftCheckout::behind(state_dir, key, &work),
-            takes_up,
+            takes_up: taken.left.clone(),
             work,
         };
         let (repo, kept, moving) = (name.to_string(), folder.clone(), before.clone());
         let id = lane.write(move |conn| moving.move_to(conn, &repo, &kept))??;
+        drop(taken);
         let line = Words::moved_line(name);
         let end = End::of(state_dir, self.sessions, self.programs);
         let started = LivePart::end_for_its_ticket(lane, &end, key, name).and_then(|()| {

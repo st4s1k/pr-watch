@@ -31,6 +31,7 @@ pub mod prjob;
 pub mod pushoutcome;
 mod readfailing;
 pub mod registry;
+pub mod repoturn;
 mod say;
 pub mod sessionreads;
 pub mod shell;

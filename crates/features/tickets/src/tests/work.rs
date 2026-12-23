@@ -69,9 +69,11 @@ impl Drop for OrdersClone {
 #[test]
 fn checkout_uses_injected_git_and_branches_to_prepare_the_ticket_folder() {
     let one = OrdersClone::adding_one_worktree("prw-work-co");
+    let conn = store::open(&one.dir.db()).unwrap();
 
     let got = Work::checkout(
         &one.dir,
+        &conn,
         Some(&one.git),
         Some(&one.branches),
         "orders",
@@ -80,19 +82,27 @@ fn checkout_uses_injected_git_and_branches_to_prepare_the_ticket_folder() {
     .unwrap()
     .unwrap();
 
-    assert_eq!(got, one.place.display().to_string());
+    assert_eq!(got.folder, one.place.display().to_string());
 }
 
 #[test]
 fn a_kept_folder_that_is_gone_or_empty_is_made_again() {
     for empty in [false, true] {
         let one = OrdersClone::adding_one_worktree(&format!("prw-work-gone-{empty}"));
+        let conn = store::open(&one.dir.db()).unwrap();
         if empty {
             std::fs::create_dir_all(&one.place).unwrap();
         }
         let mut work = one.work();
-        let mut made =
-            || work.ensure_folder(&one.dir, Some(&one.git), Some(&one.branches), "PRJ-7");
+        let mut made = || {
+            work.ensure_folder(
+                &one.dir,
+                &conn,
+                Some(&one.git),
+                Some(&one.branches),
+                "PRJ-7",
+            )
+        };
 
         assert!(made().unwrap());
         assert!(one.place.join(".git").is_dir());
@@ -109,8 +119,15 @@ fn a_kept_folder_is_looked_at_only_after_a_removal_in_its_repo_has_ended() {
 
     std::thread::scope(|threads| {
         let ensured = threads.spawn(|| {
-            work.ensure_folder(&one.dir, Some(&one.git), Some(&one.branches), "PRJ-7")
-                .unwrap()
+            let conn = store::open(&one.dir.db()).unwrap();
+            work.ensure_folder(
+                &one.dir,
+                &conn,
+                Some(&one.git),
+                Some(&one.branches),
+                "PRJ-7",
+            )
+            .unwrap()
         });
         std::thread::sleep(std::time::Duration::from_millis(50));
         std::fs::remove_dir_all(&one.place).unwrap();

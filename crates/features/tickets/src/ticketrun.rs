@@ -230,7 +230,10 @@ impl TicketRun<'_> {
     }
 
     fn folder_stands_in(&self, lane: &impl Lane, key: &str, work: &mut Work) -> Result<(), Error> {
-        if work.ensure_folder(self.state_dir, self.git, self.branches, key)? {
+        let made = lane.read(|conn| {
+            work.ensure_folder(self.state_dir, conn, self.git, self.branches, key)
+        })??;
+        if made {
             let (own, kept) = (key.to_string(), work.clone());
             lane.write(move |conn| kept.keep(conn, &own))??;
         }

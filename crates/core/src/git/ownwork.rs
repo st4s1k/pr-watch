@@ -14,6 +14,36 @@ impl OwnWork {
         if !git.files(folder, Files::Changed)?.is_empty() {
             return Ok(Some(Self::Change));
         }
+        Self::commit(git, folder)
+    }
+
+    pub fn beside_deleted(git: &dyn Git, folder: &Path) -> Result<Option<Self>, Failed> {
+        if !git.files(folder, Files::Staged)?.is_empty()
+            || !git.files(folder, Files::Unmerged)?.is_empty()
+        {
+            return Ok(Some(Self::Change));
+        }
+        Self::ignore_again(git, folder)?;
+        let changed = git.files(folder, Files::Changed)?;
+        if changed.len() > git.files(folder, Files::Deleted)?.len() {
+            return Ok(Some(Self::Change));
+        }
+        Self::commit(git, folder)
+    }
+
+    fn ignore_again(git: &dyn Git, folder: &Path) -> Result<(), Failed> {
+        let ignores: Vec<String> = git
+            .files(folder, Files::Deleted)?
+            .into_iter()
+            .filter(|path| Path::new(path).ends_with(".gitignore"))
+            .collect();
+        if ignores.is_empty() {
+            return Ok(());
+        }
+        git.restore(folder, &ignores)
+    }
+
+    fn commit(git: &dyn Git, folder: &Path) -> Result<Option<Self>, Failed> {
         Ok(git.unpushed(folder)?.then_some(Self::Commit))
     }
 }

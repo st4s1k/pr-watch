@@ -104,6 +104,7 @@ pub trait Git: Send + Sync {
     fn unbranched(&self, dir: &Path) -> Result<bool, Failed>;
     fn merge_file(&self, mine: &Path, base: &Path, new: &Path) -> Result<String, Failed>;
     fn prune_worktrees(&self, dir: &Path);
+    fn repair_worktrees(&self, dir: &Path) -> Result<(), Failed>;
     fn set_aside(&self, dir: &Path, what: SetAside) -> Result<Option<Aside>, Failed>;
     fn bring_back(&self, dir: &Path, aside: &Aside, with_index: bool) -> Result<(), Failed>;
     fn stashes(&self, dir: &Path) -> Result<Vec<(Aside, String)>, Failed>;

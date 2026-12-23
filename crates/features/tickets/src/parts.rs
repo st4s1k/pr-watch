@@ -181,9 +181,10 @@ impl Parts<'_> {
             change,
             first,
         } = part;
-        let Some(folder) = Work::checkout(state_dir, git, branches, repo, key)? else {
+        let Some(taken) = Work::checkout(state_dir, conn, git, branches, repo, key)? else {
             return Ok(None);
         };
+        let folder = taken.folder.clone();
         let unit = part.unit();
         Work {
             repo: repo.clone(),
@@ -191,6 +192,7 @@ impl Parts<'_> {
             branch: first.branch.clone(),
         }
         .keep(conn, &unit)?;
+        drop(taken);
         let input = brief(key, repo, change, first, &folder);
         let job = Job {
             kind: Kind::Build,

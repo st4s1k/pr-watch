@@ -262,6 +262,36 @@ impl Moved {
             .unwrap();
     }
 
+    fn half_removed(&self, conn: &Db) {
+        std::fs::write(self.target.join(".git"), "gitdir: gone\n").unwrap();
+        std::fs::write(self.target.join("rest.txt"), "rest").unwrap();
+        let (name, folder) = Self::note("billing", &self.target);
+        prw_store::keep::Keep::on(conn)
+            .note_put("ticket-left", &name, &format!("removing\t{folder}"))
+            .unwrap();
+    }
+
+    fn half_gone(&self, git: &mut prw_core::git::MockGit, changed: &'static [&'static str]) {
+        use prw_core::git::Files;
+
+        let at = self.target.clone();
+        git.expect_worktrees()
+            .returning(move |_| Ok(vec![(at.clone(), None)]));
+        git.expect_files().returning(move |_, which| {
+            let named = match which {
+                Files::Deleted => &["a.txt"][..],
+                Files::Changed => changed,
+                Files::Unmerged
+                | Files::Unsaved
+                | Files::Staged
+                | Files::Replayed
+                | Files::Tracked => &[][..],
+            };
+            Ok(named.iter().map(ToString::to_string).collect())
+        });
+        git.expect_unpushed().returning(|_| Ok(false));
+    }
+
     fn started() -> MockSessions {
         let mut sessions = Self::sessions();
         sessions.expect_end().returning(|_| Ok(()));
@@ -285,6 +315,17 @@ impl Moved {
         programs: &MockPrograms,
         how: &Restart,
     ) -> Result<String, Error> {
+        self.run_in(&Direct::on(conn), git, sessions, programs, how)
+    }
+
+    fn run_in(
+        &self,
+        lane: &impl Lane,
+        git: &prw_core::git::MockGit,
+        sessions: &MockSessions,
+        programs: &MockPrograms,
+        how: &Restart,
+    ) -> Result<String, Error> {
         let branches = prw_core::githost::MockGitHost::new();
         RepoMove {
             state_dir: &self.dir,
@@ -294,7 +335,7 @@ impl Moved {
             git: Some(git),
             branches: Some(&branches),
         }
-        .run(conn, "PRJ-1", "billing", how)
+        .run_in(lane, "PRJ-1", "billing", how)
     }
 
     fn is_put_back(&self, conn: &Db) {
@@ -672,6 +713,126 @@ fn a_move_that_cannot_start_leaves_its_ended_part_to_start_again_at_the_next_che
     .unwrap();
     assert_eq!(kept["ended"], "the ticket's session works in billing now");
     assert_eq!(kept["stuck"], false);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_move_back_to_a_half_removed_checkout_starts_in_a_new_one() {
+    for (tag, starts) in [("half", true), ("halfback", false)] {
+        let moved = Moved::new(tag);
+        let mut conn = store::open(&moved.dir.db()).unwrap();
+        moved.half_removed(&conn);
+        let mut git = moved.git(1);
+        moved.half_gone(&mut git, &["a.txt"]);
+        git.expect_remove_worktree()
+            .times(1)
+            .with(eq(moved.clone.clone()), eq(moved.target.clone()))
+            .returning(|_, gone| {
+                std::fs::remove_dir_all(gone).unwrap();
+                Ok(())
+            });
+        let mut sessions = Moved::sessions();
+        sessions.expect_end().returning(|_| Ok(()));
+        sessions.expect_start().returning(move |_, _, _, _| {
+            if starts {
+                Ok(())
+            } else {
+                Err(prw_core::session::StartError::NoCommand)
+            }
+        });
+
+        let done = moved.run(
+            &mut conn,
+            &git,
+            &sessions,
+            &programs_with_claude(),
+            &Restart::Now,
+        );
+
+        assert_eq!(done.is_ok(), starts, "{tag}");
+        let left = if starts {
+            Moved::note("orders", &moved.old)
+        } else {
+            Moved::note("billing", &moved.target)
+        };
+        assert_eq!(Moved::left(&conn), [left], "{tag}");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&moved.path);
+    }
+}
+
+#[test]
+fn a_move_back_to_a_half_removed_checkout_with_a_change_of_a_person_is_refused() {
+    let moved = Moved::new("halfown");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    moved.half_removed(&conn);
+    let before = Moved::left(&conn);
+    let mut git = moved.git(0);
+    moved.half_gone(&mut git, &["a.txt", "rest.txt"]);
+
+    let refused = moved.run(
+        &mut conn,
+        &git,
+        &Moved::sessions(),
+        &programs_with_claude(),
+        &Restart::Now,
+    );
+
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        format!(
+            "{} was being removed and is not whole, but it has a change: save what you need from it, then delete that folder",
+            moved.target.display()
+        )
+    );
+    assert!(moved.target.join("rest.txt").exists());
+    moved.is_put_back(&conn);
+    assert_eq!(Moved::left(&conn), before);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+struct Watched<'a> {
+    lane: Direct<'a>,
+    lock: PathBuf,
+}
+
+impl Lane for Watched<'_> {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {
+        self.lane.read(job)
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, prw_sessions::Error> {
+        let taken = prw_core::filelock::FileLock::try_take(&self.lock).unwrap();
+        assert!(taken.is_none(), "the repo is free before the move is kept");
+        self.lane.write(job)
+    }
+}
+
+#[test]
+fn a_move_holds_the_repo_until_the_ticket_is_written_to_its_new_folder() {
+    let moved = Moved::new("alone");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    let lane = Watched {
+        lane: Direct::on(&mut conn),
+        lock: moved.dir.checkouts().join(".repos/billing.lock"),
+    };
+
+    moved
+        .run_in(
+            &lane,
+            &moved.git(1),
+            &Moved::started(),
+            &programs_with_claude(),
+            &Restart::Now,
+        )
+        .unwrap();
+
+    assert_eq!(Work::of(&conn, "PRJ-1").unwrap().repo, "billing");
     drop(conn);
     let _ = std::fs::remove_dir_all(&moved.path);
 }

@@ -739,6 +739,83 @@ fn a_commit_no_branch_holds_and_an_open_rebase_are_only_in_their_worktree() {
 }
 
 #[test]
+fn files_git_deleted_are_told_from_a_change_of_a_person_also_after_the_git_file_went() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    git.fetch(&work, &[]).expect("a fetch");
+    let at = repos.s.root().join("worktree");
+    git.add_worktree(&work, &at, "HEAD").expect("a worktree");
+    std::fs::remove_file(at.join("a.txt")).expect("a delete");
+    std::fs::remove_file(at.join(".git")).expect("a delete");
+    let listed = || git.worktrees(&work).expect("the worktrees").len();
+    assert_eq!(listed(), 1);
+
+    git.repair_worktrees(&work).expect("a repair");
+
+    assert_eq!(listed(), 2);
+    assert_eq!(git.files(&at, Files::Deleted).expect("a read"), ["a.txt"]);
+    let own = || OwnWork::beside_deleted(git, &at).expect("a read");
+    assert_eq!(own(), None);
+    std::fs::write(at.join("new.txt"), "untracked").expect("a file");
+    assert_eq!(own(), Some(OwnWork::Change));
+    repos.commit(&at, "new.txt", "local only");
+    assert_eq!(own(), Some(OwnWork::Commit));
+}
+
+#[test]
+fn ignored_files_are_no_change_of_a_person_when_git_deleted_the_ignore_file_too() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let folder = "caf\u{e9}";
+    std::fs::create_dir(work.join(folder)).expect("a folder");
+    repos.commit(&work, &format!("{folder}/.gitignore"), "build\n");
+    repos.run(&work, &["push", "--quiet", "origin", "HEAD"]);
+    let at = repos.s.root().join("worktree");
+    git.add_worktree(&work, &at, "HEAD").expect("a worktree");
+    std::fs::create_dir(at.join(folder).join("build")).expect("a folder");
+    std::fs::write(at.join(folder).join("build/out.bin"), "built").expect("a file");
+    std::fs::remove_file(at.join(folder).join(".gitignore")).expect("a delete");
+    std::fs::remove_file(at.join("a.txt")).expect("a delete");
+    let own = || OwnWork::beside_deleted(git, &at).expect("a read");
+
+    assert_eq!(own(), None);
+
+    std::fs::write(at.join("new.txt"), "untracked").expect("a file");
+    assert_eq!(own(), Some(OwnWork::Change));
+}
+
+#[test]
+fn a_staged_file_deleted_from_the_worktree_is_still_a_change_of_a_person() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    repos.commit(&work, ".gitignore", "build\n");
+    repos.run(&work, &["push", "--quiet", "origin", "HEAD"]);
+    let at = repos.s.root().join("worktree");
+    git.add_worktree(&work, &at, "HEAD").expect("a worktree");
+
+    std::fs::write(at.join("a.txt"), "staged").expect("a change");
+    repos.run(&at, &["add", "a.txt"]);
+    std::fs::remove_file(at.join("a.txt")).expect("a delete");
+    assert_eq!(
+        OwnWork::beside_deleted(git, &at).expect("a read"),
+        Some(OwnWork::Change)
+    );
+
+    repos.run(&at, &["reset", "--hard", "--quiet", "HEAD"]);
+    std::fs::write(at.join(".gitignore"), "build\ndist\n").expect("a change");
+    repos.run(&at, &["add", ".gitignore"]);
+    std::fs::remove_file(at.join(".gitignore")).expect("a delete");
+    assert_eq!(
+        OwnWork::beside_deleted(git, &at).expect("a read"),
+        Some(OwnWork::Change)
+    );
+    assert_eq!(
+        git.files(&at, Files::Staged).expect("staged"),
+        [".gitignore"]
+    );
+}
+
+#[test]
 fn a_merge_of_three_files_gives_both_changes_and_a_clash_is_an_error() {
     let repos = Repos::new();
     let git = &repos.git;

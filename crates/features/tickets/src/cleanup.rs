@@ -10,13 +10,14 @@ use prw_pr::pictureshelf::PictureShelf;
 use prw_sessions::record::Record;
 use prw_store::checkouts::{Checkouts, TicketCheckout};
 use prw_store::door::Kept;
+use prw_store::repoturn::CleanDrop;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::settings::Repo;
 use prw_types::statedir::{StateDir, TicketWorktree};
 
 use crate::flow::TABLE;
-use crate::leftcheckout::LeftCheckout;
+use crate::leftcheckout::{LeftCheckout, Stage};
 use crate::prs::{Pr, TicketPrs};
 use crate::rules::checkout::{CheckoutFacts, Goes, KeptPrs, KeptWork};
 use crate::staystold::StaysTold;
@@ -82,6 +83,7 @@ enum LeftFate {
     NoneToRemove,
     Removed,
     Stays(String),
+    StaysHalf(OwnWork),
 }
 
 pub struct Cleanup<'a> {
@@ -105,7 +107,7 @@ impl Cleanup<'_> {
         let mut lines = self
             .swept(conn, shelf, &live)
             .unwrap_or_else(|unread| Self::all_stay(&unread));
-        lines.extend(self.remove_left(conn, &live));
+        lines.extend(self.remove_left(conn));
         lines
     }
 
@@ -249,7 +251,7 @@ impl Cleanup<'_> {
         }
     }
 
-    fn remove_left(&self, conn: &Db, live: &[Record]) -> Vec<String> {
+    fn remove_left(&self, conn: &Db) -> Vec<String> {
         let all = LeftCheckout::all(conn).unwrap_or_else(|why| {
             log::action(&format!(
                 "checkouts left by a move stay: they could not be read: {why}"
@@ -257,14 +259,14 @@ impl Cleanup<'_> {
             Vec::new()
         });
         all.iter()
-            .filter_map(|left| self.end_left(conn, left, live))
+            .filter_map(|left| self.end_left(conn, left))
             .collect()
     }
 
-    fn end_left(&self, conn: &Db, left: &LeftCheckout, live: &[Record]) -> Option<String> {
+    fn end_left(&self, conn: &Db, left: &LeftCheckout) -> Option<String> {
         let key = left.key();
         let repo = left.repo().map(|repo| repo.to_string()).unwrap_or_default();
-        let line = match self.fate(conn, left, live) {
+        let line = match self.fate(conn, left) {
             Ok(LeftFate::InUse) => return None,
             Ok(LeftFate::NoneToRemove) => None,
             Ok(LeftFate::Removed) => Some(removed_line(key, &repo)),
@@ -272,6 +274,12 @@ impl Cleanup<'_> {
                 "{key}: its old checkout in {repo} stays, {why}: {}",
                 left.folder.display()
             )),
+            Ok(LeftFate::StaysHalf(own)) => {
+                return Some(format!(
+                    "{key}: its old checkout in {repo} is half removed and stays, {own}: {}",
+                    left.folder.display()
+                ))
+            }
             Err(why) => {
                 return Some(format!(
                     "{key}: its old checkout in {repo} is asked again: {why}"
@@ -282,7 +290,7 @@ impl Cleanup<'_> {
         line.inspect(|line| log::action(line))
     }
 
-    fn fate(&self, conn: &Db, left: &LeftCheckout, live: &[Record]) -> Result<LeftFate, WorkError> {
+    fn fate(&self, conn: &Db, left: &LeftCheckout) -> Result<LeftFate, WorkError> {
         let folder = left.folder.as_path();
         let watched = left
             .repo()
@@ -290,23 +298,32 @@ impl Cleanup<'_> {
         let Some(repo) = watched.filter(|_| folder.exists()) else {
             return Ok(LeftFate::NoneToRemove);
         };
-        if left.has_session(live) || Work::any_in(conn, folder)? {
+        if left.in_use(conn)? {
             return Ok(LeftFate::InUse);
         }
         let git = self.git.ok_or(GitError::NoGit)?;
+        let branches = self.branches.ok_or(HostError::NoProgram)?;
+        let turn = Checkouts::new(self.state_dir, git, branches).turn(&repo)?;
+        conn.end_read();
+        let Some(free) = left.still_free(conn)? else {
+            return Ok(LeftFate::InUse);
+        };
+        if free.stage == Stage::Removing {
+            let own = turn.finish_drop(folder)?;
+            return Ok(own.map_or(LeftFate::Removed, LeftFate::StaysHalf));
+        }
         if let Some(own) = OwnWork::of(git, folder)? {
             return Ok(LeftFate::Stays(own.to_string()));
         }
-        let branches = self.branches.ok_or(HostError::NoProgram)?;
-        let _alone = Checkouts::alone(self.state_dir, &repo.name)?;
-        if left.has_session(&Self::live_now(conn)?) || Work::any_in(conn, folder)? {
+        conn.end_read();
+        let Some(free) = left.still_free(conn)? else {
             return Ok(LeftFate::InUse);
-        }
-        match Checkouts::new(self.state_dir, git, branches).drop_clean(&repo, folder) {
-            Ok(()) => Ok(LeftFate::Removed),
-            Err(failed @ Failed::Said(_)) => Ok(LeftFate::Stays(not_removed(failed))),
-            Err(failed) => Err(failed.into()),
-        }
+        };
+        free.in_stage(Stage::Removing).note(conn)?;
+        Ok(match turn.drop_clean(folder)? {
+            CleanDrop::Removed => LeftFate::Removed,
+            CleanDrop::Refused(why) => LeftFate::Stays(not_removed(Failed::Said(why))),
+        })
     }
 }
 

@@ -266,6 +266,15 @@ impl GitCli {
         Ok(self.run(dir, args)?.lines().map(String::from).collect())
     }
 
+    fn names(&self, dir: &Path, args: &[&str]) -> Result<Vec<String>, Failed> {
+        let (_, out) = self.read(dir, args, &[])?;
+        Ok(out
+            .split('\0')
+            .filter(|name| !name.is_empty())
+            .map(String::from)
+            .collect())
+    }
+
     fn done(&self, dir: &Path, args: &[&str]) -> Result<(), Failed> {
         self.run(dir, args).map(drop)
     }
@@ -449,6 +458,9 @@ impl Git for GitCli {
                 "REBASE_HEAD",
             ],
             Files::Changed => return self.changed_files(dir),
+            Files::Deleted => {
+                return self.names(dir, &["diff", "--name-only", "--diff-filter=D", "-z"])
+            }
             Files::Tracked => return self.tracked_files(dir),
         };
         self.lines(dir, args)
@@ -461,16 +473,10 @@ impl Git for GitCli {
     }
 
     fn changed(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed> {
-        let (_, out) = self.read(
+        self.names(
             dir,
             &["diff", "--name-only", "--no-renames", "-z", base, head],
-            &[],
-        )?;
-        Ok(out
-            .split('\0')
-            .filter(|name| !name.is_empty())
-            .map(String::from)
-            .collect())
+        )
     }
 
     fn cherry(
@@ -890,6 +896,10 @@ impl Git for GitCli {
         let _ = self.run(dir, &["worktree", "prune"]);
     }
 
+    fn repair_worktrees(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["worktree", "repair"])
+    }
+
     fn set_aside(&self, dir: &Path, what: SetAside) -> Result<Option<Aside>, Failed> {
         let _lock = self.stash_lock(dir)?;
         let before = self.stash_tip(dir)?;
@@ -1051,7 +1061,8 @@ impl Git for GitCli {
             .into_iter()
             .chain(paths.iter().map(String::as_str))
             .collect();
-        self.done(dir, &args)
+        self.run_env(dir, &args, &[("GIT_LITERAL_PATHSPECS", "1")])
+            .map(drop)
     }
 
     fn prefix(&self, dir: &Path) -> Result<String, Failed> {

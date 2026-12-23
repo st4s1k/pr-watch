@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A moved ticket's old checkout whose removal was cut off is removed at the next check, and a move back never starts in it
+
+- **Fixed** PR Watch can quit while it removes the old checkout of a ticket that moved to another repo. The next check now finishes that removal, and a ticket you move back starts in a new, whole checkout. Before, a half-emptied folder stayed on your disk for good, and a move back started its session among deleted files. A ticket you move back during the removal now waits for it to end. A file you changed in such a folder stays, and PR Watch says where.
+
 ### Ticket Detail shows who holds it and its whole title, and ticket rows waste no room
 
 - **Fixed** Ticket Detail now shows who holds a ticket, what it waits for, its blocked line, and a two-line title. The Linked PRs fold now shows only the merged count as its hint, and Stages uses the shared button.

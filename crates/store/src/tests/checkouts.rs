@@ -18,13 +18,13 @@ use super::*;
 
 const NOW: i64 = 1_000_000;
 
-struct Home {
+pub(crate) struct Home {
     folder: PathBuf,
     state: StateDir,
 }
 
 impl Home {
-    fn new(name: &str) -> Home {
+    pub(crate) fn new(name: &str) -> Home {
         let folder =
             std::env::temp_dir().join(format!("prw-checkouts-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
@@ -34,7 +34,7 @@ impl Home {
         }
     }
 
-    fn repo() -> Repo {
+    pub(crate) fn repo() -> Repo {
         Repo {
             me: "me".parse().ok(),
             ..Repo::at("", "acme/orders".parse().unwrap())
@@ -58,7 +58,7 @@ impl Home {
         Self::git_folder(self.clone_at())
     }
 
-    fn worktree_at(&self) -> PathBuf {
+    pub(crate) fn worktree_at(&self) -> PathBuf {
         self.state.pr_worktree(&Self::pr())
     }
 
@@ -66,7 +66,11 @@ impl Home {
         Self::git_folder(self.worktree_at())
     }
 
-    fn checkouts<'a>(&'a self, git: &'a MockGit, branches: &'a MockGitHost) -> Checkouts<'a> {
+    pub(crate) fn checkouts<'a>(
+        &'a self,
+        git: &'a MockGit,
+        branches: &'a MockGitHost,
+    ) -> Checkouts<'a> {
         Checkouts::new(&self.state, git, branches)
     }
 }
@@ -77,7 +81,7 @@ impl Drop for Home {
     }
 }
 
-fn no_host() -> MockGitHost {
+pub(crate) fn no_host() -> MockGitHost {
     MockGitHost::new()
 }
 
@@ -85,7 +89,7 @@ fn no_git() -> MockGit {
     MockGit::new()
 }
 
-fn fetched() -> MockGit {
+pub(crate) fn fetched() -> MockGit {
     let mut git = no_git();
     git.expect_fetch().returning(|_, _| Ok(()));
     git.expect_has_commit().returning(|_, _| true);
@@ -913,7 +917,9 @@ fn for_ticket_makes_the_worktree_again_where_an_empty_folder_without_git_stands(
     let branches = no_host();
     let found = home
         .checkouts(&git, &branches)
-        .for_ticket(&Home::repo(), &key);
+        .turn(&Home::repo())
+        .unwrap()
+        .for_ticket(&key);
     assert_eq!(found.unwrap(), place);
 }
 

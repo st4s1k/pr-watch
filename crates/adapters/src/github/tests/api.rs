@@ -1675,3 +1675,73 @@ fn a_keychain_that_fails_after_a_read_sends_every_call_with_the_last_token() {
     assert_eq!(check(), [true; 3], "calls went out without the token");
     assert_eq!(s.github_seen().len(), 6);
 }
+
+#[test]
+fn github_api_opens_fresh_connection_after_sleep() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    use crate::httppool::Stamp;
+
+    let _s = testkit::Sandbox::answering(&json!([]));
+    let listener = TcpListener::bind("127.0.0.1:0").expect("port");
+    let addr = listener.local_addr().expect("addr");
+    let accepts = Arc::new(AtomicUsize::new(0));
+    let accepts_in = Arc::clone(&accepts);
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            accepts_in.fetch_add(1, Ordering::SeqCst);
+            std::thread::spawn(move || {
+                let mut stream = stream;
+                let mut buf = [0u8; 2048];
+                let reply = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\n[]";
+                loop {
+                    let mut received = Vec::new();
+                    loop {
+                        match stream.read(&mut buf) {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => {
+                                received.extend_from_slice(&buf[..n]);
+                                if received.windows(4).any(|w| w == b"\r\n\r\n") {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if stream.write_all(reply).is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+
+    let stamp = Arc::new(Mutex::new(Stamp {
+        wall: 1_000,
+        awake: Duration::from_secs(100),
+    }));
+    let stamp_in = Arc::clone(&stamp);
+    let api = Api::new()
+        .expect("the client")
+        .with_pool_clock(move || *stamp_in.lock().unwrap());
+    let url = format!("http://{addr}/releases");
+
+    assert_eq!(api.get("github.com", &url, LIMIT).unwrap().status, 200);
+    assert_eq!(accepts.load(Ordering::SeqCst), 1);
+
+    *stamp.lock().unwrap() = Stamp {
+        wall: 1_010,
+        awake: Duration::from_secs(110),
+    };
+    assert_eq!(api.get("github.com", &url, LIMIT).unwrap().status, 200);
+    assert_eq!(accepts.load(Ordering::SeqCst), 1);
+
+    *stamp.lock().unwrap() = Stamp {
+        wall: 2_567,
+        awake: Duration::from_secs(195),
+    };
+    assert_eq!(api.get("github.com", &url, LIMIT).unwrap().status, 200);
+    assert_eq!(accepts.load(Ordering::SeqCst), 2);
+}

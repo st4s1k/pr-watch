@@ -10,6 +10,10 @@ pub(super) use super::answer::Answer;
 use super::call::Call;
 use super::pagebodies::PageBodies;
 use super::pause::{Pause, Resource};
+#[cfg(test)]
+use crate::httppool::Stamp;
+pub use crate::httppool::CONNECT_LIMIT;
+use crate::httppool::{self, HttpPool};
 use crate::keychain::Keychain;
 use prw_core::process::{self, Failed};
 use prw_core::reach::Reach;
@@ -19,7 +23,6 @@ use prw_types::statedir::StateDir;
 
 const PAGES: usize = 100;
 const UPLOADS: &str = "https://uploads.github.com";
-pub const CONNECT_LIMIT: Duration = Duration::from_secs(4);
 const UNFINISHED: &str = "GitHub could not finish the query";
 const RETRY_WAITS: [Duration; 3] = [
     Duration::from_secs(2),
@@ -28,7 +31,7 @@ const RETRY_WAITS: [Duration; 3] = [
 ];
 
 pub(super) struct Api {
-    client: Client,
+    pool: HttpPool,
     sleep: Arc<dyn Fn(Duration) + Send + Sync>,
     now: Arc<dyn Fn() -> Instant + Send + Sync>,
     away: Mutex<HashSet<String>>,
@@ -71,19 +74,33 @@ impl Api {
     }
 
     pub(super) fn with_connect_timeout(limit: Duration) -> Result<Api, Failed> {
-        let client = Client::builder()
-            .user_agent("prw")
-            .connect_timeout(limit)
-            .build()
+        let pool = HttpPool::new(move || {
+            Client::builder()
+                .user_agent("prw")
+                .connect_timeout(limit)
+                .pool_idle_timeout(httppool::IDLE_LIMIT)
+                .build()
+        });
+        pool.client()
             .map_err(|why| Failed::Said(format!("the HTTPS client cannot start: {why}")))?;
         Ok(Api {
-            client,
+            pool,
             sleep: Arc::new(|wait| std::thread::sleep(prw_types::clock::real(wait.as_secs_f64()))),
             now: Arc::new(Instant::now),
             away: Mutex::default(),
             pause: Pause::default(),
             state_dir: None,
         })
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_pool_clock(
+        mut self,
+        clock: impl Fn() -> Stamp + Send + Sync + 'static,
+    ) -> Self {
+        self.pool = self.pool.with_clock(clock);
+        self.pool.reset();
+        self
     }
 
     #[cfg(test)]
@@ -534,6 +551,7 @@ impl Api {
                         self.away().insert(Self::named(host).to_string());
                         return (Err(err), tries);
                     };
+                    self.pool.reset();
                     (self.sleep)(wait);
                     spent += wait;
                 }
@@ -590,8 +608,13 @@ impl Api {
                 left: None,
                 failed: Failed::Said(format!("not an HTTP method: {why}")),
             })?;
-        let mut request = self
-            .client
+        let client = self.pool.client().map_err(|why| SendErr {
+            status: None,
+            why: "client",
+            left: None,
+            failed: Failed::Said(format!("the HTTPS client cannot start: {why}")),
+        })?;
+        let mut request = client
             .request(method, &url)
             .timeout(limit)
             .header("X-GitHub-Api-Version", "2022-11-28");
@@ -633,16 +656,9 @@ impl Api {
                 failed: Self::failed(host, &why),
             })?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
-        let body = reply.text().map_err(|why| SendErr {
-            status: Some(status),
-            why: if why.is_timeout() {
-                "timeout"
-            } else {
-                "closed"
-            },
-            left: None,
-            failed: Self::failed(host, &why),
-        })?;
+        let body = reply
+            .text()
+            .map_err(|why| Self::body_err(host, status, &why))?;
         if use_pause {
             if let Some(err) = self.record_pause(host, resource, status, &headers, &body) {
                 return Err(err);
@@ -680,16 +696,9 @@ impl Api {
             })?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
         if status == 304 || status >= 400 {
-            let bytes = reply.bytes().map_err(|why| SendErr {
-                status: Some(status),
-                why: if why.is_timeout() {
-                    "timeout"
-                } else {
-                    "closed"
-                },
-                left: None,
-                failed: Self::failed(host, &why),
-            })?;
+            let bytes = reply
+                .bytes()
+                .map_err(|why| Self::body_err(host, status, &why))?;
             let answer = Answer {
                 status,
                 headers,
@@ -715,17 +724,21 @@ impl Api {
         let bytes = reply
             .bytes()
             .map(|bytes| bytes.to_vec())
-            .map_err(|why| SendErr {
-                status: Some(status),
-                why: if why.is_timeout() {
-                    "timeout"
-                } else {
-                    "closed"
-                },
-                left: None,
-                failed: Self::failed(host, &why),
-            })?;
+            .map_err(|why| Self::body_err(host, status, &why))?;
         Ok((status, bytes))
+    }
+
+    fn body_err(host: &str, status: u16, why: &reqwest::Error) -> SendErr {
+        SendErr {
+            status: Some(status),
+            why: if why.is_timeout() {
+                "timeout"
+            } else {
+                "closed"
+            },
+            left: None,
+            failed: Self::failed(host, why),
+        }
     }
 
     fn reqwest_why(why: &reqwest::Error) -> &'static str {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fresh connections after Mac sleep
+
+- **Fixed** Jira and GitHub calls no longer hang on stale connections after the Mac wakes from sleep.
+
 ### Follow CLAUDE_CONFIG_DIR for hooks, permissions, and skills
 
 - **Fixed** PR Watch now writes its hook, permission rules, and skills into `CLAUDE_CONFIG_DIR` when set. Existing hooks and skills in `~/.claude` stay until you remove them.

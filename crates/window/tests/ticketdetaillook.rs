@@ -349,7 +349,7 @@ fn closed_story_subtask_status_takes_no_title_room_until_opened() {
     story.subtasks[1].status = "Waiting for shared environment".into();
     story.subtasks[1].quiet.status = false;
     let story_key = story.key.clone();
-    let other_title = "A very long title on another row that will be cut when the status column widens across the wide list";
+    let other_title = "A very long title on another row that will definitely be cut when the status column widens across the wide ticket list";
     let mut other = story.clone();
     other.key = "API-999".into();
     other.title = other_title.into();

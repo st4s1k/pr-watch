@@ -184,3 +184,32 @@ fn the_asks_the_hooks_make_are_taken_by_each_word() {
         "{\"key\":\"s-platform\",\"name\":\"platform-chat\",\"notice\":null,\"text\":\"on it\"}\n"
     );
 }
+
+#[test]
+fn a_broken_config_fails_probe_with_one_stderr_line() {
+    let (home, repo) = world();
+    home.put(".config/ticketboard/config.json", r#"{"tickets_dir": "#);
+    let run = board(&home, &["probe", &repo]);
+    assert_eq!(run.status.code(), Some(1));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "");
+    let err = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(err.lines().count(), 1, "{err:?}");
+    assert!(err.contains("config.json"), "{err:?}");
+}
+
+#[test]
+fn a_broken_config_still_lets_pace_succeed() {
+    let (home, repo) = world();
+    home.put(".config/ticketboard/config.json", r#"{"tickets_dir": "#);
+    let pace = board(&home, &["pace", &repo, &hooks_ask("pace")]);
+    assert_eq!(
+        pace.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&pace.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&pace.stdout),
+        "{\"github\":30000,\"jira\":30000,\"urls\":120000}\n"
+    );
+}

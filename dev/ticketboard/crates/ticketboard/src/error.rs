@@ -30,6 +30,8 @@ pub enum Error {
     },
     #[error("{file}: {why}")]
     Write { file: String, why: String },
+    #[error("{file} cannot be read as the ticket board's settings ({why}). Fix or delete it.")]
+    Config { file: String, why: String },
 }
 
 impl Error {

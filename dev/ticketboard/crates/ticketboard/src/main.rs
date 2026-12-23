@@ -6,7 +6,7 @@ use ticketboard::Error;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let said = Call::parse(&args).and_then(|call| ticketboard::run(&Config::load(), call));
+    let said = Call::parse(&args).and_then(|call| ticketboard::run(Config::load(), call));
     match said {
         Ok(line) => {
             print!("{line}");

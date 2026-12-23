@@ -338,12 +338,12 @@ fn probe(config: &Config, folder: &str) -> Result<String, Error> {
     Ok(format!("{said}\n"))
 }
 
-pub fn run(config: &Config, call: Call) -> Result<String, Error> {
+pub fn run(config: Result<Config, Error>, call: Call) -> Result<String, Error> {
     match call {
-        Call::Probe(folder) => probe(config, &folder),
-        Call::Jira { folder, ask } => jira::word(config, &folder, &ask),
-        Call::JiraProbe { folder, ask } => jirasync::word(config, &folder, &ask),
-        Call::Board { folder, ask } => answer::word(config, &folder, &ask),
+        Call::Probe(folder) => probe(&config?, &folder),
+        Call::Jira { folder, ask } => jira::word(&config?, &folder, &ask),
+        Call::JiraProbe { folder, ask } => jirasync::word(&config?, &folder, &ask),
+        Call::Board { folder, ask } => answer::word(&config?, &folder, &ask),
         Call::Moves { ask } => moves::word(&ask),
         Call::Pace { ask } => pace::word(&ask),
         Call::Name { ask } => names::word(&ask),

@@ -730,3 +730,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   comment was not the author's, even when `Says::all` left it out as a bot, hidden, or marker comment. It now builds
   `said` once from `Says::of(p).all()` and counts its `"thread"` entries for `comments`, leaving `threads` as every
   unresolved thread. Live after `prw-dev run setup ticketboard`.
+- **0.48.17 A ticket board whose settings file cannot be read says so** (found by reading, 2026-12-22; no run showed
+  it). `Config::read` (`crates/ticketboard/src/config.rs`) used to swallow read and JSON errors and fall back to the
+  defaults, so a typo in `~/.config/ticketboard/config.json` made the board look in `~/tickets` and report missing
+  story folders. It now returns `Result<Config, Error>` (missing or blank files still use the defaults; any other read
+  error, invalid JSON, or non-object JSON fails with `Error::Config`), and `run` only fails the four calls that use the
+  config (`probe`, `jira`, `jira-probe`, `board`). Live after `prw-dev run setup ticketboard`.

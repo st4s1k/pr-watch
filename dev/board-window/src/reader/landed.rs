@@ -126,11 +126,12 @@ pub fn landed(
             bad: vec![],
         });
     }
-    let mut found = match kept.read(&DevHome::of(tools).join("state").join(FILE)) {
+    let label = format!("state/{FILE}");
+    let mut found = match kept.there(&DevHome::of(tools).join("state").join(FILE), &label)? {
         None => BTreeMap::new(),
         Some(text) => {
             let got: Result<BTreeMap<String, Status>, String> = serde_json::from_str(&text)
-                .map_err(|e| Error::Unread(format!("state/{FILE} is not JSON: {e}")))?;
+                .map_err(|e| Error::Unread(format!("{label} is not JSON: {e}")))?;
             got.map_err(Error::Failed)?
         }
     };

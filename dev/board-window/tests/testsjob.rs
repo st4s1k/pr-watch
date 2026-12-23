@@ -573,3 +573,17 @@ fn a_run_where_only_page_tests_failed_names_them_and_says_so() {
     );
     assert!(!job_at(&Tools::new("realfail"), &real, "").pages);
 }
+
+#[test]
+fn an_unreadable_tests_job_file_is_red_not_empty() {
+    let t = Tools::new("testsjob-unread");
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    let table: Result<Vec<Proc>, Error> = Ok(ps_lines(JOB));
+    assert!(testsjob::read(&mut Kept::default(), &state, &[], &table).is_ok());
+    std::fs::write(state.join("tests-job.json"), [0xff, 0xfe]).unwrap();
+    let why = testsjob::read(&mut Kept::default(), &state, &[], &table)
+        .unwrap_err()
+        .to_string();
+    assert_eq!(why, "state/tests-job.json cannot be read");
+}

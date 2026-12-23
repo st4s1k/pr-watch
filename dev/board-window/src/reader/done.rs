@@ -83,7 +83,7 @@ pub fn unread(read: &Read) -> Vec<String> {
 
 fn mark(kept: &mut Kept, state: &Path, id: &str) -> Result<Option<jiff::Timestamp>, Error> {
     let file = format!("lane-{id}.json");
-    let Some(text) = kept.read(&state.join(file)) else {
+    let Some(text) = kept.there(&state.join(&file), &format!("state/{file}"))? else {
         return Ok(None);
     };
     let bad = |t: &str| {

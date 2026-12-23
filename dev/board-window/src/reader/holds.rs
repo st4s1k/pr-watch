@@ -254,38 +254,44 @@ type Paused = BTreeMap<String, PausedBy>;
 
 fn paused(kept: &mut Kept, state: &Path, bad: &mut Vec<String>) -> Paused {
     let mut paused = Paused::new();
-    if let Some(file) = kept.read(&state.join("holds.json")) {
-        match serde_json::from_str::<Value>(&file) {
-            Err(e) => bad.push(format!("state/holds.json does not parse: {e}")),
-            Ok(json) => {
-                for (k, v) in record(json.get("paused")) {
-                    if let Some(at) = v.as_str() {
-                        paused.insert(
-                            k,
-                            PausedBy {
-                                since: at.to_string(),
-                                why: String::new(),
-                                file: "state/holds.json".into(),
-                            },
-                        );
-                    } else if let Some(at) = v.get("at").and_then(Value::as_str) {
-                        let why = v
-                            .get("why")
-                            .and_then(Value::as_str)
-                            .unwrap_or("")
-                            .trim()
-                            .to_string();
-                        paused.insert(
-                            k,
-                            PausedBy {
-                                since: at.to_string(),
-                                why,
-                                file: "state/holds.json".into(),
-                            },
-                        );
-                    } else {
-                        bad.push(format!("state/holds.json: paused {k} {v} is not a time"));
-                    }
+    let file = match kept.there(&state.join("holds.json"), "state/holds.json") {
+        Ok(Some(file)) => file,
+        Ok(None) => return paused,
+        Err(e) => {
+            bad.push(e.to_string());
+            return paused;
+        }
+    };
+    match serde_json::from_str::<Value>(&file) {
+        Err(e) => bad.push(format!("state/holds.json does not parse: {e}")),
+        Ok(json) => {
+            for (k, v) in record(json.get("paused")) {
+                if let Some(at) = v.as_str() {
+                    paused.insert(
+                        k,
+                        PausedBy {
+                            since: at.to_string(),
+                            why: String::new(),
+                            file: "state/holds.json".into(),
+                        },
+                    );
+                } else if let Some(at) = v.get("at").and_then(Value::as_str) {
+                    let why = v
+                        .get("why")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+                    paused.insert(
+                        k,
+                        PausedBy {
+                            since: at.to_string(),
+                            why,
+                            file: "state/holds.json".into(),
+                        },
+                    );
+                } else {
+                    bad.push(format!("state/holds.json: paused {k} {v} is not a time"));
                 }
             }
         }
@@ -433,8 +439,15 @@ fn stops(kept: &mut Kept, state: &Path) -> (BTreeMap<String, String>, Vec<String
     (out, by_you)
 }
 
-fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
-    let text = kept.read(&state.join("STOPPED"))?;
+fn stop(kept: &mut Kept, state: &Path, bad: &mut Vec<String>) -> Option<Stop> {
+    let text = match kept.there(&state.join("STOPPED"), "state/STOPPED") {
+        Ok(Some(text)) => text,
+        Ok(None) => return None,
+        Err(e) => {
+            bad.push(e.to_string());
+            return None;
+        }
+    };
     let lines: Vec<&str> = text.lines().collect();
     let first: Vec<&str> = lines.first().copied().unwrap_or("").split(' ').collect();
     let after = |p: &str| lines.iter().filter_map(|l| l.strip_prefix(p)).next_back();
@@ -552,6 +565,7 @@ pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
         .collect();
     let (here, here_why) = here(kept, state);
     let (stops, stop_by_you) = stops(kept, state);
+    let stop = stop(kept, state, &mut bad);
     Holds {
         pause: pause(kept, state, &held, now),
         lanes,
@@ -562,7 +576,7 @@ pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
         here_why,
         stops,
         stop_by_you,
-        stop: stop(kept, state),
+        stop,
         freeze: freeze(kept, state),
         bad,
         off: off(kept, state),

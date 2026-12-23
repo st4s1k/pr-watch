@@ -15,6 +15,7 @@ use super::partsrow::PartsKept;
 use super::series::CachedLog;
 use super::transcripts::Places;
 use crate::cmds::files;
+use crate::error::Error;
 
 pub(crate) type Mark = Option<(SystemTime, u64)>;
 type Shared = Arc<dyn Any + Send + Sync>;
@@ -56,6 +57,16 @@ pub struct Kept {
 impl Kept {
     pub fn read(&mut self, path: &Path) -> Option<String> {
         self.load(path, |p| fs::read_to_string(p).ok())
+    }
+
+    pub fn there(&mut self, path: &Path, label: &str) -> Result<Option<String>, Error> {
+        match self.read(path) {
+            Some(text) => Ok(Some(text)),
+            None if self.files.get(path).is_some_and(|(m, _)| m.is_some()) => {
+                Err(Error::Unread(format!("{label} cannot be read")))
+            }
+            None => Ok(None),
+        }
     }
 
     pub fn load(

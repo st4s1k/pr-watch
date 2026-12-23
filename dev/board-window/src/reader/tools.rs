@@ -161,10 +161,10 @@ fn parse_standing(v: &Value, file: &str) -> Result<Option<Record>, Error> {
 }
 
 pub fn record(kept: &mut Kept, state: &Path, file: &str) -> Result<Option<Record>, Error> {
-    let Some(said) = kept.read(&state.join(file)) else {
+    let label = format!("state/{file}");
+    let Some(said) = kept.there(&state.join(file), &label)? else {
         return Ok(None);
     };
-    let label = format!("state/{file}");
     let v: Value = serde_json::from_str(&said)
         .map_err(|e| Error::Unread(format!("{label} is not JSON: {e}")))?;
     if !v.is_object() {

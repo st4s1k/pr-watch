@@ -389,18 +389,23 @@ fn flow_rows(kept: &mut Kept, tools: &Path, now: &Zoned) -> Vec<ErrorRow> {
 
 fn check_state(kept: &mut Kept, tools: &Path, now: &Zoned, bad: &mut Vec<String>) -> (bool, bool) {
     let state = DevHome::of(tools).join("state");
-    let checking = if let Some(text) = kept.read(&state.join(CHECK_NOW)) {
-        if let Some(at) = iso(text.trim()) {
-            now.timestamp().duration_since(at).as_secs_f64() < CHECK_FRESH
-        } else {
-            bad.push(format!("Errors: state/{CHECK_NOW} is not a time"));
+    let checking = match kept.there(&state.join(CHECK_NOW), &format!("state/{CHECK_NOW}")) {
+        Ok(Some(text)) => {
+            if let Some(at) = iso(text.trim()) {
+                now.timestamp().duration_since(at).as_secs_f64() < CHECK_FRESH
+            } else {
+                bad.push(format!("Errors: state/{CHECK_NOW} is not a time"));
+                false
+            }
+        }
+        Ok(None) => false,
+        Err(e) => {
+            bad.push(format!("Errors: {e}"));
             false
         }
-    } else {
-        false
     };
-    let no_new = if let Some(text) = kept.read(&state.join(CHECKED)) {
-        match serde_json::from_str::<Checked>(&text) {
+    let no_new = match kept.there(&state.join(CHECKED), &format!("state/{CHECKED}")) {
+        Ok(Some(text)) => match serde_json::from_str::<Checked>(&text) {
             Ok(c) => {
                 if let Some(at) = iso(&c.at) {
                     !checking
@@ -415,9 +420,12 @@ fn check_state(kept: &mut Kept, tools: &Path, now: &Zoned, bad: &mut Vec<String>
                 bad.push(format!("Errors: state/{CHECKED} is not JSON: {e}"));
                 false
             }
+        },
+        Ok(None) => false,
+        Err(e) => {
+            bad.push(format!("Errors: {e}"));
+            false
         }
-    } else {
-        false
     };
     (checking, no_new)
 }
@@ -433,19 +441,15 @@ pub fn read(
     let flow = flow_rows(kept, tools, now);
     let mut bad = crate::topics::invalid_states(tools);
     let (checking, no_new) = check_state(kept, tools, now, &mut bad);
-    let Some(file) = kept.read(&path) else {
-        return if path.exists() {
-            Err(Error::Unread("state/errors.json cannot be read".into()))
-        } else {
-            Ok(Errors {
-                none_yet: flow.is_empty(),
-                counts: counts_of(&flow, now),
-                rows: flow,
-                bad,
-                checking,
-                no_new,
-            })
-        };
+    let Some(file) = kept.there(&path, "state/errors.json")? else {
+        return Ok(Errors {
+            none_yet: flow.is_empty(),
+            counts: counts_of(&flow, now),
+            rows: flow,
+            bad,
+            checking,
+            no_new,
+        });
     };
     let found: Value = serde_json::from_str(&file)
         .map_err(|e| Error::Unread(format!("state/errors.json is not JSON: {e}")))?;

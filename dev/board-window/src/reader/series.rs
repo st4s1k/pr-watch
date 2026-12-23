@@ -93,13 +93,9 @@ pub fn parse(text: &str) -> Result<WeekSeries, Error> {
 
 pub fn read(kept: &mut Kept, tools: &Path) -> Result<Option<WeekSeries>, Error> {
     let file = DevHome::of(tools).join("state/.progress-series");
-    match kept.read(&file) {
-        Some(text) => parse(&text).map(Some),
-        None if file.exists() => Err(Error::Unread(
-            "state/.progress-series cannot be read".into(),
-        )),
-        None => Ok(None),
-    }
+    kept.there(&file, "state/.progress-series")?
+        .map(|text| parse(&text))
+        .transpose()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

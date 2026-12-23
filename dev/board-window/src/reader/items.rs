@@ -385,11 +385,13 @@ fn read_folder(
     let lane = sub.rsplit('/').next().unwrap_or(sub);
     for name in names {
         let path = queue.join(sub).join(&name);
-        let Some(text) = kept.read(&path) else {
-            if path.exists() {
+        let text = match kept.there(&path, &format!("{sub}/{name}")) {
+            Ok(Some(text)) => text,
+            Ok(None) => continue,
+            Err(_) => {
                 out.bad.push(format!("{sub}/{name}: cannot read the file"));
+                continue;
             }
-            continue;
         };
         match check(&text, &format!("{sub}/{name}"), lane) {
             Ok(item) => {

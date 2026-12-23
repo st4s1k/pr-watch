@@ -382,3 +382,28 @@ fn looping_jobs_treat_a_broken_holds_file_as_paused() {
     assert!(!optimizer::Real::at(tools).paused());
     assert!(!refactorfind::real(tools).paused());
 }
+
+#[test]
+fn an_unreadable_holds_or_stopped_file_is_red_not_empty() {
+    let t = Tools::new("holds-unread-bytes");
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    let empty = read_in(&t);
+    assert!(empty.bad.is_empty() && empty.stop.is_none());
+
+    for (file, want) in [
+        ("holds.json", "state/holds.json cannot be read"),
+        ("STOPPED", "state/STOPPED cannot be read"),
+    ] {
+        let path = state.join(file);
+        std::fs::write(&path, [0xff, 0xfe]).unwrap();
+        let h = read_in(&t);
+        assert!(h.bad.iter().any(|b| b == want), "{file}: {:?}", h.bad);
+        assert!(
+            h.unread().iter().any(|u| u == &format!("Runners: {want}")),
+            "{file}: {:?}",
+            h.unread()
+        );
+        std::fs::remove_file(&path).unwrap();
+    }
+}

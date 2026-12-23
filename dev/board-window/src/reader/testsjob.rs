@@ -218,7 +218,7 @@ pub fn read_at(
         .map_err(Error::again)?
         .iter()
         .any(|p| runs(&p.command, "tests"));
-    let file = match kept.read(path) {
+    let file = match kept.there(path, FILE)? {
         None => Value::Null,
         Some(said) => serde_json::from_str::<Value>(&said)
             .map_err(|e| Error::Unread(format!("{FILE} is not JSON: {e}")))?,

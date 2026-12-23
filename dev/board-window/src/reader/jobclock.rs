@@ -164,20 +164,28 @@ impl JobClock {
         panes: &[(String, String)],
     ) -> JobClock {
         let running = panes.iter().any(|(session, _)| session == SWEEP);
-        let text = kept.read(&DevHome::of(tools).join("state/groom-check.json"));
+        let bad = |why: String| JobClock {
+            last: String::new(),
+            last_tone: LastTone::Plain,
+            next: String::new(),
+            tip: String::new(),
+            running,
+            why: Some(why),
+        };
+        let text = match kept.there(
+            &DevHome::of(tools).join("state/groom-check.json"),
+            "state/groom-check.json",
+        ) {
+            Ok(text) => text,
+            Err(e) => return bad(e.to_string()),
+        };
         let state = match text.as_deref().map(serde_json::from_str::<Value>) {
             None => Value::Null,
-            Some(Ok(v)) => v,
-            Some(Err(e)) => {
-                return JobClock {
-                    last: String::new(),
-                    last_tone: LastTone::Plain,
-                    next: String::new(),
-                    tip: String::new(),
-                    running,
-                    why: Some(format!("state/groom-check.json does not parse: {e}")),
-                };
+            Some(Ok(v)) if v.is_object() => v,
+            Some(Ok(_)) => {
+                return bad("state/groom-check.json does not parse: not an object".into())
             }
+            Some(Err(e)) => return bad(format!("state/groom-check.json does not parse: {e}")),
         };
         let (mut last, mut next, tip) = Self::groom_words(&state, now);
         let log = kept
@@ -232,7 +240,11 @@ impl JobClock {
         kept: &mut Kept,
         tools: &Path,
     ) -> Result<Option<(Option<i64>, usize, bool)>, Error> {
-        let Some(text) = kept.read(&DevHome::of(tools).join("state/docsweep.json")) else {
+        let Some(text) = kept.there(
+            &DevHome::of(tools).join("state/docsweep.json"),
+            "state/docsweep.json",
+        )?
+        else {
             return Ok(None);
         };
         let v: Value = serde_json::from_str(&text)

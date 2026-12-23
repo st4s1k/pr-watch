@@ -955,3 +955,85 @@ fn an_unchanged_read_with_the_three_big_files_takes() {
         middle(trip)
     );
 }
+
+#[test]
+fn kept_there_tells_missing_from_unreadable_and_recovers() {
+    let w = World::new("kept-there");
+    let path = w.path().join("state/sample.json");
+    let mut kept = Kept::default();
+    assert_eq!(kept.there(&path, "state/sample.json").unwrap(), None);
+
+    fs::write(&path, "ok").unwrap();
+    assert_eq!(
+        kept.there(&path, "state/sample.json").unwrap(),
+        Some("ok".into())
+    );
+
+    fs::write(&path, [0xff, 0xfe, 0xfd]).unwrap();
+    let why = kept
+        .there(&path, "state/sample.json")
+        .unwrap_err()
+        .to_string();
+    assert_eq!(why, "state/sample.json cannot be read");
+    let reads = kept.reads;
+    assert_eq!(
+        kept.there(&path, "state/sample.json")
+            .unwrap_err()
+            .to_string(),
+        why
+    );
+    assert_eq!(kept.reads, reads, "unchanged unread file is not re-read");
+
+    fs::write(&path, "good text").unwrap();
+    assert_eq!(
+        kept.there(&path, "state/sample.json").unwrap(),
+        Some("good text".into())
+    );
+}
+
+#[test]
+fn fact_two_readers_name_unreadable_files_with_existing_words() {
+    use prw_dev::reader::{credit, errors, items, series, usage};
+
+    let t = Tools::new("fact-two-unread");
+    let state = t.path().join("state");
+    fs::create_dir_all(&state).unwrap();
+    let now = prw_dev::reader::moment::local("2026-10-31T12:00:00").unwrap();
+
+    fs::write(state.join(".progress-series"), [0xff, 0xfe]).unwrap();
+    assert_eq!(
+        series::read(&mut Kept::default(), t.path())
+            .unwrap_err()
+            .to_string(),
+        "state/.progress-series cannot be read"
+    );
+
+    fs::write(state.join("errors.json"), [0xff, 0xfe]).unwrap();
+    assert_eq!(
+        errors::read(&mut Kept::default(), t.path(), &[], true, &now)
+            .unwrap_err()
+            .to_string(),
+        "state/errors.json cannot be read"
+    );
+
+    fs::write(state.join("gate.json"), [0xff, 0xfe]).unwrap();
+    let u = usage::read(&mut Kept::default(), t.path(), &now);
+    assert_eq!(
+        u.gate.bad.get("gate.json").map(String::as_str),
+        Some("state/gate.json cannot be read")
+    );
+
+    fs::write(state.join("api-credit.json"), [0xff, 0xfe]).unwrap();
+    assert_eq!(
+        credit::read(&mut Kept::default(), &state, 0)
+            .unwrap_err()
+            .to_string(),
+        "state/api-credit.json cannot be read"
+    );
+
+    let queue = t.path().join("queue");
+    fs::create_dir_all(queue.join("app")).unwrap();
+    fs::write(queue.join("app/broken.json"), [0xff, 0xfe]).unwrap();
+    let listed = items::folder(&mut Kept::default(), &queue, "app");
+    assert_eq!(listed.bad, ["app/broken.json: cannot read the file"]);
+}

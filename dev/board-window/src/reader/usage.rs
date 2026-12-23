@@ -189,13 +189,14 @@ fn unit(cal: &Value, key: &str) -> Option<f64> {
 }
 
 fn gate(kept: &mut Kept, path: &Path) -> Gate {
-    let Some(text) = kept.read(path) else {
-        let mut gate = Gate::default();
-        if path.exists() {
-            gate.bad
-                .insert("gate.json".into(), "state/gate.json cannot be read".into());
+    let text = match kept.there(path, "state/gate.json") {
+        Ok(Some(text)) => text,
+        Ok(None) => return Gate::default(),
+        Err(e) => {
+            let mut gate = Gate::default();
+            gate.bad.insert("gate.json".into(), e.to_string());
+            return gate;
         }
-        return gate;
     };
     match serde_json::from_str::<Value>(&text) {
         Ok(rule) => Gate::read(Some(&rule)),

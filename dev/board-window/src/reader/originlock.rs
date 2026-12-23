@@ -62,7 +62,7 @@ pub enum BuildLock {
 }
 
 pub fn read(kept: &mut Kept, state: &Path, now: i64) -> Result<BuildLock, Error> {
-    let Some(text) = kept.read(&state.join("origin-lock.json")) else {
+    let Some(text) = kept.there(&state.join("origin-lock.json"), "state/origin-lock.json")? else {
         return Ok(BuildLock::NoneHeld);
     };
     let file: Option<LockFile> = serde_json::from_str(&text)

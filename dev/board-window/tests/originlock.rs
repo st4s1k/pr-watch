@@ -85,3 +85,19 @@ fn a_file_that_is_no_json_is_red_not_none_held() {
     let why = read("lock-broken", Some("{not json")).unwrap_err();
     assert!(why.contains("origin-lock.json"), "{why}");
 }
+
+#[test]
+fn an_unreadable_lock_file_is_red_not_none_held() {
+    let t = Tools::new("lock-unread");
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    assert_eq!(
+        originlock::read(&mut Kept::default(), &state, NOW).unwrap(),
+        BuildLock::NoneHeld
+    );
+    std::fs::write(state.join("origin-lock.json"), [0xff, 0xfe]).unwrap();
+    let why = originlock::read(&mut Kept::default(), &state, NOW)
+        .unwrap_err()
+        .to_string();
+    assert_eq!(why, "state/origin-lock.json cannot be read");
+}

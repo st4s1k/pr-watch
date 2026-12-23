@@ -612,3 +612,13 @@ fn done_picks_highest_version_tag_over_later_dated_older_tag() {
     r.done("app", "d", "Item D", &d, DAY);
     assert_eq!(titles(&r.rows("queue")), ["Item D"]);
 }
+
+#[test]
+fn an_unreadable_lane_mark_file_is_red_not_none() {
+    let r = Repo::new("mark-unread");
+    r.done("app", "a", "Item A", &r.a, 10 * DAY);
+    assert_eq!(titles(&r.rows("queue")), ["Item A"]);
+    fs::write(r.tools().join("state/lane-app.json"), [0xff, 0xfe]).unwrap();
+    let why = r.lane("queue").unwrap_err();
+    assert_eq!(why, "state/lane-app.json cannot be read");
+}

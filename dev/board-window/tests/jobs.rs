@@ -531,3 +531,33 @@ fn groom_next_run_fits_its_column_at_960_points() {
         "Groom's Next run runs past the card: {shown:?}"
     );
 }
+
+#[test]
+fn an_unreadable_groom_or_docs_file_is_a_reason_in_red_never_not_yet() {
+    let t = Tools::new("jobs-unread-bytes");
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+
+    let empty = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    assert_eq!(row(&empty, "groom").why, None);
+    assert_eq!(row(&empty, "docsweep").why, None);
+
+    std::fs::write(state.join("groom-check.json"), [0xff, 0xfe]).unwrap();
+    std::fs::write(state.join("docsweep.json"), [0xff, 0xfe]).unwrap();
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    assert_eq!(
+        row(&rows, "groom").why.as_deref(),
+        Some("state/groom-check.json cannot be read")
+    );
+    assert_eq!(
+        row(&rows, "docsweep").why.as_deref(),
+        Some("state/docsweep.json cannot be read")
+    );
+
+    std::fs::write(state.join("groom-check.json"), "[]").unwrap();
+    let arr = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    assert_eq!(
+        row(&arr, "groom").why.as_deref(),
+        Some("state/groom-check.json does not parse: not an object")
+    );
+}

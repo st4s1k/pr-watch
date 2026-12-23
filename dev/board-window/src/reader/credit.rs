@@ -41,13 +41,8 @@ impl Credit {
 }
 
 pub fn read(kept: &mut Kept, state: &Path, from: i64) -> Result<Option<Credit>, Error> {
-    let path = state.join("api-credit.json");
-    let Some(text) = kept.read(&path) else {
-        return if path.exists() {
-            Err(Error::Unread("state/api-credit.json cannot be read".into()))
-        } else {
-            Ok(None)
-        };
+    let Some(text) = kept.there(&state.join("api-credit.json"), "state/api-credit.json")? else {
+        return Ok(None);
     };
     let json = serde_json::from_str::<Value>(&text)
         .map_err(|e| Error::Unread(format!("state/api-credit.json is not JSON: {e}")))?;

@@ -871,3 +871,20 @@ fn a_plan_answers_size_is_looked_up_only_once() {
     std::fs::remove_file(t.path().join("queue/tools/another-tool.json")).unwrap();
     assert_eq!(expected(), "of ~12 min");
 }
+
+#[test]
+fn an_unreadable_standing_file_is_red_not_none() {
+    let t = Tools::new("tools-standing-unread");
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    assert!(
+        tools::record(&mut Kept::default(), &state, "standing-tools.json")
+            .unwrap()
+            .is_none()
+    );
+    std::fs::write(state.join("standing-tools.json"), [0xff, 0xfe]).unwrap();
+    let why = tools::record(&mut Kept::default(), &state, "standing-tools.json")
+        .unwrap_err()
+        .to_string();
+    assert_eq!(why, "state/standing-tools.json cannot be read");
+}

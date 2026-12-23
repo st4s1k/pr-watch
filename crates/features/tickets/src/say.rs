@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use crate::claims::Claims;
 use crate::dialog::Dialog;
 use crate::ended::Ended;
+use crate::endedsession::EndedSession;
 use crate::lefthand::LeftByHand;
 use crate::localwork::LocalWork;
 use crate::moves::Moves;
@@ -180,11 +181,12 @@ impl OwnerLine<'_> {
             Self::moving(conn, key, Step::MovingJira)
         } else if let Some(line) = Self::parked(conn, key) {
             (line, true)
-        } else if ended.of(conn, prs, key).is_some() {
-            (
-                "its session ended. Resume goes on from its plan.".to_string(),
-                true,
-            )
+        } else if let Some(ended) = ended.of(conn, prs, key) {
+            let line = match ended {
+                EndedSession::GoesOn(_) => "its session ended. Resume goes on from its plan.",
+                EndedSession::Unread => "its session ended. Resume starts a new one.",
+            };
+            (line.to_string(), true)
         } else if step == Some("not_yours") && !asks {
             (
                 "it is not yours now: PR Watch leaves it alone.".to_string(),

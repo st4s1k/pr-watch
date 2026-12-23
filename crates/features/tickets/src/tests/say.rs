@@ -1,11 +1,17 @@
+use std::sync::Arc;
+
 use super::*;
+use prw_core::session::Kind;
 use prw_core::table::Who;
+use prw_sessions::record::Record;
 use prw_store::door::ParkedLine;
 use prw_store::registry::Registry;
 use prw_store::store::{self, params};
 
 use crate::event::StepEvent;
 use crate::flow::TABLE;
+use crate::read::Read;
+use crate::runparts::damage_session;
 
 const KEY: &str = "PRJ-1";
 
@@ -95,4 +101,66 @@ fn a_parked_step_no_session_works_on_says_what_its_step_waits_for() {
         Said::parked_at(Step::Waits).words(),
         "it waits for a subtask to finish."
     );
+}
+
+#[test]
+fn an_unreadable_ended_session_says_resume_starts_a_new_one() {
+    let path = prw_types::fresh_dir("prw-say-unread-ended");
+    let state_dir = StateDir::new(path.clone());
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES (?1, ?2, ?3, 1, 1, 'app', '')",
+            params![TABLE, KEY, Step::Plan.def().id],
+        )
+    })
+    .unwrap();
+    Read::keep(
+        &mut conn,
+        Arc::new(
+            json!({"rows": [{"key": KEY, "mine": true, "category": "indeterminate", "status": "In Progress", "components": []}]}),
+        ),
+    );
+    let sid: prw_types::SessionId = "PRJ-1-orders-plan".parse().unwrap();
+    let record = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse(KEY),
+        host: Some(sid.clone()),
+        state: "ended".into(),
+        began: 1,
+        since: 1,
+        ..Record::new(sid.clone())
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
+
+    let readable = OwnerLine {
+        state_dir: &state_dir,
+        key: KEY,
+        plan: &Plan::of(&state_dir, KEY),
+        prs: &TicketPrs::default(),
+    }
+    .of(&conn, None);
+    assert_eq!(
+        readable["say"],
+        "its session ended. Resume goes on from its plan."
+    );
+    assert_eq!(readable["owner"], YOU);
+
+    damage_session(&conn, sid.as_str());
+
+    let unread = OwnerLine {
+        state_dir: &state_dir,
+        key: KEY,
+        plan: &Plan::of(&state_dir, KEY),
+        prs: &TicketPrs::default(),
+    }
+    .of(&conn, None);
+    let say = unread["say"].as_str().unwrap();
+    assert!(!say.contains("goes on from its plan"), "{say}");
+    assert_eq!(say, "its session ended. Resume starts a new one.");
+    assert_eq!(unread["owner"], YOU);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }

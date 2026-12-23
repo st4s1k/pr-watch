@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Resuming a ticket with an unreadable session
+
+- **Fixed** Resuming a ticket at Building or Testing whose only session record cannot be read now starts a Build
+  session instead of a Plan session. Its card also says Resume starts a new one.
+
 ### Stacked ticket folders move onto amended bases
 
 - **Fixed** A stacked ticket folder now moves cleanly onto its base branch after the base PR amends.

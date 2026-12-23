@@ -29,7 +29,11 @@ impl ConfigWatch {
     pub(crate) fn look(&mut self, state_dir: &StateDir) {
         match ConfigKept::read_if_there(state_dir) {
             Ok(Some(_)) => self.reads(state_dir),
-            Ok(None) => {}
+            Ok(None) => {
+                if matches!(self, Self::Broken(_)) {
+                    self.reads(state_dir);
+                }
+            }
             Err(why) => self.broken(state_dir, &why),
         }
     }

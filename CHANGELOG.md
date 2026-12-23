@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Deleting an unreadable config.json clears its critical error
+
+- **Fixed** Removing an unreadable or broken `config.json` now clears its critical error in Errors right away.
+
 ### Fresh connections after Mac sleep
 
 - **Fixed** Jira and GitHub calls no longer hang on stale connections after the Mac wakes from sleep.

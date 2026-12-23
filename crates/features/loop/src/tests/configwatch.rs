@@ -138,6 +138,23 @@ fn a_file_without_read_rights_is_one_critical_record_until_it_reads() {
     assert!(world.open_records().is_empty());
 }
 
+#[cfg(unix)]
+#[test]
+fn removing_an_unreadable_file_clears_its_critical_error() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let mut world = World::new("remove-no-rights");
+    let file = world.state_dir.config();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&file).is_ok() {
+        eprintln!("not run: this user is not refused by a file mode");
+        return;
+    }
+    is_one_critical_record_until_it_reads(&mut world);
+    std::fs::remove_file(&file).unwrap();
+    world.look_at("2026-11-02T22:00:10Z");
+    assert!(world.open_records().is_empty());
+}
+
 #[test]
 fn a_folder_in_the_place_of_the_file_is_one_critical_record_until_it_reads() {
     let mut world = World::new("folder");

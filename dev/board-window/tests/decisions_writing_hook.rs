@@ -81,3 +81,93 @@ fn staged_decisions_index_line_alone_is_not_flagged() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(flagged.is_empty(), "{flagged}");
 }
+
+#[test]
+fn own_in_merge_keeps_only_lines_added_against_both_parents() {
+    let to_head = "\
+diff --git a/decisions/x.md b/decisions/x.md
+--- a/decisions/x.md
++++ b/decisions/x.md
+@@ -1,0 +2,2 @@
++Line A.
++Line B.
+diff --git a/decisions/y.md b/decisions/y.md
+--- a/decisions/y.md
++++ b/decisions/y.md
+@@ -1,0 +2 @@
++Line C.
+";
+    let to_other = "\
+diff --git a/decisions/x.md b/decisions/x.md
+--- a/decisions/x.md
++++ b/decisions/x.md
+@@ -1,0 +2 @@
++Line B.
+";
+    let own = DecisionsWriting::own_in_merge(to_head, to_other);
+    let plus_lines: Vec<&str> = own
+        .lines()
+        .filter(|line| line.starts_with('+') && !line.starts_with("+++"))
+        .collect();
+    assert_eq!(plus_lines, vec!["+Line B."]);
+    let by_file = DecisionsWriting::added_by_file(&own);
+    assert_eq!(by_file.len(), 1);
+    assert_eq!(by_file[0].path, "decisions/x.md");
+    assert_eq!(by_file[0].prose.trim(), "Line B.");
+}
+
+fn decision_doc(text: &str) -> String {
+    format!(
+        "---\nname: x\ndate: 2026-12-17\nsection: product\nstate: in force\n---\n\n# A title.\n\n{text}"
+    )
+}
+
+fn setup_merge_with_bad_main_decision(name: &str) -> PathBuf {
+    let dir = temp_repo(name);
+    git(&dir, &["branch", "-M", "main"]);
+    git(&dir, &["checkout", "-q", "-b", "side"]);
+    std::fs::create_dir_all(dir.join("decisions")).unwrap();
+    std::fs::write(
+        dir.join("decisions/mine.md"),
+        decision_doc("Keep each line short. Plain words help.\n"),
+    )
+    .unwrap();
+    git(&dir, &["add", "decisions/mine.md"]);
+    git(&dir, &["commit", "-q", "-m", "side", "--no-verify"]);
+
+    git(&dir, &["checkout", "-q", "main"]);
+    std::fs::create_dir_all(dir.join("decisions")).unwrap();
+    let long = "This sentence has way too many words in it because it keeps going on and on and on past the twenty five word limit that the writing check enforces.\n";
+    std::fs::write(dir.join("decisions/theirs.md"), decision_doc(long)).unwrap();
+    git(&dir, &["add", "decisions/theirs.md"]);
+    git(&dir, &["commit", "-q", "-m", "main", "--no-verify"]);
+
+    git(&dir, &["checkout", "-q", "side"]);
+    let merged = git(&dir, &["merge", "main", "--no-commit", "--no-ff"]);
+    assert!(merged.status.success(), "{merged:?}");
+    dir
+}
+
+#[test]
+fn merge_commit_does_not_flag_decision_lines_brought_by_main() {
+    let dir = setup_merge_with_bad_main_decision("merge-main");
+    let flagged = DecisionsWriting::flagged(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(flagged.is_empty(), "{flagged}");
+}
+
+#[test]
+fn merge_commit_still_flags_decision_lines_added_by_merger() {
+    let dir = setup_merge_with_bad_main_decision("merge-own");
+    let long = "This sentence has way too many words in it because it keeps going on and on and on past the twenty five word limit that the writing check enforces.\n";
+    std::fs::write(dir.join("decisions/mine.md"), decision_doc(long)).unwrap();
+    git(&dir, &["add", "decisions/mine.md"]);
+    let flagged = DecisionsWriting::flagged(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(flagged.contains("decisions/mine.md"), "{flagged}");
+    assert!(
+        flagged.contains("This sentence has way too many"),
+        "{flagged}"
+    );
+    assert!(!flagged.contains("decisions/theirs.md"), "{flagged}");
+}

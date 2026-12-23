@@ -15,7 +15,12 @@ impl<'a> Landing<'a> {
     fn is_on_main(&self, mark: &str) -> bool {
         self.queue
             .branch
-            .git_repo(&["merge-base", "--is-ancestor", mark, "origin/main"])
+            .git_repo(&[
+                "merge-base",
+                "--is-ancestor",
+                &format!("{mark}^{{commit}}"),
+                "origin/main",
+            ])
             .ok()
     }
 

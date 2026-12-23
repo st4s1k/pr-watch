@@ -26,9 +26,9 @@ Each PR row shows its mark, title, repo link, size, age, and current state word.
 
 | Mark and color | Meaning |
 |---|---|
-| Amber ring | Needs your call, approval, failing optional check, or open findings. |
-| Red ring | Behind main, conflicts, stuck session, or a failing check a session owns. |
-| Blue ring | A private review or check runs now. |
+| Amber dot | Needs your call, approval, failing optional check, or open findings. |
+| Red dot | Behind main, conflicts, stuck session, or a failing check a session owns. |
+| Blue dot | A private review or check runs now. |
 | Hollow ring | Queued, waits on a base change, running required checks, or all clear (**All handled** or **Nothing found**). |
 
 | Step | What it shows |
@@ -150,7 +150,7 @@ When your session fixes items in your local worktree, the review inspects that l
 - **Evidence wins.** Both sessions verify fixes against tests, edge cases, and reference repos. When a finding reaches **Your call**, pick either proposal directly in the box.
 - **Protecting your local work.** **Auto-push** waits if your local branch has unpushed commits, uncommitted edits, or an active rebase, and never overwrites a push someone else made on GitHub.
 - **Clean branch sync.** If your local folder sat cleanly at the old head when **Auto-push** pushed, PR Watch fast-forwards your local branch to match.
-- **Diffs and long replies.** Replies longer than six lines or attached diffs fold behind a toggle under the finding row.
+- **Diffs and long threads.** Attached diffs fold behind **Show** / **Hide**, and threads past 3 replies fold older replies.
 
 </details>
 

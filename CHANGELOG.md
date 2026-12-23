@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated dashboard user docs to match the current app
+
+- **Changed** Nothing changes in the app. Five pages under `docs/using/` now match the current window.
+- **Fixed** Updated the owner line text, the `Update <KEY>` button, and the `+` attach menu in `docs/using/README.md`.
+- **Fixed** Updated the Models this week columns, the Watch model note, and the closed-panel poll counts in `docs/using/activity/README.md`.
+- **Fixed** Updated failing check pills, Merged today links, and filled card dots in `docs/using/cards/README.md` and `docs/using/my-prs/README.md`.
+- **Fixed** Clarified thread folding in `docs/using/my-prs/README.md` and per-repo Auto review scope in `docs/using/repos/README.md`.
+
 ### PR Watch has a new app icon
 
 - **Changed** PR Watch, PR Watch Plus, and PR Watch Dev now use a flat radar P logo on a rounded tile. Standard is white on blue with an amber ping dot. Plus uses an amber plus on violet, and Dev uses amber with white `</>` on dark slate.

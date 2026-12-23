@@ -69,7 +69,7 @@ In **Detail**, a PR in **Review requested** or **In review** leads with its revi
 ## A merged PR
 
 A PR that merged stays on the page for a day (**Merged PRs stay for**, in [Settings, General](../../configuration/general/README.md#merged-prs-stay-for)),
-in **Merged today**, a foldable band at the end of **PR reviews** with a violet merge icon. Click its heading to fold or open the band. Each row shows the title, which opens the PR on GitHub, newest first. It shows the repo in bold, its number, `by <author>`, `merged by <merger>` when someone else merged it, and the time. Your own PRs show **you** as the author. For example, *"web #75 · by sam · merged by lena · 14:41"*. What merged before today folds
+in **Merged today**, a foldable band at the end of **PR reviews** with a violet merge icon. Click its heading to fold or open the band. Each row shows the plain title newest first, and line two shows the repo and number link (which opens the PR on GitHub), `by <author>`, `merged by <merger>` when someone else merged it, and the time. Your own PRs show **you** as the author. For example, *"web #75 · by sam · merged by lena · 14:41"*. What merged before today folds
 under *"2 more from yesterday"*. No Review now, no queue, no channel: a merged PR never starts a review and never
 notifies. The same repos as the open cards; your own go to the same list instead, as the last part of My PRs, under a
 thin line. Each list's buttons act on its own lines only.
@@ -111,8 +111,7 @@ Off.
 
 Each fact is a few plain words in **Detail**. One with ↗ opens what GitHub opens for it.
 
-- **A failing check**, named as on GitHub (**test**, **PR Size Labeler**). Only failing checks GitHub requires are read and listed, each as its own red pill: they block the
-  merge. A check that is not required is skipped. A click
+- **A failing check**, named as on GitHub (**test**, **PR Size Labeler**). Every failing check is listed as a pill: required checks are red because they block merge, and non-required checks are amber. A click
   opens what GitHub's **Details** opens. Past 3: **+2 more**: a click shows them all, **Show less** folds them back.
   A short pass investigates each failing check GitHub requires and puts what failed, why and a suggested fix in the PR's triage note (a "Failing
   checks" section). On an open PR of yours, any failing GitHub Actions check has **Re-run**, required or optional and on drafts too. It runs that run's
@@ -176,7 +175,7 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - The sections stand in the order above: **Review requested**, **In review**, **Approved**, **Draft**, **Not reviewed**, and **Merged today**. Empty sections are left out, except **Review requested**, which says *"Nobody asks you for a review right now"*. Each section sorts newest first, and **In review** puts cards that need you first.
 - A section folds at its heading. The window keeps it as you left it across restarts. **In review** shows **N need you** while any card needs you. **Approved**, **Draft**, and **Not reviewed** start folded.
 - Each PR is two lines. Line 1 holds the mark, the title, the checks mark, and any state tag pill at the right. Line 2 in grey holds the repo, `#N ↗`, author, age (amber after 3 h), and at most one **Conflict** or **CI failed** badge. Line count and status note sit on hover and in **Detail**. Titles that do not fit end in `"…"` and show in full on hover. If a repo was slow or failed to read, line 2 ends with how old its data is ("read 12 min ago").
-- The mark says whose move it is. An amber ring needs you. A blue ring runs a review. A red diamond waits on a fix or a stopped review. A hollow ring waits.
+- The mark says whose move it is. An amber dot needs you. A blue dot runs a review. A red diamond waits on a fix or a stopped review. A hollow ring waits.
 - A running review says *"Reviewing"*. After 5 quiet minutes it says *"Reviewing · no update 6 min"* in amber. After 10 it says *"Lock stuck: no update for 12 min"* in red. A paused one says *"Paused · goes on next"* in amber.
 - When PR Watch cannot reach GitHub, a red cover with **Retry** sits over the list, as on My PRs. The last rows stay underneath.
 - Single-click on a row selects and tints it. Double-click or the row's **Detail** button shows its PR in the **Detail** panel on the right. Nothing opens under a row, also for a PR that needs you.

@@ -43,7 +43,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 <summary>Steps, comments, Questions, and Decisions</summary>
 
 - **Steps.** Plans list **Agent** and **You** steps. Click a step's owner label to hand it to **Agent** or **You**. When only **You** steps remain and all are ticked, **Done** moves the ticket in Jira.
-- **Comments.** **Comments** shows the full Jira thread with clickable timestamps. A picture in a comment or in the description shows as a small preview, and a click opens it large. A new comment from a teammate turns the owner line amber (*"A teammate commented"* or *"A teammate asks you"*) until answered or opened in **Chat**. A teammate's ask for a change is done only inside the ticket's scope; asks outside it become a question on the card.
+- **Comments.** **Comments** shows the full Jira thread with clickable timestamps. A picture in a comment or in the description shows as a small preview, and a click opens it large. A new comment from a teammate turns the owner line amber (*"<Name> commented"*, *"<Name> asks you"*, or *"Someone ..."*) until answered or opened in **Chat**. A teammate's ask for a change is done only inside the ticket's scope; asks outside it become a question on the card.
 - **Questions.** Blocking questions appear at the top of **My tickets** (**Blocks &lt;what&gt;** in amber) and pause only the named criterion. **Note** rows do not block work. Answer in **Chat**, or use **Accept** and **Accept all** on question rounds with a draft fold when present.
 - **Decisions.** Answers save under **Decisions** with date and link, and private reviews read them alongside the ticket. Your own session can record one with `ticket-workflow decision <KEY> "<decision>"`. Newer entries win when the ticket, architecture, and a decision disagree.
 
@@ -64,7 +64,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 
 Open **Chat** from the sidebar, any row's chat icon, or **Ask** in search. Tabs stay separate with **×** to hide, **Clear this chat** to wipe the thread after you confirm, quick-prompt chips above the input, and a model and effort picker beside **Send**.
 
-Paste or drop text to draft a Jira ticket in **New ticket** or any chat. A draft bar appears above the input with **Open ›** to preview fields beside the chat. Press **Create it** to write to Jira, or **Update** to rewrite an existing ticket.
+Paste or drop text to draft a Jira ticket in **New ticket** or any chat. A draft bar appears above the input with **Open ›** to preview fields beside the chat. Press **Create it** to write to Jira, or **Update &lt;KEY&gt;** to rewrite an existing ticket.
 
 ![New ticket: the chat, and the preview above its box](new-ticket.png)
 
@@ -75,7 +75,7 @@ When a session finds work outside its ticket criteria or in an unwatched repo, i
 <details>
 <summary>Attachments, duplicate checks, rewrites, and ask handoff</summary>
 
-- **Attachments.** Use **+ Attach**, paste screenshots or Finder files, or paste text over 200 characters to attach rows instead of long inline text.
+- **Attachments.** Press the **+** button (tooltip **Attach**) to pick **Picture or file…** or **Text…**, paste screenshots or Finder files, or paste text over 200 characters to attach rows instead of long inline text.
 - **Duplicates and edits.** **New ticket** checks your board, open PRs, and code for matching tickets before creating. Rewriting an existing ticket reloads it first so teammate edits are never overwritten.
 - **Ask handoff.** Creating a ticket from **A ticket is needed** notifies the asking session with the new key so it updates the story's status comment.
 

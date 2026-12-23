@@ -18,11 +18,9 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
 
 **Models this week**, on top: a line per kind of session and the model it ran with (Settings › AI provider › Model per
-kind), from the sessions of the last 7 days: its passes, new findings a pass (your private reviews only: a review of
-someone else's PR posts its findings on GitHub), how many findings later passes raised on code it had read (missed:
-a new finding on a file the PR did not change since), and its use in units, a pass and its share of these sessions'
-use. It is how a cheaper model on a kind is judged against another. Units weigh tokens as the plan does,
-so the shares compare. The Usage window (**View › Show Usage**) shows them in % of your plan, once you turn the read on.
+kind), from the sessions of the last 7 days: its passes, use per pass in units, and share of these sessions' use. It is
+how a cheaper model on a kind is judged against another. Units weigh tokens as the plan does, so the shares compare.
+The Usage window (**View › Show Usage**) shows them in % of your plan, once you turn the read on.
 
 Filter by **Kind** and **Repo**. A row opens what it is about: the review or comment on GitHub, the PR or Settings.
 An update row opens nothing.
@@ -44,7 +42,7 @@ PR Watch watches every long session once a minute, for free. A live row's grey l
 session writes its own line, such as `12:08 started`. A line of another day starts with its day, such as
 `11-11 21:26`. No `ok ×` count crosses a start or a day. A PR's card shows
 the newest line under the session's row. On a sign of trouble (no beat for 15 minutes, a refusal loop, the same call
-again and again, a turn that ended with work open and no result) the session gets one message; 10 minutes later with no progress a fresh session using the configured **Watch** model (Sonnet on Claude Code, Gemini 4 Hydrogen on Antigravity, editable under Settings › AI provider › **Model per kind**) looks, at most 3
+again and again, a turn that ended with work open and no result) the session gets one message; 10 minutes later with no progress a fresh session using the **Watch** model (the provider default: Sonnet on Claude Code, Gemini 4 Hydrogen on Antigravity) looks, at most 3
 times in 12 hours, and asks the app to leave it, tell it, start it again or send it to Your call.
 A session that sits idle with work open is told its open items after 2 minutes, on any model, and is not closed at 30
 minutes before the watch looked.
@@ -88,7 +86,7 @@ It is read from the records in `pr-watch.db` and the session hosts.
 
 ### Sessions in the new window
 
-**Sessions**, a button at the bottom of the left bar, opens the **Sessions** panel. It lists every session as the **Sessions** sheet above does, a row each, live first, read in-process by the app. The panel reads when it comes on screen and every 5 seconds while it shows. While the panel is closed, the window reads the list every 30 seconds, for the button's badge and the status bar's count. The button's badge counts the sessions that run now in grey, and the rogue ones instead in red.
+**Sessions**, a button at the bottom of the left bar, opens the **Sessions** panel. It lists every session as the **Sessions** sheet above does, a row each, live first, read in-process by the app. The panel reads when it comes on screen and every 5 seconds while it shows. While the panel is closed, the window reads the list every 30 seconds, for the **Sessions** button's badge and the top bar's **Status** button count. The button's badge counts the sessions that run now in grey, and the rogue ones instead in red.
 
 - A row has a dot (blue while it works, green while it is open for questions, grey when it ended or is yours, red for a rogue one), its name, how long it ran at the right, and under it what it is now, what it says it does and its watch lines.
 - A click on a session of PR Watch's opens its screen in a big dialog, about 80 % of the window, over the dimmed window. It is view only, and no key is sent until you turn on **Allow input** in its foot. That switch is off each time the dialog opens, and turning it on asks first. While it is on, the keys you type in the dialog go to the session, **Esc** and **Tab** too, and the foot says "Keys are sent". A key can approve a tool or stop the review, so your own terminal (`ticket-workflow attach`) is the safe way. While it is open, the session's terminal is sized to the dialog's columns and rows, so the screen fills the dialog. The session gets its own size back when the dialog closes. A session started by an older PR Watch keeps its own size, and the dialog's foot says "Shown at the session's own size". It reads again every 2 seconds while the session lives. An ended session shows its last screen in grey, with when it ended, and is read once. **×**, **Escape** while input is off, and a press on the dimmed window close it.

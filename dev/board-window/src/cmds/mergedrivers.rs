@@ -20,6 +20,10 @@ impl Section {
     fn holds_all(&self, lines: &[&str]) -> bool {
         lines.iter().all(|l| self.body.lines().any(|m| m == *l))
     }
+
+    fn holds_any(&self, lines: &[&str]) -> bool {
+        lines.iter().any(|l| self.body.lines().any(|m| m == *l))
+    }
 }
 
 pub struct MergeDriver;
@@ -77,6 +81,42 @@ impl MergeDriver {
         kept
     }
 
+    fn has_new_release(base: &str, theirs: &str) -> bool {
+        theirs
+            .lines()
+            .any(|l| l.starts_with("- [v") && !base.lines().any(|b| b == l))
+    }
+
+    fn drop_removed<'a>(
+        base: &str,
+        theirs_text: &str,
+        known: &[Section],
+        mine: &'a [Section],
+        theirs: &[Section],
+        replaced: &mut Vec<(&'a Range<usize>, String)>,
+    ) -> Result<(), Error> {
+        if Self::has_new_release(base, theirs_text) {
+            return Ok(());
+        }
+        for was in known {
+            if theirs.iter().any(|t| t.title == was.title) {
+                continue;
+            }
+            let Some(own) = mine.iter().find(|m| m.title == was.title) else {
+                continue;
+            };
+            if own.body == was.body {
+                replaced.push((&own.span, String::new()));
+            } else {
+                return Err(Error::Refused(format!(
+                    "both sides changed the section {}",
+                    was.title
+                )));
+            }
+        }
+        Ok(())
+    }
+
     pub fn changelog_merge(base: &str, ours: &str, theirs: &str) -> Result<String, Error> {
         let (ours, theirs) =
             if Self::unreleased_head(base).is_some() && Self::unreleased_head(theirs).is_none() {
@@ -86,10 +126,10 @@ impl MergeDriver {
             };
         let known = Self::one_per_title(Self::unreleased(base));
         let mine = Self::unreleased(ours);
-        let theirs = Self::one_per_title(Self::unreleased(theirs));
+        let incoming = Self::one_per_title(Self::unreleased(theirs));
         let mut added = String::new();
         let mut replaced: Vec<(&Range<usize>, String)> = Vec::new();
-        for section in &theirs {
+        for section in &incoming {
             let Some(was) = known.iter().find(|k| k.title == section.title) else {
                 match mine.iter().find(|m| m.title == section.title) {
                     Some(own) => {
@@ -108,6 +148,7 @@ impl MergeDriver {
                 continue;
             };
             let late = section.lines_missing_from(was);
+            let dropped = was.lines_missing_from(section);
             if section.body == was.body {
                 continue;
             }
@@ -118,7 +159,7 @@ impl MergeDriver {
                 Some(own) if own.body == was.body => {
                     replaced.push((&own.span, section.body.clone()));
                 }
-                Some(own) if !own.holds_all(&late) => {
+                Some(own) if !own.holds_all(&late) || own.holds_any(&dropped) => {
                     return Err(Error::Refused(format!(
                         "both sides changed the section {}",
                         section.title
@@ -127,6 +168,7 @@ impl MergeDriver {
                 _ => {}
             }
         }
+        Self::drop_removed(base, theirs, &known, &mine, &incoming, &mut replaced)?;
         let mut ours = ours.to_string();
         replaced.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
         for (span, body) in replaced {

@@ -186,3 +186,65 @@ fn changelog_merges_a_title_theirs_holds_twice_with_a_wide_character_where_the_o
         "## Unreleased\n\n### Fixed\n\n- abcdé\n- c\n\n## 1.0.0\n\n- old\n"
     );
 }
+
+#[test]
+fn changelog_drops_an_entry_theirs_took_out_while_keeping_a_newer_entry_of_ours() {
+    let base = "# Changelog\n\n## Unreleased\n\n### Drop me\n\n- old\n\n## 2026-01\n\n- x\n";
+    let ours = "# Changelog\n\n## Unreleased\n\n### Newer\n\n- new\n\n### Drop me\n\n- old\n\n## 2026-01\n\n- x\n";
+    let theirs = "# Changelog\n\n## Unreleased\n\n## 2026-01\n\n- x\n";
+    let merged = MergeDriver::changelog_merge(base, ours, theirs).unwrap();
+    assert_eq!(
+        merged,
+        "# Changelog\n\n## Unreleased\n\n### Newer\n\n- new\n\n## 2026-01\n\n- x\n"
+    );
+    assert_eq!(
+        MergeDriver::changelog_merge(base, &merged, theirs).unwrap(),
+        merged
+    );
+}
+
+#[test]
+fn changelog_replaces_the_old_title_when_theirs_gives_an_entry_a_new_title() {
+    let base = "# Changelog\n\n## Unreleased\n\n### Old title\n\n- one\n\n## 2026-01\n\n- x\n";
+    let theirs = "# Changelog\n\n## Unreleased\n\n### New title\n\n- one\n\n## 2026-01\n\n- x\n";
+    assert_eq!(
+        MergeDriver::changelog_merge(base, base, theirs).unwrap(),
+        "# Changelog\n\n## Unreleased\n\n### New title\n\n- one\n\n## 2026-01\n\n- x\n"
+    );
+}
+
+#[test]
+fn changelog_refuses_when_theirs_takes_out_an_entry_ours_changed() {
+    let base = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n\n## 2026-01\n\n- x\n";
+    let ours = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n- two\n\n## 2026-01\n\n- x\n";
+    let theirs = "# Changelog\n\n## Unreleased\n\n## 2026-01\n\n- x\n";
+    let why = MergeDriver::changelog_merge(base, ours, theirs).unwrap_err();
+    assert!(why.to_string().contains("### Guard"), "{why}");
+}
+
+#[test]
+fn changelog_refuses_when_theirs_takes_out_a_line_ours_still_has_in_a_changed_entry() {
+    let base = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n- two\n\n## 2026-01\n\n- x\n";
+    let ours =
+        "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n- two\n- three\n\n## 2026-01\n\n- x\n";
+    let theirs = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n\n## 2026-01\n\n- x\n";
+    let why = MergeDriver::changelog_merge(base, ours, theirs).unwrap_err();
+    assert!(why.to_string().contains("### Guard"), "{why}");
+
+    let ours_agreed =
+        "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n- three\n\n## 2026-01\n\n- x\n";
+    assert_eq!(
+        MergeDriver::changelog_merge(base, ours_agreed, theirs).unwrap(),
+        ours_agreed
+    );
+}
+
+#[test]
+fn changelog_keeps_base_entry_in_ours_when_theirs_cut_a_release_and_added_a_new_entry() {
+    let base = "# Changelog\n\n## Unreleased\n\n### Shipped\n\n- s\n\n## 2026-01\n\n- x\n";
+    let theirs = "# Changelog\n\n## Unreleased\n\n### After cut\n\n- a\n\n## 2026-12\n\n- [v1.1.0](changelog/v1.1.0.md) · 2026-12-05 · Shipped\n\n## 2026-01\n\n- x\n";
+    assert_eq!(
+        MergeDriver::changelog_merge(base, base, theirs).unwrap(),
+        "# Changelog\n\n## Unreleased\n\n### After cut\n\n- a\n\n### Shipped\n\n- s\n\n## 2026-01\n\n- x\n"
+    );
+}

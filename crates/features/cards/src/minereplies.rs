@@ -1,78 +1,98 @@
+use crate::cardthread::{ThreadAnswer, ThreadAnswerPart, ThreadWaiting};
 use prw_answers::foldopens::{ReplyLine, ReplyPart, ReplyThread, ReplyWait};
 use prw_answers::myprs::Piece;
-use serde_json::Value;
 
-use crate::mineentry::{list, said, text, truthy};
-use crate::mineitems::js_string;
+use crate::mineentry::said_str;
+use crate::owncard::OwnCard;
+use crate::team::{ReviewerThread, ThreadComment};
 
 const SHOWN: usize = 3;
 
+enum Source<'a> {
+    Answers(&'a [ThreadAnswer]),
+    Comments(&'a [ThreadComment]),
+}
+
 pub(crate) struct Replies<'a> {
-    lines: &'a [Value],
-    wait: &'a Value,
+    source: Source<'a>,
+    wait: Option<&'a ThreadWaiting>,
     place: String,
     now: i64,
 }
 
 impl<'a> Replies<'a> {
-    pub(crate) fn of_finding(pr: &'a Value, key: &str, id: &str, now: i64) -> Replies<'a> {
-        let shown = &pr["thread"];
+    pub(crate) fn of_finding(pr: &'a OwnCard, key: &str, id: &str, now: i64) -> Replies<'a> {
+        let (lines, wait) = match &pr.thread {
+            Some(shown) => (
+                shown.threads.get(id).map_or(&[][..], Vec::as_slice),
+                shown.waiting.get(id),
+            ),
+            None => (&[][..], None),
+        };
         Replies {
-            lines: list(&shown["threads"][id]),
-            wait: &shown["waiting"][id],
+            source: Source::Answers(lines),
+            wait,
             place: format!("{key} {id}"),
             now,
         }
     }
 
-    pub(crate) fn of_comment(thread: &'a Value, key: &str, now: i64) -> Replies<'a> {
+    pub(crate) fn of_comment(thread: &'a ReviewerThread, key: &str, now: i64) -> Replies<'a> {
         Replies {
-            lines: list(&thread["comments"]),
-            wait: &Value::Null,
-            place: format!("{key} {}", js_string(&thread["id"])),
+            source: Source::Comments(&thread.comments),
+            wait: None,
+            place: format!("{key} {}", thread.id),
             now,
         }
     }
 
-    fn line(&self, said_line: &Value, n: usize) -> ReplyLine {
+    fn answer_line(&self, said_line: &ThreadAnswer, n: usize) -> ReplyLine {
         let key = format!("{} {n}", self.place);
-        let parts = Self::parts(said_line, &key);
-        let (who, at) = if truthy(&said_line["who"]) {
-            (text(&said_line["who"]), &said_line["at"])
-        } else {
-            (text(&said_line["by"]), &said_line["at"])
-        };
+        let parts = said_line
+            .parts
+            .iter()
+            .enumerate()
+            .map(|(p, part)| part_of(part, &format!("{key} {p}")))
+            .collect();
         ReplyLine {
-            who: who.to_string(),
-            at: said(at, self.now),
+            who: said_line.who.clone(),
+            at: said_str(said_line.at.as_deref(), self.now),
             key,
             parts,
         }
     }
 
-    fn parts(said_line: &Value, key: &str) -> Vec<ReplyPart> {
-        if !truthy(&said_line["parts"]) && said_line["text"].is_string() {
-            return vec![ReplyPart::Text {
-                pieces: Piece::parse(text(&said_line["text"])),
-            }];
+    fn comment_line(&self, comment: &ThreadComment, n: usize) -> ReplyLine {
+        let key = format!("{} {n}", self.place);
+        ReplyLine {
+            who: comment.by.clone(),
+            at: said_str(
+                (!comment.at.is_empty()).then_some(comment.at.as_str()),
+                self.now,
+            ),
+            key,
+            parts: vec![ReplyPart::Text {
+                pieces: Piece::parse(&comment.text),
+            }],
         }
-        list(&said_line["parts"])
-            .iter()
-            .enumerate()
-            .filter_map(|(p, part)| part_of(part, &format!("{key} {p}")))
-            .collect()
     }
 
     pub(crate) fn thread(&self, from: usize) -> Option<ReplyThread> {
-        let wait = truthy(self.wait);
-        let mut lines: Vec<ReplyLine> = self
-            .lines
-            .iter()
-            .enumerate()
-            .map(|(n, one)| self.line(one, n))
-            .skip(from)
-            .collect();
-        if lines.is_empty() && !wait {
+        let mut lines: Vec<ReplyLine> = match self.source {
+            Source::Answers(list) => list
+                .iter()
+                .enumerate()
+                .skip(from)
+                .map(|(n, one)| self.answer_line(one, n))
+                .collect(),
+            Source::Comments(list) => list
+                .iter()
+                .enumerate()
+                .skip(from)
+                .map(|(n, one)| self.comment_line(one, n))
+                .collect(),
+        };
+        if lines.is_empty() && self.wait.is_none() {
             return None;
         }
         let cut = lines.len().saturating_sub(SHOWN);
@@ -83,9 +103,12 @@ impl<'a> Replies<'a> {
             1 => "1 earlier reply".to_string(),
             many => format!("{many} earlier replies"),
         };
-        let waits = wait.then(|| ReplyWait {
-            since: said(&self.wait["since"], self.now),
-            why: text(&self.wait["why"]).to_string(),
+        let waits = self.wait.map(|wait| ReplyWait {
+            since: said_str(
+                (!wait.since.is_empty()).then_some(wait.since.as_str()),
+                self.now,
+            ),
+            why: wait.why.clone(),
         });
         Some(ReplyThread {
             older,
@@ -96,30 +119,27 @@ impl<'a> Replies<'a> {
     }
 
     pub(crate) fn first(&self) -> Option<ReplyLine> {
-        self.lines.first().map(|one| self.line(one, 0))
+        match self.source {
+            Source::Answers(list) => list.first().map(|one| self.answer_line(one, 0)),
+            Source::Comments(list) => list.first().map(|one| self.comment_line(one, 0)),
+        }
     }
 }
 
-fn part_of(part: &Value, key: &str) -> Option<ReplyPart> {
-    match text(&part["kind"]) {
-        "text" => Some(ReplyPart::Text {
-            pieces: Piece::parse(text(&part["text"])),
-        }),
-        "list" => Some(ReplyPart::List {
-            start: part["start"].as_i64(),
-            items: list(&part["items"])
-                .iter()
-                .map(|item| Piece::parse(text(item)))
-                .collect(),
-        }),
-        "code" => Some(ReplyPart::Code {
-            text: text(&part["text"]).to_string(),
-        }),
-        "diff" => Some(ReplyPart::Diff {
-            line: text(&part["line"]).to_string(),
-            text: text(&part["text"]).to_string(),
+fn part_of(part: &ThreadAnswerPart, key: &str) -> ReplyPart {
+    match part {
+        ThreadAnswerPart::Text { text } => ReplyPart::Text {
+            pieces: Piece::parse(text),
+        },
+        ThreadAnswerPart::List { start, items } => ReplyPart::List {
+            start: *start,
+            items: items.iter().map(|item| Piece::parse(item)).collect(),
+        },
+        ThreadAnswerPart::Code { text } => ReplyPart::Code { text: text.clone() },
+        ThreadAnswerPart::Diff { line, text } => ReplyPart::Diff {
+            line: line.clone(),
+            text: text.clone(),
             key: key.to_string(),
-        }),
-        _ => None,
+        },
     }
 }

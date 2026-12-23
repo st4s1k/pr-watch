@@ -30,7 +30,6 @@ use crate::minebehind::BehindBody;
 use crate::minecheck::CheckBody;
 use crate::onecard::card;
 use crate::ready::Ready;
-use crate::status::Shown;
 
 const KEY: &str = "orders#167";
 const HEAD: &str = "0000111";
@@ -289,7 +288,15 @@ fn every_button_stands_only_where_its_press_works() {
             let case = Case { state, mask };
             let pic = case.picture();
             let c = card(state, "", pic.clone());
-            let shown = Shown::new(&c, "github.com", "acme/orders").mine(&[], false, false);
+            let shown = crate::owncard::OwnCard::from_card(crate::owncard::OwnCardBuild {
+                card: &c,
+                host: "github.com",
+                repo: "acme/orders",
+                last_read: None,
+                steps: Vec::new(),
+                auto_merge: false,
+                by_itself: false,
+            });
             let ready = Ready::new(&c).json();
             let behind_kind = if case.conflicts() {
                 "conflict"
@@ -311,7 +318,7 @@ fn every_button_stands_only_where_its_press_works() {
             let show_rebase = behind_opens
                 .and_then(|body| body.now.as_ref())
                 .is_some_and(|now| now.state == prw_answers::foldopens::FoldStep::Button);
-            let show_rebase_all = BehindBody::all_behind(&[&shown], &header)
+            let show_rebase_all = BehindBody::all_behind(std::slice::from_ref(&shown), &header)
                 .iter()
                 .any(|k| k == KEY);
             let show_rerun_req = CheckBody::of(&shown, KEY, NOW)

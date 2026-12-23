@@ -1,11 +1,14 @@
 use proptest::prelude::*;
-use serde_json::json;
+use prw_types::PrNumber;
 use testkit::Texts;
 
 use crate::filenames::FileNames;
 use crate::handsteps::HandSteps;
+use crate::items::{FixedFinding, HandedChange, ListedFinding};
 use crate::minehanded::HandedBody;
 use crate::minereview::MineReview;
+use crate::minestate::{Kind, MineState};
+use crate::owncard::{OwnCard, OwnReview};
 
 const NOW: i64 = 1_800_000_000;
 
@@ -33,7 +36,18 @@ proptest! {
 
     #[test]
     fn a_hand_over_text_is_split_into_words_files_and_a_command(what in words(), id in words()) {
-        let pr = json!({"handed": [{"id": id.clone(), "what": what, "why": id.clone(), "by": "me"}]});
+        let mut pr = OwnCard::calm();
+        pr.handed = vec![HandedChange {
+            id: id.clone(),
+            closed: None,
+            what,
+            why: id.clone(),
+            by: "me".into(),
+            finding: String::new(),
+            at: String::new(),
+            open: false,
+            done: None,
+        }];
         let _ = HandedBody::build(&pr, &id, NOW);
     }
 
@@ -51,13 +65,43 @@ proptest! {
         problem in words(),
         head in words()
     ) {
-        let finding = json!({"id": "F1", "severity": "major", "problem": problem, "file": file, "line": 3, "where": ""});
-        let fixed = json!({"id": "F2", "problem": problem, "file": file, "link": link, "where": ""});
-        let pr = json!({
-            "repo": "orders", "number": 12, "current": true, "head": head, "url": link,
-            "mineState": {"kind": "clean"},
-            "review": {"head": head, "previousHead": head, "summary": summary, "findings": [finding], "fixed": [fixed]},
-        });
+        let finding = ListedFinding {
+            id: "F1".into(),
+            severity: Some("major".into()),
+            problem: Some(problem.clone()),
+            file: Some(file.clone()),
+            line: Some(3),
+            area: Some(String::new()),
+            ..ListedFinding::default()
+        };
+        let fixed = FixedFinding {
+            id: "F2".into(),
+            problem: Some(problem),
+            file: Some(file),
+            link: Some(link.clone()),
+            area: Some(String::new()),
+            ..FixedFinding::default()
+        };
+        let pr = OwnCard {
+            repo: "orders".into(),
+            number: PrNumber::new(12),
+            current: true,
+            head: head.clone(),
+            url: link,
+            mine_state: Some(MineState {
+                kind: Kind::Clean,
+                ..MineState::default()
+            }),
+            review: Some(OwnReview {
+                head: Some(head.clone()),
+                previous_head: Some(head),
+                summary,
+                findings: vec![finding],
+                fixed: vec![fixed],
+                ..OwnReview::default()
+            }),
+            ..OwnCard::calm()
+        };
         let _ = MineReview::of(&pr, &crate::pageheader::PageHeader::default(), NOW);
     }
 }

@@ -1,7 +1,7 @@
 use super::*;
 use prw_core::config::Settings;
 
-fn linked(mut list: Vec<Value>) -> Vec<Value> {
+fn linked(mut list: Vec<HoldConditionState>) -> Vec<HoldConditionState> {
     let settings = Settings::from(json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}));
     HoldConditions::link(&mut list, &settings.watched());
     list
@@ -10,16 +10,28 @@ fn linked(mut list: Vec<Value>) -> Vec<Value> {
 #[test]
 fn a_condition_naming_a_pr_of_a_watched_repo_gets_its_url() {
     let list = linked(vec![
-        json!({"pr": {"key": "orders#5"}}),
-        json!({"names": [{"key": "orders#6"}]}),
+        HoldConditionState {
+            pr: Some(HoldPrState {
+                key: "orders#5".into(),
+                ..HoldPrState::default()
+            }),
+            ..HoldConditionState::default()
+        },
+        HoldConditionState {
+            names: vec![HoldPrState {
+                key: "orders#6".into(),
+                ..HoldPrState::default()
+            }],
+            ..HoldConditionState::default()
+        },
     ]);
 
     assert_eq!(
-        list[0]["pr"]["url"],
+        list[0].pr.as_ref().unwrap().url,
         "https://github.com/acme/orders/pull/5"
     );
     assert_eq!(
-        list[1]["names"][0]["url"],
+        list[1].names[0].url,
         "https://github.com/acme/orders/pull/6"
     );
 }
@@ -27,10 +39,22 @@ fn a_condition_naming_a_pr_of_a_watched_repo_gets_its_url() {
 #[test]
 fn a_condition_naming_a_pr_of_an_unknown_repo_gets_no_url() {
     let list = linked(vec![
-        json!({"pr": {"key": "billing#5"}}),
-        json!({"names": [{"key": "billing#6"}]}),
+        HoldConditionState {
+            pr: Some(HoldPrState {
+                key: "billing#5".into(),
+                ..HoldPrState::default()
+            }),
+            ..HoldConditionState::default()
+        },
+        HoldConditionState {
+            names: vec![HoldPrState {
+                key: "billing#6".into(),
+                ..HoldPrState::default()
+            }],
+            ..HoldConditionState::default()
+        },
     ]);
 
-    assert_eq!(list[0]["pr"]["url"], "");
-    assert_eq!(list[1]["names"][0]["url"], "");
+    assert_eq!(list[0].pr.as_ref().unwrap().url, "");
+    assert_eq!(list[1].names[0].url, "");
 }

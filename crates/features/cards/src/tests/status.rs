@@ -15,11 +15,15 @@ use crate::panel::Panel;
 use crate::seeded::Seeded;
 
 fn panel(state: &crate::PageState, now: i64) -> PanelAnswer {
+    let update = state
+        .update
+        .as_ref()
+        .map_or_else(UpdateStatus::default, UpdateStatus::from_json);
     Panel::of_typed(
         &state.header,
         &state.repos,
-        &state.rest,
-        &UpdateStatus::from_json(&state.rest["update"]),
+        &state.my_prs,
+        &update,
         now,
         true,
     )
@@ -146,18 +150,30 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
     );
 }
 
+fn own_json_of(card: &crate::Card) -> serde_json::Value {
+    let own = crate::owncard::OwnCard::from_card(crate::owncard::OwnCardBuild {
+        card,
+        host: "github.com",
+        repo: "acme/orders",
+        last_read: None,
+        steps: Vec::new(),
+        auto_merge: false,
+        by_itself: false,
+    });
+    Shown::own_json(&own)
+}
+
 #[test]
 fn a_pr_with_no_head_yet_shows_an_empty_head() {
     let card = card(Pr::YourCall, "", Picture::default());
-    let facts = Shown::new(&card, "github.com", "acme/orders").facts();
+    let facts = own_json_of(&card);
     assert_eq!(facts["head"], "", "{facts}");
 }
 
 #[test]
 fn a_pr_never_reviewed_sends_no_review() {
     let card = card(Pr::InReview, "", Picture::default());
-    let shown = Shown::new(&card, "github.com", "acme/orders");
-    assert_eq!(shown.review_part(&[]), serde_json::Value::Null);
+    assert_eq!(own_json_of(&card)["review"], serde_json::Value::Null);
 }
 
 #[test]
@@ -168,8 +184,7 @@ fn a_reviewed_pr_sends_its_stored_summary() {
     };
     let mut card = card(Pr::InReview, "", pic);
     card.review.summary = "S".into();
-    let shown = Shown::new(&card, "github.com", "acme/orders");
-    assert_eq!(shown.review_part(&[])["summary"], "S");
+    assert_eq!(own_json_of(&card)["review"]["summary"], "S");
 }
 
 #[test]
@@ -366,7 +381,7 @@ fn a_teammates_pr_with_open_findings_shows_them_after_a_finished_pass() {
     }
 }
 
-fn row_of(pending: &[&str], failing: u32) -> serde_json::Value {
+fn row_of(pending: &[&str], failing: u32) -> crate::owncard::OwnCard {
     let pic = Picture {
         private_head: Some("abc1234".parse().unwrap()),
         checks: prw_pr::picture::Checks {
@@ -386,13 +401,24 @@ fn row_of(pending: &[&str], failing: u32) -> serde_json::Value {
     };
     let mut card = card(Pr::InReview, "", pic);
     card.review.reviewed_at = "2026-11-02T09:22:00Z".into();
-    let mut row = Shown::new(&card, "github.com", "acme/orders").facts();
-    row["current"] = json!(true);
-    row["review"] = json!({"reviewedAt": "2026-11-02T09:22:00Z", "findings": []});
+    let mut row = crate::owncard::OwnCard::from_card(crate::owncard::OwnCardBuild {
+        card: &card,
+        host: "github.com",
+        repo: "acme/orders",
+        last_read: None,
+        steps: Vec::new(),
+        auto_merge: false,
+        by_itself: false,
+    });
+    row.current = true;
+    row.review = Some(crate::owncard::OwnReview {
+        reviewed_at: Some("2026-11-02T09:22:00Z".into()),
+        ..crate::owncard::OwnReview::default()
+    });
     row
 }
 
-fn mine_state(row: &serde_json::Value) -> serde_json::Value {
+fn mine_state(row: &crate::owncard::OwnCard) -> serde_json::Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     crate::minestate::MineState::of(
         row,
@@ -421,7 +447,7 @@ fn a_clean_own_pr_waits_for_the_required_check_that_runs() {
 #[test]
 fn a_clean_own_pr_with_no_required_check_running_stays_clean() {
     let row = row_of(&[], 0);
-    assert_eq!(row["ci"]["runningChecks"], json!([]));
+    assert_eq!(row.ci.running_checks, Vec::<String>::new());
     assert_ne!(mine_state(&row)["kind"], "checks");
 }
 
@@ -437,7 +463,16 @@ fn an_unnamed_running_check_is_waited_for_by_count() {
 
 fn review_of(pic: Picture) -> serde_json::Value {
     let card = card(Pr::InReview, "", pic);
-    Shown::new(&card, "github.com", "acme/orders").mine(&[], false, false)["review"].clone()
+    let own = crate::owncard::OwnCard::from_card(crate::owncard::OwnCardBuild {
+        card: &card,
+        host: "github.com",
+        repo: "acme/orders",
+        last_read: None,
+        steps: Vec::new(),
+        auto_merge: false,
+        by_itself: false,
+    });
+    Shown::own_json(&own)["review"].clone()
 }
 
 #[test]
@@ -752,7 +787,7 @@ fn last_activity_falls_back_to_the_state_and_counts_a_check_turning_red() {
     ] {
         let mut card = card(state, "", moved_at("orders#167", true, updated_at));
         card.since = clock::parse(since).unwrap();
-        let facts = Shown::new(&card, "github.com", "acme/orders").facts();
+        let facts = own_json_of(&card);
         assert_eq!(facts["activeAt"], expected, "{state:?} {updated_at}");
         assert_eq!(facts["since"], since, "{state:?} {updated_at}");
     }
@@ -774,10 +809,10 @@ fn both_pr_lists_follow_githubs_time_not_the_time_the_state_changed() {
     let now = at("2026-11-02T10:00:00Z");
     let state = seeded.status_state(now, None);
     assert_eq!(
-        crate::mineband::MineBand::keys(&state.rest),
+        crate::mineband::MineBand::keys(&state.my_prs),
         ["orders#2", "orders#1"]
     );
-    let mine = crate::mineband::MineBand::window(&state.header, &state.rest, now);
+    let mine = crate::mineband::MineBand::window(&state.header, &state.my_prs, now);
     let mine_numbers: Vec<u64> = mine.cards.iter().map(|card| card.number.get()).collect();
     assert_eq!(mine_numbers, [2, 1]);
     let theirs = crate::reviewband::ReviewBand::window(&state.header, &state.repos, now);

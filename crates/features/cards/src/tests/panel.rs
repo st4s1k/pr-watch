@@ -6,6 +6,8 @@ use prw_types::{clock, PrNumber};
 use serde_json::{json, Value};
 
 use super::Panel;
+use crate::minestate::{Colour, Kind, MineState};
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
 use crate::section::Section;
 use crate::seeded::Seeded;
@@ -24,7 +26,7 @@ fn at(stamp: &str) -> i64 {
 struct World {
     header: PageHeader,
     repos: Vec<RepoState>,
-    cards: Value,
+    my_prs: Vec<OwnCard>,
     update: UpdateStatus,
 }
 
@@ -51,15 +53,26 @@ fn pr(number: u64, turn: &str) -> TeammateCard {
     }
 }
 
-fn mine(number: u32, needs: bool) -> Value {
-    json!({
-        "repo": "api", "number": number, "title": format!("Mine {number}"),
-        "url": format!("https://github.com/acme/api/pull/{number}"), "activeAt": "2026-11-23T10:00:00Z",
-        "mineState": {"kind": "waiting", "needs": needs, "word": "waiting", "colour": "grey", "rank": 5},
-    })
+fn mine(number: u32, needs: bool) -> OwnCard {
+    OwnCard {
+        repo: "api".into(),
+        number: PrNumber::new(u64::from(number)),
+        title: format!("Mine {number}"),
+        url: format!("https://github.com/acme/api/pull/{number}"),
+        active_at: clock::parse("2026-11-23T10:00:00Z"),
+        mine_state: Some(MineState {
+            kind: Kind::Waiting,
+            needs,
+            word: "waiting".into(),
+            colour: Colour::Grey,
+            rank: 5,
+            ..MineState::default()
+        }),
+        ..OwnCard::calm()
+    }
 }
 
-fn state(prs: &[TeammateCard], my: &[Value]) -> World {
+fn state(prs: &[TeammateCard], my: &[OwnCard]) -> World {
     let mut header = PageHeader::calm();
     header.watcher.last_finished = Some(at("2026-11-23T11:58:00Z"));
     header.errors = Some(Summary {
@@ -73,7 +86,7 @@ fn state(prs: &[TeammateCard], my: &[Value]) -> World {
             prs: prs.to_vec(),
             ..RepoState::default()
         }],
-        cards: json!({"myPrs": my}),
+        my_prs: my.to_vec(),
         update: UpdateStatus::default(),
     }
 }
@@ -82,7 +95,7 @@ fn typed(world: &World, now: i64) -> PanelAnswer {
     Panel::of_typed(
         &world.header,
         &world.repos,
-        &world.cards,
+        &world.my_prs,
         &world.update,
         now,
         true,
@@ -374,12 +387,23 @@ fn theirs(
     one
 }
 
-fn yours(repo: &str, number: u32, title: &str, needs: bool, word: &str, colour: &str) -> Value {
-    json!({
-        "repo": repo, "number": number, "title": title,
-        "url": format!("https://github.com/acme/{repo}/pull/{number}"), "activeAt": "2026-11-23T10:00:00Z",
-        "mineState": {"kind": "waiting", "needs": needs, "word": word, "colour": colour, "rank": if needs { 1 } else { 5 }},
-    })
+fn yours(repo: &str, number: u32, title: &str, needs: bool, word: &str, colour: Colour) -> OwnCard {
+    OwnCard {
+        repo: repo.into(),
+        number: PrNumber::new(u64::from(number)),
+        title: title.into(),
+        url: format!("https://github.com/acme/{repo}/pull/{number}"),
+        active_at: clock::parse("2026-11-23T10:00:00Z"),
+        mine_state: Some(MineState {
+            kind: Kind::Waiting,
+            needs,
+            word: word.into(),
+            colour,
+            rank: if needs { 1 } else { 5 },
+            ..MineState::default()
+        }),
+        ..OwnCard::calm()
+    }
 }
 
 fn working_day() -> World {
@@ -441,16 +465,16 @@ fn working_day() -> World {
                 "Settle in the evening",
                 true,
                 "needs you",
-                "amber",
+                Colour::Amber,
             ),
-            yours("web", 81, "Tidy the footer", false, "waiting", "grey"),
+            yours("web", 81, "Tidy the footer", false, "waiting", Colour::Grey),
             yours(
                 "orders",
                 310,
                 "Split the capture job",
                 true,
                 "fix it",
-                "red",
+                Colour::Red,
             ),
         ],
     );
@@ -636,7 +660,7 @@ fn the_counts_agree() {
     let panel = Panel::of_typed(
         &page.header,
         &page.repos,
-        &page.rest,
+        &page.my_prs,
         &UpdateStatus::default(),
         now_ts,
         true,
@@ -678,7 +702,7 @@ fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
     let panel = Panel::of_typed(
         &world.header,
         &world.repos,
-        &world.cards,
+        &world.my_prs,
         &offered,
         now(),
         true,
@@ -699,7 +723,7 @@ fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
     let panel = Panel::of_typed(
         &world.header,
         &world.repos,
-        &world.cards,
+        &world.my_prs,
         &current,
         now(),
         true,
@@ -727,7 +751,7 @@ fn of_icon_matches_of_typed_for_paused_off_critical_and_update() {
     let full = Panel::of_typed(
         &paused.header,
         &paused.repos,
-        &paused.cards,
+        &paused.my_prs,
         &update,
         now(),
         true,

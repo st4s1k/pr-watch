@@ -1,9 +1,9 @@
 use prw_answers::mineparts::{FoldOwner, FoldRow, ReviewSettled, SettledSection};
 use prw_answers::myprs::RowMark;
-use serde_json::Value;
 
 use crate::mineitems::{Item, MineItems};
 use crate::mineopens::settled_body;
+use crate::owncard::OwnCard;
 
 const KINDS: [(&str, &str, &str); 3] = [
     ("finding", "Finding", "Findings"),
@@ -18,7 +18,7 @@ const KINDS: [(&str, &str, &str); 3] = [
 pub(crate) struct SettledFold;
 
 impl SettledFold {
-    pub(crate) fn of(pr: &Value, now: i64) -> Option<ReviewSettled> {
+    pub(crate) fn of(pr: &OwnCard, now: i64) -> Option<ReviewSettled> {
         let items = MineItems::of(pr).settled();
         if items.is_empty() {
             return None;

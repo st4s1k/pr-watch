@@ -275,10 +275,6 @@ pub(crate) fn last_read_at(at: Option<i64>, now: i64) -> Option<LastRead> {
     })
 }
 
-pub(crate) fn last_read(last_read: &Value, now: i64) -> Option<LastRead> {
-    last_read_at(last_read.as_str().and_then(clock::parse), now)
-}
-
 #[cfg(test)]
 #[path = "tests/github.rs"]
 mod tests;

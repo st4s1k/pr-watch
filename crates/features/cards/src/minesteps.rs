@@ -1,10 +1,18 @@
-use serde_json::{json, Value};
 use std::fmt::Write as _;
 
-use crate::mineentry::{already_there, list, said, short, span, text, truthy, Entry};
+use crate::cardthread::{TellState, ThreadOwner, ThreadOwnerKind};
+use crate::mergeline::MergeLineKind;
+use prw_answers::cardsessions::LiveSession;
+use prw_answers::myprs::CardStep;
+use prw_pr::pr::Pr;
+
+use crate::mineentry::{already_there, said_str, short, span, Entry};
 use crate::mineitems::MineItems;
 use crate::minetell::MineTell;
+use crate::owncard::OwnCard;
+use crate::ready::{ReadyKind, ReadyOwner, ReadyPoint};
 use crate::tag::Tag;
+use crate::teammate::{CiState, ReviewDecision};
 
 const CHECK: &str = "check:";
 
@@ -108,19 +116,32 @@ impl Step {
         label
     }
 
-    fn json(&self) -> Value {
-        json!({
-            "name": self.name, "state": self.state.name(), "word": self.state.word(), "fact": self.fact,
-            "lead": self.lead(), "clock": self.clock, "since": self.since, "url": self.url,
-            "life": self.life, "doing": self.doing,
-            "doingClock": self.doing_clock, "doingSince": self.doing_since, "said": self.said,
-            "session": self.session, "sessionName": self.session_name, "label": self.label(),
-        })
+    fn card_step(self) -> CardStep {
+        let lead = self.lead().to_string();
+        let label = self.label();
+        CardStep {
+            name: self.name.to_string(),
+            state: self.state.name().to_string(),
+            word: self.state.word().to_string(),
+            fact: self.fact,
+            lead,
+            clock: self.clock,
+            since: self.since,
+            life: self.life.to_string(),
+            doing: self.doing,
+            doing_since: self.doing_since,
+            doing_clock: self.doing_clock,
+            said: self.said,
+            session: self.session,
+            session_name: self.session_name,
+            url: self.url,
+            label,
+        }
     }
 }
 
 struct Point {
-    kind: String,
+    kind: ReadyKind,
     yours: bool,
     short: String,
 }
@@ -131,11 +152,11 @@ pub struct MineSteps<'a> {
 }
 
 impl<'a> MineSteps<'a> {
-    pub fn json(pr: &'a Value, now: i64) -> Value {
-        Value::Array(Self::of(pr, now).iter().map(Step::json).collect())
+    pub fn of_typed(pr: &'a OwnCard, now: i64) -> Vec<CardStep> {
+        Self::of(pr, now).into_iter().map(Step::card_step).collect()
     }
 
-    fn of(pr: &'a Value, now: i64) -> Vec<Step> {
+    fn of(pr: &'a OwnCard, now: i64) -> Vec<Step> {
         let steps = MineSteps { pr: Entry(pr), now };
         let review = steps.review();
         let fix = match review.state {
@@ -158,46 +179,50 @@ impl<'a> MineSteps<'a> {
             .collect()
     }
 
-    fn when(&self, stamp: &Value) -> String {
-        said(stamp, self.now)
+    fn when(&self, stamp: Option<&str>) -> String {
+        said_str(stamp, self.now)
     }
 
-    fn tell(&self) -> &Value {
-        &self.pr["thread"]["tell"]
+    fn tell(&self) -> Option<&TellState> {
+        self.pr.thread.as_ref().and_then(|t| t.tell.as_ref())
     }
 
-    fn owners(&self) -> Vec<&Value> {
-        let owners = self.pr["thread"]["owners"].as_object();
-        let items = owners.into_iter().flatten();
-        let items = items.filter(|(id, _)| !id.starts_with(CHECK));
-        items.map(|(_, owner)| owner).collect()
+    fn owners(&self) -> Vec<&ThreadOwner> {
+        let Some(thread) = &self.pr.thread else {
+            return Vec::new();
+        };
+        thread
+            .owners
+            .iter()
+            .filter(|(id, _)| !id.starts_with(CHECK))
+            .map(|(_, owner)| owner)
+            .collect()
     }
 
-    fn line(&self, step: &Step) -> Option<&Value> {
+    fn line(&self, step: &Step) -> Option<&LiveSession> {
         let fix = step.name == "Fix";
-        let lines = list(&self.pr["live"]);
-        lines.iter().find(|line| truthy(&line["fix"]) == fix)
+        self.pr.sessions.live.iter().find(|line| line.fix == fix)
     }
 
     fn review(&self) -> Step {
         let pr = &self.pr;
-        let background = &pr["background"];
-        let running = background["phase"] == "reviewing";
-        let held = truthy(&background["paused"]);
+        let bg = pr.note.background.as_ref();
+        let running = bg.is_some_and(|bg| bg.phase == "reviewing");
+        let held = bg.is_some_and(|bg| bg.paused.as_deref().is_some_and(|s| !s.is_empty()));
         let (state, fact) = if running && held {
             (State::Wait, "paused".to_string())
-        } else if running && truthy(&background["asking"]) {
+        } else if running && bg.is_some_and(|bg| bg.activity.asking) {
             (State::Run, "may ask you".to_string())
         } else if running {
-            let since = self.when(&background["startedAt"]);
+            let since = self.when(bg.map(|bg| bg.started_at.as_str()));
             (State::Run, format!("since {since}"))
         } else if pr.current() {
             (State::Done, self.found())
-        } else if truthy(&pr["queued"]) {
+        } else if pr.note.queued.is_some() {
             (State::Wait, "queued".to_string())
-        } else if truthy(&pr["review"]) {
+        } else if pr.review.is_some() {
             (State::Wait, "new push".to_string())
-        } else if truthy(&pr["startsByItself"]) {
+        } else if pr.starts_by_itself {
             (State::Wait, "starts by itself".to_string())
         } else {
             (State::Wait, "not yet".to_string())
@@ -206,14 +231,13 @@ impl<'a> MineSteps<'a> {
     }
 
     fn found(&self) -> String {
-        let review = &self.pr["review"];
+        let review = self.pr.review.as_ref();
+        let has_findings = review.is_some_and(|r| !r.findings.is_empty());
         let count = match self.pr.found_findings().len() {
-            0 => Tag::clean(!list(&review["findings"]).is_empty())
-                .words()
-                .to_lowercase(),
+            0 => Tag::clean(has_findings).words().to_lowercase(),
             found => format!("{found} found"),
         };
-        let when = self.when(&review["reviewedAt"]);
+        let when = self.when(review.and_then(|r| r.reviewed_at.as_deref()));
         [when, count]
             .into_iter()
             .filter(|part| !part.is_empty())
@@ -222,7 +246,7 @@ impl<'a> MineSteps<'a> {
     }
 
     fn checks_failing(&self) -> bool {
-        text(&self.pr["state"]) == "check_failing"
+        self.pr.state == Pr::CheckFailing
     }
 
     fn fix(&self) -> Step {
@@ -233,12 +257,11 @@ impl<'a> MineSteps<'a> {
                 None => Step::new("Fix", State::Wait, "no session at work".to_string()),
             };
         }
-        let all = list(&pr["review"]["findings"])
-            .iter()
-            .filter(|found| !already_there(found))
-            .count();
+        let all = pr.review.as_ref().map_or(0, |r| {
+            r.findings.iter().filter(|f| !already_there(f)).count()
+        });
         let left = pr.open_findings().len();
-        let comments = list(&pr["fromReviewers"]["threads"]).len();
+        let comments = pr.from_reviewers.threads.len();
         let team = pr.open_comments().len();
         let changes = MineItems::of(pr.0).changes().len();
         let settled = (all - left) + (comments - team);
@@ -252,19 +275,27 @@ impl<'a> MineSteps<'a> {
         }
         let owners = self.owners();
         let step = self.holder(&owners);
-        let on_it = kind(&owners, "idle").or_else(|| kind(&owners, "on it"));
+        let on_it =
+            kind(&owners, ThreadOwnerKind::Idle).or_else(|| kind(&owners, ThreadOwnerKind::OnIt));
         Step {
             fact: format!("{settled} of {} · {}", all + comments + changes, step.fact),
-            since: on_it.map_or("", |owner| text(&owner["since"])).to_string(),
+            since: on_it
+                .and_then(|owner| owner.since.as_deref())
+                .unwrap_or("")
+                .to_string(),
             ..step
         }
     }
 
     fn failing(&self) -> String {
-        let required = list(&self.pr["ci"]["failing"])
+        let names: Vec<&str> = self
+            .pr
+            .ci
+            .failing
             .iter()
-            .filter(|check| truthy(&check["required"]));
-        let names: Vec<&str> = required.map(|check| text(&check["name"])).collect();
+            .filter(|check| check.required)
+            .map(|check| check.name.as_str())
+            .collect();
         if names.is_empty() {
             "the check".to_string()
         } else {
@@ -272,51 +303,54 @@ impl<'a> MineSteps<'a> {
         }
     }
 
-    fn holder(&self, owners: &[&Value]) -> Step {
+    fn holder(&self, owners: &[&ThreadOwner]) -> Step {
         let pr = &self.pr;
         let tell = self.tell();
         let fix = |state, fact: String| Step::new("Fix", state, fact);
-        if kind(owners, "stuck").is_some() {
+        if kind(owners, ThreadOwnerKind::Stuck).is_some() {
             return fix(State::Stuck, "stuck".to_string());
         }
-        if text(&pr["state"]) == "your_call" {
+        if pr.state == Pr::YourCall {
             return fix(State::You, "your call".to_string());
         }
-        if let Some(owner) = kind(owners, "idle") {
-            let clock = span(text(&owner["since"]), self.now);
+        if let Some(owner) = kind(owners, ThreadOwnerKind::Idle) {
+            let clock = span(owner.since.as_deref().unwrap_or(""), self.now);
             return Step {
                 clock: clock.clone(),
                 ..fix(State::Waits, format!("idle {clock}"))
             };
         }
-        if let Some(owner) = kind(owners, "on it") {
-            let clock = span(text(&owner["since"]), self.now);
+        if let Some(owner) = kind(owners, ThreadOwnerKind::OnIt) {
+            let clock = span(owner.since.as_deref().unwrap_or(""), self.now);
             return Step {
                 clock: clock.clone(),
                 ..fix(State::Run, format!("on it {clock}"))
             };
         }
-        if let Some(owner) = kind(owners, "sent") {
-            return fix(State::Run, format!("told {}", self.when(&owner["at"])));
+        if let Some(owner) = kind(owners, ThreadOwnerKind::Sent) {
+            return fix(
+                State::Run,
+                format!("told {}", self.when(owner.at.as_deref())),
+            );
         }
-        if let Some(owner) = kind(owners, "holds") {
-            return fix(State::Run, format!("with {}", text(&owner["who"])));
+        if let Some(owner) = kind(owners, ThreadOwnerKind::Holds) {
+            return fix(State::Run, format!("with {}", owner.who));
         }
-        if MineTell::telling(tell) {
-            let short = short(text(&tell["name"]), text(&pr["repo"]));
+        if let Some(tell) = tell.filter(|tell| MineTell::telling(tell)) {
+            let short = short(tell.name.as_deref().unwrap_or(""), &pr.repo);
             return Step {
                 with: short.clone(),
                 ..fix(State::Run, format!("with {short}"))
             };
         }
         if let Some(line) = self.line(&Step::new("Fix", State::Run, "")) {
-            let short = short(text(&line["who"]), text(&pr["repo"]));
+            let short = short(&line.who, &pr.repo);
             return fix(State::Run, format!("with {short}"));
         }
-        if !list(&pr["calls"]).is_empty() {
+        if !pr.calls.is_empty() {
             return fix(State::You, "your call".to_string());
         }
-        if truthy(&pr["autoFix"]["on"]) {
+        if pr.own_flags.auto_fix {
             return fix(State::Wait, "PR Watch starts a session".to_string());
         }
         fix(State::You, "yours".to_string())
@@ -325,7 +359,7 @@ impl<'a> MineSteps<'a> {
     fn push(&self) -> Step {
         let pr = &self.pr;
         if !pr.fixed_locally() {
-            let head: String = text(&pr["head"]).chars().take(7).collect();
+            let head: String = pr.head.chars().take(7).collect();
             let fact = if head.is_empty() {
                 "nothing to push".to_string()
             } else {
@@ -336,11 +370,10 @@ impl<'a> MineSteps<'a> {
                 ..Step::new("Push", State::Done, fact)
             };
         }
-        let line = &pr["fixPush"]["line"];
-        if truthy(&line["needs"]) {
+        if pr.fix_push.line.as_ref().is_some_and(|line| line.needs) {
             return Step::new("Push", State::You, "held");
         }
-        if truthy(&pr["autoFix"]["on"]) && truthy(&pr["fixPush"]["on"]) {
+        if pr.own_flags.auto_fix && pr.fix_push.on {
             let state = if pr.conflict_waits() {
                 State::Wait
             } else {
@@ -352,9 +385,14 @@ impl<'a> MineSteps<'a> {
     }
 
     fn pushed(&self) -> usize {
-        let line = &self.pr["fixPush"]["line"];
-        let count = list(&line["ids"]).len() + list(&line["others"]).len();
-        let ours = truthy(&line["sha"]) && line["sha"] == self.pr["head"];
+        let Some(line) = &self.pr.fix_push.line else {
+            return 0;
+        };
+        let count = line.ids.len();
+        let ours = line
+            .sha
+            .as_deref()
+            .is_some_and(|sha| !sha.is_empty() && sha == self.pr.head);
         if ours {
             count
         } else {
@@ -370,17 +408,17 @@ impl<'a> MineSteps<'a> {
         let points: Vec<Point> = self
             .points()
             .into_iter()
-            .filter(|point| point.kind != "merge")
+            .filter(|point| point.kind != ReadyKind::Merge)
             .collect();
         if let Some(first) = points.first() {
             let state = if points.iter().any(|point| point.yours) {
                 State::You
             } else if points
                 .iter()
-                .all(|point| matches!(point.kind.as_str(), "approval" | "running"))
+                .all(|point| matches!(point.kind, ReadyKind::Approval | ReadyKind::Running))
             {
                 State::Wait
-            } else if first.kind == "reviewing" {
+            } else if first.kind == ReadyKind::Reviewing {
                 State::Run
             } else {
                 State::Waits
@@ -404,30 +442,29 @@ impl<'a> MineSteps<'a> {
                 ..Step::new("Merge", state, fact)
             };
         }
-        let merge = &pr["merge"];
-        if !truthy(merge) {
+        let Some(merge) = &pr.merge else {
             return Step::new("Merge", State::You, "yours to merge");
-        }
-        match text(&merge["kind"]) {
-            "merge-you" => Step {
-                url: text(&merge["url"]).to_string(),
+        };
+        match merge.kind {
+            MergeLineKind::MergeYou => Step {
+                url: merge.url.clone().unwrap_or_default(),
                 ..Step::new("Merge", State::You, "Merge on GitHub ↗")
             },
-            "ready" => Step::new("Merge", State::Run, "merges next"),
-            "held" => Step::new("Merge", State::You, "held"),
-            "refused" => {
-                let state = if truthy(&merge["yours"]) {
+            MergeLineKind::Ready => Step::new("Merge", State::Run, "merges next"),
+            MergeLineKind::Held => Step::new("Merge", State::You, "held"),
+            MergeLineKind::Refused => {
+                let state = if merge.yours == Some(true) {
                     State::You
                 } else {
                     State::Waits
                 };
                 Step::new("Merge", state, "refused")
             }
-            "blocked" => Step::new("Merge", State::You, "blocked"),
-            "base" => Step::new("Merge", State::You, "another base"),
-            "merged" => Step::new("Merge", State::Done, "merged"),
-            _ => {
-                let waiting = text(&merge["text"]);
+            MergeLineKind::Blocked => Step::new("Merge", State::You, "blocked"),
+            MergeLineKind::Base => Step::new("Merge", State::You, "another base"),
+            MergeLineKind::Merged => Step::new("Merge", State::Done, "merged"),
+            MergeLineKind::Waits => {
+                let waiting = merge.text.as_str();
                 let said = waiting
                     .strip_prefix("waits: ")
                     .or_else(|| waiting.strip_prefix("waits for "))
@@ -438,23 +475,46 @@ impl<'a> MineSteps<'a> {
     }
 
     fn points(&self) -> Vec<Point> {
-        let ready = &self.pr["ready"];
-        let items = if truthy(ready) {
-            list(&ready["line"]["items"])
-        } else {
-            &[]
-        };
-        let point = |item: &Value| {
-            let (owner, say) = (text(&item["owner"]), text(&item["say"]));
+        let items = self
+            .pr
+            .ready
+            .as_ref()
+            .map_or(&[][..], |ready| ready.line.items.as_slice());
+        let point = |item: &ReadyPoint| {
+            let owner = item.owner.as_str();
+            let say = item.say.as_str();
             let bare = say.strip_suffix(&format!(" · {owner}")).unwrap_or(say);
-            let short = match text(&item["kind"]) {
-                "base" => format!("after {owner}"),
-                "fixed" => say.split(" · ").next().unwrap_or_default().to_string(),
-                _ => bare.to_string(),
+            let short = match item.kind {
+                ReadyKind::Base => format!("after {owner}"),
+                ReadyKind::Fixed => say.split(" · ").next().unwrap_or_default().to_string(),
+                ReadyKind::Reviewing
+                | ReadyKind::Unreviewed
+                | ReadyKind::Findings
+                | ReadyKind::Local
+                | ReadyKind::Comments
+                | ReadyKind::Change
+                | ReadyKind::Readers
+                | ReadyKind::Draft
+                | ReadyKind::Go
+                | ReadyKind::Wait
+                | ReadyKind::AfterClosed
+                | ReadyKind::After
+                | ReadyKind::Questions
+                | ReadyKind::Failing
+                | ReadyKind::Running
+                | ReadyKind::Conflict
+                | ReadyKind::Behind
+                | ReadyKind::Merge
+                | ReadyKind::Calls
+                | ReadyKind::SessionCall
+                | ReadyKind::Approval
+                | ReadyKind::Gap
+                | ReadyKind::Push
+                | ReadyKind::Finding => bare.to_string(),
             };
             Point {
-                kind: text(&item["kind"]).to_string(),
-                yours: owner == "you",
+                kind: item.kind,
+                yours: item.owner == ReadyOwner::You,
                 short,
             }
         };
@@ -463,26 +523,29 @@ impl<'a> MineSteps<'a> {
 
     fn waits(&self) -> Vec<(&'static str, bool, bool)> {
         let pr = &self.pr;
-        let ci = text(&pr["ci"]["state"]);
-        let decision = text(&pr["reviewDecision"]);
+        let ci = pr.ci.state;
+        let decision = pr.review_decision;
         let table = [
             (
-                truthy(&pr["behindMain"]["conflicts"]),
+                pr.behind_main.as_ref().is_some_and(|b| b.conflicts),
                 "the conflict",
                 true,
                 false,
             ),
-            (ci == "red", "the check", true, false),
-            (ci == "running", "checks", false, false),
-            (truthy(&pr["draft"]), "a draft", true, false),
+            (ci == CiState::Red, "the check", true, false),
+            (ci == CiState::Running, "checks", false, false),
+            (pr.flags.draft, "a draft", true, false),
             (
-                decision == "CHANGES_REQUESTED",
+                decision == ReviewDecision::ChangesRequested,
                 "changes asked",
                 false,
                 true,
             ),
             (
-                !["APPROVED", "CHANGES_REQUESTED"].contains(&decision),
+                !matches!(
+                    decision,
+                    ReviewDecision::Approved | ReviewDecision::ChangesRequested
+                ),
                 "an approval",
                 false,
                 true,
@@ -495,13 +558,11 @@ impl<'a> MineSteps<'a> {
 
     fn alive(&self, step: Step) -> Step {
         let line = self.line(&step);
-        let busy = line.is_some_and(|line| truthy(&line["busy"]));
-        if step.state == State::Run && busy {
-            let line = line.unwrap_or(&Value::Null);
-            let (doing, since) = if truthy(&line["now"]) {
-                (text(&line["now"]), text(&line["nowSince"]))
+        if let Some(line) = line.filter(|line| step.state == State::Run && line.busy) {
+            let (doing, since) = if line.now.is_empty() {
+                (line.doing.as_str(), "")
             } else {
-                (text(&line["doing"]), "")
+                (line.now.as_str(), line.now_since.as_deref().unwrap_or(""))
             };
             let clock = if since.is_empty() {
                 String::new()
@@ -513,9 +574,9 @@ impl<'a> MineSteps<'a> {
                 doing: doing.to_string(),
                 doing_since: since.to_string(),
                 doing_clock: clock,
-                said: text(&line["said"]).to_string(),
-                session: text(&line["who"]).to_string(),
-                session_name: text(&line["name"]).to_string(),
+                said: line.said.clone(),
+                session: line.who.clone(),
+                session_name: line.name.clone(),
                 ..step
             };
         }
@@ -527,11 +588,8 @@ impl<'a> MineSteps<'a> {
     }
 }
 
-fn kind<'v>(owners: &[&'v Value], wanted: &str) -> Option<&'v Value> {
-    owners
-        .iter()
-        .find(|owner| text(&owner["kind"]) == wanted)
-        .copied()
+fn kind<'v>(owners: &[&'v ThreadOwner], wanted: ThreadOwnerKind) -> Option<&'v ThreadOwner> {
+    owners.iter().find(|owner| owner.kind == wanted).copied()
 }
 
 #[cfg(test)]

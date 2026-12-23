@@ -1,9 +1,9 @@
 use prw_answers::background::ReviewSide;
 use prw_answers::reviewnote::{BlockedByNote, QueuedNote};
 use prw_types::clock;
-use serde_json::Value;
 
-use crate::mineentry::{said, text, truthy};
+use crate::mineentry::said_str;
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
 
 const BLOCKED: [(&str, &str); 4] = [
@@ -14,16 +14,16 @@ const BLOCKED: [(&str, &str); 4] = [
 ];
 
 pub(crate) struct Queue<'a> {
-    queued: &'a Value,
+    queued: &'a QueuedNote,
     header: &'a PageHeader,
     now: i64,
 }
 
 impl<'a> Queue<'a> {
-    pub(crate) fn of(pr: &'a Value, header: &'a PageHeader, now: i64) -> Option<Queue<'a>> {
-        let waits = truthy(&pr["queued"]) && pr["background"]["phase"] != "reviewing";
-        waits.then_some(Queue {
-            queued: &pr["queued"],
+    pub(crate) fn of(pr: &'a OwnCard, header: &'a PageHeader, now: i64) -> Option<Queue<'a>> {
+        let queued = pr.note.queued.as_ref().filter(|_| !pr.reviewing())?;
+        Some(Queue {
+            queued,
             header,
             now,
         })
@@ -38,13 +38,13 @@ impl<'a> Queue<'a> {
                 self.quiet()
             };
         }
-        let place = queued["place"].as_i64().unwrap_or(0);
+        let place = queued.place.unwrap_or(0);
         let workers = Workers::of(self.header, ReviewSide::Mine);
         if self.limited() {
             self.limit()
-        } else if queued["why"] == "hours" {
+        } else if queued.why == "hours" {
             self.at_hours()
-        } else if truthy(&queued["blockedBy"]) {
+        } else if queued.blocked_by.is_some() {
             self.blocked()
         } else if place > workers.free().max(1) {
             format!("{}{}", ordinal(place), workers.note())
@@ -54,20 +54,29 @@ impl<'a> Queue<'a> {
     }
 
     pub(crate) fn ticks(&self) -> Option<&'a str> {
-        let until = text(&self.queued["quietUntil"]);
+        let until = self.queued.quiet_until.as_deref().unwrap_or("");
         (self.pushing() && !self.by_hours()).then_some(until)
     }
 
     fn pushing(&self) -> bool {
-        truthy(&self.queued["pushes"]) && truthy(&self.queued["quietUntil"])
+        self.queued.wait.pushes == Some(true)
+            && self
+                .queued
+                .quiet_until
+                .as_deref()
+                .is_some_and(|s| !s.is_empty())
     }
 
     pub(crate) fn limited(&self) -> bool {
-        truthy(&self.queued["planUntil"]) || truthy(&self.queued["usageWait"])
+        self.queued
+            .plan_until
+            .as_deref()
+            .is_some_and(|s| !s.is_empty())
+            || self.queued.usage_wait.is_some()
     }
 
     fn by_hours(&self) -> bool {
-        self.queued["why"] == "hours" || self.header.watcher.after_hours.is_some()
+        self.queued.why == "hours" || self.header.watcher.after_hours.is_some()
     }
 
     fn at_hours(&self) -> String {
@@ -75,21 +84,15 @@ impl<'a> Queue<'a> {
     }
 
     pub(crate) fn limit(&self) -> String {
-        let (plan, usage) = (&self.queued["planUntil"], &self.queued["usageWait"]);
-        if truthy(plan) {
-            let about = said(plan, self.now);
-            return format!("waits: your plan's limit · goes on about {about}");
-        }
-        let until = said(&usage["until"], self.now);
-        format!("Waits: {} · {until}", text(&usage["limit"]))
+        limit_words(self.queued, self.now)
     }
 
     fn quiet(&self) -> String {
-        let until = &self.queued["quietUntil"];
-        let end = until.as_str().and_then(clock::parse);
+        let until = self.queued.quiet_until.as_deref();
+        let end = until.and_then(clock::parse);
         let over = end.is_some_and(|end| end <= self.now);
         let manual = self.header.watcher.manual;
-        let at = said(until, self.now);
+        let at = said_str(until, self.now);
         match (over, manual) {
             (true, _) => "starts next".to_string(),
             (false, true) => {
@@ -100,17 +103,10 @@ impl<'a> Queue<'a> {
     }
 
     pub(crate) fn blocked(&self) -> String {
-        let by = &self.queued["blockedBy"];
-        let state = text(&by["state"]);
-        let doing = BLOCKED
-            .iter()
-            .find(|(name, _)| *name == state)
-            .map_or(state, |(_, doing)| doing);
-        let heard = said(&by["at"], self.now);
-        format!(
-            "Review waits for {} to close ({doing}, last heard {heard})",
-            text(&by["session"])
-        )
+        let Some(by) = &self.queued.blocked_by else {
+            return String::new();
+        };
+        blocked_words(by, self.now)
     }
 }
 
@@ -180,20 +176,7 @@ impl<'a> TypedQueue<'a> {
     }
 
     pub(crate) fn limit(&self) -> String {
-        if let Some(plan) = self.queued.plan_until.as_deref().filter(|s| !s.is_empty()) {
-            let about = clock::parse(plan).map_or_else(String::new, |at| clock::when(at, self.now));
-            return format!("waits: your plan's limit · goes on about {about}");
-        }
-        if let Some(usage) = &self.queued.usage_wait {
-            let until = usage
-                .until
-                .as_deref()
-                .and_then(clock::parse)
-                .map_or_else(String::new, |at| clock::when(at, self.now));
-            let limit = usage.limit.as_deref().unwrap_or_default();
-            return format!("Waits: {limit} · {until}");
-        }
-        String::new()
+        limit_words(self.queued, self.now)
     }
 
     pub(crate) fn blocked(&self) -> String {
@@ -202,6 +185,19 @@ impl<'a> TypedQueue<'a> {
         };
         blocked_words(by, self.now)
     }
+}
+
+fn limit_words(queued: &QueuedNote, now: i64) -> String {
+    if let Some(plan) = queued.plan_until.as_deref().filter(|s| !s.is_empty()) {
+        let about = said_str(Some(plan), now);
+        return format!("waits: your plan's limit · goes on about {about}");
+    }
+    if let Some(usage) = &queued.usage_wait {
+        let until = said_str(usage.until.as_deref(), now);
+        let limit = usage.limit.as_deref().unwrap_or_default();
+        return format!("Waits: {limit} · {until}");
+    }
+    String::new()
 }
 
 fn blocked_words(by: &BlockedByNote, now: i64) -> String {
@@ -228,12 +224,12 @@ pub(crate) fn queued_review_starts_typed(
     queued.flags.asked || reviews_start_for_auto(auto_on, header)
 }
 
-pub(crate) fn reviews_start_for(pr: &Value, header: &PageHeader) -> bool {
-    header.background.active || truthy(&pr["autoReview"]["on"])
+pub(crate) fn reviews_start_for(pr: &OwnCard, header: &PageHeader) -> bool {
+    reviews_start_for_auto(pr.auto_review.as_ref().is_some_and(|auto| auto.on), header)
 }
 
-pub(crate) fn queued_review_starts(pr: &Value, header: &PageHeader) -> bool {
-    truthy(&pr["queued"]["asked"]) || reviews_start_for(pr, header)
+pub(crate) fn queued_review_starts(pr: &OwnCard, header: &PageHeader) -> bool {
+    pr.note.queued.as_ref().is_some_and(|q| q.flags.asked) || reviews_start_for(pr, header)
 }
 
 pub(crate) fn hours_on(header: &PageHeader) -> bool {

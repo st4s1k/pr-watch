@@ -13,7 +13,66 @@ use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
-use crate::holdconditions::HoldConditions;
+use crate::holdconditions::{HoldConditionState, HoldConditionStatus, HoldConditions};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WaitMarkState {
+    pub who: String,
+    pub what: String,
+    pub link: String,
+    pub by: String,
+    pub at: String,
+    pub yours: bool,
+    pub conditions: Vec<HoldConditionState>,
+    pub met: usize,
+    pub of: usize,
+    pub ticket: String,
+    pub pr: Option<String>,
+}
+
+impl WaitMarkState {
+    pub fn json(&self) -> Value {
+        json!({
+            "who": self.who,
+            "what": self.what,
+            "link": self.link,
+            "by": self.by,
+            "at": self.at,
+            "yours": self.yours,
+            "conditions": self.conditions.iter().map(HoldConditionState::json).collect::<Vec<_>>(),
+            "met": self.met,
+            "of": self.of,
+            "ticket": self.ticket,
+            "pr": self.pr,
+        })
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WaitAfterState {
+    pub pr: String,
+}
+
+impl WaitAfterState {
+    pub fn json(&self) -> Value {
+        json!({"pr": self.pr})
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WaitState {
+    pub mark: Option<WaitMarkState>,
+    pub after: Option<WaitAfterState>,
+}
+
+impl WaitState {
+    pub fn json(&self) -> Value {
+        json!({
+            "mark": self.mark.as_ref().map(WaitMarkState::json),
+            "after": self.after.as_ref().map(WaitAfterState::json),
+        })
+    }
+}
 
 pub struct BranchState {
     pub gone: bool,
@@ -31,7 +90,7 @@ pub struct MergeNotes {
     pub reruns: Vec<(String, Rerun)>,
     pub hand_ticked: Vec<String>,
     pub merge_after: Vec<Value>,
-    pub conditions: Vec<Value>,
+    pub conditions: Vec<HoldConditionState>,
 }
 
 impl MergeNotes {
@@ -77,18 +136,48 @@ impl MergeNotes {
             .unwrap_or_default())
     }
 
-    fn mark(&self, held: &Held, mark: &Mark, ticket: &str) -> Value {
+    fn mark_typed(&self, held: &Held, mark: &Mark, ticket: &str) -> WaitMarkState {
         let on_pr = held.place.parse::<PrKey>().is_ok();
         let met = self
             .conditions
             .iter()
-            .filter(|condition| condition["status"] == "met")
+            .filter(|condition| condition.status == HoldConditionStatus::Met)
             .count();
-        json!({
-            "who": mark.who, "what": mark.what, "link": mark.link, "by": mark.by, "at": mark.at,
-            "yours": held.yours, "conditions": self.conditions, "met": met, "of": self.conditions.len(),
-            "ticket": if on_pr { ticket } else { held.place.as_str() },
-            "pr": on_pr.then_some(&held.place),
+        WaitMarkState {
+            who: mark.who.clone(),
+            what: mark.what.clone(),
+            link: mark.link.clone(),
+            by: mark.by.clone(),
+            at: mark.at.clone(),
+            yours: held.yours,
+            conditions: self.conditions.clone(),
+            met,
+            of: self.conditions.len(),
+            ticket: if on_pr {
+                ticket.to_string()
+            } else {
+                held.place.clone()
+            },
+            pr: on_pr.then(|| held.place.clone()),
+        }
+    }
+
+    pub fn merge_after_typed(&self, pic: &Picture) -> Option<prw_answers::mineparts::BlockedLine> {
+        let value = self.merge_after_line(pic);
+        let map = value.as_object()?;
+        let field = |name: &str| {
+            map.get(name)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string()
+        };
+        Some(prw_answers::mineparts::BlockedLine {
+            lead: field("lead"),
+            key: field("key"),
+            url: field("url"),
+            rest: field("rest"),
+            text: field("text"),
+            hover: field("hover"),
         })
     }
 
@@ -114,14 +203,19 @@ impl MergeNotes {
         .unwrap_or(Value::Null)
     }
 
-    pub fn wait(&self, ticket: Option<&prw_types::TicketKey>) -> Value {
+    pub fn wait_typed(&self, ticket: Option<&prw_types::TicketKey>) -> WaitState {
         let ticket = ticket.map_or("", prw_types::TicketKey::as_str);
         match &self.held {
-            Some(held) => json!({
-                "mark": held.mark.as_ref().map(|kept| self.mark(held, kept, ticket)),
-                "after": held.after.as_ref().map(|pr| json!({"pr": PrKey::shown_of(pr)})),
-            }),
-            None => json!({"mark": null, "after": null}),
+            Some(held) => WaitState {
+                mark: held
+                    .mark
+                    .as_ref()
+                    .map(|kept| self.mark_typed(held, kept, ticket)),
+                after: held.after.as_ref().map(|pr| WaitAfterState {
+                    pr: PrKey::shown_of(pr),
+                }),
+            },
+            None => WaitState::default(),
         }
     }
 }

@@ -8,11 +8,11 @@ use prw_answers::queue::{
 };
 use prw_answers::reviewnote::{BackgroundNote, QueuedNote};
 use prw_types::{clock, PrNumber};
-use serde_json::Value;
 
-use crate::mineentry::{list, span, text, truthy};
+use crate::mineentry::span;
 use crate::minequeue::{hours_on, hours_start, reviews_start_for_auto, TypedQueue, Workers};
 use crate::minestate::MineState;
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
 use crate::queueorder::{Orderable, QueueOrder};
 use crate::ready::plural;
@@ -23,7 +23,6 @@ use crate::teammate::{RepoState, TeammateCard};
 const NEXT_REVIEW: &str = "review again";
 
 pub(crate) struct Short {
-    key: &'static str,
     running: &'static str,
     queued: &'static str,
     job: &'static str,
@@ -31,13 +30,11 @@ pub(crate) struct Short {
 
 const SHORT: [Short; 2] = [
     Short {
-        key: "conflict",
         running: "Suggesting how to resolve its conflicts",
         queued: "conflict with main: suggestions",
         job: "conflict suggestions",
     },
     Short {
-        key: "checks",
         running: "Investigating its failing checks",
         queued: "failing checks: an investigation",
         job: "failing checks investigation",
@@ -45,10 +42,6 @@ const SHORT: [Short; 2] = [
 ];
 
 impl Short {
-    pub(crate) fn of(note: &Value) -> Option<&'static Short> {
-        SHORT.iter().find(|short| truthy(&note[short.key]))
-    }
-
     pub(crate) fn of_queued(queued: &QueuedNote) -> Option<&'static Short> {
         if queued.short.conflict {
             Some(&SHORT[0])
@@ -110,55 +103,61 @@ struct QueuePr {
     progress: Option<RunProgress>,
 }
 
+struct QueuePrInput<'a> {
+    repo: &'a str,
+    number: PrNumber,
+    title: &'a str,
+    lines: u32,
+    mine: bool,
+    reason: &'a str,
+    auto_review_on: bool,
+    note: &'a prw_answers::reviewnote::ReviewCardNote,
+    run: &'a prw_answers::cardrun::CardRunState,
+}
+
 impl QueuePr {
-    fn from_teammate(pr: &TeammateCard) -> Self {
+    fn from_card(input: &QueuePrInput<'_>) -> Self {
         Self {
-            repo: pr.repo.clone(),
-            number: pr.number,
-            title: pr.title.clone(),
-            lines: Some(u64::from(pr.lines)),
-            mine: false,
-            reason: pr.reason.clone(),
-            auto_review_on: pr.auto_review.as_ref().is_some_and(|auto| auto.on),
-            queued: pr.note.queued.clone(),
-            background: pr.note.background.clone(),
-            lock: pr.run.lock.clone(),
-            progress: pr.run.progress.clone(),
+            repo: input.repo.to_string(),
+            number: input.number,
+            title: input.title.to_string(),
+            lines: Some(u64::from(input.lines)),
+            mine: input.mine,
+            reason: input.reason.to_string(),
+            auto_review_on: input.auto_review_on,
+            queued: input.note.queued.clone(),
+            background: input.note.background.clone(),
+            lock: input.run.lock.clone(),
+            progress: input.run.progress.clone(),
         }
     }
 
-    fn from_mine_json(pr: &Value) -> Self {
-        let queued = (!pr["queued"].is_null())
-            .then(|| serde_json::from_value::<QueuedNote>(pr["queued"].clone()).ok())
-            .flatten();
-        let background = (!pr["background"].is_null())
-            .then(|| serde_json::from_value::<BackgroundNote>(pr["background"].clone()).ok())
-            .flatten();
-        let lock = (!pr["lock"].is_null()).then(|| RunLock {
-            step: usize::try_from(pr["lock"]["step"].as_u64().unwrap_or(0)).unwrap_or(0),
-            of: usize::try_from(pr["lock"]["of"].as_u64().unwrap_or(0)).unwrap_or(0),
-            ..RunLock::default()
-        });
-        let progress = (!pr["background"]["progress"].is_null()).then(|| RunProgress {
-            step: usize::try_from(pr["background"]["progress"]["step"].as_u64().unwrap_or(0))
-                .unwrap_or(0),
-            of: usize::try_from(pr["background"]["progress"]["of"].as_u64().unwrap_or(0))
-                .unwrap_or(0),
-            ..RunProgress::default()
-        });
-        Self {
-            repo: text(&pr["repo"]).to_string(),
-            number: PrNumber::new(pr["number"].as_u64().unwrap_or(0)),
-            title: text(&pr["title"]).to_string(),
-            lines: pr["lines"].as_u64(),
+    fn from_teammate(pr: &TeammateCard) -> Self {
+        Self::from_card(&QueuePrInput {
+            repo: &pr.repo,
+            number: pr.number,
+            title: &pr.title,
+            lines: pr.lines,
+            mine: false,
+            reason: &pr.reason,
+            auto_review_on: pr.auto_review.as_ref().is_some_and(|auto| auto.on),
+            note: &pr.note,
+            run: &pr.run,
+        })
+    }
+
+    fn from_own(pr: &OwnCard) -> Self {
+        Self::from_card(&QueuePrInput {
+            repo: &pr.repo,
+            number: pr.number,
+            title: &pr.title,
+            lines: pr.lines,
             mine: true,
-            reason: text(&pr["reason"]).to_string(),
-            auto_review_on: truthy(&pr["autoReview"]["on"]),
-            queued,
-            background,
-            lock,
-            progress,
-        }
+            reason: "",
+            auto_review_on: pr.auto_review.as_ref().is_some_and(|auto| auto.on),
+            note: &pr.note,
+            run: &pr.run,
+        })
     }
 
     fn stub(repo: &str, number: PrNumber, mine: bool) -> Self {
@@ -350,7 +349,7 @@ impl Order {
 pub struct ReviewQueue<'a> {
     header: &'a PageHeader,
     repos: &'a [RepoState],
-    cards: &'a Value,
+    my_prs: &'a [OwnCard],
     now: i64,
     plus: bool,
 }
@@ -359,7 +358,7 @@ impl ReviewQueue<'_> {
     pub fn moved(
         header: &PageHeader,
         repos: &[RepoState],
-        cards: &Value,
+        my_prs: &[OwnCard],
         now: i64,
         plus: bool,
         key: &str,
@@ -373,7 +372,7 @@ impl ReviewQueue<'_> {
         let queue = ReviewQueue {
             header,
             repos,
-            cards,
+            my_prs,
             now,
             plus,
         };
@@ -384,14 +383,14 @@ impl ReviewQueue<'_> {
     pub fn window_for(
         header: &PageHeader,
         repos: &[RepoState],
-        cards: &Value,
+        my_prs: &[OwnCard],
         now: i64,
         plus: bool,
     ) -> QueueAnswer {
         let queue = ReviewQueue {
             header,
             repos,
-            cards,
+            my_prs,
             now,
             plus,
         };
@@ -422,9 +421,7 @@ impl ReviewQueue<'_> {
         if !self.plus {
             return others.collect();
         }
-        let mine = list(&self.cards["myPrs"])
-            .iter()
-            .map(QueuePr::from_mine_json);
+        let mine = self.my_prs.iter().map(QueuePr::from_own);
         others.chain(mine).collect()
     }
 

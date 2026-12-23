@@ -1,10 +1,11 @@
 use prw_answers::foldopens::{CheckOpens, CheckRan, CheckRerun, CheckTold, FoldStep};
 use prw_types::clock;
-use serde_json::Value;
 
-use crate::mineentry::{list, said, text, truthy, Entry};
+use crate::mineentry::{said_str, Entry};
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
+use crate::owncard::OwnCard;
+use crate::teammate::FailingCheck;
 
 pub(crate) struct CheckBody<'a> {
     pr: Entry<'a>,
@@ -13,7 +14,7 @@ pub(crate) struct CheckBody<'a> {
 }
 
 impl<'a> CheckBody<'a> {
-    pub(crate) fn of(pr: &'a Value, key: &str, now: i64) -> CheckBody<'a> {
+    pub(crate) fn of(pr: &'a OwnCard, key: &str, now: i64) -> CheckBody<'a> {
         CheckBody {
             pr: Entry(pr),
             key: key.to_string(),
@@ -23,13 +24,15 @@ impl<'a> CheckBody<'a> {
 
     pub(crate) fn build(&self, id: &str) -> Option<CheckOpens> {
         let name = id.strip_prefix("check:").unwrap_or(id);
-        let failing = list(&self.pr["ci"]["failing"]);
-        let check = failing.iter().find(|check| text(&check["name"]) == name)?;
+        let check = self.pr.ci.failing.iter().find(|check| check.name == name)?;
         Some(CheckOpens {
             name: name.to_string(),
-            url: text(&check["url"]).to_string(),
-            required: truthy(&check["required"]),
-            at: said(&check["at"], self.now),
+            url: check.url.clone(),
+            required: check.required,
+            at: said_str(
+                (!check.at.is_empty()).then_some(check.at.as_str()),
+                self.now,
+            ),
             key: self.key.clone(),
             rerun: self.rerun(check),
             ran: self.ran(check),
@@ -39,30 +42,34 @@ impl<'a> CheckBody<'a> {
         })
     }
 
-    fn ended_after(check: &Value) -> bool {
-        let stamp = |value: &Value| value.as_str().and_then(clock::parse_rfc3339);
-        stamp(&check["at"])
-            .zip(stamp(&check["rerun"]["at"]))
-            .is_some_and(|(ended, asked)| ended > asked)
+    fn ended_after(check: &FailingCheck) -> bool {
+        let ended = clock::parse_rfc3339(&check.at);
+        let asked = check
+            .rerun
+            .as_ref()
+            .and_then(|rerun| clock::parse_rfc3339(&rerun.at));
+        ended.zip(asked).is_some_and(|(ended, asked)| ended > asked)
     }
 
-    fn rerunning(check: &Value) -> bool {
-        let rerun = &check["rerun"];
-        truthy(rerun) && truthy(&rerun["ok"]) && !Self::ended_after(check)
+    fn rerunning(check: &FailingCheck) -> bool {
+        check
+            .rerun
+            .as_ref()
+            .is_some_and(|rerun| rerun.ok && !Self::ended_after(check))
     }
 
-    fn rerun(&self, check: &Value) -> CheckRerun {
-        if truthy(&self.pr["ticketClaim"]) {
+    fn rerun(&self, check: &FailingCheck) -> CheckRerun {
+        if self.pr.ticket_claim.is_some() {
             return CheckRerun::default();
         }
         let running = Self::rerunning(check);
-        if running && check["rerun"]["by"] == "you" {
+        if let Some(rerun) = check.rerun.as_ref().filter(|r| running && r.by == "you") {
             return CheckRerun {
                 state: FoldStep::Running,
-                started: said(&check["rerun"]["at"], self.now),
+                started: said_str(Some(rerun.at.as_str()), self.now),
             };
         }
-        let state = if truthy(&check["canRerun"]) && !running {
+        let state = if check.can_rerun && !running {
             FoldStep::Button
         } else {
             FoldStep::Nothing
@@ -73,16 +80,16 @@ impl<'a> CheckBody<'a> {
         }
     }
 
-    fn ran(&self, check: &Value) -> Option<CheckRan> {
-        let rerun = &check["rerun"];
-        if !truthy(rerun) || rerun["by"] == "you" {
+    fn ran(&self, check: &FailingCheck) -> Option<CheckRan> {
+        let rerun = check.rerun.as_ref()?;
+        if rerun.by == "you" {
             return None;
         }
-        if !truthy(&rerun["ok"]) {
-            let why = if truthy(&rerun["why"]) {
-                text(&rerun["why"])
-            } else {
+        if !rerun.ok {
+            let why = if rerun.why.is_empty() {
                 "GitHub refused"
+            } else {
+                rerun.why.as_str()
             };
             return Some(CheckRan {
                 tone: "amber".to_string(),
@@ -95,16 +102,16 @@ impl<'a> CheckBody<'a> {
             tone: if again { "red" } else { "" }.to_string(),
             text: format!(
                 "PR Watch ran it again at {} · {state}",
-                said(&rerun["at"], self.now)
+                said_str(Some(rerun.at.as_str()), self.now)
             ),
         })
     }
 
-    fn told(&self, check: &Value) -> Option<CheckTold> {
-        let session = &check["session"];
-        truthy(session).then(|| CheckTold {
-            name: text(&session["name"]).to_string(),
-            at: said(&session["at"], self.now),
+    fn told(&self, check: &FailingCheck) -> Option<CheckTold> {
+        let session = check.session.as_ref()?;
+        Some(CheckTold {
+            name: session.name.clone(),
+            at: said_str(Some(session.at.as_str()), self.now),
         })
     }
 }

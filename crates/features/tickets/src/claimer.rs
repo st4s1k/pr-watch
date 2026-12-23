@@ -7,7 +7,7 @@ use prw_store::store::Db;
 use prw_types::claim::{Claim, Holder};
 use prw_types::clock;
 use prw_types::TicketKey;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::cell::OnceCell;
 
 use crate::mysession;
@@ -136,27 +136,23 @@ impl<'a> Claimer<'a> {
         Some(sessions.claimer(held.key.as_str(), &claim).row())
     }
 
-    pub fn on_cards(conn: &Db, answer: &mut Value) {
-        let sessions = OnceCell::new();
-        for pr in answer["myPrs"].as_array_mut().into_iter().flatten() {
-            let claim = pr["ticket"]
-                .as_str()
-                .filter(|ticket| !ticket.is_empty())
-                .and_then(|ticket| Self::card_in(conn, ticket, &sessions));
-            pr["ticketClaim"] = claim.unwrap_or(Value::Null);
+    pub fn sessions_cache() -> OnceCell<Option<Sessions>> {
+        OnceCell::new()
+    }
+
+    pub fn for_ticket(
+        conn: &Db,
+        ticket: &str,
+        sessions: &OnceCell<Option<Sessions>>,
+    ) -> Option<prw_answers::myprs::TicketClaim> {
+        if ticket.is_empty() {
+            return None;
         }
-    }
-
-    pub fn card_of(conn: &Db, ticket: &str) -> Option<Value> {
-        Self::card_in(conn, ticket, &OnceCell::new())
-    }
-
-    fn card_in(conn: &Db, ticket: &str, sessions: &OnceCell<Option<Sessions>>) -> Option<Value> {
         let ticket: TicketKey = ticket.parse().ok()?;
         let held = claimed::Claims(conn).holder(&ticket)?;
         let Ok(claim) = held.claim else {
             let name = claimed::Claims::UNREAD_HOLDER;
-            return Some(Self::card(&held.key, name, &Self::unread_row()));
+            return Some(Self::claim(&held.key, name, &Self::unread_row()));
         };
         if claim.own().is_some() {
             return None;
@@ -195,17 +191,21 @@ impl<'a> Claimer<'a> {
             }
             (_, None) => format!("Claimed by {name} · not running"),
         };
-        Some(Self::card(&held.key, name, &line))
+        Some(Self::claim(&held.key, name, &line))
     }
 
-    fn card(held: &TicketKey, name: &str, line: &str) -> Value {
-        json!({
-            "key": held,
-            "name": name,
-            "line": line,
-            "closed": format!("claimed by {name}"),
-            "hover": format!("Claimed by {name}. Claim hands it to PR Watch."),
-        })
+    pub fn card_of(conn: &Db, ticket: &str) -> Option<Value> {
+        Self::for_ticket(conn, ticket, &OnceCell::new()).map(|claim| claim.json())
+    }
+
+    fn claim(held: &TicketKey, name: &str, line: &str) -> prw_answers::myprs::TicketClaim {
+        prw_answers::myprs::TicketClaim {
+            key: held.to_string(),
+            name: name.to_string(),
+            line: line.to_string(),
+            closed: format!("claimed by {name}"),
+            hover: format!("Claimed by {name}. Claim hands it to PR Watch."),
+        }
     }
 
     fn unread_row() -> String {

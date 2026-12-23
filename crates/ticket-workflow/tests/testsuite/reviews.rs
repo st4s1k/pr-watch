@@ -8865,7 +8865,6 @@ mod debate_unread {
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{kept, remote, BRANCH, TITLE};
     use common::{tag_env, wait, World};
-    use prw_cards::minefold::MineFold;
     use prw_types::clock;
     use serde_json::{json, Value};
     use testkit::Run;
@@ -8988,10 +8987,7 @@ mod debate_unread {
 
     fn opened_thread(w: &World, now: &str) -> Value {
         let card = my_card(w, now);
-        let now = clock::parse(now).unwrap();
-        let fold =
-            serde_json::to_value(MineFold::of(&card, &prw_cards::PageHeader::default(), now))
-                .unwrap();
+        let fold = &card["mineFold"];
         let rows = fold["rows"].as_array().unwrap();
         let row = rows
             .iter()

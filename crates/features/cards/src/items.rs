@@ -135,14 +135,16 @@ impl SettleKind {
 pub struct SettleLine {
     pub kind: SettleKind,
     pub text: String,
+    pub review: String,
+    pub session: String,
 }
 
 impl SettleLine {
     pub fn json(&self) -> Value {
         let mut one = json!({"kind": self.kind.as_str(), "text": self.text});
         if self.kind == SettleKind::Call {
-            one["review"] = json!("");
-            one["session"] = json!("");
+            one["review"] = json!(self.review);
+            one["session"] = json!(self.session);
         }
         one
     }
@@ -187,6 +189,10 @@ pub struct ListedFinding {
 }
 
 impl ListedFinding {
+    pub fn is_open(&self) -> bool {
+        self.state == "open" || self.state == "asked" || self.state == "agreed"
+    }
+
     pub fn json(&self) -> Value {
         let mut map = Map::new();
         map.insert("id".into(), json!(self.id));
@@ -217,6 +223,7 @@ pub struct FixedFinding {
     pub id: String,
     pub file: Option<String>,
     pub line: Option<u32>,
+    pub area: Option<String>,
     pub problem: Option<String>,
     pub link: Option<String>,
 }
@@ -289,7 +296,12 @@ fn line(item: &Item) -> Option<SettleLine> {
         (_, "debating") => (SettleKind::Debating, "debating".to_string()),
         _ => return None,
     };
-    Some(SettleLine { kind, text })
+    Some(SettleLine {
+        kind,
+        text,
+        review: String::new(),
+        session: String::new(),
+    })
 }
 
 impl Items {
@@ -471,6 +483,7 @@ impl Items {
                 id: item.id.clone(),
                 file: item.detail.file.clone(),
                 line: item.detail.line,
+                area: item.detail.area.clone(),
                 problem: item.detail.problem.clone(),
                 link: None,
             })

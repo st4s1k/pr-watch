@@ -1,10 +1,10 @@
 use prw_answers::background::ReviewSide;
 use prw_answers::myprs::Go;
+use prw_answers::reviewnote::QueuedNote;
 use prw_types::AskFor;
-use serde_json::Value;
 
-use crate::mineentry::{text, truthy};
 use crate::minequeue::{hours_on, queued_review_starts, Workers};
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
 
 const NOW_TIP: &str = "A full private review of this PR now, in the background: the findings show here, nothing goes to GitHub";
@@ -13,57 +13,64 @@ const FIRST_TIP: &str = "Review this one next, ahead of your others in the queue
 pub(crate) struct MineGo;
 
 impl MineGo {
-    fn sent_ahead(queued: &Value) -> bool {
-        truthy(&queued["asked"]) && !truthy(&queued["placed"])
+    fn sent_ahead(queued: &QueuedNote) -> bool {
+        queued.flags.asked && !queued.flags.placed
     }
 
     fn active(header: &PageHeader) -> bool {
         header.background.active || header.background.asks
     }
 
-    fn soon(queued: &Value, header: &PageHeader) -> bool {
-        let side = if truthy(&queued["private"]) {
+    fn soon(queued: &QueuedNote, header: &PageHeader) -> bool {
+        let side = if queued.wait.private {
             ReviewSide::Mine
         } else {
             ReviewSide::Prs
         };
         let watcher = &header.watcher;
         let free = Workers::of(header, side).free();
-        truthy(&queued["place"])
+        queued.place.is_some_and(|place| place > 0 && place <= free)
             && Self::active(header)
             && watcher.off_since.is_none()
             && !watcher.manual
             && hours_on(header)
-            && queued["place"].as_i64().unwrap_or(0) <= free
     }
 
-    pub(crate) fn of(pr: &Value, header: &PageHeader, _now: i64) -> Option<Go> {
-        let queued = &pr["queued"];
+    pub(crate) fn of(pr: &OwnCard, header: &PageHeader, _now: i64) -> Option<Go> {
+        let queued = pr.note.queued.as_ref();
         let background = &header.background;
-        let running = pr["background"]["phase"] == "reviewing";
-        if truthy(&pr["ticketClaim"]) {
-            return (!running)
-                .then(|| Self::press("Review now", text(&pr["ticketClaim"]["hover"]), true));
+        let running = pr.reviewing();
+        if let Some(claim) = &pr.ticket_claim {
+            return (!running).then(|| Self::press("Review now", &claim.hover, true));
         }
-        let in_line = truthy(queued) && !running;
-        let pushing = in_line && truthy(&queued["pushes"]) && truthy(&queued["quietUntil"]);
-        let by_itself = queued["why"] == "auto" && hours_on(header);
-        if in_line
-            && !pushing
-            && !Self::sent_ahead(queued)
-            && queued_review_starts(pr, header)
-            && by_itself
-            && !Self::soon(queued, header)
-        {
-            return Some(Self::first());
-        }
-        if running || (in_line && !pushing && (Self::sent_ahead(queued) || by_itself)) {
+        let in_line = queued.is_some() && !running;
+        let pushing = in_line
+            && queued.is_some_and(|q| {
+                q.wait.pushes == Some(true)
+                    && q.quiet_until
+                        .as_deref()
+                        .is_some_and(|until| !until.is_empty())
+            });
+        let by_itself = queued.is_some_and(|q| q.why == "auto") && hours_on(header);
+        if let Some(q) = queued.filter(|_| in_line) {
+            if !pushing
+                && !Self::sent_ahead(q)
+                && queued_review_starts(pr, header)
+                && by_itself
+                && !Self::soon(q, header)
+            {
+                return Some(Self::first());
+            }
+            if running || (!pushing && (Self::sent_ahead(q) || by_itself)) {
+                return None;
+            }
+        } else if running {
             return None;
         }
         if Self::active(header) {
-            return (!truthy(&pr["startsByItself"])).then(|| {
+            return (!pr.starts_by_itself).then(|| {
                 let mut now = Self::press("Review now", NOW_TIP, false);
-                now.asks = !truthy(&pr["autoReview"]["on"]);
+                now.asks = !pr.auto_review.as_ref().is_some_and(|auto| auto.on);
                 now
             });
         }

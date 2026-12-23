@@ -1,8 +1,8 @@
+use crate::cardthread::{TellKind, TellState};
 use prw_answers::myprs::{Tell, TellMove};
-use serde_json::Value;
 
-use crate::mineentry::{list, text, truthy, unmarked};
-use crate::mineitems::js_string;
+use crate::mineentry::unmarked;
+use crate::owncard::OwnCard;
 
 const MOVES: [(&str, &str, &str); 4] = [
     (
@@ -28,36 +28,47 @@ const MOVES: [(&str, &str, &str); 4] = [
 ];
 
 pub(crate) struct MineTell<'a> {
-    pr: &'a Value,
+    pr: &'a OwnCard,
 }
 
 impl<'a> MineTell<'a> {
-    pub(crate) fn of(pr: &'a Value) -> Self {
+    pub(crate) fn of(pr: &'a OwnCard) -> Self {
         MineTell { pr }
     }
 
-    fn tell(&self) -> &'a Value {
-        &self.pr["thread"]["tell"]
+    fn tell(&self) -> Option<&'a TellState> {
+        self.pr.thread.as_ref().and_then(|t| t.tell.as_ref())
     }
 
     pub(crate) fn send_all(&self) -> bool {
-        let told = |finding: &Value| truthy(&self.pr["thread"]["told"][js_string(&finding["id"])]);
-        list(&self.pr["review"]["findings"])
+        let Some(review) = &self.pr.review else {
+            return false;
+        };
+        let told = |id: &str| {
+            self.pr
+                .thread
+                .as_ref()
+                .and_then(|t| t.told.get(id))
+                .is_some_and(|at| !at.is_empty())
+        };
+        review
+            .findings
             .iter()
-            .any(|finding| unmarked(finding) && !told(finding))
+            .any(|finding| unmarked(finding) && !told(&finding.id))
     }
 
-    pub(crate) fn telling(tell: &Value) -> bool {
-        let state = text(&tell["state"]);
-        state == "telling" || (state == "started" && truthy(&tell["session"]))
+    pub(crate) fn telling(tell: &TellState) -> bool {
+        tell.state == TellKind::Telling
+            || (tell.state == TellKind::Started
+                && tell.session.as_deref().is_some_and(|s| !s.is_empty()))
     }
 
-    fn moves(tell: &Value) -> Vec<(&'static str, &'static str, &'static str)> {
-        let leftovers = !list(&tell["leftovers"]).is_empty();
+    fn moves(tell: &TellState) -> Vec<(&'static str, &'static str, &'static str)> {
+        let leftovers = !tell.leftovers.is_empty();
         let wanted = |word: &str| match word {
             "keep" | "throw" => leftovers,
             "stop" => Self::telling(tell),
-            _ => tell["state"] == "stopped",
+            _ => tell.state == TellKind::Stopped,
         };
         let order = ["keep", "throw", "stop", "again"];
         order
@@ -68,9 +79,9 @@ impl<'a> MineTell<'a> {
     }
 
     pub(crate) fn typed(&self) -> Option<Tell> {
-        let tell = self.tell();
+        let tell = self.tell()?;
         let moves = Self::moves(tell);
-        if !truthy(&tell["state"]) || moves.is_empty() {
+        if moves.is_empty() {
             return None;
         }
         let each: Vec<TellMove> = moves
@@ -81,16 +92,11 @@ impl<'a> MineTell<'a> {
                 tip: tip.into(),
             })
             .collect();
-        let leftovers: Vec<String> = list(&tell["leftovers"])
-            .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_string)
-            .collect();
         Some(Tell {
-            name: text(&tell["name"]).to_string(),
-            session: text(&tell["session"]).to_string(),
+            name: tell.name.clone().unwrap_or_default(),
+            session: tell.session.clone().unwrap_or_default(),
             moves: each,
-            leftovers,
+            leftovers: tell.leftovers.clone(),
         })
     }
 }

@@ -1,13 +1,12 @@
 use prw_action::action::ButtonWord;
-use prw_answers::cardrun::RunStepInfo;
+use prw_answers::cardrun::{RunProgress, RunStepInfo};
 use prw_answers::mineparts::{FoldPress, PressAsk, Watch};
 use prw_answers::myprs::{RunState, RunStep};
 use prw_answers::reviewnote::BackgroundNote;
 use prw_pr::lockline::STEPS;
 use prw_types::{clock, PrNumber};
-use serde_json::Value;
 
-use crate::mineentry::{list, said, text, truthy};
+use crate::owncard::OwnCard;
 use crate::reviewqueue::Short;
 use crate::teammate::TeammateCard;
 
@@ -24,8 +23,13 @@ impl ReviewRun {
         (background.reviewing() && Short::of_background(background).is_none()).then_some(background)
     }
 
-    pub fn steps_typed(pr: &TeammateCard, now: i64) -> Vec<RunStep> {
-        let Some(background) = Self::review_typed(pr.note.background.as_ref()) else {
+    fn steps_for(
+        background: Option<&BackgroundNote>,
+        progress: Option<&RunProgress>,
+        head: &str,
+        now: i64,
+    ) -> Vec<RunStep> {
+        let Some(background) = Self::review_typed(background) else {
             return Vec::new();
         };
         let seen = background
@@ -37,13 +41,12 @@ impl ReviewRun {
             Self::row("Next check", RunState::Done, seen),
             Self::row("Queue", RunState::Done, Self::waited_typed(background)),
         ];
-        let progress = pr.run.progress.as_ref();
         let held = background
             .paused
             .as_deref()
             .is_some_and(|at| !at.is_empty());
         if progress.is_some() {
-            let head: String = pr.head.chars().take(7).collect();
+            let head: String = head.chars().take(7).collect();
             rows.push(Self::row("Get code", RunState::Done, head));
         } else {
             let state = if held { RunState::Held } else { RunState::Now };
@@ -58,6 +61,24 @@ impl ReviewRun {
                 .map(|(at, name)| Self::review_step_typed(name, steps.get(at), detail, held)),
         );
         rows
+    }
+
+    pub fn steps_typed(pr: &TeammateCard, now: i64) -> Vec<RunStep> {
+        Self::steps_for(
+            pr.note.background.as_ref(),
+            pr.run.progress.as_ref(),
+            &pr.head,
+            now,
+        )
+    }
+
+    pub fn steps_own(pr: &OwnCard, now: i64) -> Vec<RunStep> {
+        Self::steps_for(
+            pr.note.background.as_ref(),
+            pr.run.progress.as_ref(),
+            &pr.head,
+            now,
+        )
     }
 
     fn waited_typed(background: &BackgroundNote) -> String {
@@ -95,13 +116,25 @@ impl ReviewRun {
         }
     }
 
-    pub fn session_typed(pr: &TeammateCard) -> Option<Watch> {
-        let background = Self::review_typed(pr.note.background.as_ref())?;
+    fn session_for(
+        repo: &str,
+        number: PrNumber,
+        background: Option<&BackgroundNote>,
+    ) -> Option<Watch> {
+        let background = Self::review_typed(background)?;
         let id = background.session.as_deref().filter(|id| !id.is_empty())?;
         Some(Watch {
             id: id.to_string(),
-            name: format!("{} #{}: its review session", pr.repo, pr.number),
+            name: format!("{repo} #{number}: its review session"),
         })
+    }
+
+    pub fn session_typed(pr: &TeammateCard) -> Option<Watch> {
+        Self::session_for(&pr.repo, pr.number, pr.note.background.as_ref())
+    }
+
+    pub fn session_own(pr: &OwnCard) -> Option<Watch> {
+        Self::session_for(&pr.repo, pr.number, pr.note.background.as_ref())
     }
 
     pub fn presses_for(
@@ -176,99 +209,12 @@ impl ReviewRun {
         go.into_iter().chain([stop]).collect()
     }
 
-    fn review(pr: &Value) -> Option<&Value> {
-        let background = &pr["background"];
-        (background["phase"] == "reviewing" && Short::of(background).is_none())
-            .then_some(background)
-    }
-
     fn row(name: &str, state: RunState, words: impl Into<String>) -> RunStep {
         RunStep {
             name: name.to_string(),
             state,
             words: words.into(),
         }
-    }
-
-    pub fn steps(pr: &Value, now: i64) -> Vec<RunStep> {
-        let Some(background) = Self::review(pr) else {
-            return Vec::new();
-        };
-        let seen = said(&background["queuedAt"], now);
-        let seen = if seen.is_empty() {
-            seen
-        } else {
-            format!("seen {seen}")
-        };
-        let mut rows = vec![
-            Self::row("Next check", RunState::Done, seen),
-            Self::row("Queue", RunState::Done, Self::waited(background)),
-        ];
-        let progress = &background["progress"];
-        let held = truthy(&background["paused"]);
-        if truthy(progress) {
-            let head: String = text(&pr["head"]).chars().take(7).collect();
-            rows.push(Self::row("Get code", RunState::Done, head));
-        } else {
-            let state = if held { RunState::Held } else { RunState::Now };
-            rows.push(Self::row("Get code", state, "starting the reviewer"));
-        }
-        rows.extend(STEPS.iter().enumerate().map(|(at, name)| {
-            let step = list(&progress["steps"]).get(at).unwrap_or(&Value::Null);
-            Self::review_step(name, step, text(&progress["detail"]), held)
-        }));
-        rows
-    }
-
-    fn waited(background: &Value) -> String {
-        let at = |key: &str| clock::parse(text(&background[key]));
-        match (at("queuedAt"), at("begunAt")) {
-            (Some(queued), Some(begun)) => format!("waited {}", clock::span(begun - queued)),
-            _ => String::new(),
-        }
-    }
-
-    fn review_step(name: &str, step: &Value, detail: &str, held: bool) -> RunStep {
-        match text(&step["state"]) {
-            "done" => Self::row(name, RunState::Done, ""),
-            "skipped" => Self::row(name, RunState::Skip, text(&step["why"])),
-            "working" => {
-                let said = detail.rsplit(" · ").next().filter(|said| !said.is_empty());
-                let words = said.unwrap_or_else(|| text(&step["what"]));
-                Self::row(
-                    name,
-                    if held { RunState::Held } else { RunState::Now },
-                    words,
-                )
-            }
-            _ => Self::row(name, RunState::Wait, ""),
-        }
-    }
-
-    pub fn session(pr: &Value) -> Option<Watch> {
-        let background = Self::review(pr)?;
-        let id = text(&background["session"]);
-        if id.is_empty() {
-            return None;
-        }
-        let (repo, number) = (text(&pr["repo"]), pr["number"].as_i64().unwrap_or(0));
-        Some(Watch {
-            id: id.to_string(),
-            name: format!("{repo} #{number}: its review session"),
-        })
-    }
-
-    pub fn presses(pr: &Value, mine: bool) -> Vec<FoldPress> {
-        let Some(background) = Self::review(pr) else {
-            return Vec::new();
-        };
-        Self::build_presses(
-            text(&pr["repo"]),
-            PrNumber::new(pr["number"].as_u64().unwrap_or(0)),
-            truthy(&background["asking"]) || truthy(&background["ending"]),
-            truthy(&background["paused"]),
-            mine,
-        )
     }
 }
 

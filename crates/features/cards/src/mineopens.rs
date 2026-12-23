@@ -4,18 +4,21 @@ use prw_answers::foldopens::{
     FoldReplies, MarkChoice, MergeLine, SettledFindingOpens,
 };
 use prw_types::capital::capital;
-use serde_json::Value;
 
+use crate::card::ThreadSaid;
+use crate::items::{ListedFinding, SettleKind};
 use crate::minebehind::BehindBody;
 use crate::minecheck::CheckBody;
-use crate::mineentry::{list, said, text, truthy, unmarked, Entry};
+use crate::mineentry::{said_str, unmarked, Entry};
 use crate::minefold::SESSION_CALL;
 use crate::minehanded::HandedBody;
-use crate::mineitems::js_string;
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
 use crate::minewait::WaitBody;
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
+use crate::ready::ReadyKind;
+use crate::team::ReviewerThread;
 
 const FINDING_MARKS: [(&str, &str); 3] = [
     ("done", "Done"),
@@ -46,7 +49,7 @@ struct Opens<'a> {
 }
 
 pub(crate) fn row_body(
-    pr: &Value,
+    pr: &OwnCard,
     header: &PageHeader,
     now: i64,
     kind: &str,
@@ -76,7 +79,7 @@ pub(crate) fn row_body(
     }
 }
 
-pub(crate) fn settled_body(pr: &Value, now: i64, kind: &str, id: &str) -> Option<FoldOpens> {
+pub(crate) fn settled_body(pr: &OwnCard, now: i64, kind: &str, id: &str) -> Option<FoldOpens> {
     let opens = Opens::of(pr, now);
     match kind {
         "finding" => opens.settled_finding(id),
@@ -89,72 +92,99 @@ pub(crate) fn settled_body(pr: &Value, now: i64, kind: &str, id: &str) -> Option
 }
 
 impl<'a> Opens<'a> {
-    fn of(pr: &'a Value, now: i64) -> Opens<'a> {
+    fn of(pr: &'a OwnCard, now: i64) -> Opens<'a> {
         Opens {
             pr: Entry(pr),
-            key: format!("{}#{}", text(&pr["repo"]), js_string(&pr["number"])),
+            key: pr.key(),
             now,
         }
     }
 
     fn finding(&self, id: &str) -> Option<FoldOpens> {
-        let f = list(&self.pr["review"]["findings"])
+        let f = self
+            .pr
+            .review
+            .as_ref()?
+            .findings
             .iter()
-            .find(|f| js_string(&f["id"]) == id)?;
-        let settle = &self.pr["settle"]["findings"][id];
-        let call = settle["kind"] == "call";
-        let tell = &self.pr["thread"]["tell"];
-        let name = match text(&tell["name"]) {
-            "" => "your session",
-            named => named,
+            .find(|f| f.id == id)?;
+        let settle = self.pr.settle.findings.get(id);
+        let call = settle.is_some_and(|s| s.kind == SettleKind::Call);
+        let tell = self.pr.thread.as_ref().and_then(|t| t.tell.as_ref());
+        let tell_name = tell.and_then(|t| t.name.as_deref()).unwrap_or("");
+        let tell_session = tell.and_then(|t| t.session.as_deref()).unwrap_or("");
+        let name = if tell_name.is_empty() {
+            "your session"
+        } else {
+            tell_name
         };
-        let told = truthy(&self.pr["thread"]["told"][id]);
-        let settled = truthy(settle).then(|| FindingSettle {
-            kind: text(&settle["kind"]).to_string(),
-            text: text(&settle["text"]).to_string(),
+        let told = self
+            .pr
+            .thread
+            .as_ref()
+            .and_then(|t| t.told.get(id))
+            .is_some_and(|at| !at.is_empty());
+        let settled = settle.map(|settle| FindingSettle {
+            kind: settle.kind.as_str().to_string(),
+            text: settle.text.clone(),
             call,
             by: FindingSettleBy {
-                id: text(&tell["session"]).to_string(),
+                id: tell_session.to_string(),
                 name: name.to_string(),
-                link: truthy(&tell["name"]) && truthy(&tell["session"]),
+                link: !tell_name.is_empty() && !tell_session.is_empty(),
             },
-            review: text(&settle["review"]).to_string(),
-            session: text(&settle["session"]).to_string(),
+            review: settle.review.clone(),
+            session: settle.session.clone(),
         });
-        let why = if truthy(settle) {
+        let why = if settle.is_some() {
             String::new()
         } else {
-            text(&f["why"]).to_string()
+            f.why.clone()
         };
         Some(FoldOpens::Finding(Box::new(FindingOpens {
             id: id.to_string(),
-            problem: text(&f["problem"]).to_string(),
+            problem: f.problem.clone().unwrap_or_default(),
             settle: settled,
             why,
             owner: OwnerLine::of(self.pr.0, self.now).build(id),
             thread: Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
             place: self.finding_place(f),
-            send: !truthy(&self.pr["ticketClaim"]) && !call && unmarked(f) && !told,
+            send: self.pr.ticket_claim.is_none() && !call && unmarked(f) && !told,
             mark: Some(Self::finding_mark(call, name, "")),
             fix: self.fix(f, id),
         })))
     }
 
     fn settled_finding(&self, id: &str) -> Option<FoldOpens> {
-        let f = list(&self.pr["review"]["findings"])
+        let f = self
+            .pr
+            .review
+            .as_ref()?
+            .findings
             .iter()
-            .find(|f| js_string(&f["id"]) == id)?;
-        let settle = &self.pr["settle"]["findings"][id];
-        let (mark, why) = (text(&f["mark"]), text(&f["why"]));
-        let said = [text(&settle["text"]), why]
+            .find(|f| f.id == id)?;
+        let settle = self.pr.settle.findings.get(id);
+        let mark = f.mark.as_str();
+        let said = settle
+            .map(|s| s.text.as_str())
             .into_iter()
+            .chain(std::iter::once(f.why.as_str()))
             .find(|words| !words.is_empty());
         let how = said.map_or_else(|| format!("Marked {mark}"), str::to_string);
-        let name = match text(&self.pr["thread"]["tell"]["name"]) {
-            "" => "your session",
-            named => named,
-        };
-        let count = list(&self.pr["thread"]["threads"][id]).len();
+        let name = self
+            .pr
+            .thread
+            .as_ref()
+            .and_then(|t| t.tell.as_ref())
+            .and_then(|t| t.name.as_deref())
+            .filter(|n| !n.is_empty())
+            .unwrap_or("your session");
+        let count = self
+            .pr
+            .thread
+            .as_ref()
+            .and_then(|t| t.threads.get(id))
+            .map_or(0, Vec::len);
         let replies = (count > 0).then(|| {
             let word = if count == 1 { "reply" } else { "replies" };
             FoldReplies {
@@ -166,43 +196,40 @@ impl<'a> Opens<'a> {
         });
         Some(FoldOpens::SettledFinding(Box::new(SettledFindingOpens {
             id: id.to_string(),
-            problem: text(&f["problem"]).to_string(),
+            problem: f.problem.clone().unwrap_or_default(),
             how,
             fixed: FIXED.contains(&mark),
             place: self.finding_place(f),
             replies,
-            mark: Some(Self::finding_mark(settle["kind"] == "call", name, mark)),
+            mark: Some(Self::finding_mark(
+                settle.is_some_and(|s| s.kind == SettleKind::Call),
+                name,
+                mark,
+            )),
         })))
     }
 
-    fn finding_place(&self, f: &Value) -> FoldPlace {
-        let url = &self.pr["url"];
-        if truthy(&f["where"]) || !truthy(&f["file"]) {
-            let said = if truthy(&f["where"]) {
-                text(&f["where"])
-            } else {
-                "the PR"
-            };
+    fn finding_place(&self, f: &ListedFinding) -> FoldPlace {
+        let url = self.pr.url.as_str();
+        let area = f.area.as_deref().unwrap_or("");
+        let file = f.file.as_deref().unwrap_or("");
+        if !area.is_empty() || file.is_empty() {
+            let said = if area.is_empty() { "the PR" } else { area };
             return FoldPlace {
-                url: text(url).to_string(),
+                url: url.to_string(),
                 title: "The PR on GitHub".to_string(),
                 text: said.to_string(),
             };
         }
-        let (file, line) = (text(&f["file"]), js_string(&f["line"]));
-        let at = if truthy(&f["line"]) {
-            format!(":{line}")
-        } else {
-            String::new()
-        };
-        let link = if truthy(&f["link"]) { &f["link"] } else { url };
-        let title = if truthy(&f["line"]) {
-            format!("{file}, line {line}, on GitHub at the head reviewed")
-        } else {
-            file.to_string()
+        let line = f.line.filter(|n| *n > 0);
+        let at = line.map_or_else(String::new, |n| format!(":{n}"));
+        let link = f.link.as_deref().filter(|l| !l.is_empty()).unwrap_or(url);
+        let title = match line {
+            Some(n) => format!("{file}, line {n}, on GitHub at the head reviewed"),
+            None => file.to_string(),
         };
         FoldPlace {
-            url: text(link).to_string(),
+            url: link.to_string(),
             title,
             text: format!("{file}{at}"),
         }
@@ -251,34 +278,40 @@ impl<'a> Opens<'a> {
         }
     }
 
-    fn fix(&self, f: &Value, id: &str) -> Option<FoldFix> {
-        let (fix, fallback) = (truthy(&f["fix"]), truthy(&f["fallback"]));
-        if !fix && !fallback {
+    fn fix(&self, f: &ListedFinding, id: &str) -> Option<FoldFix> {
+        let fix = f.fix.as_deref().unwrap_or("");
+        let fallback = f.fallback.as_deref().unwrap_or("");
+        if fix.is_empty() && fallback.is_empty() {
             return None;
         }
-        let head = text(&self.pr["review"]["head"]);
-        let words = if truthy(&f["where"]) {
+        let head = self
+            .pr
+            .review
+            .as_ref()
+            .and_then(|r| r.head.as_deref())
+            .unwrap_or("");
+        let words = if f.area.as_deref().is_some_and(|w| !w.is_empty()) {
             "The suggested words"
         } else {
             "The fix"
         };
         Some(FoldFix {
             words: words.to_string(),
-            text: text(&f["fix"]).to_string(),
-            fallback: text(&f["fallback"]).to_string(),
-            stays: text(&f["stays"]).to_string(),
+            text: fix.to_string(),
+            fallback: fallback.to_string(),
+            stays: f.stays.clone().unwrap_or_default(),
             key: format!("{} {head} {id}", self.key),
             part: format!("fix {head} {id}"),
         })
     }
 
-    fn thread_of(&self, id: &str) -> Option<&Value> {
-        let named = |thread: &&Value| match text(&thread["label"]) {
-            "" => js_string(&thread["id"]) == id,
-            label => label == id,
-        };
-        let threads = list(&self.pr["fromReviewers"]["threads"]);
-        threads.iter().find(named)
+    fn thread_of(&self, id: &str) -> Option<&ReviewerThread> {
+        self.pr.from_reviewers.threads.iter().find(|thread| {
+            match thread.label.as_deref().filter(|l| !l.is_empty()) {
+                Some(label) => label == id,
+                None => thread.id == id,
+            }
+        })
     }
 
     fn comment(&self, id: &str) -> Option<FoldOpens> {
@@ -287,34 +320,42 @@ impl<'a> Opens<'a> {
     }
 
     fn merge(&self) -> Option<MergeLine> {
-        let merge = &self.pr["merge"];
-        truthy(&merge["text"]).then(|| MergeLine {
-            kind: text(&merge["kind"]).to_string(),
-            text: text(&merge["text"]).to_string(),
+        let merge = self.pr.merge.as_ref()?;
+        (!merge.text.is_empty()).then(|| MergeLine {
+            kind: merge.kind.as_str().into(),
+            text: merge.text.clone(),
         })
     }
 
     fn session_call(&self) -> FoldOpens {
-        let missing = &self.pr.0["ready"]["missing"];
-        let words = list(missing)
-            .iter()
-            .find(|point| text(&point["kind"]) == SESSION_CALL)
-            .map_or("", |point| text(&point["words"]));
+        let words = self
+            .pr
+            .ready
+            .as_ref()
+            .and_then(|ready| {
+                ready
+                    .missing
+                    .iter()
+                    .find(|point| point.kind == ReadyKind::SessionCall)
+            })
+            .and_then(|point| point.words.as_deref())
+            .unwrap_or("");
         FoldOpens::SessionCall {
             text: words.to_string(),
         }
     }
 
     fn ended(&self) -> Option<FoldOpens> {
-        let mut parts: Vec<EndedPart> = list(&self.pr["endedFix"])
+        let mut parts: Vec<EndedPart> = self
+            .pr
+            .ended_fix
             .iter()
-            .filter(|session| !text(&session["id"]).is_empty())
+            .filter(|session| !session.id.is_empty())
             .map(|session| {
-                let id = text(&session["id"]);
                 EndedPart::Session(EndedSession {
-                    id: id.to_string(),
-                    name: id.to_string(),
-                    ended_at: said(&session["endedAt"], self.now),
+                    id: session.id.clone(),
+                    name: session.id.clone(),
+                    ended_at: said_str(session.ended_at.as_deref(), self.now),
                 })
             })
             .collect();
@@ -327,10 +368,9 @@ impl<'a> Opens<'a> {
         (!parts.is_empty()).then_some(FoldOpens::Ended { parts })
     }
 
-    fn one(&self, thread: &Value) -> CommentOpens {
-        let id = js_string(&thread["id"]);
+    fn one(&self, thread: &ReviewerThread) -> CommentOpens {
         let replies = Replies::of_comment(thread, &self.key, self.now);
-        let value = text(&thread["mark"]);
+        let value = thread.mark.as_str();
         let choices: Vec<MarkChoice> = COMMENT_MARKS
             .iter()
             .map(|(v, l)| MarkChoice {
@@ -343,10 +383,10 @@ impl<'a> Opens<'a> {
             .find(|(mark, _)| *mark == value)
             .unwrap_or(&COMMENT_MARKS[0]);
         CommentOpens {
-            id: id.clone(),
+            id: thread.id.clone(),
             first: replies.first(),
             state: Self::state(thread),
-            owner: OwnerLine::of(self.pr.0, self.now).build(text(&thread["label"])),
+            owner: OwnerLine::of(self.pr.0, self.now).build(thread.label.as_deref().unwrap_or("")),
             thread: replies.thread(1),
             place: place_of(thread),
             mark: Some(FoldMark {
@@ -354,38 +394,38 @@ impl<'a> Opens<'a> {
                 label: shown.1.to_string(),
                 value: shown.0.to_string(),
             }),
-            draft: self.draft(thread, &id),
+            draft: self.draft(thread),
         }
     }
 
-    fn state(thread: &Value) -> CommentState {
-        let answered = if truthy(&thread["resolved"]) {
+    fn state(thread: &ReviewerThread) -> CommentState {
+        let answered = if thread.lifecycle.resolved {
             "resolved".to_string()
-        } else if truthy(&thread["unread"]) {
-            format!("waits for {} to read your reply", text(&thread["unread"]))
-        } else if truthy(&thread["answered"]) && !truthy(&thread["noted"]) {
+        } else if let Some(unread) = thread.unread.as_deref().filter(|u| !u.is_empty()) {
+            format!("waits for {unread} to read your reply")
+        } else if thread.answered && !thread.lifecycle.noted {
             format!("answered, waits for {}", waits_for(thread))
         } else {
             String::new()
         };
         CommentState {
-            outdated: truthy(&thread["outdated"]),
+            outdated: thread.outdated,
             answered,
-            said: truthy(&thread["said"]).then(|| Self::said_words(&thread["said"])),
+            said: thread.said.as_ref().map(Self::said_words),
         }
     }
 
-    fn staged(word: &Value) -> bool {
-        word["state"] == "fixed" && !truthy(&word["pushed"])
+    fn staged(word: &ThreadSaid) -> bool {
+        word.state == "fixed" && word.pushed.as_deref().is_none_or(str::is_empty)
     }
 
-    fn said_words(word: &Value) -> CommentSaid {
-        let state = text(&word["state"]);
+    fn said_words(word: &ThreadSaid) -> CommentSaid {
+        let state = word.state.as_str();
         let what = if state != "fixed" {
             state.to_string()
-        } else if truthy(&word["pushed"]) {
-            let short: String = text(&word["pushed"]).chars().take(7).collect();
-            let replied = truthy(&word["posted"]) && !truthy(&word["unsure"]);
+        } else if let Some(pushed) = word.pushed.as_deref().filter(|p| !p.is_empty()) {
+            let short: String = pushed.chars().take(7).collect();
+            let replied = word.posted.as_deref().is_some_and(|p| !p.is_empty()) && !word.unsure;
             format!(
                 "fixed, pushed {short}{}",
                 if replied { " · replied" } else { "" }
@@ -393,10 +433,10 @@ impl<'a> Opens<'a> {
         } else {
             "fixed, staged".to_string()
         };
-        let why = if truthy(&word["why"]) {
-            format!(" · {}", text(&word["why"]))
-        } else {
+        let why = if word.why.is_empty() {
             String::new()
+        } else {
+            format!(" · {}", word.why)
         };
         let class = SAID
             .iter()
@@ -408,72 +448,68 @@ impl<'a> Opens<'a> {
         }
     }
 
-    fn draft(&self, thread: &Value, id: &str) -> Option<CommentDraft> {
-        let word = &thread["said"];
-        if !truthy(&word["reply"]) || truthy(&thread["resolved"]) {
+    fn draft(&self, thread: &ReviewerThread) -> Option<CommentDraft> {
+        let word = thread.said.as_ref()?;
+        if word.reply.is_empty() || thread.lifecycle.resolved {
             return None;
         }
-        let (head, post) = if truthy(&word["posted"]) {
+        let (head, post) = if let Some(posted) = word.posted.as_deref().filter(|p| !p.is_empty()) {
             (
-                format!("your reply, posted {}", said(&word["posted"], self.now)),
+                format!("your reply, posted {}", said_str(Some(posted), self.now)),
                 None,
             )
         } else if Self::staged(word) {
             ("reply to post once the fix is pushed".to_string(), None)
         } else {
-            let place = if truthy(&thread["kind"]) {
-                "in the PR's conversation"
-            } else {
+            let place = if thread.kind.is_empty() {
                 "in this comment's thread"
+            } else {
+                "in the PR's conversation"
             };
             let title = format!("Posts this reply on GitHub in your name, {place}");
             (
                 "reply to post".to_string(),
                 Some(DraftPost {
-                    thread: id.to_string(),
+                    thread: thread.id.clone(),
                     title,
                 }),
             )
         };
         Some(CommentDraft {
             head,
-            text: text(&word["reply"]).to_string(),
+            text: word.reply.clone(),
             post,
         })
     }
 }
 
-fn waits_for(thread: &Value) -> &str {
-    let theirs = list(&thread["comments"])
-        .iter()
-        .rev()
-        .find(|c| !truthy(&c["mine"]));
-    text(theirs.map_or(&thread["by"], |c| &c["by"]))
+fn waits_for(thread: &ReviewerThread) -> &str {
+    let theirs = thread.comments.iter().rev().find(|c| !c.mine);
+    theirs.map_or(thread.by.as_str(), |c| c.by.as_str())
 }
 
-fn place_of(thread: &Value) -> FoldPlace {
-    let kind = text(&thread["kind"]);
-    let said = if let Some((_, said)) = ON_NO_LINE.iter().find(|(name, _)| *name == kind) {
+fn place_of(thread: &ReviewerThread) -> FoldPlace {
+    let said = if let Some((_, said)) = ON_NO_LINE.iter().find(|(name, _)| *name == thread.kind) {
         said.to_string()
     } else {
-        let path = if truthy(&thread["path"]) {
-            text(&thread["path"])
-        } else {
+        let path = if thread.path.is_empty() {
             "the PR"
+        } else {
+            thread.path.as_str()
         };
-        if truthy(&thread["line"]) {
-            format!("{path}:{}", js_string(&thread["line"]))
+        if thread.line > 0 {
+            format!("{path}:{}", thread.line)
         } else {
             path.to_string()
         }
     };
-    let title = if truthy(&thread["kind"]) {
-        "This comment on GitHub"
-    } else {
+    let title = if thread.kind.is_empty() {
         "This thread on GitHub"
+    } else {
+        "This comment on GitHub"
     };
     FoldPlace {
-        url: text(&thread["url"]).to_string(),
+        url: thread.url.clone(),
         title: title.to_string(),
         text: said,
     }

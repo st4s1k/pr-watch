@@ -9,7 +9,6 @@ use prw_store::store::Db;
 use prw_store::{door, keep};
 use prw_types::clock;
 use prw_types::failure::{usage, Failure};
-use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 use crate::lock::Lock;
@@ -363,46 +362,6 @@ impl Runs {
             run.reviewed = Self::reviewed_typed(conn, key)?;
         }
         Ok(run)
-    }
-
-    fn apply_json(conn: &Db, card: &mut Value, side: RunSide) -> Result<(), Failure> {
-        let number = prw_types::PrNumber::new(card["number"].as_u64().unwrap_or(0));
-        let key = card["repo"]
-            .as_str()
-            .unwrap_or_default()
-            .parse()
-            .map_or_else(|_| PrKey::empty(number), |repo| PrKey::new(repo, number))
-            .to_string();
-        let reviewing = card["background"]["phase"] == "reviewing";
-        let ending = card["background"]["ending"] == true;
-        let has_past = card["past"].is_object();
-        let found = Self::for_pr(conn, &key, reviewing, ending, has_past, side)?;
-        if let Some(lock) = &found.lock {
-            card["lock"] = lock.json();
-        }
-        if let Some(progress) = &found.progress {
-            card["background"]["progress"] = progress.json();
-        }
-        if let Some(reviewed) = &found.reviewed {
-            card["past"]["reviewed"] = reviewed.json();
-        }
-        Ok(())
-    }
-
-    pub fn on_my_prs(conn: &Db, state: &mut Value) -> Result<(), Failure> {
-        for card in state["myPrs"].as_array_mut().into_iter().flatten() {
-            Self::apply_json(conn, card, RunSide::Mine)?;
-        }
-        Ok(())
-    }
-
-    pub fn on_cards(conn: &Db, state: &mut Value) -> Result<(), Failure> {
-        for list in state["repos"].as_array_mut().into_iter().flatten() {
-            for card in list["prs"].as_array_mut().into_iter().flatten() {
-                Self::apply_json(conn, card, RunSide::Theirs)?;
-            }
-        }
-        Self::on_my_prs(conn, state)
     }
 }
 

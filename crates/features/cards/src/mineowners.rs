@@ -1,15 +1,32 @@
+use crate::cardthread::{TellKind, TellState, TellToldStatus, ThreadOwner, ThreadOwnerKind};
+use prw_answers::cardsessions::LiveSession;
+use prw_pr::pr::Pr;
 use prw_types::clock;
-use serde_json::Value;
 
-use crate::mineentry::{list, said, seconds_since, short, span, text, truthy, Entry};
+use crate::mineentry::{said_str, seconds_since_str, short, span, Entry};
 use crate::mineitems::{Item, MineItems};
 use crate::minetell::MineTell;
+use crate::owncard::OwnCard;
+use crate::ready::{ReadyKind, ReadyOwner};
 
-const URGENT: [&str; 7] = [
-    "stuck", "approval", "waits", "idle", "on it", "sent", "holds",
+const URGENT: [ThreadOwnerKind; 7] = [
+    ThreadOwnerKind::Stuck,
+    ThreadOwnerKind::Approval,
+    ThreadOwnerKind::Waits,
+    ThreadOwnerKind::Idle,
+    ThreadOwnerKind::OnIt,
+    ThreadOwnerKind::Sent,
+    ThreadOwnerKind::Holds,
 ];
 const WORK: [&str; 3] = ["finding", "comment", "change"];
-const SESSION: [&str; 6] = ["stuck", "approval", "idle", "on it", "sent", "holds"];
+const SESSION: [ThreadOwnerKind; 6] = [
+    ThreadOwnerKind::Stuck,
+    ThreadOwnerKind::Approval,
+    ThreadOwnerKind::Idle,
+    ThreadOwnerKind::OnIt,
+    ThreadOwnerKind::Sent,
+    ThreadOwnerKind::Holds,
+];
 
 pub(crate) struct Group {
     pub key: String,
@@ -50,46 +67,52 @@ pub(crate) struct Groups<'a> {
 }
 
 impl<'a> Groups<'a> {
-    pub(crate) fn of(pr: &'a Value, now: i64) -> Groups<'a> {
+    pub(crate) fn of(pr: &'a OwnCard, now: i64) -> Groups<'a> {
         Groups { pr: Entry(pr), now }
     }
 
-    fn tell(&self) -> &'a Value {
-        &self.pr.0["thread"]["tell"]
+    fn tell(&self) -> Option<&'a TellState> {
+        self.pr.0.thread.as_ref().and_then(|t| t.tell.as_ref())
     }
 
-    fn when(&self, stamp: &Value) -> String {
-        said(stamp, self.now)
+    fn when(&self, stamp: Option<&str>) -> String {
+        said_str(stamp, self.now)
     }
 
-    fn fix_line(&self) -> Option<&'a Value> {
-        list(&self.pr.0["live"])
-            .iter()
-            .find(|line| truthy(&line["fix"]))
+    fn fix_line(&self) -> Option<&'a LiveSession> {
+        self.pr.0.sessions.live.iter().find(|line| line.fix)
     }
 
     pub(crate) fn no_session(&self) -> bool {
-        self.fix_line().is_none() && self.tell()["state"] == "none"
+        self.fix_line().is_none() && self.tell().is_some_and(|t| t.state == TellKind::None)
     }
 
     pub(crate) fn yours(&self) -> bool {
-        self.pr["state"] == "your_call" && !self.pr.open_comments().is_empty()
+        self.pr.state == Pr::YourCall && !self.pr.open_comments().is_empty()
     }
 
     fn watch_moves(&self) -> bool {
-        let missing = list(&self.pr["ready"]["missing"]);
-        missing
-            .iter()
-            .find(|point| point["kind"] == "conflict")
-            .is_some_and(|point| point["owner"] == "PR Watch")
+        self.pr.ready.as_ref().is_some_and(|ready| {
+            ready
+                .missing
+                .iter()
+                .find(|point| point.kind == ReadyKind::Conflict)
+                .is_some_and(|point| point.owner == ReadyOwner::PrWatch)
+        })
     }
 
     fn context(&self) -> Context {
-        let (tell, repo) = (self.tell(), text(&self.pr["repo"]));
-        let name = text(&tell["name"]);
+        let tell = self.tell();
+        let repo = self.pr.repo.as_str();
+        let name = tell.and_then(|t| t.name.as_deref()).unwrap_or("");
         let nobody = "No session".to_string();
-        let fix = self.fix_line().map_or("", |line| text(&line["who"]));
-        let solver = text(&self.pr["solve"]["who"]);
+        let fix = self.fix_line().map_or("", |line| line.who.as_str());
+        let solver = self
+            .pr
+            .sessions
+            .solve
+            .as_ref()
+            .map_or("", |s| s.who.as_str());
         Context {
             repo: repo.to_string(),
             name: if name.is_empty() {
@@ -99,8 +122,8 @@ impl<'a> Groups<'a> {
             },
             nobody,
             flags: Flags {
-                stopped: truthy(&tell["stopped"]) && fix == name,
-                takes: !name.is_empty() && MineTell::telling(tell),
+                stopped: tell.is_some_and(|t| t.stopped) && fix == name,
+                takes: !name.is_empty() && tell.is_some_and(MineTell::telling),
                 none: self.no_session() && !self.yours(),
             },
             live: if fix.is_empty() {
@@ -113,22 +136,22 @@ impl<'a> Groups<'a> {
             } else {
                 short(solver, repo)
             },
-            checks: self.pr["state"] == "check_failing",
+            checks: self.pr.state == Pr::CheckFailing,
             watch: self.watch_moves(),
         }
     }
 
     pub(crate) fn groups(&self) -> Vec<Group> {
         let c = self.context();
-        let owners = &self.pr.0["thread"]["owners"];
+        let owners = self.pr.thread.as_ref().map(|t| &t.owners);
         let mut found: Vec<Group> = Vec::new();
         for mut item in MineItems::of(self.pr.0)
             .open()
             .into_iter()
             .filter(|item| !item.soft)
         {
-            let owner = owners[item.id.as_str()].clone();
-            let group = self.group_of(&item, &owner, &c);
+            let owner = owners.and_then(|map| map.get(&item.id)).cloned();
+            let group = self.group_of(&item, owner.as_ref(), &c);
             let at = if let Some(at) = found.iter().position(|held| held.key == group.key) {
                 at
             } else {
@@ -148,7 +171,7 @@ impl<'a> Groups<'a> {
             self.head(group, lead.as_ref());
             let head = lead.map(|kind| kind.clock).unwrap_or_default();
             for item in &mut group.items {
-                item.clock = self.clocked(&item.owner, &head);
+                item.clock = self.clocked(item.owner.as_ref(), &head);
             }
         }
         let rank = |group: &Group| match group.tone.as_str() {
@@ -166,9 +189,8 @@ impl<'a> Groups<'a> {
         all.into_iter().filter(|item| item.soft).collect()
     }
 
-    fn group_of(&self, item: &Item, owner: &Value, c: &Context) -> Group {
-        let kind = text(&owner["kind"]);
-        let has = truthy(owner);
+    fn group_of(&self, item: &Item, owner: Option<&ThreadOwner>, c: &Context) -> Group {
+        let has = owner.is_some();
         let works = WORK.iter().any(|work| *work == item.kind);
         let solves = item.kind == "conflict" && !c.solver.is_empty();
         let session = |who: &str| Group {
@@ -188,11 +210,12 @@ impl<'a> Groups<'a> {
             ..session("")
         };
         let nobody = |tone: &str| plain("nobody", &c.nobody, tone);
-        if item.call || (item.kind == "change" && self.pr["state"] == "your_call") {
+        if item.call || (item.kind == "change" && self.pr.state == Pr::YourCall) {
             plain("you", "You", "amber")
-        } else if has && SESSION.contains(&kind) && truthy(&owner["who"]) {
-            session(&short(text(&owner["who"]), &c.repo))
-        } else if has && kind == "waits" {
+        } else if let Some(owner) = owner.filter(|o| SESSION.contains(&o.kind) && !o.who.is_empty())
+        {
+            session(&short(&owner.who, &c.repo))
+        } else if owner.is_some_and(|o| o.kind == ThreadOwnerKind::Waits) {
             nobody("")
         } else if !has && item.kind == "change" && c.flags.stopped {
             nobody("amber")
@@ -217,74 +240,70 @@ impl<'a> Groups<'a> {
     }
 
     fn lead(&self, items: &[Item]) -> Option<Kind> {
-        let lead = items.iter().map(|item| &item.owner);
-        let known = |owner: &&Value| URGENT.contains(&text(&owner["kind"]));
-        let urgent = |owner: &&Value| URGENT.iter().position(|kind| *kind == text(&owner["kind"]));
-        let owner = lead.filter(known).min_by_key(urgent)?;
-        self.kind(owner)
+        let urgent = |owner: &&ThreadOwner| URGENT.iter().position(|kind| *kind == owner.kind);
+        let owner = items
+            .iter()
+            .filter_map(|item| item.owner.as_ref())
+            .min_by_key(urgent)?;
+        Some(self.kind(owner))
     }
 
-    fn kind(&self, owner: &Value) -> Option<Kind> {
-        let since = &owner["since"];
+    fn kind(&self, owner: &ThreadOwner) -> Kind {
+        let since = owner.since.as_deref();
         let mut tone = "blue";
-        let on_it = || format!("on it {}", span(text(since), self.now));
-        let idle = || format!("idle {}", span(text(since), self.now));
-        let told = || format!("told {}", self.when(&owner["at"]));
-        let (head, clock) = match text(&owner["kind"]) {
-            "stuck" => {
+        let on_it = || format!("on it {}", span(since.unwrap_or(""), self.now));
+        let idle = || format!("idle {}", span(since.unwrap_or(""), self.now));
+        let told = || format!("told {}", self.when(owner.at.as_deref()));
+        let (head, clock) = match owner.kind {
+            ThreadOwnerKind::Stuck => {
                 tone = "red";
                 let head = match self.when(since).as_str() {
                     "" => "no answer".to_string(),
                     when => format!("told {when} · no answer"),
                 };
-                let clock = seconds_since(since, self.now).map_or_else(String::new, |secs| {
+                let clock = seconds_since_str(since, self.now).map_or_else(String::new, |secs| {
                     format!("stuck {}", clock::minute_span(secs))
                 });
                 (head, clock)
             }
-            "approval" => {
+            ThreadOwnerKind::Approval => {
                 tone = "amber";
                 (
                     "waits for your approval in its window".to_string(),
                     "waits for your approval".to_string(),
                 )
             }
-            "waits" => {
+            ThreadOwnerKind::Waits => {
                 tone = "amber";
                 ("waits for a session".to_string(), String::new())
             }
-            "idle" => {
+            ThreadOwnerKind::Idle => {
                 tone = "amber";
                 (idle(), idle())
             }
-            "on it" => (on_it(), on_it()),
-            "sent" => (told(), told()),
-            "holds" => {
-                let from = if truthy(since) {
-                    format!(", since {}", self.when(since))
-                } else {
-                    String::new()
+            ThreadOwnerKind::OnIt => (on_it(), on_it()),
+            ThreadOwnerKind::Sent => (told(), told()),
+            ThreadOwnerKind::Holds => {
+                let from = match since.filter(|s| !s.is_empty()) {
+                    Some(s) => format!(", since {}", self.when(Some(s))),
+                    None => String::new(),
                 };
-                let clock = if truthy(&owner["told"]) {
-                    let answer = if truthy(&owner["answered"]) {
-                        ""
-                    } else {
-                        " · no answer"
-                    };
-                    format!("told {}{answer}", self.when(&owner["told"]))
-                } else {
-                    String::new()
+                let clock = match owner.told.as_deref().filter(|s| !s.is_empty()) {
+                    Some(at) => {
+                        let answer = if owner.answered { "" } else { " · no answer" };
+                        format!("told {}{answer}", self.when(Some(at)))
+                    }
+                    None => String::new(),
                 };
-                (format!("held by {}{from}", text(&owner["who"])), clock)
+                (format!("held by {}{from}", owner.who), clock)
             }
-            _ => return None,
         };
-        Some(Kind { tone, head, clock })
+        Kind { tone, head, clock }
     }
 
-    fn clocked(&self, owner: &Value, head: &str) -> String {
-        self.kind(owner)
-            .map(|kind| kind.clock)
+    fn clocked(&self, owner: Option<&ThreadOwner>, head: &str) -> String {
+        owner
+            .map(|o| self.kind(o).clock)
             .filter(|clock| clock != head)
             .unwrap_or_default()
     }
@@ -309,31 +328,36 @@ impl<'a> Groups<'a> {
         group.facts = facts.filter(|fact| !fact.is_empty()).collect();
     }
 
-    fn told_words(&self, tell: &Value) -> String {
-        if truthy(&tell["told"]) {
-            format!("told {}", self.when(&tell["told"]["at"]))
-        } else {
-            "gets them next".to_string()
+    fn told_words(&self, tell: Option<&TellState>) -> String {
+        match tell.and_then(|t| t.told.as_ref()) {
+            Some(told) => format!("told {}", self.when(Some(told.at.as_str()))),
+            None => "gets them next".to_string(),
         }
     }
 
-    fn told_facts(&self, tell: &Value, timed: bool) -> Vec<String> {
+    fn told_facts(&self, tell: Option<&TellState>, timed: bool) -> Vec<String> {
+        let Some(tell) = tell else {
+            return Vec::new();
+        };
         let mut facts = Vec::new();
-        if !list(&tell["leftovers"]).is_empty() {
+        if !tell.leftovers.is_empty() {
             facts.push("Unsaved changes left from an earlier session".to_string());
         }
-        let held = tell["told"]["status"] == "held";
-        if !timed && truthy(&tell["told"]) && !held {
-            facts.push(format!("told {}", self.when(&tell["told"]["at"])));
+        if let Some(told) = tell
+            .told
+            .as_ref()
+            .filter(|t| !timed && t.status != TellToldStatus::Held)
+        {
+            facts.push(format!("told {}", self.when(Some(told.at.as_str()))));
         }
         facts
     }
 
-    fn live_words(&self, line: &Value) -> String {
-        let busy = if truthy(&line["busy"]) {
-            let since = text(&line["nowSince"]);
+    fn live_words(&self, line: &LiveSession) -> String {
+        let busy = if line.busy {
+            let since = line.now_since.as_deref().unwrap_or("");
             let clock = (!since.is_empty()).then(|| span(since, self.now));
-            [text(&line["now"]).to_string(), clock.unwrap_or_default()]
+            [line.now.clone(), clock.unwrap_or_default()]
                 .into_iter()
                 .filter(|part| !part.is_empty())
                 .collect::<Vec<_>>()
@@ -341,7 +365,7 @@ impl<'a> Groups<'a> {
         } else {
             "idle".to_string()
         };
-        let parts = [text(&line["doing"]).to_string(), busy];
+        let parts = [line.doing.clone(), busy];
         parts
             .into_iter()
             .filter(|part| !part.is_empty())

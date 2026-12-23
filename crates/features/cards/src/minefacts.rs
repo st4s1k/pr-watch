@@ -1,11 +1,16 @@
+use prw_answers::cardrun::ReviewedRun;
+use prw_answers::cardsessions::ChainSession;
 use prw_answers::did::DidPanel;
 use prw_answers::mineparts::{FactLine, ReviewFact, ReviewFactPiece, ReviewFacts};
-use serde_json::Value;
+use prw_answers::reviewnote::BackgroundNote;
 
-use crate::did::Did;
-use crate::mineentry::{list, said, text, truthy, Entry};
+use crate::did::{Did, DidSource};
+use crate::mineentry::{said_str, Entry};
 use crate::minequeue::reviews_start_for;
+use crate::minestate::Kind;
+use crate::owncard::{OwnCard, OwnReview};
 use crate::pageheader::PageHeader;
+use crate::push_notes::CarriedReview;
 
 const NO_REVIEW: &str = "The next private review reads what is on GitHub.";
 const LOCAL_ONLY: &str = "A push of what the review read locally needs no new review.";
@@ -46,7 +51,7 @@ pub(crate) struct Facts<'a> {
 }
 
 impl<'a> Facts<'a> {
-    pub(crate) fn of(pr: &'a Value, header: &'a PageHeader, now: i64) -> Facts<'a> {
+    pub(crate) fn of(pr: &'a OwnCard, header: &'a PageHeader, now: i64) -> Facts<'a> {
         Facts {
             pr: Entry(pr),
             header,
@@ -55,19 +60,30 @@ impl<'a> Facts<'a> {
     }
 
     pub(crate) fn running(&self) -> bool {
-        truthy(&self.pr["background"]) && self.pr["background"]["phase"] == "reviewing"
+        self.pr.reviewing()
     }
 
-    fn finished(&self) -> Option<&'a Value> {
-        let pass = &self.pr.0["past"]["reviewed"];
-        (!self.running() && truthy(pass)).then_some(pass)
+    fn finished(&self) -> Option<&'a ReviewedRun> {
+        (!self.running())
+            .then_some(self.pr.0.run.reviewed.as_ref())
+            .flatten()
     }
 
     pub(crate) fn did(&self, key: &str) -> Option<DidPanel> {
-        let pass = self
-            .finished()
-            .filter(|pass| !list(&pass["steps"]).is_empty())?;
-        Some(Did::of_parts(key.to_string(), false, pass, None, self.now))
+        let pass = self.finished().filter(|pass| !pass.steps.is_empty())?;
+        Some(Did::of_typed(
+            DidSource {
+                key: key.to_string(),
+                running: false,
+                steps: &pass.steps,
+                rows: &pass.did,
+                head: &pass.head,
+                started_at: &pass.started_at,
+                ended_at: &pass.ended_at,
+                result: None,
+            },
+            self.now,
+        ))
     }
 
     pub(crate) fn typed(&self) -> ReviewFacts {
@@ -81,10 +97,7 @@ impl<'a> Facts<'a> {
             notes.push(hint);
         }
         let review = self.byline();
-        if self
-            .finished()
-            .is_some_and(|pass| !list(&pass["steps"]).is_empty())
-        {
+        if self.finished().is_some_and(|pass| !pass.steps.is_empty()) {
             let at = review.map(at_for_done);
             let after: Vec<ReviewFact> = at.into_iter().chain(facts).collect();
             FactLine {
@@ -102,24 +115,37 @@ impl<'a> Facts<'a> {
     }
 
     fn head(&self) -> String {
-        let review = &self.pr["review"];
         if self.pr.current() {
-            short_sha(&review["head"])
+            short_sha(
+                self.pr
+                    .review
+                    .as_ref()
+                    .and_then(|r| r.head.as_deref())
+                    .unwrap_or(""),
+            )
         } else {
             String::new()
         }
     }
 
     fn byline(&self) -> Option<ReviewFact> {
-        let (pr, review) = (&self.pr, &self.pr["review"]);
+        let pr = &self.pr;
         let mut phrases: Vec<Vec<ReviewFactPiece>> = Vec::new();
-        if self.running() && truthy(&pr["background"]["asking"]) {
+        if self.running()
+            && pr
+                .note
+                .background
+                .as_ref()
+                .is_some_and(|bg| bg.activity.asking)
+        {
             phrases.push(vec![plain_piece("may be waiting for your answer")]);
         }
-        if pr.current() {
-            phrases.extend(self.reviewed(review));
-        } else if truthy(review) {
-            phrases.push(self.stale(review));
+        if let Some(review) = pr.review.as_ref() {
+            if pr.current() {
+                phrases.extend(self.reviewed(review));
+            } else {
+                phrases.push(self.stale(review));
+            }
         }
         let mut pieces: Vec<ReviewFactPiece> = Vec::new();
         for (at, phrase) in phrases.into_iter().enumerate() {
@@ -131,15 +157,17 @@ impl<'a> Facts<'a> {
         (!pieces.is_empty()).then_some(ReviewFact { pieces })
     }
 
-    fn reviewed(&self, review: &Value) -> Vec<Vec<ReviewFactPiece>> {
-        let all = list(&review["findings"]);
+    fn reviewed(&self, review: &OwnReview) -> Vec<Vec<ReviewFactPiece>> {
+        let all = &review.findings;
         let left = self.pr.found_findings().len();
-        let local = all.iter().filter(|f| f["mark"] == "fixed locally").count();
+        let local = all.iter().filter(|f| f.mark == "fixed locally").count();
         let plural = |n: usize| if n == 1 { "" } else { "s" };
-        let found = match (
-            all.len(),
-            self.pr["mineState"]["kind"] == "findings" && left == all.len(),
-        ) {
+        let is_findings = self
+            .pr
+            .mine_state
+            .as_ref()
+            .is_some_and(|s| s.kind == Kind::Findings);
+        let found = match (all.len(), is_findings && left == all.len()) {
             (0, _) => ": nothing found".to_string(),
             (_, true) => String::new(),
             (n, false) => {
@@ -156,58 +184,65 @@ impl<'a> Facts<'a> {
                 format!(": {n} finding{}{open}{fixed}", plural(n))
             }
         };
-        let head = short_sha(&review["head"]);
+        let head = short_sha(review.head.as_deref().unwrap_or(""));
         let mut phrases = vec![vec![plain_piece(format!("reviewed at {head}{found}"))]];
-        if truthy(&review["noTicket"]) {
+        if review.no_ticket {
             phrases.push(vec![plain_piece("no ticket")]);
         }
-        if truthy(&review["previousHead"]) {
-            let fresh = all.iter().filter(|f| f["since"] == "new").count();
-            let fixed = list(&review["fixed"]).len();
-            let recheck = if truthy(&review["recheck"]) {
-                "recheck "
-            } else {
-                ""
-            };
-            let since = short_sha(&review["previousHead"]);
+        if let Some(previous) = review.previous_head.as_deref().filter(|s| !s.is_empty()) {
+            let fresh = all
+                .iter()
+                .filter(|f| f.since.as_deref() == Some("new"))
+                .count();
+            let fixed = review.fixed.len();
+            let recheck = if review.recheck { "recheck " } else { "" };
+            let since = short_sha(previous);
             phrases.push(vec![plain_piece(format!(
                 "{recheck}since {since}: {fixed} fixed, {fresh} new"
             ))]);
         }
-        if truthy(&review["carried"]) {
-            phrases.push(vec![plain_piece(Self::carried(&review["carried"]))]);
+        if let Some(carried) = &review.carried {
+            phrases.push(vec![plain_piece(Self::carried(carried))]);
         }
         phrases
     }
 
-    fn carried(carried: &Value) -> String {
-        if truthy(&carried["local"]) {
+    fn carried(carried: &CarriedReview) -> String {
+        if carried.local {
             return "reviewed before the push".to_string();
         }
-        let base = match text(&carried["base"]) {
-            "" => "main",
-            named => named,
-        };
-        let (from, main) = (short_sha(&carried["from"]), short_sha(&carried["main"]));
+        let base = carried
+            .base
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("main");
+        let from = short_sha(carried.from.as_deref().unwrap_or(""));
+        let main = short_sha(carried.main.as_deref().unwrap_or(""));
         format!("carried over from {from} after a rebase on {base} {main}")
     }
 
-    fn stale(&self, review: &Value) -> Vec<ReviewFactPiece> {
-        let (pr, head) = (&self.pr, short_sha(&review["head"]));
-        let what = if truthy(&pr["changedSince"]) {
-            format!("{} since the review of {head}", text(&pr["changedSince"]))
-        } else if truthy(&pr["edited"]) {
+    fn stale(&self, review: &OwnReview) -> Vec<ReviewFactPiece> {
+        let pr = &self.pr;
+        let head = short_sha(review.head.as_deref().unwrap_or(""));
+        let changed = pr.changed_since.as_deref().filter(|s| !s.is_empty());
+        let what = if let Some(changed) = changed {
+            format!("{changed} since the review of {head}")
+        } else if pr.edited {
             format!("title or description edited since the review of {head}")
         } else {
             format!("pushed since the review of {head}")
         };
         let mut pieces = vec![plain_piece(what)];
-        if pr["mineState"]["kind"] == "unreviewed" {
-            let again = truthy(&pr["edited"]) || truthy(&pr["changedSince"]);
+        let unreviewed = pr
+            .mine_state
+            .as_ref()
+            .is_some_and(|s| s.kind == Kind::Unreviewed);
+        if unreviewed {
+            let again = pr.edited || changed.is_some();
             let target = if again {
                 "it again".to_string()
             } else {
-                short_sha(&pr["head"])
+                short_sha(&pr.head)
             };
             pieces.push(plain_piece(": "));
             pieces.push(bold_piece("Review now"));
@@ -217,21 +252,19 @@ impl<'a> Facts<'a> {
     }
 
     fn hint(&self) -> Option<ReviewFact> {
-        let (pr, review) = (&self.pr, &self.pr["review"]);
-        if !pr.current() {
-            return None;
-        }
-        let left = self.pr.found_findings();
-        let local = list(&review["findings"])
-            .iter()
-            .any(|f| f["mark"] == "fixed locally");
+        let pr = &self.pr;
+        let review = pr.review.as_ref().filter(|_| pr.current())?;
+        let left = pr.found_findings();
+        let local = review.findings.iter().any(|f| f.mark == "fixed locally");
         if left.is_empty() && !local {
             return None;
         }
         let pieces = if left.is_empty() {
             vec![plain_piece(LOCAL_ONLY)]
         } else {
-            let on_github = left.iter().all(|f| truthy(&f["where"]));
+            let on_github = left
+                .iter()
+                .all(|f| f.area.as_deref().is_some_and(|w| !w.is_empty()));
             self.next(if on_github {
                 "an edit of the PR"
             } else {
@@ -246,14 +279,14 @@ impl<'a> Facts<'a> {
         let auto = &header.auto_review;
         let too_big = auto
             .max_lines
-            .is_some_and(|limit| pr["lines"].as_u64().is_some_and(|lines| lines > limit));
+            .is_some_and(|limit| u64::from(pr.lines) > limit);
         let busy = auto
             .max_per_day
             .is_some_and(|limit| u64::from(auto.today) >= limit);
         if !reviews_start_for(pr, header) || too_big || busy {
             return vec![plain_piece(NO_REVIEW)];
         }
-        if pr["autoReview"]["on"] == false {
+        if pr.auto_review.as_ref().is_some_and(|auto| !auto.on) {
             vec![
                 plain_piece(format!("After {what}, ")),
                 bold_piece("Review now"),
@@ -267,75 +300,76 @@ impl<'a> Facts<'a> {
     }
 
     fn session(&self, head: &str) -> (Vec<ReviewFact>, Vec<ReviewFact>) {
-        let (background, past) = (&self.pr["background"], &self.pr["past"]);
-        if truthy(background) {
+        if let Some(background) = &self.pr.note.background {
             return (self.open_session(background), Vec::new());
         }
-        if !truthy(past) {
+        let Some(past) = &self.pr.sessions.past else {
             return (Vec::new(), Vec::new());
-        }
-        let past_head = match (
-            truthy(&past["head"]),
-            text(&past["head"]).chars().take(7).eq(head.chars()),
-        ) {
-            (true, false) => format!("review of {} · ", text(&past["head"])),
+        };
+        let past_head = match past.head.as_deref().filter(|h| !h.is_empty()) {
+            Some(h) if !h.chars().take(7).eq(head.chars()) => format!("review of {h} · "),
             _ => String::new(),
         };
         let mut facts = vec![plain_fact(format!(
             "{past_head}{}",
-            said(&past["at"], self.now)
+            said_str(past.at.as_deref(), self.now)
         ))];
-        facts.extend(provider_facts(self.header.providers.both, past));
-        if truthy(&past["ended"]) && !truthy(&past["open"]) {
-            facts.push(plain_fact(text(&past["ended"])));
+        facts.extend(provider_facts(
+            self.header.providers.both,
+            &past.cli_name,
+            &past.sessions,
+        ));
+        if let Some(ended) = past
+            .ended
+            .as_deref()
+            .filter(|e| !e.is_empty() && !past.open)
+        {
+            facts.push(plain_fact(ended));
         }
-        let notes = if truthy(&past["why"]) {
-            vec![plain_fact(format!(
-                "Nothing to reopen: {}",
-                text(&past["why"])
-            ))]
-        } else {
-            Vec::new()
+        let notes = match past.why.as_deref().filter(|w| !w.is_empty()) {
+            Some(why) => vec![plain_fact(format!("Nothing to reopen: {why}"))],
+            None => Vec::new(),
         };
         (facts, notes)
     }
 
-    fn open_session(&self, background: &Value) -> Vec<ReviewFact> {
+    fn open_session(&self, background: &BackgroundNote) -> Vec<ReviewFact> {
         let mut facts = Vec::new();
-        if truthy(&background["model"]) {
-            facts.push(plain_fact(text(&background["model"])));
+        if let Some(model) = background.model.as_deref().filter(|m| !m.is_empty()) {
+            facts.push(plain_fact(model));
         }
-        facts.extend(provider_facts(self.header.providers.both, background));
-        if truthy(&background["asking"]) {
+        if let Some(provider) = &self.pr.sessions.provider {
+            facts.extend(provider_facts(
+                self.header.providers.both,
+                &provider.cli_name,
+                &provider.sessions,
+            ));
+        }
+        if background.activity.asking {
             facts.push(plain_fact("open the terminal to answer"));
-        }
-        let claim = &self.pr["claim"];
-        if truthy(claim) {
-            let id: String = text(&claim["session"]).chars().take(8).collect();
-            facts.push(plain_fact(format!("by session {id}")));
         }
         facts
     }
 }
 
-fn provider_facts(both: bool, holder: &Value) -> Vec<ReviewFact> {
+fn provider_facts(both: bool, cli_name: &str, chain: &[ChainSession]) -> Vec<ReviewFact> {
     if !both {
         return Vec::new();
     }
-    let chain = list(&holder["sessions"]);
-    let holders = if chain.len() > 1 {
+    if chain.len() > 1 {
         chain
+            .iter()
+            .map(|one| one.cli_name.as_str())
+            .filter(|name| !name.is_empty())
+            .map(plain_fact)
+            .collect()
+    } else if !cli_name.is_empty() {
+        vec![plain_fact(cli_name)]
     } else {
-        std::slice::from_ref(holder)
-    };
-    holders
-        .iter()
-        .map(|one| text(&one["cliName"]))
-        .filter(|name| !name.is_empty())
-        .map(plain_fact)
-        .collect()
+        Vec::new()
+    }
 }
 
-fn short_sha(sha: &Value) -> String {
-    text(sha).chars().take(7).collect()
+fn short_sha(sha: &str) -> String {
+    sha.chars().take(7).collect()
 }

@@ -1,118 +1,98 @@
-use prw_answers::foldopens::{
-    HoldCheck, HoldCondition, HoldPr, WaitAfter, WaitLink, WaitMark, WaitOpens,
-};
+use prw_answers::foldopens::{HoldCheck, HoldCondition, HoldPr, WaitLink, WaitMark, WaitOpens};
 use prw_types::clock;
-use serde_json::Value;
 
-use crate::mineentry::{list, said, text, truthy};
+use crate::holdconditions::{HoldConditionState, HoldPrState};
+use crate::merge_notes::WaitMarkState;
+use crate::mineentry::said_str;
+use crate::owncard::OwnCard;
 
 const STALE: i64 = 600;
 
 pub(crate) struct WaitBody;
 
 impl WaitBody {
-    pub(crate) fn build(pr: &Value, key: &str, now: i64) -> WaitOpens {
-        let wait = &pr["wait"];
-        let after = &wait["after"];
-        let closed = truthy(after) && truthy(&after["closed"]);
-        let mark = &wait["mark"];
+    pub(crate) fn build(pr: &OwnCard, key: &str, now: i64) -> WaitOpens {
+        let wait = &pr.wait;
         WaitOpens {
             key: key.to_string(),
-            after: closed.then(|| WaitAfter {
-                pr: text(&after["pr"]).to_string(),
-            }),
-            mark: truthy(mark).then(|| Self::line(mark, now)),
+            after: None,
+            mark: wait.mark.as_ref().map(|mark| Self::line(mark, now)),
         }
     }
 
-    fn line(mark: &Value, now: i64) -> WaitMark {
-        let link = truthy(&mark["link"]).then(|| {
-            let name = if truthy(&mark["linkName"]) {
-                text(&mark["linkName"])
-            } else {
-                "link"
-            };
-            WaitLink {
-                url: text(&mark["link"]).to_string(),
-                name: name.to_string(),
-            }
+    fn line(mark: &WaitMarkState, now: i64) -> WaitMark {
+        let link = (!mark.link.is_empty()).then(|| WaitLink {
+            url: mark.link.clone(),
+            name: "link".to_string(),
         });
         WaitMark {
-            yours: truthy(&mark["yours"]),
-            ticket: text(&mark["ticket"]).to_string(),
-            who: text(&mark["who"]).to_string(),
-            what: text(&mark["what"]).to_string(),
+            yours: mark.yours,
+            ticket: mark.ticket.clone(),
+            who: mark.who.clone(),
+            what: mark.what.clone(),
             link,
             by: format!("{}{}", Self::holds(mark), Self::set_by(mark, now)),
-            conditions: list(&mark["conditions"])
+            conditions: mark
+                .conditions
                 .iter()
                 .map(|one| Self::condition(one, now))
                 .collect(),
         }
     }
 
-    fn condition(one: &Value, now: i64) -> HoldCondition {
-        let marked = if truthy(&one["by"]) {
-            let at = said(&one["at"], now);
+    fn condition(one: &HoldConditionState, now: i64) -> HoldCondition {
+        let marked = (!one.by.is_empty()).then(|| {
+            let at = said_str((!one.at.is_empty()).then_some(one.at.as_str()), now);
             let at = if at.is_empty() { at } else { format!(", {at}") };
-            Some(format!("marked by {}{at}", text(&one["by"])))
-        } else {
-            one["marked"].as_str().map(str::to_string)
-        };
-        let check = one["check"].is_object().then(|| HoldCheck {
-            kind: one["check"]["kind"].as_str().map(str::to_string),
-            text: text(&one["check"]["text"]).to_string(),
+            format!("marked by {}{at}", one.by)
+        });
+        let check = one.check.as_ref().map(|check| HoldCheck {
+            kind: Some(check.kind.as_str().to_string()),
+            text: check.text.clone(),
         });
         HoldCondition {
-            status: text(&one["status"]).to_string(),
-            text: text(&one["text"]).to_string(),
+            status: one.status.as_str().to_string(),
+            text: one.text.clone(),
             check,
-            pr: one["pr"].is_object().then(|| Self::seen(&one["pr"], now)),
-            gone: truthy(&one["gone"]),
-            names: list(&one["names"])
-                .iter()
-                .map(|pr| Self::seen(pr, now))
-                .collect(),
+            pr: one.pr.as_ref().map(|pr| Self::seen(pr, now)),
+            gone: one.gone,
+            names: one.names.iter().map(|pr| Self::seen(pr, now)).collect(),
             marked,
         }
     }
 
-    fn seen(row: &Value, now: i64) -> HoldPr {
-        let at = row["readAt"].as_str().and_then(clock::parse);
+    fn seen(row: &HoldPrState, now: i64) -> HoldPr {
+        let at = row.read_at.as_deref().and_then(clock::parse);
         let seen = match at.filter(|at| now - at > STALE) {
             Some(at) => format!("seen {} ago", clock::span(now - at)),
-            None => text(&row["seen"]).to_string(),
+            None => String::new(),
         };
         HoldPr {
-            key: text(&row["key"]).to_string(),
-            state: text(&row["state"]).to_string(),
+            key: row.key.clone(),
+            state: row.state.clone(),
             seen,
-            url: text(&row["url"]).to_string(),
-            mine: truthy(&row["mine"]),
+            url: row.url.clone(),
+            mine: row.mine,
         }
     }
 
-    fn holds(mark: &Value) -> String {
-        if truthy(&mark["pr"]) {
-            format!(
-                "{} and the PRs on it",
-                text(&mark["pr"]).replacen('#', " #", 1)
-            )
-        } else {
-            text(&mark["ticket"]).to_string()
+    fn holds(mark: &WaitMarkState) -> String {
+        match mark.pr.as_deref().filter(|pr| !pr.is_empty()) {
+            Some(pr) => format!("{} and the PRs on it", pr.replacen('#', " #", 1)),
+            None => mark.ticket.clone(),
         }
     }
 
-    fn set_by(mark: &Value, now: i64) -> String {
-        if !truthy(&mark["by"]) {
+    fn set_by(mark: &WaitMarkState, now: i64) -> String {
+        if mark.by.is_empty() {
             return String::new();
         }
-        let at = if truthy(&mark["at"]) {
-            format!(", {}", said(&mark["at"], now))
-        } else {
+        let at = if mark.at.is_empty() {
             String::new()
+        } else {
+            format!(", {}", said_str(Some(mark.at.as_str()), now))
         };
-        format!(" · set by {}{at}", text(&mark["by"]))
+        format!(" · set by {}{at}", mark.by)
     }
 }
 

@@ -1,6 +1,7 @@
 mod ask_notes;
 mod asks;
 mod card;
+pub mod cardthread;
 pub mod cover;
 mod deployread;
 mod deploys;
@@ -46,6 +47,7 @@ mod minewait;
 #[cfg(test)]
 #[path = "tests/onecard.rs"]
 mod onecard;
+pub mod owncard;
 mod pageheader;
 mod pagestate;
 pub mod panel;
@@ -103,6 +105,8 @@ pub use items::{
     SettleLine, SettleState,
 };
 pub use map::Which;
+pub use merge_notes::{WaitMarkState, WaitState};
+pub use owncard::{OwnCan, OwnCard, OwnEndedFix, OwnReview, OwnStageStep, OwnStopped};
 pub use pageheader::{AutoRebase, PageHeader, ProviderNote, ProvidersState};
 pub use pagestate::PageState;
 pub use picture::Part;

@@ -138,7 +138,7 @@ fn a_refused_pr_the_status_reads_shows_its_refusal_with_auto_merge_off() {
     let mine = stored.shown();
     assert_eq!(mine["merge"]["kind"], "refused", "{}", mine["merge"]);
     assert_eq!(mine["merge"]["text"], "not merged: branch rule");
-    let steps = crate::minesteps::MineSteps::json(&mine, 0);
+    let steps = json!(crate::minesteps::MineSteps::of_typed(&stored.own_card(), 0));
     let merge = steps
         .as_array()
         .unwrap()

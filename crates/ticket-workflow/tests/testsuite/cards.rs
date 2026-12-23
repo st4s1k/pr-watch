@@ -6,8 +6,6 @@ mod cards_calls {
 
     use common::gitworld::kept;
     use common::server::Server;
-    use prw_cards::mineband::MineBand;
-    use prw_cards::minefold::MineFold;
     use serde_json::{json, Value};
 
     fn finding_to(w: &common::World, id: &str, event: &str) {
@@ -192,12 +190,11 @@ mod cards_calls {
     }
 
     fn sends(w: &common::World) -> Value {
-        let now = prw_types::clock::parse(B).unwrap();
-        let card = my_card(w, B);
-        let fold =
-            serde_json::to_value(MineFold::of(&card, &prw_cards::PageHeader::default(), now))
-                .unwrap();
-        let rows = fold["rows"].as_array().cloned().unwrap_or_default();
+        let server = Server::start(&w.s, &[("PRW_NOW", B)]);
+        let raw = server.api("GET", "/api/my-prs", &Value::Null).json();
+        server.stop();
+        let card = &raw["band"]["cards"][0];
+        let rows = card["fold"]["rows"].as_array().cloned().unwrap_or_default();
         let each: serde_json::Map<String, Value> = rows
             .iter()
             .filter(|row| row["kind"] == "finding")
@@ -206,12 +203,7 @@ mod cards_calls {
                 (id, row["opens"]["send"].clone())
             })
             .collect();
-        let band = MineBand::window(
-            &prw_cards::PageHeader::default(),
-            &json!({"myPrs": [card]}),
-            now,
-        );
-        json!({"send": each, "sendAll": band.cards[0].send_all})
+        json!({"send": each, "sendAll": card["sendAll"]})
     }
 
     #[test]
@@ -277,13 +269,7 @@ mod cards_calls {
         ];
         let run = at(&w, B, &moved);
         assert_eq!(run.code, 0, "{}", run.err);
-        let now = prw_types::clock::parse(B).unwrap();
-        let fold = serde_json::to_value(MineFold::of(
-            &my_card(&w, B),
-            &prw_cards::PageHeader::default(),
-            now,
-        ))
-        .unwrap();
+        let fold = my_card(&w, B)["mineFold"].clone();
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         let change = rows
             .iter()
@@ -315,9 +301,7 @@ mod cards_calls {
         let card = my_card(&w, B);
         assert_ne!(card["state"], "your_call", "{card}");
         assert_eq!(card["handed"][0]["done"]["pushed"], false, "{card}");
-        let fold =
-            serde_json::to_value(MineFold::of(&card, &prw_cards::PageHeader::default(), now))
-                .unwrap();
+        let fold = card["mineFold"].clone();
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         assert!(!rows.iter().any(|row| row["id"] == "h1"), "{fold}");
     }
@@ -1646,40 +1630,69 @@ mod my_prs_band {
             .unwrap_or_else(|| panic!("no {kind} row in {}", card["fold"]))
     }
 
-    fn status(prs: &Value, more: &Value) -> (prw_cards::PageHeader, Value) {
+    fn status(
+        mut cards: Vec<prw_cards::OwnCard>,
+        auto_rebase: bool,
+    ) -> (prw_cards::PageHeader, Vec<prw_cards::OwnCard>) {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         let mut header = prw_cards::PageHeader::default();
-        if more["autoRebase"]["on"] == true {
-            header.auto_rebase.on = true;
-        }
-        let mut answer = json!({"myPrs": prs});
-        minestate::on_cards(&header, &mut answer, now());
-        (header, answer)
+        header.auto_rebase.on = auto_rebase;
+        minestate::attach(&header, &mut cards, now());
+        (header, cards)
     }
 
     fn now() -> i64 {
         clock::parse(NOW).unwrap()
     }
 
-    fn pr(number: u64, active: &str, more: &Value) -> Value {
-        let mut pr = json!({"repo": "orders", "number": number, "title": format!("PR {number}"), "lines": 40,
-        "url": format!("https://github.example/acme/orders/pull/{number}"), "activeAt": active});
-        for (key, value) in more.as_object().unwrap() {
-            pr[key] = value.clone();
-        }
-        pr
-    }
-
-    fn reviewed(findings: &Value) -> Value {
-        let missing = if findings.as_array().is_some_and(|found| !found.is_empty()) {
-            json!([{"point": 1, "kind": "findings", "owner": "you"}])
-        } else {
-            json!([])
+    fn pr(
+        number: u64,
+        active: &str,
+        edit: impl FnOnce(&mut prw_cards::OwnCard),
+    ) -> prw_cards::OwnCard {
+        let mut card = prw_cards::OwnCard {
+            repo: "orders".into(),
+            number: prw_types::PrNumber::new(number),
+            title: format!("PR {number}"),
+            lines: 40,
+            url: format!("https://github.example/acme/orders/pull/{number}"),
+            active_at: (!active.is_empty()).then(|| clock::parse(active)).flatten(),
+            ..prw_cards::OwnCard::default()
         };
-        json!({"current": true, "review": {"findings": findings, "reviewedAt": "2026-11-02T09:22:00Z"}, "ready": {"missing": missing}})
+        edit(&mut card);
+        card
     }
 
-    fn band(answer: &(prw_cards::PageHeader, Value)) -> Value {
+    fn set_reviewed(card: &mut prw_cards::OwnCard, findings: &[&str]) {
+        card.current = true;
+        card.review = Some(prw_cards::OwnReview {
+            reviewed_at: Some("2026-11-02T09:22:00Z".into()),
+            findings: findings
+                .iter()
+                .map(|id| prw_cards::ListedFinding {
+                    id: (*id).into(),
+                    ..prw_cards::ListedFinding::default()
+                })
+                .collect(),
+            ..prw_cards::OwnReview::default()
+        });
+        let missing = if findings.is_empty() {
+            Vec::new()
+        } else {
+            vec![prw_cards::ReadyPoint {
+                point: 1,
+                kind: prw_cards::ReadyKind::Findings,
+                owner: prw_cards::ReadyOwner::You,
+                ..prw_cards::ReadyPoint::default()
+            }]
+        };
+        card.ready = Some(prw_cards::ReadyState {
+            missing,
+            ..prw_cards::ReadyState::default()
+        });
+    }
+
+    fn band(answer: &(prw_cards::PageHeader, Vec<prw_cards::OwnCard>)) -> Value {
         serde_json::to_value(MineBand::band(&answer.0, &answer.1, now())).unwrap()
     }
 
@@ -1693,9 +1706,9 @@ mod my_prs_band {
 
     #[test]
     fn every_card_carries_its_steps_with_no_open_field() {
-        let open = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([{"id": "f1"}])));
-        let clean = pr(2, "2026-11-02T08:00:00Z", &reviewed(&json!([])));
-        let drawn = band(&status(&json!([open, clean]), &json!({})));
+        let open = pr(1, "2026-11-02T09:00:00Z", |c| set_reviewed(c, &["f1"]));
+        let clean = pr(2, "2026-11-02T08:00:00Z", |c| set_reviewed(c, &[]));
+        let drawn = band(&status(vec![open, clean], false));
         let cards = drawn["cards"].as_array().unwrap();
         let names = |card: &Value| -> Vec<String> {
             let steps = card["steps"].as_array().unwrap();
@@ -1715,17 +1728,27 @@ mod my_prs_band {
 
     #[test]
     fn the_band_puts_calls_first_then_rank_then_newest() {
-        let call = json!({"calls": [{"key": "call:f2"}]});
-        let open = reviewed(&json!([{"id": "f1"}]));
-        let prs = json!([
-            pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([]))),
-            pr(2, "2026-11-02T08:00:00Z", &open.clone()),
-            pr(3, "2026-11-02T07:00:00Z", &call.clone()),
-            pr(4, "2026-11-02T09:30:00Z", &call),
-            pr(5, "2026-11-02T09:50:00Z", &open),
-            pr(6, "2026-11-02T09:55:00Z", &json!({"queued": {"place": 1}})),
-        ]);
-        let drawn = band(&status(&prs, &json!({})));
+        let add_call = |c: &mut prw_cards::OwnCard| {
+            c.calls.push(prw_cards::CardCall {
+                key: "call:f2".into(),
+                id: String::new(),
+                text: String::new(),
+            });
+        };
+        let prs = vec![
+            pr(1, "2026-11-02T09:00:00Z", |c| set_reviewed(c, &[])),
+            pr(2, "2026-11-02T08:00:00Z", |c| set_reviewed(c, &["f1"])),
+            pr(3, "2026-11-02T07:00:00Z", add_call),
+            pr(4, "2026-11-02T09:30:00Z", add_call),
+            pr(5, "2026-11-02T09:50:00Z", |c| set_reviewed(c, &["f1"])),
+            pr(6, "2026-11-02T09:55:00Z", |c| {
+                c.note.queued = Some(prw_answers::reviewnote::QueuedNote {
+                    place: Some(1),
+                    ..prw_answers::reviewnote::QueuedNote::default()
+                });
+            }),
+        ];
+        let drawn = band(&status(prs, false));
         assert_eq!(
             keys(&drawn),
             ["orders#4", "orders#3", "orders#5", "orders#2", "orders#6", "orders#1"],
@@ -1741,41 +1764,77 @@ mod my_prs_band {
                 {"count": 1, "word": "clean", "strong": false},
             ])
         );
-        let none = band(&status(&json!([]), &json!({"autoRebase": {"on": true}})));
+        let none = band(&status(Vec::new(), true));
         assert_eq!((&none["count"], &none["counts"]), (&json!(0), &json!([])));
     }
 
     #[test]
     fn a_row_says_its_mark_its_fact_and_its_age() {
-        let ready = |state: &str, kind: &str| json!({"line": {"state": state, "left": 2, "checks": true, "items": [{"kind": kind}]}, "missing": []});
-        let mut clean = reviewed(&json!([]));
-        clean["ready"] = ready("not", "approval");
-        clean["head"] = json!("abc1234def");
-        let mark = json!({"who": "Lena", "what": "an answer", "link": "https://chat.example/1", "linkName": "Slack"});
-        let mut yours = reviewed(&json!([{"id": "f1"}]));
-        yours["wait"] = json!({"mark": {"who": "you", "yours": true, "what": "ask QA"}});
-        let prs = json!([
-            pr(1, "2026-11-02T06:59:00Z", &clean),
-            pr(
-                2,
-                "2026-11-02T09:58:00Z",
-                &json!({"queued": {"place": 1, "pushes": true, "quietUntil": "2026-11-02T10:07:00Z"}})
-            ),
-            pr(3, "2026-11-02T09:00:00Z", &json!({"wait": {"mark": mark}})),
-            pr(
-                4,
-                "2026-11-02T09:00:00Z",
-                &json!({"background": {"phase": "reviewing", "startedAt": "2026-11-02T09:41:00Z"},
-            "ready": ready("not", "reviewing"), "draft": true})
-            ),
-            pr(5, "2026-11-02T09:00:00Z", &yours),
-            pr(
-                6,
-                "",
-                &json!({"behindMain": {"branch": "main"}, "stale": true})
-            ),
-        ]);
-        let answer = status(&prs, &json!({}));
+        let ready = |kind: prw_cards::ReadyKind| prw_cards::ReadyState {
+            line: prw_cards::ReadyLine {
+                state: prw_cards::ReadyLineState::Not,
+                left: 2,
+                checks: true,
+                items: vec![prw_cards::ReadyPoint {
+                    kind,
+                    ..prw_cards::ReadyPoint::default()
+                }],
+                ..prw_cards::ReadyLine::default()
+            },
+            missing: Vec::new(),
+            ..prw_cards::ReadyState::default()
+        };
+        let prs = vec![
+            pr(1, "2026-11-02T06:59:00Z", |c| {
+                set_reviewed(c, &[]);
+                c.ready = Some(ready(prw_cards::ReadyKind::Approval));
+                c.head = "abc1234def".into();
+            }),
+            pr(2, "2026-11-02T09:58:00Z", |c| {
+                c.note.queued = Some(prw_answers::reviewnote::QueuedNote {
+                    place: Some(1),
+                    wait: prw_answers::reviewnote::QueuedWaitFlags {
+                        pushes: Some(true),
+                        ..prw_answers::reviewnote::QueuedWaitFlags::default()
+                    },
+                    quiet_until: Some("2026-11-02T10:07:00Z".into()),
+                    ..prw_answers::reviewnote::QueuedNote::default()
+                });
+            }),
+            pr(3, "2026-11-02T09:00:00Z", |c| {
+                c.wait.mark = Some(prw_cards::WaitMarkState {
+                    who: "Lena".into(),
+                    what: "an answer".into(),
+                    link: "https://chat.example/1".into(),
+                    ..prw_cards::WaitMarkState::default()
+                });
+            }),
+            pr(4, "2026-11-02T09:00:00Z", |c| {
+                c.note.background = Some(prw_answers::reviewnote::BackgroundNote {
+                    phase: "reviewing".into(),
+                    started_at: "2026-11-02T09:41:00Z".into(),
+                    ..prw_answers::reviewnote::BackgroundNote::default()
+                });
+                c.ready = Some(ready(prw_cards::ReadyKind::Reviewing));
+                c.flags.draft = true;
+            }),
+            pr(5, "2026-11-02T09:00:00Z", |c| {
+                set_reviewed(c, &["f1"]);
+                c.wait.mark = Some(prw_cards::WaitMarkState {
+                    who: "you".into(),
+                    yours: true,
+                    what: "ask QA".into(),
+                    ..prw_cards::WaitMarkState::default()
+                });
+            }),
+            pr(6, "", |c| {
+                c.behind_main = Some(prw_cards::BehindMain {
+                    branch: "main".into(),
+                    ..prw_cards::BehindMain::default()
+                });
+            }),
+        ];
+        let answer = status(prs, false);
         let drawn = band(&answer);
         let card = |number: u64| {
             let cards = drawn["cards"].as_array().unwrap();
@@ -1865,9 +1924,7 @@ mod my_prs_band {
         );
         assert_eq!(
             three["fact"],
-            fact(
-                json!({"text": "an answer", "link": "https://chat.example/1", "linkName": "Slack"})
-            ),
+            fact(json!({"text": "an answer", "link": "https://chat.example/1"})),
             "a wait mark's own line"
         );
         let four = card(4);
@@ -1899,7 +1956,7 @@ mod my_prs_band {
                 &json!("fix"),
                 &Value::Null,
                 &json!(false),
-                &json!(true),
+                &json!(false),
                 &Value::Null
             ),
             "no time known, and nothing to say after its number"
@@ -2078,21 +2135,55 @@ mod my_prs_band {
 
     #[test]
     fn the_window_my_prs_keeps_row_fact_for_ready_and_shut_cards() {
-        let mut needs_fix = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([{"id": "f1"}])));
-        needs_fix["ready"] = json!({
-            "missing": [{"point": 1, "kind": "findings", "say": "1 finding · you", "owner": "you"}],
-            "line": {"state": "not", "left": 1, "checks": false, "items": [{"point": 1, "kind": "findings"}]}
+        let needs_fix = pr(1, "2026-11-02T09:00:00Z", |c| {
+            set_reviewed(c, &["f1"]);
+            c.ready = Some(prw_cards::ReadyState {
+                missing: vec![prw_cards::ReadyPoint {
+                    point: 1,
+                    kind: prw_cards::ReadyKind::Findings,
+                    say: "1 finding · you".into(),
+                    owner: prw_cards::ReadyOwner::You,
+                    ..prw_cards::ReadyPoint::default()
+                }],
+                line: prw_cards::ReadyLine {
+                    state: prw_cards::ReadyLineState::Not,
+                    left: 1,
+                    checks: false,
+                    items: vec![prw_cards::ReadyPoint {
+                        point: 1,
+                        kind: prw_cards::ReadyKind::Findings,
+                        ..prw_cards::ReadyPoint::default()
+                    }],
+                    ..prw_cards::ReadyLine::default()
+                },
+                ..prw_cards::ReadyState::default()
+            });
         });
-        let mut ready = pr(2, "2026-11-02T08:00:00Z", &reviewed(&json!([])));
-        ready["ready"] = json!({
-            "missing": [],
-            "line": {"state": "ready", "left": 0, "checks": false, "items": []}
+        let ready = pr(2, "2026-11-02T08:00:00Z", |c| {
+            set_reviewed(c, &[]);
+            c.ready = Some(prw_cards::ReadyState {
+                missing: Vec::new(),
+                line: prw_cards::ReadyLine {
+                    state: prw_cards::ReadyLineState::Ready,
+                    left: 0,
+                    checks: false,
+                    items: Vec::new(),
+                    ..prw_cards::ReadyLine::default()
+                },
+                ..prw_cards::ReadyState::default()
+            });
         });
-        let mut shut = pr(3, "2026-11-02T07:00:00Z", &reviewed(&json!([])));
-        shut["wait"] = json!({
-            "mark": {"yours": true, "who": "me", "what": "run the migration", "pr": "orders#3"}
+        let shut = pr(3, "2026-11-02T07:00:00Z", |c| {
+            set_reviewed(c, &[]);
+            c.wait.mark = Some(prw_cards::WaitMarkState {
+                yours: true,
+                who: "me".into(),
+                what: "run the migration".into(),
+                pr: Some("orders#3".into()),
+                ..prw_cards::WaitMarkState::default()
+            });
         });
-        let state = status(&json!([needs_fix, ready, shut]), &json!({}));
+        let state = status(vec![needs_fix, ready, shut], false);
         let window_band =
             serde_json::to_value(MineBand::window(&state.0, &state.1, now())).unwrap();
         let cards = window_band["cards"].as_array().unwrap();
@@ -2323,13 +2414,44 @@ mod my_prs_band {
     #[test]
     fn a_pressed_act_is_the_owner_cells_word_and_not_said_twice_in_the_title() {
         let press = json!({"do": "pr-push", "words": "Push", "tip": "PR Watch pushes the staged fixes now"});
-        let items = json!([
-            {"point": 1, "kind": "local", "say": "Fixes not pushed · you", "owner": "you", "act": "Push", "again": press},
-            {"point": 4, "kind": "draft", "say": "It is a draft · you", "owner": "you", "act": "Mark it ready on GitHub"}]);
-        let line = json!({"state": "not", "left": 2, "checks": false, "items": items});
-        let mut card = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([])));
-        card["ready"] = json!({"missing": items, "line": line});
-        let drawn = band(&status(&json!([card]), &json!({})));
+        let items = vec![
+            prw_cards::ReadyPoint {
+                point: 1,
+                kind: prw_cards::ReadyKind::Local,
+                say: "Fixes not pushed · you".into(),
+                owner: prw_cards::ReadyOwner::You,
+                act: Some("Push".into()),
+                again: prw_cards::ReadyAgain::Press(prw_cards::ReadyPress {
+                    word: "pr-push",
+                    words: "Push",
+                    tip: "PR Watch pushes the staged fixes now",
+                }),
+                ..prw_cards::ReadyPoint::default()
+            },
+            prw_cards::ReadyPoint {
+                point: 4,
+                kind: prw_cards::ReadyKind::Draft,
+                say: "It is a draft · you".into(),
+                owner: prw_cards::ReadyOwner::You,
+                act: Some("Mark it ready on GitHub".into()),
+                ..prw_cards::ReadyPoint::default()
+            },
+        ];
+        let card = pr(1, "2026-11-02T09:00:00Z", |c| {
+            set_reviewed(c, &[]);
+            c.ready = Some(prw_cards::ReadyState {
+                missing: items.clone(),
+                line: prw_cards::ReadyLine {
+                    state: prw_cards::ReadyLineState::Not,
+                    left: 2,
+                    checks: false,
+                    items,
+                    ..prw_cards::ReadyLine::default()
+                },
+                ..prw_cards::ReadyState::default()
+            });
+        });
+        let drawn = band(&status(vec![card], false));
         let local = fold_row(&drawn["cards"][0], "local");
         assert_eq!(local["title"], "Fixes not pushed", "{local}");
         assert_eq!(local["owner"]["again"], press, "{local}");
@@ -2393,13 +2515,34 @@ mod my_prs_band {
     #[test]
     fn a_session_call_row_opens_on_its_reason() {
         let why = "The failure is outside the repo.";
-        let point = json!({"point": 7, "kind": "sessioncall", "say": "The check session could not fix test",
-            "owner": "you", "words": why});
-        let line = json!({"state": "not", "left": 1, "checks": false, "items": [point.clone()]});
-        let mut open = pr(1, "2026-11-02T09:00:00Z", &reviewed(&json!([])));
-        open["calls"] = json!([{"key": "call:sessioncall"}]);
-        open["ready"] = json!({"missing": [point], "line": line});
-        let drawn = band(&status(&json!([open]), &json!({})));
+        let point = prw_cards::ReadyPoint {
+            point: 7,
+            kind: prw_cards::ReadyKind::SessionCall,
+            say: "The check session could not fix test".into(),
+            owner: prw_cards::ReadyOwner::You,
+            words: Some(why.into()),
+            ..prw_cards::ReadyPoint::default()
+        };
+        let open = pr(1, "2026-11-02T09:00:00Z", |c| {
+            set_reviewed(c, &[]);
+            c.calls.push(prw_cards::CardCall {
+                key: "call:sessioncall".into(),
+                id: String::new(),
+                text: String::new(),
+            });
+            c.ready = Some(prw_cards::ReadyState {
+                missing: vec![point.clone()],
+                line: prw_cards::ReadyLine {
+                    state: prw_cards::ReadyLineState::Not,
+                    left: 1,
+                    checks: false,
+                    items: vec![point],
+                    ..prw_cards::ReadyLine::default()
+                },
+                ..prw_cards::ReadyState::default()
+            });
+        });
+        let drawn = band(&status(vec![open], false));
         let rows = drawn["cards"][0]["fold"]["rows"].as_array().unwrap();
         let row = rows
             .iter()

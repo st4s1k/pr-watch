@@ -8,6 +8,7 @@ use prw_sessions::record::Change;
 use prw_sessions::testhelp::TestSessions;
 use prw_store::store;
 use prw_types::clock;
+use serde_json::{json, Value};
 
 const HOLDER: &str = "fix-1";
 
@@ -38,24 +39,30 @@ fn thread_in(world: &World, ids: &[&str], state: &str) -> Result<Value, Error> {
 }
 
 fn thread_at(world: &World, now: i64, ids: &[&str], state: &str) -> Result<Value, Error> {
-    let (repo, number) = KEY.split_once('#').unwrap();
-    let findings: Vec<Value> = ids
+    let (_, number) = KEY.split_once('#').unwrap();
+    let findings: Vec<ListedFinding> = ids
         .iter()
-        .map(|id| json!({"id": id, "state": state}))
+        .map(|id| ListedFinding {
+            id: (*id).into(),
+            state: state.into(),
+            ..ListedFinding::default()
+        })
         .collect();
-    let mut status = json!({"myPrs": [{"repo": repo, "number": number.parse::<u64>().unwrap(),
-        "ticket": "ORD-5", "review": {"findings": findings}}]});
+    let input = OwnThreadInput {
+        key: KEY,
+        number: PrNumber::new(number.parse::<u64>().unwrap()),
+        ticket: Some("ORD-5"),
+        branch: "",
+        head: "",
+        staged: false,
+        why: "",
+        state: Pr::Fixing,
+        findings: &findings,
+        comments: &[],
+    };
     let marks = WaitMarks::live(&world.state_dir);
-    Lines::on_cards(
-        &world.conn,
-        &world.state_dir,
-        None,
-        None,
-        now,
-        &marks,
-        &mut status,
-    )?;
-    Ok(status["myPrs"][0]["thread"].clone())
+    let pass = ThreadPass::open(&world.conn, &world.state_dir, None, None, &marks)?;
+    Ok(pass.for_pr(now, &input)?.json())
 }
 
 fn told_in(world: &World, ids: &[&str]) -> Value {
@@ -233,7 +240,7 @@ fn on_it_clock_uses_later_of_read_and_session_start() {
         comment: false,
     };
 
-    let owner = Lines::owner(&conn, "shop#1", now, Some(&told), None, &one);
+    let owner = Lines::owner(&conn, "shop#1", now, Some(&told), None, &one).json();
     assert_eq!(owner["kind"], "on it");
     assert_eq!(owner["since"], stamp(began));
 
@@ -241,7 +248,7 @@ fn on_it_clock_uses_later_of_read_and_session_start() {
     keep::Keep::on(&conn)
         .note_put("read", "shop#1/f1", &read_late.to_string())
         .unwrap();
-    let owner_late = Lines::owner(&conn, "shop#1", now, Some(&told), None, &one);
+    let owner_late = Lines::owner(&conn, "shop#1", now, Some(&told), None, &one).json();
     assert_eq!(owner_late["kind"], "on it");
     assert_eq!(owner_late["since"], stamp(read_late));
     let _ = std::fs::remove_file(&db);
@@ -277,7 +284,7 @@ fn owner_line_does_not_reuse_first_opening_read_for_reopened_finding() {
         comment: false,
     };
 
-    let owner = Lines::owner(&conn, "shop#1", now, Some(&told), None, &reopened);
+    let owner = Lines::owner(&conn, "shop#1", now, Some(&told), None, &reopened).json();
     assert_eq!(owner["kind"], "waits");
     let _ = std::fs::remove_file(&db);
 }
@@ -305,15 +312,19 @@ fn rebase_leftovers_at_the_own_head_are_offered_unless_staged_or_live_session() 
     let branches = MockGitHost::new();
     let checkouts = Checkouts::new(&state_dir, &git, &branches);
 
-    let card = json!({
-        "repo": "orders",
-        "number": 167,
-        "head": "0000111",
-        "branch": "ORD-5",
-        "state": Pr::YourCall.id(),
-        "why": format!("{REBASE_STOPPED}: {UNSAVED}"),
-        "staged": false,
-    });
+    let why = format!("{REBASE_STOPPED}: {UNSAVED}");
+    let card = OwnThreadInput {
+        key: "orders#167",
+        number: PrNumber::new(167),
+        ticket: None,
+        branch: "ORD-5",
+        head: "0000111",
+        staged: false,
+        why: &why,
+        state: Pr::YourCall,
+        findings: &[],
+        comments: &[],
+    };
     let pass = Pass {
         marks: &WaitMarks::default(),
         live: Vec::new(),
@@ -328,11 +339,14 @@ fn rebase_leftovers_at_the_own_head_are_offered_unless_staged_or_live_session() 
         &pass,
         &card,
     )
-    .unwrap();
+    .unwrap()
+    .json();
     assert_eq!(thread["tell"]["leftovers"], json!(["src/a.rs"]));
 
-    let mut staged_card = card.clone();
-    staged_card["staged"] = json!(true);
+    let staged_card = OwnThreadInput {
+        staged: true,
+        ..card
+    };
     let staged_thread = Lines::thread(
         &conn,
         &state_dir,
@@ -342,7 +356,8 @@ fn rebase_leftovers_at_the_own_head_are_offered_unless_staged_or_live_session() 
         &pass,
         &staged_card,
     )
-    .unwrap();
+    .unwrap()
+    .json();
     assert!(staged_thread["tell"].is_null());
 
     let live_pass = Pass {
@@ -362,7 +377,8 @@ fn rebase_leftovers_at_the_own_head_are_offered_unless_staged_or_live_session() 
         &live_pass,
         &card,
     )
-    .unwrap();
+    .unwrap()
+    .json();
     assert!(live_thread["tell"].is_null());
 
     let _ = std::fs::remove_dir_all(&root);
@@ -431,8 +447,23 @@ fn a_card_drawn_while_the_sessions_cannot_be_read_is_the_card_with_no_session_of
     let mut world = World::holding("thread-unread", Pr::Fixing, crate::world::picture());
     world.found("f1");
     let drawn = |world: &World| {
-        let card = json!({"repo": "orders", "number": 167, "ticket": "ORD-5",
-            "review": {"findings": [{"id": "f1", "state": "open"}]}});
+        let findings = [ListedFinding {
+            id: "f1".into(),
+            state: "open".into(),
+            ..ListedFinding::default()
+        }];
+        let card = OwnThreadInput {
+            key: "orders#167",
+            number: PrNumber::new(167),
+            ticket: Some("ORD-5"),
+            branch: "",
+            head: "",
+            staged: false,
+            why: "",
+            state: Pr::Fixing,
+            findings: &findings,
+            comments: &[],
+        };
         let pass = Pass {
             marks: &WaitMarks::default(),
             live: Vec::new(),
@@ -440,6 +471,7 @@ fn a_card_drawn_while_the_sessions_cannot_be_read_is_the_card_with_no_session_of
         };
         Lines::thread(&world.conn, &world.state_dir, None, None, NOW, &pass, &card)
             .unwrap()
+            .json()
             .to_string()
     };
     let alone = drawn(&world);

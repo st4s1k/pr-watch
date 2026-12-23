@@ -6,6 +6,7 @@ use prw_types::{clock, PrNumber};
 use serde_json::{json, Value};
 
 use super::{Moved, ReviewQueue};
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
 use crate::teammate::{RepoState, TeammateCard};
 
@@ -14,7 +15,7 @@ const STARTED: &str = "2026-11-23T11:15:00Z";
 struct World {
     header: PageHeader,
     repos: Vec<RepoState>,
-    cards: Value,
+    my_prs: Vec<OwnCard>,
 }
 
 fn now() -> i64 {
@@ -32,7 +33,7 @@ fn answer() -> World {
             repo: "web".into(),
             ..RepoState::default()
         }],
-        cards: json!({"myPrs": []}),
+        my_prs: Vec::new(),
     }
 }
 
@@ -94,8 +95,42 @@ fn with_theirs(world: &mut World, prs: &[Value]) {
     world.repos[0].prs = prs.iter().map(teammate_from_json).collect();
 }
 
+fn own_from_json(value: &Value) -> OwnCard {
+    let mut card = OwnCard {
+        repo: value["repo"].as_str().unwrap_or_default().to_string(),
+        number: PrNumber::new(value["number"].as_u64().unwrap_or(0)),
+        title: value["title"].as_str().unwrap_or_default().to_string(),
+        auto_review: value["autoReview"].is_object().then(|| AutoReviewLine {
+            on: value["autoReview"]["on"] == true,
+            words: String::new(),
+        }),
+        ..OwnCard::default()
+    };
+    if !value["queued"].is_null() {
+        card.note.queued = serde_json::from_value::<QueuedNote>(value["queued"].clone()).ok();
+    }
+    if !value["background"].is_null() {
+        card.note.background =
+            serde_json::from_value::<BackgroundNote>(value["background"].clone()).ok();
+        if !value["background"]["progress"].is_null() {
+            card.run.progress = Some(RunProgress {
+                step: usize::try_from(
+                    value["background"]["progress"]["step"]
+                        .as_u64()
+                        .unwrap_or(0),
+                )
+                .unwrap_or(0),
+                of: usize::try_from(value["background"]["progress"]["of"].as_u64().unwrap_or(0))
+                    .unwrap_or(0),
+                ..RunProgress::default()
+            });
+        }
+    }
+    card
+}
+
 fn with_mine(world: &mut World, prs: &[Value]) {
-    world.cards["myPrs"] = json!(prs);
+    world.my_prs = prs.iter().map(own_from_json).collect();
 }
 
 fn mine_waiting(number: u32, queued: &Value) -> Value {
@@ -106,7 +141,7 @@ fn queues(world: &World) -> Value {
     serde_json::to_value(ReviewQueue::window_for(
         &world.header,
         &world.repos,
-        &world.cards,
+        &world.my_prs,
         now(),
         true,
     ))
@@ -672,7 +707,7 @@ fn order_after(world: &World, key: &str, way: &str) -> Option<Moved> {
     ReviewQueue::moved(
         &world.header,
         &world.repos,
-        &world.cards,
+        &world.my_prs,
         now(),
         true,
         key,
@@ -885,14 +920,16 @@ fn a_queued_row_held_by_a_session_names_it_instead_of_review_now() {
 #[test]
 fn every_queue_tone_a_review_queue_builds_is_a_variant() {
     let status = answer();
-    let empty = ReviewQueue::window_for(&status.header, &status.repos, &status.cards, now(), false);
+    let empty =
+        ReviewQueue::window_for(&status.header, &status.repos, &status.my_prs, now(), false);
     assert_eq!(empty.queues[0].bar.tone, QueueTone::Muted);
 
     let mut paused = running(77);
     paused["background"]["paused"] = json!(stamp(now() - 60));
     let mut status = answer();
     with_theirs(&mut status, &[running(76), paused]);
-    let built = ReviewQueue::window_for(&status.header, &status.repos, &status.cards, now(), false);
+    let built =
+        ReviewQueue::window_for(&status.header, &status.repos, &status.my_prs, now(), false);
     assert_eq!(built.queues[0].bar.tone, QueueTone::Blue);
     assert_eq!(built.queues[0].rows[0].tone, QueueTone::Muted);
     assert_eq!(built.queues[0].rows[1].tone, QueueTone::Amber);

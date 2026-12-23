@@ -115,4 +115,8 @@ impl Stored {
     pub(crate) fn shown(&self) -> Value {
         self.seeded.status_json(self.now, None)["myPrs"][0].clone()
     }
+
+    pub(crate) fn own_card(&self) -> crate::owncard::OwnCard {
+        self.seeded.status_state(self.now, None).my_prs.remove(0)
+    }
 }

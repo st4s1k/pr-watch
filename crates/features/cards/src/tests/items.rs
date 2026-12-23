@@ -1,5 +1,3 @@
-use serde_json::{json, Value};
-
 use super::*;
 use crate::mineitems::MineItems;
 
@@ -76,8 +74,10 @@ fn a_change_that_is_not_open_has_a_word_whatever_its_note() {
 #[test]
 fn the_card_lists_the_open_change_and_settles_every_other_one() {
     let items = all_states();
-    let handed: Vec<Value> = items.handed().iter().map(HandedChange::json).collect();
-    let pr = json!({"handed": handed});
+    let pr = crate::owncard::OwnCard {
+        handed: items.handed(),
+        ..crate::owncard::OwnCard::default()
+    };
     let mine = MineItems::of(&pr);
     let open: Vec<String> = ids(mine.open());
     assert_eq!(open, ["c-open"]);

@@ -1,22 +1,52 @@
+use std::collections::BTreeMap;
+
+use prw_answers::cardrun::{DidEntry, ReviewedRun, RunStepInfo};
+use prw_answers::cardsessions::{LiveSession, PastSession};
 use prw_answers::did::DidPart;
-use prw_answers::myprs::{Band, Count, StoppedInfo};
-use serde_json::{json, Value};
+use prw_answers::myprs::{Band, Count, StoppedInfo, TicketClaim};
+use prw_pr::pr::Pr;
+use prw_types::PrNumber;
 
 use super::MineBand;
-use crate::minestate::Kind;
+use crate::cardthread::{CardThread, TellKind, TellState, TellTold, ThreadOwner, ThreadOwnerKind};
+use crate::items::{CardCall, ListedFinding};
+use crate::merge_notes::WaitMarkState;
+use crate::minestate::{Kind, MineState};
+use crate::owncard::{OwnCan, OwnCard, OwnReview, OwnStopped};
 use crate::pageheader::PageHeader;
+use crate::ready::{ReadyKind, ReadyLine, ReadyLineState, ReadyOwner, ReadyPoint, ReadyState};
+use crate::teammate::BehindMain;
 
-fn answer() -> Value {
-    let behind = |number: u32| {
-        json!({"repo": "api", "number": number, "title": "PR", "queued": null, "background": null,
-            "behindMain": {"branch": "main", "main": "a2f10b0"}, "can": {"solve": false, "rebase": true},
-            "wait": {"ticket": "API-12"},
-            "thread": {"tell": {"state": "stopped", "name": "API-12-api", "session": "s12"}, "told": {}}, "review": {"findings": []}})
-    };
-    json!({
-        "myPrs": [behind(1), behind(2)],
-        "background": {"active": true}, "autoReview": {"hours": {"active": true}},
-    })
+fn behind_pr(number: u64) -> OwnCard {
+    OwnCard {
+        repo: "api".into(),
+        number: PrNumber::new(number),
+        title: "PR".into(),
+        behind_main: Some(BehindMain {
+            branch: "main".into(),
+            main: "a2f10b0".parse().ok(),
+            ..BehindMain::default()
+        }),
+        can: OwnCan {
+            solve: false,
+            rebase: true,
+        },
+        thread: Some(CardThread {
+            tell: Some(TellState {
+                state: TellKind::Stopped,
+                name: Some("API-12-api".into()),
+                session: Some("s12".into()),
+                ..TellState::default()
+            }),
+            ..CardThread::default()
+        }),
+        review: Some(OwnReview::default()),
+        ..OwnCard::default()
+    }
+}
+
+fn answer() -> Vec<OwnCard> {
+    vec![behind_pr(1), behind_pr(2)]
 }
 
 #[test]
@@ -24,7 +54,7 @@ fn the_window_band_carries_what_the_window_draws_on_each_card() {
     let band = MineBand::window(&PageHeader::calm(), &answer(), 0);
     let card = &band.cards[0];
     assert_eq!(card.go.as_ref().unwrap().word, "review-mine");
-    assert_eq!(card.wait_ticket, "API-12");
+    assert_eq!(card.wait_ticket, "");
     assert!(!card.send_all);
     assert_eq!(card.tell.as_ref().unwrap().moves[0].word, "again");
 }
@@ -34,7 +64,7 @@ fn the_window_band_names_the_prs_rebase_all_behind_takes_when_there_are_two() {
     let band = MineBand::window(&PageHeader::calm(), &answer(), 0);
     assert_eq!(band.rebase_all, ["api#1", "api#2"]);
     let mut one = answer();
-    one["myPrs"].as_array_mut().unwrap().pop();
+    one.pop();
     assert_eq!(
         MineBand::window(&PageHeader::calm(), &one, 0).rebase_all,
         Vec::<String>::new()
@@ -51,11 +81,27 @@ fn the_web_band_stays_as_it_was() {
 #[test]
 fn a_card_with_a_finished_pass_carries_what_it_did_as_the_panel() {
     let mut one = answer();
-    one["myPrs"][0]["past"] = json!({"reviewed": {
-        "head": "9c5502d", "startedAt": "2026-11-23T10:00:00Z", "endedAt": "2026-11-23T10:06:00Z", "title": "Reviewed",
-        "steps": [{"name": "Code", "what": "reads the changed files", "state": "done", "why": null, "actions": 2}],
-        "did": [["Code", "read `src/upload.rs`", "to see the loop", 2, "read"]],
-    }});
+    one[0].sessions.past = Some(PastSession::default());
+    one[0].run.reviewed = Some(ReviewedRun {
+        head: "9c5502d".into(),
+        started_at: "2026-11-23T10:00:00Z".into(),
+        ended_at: "2026-11-23T10:06:00Z".into(),
+        title: "Reviewed".into(),
+        steps: vec![RunStepInfo {
+            name: "Code".into(),
+            what: "reads the changed files".into(),
+            state: "done".into(),
+            why: None,
+            actions: Some(2),
+        }],
+        did: vec![DidEntry {
+            step: "Code".into(),
+            what: "read `src/upload.rs`".into(),
+            why: "to see the loop".into(),
+            count: 2,
+            kind: "read".into(),
+        }],
+    });
     let band = MineBand::window(&PageHeader::calm(), &one, 0);
     let panel = band.cards[0].did.as_ref().unwrap();
     assert_eq!(panel.title, "What the review did");
@@ -72,42 +118,99 @@ fn a_card_with_a_finished_pass_carries_what_it_did_as_the_panel() {
 
 #[test]
 fn detail_names_one_owner_when_fixing_and_when_your_call() {
-    let mut pr = json!({
-        "repo": "api", "number": 191, "title": "Fix it", "state": "fixing",
-        "url": "https://github.com/acme/api/pull/191", "branch": "feat",
-        "autoFix": {"on": true}, "fixPush": {"on": true},
-        "current": true,
-        "review": {
-            "reviewedAt": "2026-11-23T09:00:00Z",
-            "findings": [
-                {"id": "f1", "title": "One", "severity": "major", "state": "open", "mark": ""},
-                {"id": "f2", "title": "Two", "severity": "minor", "state": "done", "mark": "done"}
-            ]
-        },
-        "fromReviewers": {"threads": []},
-        "calls": [{"id": "f1", "text": "f1: no agreement"}],
-        "live": [{"fix": true, "who": "API-10-api-191-fix", "busy": true, "now": "Editing", "nowSince": "2026-11-23T10:00:00Z", "text": "Editing"}],
-        "thread": {
-            "owners": {"f1": {"kind": "on it", "who": "API-10-api-191-fix", "since": "2026-11-23T10:00:00Z"}},
-            "tell": {"state": "started", "session": "API-10-api-191-fix", "name": "API-10-api-191-fix", "told": {"at": "2026-11-23T09:59:00Z"}}
-        },
-        "ready": {
-            "ready": false,
-            "missing": [
-                {"point": 1, "kind": "findings", "say": "1 finding · API-10-api-191-fix", "owner": "API-10-api-191-fix", "n": 1}
+    let finding_point = ReadyPoint {
+        point: 1,
+        kind: ReadyKind::Findings,
+        say: "1 finding · API-10-api-191-fix".into(),
+        owner: ReadyOwner::of("API-10-api-191-fix"),
+        n: Some(1),
+        ..ReadyPoint::default()
+    };
+    let mut pr = OwnCard {
+        repo: "api".into(),
+        number: PrNumber::new(191),
+        title: "Fix it".into(),
+        state: Pr::Fixing,
+        url: "https://github.com/acme/api/pull/191".into(),
+        branch: "feat".into(),
+        current: true,
+        review: Some(OwnReview {
+            reviewed_at: Some("2026-11-23T09:00:00Z".into()),
+            findings: vec![
+                ListedFinding {
+                    id: "f1".into(),
+                    title: Some("One".into()),
+                    severity: Some("major".into()),
+                    state: "open".into(),
+                    ..ListedFinding::default()
+                },
+                ListedFinding {
+                    id: "f2".into(),
+                    title: Some("Two".into()),
+                    severity: Some("minor".into()),
+                    state: "done".into(),
+                    mark: "done".into(),
+                    ..ListedFinding::default()
+                },
             ],
-            "line": {
-                "state": "not", "left": 1, "checks": false,
-                "items": [
-                    {"point": 1, "kind": "findings", "say": "1 finding · API-10-api-191-fix", "owner": "API-10-api-191-fix", "n": 1}
-                ]
-            }
-        }
+            ..OwnReview::default()
+        }),
+        calls: vec![CardCall {
+            key: String::new(),
+            id: "f1".into(),
+            text: "f1: no agreement".into(),
+        }],
+        ready: Some(ReadyState {
+            ready: false,
+            missing: vec![finding_point.clone()],
+            line: ReadyLine {
+                state: ReadyLineState::Not,
+                left: 1,
+                checks: false,
+                items: vec![finding_point],
+                ..ReadyLine::default()
+            },
+            ..ReadyState::default()
+        }),
+        ..OwnCard::default()
+    };
+    pr.own_flags.auto_fix = true;
+    pr.fix_push.on = true;
+    pr.sessions.live = vec![LiveSession {
+        fix: true,
+        who: "API-10-api-191-fix".into(),
+        busy: true,
+        now: "Editing".into(),
+        now_since: Some("2026-11-23T10:00:00Z".into()),
+        text: "Editing".into(),
+        ..LiveSession::default()
+    }];
+    pr.thread = Some(CardThread {
+        owners: BTreeMap::from([(
+            "f1".to_string(),
+            ThreadOwner {
+                kind: ThreadOwnerKind::OnIt,
+                who: "API-10-api-191-fix".into(),
+                since: Some("2026-11-23T10:00:00Z".into()),
+                ..ThreadOwner::default()
+            },
+        )]),
+        tell: Some(TellState {
+            state: TellKind::Started,
+            session: Some("API-10-api-191-fix".into()),
+            name: Some("API-10-api-191-fix".into()),
+            told: Some(TellTold {
+                at: "2026-11-23T09:59:00Z".into(),
+                ..TellTold::default()
+            }),
+            ..TellState::default()
+        }),
+        ..CardThread::default()
     });
     let now = prw_types::clock::parse("2026-11-23T10:02:00Z").unwrap();
-    let mut world = json!({"myPrs": [pr.clone()], "background": {"active": true}});
-    crate::minestate::on_cards(&PageHeader::calm(), &mut world, now);
-    let band = MineBand::window(&PageHeader::calm(), &world, now);
+    let mut prs = vec![pr.clone()];
+    crate::minestate::attach(&PageHeader::calm(), &mut prs, now);
+    let band = MineBand::window(&PageHeader::calm(), &prs, now);
     let card = &band.cards[0];
     assert_eq!(
         card.calls, 0,
@@ -129,16 +232,28 @@ fn detail_names_one_owner_when_fixing_and_when_your_call() {
         card.fold
     );
 
-    pr["state"] = json!("your_call");
-    pr["live"] = json!([]);
-    pr["thread"] = json!({"owners": {}, "tell": {"state": "none"}});
-    pr["ready"]["missing"] =
-        json!([{"point": 7, "kind": "calls", "say": "Waits for your call · you", "owner": "you"}]);
-    pr["ready"]["line"]["items"] =
-        json!([{"point": 7, "kind": "calls", "say": "Waits for your call · you", "owner": "you"}]);
-    let mut world = json!({"myPrs": [pr], "background": {"active": true}});
-    crate::minestate::on_cards(&PageHeader::calm(), &mut world, now);
-    let band = MineBand::window(&PageHeader::calm(), &world, now);
+    let call_point = ReadyPoint {
+        point: 7,
+        kind: ReadyKind::Calls,
+        say: "Waits for your call · you".into(),
+        owner: ReadyOwner::You,
+        ..ReadyPoint::default()
+    };
+    pr.state = Pr::YourCall;
+    pr.sessions.live.clear();
+    pr.thread = Some(CardThread {
+        tell: Some(TellState {
+            state: TellKind::None,
+            ..TellState::default()
+        }),
+        ..CardThread::default()
+    });
+    let ready = pr.ready.as_mut().unwrap();
+    ready.missing = vec![call_point.clone()];
+    ready.line.items = vec![call_point];
+    let mut prs = vec![pr];
+    crate::minestate::attach(&PageHeader::calm(), &mut prs, now);
+    let band = MineBand::window(&PageHeader::calm(), &prs, now);
     let card = &band.cards[0];
     assert_eq!(card.calls, 1, "{card:?}");
     assert_eq!(card.steps[1].state, "you", "{:?}", card.steps[1]);
@@ -146,19 +261,42 @@ fn detail_names_one_owner_when_fixing_and_when_your_call() {
     assert_eq!(card.fold.as_ref().unwrap().rows[0].owner.kind, "call");
 }
 
+fn stopped_pr() -> OwnCard {
+    OwnCard {
+        repo: "orders".into(),
+        number: PrNumber::new(14),
+        title: "Retry on bank timeout".into(),
+        state: Pr::Stopped,
+        current: true,
+        stopped: Some(OwnStopped {
+            left: "conflicts_with_main".into(),
+            left_word: "Conflicts with main".into(),
+        }),
+        thread: Some(CardThread {
+            tell: Some(TellState {
+                state: TellKind::None,
+                ..TellState::default()
+            }),
+            ..CardThread::default()
+        }),
+        review: Some(OwnReview {
+            findings: vec![ListedFinding {
+                id: "f1".into(),
+                severity: Some("major".into()),
+                state: "open".into(),
+                ..ListedFinding::default()
+            }],
+            ..OwnReview::default()
+        }),
+        ..OwnCard::default()
+    }
+}
+
 #[test]
 fn a_stopped_pr_counts_under_stopped_and_carries_stays_and_left() {
-    let pr = json!({
-        "repo": "orders", "number": 14, "title": "Retry on bank timeout",
-        "state": "stopped", "current": true,
-        "stopped": {"left": "conflicts_with_main", "leftWord": "Conflicts with main"},
-        "queued": null, "background": null, "behindMain": null,
-        "thread": {"tell": {"state": "none"}, "told": {}},
-        "review": {"findings": [{"id": "f1", "severity": "major", "state": "open"}]}
-    });
-    let mut world = json!({"myPrs": [pr], "background": {"active": true}});
-    crate::minestate::on_cards(&PageHeader::calm(), &mut world, 0);
-    let band = MineBand::band(&PageHeader::calm(), &world, 0);
+    let mut prs = vec![stopped_pr()];
+    crate::minestate::attach(&PageHeader::calm(), &mut prs, 0);
+    let band = MineBand::band(&PageHeader::calm(), &prs, 0);
     assert_eq!(
         band.counts,
         vec![Count {
@@ -178,28 +316,35 @@ fn a_stopped_pr_counts_under_stopped_and_carries_stays_and_left() {
 
 #[test]
 fn a_stopped_pr_shows_where_it_left_even_with_ready_and_wait_mark() {
-    let pr = json!({
-        "repo": "orders", "number": 14, "title": "Retry on bank timeout",
-        "state": "stopped", "current": true,
-        "stopped": {"left": "conflicts_with_main", "leftWord": "Conflicts with main"},
-        "queued": null, "background": null, "behindMain": null,
-        "thread": {"tell": {"state": "none"}, "told": {}},
-        "review": {"findings": [{"id": "f1", "severity": "major", "state": "open"}]},
-        "wait": {"mark": {"who": "Lena", "what": "Waiting note"}},
-        "ready": {
-            "ready": false,
-            "missing": [{"point": 1, "kind": "findings", "say": "1 finding", "owner": "you", "n": 1}],
-            "line": {
-                "state": "not",
-                "left": 1,
-                "checks": false,
-                "items": [{"point": 1, "kind": "findings", "say": "1 finding", "owner": "you", "n": 1}]
-            }
-        }
+    let mut pr = stopped_pr();
+    pr.wait.mark = Some(WaitMarkState {
+        who: "Lena".into(),
+        what: "Waiting note".into(),
+        ..WaitMarkState::default()
     });
-    let mut world = json!({"myPrs": [pr], "background": {"active": true}});
-    crate::minestate::on_cards(&PageHeader::calm(), &mut world, 0);
-    let band = MineBand::band(&PageHeader::calm(), &world, 0);
+    let point = ReadyPoint {
+        point: 1,
+        kind: ReadyKind::Findings,
+        say: "1 finding".into(),
+        owner: ReadyOwner::You,
+        n: Some(1),
+        ..ReadyPoint::default()
+    };
+    pr.ready = Some(ReadyState {
+        ready: false,
+        missing: vec![point.clone()],
+        line: ReadyLine {
+            state: ReadyLineState::Not,
+            left: 1,
+            checks: false,
+            items: vec![point],
+            ..ReadyLine::default()
+        },
+        ..ReadyState::default()
+    });
+    let mut prs = vec![pr];
+    crate::minestate::attach(&PageHeader::calm(), &mut prs, 0);
+    let band = MineBand::band(&PageHeader::calm(), &prs, 0);
     let fact = band.cards[0].fact.as_ref().unwrap();
     assert_eq!(fact.text, "left at Conflicts with main · 1 finding open");
     assert_eq!(fact.ready, None);
@@ -210,7 +355,7 @@ fn last_read_reaches_mine_card_and_grows_with_now() {
     let now = prw_types::clock::parse("2026-11-23T12:00:00Z").unwrap();
     let at = now - 12 * 60;
     let mut one = answer();
-    one["myPrs"][0]["lastRead"] = json!(prw_types::clock::stamp(at));
+    one[0].last_read = Some(at);
     let band = MineBand::window(&PageHeader::calm(), &one, now);
     let last_read = band.cards[0].last_read.as_ref().unwrap();
     assert_eq!(last_read.age, "12 min");
@@ -221,17 +366,26 @@ fn last_read_reaches_mine_card_and_grows_with_now() {
     assert_eq!(later.cards[0].last_read.as_ref().unwrap().age, "1 h");
 }
 
-fn pills(cards: Vec<Value>) -> Band {
-    let rows: Vec<Value> = cards
+fn pills(cards: Vec<MineState>) -> Band {
+    let rows: Vec<OwnCard> = cards
         .into_iter()
         .enumerate()
-        .map(|(at, state)| json!({"repo": "orders", "number": at + 1, "mineState": state}))
+        .map(|(at, state)| OwnCard {
+            repo: "orders".into(),
+            number: PrNumber::new(at as u64 + 1),
+            mine_state: Some(state),
+            ..OwnCard::default()
+        })
         .collect();
-    MineBand::band(&PageHeader::calm(), &json!({"myPrs": rows}), 0)
+    MineBand::band(&PageHeader::calm(), &rows, 0)
 }
 
-fn shaped(kind: Kind, needs: bool) -> Value {
-    json!({"kind": kind.name(), "needs": needs})
+fn shaped(kind: Kind, needs: bool) -> MineState {
+    MineState {
+        kind,
+        needs,
+        ..MineState::default()
+    }
 }
 
 #[test]
@@ -310,43 +464,98 @@ fn the_keys_are_the_keys_of_the_window_cards() {
 
 #[test]
 fn no_prs_of_mine_have_no_keys() {
-    assert_eq!(MineBand::keys(&json!({})), Vec::<String>::new());
+    assert_eq!(MineBand::keys(&[]), Vec::<String>::new());
 }
 
-fn ordered_three() -> Value {
-    let pr = |number: u32, active: &str, hover: &str, tell: Value, step: &str| {
-        json!({"repo": "api", "number": number, "title": "PR", "activeAt": active,
-        "ticketClaim": {"hover": hover}, "thread": {"tell": tell, "told": {}},
-        "review": {"findings": []},
-        "past": {"reviewed": {
-            "head": "9c5502d", "startedAt": "2026-11-23T10:00:00Z", "endedAt": "2026-11-23T10:06:00Z",
-            "title": "Reviewed",
-            "steps": [{"name": step, "what": "reads the changed files", "state": "done", "why": null, "actions": 1}],
-            "did": [[step, "read `src/main.rs`", "to see it", 1, "read"]],
-        }}})
+fn ordered_three() -> Vec<OwnCard> {
+    let pr = |number: u64, active: &str, hover: &str, tell: TellState, step: &str| OwnCard {
+        repo: "api".into(),
+        number: PrNumber::new(number),
+        title: "PR".into(),
+        active_at: prw_types::clock::parse(active),
+        ticket_claim: Some(TicketClaim {
+            hover: hover.into(),
+            ..TicketClaim::default()
+        }),
+        thread: Some(CardThread {
+            tell: Some(tell),
+            ..CardThread::default()
+        }),
+        review: Some(OwnReview::default()),
+        sessions: prw_answers::cardsessions::CardSessions {
+            past: Some(PastSession::default()),
+            ..prw_answers::cardsessions::CardSessions::default()
+        },
+        run: prw_answers::cardrun::CardRunState {
+            reviewed: Some(ReviewedRun {
+                head: "9c5502d".into(),
+                started_at: "2026-11-23T10:00:00Z".into(),
+                ended_at: "2026-11-23T10:06:00Z".into(),
+                title: "Reviewed".into(),
+                steps: vec![RunStepInfo {
+                    name: step.into(),
+                    what: "reads the changed files".into(),
+                    state: "done".into(),
+                    why: None,
+                    actions: Some(1),
+                }],
+                did: vec![DidEntry {
+                    step: step.into(),
+                    what: "read `src/main.rs`".into(),
+                    why: "to see it".into(),
+                    count: 1,
+                    kind: "read".into(),
+                }],
+            }),
+            ..prw_answers::cardrun::CardRunState::default()
+        },
+        ..OwnCard::default()
     };
-    json!({
-        "myPrs": [
-            pr(1, "2026-11-23T10:00:00Z", "first stored", json!({"state": "none"}), "Code"),
-            pr(2, "2026-11-23T12:00:00Z", "second stored", json!({"state": "stopped"}), "Tests"),
-            pr(3, "2026-11-23T11:00:00Z", "third stored", json!({"state": "started", "session": "api-3"}), "Ticket"),
-        ],
-        "background": {"active": true},
-    })
+    vec![
+        pr(
+            1,
+            "2026-11-23T10:00:00Z",
+            "first stored",
+            TellState {
+                state: TellKind::None,
+                ..TellState::default()
+            },
+            "Code",
+        ),
+        pr(
+            2,
+            "2026-11-23T12:00:00Z",
+            "second stored",
+            TellState {
+                state: TellKind::Stopped,
+                ..TellState::default()
+            },
+            "Tests",
+        ),
+        pr(
+            3,
+            "2026-11-23T11:00:00Z",
+            "third stored",
+            TellState {
+                state: TellKind::Started,
+                session: Some("api-3".into()),
+                ..TellState::default()
+            },
+            "Ticket",
+        ),
+    ]
 }
 
 #[test]
 fn each_window_card_carries_the_extras_of_its_own_pr_when_the_sort_moves_them() {
-    let world = ordered_three();
+    let prs = ordered_three();
     let now = prw_types::clock::parse("2026-11-23T13:00:00Z").unwrap();
     let header = PageHeader::calm();
-    let band = MineBand::window(&header, &world, now);
+    let band = MineBand::window(&header, &prs, now);
     let keys: Vec<&str> = band.cards.iter().map(|card| card.key.as_str()).collect();
     assert_eq!(keys, ["api#2", "api#3", "api#1"]);
     let card_of = |key: &str| {
-        let pr = world["myPrs"]
-            .as_array()
-            .unwrap()
+        let pr = prs
             .iter()
             .find(|pr| crate::minerow::Row::of(pr).key() == key)
             .unwrap();

@@ -1,4 +1,5 @@
 use prw_types::settings::Repo;
+#[cfg(test)]
 use serde_json::Value;
 
 pub(crate) struct ReviewLinks {
@@ -23,6 +24,7 @@ impl ReviewLinks {
             .map(|repo| repo.blob_url(&self.head, file, line))
     }
 
+    #[cfg(test)]
     pub(crate) fn add(&self, row: &mut Value) {
         let file = row["file"].as_str();
         let line = row["line"]

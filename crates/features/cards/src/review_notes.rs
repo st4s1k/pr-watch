@@ -8,7 +8,119 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
-use serde_json::Value;
+use serde_json::{json, Map, Value};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CriterionRow {
+    pub ac: String,
+    pub says: String,
+    pub verdict: String,
+    pub file: Option<String>,
+    pub line: Option<u32>,
+    pub link: Option<String>,
+    pub extra: Map<String, Value>,
+}
+
+impl CriterionRow {
+    fn from_value(value: &Value) -> Self {
+        let Some(map) = value.as_object() else {
+            return Self::default();
+        };
+        let mut extra = map.clone();
+        let ac = extra
+            .remove("ac")
+            .map(|v| match v {
+                Value::String(s) => s,
+                Value::Null => String::new(),
+                other => other.to_string(),
+            })
+            .unwrap_or_default();
+        let says = extra
+            .remove("says")
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default();
+        let verdict = extra
+            .remove("verdict")
+            .map(|v| match v {
+                Value::String(s) => s,
+                Value::Null => String::new(),
+                other => other.to_string(),
+            })
+            .unwrap_or_default();
+        let file = extra
+            .remove("file")
+            .and_then(|v| v.as_str().map(str::to_string));
+        let line = extra
+            .remove("line")
+            .and_then(|v| v.as_u64())
+            .and_then(|n| u32::try_from(n).ok());
+        let link = extra
+            .remove("link")
+            .and_then(|v| v.as_str().map(str::to_string));
+        Self {
+            ac,
+            says,
+            verdict,
+            file,
+            line,
+            link,
+            extra,
+        }
+    }
+
+    pub fn json(&self) -> Value {
+        let mut map = self.extra.clone();
+        map.insert("ac".into(), json!(self.ac));
+        map.insert("says".into(), json!(self.says));
+        map.insert("verdict".into(), json!(self.verdict));
+        if let Some(file) = &self.file {
+            map.insert("file".into(), json!(file));
+        }
+        if let Some(line) = self.line {
+            map.insert("line".into(), json!(line));
+        }
+        map.insert("link".into(), json!(self.link));
+        Value::Object(map)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CriteriaState {
+    pub has_acs: bool,
+    pub acs: Vec<CriterionRow>,
+    pub acs_from: Option<String>,
+    pub acs_key: Option<String>,
+    pub acs_numbered: Option<bool>,
+    pub no_criteria: Option<bool>,
+}
+
+impl CriteriaState {
+    pub fn write_into(&self, shown: &mut Value) {
+        let Some(map) = shown.as_object_mut() else {
+            return;
+        };
+        if self.has_acs {
+            map.insert(
+                "acs".into(),
+                Value::Array(self.acs.iter().map(CriterionRow::json).collect()),
+            );
+        } else {
+            map.insert("acs".into(), Value::Null);
+        }
+        if let Some(from) = &self.acs_from {
+            map.insert("acs_from".into(), json!(from));
+        }
+        if let Some(key) = &self.acs_key {
+            map.insert("acs_key".into(), json!(key));
+        }
+        if let Some(numbered) = self.acs_numbered {
+            map.insert("acs_numbered".into(), json!(numbered));
+        }
+        if let Some(none) = self.no_criteria {
+            map.insert("noCriteria".into(), json!(none));
+        }
+    }
+}
 
 const REVIEW: &str = "reviewcard";
 const TICKET_CHANGED: &str = "ticket-changed";
@@ -187,11 +299,28 @@ impl ReviewNotes {
             .map(|_| &self.offered_at)
     }
 
-    pub fn criteria_into(&self, shown: &mut Value) {
-        for name in ["acs", "acs_from", "acs_key", "acs_numbered", "noCriteria"] {
-            if !self.criteria[name].is_null() {
-                shown[name] = self.criteria[name].clone();
-            }
+    pub fn criteria_typed(&self) -> CriteriaState {
+        let Some(map) = self.criteria.as_object() else {
+            return CriteriaState::default();
+        };
+        let acs_val = map.get("acs").and_then(Value::as_array);
+        CriteriaState {
+            has_acs: acs_val.is_some(),
+            acs: acs_val
+                .into_iter()
+                .flatten()
+                .map(CriterionRow::from_value)
+                .collect(),
+            acs_from: map
+                .get("acs_from")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            acs_key: map
+                .get("acs_key")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            acs_numbered: map.get("acs_numbered").and_then(Value::as_bool),
+            no_criteria: map.get("noCriteria").and_then(Value::as_bool),
         }
     }
 }

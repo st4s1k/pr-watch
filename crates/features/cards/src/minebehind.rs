@@ -1,13 +1,15 @@
 use prw_answers::foldopens::{
     BehindNote, BehindNow, BehindOpens, BehindSolve, BehindStale, FoldOpens, FoldStep,
 };
-use serde_json::Value;
+use prw_pr::pr::Pr;
 
-use crate::mineentry::{list, said, text, truthy, Entry};
-use crate::mineitems::{js_string, MineItems};
+use crate::mineentry::{said_str, Entry};
+use crate::mineitems::MineItems;
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
+use crate::teammate::BehindMain;
 
-const ONE_COMMIT: i64 = 1;
+const ONE_COMMIT: u32 = 1;
 
 pub(crate) struct BehindBody<'a> {
     pr: Entry<'a>,
@@ -16,7 +18,7 @@ pub(crate) struct BehindBody<'a> {
 }
 
 impl<'a> BehindBody<'a> {
-    pub(crate) fn of(pr: &'a Value, header: &'a PageHeader, now: i64) -> BehindBody<'a> {
+    pub(crate) fn of(pr: &'a OwnCard, header: &'a PageHeader, now: i64) -> BehindBody<'a> {
         BehindBody {
             pr: Entry(pr),
             header,
@@ -25,19 +27,15 @@ impl<'a> BehindBody<'a> {
     }
 
     fn key(&self) -> String {
-        format!(
-            "{}#{}",
-            text(&self.pr["repo"]),
-            js_string(&self.pr["number"])
-        )
+        self.pr.key()
     }
 
     fn can_rebase(&self) -> bool {
-        truthy(&self.pr["can"]["rebase"])
+        self.pr.can.rebase
     }
 
     fn can_solve(&self) -> bool {
-        truthy(&self.pr["can"]["solve"])
+        self.pr.can.solve
     }
 
     fn running(&self) -> bool {
@@ -49,10 +47,10 @@ impl<'a> BehindBody<'a> {
             .any(|one| one == &key)
     }
 
-    pub(crate) fn all_behind(cards: &[&Value], header: &PageHeader) -> Vec<String> {
+    pub(crate) fn all_behind(cards: &[OwnCard], header: &PageHeader) -> Vec<String> {
         cards
             .iter()
-            .filter(|card| !truthy(&card["ticketClaim"]))
+            .filter(|card| card.ticket_claim.is_none())
             .map(|card| BehindBody::of(card, header, 0))
             .filter(|body| body.can_rebase() && !body.running())
             .map(|body| body.key())
@@ -60,15 +58,13 @@ impl<'a> BehindBody<'a> {
     }
 
     pub(crate) fn build(&self, kind: &str) -> Option<FoldOpens> {
-        let behind = &self.pr["behindMain"];
-        if !truthy(behind) {
-            return None;
-        }
-        let branch = match text(&behind["branch"]) {
-            "" => "main",
-            named => named,
+        let behind = self.pr.behind_main.as_ref()?;
+        let branch = if behind.branch.is_empty() {
+            "main"
+        } else {
+            behind.branch.as_str()
         };
-        let conflicts = truthy(&behind["conflicts"]);
+        let conflicts = behind.conflicts;
         let quiet = self.pr.moved();
         let what = if conflicts {
             format!("Conflicts with {branch}")
@@ -77,7 +73,7 @@ impl<'a> BehindBody<'a> {
         } else {
             format!("Behind {branch}")
         };
-        let commits = self.pr["commits"].as_i64().unwrap_or(0);
+        let commits = self.pr.commits.unwrap_or(0);
         let more = kind == "behind" && commits > ONE_COMMIT;
         let body = Box::new(BehindOpens {
             key: self.key(),
@@ -98,52 +94,46 @@ impl<'a> BehindBody<'a> {
     }
 
     fn stale(&self) -> Option<BehindStale> {
-        let stale = &self.pr["staleMain"];
-        if stale["state"] != "red" {
+        let stale = self.pr.stale_main.as_ref()?;
+        if stale.state != "red" {
             return None;
         }
-        let title = if truthy(&stale["text"]) {
-            text(&stale["text"])
-        } else {
+        let title = if stale.text.is_empty() {
             "Stale main: update this branch"
+        } else {
+            stale.text.as_str()
         };
         Some(BehindStale {
-            url: text(&self.pr["url"]).to_string(),
+            url: self.pr.url.clone(),
             title: title.to_string(),
         })
     }
 
-    fn tail(&self, behind: &Value, branch: &str, conflicts: bool) -> String {
+    fn tail(&self, behind: &BehindMain, branch: &str, conflicts: bool) -> String {
         if conflicts {
-            let files: Vec<&str> = MineItems::of(self.pr.0)
-                .conflict_files()
-                .iter()
-                .map(text)
-                .collect();
+            let files = MineItems::of(self.pr.0).conflict_files();
             return if files.is_empty() {
                 ".".to_string()
             } else {
                 format!(" in {}.", files.join(", "))
             };
         }
-        let at = if truthy(&behind["main"]) {
-            format!(" ({})", text(&behind["main"]))
-        } else {
-            String::new()
+        let at = match behind.main.as_ref() {
+            Some(main) if !main.as_str().is_empty() => format!(" ({main})"),
+            _ => String::new(),
         };
         format!("{at}: {}.", lacking(behind, branch))
     }
 
     fn solve(&self) -> Option<BehindSolve> {
-        if !self.can_solve() || truthy(&self.pr["ticketClaim"]) {
+        if !self.can_solve() || self.pr.ticket_claim.is_some() {
             return None;
         }
-        let solve = &self.pr["solve"];
-        if truthy(solve) {
+        if let Some(solve) = &self.pr.sessions.solve {
             Some(BehindSolve {
                 state: FoldStep::On,
-                who: text(&solve["who"]).to_string(),
-                at: said(&solve["at"], self.now),
+                who: solve.who.clone(),
+                at: said_str(solve.at.as_deref(), self.now),
             })
         } else {
             Some(BehindSolve {
@@ -155,7 +145,7 @@ impl<'a> BehindBody<'a> {
     }
 
     fn now_button(&self) -> Option<BehindNow> {
-        if truthy(&self.pr["ticketClaim"]) {
+        if self.pr.ticket_claim.is_some() {
             return None;
         }
         if self.running() {
@@ -168,7 +158,7 @@ impl<'a> BehindBody<'a> {
         if !self.can_rebase() {
             return None;
         }
-        let busy = self.pr["background"]["phase"] == "reviewing";
+        let busy = self.pr.reviewing();
         let title = if busy {
             "Its private review runs now: rebase it once that is done"
         } else {
@@ -182,15 +172,17 @@ impl<'a> BehindBody<'a> {
     }
 
     fn note(&self) -> Option<BehindNote> {
-        let rebase = &self.pr["rebase"];
-        if rebase["state"] == "skipped" {
-            let words = text(&rebase["text"]);
+        if let Some(rebase) = self.pr.rebase.as_ref().filter(|r| r.state == "skipped") {
+            let words = rebase.text.as_str();
             return Some(BehindNote {
                 kind: "skipped".to_string(),
                 text: words.strip_prefix("not rebased: ").unwrap_or(words).into(),
-                at: said(&rebase["at"], self.now),
-                detail: text(&rebase["detail"]).to_string(),
-                part: format!("rebase {}", text(&self.pr["head"])),
+                at: said_str(
+                    (!rebase.at.is_empty()).then_some(rebase.at.as_str()),
+                    self.now,
+                ),
+                detail: rebase.detail.clone(),
+                part: format!("rebase {}", self.pr.head),
             });
         }
         self.auto_on().then(|| BehindNote {
@@ -201,17 +193,14 @@ impl<'a> BehindBody<'a> {
     }
 
     fn lifts(&self) -> bool {
-        let state = text(&self.pr["state"]);
-        let fixing = list(&self.pr["live"])
-            .iter()
-            .any(|live| truthy(&live["fix"]));
-        state == "behind_main" || (state == "fixing" && !fixing)
+        let fixing = self.pr.sessions.live.iter().any(|live| live.fix);
+        self.pr.state == Pr::BehindMain || (self.pr.state == Pr::Fixing && !fixing)
     }
 
     fn auto_on(&self) -> bool {
         self.header.auto_rebase.on
-            && truthy(&self.pr["behindMain"])
-            && !truthy(&self.pr["fork"])
+            && self.pr.behind_main.is_some()
+            && !self.pr.own_flags.fork
             && !self.running()
             && self.lifts()
     }
@@ -235,16 +224,15 @@ impl<'a> BehindBody<'a> {
     }
 }
 
-fn lacking(behind: &Value, branch: &str) -> String {
-    let of = if truthy(&behind["pr"]) {
-        format!("{branch} (#{})", js_string(&behind["pr"]))
-    } else {
-        branch.to_string()
+fn lacking(behind: &BehindMain, branch: &str) -> String {
+    let of = match behind.pr {
+        Some(pr) => format!("{branch} (#{pr})"),
+        None => branch.to_string(),
     };
-    match behind["behind"].as_i64().filter(|count| *count > 0) {
-        Some(1) => format!("1 commit of {of} is not in this branch"),
-        Some(many) => format!("{many} commits of {of} are not in this branch"),
-        None => format!("{of} has commits that are not in this branch"),
+    match behind.behind {
+        1 => format!("1 commit of {of} is not in this branch"),
+        many if many > 1 => format!("{many} commits of {of} are not in this branch"),
+        _ => format!("{of} has commits that are not in this branch"),
     }
 }
 

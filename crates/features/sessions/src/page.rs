@@ -640,22 +640,6 @@ impl Page {
             .collect()
     }
 
-    fn name_solver(card: &mut Value, who: &str) {
-        let name = |list: &mut Value| {
-            for point in list.as_array_mut().into_iter().flatten() {
-                if point["kind"] != "conflict" {
-                    continue;
-                }
-                let say = point["say"].as_str().unwrap_or_default();
-                let words = say.rsplit_once(" · ").map_or(say, |(words, _)| words);
-                point["say"] = json!(format!("{words} · {who}"));
-                point["owner"] = json!(who);
-            }
-        };
-        name(&mut card["ready"]["missing"]);
-        name(&mut card["ready"]["line"]["items"]);
-    }
-
     pub fn session_cards(conn: &Db, marks: &WaitMarks) -> Result<SessionCards, Error> {
         let records = Record::all(conn)?;
         let solving = Self::solved_by(records.iter().filter(|record| record.is_solving()).cloned());
@@ -701,19 +685,6 @@ impl Page {
             solving,
         })
     }
-
-    pub fn on_cards(conn: &Db, marks: &WaitMarks, state: &mut Value) -> Result<(), Error> {
-        let cards = Self::session_cards(conn, marks)?;
-        for list in state["repos"].as_array_mut().into_iter().flatten() {
-            list["prs"]
-                .as_array_mut()
-                .into_iter()
-                .flatten()
-                .for_each(|card| cards.apply_json(card));
-        }
-        cards.on_my_prs(state);
-        Ok(())
-    }
 }
 
 pub struct SessionCards {
@@ -756,40 +727,6 @@ impl SessionCards {
             live,
             provider,
             solve,
-        }
-    }
-
-    pub fn on_my_prs(&self, state: &mut Value) {
-        state["myPrs"]
-            .as_array_mut()
-            .into_iter()
-            .flatten()
-            .for_each(|card| self.apply_json(card));
-    }
-
-    fn apply_json(&self, card: &mut Value) {
-        let number = prw_types::PrNumber::new(card["number"].as_u64().unwrap_or(0));
-        let key = card["repo"]
-            .as_str()
-            .unwrap_or_default()
-            .parse()
-            .map_or_else(|_| PrKey::empty(number), |repo| PrKey::new(repo, number))
-            .to_string();
-        let background_session = card["background"]
-            .is_object()
-            .then(|| card["background"]["session"].as_str().unwrap_or_default());
-        let found = self.for_pr(&key, background_session);
-        card["past"] = found
-            .past
-            .as_ref()
-            .map_or(Value::Null, |past| past.json(&Value::Null));
-        card["live"] = json!(found.live.iter().map(LiveSession::json).collect::<Vec<_>>());
-        if let Some(provider) = &found.provider {
-            provider.write_into(&mut card["background"]);
-        }
-        if let Some(solve) = &found.solve {
-            card["solve"] = json!({"who": solve.who, "at": solve.at});
-            Page::name_solver(card, &solve.who);
         }
     }
 }

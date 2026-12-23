@@ -324,20 +324,6 @@ impl TeammateCard {
             .cloned()
     }
 
-    fn merge_after_line(card: &Card) -> Option<BlockedLine> {
-        match card.merge.merge_after_line(&card.pic) {
-            Value::Null => None,
-            line => Some(BlockedLine {
-                lead: line["lead"].as_str().unwrap_or_default().to_string(),
-                key: line["key"].as_str().unwrap_or_default().to_string(),
-                url: line["url"].as_str().unwrap_or_default().to_string(),
-                rest: line["rest"].as_str().unwrap_or_default().to_string(),
-                text: line["text"].as_str().unwrap_or_default().to_string(),
-                hover: line["hover"].as_str().unwrap_or_default().to_string(),
-            }),
-        }
-    }
-
     pub fn from_card(card: &Card, host: &str, repo: &str, last_read: Option<i64>) -> Self {
         let pic = &card.pic;
         let place = Place::new(card);
@@ -393,7 +379,7 @@ impl TeammateCard {
                 on: card.auto_review.on,
                 words: card.auto_review.words().to_string(),
             }),
-            merge_after: Self::merge_after_line(card),
+            merge_after: card.merge.merge_after_typed(&card.pic),
             my_open_threads: pic.findings,
             section: place.section(),
             tag: place.tag(),

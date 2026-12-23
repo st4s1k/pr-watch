@@ -1,19 +1,20 @@
 use prw_answers::mineparts::{FixedFile, FixedHead, FixedItem, ReviewFixed};
 use prw_answers::myprs::{CardReview, Run};
-use serde_json::Value;
 
+use crate::items::FixedFinding;
 use crate::minecriteria::Criteria;
-use crate::mineentry::{list, text, truthy, Entry};
+use crate::mineentry::Entry;
 use crate::minefacts::Facts;
 use crate::minefold::MineFold;
 use crate::minesettled::SettledFold;
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
 use crate::reviewrun::ReviewRun;
 
 pub struct MineReview;
 
 impl MineReview {
-    pub fn of(pr: &Value, header: &PageHeader, now: i64) -> Option<CardReview> {
+    pub fn of(pr: &OwnCard, header: &PageHeader, now: i64) -> Option<CardReview> {
         let entry = Entry(pr);
         let facts = Facts::of(pr, header, now);
         if facts.running() {
@@ -21,19 +22,23 @@ impl MineReview {
                 running: true,
                 facts: facts.typed(),
                 run: Run {
-                    steps: ReviewRun::steps(pr, now),
-                    presses: ReviewRun::presses(pr, true),
-                    session: ReviewRun::session(pr),
+                    steps: ReviewRun::steps_own(pr, now),
+                    presses: ReviewRun::presses_for(
+                        &pr.repo,
+                        pr.number,
+                        pr.note.background.as_ref(),
+                        true,
+                    ),
+                    session: ReviewRun::session_own(pr),
                 },
                 ..CardReview::default()
             });
         }
-        let review = &pr["review"];
-        let (summary, criteria) = (text(&review["summary"]), Criteria::of(review));
+        let review = pr.review.as_ref();
+        let summary = review.map_or("", |r| r.summary.as_str());
+        let criteria = Criteria::of(review);
         let (criteria_typed, fixed) = (criteria.typed(), fixed(&entry));
-        let settled = (!review.is_null())
-            .then(|| SettledFold::of(pr, now))
-            .flatten();
+        let settled = review.and_then(|_| SettledFold::of(pr, now));
         let facts_typed = facts.typed();
         let rows = MineFold::review_rows(pr, now);
         let bare = summary.is_empty()
@@ -72,18 +77,15 @@ fn review_count(findings: usize, criteria: &str) -> String {
 }
 
 fn fixed(pr: &Entry) -> Option<ReviewFixed> {
-    let review = &pr["review"];
-    let all = if truthy(&review["previousHead"]) {
-        list(&review["fixed"])
-    } else {
-        &[]
-    };
+    let review = pr.review.as_ref()?;
+    let previous = review.previous_head.as_deref().filter(|s| !s.is_empty())?;
+    let all = &review.fixed;
     if all.is_empty() {
         return None;
     }
-    let place = |item: &Value| match text(&item["where"]) {
-        "" => text(&item["file"]).to_string(),
-        said => format!("@{said}"),
+    let place = |item: &FixedFinding| match item.area.as_deref().filter(|s| !s.is_empty()) {
+        Some(said) => format!("@{said}"),
+        None => item.file.clone().unwrap_or_default(),
     };
     let mut files: Vec<String> = Vec::new();
     for item in all {
@@ -106,7 +108,7 @@ fn fixed(pr: &Entry) -> Option<ReviewFixed> {
             }
         })
         .collect();
-    let since: String = text(&review["previousHead"]).chars().take(7).collect();
+    let since: String = previous.chars().take(7).collect();
     Some(ReviewFixed {
         summary: format!("Fixed since {since}: {}", all.len()),
         files: each,
@@ -134,15 +136,14 @@ fn file_head(file: &str) -> FixedHead {
     }
 }
 
-fn fix_item(item: &Value) -> FixedItem {
-    let line = if truthy(&item["line"]) {
-        crate::mineitems::js_string(&item["line"])
-    } else {
-        String::new()
-    };
+fn fix_item(item: &FixedFinding) -> FixedItem {
+    let line = item
+        .line
+        .filter(|n| *n > 0)
+        .map_or_else(String::new, |n| n.to_string());
     FixedItem {
         line,
-        problem: text(&item["problem"]).to_string(),
+        problem: item.problem.clone().unwrap_or_default(),
     }
 }
 

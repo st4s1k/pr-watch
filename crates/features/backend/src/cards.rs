@@ -15,7 +15,7 @@ use prw_cards::minegroups::MineGroups;
 use prw_cards::recent::Recent;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
-use prw_cards::{AutoRebase, PageHeader, PageState, ProviderNote, RepoState};
+use prw_cards::{AutoRebase, OwnCard, PageHeader, PageState, ProviderNote, RepoState};
 use prw_core::config::Settings;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
@@ -107,12 +107,12 @@ impl CardRoutes {
         board: &dyn TicketBoard,
         header: &PageHeader,
         repos: &[RepoState],
-        answer: &Value,
+        my_prs: &[OwnCard],
         now: i64,
     ) -> MyPrs {
         #[cfg(not(feature = "plus"))]
         {
-            let _ = (state_dir, conn, board);
+            let _ = (state_dir, conn, board, my_prs);
             return MyPrs {
                 band: Band::default(),
                 cover: prw_cards::cover::Cover::typed(header, repos, now),
@@ -124,7 +124,7 @@ impl CardRoutes {
         }
         #[cfg(feature = "plus")]
         {
-            let mut band = MineBand::window(header, answer, now);
+            let mut band = MineBand::window(header, my_prs, now);
             for card in &mut band.cards {
                 if let Some(ticket) = card.ticket.as_deref().filter(|t| !t.is_empty()) {
                     card.plan = prw_tickets::Card::plan_criteria(state_dir, ticket);
@@ -159,7 +159,7 @@ impl CardRoutes {
             parts.board(),
             &answer.header,
             &answer.repos,
-            &answer.rest,
+            &answer.my_prs,
             now,
         );
         Ok(SliceStore::stamp_my_prs(state_dir, my_prs))
@@ -203,7 +203,7 @@ impl CardRoutes {
         Ok(ReviewQueue::window_for(
             &answer.header,
             &answer.repos,
-            &answer.rest,
+            &answer.my_prs,
             now,
             cfg!(feature = "plus"),
         ))
@@ -221,7 +221,7 @@ impl CardRoutes {
         Ok(prw_cards::panel::Panel::of_typed(
             &answer.header,
             &answer.repos,
-            &answer.rest,
+            &answer.my_prs,
             &update,
             now,
             cfg!(feature = "plus"),
@@ -389,7 +389,7 @@ impl CardRoutes {
         )
         .status();
         let update = UpdateStatus::from_json(&raw);
-        answer.rest["update"] = raw;
+        answer.update = Some(raw);
         update
     }
 
@@ -411,7 +411,7 @@ impl CardRoutes {
                     })
                     .map_err(Read::from)
             })?;
-            answer.rest["now"] = json!(clock::stamp(now));
+            answer.now = now;
             Self::add_header(state_dir, conn, errors, window, &mut answer.header);
             let marks = WaitMarks::live(state_dir);
             let sessions = prw_sessions::page::Page::session_cards(conn, &marks)?;
@@ -441,21 +441,73 @@ impl CardRoutes {
                     )?;
                 }
             }
-            sessions.on_my_prs(&mut answer.rest);
-            prw_reviews::Runs::on_my_prs(conn, &mut answer.rest)?;
-            prw_fix::thread::Lines::on_cards(
-                conn,
-                state_dir,
-                parts.git(),
-                parts.host(),
-                now,
-                &marks,
-                &mut answer.rest,
-            )?;
-            prw_tickets::Claimer::on_cards(conn, &mut answer.rest);
-            prw_cards::minestate::on_cards(&answer.header, &mut answer.rest, now);
+            Self::attach_my_prs(state_dir, conn, parts, &marks, &sessions, now, &mut answer)?;
             Ok(answer)
         })
+    }
+
+    fn attach_my_prs(
+        state_dir: &StateDir,
+        conn: &Db,
+        parts: &dyn BackendParts,
+        marks: &WaitMarks,
+        sessions: &prw_sessions::page::SessionCards,
+        now: i64,
+        answer: &mut PageState,
+    ) -> Result<(), Read> {
+        let thread_pass =
+            prw_fix::thread::ThreadPass::open(conn, state_dir, parts.git(), parts.host(), marks)?;
+        let claim_sessions = prw_tickets::Claimer::sessions_cache();
+        for pr in &mut answer.my_prs {
+            let key = pr.key();
+            let background_session = pr
+                .note
+                .background
+                .as_ref()
+                .map(|bg| bg.session.as_deref().unwrap_or_default());
+            pr.sessions = sessions.for_pr(&key, background_session);
+            if let Some(who) = pr.sessions.solve.as_ref().map(|s| s.who.clone()) {
+                pr.apply_solver(&who);
+            }
+            let reviewing = pr.reviewing();
+            let ending = pr
+                .note
+                .background
+                .as_ref()
+                .is_some_and(|bg| bg.activity.ending);
+            let has_past = pr.sessions.past.is_some();
+            pr.run = prw_reviews::Runs::for_pr(
+                conn,
+                &key,
+                reviewing,
+                ending,
+                has_past,
+                prw_reviews::RunSide::Mine,
+            )?;
+            let findings = pr
+                .review
+                .as_ref()
+                .map_or(&[][..], |r| r.findings.as_slice());
+            let input = prw_fix::thread::OwnThreadInput {
+                key: &key,
+                number: pr.number,
+                ticket: pr.ticket.as_deref(),
+                branch: &pr.branch,
+                head: &pr.head,
+                staged: pr.own_flags.staged,
+                why: &pr.why,
+                state: pr.state,
+                findings,
+                comments: &pr.from_reviewers.threads,
+            };
+            pr.thread = Some(thread_pass.for_pr(now, &input)?);
+            pr.ticket_claim = pr
+                .ticket
+                .as_deref()
+                .and_then(|ticket| prw_tickets::Claimer::for_ticket(conn, ticket, &claim_sessions));
+        }
+        prw_cards::minestate::attach(&answer.header, &mut answer.my_prs, now);
+        Ok(())
     }
 
     fn offline_watcher_status(state_dir: &StateDir) -> prw_answers::watcher::WatcherState {

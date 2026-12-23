@@ -1,3 +1,4 @@
+use prw_answers::mineparts::{GroupChoice, Offer, Person, Reviewers, TakenOff};
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -65,7 +66,7 @@ impl<'a> ReviewersRow<'a> {
         }
     }
 
-    fn off(&self, people: &[String]) -> Vec<Value> {
+    fn off(&self, people: &[String]) -> Vec<TakenOff> {
         let events = Asks::of(self.card).last_events().into_iter();
         events
             .filter(|event| {
@@ -76,12 +77,15 @@ impl<'a> ReviewersRow<'a> {
             })
             .map(|event| {
                 let at = clock::parse(&event.at).map_or_else(String::new, |at| self.when(at));
-                json!({"login": event.login, "at": at})
+                TakenOff {
+                    login: event.login.clone(),
+                    at,
+                }
             })
             .collect()
     }
 
-    pub(crate) fn json(&self) -> Value {
+    pub(crate) fn typed(&self) -> Reviewers {
         let pic = &self.card.pic;
         let notes = &self.card.asking;
         let people = self.people();
@@ -90,29 +94,56 @@ impl<'a> ReviewersRow<'a> {
             .default
             .as_ref()
             .filter(|_| people.is_empty())
-            .map(|group| {
-                let count = self.others(&group.logins).len();
-                json!({"group": group.name, "count": count, "own": group.own})
+            .map(|group| Offer {
+                group: group.name.clone(),
+                count: self.others(&group.logins).len(),
+                own: group.own,
             });
-        let groups: Vec<Value> = notes
+        let groups: Vec<GroupChoice> = notes
             .groups
             .iter()
             .map(|(name, logins)| {
                 let members = self.others(logins);
-                let new: Vec<&String> = members.iter().filter(|login| !asked(login)).collect();
-                json!({"name": name, "count": members.len(), "new": new})
+                let new: Vec<String> = members
+                    .iter()
+                    .filter(|login| !asked(login))
+                    .cloned()
+                    .collect();
+                GroupChoice {
+                    name: name.clone(),
+                    count: members.len(),
+                    new,
+                }
             })
             .collect();
-        json!({
-            "people": people
+        Reviewers {
+            people: people
                 .iter()
-                .map(|login| json!({"login": login, "approved": pic.approved_by(login)}))
-                .collect::<Vec<_>>(),
-            "askedLine": self.asked_line(),
-            "off": self.off(&people),
-            "default": offer,
-            "groups": groups,
+                .map(|login| Person {
+                    login: login.clone(),
+                    approved: pic.approved_by(login),
+                })
+                .collect(),
+            asked_line: self.asked_line(),
+            off: self.off(&people),
+            default: offer,
+            groups,
+        }
+    }
+
+    pub(crate) fn to_json(reviewers: &Reviewers) -> Value {
+        json!({
+            "people": reviewers.people.iter().map(|p| json!({"login": p.login, "approved": p.approved})).collect::<Vec<_>>(),
+            "askedLine": reviewers.asked_line,
+            "off": reviewers.off.iter().map(|o| json!({"login": o.login, "at": o.at})).collect::<Vec<_>>(),
+            "default": reviewers.default.as_ref().map(|d| json!({"group": d.group, "count": d.count, "own": d.own})),
+            "groups": reviewers.groups.iter().map(|g| json!({"name": g.name, "count": g.count, "new": g.new})).collect::<Vec<_>>(),
         })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn json(&self) -> Value {
+        Self::to_json(&self.typed())
     }
 }
 

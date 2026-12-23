@@ -1,11 +1,37 @@
+use std::collections::BTreeMap;
+
+use prw_answers::cardrun::{ReviewedRun, RunStepInfo};
+use prw_answers::cardsessions::{ChainSession, LiveSession, PastSession};
 use prw_answers::myprs::Card;
-use prw_types::clock;
+use prw_answers::reviewnote::{BackgroundActivity, BackgroundNote};
+use prw_pr::pr::Pr;
+use prw_types::{clock, PrNumber};
 use serde_json::{json, Value};
 
+use crate::cardthread::{
+    CardThread, TellKind, TellState, TellTold, TellToldStatus, ThreadAnswer, ThreadAnswerPart,
+    ThreadOwner, ThreadOwnerKind,
+};
+use crate::holdconditions::{HoldConditionState, HoldConditionStatus};
+use crate::items::{
+    CardCall, FixedFinding, HandedChange, HandedDone, ListedFinding, SettleKind, SettleLine,
+    SettleState,
+};
+use crate::merge_notes::{WaitMarkState, WaitState};
+use crate::mergeline::{MergeLineKind, MergeLineState};
 use crate::mineband::MineBand;
 use crate::minefacts::Facts;
 use crate::minereview::MineReview;
-use crate::minestate::on_cards;
+use crate::minestate::attach;
+use crate::owncard::{OwnCan, OwnCard, OwnEndedFix, OwnReview};
+use crate::push_notes::ConflictPart;
+use crate::ready::{
+    ReadyAgain, ReadyKind, ReadyLine, ReadyLineState, ReadyOwner, ReadyPoint, ReadyPress,
+    ReadyState,
+};
+use crate::review_notes::{CriteriaState, CriterionRow};
+use crate::team::{FromReviewers, ReviewerThread, ThreadComment, ThreadLifecycle};
+use crate::teammate::{BehindMain, CiSummary, FailingCheck};
 
 const NOW: &str = "2026-11-02T10:00:00Z";
 const URL: &str = "https://github.example/12";
@@ -24,23 +50,49 @@ fn with(mut whole: Value, more: Value) -> Value {
     whole
 }
 
-fn point(number: u32, kind: &str, say: &str, owner: &str) -> Value {
-    json!({"point": number, "kind": kind, "say": say, "owner": owner})
+fn point(number: u32, kind: ReadyKind, say: &str, owner: &str) -> ReadyPoint {
+    ReadyPoint {
+        point: number,
+        kind,
+        say: say.into(),
+        owner: ReadyOwner::of(owner),
+        ..ReadyPoint::default()
+    }
 }
 
-fn pr(items: &Value, more: Value) -> Value {
-    let whole = json!({"repo": "orders", "number": 12, "title": "Retry the upload", "url": URL, "lines": 40,
-        "current": true, "head": "abcdef0123", "activeAt": "2026-11-02T09:00:00Z",
-        "ready": {"missing": items, "line": {"state": "not", "left": 7, "items": items}}});
-    with(whole, more)
+fn pr(items: Vec<ReadyPoint>, edit: impl FnOnce(&mut OwnCard)) -> OwnCard {
+    let mut card = OwnCard {
+        repo: "orders".into(),
+        number: PrNumber::new(12),
+        title: "Retry the upload".into(),
+        url: URL.into(),
+        lines: 40,
+        current: true,
+        head: "abcdef0123".into(),
+        active_at: clock::parse("2026-11-02T09:00:00Z"),
+        ready: Some(ReadyState {
+            missing: items.clone(),
+            line: ReadyLine {
+                state: ReadyLineState::Not,
+                left: 7,
+                checks: false,
+                items,
+                ..ReadyLine::default()
+            },
+            ..ReadyState::default()
+        }),
+        ..OwnCard::default()
+    };
+    edit(&mut card);
+    card
 }
 
-fn drawn(pr: &Value) -> Card {
+fn drawn(pr: OwnCard) -> Card {
     let now = now();
     let header = crate::pageheader::PageHeader::default();
-    let mut answer = json!({"myPrs": [pr]});
-    on_cards(&header, &mut answer, now);
-    let band = MineBand::window(&header, &answer, now);
+    let mut prs = vec![pr];
+    attach(&header, &mut prs, now);
+    let band = MineBand::window(&header, &prs, now);
     band.cards.into_iter().next().unwrap()
 }
 
@@ -51,17 +103,51 @@ fn expected(more: Value) -> Card {
     serde_json::from_value(with(whole, more)).unwrap()
 }
 
-fn finding(id: &str, severity: &str, more: Value) -> Value {
-    let whole = json!({"id": id, "severity": severity, "problem": format!("Problem {id}. More words."),
-        "file": "src/limits.rs", "line": 25, "link": "https://github.example/12/files#L25"});
-    with(whole, more)
+fn listed(id: &str, severity: &str, edit: impl FnOnce(&mut ListedFinding)) -> ListedFinding {
+    let mut found = ListedFinding {
+        id: id.into(),
+        severity: Some(severity.into()),
+        problem: Some(format!("Problem {id}. More words.")),
+        file: Some("src/limits.rs".into()),
+        line: Some(25),
+        link: Some("https://github.example/12/files#L25".into()),
+        ..ListedFinding::default()
+    };
+    edit(&mut found);
+    found
 }
 
-fn comment(id: &str, label: &str, more: Value) -> Value {
-    let whole = json!({"id": id, "label": label, "by": "lena", "path": "src/a.rs", "line": 8,
-        "url": "https://github.example/c1",
-        "comments": [{"by": "lena", "at": "2026-11-02T09:30:00Z", "text": "Why not reuse it?"}]});
-    with(whole, more)
+fn fixed_row(id: &str, edit: impl FnOnce(&mut FixedFinding)) -> FixedFinding {
+    let mut found = FixedFinding {
+        id: id.into(),
+        problem: Some(format!("Problem {id}. More words.")),
+        file: Some("src/limits.rs".into()),
+        line: Some(25),
+        link: Some("https://github.example/12/files#L25".into()),
+        ..FixedFinding::default()
+    };
+    edit(&mut found);
+    found
+}
+
+fn comment_thread(id: &str, label: &str, edit: impl FnOnce(&mut ReviewerThread)) -> ReviewerThread {
+    let mut thread = ReviewerThread {
+        id: id.into(),
+        label: Some(label.into()),
+        by: "lena".into(),
+        path: "src/a.rs".into(),
+        line: 8,
+        url: "https://github.example/c1".into(),
+        comments: vec![ThreadComment {
+            by: "lena".into(),
+            at: "2026-11-02T09:30:00Z".into(),
+            text: "Why not reuse it?".into(),
+            ..ThreadComment::default()
+        }],
+        ..ReviewerThread::default()
+    };
+    edit(&mut thread);
+    thread
 }
 
 fn step(name: &str, state: &str, word: &str, fact: &str) -> Value {
@@ -111,77 +197,256 @@ const OPEN: [(&str, &str); 4] = [
     ("left as is", "Left as is"),
 ];
 
-fn busy_pr() -> Value {
-    let check = |name: &str, required: bool| {
-        json!({"name": name, "required": required, "url": "https://github.example/job/1",
-            "at": "2026-11-02T09:42:00Z", "canRerun": required})
+fn busy_pr() -> OwnCard {
+    let check = |name: &str, required: bool| FailingCheck {
+        name: name.into(),
+        required,
+        url: "https://github.example/job/1".into(),
+        at: "2026-11-02T09:42:00Z".into(),
+        can_rerun: required,
+        ..FailingCheck::default()
     };
-    let items = json!([
-        point(1, "findings", "1 finding · API-12", "API-12"),
-        point(2, "comments", "1 comment · API-12", "API-12"),
-        point(4, "wait", "Waits for Lena · Lena", "Lena"),
-        point(6, "failing", "test failed · you", "you"),
-        point(7, "calls", "1 call · you", "you"),
-        point(8, "conflict", "Conflicts with main · you", "you"),
-        point(9, "change", "1 change handed · API-12", "API-12")
-    ]);
-    let acs = json!([
-        {"ac": "1", "says": "Says 1.", "verdict": "met", "file": "src/a.rs", "line": 4, "test": "retries",
-            "link": "https://github.example/a#L4"},
-        {"ac": "2", "says": "Says 2.", "verdict": "out of scope"},
-        {"ac": "3", "says": "Says 3.", "verdict": "missed"}
-    ]);
-    let review = json!({"head": "abc1234", "reviewedAt": "2026-11-02T09:22:00Z", "summary": "It retries.",
-        "previousHead": "1111111aaaa", "acs": acs, "acs_from": "Acceptance criteria", "acs_key": "ORD-5",
-        "acs_numbered": true,
-        "fixed": [finding("f8", "minor", json!({})),
-            finding("f9", "minor", json!({"file": null, "line": null, "link": null, "where": "description"}))],
-        "findings": [
-            finding("f1", "major", json!({"since": "new", "fix": "Stop at 3.", "stays": "the limit"})),
-            finding("f2", "critical", json!({"title": "It never stops"})),
-            finding("f3", "minor", json!({"mark": "fixed", "why": "it was slow"}))]});
-    let mark = json!({"who": "Lena", "what": "Which orders count?", "link": "https://chat.example/p1",
-        "linkName": "Slack", "pr": "orders#12", "ticket": "ORD-5", "by": "Stan", "at": "2026-11-02T09:00:00Z",
-        "conditions": [{"text": "Columns filled", "status": "met", "by": "ann", "at": "2026-11-02T09:40:00Z",
-            "names": [], "pr": null, "check": null, "gone": false}]});
-    let threads = json!([
-        comment("PRRT_1", "c1", json!({})),
-        comment("PRRT_2", "c2", json!({"resolved": true}))
-    ]);
-    let handed = json!([
-        {"id": "h1", "open": true, "what": "Name the key. Run exactly: make key", "by": "API-10",
-            "at": "2026-11-02T09:20:00Z", "why": "the lock waits"},
-        {"id": "h2", "what": "Drop it.", "by": "API-10", "at": "2026-11-02T09:10:00Z",
-            "done": {"did": "dropped it", "pushed": true}},
-        {"id": "h3", "open": true, "what": "Stop at 3.", "by": "API-10", "finding": "f1",
-            "at": "2026-11-02T09:20:00Z"}
-    ]);
-    let ended = json!({"head": "abc1234", "title": "Reviewed", "startedAt": "2026-11-02T09:00:00Z",
-        "endedAt": "2026-11-02T09:06:00Z", "did": [],
-        "steps": [{"name": "Code", "what": "reads the files", "state": "done", "why": null, "actions": 2}]});
-    pr(
-        &items,
-        json!({
-            "ticket": "ORD-5", "autoFix": {"on": true}, "review": review, "calls": [{"id": "f2"}],
-            "ready": {"missing": items, "headsUp": ["the doc lags"],
-                "line": {"state": "not", "left": 7, "items": items}},
-            "settle": {"findings": {"f2": {"kind": "call", "text": "your call"}}},
-            "fromReviewers": {"threads": threads}, "handed": handed,
-            "ci": {"passed": 9, "failing": [check("test", true), check("lint", false)]},
-            "behindMain": {"main": "a2f10b0", "conflicts": true}, "can": {"solve": true, "rebase": false},
-            "conflict": {"files": ["src/a.rs", "src/b.rs"]}, "wait": {"ticket": "ORD-5", "mark": mark},
-            "past": {"at": "2026-11-02T08:00:00Z", "head": "abc1234", "reviewed": ended},
-            "live": [{"fix": true, "who": "API-12-orders", "name": "Retry", "busy": true, "now": "Editing",
-                "nowSince": "2026-11-02T09:58:00Z", "said": "Two files left."}],
-            "thread": {
-                "tell": {"state": "telling", "name": "API-12-orders", "session": "s1",
-                    "told": {"status": "told", "at": "2026-11-02T09:55:00Z"}},
-                "owners": {"f1": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"}},
-                "threads": {"f1": [{"who": "review", "at": "2026-11-02T09:51:00Z",
-                    "parts": [{"kind": "code", "text": "retry()"}]}]}
-            }
-        }),
-    )
+    let items = vec![
+        point(1, ReadyKind::Findings, "1 finding · API-12", "API-12"),
+        point(2, ReadyKind::Comments, "1 comment · API-12", "API-12"),
+        point(4, ReadyKind::Wait, "Waits for Lena · Lena", "Lena"),
+        point(6, ReadyKind::Failing, "test failed · you", "you"),
+        point(7, ReadyKind::Calls, "1 call · you", "you"),
+        point(8, ReadyKind::Conflict, "Conflicts with main · you", "you"),
+        point(9, ReadyKind::Change, "1 change handed · API-12", "API-12"),
+    ];
+    let ended = ReviewedRun {
+        head: "abc1234".into(),
+        title: "Reviewed".into(),
+        started_at: "2026-11-02T09:00:00Z".into(),
+        ended_at: "2026-11-02T09:06:00Z".into(),
+        did: Vec::new(),
+        steps: vec![RunStepInfo {
+            name: "Code".into(),
+            what: "reads the files".into(),
+            state: "done".into(),
+            why: None,
+            actions: Some(2),
+        }],
+    };
+    pr(items.clone(), |card| {
+        card.ticket = Some("ORD-5".into());
+        card.own_flags.auto_fix = true;
+        card.review = Some(OwnReview {
+            head: Some("abc1234".into()),
+            reviewed_at: Some("2026-11-02T09:22:00Z".into()),
+            summary: "It retries.".into(),
+            previous_head: Some("1111111aaaa".into()),
+            criteria: CriteriaState {
+                has_acs: true,
+                acs: vec![
+                    CriterionRow {
+                        ac: "1".into(),
+                        says: "Says 1.".into(),
+                        verdict: "met".into(),
+                        file: Some("src/a.rs".into()),
+                        line: Some(4),
+                        link: Some("https://github.example/a#L4".into()),
+                        ..CriterionRow::default()
+                    },
+                    CriterionRow {
+                        ac: "2".into(),
+                        says: "Says 2.".into(),
+                        verdict: "out of scope".into(),
+                        ..CriterionRow::default()
+                    },
+                    CriterionRow {
+                        ac: "3".into(),
+                        says: "Says 3.".into(),
+                        verdict: "missed".into(),
+                        ..CriterionRow::default()
+                    },
+                ],
+                acs_from: Some("Acceptance criteria".into()),
+                acs_key: Some("ORD-5".into()),
+                acs_numbered: Some(true),
+                ..CriteriaState::default()
+            },
+            fixed: vec![
+                fixed_row("f8", |_| {}),
+                fixed_row("f9", |f| {
+                    f.file = None;
+                    f.line = None;
+                    f.link = None;
+                    f.area = Some("description".into());
+                }),
+            ],
+            findings: vec![
+                listed("f1", "major", |f| {
+                    f.since = Some("new".into());
+                    f.fix = Some("Stop at 3.".into());
+                    f.stays = Some("the limit".into());
+                }),
+                listed("f2", "critical", |f| {
+                    f.title = Some("It never stops".into());
+                }),
+                listed("f3", "minor", |f| {
+                    f.mark = "fixed".into();
+                    f.why = "it was slow".into();
+                }),
+            ],
+            ..OwnReview::default()
+        });
+        card.calls = vec![CardCall {
+            key: String::new(),
+            id: "f2".into(),
+            text: String::new(),
+        }];
+        card.ready.as_mut().unwrap().heads_up = vec!["the doc lags".into()];
+        card.settle = SettleState {
+            findings: BTreeMap::from([(
+                "f2".to_string(),
+                SettleLine {
+                    kind: SettleKind::Call,
+                    text: "your call".into(),
+                    review: String::new(),
+                    session: String::new(),
+                },
+            )]),
+            top: String::new(),
+        };
+        card.from_reviewers = FromReviewers {
+            threads: vec![
+                comment_thread("PRRT_1", "c1", |_| {}),
+                comment_thread("PRRT_2", "c2", |t| {
+                    t.lifecycle = ThreadLifecycle {
+                        resolved: true,
+                        ..ThreadLifecycle::default()
+                    };
+                }),
+            ],
+            ..FromReviewers::default()
+        };
+        card.handed = vec![
+            HandedChange {
+                id: "h1".into(),
+                closed: None,
+                what: "Name the key. Run exactly: make key".into(),
+                why: "the lock waits".into(),
+                by: "API-10".into(),
+                finding: String::new(),
+                at: "2026-11-02T09:20:00Z".into(),
+                open: true,
+                done: None,
+            },
+            HandedChange {
+                id: "h2".into(),
+                closed: None,
+                what: "Drop it.".into(),
+                why: String::new(),
+                by: "API-10".into(),
+                finding: String::new(),
+                at: "2026-11-02T09:10:00Z".into(),
+                open: false,
+                done: Some(HandedDone {
+                    did: "dropped it".into(),
+                    pushed: true,
+                }),
+            },
+            HandedChange {
+                id: "h3".into(),
+                closed: None,
+                what: "Stop at 3.".into(),
+                why: String::new(),
+                by: "API-10".into(),
+                finding: "f1".into(),
+                at: "2026-11-02T09:20:00Z".into(),
+                open: true,
+                done: None,
+            },
+        ];
+        card.ci = CiSummary {
+            passed: 9,
+            failing: vec![check("test", true), check("lint", false)],
+            ..CiSummary::default()
+        };
+        card.behind_main = Some(BehindMain {
+            main: "a2f10b0".parse().ok(),
+            conflicts: true,
+            ..BehindMain::default()
+        });
+        card.can = OwnCan {
+            solve: true,
+            rebase: false,
+        };
+        card.conflict = Some(ConflictPart {
+            files: vec!["src/a.rs".into(), "src/b.rs".into()],
+        });
+        card.wait = WaitState {
+            mark: Some(WaitMarkState {
+                who: "Lena".into(),
+                what: "Which orders count?".into(),
+                link: "https://chat.example/p1".into(),
+                pr: Some("orders#12".into()),
+                ticket: "ORD-5".into(),
+                by: "Stan".into(),
+                at: "2026-11-02T09:00:00Z".into(),
+                conditions: vec![HoldConditionState {
+                    text: "Columns filled".into(),
+                    status: HoldConditionStatus::Met,
+                    by: "ann".into(),
+                    at: "2026-11-02T09:40:00Z".into(),
+                    ..HoldConditionState::default()
+                }],
+                ..WaitMarkState::default()
+            }),
+            ..WaitState::default()
+        };
+        card.sessions.past = Some(PastSession {
+            at: Some("2026-11-02T08:00:00Z".into()),
+            head: Some("abc1234".into()),
+            ..PastSession::default()
+        });
+        card.run.reviewed = Some(ended);
+        card.sessions.live = vec![LiveSession {
+            fix: true,
+            who: "API-12-orders".into(),
+            name: "Retry".into(),
+            busy: true,
+            now: "Editing".into(),
+            now_since: Some("2026-11-02T09:58:00Z".into()),
+            said: "Two files left.".into(),
+            ..LiveSession::default()
+        }];
+        card.thread = Some(CardThread {
+            tell: Some(TellState {
+                state: TellKind::Telling,
+                name: Some("API-12-orders".into()),
+                session: Some("s1".into()),
+                told: Some(TellTold {
+                    status: TellToldStatus::Told,
+                    at: "2026-11-02T09:55:00Z".into(),
+                    ..TellTold::default()
+                }),
+                ..TellState::default()
+            }),
+            owners: BTreeMap::from([(
+                "f1".to_string(),
+                ThreadOwner {
+                    kind: ThreadOwnerKind::OnIt,
+                    who: "API-12-orders".into(),
+                    since: Some("2026-11-02T09:57:00Z".into()),
+                    ..ThreadOwner::default()
+                },
+            )]),
+            threads: BTreeMap::from([(
+                "f1".to_string(),
+                vec![ThreadAnswer {
+                    who: "review".into(),
+                    at: Some("2026-11-02T09:51:00Z".into()),
+                    parts: vec![ThreadAnswerPart::Code {
+                        text: "retry()".into(),
+                    }],
+                }],
+            )]),
+            ..CardThread::default()
+        });
+    })
 }
 
 fn busy_steps() -> Value {
@@ -215,7 +480,7 @@ fn busy_fold() -> Value {
     ];
     let wait = json!({"kind": "wait", "key": "orders#12", "mark": {
         "ticket": "ORD-5", "who": "Lena", "what": "Which orders count?",
-        "link": {"url": "https://chat.example/p1", "name": "Slack"},
+        "link": {"url": "https://chat.example/p1", "name": "link"},
         "by": "orders #12 and the PRs on it · set by Stan, 09:00",
         "conditions": [{"status": "met", "text": "Columns filled", "marked": "marked by ann, 09:40"}]}});
     let change = json!({"kind": "change", "id": "h1", "markDone": true, "said": "Name the key.",
@@ -315,13 +580,13 @@ fn busy_review() -> Value {
 
 #[test]
 fn a_card_with_every_kind_of_open_item_and_a_finished_review_reaches_the_window_whole() {
-    let card = drawn(&busy_pr());
+    let card = drawn(busy_pr());
     let whole = expected(json!({
         "colour": "amber", "word": "Waits for Lena", "mark": "you", "calls": 1,
         "tip": "Which orders count?\norders #12 and the PRs on it wait for Lena, set by Stan at 09:00. Merge holds them until it is cleared.",
-        "fact": {"text": "Which orders count?", "link": "https://chat.example/p1", "linkName": "Slack"},
+        "fact": {"text": "Which orders count?", "link": "https://chat.example/p1"},
         "steps": busy_steps(), "fold": busy_fold(), "review": busy_review(),
-        "autoFix": true, "autoPush": false, "ticket": "ORD-5", "waitTicket": "ORD-5", "sendAll": true,
+        "autoFix": true, "autoPush": false, "ticket": "ORD-5", "waitTicket": "", "sendAll": true,
         "go": {"do": "review-mine", "words": "Review now", "off": true,
             "tip": "Private reviews run in the background: they are off"},
         "tell": {"name": "API-12-orders", "session": "s1", "moves": [{"do": "stop", "words": "Stop telling",
@@ -339,17 +604,30 @@ fn a_card_with_every_kind_of_open_item_and_a_finished_review_reaches_the_window_
 
 #[test]
 fn a_card_with_its_review_running_reaches_the_window_whole() {
-    let card = drawn(&pr(
-        &json!([point(
+    let card = drawn(pr(
+        vec![point(
             1,
-            "reviewing",
+            ReadyKind::Reviewing,
             "The review runs · the review",
-            "the review"
-        )]),
-        json!({"background": {"phase": "reviewing", "asking": true, "model": "Opus", "session": "r1",
-                "attach": "prw attach r1", "startedAt": "2026-11-02T09:50:00Z",
-                "queuedAt": "2026-11-02T09:40:00Z", "begunAt": "2026-11-02T09:45:00Z"},
-            "claim": {"session": "0123456789", "at": "2026-11-02T09:50:00Z"}, "current": false}),
+            "the review",
+        )],
+        |c| {
+            c.note.background = Some(BackgroundNote {
+                phase: "reviewing".into(),
+                activity: BackgroundActivity {
+                    asking: true,
+                    ..BackgroundActivity::default()
+                },
+                model: Some("Opus".into()),
+                session: Some("r1".into()),
+                attach: Some("prw attach r1".into()),
+                started_at: "2026-11-02T09:50:00Z".into(),
+                queued_at: Some("2026-11-02T09:40:00Z".into()),
+                begun_at: Some("2026-11-02T09:45:00Z".into()),
+                ..BackgroundNote::default()
+            });
+            c.current = false;
+        },
     ));
     let owner = json!({"kind": "plain", "name": "the review", "said": "the review"});
     let fact = |words: &str| json!({"pieces": [{"text": words}]});
@@ -374,7 +652,7 @@ fn a_card_with_its_review_running_reaches_the_window_whole() {
                 "ask": {"title": "Stop the review of orders #12?",
                     "sub": prw_action::action::ButtonWord::REVIEW_STOP_MINE}}],
             "facts": {"mac": {"mode": "line", "facts": [fact("may be waiting for your answer"), fact("Opus"),
-                fact("open the terminal to answer"), fact("by session 01234567")]}}}
+                fact("open the terminal to answer")]}}}
     }));
     assert_eq!(card.fold, whole.fold);
     assert_eq!(card.review, whole.review);
@@ -383,23 +661,49 @@ fn a_card_with_its_review_running_reaches_the_window_whole() {
 
 #[test]
 fn a_card_with_nobody_at_work_reaches_the_window_whole() {
-    let mut push = point(5, "push", "Push stopped · you", "you");
-    push["act"] = json!("Push again");
-    push["again"] = json!({"do": "push-again", "words": "Push again", "tip": "Pushes the fixes"});
-    let mut asked = point(7, "sessioncall", "Its session asks · you", "you");
-    asked["words"] = json!("May I drop the column?");
-    let card = drawn(&pr(
-        &json!([
-            point(7, "calls", "Fix sessions ended · you", "you"),
-            point(6, "running", "test runs · GitHub", "GitHub"),
+    let mut push = point(5, ReadyKind::Push, "Push stopped · you", "you");
+    push.act = Some("Push again".into());
+    push.again = ReadyAgain::Press(ReadyPress {
+        word: "push-again",
+        words: "Push again",
+        tip: "Pushes the fixes",
+    });
+    let mut asked = point(7, ReadyKind::SessionCall, "Its session asks · you", "you");
+    asked.words = Some("May I drop the column?".into());
+    let card = drawn(pr(
+        vec![
+            point(7, ReadyKind::Calls, "Fix sessions ended · you", "you"),
+            point(6, ReadyKind::Running, "test runs · GitHub", "GitHub"),
             push,
             asked,
-            point(8, "merge", "Merge · GitHub", "GitHub")
-        ]),
-        json!({"state": "your_call", "current": false, "fromReviewers": {"threads": [comment("PRRT_1", "c1", json!({}))]},
-            "endedFix": [{"id": "ORD-5-orders-12-fix", "endedAt": "2026-11-02T09:50:00Z"}],
-            "merge": {"kind": "held", "text": "held: waits for Lena"}, "draft": true,
-            "thread": {"tell": {"state": "none", "holds": "API-7"}}}),
+            point(8, ReadyKind::Merge, "Merge · GitHub", "GitHub"),
+        ],
+        |c| {
+            c.state = Pr::YourCall;
+            c.current = false;
+            c.from_reviewers = FromReviewers {
+                threads: vec![comment_thread("PRRT_1", "c1", |_| {})],
+                ..FromReviewers::default()
+            };
+            c.ended_fix = vec![OwnEndedFix {
+                id: "ORD-5-orders-12-fix".into(),
+                ended_at: Some("2026-11-02T09:50:00Z".into()),
+            }];
+            c.merge = Some(MergeLineState {
+                kind: MergeLineKind::Held,
+                text: "held: waits for Lena".into(),
+                ..MergeLineState::default()
+            });
+            c.flags.draft = true;
+            c.thread = Some(CardThread {
+                tell: Some(TellState {
+                    state: TellKind::None,
+                    holds: Some("API-7".into()),
+                    ..TellState::default()
+                }),
+                ..CardThread::default()
+            });
+        },
     ));
     let you =
         |kind: &str, more: Value| with(json!({"kind": kind, "name": "You", "said": "You"}), more);
@@ -438,41 +742,115 @@ fn a_card_with_no_review_has_a_review_part_only_when_its_mac_line_says_something
         ..crate::pageheader::PageHeader::default()
     };
     let headers = [crate::pageheader::PageHeader::default(), both];
-    let backgrounds = [
-        json!(null),
-        json!({"phase": "waiting"}),
-        json!({"phase": "waiting", "model": "Opus"}),
-        json!({"phase": "waiting", "asking": true, "attach": "prw attach r1"}),
-        json!({"phase": "waiting", "cliName": "Claude"}),
-        json!({"phase": "waiting", "sessions": [{"cliName": "Claude"}, {"cliName": "Antigravity"}]}),
+    let backgrounds: [(Option<BackgroundNote>, Vec<ChainSession>); 6] = [
+        (None, Vec::new()),
+        (
+            Some(BackgroundNote {
+                phase: "waiting".into(),
+                ..BackgroundNote::default()
+            }),
+            Vec::new(),
+        ),
+        (
+            Some(BackgroundNote {
+                phase: "waiting".into(),
+                model: Some("Opus".into()),
+                ..BackgroundNote::default()
+            }),
+            Vec::new(),
+        ),
+        (
+            Some(BackgroundNote {
+                phase: "waiting".into(),
+                activity: BackgroundActivity {
+                    asking: true,
+                    ..BackgroundActivity::default()
+                },
+                attach: Some("prw attach r1".into()),
+                ..BackgroundNote::default()
+            }),
+            Vec::new(),
+        ),
+        (
+            Some(BackgroundNote {
+                phase: "waiting".into(),
+                cli_name: Some("Claude".into()),
+                ..BackgroundNote::default()
+            }),
+            Vec::new(),
+        ),
+        (
+            Some(BackgroundNote {
+                phase: "waiting".into(),
+                ..BackgroundNote::default()
+            }),
+            vec![
+                ChainSession {
+                    cli_name: "Claude".into(),
+                    ..ChainSession::default()
+                },
+                ChainSession {
+                    cli_name: "Antigravity".into(),
+                    ..ChainSession::default()
+                },
+            ],
+        ),
     ];
-    let pasts = [
-        json!(null),
-        json!({"at": "2026-11-02T08:00:00Z"}),
-        json!({"at": "2026-11-02T08:00:00Z", "why": "its folder is gone", "cliName": "Claude"}),
-        json!({"reviewed": {"steps": []}}),
-        json!({"reviewed": {"steps": [{"state": "done"}]}}),
+    let pasts: [(Option<PastSession>, Option<ReviewedRun>); 5] = [
+        (None, None),
+        (
+            Some(PastSession {
+                at: Some("2026-11-02T08:00:00Z".into()),
+                ..PastSession::default()
+            }),
+            None,
+        ),
+        (
+            Some(PastSession {
+                at: Some("2026-11-02T08:00:00Z".into()),
+                why: Some("its folder is gone".into()),
+                cli_name: "Claude".into(),
+                ..PastSession::default()
+            }),
+            None,
+        ),
+        (Some(PastSession::default()), Some(ReviewedRun::default())),
+        (
+            Some(PastSession::default()),
+            Some(ReviewedRun {
+                steps: vec![RunStepInfo {
+                    state: "done".into(),
+                    ..RunStepInfo::default()
+                }],
+                ..ReviewedRun::default()
+            }),
+        ),
     ];
-    let claims = [json!(null), json!({"session": "0123456789"})];
     let (mut bare, mut said) = (0, 0);
     for header in &headers {
-        for background in &backgrounds {
-            for past in &pasts {
-                for claim in &claims {
-                    let pr = json!({"repo": "orders", "number": 12, "background": background,
-                        "past": past, "claim": claim});
-                    let line = Facts::of(&pr, header, now()).typed().mac.mode;
-                    let drawn = MineReview::of(&pr, header, now());
-                    assert_eq!(
-                        drawn.is_none(),
-                        line == "none",
-                        "{header:?} {pr}: {drawn:?}"
-                    );
-                    if drawn.is_none() {
-                        bare += 1;
-                    } else {
-                        said += 1;
-                    }
+        for (background, chain) in &backgrounds {
+            for (past, reviewed) in &pasts {
+                let mut pr = OwnCard {
+                    repo: "orders".into(),
+                    number: PrNumber::new(12),
+                    ..OwnCard::default()
+                };
+                pr.note.background = background.clone();
+                if !chain.is_empty() {
+                    pr.sessions.provider = Some(prw_answers::cardsessions::SessionProvider {
+                        sessions: chain.clone(),
+                        ..prw_answers::cardsessions::SessionProvider::default()
+                    });
+                }
+                pr.sessions.past = past.clone();
+                pr.run.reviewed = reviewed.clone();
+                let line = Facts::of(&pr, header, now()).typed().mac.mode;
+                let drawn = MineReview::of(&pr, header, now());
+                assert_eq!(drawn.is_none(), line == "none", "{header:?}: {drawn:?}");
+                if drawn.is_none() {
+                    bare += 1;
+                } else {
+                    said += 1;
                 }
             }
         }

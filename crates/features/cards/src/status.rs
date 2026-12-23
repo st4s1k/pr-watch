@@ -1,13 +1,12 @@
+use crate::cardthread::CardThread;
 use prw_answers::cardsessions::LiveSession;
 use prw_answers::mineparts::MainCi;
+use prw_answers::myprs::TicketClaim;
 use prw_answers::recent::Doer;
 use prw_answers::slices::TimelineEntry;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::table::Owner;
-use prw_pr::picture::Picture;
-use prw_pr::pr::def;
-use prw_pr::presses;
 use prw_settings::actions::interval_text;
 use prw_settings::file::ConfigFile;
 use prw_store::door;
@@ -25,22 +24,18 @@ use std::collections::BTreeMap;
 use crate::card::Card;
 use crate::deploys::Deploys;
 use crate::github::{self, Failing, GithubKind};
-use crate::items::{CardCall, FixedFinding, HandedChange, ListedFinding};
+use crate::items::{CardCall, HandedChange};
 use crate::merged;
-use crate::mergeline::MergeLine;
+use crate::mergeline::MergeLineState;
+use crate::owncard::{OwnCard, OwnCardBuild, OwnReview, OwnStageStep};
 use crate::pagestate::PageState;
 use crate::place::Place;
-use crate::ready::Ready;
+use crate::push_notes::{ConflictPart, RebasePart};
+use crate::ready::ReadyState;
 use crate::recent::Recent;
 use crate::reviewers::ReviewersRow;
-use crate::reviewlinks::ReviewLinks;
 use crate::tag::Tag;
-use crate::team::Team;
-use crate::teammate::{BehindMain, CiState, RepoState, ReviewDecision, TeammateCard};
-
-fn behind_main(pic: &Picture) -> Value {
-    BehindMain::of(pic).map_or(Value::Null, |behind| behind.json())
-}
+use crate::teammate::{BehindMain, RepoState, TeammateCard};
 
 struct Timeline;
 
@@ -102,6 +97,80 @@ const STAGES: [(&str, &[&str]); 5] = [
     ("PR", &["pr"]),
 ];
 
+struct SharedFacts<'a> {
+    repo: &'a str,
+    number: prw_types::PrNumber,
+    title: &'a str,
+    url: &'a str,
+    branch: &'a str,
+    head: &'a str,
+    lines: u32,
+    flags: crate::teammate::CardFlags,
+    author: &'a str,
+    author_name: &'a str,
+    ticket: Option<&'a str>,
+    ci: &'a crate::teammate::CiSummary,
+    behind_main: Option<&'a BehindMain>,
+    rebase: Value,
+    merge_state: &'a str,
+    missing_checks: &'a [String],
+    review_decision: crate::teammate::ReviewDecision,
+    state: prw_pr::pr::Pr,
+    state_word: &'a str,
+    owner: &'a str,
+    state_name: &'a str,
+    created_at: Option<&'a str>,
+    since: i64,
+    active_at: Option<i64>,
+    why: &'a str,
+    last_read: Option<i64>,
+    note: &'a prw_answers::reviewnote::ReviewCardNote,
+    changes_url: Option<&'a str>,
+    stale_main: Option<&'a prw_pr::picture::StaleMain>,
+    stopped: Value,
+    sessions: &'a prw_answers::cardsessions::CardSessions,
+    run: &'a prw_answers::cardrun::CardRunState,
+}
+
+macro_rules! shared_facts {
+    ($pr:expr, $rebase:expr, $stopped:expr) => {
+        SharedFacts {
+            repo: &$pr.repo,
+            number: $pr.number,
+            title: &$pr.title,
+            url: &$pr.url,
+            branch: &$pr.branch,
+            head: &$pr.head,
+            lines: $pr.lines,
+            flags: $pr.flags,
+            author: &$pr.author,
+            author_name: &$pr.author_name,
+            ticket: $pr.ticket.as_deref(),
+            ci: &$pr.ci,
+            behind_main: $pr.behind_main.as_ref(),
+            rebase: $rebase,
+            merge_state: &$pr.merge_state,
+            missing_checks: &$pr.missing_checks,
+            review_decision: $pr.review_decision,
+            state: $pr.state,
+            state_word: &$pr.state_word,
+            owner: &$pr.owner,
+            state_name: &$pr.state_name,
+            created_at: $pr.created_at.as_deref(),
+            since: $pr.since,
+            active_at: $pr.active_at,
+            why: &$pr.why,
+            last_read: $pr.last_read,
+            note: &$pr.note,
+            changes_url: $pr.changes_url.as_deref(),
+            stale_main: $pr.stale_main.as_ref(),
+            stopped: $stopped,
+            sessions: &$pr.sessions,
+            run: &$pr.run,
+        }
+    };
+}
+
 pub(crate) struct Shown<'a> {
     card: &'a Card,
     host: &'a str,
@@ -119,16 +188,11 @@ impl<'a> Shown<'a> {
         }
     }
 
-    fn with_last_read(mut self, at: Option<i64>) -> Self {
-        self.last_read = at;
-        self
-    }
-
     fn steps(
         conn: &Db,
         reg: &Registry,
         ticket: Option<&prw_types::TicketKey>,
-    ) -> Result<Vec<Value>, Failure> {
+    ) -> Result<Vec<OwnStageStep>, Failure> {
         let (Some(table), Some(ticket)) = (reg.table(STEP), ticket) else {
             return Ok(Vec::new());
         };
@@ -151,123 +215,174 @@ impl<'a> Shown<'a> {
                     Some(at) if n == at => (if owner == Owner::You { "you" } else { "run" }, words),
                     Some(_) => ("wait", ""),
                 };
-                json!({"name": name, "state": state, "words": said})
+                OwnStageStep {
+                    name,
+                    state,
+                    words: said.to_string(),
+                }
             })
             .collect())
     }
 
-    fn facts(&self) -> Value {
-        let card = self.card;
-        let pic = &card.pic;
-        let url = format!("https://{}/{}/pull/{}", self.host, self.repo, card.number);
-        let ci = CiState::of(pic).as_str();
-        json!({
-            "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
-            "head": pic.head_str(), "lines": pic.size, "draft": pic.flags.draft, "author": pic.author, "authorName": card.author_name,
-            "ticket": pic.ticket.as_ref().map(prw_types::TicketKey::as_str),
-            "ci": {"state": ci, "failing": card.failing_checks(), "pending": pic.checks.pending, "passed": pic.checks.passed,
-                   "runningChecks": pic.checks.running.iter().map(|name| json!({"name": name, "required": true})).collect::<Vec<_>>()},
-            "behindMain": behind_main(pic), "rebase": card.push.rebase_part(pic.head_str()),
-            "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
-            "reviewDecision": ReviewDecision::of(pic).as_str(),
-            "state": card.state.id(), "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
-            "createdAt": (!pic.created_at.is_empty()).then_some(&pic.created_at),
-            "since": clock::stamp(card.since), "activeAt": clock::stamp(card.last_activity()), "parked": card.parked, "why": card.why,
-            "stale": false, "lastRead": self.last_read.map(clock::stamp),
-            "queued": card.review.note.queued_json(), "background": card.review.note.background_json(), "notStarted": card.review.note.not_started_json(),
-            "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),
-            "staleMain": pic.stale_main,
-            "stopped": card.stopped_left.map(|left| json!({"left": left.id(), "leftWord": def(left).word})),
-            "pass": card.review.pass_state.as_ref().map(|(state, since)| json!({"state": state, "since": since})),
-            "autoReview": card.auto_review.json(), "mergeAfter": card.merge.merge_after_line(pic),
-            "myOpenThreads": pic.findings,
-        })
-    }
-
-    fn review_part(&self, findings: &[ListedFinding]) -> Value {
-        let card = self.card;
-        let pic = &card.pic;
-        let head = [&pic.private_head, &pic.ended_head]
-            .into_iter()
-            .flatten()
-            .next();
-        if head.is_none() && card.review.reviewed_at.is_empty() && findings.is_empty() {
-            return Value::Null;
-        }
-        let reviewed = head.map(ToString::to_string).unwrap_or_default();
-        let last = card.review.last_pass.as_ref();
-        let is_new = |id: &str| last.is_some_and(|pass| pass.new.iter().any(|one| one == id));
-        let closed =
-            |row: &FixedFinding| last.is_none_or(|pass| pass.fixed.iter().any(|id| id == &row.id));
-        let links = ReviewLinks::of(self.host, self.repo, &reviewed);
-        let findings: Vec<Value> = findings
-            .iter()
-            .cloned()
-            .map(|mut row| {
-                if is_new(&row.id) {
-                    row.since = Some("new".into());
-                }
-                row.link = links.url_for(row.file.as_deref(), row.line);
-                row.json()
-            })
-            .collect();
-        let fixed: Vec<Value> = card
-            .items
-            .fixed()
-            .into_iter()
-            .filter(closed)
-            .map(|mut row| {
-                row.link = links.url_for(row.file.as_deref(), row.line);
-                row.json()
-            })
-            .collect();
-        let mut shown = json!({
-            "findings": findings, "summary": card.review.summary, "head": head, "fixed": fixed, "carried": card.push.carried(pic.head_str()),
-            "reviewedAt": (!card.review.reviewed_at.is_empty()).then_some(&card.review.reviewed_at),
-            "ticket": pic.ticket.as_ref().map(prw_types::TicketKey::as_str),
-            "noTicket": pic.ticket.is_none(),
-        });
-        if let Some(pass) = last.filter(|pass| !pass.previous.is_empty()) {
-            shown["previousHead"] = json!(pass.previous);
-            shown["recheck"] = json!(pass.recheck);
-        }
-        card.review.criteria_into(&mut shown);
-        shown["acs"]
-            .as_array_mut()
-            .into_iter()
-            .flatten()
-            .for_each(|row| links.add(row));
-        shown
-    }
-
-    pub(crate) fn mine(&self, steps: &[Value], auto: bool, by_itself: bool) -> Value {
-        let card = self.card;
-        let pic = &card.pic;
-        let mut card_json = self.facts();
-        let calls: Vec<Value> = card.calls().iter().map(CardCall::json).collect();
-        let handed: Vec<Value> = card.items.handed().iter().map(HandedChange::json).collect();
-        let extra = json!({
-            "commits": (pic.commits > 0).then_some(pic.commits),
-            "review": self.review_part(&card.items.listed()), "current": pic.reviewed(), "edited": false,
-            "changedSince": (!card.review.changed_since.is_empty()).then_some(&card.review.changed_since), "startsByItself": by_itself, "ready": Ready::new(card).json(),
-            "thread": {"owners": [], "tell": null}, "calls": calls, "handed": handed, "staged": pic.staged.fixes,
-            "endedFix": card.ended_fixes.iter().map(|fix| json!({
-                "id": fix.id,
-                "endedAt": (fix.ended_at > 0).then(|| clock::stamp(fix.ended_at)),
-            })).collect::<Vec<_>>(),
-            "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, pic.head_str(), pic.staged.hold_push),
-            "conflict": card.push.conflict_part(pic.head_str()), "fork": pic.branch_state.fork,
-            "can": {"solve": presses::solve(card.state, pic).is_ok(), "rebase": presses::rebase_now(card.state, pic).is_ok()},
-            "settle": card.items.settle(pic).json(), "solve": null, "wait": card.merge.wait(pic.ticket.as_ref()),
-            "fromReviewers": Team::new(card).json(), "steps": steps,
-            "reviewers": ReviewersRow::of(card, clock::now()).json(),
-            "mine": true, "hand": card.hand,
-        });
+    pub(crate) fn own_json(pr: &OwnCard) -> Value {
+        let mut card_json = Self::own_facts(pr);
+        let extra = Self::own_extra(pr);
         card_json
             .as_object_mut()
             .into_iter()
             .for_each(|map| map.extend(extra.as_object().cloned().unwrap_or_default()));
+        if let Some(lock) = &pr.run.lock {
+            card_json["lock"] = lock.json();
+        }
+        if pr.ticket_claim.is_some() || pr.mine_state.is_some() {
+            card_json["ticketClaim"] = pr
+                .ticket_claim
+                .as_ref()
+                .map_or(Value::Null, TicketClaim::json);
+        }
+        if let Some(state) = &pr.mine_state {
+            card_json["mineState"] = state.json();
+            card_json["mineSteps"] = json!(pr.mine_steps);
+            card_json["mineFold"] = serde_json::to_value(&pr.mine_fold).unwrap_or(Value::Null);
+        }
         card_json
+    }
+
+    fn shared_facts(shared: &SharedFacts<'_>) -> Value {
+        let mut background = shared.note.background_json();
+        if let Some(provider) = &shared.sessions.provider {
+            provider.write_into(&mut background);
+        }
+        if let Some(progress) = &shared.run.progress {
+            if background.is_object() {
+                background["progress"] = progress.json();
+            }
+        }
+        let reviewed = shared
+            .run
+            .reviewed
+            .as_ref()
+            .map_or(Value::Null, prw_answers::cardrun::ReviewedRun::json);
+        let past = shared
+            .sessions
+            .past
+            .as_ref()
+            .map_or(Value::Null, |past| past.json(&reviewed));
+        let live: Vec<Value> = shared.sessions.live.iter().map(LiveSession::json).collect();
+        let ci = json!({
+            "state": shared.ci.state.as_str(),
+            "failing": shared.ci.failing.iter().map(crate::teammate::FailingCheck::json).collect::<Vec<_>>(),
+            "pending": shared.ci.pending,
+            "passed": shared.ci.passed,
+            "runningChecks": shared.ci.running_checks.iter().map(|name| json!({"name": name, "required": true})).collect::<Vec<_>>(),
+        });
+        json!({
+            "repo": shared.repo,
+            "number": shared.number,
+            "title": shared.title,
+            "url": shared.url,
+            "branch": shared.branch,
+            "head": shared.head,
+            "lines": shared.lines,
+            "draft": shared.flags.draft,
+            "author": shared.author,
+            "authorName": shared.author_name,
+            "ticket": shared.ticket,
+            "ci": ci,
+            "behindMain": shared.behind_main.map(BehindMain::json),
+            "rebase": shared.rebase,
+            "mergeState": shared.merge_state,
+            "missingChecks": shared.missing_checks,
+            "reviewDecision": shared.review_decision.as_str(),
+            "state": shared.state.id(),
+            "stateWord": shared.state_word,
+            "owner": shared.owner,
+            "stateName": shared.state_name,
+            "createdAt": shared.created_at,
+            "since": clock::stamp(shared.since),
+            "activeAt": shared.active_at.map(clock::stamp),
+            "parked": shared.flags.parked,
+            "why": shared.why,
+            "stale": false,
+            "lastRead": shared.last_read.map(clock::stamp),
+            "queued": shared.note.queued_json(),
+            "background": background,
+            "notStarted": shared.note.not_started_json(),
+            "claim": null,
+            "past": past,
+            "live": live,
+            "changesUrl": shared.changes_url,
+            "staleMain": shared.stale_main,
+            "stopped": shared.stopped,
+        })
+    }
+
+    fn own_facts(pr: &OwnCard) -> Value {
+        let rebase = pr.rebase.as_ref().map_or(Value::Null, RebasePart::json);
+        let stopped = pr.stopped.as_ref().map_or(
+            Value::Null,
+            |stopped| json!({"left": stopped.left, "leftWord": stopped.left_word}),
+        );
+        let mut out = Self::shared_facts(&shared_facts!(pr, rebase, stopped));
+        out["pass"] = pr.pass.as_ref().map_or(
+            Value::Null,
+            |pass| json!({"state": pass.state, "since": pass.since}),
+        );
+        out["autoReview"] = pr.auto_review.as_ref().map_or(
+            Value::Null,
+            |auto| json!({"on": auto.on, "words": auto.words}),
+        );
+        out["mergeAfter"] = pr.merge_after.as_ref().map_or(Value::Null, |line| {
+            json!({
+                "lead": line.lead, "key": line.key, "url": line.url,
+                "rest": line.rest, "text": line.text, "hover": line.hover,
+            })
+        });
+        out["myOpenThreads"] = json!(pr.my_open_threads);
+        out
+    }
+
+    fn own_extra(pr: &OwnCard) -> Value {
+        let thread = pr
+            .thread
+            .as_ref()
+            .map_or_else(|| json!({"owners": [], "tell": null}), CardThread::json);
+        let solve = pr
+            .sessions
+            .solve
+            .as_ref()
+            .map(|solve| json!({"who": solve.who, "at": solve.at}));
+        json!({
+            "commits": pr.commits,
+            "review": pr.review.as_ref().map(OwnReview::json),
+            "current": pr.current,
+            "edited": pr.edited,
+            "changedSince": pr.changed_since,
+            "startsByItself": pr.starts_by_itself,
+            "ready": pr.ready.as_ref().map(ReadyState::json),
+            "thread": thread,
+            "calls": pr.calls.iter().map(CardCall::json).collect::<Vec<_>>(),
+            "handed": pr.handed.iter().map(HandedChange::json).collect::<Vec<_>>(),
+            "staged": pr.own_flags.staged,
+            "endedFix": pr.ended_fix.iter().map(|fix| json!({
+                "id": fix.id,
+                "endedAt": fix.ended_at,
+            })).collect::<Vec<_>>(),
+            "merge": pr.merge.as_ref().map(MergeLineState::json),
+            "autoFix": {"on": pr.own_flags.auto_fix},
+            "fixPush": pr.fix_push.json(),
+            "conflict": pr.conflict.as_ref().map(ConflictPart::json),
+            "fork": pr.own_flags.fork,
+            "can": {"solve": pr.can.solve, "rebase": pr.can.rebase},
+            "settle": pr.settle.json(),
+            "solve": solve,
+            "wait": pr.wait.json(),
+            "fromReviewers": pr.from_reviewers.json(),
+            "steps": pr.steps.iter().map(OwnStageStep::json).collect::<Vec<_>>(),
+            "reviewers": pr.reviewers.as_ref().map(ReviewersRow::to_json),
+            "mine": true,
+            "hand": pr.hand,
+        })
     }
 
     fn theirs(&self) -> Value {
@@ -289,71 +404,7 @@ impl<'a> Shown<'a> {
     }
 
     fn theirs_facts(pr: &TeammateCard) -> Value {
-        let mut background = pr.note.background_json();
-        if let Some(provider) = &pr.sessions.provider {
-            provider.write_into(&mut background);
-        }
-        if let Some(progress) = &pr.run.progress {
-            if background.is_object() {
-                background["progress"] = progress.json();
-            }
-        }
-        let reviewed = pr
-            .run
-            .reviewed
-            .as_ref()
-            .map_or(Value::Null, prw_answers::cardrun::ReviewedRun::json);
-        let past = pr
-            .sessions
-            .past
-            .as_ref()
-            .map_or(Value::Null, |past| past.json(&reviewed));
-        let live: Vec<Value> = pr.sessions.live.iter().map(LiveSession::json).collect();
-        json!({
-            "repo": pr.repo,
-            "number": pr.number,
-            "title": pr.title,
-            "url": pr.url,
-            "branch": pr.branch,
-            "head": pr.head,
-            "lines": pr.lines,
-            "draft": pr.flags.draft,
-            "author": pr.author,
-            "authorName": pr.author_name,
-            "ticket": pr.ticket,
-            "ci": {
-                "state": pr.ci.state.as_str(),
-                "failing": pr.ci.failing.iter().map(crate::teammate::FailingCheck::json).collect::<Vec<_>>(),
-                "pending": pr.ci.pending,
-                "passed": pr.ci.passed,
-                "runningChecks": pr.ci.running_checks.iter().map(|name| json!({"name": name, "required": true})).collect::<Vec<_>>(),
-            },
-            "behindMain": pr.behind_main.as_ref().map(BehindMain::json),
-            "rebase": pr.rebase,
-            "mergeState": pr.merge_state,
-            "missingChecks": pr.missing_checks,
-            "reviewDecision": pr.review_decision.as_str(),
-            "state": pr.state.id(),
-            "stateWord": pr.state_word,
-            "owner": pr.owner,
-            "stateName": pr.state_name,
-            "createdAt": pr.created_at,
-            "since": clock::stamp(pr.since),
-            "activeAt": pr.active_at.map(clock::stamp),
-            "parked": pr.flags.parked,
-            "why": pr.why,
-            "stale": false,
-            "lastRead": pr.last_read.map(clock::stamp),
-            "queued": pr.note.queued_json(),
-            "background": background,
-            "notStarted": pr.note.not_started_json(),
-            "claim": null,
-            "past": past,
-            "live": live,
-            "changesUrl": pr.changes_url,
-            "staleMain": pr.stale_main,
-            "stopped": pr.stopped,
-        })
+        Self::shared_facts(&shared_facts!(pr, pr.rebase.clone(), json!(pr.stopped)))
     }
 
     fn theirs_extra(pr: &TeammateCard) -> Value {
@@ -432,7 +483,7 @@ impl<'a> Status<'a> {
         cards: &[Card],
         setup: &Value,
         auto_merge: bool,
-        mine_cards: &mut Vec<(i64, Value)>,
+        mine_cards: &mut Vec<(Option<i64>, OwnCard)>,
     ) -> Result<(RepoState, Option<i64>, Option<i64>), Failure> {
         let own: Vec<&Card> = cards
             .iter()
@@ -452,10 +503,16 @@ impl<'a> Status<'a> {
         for card in own.iter().filter(|card| card.pic.mine) {
             let steps = Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?;
             mine_cards.push((
-                card.last_activity(),
-                Shown::new(card, host, repo.repo.as_str())
-                    .with_last_read(last_read)
-                    .mine(&steps, auto_merge, card.private_review_coming()),
+                Some(card.last_activity()),
+                OwnCard::from_card(OwnCardBuild {
+                    card,
+                    host,
+                    repo: repo.repo.as_str(),
+                    last_read,
+                    steps,
+                    auto_merge,
+                    by_itself: card.private_review_coming(),
+                }),
             ));
         }
         let prs: Vec<TeammateCard> = own
@@ -520,7 +577,7 @@ impl<'a> Status<'a> {
         let mut repos = Vec::new();
         let mut since_by_repo = Vec::new();
         let mut tried: Option<i64> = None;
-        let mut mine_cards: Vec<(i64, Value)> = Vec::new();
+        let mut mine_cards: Vec<(Option<i64>, OwnCard)> = Vec::new();
         for repo in &watched {
             let (row, error_since, repo_tried) =
                 self.repo_row(repo, &cards, &setup, auto_merge, &mut mine_cards)?;
@@ -567,19 +624,33 @@ impl<'a> Status<'a> {
             github,
             ..crate::pageheader::PageHeader::default()
         };
-        let rest = json!({
-            "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
-            "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(),
-            "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
-            "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
-            "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}),
-        });
+        let title = setup
+            .as_object()
+            .and_then(|map| map.get("title"))
+            .and_then(Value::as_str)
+            .unwrap_or("PR Watch")
+            .to_string();
+        let mine_review = setup
+            .as_object()
+            .and_then(|map| map.get("auto_review"))
+            .and_then(Value::as_object)
+            .and_then(|map| map.get("mine"))
+            .and_then(Value::as_object)
+            .and_then(|map| map.get("on"))
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
         Ok(PageState {
             header,
             repos,
-            rest,
+            my_prs: mine_cards.into_iter().map(|(_, card)| card).collect(),
+            title,
+            now,
+            auto_fix: switch_on(&setup, "auto_fix", true),
+            auto_push: switch_on(&setup, "auto_push", true),
+            mine_review,
             merged: merged_prs,
             timeline,
+            update: None,
         })
     }
 
@@ -617,11 +688,16 @@ impl<'a> Status<'a> {
                         Ok(steps) => steps,
                         Err(err) => return Some(Err(err)),
                     };
-                    Shown::new(card, host, name).mine(
-                        &steps,
+                    let own = OwnCard::from_card(OwnCardBuild {
+                        card,
+                        host,
+                        repo: name,
+                        last_read: None,
+                        steps,
                         auto_merge,
-                        card.private_review_coming(),
-                    )
+                        by_itself: card.private_review_coming(),
+                    });
+                    Shown::own_json(&own)
                 } else {
                     Shown::new(card, host, name).theirs()
                 };
@@ -634,17 +710,36 @@ impl<'a> Status<'a> {
 }
 
 fn automatic_review(setup: &Value, repo: &str) -> bool {
-    setup["repos"]
-        .as_array()
+    setup
+        .as_object()
+        .and_then(|map| map.get("repos"))
+        .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .find(|entry| entry["repo"] == repo)
-        .and_then(|entry| entry["auto_review"].as_bool())
+        .find(|entry| {
+            entry
+                .as_object()
+                .and_then(|map| map.get("repo"))
+                .and_then(Value::as_str)
+                == Some(repo)
+        })
+        .and_then(|entry| {
+            entry
+                .as_object()
+                .and_then(|map| map.get("auto_review"))
+                .and_then(Value::as_bool)
+        })
         .unwrap_or(true)
 }
 
-fn switch(setup: &Value, name: &str, default: bool) -> Value {
-    json!({"on": setup[name]["on"].as_bool().unwrap_or(default)})
+fn switch_on(setup: &Value, name: &str, default: bool) -> bool {
+    setup
+        .as_object()
+        .and_then(|map| map.get(name))
+        .and_then(Value::as_object)
+        .and_then(|map| map.get("on"))
+        .and_then(Value::as_bool)
+        .unwrap_or(default)
 }
 
 pub(crate) const CHECK_PRESETS: [i64; 6] = [0, 60, 300, 900, 1800, 3600];

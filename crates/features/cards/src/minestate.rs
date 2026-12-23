@@ -1,23 +1,32 @@
+use crate::cardthread::ThreadOwnerKind;
+use crate::mergeline::MergeLineKind;
 use prw_answers::reviewnote::BackgroundNote;
+use prw_pr::pr::Pr;
 use prw_types::clock;
 use serde_json::{json, Value};
 
-use crate::mineentry::{findings_word, list, said, seconds_since, text, truthy, Entry};
+use crate::merge_notes::WaitMarkState;
+use crate::mineentry::{
+    already_there, findings_word, findings_word_counts, said_str, seconds_since_str, Entry,
+};
 use crate::minefold::MineFold;
 use crate::minequeue::Queue;
 use crate::minesteps::MineSteps;
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
+use crate::ready::ReadyKind;
 use crate::tag::Tag;
 
-const FIXES: [&str; 3] = ["findings", "local", "comments"];
+const FIXES: [ReadyKind; 3] = [ReadyKind::Findings, ReadyKind::Local, ReadyKind::Comments];
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Kind {
     Reviewing,
     Queued,
     Findings,
     Behind,
     BaseMoved,
+    #[default]
     Unreviewed,
     Clean,
     Checks,
@@ -54,10 +63,6 @@ impl Kind {
         }
     }
 
-    pub(crate) fn named(name: &str) -> Option<Kind> {
-        Kind::ALL.into_iter().find(|kind| kind.name() == name)
-    }
-
     pub(crate) fn count_word(self) -> Option<&'static str> {
         match self {
             Kind::Reviewing => Some("reviewing"),
@@ -73,9 +78,10 @@ impl Kind {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Colour {
     Blue,
+    #[default]
     Grey,
     Amber,
     Red,
@@ -94,7 +100,7 @@ impl Colour {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Icon {
     Spinner,
     Pause,
@@ -109,6 +115,24 @@ impl Icon {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MineStateLine {
+    pub text: String,
+    pub link: Option<String>,
+    pub link_name: Option<String>,
+}
+
+impl MineStateLine {
+    pub fn json(&self) -> Value {
+        json!({
+            "text": self.text,
+            "link": self.link,
+            "linkName": self.link_name,
+        })
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MineState {
     pub(crate) kind: Kind,
     pub(crate) word: String,
@@ -117,12 +141,12 @@ pub struct MineState {
     pub(crate) rank: u8,
     pub(crate) needs: bool,
     pub(crate) when: String,
-    pub(crate) line: Option<Value>,
+    pub(crate) line: Option<MineStateLine>,
     pub(crate) title: String,
 }
 
 impl MineState {
-    pub fn of(pr: &Value, header: &PageHeader, now: i64) -> MineState {
+    pub fn of(pr: &OwnCard, header: &PageHeader, now: i64) -> MineState {
         let pr = Entry(pr);
         Self::review(&pr, now)
             .calm(&pr)
@@ -144,9 +168,16 @@ impl MineState {
 
     pub fn json(&self) -> Value {
         json!({
-            "kind": self.kind.name(), "word": self.word, "icon": self.icon.map(Icon::name),
-            "colour": self.colour.name(), "rank": self.rank, "needs": self.needs, "when": self.when,
-            "mark": (self.kind == Kind::Checks).then_some("chk"), "line": self.line, "title": self.title,
+            "kind": self.kind.name(),
+            "word": self.word,
+            "icon": self.icon.map(Icon::name),
+            "colour": self.colour.name(),
+            "rank": self.rank,
+            "needs": self.needs,
+            "when": self.when,
+            "mark": (self.kind == Kind::Checks).then_some("chk"),
+            "line": self.line.as_ref().map(MineStateLine::json),
+            "title": self.title,
         })
     }
 
@@ -165,13 +196,23 @@ impl MineState {
     }
 
     fn review(pr: &Entry, now: i64) -> MineState {
-        let (review, background) = (&pr["review"], &pr["background"]);
-        let number = format!("#{}", pr["number"]);
-        let reviewed = || format!("{number} · {}", said(&review["reviewedAt"], now));
-        if background["phase"] == "reviewing" {
-            return Self::reviewing(pr, &number, now);
+        let review = pr.review.as_ref();
+        let number = format!("#{}", pr.number);
+        let reviewed = || {
+            format!(
+                "{number} · {}",
+                said_str(review.and_then(|r| r.reviewed_at.as_deref()), now)
+            )
+        };
+        if let Some(background) = pr
+            .note
+            .background
+            .as_ref()
+            .filter(|bg| bg.phase == "reviewing")
+        {
+            return Self::reviewing(pr, background, &number, now);
         }
-        if truthy(&pr["queued"]) {
+        if pr.note.queued.is_some() {
             return MineState {
                 needs: pr.urgent(),
                 when: number,
@@ -186,15 +227,15 @@ impl MineState {
                 ..Self::new(Kind::Findings, pr.top(&left), Colour::Amber, 0)
             };
         }
-        if truthy(&pr["behindMain"]) {
-            let when = if truthy(review) { reviewed() } else { number };
+        if pr.behind_main.is_some() {
+            let when = if review.is_some() { reviewed() } else { number };
             return MineState {
                 when,
                 ..Self::behind(pr)
             };
         }
         if !pr.current() {
-            let (kind, word, rank) = if truthy(&pr["startsByItself"]) {
+            let (kind, word, rank) = if pr.starts_by_itself {
                 (Kind::Queued, "Starts by itself", 3)
             } else {
                 (Kind::Unreviewed, "Not reviewed yet", 4)
@@ -204,18 +245,11 @@ impl MineState {
                 ..Self::new(kind, word, Colour::Grey, rank)
             };
         }
-        let word = Tag::clean(!list(&review["findings"]).is_empty()).words();
+        let has_findings = review.is_some_and(|r| !r.findings.is_empty());
+        let word = Tag::clean(has_findings).words();
         MineState {
             when: reviewed(),
             ..Self::new(Kind::Clean, word, Colour::Green, 5)
-        }
-    }
-
-    fn goes_on(background: &Value) -> &'static str {
-        if truthy(&background["resume"]) {
-            "first"
-        } else {
-            "next"
         }
     }
 
@@ -248,21 +282,9 @@ impl MineState {
         format!("paused at {at} · goes on {goes}, in its own session")
     }
 
-    pub(crate) fn held_word(background: &Value) -> Option<String> {
-        truthy(&background["paused"])
-            .then(|| format!("Paused · goes on {}", Self::goes_on(background)))
-    }
-
-    pub(crate) fn held_why(background: &Value, now: i64) -> String {
-        let at = said(&background["paused"], now);
-        let goes = Self::goes_on(background);
-        format!("paused at {at} · goes on {goes}, in its own session")
-    }
-
-    fn reviewing(pr: &Entry, number: &str, now: i64) -> MineState {
-        let background = &pr["background"];
-        if let Some(word) = Self::held_word(background) {
-            let when = format!("{number} · {}", Self::held_why(background, now));
+    fn reviewing(pr: &Entry, background: &BackgroundNote, number: &str, now: i64) -> MineState {
+        if let Some(word) = Self::held_word_typed(background) {
+            let when = format!("{number} · {}", Self::held_why_typed(background, now));
             return MineState {
                 icon: Some(Icon::Pause),
                 when,
@@ -271,8 +293,11 @@ impl MineState {
         }
         MineState {
             icon: Some(Icon::Spinner),
-            needs: truthy(&background["asking"]) || pr.urgent(),
-            when: format!("{number} · since {}", said(&background["startedAt"], now)),
+            needs: background.activity.asking || pr.urgent(),
+            when: format!(
+                "{number} · since {}",
+                said_str(Some(background.started_at.as_str()), now)
+            ),
             ..Self::new(Kind::Reviewing, "Reviewing", Colour::Blue, 2)
         }
     }
@@ -281,17 +306,21 @@ impl MineState {
         if pr.moved() {
             return Self::new(Kind::BaseMoved, "Base moved", Colour::Grey, 3);
         }
-        let behind = &pr["behindMain"];
         let red = |word: String| MineState {
             needs: true,
             ..Self::new(Kind::Behind, word, Colour::Red, 1)
         };
-        if truthy(&behind["conflicts"]) {
+        let Some(behind) = &pr.behind_main else {
+            return red("Behind main".to_string());
+        };
+        if behind.conflicts {
             return red("Conflicts".to_string());
         }
-        let branch = Some(text(&behind["branch"]))
-            .filter(|name| !name.is_empty())
-            .unwrap_or("main");
+        let branch = if behind.branch.is_empty() {
+            "main"
+        } else {
+            behind.branch.as_str()
+        };
         if branch.chars().count() <= 24 {
             return red(format!("Behind {branch}"));
         }
@@ -303,13 +332,21 @@ impl MineState {
     }
 
     fn calm(mut self, pr: &Entry) -> Self {
-        let missing = list(&pr["ready"]["missing"]);
-        let gap = |point: &Value| (1..=3).contains(&point["point"].as_i64().unwrap_or(0));
         if self.kind != Kind::Clean {
             return self;
         }
-        if !missing.iter().any(gap) {
-            if pr["merge"]["kind"] == "merge-you" {
+        let gap = pr.ready.as_ref().is_some_and(|ready| {
+            ready
+                .missing
+                .iter()
+                .any(|point| (1..=3).contains(&point.point))
+        });
+        if !gap {
+            if pr
+                .merge
+                .as_ref()
+                .is_some_and(|merge| merge.kind == MergeLineKind::MergeYou)
+            {
                 self.needs = true;
                 self.rank = 0;
             }
@@ -323,11 +360,10 @@ impl MineState {
     }
 
     fn team(mut self, pr: &Entry) -> Self {
-        let from = &pr["fromReviewers"];
-        let asks: Vec<&str> = list(&from["changesRequested"]).iter().map(text).collect();
+        let asks = &pr.from_reviewers.changes_requested;
         let left = pr.open_comments();
         let own = matches!(self.kind, Kind::Reviewing | Kind::Queued);
-        if own || asks.is_empty() && left.is_empty() {
+        if own || (asks.is_empty() && left.is_empty()) {
             return self;
         }
         let mine = if self.kind == Kind::Findings {
@@ -338,7 +374,12 @@ impl MineState {
         self.word = if !asks.is_empty() {
             format!("Changes requested by {}", asks.join(", "))
         } else if self.kind != Kind::Findings || self.word == findings_word(&mine) {
-            findings_word(&[mine, left].concat())
+            let critical = mine
+                .iter()
+                .filter(|finding| finding.severity.as_deref() == Some("critical"))
+                .count();
+            let there = mine.iter().filter(|finding| already_there(finding)).count();
+            findings_word_counts(mine.len() + left.len(), critical, there)
         } else {
             format!("{} · {} from reviewers", self.word, left.len())
         };
@@ -350,8 +391,7 @@ impl MineState {
     }
 
     fn failing(mut self, pr: &Entry) -> Self {
-        let required = |check: &Value| truthy(&check["required"]);
-        if !list(&pr["ci"]["failing"]).iter().any(required) {
+        if !pr.ci.failing.iter().any(|check| check.required) {
             return self;
         }
         self.colour = Colour::Red;
@@ -361,13 +401,14 @@ impl MineState {
     }
 
     fn stuck(mut self, pr: &Entry, now: i64) -> Self {
-        let owners = pr["thread"]["owners"].as_object();
-        let late = owners
-            .into_iter()
-            .flat_map(|owners| owners.values())
-            .filter(|owner| owner["kind"] == "stuck");
-        let Some(longest) = late
-            .map(|owner| seconds_since(&owner["since"], now).unwrap_or(0))
+        let Some(thread) = &pr.thread else {
+            return self;
+        };
+        let Some(longest) = thread
+            .owners
+            .values()
+            .filter(|owner| owner.kind == ThreadOwnerKind::Stuck)
+            .map(|owner| seconds_since_str(owner.since.as_deref(), now).unwrap_or(0))
             .max()
         else {
             return self;
@@ -386,19 +427,14 @@ impl MineState {
     }
 
     fn running(mut self, pr: &Entry) -> Self {
-        let ci = &pr["ci"];
-        let names: Vec<&str> = list(&ci["runningChecks"])
-            .iter()
-            .filter(|check| truthy(&check["required"]))
-            .map(|check| text(&check["name"]))
-            .collect();
-        let open = !list(&ci["failing"]).is_empty() || !list(&pr["calls"]).is_empty();
+        let names = &pr.ci.running_checks;
+        let open = !pr.ci.failing.is_empty() || !pr.calls.is_empty();
         if names.is_empty() || self.kind != Kind::Clean || self.needs || open {
             return self;
         }
         self.kind = Kind::Checks;
         self.colour = Colour::Blue;
-        self.word = match names[..] {
+        self.word = match names.as_slice() {
             [one] if !one.is_empty() => format!("Waits for {one}"),
             [_] => "Waits for 1 check".to_string(),
             _ => format!("Waits for {} checks", names.len()),
@@ -407,43 +443,45 @@ impl MineState {
     }
 
     fn waiting(mut self, pr: &Entry, now: i64) -> Self {
-        let mark = &pr["wait"]["mark"];
-        if !truthy(mark) {
+        let Some(mark) = &pr.wait.mark else {
             return self;
-        }
-        let (who, what) = (text(&mark["who"]), text(&mark["what"]));
-        let yours = truthy(&mark["yours"]);
-        self.needs = yours;
+        };
+        let link = (!mark.link.is_empty()).then(|| mark.link.clone());
+        self.needs = mark.yours;
         self.kind = Kind::Waiting;
         self.colour = Colour::Amber;
         self.icon = None;
-        self.line = Some(json!({"text": what, "link": mark["link"], "linkName": mark["linkName"]}));
+        self.line = Some(MineStateLine {
+            text: mark.what.clone(),
+            link: link.clone(),
+            link_name: None,
+        });
         self.title = format!(
-            "{what}\n{} for {}{}. Merge holds them until it is cleared.",
+            "{}\n{} for {}{}. Merge holds them until it is cleared.",
+            mark.what,
             holds(mark),
-            if yours { "you" } else { who },
+            if mark.yours { "you" } else { &mark.who },
             set_by(mark, now)
         );
-        if yours {
+        if mark.yours {
             self.word = "Your go".to_string();
         } else {
-            self.word = format!("Waits for {who}");
+            self.word = format!("Waits for {}", mark.who);
         }
-        let (met, of) = (
-            mark["met"].as_u64().unwrap_or(0),
-            mark["of"].as_u64().unwrap_or(0),
-        );
-        if of > 0 {
-            let first = what.lines().next().unwrap_or_default();
-            self.word = format!("{} · {met} of {of} met", self.word);
-            self.line =
-                Some(json!({"text": first, "link": mark["link"], "linkName": mark["linkName"]}));
+        if mark.of > 0 {
+            let first = mark.what.lines().next().unwrap_or_default().to_string();
+            self.word = format!("{} · {} of {} met", self.word, mark.met, mark.of);
+            self.line = Some(MineStateLine {
+                text: first,
+                link,
+                link_name: None,
+            });
         }
         self
     }
 
     fn stopped(mut self, pr: &Entry) -> Self {
-        if text(&pr["state"]) != "stopped" {
+        if pr.state != Pr::Stopped {
             return self;
         }
         let left_word = pr.left_word();
@@ -466,42 +504,30 @@ impl MineState {
     }
 }
 
-fn holds(mark: &Value) -> String {
-    match text(&mark["pr"]) {
-        "" => format!("{} waits", text(&mark["ticket"])),
-        pr => format!("{} and the PRs on it wait", pr.replacen('#', " #", 1)),
+fn holds(mark: &WaitMarkState) -> String {
+    match mark.pr.as_deref().filter(|pr| !pr.is_empty()) {
+        None => format!("{} waits", mark.ticket),
+        Some(pr) => format!("{} and the PRs on it wait", pr.replacen('#', " #", 1)),
     }
 }
 
-fn set_by(mark: &Value, now: i64) -> String {
-    let (by, at) = (text(&mark["by"]), said(&mark["at"], now));
-    match (by, at.as_str()) {
+fn set_by(mark: &WaitMarkState, now: i64) -> String {
+    let at = said_str((!mark.at.is_empty()).then_some(mark.at.as_str()), now);
+    match (mark.by.as_str(), at.as_str()) {
         ("", _) => String::new(),
         (by, "") => format!(", set by {by}"),
         (by, at) => format!(", set by {by} at {at}"),
     }
 }
 
-pub fn on_cards(header: &PageHeader, cards: &mut Value, now: i64) {
-    let states: Vec<(Value, Value, Value)> = list(&cards["myPrs"])
-        .iter()
-        .map(|card| {
-            (
-                MineState::of(card, header, now).json(),
-                MineSteps::json(card, now),
-                serde_json::to_value(MineFold::of(card, header, now)).unwrap_or(Value::Null),
-            )
-        })
-        .collect();
-    for (card, (state, steps, fold)) in cards["myPrs"]
-        .as_array_mut()
-        .into_iter()
-        .flatten()
-        .zip(states)
-    {
-        card["mineState"] = state;
-        card["mineSteps"] = steps;
-        card["mineFold"] = fold;
+pub fn attach(header: &PageHeader, cards: &mut [OwnCard], now: i64) {
+    for card in cards {
+        let state = MineState::of(card, header, now);
+        let steps = MineSteps::of_typed(card, now);
+        let fold = MineFold::of(card, header, now);
+        card.mine_state = Some(state);
+        card.mine_steps = steps;
+        card.mine_fold = fold;
     }
 }
 

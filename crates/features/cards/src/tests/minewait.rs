@@ -2,17 +2,45 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::WaitBody;
+use crate::holdconditions::{HoldConditionState, HoldConditionStatus, HoldPrState};
+use crate::merge_notes::{WaitMarkState, WaitState};
+use crate::owncard::OwnCard;
 
 const NOW: &str = "2026-11-02T10:00:00Z";
 
 fn conditions(read_at: &str) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let fix = json!({"key": "app#197", "state": "review needed", "readAt": read_at});
-    let pr = json!({"wait": {"mark": {"who": "you", "what": "Hold.", "conditions": [
-        {"text": "Columns filled", "status": "met", "by": "ann", "at": "2026-11-02T09:40:00Z",
-            "names": [], "pr": null},
-        {"text": "Fix merged", "status": "not met", "names": [fix], "pr": fix},
-    ]}}});
+    let fix = HoldPrState {
+        key: "app#197".into(),
+        state: "review needed".into(),
+        read_at: Some(read_at.into()),
+        ..HoldPrState::default()
+    };
+    let mut pr = OwnCard::calm();
+    pr.wait = WaitState {
+        mark: Some(WaitMarkState {
+            who: "you".into(),
+            what: "Hold.".into(),
+            conditions: vec![
+                HoldConditionState {
+                    text: "Columns filled".into(),
+                    status: HoldConditionStatus::Met,
+                    by: "ann".into(),
+                    at: "2026-11-02T09:40:00Z".into(),
+                    ..HoldConditionState::default()
+                },
+                HoldConditionState {
+                    text: "Fix merged".into(),
+                    status: HoldConditionStatus::NotMet,
+                    names: vec![fix.clone()],
+                    pr: Some(fix),
+                    ..HoldConditionState::default()
+                },
+            ],
+            ..WaitMarkState::default()
+        }),
+        ..WaitState::default()
+    };
     serde_json::to_value(WaitBody::build(
         &pr,
         "orders#12",

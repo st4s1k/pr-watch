@@ -1,6 +1,11 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use prw_cards::cardthread::{
+    CardThread, TellKind, TellState, TellTold, TellToldStatus, ThreadAnswer, ThreadAnswerPart,
+    ThreadOwner, ThreadOwnerKind, ThreadWaiting,
+};
+use prw_cards::{ListedFinding, ReviewerThread};
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::session::Kind;
@@ -17,19 +22,76 @@ use prw_store::store::Db;
 use prw_types::clock::stamp;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use prw_types::uncounted;
-use serde_json::{json, Value};
+use prw_types::{uncounted, PrNumber};
 
 use crate::autofix::Wait;
 use crate::holder::Held;
 use crate::items::SAID_AT;
-use crate::message::OPEN;
 use crate::nudge::Nudge;
 use crate::tell::{Heard, Tell};
 use crate::Error;
 
 const ANSWER: i64 = 20 * 60;
 const IDLE: i64 = 10 * 60;
+
+pub struct OwnThreadInput<'a> {
+    pub key: &'a str,
+    pub number: PrNumber,
+    pub ticket: Option<&'a str>,
+    pub branch: &'a str,
+    pub head: &'a str,
+    pub staged: bool,
+    pub why: &'a str,
+    pub state: Pr,
+    pub findings: &'a [ListedFinding],
+    pub comments: &'a [ReviewerThread],
+}
+
+pub struct ThreadPass<'a> {
+    conn: &'a Db,
+    state_dir: &'a StateDir,
+    git: Option<&'a dyn Git>,
+    checkouts: Option<Checkouts<'a>>,
+    pass: Pass<'a>,
+}
+
+impl<'a> ThreadPass<'a> {
+    pub fn open(
+        conn: &'a Db,
+        state_dir: &'a StateDir,
+        git: Option<&'a dyn Git>,
+        branches: Option<&'a dyn GitHost>,
+        marks: &'a WaitMarks,
+    ) -> Result<Self, Error> {
+        let pass = Pass {
+            live: Record::live(conn)?,
+            looked: Looked::default(),
+            marks,
+        };
+        let checkouts = git
+            .zip(branches)
+            .map(|(git, branches)| Checkouts::new(state_dir, git, branches));
+        Ok(Self {
+            conn,
+            state_dir,
+            git,
+            checkouts,
+            pass,
+        })
+    }
+
+    pub fn for_pr(&self, now: i64, input: &OwnThreadInput<'_>) -> Result<CardThread, Error> {
+        Lines::thread(
+            self.conn,
+            self.state_dir,
+            self.git,
+            self.checkouts.as_ref(),
+            now,
+            &self.pass,
+            input,
+        )
+    }
+}
 
 pub struct Lines;
 
@@ -72,43 +134,34 @@ impl Told<'_> {
 }
 
 impl Lines {
-    fn open_work(conn: &Db, key: &str, card: &Value) -> Vec<Open> {
-        let findings = card["review"]["findings"].as_array().into_iter().flatten();
-        let threads = card["fromReviewers"]["threads"]
-            .as_array()
-            .into_iter()
-            .flatten();
-        let work = |list: Vec<&Value>, comment: bool| {
-            list.into_iter()
-                .filter_map(|one| {
-                    Some((
-                        one["id"].as_str()?,
-                        one["label"].as_str(),
-                        one["heard"].as_str(),
-                    ))
-                })
-                .map(|(id, label, heard)| Open {
-                    id: id.into(),
-                    mark: if comment {
-                        heard.unwrap_or(id).into()
+    fn open_work(conn: &Db, input: &OwnThreadInput<'_>) -> Vec<Open> {
+        let mut open: Vec<Open> = input
+            .findings
+            .iter()
+            .filter(|one| one.is_open())
+            .map(|one| Open {
+                id: one.id.clone(),
+                mark: PrItem::of(input.key, &one.id).mark(conn),
+                key: one.id.clone(),
+                comment: false,
+            })
+            .collect();
+        open.extend(
+            input
+                .comments
+                .iter()
+                .filter(|one| one.lifecycle.open)
+                .map(|one| Open {
+                    id: one.id.clone(),
+                    mark: if one.heard.is_empty() {
+                        one.id.clone()
                     } else {
-                        heard.map_or_else(|| PrItem::of(key, id).mark(conn), String::from)
+                        one.heard.clone()
                     },
-                    key: label.unwrap_or(id).into(),
-                    comment,
-                })
-                .collect::<Vec<_>>()
-        };
-        let mut open = work(
-            findings
-                .filter(|one| OPEN.contains(&one["state"].as_str().unwrap_or_default()))
-                .collect(),
-            false,
+                    key: one.label.clone().unwrap_or_else(|| one.id.clone()),
+                    comment: true,
+                }),
         );
-        open.extend(work(
-            threads.filter(|one| one["open"] == true).collect(),
-            true,
-        ));
         open
     }
 
@@ -119,24 +172,27 @@ impl Lines {
         telling: Option<&Told>,
         beside: Option<&str>,
         one: &Open,
-    ) -> Value {
-        let waits = json!({"kind": "waits"});
+    ) -> ThreadOwner {
+        let waits = ThreadOwner {
+            kind: ThreadOwnerKind::Waits,
+            ..ThreadOwner::default()
+        };
         if let Some(who) = beside {
-            let mut owner =
-                json!({"kind": "holds", "who": who, "since": Held::since(conn, key).map(stamp)});
-            if let Some(at) = Held::told(conn, key, &one.mark) {
-                owner["told"] = json!(stamp(at));
-                owner["answered"] = json!(Held::answered(conn, key, &one.mark));
-            }
-            if one.comment {
-                owner["comment"] = json!(true);
-            }
-            return owner;
+            let told_at = Held::told(conn, key, &one.mark);
+            return ThreadOwner {
+                kind: ThreadOwnerKind::Holds,
+                who: who.to_string(),
+                since: Held::since(conn, key).map(stamp),
+                told: told_at.map(stamp),
+                answered: told_at.is_some_and(|_| Held::answered(conn, key, &one.mark)),
+                comment: one.comment,
+                ..ThreadOwner::default()
+            };
         }
         let Some(told) = telling else {
             return waits;
         };
-        let who = &told.session.id;
+        let who = told.session.id.to_string();
         let read = keep::Keep::on(conn)
             .note_get("read", &format!("{key}/{}", one.mark))
             .ok()
@@ -144,46 +200,69 @@ impl Lines {
             .and_then(|at| at.parse::<i64>().ok());
         let waiting = told.session.event == "approval";
         let mut owner = match (read, told.heard_at(one)) {
-            (Some(since), _) if waiting => {
-                json!({"kind": "approval", "who": who, "since": stamp(since)})
-            }
+            (Some(since), _) if waiting => ThreadOwner {
+                kind: ThreadOwnerKind::Approval,
+                who,
+                since: Some(stamp(since)),
+                ..ThreadOwner::default()
+            },
             (Some(since), _) => {
                 let start = since.max(told.session.began);
                 let last = Beats::new(conn).of_session(who.as_str()).max(start);
                 let idle = !told.is_waiting
                     && told.session.line.waits.is_empty()
                     && uncounted::awake(last, now) >= IDLE;
-                let kind = if idle { "idle" } else { "on it" };
-                let at = if idle { last } else { start };
-                json!({"kind": kind, "who": who, "since": stamp(at)})
+                let (kind, at) = if idle {
+                    (ThreadOwnerKind::Idle, last)
+                } else {
+                    (ThreadOwnerKind::OnIt, start)
+                };
+                ThreadOwner {
+                    kind,
+                    who,
+                    since: Some(stamp(at)),
+                    ..ThreadOwner::default()
+                }
             }
-            (None, Some(at)) if waiting => {
-                json!({"kind": "approval", "who": who, "since": stamp(at)})
-            }
-            (None, Some(at)) if now - at > ANSWER => {
-                json!({"kind": "stuck", "who": who, "since": stamp(at),
-                    "nudged": Nudge::when(conn, key, &one.mark, at).map(stamp)})
-            }
-            (None, Some(at)) => json!({"kind": "sent", "who": who, "at": stamp(at)}),
+            (None, Some(at)) if waiting => ThreadOwner {
+                kind: ThreadOwnerKind::Approval,
+                who,
+                since: Some(stamp(at)),
+                ..ThreadOwner::default()
+            },
+            (None, Some(at)) if now - at > ANSWER => ThreadOwner {
+                kind: ThreadOwnerKind::Stuck,
+                who,
+                since: Some(stamp(at)),
+                nudged: Nudge::when(conn, key, &one.mark, at).map(stamp),
+                ..ThreadOwner::default()
+            },
+            (None, Some(at)) => ThreadOwner {
+                kind: ThreadOwnerKind::Sent,
+                who,
+                at: Some(stamp(at)),
+                ..ThreadOwner::default()
+            },
             (None, None) => waits,
         };
         if one.comment {
-            owner["comment"] = json!(true);
+            owner.comment = true;
         }
         owner
     }
 
-    fn moves(owners: &mut BTreeMap<String, Value>, order: &[Open]) {
-        for kind in ["approval", "stuck"] {
-            let ids: Vec<&str> = order
+    fn moves(owners: &mut BTreeMap<String, ThreadOwner>, order: &[Open]) {
+        for kind in [ThreadOwnerKind::Approval, ThreadOwnerKind::Stuck] {
+            let ids: Vec<String> = order
                 .iter()
                 .map(|one| one.key.as_str())
-                .filter(|key| owners[*key]["kind"] == kind)
+                .filter(|key| owners[*key].kind == kind)
+                .map(str::to_string)
                 .collect();
-            if let Some(first) = ids.first() {
-                if let Some(owner) = owners.get_mut(*first) {
-                    owner["acts"] = json!(kind);
-                    owner["ids"] = json!(ids);
+            if let Some(first) = ids.first().cloned() {
+                if let Some(owner) = owners.get_mut(&first) {
+                    owner.acts = Some(kind);
+                    owner.ids = ids;
                 }
             }
         }
@@ -193,28 +272,24 @@ impl Lines {
         state_dir: &StateDir,
         checkouts: Option<&Checkouts>,
         live: &[Record],
-        key: &str,
-        card: &Value,
+        input: &OwnThreadInput<'_>,
     ) -> Vec<String> {
-        let (Ok(pr_key), Some(checkouts)) = (key.parse::<PrKey>(), checkouts) else {
+        let (Ok(pr_key), Some(checkouts)) = (input.key.parse::<PrKey>(), checkouts) else {
             return Vec::new();
         };
         let place = state_dir.pr_worktree(&pr_key);
-        let head = card["head"].as_str().unwrap_or_default();
         if live.iter().any(|one| Path::new(&one.folder) == place) {
             return Vec::new();
         }
-        let staged = card["staged"].as_bool().unwrap_or(false);
-        let why = card["why"].as_str().unwrap_or_default();
-        let rebase_call = card["state"].as_str() == Some(Pr::YourCall.id())
-            && why.starts_with(REBASE_STOPPED)
-            && why.contains(UNSAVED);
-        let scope = if rebase_call && !staged {
+        let rebase_call = input.state == Pr::YourCall
+            && input.why.starts_with(REBASE_STOPPED)
+            && input.why.contains(UNSAVED);
+        let scope = if rebase_call && !input.staged {
             Leftovers::AnyHead
         } else {
             Leftovers::OffHead
         };
-        checkouts.leftovers(&pr_key, head.parse().ok().as_ref(), scope)
+        checkouts.leftovers(&pr_key, input.head.parse().ok().as_ref(), scope)
     }
 
     fn answers(
@@ -222,7 +297,7 @@ impl Lines {
         key: &str,
         who: &str,
         debating: &[Debated],
-    ) -> Result<BTreeMap<String, Value>, Error> {
+    ) -> Result<BTreeMap<String, Vec<ThreadAnswer>>, Error> {
         let notes = keep::Keep::on(conn);
         let mut answers = BTreeMap::new();
         for (id, kind) in notes.items_of(key)? {
@@ -234,20 +309,27 @@ impl Lines {
                 continue;
             };
             if let Some(text) = PrItem::of(key, &id).said(conn)? {
-                let said = json!({"who": who, "at": at, "parts": [{"kind": "text", "text": text}]});
-                answers.insert(id, json!([said]));
+                let said = ThreadAnswer {
+                    who: who.to_string(),
+                    at,
+                    parts: vec![ThreadAnswerPart::Text { text }],
+                };
+                answers.insert(id, vec![said]);
             }
         }
         Ok(answers)
     }
 
-    fn waiting(debating: &[Debated]) -> BTreeMap<&str, Value> {
+    fn waiting(debating: &[Debated]) -> BTreeMap<String, ThreadWaiting> {
         debating
             .iter()
             .filter_map(|one| {
                 Some((
-                    one.id.as_str(),
-                    json!({"since": one.unread_since.as_ref()?}),
+                    one.id.clone(),
+                    ThreadWaiting {
+                        since: one.unread_since.clone()?,
+                        why: String::new(),
+                    },
                 ))
             })
             .collect()
@@ -260,35 +342,28 @@ impl Lines {
         checkouts: Option<&Checkouts>,
         now: i64,
         pass: &Pass<'_>,
-        card: &Value,
-    ) -> Result<Value, Error> {
-        let repo = card["repo"].as_str().unwrap_or_default();
-        let number = prw_types::PrNumber::new(card["number"].as_u64().unwrap_or(0));
-        let key = repo
-            .parse()
-            .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
-            .to_string();
-        let session = Tell::holder(conn, &key).unwrap_or(None);
-        let told = session.as_ref().map(|one| pass.told(conn, &key, one));
-        let auto = Wait::on(conn, state_dir, &key)?;
+        input: &OwnThreadInput<'_>,
+    ) -> Result<CardThread, Error> {
+        let key = input.key;
+        let session = Tell::holder(conn, key).unwrap_or(None);
+        let told = session.as_ref().map(|one| pass.told(conn, key, one));
+        let auto = Wait::on(conn, state_dir, key)?;
         let state = match (&told, auto) {
-            (None, true) => "none",
-            (None | Some(_), false) => "off",
-            (Some(told), true) if told.stopped => "stopped",
-            (Some(told), true) if told.session.kind == Kind::Fix => "started",
-            (Some(_), true) => "telling",
+            (None, true) => TellKind::None,
+            (None | Some(_), false) => TellKind::Off,
+            (Some(told), true) if told.stopped => TellKind::Stopped,
+            (Some(told), true) if told.session.kind == Kind::Fix => TellKind::Started,
+            (Some(_), true) => TellKind::Telling,
         };
-        let work = Self::open_work(conn, &key, card);
-        let leftovers = Self::leftovers(state_dir, checkouts, &pass.live, &key, card);
-        let ticket: Option<prw_types::TicketKey> =
-            card["ticket"].as_str().and_then(|t| t.parse().ok());
-        let branch = card["branch"].as_str().unwrap_or_default();
-        let holder = Owner::of(&key, ticket.as_ref(), branch, git)
+        let work = Self::open_work(conn, input);
+        let leftovers = Self::leftovers(state_dir, checkouts, &pass.live, input);
+        let ticket: Option<prw_types::TicketKey> = input.ticket.and_then(|t| t.parse().ok());
+        let holder = Owner::of(key, ticket.as_ref(), input.branch, git)
             .holder_in(&pass.looked, conn, state_dir)
             .unwrap_or(None);
         let silent = Held {
             conn,
-            key: &key,
+            key,
             ticket: ticket.as_ref(),
         }
         .silent(
@@ -305,23 +380,68 @@ impl Lines {
             })
             .map(|one| Owner::called(&one).to_string());
         let telling = told.as_ref().filter(|told| !told.stopped);
-        let told_at: BTreeMap<&str, String> = work
+        let told_at: BTreeMap<String, String> = work
             .iter()
-            .filter_map(|one| Some((one.key.as_str(), stamp(telling?.heard_at(one)?))))
+            .filter_map(|one| Some((one.key.clone(), stamp(telling?.heard_at(one)?))))
             .collect();
-        let mut owners: BTreeMap<String, Value> = work
+        let mut owners: BTreeMap<String, ThreadOwner> = work
             .iter()
             .map(|one| {
-                let one_owner = Self::owner(conn, &key, now, telling, beside.as_deref(), one);
+                let one_owner = Self::owner(conn, key, now, telling, beside.as_deref(), one);
                 (one.key.clone(), one_owner)
             })
             .collect();
         Self::moves(&mut owners, &work);
-        let said = told.as_ref().map(|told| {
+        let who = session
+            .as_ref()
+            .map_or("your session", |one| one.id.as_str());
+        let debating = Debate::of(key).debating(conn)?;
+        let threads = Self::answers(conn, key, who, &debating)?;
+        let waiting = Self::waiting(&debating);
+        let tell = Self::tell_state(
+            state,
+            session.as_ref(),
+            told.as_ref(),
+            &work,
+            leftovers,
+            beside,
+            input,
+        );
+        Ok(CardThread {
+            owners,
+            tell,
+            threads,
+            told: told_at,
+            waiting,
+        })
+    }
+
+    fn tell_state(
+        state: TellKind,
+        session: Option<&Record>,
+        told: Option<&Told<'_>>,
+        work: &[Open],
+        leftovers: Vec<String>,
+        beside: Option<String>,
+        input: &OwnThreadInput<'_>,
+    ) -> Option<TellState> {
+        if told.is_none() && work.is_empty() && leftovers.is_empty() {
+            return None;
+        }
+        let said = told.and_then(|told| {
+            let at = stamp(told.heard.latest()?);
             let held = told.session.event == "approval";
-            json!({"at": told.heard.latest().map(stamp), "status": if held { "held" } else { "told" }, "name": told.session.id})
+            Some(TellTold {
+                at,
+                status: if held {
+                    TellToldStatus::Held
+                } else {
+                    TellToldStatus::Told
+                },
+                name: told.session.id.to_string(),
+            })
         });
-        let heard: Option<Vec<&str>> = told.as_ref().map(|told| {
+        let heard: Option<Vec<String>> = told.map(|told| {
             told.heard
                 .marks()
                 .map(|id| {
@@ -329,52 +449,23 @@ impl Lines {
                     work.iter()
                         .find(|one| one.mark == id || one.id == bare)
                         .map_or(bare, |one| one.key.as_str())
+                        .to_string()
                 })
                 .collect()
         });
-        let who = session
-            .as_ref()
-            .map_or("your session", |one| one.id.as_str());
-        let debating = Debate::of(&key).debating(conn)?;
-        let threads = Self::answers(conn, &key, who, &debating)?;
-        let waiting = Self::waiting(&debating);
-        let tell = if told.is_none() && work.is_empty() && leftovers.is_empty() {
-            Value::Null
-        } else {
-            json!({
-                "state": state, "stopped": told.as_ref().is_some_and(|told| told.stopped), "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
-                "ours": session.as_ref().is_some_and(|one| one.kind == Kind::Fix), "ticket": card["ticket"], "number": card["number"],
-                "ids": heard,
-                "told": said.filter(|said| !said["at"].is_null()), "holds": beside, "leftovers": leftovers,
-            })
-        };
-        Ok(json!({
-            "owners": owners, "tell": tell, "threads": threads, "told": told_at, "waiting": waiting,
-        }))
-    }
-
-    pub fn on_cards(
-        conn: &Db,
-        state_dir: &StateDir,
-        git: Option<&dyn Git>,
-        branches: Option<&dyn GitHost>,
-        now: i64,
-        marks: &WaitMarks,
-        status: &mut Value,
-    ) -> Result<(), Error> {
-        let pass = Pass {
-            live: Record::live(conn)?,
-            looked: Looked::default(),
-            marks,
-        };
-        let checkouts = git
-            .zip(branches)
-            .map(|(git, branches)| Checkouts::new(state_dir, git, branches));
-        for card in status["myPrs"].as_array_mut().into_iter().flatten() {
-            card["thread"] =
-                Self::thread(conn, state_dir, git, checkouts.as_ref(), now, &pass, card)?;
-        }
-        Ok(())
+        Some(TellState {
+            state,
+            stopped: told.is_some_and(|told| told.stopped),
+            name: session.map(|one| one.id.to_string()),
+            session: session.map(|one| one.id.to_string()),
+            ours: session.is_some_and(|one| one.kind == Kind::Fix),
+            ticket: input.ticket.map(str::to_string),
+            number: input.number,
+            ids: heard,
+            told: said,
+            holds: beside,
+            leftovers,
+        })
     }
 }
 

@@ -1,29 +1,57 @@
-use crate::minesteps::MineSteps;
-use prw_types::clock;
+use std::collections::BTreeMap;
+
+use prw_answers::cardsessions::LiveSession;
+use prw_answers::reviewnote::BackgroundNote;
+use prw_pr::pr::Pr;
+use prw_types::{clock, PrNumber};
 use serde_json::{json, Value};
+
+use crate::cardthread::{
+    CardThread, TellKind, TellState, TellTold, TellToldStatus, ThreadOwner, ThreadOwnerKind,
+};
+use crate::items::ListedFinding;
+use crate::mergeline::{MergeLineKind, MergeLineState};
+use crate::minesteps::MineSteps;
+use crate::owncard::{OwnCard, OwnReview};
+use crate::push_notes::{FixPushLine, FixPushState};
+use crate::ready::{ReadyKind, ReadyLine, ReadyOwner, ReadyPoint, ReadyState};
+use crate::team::{FromReviewers, ReviewerThread, ThreadLifecycle};
+use crate::teammate::{BehindMain, CiState, CiSummary, FailingCheck, ReviewDecision};
 
 const NOW: &str = "2026-11-02T10:00:00Z";
 const REVIEWED: &str = "2026-11-02T09:22:00Z";
 
-fn steps(pr: &Value) -> Value {
+fn steps(pr: &OwnCard) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    MineSteps::json(pr, clock::parse(NOW).unwrap())
+    json!(MineSteps::of_typed(pr, clock::parse(NOW).unwrap()))
 }
 
-fn reviewed(findings: Value, more: Value) -> Value {
-    let mut pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123",
-        "review": {"reviewedAt": REVIEWED}});
-    pr["review"]["findings"] = findings;
-    if let Value::Object(fields) = more {
-        for (key, value) in fields {
-            pr[key] = value;
-        }
+fn finding(id: &str) -> ListedFinding {
+    ListedFinding {
+        id: id.into(),
+        ..ListedFinding::default()
     }
+}
+
+fn reviewed(findings: Vec<ListedFinding>, edit: impl FnOnce(&mut OwnCard)) -> OwnCard {
+    let mut pr = OwnCard {
+        repo: "orders".into(),
+        number: PrNumber::new(12),
+        current: true,
+        head: "abcdef0123".into(),
+        review: Some(OwnReview {
+            reviewed_at: Some(REVIEWED.into()),
+            findings,
+            ..OwnReview::default()
+        }),
+        ..OwnCard::default()
+    };
+    edit(&mut pr);
     pr
 }
 
-fn two_open() -> Value {
-    json!([{"id": "f1"}, {"id": "f2"}])
+fn two_open() -> Vec<ListedFinding> {
+    vec![finding("f1"), finding("f2")]
 }
 
 fn said(steps: &Value, name: &str) -> (String, String) {
@@ -52,8 +80,20 @@ fn pair(state: &str, fact: &str) -> (String, String) {
 
 #[test]
 fn fix_says_idle_with_its_clock() {
-    let owner = json!({"kind": "idle", "who": "API-12", "since": "2026-11-02T09:49:00Z"});
-    let pr = reviewed(two_open(), json!({"thread": {"owners": {"f1": owner}}}));
+    let pr = reviewed(two_open(), |pr| {
+        pr.thread = Some(CardThread {
+            owners: BTreeMap::from([(
+                "f1".to_string(),
+                ThreadOwner {
+                    kind: ThreadOwnerKind::Idle,
+                    who: "API-12".into(),
+                    since: Some("2026-11-02T09:49:00Z".into()),
+                    ..ThreadOwner::default()
+                },
+            )]),
+            ..CardThread::default()
+        });
+    });
     let steps = steps(&pr);
     assert_eq!(said(&steps, "Fix"), pair("waits", "0 of 2 · idle 11 min"));
     assert_eq!(step(&steps, "Fix")["since"], "2026-11-02T09:49:00Z");
@@ -61,14 +101,29 @@ fn fix_says_idle_with_its_clock() {
 
 #[test]
 fn a_fix_session_that_waits_for_a_build_is_at_work_and_says_whose_build() {
-    let owner = json!({"kind": "on it", "who": "API-12", "since": "2026-11-02T09:41:00Z"});
     let words = "Waits for the build of API-7-orders, 19 min";
-    let live = json!([{"fix": true, "who": "API-12", "name": "Fixing", "busy": true,
-        "doing": words, "now": "", "nowSince": null, "said": ""}]);
-    let pr = reviewed(
-        two_open(),
-        json!({"thread": {"owners": {"f1": owner}}, "live": live}),
-    );
+    let pr = reviewed(two_open(), |pr| {
+        pr.thread = Some(CardThread {
+            owners: BTreeMap::from([(
+                "f1".to_string(),
+                ThreadOwner {
+                    kind: ThreadOwnerKind::OnIt,
+                    who: "API-12".into(),
+                    since: Some("2026-11-02T09:41:00Z".into()),
+                    ..ThreadOwner::default()
+                },
+            )]),
+            ..CardThread::default()
+        });
+        pr.sessions.live = vec![LiveSession {
+            fix: true,
+            who: "API-12".into(),
+            name: "Fixing".into(),
+            busy: true,
+            doing: words.into(),
+            ..LiveSession::default()
+        }];
+    });
     let steps = steps(&pr);
     assert_eq!(said(&steps, "Fix"), pair("run", "0 of 2 · on it 19 min"));
     assert_eq!(step(&steps, "Fix")["doing"], words);
@@ -77,34 +132,84 @@ fn a_fix_session_that_waits_for_a_build_is_at_work_and_says_whose_build() {
 
 #[test]
 fn fix_counts_settled_teammate_comments() {
-    let fix = |findings: Value, resolved: [bool; 2]| {
-        let threads = json!([
-            {"id": "c1", "label": "a", "resolved": resolved[0]},
-            {"id": "c2", "label": "b", "resolved": resolved[1]}
-        ]);
-        let pr = reviewed(findings, json!({"fromReviewers": {"threads": threads}}));
+    let fix = |findings: Vec<ListedFinding>, resolved: [bool; 2]| {
+        let threads = vec![
+            ReviewerThread {
+                id: "c1".into(),
+                label: Some("a".into()),
+                lifecycle: ThreadLifecycle {
+                    resolved: resolved[0],
+                    ..ThreadLifecycle::default()
+                },
+                ..ReviewerThread::default()
+            },
+            ReviewerThread {
+                id: "c2".into(),
+                label: Some("b".into()),
+                lifecycle: ThreadLifecycle {
+                    resolved: resolved[1],
+                    ..ThreadLifecycle::default()
+                },
+                ..ReviewerThread::default()
+            },
+        ];
+        let pr = reviewed(findings, |pr| {
+            pr.from_reviewers = FromReviewers {
+                threads,
+                ..FromReviewers::default()
+            };
+        });
         said(&steps(&pr), "Fix")
     };
-    let marked = json!([{"id": "f1", "mark": "fixed"}]);
-    assert_eq!(fix(json!([]), [false, true]), pair("you", "1 of 2 · yours"));
-    assert_eq!(fix(json!([]), [true, true]), pair("done", "2 settled"));
+    let marked = vec![ListedFinding {
+        id: "f1".into(),
+        mark: "fixed".into(),
+        ..ListedFinding::default()
+    }];
+    assert_eq!(
+        fix(Vec::new(), [false, true]),
+        pair("you", "1 of 2 · yours")
+    );
+    assert_eq!(fix(Vec::new(), [true, true]), pair("done", "2 settled"));
     assert_eq!(
         fix(marked.clone(), [false, true]),
         pair("you", "2 of 3 · yours")
     );
     assert_eq!(fix(marked, [true, true]), pair("done", "3 settled"));
-    let none = reviewed(json!([]), json!({}));
+    let none = reviewed(Vec::new(), |_| {});
     assert_eq!(said(&steps(&none), "Fix"), pair("done", "nothing to fix"));
 }
 
 #[test]
 fn while_the_check_session_fixes_push_and_merge_wait_for_their_default() {
-    let pr = reviewed(
-        json!([]),
-        json!({"state": "check_failing", "ci": {"state": "red", "failing": [{"name": "test", "required": true}]},
-            "live": [{"fix": true}],
-            "ready": {"line": {"items": [{"kind": "check", "say": "test failed · you", "owner": "you"}]}}}),
-    );
+    let pr = reviewed(Vec::new(), |pr| {
+        pr.state = Pr::CheckFailing;
+        pr.ci = CiSummary {
+            state: CiState::Red,
+            failing: vec![FailingCheck {
+                name: "test".into(),
+                required: true,
+                ..FailingCheck::default()
+            }],
+            ..CiSummary::default()
+        };
+        pr.sessions.live = vec![LiveSession {
+            fix: true,
+            ..LiveSession::default()
+        }];
+        pr.ready = Some(ReadyState {
+            line: ReadyLine {
+                items: vec![ReadyPoint {
+                    kind: ReadyKind::Failing,
+                    say: "test failed · you".into(),
+                    owner: ReadyOwner::You,
+                    ..ReadyPoint::default()
+                }],
+                ..ReadyLine::default()
+            },
+            ..ReadyState::default()
+        });
+    });
     let s = steps(&pr);
     assert_eq!(said(&s, "Fix"), pair("run", "fixing test"));
     assert_eq!(said(&s, "Push"), pair("wait", "after the fixes"));
@@ -113,9 +218,27 @@ fn while_the_check_session_fixes_push_and_merge_wait_for_their_default() {
 
 #[test]
 fn fix_runs_in_check_failing_at_a_head_nobody_reviewed() {
-    let pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123",
-        "state": "check_failing", "ci": {"state": "red", "failing": [{"name": "test", "required": true}]},
-        "live": [{"fix": true}]});
+    let mut pr = OwnCard {
+        repo: "orders".into(),
+        number: PrNumber::new(12),
+        current: true,
+        head: "abcdef0123".into(),
+        state: Pr::CheckFailing,
+        ci: CiSummary {
+            state: CiState::Red,
+            failing: vec![FailingCheck {
+                name: "test".into(),
+                required: true,
+                ..FailingCheck::default()
+            }],
+            ..CiSummary::default()
+        },
+        ..OwnCard::default()
+    };
+    pr.sessions.live = vec![LiveSession {
+        fix: true,
+        ..LiveSession::default()
+    }];
     let s = steps(&pr);
     assert_eq!(said(&s, "Fix"), pair("run", "fixing test"));
     assert_eq!(said(&s, "Merge"), pair("wait", "after the push"));
@@ -123,37 +246,84 @@ fn fix_runs_in_check_failing_at_a_head_nobody_reviewed() {
 
 #[test]
 fn fix_does_not_run_in_check_failing_while_no_check_session_works() {
-    let pr = reviewed(
-        json!([]),
-        json!({"state": "check_failing", "ci": {"state": "red", "failing": [{"name": "test", "required": true}]}}),
-    );
+    let pr = reviewed(Vec::new(), |pr| {
+        pr.state = Pr::CheckFailing;
+        pr.ci = CiSummary {
+            state: CiState::Red,
+            failing: vec![FailingCheck {
+                name: "test".into(),
+                required: true,
+                ..FailingCheck::default()
+            }],
+            ..CiSummary::default()
+        };
+    });
     assert_eq!(said(&steps(&pr), "Fix"), pair("wait", "no session at work"));
 }
 
 #[test]
 fn a_running_review_leaves_the_steps_after_it_waiting() {
-    let running = json!({"repo": "orders", "number": 12,
-        "background": {"phase": "reviewing", "startedAt": REVIEWED}});
-    let s = steps(&running.clone());
+    let mut running = OwnCard {
+        repo: "orders".into(),
+        number: PrNumber::new(12),
+        ..OwnCard::default()
+    };
+    running.note.background = Some(BackgroundNote {
+        phase: "reviewing".into(),
+        started_at: REVIEWED.into(),
+        ..BackgroundNote::default()
+    });
+    let s = steps(&running);
     assert_eq!(said(&s, "Review"), pair("run", "since 09:22"));
     assert_eq!(said(&s, "Fix"), pair("wait", "after the review"));
     assert_eq!(said(&s, "Push"), pair("wait", "after the fixes"));
     let mut paused = running;
-    paused["background"]["paused"] = json!("2026-11-02T09:30:00Z");
+    paused.note.background.as_mut().unwrap().paused = Some("2026-11-02T09:30:00Z".into());
     assert_eq!(said(&steps(&paused), "Review"), pair("wait", "paused"));
-    let new = json!({"repo": "orders", "number": 12, "review": {"findings": []}});
+    let new = OwnCard {
+        repo: "orders".into(),
+        number: PrNumber::new(12),
+        review: Some(OwnReview::default()),
+        ..OwnCard::default()
+    };
     assert_eq!(said(&steps(&new), "Review"), pair("wait", "new push"));
-    let none = json!({"repo": "orders", "number": 12});
+    let none = OwnCard {
+        repo: "orders".into(),
+        number: PrNumber::new(12),
+        ..OwnCard::default()
+    };
     assert_eq!(said(&steps(&none), "Review"), pair("wait", "not yet"));
 }
 
 #[test]
 fn fix_says_who_has_the_open_items() {
-    let owners = |owner: Value| reviewed(two_open(), json!({"thread": {"owners": owner}}));
-    let stuck = owners(json!({"f1": {"kind": "stuck", "since": REVIEWED, "who": "API-12"}}));
+    let owners = |id: &str, owner: ThreadOwner| {
+        reviewed(two_open(), |pr| {
+            pr.thread = Some(CardThread {
+                owners: BTreeMap::from([(id.to_string(), owner)]),
+                ..CardThread::default()
+            });
+        })
+    };
+    let stuck = owners(
+        "f1",
+        ThreadOwner {
+            kind: ThreadOwnerKind::Stuck,
+            since: Some(REVIEWED.into()),
+            who: "API-12".into(),
+            ..ThreadOwner::default()
+        },
+    );
     assert_eq!(said(&steps(&stuck), "Fix"), pair("stuck", "0 of 2 · stuck"));
 
-    let on_it = owners(json!({"f1": {"kind": "on it", "since": "2026-11-02T09:57:00Z"}}));
+    let on_it = owners(
+        "f1",
+        ThreadOwner {
+            kind: ThreadOwnerKind::OnIt,
+            since: Some("2026-11-02T09:57:00Z".into()),
+            ..ThreadOwner::default()
+        },
+    );
     let s = steps(&on_it);
     assert_eq!(said(&s, "Fix"), pair("run", "0 of 2 · on it 3 min"));
     let fix = step(&s, "Fix");
@@ -166,27 +336,50 @@ fn fix_says_who_has_the_open_items() {
         )
     );
 
-    let told = reviewed(
-        two_open(),
-        json!({"thread": {"owners": {}, "tell": {"state": "telling", "name": "API-12-orders",
-            "session": "API-12-orders", "told": {"status": "told", "at": REVIEWED}}}}),
-    );
+    let told = reviewed(two_open(), |pr| {
+        pr.thread = Some(CardThread {
+            tell: Some(TellState {
+                state: TellKind::Telling,
+                name: Some("API-12-orders".into()),
+                session: Some("API-12-orders".into()),
+                told: Some(TellTold {
+                    status: TellToldStatus::Told,
+                    at: REVIEWED.into(),
+                    ..TellTold::default()
+                }),
+                ..TellState::default()
+            }),
+            ..CardThread::default()
+        });
+    });
     let s = steps(&told);
     assert_eq!(said(&s, "Fix"), pair("run", "0 of 2 · with API-12"));
     assert_eq!(step(&s, "Fix")["lead"], "0 of 2 · with ");
 
-    let nobody = reviewed(two_open(), json!({}));
+    let nobody = reviewed(two_open(), |_| {});
     assert_eq!(said(&steps(&nobody), "Fix"), pair("you", "0 of 2 · yours"));
-    let stray = reviewed(
-        two_open(),
-        json!({"thread": {"tell": {"state": "none", "startsAt": "2026-11-02T10:07:00Z"}}}),
-    );
+    let stray = reviewed(two_open(), |pr| {
+        pr.thread = Some(CardThread {
+            tell: Some(TellState {
+                state: TellKind::None,
+                ..TellState::default()
+            }),
+            ..CardThread::default()
+        });
+    });
     assert_eq!(
         said(&steps(&stray), "Fix"),
         pair("you", "0 of 2 · yours"),
         "a stray startsAt puts no \"starts at\" in the Fix step"
     );
-    let check = owners(json!({"check:lint": {"kind": "stuck", "since": REVIEWED}}));
+    let check = owners(
+        "check:lint",
+        ThreadOwner {
+            kind: ThreadOwnerKind::Stuck,
+            since: Some(REVIEWED.into()),
+            ..ThreadOwner::default()
+        },
+    );
     assert_eq!(
         said(&steps(&check), "Fix"),
         pair("you", "0 of 2 · yours"),
@@ -196,20 +389,52 @@ fn fix_says_who_has_the_open_items() {
 
 #[test]
 fn push_says_staged_fixes_and_auto_push() {
-    let staged = |more: Value| reviewed(json!([{"id": "f1", "mark": "fixed locally"}]), more);
+    let staged = |edit: Box<dyn FnOnce(&mut OwnCard)>| {
+        reviewed(
+            vec![ListedFinding {
+                id: "f1".into(),
+                mark: "fixed locally".into(),
+                ..ListedFinding::default()
+            }],
+            edit,
+        )
+    };
     assert_eq!(
-        said(&steps(&staged(json!({}))), "Push"),
+        said(&steps(&staged(Box::new(|_| {}))), "Push"),
         pair("you", "yours to push")
     );
-    let auto = staged(json!({"autoFix": {"on": true}, "fixPush": {"on": true}}));
+    let auto = staged(Box::new(|pr| {
+        pr.own_flags.auto_fix = true;
+        pr.fix_push.on = true;
+    }));
     assert_eq!(said(&steps(&auto), "Push"), pair("run", "Auto-push"));
-    let held = staged(json!({"fixPush": {"line": {"needs": true}}}));
+    let held = staged(Box::new(|pr| {
+        pr.fix_push = FixPushState {
+            line: Some(FixPushLine {
+                needs: true,
+                ..FixPushLine::default()
+            }),
+            ..FixPushState::default()
+        };
+    }));
     assert_eq!(said(&steps(&held), "Push"), pair("you", "held"));
 
-    let line = json!({"sha": "abcdef0123", "ids": ["f1", "f2"], "others": []});
     let pushed = reviewed(
-        json!([{"id": "f1", "mark": "done"}]),
-        json!({"fixPush": {"line": line}}),
+        vec![ListedFinding {
+            id: "f1".into(),
+            mark: "done".into(),
+            ..ListedFinding::default()
+        }],
+        |pr| {
+            pr.fix_push = FixPushState {
+                line: Some(FixPushLine {
+                    sha: Some("abcdef0123".into()),
+                    ids: vec!["f1".into(), "f2".into()],
+                    ..FixPushLine::default()
+                }),
+                ..FixPushState::default()
+            };
+        },
     );
     let s = steps(&pushed);
     assert_eq!(said(&s, "Push"), pair("done", "pushed abcdef0"));
@@ -218,8 +443,21 @@ fn push_says_staged_fixes_and_auto_push() {
         "Push: done, pushed abcdef0 · fixed 2"
     );
     let other = reviewed(
-        json!([{"id": "f1", "mark": "done"}]),
-        json!({"fixPush": {"line": {"sha": "9999999", "ids": ["f1"]}}}),
+        vec![ListedFinding {
+            id: "f1".into(),
+            mark: "done".into(),
+            ..ListedFinding::default()
+        }],
+        |pr| {
+            pr.fix_push = FixPushState {
+                line: Some(FixPushLine {
+                    sha: Some("9999999".into()),
+                    ids: vec!["f1".into()],
+                    ..FixPushLine::default()
+                }),
+                ..FixPushState::default()
+            };
+        },
     );
     assert_eq!(
         step(&steps(&other), "Push")["label"],
@@ -230,18 +468,26 @@ fn push_says_staged_fixes_and_auto_push() {
 
 #[test]
 fn an_open_conflict_with_nothing_staged_is_not_ready_and_does_not_light_push() {
-    let open = |more: Value| {
-        let mut more = more;
-        more["behindMain"] = json!({"conflicts": true});
-        more["autoFix"] = json!({"on": true});
-        more["fixPush"] = json!({"on": true});
-        reviewed(json!([{"id": "f1", "mark": "fixed locally"}]), more)
+    let open = |staged_flag: bool| {
+        reviewed(
+            vec![ListedFinding {
+                id: "f1".into(),
+                mark: "fixed locally".into(),
+                ..ListedFinding::default()
+            }],
+            |pr| {
+                pr.behind_main = Some(BehindMain {
+                    conflicts: true,
+                    ..BehindMain::default()
+                });
+                pr.own_flags.auto_fix = true;
+                pr.own_flags.staged = staged_flag;
+                pr.fix_push.on = true;
+            },
+        )
     };
-    let waiting = open(json!({}));
-    assert_eq!(
-        said(&steps(&waiting.clone()), "Push"),
-        pair("wait", "Auto-push")
-    );
+    let waiting = open(false);
+    assert_eq!(said(&steps(&waiting), "Push"), pair("wait", "Auto-push"));
     assert_eq!(
         crate::minestate::MineState::of(
             &waiting,
@@ -251,59 +497,98 @@ fn an_open_conflict_with_nothing_staged_is_not_ready_and_does_not_light_push() {
         .json()["word"],
         "Not ready · 1 left"
     );
-    let staged = open(json!({"staged": true}));
+    let staged = open(true);
     assert_eq!(said(&steps(&staged), "Push"), pair("run", "Auto-push"));
 }
 
 #[test]
 fn merge_says_the_first_open_point_else_what_it_waits_for() {
-    let item =
-        |kind: &str, say: &str, owner: &str| json!({"kind": kind, "say": say, "owner": owner});
-    let ready = |items: Value| reviewed(json!([]), json!({"ready": {"line": {"items": items}}}));
-    let asks = ready(json!([item("findings", "2 findings · API-12", "API-12")]));
+    let ready = |kind: ReadyKind, say: &str, owner: &str| {
+        reviewed(Vec::new(), |pr| {
+            pr.ready = Some(ReadyState {
+                line: ReadyLine {
+                    items: vec![ReadyPoint {
+                        kind,
+                        say: say.into(),
+                        owner: ReadyOwner::of(owner),
+                        ..ReadyPoint::default()
+                    }],
+                    ..ReadyLine::default()
+                },
+                ..ReadyState::default()
+            });
+        })
+    };
+    let asks = ready(ReadyKind::Findings, "2 findings · API-12", "API-12");
     assert_eq!(said(&steps(&asks), "Merge"), pair("waits", "2 findings"));
-    let base = ready(json!([item("base", "waits for #109 to merge", "#109")]));
+    let base = ready(ReadyKind::Base, "waits for #109 to merge", "#109");
     assert_eq!(said(&steps(&base), "Merge"), pair("waits", "after #109"));
-    let fixed = ready(json!([item("fixed", "3 fixed · PAY-1", "PAY-1")]));
+    let fixed = ready(ReadyKind::Fixed, "3 fixed · PAY-1", "PAY-1");
     assert_eq!(said(&steps(&fixed), "Merge").1, "3 fixed");
-    let yours = ready(json!([item("draft", "It is a draft", "you")]));
+    let yours = ready(ReadyKind::Draft, "It is a draft", "you");
     assert_eq!(said(&steps(&yours), "Merge"), pair("you", "It is a draft"));
 
-    let approval = steps(&reviewed(json!([]), json!({})));
+    let approval = steps(&reviewed(Vec::new(), |_| {}));
     assert_eq!(said(&approval, "Merge"), pair("waits", "an approval"));
     assert_eq!(step(&approval, "Merge")["life"], "waiting");
 
-    let approved = |more: Value| {
-        let mut pr = reviewed(json!([]), json!({"reviewDecision": "APPROVED"}));
-        pr["merge"] = more;
-        pr
+    let approved = |merge: Option<MergeLineState>| {
+        reviewed(Vec::new(), |pr| {
+            pr.review_decision = ReviewDecision::Approved;
+            pr.merge = merge;
+        })
     };
-    let next = approved(json!({"kind": "ready", "text": "merges when green"}));
+    let next = approved(Some(MergeLineState {
+        kind: MergeLineKind::Ready,
+        text: "merges when green".into(),
+        ..MergeLineState::default()
+    }));
     assert_eq!(said(&steps(&next), "Merge"), pair("run", "merges next"));
-    let none = reviewed(json!([]), json!({"reviewDecision": "APPROVED"}));
+    let none = approved(None);
     assert_eq!(said(&steps(&none), "Merge"), pair("you", "yours to merge"));
     let link = "https://github.com/acme/orders/pull/12";
-    let yours = approved(json!({"kind": "merge-you", "text": "Merge on GitHub ↗", "url": link}));
+    let yours = approved(Some(MergeLineState {
+        kind: MergeLineKind::MergeYou,
+        text: "Merge on GitHub ↗".into(),
+        url: Some(link.into()),
+        yours: None,
+    }));
     let yours = steps(&yours);
     assert_eq!(said(&yours, "Merge"), pair("you", "Merge on GitHub ↗"));
     assert_eq!(step(&yours, "Merge")["url"], link);
-    let red = reviewed(
-        json!([]),
-        json!({"reviewDecision": "APPROVED", "ci": {"state": "red"}}),
-    );
+    let red = reviewed(Vec::new(), |pr| {
+        pr.review_decision = ReviewDecision::Approved;
+        pr.ci.state = CiState::Red;
+    });
     assert_eq!(said(&steps(&red), "Merge"), pair("you", "the check"));
 }
 
 #[test]
 fn a_fix_session_at_work_breathes_with_its_words() {
     let at_work = |busy: bool| {
-        reviewed(
-            two_open(),
-            json!({"thread": {"owners": {"f1": {"kind": "on it", "since": REVIEWED}}},
-                "live": [{"fix": true, "who": "API-12-api-221-fix", "name": "Fixing",
-                "busy": busy, "now": "running tests", "said": "The retry cap holds on 504 now.",
-                "nowSince": "2026-11-02T09:58:00Z"}]}),
-        )
+        reviewed(two_open(), |pr| {
+            pr.thread = Some(CardThread {
+                owners: BTreeMap::from([(
+                    "f1".to_string(),
+                    ThreadOwner {
+                        kind: ThreadOwnerKind::OnIt,
+                        since: Some(REVIEWED.into()),
+                        ..ThreadOwner::default()
+                    },
+                )]),
+                ..CardThread::default()
+            });
+            pr.sessions.live = vec![LiveSession {
+                fix: true,
+                who: "API-12-api-221-fix".into(),
+                name: "Fixing".into(),
+                busy,
+                now: "running tests".into(),
+                said: "The retry cap holds on 504 now.".into(),
+                now_since: Some("2026-11-02T09:58:00Z".into()),
+                ..LiveSession::default()
+            }];
+        })
     };
     let s = steps(&at_work(true));
     let fix = step(&s, "Fix");
@@ -343,14 +628,25 @@ fn a_fix_session_at_work_breathes_with_its_words() {
 
 #[test]
 fn fix_counts_only_findings_that_hold() {
-    let old = json!([{"id": "f1", "existing": true}, {"id": "f2", "existing": true}]);
-    let steps = steps(&reviewed(old, json!({})));
+    let old = vec![
+        ListedFinding {
+            id: "f1".into(),
+            existing: Some(true),
+            ..ListedFinding::default()
+        },
+        ListedFinding {
+            id: "f2".into(),
+            existing: Some(true),
+            ..ListedFinding::default()
+        },
+    ];
+    let steps = steps(&reviewed(old, |_| {}));
     assert_eq!(said(&steps, "Fix"), pair("done", "nothing to fix"));
 }
 
 #[test]
 fn fix_names_pr_watch_while_auto_fix_moves() {
-    let pr = reviewed(json!([{"id": "f1"}]), json!({"autoFix": {"on": true}}));
+    let pr = reviewed(vec![finding("f1")], |pr| pr.own_flags.auto_fix = true);
     assert_eq!(
         said(&steps(&pr), "Fix"),
         pair("wait", "0 of 1 · PR Watch starts a session")
@@ -360,8 +656,20 @@ fn fix_names_pr_watch_while_auto_fix_moves() {
 #[test]
 fn the_header_the_review_step_and_the_list_count_the_same_findings() {
     let pr = reviewed(
-        json!([{"id": "f1"}, {"id": "f2", "existing": true}, {"id": "f3", "mark": "not relevant"}]),
-        json!({}),
+        vec![
+            finding("f1"),
+            ListedFinding {
+                id: "f2".into(),
+                existing: Some(true),
+                ..ListedFinding::default()
+            },
+            ListedFinding {
+                id: "f3".into(),
+                mark: "not relevant".into(),
+                ..ListedFinding::default()
+            },
+        ],
+        |_| {},
     );
     let now = clock::parse(NOW).unwrap();
     assert_eq!(said(&steps(&pr), "Review"), pair("done", "09:22 · 2 found"));
@@ -371,7 +679,7 @@ fn the_header_the_review_step_and_the_list_count_the_same_findings() {
     assert_eq!(crate::minefold::MineFold::review_rows(&pr, now).len(), 2);
 
     let mut stale = pr;
-    stale["current"] = json!(false);
+    stale.current = false;
     assert_eq!(said(&steps(&stale), "Review"), pair("wait", "new push"));
     let header =
         crate::minestate::MineState::of(&stale, &crate::pageheader::PageHeader::default(), now)
@@ -382,7 +690,14 @@ fn the_header_the_review_step_and_the_list_count_the_same_findings() {
 
 #[test]
 fn review_says_all_handled_when_every_finding_has_a_mark() {
-    let pr = reviewed(json!([{"id": "f1", "mark": "done"}]), json!({}));
+    let pr = reviewed(
+        vec![ListedFinding {
+            id: "f1".into(),
+            mark: "done".into(),
+            ..ListedFinding::default()
+        }],
+        |_| {},
+    );
     assert_eq!(
         said(&steps(&pr), "Review"),
         pair("done", "09:22 · all handled")
@@ -390,7 +705,7 @@ fn review_says_all_handled_when_every_finding_has_a_mark() {
 }
 
 fn fix_of(stored: &crate::stored::Stored) -> Value {
-    let steps = steps(&stored.shown());
+    let steps = steps(&stored.own_card());
     step(&steps, "Fix").clone()
 }
 

@@ -395,8 +395,7 @@ async fn a_page_read_builds_each_band_once_and_its_panel_is_the_one_built_from_i
         let conn = reading.reader().unwrap();
         let (state, update) =
             CardRoutes::state_on_with_update(&reading, &conn, slices.errors.as_ref()).unwrap();
-        let some = |rows: &Value| rows.as_array().is_some_and(|rows| !rows.is_empty());
-        assert!(some(&state.rest["myPrs"]));
+        assert_ne!(state.my_prs.len(), 0);
         assert!(state.repos.iter().any(|repo| !repo.prs.is_empty()));
         let panel = slices.panel.unwrap();
         let tile = panel.tiles.iter().find(|tile| tile.id == "mine");
@@ -409,7 +408,7 @@ async fn a_page_read_builds_each_band_once_and_its_panel_is_the_one_built_from_i
             Panel::of_typed(
                 &state.header,
                 &state.repos,
-                &state.rest,
+                &state.my_prs,
                 &update,
                 clock::now(),
                 cfg!(feature = "plus")
@@ -731,7 +730,7 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
                 reading.parts.board(),
                 &state.header,
                 &state.repos,
-                &state.rest,
+                &state.my_prs,
                 now,
             )
         });
@@ -741,7 +740,7 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
             reading.parts.board(),
             &state.header,
             &state.repos,
-            &state.rest,
+            &state.my_prs,
             now,
         );
         let review_panel = median_of(9, || {
@@ -753,7 +752,7 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
             Panel::of_bands(
                 &state.header,
                 &state.repos,
-                &state.rest,
+                &state.my_prs,
                 &update,
                 now,
                 cfg!(feature = "plus"),
@@ -771,16 +770,17 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
             let queue_s: Option<QueueAnswer> = Some(ReviewQueue::window_for(
                 &state.header,
                 &state.repos,
-                &state.rest,
+                &state.my_prs,
                 now,
                 cfg!(feature = "plus"),
             ));
             (reviews_s, queue_s)
         });
         let keys_update = median_of(9, || {
+            let update_raw = state.update.as_ref().unwrap_or(&Value::Null);
             (
-                MineBand::keys(&state.rest),
-                prw_updates::Line(&state.rest["update"]).answer_typed(),
+                MineBand::keys(&state.my_prs),
+                prw_updates::Line(update_raw).answer_typed(),
             )
         });
 

@@ -28,12 +28,12 @@ fn the_whole_object_names_the_keys_of_a_merged_row_and_not_the_branch_there() {
     let state = PageState {
         header: PageHeader::default(),
         repos: Vec::new(),
-        rest: json!({"title": "PR Watch"}),
+        title: "PR Watch".into(),
         merged: MergedSource {
             mine: vec![MergedFacts::default()],
             prs: Vec::new(),
         },
-        timeline: Vec::new(),
+        ..PageState::default()
     };
     let whole = state.json();
     assert_eq!(
@@ -69,8 +69,7 @@ fn the_whole_object_names_the_keys_of_a_merged_row_and_not_the_branch_there() {
 fn a_header_with_no_fact_read_yet_gives_first_start_words() {
     let now = clock::parse("2026-11-23T12:00:00Z").unwrap();
     let header = PageHeader::default();
-    let cards = json!({"myPrs": []});
-    let panel = Panel::of_typed(&header, &[], &cards, &UpdateStatus::default(), now, true);
+    let panel = Panel::of_typed(&header, &[], &[], &UpdateStatus::default(), now, true);
     assert!(!panel.configured);
     assert_eq!(panel.line, "Not set up yet");
     assert_eq!(panel.panel_line, "Not set up yet");
@@ -94,7 +93,7 @@ fn a_header_with_no_fact_read_yet_gives_first_start_words() {
         bands.none.as_deref(),
         Some("No repos watched yet. Add one with + on the Repos line.")
     );
-    let queue = ReviewQueue::window_for(&header, &[], &cards, now, true);
+    let queue = ReviewQueue::window_for(&header, &[], &[], now, true);
     assert_eq!(queue.notes, Vec::<String>::new());
 }
 
@@ -107,18 +106,12 @@ fn status_json_header_keeps_every_named_key_and_drops_auto_merge() {
     });
     let state = PageState {
         header,
-        repos: Vec::new(),
-        rest: json!({
-            "title": "PR Watch",
-            "now": "2026-11-23T12:00:00Z",
-            "myPrs": [],
-            "limits": {"lockSlow": 300, "lockStuck": 600, "ageOld": 10800},
-            "autoFix": {"on": true},
-            "autoPush": {"on": true},
-            "mineReview": {"on": true},
-        }),
-        merged: MergedSource::default(),
-        timeline: Vec::new(),
+        title: "PR Watch".into(),
+        now: clock::parse("2026-11-23T12:00:00Z").unwrap(),
+        auto_fix: true,
+        auto_push: true,
+        mine_review: true,
+        ..PageState::default()
     };
     let whole = state.json();
     assert!(whole.get("autoMerge").is_none());

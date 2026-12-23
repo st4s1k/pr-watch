@@ -39,6 +39,8 @@ fn plain(number: u32, kind: ReadyKind, say: String, owner: ReadyOwner) -> ReadyP
         link: None,
         asked: None,
         since: None,
+        ac: None,
+        short: None,
     }
 }
 

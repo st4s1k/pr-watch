@@ -83,7 +83,7 @@ impl CardParts for CardSources<'_> {
             self.parts.board(),
             &state.header,
             &state.repos,
-            &state.rest,
+            &state.my_prs,
             clock::now(),
         ))
     }
@@ -94,7 +94,7 @@ impl CardParts for CardSources<'_> {
         Ok(prw_cards::reviewqueue::ReviewQueue::window_for(
             &state.header,
             &state.repos,
-            &state.rest,
+            &state.my_prs,
             clock::now(),
             cfg!(feature = "plus"),
         ))

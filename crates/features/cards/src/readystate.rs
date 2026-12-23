@@ -26,34 +26,54 @@ pub enum ReadyKind {
     Calls,
     SessionCall,
     Approval,
+    Gap,
+    Fixed,
+    Push,
+    Finding,
 }
 
+const READY_KINDS: [(ReadyKind, &str); 26] = [
+    (ReadyKind::Reviewing, "reviewing"),
+    (ReadyKind::Unreviewed, "unreviewed"),
+    (ReadyKind::Findings, "findings"),
+    (ReadyKind::Local, "local"),
+    (ReadyKind::Comments, "comments"),
+    (ReadyKind::Change, "change"),
+    (ReadyKind::Readers, "readers"),
+    (ReadyKind::Draft, "draft"),
+    (ReadyKind::Go, "go"),
+    (ReadyKind::Wait, "wait"),
+    (ReadyKind::AfterClosed, "afterClosed"),
+    (ReadyKind::After, "after"),
+    (ReadyKind::Base, "base"),
+    (ReadyKind::Questions, "questions"),
+    (ReadyKind::Failing, "failing"),
+    (ReadyKind::Running, "running"),
+    (ReadyKind::Conflict, "conflict"),
+    (ReadyKind::Behind, "behind"),
+    (ReadyKind::Merge, "merge"),
+    (ReadyKind::Calls, "calls"),
+    (ReadyKind::SessionCall, SESSION_CALL),
+    (ReadyKind::Approval, "approval"),
+    (ReadyKind::Gap, "gap"),
+    (ReadyKind::Fixed, "fixed"),
+    (ReadyKind::Push, "push"),
+    (ReadyKind::Finding, "finding"),
+];
+
 impl ReadyKind {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            ReadyKind::Reviewing => "reviewing",
-            ReadyKind::Unreviewed => "unreviewed",
-            ReadyKind::Findings => "findings",
-            ReadyKind::Local => "local",
-            ReadyKind::Comments => "comments",
-            ReadyKind::Change => "change",
-            ReadyKind::Readers => "readers",
-            ReadyKind::Draft => "draft",
-            ReadyKind::Go => "go",
-            ReadyKind::Wait => "wait",
-            ReadyKind::AfterClosed => "afterClosed",
-            ReadyKind::After => "after",
-            ReadyKind::Base => "base",
-            ReadyKind::Questions => "questions",
-            ReadyKind::Failing => "failing",
-            ReadyKind::Running => "running",
-            ReadyKind::Conflict => "conflict",
-            ReadyKind::Behind => "behind",
-            ReadyKind::Merge => "merge",
-            ReadyKind::Calls => "calls",
-            ReadyKind::SessionCall => SESSION_CALL,
-            ReadyKind::Approval => "approval",
-        }
+    pub fn as_str(self) -> &'static str {
+        READY_KINDS
+            .iter()
+            .find(|(kind, _)| *kind == self)
+            .map_or("wait", |(_, name)| *name)
+    }
+
+    pub fn of(name: &str) -> Self {
+        READY_KINDS
+            .iter()
+            .find(|(_, word)| *word == name)
+            .map_or(ReadyKind::Wait, |(kind, _)| *kind)
     }
 }
 
@@ -137,6 +157,28 @@ pub struct ReadyPoint {
     pub link: Option<ReadyLink>,
     pub asked: Option<Vec<String>>,
     pub since: Option<Option<String>>,
+    pub ac: Option<String>,
+    pub short: Option<String>,
+}
+
+impl Default for ReadyPoint {
+    fn default() -> Self {
+        Self {
+            point: 0,
+            kind: ReadyKind::Wait,
+            say: String::new(),
+            owner: ReadyOwner::You,
+            act: None,
+            n: None,
+            again: ReadyAgain::None,
+            words: None,
+            link: None,
+            asked: None,
+            since: None,
+            ac: None,
+            short: None,
+        }
+    }
 }
 
 impl ReadyPoint {
@@ -173,12 +215,19 @@ impl ReadyPoint {
         if let Some(since) = &self.since {
             map.insert("since".into(), json!(since));
         }
+        if let Some(ac) = &self.ac {
+            map.insert("ac".into(), json!(ac));
+        }
+        if let Some(short) = &self.short {
+            map.insert("short".into(), json!(short));
+        }
         Value::Object(map)
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ReadyLineState {
+    #[default]
     Ready,
     Review,
     Not,
@@ -194,7 +243,7 @@ impl ReadyLineState {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReadyLine {
     pub state: ReadyLineState,
     pub left: u64,
@@ -224,7 +273,7 @@ impl ReadyLine {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReadyState {
     pub ready: bool,
     pub approval: bool,
@@ -234,6 +283,24 @@ pub struct ReadyState {
 }
 
 impl ReadyState {
+    pub fn apply_solver(&mut self, who: &str) {
+        let update = |points: &mut [ReadyPoint]| {
+            for point in points {
+                if point.kind != ReadyKind::Conflict {
+                    continue;
+                }
+                let words = point
+                    .say
+                    .rsplit_once(" · ")
+                    .map_or(point.say.as_str(), |(words, _)| words);
+                point.say = format!("{words} · {who}");
+                point.owner = ReadyOwner::of(who);
+            }
+        };
+        update(&mut self.missing);
+        update(&mut self.line.items);
+    }
+
     pub fn json(&self) -> Value {
         json!({
             "ready": self.ready,

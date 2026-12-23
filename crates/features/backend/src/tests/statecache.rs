@@ -7,7 +7,6 @@ use prw_cards::PageState;
 use prw_store::keep::Keep;
 use prw_store::store;
 use prw_types::statedir::StateDir;
-use serde_json::json;
 
 use super::{Asked, StateCache};
 use prw_types::fresh_dir;
@@ -21,7 +20,7 @@ fn state_dir(name: &str) -> StateDir {
 
 fn page(name: &str) -> PageState {
     PageState {
-        rest: json!({"built": name}),
+        title: name.into(),
         ..PageState::default()
     }
 }
@@ -109,7 +108,7 @@ fn a_caller_that_changes_its_answer_changes_no_other_callers_answer() {
     for _ in 0..3 {
         let mut answer = ask(&state_dir, &builds, page("first"));
         assert_eq!(answer, page("first"));
-        answer.rest["built"] = json!("changed");
+        answer.title = "changed".into();
     }
     let _ = fs::remove_dir_all(&state_dir);
     assert_eq!(builds.load(Ordering::SeqCst), 1);

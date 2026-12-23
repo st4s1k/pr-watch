@@ -1,8 +1,7 @@
 use prw_answers::foldopens::{ChangeOpens, HandedCommand, HandedDone, HandedFile, HandedWhy};
-use serde_json::Value;
 
-use crate::mineentry::{list, said, text, truthy};
-use crate::mineitems::js_string;
+use crate::mineentry::said_str;
+use crate::owncard::OwnCard;
 
 const FILES: &str = " It conflicts in ";
 const RUN: &str = " Run exactly: ";
@@ -11,12 +10,9 @@ const SHA: usize = 40;
 pub(crate) struct HandedBody;
 
 impl HandedBody {
-    pub(crate) fn build(pr: &Value, id: &str, now: i64) -> Option<ChangeOpens> {
-        let change = list(&pr["handed"])
-            .iter()
-            .find(|change| js_string(&change["id"]) == id)?;
-        let what = text(&change["what"]);
-        let (said_words, files, run) = Self::parts(what);
+    pub(crate) fn build(pr: &OwnCard, id: &str, now: i64) -> Option<ChangeOpens> {
+        let change = pr.handed.iter().find(|change| change.id == id)?;
+        let (said_words, files, run) = Self::parts(&change.what);
         let paths: Vec<HandedFile> = files
             .iter()
             .map(|path| HandedFile {
@@ -29,19 +25,19 @@ impl HandedBody {
             text: Self::short_shas(command),
             title: command.to_string(),
         });
-        let why = truthy(&change["why"]).then(|| {
-            let link = text(&change["why"]).starts_with("http://")
-                || text(&change["why"]).starts_with("https://");
+        let why = (!change.why.is_empty()).then(|| {
+            let link = change.why.starts_with("http://") || change.why.starts_with("https://");
             HandedWhy {
-                text: text(&change["why"]).to_string(),
+                text: change.why.clone(),
                 link,
             }
         });
-        let done = truthy(&change["done"]).then(|| HandedDone {
-            did: text(&change["done"]["did"]).to_string(),
-            pushed: truthy(&change["done"]["pushed"]),
+        let done = change.done.as_ref().map(|done| HandedDone {
+            did: done.did.clone(),
+            pushed: done.pushed,
         });
-        let open = done.is_none() && !truthy(&change["closed"]) && !truthy(&pr["ticketClaim"]);
+        let closed = change.closed.as_deref().is_some_and(|s| !s.is_empty());
+        let open = done.is_none() && !closed && pr.ticket_claim.is_none();
         Some(ChangeOpens {
             id: id.to_string(),
             mark_done: open,
@@ -49,8 +45,8 @@ impl HandedBody {
             files: paths,
             command,
             part: format!("hand {id}"),
-            by: text(&change["by"]).to_string(),
-            at: said(&change["at"], now),
+            by: change.by.clone(),
+            at: said_str((!change.at.is_empty()).then_some(change.at.as_str()), now),
             why,
             done,
         })

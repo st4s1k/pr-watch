@@ -8,10 +8,9 @@ use prw_answers::updates::UpdateStatus;
 use prw_answers::watcher::{HealthKind, WatcherState};
 use prw_settings::actions::interval_text;
 use prw_types::clock;
-use serde_json::Value;
 
 use crate::mineband::MineBand;
-use crate::mineentry::{list, truthy};
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
 use crate::panelbar::PanelBar;
 use crate::reviewband::ReviewBand;
@@ -42,7 +41,7 @@ pub struct Bands<'a> {
 pub struct Panel<'a> {
     header: &'a PageHeader,
     repos: &'a [RepoState],
-    cards: &'a Value,
+    my_prs: &'a [OwnCard],
     update: &'a UpdateStatus,
     now: i64,
     plus: bool,
@@ -53,14 +52,14 @@ impl Panel<'_> {
     pub fn of_typed(
         header: &PageHeader,
         repos: &[RepoState],
-        cards: &Value,
+        my_prs: &[OwnCard],
         update: &UpdateStatus,
         now: i64,
         plus: bool,
     ) -> PanelAnswer {
         let reviews = ReviewBand::window(header, repos, now);
         let mine = if plus {
-            MineBand::band(header, cards, now)
+            MineBand::band(header, my_prs, now)
         } else {
             Band::default()
         };
@@ -68,13 +67,13 @@ impl Panel<'_> {
             reviews: &reviews.bands,
             mine: &mine,
         };
-        Self::of_bands(header, repos, cards, update, now, plus, bands)
+        Self::of_bands(header, repos, my_prs, update, now, plus, bands)
     }
 
     pub fn of_bands(
         header: &PageHeader,
         repos: &[RepoState],
-        cards: &Value,
+        my_prs: &[OwnCard],
         update: &UpdateStatus,
         now: i64,
         plus: bool,
@@ -83,7 +82,7 @@ impl Panel<'_> {
         Panel {
             header,
             repos,
-            cards,
+            my_prs,
             update,
             now,
             plus,
@@ -188,8 +187,10 @@ impl Panel<'_> {
         if !self.plus {
             return 0;
         }
-        let needs = |pr: &&Value| truthy(&pr["mineState"]["needs"]);
-        list(&self.cards["myPrs"]).iter().filter(needs).count()
+        self.my_prs
+            .iter()
+            .filter(|pr| pr.mine_state.as_ref().is_some_and(|state| state.needs))
+            .count()
     }
 
     fn line_for(

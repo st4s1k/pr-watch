@@ -459,7 +459,7 @@ impl CardButtons {
         ReviewQueue::moved(
             &state.header,
             &state.repos,
-            &state.rest,
+            &state.my_prs,
             ctx.now,
             cfg!(feature = "plus"),
             key,

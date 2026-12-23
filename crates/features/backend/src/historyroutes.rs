@@ -31,7 +31,7 @@ impl HistoryRoutes {
             .or_else(|| {
                 CardRoutes::read_state(state_dir, registry, parts, runtime)
                     .ok()
-                    .map(|(_, answer)| MineBand::keys(&answer.rest))
+                    .map(|(_, answer)| MineBand::keys(&answer.my_prs))
             })
             .unwrap_or_default()
             .into_iter()

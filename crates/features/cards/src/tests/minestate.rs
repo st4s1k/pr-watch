@@ -1,57 +1,95 @@
-use prw_types::clock;
+use std::collections::BTreeMap;
+
+use prw_answers::reviewnote::{
+    BackgroundActivity, BackgroundFlags, BackgroundNote, BlockedByNote, QueuedNote,
+    QueuedWaitFlags, UsageWaitNote,
+};
+use prw_pr::pr::Pr;
+use prw_types::{clock, PrNumber};
 use serde_json::{json, Value};
 
 use super::MineState;
+use crate::cardthread::{CardThread, ThreadOwner, ThreadOwnerKind};
+use crate::items::ListedFinding;
+use crate::merge_notes::WaitMarkState;
+use crate::mergeline::{MergeLineKind, MergeLineState};
+use crate::owncard::{OwnCard, OwnReview, OwnStopped};
 use crate::pageheader::PageHeader;
+use crate::push_notes::RebasePart;
+use crate::ready::{ReadyKind, ReadyOwner, ReadyPoint, ReadyState};
+use crate::team::{FromReviewers, ReviewerThread, ThreadLifecycle};
+use crate::teammate::{BehindMain, FailingCheck};
 
 const NOW: &str = "2026-11-02T10:00:00Z";
 const REVIEWED: &str = "2026-11-02T09:22:00Z";
 
-fn state(pr: &Value) -> Value {
+fn state(pr: &OwnCard) -> Value {
     state_in(pr, &PageHeader::default())
 }
 
-fn state_in(pr: &Value, header: &PageHeader) -> Value {
+fn state_in(pr: &OwnCard, header: &PageHeader) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     MineState::of(pr, header, clock::parse(NOW).unwrap()).json()
 }
 
-fn card(more: Value) -> Value {
-    let mut pr = json!({"repo": "orders", "number": 12});
-    if let Value::Object(fields) = more {
-        for (key, value) in fields {
-            pr[key] = value;
-        }
+fn card(edit: impl FnOnce(&mut OwnCard)) -> OwnCard {
+    let mut pr = OwnCard {
+        repo: "orders".into(),
+        number: PrNumber::new(12),
+        ..OwnCard::default()
+    };
+    edit(&mut pr);
+    pr
+}
+
+fn reviewed(findings: Vec<ListedFinding>, edit: impl FnOnce(&mut OwnCard)) -> OwnCard {
+    card(|pr| {
+        pr.current = true;
+        pr.review = Some(OwnReview {
+            reviewed_at: Some(REVIEWED.into()),
+            findings,
+            ..OwnReview::default()
+        });
+        edit(pr);
+    })
+}
+
+fn finding(id: &str) -> ListedFinding {
+    ListedFinding {
+        id: id.into(),
+        ..ListedFinding::default()
     }
-    pr
 }
 
-fn reviewed(findings: Value, more: Value) -> Value {
-    let mut pr = card(more);
-    pr["current"] = json!(true);
-    pr["review"] = json!({"reviewedAt": REVIEWED});
-    pr["review"]["findings"] = findings;
-    pr
-}
-
-fn two_open() -> Value {
-    json!([{"id": "f1", "severity": "critical"}, {"id": "f2"}, {"id": "f3", "mark": "done"}])
+fn two_open() -> Vec<ListedFinding> {
+    vec![
+        ListedFinding {
+            id: "f1".into(),
+            severity: Some("critical".into()),
+            ..ListedFinding::default()
+        },
+        finding("f2"),
+        ListedFinding {
+            id: "f3".into(),
+            mark: "done".into(),
+            ..ListedFinding::default()
+        },
+    ]
 }
 
 #[test]
 fn a_running_review_is_blue_and_a_paused_one_amber() {
-    let running = |more: Value| {
-        let mut pr = card(
-            json!({"background": {"phase": "reviewing", "startedAt": "2026-11-02T09:41:00Z"}}),
-        );
-        if let Value::Object(fields) = more {
-            for (key, value) in fields {
-                pr[key] = value;
-            }
-        }
-        pr
+    let running = |edit: Box<dyn FnOnce(&mut OwnCard)>| {
+        card(|pr| {
+            pr.note.background = Some(BackgroundNote {
+                phase: "reviewing".into(),
+                started_at: "2026-11-02T09:41:00Z".into(),
+                ..BackgroundNote::default()
+            });
+            edit(pr);
+        })
     };
-    let s = state(&running(json!({})));
+    let s = state(&running(Box::new(|_| {})));
     assert_eq!(
         (&s["kind"], &s["word"], &s["icon"], &s["colour"], &s["rank"]),
         (
@@ -64,14 +102,28 @@ fn a_running_review_is_blue_and_a_paused_one_amber() {
     );
     assert_eq!(s["when"], "#12 · since 09:41");
     assert_eq!(s["needs"], false);
-    let mut asking = running(json!({}));
-    asking["background"]["asking"] = json!(true);
+    let asking = running(Box::new(|pr| {
+        pr.note.background.as_mut().unwrap().activity.asking = true;
+    }));
     assert_eq!(state(&asking)["needs"], true, "it asks you");
-    let behind = state(&running(json!({"behindMain": {"branch": "main"}})));
+    let behind = state(&running(Box::new(|pr| {
+        pr.behind_main = Some(BehindMain {
+            branch: "main".into(),
+            ..BehindMain::default()
+        });
+    })));
     assert_eq!(behind["needs"], true, "behind its base");
 
-    let paused = |background: Value| state(&card(json!({"background": background})));
-    let s = paused(json!({"phase": "reviewing", "paused": "2026-11-02T09:50:00Z"}));
+    let paused = |bg: BackgroundNote| {
+        state(&card(|pr| {
+            pr.note.background = Some(bg);
+        }))
+    };
+    let s = paused(BackgroundNote {
+        phase: "reviewing".into(),
+        paused: Some("2026-11-02T09:50:00Z".into()),
+        ..BackgroundNote::default()
+    });
     assert_eq!(
         (&s["kind"], &s["word"], &s["icon"], &s["colour"], &s["rank"]),
         (
@@ -86,17 +138,35 @@ fn a_running_review_is_blue_and_a_paused_one_amber() {
         s["when"],
         "#12 · paused at 09:50 · goes on next, in its own session"
     );
-    let s = paused(
-        json!({"phase": "reviewing", "paused": "2026-11-02T09:50:00Z", "resume": true,
-    "asking": true}),
-    );
+    let s = paused(BackgroundNote {
+        phase: "reviewing".into(),
+        paused: Some("2026-11-02T09:50:00Z".into()),
+        flags: BackgroundFlags {
+            resume: true,
+            ..BackgroundFlags::default()
+        },
+        activity: BackgroundActivity {
+            asking: true,
+            ..BackgroundActivity::default()
+        },
+        ..BackgroundNote::default()
+    });
     assert_eq!(s["word"], "Paused · goes on first");
     assert_eq!(s["needs"], false, "a paused review needs nobody");
 }
 
 #[test]
 fn a_queued_pr_is_grey_and_needs_you_only_when_behind() {
-    let s = state(&card(json!({"queued": {"place": 2}})));
+    let queued = |edit: Box<dyn FnOnce(&mut OwnCard)>| {
+        card(|pr| {
+            pr.note.queued = Some(QueuedNote {
+                place: Some(2),
+                ..QueuedNote::default()
+            });
+            edit(pr);
+        })
+    };
+    let s = state(&queued(Box::new(|_| {})));
     assert_eq!(
         (&s["kind"], &s["word"], &s["colour"], &s["rank"], &s["icon"]),
         (
@@ -109,99 +179,141 @@ fn a_queued_pr_is_grey_and_needs_you_only_when_behind() {
     );
     assert_eq!(s["when"], "#12 · 2nd");
     assert_eq!(s["needs"], false);
-    let behind = state(&card(
-        json!({"queued": {"place": 2}, "behindMain": {"branch": "main"}}),
-    ));
+    let behind = state(&queued(Box::new(|pr| {
+        pr.behind_main = Some(BehindMain {
+            branch: "main".into(),
+            ..BehindMain::default()
+        });
+    })));
     assert_eq!(behind["needs"], true);
-    let moved = state(&card(
-        json!({"queued": {"place": 2}, "behindMain": {"pr": 71, "branch": "feature/x"}}),
-    ));
+    let moved = state(&queued(Box::new(|pr| {
+        pr.behind_main = Some(BehindMain {
+            pr: Some(PrNumber::new(71)),
+            branch: "feature/x".into(),
+            ..BehindMain::default()
+        });
+    })));
     assert_eq!(moved["needs"], false, "a moved base is not urgent");
 }
 
 #[test]
 fn a_queued_pr_says_where_it_waits() {
-    let when = |queued: Value, header: PageHeader| {
-        state_in(&card(json!({"queued": queued})), &header)["when"].clone()
+    let when = |queued: QueuedNote, header: PageHeader| {
+        state_in(&card(|pr| pr.note.queued = Some(queued)), &header)["when"].clone()
+    };
+    let place = |n: i64| QueuedNote {
+        place: Some(n),
+        ..QueuedNote::default()
     };
     let mut busy = PageHeader::default();
     busy.background.runs.mine = vec!["orders#9".into()];
-    assert_eq!(when(json!({"place": 2}), busy.clone()), "#12 · 2nd");
-    assert_eq!(when(json!({"place": 1}), busy), "#12 · starts next");
+    assert_eq!(when(place(2), busy.clone()), "#12 · 2nd");
+    assert_eq!(when(place(1), busy), "#12 · starts next");
     let mut two = PageHeader::default();
     two.background.at_once.mine = 2;
     two.background.runs.mine = vec!["orders#9".into(), "orders#8".into()];
-    assert_eq!(
-        when(json!({"place": 3}), two),
-        "#12 · 3rd · 2 workers, both busy"
-    );
+    assert_eq!(when(place(3), two), "#12 · 3rd · 2 workers, both busy");
     let mut three = PageHeader::default();
     three.background.at_once.mine = 3;
     three.background.runs.mine = vec!["orders#9".into()];
     assert_eq!(
-        when(json!({"place": 2}), three.clone()),
+        when(place(2), three.clone()),
         "#12 · starts next",
         "two workers are free"
     );
-    assert_eq!(
-        when(json!({"place": 11}), three),
-        "#12 · 11th · 3 workers, 1 busy"
-    );
+    assert_eq!(when(place(11), three), "#12 · 11th · 3 workers, 1 busy");
 
     let mut hours = PageHeader::default();
     hours.auto_review.hours.from = "09:00".into();
     assert_eq!(
-        when(json!({"place": 2, "why": "hours"}), hours),
+        when(
+            QueuedNote {
+                place: Some(2),
+                why: "hours".into(),
+                ..QueuedNote::default()
+            },
+            hours
+        ),
         "#12 · starts at 09:00"
     );
     assert_eq!(
-        when(json!({"why": "hours"}), PageHeader::default()),
+        when(
+            QueuedNote {
+                why: "hours".into(),
+                ..QueuedNote::default()
+            },
+            PageHeader::default()
+        ),
         "#12 · starts at the start of the hours"
     );
     assert_eq!(
         when(
-            json!({"place": 1, "planUntil": "2026-11-02T11:30:00Z"}),
+            QueuedNote {
+                place: Some(1),
+                plan_until: Some("2026-11-02T11:30:00Z".into()),
+                ..QueuedNote::default()
+            },
             PageHeader::default()
         ),
         "#12 · waits: your plan's limit · goes on about 11:30"
     );
-    let week = json!({"usageWait": {"limit": "week budget", "until": "2026-11-03T23:30:00Z"}});
-    assert_eq!(
-        when(week, PageHeader::default()),
-        "#12 · Waits: week budget · tomorrow 23:30"
-    );
-    let blocked =
-        json!({"session": "fix-x-1", "state": "waits_for_answer", "at": "2026-11-02T09:03:00Z"});
     assert_eq!(
         when(
-            json!({"place": 1, "blockedBy": blocked}),
+            QueuedNote {
+                usage_wait: Some(UsageWaitNote {
+                    limit: Some("week budget".into()),
+                    until: Some("2026-11-03T23:30:00Z".into()),
+                    prompt: String::new(),
+                }),
+                ..QueuedNote::default()
+            },
+            PageHeader::default()
+        ),
+        "#12 · Waits: week budget · tomorrow 23:30"
+    );
+    assert_eq!(
+        when(
+            QueuedNote {
+                place: Some(1),
+                blocked_by: Some(BlockedByNote {
+                    session: "fix-x-1".into(),
+                    state: "waits_for_answer".into(),
+                    at: "2026-11-02T09:03:00Z".into(),
+                }),
+                ..QueuedNote::default()
+            },
             PageHeader::default()
         ),
         "#12 · Review waits for fix-x-1 to close (waits for your answer, last heard 09:03)"
     );
 
-    let pushing = |more: Value| {
-        let mut queued = json!({"pushes": true, "quietUntil": "2026-11-02T10:07:00Z"});
-        if let Value::Object(fields) = more {
-            for (key, value) in fields {
-                queued[key] = value;
-            }
-        }
+    let pushing = |edit: Box<dyn FnOnce(&mut QueuedNote)>| {
+        let mut queued = QueuedNote {
+            wait: QueuedWaitFlags {
+                pushes: Some(true),
+                ..QueuedWaitFlags::default()
+            },
+            quiet_until: Some("2026-11-02T10:07:00Z".into()),
+            ..QueuedNote::default()
+        };
+        edit(&mut queued);
         queued
     };
     assert_eq!(
-        when(pushing(json!({})), PageHeader::default()),
+        when(pushing(Box::new(|_| {})), PageHeader::default()),
         "#12 · waits until you stop pushing · starts 10:07"
     );
     let mut manual = PageHeader::calm();
     manual.watcher.manual = true;
     assert_eq!(
-        when(pushing(json!({})), manual),
+        when(pushing(Box::new(|_| {})), manual),
         "#12 · waits until you stop pushing · starts at a Check now from 10:07"
     );
     assert_eq!(
         when(
-            pushing(json!({"quietUntil": "2026-11-02T09:59:00Z"})),
+            pushing(Box::new(|q| {
+                q.quiet_until = Some("2026-11-02T09:59:00Z".into());
+            })),
             PageHeader::default()
         ),
         "#12 · starts next",
@@ -210,29 +322,41 @@ fn a_queued_pr_says_where_it_waits() {
     let mut after = PageHeader::default();
     after.watcher.after_hours = Some(prw_answers::watcher::WatcherAfterHours::default());
     assert_eq!(
-        when(pushing(json!({})), after),
+        when(pushing(Box::new(|_| {})), after),
         "#12 · starts at the start of the hours"
     );
     assert_eq!(
         when(
-            pushing(json!({"planUntil": "2026-11-02T11:30:00Z"})),
+            pushing(Box::new(|q| {
+                q.plan_until = Some("2026-11-02T11:30:00Z".into());
+            })),
             PageHeader::default()
         ),
         "#12 · waits: your plan's limit · goes on about 11:30",
         "a limit holds every start"
     );
 
-    let running = card(json!({"queued": {"place": 2},
-    "background": {"phase": "reviewing", "startedAt": "2026-11-02T09:41:00Z"}}));
+    let running = card(|pr| {
+        pr.note.queued = Some(place(2));
+        pr.note.background = Some(BackgroundNote {
+            phase: "reviewing".into(),
+            started_at: "2026-11-02T09:41:00Z".into(),
+            ..BackgroundNote::default()
+        });
+    });
     assert_eq!(
         state(&running)["when"],
         "#12 · since 09:41",
         "a review that runs is not in line"
     );
-    let mark = json!({"who": "Lena", "what": "an answer"});
-    let held = state(&card(
-        json!({"queued": {"place": 2}, "wait": {"mark": mark}}),
-    ));
+    let held = state(&card(|pr| {
+        pr.note.queued = Some(place(2));
+        pr.wait.mark = Some(WaitMarkState {
+            who: "Lena".into(),
+            what: "an answer".into(),
+            ..WaitMarkState::default()
+        });
+    }));
     assert_eq!(
         (&held["word"], &held["when"]),
         (&json!("Waits for Lena"), &json!("#12 · 2nd")),
@@ -242,17 +366,42 @@ fn a_queued_pr_says_where_it_waits() {
 
 #[test]
 fn a_push_or_comments_need_you_only_when_their_point_is_yours() {
-    let missing = |owner: &str, kind: &str| json!({"ready": {"missing": [{"point": 1, "kind": kind, "owner": owner}]}});
-    let local = json!([{"id": "f1", "mark": "fixed locally"}]);
-    let s = state(&reviewed(local, missing("you", "local")));
+    let missing = |owner: &str, kind: ReadyKind| ReadyState {
+        missing: vec![ReadyPoint {
+            point: 1,
+            kind,
+            owner: ReadyOwner::of(owner),
+            ..ReadyPoint::default()
+        }],
+        ..ReadyState::default()
+    };
+    let local = vec![ListedFinding {
+        id: "f1".into(),
+        mark: "fixed locally".into(),
+        ..ListedFinding::default()
+    }];
+    let s = state(&reviewed(local, |pr| {
+        pr.ready = Some(missing("you", ReadyKind::Local));
+    }));
     assert_eq!(s["needs"], json!(true), "a push you must press");
-    let mut more = missing("API-12", "comments");
-    more["fromReviewers"] = json!({"threads": [{"id": "t1"}]});
-    let s = state(&reviewed(json!([]), more));
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.ready = Some(missing("API-12", ReadyKind::Comments));
+        pr.from_reviewers = FromReviewers {
+            threads: vec![ReviewerThread {
+                id: "t1".into(),
+                ..ReviewerThread::default()
+            }],
+            ..FromReviewers::default()
+        };
+    }));
     assert_eq!(s["needs"], json!(false), "a session answers the comments");
-    let mut more = missing("API-12", "findings");
-    more["fromReviewers"] = json!({"changesRequested": ["lena"]});
-    let s = state(&reviewed(json!([]), more));
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.ready = Some(missing("API-12", ReadyKind::Findings));
+        pr.from_reviewers = FromReviewers {
+            changes_requested: vec!["lena".into()],
+            ..FromReviewers::default()
+        };
+    }));
     assert_eq!(
         s["needs"],
         json!(true),
@@ -262,29 +411,64 @@ fn a_push_or_comments_need_you_only_when_their_point_is_yours() {
 
 #[test]
 fn a_session_answering_comments_keeps_an_earlier_need() {
-    let mut more = json!({"behindMain": {"conflicts": true}});
-    more["ready"] = json!({"missing": [{"point": 2, "kind": "comments", "owner": "API-12"}]});
-    more["fromReviewers"] = json!({"threads": [{"id": "t1"}]});
-    let s = state(&reviewed(json!([]), more));
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.behind_main = Some(BehindMain {
+            conflicts: true,
+            ..BehindMain::default()
+        });
+        pr.ready = Some(ReadyState {
+            missing: vec![ReadyPoint {
+                point: 2,
+                kind: ReadyKind::Comments,
+                owner: ReadyOwner::of("API-12"),
+                ..ReadyPoint::default()
+            }],
+            ..ReadyState::default()
+        });
+        pr.from_reviewers = FromReviewers {
+            threads: vec![ReviewerThread {
+                id: "t1".into(),
+                ..ReviewerThread::default()
+            }],
+            ..FromReviewers::default()
+        };
+    }));
     assert_eq!(s["needs"], json!(true), "the conflict is still yours");
 }
 
 #[test]
 fn an_approved_green_pr_with_merge_off_needs_you() {
-    let line = |kind: &str| json!({"merge": {"kind": kind, "text": "x"}});
-    let s = state(&reviewed(json!([]), line("merge-you")));
+    let line = |kind: MergeLineKind| {
+        reviewed(Vec::new(), |pr| {
+            pr.merge = Some(MergeLineState {
+                kind,
+                text: "x".into(),
+                ..MergeLineState::default()
+            });
+        })
+    };
+    let s = state(&line(MergeLineKind::MergeYou));
     assert_eq!(
         (&s["needs"], &s["rank"], &s["kind"]),
         (&json!(true), &json!(0), &json!("clean"))
     );
-    let s = state(&reviewed(json!([]), line("ready")));
+    let s = state(&line(MergeLineKind::Ready));
     assert_eq!(s["needs"], json!(false), "Merge on: it merges by itself");
 }
 
 #[test]
 fn open_findings_are_amber_and_count_the_critical() {
-    let yours = json!({"ready": {"missing": [{"point": 1, "kind": "findings", "owner": "you"}]}});
-    let s = state(&reviewed(two_open(), yours));
+    let s = state(&reviewed(two_open(), |pr| {
+        pr.ready = Some(ReadyState {
+            missing: vec![ReadyPoint {
+                point: 1,
+                kind: ReadyKind::Findings,
+                owner: ReadyOwner::You,
+                ..ReadyPoint::default()
+            }],
+            ..ReadyState::default()
+        });
+    }));
     assert_eq!(
         (
             &s["kind"],
@@ -302,28 +486,28 @@ fn open_findings_are_amber_and_count_the_critical() {
         )
     );
     assert_eq!(s["when"], "#12 · 09:22");
-    let one = state(&reviewed(json!([{"id": "f1"}]), json!({})));
+    let one = state(&reviewed(vec![finding("f1")], |_| {}));
     assert_eq!(one["word"], "1 finding");
-    let debated = state(&reviewed(
-        two_open(),
-        json!({"settle": {"top": "1 agreed · 1 your call"}}),
-    ));
+    let debated = state(&reviewed(two_open(), |pr| {
+        pr.settle.top = "1 agreed · 1 your call".into();
+    }));
     assert_eq!(debated["word"], "1 agreed · 1 your call");
-    let unstaged = state(&reviewed(
-        json!([{"id": "f1", "mark": "fixed locally"}]),
-        json!({}),
-    ));
+    let local_finding = || {
+        vec![ListedFinding {
+            id: "f1".into(),
+            mark: "fixed locally".into(),
+            ..ListedFinding::default()
+        }]
+    };
+    let unstaged = state(&reviewed(local_finding(), |_| {}));
     assert_eq!(unstaged["word"], "Not ready · 1 left");
-    let local = state(&reviewed(
-        json!([{"id": "f1", "mark": "fixed locally"}]),
-        json!({"staged": true}),
-    ));
+    let local = state(&reviewed(local_finding(), |pr| pr.own_flags.staged = true));
     assert_eq!(
         (&local["kind"], &local["word"]),
         (&json!("findings"), &json!("all agreed · ready to push"))
     );
-    let mut old = reviewed(two_open(), json!({}));
-    old["current"] = json!(false);
+    let mut old = reviewed(two_open(), |_| {});
+    old.current = false;
     assert_eq!(
         state(&old)["kind"],
         "unreviewed",
@@ -333,7 +517,12 @@ fn open_findings_are_amber_and_count_the_critical() {
 
 #[test]
 fn a_pr_behind_its_base_is_red_and_a_moved_base_grey() {
-    let s = state(&card(json!({"behindMain": {"conflicts": true}})));
+    let s = state(&card(|pr| {
+        pr.behind_main = Some(BehindMain {
+            conflicts: true,
+            ..BehindMain::default()
+        });
+    }));
     assert_eq!(
         (
             &s["kind"],
@@ -351,24 +540,40 @@ fn a_pr_behind_its_base_is_red_and_a_moved_base_grey() {
         )
     );
     assert_eq!(s["when"], "#12");
-    let s = state(&reviewed(json!([]), json!({"behindMain": {}})));
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.behind_main = Some(BehindMain::default());
+    }));
     assert_eq!(
         (&s["word"], &s["title"], &s["when"]),
         (&json!("Behind main"), &json!(""), &json!("#12 · 09:22"))
     );
     let long = "feature/a-very-long-branch-name-here";
-    let s = state(&card(json!({"behindMain": {"branch": long}})));
+    let s = state(&card(|pr| {
+        pr.behind_main = Some(BehindMain {
+            branch: long.into(),
+            ..BehindMain::default()
+        });
+    }));
     assert_eq!(
         s["word"], "Behind feature/a-very-long-bra…",
         "cut at 24 characters"
     );
     assert_eq!(s["title"], format!("Behind {long}"));
     let exact = "feature/just-24-chars-ab";
-    let s = state(&card(json!({"behindMain": {"branch": exact}})));
+    let s = state(&card(|pr| {
+        pr.behind_main = Some(BehindMain {
+            branch: exact.into(),
+            ..BehindMain::default()
+        });
+    }));
     assert_eq!(s["word"], format!("Behind {exact}"));
 
-    let moved = json!({"pr": 71, "branch": "feature/x"});
-    let s = state(&card(json!({"behindMain": moved})));
+    let moved = BehindMain {
+        pr: Some(PrNumber::new(71)),
+        branch: "feature/x".into(),
+        ..BehindMain::default()
+    };
+    let s = state(&card(|pr| pr.behind_main = Some(moved.clone())));
     assert_eq!(
         (
             &s["kind"],
@@ -385,22 +590,31 @@ fn a_pr_behind_its_base_is_red_and_a_moved_base_grey() {
             &json!(false)
         )
     );
-    let skipped = state(&card(
-        json!({"behindMain": moved, "rebase": {"state": "skipped"}}),
-    ));
+    let skipped = state(&card(|pr| {
+        pr.behind_main = Some(moved);
+        pr.rebase = Some(RebasePart {
+            state: "skipped".into(),
+            ..RebasePart::default()
+        });
+    }));
     assert_eq!(
         skipped["word"], "Behind feature/x",
         "a skipped rebase is yours"
     );
-    let clash = state(&card(
-        json!({"behindMain": {"pr": 71, "branch": "feature/x", "conflicts": true}}),
-    ));
+    let clash = state(&card(|pr| {
+        pr.behind_main = Some(BehindMain {
+            pr: Some(PrNumber::new(71)),
+            branch: "feature/x".into(),
+            conflicts: true,
+            ..BehindMain::default()
+        });
+    }));
     assert_eq!(clash["word"], "Conflicts");
 }
 
 #[test]
 fn a_head_not_reviewed_says_so_or_starts_by_itself() {
-    let s = state(&card(json!({})));
+    let s = state(&card(|_| {}));
     assert_eq!(
         (
             &s["kind"],
@@ -418,7 +632,7 @@ fn a_head_not_reviewed_says_so_or_starts_by_itself() {
         )
     );
     assert_eq!(s["when"], "#12");
-    let s = state(&card(json!({"startsByItself": true})));
+    let s = state(&card(|pr| pr.starts_by_itself = true));
     assert_eq!(
         (&s["kind"], &s["word"], &s["colour"], &s["rank"], &s["when"]),
         (
@@ -433,7 +647,7 @@ fn a_head_not_reviewed_says_so_or_starts_by_itself() {
 
 #[test]
 fn a_clean_review_says_all_handled_or_nothing_found() {
-    let s = state(&reviewed(json!([]), json!({})));
+    let s = state(&reviewed(Vec::new(), |_| {}));
     assert_eq!(
         (
             &s["kind"],
@@ -451,7 +665,14 @@ fn a_clean_review_says_all_handled_or_nothing_found() {
         )
     );
     assert_eq!(s["when"], "#12 · 09:22");
-    let settled = state(&reviewed(json!([{"id": "f1", "mark": "done"}]), json!({})));
+    let settled = state(&reviewed(
+        vec![ListedFinding {
+            id: "f1".into(),
+            mark: "done".into(),
+            ..ListedFinding::default()
+        }],
+        |_| {},
+    ));
     assert_eq!(
         (&settled["kind"], &settled["word"]),
         (&json!("clean"), &json!("All handled"))
@@ -460,9 +681,21 @@ fn a_clean_review_says_all_handled_or_nothing_found() {
 
 #[test]
 fn a_clean_card_with_a_gap_says_not_ready() {
-    let gap = |missing: Value| state(&reviewed(json!([]), json!({"ready": {"missing": missing}})));
+    let gap = |missing: Vec<ReadyPoint>| {
+        state(&reviewed(Vec::new(), |pr| {
+            pr.ready = Some(ReadyState {
+                missing,
+                ..ReadyState::default()
+            });
+        }))
+    };
+    let pt = |point: u32, owner: &str| ReadyPoint {
+        point,
+        owner: ReadyOwner::of(owner),
+        ..ReadyPoint::default()
+    };
     for point in 1..=3 {
-        let s = gap(json!([{"point": point, "owner": "you"}]));
+        let s = gap(vec![pt(point, "you")]);
         assert_eq!(
             (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
             (
@@ -476,34 +709,72 @@ fn a_clean_card_with_a_gap_says_not_ready() {
         assert_eq!(s["kind"], "clean");
     }
     for point in [4, 5, 6, 7] {
-        let s = gap(json!([{"point": point, "owner": "you"}]));
+        let s = gap(vec![pt(point, "you")]);
         assert_eq!(
             (&s["word"], &s["colour"]),
             (&json!("Nothing found"), &json!("green")),
             "point {point}"
         );
     }
-    let theirs = gap(json!([{"point": 2, "owner": "API-12"}]));
+    let theirs = gap(vec![pt(2, "API-12")]);
     assert_eq!(
         (&theirs["word"], &theirs["needs"]),
         (&json!("Not ready"), &json!(false)),
         "a session owns the gap"
     );
-    let both = gap(json!([{"point": 2, "owner": "API-12"}, {"point": 6, "owner": "you"}]));
+    let both = gap(vec![pt(2, "API-12"), pt(6, "you")]);
     assert_eq!(both["needs"], true, "another point is yours");
-    let open = state(&reviewed(
-        two_open(),
-        json!({"ready": {"missing": [{"point": 1, "owner": "you"}]}}),
-    ));
+    let open = state(&reviewed(two_open(), |pr| {
+        pr.ready = Some(ReadyState {
+            missing: vec![pt(1, "you")],
+            ..ReadyState::default()
+        });
+    }));
     assert_eq!(open["word"], "2 findings · 1 critical", "only a clean card");
 }
 
 #[test]
 fn a_change_request_and_open_comments_turn_it_amber() {
-    let threads = json!([{"id": "t1"}, {"id": "t2", "resolved": true}, {"id": "t3", "mark": "done"},
-    {"id": "t4", "answered": true}, {"id": "t5", "noted": true}]);
-    let asked = json!({"changesRequested": ["lena", "omar"], "threads": threads});
-    let s = state(&reviewed(json!([]), json!({"fromReviewers": asked})));
+    let threads = vec![
+        ReviewerThread {
+            id: "t1".into(),
+            ..ReviewerThread::default()
+        },
+        ReviewerThread {
+            id: "t2".into(),
+            lifecycle: ThreadLifecycle {
+                resolved: true,
+                ..ThreadLifecycle::default()
+            },
+            ..ReviewerThread::default()
+        },
+        ReviewerThread {
+            id: "t3".into(),
+            mark: "done".into(),
+            ..ReviewerThread::default()
+        },
+        ReviewerThread {
+            id: "t4".into(),
+            answered: true,
+            ..ReviewerThread::default()
+        },
+        ReviewerThread {
+            id: "t5".into(),
+            lifecycle: ThreadLifecycle {
+                noted: true,
+                ..ThreadLifecycle::default()
+            },
+            ..ReviewerThread::default()
+        },
+    ];
+    let asked = FromReviewers {
+        changes_requested: vec!["lena".into(), "omar".into()],
+        threads: threads.clone(),
+        ..FromReviewers::default()
+    };
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.from_reviewers = asked.clone();
+    }));
     assert_eq!(
         (
             &s["kind"],
@@ -520,51 +791,90 @@ fn a_change_request_and_open_comments_turn_it_amber() {
             &json!(true)
         )
     );
-    let said = json!({"threads": threads});
-    let s = state(&reviewed(json!([]), json!({"fromReviewers": said})));
+    let said = FromReviewers {
+        threads,
+        ..FromReviewers::default()
+    };
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.from_reviewers = said.clone();
+    }));
     assert_eq!(
         (&s["kind"], &s["word"], &s["colour"]),
         (&json!("findings"), &json!("1 finding"), &json!("amber")),
         "only the open comment counts"
     );
-    let s = state(&reviewed(two_open(), json!({"fromReviewers": said})));
+    let s = state(&reviewed(two_open(), |pr| {
+        pr.from_reviewers = said.clone();
+    }));
     assert_eq!(
         s["word"], "3 findings · 1 critical",
         "with the review's own"
     );
-    let s = state(&reviewed(
-        two_open(),
-        json!({"fromReviewers": said, "settle": {"top": "1 agreed · 1 your call"}}),
-    ));
+    let s = state(&reviewed(two_open(), |pr| {
+        pr.from_reviewers = said;
+        pr.settle.top = "1 agreed · 1 your call".into();
+    }));
     assert_eq!(
         s["word"], "1 agreed · 1 your call · 1 from reviewers",
         "a debate's word stays"
     );
-    let queued = state(&card(
-        json!({"queued": {"place": 1}, "fromReviewers": asked}),
-    ));
+    let queued = state(&card(|pr| {
+        pr.note.queued = Some(QueuedNote {
+            place: Some(1),
+            ..QueuedNote::default()
+        });
+        pr.from_reviewers = asked.clone();
+    }));
     assert_eq!(
         (&queued["kind"], &queued["word"], &queued["colour"]),
         (&json!("queued"), &json!("Queued"), &json!("grey")),
         "a queued card keeps its own"
     );
-    let running = state(&card(
-        json!({"background": {"phase": "reviewing"}, "fromReviewers": asked}),
-    ));
+    let running = state(&card(|pr| {
+        pr.note.background = Some(BackgroundNote {
+            phase: "reviewing".into(),
+            ..BackgroundNote::default()
+        });
+        pr.from_reviewers = asked;
+    }));
     assert_eq!(
         (&running["kind"], &running["word"], &running["colour"]),
         (&json!("reviewing"), &json!("Reviewing"), &json!("blue")),
         "a running review keeps its own"
     );
-    let quiet = json!({"threads": [{"id": "t2", "resolved": true}]});
-    let s = state(&reviewed(json!([]), json!({"fromReviewers": quiet})));
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.from_reviewers = FromReviewers {
+            threads: vec![ReviewerThread {
+                id: "t2".into(),
+                lifecycle: ThreadLifecycle {
+                    resolved: true,
+                    ..ThreadLifecycle::default()
+                },
+                ..ReviewerThread::default()
+            }],
+            ..FromReviewers::default()
+        };
+    }));
     assert_eq!(s["word"], "Nothing found");
 }
 
 #[test]
 fn a_failing_required_check_turns_it_red() {
-    let failing = json!({"failing": [{"name": "lint", "required": false}, {"name": "test", "required": true}]});
-    let s = state(&reviewed(json!([]), json!({"ci": failing})));
+    let failing = vec![
+        FailingCheck {
+            name: "lint".into(),
+            required: false,
+            ..FailingCheck::default()
+        },
+        FailingCheck {
+            name: "test".into(),
+            required: true,
+            ..FailingCheck::default()
+        },
+    ];
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.ci.failing = failing.clone();
+    }));
     assert_eq!(
         (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
         (
@@ -574,18 +884,30 @@ fn a_failing_required_check_turns_it_red() {
             &json!(true)
         )
     );
-    let ready = json!({"missing": [{"point": 1, "kind": "findings", "owner": "you"}]});
-    let s = state(&reviewed(
-        two_open(),
-        json!({"ci": failing, "ready": ready}),
-    ));
+    let s = state(&reviewed(two_open(), |pr| {
+        pr.ci.failing = failing.clone();
+        pr.ready = Some(ReadyState {
+            missing: vec![ReadyPoint {
+                point: 1,
+                kind: ReadyKind::Findings,
+                owner: ReadyOwner::You,
+                ..ReadyPoint::default()
+            }],
+            ..ReadyState::default()
+        });
+    }));
     assert_eq!(
         (&s["colour"], &s["rank"]),
         (&json!("red"), &json!(0)),
         "a card that needs you keeps its place"
     );
-    let optional = json!({"failing": [{"name": "lint", "required": false}]});
-    let s = state(&reviewed(json!([]), json!({"ci": optional})));
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.ci.failing = vec![FailingCheck {
+            name: "lint".into(),
+            required: false,
+            ..FailingCheck::default()
+        }];
+    }));
     assert_eq!(
         (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
         (
@@ -596,9 +918,13 @@ fn a_failing_required_check_turns_it_red() {
         ),
         "an optional check changes nothing"
     );
-    let running = state(&card(
-        json!({"background": {"phase": "reviewing"}, "ci": failing}),
-    ));
+    let running = state(&card(|pr| {
+        pr.note.background = Some(BackgroundNote {
+            phase: "reviewing".into(),
+            ..BackgroundNote::default()
+        });
+        pr.ci.failing = failing;
+    }));
     assert_eq!(
         (&running["colour"], &running["needs"], &running["word"]),
         (&json!("red"), &json!(true), &json!("Reviewing")),
@@ -608,11 +934,40 @@ fn a_failing_required_check_turns_it_red() {
 
 #[test]
 fn a_stuck_item_turns_it_red_with_its_minutes() {
-    let owners = json!({"owners": {
-    "f1": {"kind": "stuck", "who": "API-12", "since": "2026-11-02T09:38:00Z"},
-    "f2": {"kind": "stuck", "who": "API-12", "since": "2026-11-02T09:55:00Z"},
-    "f3": {"kind": "on it", "since": "2026-11-02T08:00:00Z"}}});
-    let s = state(&reviewed(two_open(), json!({"thread": owners})));
+    let owners = BTreeMap::from([
+        (
+            "f1".to_string(),
+            ThreadOwner {
+                kind: ThreadOwnerKind::Stuck,
+                who: "API-12".into(),
+                since: Some("2026-11-02T09:38:00Z".into()),
+                ..ThreadOwner::default()
+            },
+        ),
+        (
+            "f2".to_string(),
+            ThreadOwner {
+                kind: ThreadOwnerKind::Stuck,
+                who: "API-12".into(),
+                since: Some("2026-11-02T09:55:00Z".into()),
+                ..ThreadOwner::default()
+            },
+        ),
+        (
+            "f3".to_string(),
+            ThreadOwner {
+                kind: ThreadOwnerKind::OnIt,
+                since: Some("2026-11-02T08:00:00Z".into()),
+                ..ThreadOwner::default()
+            },
+        ),
+    ]);
+    let s = state(&reviewed(two_open(), |pr| {
+        pr.thread = Some(CardThread {
+            owners: owners.clone(),
+            ..CardThread::default()
+        });
+    }));
     assert_eq!(
         (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
         (
@@ -622,7 +977,12 @@ fn a_stuck_item_turns_it_red_with_its_minutes() {
             &json!(true)
         )
     );
-    let s = state(&reviewed(json!([]), json!({"thread": owners})));
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.thread = Some(CardThread {
+            owners: owners.clone(),
+            ..CardThread::default()
+        });
+    }));
     assert_eq!(
         (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
         (
@@ -632,27 +992,53 @@ fn a_stuck_item_turns_it_red_with_its_minutes() {
             &json!(true)
         )
     );
-    let s = state(&card(json!({"thread": owners})));
+    let s = state(&card(|pr| {
+        pr.thread = Some(CardThread {
+            owners,
+            ..CardThread::default()
+        });
+    }));
     assert_eq!(
         (&s["word"], &s["colour"]),
         (&json!("Not reviewed yet"), &json!("red")),
         "another state keeps its word"
     );
-    let ahead = json!({"owners": {"f1": {"kind": "stuck", "since": "2026-11-02T10:05:00Z"}}});
-    let s = state(&reviewed(json!([]), json!({"thread": ahead})));
-    assert_eq!(s["word"], "Stuck 0 min", "never under 0");
-    let half = json!({"owners": {"f1": {"kind": "stuck", "since": "2026-11-02T09:38:30Z"}}});
-    let s = state(&reviewed(json!([]), json!({"thread": half})));
-    assert_eq!(s["word"], "Stuck 22 min", "21 and a half minutes round up");
-    let busy = json!({"owners": {"f3": {"kind": "on it", "since": "2026-11-02T08:00:00Z"}}});
-    let s = state(&reviewed(json!([]), json!({"thread": busy})));
-    assert_eq!(s["colour"], "green");
+    let one_owner = |id: &str, kind: ThreadOwnerKind, since: &str| {
+        state(&reviewed(Vec::new(), |pr| {
+            pr.thread = Some(CardThread {
+                owners: BTreeMap::from([(
+                    id.to_string(),
+                    ThreadOwner {
+                        kind,
+                        since: Some(since.into()),
+                        ..ThreadOwner::default()
+                    },
+                )]),
+                ..CardThread::default()
+            });
+        }))
+    };
+    assert_eq!(
+        one_owner("f1", ThreadOwnerKind::Stuck, "2026-11-02T10:05:00Z")["word"],
+        "Stuck 0 min",
+        "never under 0"
+    );
+    assert_eq!(
+        one_owner("f1", ThreadOwnerKind::Stuck, "2026-11-02T09:38:30Z")["word"],
+        "Stuck 22 min",
+        "21 and a half minutes round up"
+    );
+    assert_eq!(
+        one_owner("f3", ThreadOwnerKind::OnIt, "2026-11-02T08:00:00Z")["colour"],
+        "green"
+    );
 }
 
 #[test]
 fn a_clean_card_waits_for_its_running_checks() {
-    let one = json!({"runningChecks": [{"name": "test", "required": true}, {"name": "lint", "required": false}]});
-    let s = state(&reviewed(json!([]), json!({"ci": one})));
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.ci.running_checks = vec!["test".into()];
+    }));
     assert_eq!(
         (&s["kind"], &s["word"], &s["colour"], &s["mark"]),
         (
@@ -662,35 +1048,77 @@ fn a_clean_card_waits_for_its_running_checks() {
             &json!("chk")
         )
     );
-    let two = json!([{"name": "test", "required": true}, {"name": "orchard", "required": true}]);
-    let s = state(&reviewed(json!([]), json!({"ci": {"runningChecks": two}})));
+    let two = vec!["test".to_string(), "orchard".to_string()];
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.ci.running_checks = two.clone();
+    }));
     assert_eq!(s["word"], "Waits for 2 checks");
 
-    let stays = |more: Value| {
-        let s = state(&reviewed(json!([]), more));
+    let stays = |edit: Box<dyn FnOnce(&mut OwnCard)>| {
+        let s = state(&reviewed(Vec::new(), edit));
         assert_ne!(s["kind"], "checks", "{s}");
         assert_eq!(s["mark"], Value::Null);
     };
-    stays(json!({"ci": {"runningChecks": [{"name": "lint", "required": false}]}}));
-    stays(json!({"ci": {"runningChecks": two, "failing": [{"name": "lint", "required": false}]}}));
-    stays(json!({"ci": {"runningChecks": two}, "calls": [{"id": "f1"}]}));
-    stays(
-        json!({"ci": {"runningChecks": two}, "ready": {"missing": [{"point": 2, "owner": "you"}]}}),
-    );
-    let unreviewed = state(&card(json!({"ci": {"runningChecks": two}})));
+    stays(Box::new(|_| {}));
+    let two_a = two.clone();
+    stays(Box::new(move |pr| {
+        pr.ci.running_checks = two_a;
+        pr.ci.failing = vec![FailingCheck {
+            name: "lint".into(),
+            required: false,
+            ..FailingCheck::default()
+        }];
+    }));
+    let two_b = two.clone();
+    stays(Box::new(move |pr| {
+        pr.ci.running_checks = two_b;
+        pr.calls = vec![crate::items::CardCall {
+            key: String::new(),
+            id: "f1".into(),
+            text: String::new(),
+        }];
+    }));
+    let two_c = two.clone();
+    stays(Box::new(move |pr| {
+        pr.ci.running_checks = two_c;
+        pr.ready = Some(ReadyState {
+            missing: vec![ReadyPoint {
+                point: 2,
+                owner: ReadyOwner::You,
+                ..ReadyPoint::default()
+            }],
+            ..ReadyState::default()
+        });
+    }));
+    let unreviewed = state(&card(|pr| pr.ci.running_checks = two));
     assert_eq!(unreviewed["word"], "Not reviewed yet");
 }
 
 #[test]
 fn a_wait_mark_goes_over_every_other_state() {
     let what = "which orders count as gifts?";
-    let mark = json!({"who": "Lena", "what": what, "link": "https://chat.example/1", "linkName": "Slack",
-    "pr": "orders#403", "ticket": "API-12", "by": "you", "at": "2026-11-02T09:00:00Z"});
-    let ready = json!({"missing": [{"point": 1, "kind": "findings", "owner": "you"}]});
-    let s = state(&reviewed(
-        two_open(),
-        json!({"wait": {"mark": mark}, "ready": ready}),
-    ));
+    let mark = WaitMarkState {
+        who: "Lena".into(),
+        what: what.into(),
+        link: "https://chat.example/1".into(),
+        pr: Some("orders#403".into()),
+        ticket: "API-12".into(),
+        by: "you".into(),
+        at: "2026-11-02T09:00:00Z".into(),
+        ..WaitMarkState::default()
+    };
+    let s = state(&reviewed(two_open(), |pr| {
+        pr.wait.mark = Some(mark.clone());
+        pr.ready = Some(ReadyState {
+            missing: vec![ReadyPoint {
+                point: 1,
+                kind: ReadyKind::Findings,
+                owner: ReadyOwner::You,
+                ..ReadyPoint::default()
+            }],
+            ..ReadyState::default()
+        });
+    }));
     assert_eq!(
         (&s["kind"], &s["word"], &s["colour"]),
         (&json!("waiting"), &json!("Waits for Lena"), &json!("amber"))
@@ -702,17 +1130,24 @@ fn a_wait_mark_goes_over_every_other_state() {
     );
     assert_eq!(
         s["line"],
-        json!({"text": what, "link": "https://chat.example/1", "linkName": "Slack"})
+        json!({"text": what, "link": "https://chat.example/1", "linkName": null})
     );
     assert_eq!(
-    s["title"],
-    format!("{what}\norders #403 and the PRs on it wait for Lena, set by you at 09:00. Merge holds them until it is cleared.")
-);
+        s["title"],
+        format!("{what}\norders #403 and the PRs on it wait for Lena, set by you at 09:00. Merge holds them until it is cleared.")
+    );
 
     let long =
         "Ask the architect whether a cancelled order counts as lost or is returned\nand tell QA";
-    let yours = json!({"who": "you", "yours": true, "what": long, "ticket": "API-12"});
-    let s = state(&reviewed(json!([]), json!({"wait": {"mark": yours}})));
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.wait.mark = Some(WaitMarkState {
+            who: "you".into(),
+            yours: true,
+            what: long.into(),
+            ticket: "API-12".into(),
+            ..WaitMarkState::default()
+        });
+    }));
     assert_eq!(
         (&s["kind"], &s["word"]),
         (&json!("waiting"), &json!("Your go"))
@@ -726,29 +1161,48 @@ fn a_wait_mark_goes_over_every_other_state() {
         format!("{long}\nAPI-12 waits for you. Merge holds them until it is cleared.")
     );
 
-    let running = json!({"background": {"phase": "reviewing"}, "wait": {"mark": mark},
-    "ci": {"runningChecks": [{"name": "test", "required": true}]}});
-    let s = state(&card(running));
+    let s = state(&card(|pr| {
+        pr.note.background = Some(BackgroundNote {
+            phase: "reviewing".into(),
+            ..BackgroundNote::default()
+        });
+        pr.wait.mark = Some(mark);
+        pr.ci.running_checks = vec!["test".into()];
+    }));
     assert_eq!(
         (&s["word"], &s["icon"], &s["mark"]),
         (&json!("Waits for Lena"), &Value::Null, &Value::Null),
         "the mark's word has no icon"
     );
-    let two_lines = json!({"who": "Lena", "what": "short\nmore", "ticket": "API-12"});
-    let s = state(&card(json!({"wait": {"mark": two_lines}})));
+    let s = state(&card(|pr| {
+        pr.wait.mark = Some(WaitMarkState {
+            who: "Lena".into(),
+            what: "short\nmore".into(),
+            ticket: "API-12".into(),
+            ..WaitMarkState::default()
+        });
+    }));
     assert_eq!(
         s["line"]["text"], "short\nmore",
         "multi-line wait text is kept in full"
     );
     let whole = "x".repeat(60);
-    let s = state(&card(
-        json!({"wait": {"mark": {"who": "Lena", "what": whole}}}),
-    ));
+    let s = state(&card(|pr| {
+        pr.wait.mark = Some(WaitMarkState {
+            who: "Lena".into(),
+            what: whole.clone(),
+            ..WaitMarkState::default()
+        });
+    }));
     assert_eq!(s["line"]["text"], whole, "60 characters fit");
     let spaced = format!("{} and more", "x".repeat(59));
-    let s = state(&card(
-        json!({"wait": {"mark": {"who": "Lena", "what": spaced}}}),
-    ));
+    let s = state(&card(|pr| {
+        pr.wait.mark = Some(WaitMarkState {
+            who: "Lena".into(),
+            what: spaced.clone(),
+            ..WaitMarkState::default()
+        });
+    }));
     assert_eq!(
         s["line"]["text"], spaced,
         "long wait text is kept in full without cutting"
@@ -763,15 +1217,23 @@ fn a_stopped_pr_is_amber_and_overrides_findings_and_checks() {
         ("reworking", "Reworking"),
     ];
     for (left_id, left_word) in cases {
-        let mut pr = reviewed(
-            two_open(),
-            json!({
-                "state": "stopped",
-                "stopped": {"left": left_id, "leftWord": left_word},
-                "ci": {"failing": [{"name": "test", "required": true}]},
-            }),
-        );
-        pr["behindMain"] = json!({"branch": "main", "conflicts": true});
+        let pr = reviewed(two_open(), |pr| {
+            pr.state = Pr::Stopped;
+            pr.stopped = Some(OwnStopped {
+                left: left_id.into(),
+                left_word: left_word.into(),
+            });
+            pr.ci.failing = vec![FailingCheck {
+                name: "test".into(),
+                required: true,
+                ..FailingCheck::default()
+            }];
+            pr.behind_main = Some(BehindMain {
+                branch: "main".into(),
+                conflicts: true,
+                ..BehindMain::default()
+            });
+        });
         let s = state(&pr);
         assert_eq!(
             (
@@ -798,15 +1260,28 @@ fn a_stopped_pr_is_amber_and_overrides_findings_and_checks() {
 fn the_state_and_the_row_say_the_stopped_word_the_status_sent() {
     let cases = [
         (
-            json!({"left": "reworking", "leftWord": "Reworking"}),
+            OwnStopped {
+                left: "reworking".into(),
+                left_word: "Reworking".into(),
+            },
             "Reworking",
         ),
-        (json!({"left": "reworking"}), "Fixing"),
+        (
+            OwnStopped {
+                left: "reworking".into(),
+                left_word: String::new(),
+            },
+            "Fixing",
+        ),
     ];
     for (stopped, word) in cases {
-        let mut pr = card(json!({"state": "stopped", "stopped": stopped}));
-        pr["mineState"] = state(&pr);
-        assert_eq!(pr["mineState"]["when"], format!("left at {word}"));
+        let mut pr = card(|pr| {
+            pr.state = Pr::Stopped;
+            pr.stopped = Some(stopped);
+        });
+        let ms = MineState::of(&pr, &PageHeader::default(), clock::parse(NOW).unwrap());
+        assert_eq!(ms.when, format!("left at {word}"));
+        pr.mine_state = Some(ms);
         let row = crate::minerow::Row::of(&pr).card(&PageHeader::default(), 0, false);
         let stopped = row.stopped.as_ref().unwrap();
         assert_eq!(stopped.left, word);
@@ -816,14 +1291,18 @@ fn the_state_and_the_row_say_the_stopped_word_the_status_sent() {
 
 #[test]
 fn a_stopped_pr_clears_a_waiting_line() {
-    let pr = reviewed(
-        two_open(),
-        json!({
-            "state": "stopped",
-            "stopped": {"left": "fixing", "leftWord": "Fixing"},
-            "wait": {"mark": {"who": "Lena", "what": "Ask architect"}},
-        }),
-    );
+    let pr = reviewed(two_open(), |pr| {
+        pr.state = Pr::Stopped;
+        pr.stopped = Some(OwnStopped {
+            left: "fixing".into(),
+            left_word: "Fixing".into(),
+        });
+        pr.wait.mark = Some(WaitMarkState {
+            who: "Lena".into(),
+            what: "Ask architect".into(),
+            ..WaitMarkState::default()
+        });
+    });
     let s = state(&pr);
     assert_eq!(s["kind"], "stopped");
     assert_eq!(s["line"], Value::Null);
@@ -831,16 +1310,35 @@ fn a_stopped_pr_clears_a_waiting_line() {
 
 #[test]
 fn a_finding_that_holds_needs_you() {
-    let watch =
-        json!({"ready": {"missing": [{"point": 1, "kind": "findings", "owner": "PR Watch"}]}});
-    let s = state(&reviewed(json!([{"id": "f1"}]), watch));
+    let s = state(&reviewed(vec![finding("f1")], |pr| {
+        pr.ready = Some(ReadyState {
+            missing: vec![ReadyPoint {
+                point: 1,
+                kind: ReadyKind::Findings,
+                owner: ReadyOwner::PrWatch,
+                ..ReadyPoint::default()
+            }],
+            ..ReadyState::default()
+        });
+    }));
     assert_eq!(s["needs"], true);
 }
 
 #[test]
 fn findings_already_there_are_named_and_need_nobody() {
-    let old = json!([{"id": "f1", "existing": true}, {"id": "f2", "existing": true}]);
-    let s = state(&reviewed(old, json!({})));
+    let old = vec![
+        ListedFinding {
+            id: "f1".into(),
+            existing: Some(true),
+            ..ListedFinding::default()
+        },
+        ListedFinding {
+            id: "f2".into(),
+            existing: Some(true),
+            ..ListedFinding::default()
+        },
+    ];
+    let s = state(&reviewed(old, |_| {}));
     assert_eq!(s["needs"], false);
     assert_eq!(s["word"], "2 findings · 2 already there");
 }
@@ -848,7 +1346,6 @@ fn findings_already_there_are_named_and_need_nobody() {
 #[test]
 fn rerequested_reviewer_without_open_threads_on_new_head_clears_changes_requested() {
     use prw_pr::picture::{Picture, Review, Thread};
-    use prw_pr::pr::Pr;
 
     let cr = |head: &str| Review {
         by: "lena".into(),
@@ -862,9 +1359,9 @@ fn rerequested_reviewer_without_open_threads_on_new_head_clears_changes_requeste
         requested: vec!["Lena".into()],
         ..Picture::default()
     };
-    let team = crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", pic.clone())).json();
-    assert_eq!(team["changesRequested"], json!([]));
-    let s = state(&reviewed(json!([]), json!({"fromReviewers": team})));
+    let team = crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", pic.clone())).build();
+    assert_eq!(team.changes_requested, Vec::<String>::new());
+    let s = state(&reviewed(Vec::new(), |pr| pr.from_reviewers = team));
     assert_eq!(
         (&s["kind"], &s["word"], &s["colour"], &s["needs"]),
         (
@@ -879,8 +1376,8 @@ fn rerequested_reviewer_without_open_threads_on_new_head_clears_changes_requeste
         head: "01d1234".parse().ok(),
         ..pic.clone()
     };
-    let team = crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", same_head)).json();
-    assert_eq!(team["changesRequested"], json!(["lena"]));
+    let team = crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", same_head)).build();
+    assert_eq!(team.changes_requested, ["lena"]);
 
     let with_thread = Picture {
         threads: vec![Thread {
@@ -890,42 +1387,45 @@ fn rerequested_reviewer_without_open_threads_on_new_head_clears_changes_requeste
         }],
         ..pic.clone()
     };
-    let team = crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", with_thread)).json();
-    assert_eq!(team["changesRequested"], json!(["lena"]));
+    let team = crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", with_thread)).build();
+    assert_eq!(team.changes_requested, ["lena"]);
 
     let not_requested = Picture {
         requested: Vec::new(),
         ..pic
     };
     let team =
-        crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", not_requested)).json();
-    assert_eq!(team["changesRequested"], json!(["lena"]));
+        crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", not_requested)).build();
+    assert_eq!(team.changes_requested, ["lena"]);
 }
 
 #[test]
 fn a_wait_mark_counts_for_you_only_when_it_is_yours() {
-    let mark = |yours: bool, extra: Value| {
-        let mut mark =
-            json!({"who": "Lena", "what": "which orders count as gifts?", "yours": yours});
-        for (key, value) in extra.as_object().into_iter().flatten() {
-            mark[key] = value.clone();
-        }
-        mark
+    let mark = |yours: bool, with_counts: bool| WaitMarkState {
+        who: "Lena".into(),
+        what: "which orders count as gifts?".into(),
+        yours,
+        met: usize::from(with_counts),
+        of: if with_counts { 3 } else { 0 },
+        ..WaitMarkState::default()
     };
-    let failing = json!({"ci": {"failing": [{"name": "build", "required": true}]}});
-    for extra in [json!({}), json!({"met": 1, "of": 3})] {
-        let own = state(&reviewed(
-            json!([]),
-            json!({"wait": {"mark": mark(true, extra.clone())}}),
-        ));
+    for with_counts in [false, true] {
+        let own = state(&reviewed(Vec::new(), |pr| {
+            pr.wait.mark = Some(mark(true, with_counts));
+        }));
         assert_eq!(
             (&own["kind"], &own["needs"]),
             (&json!("waiting"), &json!(true))
         );
         assert!(own["word"].as_str().unwrap().starts_with("Your go"));
-        let mut red = reviewed(json!([]), json!({"wait": {"mark": mark(false, extra)}}));
-        red["ci"] = failing["ci"].clone();
-        let theirs = state(&red);
+        let theirs = state(&reviewed(Vec::new(), |pr| {
+            pr.wait.mark = Some(mark(false, with_counts));
+            pr.ci.failing = vec![FailingCheck {
+                name: "build".into(),
+                required: true,
+                ..FailingCheck::default()
+            }];
+        }));
         assert_eq!(
             (&theirs["kind"], &theirs["needs"]),
             (&json!("waiting"), &json!(false))
@@ -945,10 +1445,27 @@ fn a_long_stuck_item_reads_in_hours_days_and_weeks() {
         ("2026-10-30T10:00:00Z", "3 d"),
         ("2026-10-24T10:00:00Z", "1 w"),
     ] {
-        let owners = json!({"owners": {"f1": {"kind": "stuck", "since": since}}});
-        let found = state(&reviewed(two_open(), json!({"thread": owners})));
+        let owners = BTreeMap::from([(
+            "f1".to_string(),
+            ThreadOwner {
+                kind: ThreadOwnerKind::Stuck,
+                since: Some(since.into()),
+                ..ThreadOwner::default()
+            },
+        )]);
+        let found = state(&reviewed(two_open(), |pr| {
+            pr.thread = Some(CardThread {
+                owners: owners.clone(),
+                ..CardThread::default()
+            });
+        }));
         assert_eq!(found["word"], format!("2 findings · stuck {words}"));
-        let clean = state(&reviewed(json!([]), json!({"thread": owners})));
+        let clean = state(&reviewed(Vec::new(), |pr| {
+            pr.thread = Some(CardThread {
+                owners,
+                ..CardThread::default()
+            });
+        }));
         assert_eq!(clean["word"], format!("Stuck {words}"));
     }
 }

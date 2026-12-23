@@ -1,10 +1,9 @@
 use prw_answers::myprs::{Band, Card, Count};
-use serde_json::Value;
 
 use crate::minebehind::BehindBody;
-use crate::mineentry::list;
 use crate::minerow::Row;
 use crate::minestate::Kind;
+use crate::owncard::OwnCard;
 use crate::pageheader::PageHeader;
 
 #[cfg(any(test, feature = "mocks"))]
@@ -20,12 +19,12 @@ impl MineBand {
         BAND_CALLS.get()
     }
 
-    pub fn band(header: &PageHeader, cards: &Value, now: i64) -> Band {
+    pub fn band(header: &PageHeader, cards: &[OwnCard], now: i64) -> Band {
         Self::band_of(&Self::rows(cards), header, now, false)
     }
 
-    fn rows(cards: &Value) -> Vec<Row<'_>> {
-        let mut rows: Vec<Row> = list(&cards["myPrs"]).iter().map(Row::of).collect();
+    fn rows(cards: &[OwnCard]) -> Vec<Row<'_>> {
+        let mut rows: Vec<Row> = cards.iter().map(Row::of).collect();
         rows.sort_by(Row::order);
         rows
     }
@@ -46,18 +45,14 @@ impl MineBand {
         }
     }
 
-    pub fn keys(cards: &Value) -> Vec<String> {
-        list(&cards["myPrs"])
-            .iter()
-            .map(|pr| Row::of(pr).key())
-            .collect()
+    pub fn keys(cards: &[OwnCard]) -> Vec<String> {
+        cards.iter().map(OwnCard::key).collect()
     }
 
-    pub fn window(header: &PageHeader, cards: &Value, now: i64) -> Band {
+    pub fn window(header: &PageHeader, cards: &[OwnCard], now: i64) -> Band {
         let rows = Self::rows(cards);
         let mut band = Self::band_of(&rows, header, now, true);
-        let prs: Vec<&Value> = list(&cards["myPrs"]).iter().collect();
-        let behind = BehindBody::all_behind(&prs, header);
+        let behind = BehindBody::all_behind(cards, header);
         if behind.len() > 1 {
             band.rebase_all = behind;
         }
@@ -72,9 +67,12 @@ impl MineBand {
         };
         let needing = rows
             .iter()
-            .filter(|row| row.needs() && row.kind() != "stopped")
+            .filter(|row| row.needs() && row.kind() != Kind::Stopped)
             .count();
-        let stopped = rows.iter().filter(|row| row.kind() == "stopped").count();
+        let stopped = rows
+            .iter()
+            .filter(|row| row.kind() == Kind::Stopped)
+            .count();
         let mut calm: Vec<(&str, usize)> = Vec::new();
         for kind in Kind::ALL {
             let Some(word) = kind.count_word() else {
@@ -82,7 +80,7 @@ impl MineBand {
             };
             let here = rows
                 .iter()
-                .filter(|row| !row.needs() && Kind::named(row.kind()) == Some(kind))
+                .filter(|row| !row.needs() && row.kind() == kind)
                 .count();
             match calm.iter_mut().find(|(known, _)| *known == word) {
                 Some((_, count)) => *count += here,

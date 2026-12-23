@@ -4,7 +4,7 @@ use prw_pr::picture::{Review, Say, Thread};
 
 use crate::card::{Card, ThreadSaid};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ThreadComment {
     pub by: String,
     pub mine: bool,
@@ -32,7 +32,7 @@ pub struct ThreadLifecycle {
     pub noted: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReviewerThread {
     pub id: String,
     pub path: String,
@@ -295,6 +295,7 @@ impl<'a> Team<'a> {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn json(&self) -> Value {
         self.build().json()
     }

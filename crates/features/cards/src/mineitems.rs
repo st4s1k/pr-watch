@@ -1,7 +1,11 @@
+use crate::cardthread::ThreadOwner;
 use prw_answers::myprs::RowMark;
-use serde_json::Value;
 
-use crate::mineentry::{already_there, comment_settled, list, text, truthy, unmarked, Entry};
+use crate::items::{HandedChange, ListedFinding, SettleKind};
+use crate::mineentry::{already_there, comment_settled, unmarked, Entry};
+use crate::owncard::OwnCard;
+use crate::team::ReviewerThread;
+use crate::teammate::FailingCheck;
 
 #[derive(Clone)]
 pub(crate) struct Item {
@@ -16,9 +20,9 @@ pub(crate) struct Item {
     pub soft: bool,
     pub who: String,
     pub words: String,
-    pub criterion: Value,
-    pub described: Value,
-    pub owner: Value,
+    pub criterion: Option<String>,
+    pub described: Option<String>,
+    pub owner: Option<ThreadOwner>,
     pub clock: String,
 }
 
@@ -36,9 +40,9 @@ impl Item {
             soft: false,
             who: String::new(),
             words: String::new(),
-            criterion: Value::Null,
-            described: Value::Null,
-            owner: Value::Null,
+            criterion: None,
+            described: None,
+            owner: None,
             clock: String::new(),
         }
     }
@@ -49,12 +53,12 @@ pub(crate) struct MineItems<'a> {
 }
 
 impl<'a> MineItems<'a> {
-    pub(crate) fn of(pr: &'a Value) -> MineItems<'a> {
+    pub(crate) fn of(pr: &'a OwnCard) -> MineItems<'a> {
         MineItems { pr: Entry(pr) }
     }
 
     fn listed(&self) -> bool {
-        truthy(&self.pr["review"]) && self.pr["background"]["phase"] != "reviewing"
+        self.pr.review.is_some() && !self.pr.reviewing()
     }
 
     pub(crate) fn open(&self) -> Vec<Item> {
@@ -68,44 +72,58 @@ impl<'a> MineItems<'a> {
 
     pub(crate) fn settled(&self) -> Vec<Item> {
         let mut items = self.findings(|finding| !unmarked(finding));
-        let threads = list(&self.pr["fromReviewers"]["threads"]).iter();
         items.extend(
-            threads
+            self.pr
+                .from_reviewers
+                .threads
+                .iter()
                 .filter(|thread| comment_settled(thread))
                 .map(comment),
         );
-        let handed = list(&self.pr["handed"]).iter();
-        items.extend(handed.filter(|change| change_settled(change)).map(change));
+        items.extend(
+            self.pr
+                .handed
+                .iter()
+                .filter(|change| change_settled(change))
+                .map(change),
+        );
         items
     }
 
     fn is_call(&self, id: &str) -> bool {
-        self.pr["settle"]["findings"][id]["kind"] == "call"
+        self.pr
+            .settle
+            .findings
+            .get(id)
+            .is_some_and(|line| line.kind == SettleKind::Call)
     }
 
-    fn findings(&self, wanted: impl Fn(&Value) -> bool) -> Vec<Item> {
+    fn findings(&self, wanted: impl Fn(&ListedFinding) -> bool) -> Vec<Item> {
         if !self.listed() {
             return Vec::new();
         }
-        let found = list(&self.pr["review"]["findings"]).iter();
-        self.critical_first(found.filter(|finding| wanted(finding)))
+        let Some(review) = &self.pr.review else {
+            return Vec::new();
+        };
+        self.critical_first(review.findings.iter().filter(|finding| wanted(finding)))
     }
 
     pub(crate) fn found(&self) -> Vec<Item> {
         self.critical_first(self.pr.found_findings().into_iter())
     }
 
-    fn critical_first<'v>(&self, found: impl Iterator<Item = &'v Value>) -> Vec<Item> {
-        let critical = |finding: &&Value| finding["severity"] == "critical";
-        let (first, rest): (Vec<&Value>, Vec<&Value>) = found.partition(critical);
+    fn critical_first<'v>(&self, found: impl Iterator<Item = &'v ListedFinding>) -> Vec<Item> {
+        let critical = |finding: &&ListedFinding| finding.severity.as_deref() == Some("critical");
+        let (first, rest): (Vec<&ListedFinding>, Vec<&ListedFinding>) = found.partition(critical);
         let all = first.into_iter().chain(rest);
         all.map(|finding| self.finding(finding)).collect()
     }
 
-    fn finding(&self, found: &Value) -> Item {
-        let id = js_string(&found["id"]);
-        let (severity, problem) = (text(&found["severity"]), text(&found["problem"]));
-        let own = text(&found["title"]);
+    fn finding(&self, found: &ListedFinding) -> Item {
+        let id = found.id.clone();
+        let severity = found.severity.as_deref().unwrap_or("");
+        let problem = found.problem.as_deref().unwrap_or("");
+        let own = found.title.as_deref().unwrap_or("");
         let title = if own.is_empty() {
             first_sentence(first_line(problem))
         } else {
@@ -116,9 +134,11 @@ impl<'a> MineItems<'a> {
             "major" => RowMark::Major,
             _ => RowMark::Minor,
         };
-        let place = match text(&found["where"]) {
-            "" if text(&found["file"]).is_empty() => "the PR".to_string(),
-            "" => at(text(&found["file"]), &found["line"]),
+        let area = found.area.as_deref().unwrap_or("");
+        let file = found.file.as_deref().unwrap_or("");
+        let place = match area {
+            "" if file.is_empty() => "the PR".to_string(),
+            "" => at(file, found.line),
             described => described.to_string(),
         };
         Item {
@@ -126,8 +146,8 @@ impl<'a> MineItems<'a> {
             existing: already_there(found),
             place,
             call: self.is_call(&id),
-            criterion: found["ac"].clone(),
-            described: found["where"].clone(),
+            criterion: found.ac.clone(),
+            described: found.area.clone(),
             ..Item::new("finding", id, mark, title.to_string())
         }
     }
@@ -137,32 +157,36 @@ impl<'a> MineItems<'a> {
     }
 
     pub(crate) fn changes(&self) -> Vec<Item> {
-        let rides = |change: &Value| self.rides(change);
-        let handed = list(&self.pr["handed"])
+        let rides = |change: &HandedChange| self.rides(change);
+        self.pr
+            .handed
             .iter()
-            .filter(|change| open_change(change));
-        let handed = handed.filter(|change| !rides(change));
-        handed.map(change).collect()
+            .filter(|change| change.open && !rides(change))
+            .map(change)
+            .collect()
     }
 
-    fn rides(&self, change: &Value) -> bool {
-        let finding = js_string(&change["finding"]);
-        let open = |found: &Item| found.id == finding;
-        truthy(&change["finding"]) && self.findings(unmarked).iter().any(open)
+    fn rides(&self, change: &HandedChange) -> bool {
+        !change.finding.is_empty()
+            && self
+                .findings(unmarked)
+                .iter()
+                .any(|found| found.id == change.finding)
     }
 
     fn checks(&self) -> Vec<Item> {
-        list(&self.pr["ci"]["failing"]).iter().map(check).collect()
+        self.pr.ci.failing.iter().map(check).collect()
     }
 
     fn conflict(&self) -> Option<Item> {
-        let behind = &self.pr["behindMain"];
-        if !truthy(&behind["conflicts"]) {
+        let behind = self.pr.behind_main.as_ref()?;
+        if !behind.conflicts {
             return None;
         }
-        let branch = match text(&behind["branch"]) {
-            "" => "main",
-            named => named,
+        let branch = if behind.branch.is_empty() {
+            "main"
+        } else {
+            behind.branch.as_str()
         };
         let title = format!("Conflicts with {branch}");
         Some(Item::new(
@@ -173,36 +197,42 @@ impl<'a> MineItems<'a> {
         ))
     }
 
-    pub(crate) fn conflict_files(&self) -> &'a [Value] {
-        list(&self.pr.0["conflict"]["files"])
+    pub(crate) fn conflict_files(&self) -> &'a [String] {
+        self.pr
+            .0
+            .conflict
+            .as_ref()
+            .map_or(&[], |part| part.files.as_slice())
     }
 }
 
-fn open_change(change: &Value) -> bool {
-    truthy(&change["open"])
+fn change_settled(change: &HandedChange) -> bool {
+    change.closed.as_deref().is_some_and(|s| !s.is_empty()) || change.done.is_some()
 }
 
-fn change_settled(change: &Value) -> bool {
-    truthy(&change["closed"]) || truthy(&change["done"])
-}
-
-fn comment(thread: &Value) -> Item {
-    let label = text(&thread["label"]);
-    let id = if label.is_empty() {
-        js_string(&thread["id"])
+fn comment(thread: &ReviewerThread) -> Item {
+    let id = thread
+        .label
+        .as_deref()
+        .filter(|l| !l.is_empty())
+        .unwrap_or(&thread.id)
+        .to_string();
+    let by = thread.by.as_str();
+    let words = if thread.words.is_empty() {
+        first_line(
+            thread
+                .comments
+                .first()
+                .map_or("", |comment| comment.text.as_str()),
+        )
     } else {
-        label.to_string()
+        thread.words.as_str()
     };
-    let by = text(&thread["by"]);
-    let said = text(&thread["words"]);
-    let words = if said.is_empty() {
-        first_line(text(
-            &list(&thread["comments"]).first().unwrap_or(&Value::Null)["text"],
-        ))
-    } else {
-        said
-    };
-    let asked = (&thread["said"]["state"] == "your call") && !truthy(&thread["answered"]);
+    let asked = thread
+        .said
+        .as_ref()
+        .is_some_and(|said| said.state == "your call")
+        && !thread.answered;
     Item {
         who: by.to_string(),
         words: words.to_string(),
@@ -211,24 +241,23 @@ fn comment(thread: &Value) -> Item {
     }
 }
 
-fn change(handed: &Value) -> Item {
+fn change(handed: &HandedChange) -> Item {
     Item::new(
         "change",
-        js_string(&handed["id"]),
+        handed.id.clone(),
         RowMark::Comment,
-        first_line(text(&handed["what"])).to_string(),
+        first_line(&handed.what).to_string(),
     )
 }
 
-fn check(failed: &Value) -> Item {
-    let required = truthy(&failed["required"]);
-    let name = text(&failed["name"]);
+fn check(failed: &FailingCheck) -> Item {
+    let name = failed.name.as_str();
     Item {
-        soft: !required,
+        soft: !failed.required,
         ..Item::new(
             "check",
             format!("check:{name}"),
-            if required {
+            if failed.required {
                 RowMark::Check
             } else {
                 RowMark::CheckSoft
@@ -238,20 +267,11 @@ fn check(failed: &Value) -> Item {
     }
 }
 
-pub(crate) fn js_string(value: &Value) -> String {
-    match value {
-        Value::String(text) => text.clone(),
-        Value::Null => String::new(),
-        other => other.to_string(),
-    }
-}
-
-fn at(path: &str, line: &Value) -> String {
+fn at(path: &str, line: Option<u32>) -> String {
     let name = path.rsplit('/').next().unwrap_or(path);
-    if truthy(line) {
-        format!("{name}:{}", js_string(line))
-    } else {
-        name.to_string()
+    match line.filter(|n| *n > 0) {
+        Some(line) => format!("{name}:{line}"),
+        None => name.to_string(),
     }
 }
 

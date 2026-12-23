@@ -473,15 +473,10 @@ fn reading_state_parts_for_ten_prs_takes_at_most_one_read_lock() {
     let before = conn.read_locks();
     let answer =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap()
-            .rest;
+            .unwrap();
     let locks = conn.read_locks() - before;
 
-    assert_eq!(
-        answer["myPrs"].as_array().map(Vec::len),
-        Some(10),
-        "{answer}"
-    );
+    assert_eq!(answer.my_prs.len(), 10);
     assert!(locks <= 1, "{locks} read locks");
     let _ = fs::remove_dir_all(&state_dir);
 }
@@ -522,16 +517,14 @@ fn two_state_reads_without_a_write_call_card_all_in_once() {
     let before = prw_cards::Card::all_in_calls();
     let first =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap()
-            .rest;
+            .unwrap();
     let second =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap()
-            .rest;
+            .unwrap();
     let calls = prw_cards::Card::all_in_calls() - before;
 
     assert_eq!(calls, 1, "expected 1 Card::all_in call, got {calls}");
-    assert_eq!(first["myPrs"], second["myPrs"]);
+    assert_eq!(first.my_prs, second.my_prs);
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -575,26 +568,23 @@ fn store_write_between_reads_rebuilds_state_for_same_and_other_connection() {
     let before = prw_cards::Card::all_in_calls();
     let first =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap()
-            .rest;
-    assert_eq!(first["myPrs"].as_array().map(Vec::len), Some(1));
+            .unwrap();
+    assert_eq!(first.my_prs.len(), 1);
     assert_eq!(prw_cards::Card::all_in_calls() - before, 1);
 
     seed(&mut conn, 2);
     let second =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap()
-            .rest;
-    assert_eq!(second["myPrs"].as_array().map(Vec::len), Some(2));
+            .unwrap();
+    assert_eq!(second.my_prs.len(), 2);
     assert_eq!(prw_cards::Card::all_in_calls() - before, 2);
 
     let mut other = prw_store::store::open(&state_dir.db()).unwrap();
     seed(&mut other, 3);
     let third =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap()
-            .rest;
-    assert_eq!(third["myPrs"].as_array().map(Vec::len), Some(3));
+            .unwrap();
+    assert_eq!(third.my_prs.len(), 3);
     assert_eq!(prw_cards::Card::all_in_calls() - before, 3);
 
     let _ = fs::remove_dir_all(&state_dir);

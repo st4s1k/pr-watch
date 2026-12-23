@@ -576,11 +576,11 @@ fn the_row_of_a_session_that_waits_for_a_build_runs_and_says_so() {
 #[test]
 fn the_card_line_of_a_session_that_waits_for_a_build_is_busy_and_says_only_that() {
     let w = waiting_fix("card-waits");
-    let mut state = json!({"myPrs": [{"repo": "orders", "number": 12}]});
     let marks = WaitMarks::live(&w.state_dir);
-    Page::on_cards(&w.conn, &marks, &mut state).unwrap();
-    let line = &state["myPrs"][0]["live"][0];
-    assert_eq!(line["busy"], true);
-    assert_eq!(line["doing"], WAITS);
-    assert_eq!(line["now"], "");
+    let cards = Page::session_cards(&w.conn, &marks).unwrap();
+    let sessions = cards.for_pr("orders#12", None);
+    let line = &sessions.live[0];
+    assert!(line.busy);
+    assert_eq!(line.doing, WAITS);
+    assert_eq!(line.now, "");
 }

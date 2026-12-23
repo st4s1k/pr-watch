@@ -55,7 +55,7 @@ impl Sent {
             runtime.parts.board(),
             &state.header,
             &state.repos,
-            &state.rest,
+            &state.my_prs,
             now,
         );
         let review_band = ReviewBand::window(&state.header, &state.repos, now);
@@ -66,7 +66,7 @@ impl Sent {
         found.panel = Some(Panel::of_bands(
             &state.header,
             &state.repos,
-            &state.rest,
+            &state.my_prs,
             &update,
             now,
             cfg!(feature = "plus"),
@@ -80,13 +80,14 @@ impl Sent {
         found.queue = Some(ReviewQueue::window_for(
             &state.header,
             &state.repos,
-            &state.rest,
+            &state.my_prs,
             now,
             cfg!(feature = "plus"),
         ));
         found.merged_source = Some(Arc::new(std::mem::take(&mut state.merged)));
-        found.mine_keys = Some(MineBand::keys(&state.rest));
-        found.update_line = Some(prw_updates::Line(&state.rest["update"]).answer_typed());
+        found.mine_keys = Some(MineBand::keys(&state.my_prs));
+        let update_raw = state.update.as_ref().unwrap_or(&serde_json::Value::Null);
+        found.update_line = Some(prw_updates::Line(update_raw).answer_typed());
         found.timeline = Some(std::mem::take(&mut state.timeline));
         Ok(found)
     }

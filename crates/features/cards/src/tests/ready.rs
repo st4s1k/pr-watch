@@ -625,7 +625,12 @@ fn a_blocked_pr_with_an_open_finding_shows_only_the_finding() {
 #[test]
 fn a_blocked_merge_is_one_merge_row_that_is_not_yours() {
     let card = merge_misses(blocked(), approved_at_head());
-    let pr = json!({"repo": "orders", "number": 167, "ready": Ready::new(&card).json()});
+    let pr = crate::owncard::OwnCard {
+        repo: "orders".into(),
+        number: prw_types::PrNumber::new(167),
+        ready: Some(Ready::new(&card).build()),
+        ..crate::owncard::OwnCard::default()
+    };
     let fold = MineFold::of(&pr, &crate::pageheader::PageHeader::default(), 0).unwrap();
     assert_eq!(fold.rows.len(), 1, "{fold:#?}");
     assert_eq!(fold.rows[0].kind, "merge");
@@ -637,8 +642,11 @@ fn a_blocked_merge_is_one_merge_row_that_is_not_yours() {
     );
     for missing in [blocked(), vec![Missing::Compare]] {
         let card = merge_misses(missing, approved_at_head());
-        let pr = json!({"ready": Ready::new(&card).json()});
-        assert!(!Entry(&pr).yours(&[]), "{pr:#}");
+        let pr = crate::owncard::OwnCard {
+            ready: Some(Ready::new(&card).build()),
+            ..crate::owncard::OwnCard::default()
+        };
+        assert!(!Entry(&pr).yours(&[]), "{pr:#?}");
     }
 }
 

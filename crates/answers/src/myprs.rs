@@ -463,6 +463,18 @@ pub struct TicketClaim {
     pub hover: String,
 }
 
+impl TicketClaim {
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "key": self.key,
+            "name": self.name,
+            "line": self.line,
+            "closed": self.closed,
+            "hover": self.hover,
+        })
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct StoppedInfo {

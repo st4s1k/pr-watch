@@ -42,15 +42,7 @@ fn bar(header: &PageHeader) -> Value {
 }
 
 fn bar_with(header: &PageHeader, update: &UpdateStatus) -> Value {
-    serde_json::to_value(Panel::of_typed(
-        header,
-        &[],
-        &json!({"myPrs": []}),
-        update,
-        now(),
-        true,
-    ))
-    .unwrap()
+    serde_json::to_value(Panel::of_typed(header, &[], &[], update, now(), true)).unwrap()
 }
 
 fn step(key: &str, name: &str, state: &str, seconds: f64, summary: &str) -> Value {

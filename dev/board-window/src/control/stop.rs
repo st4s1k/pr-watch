@@ -23,7 +23,7 @@ use std::path::Path;
 const LOOK: u64 = 5;
 const GONE: u32 = 10;
 const STOPPED_BY_YOU: &str = "Stopped by you";
-const UNLISTED: &str = "the sessions could not be listed";
+const UNLISTED: &str = "the list of the sessions, which cannot be read now";
 
 const LOOPS: [(&str, &str); 8] = [
     (QUEUE, "the runner"),

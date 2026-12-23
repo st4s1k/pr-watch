@@ -17,8 +17,31 @@ use std::time::Duration;
 
 const EVERY: Duration = Duration::from_secs(30);
 
+#[derive(Default)]
+pub struct FailureLog {
+    last: Option<String>,
+}
+
+impl FailureLog {
+    pub fn on_pass(&mut self, failure: Option<String>, recovered: Option<&str>) -> Option<String> {
+        if let Some(line) = failure {
+            if self.last.as_deref() == Some(line.as_str()) {
+                None
+            } else {
+                self.last = Some(line.clone());
+                Some(line)
+            }
+        } else {
+            self.last.take()?;
+            recovered.map(str::to_string)
+        }
+    }
+}
+
 pub struct HealthLoop<'a> {
     tools: &'a Path,
+    list_log: FailureLog,
+    daily_log: FailureLog,
 }
 
 impl HealthLoop<'_> {
@@ -41,15 +64,18 @@ impl HealthLoop<'_> {
         Some(names.iter().any(|name| LaneWorker::of_tmux(name).is_some()))
     }
 
-    fn pass(&self) {
+    fn pass(&mut self) {
         self.check();
         let host = HostSessions::for_tools(self.tools);
         let listed = host.listed();
-        if let Err(why) = &listed {
-            files::say(
-                self.tools,
-                &format!("health: could not list the sessions ({why}): the origin lock stays"),
-            );
+        let list_failure = listed.as_ref().err().map(|why| {
+            format!("health: could not list the sessions ({why}): the origin lock stays")
+        });
+        if let Some(line) = self
+            .list_log
+            .on_pass(list_failure, Some("health: the sessions are listed again"))
+        {
+            files::say(self.tools, &line);
         }
         if let Some(run) = Self::lanes_run(listed) {
             Origin::real(self.tools).keep_lock(run);
@@ -61,14 +87,20 @@ impl HealthLoop<'_> {
             agy: &AgyConversations::of_home(&home),
         }
         .rotate();
-        match rotated {
-            Ok(Some(day)) => optimizer::run_rotation(self.tools, &day, &host),
-            Ok(None) => {}
-            Err(why) => files::say(self.tools, &format!("logs: the daily step failed: {why}")),
+        let daily_failure = match rotated {
+            Ok(Some(day)) => {
+                optimizer::run_rotation(self.tools, &day, &host);
+                None
+            }
+            Ok(None) => None,
+            Err(why) => Some(format!("logs: the daily step failed: {why}")),
+        };
+        if let Some(line) = self.daily_log.on_pass(daily_failure, None) {
+            files::say(self.tools, &line);
         }
     }
 
-    fn run(&self) -> i32 {
+    fn run(&mut self) -> i32 {
         let standing_path = DevHome::of(self.tools)
             .join("state")
             .join(Standing::worker_file("health"));
@@ -93,5 +125,10 @@ impl HealthLoop<'_> {
 }
 
 pub fn main(tools: &Path) -> i32 {
-    HealthLoop { tools }.run()
+    HealthLoop {
+        tools,
+        list_log: FailureLog::default(),
+        daily_log: FailureLog::default(),
+    }
+    .run()
 }

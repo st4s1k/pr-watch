@@ -1,6 +1,6 @@
 mod extra;
 mod gatenow;
-mod holdwords;
+pub mod holdwords;
 pub(crate) mod jobwords;
 mod lanerow;
 pub mod lines;

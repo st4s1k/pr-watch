@@ -1636,6 +1636,17 @@ fn stop_wait_after_waits_while_the_sessions_could_not_be_listed() {
         assert!(lab.ended.borrow().is_empty(), "{:?}", lab.ended.borrow());
         if lab.host.fail.borrow_mut().take().is_none() {
             lab.host.kill("pr-watch-refactor-2");
+        } else {
+            let holds = prw_dev::reader::holds::read(
+                &mut prw_dev::reader::Kept::default(),
+                &lab.t.join("state"),
+            );
+            assert_eq!(
+                prw_dev::progress::holdwords::HoldWords(&holds).stop(),
+                vec![
+                    "after the current items, pressed at 18:02 · waits for the list of the sessions, which cannot be read now"
+                ]
+            );
         }
     });
     lab.run(&["stop-wait"]);
@@ -1643,7 +1654,7 @@ fn stop_wait_after_waits_while_the_sessions_could_not_be_listed() {
     assert_eq!(
         stopped.lines().skip(1).take(3).collect::<Vec<_>>(),
         [
-            "waits: the sessions could not be listed",
+            "waits: the list of the sessions, which cannot be read now",
             "waits: the Refactor runner's worker 2, on their items",
             "ending"
         ]

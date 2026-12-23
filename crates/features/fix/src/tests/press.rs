@@ -818,3 +818,64 @@ fn login_resolution_follows_account_presence() {
         assert!(ok, "{line}");
     }
 }
+
+#[test]
+fn send_on_one_finding_keeps_earlier_told_findings_and_next_check_sends_nothing() {
+    let mut world = World::holding("send-keeps-earlier", Pr::Fixing, picture());
+    world.auto_fix();
+    world.found("f1");
+    world.found("f2");
+    let id: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+    let session = Record {
+        kind: prw_core::session::Kind::Fix,
+        host: Some(id.clone()),
+        pr: KEY.into(),
+        state: "idle".into(),
+        ..Record::new(id.clone())
+    };
+    Record::claim(&mut world.conn, &session, false).unwrap();
+    let t1 = NOW;
+    let t2 = NOW + 15 * 60;
+    tell::Tell::of(id.as_str(), KEY)
+        .heard(&mut world.conn, "f1", t1)
+        .unwrap();
+
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    let mut mocks = Mocks::default();
+    let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let log_press = std::sync::Arc::clone(&sent);
+    mocks.sessions.expect_send().returning(move |_, text| {
+        log_press.lock().unwrap().push(text.to_string());
+        Ok(())
+    });
+
+    let (done, line) = Press::send(
+        &mut world.ctx(t2),
+        &state_dir,
+        &mocks.sessions,
+        &pr,
+        &["f2"],
+    );
+    assert!(done, "{line}");
+
+    let heard = tell::Tell::of(id.as_str(), KEY)
+        .read_heard(&world.conn)
+        .unwrap();
+    assert_eq!(heard.at("f1"), Some(t1));
+    assert_eq!(heard.at("f2"), Some(t2));
+
+    let pic = world.picture();
+    let open = Open::read(&world.ctx(t2), KEY, &pic).unwrap();
+    let text = open.work(&world.ctx(t2), KEY, &pic, None);
+    let again = Sender::new(&state_dir, &mocks.sessions)
+        .once(&mut world.conn, t2, &session, KEY, &open.heard(), &text)
+        .unwrap();
+
+    assert!(
+        !again,
+        "next check sent again; messages: {:?}",
+        sent.lock().unwrap()
+    );
+    assert_eq!(sent.lock().unwrap().len(), 1);
+}

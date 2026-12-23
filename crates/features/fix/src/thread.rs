@@ -25,7 +25,7 @@ use crate::holder::Held;
 use crate::items::SAID_AT;
 use crate::message::OPEN;
 use crate::nudge::Nudge;
-use crate::tell::{Tell, TOLD, TOLD_AT};
+use crate::tell::{Heard, Tell};
 use crate::Error;
 
 const ANSWER: i64 = 20 * 60;
@@ -48,30 +48,18 @@ struct Open {
 
 struct Told<'a> {
     session: &'a Record,
-    heard: Vec<String>,
-    at: Option<i64>,
+    heard: Heard,
     stopped: bool,
     is_waiting: bool,
 }
 
 impl Pass<'_> {
     fn told<'r>(&self, conn: &Db, key: &str, session: &'r Record) -> Told<'r> {
-        let note = format!("{}/{key}", session.id);
-        let get = |kind: &str| keep::Keep::on(conn).note_get(kind, &note).ok().flatten();
+        let tell = Tell::of(session.id.as_str(), key);
         Told {
             session,
-            heard: get(TOLD)
-                .map(|ids| {
-                    ids.split(',')
-                        .filter(|id| !id.is_empty())
-                        .map(String::from)
-                        .collect()
-                })
-                .unwrap_or_default(),
-            at: get(TOLD_AT).and_then(|at| at.parse().ok()),
-            stopped: Tell::of(session.id.as_str(), key)
-                .stopped(conn)
-                .unwrap_or(false),
+            heard: tell.read_heard(conn).unwrap_or_default(),
+            stopped: tell.stopped(conn).unwrap_or(false),
             is_waiting: self.marks.holds(session),
         }
     }
@@ -79,7 +67,7 @@ impl Pass<'_> {
 
 impl Told<'_> {
     fn heard_at(&self, one: &Open) -> Option<i64> {
-        self.at.filter(|_| self.heard.contains(&one.mark))
+        self.heard.at(&one.mark)
     }
 }
 
@@ -331,15 +319,15 @@ impl Lines {
         Self::moves(&mut owners, &work);
         let said = told.as_ref().map(|told| {
             let held = told.session.event == "approval";
-            json!({"at": told.at.map(stamp), "status": if held { "held" } else { "told" }, "name": told.session.id})
+            json!({"at": told.heard.latest().map(stamp), "status": if held { "held" } else { "told" }, "name": told.session.id})
         });
         let heard: Option<Vec<&str>> = told.as_ref().map(|told| {
             told.heard
-                .iter()
+                .marks()
                 .map(|id| {
-                    let bare = id.split('@').next().unwrap_or(id.as_str());
+                    let bare = id.split('@').next().unwrap_or(id);
                     work.iter()
-                        .find(|one| one.mark == *id || one.id == bare)
+                        .find(|one| one.mark == id || one.id == bare)
                         .map_or(bare, |one| one.key.as_str())
                 })
                 .collect()

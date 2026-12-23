@@ -232,6 +232,33 @@ mod cards_calls {
     }
 
     #[test]
+    fn send_on_f2_leaves_f1_without_send() {
+        let w = told_on(|w| {
+            let review = json!({"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "a000167"}});
+            let comment = thread("t-1", "ann", "why?");
+            let fields =
+                json!({"reviews": {"nodes": [review]}, "reviewThreads": {"nodes": [comment]}});
+            mine_github_of(w, &fields);
+        });
+        found(&w, "f2", B);
+        let server = Server::start(&w.s, &[("PRW_NOW", B)]);
+        let sent = server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Send {
+                    pr: Server::pr("orders", 167),
+                    ids: vec!["f2"],
+                },
+            ))
+            .json();
+        server.stop();
+        assert_eq!(sent["ok"], true, "{sent}");
+        assert_eq!(
+            sends(&w),
+            json!({"send": {"f1": false, "f2": false}, "sendAll": false})
+        );
+    }
+
+    #[test]
     fn a_your_call_card_lists_the_open_handed_change_and_marking_it_done_moves_the_card() {
         let w = told_on(|w| mine_github_with(w, &[thread("PRRT_me", "me", "rename it")]));
         finding_to(&w, "f1", "mark_done");

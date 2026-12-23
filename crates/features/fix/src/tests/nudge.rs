@@ -1,4 +1,5 @@
 use super::*;
+use crate::tell::{TOLD, TOLD_AT};
 use prw_core::sessions::MockSessions;
 use prw_store::store;
 use prw_store::testhelp::TestDb;
@@ -86,4 +87,78 @@ fn a_stop_that_cannot_be_read_sends_no_reminder() {
     assert!(reminded.is_err());
     let nudged = keep::Keep::on(&conn).note_get(NUDGED, "orders#167/c1");
     assert_eq!(nudged.unwrap(), None);
+}
+
+#[test]
+fn findings_told_at_different_times_are_reminded_each_on_its_own_clock() {
+    let dir = StateDir::new(prw_types::fresh_dir("prw-nudge-two-clocks"));
+    let mut conn = store::open(&dir.db()).unwrap();
+    let id: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+    let session = Record {
+        host: Some(id.clone()),
+        state: "idle".into(),
+        ..Record::new(id.clone())
+    };
+    Record::claim(&mut conn, &session, false).unwrap();
+    let t1 = 1_700_000_000;
+    let t2 = t1 + 15 * 60;
+    let tell = Tell::of(id.as_str(), "orders#167");
+    tell.heard(&mut conn, "f1", t1).unwrap();
+    tell.also_heard(&mut conn, "f2", t2).unwrap();
+
+    let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let log = std::sync::Arc::clone(&sent);
+    let mut mocks = crate::world::Mocks::default();
+    mocks.sessions.expect_send().returning(move |_, text| {
+        log.lock().unwrap().push(text.to_string());
+        Ok(())
+    });
+
+    Nudge::run(
+        &mut conn,
+        &dir,
+        &mocks.sessions,
+        t1 + 10 * 60,
+        "orders#167",
+        &session,
+        "f1,f2",
+    )
+    .unwrap();
+    Nudge::run(
+        &mut conn,
+        &dir,
+        &mocks.sessions,
+        t1 + 10 * 60,
+        "orders#167",
+        &session,
+        "f1,f2",
+    )
+    .unwrap();
+    assert_eq!(sent.lock().unwrap().len(), 1);
+    assert!(sent.lock().unwrap()[0].contains("f1 waits"));
+    assert!(!sent.lock().unwrap()[0].contains("f2"));
+
+    Nudge::run(
+        &mut conn,
+        &dir,
+        &mocks.sessions,
+        t2 + 10 * 60,
+        "orders#167",
+        &session,
+        "f1,f2",
+    )
+    .unwrap();
+    Nudge::run(
+        &mut conn,
+        &dir,
+        &mocks.sessions,
+        t2 + 10 * 60,
+        "orders#167",
+        &session,
+        "f1,f2",
+    )
+    .unwrap();
+    assert_eq!(sent.lock().unwrap().len(), 2);
+    assert!(sent.lock().unwrap()[1].contains("f2 waits"));
+    assert!(!sent.lock().unwrap()[1].contains("f1"));
 }

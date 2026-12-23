@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Send on one finding keeps earlier told findings
+
+- **Fixed** Pressing Send to my session on one finding no longer makes other findings your session already has look untold.
+
 ### Conflict, check and fix sessions wait for the AI plan's reset with their PR
 
 - **Fixed** A conflict, check or fix session now waits for the AI plan's reset, or hands over to the other AI program.

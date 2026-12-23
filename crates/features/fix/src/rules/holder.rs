@@ -16,12 +16,16 @@ pub struct TellItemSnap {
     pub nudged: bool,
 }
 
+pub struct NudgeItem {
+    pub id: String,
+    pub told_at: i64,
+}
+
 pub struct NudgeSnap {
     pub key: String,
     pub for_person: bool,
     pub stopped: bool,
-    pub told_at: Option<i64>,
-    pub due_ids: Vec<String>,
+    pub items: Vec<NudgeItem>,
     pub now: i64,
     pub after: i64,
 }
@@ -184,19 +188,21 @@ impl HolderRule {
         if snap.for_person || snap.stopped {
             return None;
         }
-        let told = snap.told_at?;
-        if snap.due_ids.is_empty() || uncounted::awake(told, snap.now) < snap.after {
-            return None;
-        }
-        let id_refs: Vec<&str> = snap.due_ids.iter().map(String::as_str).collect();
-        let text = Self::nudge_words(&id_refs, told, suffix) + " At 20 minutes the card turns red.";
-        let changes = snap
-            .due_ids
+        let due: Vec<&NudgeItem> = snap
+            .items
             .iter()
-            .map(|id| Change::NoteText {
+            .filter(|item| uncounted::awake(item.told_at, snap.now) >= snap.after)
+            .collect();
+        let earliest = due.iter().map(|item| item.told_at).min()?;
+        let id_refs: Vec<&str> = due.iter().map(|item| item.id.as_str()).collect();
+        let text =
+            Self::nudge_words(&id_refs, earliest, suffix) + " At 20 minutes the card turns red.";
+        let changes = due
+            .iter()
+            .map(|item| Change::NoteText {
                 kind: NUDGED,
-                key: format!("{}/{id}", snap.key),
-                value: format!("{told}:{}", snap.now),
+                key: format!("{}/{}", snap.key, item.id),
+                value: format!("{}:{}", item.told_at, snap.now),
             })
             .collect();
         Some((

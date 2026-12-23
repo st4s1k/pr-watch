@@ -41,8 +41,10 @@ fn holder_hold_silent_remind_and_nudge_follow_timers_and_idempotency() {
         key: "o#1".into(),
         for_person: false,
         stopped: false,
-        told_at: Some(0),
-        due_ids: vec!["c1".into()],
+        items: vec![NudgeItem {
+            id: "c1".into(),
+            told_at: 0,
+        }],
         now: 3600,
         after: 600,
     };
@@ -85,8 +87,10 @@ fn eight_hours_of_sleep_does_not_make_holder_silent_or_nudge() {
             key: "orders#1".into(),
             for_person: false,
             stopped: false,
-            told_at: Some(t0),
-            due_ids: vec!["c1".into()],
+            items: vec![NudgeItem {
+                id: "c1".into(),
+                told_at: t0,
+            }],
             now: t0 + eight_hours,
             after: 600,
         },

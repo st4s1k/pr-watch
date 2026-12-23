@@ -203,7 +203,7 @@ impl Press {
             Dispatched::Typed => {
                 Self::unhold(ctx.conn, key, ids).or_log("held comment note");
                 tell::Tell::of(session.id.as_str(), key)
-                    .heard(ctx.conn, heard, ctx.now)
+                    .also_heard(ctx.conn, heard, ctx.now)
                     .or_log("heard comment");
                 (
                     true,

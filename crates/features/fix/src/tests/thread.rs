@@ -223,8 +223,7 @@ fn on_it_clock_uses_later_of_read_and_session_start() {
     let told = Told {
         is_waiting: false,
         session: &session,
-        heard: vec!["f1".into()],
-        at: Some(began),
+        heard: Heard::one("f1", began),
         stopped: false,
     };
     let one = Open {
@@ -268,8 +267,7 @@ fn owner_line_does_not_reuse_first_opening_read_for_reopened_finding() {
     let told = Told {
         is_waiting: false,
         session: &session,
-        heard: vec!["f1".into()],
-        at: Some(began),
+        heard: Heard::one("f1", began),
         stopped: false,
     };
     let reopened = Open {
@@ -451,4 +449,24 @@ fn a_card_drawn_while_the_sessions_cannot_be_read_is_the_card_with_no_session_of
     TestSessions::damaged_running(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
 
     assert_eq!(drawn(&world), alone);
+}
+
+#[test]
+fn sending_f2_keeps_f1_told_and_stuck_on_its_own_clock() {
+    let mut world = with_findings("thread-two-clocks", &["f1", "f2"]);
+    let t1 = NOW;
+    let t2 = NOW + 15 * 60;
+    let tell = Tell::of(HOLDER, KEY);
+    tell.heard(&mut world.conn, "f1", t1).unwrap();
+    tell.also_heard(&mut world.conn, "f2", t2).unwrap();
+
+    let at_t2 = thread_at(&world, t2, &["f1", "f2"], "open").unwrap();
+    assert_eq!(at_t2["told"]["f1"], stamp(t1));
+    assert_eq!(at_t2["told"]["f2"], stamp(t2));
+    assert_eq!(at_t2["owners"]["f1"]["kind"], "sent");
+    assert_eq!(at_t2["owners"]["f2"]["kind"], "sent");
+
+    let at_21 = thread_at(&world, t1 + 21 * 60, &["f1", "f2"], "open").unwrap();
+    assert_eq!(at_21["owners"]["f1"]["kind"], "stuck");
+    assert_eq!(at_21["owners"]["f2"]["kind"], "sent");
 }

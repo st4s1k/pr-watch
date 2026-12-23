@@ -59,7 +59,6 @@ pub struct Queue {
     pub pairs: Pairs,
     pub(crate) history: History,
     pub(crate) git: QueueGit,
-    pub(crate) fold: Fold,
 }
 
 impl Queue {
@@ -103,16 +102,12 @@ impl Queue {
             branch: branch.clone(),
             pairs: pairs.clone(),
         };
-        let fold = Fold {
-            pairs: pairs.clone(),
-        };
         Queue {
             tools: tools.to_path_buf(),
             branch,
             pairs,
             history,
             git,
-            fold,
         }
     }
 
@@ -287,7 +282,7 @@ impl Queue {
     }
 
     pub fn replace(&self, lane: &str, name: &str, text: &str, state: &str) -> Result<(), Error> {
-        self.fold.replace(self, lane, name, text, state)
+        Fold.replace(self, lane, name, text, state)
     }
 
     pub fn replace_part(
@@ -298,15 +293,15 @@ impl Queue {
         text: &str,
         state: &str,
     ) -> Result<(), Error> {
-        self.fold.replace_part(self, lane, name, part, text, state)
+        Fold.replace_part(self, lane, name, part, text, state)
     }
 
     pub fn drop_part(&self, lane: &str, name: &str, part: &str, state: &str) -> Result<(), Error> {
-        self.fold.drop_part(self, lane, name, part, state)
+        Fold.drop_part(self, lane, name, part, state)
     }
 
     pub fn fold(&self, lane: &str, size: &str, title: &str, ids: &[&str]) -> Result<String, Error> {
-        self.fold.fold(self, lane, size, title, ids)
+        Fold.fold(self, lane, size, title, ids)
     }
 
     pub(crate) fn items_in(&self, state: &str, lane: &str) -> Vec<Found> {

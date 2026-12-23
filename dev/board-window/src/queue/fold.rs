@@ -7,10 +7,7 @@ use crate::Error;
 use std::collections::HashSet;
 use std::fmt::Write as _;
 
-#[derive(Clone)]
-pub struct Fold {
-    pub(crate) pairs: Pairs,
-}
+pub struct Fold;
 
 impl Fold {
     pub(crate) fn in_needs_order(parts: &[Item]) -> Vec<usize> {
@@ -94,7 +91,7 @@ impl Fold {
             steps: old.steps,
             ..got.item
         };
-        self.pairs.write_pair(state, &item, &got.md)?;
+        q.pairs.write_pair(state, &item, &got.md)?;
         Ok(())
     }
 
@@ -218,7 +215,7 @@ impl Fold {
             priority_by: top.and_then(|p| p.priority_by),
             vip: None,
         };
-        let merged = self.merged_md(&parts);
+        let merged = Self::merged_md(&q.pairs, &parts);
         q.pairs.write_pair("queued", &made, &merged)?;
         for part in ids {
             q.pairs.delete(&Pairs::rel_of("queued", lane, part));
@@ -232,11 +229,11 @@ impl Fold {
         Ok(id)
     }
 
-    fn merged_md(&self, parts: &[Item]) -> String {
+    fn merged_md(pairs: &Pairs, parts: &[Item]) -> String {
         let mut titles: Vec<String> = vec![];
         let mut segments: Vec<String> = vec![];
         for p in parts {
-            let md = self.pairs.md(p);
+            let md = pairs.md(p);
             let mut segs = split_parts(&md);
             if segs.is_empty() {
                 segs.push(String::new());

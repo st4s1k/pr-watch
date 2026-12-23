@@ -66,7 +66,7 @@ crates/
                  nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only; its tests (tests/all.rs) are one program
   window/        prw-window: the egui window, on prw-ui; it reads state in-process through
                  typed `Prw` methods (`BackendPrw` in `prw-app` over typed `ArcSwap<Slices>` and `prw-backend`), keeps the layout of its panes and folds, and draws the app icon
-                 from assets/icon.svg and assets/icon-template.svg; its tests (tests/all.rs) are one program
+                 from assets/icon.svg, assets/icon-plus.svg, assets/icon-dev.svg and assets/icon-template.svg; its tests (tests/all.rs) are one program
 skills-prw/      the skills PR Watch ships, in `pr-watch` and `ticket-workflow` words
 plugins/         a local Claude Code plugin; never shipped
 bin/             build-app.sh (the app and its DMG) and release.sh (the release cut)

@@ -1,6 +1,7 @@
 use image::codecs::ico::IcoDecoder;
 use image::{ImageDecoder, ImageFormat};
 use prw_window::icon::AppIcon;
+use prw_window::menuicon::{IconLook, Ink, MenuIcon};
 use prw_window::window::Window;
 use std::io::Cursor;
 use std::path::PathBuf;
@@ -32,28 +33,49 @@ fn window_icon_and_template_svg_render_expected_pixels() {
         );
     }
 
-    let top = px(&icon.rgba, 256, 128, 36);
-    assert_eq!(top[3], 255, "top of tile opaque");
-    assert!(top[2] > 200 && top[0] < 60, "top of tile is blue: {top:?}");
+    for (x, y) in [(128, 24), (128, 232)] {
+        assert_eq!(px(&icon.rgba, 256, x, y)[3], 255, "tile ({x},{y}) opaque");
+    }
 
-    let bottom = px(&icon.rgba, 256, 128, 220);
-    assert_eq!(bottom[3], 255, "bottom of tile opaque");
-    assert!(
-        bottom[1] > 140 && bottom[2] > 140 && bottom[0] < 40,
-        "bottom of tile is teal: {bottom:?}"
-    );
+    let standard = AppIcon::render_rgba(AppIcon::SVG, 256).expect("render standard SVG");
+    assert_eq!(px(&standard, 256, 128, 24), [0x1c, 0x63, 0xed, 255]);
+    assert_eq!(px(&standard, 256, 96, 174), [255, 255, 255, 255]);
+    assert_eq!(px(&standard, 256, 131, 115), [0x1c, 0x63, 0xed, 255]);
+    assert_eq!(px(&standard, 256, 164, 82), [0xf5, 0xa5, 0x24, 255]);
 
-    let stem = px(&icon.rgba, 256, 101, 128);
-    assert!(
-        stem[0] > 240 && stem[1] > 240 && stem[2] > 240 && stem[3] == 255,
-        "glyph stem is opaque white: {stem:?}"
-    );
+    let plus = AppIcon::render_rgba(AppIcon::PLUS_SVG, 256).expect("render plus SVG");
+    assert_eq!(px(&plus, 256, 128, 24), [0x6b, 0x3d, 0xf0, 255]);
+    assert_eq!(px(&plus, 256, 96, 174), [255, 255, 255, 255]);
+    assert_eq!(px(&plus, 256, 131, 115), [0x6b, 0x3d, 0xf0, 255]);
+    assert_eq!(px(&plus, 256, 164, 82), [0xf5, 0xa5, 0x24, 255]);
+    assert_eq!(px(&plus, 256, 150, 68), [0x6b, 0x3d, 0xf0, 255]);
+
+    for (name, svg) in [("standard", AppIcon::SVG), ("plus", AppIcon::PLUS_SVG)] {
+        for side in [16u32, 32, 64] {
+            let rgba = AppIcon::render_rgba(svg, side).expect("render icon");
+            let side = usize::try_from(side).expect("side fits usize");
+            assert_eq!(px(&rgba, side, 0, 0)[3], 0, "{name} {side} px corner");
+            assert_eq!(
+                px(&rgba, side, side / 2, side / 2)[3],
+                255,
+                "{name} {side} px center"
+            );
+        }
+    }
 
     let template = AppIcon::render_rgba(AppIcon::TEMPLATE_SVG, 36).expect("render template SVG");
     assert_eq!(template.len(), 36 * 36 * 4);
     assert_eq!(px(&template, 36, 0, 0)[3], 0, "template corner transparent");
-    let t_stem = px(&template, 36, 11, 18);
-    assert_eq!(t_stem, [0, 0, 0, 255], "template glyph stem is solid black");
+    assert_eq!(
+        px(&template, 36, 8, 31),
+        [0, 0, 0, 255],
+        "template radar P stem is solid black"
+    );
+    assert_eq!(
+        px(&template, 36, 28, 5),
+        [0, 0, 0, 255],
+        "template ping dot is solid black"
+    );
     assert!(
         template
             .as_chunks::<4>()
@@ -63,6 +85,33 @@ fn window_icon_and_template_svg_render_expected_pixels() {
             .all(|c| c[0] == 0 && c[1] == 0 && c[2] == 0),
         "every non-transparent template pixel is black"
     );
+
+    let plain_menu = MenuIcon::rgba(&IconLook::default(), Ink::Light, MenuIcon::SIDE)
+        .expect("render plain menu icon");
+    assert_eq!(px(&plain_menu, 36, 0, 0)[3], 0, "menu corner transparent");
+    assert_eq!(px(&plain_menu, 36, 9, 30), [0, 0, 0, 255]);
+    assert!(
+        plain_menu
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|c| c[3] > 0)
+            .all(|c| c[0] == 0 && c[1] == 0 && c[2] == 0),
+        "plain template menu icon is black only"
+    );
+
+    let marked = IconLook {
+        dot: true,
+        ..IconLook::default()
+    };
+    let light_menu =
+        MenuIcon::rgba(&marked, Ink::Light, MenuIcon::SIDE).expect("render light menu icon");
+    assert_eq!(px(&light_menu, 36, 9, 30), [255, 255, 255, 255]);
+    assert_eq!(px(&light_menu, 36, 27, 6), [0xe6, 0x54, 0x4a, 255]);
+    let dark_menu =
+        MenuIcon::rgba(&marked, Ink::Dark, MenuIcon::SIDE).expect("render dark menu icon");
+    assert_eq!(px(&dark_menu, 36, 9, 30), [0, 0, 0, 255]);
+    assert_eq!(px(&dark_menu, 36, 27, 6), [0xe6, 0x54, 0x4a, 255]);
 }
 
 fn write_icon(
@@ -235,23 +284,19 @@ mod developer {
             ]
         };
 
-        let tab_bg = px(154, 192);
-        assert!(
-            tab_bg[0] < 40 && tab_bg[1] < 50 && tab_bg[2] < 70 && tab_bg[3] == 255,
-            "bottom right corner tab is dark navy: {tab_bg:?}"
-        );
+        assert_eq!(px(128, 24), [0x1e, 0x21, 0x28, 255], "dark slate tile");
+        assert_eq!(px(96, 174), [0xf5, 0xa5, 0x24, 255], "amber radar P stem");
+        assert_eq!(px(131, 115), [0x1e, 0x21, 0x28, 255], "radar P center hole");
+        assert_eq!(px(165, 81), [255, 255, 255, 255], "white </> slash");
 
-        let slash = px(188, 204);
-        assert!(
-            slash[0] > 230 && slash[1] > 230 && slash[2] > 230 && slash[3] == 255,
-            "center of corner tab has white </> slash: {slash:?}"
-        );
-
-        let top_right = px(210, 72);
-        assert!(
-            top_right[2] > 180 && top_right[3] == 255,
-            "top right remains blue tile: {top_right:?}"
-        );
+        for side in [16u32, 32, 64] {
+            let rgba = AppIcon::render_rgba(AppIcon::DEV_SVG, side).expect("render dev icon");
+            let side = usize::try_from(side).expect("side fits usize");
+            let corner = rgba[3];
+            let center = rgba[(side / 2 * side + side / 2) * 4 + 3];
+            assert_eq!(corner, 0, "dev {side} px corner");
+            assert_eq!(center, 255, "dev {side} px center");
+        }
     }
 
     #[test]

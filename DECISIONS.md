@@ -254,7 +254,7 @@ It also fails when a line's section, its **(Retired …)** mark and its file's `
 - **[Sizes, colours and spacing come only from shared tokens.](decisions/sizes-colours-and-spacing-come-only-from-shared.md)** — 2026-10-22
 - **[Every row of a list is shown, never "and N more".](decisions/every-row-of-a-list-is-shown-never-and-n-more.md)** — 2026-10-09
 - **[A Jira comment about a subtask goes on its story, the subtask's key first.](decisions/a-jira-comment-about-a-subtask-goes-on-its-story.md)** — 2026-10-15
-- **[PR Watch's app icon stays: the pull-request glyph on the blue-to-teal tile.](decisions/pr-watchs-app-icon-stays-the-pull-request-glyph-on.md)** — 2026-10-19
+- **[PR Watch's app icon is a radar P, with a ping, plus, or code mark by edition (2026-12-23).](decisions/pr-watchs-app-icon-stays-the-pull-request-glyph-on.md)** — 2026-10-19
 - **[A story is ours by its repo's folder or by its own Team, never by its epic's Team (2026-11-03).](decisions/a-story-is-ours-by-its-repos-folder-or-by-its-own.md)** — 2026-11-03
 - **[Every dangerous action asks first (2026-11-06).](decisions/every-dangerous-action-asks-first.md)** — 2026-11-06
 - **[Each action has one place in the window (2026-11-24).](decisions/each-action-has-one-place-in-the-window.md)** — 2026-11-24

@@ -1,6 +1,8 @@
-# PR Watch
+<p align="center"><img src="crates/window/assets/icon.svg" width="220" alt="The PR Watch logo, a white radar P with an amber ping on a blue tile"></p>
 
-[![Sponsor](https://img.shields.io/badge/Sponsor-st4s1k-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/st4s1k)
+<h1 align="center">PR Watch</h1>
+
+<p align="center"><a href="https://github.com/sponsors/st4s1k"><img src="https://img.shields.io/badge/Sponsor-st4s1k-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor"></a></p>
 
 **PR Watch** is a native Rust desktop app for macOS, Linux, and Windows. It watches GitHub and GitHub Enterprise pull requests and sorts them by whose turn is next. With Claude Code or Antigravity, it also runs reviews, fixes, and optional Jira tickets.
 

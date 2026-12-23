@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch has a new app icon
+
+- **Changed** PR Watch, PR Watch Plus, and PR Watch Dev now use a flat radar P logo on a rounded tile. Standard is white on blue with an amber ping dot. Plus uses an amber plus on violet, and Dev uses amber with white `</>` on dark slate.
+- **Changed** The menu bar icon now uses the monochrome radar P.
+
 ### Your own PRs still get automatic private reviews when a repo turns auto review off
 
 - **Fixed** Your own PRs now start automatic private reviews even when a repo turns off auto review or sets `review_level` to `none`.

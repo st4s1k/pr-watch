@@ -24,7 +24,7 @@ pub struct MenuIcon;
 const RED: &str = "#e6544a";
 const GREY: &str = "0.45";
 const BADGE_RING: &str = r#"<circle cx="80" cy="80" r="23"/>"#;
-const DOT_RING: &str = r#"<circle cx="86" cy="12" r="14.5"/>"#;
+const DOT_RING: &str = r#"<circle cx="74.07" cy="16.67" r="12.5"/>"#;
 
 impl MenuIcon {
     pub const SIDE: u32 = 36;
@@ -54,10 +54,14 @@ impl MenuIcon {
             );
         }
         if look.dot {
-            let _ = write!(marks, r#"<circle cx="86" cy="12" r="12" fill="{RED}"/>"#);
+            let _ = write!(
+                marks,
+                r#"<circle cx="74.07" cy="16.67" r="11" fill="{RED}"/>"#
+            );
         }
+        let glyph = AppIcon::TEMPLATE_SVG;
         format!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><defs><mask id="ring" maskUnits="userSpaceOnUse" x="0" y="0" width="18" height="18"><rect width="18" height="18" fill="white"/><g transform="scale(0.18)" fill="black">{rings}</g></mask></defs><g mask="url(#ring)" opacity="{opacity}"><g transform="translate(1.5 1.5) scale(0.15)" fill="none" stroke="{colour}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><circle cx="28" cy="20" r="9"/><circle cx="28" cy="80" r="9"/><circle cx="72" cy="80" r="9"/><path d="M28 29 L28 71"/><path d="M72 71 L72 38 C72 26 66 20 56 20 L48 20"/><path d="M56 11 L47 20 L56 29"/></g></g><g transform="scale(0.18)">{marks}</g></svg>"#
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><defs><mask id="ring" maskUnits="userSpaceOnUse" x="0" y="0" width="18" height="18"><rect width="18" height="18" fill="white"/><g transform="scale(0.18)" fill="black">{rings}</g></mask></defs><g mask="url(#ring)" opacity="{opacity}" fill="{colour}">{glyph}</g><g transform="scale(0.18)">{marks}</g></svg>"#
         )
     }
 

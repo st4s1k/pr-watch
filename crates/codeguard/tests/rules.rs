@@ -232,7 +232,7 @@ fn devboard_builds_no_egui_button_itself() {
     let mut hits = vec![];
     for file in files {
         let text = fs::read_to_string(&file).unwrap();
-        for needle in ["egui::Button", ".button("] {
+        for needle in ["egui::Button", ".button(", "TextEdit::singleline"] {
             if text.contains(needle) {
                 hits.push(format!("{}: {needle}", rel_path(&root, &file)));
             }
@@ -240,9 +240,53 @@ fn devboard_builds_no_egui_button_itself() {
     }
     assert!(
         hits.is_empty(),
-        "dev/board-window/src must use prw-ui buttons:\n{}",
+        "dev/board-window/src must use prw-ui controls:\n{}",
         hits.join("\n")
     );
+}
+
+fn singleline_hits(root: &Path, dirs: &[&str]) -> Vec<String> {
+    let mut files = vec![];
+    for dir in dirs {
+        board_sources(&root.join(dir), &mut files);
+    }
+    let mut hits = vec![];
+    for file in files {
+        let rel = rel_path(root, &file);
+        if rel == "crates/ui/src/controls.rs" {
+            continue;
+        }
+        let text = fs::read_to_string(&file).unwrap();
+        if text.contains("TextEdit::singleline") {
+            hits.push(rel);
+        }
+    }
+    hits
+}
+
+#[test]
+fn no_raw_singleline_text_edit_outside_controls() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let hits = singleline_hits(
+        &root,
+        &["crates/ui/src", "crates/window/src", "dev/board-window/src"],
+    );
+    assert!(
+        hits.is_empty(),
+        "use prw_ui::controls::field instead of TextEdit::singleline:\n{}",
+        hits.join("\n")
+    );
+}
+
+#[test]
+fn singleline_guard_catches_a_scratch_file() {
+    let dir = std::env::temp_dir().join(format!("prw-singleline-guard-{}", std::process::id()));
+    let src = dir.join("crates/window/src");
+    fs::create_dir_all(&src).unwrap();
+    fs::write(src.join("sample.rs"), "let _ = TextEdit::singleline(s);").unwrap();
+    let found = singleline_hits(&dir, &["crates/window/src"]);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(found, vec!["crates/window/src/sample.rs"]);
 }
 
 #[test]

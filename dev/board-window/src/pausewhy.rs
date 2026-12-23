@@ -1,6 +1,6 @@
 use crate::run::Cmd;
 use crate::Board;
-use eframe::egui::{vec2, Context, Id, Key, Modal, RichText, TextEdit, Ui};
+use eframe::egui::{vec2, Context, Id, Key, Modal, RichText, Ui};
 use prw_ui::question::framed;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, semibold, ASK_WIDTH, CONTROL_HIGH, HEADING, ROW_GAP, SECTION_GAP};
@@ -75,7 +75,7 @@ fn body(ui: &mut Ui, asked: &mut Ask) -> Choice {
     ui.horizontal(|ui| {
         let save_w = SplitRow::button_w(ui, "Save", false).max(CONTROL_HIGH);
         let field_w = ASK_WIDTH - save_w - ui.spacing().item_spacing.x;
-        let field = TextEdit::singleline(&mut asked.other).hint_text("Other");
+        let field = prw_ui::controls::field(&mut asked.other).hint_text("Other");
         let input = ui.add(field.desired_width(field_w));
         if asked.fresh {
             input.request_focus();

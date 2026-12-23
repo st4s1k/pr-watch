@@ -4,7 +4,7 @@ use crate::reading::Reading;
 use crate::settingrow::SettingRow;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
 use crate::tokenrow::TokenField;
-use eframe::egui::{RichText, TextEdit, Ui};
+use eframe::egui::{RichText, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
@@ -178,7 +178,7 @@ impl JiraSection<'_> {
                 let email_res = ui
                     .add_enabled(
                         !busy,
-                        TextEdit::singleline(&mut email)
+                        prw_ui::controls::field(&mut email)
                             .hint_text("you@your-company.com")
                             .desired_width(theme::KIT_PREVIEW_MIN),
                     )

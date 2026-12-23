@@ -8,7 +8,7 @@ use crate::ticketlist::TicketsState;
 use crate::tickets::{TicketLine, Tickets, TicketsRead};
 use eframe::egui::{
     self, Align2, Galley, Id, IdSalt, Key, Modal, Modifiers, Pos2, Response, RichText, Sense,
-    TextEdit, TextStyle, Ui, Vec2, WidgetInfo,
+    TextStyle, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::dialog::Dialog;
 use prw_ui::nameandnote::NameAndNote;
@@ -434,7 +434,7 @@ impl Search {
         let max_w = Dialog::room(ui.ctx()).x.max(theme::MIN_DIALOG_WIDTH);
         ui.set_width(theme::SEARCH_WIDTH.min(max_w));
         let field = ui.add(
-            TextEdit::singleline(&mut self.query)
+            prw_ui::controls::field(&mut self.query)
                 .hint_text(self.scope.hint(sources.jira_signed_in))
                 .desired_width(f32::INFINITY),
         );

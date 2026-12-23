@@ -572,7 +572,7 @@ impl Part for TextFieldPart {
         let mut empty = String::new();
         ui.horizontal(|ui| {
             for (words, name) in [(&mut text, "Repo"), (&mut empty, "Repo, empty")] {
-                let field = egui::TextEdit::singleline(words)
+                let field = controls::field(words)
                     .hint_text(hint.as_str())
                     .desired_width(theme::KIT_FIELD_WIDTH);
                 let response = ui.add(field);

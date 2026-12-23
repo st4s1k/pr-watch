@@ -33,6 +33,10 @@ pub fn button<'a>(atoms: impl egui::IntoAtoms<'a>) -> egui::Button<'a> {
     egui::Button::new(atoms).wrap_mode(egui::TextWrapMode::Extend)
 }
 
+pub fn field(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
+    egui::TextEdit::singleline(text).align(egui::Align2::LEFT_CENTER)
+}
+
 pub fn image_button<'a>(
     icon: impl Into<Image<'a>>,
     words: impl Into<egui::WidgetText>,
@@ -41,8 +45,7 @@ pub fn image_button<'a>(
 }
 
 pub fn button_face<'a>(icon: Image<'a>, words: &str, kind: Kind, t: &Palette) -> egui::Button<'a> {
-    let colour = kind.colour(t);
-    inked_button(icon, words, colour)
+    inked_button(icon, words, kind.colour(t))
 }
 
 fn inked_button<'a>(icon: Image<'a>, words: &str, ink: Color32) -> egui::Button<'a> {
@@ -70,8 +73,9 @@ fn framed_button(
 }
 
 pub fn plain_button(ui: &mut Ui, icon: Image<'_>, words: &str, kind: Kind) -> Response {
-    let ink = kind.colour(theme::tokens(ui.ctx()));
-    framed_button(ui, ink, |ui, ink| ui.add(inked_button(icon, words, ink)))
+    framed_button(ui, kind.colour(theme::tokens(ui.ctx())), |ui, ink| {
+        ui.add(inked_button(icon, words, ink))
+    })
 }
 
 pub fn green_face<'a>(atoms: impl egui::IntoAtoms<'a>, t: &Palette) -> egui::Button<'a> {
@@ -123,8 +127,7 @@ pub fn box_button(ui: &mut Ui, words: &str) -> Response {
 }
 
 pub fn close_mark(ui: &mut Ui, name: &str) -> Response {
-    let ink = ui.visuals().weak_text_color();
-    close_mark_in(ui, name, ink)
+    close_mark_in(ui, name, ui.visuals().weak_text_color())
 }
 
 pub fn close_mark_in(ui: &mut Ui, name: &str, ink: Color32) -> Response {
@@ -160,9 +163,8 @@ pub fn toggle_face_around(ui: &Ui) -> f32 {
 }
 
 pub fn pill_face<'a>(atoms: impl egui::IntoAtoms<'a>, open: bool, t: &Palette) -> egui::Button<'a> {
-    let fill = if open { t.active_fill } else { t.panel };
     button(atoms)
-        .fill(fill)
+        .fill(if open { t.active_fill } else { t.panel })
         .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
         .image_tint_follows_text_color(true)
 }

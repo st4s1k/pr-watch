@@ -1,7 +1,7 @@
 use crate::minepress::MinePress;
 use crate::myprs::Card;
 use crate::prw::CardAction;
-use eframe::egui::{Context, Id, RichText, TextEdit, Ui};
+use eframe::egui::{Context, Id, RichText, Ui};
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
@@ -134,7 +134,7 @@ impl WaitForm {
         let t = theme::tokens(ui.ctx());
         let label = ui.label(RichText::new(name).color(t.muted));
         let edit = ui.add(
-            TextEdit::singleline(value)
+            prw_ui::controls::field(value)
                 .hint_text(hint)
                 .char_limit(max)
                 .desired_width(f32::INFINITY),

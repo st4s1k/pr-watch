@@ -340,8 +340,7 @@ impl UiKit<'_> {
                     match value {
                         SettingValue::Text(text) => {
                             let res = ui.add(
-                                egui::TextEdit::singleline(text)
-                                    .desired_width(theme::KIT_FIELD_WIDTH),
+                                prw_ui::controls::field(text).desired_width(theme::KIT_FIELD_WIDTH),
                             );
                             ui.ctx().accesskit_node_builder(res.id, |node| {
                                 node.set_label(field_name);

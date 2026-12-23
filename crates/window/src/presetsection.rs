@@ -188,7 +188,8 @@ impl PresetsSection<'_> {
                     toolparts::muted(ui, label);
                 });
                 let value = Self::field(&mut editor, field);
-                let res = ui.add(TextEdit::singleline(value).desired_width(theme::KIT_PREVIEW_MIN));
+                let res =
+                    ui.add(prw_ui::controls::field(value).desired_width(theme::KIT_PREVIEW_MIN));
                 res.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::accesskit::Role::TextInput, true, label)
                 });

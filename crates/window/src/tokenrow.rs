@@ -2,7 +2,7 @@ use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settingrow::SettingRow;
 use crate::settings::Settings;
-use eframe::egui::{self, Response, RichText, TextEdit, Ui};
+use eframe::egui::{self, Response, RichText, Ui};
 use prw_answers::accounts::PASTE_TOKEN_FIRST;
 use prw_core::tokens::TokenPlace;
 use prw_ui::controls;
@@ -86,7 +86,7 @@ impl TokenField<'_> {
     pub fn show(&self, ui: &mut Ui, draft: &mut String, label: egui::Id) -> bool {
         ui.add_enabled(
             !self.busy,
-            TextEdit::singleline(draft)
+            prw_ui::controls::field(draft)
                 .password(true)
                 .hint_text(self.hint)
                 .desired_width(theme::KIT_PREVIEW_MIN),

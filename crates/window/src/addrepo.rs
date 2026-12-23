@@ -3,8 +3,8 @@ use crate::prw::Prw;
 use crate::reading;
 use crate::settings::Settings;
 use eframe::egui::{
-    self, Align, Id, IdSalt, Label, Layout, Pos2, Rect, RichText, Sense, TextEdit, Ui, UiBuilder,
-    Vec2, WidgetInfo,
+    self, Align, Id, IdSalt, Label, Layout, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2,
+    WidgetInfo,
 };
 pub use prw_answers::settings::SeenRepo;
 use prw_ui::controls::{self, Kind};
@@ -215,7 +215,7 @@ impl AddRepo {
         let ready = matches!(self.reading, Reading::Done) && self.adding.is_none();
         let filter = ui.add_enabled(
             ready,
-            TextEdit::singleline(&mut self.filter)
+            prw_ui::controls::field(&mut self.filter)
                 .hint_text("Filter")
                 .desired_width(f32::INFINITY),
         );

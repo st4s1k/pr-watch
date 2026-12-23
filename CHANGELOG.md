@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The words in every text field stand in its middle
+- **Fixed** Words in every one-line text field now sit centred in height, lined up with the label beside them.
+
 ### The scroll bar keeps its own lane and Welcome grows to the window
 
 - **Fixed** The scroll bar now keeps a lane of its own: it no longer covers checkboxes, fields or the close ×, and its handle is a quiet grey instead of full-strength text.

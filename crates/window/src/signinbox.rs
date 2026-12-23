@@ -1,6 +1,6 @@
 use crate::accounts::SignIn;
 use crate::settings::{SettingsAsk, SettingsState};
-use eframe::egui::{accesskit::Role, Frame, Key, RichText, Stroke, TextEdit, Ui, WidgetInfo};
+use eframe::egui::{accesskit::Role, Frame, Key, RichText, Stroke, Ui, WidgetInfo};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
@@ -89,7 +89,7 @@ impl SignInBox<'_> {
                 .entry(self.target.to_string())
                 .or_default();
             ui.horizontal(|ui| {
-                let field = TextEdit::singleline(draft)
+                let field = prw_ui::controls::field(draft)
                     .hint_text("Paste the code")
                     .desired_width(theme::KIT_PREVIEW_MIN);
                 let res = ui.add_enabled(!sending, field);

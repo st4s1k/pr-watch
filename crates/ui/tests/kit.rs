@@ -23,6 +23,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("draftrow.rs::show", "widget-draft-row"),
     ("factdot.rs::show", "widget-draft-row"),
     ("controls.rs::button", "plain-button"),
+    ("controls.rs::field", "text-field"),
     ("controls.rs::image_button", "plain-button"),
     ("controls.rs::button_face", "plain-button"),
     ("controls.rs::plain_button", "plain-button"),

@@ -4,7 +4,7 @@ use crate::logrow::{self, LogRow};
 use crate::logs::{LogLine, LogName, LogsState, ALL, SCROLLED_DOWN};
 use crate::longlist::LongList;
 use crate::recent::{RecentKind, RecentKindUi};
-use eframe::egui::{self, Frame, IdSalt, Margin, OpenUrl, RichText, TextEdit, Ui};
+use eframe::egui::{self, Frame, IdSalt, Margin, OpenUrl, RichText, Ui};
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
@@ -102,7 +102,7 @@ impl LogsPane<'_> {
         let filter_w =
             theme::LOG_FILTER_WIDTH.min(ui.available_width().max(theme::MIN_FILTER_WIDTH));
         ui.add(
-            TextEdit::singleline(&mut self.state.filter.words)
+            prw_ui::controls::field(&mut self.state.filter.words)
                 .hint_text("Filter: a PR number, a person, a word")
                 .desired_width(filter_w),
         );

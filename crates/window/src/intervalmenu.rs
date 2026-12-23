@@ -1,7 +1,7 @@
 use crate::panel::PanelAnswer;
 use crate::panelstate::PanelGo;
 use crate::toolparts;
-use eframe::egui::{Align, Atoms, Id, Layout, Popup, RichText, Role, TextEdit, Ui, WidgetInfo};
+use eframe::egui::{Align, Atoms, Id, Layout, Popup, RichText, Role, Ui, WidgetInfo};
 use prw_ui::buttonpopup::ButtonPopup;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
@@ -185,7 +185,7 @@ impl IntervalMenu<'_> {
         ui.horizontal(|ui| {
             let from_res = ui
                 .add(
-                    TextEdit::singleline(&mut from)
+                    prw_ui::controls::field(&mut from)
                         .desired_width(TIME_WIDTH)
                         .hint_text("08:00"),
                 )
@@ -193,7 +193,7 @@ impl IntervalMenu<'_> {
             ui.label(RichText::new("\u{2013}").color(t.muted));
             let to_res = ui
                 .add(
-                    TextEdit::singleline(&mut to)
+                    prw_ui::controls::field(&mut to)
                         .desired_width(TIME_WIDTH)
                         .hint_text("19:00"),
                 )

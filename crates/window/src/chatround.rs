@@ -1,6 +1,6 @@
 use crate::chatmessage::{MessageGo, BUBBLE_SHARE};
 use crate::chatstamp::Stamp;
-use eframe::egui::{CornerRadius, Frame, Id, Margin, RichText, Stroke, TextEdit, Ui};
+use eframe::egui::{CornerRadius, Frame, Id, Margin, RichText, Stroke, Ui};
 pub use prw_answers::chat::{RoundCard, RoundItem};
 use prw_types::clock;
 use prw_ui::controls;
@@ -202,7 +202,7 @@ impl RoundView<'_> {
             }
             let room = (ui.available_width() - SEND_ROOM).max(0.0);
             ui.add(
-                TextEdit::singleline(&mut typed)
+                prw_ui::controls::field(&mut typed)
                     .hint_text(ANOTHER)
                     .desired_width(room),
             )

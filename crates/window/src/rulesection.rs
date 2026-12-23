@@ -607,7 +607,7 @@ impl RulesSection<'_> {
     fn draft_who(&mut self, ui: &mut Ui, lists: &RuleLists, who: &mut String) -> bool {
         let before = who.clone();
         let res = ui.add(
-            egui::TextEdit::singleline(who)
+            prw_ui::controls::field(who)
                 .id(egui::Id::unique("new rule author"))
                 .hint_text("anyone")
                 .desired_width(theme::RULE_AUTHOR_FIELD),

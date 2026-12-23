@@ -18,7 +18,7 @@ use crate::tools::{ToolAsk, Tools};
 use crate::undodialog::UndoDialog;
 use crate::uninstalldialog::UninstallDialog;
 use crate::updatecheck::UpdateCheck;
-use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, TextEdit, Ui};
+use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
@@ -806,7 +806,7 @@ impl SettingsState {
     ) -> Option<SettingsAsk> {
         let saving = self.saving.is_saving(key);
         let mut text = Cow::Borrowed(self.drafts.get(key).map_or(saved, String::as_str));
-        let field = TextEdit::singleline(&mut text)
+        let field = prw_ui::controls::field(&mut text)
             .hint_text(hint)
             .text_color_opt(self.field_error(key).map(|_| theme::tokens(ui.ctx()).red))
             .desired_width(width);
@@ -1172,7 +1172,7 @@ impl Settings<'_> {
     fn find_field(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         let mut find = self.state.find.clone();
         let res = ui.add(
-            TextEdit::singleline(&mut find)
+            prw_ui::controls::field(&mut find)
                 .hint_text("Search settings")
                 .desired_width(theme::KIT_PREVIEW_MIN),
         );

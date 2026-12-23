@@ -167,7 +167,7 @@ impl ReviewersRow<'_> {
     fn adder(&self, ui: &mut Ui, typed: &mut String) -> Option<MinePress> {
         let t = theme::tokens(ui.ctx());
         let field = ui.add(
-            egui::TextEdit::singleline(typed)
+            prw_ui::controls::field(typed)
                 .hint_text(TYPE_HERE)
                 .desired_width(theme::KIT_FIELD_WIDTH),
         );

@@ -1213,3 +1213,116 @@ fn the_words_of_a_menu_row_start_one_pad_from_its_left_edge() {
         assert_eq!(words, Some(menu_row(&harness, name).left() + theme::PAD));
     }
 }
+
+#[test]
+fn a_text_field_centres_its_text_hint_and_cursor_in_every_theme() {
+    for scheme in Scheme::ALL {
+        let palette = scheme.palette;
+        let mut harness = prw_ui::kit_harness::builder(palette, move |ctx| {
+            theme::install(ctx, palette);
+            egui_extras::install_image_loaders(ctx);
+        })
+        .with_size(vec2(320.0, 140.0))
+        .build_ui(|ui| {
+            let mut value = "08:00".to_string();
+            let res = ui.add(controls::field(&mut value).desired_width(120.0));
+            res.widget_info(|| egui::WidgetInfo::labeled(Role::TextInput, true, "Value field"));
+            let mut hint_only = String::new();
+            let res = ui.add(
+                controls::field(&mut hint_only)
+                    .hint_text("19:00")
+                    .desired_width(120.0),
+            );
+            res.widget_info(|| egui::WidgetInfo::labeled(Role::TextInput, true, "Hint field"));
+            let mut empty = String::new();
+            let res = ui.add(controls::field(&mut empty).desired_width(120.0));
+            res.widget_info(|| egui::WidgetInfo::labeled(Role::TextInput, true, "Cursor field"));
+            res.request_focus();
+        });
+        harness.run_steps(3);
+        let mut shapes = Vec::new();
+        for clipped in &harness.output().shapes {
+            collect_shapes(&clipped.shape, &mut shapes);
+        }
+        let value_rect = harness
+            .get_by_role_and_label(Role::TextInput, "Value field")
+            .rect();
+        let value_text = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Text(text)
+                    if text.galley.text() == "08:00"
+                        && value_rect
+                            .expand(4.0)
+                            .contains(text.visual_bounding_rect().center()) =>
+                {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .expect("value text is painted");
+        let value_offset = value_text.center().y - value_rect.center().y;
+        assert!(
+            value_offset.abs() <= 0.5,
+            "{scheme:?}: value text center {} vs field center {} (offset {value_offset:.2} px)",
+            value_text.center().y,
+            value_rect.center().y
+        );
+
+        let hint_rect = harness
+            .get_by_role_and_label(Role::TextInput, "Hint field")
+            .rect();
+        let hint_text = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Text(text)
+                    if text.galley.text() == "19:00"
+                        && hint_rect
+                            .expand(4.0)
+                            .contains(text.visual_bounding_rect().center()) =>
+                {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .expect("hint text is painted");
+        let hint_offset = hint_text.center().y - hint_rect.center().y;
+        assert!(
+            hint_offset.abs() <= 0.5,
+            "{scheme:?}: hint text center {} vs field center {} (offset {hint_offset:.2} px)",
+            hint_text.center().y,
+            hint_rect.center().y
+        );
+
+        let cursor_rect = harness
+            .get_by_role_and_label(Role::TextInput, "Cursor field")
+            .rect();
+        let cursor_y = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::LineSegment { points, .. }
+                    if cursor_rect.contains(points[0])
+                        && cursor_rect.contains(points[1])
+                        && (points[0].x - points[1].x).abs() < 1.0
+                        && (points[0].y - points[1].y).abs() > 4.0 =>
+                {
+                    Some(points[0].y.midpoint(points[1].y))
+                }
+                Shape::Rect(rect)
+                    if cursor_rect.contains_rect(rect.rect)
+                        && rect.rect.width() <= 3.0
+                        && rect.rect.height() > 4.0 =>
+                {
+                    Some(rect.rect.center().y)
+                }
+                _ => None,
+            })
+            .expect("cursor is painted in focused empty field");
+        let cursor_offset = cursor_y - cursor_rect.center().y;
+        assert!(
+            cursor_offset.abs() <= 0.5,
+            "{scheme:?}: cursor center {cursor_y} vs field center {} (offset {cursor_offset:.2} px)",
+            cursor_rect.center().y
+        );
+    }
+}

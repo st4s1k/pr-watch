@@ -425,7 +425,7 @@ impl ReposSection<'_> {
         let key = format!("group {}", editor.was);
         ui.horizontal_wrapped(|ui| {
             let res = ui.add(
-                egui::TextEdit::singleline(&mut editor.name)
+                prw_ui::controls::field(&mut editor.name)
                     .hint_text("Group name")
                     .desired_width(theme::KIT_FIELD_WIDTH),
             );
@@ -468,7 +468,7 @@ impl ReposSection<'_> {
                 }
             }
             let res = ui.add(
-                egui::TextEdit::singleline(&mut editor.typing)
+                prw_ui::controls::field(&mut editor.typing)
                     .hint_text("+ add a GitHub login")
                     .desired_width(theme::KIT_FIELD_WIDTH),
             );

@@ -287,7 +287,7 @@ impl SurfaceView<'_> {
         let edit = match kind {
             FieldKind::Long => TextEdit::multiline(&mut text),
             FieldKind::Short | FieldKind::Number | FieldKind::Hidden => {
-                TextEdit::singleline(&mut text)
+                crate::controls::field(&mut text)
             }
         }
         .hint_text(hint)
@@ -354,7 +354,7 @@ impl SurfaceView<'_> {
     fn filter(ui: &mut Ui, id: &str, label: &str) -> String {
         let key = ui.make_persistent_id(("filter", id));
         let mut words = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
-        let response = ui.add(TextEdit::singleline(&mut words).hint_text("Filter"));
+        let response = ui.add(crate::controls::field(&mut words).hint_text("Filter"));
         let enabled = ui.is_enabled();
         response.widget_info(|| {
             WidgetInfo::labeled(Role::TextInput, enabled, format!("Filter {label}"))

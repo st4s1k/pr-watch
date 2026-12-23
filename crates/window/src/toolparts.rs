@@ -205,7 +205,7 @@ fn typed_edit(
     use eframe::egui::{accesskit::Role, TextEdit, WidgetInfo};
     let mut text = Cow::Borrowed(drafts.get(key).map_or(saved, String::as_str));
     let edit = match width {
-        Some(width) => TextEdit::singleline(&mut text).desired_width(width),
+        Some(width) => prw_ui::controls::field(&mut text).desired_width(width),
         None => TextEdit::multiline(&mut text)
             .desired_rows(3)
             .desired_width(f32::INFINITY),
@@ -268,12 +268,12 @@ pub fn add_line(
     drafts: &mut std::collections::BTreeMap<String, String>,
     line: &AddLine,
 ) -> Added {
-    use eframe::egui::{accesskit::Role, Key, TextEdit, WidgetInfo};
+    use eframe::egui::{accesskit::Role, Key, WidgetInfo};
     let mut typed = drafts.get(line.key).cloned().unwrap_or_default();
     let mut added = Added::Nothing;
     ui.horizontal_wrapped(|ui| {
         let res = ui.add(
-            TextEdit::singleline(&mut typed)
+            prw_ui::controls::field(&mut typed)
                 .hint_text(line.hint)
                 .desired_width(line.width),
         );

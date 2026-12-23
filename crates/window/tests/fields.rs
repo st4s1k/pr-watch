@@ -914,3 +914,54 @@ fn three_provider_rule_changes_while_the_first_saves_send_first_and_third() {
     state.poll(&prw, 0.2);
     assert_eq!(saved(&seen), [pair(key, first), pair(key, third)]);
 }
+
+#[test]
+fn working_hours_from_label_and_field_text_share_one_top_edge() {
+    fn collect_texts(
+        shape: &eframe::egui::epaint::Shape,
+        out: &mut Vec<(String, eframe::egui::Rect)>,
+    ) {
+        match shape {
+            eframe::egui::epaint::Shape::Vec(items) => {
+                for item in items {
+                    collect_texts(item, out);
+                }
+            }
+            eframe::egui::epaint::Shape::Text(text) => {
+                out.push((text.galley.text().to_owned(), text.visual_bounding_rect()));
+            }
+            _ => {}
+        }
+    }
+    let harness = settings_window(
+        "fields-from-align.json",
+        Section::General,
+        Watching::new().0,
+    );
+    let from_rect = harness
+        .get_by_role_and_label(Role::TextInput, "From")
+        .rect();
+    let mut texts = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_texts(&clipped.shape, &mut texts);
+    }
+    let label_top = texts
+        .iter()
+        .find(|(words, rect)| {
+            words == "From"
+                && (rect.center().y - from_rect.center().y).abs() < 12.0
+                && rect.right() <= from_rect.left() + 4.0
+        })
+        .map(|(_, rect)| rect.top())
+        .expect("From label is painted beside the From field");
+    let field_top = texts
+        .iter()
+        .find(|(words, rect)| words == "08:00" && from_rect.expand(4.0).contains(rect.center()))
+        .map(|(_, rect)| rect.top())
+        .expect("08:00 is painted inside the From field");
+    let offset = field_top - label_top;
+    assert!(
+        offset.abs() <= 0.5,
+        "From label top {label_top:.2} vs 08:00 top {field_top:.2} (offset {offset:.2} px)"
+    );
+}

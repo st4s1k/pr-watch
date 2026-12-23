@@ -352,7 +352,7 @@ impl ChatBox<'_> {
                 ui.horizontal(|ui| {
                     let label = ui.label(RichText::new("Name").color(t.muted));
                     ui.add(
-                        TextEdit::singleline(&mut add.name)
+                        prw_ui::controls::field(&mut add.name)
                             .hint_text("optional")
                             .desired_width(f32::INFINITY),
                     )

@@ -443,7 +443,7 @@ impl ClaudeSection<'_> {
                 }
             } else {
                 ui.add(
-                    TextEdit::singleline(&mut editor.value)
+                    prw_ui::controls::field(&mut editor.value)
                         .desired_width(theme::KIT_PREVIEW_MIN)
                         .hint_text("~/Notes/coding-rules.md"),
                 )

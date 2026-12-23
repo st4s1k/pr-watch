@@ -583,8 +583,15 @@ fn the_refusal_stays_red_and_the_chart_end_mark_carries_no_text() {
         "the time case keeps its end line, no text"
     );
     let lane = spend_read(4.0, "tools", None, None, 7);
-    let end = &lane["usage"]["chart"]["limits"]["spend"]["end"];
-    assert!(end.is_null() || end.as_f64().is_some(), "{end}");
+    let spend = &lane["usage"]["chart"]["limits"]["spend"];
+    let first_x = spend["top"][0][0].as_f64().expect("the lift's first x");
+    let end = spend["end"]
+        .as_f64()
+        .expect("the lane case shows its expected-empty mark");
+    assert!(
+        end > first_x && end <= 100.0,
+        "lane end {end} outside ({first_x}, 100]"
+    );
 }
 
 #[test]

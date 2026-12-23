@@ -205,3 +205,28 @@ fn every_prw_dev_run_command_in_agents_is_listed_by_help() {
         "dev/agents/ names commands not in `prw-dev run help`: {missing:?}"
     );
 }
+
+#[test]
+fn queuedir_help_names_every_verb() {
+    let (_, forms, long) = prw_dev::cmds::HELP
+        .iter()
+        .find(|(name, _, _)| *name == "queuedir")
+        .expect("queuedir in HELP");
+    let listed: Vec<&str> = forms
+        .trim_start_matches('<')
+        .split('>')
+        .next()
+        .unwrap_or_default()
+        .split('|')
+        .collect();
+    for verb in prw_dev::cmds::queuedir::VERBS {
+        assert!(
+            listed.contains(&verb),
+            "{verb} missing from queuedir forms: {forms}"
+        );
+        assert!(
+            long.contains(verb),
+            "{verb} missing from queuedir help: {long}"
+        );
+    }
+}

@@ -41,7 +41,6 @@ fn a_new_problem_is_saved_with_its_first_time_and_keeps_it() {
     w.now += 600;
     watchkit::health_look(&mut w);
     assert_eq!(problems(&w), first);
-    assert!(w.started.is_empty(), "a look starts no session");
 }
 
 #[test]

@@ -111,7 +111,17 @@ fn a_pick_holds_the_row() {
     let cat = AgyCatalog::fallback("test");
     let pick = |pick: Source| chain_of(&o.build, pick, ON, "sonnet", &cat);
     assert_eq!(pick(Source::Order), [CSUB, GSUB, SUB, API, GAPI]);
-    assert_eq!(pick(Source::Subscription), [SUB, CSUB, GSUB, GAPI]);
+    assert_eq!(pick(Source::Subscription), [SUB]);
+    assert_eq!(
+        chain_of(
+            &o.build,
+            Source::Subscription,
+            ON.with(SUB, false),
+            "sonnet",
+            &cat
+        ),
+        Vec::<Step>::new()
+    );
     assert_eq!(pick(Source::Api), [API]);
     assert_eq!(pick(Source::Antigravity), [CSUB, GSUB, GAPI]);
     let bare = [SUB];
@@ -437,14 +447,14 @@ fn unlisted_claude_step_drops_and_reports_via_skipped_unlisted() {
 }
 
 #[test]
-fn picked_provider_goes_first_and_falls_back_on_limit() {
+fn held_pick_has_no_fallback() {
     use prw_dev::session::sources::SessionSources;
 
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     assert_eq!(
         chain_of(&o.plan, Source::Subscription, ON, "opus", &cat),
-        [SUB, CSUB, GSUB, GAPI]
+        [SUB]
     );
     assert_eq!(
         chain_of(&o.plan, Source::Antigravity, ON, "opus", &cat),
@@ -477,17 +487,13 @@ fn picked_provider_goes_first_and_falls_back_on_limit() {
     };
     let sub_steps: &'static [Step] = Box::leak(sub_steps.into_boxed_slice());
     assert_eq!(
-        SourcePick::new(state_of(sub_steps, ON.with(SUB, false)))
-            .first_ready()
-            .unwrap_or(SUB),
-        CSUB,
-        "when Claude subscription is out, falls back to Antigravity"
+        SourcePick::new(state_of(sub_steps, ON.with(SUB, false))).first_ready(),
+        None,
+        "when Claude subscription is off, a held pick has no fallback"
     );
     assert_eq!(
-        SourcePick::new(state_of(sub_steps, ON))
-            .first_ready()
-            .unwrap_or(SUB),
-        SUB,
+        SourcePick::new(state_of(sub_steps, ON)).first_ready(),
+        Some(SUB),
         "returns to Claude subscription once ready"
     );
     let agy_steps = Chain::of(&src, Source::Antigravity, ON, &row_at("opus", "high"));

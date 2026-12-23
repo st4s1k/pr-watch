@@ -3608,8 +3608,8 @@ fn agy_stage_args_match_trait() {
 }
 
 #[test]
-fn subscription_pick_falls_back_on_no_room_and_waits_on_full_week_when_agy_rests() {
-    let mut fallback = Fake {
+fn subscription_pick_never_falls_back_to_agy_while_order_does() {
+    let mut held = Fake {
         pick: Some(Source::Subscription),
         order: Some(sessionkit::neon_order()),
         agy: true,
@@ -3617,27 +3617,63 @@ fn subscription_pick_falls_back_on_no_room_and_waits_on_full_week_when_agy_rests
         on_gate: prw_dev::session::chain::OnGate::Fallback,
         ..world(&[answered(READY)])
     };
-    let end = run(&mut fallback, "Do it.", "build");
+    let end = run(&mut held, "Do it.", "build");
     assert_eq!(end.result, "READY abc1234 build");
-    assert_eq!(bins(&fallback), ["agy"]);
 
-    let mut wait_week = Fake {
+    let mut order_sub_only = Fake {
+        pick: Some(Source::Order),
+        order: Some(sessionkit::neon_order()),
+        agy: false,
+        no_room: true,
+        on_gate: prw_dev::session::chain::OnGate::Fallback,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut order_sub_only, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+
+    assert_eq!(bins(&held), bins(&order_sub_only));
+    assert!(!bins(&held).contains(&"agy"));
+    assert_eq!(held.slept, order_sub_only.slept);
+    assert_eq!(held.full_waits, order_sub_only.full_waits);
+
+    let mut held_week = Fake {
         pick: Some(Source::Subscription),
         order: Some(sessionkit::neon_order()),
         agy: true,
-        hold: HoldFlags {
-            resting: true,
-            ..HoldFlags::default()
-        },
-        refill: 2,
         no_room: false,
         week_full_looks: 2,
         ..world(&[answered(READY)])
     };
-    let end = run(&mut wait_week, "Do it.", "build");
+    let end = run(&mut held_week, "Do it.", "build");
     assert_eq!(end.result, "READY abc1234 build");
-    assert_eq!(wait_week.slept.len(), 2);
-    assert_eq!(wait_week.full_waits, [true]);
+
+    let mut order_sub_week = Fake {
+        pick: Some(Source::Order),
+        order: Some(sessionkit::neon_order()),
+        agy: false,
+        no_room: false,
+        week_full_looks: 2,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut order_sub_week, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+
+    assert_eq!(bins(&held_week), bins(&order_sub_week));
+    assert!(!bins(&held_week).contains(&"agy"));
+    assert_eq!(held_week.slept, order_sub_week.slept);
+    assert_eq!(held_week.full_waits, order_sub_week.full_waits);
+
+    let mut order_agy = Fake {
+        pick: Some(Source::Order),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        no_room: true,
+        on_gate: prw_dev::session::chain::OnGate::Fallback,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut order_agy, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&order_agy), ["agy"]);
 }
 
 #[test]

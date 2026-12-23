@@ -87,9 +87,14 @@ impl Chain {
             .filter(|step| Self::step_available(*step, masters, base, src))
             .collect();
         match pick {
-            Source::Api => {
-                if masters.is_on(Step::Api) {
-                    vec![Step::Api]
+            Source::Api | Source::Subscription => {
+                let step = if pick == Source::Api {
+                    Step::Api
+                } else {
+                    Step::Subscription
+                };
+                if masters.is_on(step) {
+                    vec![step]
                 } else {
                     vec![]
                 }
@@ -110,18 +115,6 @@ impl Chain {
                 let mut steps = available;
                 if masters.is_on(Step::Subscription) && !steps.contains(&Step::Subscription) {
                     steps.push(Step::Subscription);
-                }
-                steps
-            }
-            Source::Subscription => {
-                if !masters.is_on(Step::Subscription) {
-                    return vec![];
-                }
-                let mut steps = vec![Step::Subscription];
-                for step in &available {
-                    if step.cli() != Cli::Claude && !steps.contains(step) {
-                        steps.push(*step);
-                    }
                 }
                 steps
             }

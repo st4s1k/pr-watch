@@ -4255,7 +4255,7 @@ mod provider_layer {
         ("dev/board-window/src/cmds/livestream.rs", 1),
         ("dev/board-window/src/cmds/screenguard.rs", 5),
         ("dev/board-window/src/devchat.rs", 1),
-        ("dev/board-window/src/session/chain.rs", 2),
+        ("dev/board-window/src/session/chain.rs", 1),
         ("dev/board-window/src/watchdog/handover.rs", 2),
     ];
 

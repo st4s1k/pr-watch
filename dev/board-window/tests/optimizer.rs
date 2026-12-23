@@ -532,6 +532,27 @@ fn every_fail_and_refusal_count_is_observed() {
 }
 
 #[test]
+fn cargo_fails_on_different_logs_do_not_lump_together() {
+    let trace = [
+        r#"2026-12-22T03:03:41Z {"name":"cargo","ms":37088,"id":"16002.1","failed":1,"log":"quick-6fb2de0.log","result":"fail"}"#,
+        r#"2026-12-22T03:14:46Z {"name":"cargo","ms":441309,"id":"47428.1","failed":1,"log":"quick-396d368.log","result":"fail"}"#,
+    ]
+    .join("\n");
+    let lines: Vec<Line> = trace.lines().filter_map(Line::parse).collect();
+    let analysis = Analyzer::analyze(&lines, "2026-12-22", &Budgets::default(), None, "", "");
+    assert_eq!(analysis.observed.get("fails:cargo"), None);
+    assert_eq!(
+        analysis.observed.get("fails:cargo of quick-6fb2de0"),
+        Some(&1)
+    );
+    assert_eq!(
+        analysis.observed.get("fails:cargo of quick-396d368"),
+        Some(&1)
+    );
+    assert_eq!(analysis.findings, []);
+}
+
+#[test]
 fn a_second_pass_over_a_day_counts_it_once_and_a_day_still_running_not_at_all() {
     let trace = ship_lock_wait("2026-12-14", 1);
     let mut w = FakeWorld::base();

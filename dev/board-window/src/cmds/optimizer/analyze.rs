@@ -533,16 +533,7 @@ impl Analyzer {
             }
         }
 
-        let fails = trace.tally(|line| {
-            TraceDay::failed(line).then(|| match TraceDay::text_of(line, "item") {
-                "" => TraceDay::step_of(line),
-                item => format!(
-                    "{} of {}",
-                    TraceDay::step_of(line),
-                    item.trim_end_matches('.')
-                ),
-            })
-        });
+        let fails = trace.tally(|line| TraceDay::failed(line).then(|| Self::fail_key(line)));
         Self::push_tallies(
             &mut findings,
             &mut observed,
@@ -675,6 +666,17 @@ impl Analyzer {
                 budget: least,
                 unit: unit.to_string(),
             });
+        }
+    }
+
+    fn fail_key(line: &Line) -> String {
+        let target = match TraceDay::text_of(line, "item") {
+            "" => TraceDay::text_of(line, "log").trim_end_matches(".log"),
+            item => item.trim_end_matches('.'),
+        };
+        match target {
+            "" => TraceDay::step_of(line),
+            name => format!("{} of {name}", TraceDay::step_of(line)),
         }
     }
 }

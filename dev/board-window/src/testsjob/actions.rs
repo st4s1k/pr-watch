@@ -412,13 +412,19 @@ impl<'a> ActionsClient<'a> {
     }
 
     fn finish_jobs(&self, jobs: Vec<Job>, log_path: &str) -> ActionsSuite {
-        let parsed: Vec<ActionsJob> = jobs
-            .into_iter()
-            .map(|job| {
-                let log = self.api.log(&job.id).ok().flatten();
-                ActionsJob::of(job, log)
-            })
-            .collect();
+        let mut parsed = Vec::with_capacity(jobs.len());
+        for job in jobs {
+            let log = match self.api.log(&job.id) {
+                Ok(log) => log,
+                Err(_) if job.conclusion == "failure" => {
+                    return ActionsSuite::Unavailable(
+                        "could not read a failed job's log".to_string(),
+                    );
+                }
+                Err(_) => None,
+            };
+            parsed.push(ActionsJob::of(job, log));
+        }
         write_combined_log(log_path, &parsed);
         let result = ActionsResult::parse_release_jobs(&parsed);
         if !result.failed.is_empty() {

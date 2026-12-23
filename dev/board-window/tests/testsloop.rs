@@ -2141,6 +2141,160 @@ fn a_finished_linux_or_windows_test_run_of_the_same_commit_is_not_taken_for_the_
 }
 
 #[test]
+fn a_failed_release_job_whose_log_cannot_be_downloaded_is_unavailable_not_cargo_failure() {
+    let w = queueworld::ready("actions-failed-log-500");
+    let sha = commit_file(&w.clone, "a.txt");
+    let sha_json = sha.clone();
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={sha_json}"
+        )) {
+            (
+                "200 OK",
+                "application/json",
+                json!({
+                    "workflow_runs": [{
+                        "id": 3001,
+                        "status": "in_progress",
+                        "head_branch": RELEASE_BRANCH
+                    }]
+                })
+                .to_string(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/3001/jobs")) {
+            (
+                "200 OK",
+                "application/json",
+                json!({
+                    "jobs": [
+                        {"id": 3101, "name": "macos-1", "status": "completed", "conclusion": "failure", "steps": []},
+                        {"id": 3102, "name": "macos-2", "status": "completed", "conclusion": "success", "steps": []}
+                    ]
+                })
+                .to_string(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/3101/logs")) {
+            ("500 Internal Server Error", "text/plain", String::new())
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/3102/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-22T03:00:01Z      Summary [ 1.0s] 9 tests run: 9 passed\n".into(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let log_path = w.tmp.join("suite.log");
+    let suite = ActionsClient::new(&ship)
+        .with_test_options(
+            Duration::from_secs(2),
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+        )
+        .run_suite(&sha, &log_path.display().to_string(), &mut || false);
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    assert_eq!(
+        suite,
+        ActionsSuite::Unavailable("could not read a failed job's log".to_string())
+    );
+    assert!(!log_path.exists());
+}
+
+#[test]
+fn a_failed_nightly_job_whose_log_returns_500_is_read_again_at_the_next_look() {
+    let w = queueworld::ready("actions-nightly-failed-log-500");
+    let sha = commit_file(&w.clone, "a.txt");
+    let sha_json = sha.clone();
+    let asked = AtomicUsize::new(0);
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?branch=main"
+        )) {
+            let run = json!({
+                "id": 3002,
+                "head_sha": sha_json,
+                "status": "completed",
+                "conclusion": "failure",
+                "event": "schedule",
+                "created_at": "2026-10-07T03:12:00Z",
+                "head_repository": { "full_name": COPY }
+            });
+            (
+                "200 OK",
+                "application/json",
+                json!({ "workflow_runs": [run] }).to_string(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/3002/jobs")) {
+            (
+                "200 OK",
+                "application/json",
+                json!({
+                    "jobs": [
+                        {"id": 3201, "name": "macos-1", "status": "completed", "conclusion": "failure", "steps": []},
+                        {"id": 3202, "name": "macos-2", "status": "completed", "conclusion": "success", "steps": []}
+                    ]
+                })
+                .to_string(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/3201/logs"))
+            && asked.fetch_add(1, Ordering::Relaxed) == 0
+        {
+            ("500 Internal Server Error", "text/plain", String::new())
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/3201/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                format!("2026-10-07T03:15:00Z {FAILS}\n"),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/3202/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-10-07T03:15:01Z      Summary [ 1.0s] 9 tests run: 9 passed\n".into(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let log_path = w.tmp.join("night.log");
+    let client = ActionsClient::new(&ship).with_test_options(
+        Duration::from_secs(2),
+        Duration::from_secs(5),
+        Duration::from_millis(10),
+    );
+    let first = client.latest_run("", &mut |_| panic!("an unread night writes no log"));
+    let second = client
+        .latest_run("", &mut |_| log_path.display().to_string())
+        .unwrap()
+        .unwrap();
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    assert!(first.is_err());
+    assert_eq!(second.id, "3002");
+    assert!(!second.passed);
+    assert_eq!(
+        second.failed,
+        ["FAIL prw::testsuite::status::the_x: left is not right"]
+    );
+    assert!(!second
+        .failed
+        .iter()
+        .any(|line| line.starts_with("FAIL cargo:")));
+}
+
+#[test]
 fn release_suite_restores_release_stage_and_tests_job_restores_idle() {
     use prw_dev::standing::{self, Stage, Standing};
 

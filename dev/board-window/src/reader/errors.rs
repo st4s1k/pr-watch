@@ -5,7 +5,7 @@ use super::lanes::{stamp_at, text as after_stamp};
 use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
-use crate::errors::watch::{CHECKED, CHECKED_SHOWN, CHECK_FRESH, CHECK_NOW};
+use crate::errors::watch::{AGAIN, CHECKED, CHECKED_SHOWN, CHECK_FRESH, CHECK_NOW};
 use crate::watchdog::flowlook::{FlowLook, FILE as FLOW_FILE};
 use crate::Error;
 use jiff::Zoned;
@@ -61,7 +61,7 @@ pub struct Outcome {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum Status {
     Looked,
-    Again,
+    Again(String),
     Done,
     Queued,
     Building,
@@ -79,7 +79,8 @@ impl Status {
     pub fn words(&self) -> String {
         match self {
             Status::Looked => "being looked at".into(),
-            Status::Again => "again in the next batch".into(),
+            Status::Again(why) if !why.is_empty() => why.clone(),
+            Status::Again(_) => AGAIN.into(),
             Status::Done => "done".into(),
             Status::Queued => "queued".into(),
             Status::Building => "building".into(),
@@ -323,7 +324,11 @@ fn status_of(
 ) -> Status {
     let Some(o) = outcome_of(e) else {
         let again = matches!(e.get("untaken"), Some(Value::String(s)) if !s.is_empty());
-        return if again { Status::Again } else { Status::Looked };
+        return if again {
+            Status::Again(text_of(e, "why"))
+        } else {
+            Status::Looked
+        };
     };
     match Kind::of(&text_of(o, "kind")) {
         None => Status::Unknown,

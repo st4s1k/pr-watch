@@ -8,12 +8,14 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::livestream::py_json;
 use crate::loops::cmd::UntilStop;
 use crate::loops::pass::Pass;
-use crate::loops::passworld::NEW_CODE;
+use crate::loops::passworld::{GATE_WAIT, NEW_CODE};
 use crate::program::PROGRAM;
+use crate::session::End;
 use crate::standing::{self, Stage, Stop, WaitWhy};
 use prw_types::outside::{Outside, RULE};
 use serde_json::Value;
 use std::path::Path;
+use watch::GiveBack;
 use world::Real;
 
 pub const SAID: usize = 90;
@@ -30,7 +32,7 @@ pub trait ErrorsWorld {
     fn finish_check(&mut self, count: usize);
     fn take(&mut self, check_now: bool) -> Vec<Value>;
     fn untake(&mut self, ids: &[String]);
-    fn settle(&mut self, ids: &[String]) -> String;
+    fn settle(&mut self, ids: &[String], back: &GiveBack) -> String;
     fn session(&mut self, task: &str, label: &str) -> String;
     fn say(&mut self, line: &str);
     fn code(&mut self) -> String;
@@ -133,17 +135,32 @@ impl ErrorsLoop {
         let result = w.session(&task, "triage");
         standing::update_current(|s, now| s.set_stage(Stage::Idle, "", now));
         if result.starts_with("READY") {
-            let settled = w.settle(&ids);
+            let settled = w.settle(&ids, &GiveBack::default());
             w.say(&settled);
         } else {
-            w.untake(&ids);
-            w.say(&format!(
-                "the triage did not finish ({}): again in the next batch",
-                if result.is_empty() {
-                    "no result line"
-                } else {
-                    &result
+            let back = if result == End::WAITS {
+                GiveBack {
+                    why: Some("waits for room".into()),
+                    wait_secs: GATE_WAIT,
                 }
+            } else if result.is_empty() && w.paused() {
+                GiveBack {
+                    why: Some("waits for Resume".into()),
+                    wait_secs: 0,
+                }
+            } else {
+                GiveBack::default()
+            };
+            let settled = w.settle(&ids, &back);
+            w.say(&settled);
+            let detail = if result.is_empty() {
+                "no result line"
+            } else {
+                &result
+            };
+            w.say(&format!(
+                "the triage did not finish ({detail}): {}",
+                back.words()
             ));
         }
         true

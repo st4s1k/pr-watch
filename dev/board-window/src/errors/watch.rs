@@ -11,6 +11,8 @@ use std::path::Path;
 
 pub const USAGE: &str = "errorwatch: the installed PR Watch's new error records, for the runner's errors loop to triage (prw-dev run errorwatch --take|--outcome|--back|--settle|--ack|--untake|--clear-shown|--check-now ...)";
 pub const EVERY: f64 = 600.0;
+const EVERY_SECS: i64 = 600;
+pub const AGAIN: &str = "again in the next batch";
 pub const CHECK_NOW: &str = "errors-check-now";
 pub const CHECKED: &str = "errors-checked.json";
 pub const CHECK_FRESH: f64 = 600.0;
@@ -33,6 +35,21 @@ const SHOWN: [&str; 10] = [
 pub struct Told {
     pub told: Map<String, Value>,
     pub sent: Value,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GiveBack {
+    pub why: Option<String>,
+    pub wait_secs: u64,
+}
+
+impl GiveBack {
+    pub fn words(&self) -> &str {
+        self.why
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(AGAIN)
+    }
 }
 
 pub trait WatchWorld {
@@ -77,7 +94,7 @@ impl ErrorWatch {
                 &args[4..].join(" "),
             ),
             "--settle" => {
-                let told = Self::settle(w, args);
+                let told = Self::settle(w, args, &GiveBack::default());
                 w.print(&told);
             }
             "--ack" => {
@@ -88,7 +105,7 @@ impl ErrorWatch {
                 };
                 w.print(&n.to_string());
             }
-            "--untake" => Self::untake(w, args),
+            "--untake" => Self::untake(w, args, &GiveBack::default()),
             "--clear-shown" => {
                 let mut kept = Store::from(w.store());
                 let n = kept.clear_shown(args);
@@ -316,19 +333,28 @@ impl ErrorWatch {
         }
     }
 
-    pub fn untake(w: &mut dyn WatchWorld, given: &[String]) {
+    pub fn untake(w: &mut dyn WatchWorld, given: &[String], back: &GiveBack) {
         let mut kept = Store::from(w.store());
         let ids = if given.is_empty() {
             kept.pending()
         } else {
             given.to_vec()
         };
+        let now = w.now();
         if let Some(mut state) = w.told() {
             state.told.retain(|i, _| !ids.contains(i));
-            state.sent = Value::Null;
+            state.sent = if back.wait_secs > 0 {
+                let shift = back.wait_secs.cast_signed() - EVERY_SECS;
+                let at = now
+                    .checked_add(jiff::SignedDuration::from_secs(shift))
+                    .unwrap_or_else(|_| now.clone());
+                json!(Store::at(&at))
+            } else {
+                Value::Null
+            };
             w.save_told(&state);
         }
-        kept.give_back(&ids, &w.now());
+        kept.give_back(&ids, &now, back.why.as_deref());
         w.save_store(&kept);
     }
 
@@ -364,7 +390,7 @@ impl ErrorWatch {
         }
     }
 
-    pub fn settle(w: &mut dyn WatchWorld, ids: &[String]) -> String {
+    pub fn settle(w: &mut dyn WatchWorld, ids: &[String], back: &GiveBack) -> String {
         let kept = Store::from(w.store());
         let kind_of = |i: &String| {
             kept.newest(i)
@@ -390,17 +416,14 @@ impl ErrorWatch {
             Self::ack(w, &app);
         }
         if !left.is_empty() {
-            Self::untake(w, &left);
+            Self::untake(w, &left, back);
         }
         let mut told: Vec<String> = counts
             .iter()
             .map(|(k, n)| format!("{n} {}", Self::word_of(k)))
             .collect();
         if !left.is_empty() {
-            told.push(format!(
-                "{} with no outcome: again in the next batch",
-                left.len()
-            ));
+            told.push(format!("{} with no outcome: {}", left.len(), back.words()));
         }
         if told.is_empty() {
             "nothing to settle".to_string()

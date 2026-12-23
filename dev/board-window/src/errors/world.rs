@@ -1,6 +1,6 @@
 use super::runner::RunnerErrors;
 use super::store::{Entry, Store};
-use super::watch::{ErrorWatch, Told, WatchWorld, CHECKED, CHECK_FRESH, CHECK_NOW};
+use super::watch::{ErrorWatch, GiveBack, Told, WatchWorld, CHECKED, CHECK_FRESH, CHECK_NOW};
 use super::ErrorsWorld;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::livestream::py_json;
@@ -48,6 +48,10 @@ impl Real {
 
     pub fn held_by_you(paused: &BTreeMap<String, crate::control::holds::Pause>) -> bool {
         paused.contains_key(ALL) || paused.contains_key(pause_id("triage"))
+    }
+
+    pub fn cut_by_pause(state: &Path) -> bool {
+        Holds::read(state).paused.contains_key(ALL)
     }
 
     fn json_in(path: &Path) -> Option<Value> {
@@ -256,19 +260,26 @@ impl ErrorsWorld for Real {
     }
 
     fn untake(&mut self, ids: &[String]) {
-        self.locked(|w| ErrorWatch::untake(w, ids));
+        self.locked(|w| ErrorWatch::untake(w, ids, &GiveBack::default()));
         self.said_failed();
     }
 
-    fn settle(&mut self, ids: &[String]) -> String {
-        let told = self.locked(|w| ErrorWatch::settle(w, ids));
+    fn settle(&mut self, ids: &[String], back: &GiveBack) -> String {
+        let told = self.locked(|w| ErrorWatch::settle(w, ids, back));
         self.said_failed();
         told
     }
 
     fn session(&mut self, task: &str, label: &str) -> String {
         let (tools, repo) = (self.ship.q.tools.clone(), self.ship.q.branch.repo.clone());
-        SessionCmd::start_as(&tools, &repo, task, label, Opts::default(), Self::flags()).result
+        let state = DevHome::of(&tools).join("state");
+        let mut over = || Self::cut_by_pause(&state);
+        let opts = Opts {
+            no_source_wait: true,
+            over: Some(&mut over),
+            ..Opts::default()
+        };
+        SessionCmd::start_as(&tools, &repo, task, label, opts, Self::flags()).result
     }
 
     fn say(&mut self, line: &str) {

@@ -1,8 +1,10 @@
+use prw_dev::errors::watch::GiveBack;
 use prw_dev::errors::world::Real;
 use prw_dev::errors::{ErrorsLoop, ErrorsWorld, NAP, SAID};
 use prw_dev::loops::passworld::NEW_CODE;
 use prw_dev::session::state::SessionState as _;
 use prw_dev::session::world::Real as SessionWorld;
+use prw_dev::session::End;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::fs;
@@ -22,10 +24,17 @@ fn two() -> Vec<Value> {
     ]
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PauseState {
+    Off,
+    On,
+    InSession,
+}
+
 struct Made {
     batches: VecDeque<Vec<Value>>,
     result: String,
-    paused: bool,
+    paused: PauseState,
     red: Option<String>,
     stopped: bool,
     stop_after: usize,
@@ -43,7 +52,7 @@ fn world() -> Made {
     Made {
         batches: VecDeque::from([two()]),
         result: "READY triage".into(),
-        paused: false,
+        paused: PauseState::Off,
         red: None,
         stopped: false,
         stop_after: 1,
@@ -69,7 +78,7 @@ impl ErrorsWorld for Made {
         self.stopped
     }
     fn paused(&mut self) -> bool {
-        self.paused
+        self.paused == PauseState::On
     }
     fn nap(&mut self, seconds: u64) {
         self.naps.push(seconds);
@@ -104,12 +113,25 @@ impl ErrorsWorld for Made {
                 .join(" "),
         );
     }
-    fn settle(&mut self, ids: &[String]) -> String {
-        self.calls.push(format!("settle {}", ids.join(" ")));
+    fn settle(&mut self, ids: &[String], back: &GiveBack) -> String {
+        let call = if *back == GiveBack::default() {
+            format!("settle {}", ids.join(" "))
+        } else {
+            format!(
+                "settle {} ({}, {}s)",
+                ids.join(" "),
+                back.words(),
+                back.wait_secs
+            )
+        };
+        self.calls.push(call);
         "1 bug queued, 1 network".into()
     }
     fn session(&mut self, task: &str, label: &str) -> String {
         self.sessions.push((task.into(), label.into()));
+        if self.paused == PauseState::InSession {
+            self.paused = PauseState::On;
+        }
         self.result.clone()
     }
     fn say(&mut self, line: &str) {
@@ -206,7 +228,7 @@ fn a_triage_that_did_not_finish_gives_the_batch_back_with_its_result_line_or_non
             ..world()
         };
         ErrorsLoop::look(&mut w);
-        assert_eq!(w.calls, ["take", "untake e1 e2"]);
+        assert_eq!(w.calls, ["take", "settle e1 e2"]);
         assert_eq!(
             w.said.last().unwrap(),
             &format!("the triage did not finish ({why}): again in the next batch")
@@ -218,7 +240,7 @@ fn a_triage_that_did_not_finish_gives_the_batch_back_with_its_result_line_or_non
 fn paused_or_the_health_check_red_nothing_is_taken_and_no_session_starts() {
     for mut w in [
         Made {
-            paused: true,
+            paused: PauseState::On,
             ..world()
         },
         Made {
@@ -328,7 +350,7 @@ fn after_ready_the_batch_is_settled_and_nothing_is_told() {
         ..world()
     };
     ErrorsLoop::look(&mut failed);
-    assert_eq!(failed.calls, ["take", "untake e1 e2"]);
+    assert_eq!(failed.calls, ["take", "settle e1 e2"]);
 }
 
 #[test]
@@ -394,4 +416,33 @@ fn stale_check_now_request_is_ignored_and_removed() {
     let mut w = Real::at(&tools);
     assert!(!w.check_requested());
     assert!(!req.exists());
+}
+
+#[test]
+fn triage_waiting_for_room_settles_with_reason_and_gate_spacing() {
+    let mut w = Made {
+        result: End::WAITS.into(),
+        ..world()
+    };
+    assert!(ErrorsLoop::look(&mut w));
+    assert_eq!(w.calls, ["take", "settle e1 e2 (waits for room, 1800s)"]);
+    assert_eq!(
+        w.said.last().unwrap(),
+        "the triage did not finish (WAITS for a source): waits for room"
+    );
+}
+
+#[test]
+fn triage_cut_by_pause_settles_with_wait_for_resume_reason() {
+    let mut w = Made {
+        result: String::new(),
+        paused: PauseState::InSession,
+        ..world()
+    };
+    assert!(ErrorsLoop::look(&mut w));
+    assert_eq!(w.calls, ["take", "settle e1 e2 (waits for Resume, 0s)"]);
+    assert_eq!(
+        w.said.last().unwrap(),
+        "the triage did not finish (no result line): waits for Resume"
+    );
 }

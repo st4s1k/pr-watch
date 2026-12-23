@@ -801,6 +801,29 @@ fn unread_errors_json_names_file_and_action() {
 }
 
 #[test]
+fn untaken_entry_shows_its_reason_or_default_and_clears_when_taken_again() {
+    let t = Tools::new("untaken-why");
+    let mut with_why = record(ID, "bug", "x", TAKEN);
+    with_why["outcome"] = Value::Null;
+    with_why["untaken"] = json!("2026-10-31T09:10:00");
+    with_why["why"] = json!("waits for room");
+    let got = status(&t, &[with_why.clone()], &[]);
+    assert_eq!(got.words(), "waits for room");
+    assert!(!got.finished());
+
+    let mut legacy = with_why.clone();
+    legacy.as_object_mut().unwrap().remove("why");
+    let got_legacy = status(&t, &[legacy], &[]);
+    assert_eq!(got_legacy.words(), "again in the next batch");
+    assert!(!got_legacy.finished());
+
+    let mut taken_again = with_why;
+    taken_again["untaken"] = Value::Null;
+    taken_again["why"] = Value::Null;
+    assert_eq!(status(&t, &[taken_again], &[]).words(), "being looked at");
+}
+
+#[test]
 fn counts_missing_done_deserializes_to_zero() {
     let counts: errors::Counts =
         serde_json::from_str(r#"{"handled_today":2,"in_progress":1,"came_back":0}"#).unwrap();

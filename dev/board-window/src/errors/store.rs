@@ -89,7 +89,7 @@ impl Store {
             }
             e.insert("failingSince".into(), Self::since(r));
             e.insert("taken".into(), json!(Self::at(now)));
-            for k in ["untaken", "outcome"] {
+            for k in ["untaken", "why", "outcome"] {
                 e.insert(k.into(), Value::Null);
             }
         }
@@ -124,6 +124,7 @@ impl Store {
         outcome.extend(more);
         e.insert("outcome".into(), Value::Object(outcome));
         e.insert("untaken".into(), Value::Null);
+        e.insert("why".into(), Value::Null);
         true
     }
 
@@ -137,10 +138,14 @@ impl Store {
             .collect()
     }
 
-    pub fn give_back(&mut self, ids: &[String], now: &Zoned) {
+    pub fn give_back(&mut self, ids: &[String], now: &Zoned, why: Option<&str>) {
+        let reason = why
+            .filter(|s| !s.is_empty())
+            .map_or(Value::Null, |s| json!(s));
         for i in ids {
             if let Some(e) = self.newest_mut(i).filter(|e| !truthy(e.get("outcome"))) {
                 e.insert("untaken".into(), json!(Self::at(now)));
+                e.insert("why".into(), reason.clone());
             }
         }
     }

@@ -4,8 +4,9 @@ use jiff::tz::TimeZone;
 use jiff::{ToSpan, Zoned};
 use prw_dev::errors::cameback::CameBack;
 use prw_dev::errors::store::Entry;
-use prw_dev::errors::watch::{ErrorWatch, Told, WatchWorld, USAGE};
+use prw_dev::errors::watch::{ErrorWatch, GiveBack, Told, WatchWorld, USAGE};
 use prw_dev::errors::world::Real;
+use prw_dev::loops::passworld::GATE_WAIT;
 use prw_dev::Error;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -252,7 +253,7 @@ fn nothing_is_told_while_the_health_check_is_red_and_what_recovered_meanwhile_ne
 fn a_batch_given_back_is_new_again_and_records_are_acknowledged_through_pr_watchs_command() {
     let mut k = Made::new();
     k.taken(&["b"]);
-    ErrorWatch::untake(&mut k, &words(&["b"]));
+    ErrorWatch::untake(&mut k, &words(&["b"]), &GiveBack::default());
     assert_eq!(k.take(1), ["b"]);
     k.calls.clear();
     assert_eq!(ErrorWatch::ack(&mut k, &words(&["z", "y"])), 2);
@@ -368,7 +369,7 @@ fn untake_with_no_ids_gives_back_what_a_stopped_loop_was_triaging() {
 fn one_given_back_and_closed_in_pr_watch_meanwhile_is_settled_as_gone() {
     let mut k = Made::new();
     k.taken(&["a"]);
-    ErrorWatch::untake(&mut k, &words(&["a"]));
+    ErrorWatch::untake(&mut k, &words(&["a"]), &GiveBack::default());
     k.records = vec![record("a", json!({"acknowledged": true}))];
     assert_eq!(k.take(1), Vec::<String>::new());
     assert_eq!(
@@ -585,7 +586,7 @@ fn a_runner_error_given_back_and_gone_from_the_board_is_settled_as_gone_not_left
     k.take(-30);
     k.runner = Some(vec![runner(json!({}))]);
     k.take(0);
-    ErrorWatch::untake(&mut k, &words(&[RUNNER]));
+    ErrorWatch::untake(&mut k, &words(&[RUNNER]), &GiveBack::default());
     k.runner = Some(vec![]);
     k.take(11);
     assert_eq!(k.outcome(0)["kind"], "gone");
@@ -617,7 +618,7 @@ fn a_board_that_cannot_be_read_closes_nothing_and_a_stop_into_the_next_day_is_no
     k.take(-30);
     k.runner = Some(vec![runner(json!({}))]);
     k.take(0);
-    ErrorWatch::untake(&mut k, &words(&[RUNNER]));
+    ErrorWatch::untake(&mut k, &words(&[RUNNER]), &GiveBack::default());
     k.runner = None;
     k.take(11);
     assert!(k.outcome(0).is_null());
@@ -810,4 +811,39 @@ fn take_with_check_now_skips_every_spacing_but_keeps_other_rules() {
     w.records.push(record("d", json!({})));
     w.health = Some(json!({"green": false, "at": "2026-10-06T21:03:00"}));
     assert_eq!(w.take_as(3, true), Vec::<String>::new());
+}
+
+#[test]
+fn unfinished_triage_keeps_decided_outcome_and_only_retakes_undecided() {
+    let mut k = Made::new();
+    k.taken(&["a", "b"]);
+    k.cli(&["--outcome", "a", "network", "GitHub timed out"]);
+    k.calls.clear();
+    let said = ErrorWatch::settle(&mut k, &words(&["a", "b"]), &GiveBack::default());
+    assert_eq!(
+        said,
+        "1 network, 1 with no outcome: again in the next batch"
+    );
+    assert_eq!(k.calls, [words(&["errors-ack", "a"])]);
+    assert_eq!(k.take(1), ["b"]);
+    assert_eq!(k.outcome(0)["kind"], "network");
+}
+
+#[test]
+fn given_back_for_room_waits_30_min_unless_check_now() {
+    let mut k = Made::new();
+    k.taken(&["a"]);
+    let back = GiveBack {
+        why: Some("waits for room".into()),
+        wait_secs: GATE_WAIT,
+    };
+    let said = ErrorWatch::settle(&mut k, &words(&["a"]), &back);
+    assert_eq!(said, "1 with no outcome: waits for room");
+    assert_eq!(k.store[0]["why"], json!("waits for room"));
+    assert_eq!(k.take(29), Vec::<String>::new());
+    assert_eq!(k.take(31), ["a"]);
+    assert_eq!(k.store[0]["why"], Value::Null);
+
+    ErrorWatch::settle(&mut k, &words(&["a"]), &back);
+    assert_eq!(k.take_as(1, true), ["a"]);
 }

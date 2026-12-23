@@ -110,8 +110,16 @@ impl BeginPlanGuard<'_> {
 pub struct PickUp;
 
 impl PickUp {
+    pub fn fresh_kind(step: Option<Step>) -> Kind {
+        if matches!(step, Some(Step::Build | Step::Test)) {
+            Kind::Build
+        } else {
+            Kind::Plan
+        }
+    }
+
     pub fn should_build_from_plan(last_kind: Kind, step: Option<Step>) -> bool {
-        last_kind == Kind::Plan && matches!(step, Some(Step::Build | Step::Test))
+        last_kind == Kind::Plan && Self::fresh_kind(step) == Kind::Build
     }
 }
 

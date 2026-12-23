@@ -330,11 +330,42 @@ impl TicketRun<'_> {
             })?
             .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
         let work = self.work_for_in(lane, key, &row)?;
+        let step = lane.read(|conn| Ticket::of(conn, key).step())?;
+        if PickUp::fresh_kind(step) == Kind::Build {
+            return self.fresh_build_in(lane, key, &work);
+        }
         let launcher = self.launcher();
         Ok(lane.read(|conn| {
-            let at_plan = Ticket::of(conn, key).step() == Some(Step::Plan);
-            work.launch_plan(&launcher, state_dir, conn, &row, at_plan)
+            work.launch_plan(&launcher, state_dir, conn, &row, step == Some(Step::Plan))
         })??)
+    }
+
+    fn fresh_build_in(&self, lane: &impl Lane, key: &str, work: &Work) -> Result<String, Error> {
+        let state_dir = self.state_dir;
+        let build_cli = prw_core::cli::pick::Pick::for_state(
+            state_dir,
+            &prw_core::config::Settings::of(state_dir),
+            Kind::Build,
+        )
+        .cli;
+        let input = self.build_ask_in(lane, key, build_cli)?;
+        let job = Job {
+            kind: Kind::Build,
+            repo: &work.repo,
+            pr: "",
+            ticket: key,
+            folder: Some(work.folder.clone())
+                .filter(|folder| !folder.is_empty())
+                .map(PathBuf::from),
+            input: &input,
+            short: false,
+            pass: Pass::Full,
+            model: None,
+        };
+        Ok(match self.launcher().start(&job)? {
+            Started::Started(id) => format!("{key}: started, session {id}"),
+            Started::Has(id) => format!("{key}: session {id} already runs"),
+        })
     }
 
     pub(crate) fn pick_up(&self, conn: &mut Db, key: &str, last: &Record) -> Result<String, Error> {
@@ -626,6 +657,20 @@ impl TicketRun<'_> {
         resumed
     }
 
+    fn build_ask_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        build_cli: prw_core::cli::Cli,
+    ) -> Result<String, prw_sessions::Error> {
+        let state_dir = self.state_dir;
+        let told = lane.read(|conn| Steps::of(state_dir, conn, key).told())?;
+        let ask = BuildPlan::build_ask(build_it_word(build_cli), told);
+        Ok(Ticket::with_base_line_in(
+            state_dir, lane, self.git, key, &ask,
+        ))
+    }
+
     pub(crate) fn build_input_in(
         &self,
         lane: &impl Lane,
@@ -643,11 +688,7 @@ impl TicketRun<'_> {
             )
             .cli
         };
-        let told = lane.read(|conn| Steps::of(state_dir, conn, key).told())?;
-        let ask = BuildPlan::build_ask(build_it_word(build_cli), told);
-        Ok(Ticket::with_base_line_in(
-            state_dir, lane, self.git, key, &ask,
-        ))
+        self.build_ask_in(lane, key, build_cli)
     }
 
     pub(crate) fn build_from(&self, plan: &Record, input: &str) -> Result<String, Error> {

@@ -855,3 +855,49 @@ fn a_delivered_tickets_ended_session_is_not_resumed_while_the_pull_requests_cann
         );
     });
 }
+
+#[test]
+fn resume_at_build_or_test_with_unread_session_starts_build_session() {
+    let data = default_rows();
+    for (name, extra_events) in [
+        (
+            "build",
+            &[("written", "session:p"), ("build_it", "you")][..],
+        ),
+        (
+            "test",
+            &[
+                ("written", "session:p"),
+                ("build_it", "you"),
+                ("test", "session:p"),
+            ][..],
+        ),
+    ] {
+        let mut env = Env::new(&format!("unread-{name}"), false, &data);
+        env.plan_step(KEY, SESSION, CLAUDE);
+        for &(event, by) in extra_events {
+            Call {
+                tbl: TABLE,
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut env.conn, &env.reg, T0)
+            .unwrap();
+        }
+        damage_session(&env.conn, SESSION);
+
+        let (dir, conn) = (&env.dir, &mut env.conn);
+        with_run(dir, 1, |run, ended| {
+            ended.resume_in(&Direct::on(conn), run, KEY).unwrap();
+            assert_eq!(ended.of(conn, &TicketPrs::read(conn), KEY), None, "{name}");
+        });
+
+        let live = Ticket::of(&env.conn, KEY).sessions(&env.conn).unwrap();
+        assert_eq!(live.len(), 1, "{name}: {live:?}");
+        assert_eq!(live[0].kind, Kind::Build, "{name}");
+    }
+}

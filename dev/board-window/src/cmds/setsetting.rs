@@ -1,4 +1,4 @@
-use super::files::{object, pretty, put_unique, say, who, with_lock};
+use super::files::{object, pretty, put_unique, say, strict_object, who, with_lock};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::agy;
@@ -152,7 +152,7 @@ impl SetSetting {
         let file = DevHome::of(tools).join("state/sessions.json");
         let lock = DevHome::of(tools).join("state/sessions.json.lock");
         with_lock(&lock, || {
-            let mut all = object(&file);
+            let mut all = strict_object(&file, "state/sessions.json")?;
             let said = change(&mut all);
             put_unique(&file, &(pretty(&Value::Object(all)) + "\n")).map(|()| said)
         })?

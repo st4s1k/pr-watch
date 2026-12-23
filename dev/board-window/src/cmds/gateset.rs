@@ -1,4 +1,4 @@
-use super::files::{object, put_unique, say, who};
+use super::files::{put_unique, say, strict_object, who};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::gaterule::{MODES, SPEND_LANES, SPEND_UNTILS};
@@ -59,7 +59,7 @@ impl GateSet {
         };
         Self::validate(&change)?;
         let path = DevHome::of(tools).join("state/gate.json");
-        let mut gate = object(&path);
+        let mut gate = strict_object(&path, "state/gate.json")?;
         let was = gate.clone();
         let next_spend = change
             .get("spend")

@@ -1078,3 +1078,64 @@ fn by_size_names_model_and_effort_rows() {
     assert_eq!(models.len(), 3, "Plan, Build and Review each show Model");
     assert_eq!(efforts.len(), 3, "Plan, Build and Review each show Effort");
 }
+
+#[test]
+fn set_setting_over_unparseable_sessions_json_refuses_and_writes_nothing() {
+    use prw_dev::cmds::setsetting::SetSetting;
+    let t = Tools::new("set-broken-json");
+    t.file("state/sessions.json", "{");
+    let err = SetSetting::run(
+        t.path(),
+        &["docsweep", "model", "sonnet"].map(String::from),
+        true,
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("sessions.json"),
+        "unexpected error: {err}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(t.path().join("state/sessions.json")).unwrap(),
+        "{"
+    );
+    let log = std::fs::read_to_string(t.path().join("state/runner.log")).unwrap_or_default();
+    assert!(!log.contains("setting: "), "unexpected log: {log}");
+}
+
+#[test]
+fn set_setting_over_non_object_sessions_json_refuses_and_writes_nothing() {
+    use prw_dev::cmds::setsetting::SetSetting;
+    let t = Tools::new("set-non-object-json");
+    t.file("state/sessions.json", "[1]");
+    let err = SetSetting::run(
+        t.path(),
+        &["docsweep", "model", "sonnet"].map(String::from),
+        true,
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("sessions.json"),
+        "unexpected error: {err}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(t.path().join("state/sessions.json")).unwrap(),
+        "[1]"
+    );
+    let log = std::fs::read_to_string(t.path().join("state/runner.log")).unwrap_or_default();
+    assert!(!log.contains("setting: "), "unexpected log: {log}");
+}
+
+#[test]
+fn set_setting_with_missing_sessions_json_writes_the_file() {
+    use prw_dev::cmds::setsetting::SetSetting;
+    let t = Tools::new("set-missing-json");
+    SetSetting::run(
+        t.path(),
+        &["docsweep", "model", "sonnet"].map(String::from),
+        true,
+    )
+    .unwrap();
+    let written = std::fs::read_to_string(t.path().join("state/sessions.json")).unwrap();
+    let parsed: serde_json::Value = serde_json::from_str(&written).unwrap();
+    assert!(parsed.is_object(), "expected object: {written}");
+}

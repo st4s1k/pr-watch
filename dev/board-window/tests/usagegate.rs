@@ -978,3 +978,18 @@ fn decimal_quota_does_not_trip_calendar_gate_early_in_week() {
     quota(&c, &[week("Claude", 1, reset)]);
     assert_eq!(c.gate(&["--pool", CLAUDE_POOL]).0, 2);
 }
+
+#[test]
+fn gate_set_over_unparseable_gate_json_refuses_and_writes_nothing() {
+    let c = Case::new("gate-set-broken-json");
+    let tools = c.dir.as_path();
+    let path = c.dir.join("state/gate.json");
+    std::fs::write(&path, "{").unwrap();
+    let err = prw_dev::cmds::gateset::GateSet::run(tools, &[r#"{"points":20}"#.into()], false)
+        .unwrap_err();
+    assert!(
+        err.to_string().contains("state/gate.json"),
+        "unexpected error: {err}"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "{");
+}

@@ -5,26 +5,26 @@ use std::path::Path;
 use prw_core::redact::Redact;
 use prw_errors::{Message, Record, ReferenceSource};
 use prw_types::hostpath::HostPath;
-use prw_types::sessionid::SessionId;
 use prw_types::System;
 use serde_json::Value;
 
 use crate::firstbyte::{ByFirstByte, Needle};
+use crate::maskbuilder::MaskBuilder;
 use crate::nameplace::{NameOf, NamePlace};
 use crate::repofield::RepoField;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub(crate) enum Kind {
     Host,
     SlugOrPath,
     Word,
     UnderAnyHome,
 }
 
-struct Entry {
-    needle: String,
-    stand_in: String,
-    kind: Kind,
+pub(crate) struct Entry {
+    pub(crate) needle: String,
+    pub(crate) stand_in: String,
+    pub(crate) kind: Kind,
 }
 
 impl Needle for Entry {
@@ -33,7 +33,7 @@ impl Needle for Entry {
     }
 }
 
-struct Name {
+pub(crate) struct Name {
     needle: String,
     stand_in: String,
 }
@@ -52,7 +52,7 @@ impl Name {
                 .contains(|c: char| matches!(c, '-' | '_' | '.') || c.is_ascii_digit())
     }
 
-    fn longest_first(names: BTreeMap<String, String>) -> ByFirstByte<Name> {
+    pub(crate) fn longest_first(names: BTreeMap<String, String>) -> ByFirstByte<Name> {
         let mut names: Vec<Name> = names
             .into_iter()
             .map(|(needle, stand_in)| Name { needle, stand_in })
@@ -83,346 +83,6 @@ enum StandIn<'a> {
     Ticket,
 }
 
-#[derive(Default)]
-struct MaskBuilder {
-    hosts: BTreeMap<String, String>,
-    repos: BTreeMap<String, String>,
-    logins: BTreeMap<String, String>,
-    paths: BTreeMap<String, String>,
-    short_map: BTreeMap<String, String>,
-    reference_map: BTreeMap<String, String>,
-    entries: Vec<Entry>,
-}
-
-impl MaskBuilder {
-    fn add_host_opt(&mut self, raw: Option<&str>) {
-        if let Some(raw) = raw {
-            self.push_host(raw);
-        }
-    }
-
-    fn add_login_opt(&mut self, raw: Option<&str>) {
-        if let Some(raw) = raw {
-            self.push_login(raw);
-        }
-    }
-
-    fn add_folder_opt(&mut self, raw: Option<&str>, home: Option<&Path>) {
-        if let Some(raw) = raw {
-            self.push_folder(raw, home);
-        }
-    }
-
-    fn add_repos(&mut self, value: &Value, home: Option<&Path>) {
-        let Some(list) = value.as_array() else {
-            return;
-        };
-        for entry in list {
-            self.add_host_opt(entry["host"].as_str());
-            self.add_login_opt(entry["me"].as_str());
-            if let Some(raw) = entry["repo"].as_str() {
-                self.push_repo(raw, entry["name"].as_str());
-            }
-            self.add_environments(&entry["environments"]);
-            self.add_folder_opt(entry["folder"].as_str(), home);
-        }
-    }
-
-    fn add_environments(&mut self, value: &Value) {
-        let Some(envs) = value.as_array() else {
-            return;
-        };
-        for env in envs {
-            if let Some(raw) = env["repo"].as_str() {
-                self.push_repo_ref(raw);
-            }
-        }
-    }
-
-    fn add_groups(&mut self, value: &Value) {
-        let Some(groups) = value.as_object() else {
-            return;
-        };
-        for members in groups.values().filter_map(Value::as_array) {
-            for raw in members.iter().filter_map(Value::as_str) {
-                self.push_login(raw);
-            }
-        }
-    }
-
-    fn add_rules(&mut self, value: &Value) {
-        let Some(rules) = value.as_array() else {
-            return;
-        };
-        for rule in rules {
-            self.add_login_opt(rule["author"].as_str());
-            if let Some(raw) = rule["repo"].as_str() {
-                self.push_repo_ref(raw);
-            }
-        }
-    }
-
-    fn add_reference_repos(&mut self, value: &Value, home: Option<&Path>) {
-        let Some(refs) = value.as_array() else {
-            return;
-        };
-        for raw in refs.iter().filter_map(Value::as_str) {
-            if raw.contains("://") {
-                self.push_ref_url(raw);
-            } else if let Some(stand_in) = self.push_folder(raw, home) {
-                self.push_reference_names(raw, &stand_in);
-            }
-        }
-    }
-
-    fn push_reference_names(&mut self, folder: &str, stand_in: &str) {
-        let system = System::current();
-        let folder = folder.trim();
-        for size in 1..=HostPath::parts(system, folder).len() {
-            self.reference_map
-                .entry(HostPath::last(system, folder, size))
-                .or_insert_with(|| stand_in.to_string());
-        }
-    }
-
-    fn add_session_forms(&mut self) {
-        for (name, stand_in) in self.short_map.clone() {
-            for form in [SessionId::repo_part(&name), SessionId::part(&name)] {
-                self.short_map
-                    .entry(form)
-                    .or_insert_with(|| stand_in.clone());
-            }
-        }
-    }
-
-    fn add_home(&mut self, home: Option<&Path>) {
-        let Some(home_dir) = home else {
-            return;
-        };
-        if let Some(home_str) = Self::clean_path(&home_dir.to_string_lossy()) {
-            self.assign_path(&home_str);
-        }
-        let Some(base) = home_dir
-            .file_name()
-            .and_then(|name| name.to_str())
-            .filter(|name| name.len() >= 2)
-        else {
-            return;
-        };
-        if !self.entries.iter().any(|item| item.needle == base) {
-            self.entries.push(Entry {
-                needle: base.to_string(),
-                stand_in: "user-1".to_string(),
-                kind: Kind::Word,
-            });
-        }
-    }
-
-    fn finish(mut self) -> BundleMask {
-        self.add_session_forms();
-        self.entries.sort_by(|a, b| {
-            b.needle
-                .len()
-                .cmp(&a.needle.len())
-                .then_with(|| a.needle.cmp(&b.needle))
-                .then_with(|| (a.kind == Kind::UnderAnyHome).cmp(&(b.kind == Kind::UnderAnyHome)))
-        });
-        self.entries.dedup_by(|a, b| a.needle == b.needle);
-
-        BundleMask {
-            entries: ByFirstByte::of(self.entries),
-            short_repos: Name::longest_first(self.short_map),
-            reference_names: Name::longest_first(self.reference_map),
-            repos: self.repos,
-            paths: self.paths,
-            tickets: BTreeMap::new(),
-        }
-    }
-
-    fn extract_host(raw: &str) -> Option<String> {
-        let trimmed = raw.trim();
-        let after_scheme = trimmed.split_once("://").map_or(trimmed, |(_, rest)| rest);
-        let authority = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
-        let without_user = authority
-            .rsplit_once('@')
-            .map_or(authority, |(_, right)| right);
-        let host = without_user
-            .split(':')
-            .next()
-            .unwrap_or("")
-            .trim_end_matches('/');
-        if host.is_empty() || host.eq_ignore_ascii_case("github.com") {
-            None
-        } else {
-            Some(host.to_string())
-        }
-    }
-
-    fn push_host(&mut self, raw: &str) {
-        let Some(extracted) = Self::extract_host(raw) else {
-            return;
-        };
-        let stand_in = BundleMask::next_stand_in("host", &extracted, &mut self.hosts);
-        self.entries.push(Entry {
-            needle: extracted,
-            stand_in,
-            kind: Kind::Host,
-        });
-    }
-
-    fn push_login(&mut self, raw: &str) {
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            return;
-        }
-        let stand_in = BundleMask::next_stand_in("login", trimmed, &mut self.logins);
-        self.entries.push(Entry {
-            needle: trimmed.to_string(),
-            stand_in,
-            kind: Kind::Word,
-        });
-    }
-
-    fn push_repo(&mut self, raw_slug: &str, raw_short: Option<&str>) {
-        let trimmed = raw_slug.trim();
-        if trimmed.is_empty() {
-            return;
-        }
-        let stand_in = BundleMask::next_stand_in("repo", trimmed, &mut self.repos);
-        if trimmed.contains('/') {
-            self.entries.push(Entry {
-                needle: trimmed.to_string(),
-                stand_in: stand_in.clone(),
-                kind: Kind::SlugOrPath,
-            });
-            if let Some((_, tail)) = trimmed.rsplit_once('/') {
-                if !tail.is_empty() {
-                    self.short_map
-                        .entry(tail.to_string())
-                        .or_insert_with(|| stand_in.clone());
-                }
-            }
-        } else {
-            self.short_map
-                .entry(trimmed.to_string())
-                .or_insert_with(|| stand_in.clone());
-        }
-        if let Some(short) = raw_short.map(str::trim).filter(|s| !s.is_empty()) {
-            self.short_map
-                .entry(short.to_string())
-                .or_insert_with(|| stand_in.clone());
-        }
-    }
-
-    fn push_repo_ref(&mut self, raw_ref: &str) {
-        let trimmed = raw_ref.trim();
-        if trimmed.is_empty() {
-            return;
-        }
-        if trimmed.contains('/') {
-            self.push_repo(trimmed, None);
-        } else if !self.short_map.contains_key(trimmed) {
-            let stand_in = BundleMask::next_stand_in("repo", trimmed, &mut self.repos);
-            self.short_map.insert(trimmed.to_string(), stand_in);
-        }
-    }
-
-    fn clean_path(raw: &str) -> Option<String> {
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            return None;
-        }
-        let clean = if trimmed == "/" {
-            trimmed
-        } else {
-            trimmed.trim_end_matches('/')
-        };
-        if clean.is_empty() {
-            None
-        } else {
-            Some(clean.to_string())
-        }
-    }
-
-    fn assign_path(&mut self, clean: &str) -> String {
-        let stand_in = BundleMask::next_stand_in("path", clean, &mut self.paths);
-        self.entries.push(Entry {
-            needle: clean.to_string(),
-            stand_in: stand_in.clone(),
-            kind: Kind::SlugOrPath,
-        });
-        stand_in
-    }
-
-    fn push_folder(&mut self, raw: &str, home: Option<&Path>) -> Option<String> {
-        let clean = Self::clean_path(raw)?;
-        let stand_in = self.assign_path(&clean);
-        let other_form = match home.and_then(|dir| Self::clean_path(&dir.to_string_lossy())) {
-            Some(home) => {
-                Self::other_home_form(&clean, &home).map(|needle| (needle, Kind::SlugOrPath))
-            }
-            None => HostPath::strip_home(System::current(), &clean)
-                .map(|rest| (rest.to_string(), Kind::UnderAnyHome)),
-        };
-        if let Some((needle, kind)) = other_form {
-            self.entries.push(Entry {
-                needle,
-                stand_in: stand_in.clone(),
-                kind,
-            });
-        }
-        Some(stand_in)
-    }
-
-    fn other_home_form(folder: &str, home: &str) -> Option<String> {
-        if folder == "~" {
-            return Some(home.to_string());
-        }
-        if let Some(rest) = HostPath::strip_home(System::current(), folder) {
-            return Some(format!("{home}/{rest}"));
-        }
-        let rest = folder.strip_prefix(home)?.strip_prefix('/')?;
-        Some(format!("~/{rest}"))
-    }
-
-    fn push_ref_url(&mut self, raw: &str) {
-        self.push_host(raw);
-        let Some(clean) = Self::clean_path(raw) else {
-            return;
-        };
-        let stand_in = self.assign_path(&clean);
-        let clean_no_query = clean
-            .split(['?', '#'])
-            .next()
-            .unwrap_or(&clean)
-            .trim_end_matches('/');
-        if !clean_no_query.is_empty() && clean_no_query != clean {
-            self.entries.push(Entry {
-                needle: clean_no_query.to_string(),
-                stand_in: stand_in.clone(),
-                kind: Kind::SlugOrPath,
-            });
-        }
-        let after_scheme = clean_no_query
-            .split_once("://")
-            .map_or(clean_no_query, |(_, rest)| rest);
-        let path_trimmed = after_scheme
-            .split_once('/')
-            .map_or("", |(_, path)| path.trim_matches('/'));
-        if path_trimmed.contains('/') {
-            self.entries.push(Entry {
-                needle: format!("/{path_trimmed}"),
-                stand_in,
-                kind: Kind::SlugOrPath,
-            });
-            let slug = path_trimmed.strip_suffix(".git").unwrap_or(path_trimmed);
-            if slug.split('/').filter(|seg| !seg.is_empty()).count() == 2 {
-                self.push_repo(slug, None);
-            }
-        }
-    }
-}
-
 pub struct BundleMask {
     entries: ByFirstByte<Entry>,
     short_repos: ByFirstByte<Name>,
@@ -438,21 +98,49 @@ impl BundleMask {
         "ASCII", "TICKET",
     ];
 
+    pub(crate) fn new(
+        entries: ByFirstByte<Entry>,
+        short_repos: ByFirstByte<Name>,
+        reference_names: ByFirstByte<Name>,
+        repos: BTreeMap<String, String>,
+        paths: BTreeMap<String, String>,
+    ) -> Self {
+        Self {
+            entries,
+            short_repos,
+            reference_names,
+            repos,
+            paths,
+            tickets: BTreeMap::new(),
+        }
+    }
+
     pub fn from_config(cfg: &Value, home: Option<&Path>) -> Self {
         let mut builder = MaskBuilder::default();
-        builder.add_host_opt(cfg["github_host"].as_str());
-        builder.add_host_opt(cfg["jira_site"].as_str());
+        for key in ["github_host", "jira_site"] {
+            if let Some(raw) = cfg[key].as_str() {
+                builder.push_host(raw);
+            }
+        }
         builder.add_repos(&cfg["repos"], home);
-        builder.add_login_opt(cfg["me"].as_str());
+        if let Some(raw) = cfg["me"].as_str() {
+            builder.push_login(raw);
+        }
         builder.add_groups(&cfg["groups"]);
         builder.add_rules(&cfg["rules"]);
-        builder.add_folder_opt(cfg["tickets_dir"].as_str(), home);
+        if let Some(raw) = cfg["tickets_dir"].as_str() {
+            builder.push_folder(raw, home);
+        }
         builder.add_reference_repos(&cfg["reference_repos"], home);
         builder.add_home(home);
         builder.finish()
     }
 
-    fn next_stand_in(prefix: &str, key: &str, map: &mut BTreeMap<String, String>) -> String {
+    pub(crate) fn next_stand_in(
+        prefix: &str,
+        key: &str,
+        map: &mut BTreeMap<String, String>,
+    ) -> String {
         if let Some(existing) = map.get(key) {
             return existing.clone();
         }
@@ -483,6 +171,9 @@ impl BundleMask {
         let (before, rest) = input.split_at(at);
         if let Some(field) = RepoField::at(before, rest) {
             return Some((field.raw.len(), self.repo_stand_in(&field.value())));
+        }
+        if let Some(raw) = NamePlace::settings_name_value(before, rest) {
+            return Some((raw.len(), self.repo_stand_in(raw)));
         }
         let Found {
             length, stand_in, ..
@@ -664,12 +355,25 @@ impl BundleMask {
     }
 
     pub fn error_record(&mut self, mut record: Record) -> Record {
+        if record.source == "tickets:branches" {
+            record.detail = record.detail.map(|detail| {
+                detail
+                    .lines()
+                    .map(|line| match line.split_once(": ") {
+                        Some((repo, why)) => format!("{}: {why}", self.repo_stand_in(repo)),
+                        None => line.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            });
+            return record;
+        }
         let Some(name) = ReferenceSource::of(&record.source).map(|source| source.name.to_string())
         else {
             return record;
         };
         let stand_in = self.reference_stand_in(&name, record.detail.as_deref());
-        record.message = self.reference_message(&record.message, &Message(&name).kept(), &stand_in);
+        record.message = self.reference_message(&record.message, &name, &stand_in);
         record.source = ReferenceSource { name: &stand_in }.to_string();
         record.detail = record.detail.map(|_| stand_in.clone());
         record.repo = Some(stand_in);
@@ -688,11 +392,26 @@ impl BundleMask {
     }
 
     fn reference_message(&mut self, message: &str, name: &str, stand_in: &str) -> String {
+        let kept = Message(name).kept();
+        let kept_colon = Message(&format!("{name}:")).kept();
         let (lead, why) = message
-            .strip_prefix(name)
-            .map_or(("", message), |why| (stand_in, why));
-        let last_part = HostPath::name(System::current(), name);
-        let why = [name, last_part]
+            .strip_prefix(&kept_colon)
+            .map(|why| {
+                let lead = if kept_colon.ends_with(':') {
+                    format!("{stand_in}:")
+                } else {
+                    stand_in.to_string()
+                };
+                (lead, why)
+            })
+            .or_else(|| {
+                message
+                    .strip_prefix(&kept)
+                    .map(|why| (stand_in.to_string(), why))
+            })
+            .unwrap_or((String::new(), message));
+        let last_part = HostPath::name(System::current(), &kept);
+        let why = [kept.as_str(), last_part]
             .into_iter()
             .fold(self.text(why), |why, word| {
                 Self::with_word_replaced(&why, word, stand_in)

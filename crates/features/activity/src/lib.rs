@@ -5,6 +5,7 @@ mod error;
 mod firstbyte;
 pub mod lines;
 pub mod logs;
+mod maskbuilder;
 mod nameplace;
 mod repofield;
 mod said;

@@ -1360,3 +1360,151 @@ fn the_longest_name_that_fits_is_the_one_hidden() {
          reference repo path-3: x\n"
     );
 }
+
+#[test]
+fn plain_word_repo_is_hidden_in_settings_change_unread_checks_and_origin_errors() {
+    let state = scratch("three-sentences");
+    fs::write(
+        state.config(),
+        r#"{"repos": [{"repo": "acme/orders"}, {"repo": "acme/billing"}, {"repo": "acme/shop", "name": "shop"}]}"#,
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "orders:release-1: its checks were not read: HTTP 502\n\
+         origin cannot be read for 1 repo: orders: HTTP 502\n\
+         origin cannot be read for 2 repos: billing: HTTP 500; orders: HTTP 502\n",
+    )
+    .unwrap();
+    fs::write(
+        state.log("settings"),
+        "config changed: repos.shop.name: orders → shop, repos.shop.autoReview: true → false (page)\n",
+    )
+    .unwrap();
+    let mut report = Report::new(
+        "tickets:branches",
+        "warning",
+        "origin cannot be read for 2 repos",
+    );
+    report.detail = Some("billing: HTTP 500\norders: HTTP 502".into());
+    report.quiet = true;
+    report.send(&state).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let found = leaks(&entries, &["orders", "billing", "shop"]);
+    assert!(found.is_empty(), "{found:#?}");
+    assert_eq!(
+        entries["logs/actions.log"],
+        "repo-1:release-1: its checks were not read: HTTP 502\n\
+         origin cannot be read for 1 repo: repo-1: HTTP 502\n\
+         origin cannot be read for 2 repos: repo-2: HTTP 500; repo-1: HTTP 502\n"
+    );
+    assert_eq!(
+        entries["logs/settings.log"],
+        "config changed: repos.repo-3.name: repo-1 → repo-3, repos.repo-3.autoReview: true → false (page)\n"
+    );
+    assert_eq!(
+        only_error(&entries)["detail"],
+        "repo-2: HTTP 500\nrepo-1: HTTP 502"
+    );
+}
+
+#[test]
+fn settings_name_change_hides_both_values_even_when_old_name_left_the_settings() {
+    let state = scratch("settings-name-change");
+    fs::write(
+        state.config(),
+        r#"{"repos": [{"repo": "acme/shop", "name": "shop"}]}"#,
+    )
+    .unwrap();
+    fs::write(
+        state.log("settings"),
+        "config changed: repos.shop.name: orders → shop (page)\n\
+         config changed: repos.shop.autoReview: true → false (page)\n",
+    )
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let found = leaks(&entries, &["orders", "shop"]);
+    assert!(found.is_empty(), "{found:#?}");
+    assert_eq!(
+        entries["logs/settings.log"],
+        "config changed: repos.repo-1.name: repo-2 → repo-1 (page)\n\
+         config changed: repos.repo-1.autoReview: true → false (page)\n"
+    );
+}
+
+#[test]
+fn plain_word_in_free_sentence_and_longer_lookalike_stay() {
+    let lines = "check the orders before shipping\nbilling-api-v2 is another service\n";
+    assert_eq!(
+        masked_actions("free-and-lookalike", ORDERS_AND_BILLING, lines),
+        lines
+    );
+}
+
+#[test]
+fn repo_name_and_slug_match_without_letter_case() {
+    let state = scratch("ignore-case");
+    fs::write(
+        state.config(),
+        r#"{"me": "alice", "repos": [{"repo": "acme/billing-api", "folder": "~/work/billing-api"}]}"#,
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "Billing-API failed for Alice in /Users/jordan/work/Billing-API/src and ACME/Billing-API\n",
+    )
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let found = leaks(&entries, &["Billing-API", "billing-api", "Alice", "ACME"]);
+    assert!(found.is_empty(), "{found:#?}");
+    assert_eq!(
+        entries["logs/actions.log"],
+        "repo-1 failed for login-1 in path-1/src and repo-1\n"
+    );
+}
+
+#[test]
+fn secret_like_reference_titles_and_windows_home_paths_are_hidden() {
+    let state = scratch("secret-titles-and-win-path");
+    let page = "https://acme.example/wiki/spaces/ENG/pages/42";
+    fs::write(
+        state.config(),
+        json!({"reference_repos": [page, "~/old/designs"]}).to_string(),
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "read C:\\Users\\jordan\\old/designs/a.md and C:\\Users\\jordan/old/designs/b.md\n",
+    )
+    .unwrap();
+    failed_reference_repo("Rotate bearer credentials", page, "HTTP 404")
+        .send(&state)
+        .unwrap();
+    failed_reference_repo("Rotate the token: (runbook)", page, "HTTP 404")
+        .send(&state)
+        .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, Some(Path::new(r"C:\Users\jordan")))
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    let found = leaks(
+        &entries,
+        &["Rotate", "bearer", "credentials", "runbook", "old/designs"],
+    );
+    assert!(found.is_empty(), "{found:#?}");
+    assert_eq!(
+        entries["logs/actions.log"],
+        "read path-2/a.md and path-2/b.md\n"
+    );
+}

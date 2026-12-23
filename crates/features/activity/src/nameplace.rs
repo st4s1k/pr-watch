@@ -55,6 +55,46 @@ impl NamePlace<'_> {
     ];
     const CHANGED: &str = " changed";
     const SINCE_REVIEW: &str = " since its private review";
+    const UNREAD_CHECKS: &str = ": its checks were not read: ";
+    const ORIGIN_UNREADABLE: &str = "origin cannot be read for ";
+    const ARROW: &str = " → ";
+
+    pub(crate) fn settings_name_value<'a>(before: &str, rest: &'a str) -> Option<&'a str> {
+        let before_line = before.rsplit('\n').next().unwrap_or(before);
+        let rest_line = rest.lines().next()?;
+        if Self::ends_with_repo_name_key(before_line) {
+            let (value, _) = rest_line.split_once(Self::ARROW)?;
+            return (!value.is_empty()).then_some(value);
+        }
+        let before_arrow = before_line.strip_suffix(Self::ARROW)?;
+        let (key_part, old_value) = before_arrow.rsplit_once(".name: ")?;
+        if old_value.contains(", ")
+            || old_value.contains(Self::ARROW)
+            || !Self::ends_with_repo_key_prefix(key_part)
+        {
+            return None;
+        }
+        let end = [", ", " ("]
+            .into_iter()
+            .filter_map(|sep| rest_line.find(sep))
+            .min()
+            .unwrap_or(rest_line.len());
+        (end > 0).then_some(&rest_line[..end])
+    }
+
+    fn ends_with_repo_name_key(line: &str) -> bool {
+        line.strip_suffix(".name: ")
+            .is_some_and(Self::ends_with_repo_key_prefix)
+    }
+
+    fn ends_with_repo_key_prefix(text: &str) -> bool {
+        let Some((prefix, repo)) = text.rsplit_once("repos.") else {
+            return false;
+        };
+        !repo.is_empty()
+            && !repo.contains(char::is_whitespace)
+            && !prefix.ends_with(BundleMask::is_word_char)
+    }
 
     pub(crate) fn holds(&self) -> Option<NameOf> {
         let place = Self::WORDS_BEFORE
@@ -68,7 +108,7 @@ impl NamePlace<'_> {
         if let Some(place) = place {
             return Some(place.holds);
         }
-        if self.repeats_a_learned_name() {
+        if self.repeats_a_learned_name() || self.is_unread_checks() || self.is_origin_unreadable() {
             return Some(NameOf::Repo);
         }
         self.is_in_a_changed_list().then_some(NameOf::Reference)
@@ -82,8 +122,40 @@ impl NamePlace<'_> {
     fn repeats_a_learned_name(&self) -> bool {
         self.before
             .strip_suffix(' ')
-            .and_then(|text| text.strip_suffix(self.name))
+            .and_then(|text| {
+                let len = self.name.len();
+                (text.len() >= len
+                    && text.as_bytes()[text.len() - len..]
+                        .eq_ignore_ascii_case(self.name.as_bytes()))
+                .then(|| &text[..text.len() - len])
+            })
             .is_some_and(|text| Self::ends_with_words(text, Self::LEARNED))
+    }
+
+    fn is_unread_checks(&self) -> bool {
+        self.after
+            .lines()
+            .next()
+            .and_then(|line| line.strip_prefix(':'))
+            .and_then(|line| line.split_once(Self::UNREAD_CHECKS))
+            .is_some_and(|(branch, _)| !branch.is_empty() && !branch.contains(char::is_whitespace))
+    }
+
+    fn is_origin_unreadable(&self) -> bool {
+        if !self.after.starts_with(": ") {
+            return false;
+        }
+        let line = self.before.rsplit('\n').next().unwrap_or(self.before);
+        let Some((_, rest)) = line.split_once(Self::ORIGIN_UNREADABLE) else {
+            return false;
+        };
+        let Some((_, list)) = rest
+            .split_once(" repo: ")
+            .or_else(|| rest.split_once(" repos: "))
+        else {
+            return false;
+        };
+        list.is_empty() || list.ends_with("; ")
     }
 
     fn is_in_a_changed_list(&self) -> bool {

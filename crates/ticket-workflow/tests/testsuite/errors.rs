@@ -666,3 +666,105 @@ mod errors_error_words {
         );
     }
 }
+
+mod bundlemask {
+    use std::collections::BTreeMap;
+    use std::fs::{self, File};
+    use std::io::Read;
+    use std::path::Path;
+
+    use prw_activity::bundle::Bundle;
+    use prw_answers::instructions::{InstructionAdd, InstructionEdit};
+    use prw_core::config::Settings;
+    use prw_core::login::Wrong;
+    use prw_pr::error::Error as ReadError;
+    use prw_sessions::Instructions;
+    use prw_store::store;
+    use prw_types::statedir::StateDir;
+    use prw_types::{GitLogin, RepoName};
+    use serde_json::json;
+
+    fn scratch(name: &str) -> StateDir {
+        let dir = std::env::temp_dir().join(format!("prw-ts-mask-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("logs")).unwrap();
+        StateDir::new(dir)
+    }
+
+    fn read_zip(path: &Path) -> BTreeMap<String, String> {
+        let mut zip = zip::ZipArchive::new(File::open(path).unwrap()).unwrap();
+        let mut out = BTreeMap::new();
+        for i in 0..zip.len() {
+            let mut entry = zip.by_index(i).unwrap();
+            let name = entry.name().unwrap().to_string();
+            let mut text = String::new();
+            entry.read_to_string(&mut text).unwrap();
+            out.insert(name, text);
+        }
+        out
+    }
+
+    #[test]
+    fn real_writers_hide_plain_word_repo_in_support_bundle() {
+        let state = scratch("writers");
+        let cfg = json!({
+            "repos": [{"repo": "acme/orders", "name": "orders", "me": "alice"}],
+            "reference_repos": ["~/work/contracts"]
+        });
+        fs::write(state.config(), serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+
+        let name: RepoName = serde_json::from_value(json!("orders")).unwrap();
+        let repo = Settings::of(&state).repo(&name).unwrap();
+        let actions = [
+            ReadError::failed("orders".into(), "HTTP 502").to_string(),
+            ReadError::TimedOut {
+                repo: "orders".into(),
+                limit: "60 s".into(),
+            }
+            .to_string(),
+            Wrong::Other(GitLogin::someone()).line(&repo),
+            Wrong::Unknown("HTTP 502".into()).line(&repo),
+        ];
+        fs::write(state.log("actions"), actions.join("\n") + "\n").unwrap();
+
+        let instructions = Instructions { state_dir: &state };
+        instructions
+            .add_typed(&InstructionAdd {
+                place: "orders".into(),
+                kind: "text".into(),
+                value: "keep it short".into(),
+                step: None,
+                mode: None,
+            })
+            .unwrap();
+        instructions
+            .edit_typed(&InstructionEdit {
+                id: 1,
+                place: "orders".into(),
+                value: "keep it shorter".into(),
+            })
+            .unwrap();
+        instructions.remove_typed(1).unwrap();
+
+        let raw_settings = fs::read_to_string(state.log("settings")).unwrap();
+        assert!(raw_settings.contains("(orders) added"), "{raw_settings}");
+        assert!(raw_settings.contains("(orders) edited"), "{raw_settings}");
+        assert!(raw_settings.contains("(orders) removed"), "{raw_settings}");
+
+        let conn = store::open(&state.db()).unwrap();
+        let zip_path = Bundle {
+            state_dir: &state,
+            conn: &conn,
+        }
+        .make(1_800_000_000)
+        .unwrap();
+        let entries = read_zip(&zip_path);
+        for file in ["logs/actions.log", "logs/settings.log"] {
+            let body = &entries[file];
+            assert!(
+                !body.contains("orders"),
+                "{file} leaked plain-word repo:\n{body}"
+            );
+        }
+    }
+}

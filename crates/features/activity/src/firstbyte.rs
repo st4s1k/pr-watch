@@ -11,7 +11,7 @@ impl<T: Needle> ByFirstByte<T> {
         let mut groups: Vec<Vec<T>> = (0..=u8::MAX).map(|_| Vec::new()).collect();
         for item in items {
             if let Some(first) = item.needle().bytes().next() {
-                groups[usize::from(first)].push(item);
+                groups[usize::from(first.to_ascii_lowercase())].push(item);
             }
         }
         Self { groups }
@@ -24,8 +24,17 @@ impl<T: Needle> ByFirstByte<T> {
         text.bytes()
             .next()
             .into_iter()
-            .flat_map(|first| &self.groups[usize::from(first)])
-            .filter_map(move |item| text.strip_prefix(item.needle()).map(|tail| (item, tail)))
+            .flat_map(|first| &self.groups[usize::from(first.to_ascii_lowercase())])
+            .filter_map(move |item| {
+                Self::strip_prefix_ignore_ascii_case(text, item.needle()).map(|tail| (item, tail))
+            })
+    }
+
+    fn strip_prefix_ignore_ascii_case<'a>(text: &'a str, needle: &str) -> Option<&'a str> {
+        let bytes = text.as_bytes();
+        let len = needle.len();
+        (bytes.len() >= len && bytes[..len].eq_ignore_ascii_case(needle.as_bytes()))
+            .then(|| &text[len..])
     }
 
     pub(crate) fn whole(&self, text: &str) -> Option<&T> {

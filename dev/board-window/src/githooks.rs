@@ -80,8 +80,7 @@ impl GitHooks {
                 return 1;
             }
         }
-        let beside = PathBuf::from(format!("{}.strip", file.display()));
-        let done = std::fs::write(&beside, &stripped).and_then(|()| std::fs::rename(&beside, file));
+        let done = files::put_unique(file, &stripped);
         match done {
             Ok(()) => 0,
             Err(e) => {
@@ -179,6 +178,12 @@ impl GitHooks {
             return Ok(());
         }
         let _ = std::fs::remove_dir_all(lock);
+        if now.is_empty() {
+            return Err(Error::Refused(
+                "origin's main could not be read after this push waited: nothing pushed. Push again, or with prw-dev run hand-push."
+                    .into(),
+            ));
+        }
         Err(Error::Refused(format!(
             "main moved on origin while this push waited ({} to {}): nothing pushed. Push with prw-dev run hand-push.",
             short(sent),

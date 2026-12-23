@@ -220,6 +220,26 @@ fn a_push_that_waited_while_main_stayed_goes_through() {
 }
 
 #[test]
+fn a_push_that_waited_and_could_not_read_main_says_so_not_moved() {
+    let (went, lock) = turn_of("turn-unread", "refs/heads/main", SENT, true, &|| {
+        String::new()
+    });
+    let said = went.unwrap_err().to_string();
+    assert!(said.contains("could not be read"), "{said}");
+    assert!(said.contains("prw-dev run hand-push"), "{said}");
+    assert!(!said.contains("moved"), "{said}");
+    assert!(!lock.exists());
+}
+
+#[test]
+fn a_push_that_did_not_wait_with_unreadable_main_goes_through() {
+    let (went, _) = turn_of("turn-unread-free", "refs/heads/main", SENT, false, &|| {
+        panic!("main was read")
+    });
+    assert!(went.is_ok());
+}
+
+#[test]
 fn a_push_that_did_not_wait_never_reads_main() {
     let (went, _) = turn_of("turn-free", "refs/heads/main", SENT, false, &|| {
         panic!("main was read")

@@ -321,7 +321,6 @@ impl Review {
         if p.as_object().is_none_or(serde_json::Map::is_empty) {
             return Review::default();
         }
-        let me = p["author"]["login"].as_str().unwrap_or_default();
         let commit = nodes(&p["commits"])
             .last()
             .map_or(Value::Null, |c| c["commit"].clone());
@@ -331,11 +330,7 @@ impl Review {
             .into_iter()
             .filter(|t| t["isResolved"].as_bool() != Some(true))
             .collect();
-        let last = |t: &Value| -> String {
-            nodes(&t["comments"])
-                .last()
-                .map_or(String::new(), |c| text(&c["author"], "login"))
-        };
+        let said = Says::of(p).all();
         let state = |wanted: &str| reviews.iter().filter(|r| r["state"] == wanted).count();
         let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
         Review {
@@ -345,8 +340,8 @@ impl Review {
             approvals: count(state("APPROVED")),
             changes: count(state("CHANGES_REQUESTED")),
             threads: count(threads.len()),
-            comments: count(threads.iter().filter(|t| last(t) != me).count()),
-            said: Says::of(p).all(),
+            comments: count(said.iter().filter(|s| s.kind == "thread").count()),
+            said,
         }
     }
 }

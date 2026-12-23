@@ -725,3 +725,8 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `Export::save` (`crates/ticketboard/src/export.rs`) used to write the story's XML file before fetching its subtasks,
   so a subtask fetch that failed or returned a non-XML page left a half-new set on disk. It now fetches the story and
   every subtask first, and writes the files only after all fetches succeed. Live after `prw-dev run setup ticketboard`.
+- **0.48.16 The ticket board counts only the review comments it tells you about** (found by reading, 2026-12-21; no run
+  showed it). `Review::of` (`crates/ticketboard/src/facts.rs`) used to count every unresolved review thread whose last
+  comment was not the author's, even when `Says::all` left it out as a bot, hidden, or marker comment. It now builds
+  `said` once from `Says::of(p).all()` and counts its `"thread"` entries for `comments`, leaving `threads` as every
+  unresolved thread. Live after `prw-dev run setup ticketboard`.

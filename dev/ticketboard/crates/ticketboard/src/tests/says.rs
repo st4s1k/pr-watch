@@ -63,6 +63,8 @@ fn a_review_thread_from_someone_else_is_news_one_the_author_answered_resolved_mi
         thread("6", &json!({"author": {"login": "sonar[bot]", "__typename": "User"}}), &json!({})),
     ]}});
     assert_eq!(keys(pull.clone()), ["C1"]);
+    let review = Review::of(&raw(pull.clone()));
+    assert_eq!((review.comments, review.threads), (1, 5));
     assert_eq!(
         said(pull)[0],
         PrSay {
@@ -79,6 +81,9 @@ fn a_review_thread_from_someone_else_is_news_one_the_author_answered_resolved_mi
     assert_eq!(said(outdated)[0].place, "src/Invoice.kt:40");
     let reply = json!({"reviewThreads": {"nodes": [thread("8", &json!({"author": user("rev.one"), "id": "C9"}), &json!({}))]}});
     assert_eq!(keys(reply), ["C9"]);
+    let bot_only = json!({"reviewThreads": {"nodes": [thread("9", &json!({"author": bot("ci[bot]")}), &json!({}))]}});
+    let bot_review = Review::of(&raw(bot_only));
+    assert_eq!((bot_review.comments, bot_review.threads), (0, 1));
 }
 
 #[test]

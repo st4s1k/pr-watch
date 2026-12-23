@@ -755,13 +755,16 @@ impl<'a> Session<'a> {
     fn look_again(&self, chain: &mut WalkChain, label: &str, stage: &str) -> bool {
         let masters = self.sources.masters();
         let order = self.sources.order(stage);
+        let pick = self.sources.pick(stage);
         self.say_unread(chain, label, order.unread);
         let changed = masters != chain.masters
             || order.pinned != chain.walk.pinned
-            || order.steps != chain.order;
+            || order.steps != chain.order
+            || pick != chain.walk.pick;
         chain.masters = masters;
         chain.walk.pinned = order.pinned;
         chain.order = order.steps;
+        chain.walk.pick = pick;
         if changed {
             self.add_cells(chain, stage);
         }

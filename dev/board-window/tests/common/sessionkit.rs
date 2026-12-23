@@ -85,6 +85,7 @@ pub struct Fake {
     pub ready_override: Option<ReadyFn>,
     pub room_override: Option<RoomFn>,
     pub pick: Option<Source>,
+    pub repick: Option<(usize, Source)>,
     pub api_ready: bool,
     pub api_back: usize,
     pub commit: fn(&str) -> String,
@@ -154,6 +155,7 @@ pub fn world(runs: &[Run]) -> Fake {
         ready_override: None,
         room_override: None,
         pick: None,
+        repick: None,
         api_ready: false,
         api_back: usize::MAX,
         commit: |sha| sha.to_string(),
@@ -464,7 +466,11 @@ impl SessionSources for Roles {
     }
     fn pick(&self, _: &str) -> Source {
         let w = self.borrow();
-        w.pick.unwrap_or(if w.agy {
+        let repicked = w
+            .repick
+            .filter(|(after, _)| w.slept.len() >= *after)
+            .map(|(_, pick)| pick);
+        repicked.or(w.pick).unwrap_or(if w.agy {
             Source::Order
         } else {
             Source::Subscription

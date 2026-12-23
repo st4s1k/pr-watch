@@ -3998,6 +3998,125 @@ fn a_waiting_order_runner_walks_the_order_changed_during_its_wait() {
 }
 
 #[test]
+fn a_held_session_moves_to_subscription_when_pick_changes_during_its_wait() {
+    let mut w = Fake {
+        pick: Some(Source::Antigravity),
+        repick: Some((1, Source::Subscription)),
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        item_parked: |_, _, sleeps| sleeps >= 3,
+        ..world(&[answered(READY)])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(end.result, "READY abc1234 build", "{:?}", w.said);
+    assert_eq!(bins(&w), ["claude"]);
+    assert_eq!(w.slept.len(), 1);
+}
+
+#[test]
+fn a_held_session_moves_to_order_when_pick_changes_during_its_wait() {
+    let mut w = Fake {
+        pick: Some(Source::Antigravity),
+        repick: Some((1, Source::Order)),
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        item_parked: |_, _, sleeps| sleeps >= 3,
+        ..world(&[answered(READY)])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(end.result, "READY abc1234 build", "{:?}", w.said);
+    assert_eq!(bins(&w), ["claude"]);
+    assert_eq!(w.slept.len(), 1);
+}
+
+#[test]
+fn an_order_session_holds_when_pick_changes_to_an_out_source_during_its_wait() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        repick: Some((1, Source::Antigravity)),
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        on: [Masters::NONE, Masters::NONE, Masters::ALL].into(),
+        item_parked: |_, _, sleeps| sleeps >= 3,
+        ..world(&[answered(READY)])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped, "{end:?} {:?}", w.said);
+    assert!(w.calls.is_empty(), "{:?}", bins(&w));
+}
+
+#[test]
+fn a_held_session_with_unchanged_pick_waits_and_says_its_wait_line_once() {
+    let mut w = Fake {
+        pick: Some(Source::Antigravity),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        item_parked: |_, _, sleeps| sleeps >= 3,
+        ..world(&[answered(READY)])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped, "{end:?} {:?}", w.said);
+    assert!(w.calls.is_empty(), "{:?}", bins(&w));
+    assert_eq!(
+        w.said
+            .iter()
+            .filter(|l| l.contains("Antigravity") && l.contains("waits"))
+            .count(),
+        1,
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
 fn a_step_an_order_brings_during_the_wait_runs_on_its_own_model_and_effort() {
     let mut w = Fake {
         pick: Some(Source::Order),

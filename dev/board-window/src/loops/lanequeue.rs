@@ -221,6 +221,13 @@ impl LaneQueue<'_> {
             .collect()
     }
 
+    fn stem(name: &str) -> String {
+        name.strip_suffix(".item")
+            .or_else(|| name.strip_suffix(".json"))
+            .unwrap_or(name)
+            .to_string()
+    }
+
     pub fn new_items(&self) -> Vec<String> {
         let (ship, q, lane) = (self.0, &self.0.q, self.0.lane.folder.as_str());
         if let Err(why) = queuedir::run_on(q, &["sync".to_string()]) {
@@ -230,19 +237,14 @@ impl LaneQueue<'_> {
         let file = ship.state(&format!("queue-seen-{lane}.json"));
         let lock = ship.state(&format!("queue-seen-{lane}.lock"));
         let look = Self::seen_and_listed(&lock, &file, || {
-            all = q.items_in("queued", lane);
-            all.iter().map(|item| item.name.clone()).collect()
+            let listed = q.listing(lane)?;
+            all.clone_from(&listed.items);
+            Some(listed)
         });
         let Some((Some(seen), _)) = look else {
             return vec![];
         };
-        let stem = |name: &str| {
-            name.strip_suffix(".item")
-                .or_else(|| name.strip_suffix(".json"))
-                .unwrap_or(name)
-                .to_string()
-        };
-        let seen: Vec<String> = seen.iter().map(|name| stem(name)).collect();
+        let seen: Vec<String> = seen.iter().map(|name| Self::stem(name)).collect();
         all.into_iter()
             .filter(|item| !seen.contains(&item.name))
             .map(|item| item.title)
@@ -252,13 +254,22 @@ impl LaneQueue<'_> {
     pub fn seen_and_listed(
         lock: &Path,
         file: &Path,
-        list: impl FnOnce() -> Vec<String>,
+        list: impl FnOnce() -> Option<crate::queue::listing::Listed>,
     ) -> Option<(Option<Vec<String>>, Vec<String>)> {
         let _guard = TryLock::guard(lock)?;
-        let names = list();
-        let seen = fs::read_to_string(file)
+        let listed = list()?;
+        let seen: Option<Vec<String>> = fs::read_to_string(file)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok());
+        let mut names: Vec<String> = listed.items.into_iter().map(|item| item.name).collect();
+        if let Some(prev) = &seen {
+            let prev: Vec<String> = prev.iter().map(|name| Self::stem(name)).collect();
+            for name in listed.unread {
+                if prev.contains(&name) && !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
         let _ = files::put_unique(file, &serde_json::to_string(&names).unwrap_or_default());
         Some((seen, names))
     }

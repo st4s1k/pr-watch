@@ -7,7 +7,7 @@ pub mod found;
 pub mod history;
 pub mod joined;
 pub mod landing;
-mod listing;
+pub mod listing;
 pub mod pairs;
 pub mod partfiles;
 pub mod pictures;
@@ -22,7 +22,7 @@ use self::branch::Branch;
 use self::fold::Fold;
 use self::found::Found;
 use self::history::History;
-use self::listing::Listing;
+use self::listing::{Listed, Listing};
 use self::pairs::Pairs;
 use self::partfiles::PartFiles;
 use self::priority::{Priorities, Setter};
@@ -374,6 +374,10 @@ impl Queue {
 
     pub fn listed(&self, lane: &str, title: &str) -> Option<bool> {
         Listing::of(&self.pairs, &Queue::dir_of("queued", lane)).has(title)
+    }
+
+    pub fn listing(&self, lane: &str) -> Option<Listed> {
+        Listing::of(&self.pairs, &Queue::dir_of("queued", lane)).read()
     }
 
     pub fn title_in(&self, lane: &str, name: &str, state: &str) -> String {

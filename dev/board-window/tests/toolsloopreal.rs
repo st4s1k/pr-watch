@@ -6,6 +6,8 @@ use prw_dev::loops::pass::Pass;
 use prw_dev::loops::pick::Pick;
 use prw_dev::loops::tools::{ToolsWorld, Tree};
 use prw_dev::loops::toolsworld::Real as ToolsReal;
+use prw_dev::queue::found::Found;
+use prw_dev::queue::listing::Listed;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::trylock::TryLock;
 use prw_dev::ship::world::Real as Ship;
@@ -162,6 +164,19 @@ fn names(list: &[&str]) -> Vec<String> {
     list.iter().map(|name| (*name).to_string()).collect()
 }
 
+fn listed(list: &[&str]) -> Listed {
+    Listed {
+        items: list
+            .iter()
+            .map(|name| Found {
+                name: (*name).to_string(),
+                title: (*name).to_string(),
+            })
+            .collect(),
+        unread: vec![],
+    }
+}
+
 #[test]
 fn a_worker_that_finds_the_seen_list_locked_skips_its_look() {
     let (w, real) = made("seen-locked");
@@ -201,17 +216,17 @@ fn an_older_list_never_writes_over_a_newer_one_while_the_lock_is_held() {
     let dir = seen_root("older");
     let file = dir.join("state/queue-seen-tools.json");
     let lock = dir.join("state/queue-seen-tools.lock");
-    LaneQueue::seen_and_listed(&lock, &file, || names(&["old-one", "new-one"])).unwrap();
+    LaneQueue::seen_and_listed(&lock, &file, || Some(listed(&["old-one", "new-one"]))).unwrap();
     let before = fs::read(&file).unwrap();
     assert!(TryLock::take(&lock));
-    let listed = std::cell::Cell::new(false);
+    let seen_flag = std::cell::Cell::new(false);
     let look = LaneQueue::seen_and_listed(&lock, &file, || {
-        listed.set(true);
-        names(&["old-one"])
+        seen_flag.set(true);
+        Some(listed(&["old-one"]))
     });
     TryLock::free(&lock);
     assert_eq!(look, None);
-    assert!(!listed.get());
+    assert!(!seen_flag.get());
     assert_eq!(fs::read(&file).unwrap(), before);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -234,7 +249,9 @@ fn eight_workers_looking_at_once_report_a_new_item_once() {
             .map(|_| {
                 scope.spawn(|| {
                     barrier.wait();
-                    LaneQueue::seen_and_listed(&lock, &file, || names(&["old-one", "new-one"]))
+                    LaneQueue::seen_and_listed(&lock, &file, || {
+                        Some(listed(&["old-one", "new-one"]))
+                    })
                 })
             })
             .collect();
@@ -244,7 +261,8 @@ fn eight_workers_looking_at_once_report_a_new_item_once() {
     let reported = looks.iter().filter(|look| got_new(look)).count();
     assert_eq!(reported, 1);
     for _ in 0..skipped {
-        let look = LaneQueue::seen_and_listed(&lock, &file, || names(&["old-one", "new-one"]));
+        let look =
+            LaneQueue::seen_and_listed(&lock, &file, || Some(listed(&["old-one", "new-one"])));
         assert!(look.is_some());
         assert!(!got_new(&look));
     }
@@ -261,7 +279,7 @@ fn a_look_whose_list_panics_leaves_the_seen_lock_free() {
     });
     assert!(broken.is_err());
     assert_eq!(
-        LaneQueue::seen_and_listed(&lock, &file, || names(&["new-one"])),
+        LaneQueue::seen_and_listed(&lock, &file, || Some(listed(&["new-one"]))),
         Some((None, names(&["new-one"])))
     );
     let _ = fs::remove_dir_all(&dir);
@@ -290,6 +308,79 @@ fn the_seen_lock_is_free_after_every_look() {
     assert_eq!(LaneQueue(&real.ship.borrow()).new_items(), ["New one."]);
     assert!(TryLock::take(&lock));
     TryLock::free(&lock);
+}
+
+#[test]
+fn an_unreadable_queue_folder_leaves_the_seen_list_unchanged() {
+    let (w, real) = made("unreadable-folder");
+    queued(&w, "one", "One.", json!({}));
+    queued(&w, "two", "Two.", json!({}));
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+    let file = w.q.tools.join("state/queue-seen-tools.json");
+    let before = fs::read(&file).unwrap();
+    let dir = w.q.pairs.root.join("tools");
+    let backup = w.tmp.join("tools-backup");
+    fs::rename(&dir, &backup).unwrap();
+    fs::write(&dir, "not a folder").unwrap();
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+    assert_eq!(fs::read(&file).unwrap(), before);
+    fs::remove_file(&dir).unwrap();
+    fs::rename(&backup, &dir).unwrap();
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn an_unreadable_seen_item_is_not_reported_again_when_it_recovers() {
+    let (w, real) = made("unreadable-seen-item");
+    queued(&w, "one", "One.", json!({}));
+    queued(&w, "two", "Two.", json!({}));
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+    let path = w.q.pairs.root.join("tools/one.json");
+    let good = fs::read_to_string(&path).unwrap();
+    fs::write(&path, "{").unwrap();
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+    fs::write(&path, &good).unwrap();
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_new_unreadable_item_is_reported_once_when_its_text_is_good() {
+    let (w, real) = made("unreadable-new-item");
+    queued(&w, "one", "One.", json!({}));
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+    let path = w.q.pairs.root.join("tools/two.json");
+    fs::write(&path, "{").unwrap();
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+    put(&w.q, "queued", "tools", "two", "Two.", json!({}), false);
+    assert_eq!(LaneQueue(&real.ship.borrow()).new_items(), ["Two."]);
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

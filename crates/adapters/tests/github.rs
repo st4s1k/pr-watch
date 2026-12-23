@@ -734,6 +734,35 @@ mod github_owner_merge {
     }
 
     #[test]
+    fn remove_reviewers_done_when_github_drops_the_login() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "DELETE repos/acme/orders/pulls/167/requested_reviewers",
+             "body": {"requested_reviewers": [{"login": "ann"}]}}
+        ]));
+        let github = GithubApi::new();
+        let logins = ["bob".parse().unwrap()];
+        assert!(matches!(
+            github.remove_reviewers(&repo(), prw_types::PrNumber::new(167), &logins),
+            Wrote::Done(_)
+        ));
+    }
+
+    #[test]
+    fn remove_reviewers_refuses_when_github_keeps_the_login() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "DELETE repos/acme/orders/pulls/167/requested_reviewers",
+             "body": {"requested_reviewers": [{"login": "Bob"}]}}
+        ]));
+        let github = GithubApi::new();
+        let logins = ["bob".parse().unwrap()];
+        let wrote = github.remove_reviewers(&repo(), prw_types::PrNumber::new(167), &logins);
+        let Wrote::Refused(why) = wrote else {
+            panic!("expected Refused, got {wrote:?}");
+        };
+        assert!(why.0.contains("bob"), "{why}");
+    }
+
+    #[test]
     fn a_failed_run_is_listed_by_its_head_and_run_again_by_its_id() {
         let s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/actions/runs?head_sha=a000167&status=completed&per_page=100",

@@ -30,7 +30,7 @@ fn reads(asked: &'static [&'static str]) -> MockGitHost {
     reads
 }
 
-fn writes(seen: &Seen) -> MockGitHost {
+fn writes_with(seen: &Seen, drop_reply: fn() -> Wrote) -> MockGitHost {
     let mut writes = MockGitHost::new();
     let kept = Arc::clone(seen);
     writes
@@ -44,12 +44,22 @@ fn writes(seen: &Seen) -> MockGitHost {
         .expect_remove_reviewers()
         .returning(move |_, _, logins| {
             kept.lock().unwrap().push(format!("drop {}", named(logins)));
-            Wrote::Done(String::new())
+            drop_reply()
         });
     writes
 }
 
-fn press(name: &str, reads: &MockGitHost, writes: &MockGitHost, add: &[&str], remove: &[&str]) {
+fn writes(seen: &Seen) -> MockGitHost {
+    writes_with(seen, || Wrote::Done(String::new()))
+}
+
+fn run_press(
+    name: &str,
+    reads: &MockGitHost,
+    writes: &MockGitHost,
+    add: &[&str],
+    remove: &[&str],
+) -> (bool, String) {
     let path = std::env::temp_dir().join(format!("prw-serve-asks-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&path).unwrap();
     let dir = StateDir::new(&path);
@@ -71,9 +81,14 @@ fn press(name: &str, reads: &MockGitHost, writes: &MockGitHost, add: &[&str], re
     let pr = "orders#167".parse().unwrap();
     let planned = pressed.plan(&ctx, &pr, add, remove).unwrap();
     let applied = pressed.apply(&pr, &planned);
-    let (ok, message) = ReviewersPress::keep(&mut ctx, &planned, applied);
-    assert!(ok, "{message}");
+    let result = ReviewersPress::keep(&mut ctx, &planned, applied);
     std::fs::remove_dir_all(&path).unwrap();
+    result
+}
+
+fn press(name: &str, reads: &MockGitHost, writes: &MockGitHost, add: &[&str], remove: &[&str]) {
+    let (ok, message) = run_press(name, reads, writes, add, remove);
+    assert!(ok, "{message}");
 }
 
 #[test]
@@ -83,6 +98,20 @@ fn reviewers_remove_then_undo() {
     press("off", &reads(&["mira-k"]), &writes, &[], &["mira-k"]);
     press("undo", &reads(&[]), &writes, &["mira-k"], &[]);
     assert_eq!(*seen.lock().unwrap(), ["drop mira-k", "ask mira-k"]);
+}
+
+#[test]
+fn reviewers_remove_refused_returns_note() {
+    let seen = Seen::default();
+    let writes = writes_with(&seen, || {
+        Wrote::Refused(prw_core::githost::Why(
+            "GitHub kept mira-k as a reviewer (CODEOWNERS or branch rules)".into(),
+        ))
+    });
+    let (ok, message) = run_press("refused", &reads(&["mira-k"]), &writes, &[], &["mira-k"]);
+    assert!(!ok);
+    assert!(message.contains("mira-k"), "{message}");
+    assert!(!message.contains("taken off"), "{message}");
 }
 
 #[test]

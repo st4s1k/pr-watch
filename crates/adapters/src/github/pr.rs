@@ -276,7 +276,19 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn remove_reviewers(&self, logins: &[GitLogin]) -> Wrote {
-        self.reviewers("DELETE", logins)
+        let wrote = self.reviewers("DELETE", logins);
+        let Wrote::Done(body) = wrote else {
+            return wrote;
+        };
+        let kept = kept_reviewers(&body, logins);
+        if kept.is_empty() {
+            Wrote::Done(body)
+        } else {
+            refused(&format!(
+                "GitHub kept {} as a reviewer (CODEOWNERS or branch rules)",
+                kept.join(", ")
+            ))
+        }
     }
 
     fn post_reviewers(&self, logins: &[GitLogin]) -> Wrote {
@@ -513,6 +525,24 @@ impl GithubPr<'_> {
 
 fn refused(why: &str) -> Wrote {
     Wrote::Refused(Why(why.into()))
+}
+
+fn kept_reviewers<'a>(body: &str, logins: &'a [GitLogin]) -> Vec<&'a str> {
+    let Ok(parsed) = serde_json::from_str::<Value>(body) else {
+        return Vec::new();
+    };
+    let Some(remaining) = parsed["requested_reviewers"].as_array() else {
+        return Vec::new();
+    };
+    let present: Vec<&str> = remaining
+        .iter()
+        .filter_map(|one| one["login"].as_str())
+        .collect();
+    logins
+        .iter()
+        .map(GitLogin::as_str)
+        .filter(|login| present.iter().any(|one| one.eq_ignore_ascii_case(login)))
+        .collect()
 }
 
 fn needless(now: &Value, logins: &[GitLogin]) -> bool {

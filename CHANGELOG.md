@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Taking off a reviewer that GitHub keeps says so
+
+- **Fixed** Pressing `×` on a reviewer that GitHub keeps, such as a CODEOWNER, now leaves them in Reviewers. PR Watch shows a note explaining why instead of claiming they were taken off.
+
 ### A moved ticket's session guard checks the new repo
 
 - **Fixed** Moving a ticket to another repo now removes the old session folder before restarting.

@@ -715,3 +715,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   of the machine that wrote them. `tests/fixture/asks.d.ts` says what the `moves` ask holds. `prw-dev run check types`
   reads both mods, at each landing that changes a file of one of them (`ship/devchecks.rs`), and `check.sh` takes
   the repo's copy of the types where there are none. Nothing a user sees changes.
+- **0.48.14 The board finds a test whose file or folder name has a non-ASCII letter, and keeps output with a bad byte**
+  (found by reading, 2026-12-22; no run showed it). `Real::test_present` (`crates/ticketboard/src/real.rs`) now passes
+  `-z` to `git grep -l` and splits the answer on NUL bytes instead of lines, so git does not quote or escape names with
+  letters like `ü` and the second `git grep` finds the file. `drain` (`crates/ticketboard/src/process.rs`) now reads
+  bytes and converts them with `String::from_utf8_lossy` instead of `read_to_string`, so one non-UTF-8 byte in a
+  program's output no longer empties the whole answer. Live after `prw-dev run setup ticketboard`.

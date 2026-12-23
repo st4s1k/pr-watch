@@ -408,13 +408,14 @@ impl Facts for Real {
                 .read(
                     repo,
                     &[
-                        "grep", "-l", "-E", &pattern, &sha, "--", "*.java", "*.kt", "*.groovy",
+                        "grep", "-l", "-z", "-E", &pattern, &sha, "--", "*.java", "*.kt",
+                        "*.groovy",
                     ],
                     &[1],
                 )
                 .ok()?
                 .1;
-            for line in listed.lines() {
+            for line in listed.split('\0').filter(|line| !line.is_empty()) {
                 let path = line.split_once(':').map_or(line, |(_, path)| path);
                 let (code, _) = self
                     .git

@@ -327,12 +327,11 @@ fn a_folder_in_git_names_its_repo_and_one_that_is_none_names_nothing() {
     assert_eq!(real.git_info(Path::new("")), (String::new(), String::new()));
 }
 
-#[test]
-fn a_test_in_a_folder_with_a_space_is_found() {
+fn check_test_in_folder(path: &str) {
     let temp = Temp::new();
     let repo = temp.repo("acme-svc", "main");
     temp.put(
-        "acme-svc/src/test/My Tests/FooTest.java",
+        &format!("acme-svc/{path}"),
         "class FooTest { void itWorks() {} }\n",
     );
     let steps: [&[&str]; 2] = [&["add", "-A"], &["commit", "-q", "-m", "a test"]];
@@ -355,4 +354,14 @@ fn a_test_in_a_folder_with_a_space_is_found() {
         real.test_present(&repo, "HEAD", "com.acme.FooTest", "neverThere"),
         Some(false)
     );
+}
+
+#[test]
+fn a_test_in_a_folder_with_a_space_is_found() {
+    check_test_in_folder("src/test/My Tests/FooTest.java");
+}
+
+#[test]
+fn a_test_in_a_folder_with_non_ascii_is_found() {
+    check_test_in_folder("src/test/Prüfung/FooTest.java");
 }

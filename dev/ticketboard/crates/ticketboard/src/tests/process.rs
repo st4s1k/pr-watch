@@ -34,3 +34,9 @@ fn a_read_answers_an_allowed_code_and_ends_at_its_limit() {
     let slow = read(shell("sleep 5"), "sh", Duration::from_millis(100), &[1]);
     assert_eq!(slow, Err(Failed("sh took too long".into())));
 }
+
+#[test]
+fn non_utf8_output_is_kept_lossily() {
+    let out = run(shell("printf 'a\\377b\\n'"), "sh", Duration::from_secs(5));
+    assert_eq!(out, Ok("a\u{fffd}b\n".into()));
+}

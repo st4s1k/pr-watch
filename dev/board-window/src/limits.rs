@@ -1,7 +1,8 @@
 use crate::clock::Clock;
-use crate::curve::{pause_y, shape_in, Shape, WEEK_MS};
-use crate::gate::{points_of, resume_of, At, FREE_MS};
+use crate::curve::{pause_cal, pause_y, shape_in, Shape, WEEK_MS};
+use crate::gate::{points_of, At, FREE_MS};
 use crate::gatebox::tenth;
+use crate::pause::PauseLine;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use crate::spend::Lift;
@@ -34,7 +35,7 @@ impl Limits {
                 points: base.points + lift.map_or(0.0, |l| l.at(x)),
                 ..base
             };
-            let y = pause_y(&sh, from, x, drop);
+            let y = pause_cal(&sh, x, drop);
             path.push([x, y.min(100.0)]);
             if y >= 100.0 {
                 break;
@@ -88,8 +89,17 @@ impl Limits {
             .map_or(100.0 - FREE_MS / WEEK_MS * 100.0, |s| s.opens);
         let mode = u.gate.mode;
         let calendar = mode == Mode::Calendar && points_of(u) > 0.0 && !u.gate.follow_line;
-        let line = |drop: f64| calendar.then(|| Self::curve(u, 0.0, opens, drop, lift));
-        let go_on = line(points_of(u) - resume_of(u)).filter(|_| resume_of(u) < points_of(u));
+        let from = if calendar {
+            Some(0.0)
+        } else if mode == Mode::Calendar && u.gate.follow_line {
+            u.follow.map(|[x0, _]| x0)
+        } else {
+            None
+        };
+        let line =
+            |drop: f64| from.map(|f| Self::curve(u, f, opens, drop, lift.filter(|_| calendar)));
+        let gap = PauseLine::gap_of(u);
+        let go_on = (gap > 0.0).then(|| line(gap)).flatten();
         let spend = lift
             .filter(|_| calendar)
             .map_or(Value::Null, |l| Self::spend_band(u, opens, l));

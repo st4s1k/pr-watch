@@ -430,15 +430,19 @@ impl WeekChart {
         };
         let mut rows = vec![];
         if let Some(path) = at("pause") {
-            rows.push((
-                "Pause",
+            let text = if g.follow_line {
+                format!(
+                    "{} % · set at the day's start",
+                    tenth(Paths(&path).height_at(x))
+                )
+            } else {
                 format!(
                     "{} % · Ahead at most {} %",
                     tenth(Paths(&path).height_at(x)),
                     tenth(g.points)
-                ),
-                tok.violet,
-            ));
+                )
+            };
+            rows.push(("Pause", text, tok.violet));
         }
         if let Some(path) = at("go_on") {
             rows.push((

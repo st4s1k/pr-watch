@@ -2,6 +2,8 @@ use jiff::tz::TimeZone;
 use prw_dev::chart::Chart;
 use prw_dev::cmds::usage::chatroom::ChatRoom;
 use prw_dev::curve::{pause_y, shape_of};
+use prw_dev::gatewords::GateWords;
+use prw_dev::limitmarks::LimitMarks;
 use prw_dev::limits::Limits;
 use prw_dev::reader::gaterule::{Mode, MODES};
 use prw_dev::reader::usage::Usage;
@@ -279,7 +281,7 @@ fn following_the_line_draws_one_weeks_line_and_legend_entry() {
         (line[0][0] - now_x).abs() < 0.2 && (line[0][1] - used).abs() < 1e-6,
         "week_line starts at (now, used_now) even with follow_line=true: {line:?}"
     );
-    assert!(read["usage"]["chart"]["limits"]["pause"].is_null());
+    assert!(!read["usage"]["chart"]["limits"]["pause"].is_null());
     let names: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
         .into_iter()
         .map(|s| s.name)
@@ -299,6 +301,123 @@ fn following_the_line_draws_one_weeks_line_and_legend_entry() {
     assert!(
         !names.iter().any(|n| n == "The week allows"),
         "The week allows must be absent: {names:?}"
+    );
+}
+
+#[test]
+fn follow_line_draws_pause_and_go_on_from_day_start() {
+    let (mut read, mut u) = read(Mode::Calendar);
+    u.gate.follow_line = true;
+    u.follow = Some([20.0, 10.0]);
+    read["usage"] = json!(u);
+    Chart::fill_in(&mut read, &tz());
+    let u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
+    let pause = points(&read["usage"]["chart"]["limits"]["pause"]);
+    let go_on = points(&read["usage"]["chart"]["limits"]["go_on"]);
+    let opens = u.series().unwrap().opens;
+    assert!(!pause.is_empty(), "pause line present");
+    assert!(!go_on.is_empty(), "go_on line present");
+    assert!(
+        (pause[0][0] - 20.0).abs() < 1e-6 && (pause[0][1] - 10.0).abs() < 1e-6,
+        "starts at [20, 10]: {:?}",
+        pause[0]
+    );
+    let pause_at_60 = pause
+        .iter()
+        .min_by(|a, b| (a[0] - 60.0).abs().total_cmp(&(b[0] - 60.0).abs()))
+        .unwrap()[1];
+    assert!(
+        (pause_at_60 - 55.0).abs() < 0.1,
+        "pause at x = 60 is 55 %: {pause_at_60}"
+    );
+    let go_on_at_60 = go_on
+        .iter()
+        .min_by(|a, b| (a[0] - 60.0).abs().total_cmp(&(b[0] - 60.0).abs()))
+        .unwrap()[1];
+    assert!(
+        (go_on_at_60 - 53.0).abs() < 0.1,
+        "go_on at x = 60 is 53 %: {go_on_at_60}"
+    );
+    assert!(
+        pause.last().unwrap()[0] <= opens + 1e-6,
+        "pause does not pass opens"
+    );
+    assert!(
+        go_on.last().unwrap()[0] <= opens + 1e-6,
+        "go_on does not pass opens"
+    );
+
+    let names: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert_eq!(
+        names.iter().filter(|n| *n == "Pause").count(),
+        1,
+        "Pause once in legend: {names:?}"
+    );
+    let tags = LimitMarks::tags(&u, &prw_ui::theme::SPRING_NIGHT);
+    let pause_tag = tags
+        .iter()
+        .find(|t| t.words.starts_with("Pause "))
+        .expect("Pause tag");
+    let expected_num = format!("{:.0}\u{a0}%", pause_tag.y);
+    let gate_words = GateWords::paused(&u, &tz());
+    assert!(
+        gate_words.contains(&expected_num),
+        "tag {:?} matches GateWords::paused {gate_words:?}",
+        pause_tag.words
+    );
+    let today = list(&read["usage"]["chart"]["days"])
+        .iter()
+        .find(|d| d["today"] == json!(true))
+        .expect("today");
+    assert!(
+        !points(&today["pause"]).is_empty(),
+        "today's day has pause line"
+    );
+}
+
+#[test]
+fn follow_line_with_no_reading_leaves_pause_and_go_on_null() {
+    let (mut read, mut u) = read(Mode::Calendar);
+    u.gate.follow_line = true;
+    u.follow = None;
+    read["usage"] = json!(u);
+    Chart::fill_in(&mut read, &tz());
+    assert!(read["usage"]["chart"]["limits"]["pause"].is_null());
+    assert!(read["usage"]["chart"]["limits"]["go_on"].is_null());
+}
+
+#[test]
+fn hover_pause_row_matches_follow_mode() {
+    let (mut read_on, mut u_on) = read(Mode::Calendar);
+    u_on.gate.follow_line = true;
+    u_on.follow = Some([20.0, 10.0]);
+    read_on["usage"] = json!(u_on);
+    Chart::fill_in(&mut read_on, &tz());
+    let u_on: Usage = serde_json::from_value(read_on["usage"].clone()).unwrap();
+    let rows_on = WeekChart::limit_rows(&u_on, 60.0, &prw_ui::theme::SPRING_NIGHT);
+    let pause_on = rows_on
+        .iter()
+        .find(|(name, _, _)| *name == "Pause")
+        .expect("Pause row in follow mode");
+    assert!(
+        !pause_on.1.contains("Ahead at most"),
+        "follow on: {}",
+        pause_on.1
+    );
+
+    let (_, u_off) = read(Mode::Calendar);
+    let rows_off = WeekChart::limit_rows(&u_off, 60.0, &prw_ui::theme::SPRING_NIGHT);
+    let pause_off = rows_off
+        .iter()
+        .find(|(name, _, _)| *name == "Pause")
+        .expect("Pause row with follow off");
+    assert!(
+        pause_off.1.contains("Ahead at most"),
+        "follow off: {}",
+        pause_off.1
     );
 }
 

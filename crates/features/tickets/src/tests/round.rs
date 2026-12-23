@@ -251,3 +251,46 @@ fn reply_at_prompt_keeps_round_open_and_sends_once_after_idle() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn answering_a_round_unparks_a_parked_ticket() {
+    let (path, dir, mut conn, reg) = world("unpark", true);
+    prw_store::door::Call {
+        tbl: crate::flow::TABLE,
+        key: KEY,
+        event: "read",
+        by: "you",
+        version: None,
+        why: Some("read"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, 90)
+    .unwrap();
+    prw_store::door::ParkedLine {
+        tbl: crate::flow::TABLE,
+        key: KEY,
+        line: "the watch looked at it 3 times",
+    }
+    .park(&mut conn)
+    .unwrap();
+    assert!(Ticket::of(&conn, KEY).is_parked());
+
+    with_run(&dir, 1, |run| {
+        Round::press_in(
+            &reg,
+            &Direct::on(&mut conn),
+            run,
+            KEY,
+            &[
+                json!({"n": 0, "accept": true}),
+                json!({"n": 1, "text": "In the orders table"}),
+            ],
+            130,
+        )
+        .unwrap();
+    });
+
+    assert!(!Ticket::of(&conn, KEY).is_parked());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

@@ -666,14 +666,12 @@ fn reopened_ticket_with_old_merged_pr_or_merged_note_still_restarts_and_resumes_
 }
 
 #[test]
-fn parked_planning_ticket_with_ended_session_and_answered_question_is_not_ended() {
+fn answering_question_in_chat_unparks_parked_ticket_and_resumes_ended_session() {
     use std::sync::Arc;
 
     use prw_store::chat::Chat;
     use prw_store::door::ParkedLine;
 
-    use crate::button::{Button, ButtonFlags};
-    use crate::stage::Stage;
     use crate::words::Words;
 
     let data = default_rows();
@@ -699,25 +697,12 @@ fn parked_planning_ticket_with_ended_session_and_answered_question_is_not_ended(
         .unwrap();
     let reg = Arc::new(env.reg.clone());
     let (dir, conn) = (&env.dir, &mut env.conn);
-    with_run(dir, 0, |run, ended| {
+    with_run(dir, 1, |run, ended| {
         Question::replied_in(&reg, &Direct::on(conn), run, &chat.id, T0 + 20).unwrap();
         assert_eq!(Question::asked(conn, KEY), None);
+        assert!(!Ticket::of(conn, KEY).is_parked());
         let prs = TicketPrs::read(conn);
         assert!(ended.of(conn, &prs, KEY).is_none());
-        assert!(ended.line(conn, &prs, KEY).is_none());
-        let row = &data["rows"][0];
-        let button =
-            Button { conn, key: KEY }.of(dir, row, Some("plan"), &prs, ButtonFlags::default());
-        assert_eq!(button, Value::Null);
-        let stage = Stage {
-            conn,
-            key: KEY,
-            prs: &prs,
-        }
-        .of(dir, None, false, None)
-        .unwrap();
-        assert_eq!(stage["text"], "Planning · parked");
-        assert_eq!(stage["parked"], true);
     });
 }
 

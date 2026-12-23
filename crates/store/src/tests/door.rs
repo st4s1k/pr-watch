@@ -166,6 +166,17 @@ fn a_row_parked_with_a_line_loses_that_park_alone_and_takes_back_its_last_why() 
     .unwrap());
 }
 
+#[test]
+fn unparking_a_row_clears_any_park_and_takes_back_its_last_why() {
+    let mut conn = step_row(&[DELIVERED], true, "its session ended twice");
+    assert!(Kept::unpark(&mut conn, "step", "SHOP-12", "question answered").unwrap());
+    assert_eq!(
+        park_and_why(&conn),
+        (false, "its session reports done".into())
+    );
+    assert!(!Kept::unpark(&mut conn, "step", "SHOP-12", "question answered").unwrap());
+}
+
 const PR_KEY: &str = "orders#121";
 
 struct ReviewedPr {

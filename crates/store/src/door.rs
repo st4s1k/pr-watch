@@ -510,6 +510,21 @@ impl Kept {
         Ok(gone)
     }
 
+    pub fn unpark(conn: &mut Db, tbl: &str, key: &str, why: &str) -> Result<bool, Failure> {
+        let changed = conn
+            .write(|tx| {
+                tx.exec(
+                    &format!("{UNPARK} WHERE tbl = ?1 AND key = ?2 AND parked = 1"),
+                    params![tbl, key],
+                )
+            })
+            .map_err(broken)?;
+        if changed > 0 {
+            tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: unparked: {why}");
+        }
+        Ok(changed > 0)
+    }
+
     pub fn rename_state(
         conn: &mut Db,
         tbl: &str,

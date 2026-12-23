@@ -181,7 +181,9 @@ impl Question {
     }
 
     pub fn answered(reg: &Registry, conn: &mut Db, key: &str, now: i64) -> Result<(), Error> {
-        Self::close(reg, conn, key, Who::You, now)
+        Self::close(reg, conn, key, Who::You, now)?;
+        door::Kept::unpark(conn, crate::flow::TABLE, key, "question answered")?;
+        Ok(())
     }
 
     pub fn answered_asked(

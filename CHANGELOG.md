@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Answering a question on a parked ticket unparks it
+
+- **Fixed** Answering a question on a parked ticket now unparks the ticket and resumes its ended session.
+
 ### Your session on a PR whose base just merged is told to move only its own commits
 
 - **Fixed** When your session holds a PR whose base PR just merged, PR Watch now tells it to run

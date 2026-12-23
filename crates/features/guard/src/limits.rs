@@ -38,11 +38,9 @@ struct Raw {
     orchestrator: bool,
 }
 
-const SKILLS_DIR: &str = "~/.claude/skills";
-
-const REVIEW_SKILL: &str = "~/.claude/skills/prw-pr-review";
-
-const TEAM_FILE: &str = "~/.claude/skills/ticket-workflow/TEAM.md";
+pub(crate) fn skills_dir() -> PathBuf {
+    prw_core::claude::skills_folder().unwrap_or_else(|| expand("~/.claude/skills"))
+}
 
 pub type CacheUsage = fn(&str, &str, &Path) -> Option<&'static str>;
 pub type Locate = fn(&Path) -> Option<Place>;
@@ -83,7 +81,7 @@ impl Limits {
             kind: raw.kind.clone(),
             names: kinds::names(),
         })?;
-        let skill = REVIEW_SKILL.to_string();
+        let skills = skills_dir();
         let anchor = raw.folders.first().map_or_else(
             || PathBuf::from("/"),
             |folder| HostPath::root_of(&expand(folder)),
@@ -98,13 +96,19 @@ impl Limits {
                 Some(&raw.tickets_dir)
                     .filter(|dir| !dir.is_empty() && matches!(kind, Kind::Review)),
             )
-            .chain(matches!(kind, Kind::Review).then_some(&skill))
             .map(|folder| resolve(&expand(folder), &anchor))
+            .chain(
+                matches!(kind, Kind::Review)
+                    .then(|| resolve(&skills.join("prw-pr-review"), &anchor)),
+            )
             .collect();
         let readable = folders
             .iter()
             .cloned()
-            .chain(matches!(kind, Kind::Review).then(|| resolve(&expand(TEAM_FILE), &anchor)))
+            .chain(
+                matches!(kind, Kind::Review)
+                    .then(|| resolve(&skills.join("ticket-workflow/TEAM.md"), &anchor)),
+            )
             .chain(
                 raw.read
                     .iter()
@@ -361,7 +365,7 @@ pub(crate) fn expand(path: &str) -> PathBuf {
 }
 
 fn is_under_skills(expanded: &Path, resolved: &Path, cwd: &Path) -> bool {
-    let skills = expand(SKILLS_DIR);
+    let skills = skills_dir();
     let anchor = HostPath::root_of(cwd);
     HostPath::is_under(resolved, &resolve(&skills, &anchor))
         || HostPath::is_under_for(

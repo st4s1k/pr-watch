@@ -339,6 +339,11 @@ impl<'a> ToolCall<'a> {
     }
 
     fn agent_parent_dir(target: &Path, own_pad: Option<&Path>) -> Option<&'static str> {
+        if let Some(dir) = prw_core::claude::folder() {
+            if HostPath::same(target, &dir) {
+                return Some(".claude");
+            }
+        }
         let path = Self::relative_to_pad(target, own_pad);
         let last = path.components().next_back().and_then(|part| match part {
             Component::Normal(name) => name.to_str().map(str::to_ascii_lowercase),
@@ -354,6 +359,17 @@ impl<'a> ToolCall<'a> {
     }
 
     fn agent_config(target: &Path, own_pad: Option<&Path>) -> Option<&'static str> {
+        if let Some(dir) = prw_core::claude::folder() {
+            if let Some(rest) = HostPath::strip_prefix(target, &dir) {
+                let first = rest.components().next().and_then(|part| match part {
+                    Component::Normal(name) => name.to_str().map(str::to_ascii_lowercase),
+                    _ => None,
+                });
+                if let Some(found) = Self::agent_entry(".claude", first.as_deref()) {
+                    return Some(found);
+                }
+            }
+        }
         let path = Self::relative_to_pad(target, own_pad);
         let parts: Vec<String> = path
             .components()

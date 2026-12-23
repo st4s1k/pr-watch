@@ -147,7 +147,7 @@ const INFO: ProviderInfo = ProviderInfo {
     brain_rel: None,
     brain_log_rel: None,
     log_rel: None,
-    settings_rel: Some(".claude/settings.json"),
+    settings_rel: None,
     unset_env: &[],
     opening: None,
 };
@@ -156,10 +156,7 @@ pub struct Claude;
 
 impl Claude {
     pub fn dir() -> Option<PathBuf> {
-        std::env::var_os("CLAUDE_CONFIG_DIR")
-            .filter(|dir| !dir.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| Computer::user_dir().map(|home| home.join(".claude")))
+        crate::claude::folder()
     }
 
     pub fn slug(path: &Path) -> String {
@@ -374,6 +371,10 @@ impl Claude {
 impl CliProvider for Claude {
     fn info(&self) -> &'static ProviderInfo {
         &INFO
+    }
+
+    fn settings_file_in(&self, home: &Path) -> Option<PathBuf> {
+        Some(crate::claude::settings_path_in(home))
     }
 
     fn program(&self) -> Result<PathBuf, EnvError> {

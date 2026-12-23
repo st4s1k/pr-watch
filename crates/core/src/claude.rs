@@ -14,12 +14,24 @@ const BACKUPS: &str = "backups";
 const BACKUP_NAME: &str = "claude-settings-";
 const BACKUP_KEPT_SECS: i64 = 7 * clock::DAY;
 
+fn env_dir() -> Option<PathBuf> {
+    std::env::var_os("CLAUDE_CONFIG_DIR")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+}
+
 pub fn folder() -> Option<PathBuf> {
-    Computer::user_dir().map(|dir| dir.join(".claude"))
+    env_dir().or_else(|| Computer::user_dir().map(|dir| dir.join(".claude")))
 }
 
 pub fn settings_path() -> Option<PathBuf> {
     folder().map(|dir| dir.join("settings.json"))
+}
+
+pub fn settings_path_in(home: &Path) -> PathBuf {
+    env_dir()
+        .unwrap_or_else(|| home.join(".claude"))
+        .join("settings.json")
 }
 
 pub fn skills_folder() -> Option<PathBuf> {

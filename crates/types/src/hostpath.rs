@@ -137,6 +137,18 @@ impl HostPath {
         }
     }
 
+    pub fn shorten_home(path: &Path, home: Option<&Path>) -> String {
+        match home.and_then(|dir| path.strip_prefix(dir).ok()) {
+            Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+            Some(rest) => format!("~/{}", Self::to_slashes(&rest.to_string_lossy())),
+            None => path.to_string_lossy().into_owned(),
+        }
+    }
+
+    pub fn short_home(path: &Path) -> String {
+        Self::shorten_home(path, Computer::user_dir().as_deref())
+    }
+
     pub fn is_whole(system: System, path: &str) -> bool {
         match system {
             System::Mac | System::Linux => path.starts_with('/') || path.starts_with("~/"),

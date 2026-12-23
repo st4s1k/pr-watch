@@ -9,8 +9,11 @@ pub enum HookError {
     OwnPlace(#[source] io::Error),
     #[error("{} has hooks that are not shaped as Claude Code's settings", .0.display())]
     Misshaped(PathBuf),
-    #[error("refused: ~/.claude/settings.json is yours, and {} is not your PR Watch folder (~/{})", .0.display(), prw_types::statedir::StateDir::FOLDER)]
-    NotYours(PathBuf),
+    #[error("refused: {settings} is yours, and {} is not your PR Watch folder (~/{})", .state_dir.display(), prw_types::statedir::StateDir::FOLDER)]
+    NotYours {
+        settings: String,
+        state_dir: PathBuf,
+    },
     #[error(transparent)]
     Claude(#[from] prw_core::ClaudeError),
 }

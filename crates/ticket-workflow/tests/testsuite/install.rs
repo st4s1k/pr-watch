@@ -635,6 +635,7 @@ mod the_waiting_prs_hook_of_the_real_home {
         let mut env = w.env();
         env.push(("HOME", &home_text));
         env.push(("USERPROFILE", &home_text));
+        env.push(("CLAUDE_CONFIG_DIR", ""));
         let run = w.s.prw_with(
             &env,
             "",

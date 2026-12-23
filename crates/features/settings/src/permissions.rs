@@ -1,8 +1,6 @@
-use std::path::Path;
-
 use prw_core::claude::{self, ClaudeSettings};
 use prw_core::session::{start, Tool};
-use prw_types::computer::Computer;
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -36,15 +34,6 @@ impl Permissions {
             .collect()
     }
 
-    fn short(path: &Path) -> String {
-        match Computer::user_dir()
-            .and_then(|dir| path.strip_prefix(dir).ok().map(Path::to_path_buf))
-        {
-            Some(rest) => format!("~/{}", rest.to_string_lossy().replace('\\', "/")),
-            None => path.to_string_lossy().into_owned(),
-        }
-    }
-
     fn said_parts(status: &str, path: &str, backup: Option<&str>, message: &str) -> String {
         if status == "present" {
             return "The rules are already there.".to_string();
@@ -69,7 +58,7 @@ impl Permissions {
                 message: Some("Not added: no home folder".into()),
             };
         };
-        let short_path = Self::short(&path);
+        let short_path = HostPath::short_home(&path);
         let fail = |why: String| AddResult {
             ok: false,
             status: format!("failed: {why}"),
@@ -122,7 +111,7 @@ impl Permissions {
             .into_iter()
             .for_each(|list| list.extend(added.iter().map(|rule| json!(rule))));
         let backup = match ClaudeSettings::new(state_dir).write(&path, &settings) {
-            Ok(backup) => backup.map(|b| Self::short(&b)),
+            Ok(backup) => backup.map(|b| HostPath::short_home(&b)),
             Err(why) => return fail(why.to_string()),
         };
         AddResult {

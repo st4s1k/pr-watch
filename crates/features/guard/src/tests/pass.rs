@@ -364,3 +364,75 @@ fn a_reviews_bash_command_without_a_why_is_refused_and_allowed_when_given_or_exe
         other_cause.stderr
     );
 }
+
+#[test]
+fn review_reads_the_review_skill_under_claude_config_dir() {
+    struct Restore(Option<std::ffi::OsString>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+                None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+            }
+        }
+    }
+    let _restore = Restore(std::env::var_os("CLAUDE_CONFIG_DIR"));
+    let (s, folder) = world();
+    let custom = std::path::Path::new(&folder)
+        .parent()
+        .unwrap()
+        .join("custom-claude");
+    let skill_file = custom.join("skills/prw-pr-review/SKILL.md");
+    std::fs::create_dir_all(skill_file.parent().unwrap()).unwrap();
+    std::fs::write(&skill_file, "# review\n").unwrap();
+    std::env::set_var("CLAUDE_CONFIG_DIR", &custom);
+
+    let review = limits("review", &folder, &[]);
+    let call = json!({
+        "tool_name": "Read",
+        "tool_input": {"file_path": skill_file.to_string_lossy()},
+        "cwd": folder
+    });
+    let mut body = std::io::Cursor::new(call.to_string().into_bytes());
+    let reply = raw_hook(Cli::Claude, &s, &review, &mut body);
+    assert_eq!(reply.code, 0, "{:?}", reply.stderr);
+}
+
+#[test]
+fn claude_config_dir_settings_and_hooks_are_protected_from_writes() {
+    struct Restore(Option<std::ffi::OsString>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+                None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+            }
+        }
+    }
+    let _restore = Restore(std::env::var_os("CLAUDE_CONFIG_DIR"));
+    let (s, folder) = world();
+    let custom = std::path::Path::new(&folder).join("custom-claude");
+    std::fs::create_dir_all(custom.join("hooks")).unwrap();
+    std::env::set_var("CLAUDE_CONFIG_DIR", &custom);
+
+    let fix = limits("fix", &folder, &[]);
+    for target in [custom.join("settings.json"), custom.join("hooks/check.sh")] {
+        let call = json!({
+            "tool_name": "Write",
+            "tool_input": {"file_path": target.to_string_lossy(), "content": "{}"},
+            "cwd": folder
+        });
+        let mut body = std::io::Cursor::new(call.to_string().into_bytes());
+        let reply = raw_hook(Cli::Claude, &s, &fix, &mut body);
+        assert_eq!(reply.code, 2, "{target:?}: {:?}", reply.stderr);
+        assert!(
+            reply
+                .stderr
+                .as_deref()
+                .unwrap_or_default()
+                .contains("is read by the agent CLI at its start"),
+            "{target:?}: {:?}",
+            reply.stderr
+        );
+    }
+}

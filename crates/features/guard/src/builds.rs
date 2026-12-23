@@ -1,8 +1,8 @@
-use crate::limits::expand;
+use prw_types::hostpath::HostPath;
+
+use crate::limits::{expand, skills_dir};
 use crate::tools::ToolCall;
 use crate::Error;
-
-const CLOUDBEAVER_SCRIPT: &str = "~/.claude/skills/ticket-workflow/cloudbeaver-query.py";
 
 const BUILDS: [(&str, &[&str]); 15] = [
     ("mvn", &[]),
@@ -95,7 +95,7 @@ impl BuildCall<'_> {
     }
 
     pub(crate) fn cloudbeaver(&self) -> Result<(), Error> {
-        let script = expand(CLOUDBEAVER_SCRIPT);
+        let script = skills_dir().join("ticket-workflow/cloudbeaver-query.py");
         match self.words {
             [python, flag, path, connection, queries @ ..]
                 if python == "python3"
@@ -119,8 +119,9 @@ impl BuildCall<'_> {
                 } else {
                     ""
                 };
+                let shown = HostPath::short_home(&script);
                 Err(Error::KeptOff(format!(
-                    "python3 runs only as python3 -I {CLOUDBEAVER_SCRIPT} <connection id> \"select ...\"{tracked}{pytest}"
+                    "python3 runs only as python3 -I {shown} <connection id> \"select ...\"{tracked}{pytest}"
                 )))
             }
         }

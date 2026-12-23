@@ -335,3 +335,37 @@ fn session_skills_link_only_the_missing_session_only_skills_present_in_release()
     );
     let _ = fs::remove_dir_all(home);
 }
+
+#[test]
+fn with_claude_config_dir_set_skills_install_there_and_not_under_home() {
+    struct Restore(Option<std::ffi::OsString>, Option<std::ffi::OsString>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+                None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+            }
+            match &self.1 {
+                Some(v) => std::env::set_var("HOME", v),
+                None => std::env::remove_var("HOME"),
+            }
+        }
+    }
+    let (home, state, _one) = installed("config-dir");
+    let _restore = Restore(
+        std::env::var_os("CLAUDE_CONFIG_DIR"),
+        std::env::var_os("HOME"),
+    );
+    let _ = fs::remove_dir_all(home.join(".claude"));
+    let custom = home.join("custom-claude");
+    std::env::set_var("CLAUDE_CONFIG_DIR", &custom);
+
+    install(&state, false);
+
+    assert!(SessionSkills::link_to(
+        &custom.join("skills/prw-pr-review"),
+        &state.join("skills/prw-pr-review")
+    ));
+    assert!(!home.join(".claude").exists());
+    let _ = fs::remove_dir_all(home);
+}

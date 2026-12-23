@@ -91,8 +91,7 @@ impl<'a> InstructionRow<'a> {
 
     pub fn skill_file(name: &str) -> Option<PathBuf> {
         Some(
-            Computer::user_dir()?
-                .join(".claude/skills")
+            prw_core::claude::skills_folder()?
                 .join(name)
                 .join("SKILL.md"),
         )

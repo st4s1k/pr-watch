@@ -83,3 +83,42 @@ fn no_backups_folder_is_no_failure_and_one_that_cannot_be_read_is_said() {
 
     assert!(said().iter().any(|line| line.contains("old backups")));
 }
+
+#[test]
+fn settings_path_and_skills_folder_follow_claude_config_dir() {
+    struct Restore(Option<std::ffi::OsString>, Option<std::ffi::OsString>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+                None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+            }
+            match &self.1 {
+                Some(v) => std::env::set_var("HOME", v),
+                None => std::env::remove_var("HOME"),
+            }
+        }
+    }
+    let _restore = Restore(
+        std::env::var_os("CLAUDE_CONFIG_DIR"),
+        std::env::var_os("HOME"),
+    );
+    let home = std::env::temp_dir().join(format!("prw-claude-home-{}", std::process::id()));
+    let custom = std::env::temp_dir().join(format!("prw-claude-custom-{}", std::process::id()));
+    std::env::set_var("HOME", &home);
+
+    std::env::set_var("CLAUDE_CONFIG_DIR", &custom);
+    assert_eq!(folder(), Some(custom.clone()));
+    assert_eq!(settings_path(), Some(custom.join("settings.json")));
+    assert_eq!(skills_folder(), Some(custom.join("skills")));
+
+    std::env::set_var("CLAUDE_CONFIG_DIR", "");
+    assert_eq!(folder(), Some(home.join(".claude")));
+    assert_eq!(settings_path(), Some(home.join(".claude/settings.json")));
+    assert_eq!(skills_folder(), Some(home.join(".claude/skills")));
+
+    std::env::remove_var("CLAUDE_CONFIG_DIR");
+    assert_eq!(folder(), Some(home.join(".claude")));
+    assert_eq!(settings_path(), Some(home.join(".claude/settings.json")));
+    assert_eq!(skills_folder(), Some(home.join(".claude/skills")));
+}

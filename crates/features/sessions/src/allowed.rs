@@ -1,5 +1,7 @@
+use prw_core::claude;
 use prw_core::config::Settings;
 use prw_core::session::Kind;
+use prw_types::hostpath::HostPath;
 use prw_types::paths;
 use prw_types::statedir::StateDir;
 
@@ -12,12 +14,28 @@ impl<'a> Allowed<'a> {
         Self { state_dir }
     }
 
+    fn skill_path(sub: Option<&str>) -> String {
+        match claude::skills_folder() {
+            Some(dir) => {
+                let full = match sub {
+                    Some(sub) => dir.join(sub),
+                    None => dir,
+                };
+                HostPath::short_home(&full)
+            }
+            None => match sub {
+                Some(sub) => format!("~/.claude/skills/{sub}"),
+                None => "~/.claude/skills".into(),
+            },
+        }
+    }
+
     pub(crate) fn read_folders(&self, kind: Kind, on_ticket: bool) -> Vec<String> {
         let copies = self.state_dir.join("skills");
         let plugin = self.state_dir.session_skills();
         if on_ticket {
             return vec![
-                "~/.claude/skills".into(),
+                Self::skill_path(None),
                 copies.display().to_string(),
                 plugin.display().to_string(),
             ];
@@ -27,7 +45,7 @@ impl<'a> Allowed<'a> {
             .iter()
             .flat_map(|skill| {
                 let mut own = vec![
-                    format!("~/.claude/skills/{skill}"),
+                    Self::skill_path(Some(skill)),
                     copies.join(skill).display().to_string(),
                 ];
                 if paths::SESSION_ONLY.contains(skill) {
@@ -49,7 +67,7 @@ impl<'a> Allowed<'a> {
                     .display()
                     .to_string(),
             );
-            folders.push("~/.claude/skills/verify-changes".into());
+            folders.push(Self::skill_path(Some("verify-changes")));
             folders.extend(
                 Settings::of(self.state_dir)
                     .watched()

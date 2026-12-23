@@ -48,3 +48,39 @@ fn a_rule_shown_for_a_windows_path_reads_back_from_json_as_the_rule() {
     assert_eq!(shown, r#""Bash(C:\\Users\\ann\\bin\\pr-watch.exe:*)""#);
     assert_eq!(serde_json::from_str::<String>(&shown).unwrap(), rule);
 }
+
+#[test]
+fn with_claude_config_dir_set_permissions_go_there_and_not_under_home() {
+    struct Restore(Option<std::ffi::OsString>, Option<std::ffi::OsString>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+                None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+            }
+            match &self.1 {
+                Some(v) => std::env::set_var("HOME", v),
+                None => std::env::remove_var("HOME"),
+            }
+        }
+    }
+    let _restore = Restore(
+        std::env::var_os("CLAUDE_CONFIG_DIR"),
+        std::env::var_os("HOME"),
+    );
+    let root = prw_types::fresh_dir("prw-perms-config-dir");
+    let home = root.join("home");
+    let custom = root.join("custom-claude");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&custom).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(home.join(".pr-watch"));
+    std::env::set_var("HOME", &home);
+    std::env::set_var("CLAUDE_CONFIG_DIR", &custom);
+
+    let words = Permissions::add_typed(&state_dir).unwrap();
+
+    let file = custom.join("settings.json");
+    assert!(file.is_file());
+    assert!(words.contains(&file.display().to_string()), "{words}");
+    assert!(!home.join(".claude").exists());
+}

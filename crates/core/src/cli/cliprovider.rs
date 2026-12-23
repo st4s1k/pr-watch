@@ -24,6 +24,9 @@ use super::usagegroup::UsageGroup;
 
 pub trait CliProvider: Send + Sync {
     fn info(&self) -> &'static ProviderInfo;
+    fn settings_file_in(&self, home: &Path) -> Option<PathBuf> {
+        self.info().settings_file_in(home)
+    }
     fn program(&self) -> Result<PathBuf, EnvError>;
     fn login_status(&self, state: &StateDir) -> LoginStatus;
     fn models(&self, state: &StateDir) -> Models;

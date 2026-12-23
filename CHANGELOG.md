@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Follow CLAUDE_CONFIG_DIR for hooks, permissions, and skills
+
+- **Fixed** PR Watch now writes its hook, permission rules, and skills into `CLAUDE_CONFIG_DIR` when set. Existing hooks and skills in `~/.claude` stay until you remove them.
+
 ### Resuming a ticket with an unreadable session
 
 - **Fixed** Resuming a ticket at Building or Testing whose only session record cannot be read now starts a Build

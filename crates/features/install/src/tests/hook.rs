@@ -136,3 +136,38 @@ fn an_entry_that_is_neither_a_list_nor_empty_is_refused_and_stays() {
         }
     }
 }
+
+#[test]
+fn with_claude_config_dir_set_the_hook_goes_there_and_not_under_home() {
+    struct Restore(Option<std::ffi::OsString>, Option<std::ffi::OsString>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+                None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+            }
+            match &self.1 {
+                Some(v) => std::env::set_var("HOME", v),
+                None => std::env::remove_var("HOME"),
+            }
+        }
+    }
+    let _restore = Restore(
+        std::env::var_os("CLAUDE_CONFIG_DIR"),
+        std::env::var_os("HOME"),
+    );
+    let home = prw_types::fresh_dir("prw-hook-config-dir");
+    let custom = home.join("custom-claude");
+    std::fs::create_dir_all(&custom).unwrap();
+    let state_dir = StateDir::new(home.join(StateDir::FOLDER));
+    std::env::set_var("HOME", &home);
+    std::env::set_var("CLAUDE_CONFIG_DIR", &custom);
+
+    let done = Hook::new(&state_dir).change(false, false).unwrap();
+
+    assert_eq!(done.status, "added");
+    assert_eq!(done.path, custom.join("settings.json"));
+    assert!(custom.join("settings.json").is_file());
+    assert!(Hook::on());
+    assert!(!home.join(".claude").exists());
+}

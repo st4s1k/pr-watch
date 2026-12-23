@@ -49,6 +49,8 @@ takes them out of `~/.claude/skills` and keeps your copy with its edits.
 PR Watch's own sessions load them too, so keep this on while it reviews, fixes or builds for you
 ([Reviews](../reviews/README.md)). In a terminal: `ticket-workflow install --skills`.
 
+If `CLAUDE_CONFIG_DIR` is set, PR Watch writes skills, the waiting-PRs hook, and permission rules there instead of `~/.claude`. An app opened from the Dock does not read variables from your shell's start file, so it still uses `~/.claude`.
+
 ### Show waiting PRs when you start Claude
 
 A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, so you can say

@@ -45,7 +45,10 @@ impl<'a> Hook<'a> {
         if DefaultFolder::is(self.state_dir) || Hook::in_temp(path) {
             Ok(())
         } else {
-            Err(HookError::NotYours(self.state_dir.to_path_buf()))
+            Err(HookError::NotYours {
+                settings: prw_types::hostpath::HostPath::short_home(path),
+                state_dir: self.state_dir.to_path_buf(),
+            })
         }
     }
 

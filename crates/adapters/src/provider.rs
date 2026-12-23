@@ -13,7 +13,6 @@ use prw_core::session::env;
 use prw_core::turn::Turn;
 use prw_core::{PlanError, TurnError};
 use prw_types::clock;
-use prw_types::computer::Computer;
 
 const MESSAGE_TOOLS: &str = "SendMessage,ToolSearch";
 const TOOLS: &str = "Read,Glob,Grep,Skill";
@@ -110,10 +109,7 @@ impl HostProvider {
     }
 
     fn folders(turn: &Turn) -> Vec<PathBuf> {
-        let skills = Computer::user_dir()
-            .unwrap_or_default()
-            .join(".claude")
-            .join("skills");
+        let skills = prw_core::claude::skills_folder().unwrap_or_default();
         std::iter::once(turn.folder.to_path_buf())
             .chain(turn.reads.iter().cloned())
             .chain(SKILLS.map(|name| skills.join(name)))
@@ -305,9 +301,7 @@ fn secret_store_item(_limit: Duration) -> Option<String> {
 }
 
 fn credentials_file() -> Option<String> {
-    let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
-        .map(std::path::PathBuf::from)
-        .or_else(|| Computer::user_dir().map(|home| home.join(".claude")))?;
+    let dir = prw_core::claude::folder()?;
     std::fs::read_to_string(dir.join(".credentials.json")).ok()
 }
 

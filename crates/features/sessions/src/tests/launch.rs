@@ -107,6 +107,61 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
 }
 
 #[test]
+fn read_folders_follow_claude_config_dir_and_keep_tilde_without_it() {
+    struct Restore(Option<std::ffi::OsString>, Option<std::ffi::OsString>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+                None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+            }
+            match &self.1 {
+                Some(v) => std::env::set_var("HOME", v),
+                None => std::env::remove_var("HOME"),
+            }
+        }
+    }
+    let _restore = Restore(
+        std::env::var_os("CLAUDE_CONFIG_DIR"),
+        std::env::var_os("HOME"),
+    );
+    let root = fresh_dir("prw-allowed-config-dir");
+    let home = root.join("home");
+    let custom = root.join("custom-claude");
+    std::env::set_var("HOME", &home);
+    let state = StateDir::new("/s");
+
+    std::env::remove_var("CLAUDE_CONFIG_DIR");
+    with_launcher(&state, |launcher| {
+        assert_eq!(
+            launcher.read_folders(Kind::Build, true)[0],
+            "~/.claude/skills"
+        );
+        assert!(launcher
+            .read_folders(Kind::Review, false)
+            .contains(&"~/.claude/skills/prw-pr-review".to_string()));
+        assert!(launcher
+            .read_folders(Kind::Fix, false)
+            .contains(&"~/.claude/skills/verify-changes".to_string()));
+    });
+
+    std::env::set_var("CLAUDE_CONFIG_DIR", &custom);
+    let skills = custom.join("skills");
+    with_launcher(&state, |launcher| {
+        assert_eq!(
+            launcher.read_folders(Kind::Build, true)[0],
+            skills.display().to_string()
+        );
+        assert!(launcher
+            .read_folders(Kind::Review, false)
+            .contains(&skills.join("prw-pr-review").display().to_string()));
+        assert!(launcher
+            .read_folders(Kind::Fix, false)
+            .contains(&skills.join("verify-changes").display().to_string()));
+    });
+}
+
+#[test]
 fn a_session_reads_the_plugin_folder_of_the_session_only_skills_it_lists() {
     let state = StateDir::new("/s");
     let plugin = state.session_skills().display().to_string();

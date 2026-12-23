@@ -46,15 +46,15 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - **The Mac's load** (requested on 2026-10-30 as option B with up to 20 cells). In the app's top bar sit
   "Load 12.0 · 10 cores" and 10 cells filling up to the runners' limit (twice the cores, or `testfix.load` of
   the config). Grey up to the cores, amber above, red above the limit. Read from the system at most every 5 s while the
-  top bar is drawn; it never asks for a frame (`loadmeter.rs`, `tests/loadmeter.rs`). The cores go by the top bar's fit
+  top bar is drawn; it never asks for a frame (`loadmeter.rs` in `crates/ui/src/`, `tests/loadmeter.rs` in `crates/ui/tests/`). The cores go by the top bar's fit
   (below). A click on it opens a panel and a second click closes it. It was extended on 2026-11-24 for memory, CPU, and related details. On 2026-11-25, it was refined to distinguish aggregate totals from individual apps cleanly. It opens with the answer
   coloured by the runners' limit ("Busy · runners hold new work", "Fine" or "Quiet", with the 1, 5 and 15 minute averages
   on hover), the load against cores and limit, and the top two of ours by CPU; then "What we run" (indented, muted, sorted
   by CPU with a bar, ending in a bold "All of ours" total) and "Rest of the Mac" (same, ending in a bold "All cores"
   total); then memory as one line (used of total, pressure, swap) and disks as one line (free space per disk). One
   `ps` read plus `vm_stat`, `sysctl` and `df` on a thread every 2 s while it is open, none while it is closed, and
-  "Reading…" until the first answer (`loadpanel.rs`, `loadreading.rs`, `procs.rs`, `tests/loadpanel.rs`,
-  `tests/procs.rs`, `tests/loadreading.rs`).
+  "Reading…" until the first answer (`loadpanel.rs`, `loadreading.rs`, `procs.rs` in `crates/ui/src/`, their tests in `crates/ui/tests/`;
+  only `tests/loadpanel.rs` stays in `dev/board-window/tests/`).
 - **Status** (placed on 2026-10-30 beside Done and Load, renamed from Nothing stuck to a clickable Status popup). In the top bar, left of the normal/away mode toggle, Done and the load, one
   small flat button: a green check and "Status" when all is fine, an amber mark and "Status N" when N things want a look, a red
   mark when something is broken. Before the first read it is a plain "Status". A click opens a popup, one row per check with
@@ -63,7 +63,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   build lock, `reader/originlock.rs`: "Here", "On <host> since <time>" and "No lock held" plain and not counted, "No network"
   amber and counted), Read (the lines of `unread`, the reads that came out wrong, and the last read's time, "read 220 ms") and Source (the active source and per-source notes). A click outside closes it. The Watchdog
   row left the Runners card, and the red "N not read" is gone: Status's Read row counts it. A narrow window drops, by measured
-  room (not by fixed widths), the load's "· N cores", then Done, then the load's cells, then the load, then Status
+  room (not by fixed widths), the load's "· N cores", then Update, then the normal/away mode toggle, then Done, then the load's cells, then the Dev tools label, then the load text, then the Dev tools switch, then Status
   (`StripFit` in `crates/window/src/status.rs`). The load reads "Load 3.2 · 10 cores" and its cells left to right.
 - **Done N** (the maintainer, 2026-11-13: top bar button, 13 pt green, since Mark all seen, read only): in the top bar, between
   the normal/away mode toggle and the load. The bar reads Status, the normal/away mode toggle, Done and Load from left to right, with no Live, week or time. N is the five lanes' done added up (`LaneHead::done_total`); "Done" is dim, N green above 0, grey at 0,
@@ -233,7 +233,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Next run is each job's rule alone, in words, with no clock time. Groom reads "after an add · DECISIONS news · weekly", Dig "when a topic waits" and Release cut "on a feature, or a fix 24 h old". The Refactor finder's Next run is a day after its last start, then its rule. Its hover names the last weekly model read.
   The release Docs sweep reads "after each release · blocks nothing" and the full one "once a day". No When column carries a cron line, and there is no Timer table. The Settings part has a When label for each Claude job. Groom reads "on news", the Dig "on a waiting topic" and the release Docs sweep "after each release" and the full one "once a day".
   Run now is the flat Restart icon on
-  every row (`groom-check start`, `dig start`, `docsweep start` and `docsweep start --full`). Where it cannot act it is greyed. Its hover says why. A
+  every row (`groom-check start`, `dig start`, `docsweep start`, `docsweep start --full` and `optimizer start`). Where it cannot act it is greyed. Its hover says why. A
   session runs, or the job starts on its own cause. The doctors, the triage and the finder do (the finder once a day, when the Refactor lane holds under 3 items). The job settings (`jobset.rs`) are the Jobs tab of Build settings, not under the Jobs table. A six-source dropdown sits above the table, in the same order as By size (it opens on the source in use), and its pick lives in the board's memory. The table has ten rows, the eight jobs plus Retry and Queue proposal. Each row shows the picked source's model and effort, and `set-setting <key> <source> <model|effort> <value>` writes that cell. Retry and Queue proposal show muted `Auto` in the Source column.
   On an Antigravity source, Model lists the models that source offers by agy's names, and a pick stores agy's value whole.
   Effort lists that model's efforts. A model with no efforts shows "none", greyed, and its hover says "This model takes

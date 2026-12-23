@@ -119,7 +119,7 @@ impl On<'_> {
             },
         );
         format!(
-            "{}\n\nRUNNER NOTE, overrides step 1's base: build on commit {base}, not origin/main: `git -C {folder} checkout -B <branch> {base}`.{}{} It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder's may be one item behind).{}\n\nYour item: {item}{part}",
+            "{}\n\nRUNNER NOTE, overrides step 1's base: build on commit {base}, not origin/main: `git -C {folder} checkout -B <branch> {base}`.{}{} It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read BUILDING.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder's may be one item behind).{}\n\nYour item: {item}{part}",
             prompt.trim_end(),
             Self::lane_note(lane),
             Self::worker_note(dev),
@@ -172,7 +172,7 @@ impl On<'_> {
             format!(" The build found your last plan wrong: {wrong}. Correct the plan.")
         };
         format!(
-            "{}\n\nRUNNER NOTE: read the code at commit {base}, not origin/main: `git -C {folder} checkout --detach {base}` (a checkout to read in; edit and commit nothing there). {own}Read WORK.md and DECISIONS.md from {folder} after the checkout. Write the plan to {file}.{corrected}\n\nYour item: {item}",
+            "{}\n\nRUNNER NOTE: read the code at commit {base}, not origin/main: `git -C {folder} checkout --detach {base}` (a checkout to read in; edit and commit nothing there). {own}Read BUILDING.md and DECISIONS.md from {folder} after the checkout. Write the plan to {file}.{corrected}\n\nYour item: {item}",
             prompt.trim_end()
         )
     }
@@ -194,9 +194,7 @@ impl On<'_> {
     }
 
     pub fn tests_rules(show: &mut dyn FnMut(&str) -> Option<String>) -> String {
-        ["BUILDING.md", "WORK.md"]
-            .iter()
-            .find_map(|file| show(file))
+        show("BUILDING.md")
             .map(|text| Self::tests_section(&text))
             .unwrap_or_default()
     }

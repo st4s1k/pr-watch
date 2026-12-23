@@ -33,7 +33,8 @@ fn the_build_prompt_is_the_prompt_then_the_runner_note() {
         lane: "tools",
     }
     .build_prompt("PROMPT\n\n", "", "An item.", "");
-    assert_eq!(plain, "PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit base1, not origin/main: `git -C ../pr-watch-work/dev checkout -B <branch> base1`. It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder's may be one item behind).\n\nYour item: An item.");
+    assert_eq!(plain, "PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit base1, not origin/main: `git -C ../pr-watch-work/dev checkout -B <branch> base1`. It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read BUILDING.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder's may be one item behind).\n\nYour item: An item.");
+    assert!(!plain.contains("WORK.md"), "{plain}");
     let both = On {
         base: "b",
         dev: "/w/pr-watch-work/bugs",
@@ -99,9 +100,10 @@ fn the_tests_runner_runs_one_file_never_the_suite() {
     .plan_prompt("P", "/t/p.md", "", "X.");
     assert!(
         plan.contains("You are the TESTS runner: your folder is ../pr-watch-work/testfix ")
-            && plan.contains("like any test. Read WORK.md"),
+            && plan.contains("like any test. Read BUILDING.md"),
         "{plan}"
     );
+    assert!(!plan.contains("WORK.md"), "{plan}");
 }
 
 #[test]
@@ -175,7 +177,7 @@ fn a_worker_from_two_up_is_told_its_own_folders() {
         lane: "",
     }
     .plan_prompt("PLAN\n", "/f", "", "X.");
-    assert!(plan.contains("You are worker 2 of this lane") && plan.contains("../pr-watch-work/dev-2-fix; never touch the others, other workers work there. Read WORK.md"), "{plan}");
+    assert!(plan.contains("You are worker 2 of this lane") && plan.contains("../pr-watch-work/dev-2-fix; never touch the others, other workers work there. Read BUILDING.md"), "{plan}");
 }
 
 #[test]
@@ -252,7 +254,7 @@ fn a_plan_names_its_base_its_file_and_what_was_wrong() {
 }
 
 #[test]
-fn the_tests_rules_come_from_building_md_and_from_work_md_on_an_older_base() {
+fn the_tests_rules_come_from_building_md() {
     fn at(files: &[(&str, &str)]) -> String {
         On::tests_rules(&mut |name| {
             files
@@ -265,7 +267,7 @@ fn the_tests_rules_come_from_building_md_and_from_work_md_on_an_older_base() {
     let work = "### Tests\n\n- work's rule\n\n### Release\n";
     let both = [("BUILDING.md", building), ("WORK.md", work)];
     assert_eq!(at(&both), "### Tests\n\n- building's rule");
-    assert_eq!(at(&[("WORK.md", work)][..]), "### Tests\n\n- work's rule");
+    assert_eq!(at(&[("WORK.md", work)][..]), "");
     assert_eq!(at(&[][..]), "");
 }
 

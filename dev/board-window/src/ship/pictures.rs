@@ -1,3 +1,6 @@
+use super::cargo::Cargo;
+use super::hold::{Slot, Step};
+use super::process::Process;
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::program::Program;
@@ -87,36 +90,66 @@ pub trait Scenes {
     fn draw(&self, repo: &Path, into: &Path) -> Result<(), Error>;
 }
 
-struct WindowTests;
+pub struct WindowTests;
 
-impl Scenes for WindowTests {
-    fn draw(&self, repo: &Path, into: &Path) -> Result<(), Error> {
-        let app = Command::new(Program::cargo_of_env())
-            .args(["nextest", "run", "-p", "prw-window", "-E", APP_SCENES])
+impl WindowTests {
+    pub fn draw_in(
+        repo: &Path,
+        into: &Path,
+        cargo_home: &Path,
+        cargo_bin: &Path,
+        holds_slot: bool,
+    ) -> Result<(), Error> {
+        let _slot = (!holds_slot).then(|| {
+            Slot::here(
+                &Cargo::slots_in(cargo_home)[0],
+                &Step {
+                    who: "docs pictures",
+                    what: "draws docs pictures",
+                    next: "runs the docs pictures tests",
+                },
+            )
+        });
+        let mut app = Command::new(cargo_bin);
+        app.args(["nextest", "run", "-p", "prw-window", "-E", APP_SCENES])
             .current_dir(repo)
-            .env("PRW_PICTURES", into)
-            .status()?;
+            .env("PRW_PICTURES", into);
+        Process::own_env(&mut app);
+        let app = app.status()?;
         if !app.success() {
             return Err(Error::Failed(format!("the app scenes failed ({app})")));
         }
-        let dev = Command::new(Program::cargo_of_env())
-            .args([
-                "nextest",
-                "run",
-                "-p",
-                "prw-window",
-                "--features",
-                "dev",
-                "-E",
-                DEV_SCENES,
-            ])
-            .current_dir(repo)
-            .env("PRW_PICTURES", into)
-            .status()?;
+        let mut dev = Command::new(cargo_bin);
+        dev.args([
+            "nextest",
+            "run",
+            "-p",
+            "prw-window",
+            "--features",
+            "dev",
+            "-E",
+            DEV_SCENES,
+        ])
+        .current_dir(repo)
+        .env("PRW_PICTURES", into);
+        Process::own_env(&mut dev);
+        let dev = dev.status()?;
         if !dev.success() {
             return Err(Error::Failed(format!("the dev scenes failed ({dev})")));
         }
         Ok(())
+    }
+}
+
+impl Scenes for WindowTests {
+    fn draw(&self, repo: &Path, into: &Path) -> Result<(), Error> {
+        Self::draw_in(
+            repo,
+            into,
+            &Cargo::home(),
+            &Program::cargo_of_env(),
+            Process::holds_slot(),
+        )
     }
 }
 

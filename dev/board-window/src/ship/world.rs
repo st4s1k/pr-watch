@@ -29,9 +29,11 @@ use super::trylock::TryLock;
 use super::underway::{CiStart, NotStarted};
 use super::undoes::UndoesMain;
 use super::{short, Commit, ItemText, Replayed, ShipJoins, ShipWorld, MAIN};
+use crate::actionsapi::{ActionsApi, HOST};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::githubrelease::{GithubRelease, Repo};
 use crate::cmds::lanemark::LaneMark;
+use crate::cmds::releasebuild;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, queuedir};
@@ -40,6 +42,7 @@ use crate::control::id_of;
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::github::Github;
+use crate::githubrun::COPY;
 use crate::loops::gate::GateAsk;
 use crate::program::Program;
 use crate::progress::lines::Lines;
@@ -103,6 +106,7 @@ pub struct Real {
     pub cargo: PathBuf,
     pub coalesce: Option<u64>,
     pub draw: fn(&Real, &str, &str) -> bool,
+    pub release_on_github: fn(&Real) -> bool,
     pub loud: bool,
     pub said: RefCell<Vec<String>>,
     pub answer: String,
@@ -142,6 +146,7 @@ impl Real {
             cargo: Cargo::home(),
             coalesce: env.coalesce,
             draw: Real::draw_again,
+            release_on_github: Real::github_builds_release,
             loud: true,
             said: RefCell::new(vec![]),
             answer: String::new(),
@@ -159,6 +164,7 @@ impl Real {
             cargo: self.cargo.clone(),
             coalesce: self.coalesce,
             draw: self.draw,
+            release_on_github: self.release_on_github,
             loud: self.loud,
             said: RefCell::new(vec![]),
             answer: self.answer.clone(),
@@ -928,6 +934,26 @@ impl Real {
         }
     }
 
+    pub fn github_builds_release(&self) -> bool {
+        self.github_builds_release_with(|| ActionsApi::new().variable(releasebuild::SWITCH))
+    }
+
+    pub fn github_builds_release_with(
+        &self,
+        switch: impl FnOnce() -> Result<Option<String>, Error>,
+    ) -> bool {
+        if std::env::var("PR_WATCH_LOCAL_REMOTES_ONLY").ok().as_deref() == Some("1") {
+            return false;
+        }
+        let Ok(repo) = Repo::from_git(&self.q.branch.repo) else {
+            return false;
+        };
+        if repo.host != HOST || repo.slug != COPY {
+            return false;
+        }
+        matches!(switch(), Ok(Some(value)) if value == "on")
+    }
+
     fn run_release_script(
         &self,
         version: &str,
@@ -944,13 +970,16 @@ impl Real {
         let Ok(errors) = file.try_clone() else {
             return CutEnd::Failed;
         };
-        let first = Cargo::slots_in(&self.cargo)[0].clone();
-        let _slot = self.take_slot(
-            &first,
-            &format!("release {version}"),
-            "cuts the release",
-            None,
-        );
+        let on_github = (self.release_on_github)(self);
+        let _slot = (!on_github).then(|| {
+            let first = Cargo::slots_in(&self.cargo)[0].clone();
+            self.take_slot(
+                &first,
+                &format!("release {version}"),
+                "cuts the release",
+                None,
+            )
+        });
         if !rel.is_dir() {
             self.add_detached_tree(&rel, rev);
         }
@@ -976,6 +1005,9 @@ impl Real {
             .stdout(file)
             .stderr(errors);
         Process::own_env(&mut script);
+        if on_github {
+            script.env_remove(Process::SLOT_HELD);
+        }
         let (tools, run) = (self.q.tools.display(), Program::run_line(&self.q.tools));
         script
             .env("PRW_DEV", Program::of(&self.q.tools))

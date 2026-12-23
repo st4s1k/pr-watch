@@ -396,3 +396,52 @@ fn version_and_arg_parsing_handle_valid_and_invalid_forms() {
     assert_eq!(DocsPictures::parse_args(&s(&["/repo", "--version"])), None);
     assert_eq!(DocsPictures::parse_args(&s(&["/repo", "--unknown"])), None);
 }
+
+#[test]
+fn window_tests_takes_cargo_slot_only_during_draw_when_unheld() {
+    use prw_dev::ship::cargo::Cargo;
+    use prw_dev::ship::pictures::WindowTests;
+    use std::os::unix::fs::PermissionsExt;
+
+    let folders = Folders::new("window-slot");
+    let cargo_home = folders.root.join("cargo-home");
+    fs::create_dir_all(&cargo_home).unwrap();
+    let slot = Cargo::slots_in(&cargo_home)[0].clone();
+    let log = folders.root.join("cargo.log");
+    let fake_cargo = folders.root.join("fake-cargo.sh");
+    fs::write(
+        &fake_cargo,
+        format!(
+            "#!/bin/sh\n\
+             if [ -d \"{}\" ]; then locked=yes; else locked=no; fi\n\
+             printf '%s:%s\\n' \"$locked\" \"${{PRW_CARGO_SLOT_HELD-unset}}\" >> \"{}\"\n",
+            slot.display(),
+            log.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_cargo, fs::Permissions::from_mode(0o755)).unwrap();
+
+    WindowTests::draw_in(
+        &folders.repo,
+        &folders.drawn,
+        &cargo_home,
+        &fake_cargo,
+        false,
+    )
+    .unwrap();
+    assert!(!slot.exists());
+    assert_eq!(fs::read_to_string(&log).unwrap(), "yes:1\nyes:1\n");
+
+    fs::write(&log, "").unwrap();
+    WindowTests::draw_in(
+        &folders.repo,
+        &folders.drawn,
+        &cargo_home,
+        &fake_cargo,
+        true,
+    )
+    .unwrap();
+    assert!(!slot.exists());
+    assert_eq!(fs::read_to_string(&log).unwrap(), "no:1\nno:1\n");
+}

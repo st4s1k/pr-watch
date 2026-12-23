@@ -496,3 +496,138 @@ fn the_files_of_a_range_are_none_and_said_once_when_git_cannot_list_them() {
         )]
     );
 }
+
+#[test]
+fn github_builds_release_requires_matching_repo_and_on_switch() {
+    use prw_dev::actionsapi::HOST;
+    use prw_dev::githubrun::COPY;
+    use prw_dev::Error;
+
+    let dir = std::env::temp_dir().join(format!("prw-gh-release-switch-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let repo = dir.join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}: {out:?}");
+    };
+    git(&["init", "-q"]);
+    git(&[
+        "remote",
+        "add",
+        "origin",
+        &format!("https://{HOST}/{COPY}.git"),
+    ]);
+
+    let w = Real::on(
+        Queue::new(
+            &dir.join("dev"),
+            repo.clone(),
+            PathBuf::from("/usr/bin/git"),
+            Duration::from_secs(60),
+        ),
+        Lane::of("", "", "", ""),
+    );
+    let expected_on = std::env::var("PR_WATCH_LOCAL_REMOTES_ONLY").ok().as_deref() != Some("1");
+    assert_eq!(
+        w.github_builds_release_with(|| Ok(Some("on".into()))),
+        expected_on
+    );
+    assert!(!w.github_builds_release_with(|| Ok(Some("off".into()))));
+    assert!(!w.github_builds_release_with(|| Ok(None)));
+    assert!(!w.github_builds_release_with(|| Err(Error::Failed("unreadable".into()))));
+
+    git(&[
+        "remote",
+        "set-url",
+        "origin",
+        "https://example.com/other/repo.git",
+    ]);
+    assert!(!w.github_builds_release_with(|| Ok(Some("on".into()))));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn release_cut_skips_cargo_slot_when_built_on_github_and_holds_it_otherwise() {
+    use prw_dev::ship::git::CutEnd;
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-release-slot-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let repo = dir.join("repo");
+    let work = dir.join("work");
+    let cargo = dir.join("cargo");
+    let tools = dir.join("dev");
+    fs::create_dir_all(repo.join("bin")).unwrap();
+    fs::create_dir_all(&work).unwrap();
+    fs::create_dir_all(&cargo).unwrap();
+    fs::create_dir_all(&tools).unwrap();
+
+    let slot = Cargo::slots_in(&cargo)[0].clone();
+    let seen = dir.join("seen.txt");
+    let script = repo.join("bin/release.sh");
+    fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\n\
+             if [ -d \"{}\" ]; then locked=yes; else locked=no; fi\n\
+             printf '%s:%s\\n' \"$locked\" \"${{PRW_CARGO_SLOT_HELD-unset}}\" > \"{}\"\n",
+            slot.display(),
+            seen.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}: {out:?}");
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    git(&["init", "-q"]);
+    git(&["add", "bin/release.sh"]);
+    git(&["commit", "-q", "-m", "release script"]);
+    let sha = git(&["rev-parse", "HEAD"]);
+
+    let mut w = Real::on(
+        Queue::new(
+            &tools,
+            repo.clone(),
+            PathBuf::from("/usr/bin/git"),
+            Duration::from_secs(60),
+        ),
+        Lane::of("", "", "", ""),
+    );
+    w.work = work;
+    w.cargo = cargo;
+    w.loud = false;
+
+    w.release_on_github = |_| true;
+    assert_eq!(w.cut("v1.0.0", &sha, false), CutEnd::Released);
+    assert_eq!(fs::read_to_string(&seen).unwrap().trim(), "no:unset");
+    assert!(!slot.exists());
+
+    w.release_on_github = |_| false;
+    assert_eq!(w.cut("v1.0.0", &sha, false), CutEnd::Released);
+    assert_eq!(fs::read_to_string(&seen).unwrap().trim(), "yes:1");
+    assert!(!slot.exists());
+
+    let _ = fs::remove_dir_all(&dir);
+}

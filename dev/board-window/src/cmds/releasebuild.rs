@@ -20,7 +20,7 @@ pub const BRANCH_PREFIX: &str = "release-build/";
 pub const WORKFLOW: &str = "release-build.yml";
 const FILES: &str = "release-files";
 const APP_SYMBOLS: &str = "app-symbols";
-const SWITCH: &str = "RELEASE_BUILDS";
+pub const SWITCH: &str = "RELEASE_BUILDS";
 const PART: &str = ".release-files.part";
 const LIMIT_MINUTES: u64 = 90;
 

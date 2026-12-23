@@ -82,12 +82,12 @@ impl PrRows<'_> {
     }
 
     fn one(&self, pr: &Pr) -> OwnerLine {
-        let (tone, word) = if pr.merged {
-            ("", "merged".to_string())
+        let (tone, state, word) = if pr.merged {
+            ("", "merged", "merged".to_string())
         } else if pr.closed {
-            ("", "closed".to_string())
+            ("", "closed", "closed".to_string())
         } else {
-            ("run", pr.word(self.conn))
+            ("run", "open", pr.word(self.conn))
         };
         let named = format!("{} #{}", pr.short(), pr.number);
         let text = if word.is_empty() {
@@ -95,7 +95,7 @@ impl PrRows<'_> {
         } else {
             format!("{named} · {word}")
         };
-        Typed::of(json!({"tone": tone, "text": text}))
+        Typed::of(json!({"tone": tone, "state": state, "text": text}))
     }
 }
 

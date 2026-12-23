@@ -1,4 +1,4 @@
-use crate::ticketlines::{OwnerLine, RowButton, TicketNote};
+use crate::ticketlines::{OwnerLine, PrState, RowButton, TicketNote};
 use serde_json::{json, Value};
 
 fn again<T: serde::de::DeserializeOwned + serde::Serialize>(said: &Value) -> Value {
@@ -63,4 +63,12 @@ fn a_line_built_in_code_sends_the_fields_it_always_sent() {
 fn a_said_field_of_the_wrong_type_does_not_read() {
     assert!(serde_json::from_value::<OwnerLine>(json!({"text": 5})).is_err());
     assert!(serde_json::from_value::<TicketNote>(json!({"yours": "yes"})).is_err());
+}
+
+#[test]
+fn an_owner_line_keeps_its_pr_state() {
+    let said = json!({"tone": "", "state": "merged", "text": "api #194 · merged"});
+    let line: OwnerLine = serde_json::from_value(said.clone()).unwrap();
+    assert_eq!(line.state, Some(PrState::Merged));
+    assert_eq!(serde_json::to_value(line).unwrap(), said);
 }

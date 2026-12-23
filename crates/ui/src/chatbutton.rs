@@ -20,19 +20,20 @@ impl ChatButton<'_> {
 
     pub fn show(&self, ui: &mut Ui) -> Response {
         let name = self.name();
-        let (response, icon) = if self.words {
+        let (response, anchor) = if self.words {
             Self::worded(ui)
         } else {
             Self::bare(ui)
         };
         response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
-        if self.unread {
+        if self.unread && ui.is_rect_visible(response.rect) {
             let t = theme::tokens(ui.ctx());
-            ui.painter().circle_filled(
-                Pos2::new(icon.right(), icon.top()),
-                theme::UNREAD_DOT,
-                t.blue,
-            );
+            let center = Pos2::new(anchor.right(), anchor.top());
+            let dot_box = Rect::from_center_size(center, Vec2::splat(theme::UNREAD_DOT * 2.0));
+            ui.ctx()
+                .layer_painter(ui.layer_id())
+                .with_clip_rect(ui.clip_rect().union(dot_box))
+                .circle_filled(center, theme::UNREAD_DOT, t.blue);
         }
         response.on_hover_text(name)
     }
@@ -52,8 +53,7 @@ impl ChatButton<'_> {
         let t = theme::tokens(ui.ctx());
         let face = controls::button_face(Icon::Comment.image(theme::ICON), "Chat", Kind::Plain, t);
         let response = ui.add(face);
-        let at = response.rect.left_top() + ui.spacing().button_padding;
-        let icon = Rect::from_min_size(at, Vec2::splat(theme::ICON));
-        (response, icon)
+        let rect = response.rect;
+        (response, rect)
     }
 }

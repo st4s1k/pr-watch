@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ticket Detail shows who holds it and its whole title, and ticket rows waste no room
+
+- **Fixed** Ticket Detail now shows who holds a ticket, what it waits for, its blocked line, and a two-line title. The Linked PRs fold now shows only the merged count as its hint, and Stages uses the shared button.
+- **Fixed** Ticket rows now measure columns from visible rows only and keep reminder times together. Row icons and dots now align with their lines, and the Chat unread dot sits on the worded button's top right corner.
+
 ### A day's log is no longer lost when its archiving stops half way, and one bad log no longer stops the daily clean-up
 
 - **Fixed** Once a day PR Watch archives the logs of the day before. When that stopped half way, for example on a full disk, the day was gone from Logs for good. Now the next try archives it. An archive that was already damaged shows the lines before the damage.

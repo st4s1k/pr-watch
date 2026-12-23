@@ -5,6 +5,14 @@ use crate::mineparts::Watch;
 use crate::said::{Field, Said};
 use crate::tickets::TicketsError;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PrState {
+    Open,
+    Merged,
+    Closed,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Said")]
 pub struct OwnerLine {
@@ -14,6 +22,7 @@ pub struct OwnerLine {
     pub text: String,
     pub href: String,
     pub title: String,
+    pub state: Option<PrState>,
     pub said: Said,
 }
 
@@ -26,6 +35,7 @@ impl OwnerLine {
             Field::shown("text", &self.text),
             Field::shown("href", &self.href),
             Field::kept("title", &self.title),
+            Field::kept("state", self.state),
         ])
     }
 
@@ -51,6 +61,7 @@ impl TryFrom<Said> for OwnerLine {
             text: said.part("text")?,
             href: said.part("href")?,
             title: said.part("title")?,
+            state: said.part("state")?,
             said,
         })
     }

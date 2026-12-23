@@ -122,13 +122,14 @@ fn a_wrapped_line_leaves_no_hole_under_it() {
     let row = ticket_row(&mut tickets, "API-40").expect("API-40 is a row");
     row.now.as_mut().expect("it has an owner line").text = LONG_LINE.into();
     let harness = list(NARROW, tickets, &[]);
-    let wrapped = words_at(&harness, "You: answer the question");
-    let next = words_at(&harness, "Lena Kim asks you");
+    let wrapped = common::painted::starting(&harness, "You: answer the question");
+    let next = common::painted::starting(&harness, "Lena Kim asks you");
     assert!(
-        wrapped.height() > theme::SUB_ROW,
-        "the line wraps: {wrapped:?}"
+        wrapped.rect.height() > theme::SUB_ROW,
+        "the line wraps: {:?}",
+        wrapped.rect
     );
-    let gap = next.top() - wrapped.bottom();
+    let gap = next.rect.top() - wrapped.rect.bottom();
     assert!(
         (0.0..theme::SUB_ROW / 2.0).contains(&gap),
         "{gap} px between the wrapped line and the next"

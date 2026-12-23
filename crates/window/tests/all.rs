@@ -150,6 +150,7 @@ mod ticketactions;
 mod ticketasks;
 #[cfg(feature = "plus")]
 mod ticketdetail;
+mod ticketdetaillook;
 mod ticketlook;
 #[cfg(feature = "plus")]
 mod ticketpictures;

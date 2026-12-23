@@ -88,6 +88,7 @@
               "priority": "= Medium",
               "prs": [
                 {
+                  "state": "open",
                   "text": "orders #4",
                   "tone": "run"
                 }

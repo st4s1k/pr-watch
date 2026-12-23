@@ -237,6 +237,9 @@ fn a_ticket_lists_each_pr_open_first() {
     );
     assert_eq!(rows[0].tone, "run");
     assert_eq!(rows[1].tone, "");
+    assert_eq!(rows[0].state, Some(prw_answers::tickets::PrState::Open));
+    assert_eq!(rows[1].state, Some(prw_answers::tickets::PrState::Merged));
+    assert_eq!(rows[2].state, Some(prw_answers::tickets::PrState::Closed));
 }
 
 #[test]

@@ -10,7 +10,7 @@ use crate::inplace::InPlace;
 use crate::openterminal::OpenTerminal;
 use crate::pending::{Control, Intent, Pending};
 use crate::prw::{CardAction, TicketPress};
-use crate::rowactions::{Does, RowAction, RowActions, Show};
+use crate::rowactions::{stages_button, Does, RowAction, RowActions, Show};
 use crate::sessions::Watch;
 use crate::startask::StartAsk;
 use crate::ticketasks::TicketAsks;
@@ -18,8 +18,11 @@ use crate::ticketbody::TicketBody;
 use crate::ticketcard::TicketCardView;
 use crate::ticketchats::TicketChats;
 use crate::ticketlist::TicketsState;
-use crate::tickets::{CardDialog, CardQuestion, OtherQuestion, OwnerLine, TicketRow, Tickets};
+use crate::tickets::{
+    CardDialog, CardQuestion, OtherQuestion, OwnerLine, PrState, TicketRow, Tickets,
+};
 use crate::ticketsteps::TicketSteps;
+use crate::ticketunder::TicketUnder;
 use eframe::egui::{containers::Sides, Frame, Margin, RichText, ScrollArea, Stroke, Ui};
 use prw_types::StateVersion;
 use prw_ui::controls;
@@ -27,7 +30,7 @@ use prw_ui::factdot::FactDot;
 use prw_ui::icons::Icon;
 use prw_ui::summaryfold::SummaryFold;
 use prw_ui::theme;
-use prw_ui::widgets::{self, selectable};
+use prw_ui::widgets;
 
 pub const NONE_PICKED: &str = "Pick a ticket in My tickets";
 const REPLY_IN_CHAT: &str = "Reply in Chat \u{203a}";
@@ -100,7 +103,7 @@ impl TicketDetail<'_> {
                     .show(ui, |ui| {
                         ui.set_max_width(ui.available_width());
                         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
-                        Self::head(ui, row, &mut outs);
+                        Self::head(ui, row, questions, &mut outs);
                         Self::actions(ui, row, version, start_full, chats, &mut outs);
                         Self::needs_answer(ui, row, version, questions, asks, &mut outs);
                         Self::pipeline(ui, row, version, &mut outs);
@@ -112,7 +115,7 @@ impl TicketDetail<'_> {
         }
     }
 
-    fn head(ui: &mut Ui, row: &TicketRow, outs: &mut DetailOuts<'_>) {
+    fn head(ui: &mut Ui, row: &TicketRow, tickets: Option<&Tickets>, outs: &mut DetailOuts<'_>) {
         let t = theme::tokens(ui.ctx());
         Sides::new().shrink_left().truncate().show(
             ui,
@@ -139,13 +142,33 @@ impl TicketDetail<'_> {
                 }
             },
         );
-        ui.add(selectable(
-            RichText::new(row.title.as_str()).font(theme::semibold(theme::TITLE)),
-        ));
+        Detail::title(ui, &row.title);
         let more = row.side.as_ref().map_or([""; 2], |side| {
             [&side.assignee, &side.sprint].map(String::as_str)
         });
         TicketBody::status(ui, row, &more);
+        let amber_shown = Self::has_needs_answer(row, tickets);
+        for line in TicketUnder::for_detail(row, amber_shown, t) {
+            line.show(ui);
+        }
+    }
+
+    fn has_needs_answer(row: &TicketRow, tickets: Option<&Tickets>) -> bool {
+        let has_dialog = row
+            .card
+            .as_ref()
+            .and_then(|card| card.dialog.as_ref())
+            .is_some();
+        let has_card_q = row
+            .card
+            .as_ref()
+            .is_some_and(|card| card.questions.iter().any(|q| q.answer.is_none()));
+        let has_other_q = tickets.is_some_and(|t| {
+            t.questions
+                .iter()
+                .any(|q| q.key == row.key && q.answer.is_none())
+        });
+        has_dialog || has_card_q || has_other_q
     }
 
     fn actions(
@@ -166,11 +189,7 @@ impl TicketDetail<'_> {
                 }
             }
             if row.map
-                && widgets::tooltip(
-                    RowAction::chip(ui, "Stages"),
-                    "Where this ticket is: its steps, Reading to Done",
-                )
-                .clicked()
+                && stages_button(ui, "Where this ticket is: its steps, Reading to Done").clicked()
             {
                 *outs.show = Some(Show::Stages(row.key.clone()));
             }
@@ -305,15 +324,7 @@ impl TicketDetail<'_> {
         outs: &mut DetailOuts<'_>,
     ) {
         let t = theme::tokens(ui.ctx());
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(&dialog.text).color(t.text));
-            if dialog.of > 1 {
-                ui.label(
-                    RichText::new(format!("\u{b7} {} of {}", dialog.n + 1, dialog.of))
-                        .color(t.muted),
-                );
-            }
-        });
+        CardQuestions::dialog_question(ui, dialog);
         if dialog.multi {
             ui.label(RichText::new(dialog.choices.join(" \u{b7} ")).color(t.muted));
             if widgets::link(ui, REPLY_IN_CHAT, false).clicked() {
@@ -453,12 +464,15 @@ impl TicketDetail<'_> {
         }
         let fold_key = Folds::ticket_part(&row.key, "prs");
         let count = prs.len().to_string();
-        let hint: String = prs
+        let merged = prs
             .iter()
-            .take(2)
-            .map(|pr| pr.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" \u{b7} ");
+            .filter(|pr| pr.state == Some(PrState::Merged))
+            .count();
+        let hint = if merged > 0 {
+            format!("{merged} merged")
+        } else {
+            String::new()
+        };
         let open = Detail::summary_fold(ui, folds, &fold_key, false, "Linked PRs", &count, &hint);
         if !open {
             return;

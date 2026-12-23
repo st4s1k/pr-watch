@@ -294,6 +294,7 @@ impl MyTickets<'_> {
                 if let Some(why) = &asks.needed.failed {
                     PaneHead::line(ui, why, theme::tokens(ui.ctx()).red);
                 }
+                let columns = Columns::of(ui, &answer.groups, folds);
                 let mut opening = Opening {
                     folds,
                     asks,
@@ -308,7 +309,7 @@ impl MyTickets<'_> {
                     show,
                     start_full: answer.start_full,
                     stale: answer.read.stale,
-                    columns: Columns::of(ui, &answer.groups),
+                    columns,
                     scroll,
                     chats,
                     pending,

@@ -1,3 +1,4 @@
+use crate::folds::Folds;
 use crate::tickets::{TicketGroup, TicketRow};
 use eframe::egui::Ui;
 use prw_ui::splitrow::SplitRow;
@@ -21,13 +22,19 @@ impl Columns {
             .sum()
     }
 
-    pub fn of(ui: &Ui, groups: &[TicketGroup]) -> Columns {
-        let rows = || {
-            groups
-                .iter()
-                .flat_map(TicketGroup::all_rows)
-                .flat_map(|row| std::iter::once(row).chain(&row.subtasks))
-        };
+    pub fn of(ui: &Ui, groups: &[TicketGroup], folds: &Folds) -> Columns {
+        let mut shown = Vec::new();
+        for group in groups {
+            if group.fold && !folds.open(&Folds::status(&group.id), group.open) {
+                continue;
+            }
+            Self::push_rows(&group.rows, folds, &mut shown);
+            for inner in &group.sprints {
+                if folds.open(&Folds::status(&inner.id), inner.open) {
+                    Self::push_rows(&inner.rows, folds, &mut shown);
+                }
+            }
+        }
         let widest = |words: BTreeSet<&str>, width: fn(&Ui, &str) -> f32| {
             words
                 .into_iter()
@@ -36,23 +43,40 @@ impl Columns {
         };
         Columns {
             priority: widest(
-                rows()
+                shown
+                    .iter()
+                    .copied()
                     .filter(|row| !row.quiet.priority)
                     .map(TicketRow::priority_mark)
                     .collect(),
                 SplitRow::label_w,
             ),
             points: widest(
-                rows().map(TicketRow::points_number).collect(),
+                shown
+                    .iter()
+                    .copied()
+                    .map(TicketRow::points_number)
+                    .collect(),
                 SplitRow::label_w,
             ),
             status: widest(
-                rows()
+                shown
+                    .iter()
+                    .copied()
                     .filter(|row| !row.quiet.status)
                     .map(|row| row.status.as_str())
                     .collect(),
                 widgets::status_width,
             ),
+        }
+    }
+
+    fn push_rows<'a>(rows: &'a [TicketRow], folds: &Folds, out: &mut Vec<&'a TicketRow>) {
+        for row in rows {
+            out.push(row);
+            if row.opens() && folds.open(&Folds::ticket(&row.key), false) {
+                Self::push_rows(&row.subtasks, folds, out);
+            }
         }
     }
 }

@@ -1,3 +1,4 @@
+use crate::common::{read_http_request, Recorded};
 use prw_dev::cmds::githubrelease::{
     expected_assets, find_release_with_sleep, upload_assets_with_sleep, Repo,
 };
@@ -5,7 +6,7 @@ use prw_dev::github::{Github, Pages};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::fs;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -13,14 +14,6 @@ use std::process::{Command, Output};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
-
-struct Recorded {
-    method: String,
-    target: String,
-    auth: String,
-    content_type: String,
-    body: Vec<u8>,
-}
 
 struct MockReply {
     status: u16,
@@ -64,55 +57,6 @@ impl MockReply {
             link: None,
             drop: true,
         }
-    }
-}
-
-fn read_http_request(stream: &mut std::net::TcpStream) -> Recorded {
-    let mut raw = Vec::new();
-    let mut chunk = [0u8; 4096];
-    let header_end = loop {
-        let n = stream.read(&mut chunk).unwrap();
-        assert!(n > 0, "unexpected EOF before HTTP headers");
-        raw.extend_from_slice(&chunk[..n]);
-        if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
-            break pos + 4;
-        }
-    };
-    let head = String::from_utf8_lossy(&raw[..header_end]).into_owned();
-    let mut lines = head.lines();
-    let first = lines.next().unwrap_or("");
-    let mut parts = first.split_whitespace();
-    let method = parts.next().unwrap_or("").to_string();
-    let target = parts.next().unwrap_or("").to_string();
-    let mut auth = String::new();
-    let mut content_type = String::new();
-    let mut content_length: usize = 0;
-    for line in lines {
-        if let Some((k, v)) = line.split_once(':') {
-            let key = k.trim().to_ascii_lowercase();
-            let val = v.trim();
-            if key == "authorization" {
-                auth = val.to_string();
-            } else if key == "content-type" {
-                content_type = val.to_string();
-            } else if key == "content-length" {
-                content_length = val.parse().unwrap_or(0);
-            }
-        }
-    }
-    let mut body = raw[header_end..].to_vec();
-    while body.len() < content_length {
-        let n = stream.read(&mut chunk).unwrap();
-        assert!(n > 0, "unexpected EOF before HTTP body");
-        body.extend_from_slice(&chunk[..n]);
-    }
-    body.truncate(content_length);
-    Recorded {
-        method,
-        target,
-        auth,
-        content_type,
-        body,
     }
 }
 

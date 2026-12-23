@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 mod checkcase;
 mod cutout;
+mod httprequest;
 mod httpserver;
 mod keychain;
 mod lanes;
@@ -30,6 +31,8 @@ mod traced;
 pub use checkcase::*;
 #[allow(unused_imports)]
 pub use cutout::*;
+#[allow(unused_imports)]
+pub use httprequest::*;
 #[allow(unused_imports)]
 pub use httpserver::*;
 #[allow(unused_imports)]

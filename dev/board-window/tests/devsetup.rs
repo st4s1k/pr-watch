@@ -477,7 +477,7 @@ fn mock_github_user(top: &Path, count: usize) -> (String, PathBuf, std::thread::
             let _ = stream.read(&mut buf);
             let body = r#"{"login":"dev"}"#;
             let resp = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
                 body.len()
             );
             let _ = stream.write_all(resp.as_bytes());

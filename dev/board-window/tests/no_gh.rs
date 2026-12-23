@@ -1,7 +1,7 @@
 use prw_dev::github::{Github, Pages};
 use reqwest::Method;
 use serde_json::json;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -81,41 +81,43 @@ fn github_client_uses_keychain_token_and_rest_api() {
     let server = thread::spawn(move || {
         for _ in 0..5 {
             let (mut stream, _) = listener.accept().unwrap();
-            let mut buf = [0u8; 4096];
-            let n = stream.read(&mut buf).unwrap();
-            let req = String::from_utf8_lossy(&buf[..n]).into_owned();
-            assert!(
-                req.contains("authorization: Bearer tok-dev-123")
-                    || req.contains("Authorization: Bearer tok-dev-123"),
-                "missing bearer token in request:\n{req}"
-            );
-            let first = req.lines().next().unwrap_or("");
-            let response = if first.starts_with("GET /user ") {
-                let body = r#"{"login":"st4s1k"}"#;
-                format!(
-                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-                    body.len()
-                )
-            } else if first.starts_with("GET /repos/o/r/releases?per_page=100 ") {
-                let body = r#"[{"tag_name":"v1.0.0"}]"#;
-                format!(
-                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nLink: <{base_for_thread}/repos/o/r/releases?page=2>; rel=\"next\"\r\nContent-Length: {}\r\n\r\n{body}",
-                    body.len()
-                )
-            } else if first.starts_with("GET /repos/o/r/releases?page=2 ") {
-                let body = r#"[{"tag_name":"v1.1.0"}]"#;
-                format!(
-                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-                    body.len()
-                )
-            } else if first.starts_with("PUT /repos/o/r/actions/permissions ") {
-                "HTTP/1.1 204 No Content\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
-                    .to_string()
-            } else if first.starts_with("POST /uploads/123?name=app%201.dmg ") {
-                "HTTP/1.1 201 Created\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}"
-                    .to_string()
-            } else {
-                panic!("unexpected request: {first}");
+            let req = crate::common::read_http_request(&mut stream);
+            assert_eq!(req.auth, "Bearer tok-dev-123");
+            let response = match (req.method.as_str(), req.target.as_str()) {
+                ("GET", "/user") => {
+                    let body = r#"{"login":"st4s1k"}"#;
+                    format!(
+                        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                        body.len()
+                    )
+                }
+                ("GET", "/repos/o/r/releases?per_page=100") => {
+                    let body = r#"[{"tag_name":"v1.0.0"}]"#;
+                    format!(
+                        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nLink: <{base_for_thread}/repos/o/r/releases?page=2>; rel=\"next\"\r\nContent-Length: {}\r\n\r\n{body}",
+                        body.len()
+                    )
+                }
+                ("GET", "/repos/o/r/releases?page=2") => {
+                    let body = r#"[{"tag_name":"v1.1.0"}]"#;
+                    format!(
+                        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                        body.len()
+                    )
+                }
+                ("PUT", "/repos/o/r/actions/permissions") => {
+                    let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                    assert_eq!(body, json!({"enabled": true, "allowed_actions": "all"}));
+                    "HTTP/1.1 204 No Content\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+                        .to_string()
+                }
+                ("POST", "/uploads/123?name=app%201.dmg") => {
+                    assert_eq!(req.content_type, "application/octet-stream");
+                    assert_eq!(req.body, b"dmg-bytes");
+                    "HTTP/1.1 201 Created\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}"
+                        .to_string()
+                }
+                (method, target) => panic!("unexpected request: {method} {target}"),
             };
             stream.write_all(response.as_bytes()).unwrap();
         }

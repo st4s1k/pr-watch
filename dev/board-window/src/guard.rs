@@ -111,9 +111,41 @@ fn bash(cmd: &str) -> Option<String> {
 }
 
 fn rm_glob(cmd: &str) -> bool {
-    lazy_regex::regex!(r"(^|[;&|(\s])rm\s[^;&|\n]*\*").is_match(cmd)
-        && !cmd.contains("nullglob")
-        && !cmd.contains("(N)")
+    if cmd.contains("nullglob") || cmd.contains("(N)") {
+        return false;
+    }
+    let stripped = strip_heredocs(cmd);
+    let re = lazy_regex::regex!(r"(?:^|[;&|(\s])rm\s([^;&|\n]*)");
+    re.captures_iter(&stripped).any(|cap| {
+        let Some(args) = cap.get(1) else {
+            return false;
+        };
+        let text = args.as_str();
+        if !text.contains('*') {
+            return false;
+        }
+        if stripped[args.end()..].trim_start().starts_with("&&") {
+            return true;
+        }
+        let mut after_dash = false;
+        let paths = segments(text)
+            .into_iter()
+            .next()
+            .into_iter()
+            .flatten()
+            .filter(|w| {
+                if after_dash {
+                    return true;
+                }
+                if w == "--" {
+                    after_dash = true;
+                    return false;
+                }
+                !w.starts_with('-')
+            })
+            .count();
+        paths > 1
+    })
 }
 
 fn pipe_exit(cmd: &str) -> bool {

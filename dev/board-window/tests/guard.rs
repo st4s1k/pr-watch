@@ -233,6 +233,12 @@ fn an_rm_with_a_glob_needs_nullglob() {
     assert!(Guard::refusal(&bash("rm -f images/a-*(N)")).is_none());
     assert!(Guard::refusal(&bash("rm -f a.md b.md")).is_none());
     assert!(Guard::refusal(&bash("grep -r 'x*' . | wc -l")).is_none());
+    assert!(Guard::refusal(&bash("rm -f out/*")).is_none());
+    assert!(Guard::refusal(&bash("rm -f out/*; ./gen out")).is_none());
+    assert!(Guard::refusal(&bash("rm -f out/* && ./gen out"))
+        .unwrap()
+        .contains("nullglob"));
+    assert!(Guard::refusal(&bash("cat > note.md <<'EOF'\nrm -f a* b*\nEOF")).is_none());
 }
 
 #[test]

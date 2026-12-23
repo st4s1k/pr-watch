@@ -690,6 +690,7 @@ fn a_worker_tmux_name_keeps_its_worker_number() {
 #[test]
 fn scaled_down_worker_emits_no_stuck_row() {
     let w = Lanes::new("stuck-scale-down", LOOPS);
+    w.t.file("state/sessions.json", r#"{"bugs":{"workers":2}}"#);
     let rows = rows_of(
         &w,
         &[
@@ -703,6 +704,30 @@ fn scaled_down_worker_emits_no_stuck_row() {
     assert!(
         rows.iter()
             .all(|r| !r.key.starts_with("bugs2-stopped") && r.key != "bugs2-off"),
+        "{rows:?}"
+    );
+}
+
+#[test]
+fn code_change_restart_in_grace_window_emits_no_stuck_row() {
+    let w = Lanes::new("stuck-code-change-grace", LOOPS);
+    let rows = rows_of(
+        &w,
+        &[
+            "10:28 [testfix] its code changed: it starts again on the new files",
+            "10:29 [refactor] its code changed: it starts again on the new files",
+        ],
+        &[("testfix", 1), ("refactor", 1)],
+        &dog(true, vec![]),
+        false,
+    );
+    assert!(
+        rows.iter().all(|r| {
+            !r.key.starts_with("testfix-stopped")
+                && !r.key.starts_with("refactor-stopped")
+                && r.key != "testfix-off"
+                && r.key != "refactor-off"
+        }),
         "{rows:?}"
     );
 }

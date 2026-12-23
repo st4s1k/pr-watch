@@ -96,8 +96,8 @@ impl Nap {
             return false;
         }
         w.standing_stop(Stop::Restart);
-        w.say(NEW_CODE);
         w.restart_me();
+        w.say(NEW_CODE);
         true
     }
 

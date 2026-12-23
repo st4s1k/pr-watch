@@ -187,7 +187,6 @@ impl LoopSessions<'_> {
         if w.host.has(name) {
             return false;
         }
-        w.remove(&format!("{MARK}{name}"));
         if LaneWorker::of_tmux(name).is_none_or(|b| b.n < 2) {
             let id = Self::key_of(name);
             if let Err(why) = Holds::set_text(&w.dir(), Kind::Stopped, id, "") {
@@ -201,6 +200,7 @@ impl LoopSessions<'_> {
             name,
             &Self::runner_command(&w.tools.display().to_string(), name, first),
         );
+        w.remove(&format!("{MARK}{name}"));
         true
     }
 

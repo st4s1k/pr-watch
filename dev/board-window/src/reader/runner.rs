@@ -151,6 +151,16 @@ struct World<'a> {
     now: Timestamp,
 }
 
+impl World<'_> {
+    fn restarting(&self, row: &Row, lines: &[String], alive: bool, stop_file: bool) -> bool {
+        (planned(self.state, row.tmux, self.now.into()) && (!alive || stop_file || row.n >= 2))
+            || (!alive
+                && self.held.stop.is_none()
+                && self.held.by_you(row.stop).is_none()
+                && lanes::restarting(lines, self.now))
+    }
+}
+
 fn alive(w: &World, i: usize) -> bool {
     let Ok(found) = Regex::new(w.rows[i].alive) else {
         return false;
@@ -186,8 +196,7 @@ fn one(
     let row = &w.rows[i];
     let (lane, tools) = (if i == 0 { "" } else { row.key }, i == 3);
     let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(row.stop));
-    let restarting =
-        planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || row.n >= 2);
+    let restarting = w.restarting(row, lines, alive, stop_file);
     let last = lines.last().map_or("", String::as_str);
     let stopped = if alive || restarting {
         None

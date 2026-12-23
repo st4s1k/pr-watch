@@ -219,6 +219,21 @@ pub struct Stopped {
     pub time: String,
 }
 
+const RESTART_GRACE_SECS: i64 = 180;
+
+pub fn restarting(lines: &[String], now: Timestamp) -> bool {
+    let Some(last) = lines.last() else {
+        return false;
+    };
+    if !text(last).starts_with("its code changed") {
+        return false;
+    }
+    let Some(at) = stamp_at(last) else {
+        return false;
+    };
+    (0..=RESTART_GRACE_SECS).contains(&(now.as_second() - at.as_second()))
+}
+
 pub fn calm_why(why: &str) -> bool {
     why.contains("the queue is empty")
         || why.starts_with("stopped (STOP")

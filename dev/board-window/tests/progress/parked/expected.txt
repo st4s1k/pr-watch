@@ -8,7 +8,7 @@ Running now
   Paused   no network since 11:05: it goes on by itself when the health check is green
            not answering: GitHub, Claude login
            the bug runner by you since 10:00: it goes on at Resume
-  Build    between items · last: 11:10 watchdog: the bug runner has not moved for 40 min, restarted…
+  Build    between items · last: 10:50     ERROR tests.test_card.TestB.test_draws: boom
            1 in its list
            failed: tests.test_changed.TestA.test_moves: expected 3, got 4
            failed: tests.test_card.TestB.test_draws: boom

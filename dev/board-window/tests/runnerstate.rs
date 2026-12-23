@@ -697,6 +697,7 @@ fn watchdog_and_health_code_change_lines_do_not_hide_a_clean_stop() {
 #[test]
 fn worker_ending_on_scale_down_stops_calmly() {
     let t = Tools::new("worker-scale-down");
+    t.file("state/sessions.json", r#"{"bugs":{"workers":2}}"#);
     let case = Case::new(BOTH);
     let all = case.read(
         &t,
@@ -710,4 +711,35 @@ fn worker_ending_on_scale_down_stops_calmly() {
     assert_eq!(bugs2.state, State::Stopped);
     assert!(why.why.contains("went down to 1"), "{why:?}");
     assert!(calm(&why), "{why:?}");
+}
+
+#[test]
+fn recent_code_change_without_mark_reads_restarting_then_stopped_after_grace() {
+    let t = Tools::new("code-change-grace");
+    let log = ["2026-10-30 10:28 [testfix] its code changed: it starts again on the new files"];
+    let mut case = Case::new(BOTH);
+    case.now = at("2026-10-30 10:30");
+    let all = case.read(&t, &log);
+    let testfix = of(&all, "testfix");
+    assert_eq!(
+        (testfix.state, testfix.running, testfix.stopped),
+        (State::Restarting, true, None)
+    );
+
+    case.now = at("2026-10-30 10:32");
+    let after = case.read(&t, &log);
+    let testfix = of(&after, "testfix");
+    let why = testfix.stopped.clone().expect("stopped after grace");
+    assert_eq!(testfix.state, State::Stopped);
+    assert!(!calm(&why), "{why:?}");
+
+    case.now = at("2026-10-30 10:30");
+    case.held.stop = Some(holds::Stop::default());
+    let stopped_all = case.read(&t, &log);
+    assert_ne!(of(&stopped_all, "testfix").state, State::Restarting);
+
+    case.held.stop = None;
+    case.held.lanes.insert("testfix".into(), Ok("10:29".into()));
+    let paused_lane = case.read(&t, &log);
+    assert_ne!(of(&paused_lane, "testfix").state, State::Restarting);
 }

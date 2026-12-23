@@ -127,9 +127,7 @@ impl Ask<'_> {
         let (repo, picture) = (self.repo, self.read.value);
         let key = picture.key.as_str();
         let has_session = match &picture.ticket {
-            Some(ticket) => prw_sessions::record::Record::of_ticket(ctx.conn, ticket)
-                .map_err(prw_types::failure::usage)?
-                .is_some(),
+            Some(ticket) => prw_sessions::record::Record::of_ticket(ctx.conn, ticket)?.is_some(),
             None => false,
         };
         let me = repo.me.as_ref();

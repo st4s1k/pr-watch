@@ -7,7 +7,7 @@ use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use prw_store::keep;
 use prw_store::store::Db;
-use prw_types::failure::{refused, usage, Failure};
+use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 
 const TERMINAL: &str = "a terminal";
@@ -55,7 +55,7 @@ impl Claim {
     }
 
     pub fn clear_gone(conn: &mut Db, open: &[String]) -> Result<(), Failure> {
-        let ours = Record::all_but_lost(conn).map_err(usage)?;
+        let ours = Record::all_but_lost(conn)?;
         let yours = Listed::yours(&ours.read);
         for (key, who) in keep::Keep::on(conn).notes(KIND)? {
             let id = keep::Keep::on(conn).note_get(SESSION, &key)?;

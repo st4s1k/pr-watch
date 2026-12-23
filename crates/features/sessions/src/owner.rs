@@ -61,7 +61,7 @@ impl Place {
 
 #[derive(Default)]
 pub struct Looked {
-    sessions: OnceCell<Result<Vec<Listed>, String>>,
+    sessions: OnceCell<Result<Vec<Listed>, Failure>>,
     places: RefCell<HashMap<String, Option<Place>>>,
 }
 
@@ -71,10 +71,10 @@ impl Looked {
             .get_or_init(|| {
                 Record::all_but_lost(conn)
                     .map(|ours| Listed::yours(&ours.read))
-                    .map_err(|why| why.to_string())
+                    .map_err(Owner::unread)
             })
             .as_deref()
-            .map_err(Owner::unread)
+            .map_err(Clone::clone)
     }
 
     fn place(&self, state_dir: &StateDir, git: &dyn Git, folder: &str) -> Option<Place> {
@@ -142,7 +142,7 @@ impl<'a> Owner<'a> {
             Branches::Read(branches) => Ok(branches
                 .iter()
                 .any(|branch| (of_its_repo && branch == self.branch) || names_a_key(branch))),
-            Branches::Unread(why) if of_its_repo => Err(Self::unread(why)),
+            Branches::Unread(why) if of_its_repo => Err(Self::unread(usage(why))),
             Branches::Unread(_) => Ok(false),
         }
     }
@@ -184,10 +184,13 @@ impl<'a> Owner<'a> {
         unread.map_or(Ok(None), Err)
     }
 
-    pub fn unread(why: impl std::fmt::Display) -> Failure {
-        usage(format!(
-            "PR Watch cannot read its sessions right now: {why}"
-        ))
+    pub fn unread(why: impl Into<Failure>) -> Failure {
+        let why = why.into();
+        Failure {
+            code: 2,
+            line: format!("PR Watch cannot read its sessions right now: {}", why.line),
+            store: why.store,
+        }
     }
 
     pub const UNNAMED: &'static str = "an unnamed session";

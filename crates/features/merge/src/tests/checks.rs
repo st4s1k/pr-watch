@@ -347,3 +347,23 @@ fn a_pr_that_cannot_be_read_stops_no_check_session_of_another() {
     assert!(said[1].starts_with(&format!("{unread}: ")), "{said:?}");
     assert_eq!(said[2], format!("{KEY}: check session started"));
 }
+
+#[test]
+fn an_unreadable_sessions_table_stops_check_sessions_at_once() {
+    let mut world = World::new("sessions-table-gone");
+    for key in ["orders#101", "orders#102", "orders#103"] {
+        world.pr(key, Pr::CheckFailing, red(RUN));
+    }
+    world
+        .reg
+        .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
+    prw_store::testhelp::TestDb::rename_table(&world.state_dir.db(), "sessions", "sessions_gone")
+        .unwrap();
+    let mocks = Mocks::default();
+
+    let (done, said) = log::captured(|| Checks::sessions(&mut world.ctx(NOW), &mocks.merge()));
+
+    let why = done.expect_err("store error must stop the step");
+    assert!(why.store, "{why:?}");
+    assert!(said.is_empty(), "{said:?}");
+}

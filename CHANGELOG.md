@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Checks stop at once when the database is busy
+
+- **Fixed** When PR Watch's database is busy, a check now stops at once and logs one error instead of waiting and failing on every PR.
+
 ### The words in every text field stand in its middle
 - **Fixed** Words in every one-line text field now sit centred in height, lined up with the label beside them.
 

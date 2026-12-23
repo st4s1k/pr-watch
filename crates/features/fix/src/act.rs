@@ -262,7 +262,7 @@ impl Act<'_> {
             silent,
             held_since,
         } = input;
-        let worker = Record::worker_of_pr(ctx.conn, key).map_err(usage)?;
+        let worker = Record::worker_of_pr(ctx.conn, key)?;
         let turn_worker = worker.as_ref().map(|w| {
             if w.kind == Kind::Fix {
                 TurnWorker::Fix
@@ -371,8 +371,7 @@ impl Act<'_> {
         picture: &Picture,
         open: &Open,
     ) -> Result<(), Failure> {
-        let restarted = Record::last_of_pr(ctx.conn, key, Kind::Fix)
-            .map_err(usage)?
+        let restarted = Record::last_of_pr(ctx.conn, key, Kind::Fix)?
             .is_some_and(|session| session.state == "ended" && session.restarted);
         let started = Self::started(ctx, &kept.job)?;
         let next_count = match ActRule::decide_start_or_ask(started, restarted, ENDED_FIXES) {
@@ -496,8 +495,7 @@ impl Act<'_> {
         picture: &Picture,
         held: bool,
     ) -> Result<NothingToFixSnap, Failure> {
-        let working = prw_sessions::record::Record::of_pr(ctx.conn, key)
-            .map_err(usage)?
+        let working = prw_sessions::record::Record::of_pr(ctx.conn, key)?
             .is_some_and(|session| session.state != "idle");
         let rows = prw_pr::items::ItemRow::list(ctx, key)?;
         let lives = FixSession(key).lives(ctx)?;

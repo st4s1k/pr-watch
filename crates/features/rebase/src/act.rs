@@ -66,8 +66,7 @@ impl Act {
     fn free_from_fixing(ctx: &mut Ctx, pr: &PullRequest) -> Result<Option<PullRequest>, Failure> {
         let key = pr.key();
         let picture = ctx.shared_picture(key)?;
-        let held = prw_sessions::record::Record::of_pr(ctx.conn, key)
-            .map_err(prw_types::failure::usage)?;
+        let held = prw_sessions::record::Record::of_pr(ctx.conn, key)?;
         let snap = FreeFixingSnap {
             key: key.to_string(),
             state: pr.state(),
@@ -101,8 +100,7 @@ impl Act {
     ) -> Result<Option<Ran>, Failure> {
         let key = pr.key();
         let picture = ctx.picture(key)?;
-        let held = prw_sessions::record::Record::of_pr(ctx.conn, key)
-            .map_err(prw_types::failure::usage)?;
+        let held = prw_sessions::record::Record::of_pr(ctx.conn, key)?;
         let (_, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.host))?;
         let rebasing = rebases
             .git

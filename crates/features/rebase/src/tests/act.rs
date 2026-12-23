@@ -565,3 +565,24 @@ fn your_session_is_told_of_a_plain_rebase_when_its_pr_goes_into_main() {
         assert_eq!(letters(&heard), [text]);
     }
 }
+
+#[test]
+fn an_unreadable_sessions_table_stops_rebase_at_once() {
+    let mut world = World::new("rebase-sessions-gone");
+    auto_rebasing(&world);
+    for key in ["orders#101", "orders#102", "orders#103"] {
+        let mut card = picture("0000111");
+        card.main_diff.behind_main = true;
+        world.pr(key, Pr::BehindMain, card);
+    }
+    prw_store::testhelp::TestDb::rename_table(&world.state_dir.db(), "sessions", "sessions_gone")
+        .unwrap();
+    let mocks = pushes_nothing();
+    let state_dir = world.state_dir.clone();
+
+    let (done, said) = log::captured(|| Act::each(&mut world.ctx(NOW), mocks.rebases(&state_dir)));
+
+    let why = done.expect_err("store error must stop the step");
+    assert!(why.store, "{why:?}");
+    assert!(said.is_empty(), "{said:?}");
+}

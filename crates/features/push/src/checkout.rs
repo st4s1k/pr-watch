@@ -44,7 +44,10 @@ impl<'a> Checkout<'a> {
 
     pub fn session_in(ctx: &Ctx, place: &Path) -> Result<Option<Record>, Failure> {
         let place = place.to_string_lossy();
-        let live = Record::live(ctx.conn).map_err(refused)?;
+        let live = Record::live(ctx.conn).map_err(|why| Failure {
+            code: 1,
+            ..Failure::from(why)
+        })?;
         Ok(live.into_iter().find(|session| session.folder == place))
     }
 

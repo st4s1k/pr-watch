@@ -317,8 +317,7 @@ impl CheckSession<'_> {
             None
         };
         let held_by = if hands_over && pr.is_checking() && claim.is_none() {
-            Record::holding(ctx.conn, key, &SessionKey::Empty, Kind::Check)
-                .map_err(usage)?
+            Record::holding(ctx.conn, key, &SessionKey::Empty, Kind::Check)?
                 .first()
                 .map(|s| s.id.to_string())
         } else {

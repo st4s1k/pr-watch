@@ -8,7 +8,7 @@ use prw_pr::reread::World;
 use prw_sessions::record::Record;
 use prw_store::checkouts::Checkouts;
 use prw_store::claimed;
-use prw_types::failure::{refused, Failure};
+use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::CommitSha;
 
@@ -66,7 +66,10 @@ impl WorldOf<'_> {
         let head = picture.head;
         Ok(WorldDb {
             owner_alive: Record::live(ctx.conn)
-                .map_err(refused)?
+                .map_err(|why| Failure {
+                    code: 1,
+                    ..Failure::from(why)
+                })?
                 .iter()
                 .any(|one| of_owner(&one)),
             owner_began: !Record::all_that(
@@ -74,7 +77,10 @@ impl WorldOf<'_> {
                 |one| of_owner(&one) && Self::began_for(one, since),
                 |row| !row.ended || row.may_be_of(&key, &tickets),
             )
-            .map_err(refused)?
+            .map_err(|why| Failure {
+                code: 1,
+                ..Failure::from(why)
+            })?
             .is_empty(),
             in_folder: Checkout::session_in(ctx, &folder)?
                 .filter(|one| !of_owner(&one))

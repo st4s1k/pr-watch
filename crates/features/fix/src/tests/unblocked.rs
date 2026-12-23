@@ -274,12 +274,9 @@ fn a_leftover_call_stays_when_the_sessions_cannot_be_read() {
     prw_store::testhelp::TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
     let (done, lines) = prw_core::log::captured(|| blocked.send_on(&mut world.ctx(NOW)));
     prw_store::testhelp::TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
-    done.unwrap();
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    let named = lines[0].starts_with(&format!("{KEY}: "));
-    assert!(
-        named && lines[0].contains("no such table: sessions"),
-        "{lines:?}"
-    );
+    let why = done.expect_err("store error must stop the step");
+    assert!(why.store, "{why:?}");
+    assert!(why.line.contains("no such table: sessions"), "{why:?}");
+    assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(world.state(), Pr::YourCall);
 }

@@ -83,6 +83,54 @@ impl Error {
                 | Self::Instructions(InstructionsError::UnreadAtStart(_))
         )
     }
+
+    pub fn is_store(&self) -> bool {
+        match self {
+            Self::DbFailure(_) => true,
+            Self::Db(sql) => !matches!(
+                sql,
+                prw_store::store::SqlError::FromSqlConversionFailure(..)
+                    | prw_store::store::SqlError::InvalidColumnType(..)
+                    | prw_store::store::SqlError::IntegralValueOutOfRange(..)
+            ),
+            Self::Io { .. }
+            | Self::NotMade { .. }
+            | Self::Stored(_)
+            | Self::NotNow(..)
+            | Self::Start(_)
+            | Self::Client(_)
+            | Self::Env(_)
+            | Self::Store(_)
+            | Self::Checkouts(_)
+            | Self::NotAnEvent(_)
+            | Self::SayFirst
+            | Self::SayInChat(_)
+            | Self::NoSession(_)
+            | Self::NotKept(_)
+            | Self::Unread(_)
+            | Self::NotLive(_)
+            | Self::MineIsNoKind
+            | Self::StillRunning(_)
+            | Self::RunsAlready(_)
+            | Self::CheckoutTaken { .. }
+            | Self::MineRuns
+            | Self::SkillMissing(_)
+            | Self::Held(_)
+            | Self::Instructions(_) => false,
+        }
+    }
+}
+
+impl From<Error> for prw_types::failure::Failure {
+    fn from(why: Error) -> Self {
+        let store = why.is_store();
+        let failure = prw_types::failure::usage(why);
+        if store {
+            failure.as_store()
+        } else {
+            failure
+        }
+    }
 }
 
 impl From<prw_types::failure::Failure> for Error {

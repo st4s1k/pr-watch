@@ -6,13 +6,13 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
-use prw_types::failure::{refused, usage, Failure};
+use prw_types::failure::{refused, Failure};
 
 pub struct FixSession<'a>(pub &'a str);
 
 impl FixSession<'_> {
     pub fn lives(&self, ctx: &Ctx) -> Result<bool, Failure> {
-        let worker = Record::worker_of_pr(ctx.conn, self.0).map_err(usage)?;
+        let worker = Record::worker_of_pr(ctx.conn, self.0)?;
         Ok(worker.is_some_and(|worker| worker.kind == Kind::Fix))
     }
 

@@ -142,9 +142,7 @@ impl<'a> Close<'a> {
             return Ok(false);
         };
         let found = lane.read(|ctx| {
-            let Some(session) = Record::get(ctx.conn, &sid)
-                .map_err(refused)?
-                .filter(|session| session.pr == key)
+            let Some(session) = Record::get(ctx.conn, &sid)?.filter(|session| session.pr == key)
             else {
                 return Ok::<_, Failure>(None);
             };
@@ -246,9 +244,8 @@ impl<'a> Close<'a> {
             let Some(ended) = Self::ended(ctx, key)? else {
                 return Ok::<_, Failure>(None);
             };
-            let Some(session) = Record::of_pr(ctx.conn, key)
-                .map_err(refused)?
-                .filter(|session| session.kind == Kind::Review)
+            let Some(session) =
+                Record::of_pr(ctx.conn, key)?.filter(|session| session.kind == Kind::Review)
             else {
                 return Ok(None);
             };
@@ -317,7 +314,7 @@ impl<'a> Close<'a> {
     pub fn workers(&self, ctx: &Ctx) -> Result<Vec<String>, Failure> {
         let prs = ReviewPass::keys_in(ctx, "running")?;
         let paused = ReviewPass::keys_in(ctx, "paused")?;
-        let live = Record::live_rows(ctx.conn).map_err(refused)?;
+        let live = Record::live_rows(ctx.conn)?;
         Ok(Self::working(live, prs, &paused, |pr| self.holders(ctx, pr))?.prs)
     }
 
@@ -325,7 +322,7 @@ impl<'a> Close<'a> {
         let (prs, paused, live) = lane.read(|ctx| {
             let prs = ReviewPass::keys_in(ctx, "running")?;
             let paused = ReviewPass::keys_in(ctx, "paused")?;
-            let live = Record::live_rows(ctx.conn).map_err(refused)?;
+            let live = Record::live_rows(ctx.conn)?;
             Ok::<_, Failure>((prs, paused, live))
         })??;
         Self::working(live, prs, &paused, |pr| self.holders_in(lane, pr))
@@ -367,7 +364,7 @@ impl<'a> Close<'a> {
 
     pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let running = ctx.reg.running();
-        for row in Record::live_rows(ctx.conn).map_err(refused)? {
+        for row in Record::live_rows(ctx.conn)? {
             let session = match row {
                 Ok(session) => session,
                 Err(unread) => {
@@ -378,6 +375,9 @@ impl<'a> Close<'a> {
             let free = !session.pr.is_empty() && !running.contains(&session.pr);
             if session.kind == Kind::Review && free {
                 if let Err(why) = self.check(ctx, &session.pr) {
+                    if why.store {
+                        return Err(why);
+                    }
                     log::action(&format!(
                         "{}: its review window could not be checked: {}",
                         session.pr, why.line

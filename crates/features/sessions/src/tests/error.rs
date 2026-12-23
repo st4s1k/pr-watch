@@ -118,3 +118,54 @@ fn a_fault_of_the_whole_mac_is_told_from_a_fault_of_one_start() {
         assert!(!error.whole_mac(), "{error}");
     }
 }
+
+#[test]
+fn a_busy_db_error_is_a_store_failure_while_a_damaged_column_or_not_kept_or_held_is_not() {
+    use prw_store::store::SqlError;
+    use prw_types::failure::Failure;
+
+    let busy = Error::Db(SqlError::SqliteFailure(
+        rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY),
+        None,
+    ));
+    let busy_text = busy.to_string();
+    assert!(busy.is_store());
+    let busy_failure = Failure::from(busy);
+    assert!(busy_failure.store);
+    assert_eq!(busy_failure.line, busy_text);
+
+    let db_failure = Error::DbFailure("pr-watch.db: database is locked".into());
+    assert!(db_failure.is_store());
+    let failure = Failure::from(db_failure);
+    assert!(failure.store);
+    assert_eq!(failure.line, "pr-watch.db: database is locked");
+
+    for error in [
+        Error::Db(SqlError::FromSqlConversionFailure(
+            0,
+            rusqlite::types::Type::Text,
+            Box::new(std::io::Error::other("bad")),
+        )),
+        Error::Db(SqlError::InvalidColumnType(
+            0,
+            "kind".into(),
+            rusqlite::types::Type::Null,
+        )),
+        Error::Db(SqlError::IntegralValueOutOfRange(0, -1)),
+        Error::NotKept("s1".into()),
+        Error::Held("limit".into()),
+    ] {
+        let text = error.to_string();
+        assert!(!error.is_store(), "{text}");
+        let failure = Failure::from(error);
+        assert!(!failure.store, "{text}");
+        assert_eq!(failure.line, text);
+    }
+
+    let unread_busy = crate::owner::Owner::unread(Error::DbFailure("locked".into()));
+    assert!(unread_busy.store);
+    assert_eq!(
+        unread_busy.line,
+        "PR Watch cannot read its sessions right now: locked"
+    );
+}

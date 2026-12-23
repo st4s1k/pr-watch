@@ -2227,16 +2227,16 @@ fn right_edges(harness: &Harness<'static, LevelsPane>) -> Vec<(&'static str, f32
 fn a_wide_list_ends_every_part_at_one_edge() {
     let harness = pending_pane(&plain_rows(), 1600.0);
     for (name, left, right) in right_edges(&harness) {
-        assert_eq!((left, right), (0.0, theme::TICKETS_WIDTH), "{name}");
+        assert_eq!((left, right), (0.0, 1600.0), "{name}");
     }
     for icon in icon_rects(&harness, "API-11") {
-        assert!(icon.right() <= theme::TICKETS_WIDTH - theme::PAD, "{icon}");
+        assert!(icon.right() <= 1600.0 - theme::PAD, "{icon}");
     }
 }
 
 #[test]
-fn a_list_no_wider_than_the_cap_fills_its_pane() {
-    for width in [NARROW, 640.0, theme::TICKETS_WIDTH] {
+fn the_list_fills_its_pane_at_every_width() {
+    for width in [NARROW, 640.0, 1080.0, 1600.0] {
         let harness = pending_pane(&plain_rows(), width);
         for (name, left, right) in right_edges(&harness) {
             assert_eq!((left, right), (0.0, width), "{name} at {width}");

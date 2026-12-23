@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets
+
+- **Fixed** Clicking a PR link in My tickets or Linked PRs now opens that PR inside PR Watch. Open PRs open in My PRs, teammate PRs open in Reviews, and merged PRs open in My PRs.
+- **Fixed** My tickets now fills the full width of its pane instead of stopping at 1080 px.
+
 ### Updated docs and skills to match the current app
 
 - **Changed** Updated user docs and `README.md` to match current screens, settings, and Windows support.

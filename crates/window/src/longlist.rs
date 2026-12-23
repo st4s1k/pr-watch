@@ -44,6 +44,8 @@ struct Kept {
     guess: Option<f32>,
     focus: Option<IdSalt>,
     widget: Option<Id>,
+    at_end: Option<bool>,
+    top: f32,
 }
 
 struct Plan {
@@ -82,6 +84,7 @@ struct Walk<'k> {
     seen_above: usize,
     spot: Option<Spot>,
     steady: bool,
+    at_end: bool,
 }
 
 impl<'a> LongList<'a> {
@@ -179,6 +182,9 @@ impl<'a> LongList<'a> {
         let seen = Rangef::new(view.top() - origin, view.bottom() - origin);
         let plan = kept.plan(count, key, seen, gap);
         let spans = plan.spans(self.reveal);
+        let was_at_end = kept.at_end.unwrap_or(self.sticks);
+        let stayed_at_end = self.sticks && was_at_end && plan.seen.min >= kept.top - SETTLED;
+        let at_end = plan.tail_in_view() || stayed_at_end;
         let mut walk = Walk {
             kept,
             plan,
@@ -190,6 +196,7 @@ impl<'a> LongList<'a> {
             seen_above: 0,
             spot: None,
             steady: self.reveal.is_none(),
+            at_end,
         };
         let mut rows = Vec::with_capacity(spans.iter().flatten().map(Span::len).sum());
         for span in spans.into_iter().flatten() {
@@ -199,6 +206,8 @@ impl<'a> LongList<'a> {
         walk.settle_focus(ui);
         walk.correct(ui, self.sticks);
         walk.settle_guess();
+        walk.kept.at_end = Some(walk.at_end);
+        walk.kept.top = walk.plan.seen.min;
         Drawn { rows, end }
     }
 }
@@ -380,7 +389,7 @@ impl Walk<'_> {
     }
 
     fn correct(&self, ui: &Ui, sticks: bool) {
-        if self.shift.abs() <= SETTLED || (sticks && self.plan.tail_in_view()) {
+        if self.shift.abs() <= SETTLED || (sticks && self.at_end) {
             return;
         }
         if self.steady {

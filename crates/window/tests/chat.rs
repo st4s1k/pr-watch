@@ -2,9 +2,9 @@ use crate::common;
 use common::label_shown;
 
 use crate::common::Told;
-#[cfg(feature = "plus")]
-use common::watching::window_sized;
-use common::watching::{posted, window, Seen, Watching, CHAT_WORLD};
+use common::watching::{
+    posted, window, window_sized, Seen, Watching, CHAT_DRAFT_WORLD, CHAT_WORLD,
+};
 use eframe::egui;
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -901,6 +901,147 @@ fn a_long_chat_opens_at_its_last_message_and_follows_a_new_one() {
     assert!(
         above_the_box(&harness, "Line 60"),
         "a new message is followed"
+    );
+}
+
+fn long_chat_with_draft() -> Told {
+    thread(|body| {
+        let first = body["messages"][0].clone();
+        let draft_template = body["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["kind"] == "draft")
+            .unwrap()
+            .clone();
+        let mut draft_n = 0;
+        let messages = (0..60).map(|at| {
+            let mut message = if matches!(at, 15 | 35 | 48 | 59) {
+                draft_n += 1;
+                let mut d = draft_template.clone();
+                d["fields"]["version"] = json!(draft_n);
+                d["fields"]["label"] =
+                    json!(format!("Draft {draft_n} \u{b7} Task \u{b7} \"Check {at}\""));
+                d
+            } else {
+                let mut m = first.clone();
+                let text = if at % 3 == 0 {
+                    format!(
+                        "Line {at}\nSecond line of {at}\nThird line of {at}\nFourth line of {at}"
+                    )
+                } else {
+                    format!("Line {at}")
+                };
+                m["text"] = json!(text);
+                m
+            };
+            message["n"] = json!(at + 1);
+            message
+        });
+        body["messages"] = Value::Array(messages.collect());
+        body["seen"] = json!(60);
+    })
+}
+
+fn draft_told(ready: bool) -> Told {
+    let mut body: Value = serde_json::from_str(CHAT_DRAFT_WORLD).unwrap();
+    body["ready"] = json!(ready);
+    Told { ok: true, body }
+}
+
+fn deliver_draft(harness: &mut Harness<'static, App>) {
+    let later = harness.ctx.input(|i| i.time) + 10.0;
+    harness.input_mut().time = Some(later);
+    harness.run_steps(10);
+}
+
+#[test]
+fn a_long_chat_with_an_open_draft_opens_at_its_last_message() {
+    for width in [480.0_f32, 700.0, 1100.0] {
+        let (prw, _) = Watching::new();
+        let prw = prw
+            .tool_read_answers("/api/chat", vec![long_chat_with_draft(); 20])
+            .tool_read_answers(
+                "/api/newticket/draft",
+                vec![draft_told(false), draft_told(true), draft_told(true)],
+            );
+        let mut harness = window_sized(
+            &format!("chat-long-draft-{width}.json"),
+            prw,
+            egui::vec2(width, 900.0),
+        );
+        harness.state_mut().close_pane(Pane::List);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().open_chat(ChatUse::clean());
+        harness.run_steps(10);
+
+        deliver_draft(&mut harness);
+
+        let last = harness
+            .get_by_label("Draft 4 \u{b7} Task \u{b7} \"Check 59\"")
+            .rect();
+        let foot_top = harness.get_by_label("Create in Jira").rect().top();
+        assert!(
+            last.bottom() <= foot_top + 1.0,
+            "width {width}: last message ({last:?}) cut below foot ({foot_top}), cut by {} px",
+            last.bottom() - foot_top
+        );
+    }
+
+    let (prw, _) = Watching::new();
+    let prw = prw
+        .tool_read_answers("/api/chat", vec![long_chat_with_draft(); 20])
+        .tool_read_answers(
+            "/api/newticket/draft",
+            vec![draft_told(false), draft_told(true), draft_told(true)],
+        );
+    let mut harness = window_sized(
+        "chat-long-draft-scrolled.json",
+        prw,
+        egui::vec2(700.0, 900.0),
+    );
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::clean());
+    harness.run_steps(10);
+
+    let chat_rect = harness.state().pane_rect(Pane::Chat).expect("chat rect");
+    harness.hover_at(chat_rect.center());
+    for _ in 0..8 {
+        harness.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, 120.0),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
+        });
+        harness.step();
+    }
+    harness.run_steps(6);
+
+    let anchor_label = (0..55)
+        .map(|at| format!("Line {at}"))
+        .find(|label| {
+            harness.query_by_label(label.as_str()).is_some_and(|node| {
+                let r = node.rect();
+                r.top() > chat_rect.top() + 80.0 && r.bottom() < chat_rect.bottom() - 160.0
+            })
+        })
+        .expect("a visible message in the middle after scrolling up");
+    let before_top = harness.get_by_label(anchor_label.as_str()).rect().top();
+
+    deliver_draft(&mut harness);
+
+    let after_top = harness.get_by_label(anchor_label.as_str()).rect().top();
+    assert!(
+        (after_top - before_top).abs() <= 2.0,
+        "scrolled-up anchor {anchor_label} moved from {before_top} to {after_top}"
+    );
+    assert!(
+        harness
+            .query_by_label("Draft 4 \u{b7} Task \u{b7} \"Check 59\"")
+            .is_none(),
+        "scrolled-up view did not jump to the end"
     );
 }
 

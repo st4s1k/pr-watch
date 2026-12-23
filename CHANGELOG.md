@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A long chat with an open draft opens at its last message
+
+- **Fixed** A long chat with a ticket draft now opens at its last message instead of stopping a few lines above it.
+
 ### Send on one finding keeps earlier told findings
 
 - **Fixed** Pressing Send to my session on one finding no longer makes other findings your session already has look untold.

@@ -180,8 +180,7 @@ fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut A
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
-    let _ = std::fs::remove_file(&layout);
+    let layout = crate::common::watching::fresh(&format!("look-{picture}.json"));
     let mut data = world();
     data.jira_signed_in = true;
     let mut harness =
@@ -350,8 +349,7 @@ pub(crate) fn pane_window_in(
 ) -> Harness<'static, App> {
     prw_types::clock::fix("2026-11-23T14:46:00Z");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
-    let _ = std::fs::remove_file(&layout);
+    let layout = crate::common::watching::fresh(&format!("look-{picture}.json"));
     let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, setup)
         .with_size(size)
         .with_render_cursor(false)
@@ -964,8 +962,7 @@ fn stages_picture(
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
-    let _ = std::fs::remove_file(&layout);
+    let layout = crate::common::watching::fresh(&format!("look-{picture}.json"));
     let mut data = world();
     data.jira_signed_in = true;
     let mut harness =
@@ -1031,8 +1028,7 @@ fn pane_shot_over(
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
-    let _ = std::fs::remove_file(&layout);
+    let layout = crate::common::watching::fresh(&format!("look-{picture}.json"));
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(size)
@@ -1316,8 +1312,7 @@ fn asks_picture(picture: &str, press: impl FnOnce(&mut Harness<'static, App>) + 
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
-    let _ = std::fs::remove_file(&layout);
+    let layout = crate::common::watching::fresh(&format!("look-{picture}.json"));
     let mut data = world();
     data.jira_signed_in = true;
     let mut harness =

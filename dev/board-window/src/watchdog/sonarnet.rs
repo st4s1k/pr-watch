@@ -5,7 +5,6 @@ use crate::reader::doctors::LANES;
 use crate::ship::world::Real as Ship;
 use crate::testsjob::state::JobFile;
 use crate::Error;
-use serde_json::Value;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
@@ -102,11 +101,10 @@ impl SonarIdle for RealSonar {
         self.state.join(format!(".{mark}-idle")).exists()
     }
     fn tests_running(&mut self) -> bool {
-        std::fs::read_to_string(self.state.join("tests-job.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            .and_then(|j| j.get("state")?.as_str().map(|s| s == "running"))
-            .unwrap_or(false)
+        JobFile {
+            path: &self.state.join("tests-job.json"),
+        }
+        .running(&jiff::Zoned::now())
     }
     fn stop(&mut self) -> Result<(), Error> {
         Real::stop()

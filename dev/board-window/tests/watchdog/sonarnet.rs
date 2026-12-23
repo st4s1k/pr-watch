@@ -1,7 +1,10 @@
+use jiff::{SignedDuration, Zoned};
 use prw_dev::control::holds::Holds;
 use prw_dev::reader::doctors::LANES;
-use prw_dev::watchdog::sonarnet::{SonarIdle, SonarNet};
+use prw_dev::watchdog::sonarnet::{RealSonar, SonarIdle, SonarNet};
 use prw_dev::Error;
+use std::fs;
+use std::path::PathBuf;
 
 struct Idle {
     since: Option<i64>,
@@ -188,4 +191,60 @@ fn an_unread_holds_file_does_not_stop_sonar() {
     w.holds = Err("state/holds.json does not parse: EOF; fix or delete it".into());
     SonarNet::run(&mut w);
     assert_eq!(w.stops, 0);
+}
+
+struct TempDir(PathBuf);
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn sonar_with_job(name: &str, body: Option<&str>) -> (TempDir, RealSonar) {
+    let dir = std::env::temp_dir().join(format!("prw-sonarnet-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let state = dir.join("state");
+    fs::create_dir_all(&state).unwrap();
+    if let Some(text) = body {
+        fs::write(state.join("tests-job.json"), text).unwrap();
+    }
+    let sonar = RealSonar::at(&dir);
+    (TempDir(dir), sonar)
+}
+
+#[test]
+fn stale_running_tests_job_is_not_running() {
+    let since = (Zoned::now() - SignedDuration::from_hours(4))
+        .strftime("%Y-%m-%dT%H:%M:%S")
+        .to_string();
+    let body = format!(r#"{{"state":"running","since":"{since}"}}"#);
+    let (_temp, mut sonar) = sonar_with_job("stale", Some(&body));
+    assert!(!sonar.tests_running());
+}
+
+#[test]
+fn fresh_running_tests_job_is_running() {
+    let since = (Zoned::now() - SignedDuration::from_mins(1))
+        .strftime("%Y-%m-%dT%H:%M:%S")
+        .to_string();
+    let body = format!(r#"{{"state":"running","since":"{since}"}}"#);
+    let (_temp, mut sonar) = sonar_with_job("fresh", Some(&body));
+    assert!(sonar.tests_running());
+}
+
+#[test]
+fn running_tests_job_without_since_is_not_running() {
+    let (_temp, mut sonar) = sonar_with_job("no-since", Some(r#"{"state":"running"}"#));
+    assert!(!sonar.tests_running());
+}
+
+#[test]
+fn missing_broken_or_idle_tests_job_is_not_running() {
+    let (_temp, mut sonar) = sonar_with_job("missing", None);
+    assert!(!sonar.tests_running());
+    let (_temp, mut sonar) = sonar_with_job("broken", Some("{not json"));
+    assert!(!sonar.tests_running());
+    let (_temp, mut sonar) = sonar_with_job("idle", Some(r#"{"state":"idle"}"#));
+    assert!(!sonar.tests_running());
 }

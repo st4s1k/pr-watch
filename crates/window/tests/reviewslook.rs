@@ -208,3 +208,47 @@ fn reviewers_does_not_name_the_author_and_shows_only_with_a_review_session() {
     harness.get_by_label("open for questions");
     assert!(harness.query_by_label(&by).is_none(), "the head names them");
 }
+
+#[test]
+fn a_folded_band_draws_its_note_without_a_leading_dot() {
+    let harness = reviews_at(
+        "reviews-look-folded-note.json",
+        egui::vec2(1100.0, 900.0),
+        reviews_world(),
+    );
+    let pane = harness.state().pane_rect(Pane::Reviews).unwrap();
+    let all: Vec<Painted> = painted(&harness)
+        .into_iter()
+        .filter(|text| pane.contains_rect(text.rect))
+        .collect();
+    assert!(
+        all.iter()
+            .any(|text| text.words.contains("nothing needs you")),
+        "folded band must draw nothing needs you"
+    );
+    let dotted: Vec<&str> = all
+        .iter()
+        .filter(|text| text.words.starts_with('\u{b7}'))
+        .map(|text| text.words.as_str())
+        .collect();
+    assert!(
+        dotted.is_empty(),
+        "no text may start with a dot: {dotted:?}"
+    );
+}
+
+#[test]
+fn a_review_with_changes_asked_shows_changes_requested_nowhere() {
+    let harness = detail_at(
+        "reviews-look-changes-asked.json",
+        egui::vec2(1100.0, 900.0),
+        cards_world(),
+        "api#209",
+    );
+    let wrong: Vec<String> = painted(&harness)
+        .into_iter()
+        .filter(|text| text.words.contains("Changes requested"))
+        .map(|text| text.words)
+        .collect();
+    assert!(wrong.is_empty(), "found Changes requested: {wrong:?}");
+}

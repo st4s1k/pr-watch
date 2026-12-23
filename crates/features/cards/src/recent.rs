@@ -2,6 +2,7 @@ use prw_answers::recent::{Doer, RecentAnswer, RecentItem};
 use prw_answers::slices::TimelineEntry;
 use prw_core::table::TableDef;
 use prw_store::door::MoveRow;
+use prw_types::prkey::PrKey;
 
 use crate::filenames::FileNames;
 
@@ -37,7 +38,12 @@ impl Recent {
         } else {
             word(&row.from)
         };
-        format!("{}: {from} → {} ({})", row.key, word(&row.to), row.by)
+        format!(
+            "{}: {from} → {} ({})",
+            PrKey::shown_of(&row.key),
+            word(&row.to),
+            row.by
+        )
     }
 
     pub fn page(timeline: &[TimelineEntry], repo: Option<&str>, page: usize) -> RecentAnswer {

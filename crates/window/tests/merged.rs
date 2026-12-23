@@ -84,7 +84,7 @@ fn your_merged_prs_close_my_prs_and_those_of_others_close_pr_reviews() {
     let (prw, _) = Watching::new();
     let harness = mine_window("merged-mine.json", prw);
     harness.get_by_role_and_label(egui::Role::Heading, "Merged today 2");
-    harness.get_by_role_and_label(egui::Role::Link, "Fix the export");
+    harness.get_by_role_and_label(egui::Role::Label, "Fix the export");
     assert!(
         !shown(&harness, CART),
         "the lists of others are not in My PRs"
@@ -94,7 +94,7 @@ fn your_merged_prs_close_my_prs_and_those_of_others_close_pr_reviews() {
     let harness = reviews_window("merged-reviews.json", prw);
     harness.get_by_role_and_label(egui::Role::Heading, "Merged today 4");
     harness.get_by_label("1 more from yesterday");
-    harness.get_by_role_and_label(egui::Role::Link, CART);
+    harness.get_by_role_and_label(egui::Role::Label, CART);
     assert!(
         !shown(&harness, "Fix the export"),
         "yours are not in PR reviews"
@@ -806,7 +806,7 @@ fn a_merged_line_lists_its_steps_and_a_tick_sends_it() {
 fn hand_steps_header_sits_under_its_pr_title_and_names_its_number() {
     let (prw, _) = Watching::new();
     let harness = mine_window("merged-hand-indent.json", prw);
-    let title = harness.get_by_role_and_label(egui::Role::Link, "Fix the login");
+    let title = harness.get_by_role_and_label(egui::Role::Label, "Fix the login");
     let hand =
         harness.get_by_role_and_label(egui::Role::Button, "#89 \u{b7} Left for you \u{b7} 3 steps");
     assert!(
@@ -824,7 +824,7 @@ fn merged_today_band_folds_from_its_caret_and_survives_reload() {
     let (prw, _) = Watching::new();
     let mut harness = common::watching::window_on(path.clone(), prw, egui::vec2(1400.0, 900.0));
     harness.run_steps(6);
-    harness.get_by_role_and_label(egui::Role::Link, "Fix the export");
+    harness.get_by_role_and_label(egui::Role::Label, "Fix the export");
     harness.get_by_role_and_label(egui::Role::Button, "#89 \u{b7} Left for you \u{b7} 3 steps");
     harness.get_by_role_and_label(egui::Role::Link, "Clear all");
     harness.get_by_role_and_label(egui::Role::Link, "Delete merged branches\u{2026}");
@@ -852,7 +852,7 @@ fn merged_today_band_folds_from_its_caret_and_survives_reload() {
         .get_by_role_and_label(egui::Role::Button, "Merged today")
         .click();
     harness.run_steps(4);
-    harness.get_by_role_and_label(egui::Role::Link, "Fix the export");
+    harness.get_by_role_and_label(egui::Role::Label, "Fix the export");
     harness.get_by_role_and_label(egui::Role::Button, "#89 \u{b7} Left for you \u{b7} 3 steps");
     harness.get_by_role_and_label(egui::Role::Link, "Clear all");
     harness.get_by_role_and_label(egui::Role::Link, "Delete merged branches\u{2026}");

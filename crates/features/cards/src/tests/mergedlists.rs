@@ -137,13 +137,13 @@ fn a_line_says_its_repo_number_who_merged_it_and_when() {
         &[line("api", 358, "2026-11-23T13:02:00Z", "me")],
     ));
     let theirs = &list["prs"]["rows"][0];
-    assert_eq!(theirs["meta"], "#75 \u{b7} by sam \u{b7} 14:41", "{theirs}");
+    assert_eq!(theirs["meta"], "by sam \u{b7} 14:41", "{theirs}");
     assert_eq!(theirs["by"], "merged by sam", "{theirs}");
     assert_eq!(theirs["repo"], "web");
     assert_eq!(theirs["key"], "web#75");
     assert_eq!(theirs["url"], "https://github.com/acme/web/pull/75");
     let yours = &list["mine"]["rows"][0];
-    assert_eq!(yours["meta"], "#358 \u{b7} by you \u{b7} 13:02", "{yours}");
+    assert_eq!(yours["meta"], "by you \u{b7} 13:02", "{yours}");
 }
 
 #[test]
@@ -348,12 +348,9 @@ fn an_older_line_says_the_day_with_its_time() {
     ));
     assert_eq!(
         list["prs"]["older"][0]["meta"],
-        "#70 \u{b7} by sam \u{b7} yesterday 16:00"
+        "by sam \u{b7} yesterday 16:00"
     );
-    assert_eq!(
-        list["prs"]["older"][1]["meta"],
-        "#60 \u{b7} by sam \u{b7} Fri 09:00"
-    );
+    assert_eq!(list["prs"]["older"][1]["meta"], "by sam \u{b7} Fri 09:00");
 }
 
 #[test]
@@ -391,11 +388,11 @@ fn merged_row_names_author_with_name_or_login_when_author_merged_it() {
     };
     let list = lists(&answer(&[named, login_only], &[]));
     assert_eq!(
-        list["prs"]["rows"][0]["meta"], "#75 \u{b7} by Sam Lee \u{b7} 14:41",
+        list["prs"]["rows"][0]["meta"], "by Sam Lee \u{b7} 14:41",
         "{list}"
     );
     assert_eq!(
-        list["prs"]["rows"][1]["meta"], "#76 \u{b7} by Sam \u{b7} 14:41",
+        list["prs"]["rows"][1]["meta"], "by Sam \u{b7} 14:41",
         "{list}"
     );
 }
@@ -412,7 +409,7 @@ fn merged_row_names_both_author_and_merger_when_they_differ() {
     };
     let list = lists(&answer(&[row], &[]));
     assert_eq!(
-        list["prs"]["rows"][0]["meta"], "#75 \u{b7} by Sam Lee \u{b7} merged by lena \u{b7} 14:41",
+        list["prs"]["rows"][0]["meta"], "by Sam Lee \u{b7} merged by lena \u{b7} 14:41",
         "{list}"
     );
     assert_eq!(list["prs"]["rows"][0]["by"], "merged by lena", "{list}");
@@ -458,15 +455,15 @@ fn merged_row_uses_you_for_author_and_merger_when_either_is_me() {
     };
     let list = lists(&answer(&[theirs_by_me], &[mine_by_sam, mine_by_me]));
     assert_eq!(
-        list["mine"]["rows"][0]["meta"], "#358 \u{b7} by you \u{b7} merged by sam \u{b7} 13:02",
+        list["mine"]["rows"][0]["meta"], "by you \u{b7} merged by sam \u{b7} 13:02",
         "{list}"
     );
     assert_eq!(
-        list["mine"]["rows"][1]["meta"], "#359 \u{b7} by you \u{b7} 13:02",
+        list["mine"]["rows"][1]["meta"], "by you \u{b7} 13:02",
         "{list}"
     );
     assert_eq!(
-        list["prs"]["rows"][0]["meta"], "#75 \u{b7} by Sam Lee \u{b7} merged by you \u{b7} 14:41",
+        list["prs"]["rows"][0]["meta"], "by Sam Lee \u{b7} merged by you \u{b7} 14:41",
         "{list}"
     );
 }

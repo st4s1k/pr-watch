@@ -1635,8 +1635,8 @@ fn review_detail_shows_others_pr_stages_open_blockers_and_collapsed_secondary_fo
                 .query_all_by_label("Changes asked")
                 .filter(|n| detail.contains_rect(n.rect()))
                 .count(),
-            2,
-            "Changes asked renders once as stage 3 and once as verdict pill"
+            3,
+            "Changes asked renders as header tag, stage 3, and GitHub change-request pill"
         );
         assert!(
             !harness

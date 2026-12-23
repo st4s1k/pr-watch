@@ -583,7 +583,7 @@ fn the_timeline_is_the_last_80_moves_that_were_not_refused_newest_first() {
         lines[0],
         json!({
             "at": "2026-12-06T12:01:39Z", "kind": "new", "repo": "orders",
-            "text": "orders#99: New → In review (check)",
+            "text": "orders #99: New → In review (check)",
             "url": "https://github.com/acme/orders/pull/99",
         })
     );
@@ -591,7 +591,7 @@ fn the_timeline_is_the_last_80_moves_that_were_not_refused_newest_first() {
         lines[79],
         json!({
             "at": "2026-12-06T12:00:20Z", "kind": "new", "repo": "orders",
-            "text": "orders#20: New → In review (check)",
+            "text": "orders #20: New → In review (check)",
             "url": "https://github.com/acme/orders/pull/20",
         })
     );

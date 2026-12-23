@@ -228,7 +228,7 @@
               "stage": {"at": "verdict", "verdict": "Changes asked", "tone": "red", "live": false, "done": false},
               "autoReview": { "on": true, "words": "From the repo rule" },
               "pills": [
-                {"words": "Changes requested", "tone": "plain", "url": "https://github.com/acme/api/pull/209#pullrequestreview-9", "tip": "The change request, on GitHub", "busy": false, "folded": false},
+                {"words": "Changes asked", "tone": "plain", "url": "https://github.com/acme/api/pull/209#pullrequestreview-9", "tip": "The change request, on GitHub", "busy": false, "folded": false},
                 {"words": "Conflicts", "tone": "red", "url": null, "tip": "", "busy": false, "folded": false},
                 {"words": "test", "tone": "red", "url": "https://github.com/acme/api/runs/test", "tip": "test failed. GitHub requires it: it blocks the merge", "busy": false, "folded": false},
                 {"words": "lint", "tone": "amber", "url": "https://github.com/acme/api/runs/lint", "tip": "lint failed. Not required: it does not block the merge", "busy": false, "folded": false},

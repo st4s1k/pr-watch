@@ -779,3 +779,37 @@ fn a_refused_workers_press_says_why_on_its_queue() {
 fn review_queue_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("Review queue").draws_fewer_rows_than_it_holds();
 }
+
+#[test]
+fn queues_with_different_worker_counts_align_their_plus_and_minus_buttons() {
+    let (prw, _) = Watching::new();
+    let harness = queue_window("queue-align-steppers.json", prw);
+    let prs_plus = harness
+        .get_by_label("PR reviews: one more worker")
+        .rect()
+        .center()
+        .x;
+    let mine_plus = harness
+        .get_by_label("My PRs: one more worker")
+        .rect()
+        .center()
+        .x;
+    let prs_minus = harness
+        .get_by_label("PR reviews: one worker less")
+        .rect()
+        .center()
+        .x;
+    let mine_minus = harness
+        .get_by_label("My PRs: one worker less")
+        .rect()
+        .center()
+        .x;
+    assert!(
+        (prs_plus - mine_plus).abs() <= 0.5,
+        "plus centres differ: {prs_plus} vs {mine_plus}"
+    );
+    assert!(
+        (prs_minus - mine_minus).abs() <= 0.5,
+        "minus centres differ: {prs_minus} vs {mine_minus}"
+    );
+}

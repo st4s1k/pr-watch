@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Merged today links each PR by its number
+
+- **Changed** Under Merged today, each PR links from its repo and number on line two, and the title is plain words.
+- **Fixed** Narrow Merged today rows cut long repo names first and align their heading links and refusals. Queue worker counts align, folded review bands drop the leading dot, and review cards say "Changes asked". Recent now spaces PR keys and keeps the arrow on the same line.
+
 ### A waiting subtask whose plan could not start is tried again, and one given to someone else is not planned
 
 - **Fixed** When a waiting subtask's turn comes and its plan cannot start, PR Watch now tries again every 10 minutes. The same holds for a ticket that is yours again. Its row says "Planning · PR Watch" until a session is on it. Before, nobody tried again, and the ticket went to Stopped after an hour. A subtask that is a teammate's by then goes to Not yours. Before, a plan could start on it.

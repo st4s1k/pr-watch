@@ -2012,7 +2012,7 @@ mod merged_list {
         let merged = merged.json();
         let row = &merged["prs"]["rows"][0];
         assert_eq!(
-            row["meta"], "#240 \u{b7} by Name of lena \u{b7} merged by sam \u{b7} 10:00",
+            row["meta"], "by Name of lena \u{b7} merged by sam \u{b7} 10:00",
             "{merged}"
         );
         assert_eq!(merged["prs"]["heading"], "Merged today", "{merged}");

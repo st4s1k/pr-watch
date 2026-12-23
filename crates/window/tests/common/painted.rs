@@ -15,6 +15,7 @@ pub struct Painted {
     pub ink_left: f32,
     pub baseline: f32,
     pub font: FontId,
+    pub colour: Color32,
 }
 
 impl Painted {
@@ -25,6 +26,14 @@ impl Painted {
             .iter()
             .find_map(|row| Some(row.pos + row.glyphs.first()?.pos.to_vec2()))
             .unwrap_or_default();
+        let colour = galley
+            .job
+            .sections
+            .first()
+            .map(|section| section.format.color)
+            .filter(|colour| *colour != Color32::PLACEHOLDER)
+            .or(text.override_text_color)
+            .unwrap_or(text.fallback_color);
         Self {
             words: galley.text().to_owned(),
             rect: galley.rect.translate(text.pos.to_vec2()),
@@ -40,6 +49,7 @@ impl Painted {
                 .first()
                 .map(|section| section.format.font_id.clone())
                 .unwrap_or_default(),
+            colour,
         }
     }
 }

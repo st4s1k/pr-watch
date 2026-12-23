@@ -124,7 +124,7 @@ Each fact is a few plain words in **Detail**. One with ↗ opens what GitHub ope
   the check's own link: the workflow on main posts it, so it opens a run of main, nothing about this PR. It is the
   repo's workflow, not pr-watch's: pr-watch holds no PR, and reviews never wait for it, but a
   teammate's PR stays in **In review** with a **Changes asked** tag while it is red.
-- **Changes requested**: a change request on GitHub; a click opens it.
+- **Changes asked**: a change request on GitHub; a click opens it.
 - **Conflicts**, red: the branch conflicts with main.
 - **Checks running**: its checks still run; a click opens them.
 - **→ release** (the base branch's name): the PR goes into another branch than main.
@@ -182,7 +182,7 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - Single-click on a row selects and tints it. Double-click or the row's **Detail** button shows its PR in the **Detail** panel on the right. Nothing opens under a row, also for a PR that needs you.
 - **Detail** takes the place of the **Review queue** panel. The **Review queue** button on the right bar brings the queue back. With nothing picked, **Detail** says *"Pick a pull request in PR reviews"*.
 - **Detail** shows the title, the repo and number link, the author, the size, and the row's tag. Under them come the review stages, action links, **Open blockers**, and any running session. **Description**, **Reviewers**, **Settled**, and **Auto review** sit below and start folded.
-- The pills are **Stale main**, **Changes requested**, **Conflicts**, each failing check, **Checks running**, the base branch, and the level. Past three checks, **+N more** shows all and **Show less** folds them back.
+- The pills are **Stale main**, **Changes asked**, **Conflicts**, each failing check, **Checks running**, the base branch, and the level. Past three checks, **+N more** shows all and **Show less** folds them back.
 - The review line reads *"Approved · c75bcf5 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. A pass that stopped with no steps says *"Stopped early"* in red.
 - **Approve** stands in the **Detail** of a **Ready to approve** PR. **Approve again** stands when a review dropped your prior approval. Both post your approval at that commit.
 - A running review shows its actions and nine steps with a progress bar, **Pause**, **Stop**, and **Open terminal**.

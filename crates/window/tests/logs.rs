@@ -875,7 +875,7 @@ fn external_url_rows_mark_arrow_on_painted_text_keeping_plain_label() {
     harness.get_by_label("web #81: new PR by Lena Kim");
     assert!(
         harness
-            .query_by_label("web #81: new PR by Lena Kim \u{2197}")
+            .query_by_label("web #81: new PR by Lena Kim\u{a0}\u{2197}")
             .is_none(),
         "accessible label must stay plain without arrow"
     );
@@ -886,13 +886,13 @@ fn external_url_rows_mark_arrow_on_painted_text_keeping_plain_label() {
     assert!(
         painted
             .iter()
-            .any(|t| t == "web #81: new PR by Lena Kim \u{2197}"),
+            .any(|t| t == "web #81: new PR by Lena Kim\u{a0}\u{2197}"),
         "URL row must paint external arrow, got {painted:?}"
     );
     assert!(
         !painted
             .iter()
-            .any(|t| t == "check done: 2 repos, 15 open, 1 new \u{2197}"),
+            .any(|t| t == "check done: 2 repos, 15 open, 1 new\u{a0}\u{2197}"),
         "non-URL row must not paint arrow"
     );
 }

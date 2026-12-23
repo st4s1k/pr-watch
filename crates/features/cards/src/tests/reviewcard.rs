@@ -178,7 +178,7 @@ fn the_pills_say_stale_main_conflicts_changes_and_base() {
         column(&pills, "words"),
         [
             "Stale main",
-            "Changes requested",
+            "Changes asked",
             "Conflicts",
             "Checks running",
             "→ release/2"

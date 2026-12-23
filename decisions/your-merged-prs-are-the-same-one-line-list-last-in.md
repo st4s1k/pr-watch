@@ -15,3 +15,4 @@ thin line as between rows, no box of its own, the band's bottom padding under it
 "mine") on its band and its buttons, and keeps its own lines, fold and Deleting…. The violet cards and the folded
 "Merged" group are gone.
 Why: on 2026-10-08, seeing Merged today differed from My PRs, the maintainer approved queuing the mockup and reusing the component. On 2026-10-09, finding the inner box awkward, they picked look A of `mockups/mergedlook`.
+Then (2026-12-22): the repo and number link to the PR on line two, and the title is plain words. Why: matches every PR row and History right underneath.

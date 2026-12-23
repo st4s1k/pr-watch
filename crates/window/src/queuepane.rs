@@ -7,7 +7,9 @@ use crate::prw::CardAction;
 use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueRow, QueueState, Step};
 use crate::queuepress::{self, QueuePress, ORDER};
 use crate::queuerow::QueueRowView;
-use eframe::egui::{containers::Sides, Frame, IdSalt, Label, Margin, RichText, Stroke, Ui};
+use eframe::egui::{
+    self, containers::Sides, Direction, Frame, IdSalt, Label, Layout, Margin, RichText, Stroke, Ui,
+};
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::{parts, widgets};
@@ -27,6 +29,11 @@ impl From<QueuePress> for QueueGo {
     fn from(press: QueuePress) -> Self {
         QueueGo::Card(CardAction::Queue { press })
     }
+}
+
+struct BarRooms {
+    words: f32,
+    count: f32,
 }
 
 pub struct QueuePane<'a> {
@@ -70,13 +77,20 @@ impl QueuePane<'_> {
             }
             return;
         };
-        let words_room = answer
-            .queues
-            .iter()
-            .map(|queue| Self::words_width(ui, queue))
-            .fold(theme::NO_GAP, f32::max);
+        let rooms = BarRooms {
+            words: answer
+                .queues
+                .iter()
+                .map(|queue| Self::words_width(ui, queue))
+                .fold(theme::NO_GAP, f32::max),
+            count: answer
+                .queues
+                .iter()
+                .map(|queue| Self::count_width(ui, &self.count_words(queue)))
+                .fold(theme::NO_GAP, f32::max),
+        };
         for queue in &answer.queues {
-            self.queue(ui, queue, words_room, go);
+            self.queue(ui, queue, &rooms, go);
         }
         Self::notes(ui, answer);
         if answer.placed {
@@ -110,7 +124,21 @@ impl QueuePane<'_> {
         parts::text_width(ui.ctx(), &queue.workers.words, font)
     }
 
-    fn bar(&self, ui: &mut Ui, queue: &QueueList, words_room: f32, go: &mut Option<QueueGo>) {
+    fn count_words(&self, queue: &QueueList) -> String {
+        InPlace::at(
+            self.pending,
+            Control::Queue("workers".into()),
+            queue.name.clone(),
+        )
+        .picked()
+        .unwrap_or_else(|| queue.workers.n.to_string())
+    }
+
+    fn count_width(ui: &Ui, count: &str) -> f32 {
+        parts::text_width(ui.ctx(), count, theme::semibold(theme::BODY))
+    }
+
+    fn bar(&self, ui: &mut Ui, queue: &QueueList, rooms: &BarRooms, go: &mut Option<QueueGo>) {
         let t = theme::tokens(ui.ctx());
         let workers_place = InPlace::at(
             self.pending,
@@ -137,7 +165,7 @@ impl QueuePane<'_> {
                         let workers = &queue.workers;
                         ui.horizontal(|ui| {
                             let said = RichText::new(&workers.words).color(t.muted);
-                            ui.add_space(words_room - Self::words_width(ui, queue));
+                            ui.add_space(rooms.words - Self::words_width(ui, queue));
                             ui.label(said).on_hover_text(&workers.tip);
                             let mut step = |ui: &mut Ui, icon, what, step: &Step, n| {
                                 let name = format!("{}: {what}", queue.title);
@@ -167,11 +195,18 @@ impl QueuePane<'_> {
                                 .picked()
                                 .unwrap_or_else(|| workers.n.to_string());
                             widgets::pending(ui, setting, |ui| {
-                                ui.label(
-                                    RichText::new(count)
-                                        .font(theme::semibold(theme::BODY))
-                                        .color(t.text),
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(rooms.count, ui.spacing().interact_size.y),
+                                    Layout::centered_and_justified(Direction::LeftToRight),
+                                    |ui| {
+                                        ui.label(
+                                            RichText::new(count)
+                                                .font(theme::semibold(theme::BODY))
+                                                .color(t.text),
+                                        )
+                                    },
                                 )
+                                .inner
                             });
                             let fewer = workers.n.saturating_sub(1);
                             step(ui, Icon::Minus, "one worker less", &workers.less, fewer);
@@ -188,9 +223,9 @@ impl QueuePane<'_> {
         );
     }
 
-    fn queue(&self, ui: &mut Ui, queue: &QueueList, words_room: f32, go: &mut Option<QueueGo>) {
+    fn queue(&self, ui: &mut Ui, queue: &QueueList, rooms: &BarRooms, go: &mut Option<QueueGo>) {
         let t = theme::tokens(ui.ctx());
-        self.bar(ui, queue, words_room, go);
+        self.bar(ui, queue, rooms, go);
         if let Some(empty) = &queue.empty {
             PaneHead::line(ui, empty, t.muted);
         }

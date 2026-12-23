@@ -229,7 +229,7 @@ impl<'a> ReviewCard<'a> {
         if pr["reviewDecision"] == "CHANGES_REQUESTED" {
             let tip = "The change request, on GitHub";
             pills.push(pill(
-                "Changes requested",
+                "Changes asked",
                 CardTone::Plain,
                 url_of(&pr["changesUrl"]),
                 tip,

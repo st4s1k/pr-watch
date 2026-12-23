@@ -122,3 +122,17 @@ fn asked_for_the_first_time_says_only_who_asked() {
     assert_eq!(place.section(), Section::ReviewRequested);
     assert_eq!(place.detail(), "Ann Lee asked you");
 }
+
+#[test]
+fn changes_asked_detail_says_changes_asked() {
+    let mut reviews = reviewed_at("a");
+    reviews[0].state = "CHANGES_REQUESTED".into();
+    let pr = asked(Picture {
+        reviews,
+        changes_url: "https://github.com/acme/api/pull/209#pullrequestreview-9".into(),
+        ..Picture::default()
+    });
+    let place = Place::new(&pr);
+    assert_eq!(place.tag(), Some(Tag::ChangesAsked));
+    assert_eq!(place.detail(), "Changes asked");
+}

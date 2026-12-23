@@ -87,12 +87,7 @@ impl MergedRow<'_> {
     fn meta(&self, now: i64) -> String {
         let at = self.merged_at();
         let time = (at > 0).then(|| clock::when(at, now));
-        let parts = [
-            Some(format!("#{}", self.0.number)),
-            self.author_label(),
-            self.merger_label(),
-            time,
-        ];
+        let parts = [self.author_label(), self.merger_label(), time];
         parts
             .into_iter()
             .flatten()

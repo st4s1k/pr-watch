@@ -231,10 +231,16 @@ fn a_state_change_names_each_state_in_its_words_not_its_code_name() {
     let table = table();
     assert_eq!(
         Recent::said(&moved("", "in_review"), Some(&table)),
-        "api#7: New → In review (check)"
+        "api #7: New → In review (check)"
     );
     assert_eq!(
         Recent::said(&moved("in_review", "check_failing"), Some(&table)),
-        "api#7: In review → Check failing (check)"
+        "api #7: In review → Check failing (check)"
+    );
+    let mut ticket = moved("", "in_review");
+    ticket.key = "SHOP-12".into();
+    assert_eq!(
+        Recent::said(&ticket, Some(&table)),
+        "SHOP-12: New → In review (check)"
     );
 }

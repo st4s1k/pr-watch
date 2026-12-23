@@ -36,7 +36,10 @@ impl<'a> LogRow<'a> {
         let width = ui.available_width();
         let room = width - 2.0 * theme::PAD - theme::ICON_BOX - theme::SMALL_GAP;
         let (painted_what, label) = if self.leaves {
-            (format!("{} \u{2197}", self.what), self.what.into_owned())
+            (
+                format!("{}\u{a0}\u{2197}", self.what),
+                self.what.into_owned(),
+            )
         } else {
             let text = self.what.into_owned();
             (text.clone(), text)

@@ -158,12 +158,11 @@ impl ReviewsPane<'_> {
         let before = self.folds.open(&key, !band.folded);
         let mut open = before;
         let needs = Self::needs_words(band.needs);
-        let said = format!("· {}", band.said);
         let note = FoldNote {
             lead: needs.as_deref().unwrap_or(""),
             warm: needs.is_some(),
             rest: if !before && needs.is_none() && !band.said.is_empty() {
-                &said
+                &band.said
             } else {
                 ""
             },

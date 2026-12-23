@@ -561,13 +561,13 @@ fn open_rows_mark_arrow_and_settings_rows_do_not() {
     assert!(
         painted
             .iter()
-            .any(|t| t == "api #215: review pass, changes requested \u{2197}"),
+            .any(|t| t == "api #215: review pass, changes requested\u{a0}\u{2197}"),
         "RowGo::Open row must paint external arrow"
     );
     assert!(
         !painted
             .iter()
-            .any(|t| t == "Settings changed: auto review on \u{2197}"),
+            .any(|t| t == "Settings changed: auto review on\u{a0}\u{2197}"),
         "RowGo::Settings row must not paint external arrow"
     );
 }

@@ -24,8 +24,8 @@ fn asked(seen: &Arc<Mutex<Seen>>) -> Vec<RecentAsk> {
     seen.lock().unwrap().recent.clone()
 }
 
-const NEW: &str = "api#215: new \u{2192} in_review (check)";
-const CUT: &str = "api#209: in_review \u{2192} check_failing (check) on Foo.java";
+const NEW: &str = "api #215: new \u{2192} in_review (check)";
+const CUT: &str = "api #209: in_review \u{2192} check_failing (check) on Foo.java";
 
 #[test]
 fn the_world_has_five_lines_of_a_page_of_three_with_a_kind_each() {
@@ -106,7 +106,7 @@ fn the_pane_lists_each_line_and_a_cut_path_keeps_its_whole_text_on_hover() {
     let mut harness = open("recent-lines.json", prw);
     harness.get_by_label(NEW);
     harness.get_by_label(CUT);
-    harness.get_by_label("web#80: held \u{2192} in_review (you)");
+    harness.get_by_label("web #80: held \u{2192} in_review (you)");
     harness.get_by_label("pr-watch updated v1.261.16 \u{2192} v1.261.17");
     harness.get_by_label(CUT).hover();
     harness.run_steps(8);
@@ -361,7 +361,7 @@ fn recent_url_rows_mark_arrow_and_update_without_url_does_not() {
         collect_text(&clipped.shape, &mut painted);
     }
     assert!(
-        painted.iter().any(|t| t == &format!("{NEW} \u{2197}")),
+        painted.iter().any(|t| t == &format!("{NEW}\u{a0}\u{2197}")),
         "URL row must paint external arrow"
     );
     assert!(
@@ -370,4 +370,33 @@ fn recent_url_rows_mark_arrow_and_update_without_url_does_not() {
             .any(|t| t == "pr-watch updated v1.261.16 \u{2192} v1.261.17 \u{2197}"),
         "Update row without URL must not paint external arrow"
     );
+}
+
+#[test]
+fn narrow_recent_keeps_the_arrow_with_the_last_word_and_spaces_the_pr_key() {
+    let (prw, _) = with_world();
+    let mut harness = common::watching::window_sized(
+        "recent-narrow-arrow.json",
+        prw,
+        eframe::egui::vec2(290.0, 700.0),
+    );
+    for pane in [Pane::List, Pane::Detail, Pane::Logs, Pane::Sessions] {
+        harness.state_mut().close_pane(pane);
+    }
+    harness.state_mut().focus_pane(Pane::Recent);
+    harness.run_steps(8);
+    let texts = common::painted::painted(&harness);
+    assert!(
+        texts
+            .iter()
+            .any(|text| text.words.starts_with("api #215: ")),
+        "Recent must show spaced PR key: {:?}",
+        texts.iter().map(|t| &t.words).collect::<Vec<_>>()
+    );
+    let orphan: Vec<&str> = texts
+        .iter()
+        .filter(|text| text.last_line.trim() == "\u{2197}")
+        .map(|text| text.words.as_str())
+        .collect();
+    assert!(orphan.is_empty(), "arrow stood alone on a line: {orphan:?}");
 }

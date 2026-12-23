@@ -167,7 +167,7 @@ impl<'a> Place<'a> {
                 format!("{n} threads open · waits for {who}")
             }
         } else if !pic.changes_url.is_empty() || pic.asks_changes_by_me() {
-            "Changes requested".into()
+            "Changes asked".into()
         } else if pic.stale_main_red() {
             "Author must update the branch".into()
         } else {

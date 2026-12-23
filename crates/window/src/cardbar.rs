@@ -11,7 +11,7 @@ use crate::myprs::{Card, Tell, TellMove, TicketClaim, TicketStop};
 use crate::pending::{Control, Intent, Listed, Pending};
 use crate::prw::{CardAction, TicketPress};
 use crate::reviewask::ReviewAsk;
-use crate::rowactions::{RowAction, Show};
+use crate::rowactions::Show;
 use crate::waitform::WaitForm;
 use eframe::egui::{self, containers::Sides, Response, RichText, Ui};
 use prw_types::AskFor;
@@ -242,10 +242,8 @@ impl CardBar {
                 *outs.did_wanted = Some((card.repo.clone(), card.number, panel.clone()));
             }
         }
-        let stages = prw_ui::widgets::tooltip(
-            RowAction::chip(ui, "Stages"),
-            "Where this PR is: its steps, Review to Merged",
-        );
+        let stages =
+            crate::rowactions::stages_button(ui, "Where this PR is: its steps, Review to Merged");
         if stages.clicked() {
             *outs.show = Some(Show::Pr(card.key.clone()));
         }

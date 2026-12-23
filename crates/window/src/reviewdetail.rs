@@ -13,7 +13,6 @@ use crate::reviews::{
 };
 use crate::reviewspane::ReviewsGo;
 use crate::reviewstages::ReviewStages;
-use crate::rowactions::RowAction;
 use crate::running::{PrOf, Running};
 use eframe::egui::{
     self, containers::Sides, Frame, Margin, OpenUrl, RichText, ScrollArea, Stroke, Ui,
@@ -375,10 +374,8 @@ impl ReviewDetail<'_> {
                     });
                 }
             }
-            let stages = widgets::tooltip(
-                RowAction::chip(ui, "Stages"),
-                "The states this PR went through and is in",
-            );
+            let stages =
+                crate::rowactions::stages_button(ui, "The states this PR went through and is in");
             if stages.clicked() {
                 *go = Some(ReviewsGo::Stages {
                     key: row.key.clone(),

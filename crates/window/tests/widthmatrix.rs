@@ -134,7 +134,7 @@ fn detail_pane_with_hold_conditions_has_no_collisions_at_its_narrowest() {
         );
     harness.run();
     harness.get_by_label("Mark met");
-    harness.get_by_label("api#214");
+    harness.get_by_label("api #214");
     check_harness(&harness, NARROWEST, 900.0);
 }
 

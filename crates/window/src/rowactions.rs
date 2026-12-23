@@ -10,9 +10,10 @@ use crate::sessions::Watch;
 use crate::stages::{StagesView, TICKET};
 use crate::ticketpress::TicketPressUi;
 use crate::tickets::{MoveAsk, RowButton, TicketRow};
-use eframe::egui::{self, Rect, Response, Role, Sense, Ui, Vec2, WidgetInfo};
+use eframe::egui::{self, Rect, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo};
 use prw_types::StateVersion;
 use prw_ui::chatbutton::ChatButton;
+use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::parts::text_width;
 use prw_ui::splitrow::SplitRow;
@@ -27,6 +28,12 @@ pub fn stop_confirm(row: &TicketRow, version: StateVersion) -> Option<Ask> {
         press: TicketPress::Stop,
     };
     Some(Ask::new(&ask.title, &ask.sub, "Stop", action))
+}
+
+pub fn stages_button(ui: &mut Ui, tip: &str) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let response = controls::hand_button(ui, RichText::new("Stages").color(t.text));
+    widgets::tooltip(response, tip)
 }
 
 pub fn detail_button(ui: &mut Ui, key: &str) -> Response {

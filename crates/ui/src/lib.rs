@@ -47,5 +47,6 @@ pub mod themes;
 pub mod usage;
 pub mod weekchart;
 pub mod whole;
+pub mod wholefacts;
 pub mod widgets;
 pub mod windowlimit;

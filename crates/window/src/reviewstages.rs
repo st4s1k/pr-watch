@@ -3,6 +3,7 @@ use crate::reviewrow::ReviewRowView;
 use crate::reviews::{CardToneUi, ReviewCard, ReviewRow, StageAt};
 use eframe::egui::{Frame, Margin, RichText, Stroke, Ui};
 use prw_ui::theme::{self, Tone};
+use prw_ui::wholefacts::WholeFacts;
 use prw_ui::{controls, parts};
 
 const ARROW: &str = "\u{2192}";
@@ -75,15 +76,28 @@ impl ReviewStages<'_> {
                 let summary = self.summary();
                 if tag.is_some() || !summary.is_empty() {
                     ui.add_space(theme::ROW_GAP);
+                    let font = theme::regular(theme::BODY);
+                    let full = ui.available_width();
+                    let words = WholeFacts::of(ui, &summary, full, &font);
+                    let first_w = WholeFacts::first_width(ui, &summary, &font);
+                    let mut on_next_line = false;
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
                         if let Some(tag) = tag {
                             ReviewRowView::tag_pill(ui, tag);
+                            if !summary.is_empty() && first_w > ui.available_width() {
+                                on_next_line = true;
+                                return;
+                            }
                         }
                         if !summary.is_empty() {
-                            ui.label(RichText::new(summary).color(t.muted));
+                            ui.label(RichText::new(&words).color(t.muted));
                         }
                     });
+                    if on_next_line {
+                        ui.add_space(theme::TIGHT_GAP);
+                        ui.label(RichText::new(&words).color(t.muted));
+                    }
                 }
             });
     }

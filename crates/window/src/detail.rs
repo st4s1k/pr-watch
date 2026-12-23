@@ -34,11 +34,11 @@ use prw_ui::spin::Spin;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::summaryfold::SummaryFold;
 use prw_ui::theme;
+use prw_ui::wholefacts::WholeFacts;
 use prw_ui::widgets::{self, selectable, FoldNote};
 
 const ASK: &str = "Ask \u{203a}";
 const TITLE_ROWS: usize = 2;
-const NO_BREAK: &str = "\u{a0}";
 
 pub struct Detail<'a> {
     pub state: &'a mut State,
@@ -88,7 +88,6 @@ impl Detail<'_> {
             .ui(ui);
             return pressed;
         }
-        let t = theme::tokens(ui.ctx());
         let (card, mut outs) = Outs::of(&mut *self.state);
         let Some(card) = card else {
             pick_text(ui, "Pick a pull request in My PRs");
@@ -106,12 +105,7 @@ impl Detail<'_> {
                     .show(ui, |ui| {
                         Self::head(ui, card, outs.pending);
                         ui.add_space(theme::SECTION_GAP);
-                        if let Some(claim) =
-                            card.ticket_claim.as_ref().filter(|c| !c.line.is_empty())
-                        {
-                            ui.add(selectable(RichText::new(&claim.line).color(t.muted)));
-                            ui.add_space(theme::ROW_GAP);
-                        }
+                        Self::claim(ui, card);
                         if !card.steps.is_empty() {
                             Self::steps(ui, &card.steps, &mut outs);
                             ui.add_space(theme::ROW_GAP);
@@ -190,22 +184,37 @@ impl Detail<'_> {
         action
     }
 
-    fn whole_facts(byline: &str) -> String {
-        let facts = byline.split(" · ").map(|fact| fact.replace(' ', NO_BREAK));
-        facts.collect::<Vec<_>>().join(&format!("{NO_BREAK}· "))
+    pub(crate) fn title(ui: &mut Ui, words: &str) {
+        let t = theme::tokens(ui.ctx());
+        let font = theme::semibold(theme::TITLE);
+        let room = ui.available_width();
+        let mut title = LayoutJob::simple(words.to_owned(), font, t.text, room);
+        title.wrap.max_rows = TITLE_ROWS;
+        ui.add(Label::new(title).selectable(true).wrap());
+    }
+
+    fn claim(ui: &mut Ui, card: &Card) {
+        let Some(claim) = card.ticket_claim.as_ref().filter(|c| !c.line.is_empty()) else {
+            return;
+        };
+        let t = theme::tokens(ui.ctx());
+        let words = WholeFacts::of(
+            ui,
+            &claim.line,
+            ui.available_width(),
+            &theme::regular(theme::BODY),
+        );
+        ui.add(widgets::selectable_wrap(
+            RichText::new(words).color(t.muted),
+        ));
+        ui.add_space(theme::ROW_GAP);
     }
 
     fn head(ui: &mut Ui, card: &Card, pending: &Pending) {
         let t = theme::tokens(ui.ctx());
         Sides::new().shrink_left().show(
             ui,
-            |ui| {
-                let font = theme::semibold(theme::TITLE);
-                let room = ui.available_width();
-                let mut title = LayoutJob::simple(card.title.clone(), font, t.text, room);
-                title.wrap.max_rows = TITLE_ROWS;
-                ui.add(Label::new(title).selectable(true).wrap());
-            },
+            |ui| Self::title(ui, &card.title),
             |ui| {
                 let label = card.number_words();
                 if card.url.is_empty() {
@@ -223,7 +232,12 @@ impl Detail<'_> {
                 ui.spacing_mut().item_spacing.x = theme::NO_GAP;
                 if !byline.is_empty() {
                     let end = if last_read.is_some() { " · " } else { "" };
-                    let words = Self::whole_facts(&format!("{byline}{end}"));
+                    let words = WholeFacts::of(
+                        ui,
+                        &format!("{byline}{end}"),
+                        ui.available_width(),
+                        &theme::regular(theme::BODY),
+                    );
                     let words = RichText::new(words).color(t.muted);
                     ui.add(widgets::selectable_wrap(words));
                 }
@@ -344,7 +358,7 @@ impl Detail<'_> {
                     .font(theme::semibold(theme::BODY))
                     .color(t.green),
             );
-            return Self::fold_tail(ui, card, fold, outs);
+            return Self::fold_tail(ui, card, fold, outs, false);
         }
         let (title, count) = match fold.line.state.as_str() {
             "review" => (
@@ -377,18 +391,42 @@ impl Detail<'_> {
         }
         if !fold.green.is_empty() {
             ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new(&fold.green).color(t.faint));
+            Self::indented_note(ui, RichText::new(&fold.green).color(t.faint));
         }
-        Self::fold_tail(ui, card, fold, outs).or(action)
+        Self::fold_tail(ui, card, fold, outs, true).or(action)
     }
 
-    fn fold_tail(ui: &mut Ui, card: &Card, fold: &CardFold, outs: &mut Outs) -> Option<CardAction> {
+    fn indented_note(ui: &mut Ui, words: RichText) {
+        Frame::new()
+            .inner_margin(Margin {
+                left: theme::HEAD_TEXT_MARGIN,
+                right: theme::PAD_MARGIN,
+                top: theme::NO_MARGIN,
+                bottom: theme::NO_MARGIN,
+            })
+            .show(ui, |ui| {
+                ui.label(words);
+            });
+    }
+
+    fn fold_tail(
+        ui: &mut Ui,
+        card: &Card,
+        fold: &CardFold,
+        outs: &mut Outs,
+        indented: bool,
+    ) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let mut action = None;
         for head in &fold.heads {
             if !head.is_empty() {
                 ui.add_space(theme::TIGHT_GAP);
-                ui.label(RichText::new(format!("Heads-up: {head}")).color(t.muted));
+                let words = RichText::new(format!("Heads-up: {head}")).color(t.muted);
+                if indented {
+                    Self::indented_note(ui, words);
+                } else {
+                    ui.label(words);
+                }
             }
         }
         if let Some(soft) = &fold.soft {

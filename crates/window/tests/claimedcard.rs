@@ -57,7 +57,7 @@ fn claimed_card_disables_switches_hides_acts_and_asks_on_claim() {
         .click();
     harness.run_steps(4);
 
-    harness.get_by_label("Claimed by ORD-734-orders · idle since 01:22");
+    harness.get_by_label("Claimed\u{a0}by\u{a0}ORD-734-orders\u{a0}· idle\u{a0}since\u{a0}01:22");
     harness
         .get_by_role_and_label(egui::Role::Button, "Automation")
         .click();

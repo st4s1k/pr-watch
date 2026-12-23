@@ -1748,7 +1748,7 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
     for expected in [
         "Conflicts with main in src/upload.rs.",
         "2 commits: fold them into one",
-        "api#220 closed unmerged",
+        "api #220 closed unmerged",
         "Rebase and drop the stale lock.",
     ] {
         assert!(

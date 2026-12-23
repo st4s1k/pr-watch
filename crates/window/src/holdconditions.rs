@@ -7,6 +7,7 @@ use crate::pending::Pending;
 use crate::prw::CardAction;
 use crate::rowactions::Show;
 use eframe::egui::{RichText, Ui};
+use prw_types::PrKey;
 use prw_ui::codeblock::CodeBlock;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::{controls, theme, widgets};
@@ -127,14 +128,15 @@ impl HoldConditions {
             _ => t.muted,
         };
         ui.horizontal_wrapped(|ui| {
+            let shown = PrKey::shown_of(key);
             if pr.mine {
-                if widgets::link(ui, key, false).clicked() {
+                if widgets::link(ui, &shown, false).clicked() {
                     *show = Some(Show::Mine(key.clone()));
                 }
             } else if url.is_empty() {
-                ui.label(RichText::new(key).color(t.text));
+                ui.label(RichText::new(&shown).color(t.text));
             } else {
-                controls::web_link(ui, &format!("{key} \u{2197}"), url);
+                controls::web_link(ui, &format!("{shown} \u{2197}"), url);
             }
             for (words, colour) in [(state, colour), (seen, t.faint)] {
                 if !words.is_empty() {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Aligned opened PR points and kept facts whole
+
+- **Fixed** Opened PR points, clear lines, and heads-up notes now align under their fold. Whole facts stay together, PR keys show a space, and Stages matches Chat.
+
 ### A long chat with an open draft opens at its last message
 
 - **Fixed** A long chat with a ticket draft now opens at its last message instead of stopping a few lines above it.

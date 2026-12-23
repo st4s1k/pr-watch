@@ -891,6 +891,7 @@ pub const SMALL_GAP: f32 = 6.0;
 pub const WIDE_GAP: f32 = 12.0;
 pub const TREE_STEP: f32 = CARET + TIGHT_GAP;
 pub const HEAD_TEXT: f32 = PAD + TREE_STEP;
+pub const HEAD_TEXT_MARGIN: i8 = 26;
 pub const TREE_CORNER: f32 = 5.0;
 pub const COVER_PAD_X: i8 = 12;
 pub const COVER_PAD_Y: i8 = 8;

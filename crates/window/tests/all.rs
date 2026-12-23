@@ -64,6 +64,7 @@ mod drawlag;
 mod editions;
 mod errors;
 mod fields;
+mod foldbodylook;
 mod folds;
 mod frame;
 mod frames;

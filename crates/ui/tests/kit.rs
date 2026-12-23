@@ -293,6 +293,8 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "whole.rs::of",
     "whole.rs::unsigned",
     "whole.rs::count",
+    "wholefacts.rs::of",
+    "wholefacts.rs::first_width",
 ];
 
 fn public_fns_in_ui() -> BTreeSet<String> {

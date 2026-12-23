@@ -45,10 +45,10 @@ fn hold() -> Harness<'static, State> {
 #[test]
 fn a_named_pr_of_yours_opens_its_card_and_another_opens_on_github() {
     let mut harness = hold();
-    harness.get_by_label("api#214").click();
+    harness.get_by_label("api #214").click();
     harness.step();
     assert_eq!(harness.state().show, Some(Show::Mine("api#214".into())));
-    harness.get_by_label("app#197 \u{2197}").click();
+    harness.get_by_label("app #197 \u{2197}").click();
     harness.step();
     let opened: Vec<String> = harness
         .output()

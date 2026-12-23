@@ -11,15 +11,16 @@ use crate::replies::Replies;
 use crate::rowactions::Show;
 use crate::sessions::Watch;
 use crate::toolparts;
-use eframe::egui::{IdSalt, Response, RichText, Role, Ui, WidgetInfo};
+use eframe::egui::{Frame, IdSalt, Margin, Response, RichText, Role, Ui, WidgetInfo};
 use prw_answers::foldopens::{
     BehindNow, BehindOpens, ChangeOpens, CheckOpens, CommentOpens, EndedPart, EndedSession,
     FindingOpens, FoldPlace, FoldReplies, FoldStep, WaitOpens,
 };
-use prw_types::AskFor;
+use prw_types::{AskFor, PrKey};
 use prw_ui::controls;
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::theme;
+use prw_ui::wholefacts::WholeFacts;
 use prw_ui::widgets;
 use std::fmt::Write as _;
 
@@ -29,11 +30,18 @@ impl FoldBody {
     pub fn show(ui: &mut Ui, card: &Card, row: &FoldRow, outs: &mut Outs) -> Option<CardAction> {
         let opens = row.opens.as_ref()?;
         let mut pressed = None;
-        ui.indent(("fold-body", &row.id), |ui| {
-            ui.add_space(theme::ROW_GAP);
-            pressed = Self::kind(ui, card, opens, outs);
-            ui.add_space(theme::ROW_GAP);
-        });
+        Frame::new()
+            .inner_margin(Margin {
+                left: theme::HEAD_TEXT_MARGIN,
+                right: theme::PAD_MARGIN,
+                top: theme::NO_MARGIN,
+                bottom: theme::NO_MARGIN,
+            })
+            .show(ui, |ui| {
+                ui.add_space(theme::ROW_GAP);
+                pressed = Self::kind(ui, card, opens, outs);
+                ui.add_space(theme::ROW_GAP);
+            });
         pressed
     }
 
@@ -527,7 +535,10 @@ impl FoldBody {
         let mut pressed = None;
         if let Some(after) = opens.after.as_ref().filter(|a| !a.pr.is_empty()) {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(format!("{} closed unmerged", after.pr)).color(t.text));
+                ui.label(
+                    RichText::new(format!("{} closed unmerged", PrKey::shown_of(&after.pr)))
+                        .color(t.text),
+                );
                 if !claimed {
                     let tip = "It waits for no other PR: Merge may merge it";
                     let go = Self::press(card, MinePress::AfterClear);
@@ -564,7 +575,13 @@ impl FoldBody {
                 ui.add_space(theme::WIDE_GAP);
             }
             if !mark.by.is_empty() {
-                ui.label(RichText::new(&mark.by).color(t.muted));
+                let words = WholeFacts::of(
+                    ui,
+                    &mark.by,
+                    ui.available_width(),
+                    &theme::regular(theme::BODY),
+                );
+                ui.label(RichText::new(words).color(t.muted));
             }
             ui.horizontal_wrapped(|ui| {
                 if !link_url.is_empty() {

@@ -10,6 +10,7 @@ use crate::claims::Claims;
 use crate::ended::Ended;
 use crate::lefthand::LeftByHand;
 use crate::localwork::LocalWork;
+use crate::owedplan::OwedPlans;
 use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
 use crate::remind::Remind;
@@ -55,6 +56,8 @@ impl Stage<'_> {
         let parked = ticket.is_parked();
         let whose = if parked {
             "parked"
+        } else if OwedPlans::waits(conn, &ticket) {
+            Self::owner_word(Owner::App)
         } else if (Ended { state_dir }).of(conn, prs, key).is_some() {
             "yours"
         } else if ticket.starting(conn).is_some() {

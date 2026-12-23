@@ -1435,7 +1435,7 @@ fn begin_plan_with_a_live_session(
     let (path, dir, mut conn, _) = setup(name, true);
     session_state(&conn, "running");
     let said = with_plan_again_words(&dir, 1, answer, |run| {
-        run.begin_plan(&mut conn, KEY, &json!({"key": KEY}))
+        run.begin_plan_in(&Direct::on(&mut conn), KEY, &json!({"key": KEY}))
     });
     assert_eq!(plan_again_note(&conn), None);
     drop(conn);
@@ -1464,7 +1464,7 @@ fn plan_again_at_a_prompt(name: &str) -> (PathBuf, StateDir, Db, Arc<Registry>) 
         &dir,
         0,
         || Ok(()),
-        |run| run.begin_plan(&mut conn, KEY, &json!({"key": KEY})),
+        |run| run.begin_plan_in(&Direct::on(&mut conn), KEY, &json!({"key": KEY})),
     );
     assert_eq!(said.unwrap(), TOLD_AFTER);
     assert!(plan_again_note(&conn).is_some());

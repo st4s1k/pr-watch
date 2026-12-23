@@ -236,11 +236,6 @@ impl TicketRun<'_> {
         }
         Ok(())
     }
-
-    pub fn begin_plan(&self, conn: &mut Db, key: &str, row: &Value) -> Result<String, Error> {
-        self.begin_plan_in(&Direct::on(conn), key, row)
-    }
-
     pub(crate) fn begin_plan_in(
         &self,
         lane: &impl Lane,

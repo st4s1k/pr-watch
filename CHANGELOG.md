@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A waiting subtask whose plan could not start is tried again, and one given to someone else is not planned
+
+- **Fixed** When a waiting subtask's turn comes and its plan cannot start, PR Watch now tries again every 10 minutes. The same holds for a ticket that is yours again. Its row says "Planning · PR Watch" until a session is on it. Before, nobody tried again, and the ticket went to Stopped after an hour. A subtask that is a teammate's by then goes to Not yours. Before, a plan could start on it.
+
 ### Refused a story wait while Jira has not named the story
 
 - **Fixed** PR Watch now refuses a wait on the whole story while Jira has not named the ticket's story. Before, the mark went under the subtask alone, so Auto-merge could still merge sibling PRs. Try again after the next check, or wait on that PR alone without `--story`.

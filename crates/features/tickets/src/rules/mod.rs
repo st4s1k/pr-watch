@@ -22,6 +22,7 @@ pub mod mysession;
 pub mod newcomments;
 mod notchanged;
 pub mod owed;
+pub mod owedplan;
 pub mod owedword;
 pub mod owndone;
 pub mod part;

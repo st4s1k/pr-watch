@@ -22,6 +22,7 @@ use serde_json::Value;
 use std::sync::Arc;
 
 use crate::event::StepEvent;
+use crate::owedplan::OwedPlans;
 use crate::prs::{self, Pr, TicketPrs};
 use crate::read;
 use crate::rules::claims::{
@@ -497,7 +498,12 @@ impl GiveBack<'_> {
             plans,
         } = lane.write(move |conn| handing.keep(conn))??;
         for (one, row) in &plans {
-            self.run.begin_plan_in(lane, one, row).or_log("begin plan");
+            OwedPlans {
+                run: self.run,
+                now: self.now,
+            }
+            .begin_in(lane, one, row)
+            .or_log("begin plan");
         }
         if let Some(session) = told {
             let open_numbers: Vec<_> = open_prs.iter().map(|pr| pr.number).collect();
@@ -648,9 +654,15 @@ impl Handing {
                     }
                 }
                 HandStep::BackOnIt(why) => {
-                    if let Ok(Moved::Moved { .. }) =
-                        ticket.advance(conn, reg, StepEvent::BackOnIt, &why, by, now)
-                    {
+                    let owes_plan = Claiming::in_one_write(conn, |conn| {
+                        let moved = ticket.advance(conn, reg, StepEvent::BackOnIt, &why, by, now);
+                        let to_plan = matches!(moved, Ok(Moved::Moved { .. }));
+                        if to_plan {
+                            OwedPlans::owe(conn, &one)?;
+                        }
+                        Ok(to_plan)
+                    })?;
+                    if owes_plan {
                         plans.push((one.clone(), (*row).clone()));
                     }
                 }

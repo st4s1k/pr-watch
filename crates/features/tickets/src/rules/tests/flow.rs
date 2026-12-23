@@ -458,12 +458,25 @@ fn a_reopened_ticket_restarts_its_fix_and_a_freed_subtask_begins_its_plan() {
             .last(),
         Some(&Action::RestartFix)
     );
+    let freed = facts(&[], false).decide(&stood(Step::Waits), &table, true);
+    let [Change::Move(step), Change::Note { kind, key, value }] = &freed.changes[..] else {
+        panic!("{:?}", freed.changes);
+    };
+    assert_eq!((step.event, step.read), ("sibling_done", 7));
+    assert_eq!((*kind, key.as_str()), ("owes-plan", "PRJ-1"));
+    assert_eq!(*value, serde_json::Value::from(0), "not tried yet");
+    assert_eq!(freed.actions.last(), Some(&Action::BeginPlan));
+}
+
+#[test]
+fn a_waiting_subtask_that_is_not_yours_goes_to_not_yours_and_never_to_plan() {
+    let mut theirs = facts(&[], false);
+    theirs.mine = false;
+    assert_eq!(theirs.event(Step::Waits), None, "one read is not enough");
+    theirs.flags.strayed = true;
     assert_eq!(
-        facts(&[], false)
-            .decide(&stood(Step::Waits), &table, true)
-            .actions
-            .last(),
-        Some(&Action::BeginPlan)
+        theirs.event(Step::Waits).map(|(event, _)| event),
+        Some(StepEvent::Reassigned)
     );
 }
 

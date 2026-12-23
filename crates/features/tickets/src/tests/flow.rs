@@ -1029,7 +1029,10 @@ mod reads {
             );
             assert_eq!(
                 lines,
-                ["the claims cannot be read: no ticket moves in this check (pr-watch.db: no such table: serve)"]
+                [
+                    "the plans still to start cannot be read: none is started in this check (pr-watch.db: no such table: serve)",
+                    "the claims cannot be read: no ticket moves in this check (pr-watch.db: no such table: serve)"
+                ]
             );
         }
 

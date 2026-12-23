@@ -7,6 +7,7 @@ use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::prs::{self, Pr};
 use crate::question::Question;
+use crate::rules::owedplan;
 use crate::rules::owedword::OwedWord;
 use crate::step::Step;
 
@@ -151,7 +152,7 @@ impl Facts<'_> {
         {
             return Some((StepEvent::BackOnIt, "it is yours in Jira again".into()));
         }
-        if step == Step::Waits && self.blocker.is_none() && !self.claimed {
+        if step == Step::Waits && self.mine && self.blocker.is_none() && !self.claimed {
             return Some(match &self.on_it {
                 Some(line) => (StepEvent::OnIt, line.clone()),
                 None => (StepEvent::SiblingDone, "its sibling is done or over".into()),
@@ -211,7 +212,14 @@ impl Facts<'_> {
             }
             match row.to {
                 "plan" if event == StepEvent::Reopened => actions.push(Action::RestartFix),
-                "plan" => actions.push(Action::BeginPlan),
+                "plan" => {
+                    changes.push(Change::Note {
+                        kind: owedplan::NOTE,
+                        key: at.key.to_string(),
+                        value: Value::from(owedplan::NOT_TRIED),
+                    });
+                    actions.push(Action::BeginPlan);
+                }
                 _ => {}
             }
             if let Some(version) = self.asked_version.filter(|_| Question::ends_at(row.to)) {

@@ -68,6 +68,8 @@ With the PR's Auto-fix off, its Fixing waits on you: the card says "Fixing · yo
 
 A ticket goes to Not yours when two Jira reads in a row show it is not yours. An open PR of yours with the ticket's key moves it to PR open from Planning, Plan ready, Building, Testing or Not yours. When it comes back from Not yours this way, its running session is told once to go on. A story with an open subtask assigned to a teammate waits on that person and shows the subtask and its status. It moves on when the subtask closes.
 
+When a waiting subtask's turn comes, or a ticket comes back from Not yours, PR Watch starts its plan. If the plan cannot start, the row says "Planning · PR Watch", and PR Watch tries again every 10 minutes.
+
 ## Sessions
 
 This is the plan. Today a ticket's session is named `ABC-11-api-plan`, its build after Build it `ABC-11-api-build`, and a PR's fix session `ABC-11-api-201-fix`. The conflict and failing-check passes start their own sessions. Nothing else starts one. The app's own code does the rest.

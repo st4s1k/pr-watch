@@ -13,6 +13,7 @@ use crate::localwork::LocalWork;
 use crate::mover::REOPENED;
 use crate::notmine::NotMine;
 use crate::order::Needs;
+use crate::owedplan::OwedPlans;
 use crate::parts::Parts;
 use crate::path;
 use crate::prs::{Pr, TicketPrs};
@@ -269,6 +270,7 @@ impl Flow<'_> {
         }
         .run_on(conn, shelf);
         lines.extend(TellOwed { run }.all(conn, &rows));
+        lines.extend(OwedPlans { run, now }.all(conn, &rows));
         let gone = Gone {
             run,
             reg,

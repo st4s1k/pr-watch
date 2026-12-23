@@ -2,6 +2,7 @@ use prw_store::store::Db;
 use serde_json::Value;
 
 use crate::decision::Action;
+use crate::owedplan::OwedPlans;
 use crate::reopen::Reopen;
 use crate::round::Round;
 use crate::rules::owedword::OwedOutcome;
@@ -34,10 +35,11 @@ impl Act for FlowAct<'_> {
             .map(|why| format!("{key}: {why}"))
             .into_iter()
             .collect(),
-            Action::BeginPlan => vec![self
-                .run
-                .begin_plan(conn, key, self.row)
-                .unwrap_or_else(|why| format!("{key}: its plan did not start: {why}"))],
+            Action::BeginPlan => vec![OwedPlans {
+                run: self.run,
+                now: self.now,
+            }
+            .begin(conn, key, self.row)],
             Action::MirrorRound => {
                 Round::mirror(conn, key, self.now);
                 Vec::new()

@@ -18,8 +18,8 @@ use prw_window::myprs::Cover;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
 use prw_window::reviews::{
-    Bands, CardGo, CardTone, Checks, Held, PillItem, QueuedLine, ReviewCard, ReviewRowUi,
-    ReviewStage, Reviews, ReviewsState, RowKind, RowKindUi, RunTone, Said, REVIEWS_EVERY,
+    Bands, CardGo, CardTone, Checks, Held, PillItem, QueuedLine, ReviewCard, ReviewStage, Reviews,
+    ReviewsState, RowKind, RowKindUi, RunTone, Said, REVIEWS_EVERY,
 };
 use std::sync::{Arc, Mutex};
 
@@ -125,21 +125,12 @@ fn a_row_says_how_long_it_waited_and_who_wrote_it() {
 }
 
 #[test]
-fn a_mark_says_whose_move_it_is_and_a_slow_lock_takes_the_colour() {
+fn a_mark_says_whose_move_it_is_and_an_unknown_word_is_nobodys_move() {
     assert!(RowKind::You.mark() == Mark::Ring(Tone::Amber));
     assert!(RowKind::Run.mark() == Mark::Ring(Tone::Blue));
     assert!(RowKind::Fix.mark() == Mark::Diamond);
     assert!(RowKind::Idle.mark() == Mark::Hollow);
 
-    let mut row = reviews_world().band.bands[1].rows[2].clone();
-    row.tone = RunTone::Calm;
-    assert_eq!(row.words_tone(), Tone::Blue, "a calm review runs in blue");
-    row.tone = RunTone::Stuck;
-    assert_eq!(row.words_tone(), Tone::Red);
-    row.tone = RunTone::Slow;
-    assert_eq!(row.words_tone(), Tone::Amber);
-    row.tone = RunTone::Paused;
-    assert_eq!(row.words_tone(), Tone::Amber);
     let wire: RowKind = serde_json::from_str("\"somebody\"").unwrap();
     assert_eq!(
         wire,

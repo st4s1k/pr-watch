@@ -25,7 +25,6 @@ pub const REVIEWS_EVERY: f64 = 10.0;
 
 pub trait RowKindUi {
     fn mark(self) -> Mark;
-    fn tone(self) -> Tone;
 }
 
 impl RowKindUi for RowKind {
@@ -35,29 +34,6 @@ impl RowKindUi for RowKind {
             RowKind::Run => Mark::Ring(Tone::Blue),
             RowKind::Fix => Mark::Diamond,
             RowKind::Idle => Mark::Hollow,
-        }
-    }
-
-    fn tone(self) -> Tone {
-        match self {
-            RowKind::You => Tone::Amber,
-            RowKind::Run => Tone::Blue,
-            RowKind::Fix => Tone::Red,
-            RowKind::Idle => Tone::Muted,
-        }
-    }
-}
-
-pub trait RunToneUi {
-    fn tone(self) -> Option<Tone>;
-}
-
-impl RunToneUi for RunTone {
-    fn tone(self) -> Option<Tone> {
-        match self {
-            RunTone::Slow | RunTone::Paused => Some(Tone::Amber),
-            RunTone::Stuck => Some(Tone::Red),
-            RunTone::Calm => None,
         }
     }
 }
@@ -118,16 +94,6 @@ impl HeldView {
             go = Some(HeldGo::Mine(held.key.clone()));
         }
         go
-    }
-}
-
-pub trait ReviewRowUi {
-    fn words_tone(&self) -> Tone;
-}
-
-impl ReviewRowUi for ReviewRow {
-    fn words_tone(&self) -> Tone {
-        self.tone.tone().unwrap_or_else(|| self.mark.tone())
     }
 }
 

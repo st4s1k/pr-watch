@@ -1644,11 +1644,11 @@ fn resume_with_fails_still_running_on_timeout_and_leaves_record_ended() {
         })
     });
     sessions.expect_start().times(0);
-    let programs = MockPrograms::new();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
 
-    let err = launcher.resume_with(&id, "continue").unwrap_err();
+    let err = with_launcher_on(&world.state, &sessions, |launcher| {
+        launcher.resume_with(&id, "continue")
+    })
+    .unwrap_err();
 
     assert!(matches!(err, Error::StillRunning(_)), "{err}");
     let conn = store::open(&world.state.db()).unwrap();
@@ -1662,14 +1662,51 @@ fn resume_with_on_a_working_record_returns_runs_already_and_touches_nothing() {
     Record::set_state(&mut conn, &id, Session::Working).unwrap();
     let mut sessions = MockSessions::new();
     sessions.expect_start().times(0);
-    let programs = MockPrograms::new();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
 
-    let err = launcher.resume_with(&id, "continue").unwrap_err();
+    let err = with_launcher_on(&world.state, &sessions, |launcher| {
+        launcher.resume_with(&id, "continue")
+    })
+    .unwrap_err();
 
     assert!(matches!(err, Error::RunsAlready(_)), "{err}");
     assert_eq!(Record::get(&conn, &id).unwrap().unwrap().state, "working");
+}
+
+#[test]
+fn resume_with_sweeps_stale_session_agents_folder() {
+    let (world, id) = ended_session_in_worktree("resume-sweep");
+    let stale_id: SessionId = Job {
+        kind: Kind::Plan,
+        repo: "orders",
+        pr: "",
+        ticket: "PRJ-1",
+        folder: None,
+        input: "",
+        short: false,
+        pass: Pass::Full,
+        model: None,
+    }
+    .name()
+    .parse()
+    .unwrap();
+    let stale_dir = world.state.session_agents(&stale_id).join(".agents");
+    std::fs::create_dir_all(&stale_dir).unwrap();
+    std::fs::write(stale_dir.join("hooks.json"), "{}").unwrap();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+
+    with_launcher_on(&world.state, &sessions, |launcher| {
+        launcher.resume_with(&id, "continue")
+    })
+    .unwrap();
+
+    assert!(!world.state.session_agents(&stale_id).exists());
 }
 
 #[test]

@@ -325,6 +325,7 @@ impl<'a> Launcher<'a> {
 
     pub fn resume_with(&self, id: &SessionId, input: &str) -> Result<SessionId, Error> {
         let mut conn = store::open(&self.state_dir.db())?;
+        SessionFolder::sweep(self.state_dir, &conn);
         let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.to_string()))?;
         if session.state != "ended" {
             return Err(Error::RunsAlready(id.to_string()));

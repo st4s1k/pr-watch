@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A moved ticket's session guard checks the new repo
+
+- **Fixed** Moving a ticket to another repo now removes the old session folder before restarting.
+  The session guard checks the new repo and session folder instead of blocking them.
+
 ### Deleting an unreadable config.json clears its critical error
 
 - **Fixed** Removing an unreadable or broken `config.json` now clears its critical error in Errors right away.

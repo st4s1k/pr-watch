@@ -16,7 +16,7 @@ Settings has 8 sections in PR Watch Plus (6 in base PR Watch, where **My PRs** a
 | [General](general/README.md) | Appearance (**Mode**, **Dark theme**, **Light theme**, **Reduce animations**), [checking interval, working hours, notifications](checking/README.md), [updates](updates/README.md); logs, merged-PR retention and checkout-only `Update from branch` under **Advanced**. |
 | **Accounts** | [GitHub](github/README.md) sign-in and access check, plus [Jira](jira/README.md) sign-in (Plus only). |
 | [Repos & rules](repos-and-rules/README.md) | Sub-tabs **Repos** (with folded **Reference repos**), **Rules** (with folded **Effective settings**), and **Groups & presets**. |
-| [Reviews](reviews/README.md) | Teammates' PR switches (**Automatic review**, **Approve when clear**), review level and line/day caps; workers, timeouts, conflicts and checks under **Advanced**. |
+| [Reviews](reviews/README.md) | Teammates' PR switches (**Auto review**, **Approve when clear**), review level and line/day caps; workers, timeouts, conflicts and checks under **Advanced**. |
 | [My PRs](my-prs/README.md) *(Plus)* | Switches for your PRs (**Private review**, **Auto-fix**, **Auto-push**, **Auto-rebase**, **Auto-merge**) and merge method; workers, replies and conflicts under **Advanced**. |
 | [Tickets](tickets/README.md) *(Plus)* | Everyday switches (**Plan by itself**, **Build by itself**, **Fully automatic**), folded **Jira moves**, **Open groups up to**; limits, skill and folder under **Advanced**. |
 | [AI provider](ai-provider/README.md) | Sign-ins, provider choice, usage fallback, provider rules and **Your instructions** on top; folded **Model per kind** (all 13 session kinds) and **Skills & hooks** underneath. |

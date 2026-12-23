@@ -926,7 +926,7 @@ mod status_header {
         assert_eq!(repo_on.code, 200, "{}", repo_on.body);
         assert!(
             common::wait(|| checks() == 2),
-            "Automatic review turned on asks for a check"
+            "Auto review turned on asks for a check"
         );
     }
 

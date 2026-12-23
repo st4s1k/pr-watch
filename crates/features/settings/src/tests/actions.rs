@@ -107,7 +107,7 @@ fn a_repo_switch_finds_the_repo_by_the_short_name_it_shows() {
     let said = press(&state_dir)
         .flip(switch, false, Some("billing"))
         .map_err(|why| why.to_string());
-    assert_eq!(said, Ok("Automatic review off for billing".to_string()));
+    assert_eq!(said, Ok("Auto review off for billing".to_string()));
     assert_eq!(
         repos(&state_dir),
         json!([{"repo": "acme/billing", "auto_review": false}])

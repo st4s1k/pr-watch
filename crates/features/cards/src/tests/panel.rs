@@ -294,7 +294,7 @@ fn the_switches_follow_the_state() {
     let switches = panel["switches"].as_array().unwrap();
     let word = |id: &str| switches.iter().find(|one| one["id"] == id).unwrap().clone();
     assert_eq!(word("auto-review")["on"], false);
-    assert_eq!(word("auto-review")["name"], "Automatic review");
+    assert_eq!(word("auto-review")["name"], "Auto review");
     assert_eq!(word("notify")["on"], true);
     assert_eq!(word("working-hours")["on"], true);
     assert_eq!(

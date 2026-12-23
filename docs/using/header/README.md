@@ -73,7 +73,7 @@ thin line.
   buttons. While a review runs, the buttons let it finish or stop it. Shut down, a click powers it on without asking.
   The picker is hidden while shut down. The window stays open.
 
-Automatic review is on the [Repos](../repos/README.md) panel, for all repos.
+Auto review is on the [Repos](../repos/README.md) panel, for all repos.
 
 **Quit the app.** Quit (⌘Q, the menus, the panel) stops everything as Shut down does, then quits: the watcher, the
 review sessions and the window. A running review is named first (Quit / Cancel). `ticket-workflow quit` in a

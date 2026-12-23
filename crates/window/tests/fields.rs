@@ -147,7 +147,7 @@ fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
         (Section::General, "Check PRs every"),
         (Section::General, "Merged PRs stay for"),
         (Section::General, "Update from branch"),
-        (Section::Reviews, "Automatic review"),
+        (Section::Reviews, "Auto review"),
         (Section::Reviews, "What a review may do"),
         (Section::MyPrs, "Auto-fix"),
         (Section::MyPrs, "Merge my PRs with"),
@@ -617,7 +617,7 @@ fn a_failed_read_says_why_and_retry_reads_again() {
     harness.get_by_label("Retry").click();
     harness.run_steps(4);
     assert_eq!(reads(&seen), 2);
-    assert!(has(&harness, "Automatic review"));
+    assert!(has(&harness, "Auto review"));
 }
 
 #[test]
@@ -681,10 +681,10 @@ fn two_column_rows_right_align_controls_without_overlap() {
     let (prw, _) = Watching::new();
     let harness = settings_window("fields-layout.json", Section::Reviews, prw);
     let label_rect = harness
-        .get_by_role_and_label(Role::Label, "Automatic review")
+        .get_by_role_and_label(Role::Label, "Auto review")
         .rect();
     let switch_rect = harness
-        .get_by_role_and_label(Role::CheckBox, "Automatic review")
+        .get_by_role_and_label(Role::CheckBox, "Auto review")
         .rect();
     assert!(
         switch_rect.left() >= label_rect.right(),

@@ -33,7 +33,7 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   fails and nothing more urgent shows). A click on the row opens the PR
   on GitHub. A cut title shows in full on hover. Past 5, "+3 more" opens it in the window.
 - A new release, with **Update**.
-- **Switches**: **Automatic review**, **Notifications**, and **Working hours** (with its time range). **Auto-rebase**
+- **Switches**: **Auto review**, **Notifications**, and **Working hours** (with its time range). **Auto-rebase**
   and **Private review of my PRs** stay in Settings.
 - **Menu**: **Open PR Watch**, then **Errors** (with a count badge), **Sessions**, and **Logs**, then **Settings…**.
   Each row opens the window there.
@@ -69,7 +69,7 @@ The single app process draws the menu-bar icon and panel in-process with no loca
 its place. Both refresh in-process every ten seconds while the panel is shut and every two while it is open.
 
 The panel has the status dot, age, interval pill, and Check now on the first line. It has a waiting release with Update,
-the four tiles with their first five PRs, and three quick switches (Automatic review, Notifications, and Working hours).
+the four tiles with their first five PRs, and three quick switches (Auto review, Notifications, and Working hours).
 The grouped menu holds Open PR Watch, Errors, Sessions, Logs, and Settings…, above a footer with Shut down (or Power on)
 and Quit PR Watch. A click on a PR opens it on GitHub, and "+3 more" opens the pane.
 

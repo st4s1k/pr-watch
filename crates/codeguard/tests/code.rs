@@ -7568,3 +7568,63 @@ mod safe_file_writes {
         assert!(problems.is_empty(), "\n{}", problems.join("\n"));
     }
 }
+
+mod auto_review_name {
+    use super::code_shape::root;
+    use std::fs;
+    use std::path::Path;
+
+    const OLD_NAME: &str = concat!("Automatic ", "review");
+
+    fn hits_in(text: &str) -> Vec<(usize, String)> {
+        text.lines()
+            .enumerate()
+            .filter(|(_, line)| line.contains(OLD_NAME))
+            .map(|(at, line)| (at + 1, line.trim().to_string()))
+            .collect()
+    }
+
+    fn scan_dir(base: &Path, dir: &Path, exts: &[&str], found: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                scan_dir(base, &path, exts, found);
+                continue;
+            }
+            let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+                continue;
+            };
+            if !exts.contains(&ext) {
+                continue;
+            }
+            let rel = path
+                .strip_prefix(base)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if let Ok(text) = fs::read_to_string(&path) {
+                for (line, words) in hits_in(&text) {
+                    found.push(format!("{rel}:{line}: {words}"));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_planted_old_switch_name_is_found() {
+        let planted = format!("let label = \"{OLD_NAME} off\";");
+        assert_eq!(hits_in(&planted).len(), 1);
+    }
+
+    #[test]
+    fn no_screen_text_or_doc_says_automatic_review() {
+        let base = root();
+        let mut found = Vec::new();
+        scan_dir(&base, &base.join("crates"), &["rs", "json"], &mut found);
+        scan_dir(&base, &base.join("docs"), &["md"], &mut found);
+        assert!(found.is_empty(), "\n{}", found.join("\n"));
+    }
+}

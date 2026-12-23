@@ -9,7 +9,7 @@ pub const SWITCHES: [Switch; 10] = [
     Switch {
         id: "auto-review",
         path: &["auto_review", "on"],
-        name: "Automatic review",
+        name: "Auto review",
         short: "A new PR or push of a teammate's gets a review by itself.",
     },
     Switch {

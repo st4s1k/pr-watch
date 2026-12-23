@@ -133,6 +133,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("stripebutton.rs::show", "stripe-button"),
     ("surfaceview.rs::show", "widget-buttons"),
     ("widgets.rs::fold_header", "fold-header"),
+    ("widgets.rs::setting_fold", "fold-header"),
     ("widgets.rs::group_fold", "group-fold"),
     ("summaryfold.rs::body", "summary-fold"),
     ("summaryfold.rs::show", "summary-fold"),

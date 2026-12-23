@@ -477,7 +477,7 @@
         "advanced": false,
         "group": "",
         "help": "Review teammates' new PRs and pushes automatically.",
-        "name": "Automatic review",
+        "name": "Auto review",
         "parts": [
           {
             "choices": [],
@@ -809,7 +809,7 @@
           }
         ],
         "fold": "",
-        "more": "Automatic review off stops these too."
+        "more": "Auto review off stops these too."
       },
       {
         "advanced": false,
@@ -1566,7 +1566,7 @@
       {
         "advanced": false,
         "group": "",
-        "help": "Extra files, skills and notes for ticket sessions.",
+        "help": "Extra files, skills and texts for ticket sessions.",
         "name": "Your instructions",
         "parts": [
           {

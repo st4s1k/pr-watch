@@ -87,7 +87,6 @@ const KNOWN: &[Known] = &[
     Known::runs_out("rules", Fill::Long, 700, "Repo"),
     Known::runs_out("rules", Fill::Long, 700, "Repos & rules"),
     Known::runs_out("rules", Fill::Long, 700, "Repos"),
-    Known::runs_out("rules", Fill::Long, 700, "Rules"),
     Known::runs_out("rules", Fill::Long, 700, "Search settings"),
     Known::runs_out(
         "rules",

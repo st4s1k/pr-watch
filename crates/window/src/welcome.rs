@@ -131,7 +131,7 @@ impl WelcomePane<'_> {
             .show(ui, |ui| {
                 ui.label(
                     RichText::new("Welcome to PR Watch")
-                        .font(theme::semibold(theme::TITLE))
+                        .font(theme::semibold(theme::PAGE_TITLE))
                         .color(t.text),
                 );
                 ui.add_space(theme::ROW_GAP);

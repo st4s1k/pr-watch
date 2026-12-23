@@ -18,7 +18,7 @@ use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
-use prw_ui::widgets::{self, FoldNote};
+use prw_ui::widgets;
 use std::borrow::Cow;
 
 struct SectionLink {
@@ -100,7 +100,8 @@ impl FieldsSection<'_> {
         ui.horizontal(|ui| {
             for (tab, label) in ReposTab::ALL {
                 let active = self.settings.repos_tab == tab;
-                if ui.selectable_label(active, label).clicked() {
+                let hit = ui.selectable_label(active, label);
+                if widgets::chosen(ui, active, hit).clicked() {
                     self.settings.repos_tab = tab;
                 }
             }
@@ -186,7 +187,7 @@ impl FieldsSection<'_> {
         let finding = self.is_finding();
         let was = self.folds.open(fold, false) || finding;
         let mut open = was;
-        widgets::fold_header(ui, title, "", FoldNote::default(), None, &mut open);
+        widgets::setting_fold(ui, title, &mut open);
         if open != was && !finding {
             self.folds.keep(fold, open);
         }
@@ -347,11 +348,17 @@ impl FieldsSection<'_> {
     fn tool_setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
         let tab_says_it = self.key == "repos"
             && !self.is_finding()
-            && self.settings.repos_tab == ReposTab::Repos
-            && setting
-                .parts
-                .iter()
-                .any(|part| part.kind == FieldKind::Repos);
+            && match self.settings.repos_tab {
+                ReposTab::Repos => setting
+                    .parts
+                    .iter()
+                    .any(|part| part.kind == FieldKind::Repos),
+                ReposTab::Rules => setting
+                    .parts
+                    .iter()
+                    .any(|part| part.kind == FieldKind::Rules),
+                ReposTab::GroupsPresets => false,
+            };
         let hide_heading = tab_says_it || setting.fold == setting.name;
         let label_id = if hide_heading {
             Self::help_with_info(ui, &setting.name, &setting.help, &setting.more);

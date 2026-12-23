@@ -13,7 +13,7 @@ change **What a review may do**, **Approve when clear**, **Suggest conflict fixe
 
 | Switch | Where | Key and default | What it does |
 | --- | --- | --- | --- |
-| **Automatic review** | Top of Reviews | `auto_review.on` (`true`) | Reviews new PRs, pushes, and replies by itself. Off, a PR waits for **Review now**. [A rule you wrote](../repos-and-rules/README.md#rules) or the PR's own **Auto review** switch still wins. |
+| **Auto review** | Top of Reviews | `auto_review.on` (`true`) | Reviews new PRs, pushes, and replies by itself. Off, a PR waits for **Review now**. [A rule you wrote](../repos-and-rules/README.md#rules) or the PR's own **Auto review** switch still wins. |
 | **Approve when clear** | Top of Reviews | `auto_approve.on` (`false`) | For **Full review** PRs. On approves by itself when clear; off shows **Approve** on the card. |
 | **Suggest conflict fixes** | **Advanced** fold | `suggest_conflicts.on` (`true`) | Posts one comment on teammates' conflicting PRs with a suggested resolution. |
 | **Look into failing checks** | **Advanced** fold | `investigate_checks.on` (`true`) | Investigates failing required checks on teammates' PRs. Your own PRs skip this pass: a required check is run again once and then gets its own session, whatever this switch says. |
@@ -27,7 +27,7 @@ or a person. **Not reviewed**: no review by itself and no Review requested card;
 The list has these three choices.
 
 Key `review_level`, default `comments` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
-Only when you ask (`ask`) is the **Automatic review** switch off here; a rule may answer it too.
+Only when you ask (`ask`) is the **Auto review** switch off here; a rule may answer it too.
 
 ### Auto review up to (lines)
 

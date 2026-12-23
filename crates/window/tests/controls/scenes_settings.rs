@@ -76,7 +76,7 @@ impl SettingsScenes {
             )
             .after(&[Target::label("General"), Target::last("Advanced")]),
             Self::switch(
-                "Settings › Automatic review",
+                "Settings › Auto review",
                 "Reviews",
                 "POST /api/settings/set auto_review.on",
             ),

@@ -1845,7 +1845,7 @@ fn repos_tab_auto_review_head_centres_over_switches_at_1280_and_520() {
 }
 
 #[test]
-fn repos_tab_hides_repos_heading_and_keeps_info_mark_while_rules_and_search_keep_headings() {
+fn repos_and_rules_tabs_hide_repeated_headings_while_search_keeps_them() {
     let (prw, _) = Watching::new();
     let mut h = repos_window("repos-no-heading.json", prw);
     assert_eq!(
@@ -1862,10 +1862,12 @@ fn repos_tab_hides_repos_heading_and_keeps_info_mark_while_rules_and_search_keep
 
     h.state_mut().state.settings.repos_tab = ReposTab::Rules;
     h.run_steps(4);
-    assert!(
-        h.query_all_by_role_and_label(Role::Label, "Rules").count() >= 1,
-        "Rules tab keeps its Rules heading label"
+    assert_eq!(
+        h.query_all_by_role_and_label(Role::Label, "Rules").count(),
+        0,
+        "Rules tab hides the Rules heading label"
     );
+    assert!(h.query_by_label("More about Rules").is_some());
 
     h.state_mut().state.settings.repos_tab = ReposTab::Repos;
     h.state_mut().state.settings.find = "repos".into();

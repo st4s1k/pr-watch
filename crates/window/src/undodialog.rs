@@ -65,16 +65,15 @@ impl UndoDialog {
         }
         ui.label(RichText::new("Undo the last save?").font(semibold(theme::HEADING)));
         ui.add_space(theme::ROW_GAP);
-        let mut said = String::new();
         if !list.at.is_empty() {
-            let _ = write!(said, "It undoes the save of {}", list.at);
+            let mut said = format!("It undoes the save of {}", list.at);
             if !list.by.is_empty() {
                 let _ = write!(said, ", from {}", list.by);
             }
-            said.push_str(". ");
+            said.push('.');
+            ui.label(RichText::new(said).color(t.muted));
         }
-        said.push_str("Only these change:");
-        ui.label(RichText::new(said).color(t.muted));
+        ui.label(RichText::new("Only these change:").color(t.muted));
         ui.add_space(theme::ROW_GAP);
         if !list.broken.is_empty() {
             ui.label("config.json: does not read now → the version before the last save");

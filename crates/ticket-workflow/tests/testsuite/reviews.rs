@@ -525,7 +525,7 @@ mod passes {
             "\"on\": false, \"max_lines\"",
         ));
         check(&w, T1);
-        assert!(running(&w).is_empty(), "Automatic review is off");
+        assert!(running(&w).is_empty(), "Auto review is off");
         w.s.config(CONFIG);
         check(&w, T1_5);
         assert_eq!(

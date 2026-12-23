@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clearer Settings headings and one name for Auto review
+
+- **Fixed** Page titles in Settings, Usage, and Welcome are now 18 px, larger than section headings. Folds inside Settings use body size in every theme. Chosen sections fill the full list width with no border, and the Rules tab drops its repeated heading. Undo now puts "Only these change:" on its own line.
+- **Changed** The `auto_review.on` switch is now called "Auto review" across Settings, the menu bar panel, logs, and docs.
+
 ### Merged today links each PR by its number
 
 - **Changed** Under Merged today, each PR links from its repo and number on line two, and the title is plain words.

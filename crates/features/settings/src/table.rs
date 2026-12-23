@@ -421,7 +421,7 @@ pub static SETTINGS: &[Setting] = &[
         "PR Watch keeps another team's tickets in a folder of their own. Optional."
     ),
     switch!(
-        "Automatic review",
+        "Auto review",
         "reviews",
         false,
         "auto_review.on",
@@ -547,7 +547,7 @@ pub static SETTINGS: &[Setting] = &[
         false,
         "auto_review.mine.on",
         "Privately review each new PR and push of yours.",
-        "Automatic review off stops these too."
+        "Auto review off stops these too."
     ),
     switch!(
         "Auto-fix",
@@ -820,7 +820,7 @@ pub static SETTINGS: &[Setting] = &[
         false,
         "tools.instructions",
         Kind::Tool("instructions"),
-        "Extra files, skills and notes for ticket sessions.",
+        "Extra files, skills and texts for ticket sessions.",
         "Repo instructions win over Every repo. Saved at once."
     ),
     model_row!("full", "Full review of others' PRs", MODEL_HELP, MODEL_MORE),

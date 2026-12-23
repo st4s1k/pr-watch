@@ -133,6 +133,7 @@ mod settingsrepos;
 mod settingsrows;
 mod settingsstale;
 mod settingstools;
+mod settingstypes;
 mod settingsuninstall;
 mod sheets;
 mod shell;

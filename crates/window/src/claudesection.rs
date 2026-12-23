@@ -8,7 +8,7 @@ use crate::tools::ToolAsk;
 use eframe::egui::{self, RichText, TextEdit, Ui};
 use prw_ui::controls;
 use prw_ui::theme;
-use prw_ui::widgets::{self, FoldNote};
+use prw_ui::widgets;
 
 const NEVER: &str =
     "Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands.";
@@ -76,7 +76,7 @@ impl ClaudeSection<'_> {
         let fold = Folds::how(which);
         let was = self.folds.open(&fold, false);
         let mut open = was;
-        widgets::fold_header(ui, "How it works", "", FoldNote::default(), None, &mut open);
+        widgets::setting_fold(ui, "How it works", &mut open);
         if open != was {
             self.folds.keep(&fold, open);
         }
@@ -213,14 +213,7 @@ impl ClaudeSection<'_> {
         let fold = Folds::never();
         let was = self.folds.open(&fold, false);
         let mut open = was;
-        widgets::fold_header(
-            ui,
-            "What these may never do",
-            "",
-            FoldNote::default(),
-            None,
-            &mut open,
-        );
+        widgets::setting_fold(ui, "What these may never do", &mut open);
         if open != was {
             self.folds.keep(&fold, open);
         }

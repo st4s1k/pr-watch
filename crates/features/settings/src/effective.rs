@@ -696,7 +696,7 @@ pub fn refused(rank: i64, to: i64) -> String {
     if rank == to {
         String::new()
     } else if to == 0 {
-        "Everyone holds only the built-in rule: the Automatic review switch in Settings › Reviews."
+        "Everyone holds only the built-in rule: the Auto review switch in Settings › Reviews."
             .into()
     } else if [rank, to] == [2, 3]
         || [rank, to] == [3, 2]

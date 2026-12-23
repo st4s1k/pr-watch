@@ -121,7 +121,7 @@ impl ReposSection<'_> {
                 ui.add_space(theme::SECTION_GAP);
                 let mut on = repo.on;
                 let hover = if view.review_off {
-                    "Automatic review is off for all repos: turn it on in Settings › Reviews"
+                    "Auto review is off for all repos: turn it on in Settings › Reviews"
                 } else {
                     ""
                 };

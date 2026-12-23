@@ -62,10 +62,7 @@ fn the_first_look_turns_nothing_on() {
 fn a_repo_turned_on_is_said_once_and_a_second_switch_adds_none() {
     let mut switches = after(&reviewing(&["orders"]));
     let both = reviewing(&["orders", "billing"]);
-    assert_eq!(
-        said(&mut switches, &both),
-        ["Automatic review on for billing"]
-    );
+    assert_eq!(said(&mut switches, &both), ["Auto review on for billing"]);
     assert_eq!(said(&mut switches, &both), NOTHING);
 }
 
@@ -75,7 +72,7 @@ fn a_repo_turned_off_and_on_again_is_said_again() {
     assert_eq!(said(&mut switches, &reviewing(&[])), NOTHING);
     assert_eq!(
         said(&mut switches, &reviewing(&["orders"])),
-        ["Automatic review on for orders"]
+        ["Auto review on for orders"]
     );
 }
 
@@ -84,7 +81,7 @@ fn all_turned_on_says_every_repo() {
     let mut switches = after(&reviewing(&[]));
     assert_eq!(
         said(&mut switches, &reviewing(&["orders", "billing"])),
-        ["Automatic review on for billing, orders"]
+        ["Auto review on for billing, orders"]
     );
 }
 
@@ -125,10 +122,7 @@ fn private_review_waits_for_automatic_review_and_comes_on_under_its_name() {
     };
     let mut switches = after(&no_reviews);
     assert_eq!(said(&mut switches, &private_alone), NOTHING);
-    assert_eq!(
-        said(&mut switches, &ALL_ON),
-        ["Automatic review on for orders"]
-    );
+    assert_eq!(said(&mut switches, &ALL_ON), ["Auto review on for orders"]);
 }
 
 fn said_with_rules(switches: &mut LastSwitches, on: bool, rules: &Value) -> Vec<String> {
@@ -160,7 +154,7 @@ fn a_new_rule_that_starts_reviews_is_said_once_and_names_whom_it_is_for() {
         let added = json!([rule]);
         assert_eq!(
             said_with_rules(&mut switches, false, &added),
-            [format!("Automatic review on for {whom}")]
+            [format!("Auto review on for {whom}")]
         );
         assert_eq!(said_with_rules(&mut switches, false, &added), NOTHING);
         assert_eq!(said_with_rules(&mut switches, false, &json!([])), NOTHING);
@@ -174,7 +168,7 @@ fn a_rule_is_said_when_its_level_starts_reviews_and_not_before() {
     assert_eq!(said_with_rules(&mut switches, false, &rule("ask")), NOTHING);
     assert_eq!(
         said_with_rules(&mut switches, false, &rule("comments")),
-        ["Automatic review on for lena"]
+        ["Auto review on for lena"]
     );
     assert_eq!(
         said_with_rules(&mut switches, false, &rule("full")),
@@ -199,6 +193,6 @@ fn a_repo_turned_on_with_a_new_rule_is_said_first_in_one_line() {
     let rules = json!([{"author": "lena", "review_level": "full"}]);
     assert_eq!(
         said_with_rules(&mut switches, true, &rules),
-        ["Automatic review on for orders, lena"]
+        ["Auto review on for orders, lena"]
     );
 }

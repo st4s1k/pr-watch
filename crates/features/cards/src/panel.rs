@@ -414,7 +414,7 @@ impl Panel<'_> {
         vec![
             one(
                 "auto-review",
-                "Automatic review",
+                "Auto review",
                 self.header.auto_review.enabled,
             ),
             one("notify", "Notifications", self.header.watcher.notify),

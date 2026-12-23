@@ -1091,7 +1091,7 @@ fn everyones_source_names_its_place_and_shows_whole_on_hover() {
     let across = Table::Everyone.see(&mut h);
     let place = head_in(&h, across, "Settings › Reviews");
     assert!(!place.cut, "the place is cut at 800 px");
-    let whole = "Automatic review switch · Settings › Reviews";
+    let whole = "Auto review switch · Settings › Reviews";
     assert!(h.query_by_label(whole).is_none());
     h.hover_at(place.rect.center());
     h.run_steps(35);

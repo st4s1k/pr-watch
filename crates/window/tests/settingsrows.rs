@@ -481,7 +481,7 @@ fn a_dropdown_a_switch_and_a_field_end_on_one_line() {
             "rows-ends-reviews.json",
             Section::Reviews,
             "What a review may do",
-            "Automatic review",
+            "Auto review",
             "Auto review up to (lines)",
         ),
         #[cfg(feature = "plus")]

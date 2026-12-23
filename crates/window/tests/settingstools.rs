@@ -465,8 +465,8 @@ fn undo_last_save_lists_what_it_changes_back_and_undo_these_changes_sends_the_ma
     press(&mut harness, "Undo last save");
     assert_eq!(reads(&seen, "/api/settings/undo"), 1);
     harness.get_by_label("Undo the last save?");
-    harness
-        .get_by_label("It undoes the save of Mon 23 Nov 12:00, from Settings. Only these change:");
+    harness.get_by_label("It undoes the save of Mon 23 Nov 12:00, from Settings.");
+    harness.get_by_label("Only these change:");
     harness.get_by_label("Checking · Check PRs every: 5 min → 1 min  check_interval");
     let before = seen.lock().unwrap().fields;
     press(&mut harness, "Undo these changes");

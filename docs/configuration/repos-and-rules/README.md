@@ -90,7 +90,7 @@ investigation (on or off).
 | Repo + author | a rule on a repo and a login, then on a repo and a group | everything below |
 | Authors | a rule on a login, then on a group | Each repo and Everyone |
 | Each repo | a rule on a repo, then each repo's Auto review checkbox, last | Everyone |
-| Everyone | one line: the Automatic review checkbox and the settings in [Reviews](../reviews/README.md) | nothing: the fallback |
+| Everyone | one line: the Auto review checkbox and the settings in [Reviews](../reviews/README.md) | nothing: the fallback |
 
 A login's rule beats a group's, wherever it sits. Within one kind the higher rule wins: move it with its **Up** and **Down** buttons. A rule never moves into another
 group. To
@@ -107,11 +107,11 @@ and **From**. The **Everyone** row lists **Repo** (any repo), **Author** (anyone
 **Conflicts**, **Checks** and **From**. Change them in Settings › **Reviews** and **Repos**. Every rule you write wins over them:
 with platform's Auto review off, a rule on platform with Full review still reviews its PRs by themselves;
 with it on, a rule on platform with Not reviewed stops them. Built-in rows carry no amber warning when a rule above
-wins over them. While Automatic review is off, the repos' checkboxes are greyed
+wins over them. While Auto review is off, the repos' checkboxes are greyed
 and every PR no rule answers is reviewed only when you ask. To stop every review, use Shut down or Manual.
 
 **A PR's own setting beats every rule.** Each PR has an **Auto review** switch in **Detail** ([Cards](../../using/cards/README.md#in-the-new-window)).
-Until you set it, it follows the rules above. Once set, it stays, also with Automatic review off. Shut down and Manual
+Until you set it, it follows the rules above. Once set, it stays, also with Auto review off. Shut down and Manual
 still stop every review. On your own PR the value before you set it is that of private review.
 
 **A check reads the rules as you edit them**, and says what it finds on each, in amber:

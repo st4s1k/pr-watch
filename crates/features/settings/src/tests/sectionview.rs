@@ -507,13 +507,22 @@ fn base_hides_plus_settings() {
             setting(&all, "claude", "Ticket-workflow skill"),
             Value::Null
         );
-        assert_ne!(setting(&all, "reviews", "Automatic review"), Value::Null);
+        assert_ne!(setting(&all, "reviews", "Auto review"), Value::Null);
         assert_ne!(
             setting(&all, "reviews", "What a review may do"),
             Value::Null
         );
         assert_ne!(setting(&all, "claude", "Review skills"), Value::Null);
     }
+}
+
+#[test]
+fn searching_automatic_finds_auto_review() {
+    let row = crate::table::SETTINGS
+        .iter()
+        .find(|s| s.name == "Auto review")
+        .expect("Auto review setting");
+    assert!(row.matches("automatic"));
 }
 
 #[test]

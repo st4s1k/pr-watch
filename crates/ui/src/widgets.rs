@@ -123,37 +123,7 @@ pub fn picked_shape(t: &Palette, rect: Rect, corner: impl Into<egui::CornerRadiu
 }
 
 pub fn picked_line(ui: &mut Ui, picked: bool, text: impl Into<egui::WidgetText>) -> Response {
-    let t = theme::tokens(ui.ctx());
-    if t.shapes.picked_row != theme::PickedRow::Bar {
-        return ui
-            .scope(|ui| {
-                let v = ui.visuals_mut();
-                v.selection.bg_fill = t.selected;
-                v.selection.stroke = Stroke::NONE;
-                ui.selectable_label(picked, text)
-            })
-            .inner;
-    }
-    ui.scope(|ui| {
-        let wide = ui.available_width();
-        let v = ui.visuals_mut();
-        v.widgets.hovered.bg_stroke = Stroke::NONE;
-        v.widgets.hovered.weak_bg_fill = t.hover;
-        if !picked {
-            return ui.selectable_label(false, text);
-        }
-        v.selection.bg_fill = Color32::TRANSPARENT;
-        for state in [&mut v.widgets.inactive, &mut v.widgets.hovered] {
-            state.bg_stroke = Stroke::NONE;
-            state.weak_bg_fill = Color32::TRANSPARENT;
-        }
-        let slot = ui.painter().add(Shape::Noop);
-        let hit = ui.selectable_label(true, text);
-        let row = Rect::from_min_size(hit.rect.min, egui::vec2(wide, hit.rect.height()));
-        ui.painter().set(slot, picked_shape(t, row, theme::NO_GAP));
-        hit
-    })
-    .inner
+    crate::menurow::MenuRow { picked }.show(ui, text.into())
 }
 
 pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {
@@ -678,6 +648,13 @@ pub fn story_band(ui: &Ui, rect: Rect, hovered: bool) {
     p.hline(rect.x_range(), rect.bottom(), stroke);
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HeadKind {
+    Pane,
+    Story,
+    Setting,
+}
+
 pub fn fold_header(
     ui: &mut Ui,
     title: &str,
@@ -686,7 +663,20 @@ pub fn fold_header(
     link: Option<(&str, &str)>,
     open: &mut bool,
 ) -> Rect {
-    header_row(ui, title, count, note, link, open, false).room
+    header_row(ui, title, count, note, link, open, HeadKind::Pane).room
+}
+
+pub fn setting_fold(ui: &mut Ui, title: &str, open: &mut bool) -> Rect {
+    header_row(
+        ui,
+        title,
+        "",
+        FoldNote::default(),
+        None,
+        open,
+        HeadKind::Setting,
+    )
+    .room
 }
 
 pub fn group_fold(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut bool) -> Rect {
@@ -754,7 +744,7 @@ pub fn story_header(
     link: Option<(&str, &str)>,
     open: &mut bool,
 ) -> HeadRects {
-    header_row(ui, title, count, note, link, open, true)
+    header_row(ui, title, count, note, link, open, HeadKind::Story)
 }
 
 fn header_row(
@@ -764,10 +754,10 @@ fn header_row(
     note: FoldNote,
     link: Option<(&str, &str)>,
     open: &mut bool,
-    story: bool,
+    kind: HeadKind,
 ) -> HeadRects {
     let t = theme::tokens(ui.ctx());
-    let high = if story {
+    let high = if kind == HeadKind::Story {
         theme::STORY_HEAD
     } else {
         theme::HEAD_ROW
@@ -779,7 +769,7 @@ fn header_row(
         *open = !*open;
     }
     let hovered = response.hovered() || theme::forced_hover(ui.ctx());
-    if story {
+    if kind == HeadKind::Story {
         story_band(ui, rect, hovered);
     } else {
         head_ground(ui, rect, if hovered { t.band_hover } else { t.head });
@@ -806,7 +796,12 @@ fn header_row(
         right -= head_link(ui, rect, right, words, url) + theme::PAD;
     }
     let room = (right - x).max(theme::NO_GAP);
-    let words = HeadWords { title, count, note }.fit(ui, room);
+    let title_size = if kind == HeadKind::Setting {
+        theme::BODY
+    } else {
+        t.head_size()
+    };
+    let words = HeadWords { title, count, note }.fit(ui, room, title_size);
     tooltip(response, &words.cut);
     let HeadGalleys { name, meta, .. } = words;
     let at = |galley: &std::sync::Arc<egui::Galley>, left: f32| {
@@ -835,10 +830,10 @@ struct HeadWords<'a> {
 }
 
 impl HeadWords<'_> {
-    fn fit(self, ui: &Ui, room: f32) -> HeadGalleys {
+    fn fit(self, ui: &Ui, room: f32, title_size: f32) -> HeadGalleys {
         let t = theme::tokens(ui.ctx());
         let name_in = |width| {
-            let font = theme::semibold(t.head_size());
+            let font = theme::semibold(title_size);
             truncated(ui, self.title, font, t.text, width)
         };
         let beside = |width: f32| {

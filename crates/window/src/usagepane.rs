@@ -76,7 +76,7 @@ impl UsagePane<'_> {
             |ui| {
                 ui.label(
                     RichText::new("Usage")
-                        .font(theme::semibold(theme::TITLE))
+                        .font(theme::semibold(theme::PAGE_TITLE))
                         .color(t.text),
                 );
             },

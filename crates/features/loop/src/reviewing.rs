@@ -29,7 +29,7 @@ impl Switches {
             .collect();
         let mut said = Vec::new();
         if !joined.is_empty() {
-            said.push(format!("Automatic review on for {}", joined.join(", ")));
+            said.push(format!("Auto review on for {}", joined.join(", ")));
         } else if self.private_review && !before.private_review {
             said.push("Private review on".into());
         }

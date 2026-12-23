@@ -160,12 +160,12 @@ impl Section {
             }
             Section::ReposRules => "The repos you watch, review rules, groups, and team presets.",
             Section::Reviews => {
-                "Automatic review switches, review level, and limits for teammates' PRs."
+                "Auto review switches, review level, and limits for teammates' PRs."
             }
-            Section::MyPrs => "Automatic review, fix, push, rebase, and merge for your own PRs.",
+            Section::MyPrs => "Auto review, fix, push, rebase, and merge for your own PRs.",
             Section::Tickets => "Ticket automation, Jira moves, and session limits.",
             Section::Claude => "AI providers, sign-ins, your instructions, models, and skills.",
-            Section::Shortcuts => "Every action of the window and its key.",
+            Section::Shortcuts => "The window's shortcuts. Press a key to change it.",
         }
     }
 }
@@ -1043,7 +1043,7 @@ impl Settings<'_> {
                 }
                 ui.label(
                     RichText::new(self.state.section.label())
-                        .font(theme::semibold(theme::TITLE))
+                        .font(theme::semibold(theme::PAGE_TITLE))
                         .color(t.text),
                 );
                 ui.add_space(theme::ROW_GAP);

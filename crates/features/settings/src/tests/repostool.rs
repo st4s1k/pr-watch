@@ -960,7 +960,7 @@ fn rules_sources_name_settings_reviews_and_never_automation() {
     let fixed = answer(&state_dir).rules.fixed;
     assert_eq!(
         fixed.everyone.source,
-        "Automatic review switch · Settings › Reviews"
+        "Auto review switch · Settings › Reviews"
     );
     let words = serde_json::to_string(&fixed).unwrap();
     assert!(

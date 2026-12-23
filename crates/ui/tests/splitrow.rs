@@ -137,7 +137,7 @@ fn find_text<'a>(shape: &'a Shape, needle: &str) -> Option<&'a egui::epaint::Tex
 fn wrap_mode_wraps_long_left_text_inside_left_room_instead_of_truncating() {
     let width = 500.0;
     let height = 120.0;
-    let message = "Automatic reviews are paused until tomorrow morning because the daily quota ran out, so new pull requests wait in the queue.";
+    let message = "Auto reviews are paused until tomorrow morning because the daily quota ran out, so new pull requests wait in the queue.";
     let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
         .with_size(vec2(width, height))
         .build_ui(move |ui| {
@@ -157,7 +157,7 @@ fn wrap_mode_wraps_long_left_text_inside_left_room_instead_of_truncating() {
     let text = output
         .shapes
         .iter()
-        .find_map(|clipped| find_text(&clipped.shape, "Automatic reviews"))
+        .find_map(|clipped| find_text(&clipped.shape, "Auto reviews"))
         .expect("left label text shape");
     assert!(!text.galley.elided, "expected wrapping, got elided");
     assert!(

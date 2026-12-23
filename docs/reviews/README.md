@@ -95,7 +95,7 @@ When a required GitHub check fails on someone else's PR, PR Watch can check why.
 
 The session reads the failing logs and code in PR Watch's clone. It posts one folded comment (**Failing checks**) with a verdict and fix, never suggesting splitting the PR or dropping the test. The comment stays until no failing required checks remain, and your own PRs skip this pass.
 
-## Automatic review: on, off, or limited
+## Auto review: on, off, or limited
 
 Control how much PR Watch reviews automatically from Settings and the Repos header.
 

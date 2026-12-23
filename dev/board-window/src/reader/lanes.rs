@@ -19,11 +19,13 @@ const ERRORS: &str = "errors: ";
 
 static STOP: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(
-        r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on"
+        r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on|the lane's workers went down to"
     )
 });
 static STOP_WORDS: LazyLock<&'static Regex> = LazyLock::new(|| {
-    lazy_regex::regex!(r" stopping|no progress on|the queue is empty|stopped \(STOP")
+    lazy_regex::regex!(
+        r" stopping|no progress on|the queue is empty|stopped \(STOP|the lane's workers went down to"
+    )
 });
 static NO_RESULT: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"session: no result line \(see (\S+)\)"));
@@ -217,8 +219,14 @@ pub struct Stopped {
     pub time: String,
 }
 
+pub fn calm_why(why: &str) -> bool {
+    why.contains("the queue is empty")
+        || why.starts_with("stopped (STOP")
+        || why.contains("the lane's workers went down to")
+}
+
 pub fn calm(s: &Stopped) -> bool {
-    s.why.contains("the queue is empty") || s.why.starts_with("stopped (STOP")
+    calm_why(&s.why)
 }
 
 fn said(kept: &mut Kept, path: &str) -> String {

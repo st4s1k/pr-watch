@@ -693,3 +693,21 @@ fn watchdog_and_health_code_change_lines_do_not_hide_a_clean_stop() {
     let found = prw_dev::errors::runner::RunnerErrors::of(&json!({"runner": queue}), &now);
     assert!(found.is_empty(), "{found:?}");
 }
+
+#[test]
+fn worker_ending_on_scale_down_stops_calmly() {
+    let t = Tools::new("worker-scale-down");
+    let case = Case::new(BOTH);
+    let all = case.read(
+        &t,
+        &[
+            "2026-10-30 10:00 [bugs 2] start: Fix a bug",
+            "2026-10-30 10:05 [bugs 2] stopped: the lane's workers went down to 1; this one ends",
+        ],
+    );
+    let bugs2 = of(&all, "bugs2");
+    let why = bugs2.stopped.clone().expect("worker stop recorded");
+    assert_eq!(bugs2.state, State::Stopped);
+    assert!(why.why.contains("went down to 1"), "{why:?}");
+    assert!(calm(&why), "{why:?}");
+}

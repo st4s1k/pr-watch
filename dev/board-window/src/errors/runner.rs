@@ -124,10 +124,7 @@ impl RunnerErrors {
         let s = runner["stopped"].as_object()?;
         let text = |key: &str| s.get(key).and_then(Value::as_str).unwrap_or("");
         let why = text("why");
-        if runner["running"].as_bool() == Some(true)
-            || why.contains("the queue is empty")
-            || why.starts_with("stopped (STOP")
-        {
+        if runner["running"].as_bool() == Some(true) || crate::reader::lanes::calm_why(why) {
             return None;
         }
         let key = format!("{tag}:{}:{}", Store::said(s.get("time")), text("item"));

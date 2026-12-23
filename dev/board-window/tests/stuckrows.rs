@@ -686,3 +686,23 @@ fn a_worker_tmux_name_keeps_its_worker_number() {
     assert_eq!(Lane::of("", "2", "", "").tmux(), "pr-watch-queue-2");
     assert_eq!(Lane::of("bugs", "3", "", "").tmux(), "pr-watch-bugs-3");
 }
+
+#[test]
+fn scaled_down_worker_emits_no_stuck_row() {
+    let w = Lanes::new("stuck-scale-down", LOOPS);
+    let rows = rows_of(
+        &w,
+        &[
+            "10:00 [bugs 2] start: Fix a bug",
+            "10:05 [bugs 2] stopped: the lane's workers went down to 1; this one ends",
+        ],
+        &[("bugs", 1)],
+        &dog(true, vec![]),
+        false,
+    );
+    assert!(
+        rows.iter()
+            .all(|r| !r.key.starts_with("bugs2-stopped") && r.key != "bugs2-off"),
+        "{rows:?}"
+    );
+}

@@ -789,6 +789,29 @@ fn a_ready_sha_that_is_no_commit_fails_and_heads_start_is_head() {
 }
 
 #[test]
+fn a_short_ready_sha_of_a_real_commit_uses_the_full_sha_without_logging_not_a_commit() {
+    const FULL: &str = "a79d72d2e5f3aaaa000011112222333344445555";
+    for answer in [
+        "READY a79d72d2e5f3aaaa item title\n",
+        "READY A79D72D2E5F3AAAA item title\n",
+    ] {
+        let mut w = Fake {
+            commit: |_| FULL.into(),
+            ..world(&[answered(answer)])
+        };
+        assert_eq!(
+            run(&mut w, "Do it.", "build").result,
+            format!("READY {FULL} item title")
+        );
+        assert!(
+            !w.said.iter().any(|line| line.contains("not a commit")),
+            "{:?}",
+            w.said
+        );
+    }
+}
+
+#[test]
 fn agy_args_pass_the_model_whole_and_its_effort_apart() {
     let s = |model: &str, effort: &str| Settings {
         model: model.into(),

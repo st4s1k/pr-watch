@@ -1208,9 +1208,14 @@ impl<'a> Session<'a> {
         if real.is_empty() {
             return format!("FAILED {label} · the READY sha {sha} is not a commit");
         }
-        state.say(&format!(
-            "  {label} session: the READY sha {sha} is not a commit, its folder's HEAD {real} starts the same: used"
-        ));
+        let is_prefix = real
+            .get(..sha.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(sha));
+        if !is_prefix {
+            state.say(&format!(
+                "  {label} session: the READY sha {sha} is not a commit, its folder's HEAD {real} starts the same: used"
+            ));
+        }
         [Some(word), Some(real.as_str()), rest]
             .into_iter()
             .flatten()

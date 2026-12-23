@@ -69,6 +69,7 @@ pub struct Kit {
     pub heads: Vec<String>,
     pub item: (String, String),
     pub matches: fn(&str) -> bool,
+    pub park_refused: Option<String>,
     pub shipped_files: Vec<String>,
     pub kind: String,
     pub macs: Vec<Result<Vec<MacWait>, String>>,
@@ -191,6 +192,7 @@ pub fn kit() -> Kit {
         heads: vec![],
         item: ("First item.".into(), "first-item".into()),
         matches: |_| true,
+        park_refused: None,
         shipped_files: vec!["dashboard/x.js".into()],
         kind: String::new(),
         macs: vec![],
@@ -620,15 +622,24 @@ impl DraftRelease for Roles {
 }
 
 impl ShipQueue for Roles {
-    fn queue_parked(&self, names: &[String], why: &str, build: &str) -> Option<(String, String)> {
+    fn queue_parked(
+        &self,
+        names: &[String],
+        why: &str,
+        build: &str,
+    ) -> prw_dev::ship::queue::ParkOutcome {
         let mut w = self.borrow_mut();
         for name in names {
             w.step(format!("park {name} · {why} · {build}"));
             if (w.matches)(name) {
-                return Some(w.item.clone());
+                if let Some(refused) = w.park_refused.clone() {
+                    return prw_dev::ship::queue::ParkOutcome::Refused(refused);
+                }
+                let (title, slug) = w.item.clone();
+                return prw_dev::ship::queue::ParkOutcome::Parked { title, slug };
             }
         }
-        None
+        prw_dev::ship::queue::ParkOutcome::NotFound
     }
     fn mark_parked(&self, slug: &str, sha: &str) {
         self.borrow_mut().step(format!("refs/parked/{slug} {sha}"));

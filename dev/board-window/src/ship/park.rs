@@ -1,6 +1,6 @@
 use super::git::Git;
 use super::held::Held;
-use super::queue::ShipQueue;
+use super::queue::{ParkOutcome, ShipQueue};
 use super::release::ShipRelease;
 use super::short;
 use super::world::Real;
@@ -50,17 +50,24 @@ impl Park {
             .filter(|n| !n.is_empty())
             .collect();
         let parked = if names.is_empty() {
-            None
+            ParkOutcome::NotFound
         } else {
             queue.queue_parked(&names, why, &short(sha))
         };
-        let Some((name, slug)) = parked else {
-            let first: String = names
-                .first()
-                .map(|n| n.chars().take(70).collect())
-                .unwrap_or_default();
-            release.say(&format!("  park: no queue item matches \"{first}\""));
-            return false;
+        let (name, slug) = match parked {
+            ParkOutcome::Parked { title, slug } => (title, slug),
+            ParkOutcome::Refused(refused) => {
+                release.say(&format!("  park: {refused}"));
+                return false;
+            }
+            ParkOutcome::NotFound => {
+                let first: String = names
+                    .first()
+                    .map(|n| n.chars().take(70).collect())
+                    .unwrap_or_default();
+                release.say(&format!("  park: no queue item matches \"{first}\""));
+                return false;
+            }
         };
         if built {
             queue.mark_parked(&slug, sha);

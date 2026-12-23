@@ -92,6 +92,20 @@ fn no_match_is_said_and_nothing_is_marked_or_shipped() {
 }
 
 #[test]
+fn a_refused_park_says_its_refusal_and_not_no_match() {
+    let mut w = kit();
+    w.park_refused = Some("the queue folder is being pushed".into());
+    assert!(!shipkit::park_run(&mut w, "abcdef0123", WHY, "First item."));
+    assert_eq!(w.said, ["  park: the queue folder is being pushed"]);
+    assert!(
+        w.steps_of("refs/parked").is_empty() && w.steps_of("shipped").is_empty(),
+        "{:?}",
+        w.steps
+    );
+    assert_eq!(w.steps.last().map(String::as_str), Some("let go"));
+}
+
+#[test]
 fn the_lock_is_taken_before_the_fetch() {
     let mut w = kit();
     assert!(shipkit::park_run(&mut w, "abc", WHY, ""));

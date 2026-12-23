@@ -16,7 +16,7 @@ use super::macwait::MacWait;
 use super::parsed::{Parsed, PARSE_SECONDS};
 use super::process::Process;
 use super::prw::Prw;
-use super::queue::ShipQueue;
+use super::queue::{ParkOutcome, ShipQueue};
 use super::queueby::QueueBy;
 use super::rebase::{Rebase, RebaseWorld as _};
 use super::release::{ReleaseCut, ScanStop, ShipRelease, SymbolsKeep};
@@ -1047,11 +1047,14 @@ impl Real {
 }
 
 impl ShipQueue for Real {
-    fn queue_parked(&self, names: &[String], why: &str, build: &str) -> Option<(String, String)> {
+    fn queue_parked(&self, names: &[String], why: &str, build: &str) -> ParkOutcome {
         let folder = self.lane.folder.clone();
-        let name = names
+        let Some(name) = names
             .iter()
-            .find_map(|n| self.q.find(&folder, n, "queued", false))?;
+            .find_map(|n| self.q.find(&folder, n, "queued", false))
+        else {
+            return ParkOutcome::NotFound;
+        };
         let title = self.q.title_in(&folder, &name, "queued");
         let slug = slug_of(&title);
         let note = if build == "-" {
@@ -1068,16 +1071,15 @@ impl ShipQueue for Real {
             &self.q,
             &["park".to_string(), folder.clone(), name.clone(), note],
         ) {
-            Ok(_) => Some((title, slug)),
-            Err(refused @ Error::Refused(_)) => {
-                self.say(&format!("  {refused}"));
-                None
-            }
+            Ok(_) => ParkOutcome::Parked { title, slug },
+            Err(refused @ Error::Refused(_)) => ParkOutcome::Refused(refused.to_string()),
             Err(why) => {
-                self.say(&format!("  {why}"));
-                self.q
-                    .find(&folder, &name, "parked", true)
-                    .map(|_| (title, slug))
+                if self.q.find(&folder, &name, "parked", true).is_some() {
+                    self.say(&format!("  {why}"));
+                    ParkOutcome::Parked { title, slug }
+                } else {
+                    ParkOutcome::Refused(why.to_string())
+                }
             }
         }
     }

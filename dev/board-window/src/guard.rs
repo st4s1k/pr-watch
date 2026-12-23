@@ -125,6 +125,9 @@ fn pipe_exit(cmd: &str) -> bool {
             return false;
         }
         let before = &cmd[..cap.get(0).map_or(0, |m| m.start())];
+        if before.ends_with('|') {
+            return false;
+        }
         !has_pipefail(before) && !is_read_only_pipe(before)
     })
 }
@@ -133,12 +136,29 @@ fn has_pipefail(before: &str) -> bool {
     lazy_regex::regex!(r"(?:set\s+-[a-zA-Z]*o\s+pipefail|setopt\s+pipefail)\b").is_match(before)
 }
 
+fn outer_stage(stage: &str) -> &str {
+    let mut stack = Vec::new();
+    let mut quote = None::<char>;
+    for (i, c) in stage.char_indices() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (None, '\'' | '"') => quote = Some(c),
+            (None, '(') => stack.push(i + 1),
+            (None, ')') => {
+                stack.pop();
+            }
+            _ => {}
+        }
+    }
+    stack.last().map_or(stage, |&start| &stage[start..])
+}
+
 fn is_read_only_pipe(before: &str) -> bool {
     let pipeline = before.rsplit([';', '\n']).next().unwrap_or(before);
     let pipeline = pipeline.rsplit("&&").next().unwrap_or(pipeline);
     let pipeline = pipeline.rsplit("||").next().unwrap_or(pipeline);
     let first_stage = pipeline.split('|').next().unwrap_or(pipeline);
-    let Some(words) = segments(first_stage).into_iter().last() else {
+    let Some(words) = segments(outer_stage(first_stage)).into_iter().next() else {
         return false;
     };
     let mut iter = words.iter().skip_while(|w| w.contains('='));
@@ -169,8 +189,15 @@ fn is_read_only_pipe(before: &str) -> bool {
             | "lsof"
             | "df"
             | "du"
+            | "pbpaste"
     ) {
         return true;
+    }
+    if cmd == "sips" {
+        return iter
+            .next()
+            .map(String::as_str)
+            .is_some_and(|a| a == "-g" || a == "--getProperty");
     }
     if cmd == "git" {
         let rest: Vec<&str> = iter.map(String::as_str).collect();
@@ -181,9 +208,9 @@ fn is_read_only_pipe(before: &str) -> bool {
         return match rest.get(i).copied() {
             Some(
                 "status" | "log" | "grep" | "tag" | "show" | "diff" | "branch" | "ls-tree"
-                | "ls-files" | "ls-remote" | "rev-list" | "shortlog",
+                | "ls-files" | "ls-remote" | "rev-list" | "shortlog" | "merge-tree",
             ) => true,
-            Some("worktree") => rest.get(i + 1).copied() == Some("list"),
+            Some("worktree" | "stash") => rest.get(i + 1).copied() == Some("list"),
             _ => false,
         };
     }

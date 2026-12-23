@@ -314,6 +314,21 @@ fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
     .is_none());
     assert!(Guard::refusal(&bash("(git status --short | head -5) && echo ok")).is_none());
     assert!(Guard::refusal(&bash("s=$(cargo test 2>&1 | tail -5) && echo ok")).is_some());
+    assert!(Guard::refusal(&bash(
+        "git log --oneline $(git merge-base a origin/main)..a | head -8 && echo ok"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash(
+        "tail -n 30 a.json 2>/dev/null || tail -n 30 b.json 2>/dev/null || find . -name a.json"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash("git stash list | head -5 && git diff HEAD")).is_none());
+    assert!(Guard::refusal(&bash(
+        "t=$(git merge-tree --write-tree origin/main origin/x | head -n 1) && echo $t"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash("pbpaste | head -n 3 && pbpaste | wc -l")).is_none());
+    assert!(Guard::refusal(&bash("sips -g pixelHeight a.png | tail -1 && echo ok")).is_none());
 }
 
 #[test]

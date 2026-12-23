@@ -143,5 +143,5 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   to QA must not name pull requests, commits, CI deploy runs, or repo files, and must not ask QA to clone a repo or
   open a pull request. Put queries, payloads, and config values inline and use only tools QA can reach. The status
   comment's `Pull requests` table keeps GitHub links for developers. **Why:** on 2026-12-21, the maintainer stated
-  that QA has no access to GitHub while `For QA` notes linked `CI / Deploy` runs, commits, pull requests, and repo
+  that QA has no access to GitHub while `For QA` notes linked build and deploy runs, commits, pull requests, and repo
   files.

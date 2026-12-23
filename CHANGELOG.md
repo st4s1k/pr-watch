@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Conflict, check and fix sessions wait for the AI plan's reset with their PR
+
+- **Fixed** A conflict, check or fix session now waits for the AI plan's reset, or hands over to the other AI program.
+  Its PR stays in its state until the limit passes after the reset.
+
 ### Clearer Settings headings and one name for Auto review
 
 - **Fixed** Page titles in Settings, Usage, and Welcome are now 18 px, larger than section headings. Folds inside Settings use body size in every theme. Chosen sections fill the full list width with no border, and the Rules tab drops its repeated heading. Undo now puts "Only these change:" on its own line.

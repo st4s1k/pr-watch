@@ -109,8 +109,21 @@ impl Kind {
 
     pub const ON_TICKET: [Kind; 3] = [Kind::Plan, Kind::Build, Kind::Local];
 
+    pub const WAITS_FOR_PLAN: [Kind; 6] = [
+        Kind::Plan,
+        Kind::Build,
+        Kind::Local,
+        Kind::Fix,
+        Kind::Conflict,
+        Kind::Check,
+    ];
+
     pub fn on_ticket(self) -> bool {
         Self::ON_TICKET.contains(&self)
+    }
+
+    pub fn waits_for_plan(self) -> bool {
+        Self::WAITS_FOR_PLAN.contains(&self)
     }
 
     pub fn shares_folder(self) -> bool {

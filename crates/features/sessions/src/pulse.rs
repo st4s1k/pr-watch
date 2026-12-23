@@ -150,11 +150,7 @@ impl Pulse {
     }
 
     fn plan_stop(session: &Record, transcript: Option<&PathBuf>) -> Option<PlanStop> {
-        let waits_it_out = session.state == "idle"
-            && matches!(
-                session.kind,
-                Kind::Plan | Kind::Build | Kind::Local | Kind::Fix
-            );
+        let waits_it_out = session.state == "idle" && session.kind.waits_for_plan();
         transcript
             .filter(|_| waits_it_out)
             .and_then(|path| PlanStop::in_log(&SessionLog::at(session.cli, path), session))

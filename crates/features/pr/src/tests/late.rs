@@ -537,3 +537,78 @@ fn a_step_is_late_by_its_tables_overdue() {
     assert_eq!(at(76).map(|state| state.id), Some("build"));
     drop(std::fs::remove_dir_all(path));
 }
+
+#[test]
+fn a_pr_waiting_for_the_plans_reset_is_not_late_until_its_limit_passes_after_the_reset() {
+    use crate::planwait::PlanWait;
+    use prw_core::cli::reset::Reset;
+
+    for (name, pr, limit) in [
+        ("check", Pr::CheckFailing, 60),
+        ("conflict", Pr::ConflictsWithMain, 200),
+        ("fix", Pr::Fixing, 70),
+    ] {
+        let reset = BEGAN + 4 * 60 * MINUTE;
+        let with_wait = |conn: &mut Db| {
+            keep::Keep::on(conn)
+                .put_switch(KEY, crate::autofix::SWITCH, true)
+                .unwrap();
+            PlanWait::keep(conn, KEY, BEGAN + 5 * MINUTE, Reset::Named(reset)).unwrap();
+        };
+        assert!(
+            late_for(&format!("{name}-during"), pr, true, with_wait, 3 * 60).is_none(),
+            "{name} during wait"
+        );
+        assert!(
+            late_for(
+                &format!("{name}-before-limit"),
+                pr,
+                true,
+                with_wait,
+                4 * 60 + limit - 1
+            )
+            .is_none(),
+            "{name} one minute before limit after reset"
+        );
+        assert!(
+            late_for(
+                &format!("{name}-after-limit"),
+                pr,
+                true,
+                with_wait,
+                4 * 60 + limit + 1
+            )
+            .is_some(),
+            "{name} one minute after limit after reset"
+        );
+        let older_wait = |conn: &mut Db| {
+            keep::Keep::on(conn)
+                .put_switch(KEY, crate::autofix::SWITCH, true)
+                .unwrap();
+            PlanWait::keep(conn, KEY, BEGAN - 5 * MINUTE, Reset::Named(reset)).unwrap();
+        };
+        assert!(
+            late_for(&format!("{name}-older"), pr, true, older_wait, limit + 1).is_some(),
+            "{name} note from before state began"
+        );
+    }
+}
+
+#[test]
+fn an_unreadable_plan_wait_note_is_an_error() {
+    let path = std::env::temp_dir().join(format!("prw-late-{}-bad-plan-wait", std::process::id()));
+    let conn = store::open(&path.join("pr-watch.db")).unwrap();
+    keep::Keep::on(&conn)
+        .note_put(crate::planwait::NOTE, KEY, "not-a-valid-note")
+        .unwrap();
+    let result = Late::of(&conn, true).state(
+        PR,
+        KEY,
+        BEGAN,
+        Pr::CheckFailing.def(),
+        &settings(),
+        BEGAN + 120 * MINUTE,
+    );
+    drop(std::fs::remove_dir_all(path));
+    assert!(result.is_err());
+}

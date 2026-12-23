@@ -249,3 +249,23 @@ fn a_pr_not_read_whole_in_any_other_state_than_merging_is_not_moved() {
         assert_eq!(cut_at(state, late), (state, "set up".to_string()));
     }
 }
+
+#[test]
+fn a_pr_waiting_for_the_plans_reset_is_left_in_its_state_by_reread() {
+    use prw_core::cli::reset::Reset;
+    use prw_pr::planwait::PlanWait;
+
+    let mut world = World::new("plan-wait-reread");
+    world.pr(KEY, Pr::CheckFailing, picture("old"));
+    PlanWait::keep(&world.conn, KEY, NOW + 60, Reset::Named(NOW + 4 * 3600)).unwrap();
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing_from().never();
+    let state_dir = world.state_dir.clone();
+    let reread = Reread {
+        parts: mocks.rebases(&state_dir),
+    };
+
+    reread.each(&mut world.ctx(NOW + 3 * 3600), KEY).unwrap();
+
+    assert_eq!(world.state(KEY), Pr::CheckFailing);
+}

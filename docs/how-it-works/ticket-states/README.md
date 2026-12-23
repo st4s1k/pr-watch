@@ -43,7 +43,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Ticket's step | Not yours | you · reminds after 4 h | none |
 | Ticket's step | Over | app · reminds after 4 h | none |
 | PR | In review | review session · reads it | 10 min from the last heartbeat, even while a pass is open; past the limit it moves to Your call |
-| PR | Fixing | your session first, else fix session | 70 min |
+| PR | Fixing | your session first, else fix session | 70 min; at the AI plan's limit, 70 min after its reset |
 | PR | Checks running | GitHub · required CI checks pending · reminds after 4 h | none |
 | PR | Waits for approval | teammates · approve · reminds after 4 h | none |
 | PR | Ready to merge | you · Auto-merge off or held · reminds after 4 h | none |
@@ -52,8 +52,8 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | PR | Your call | you · 3 rounds, no deal · reminds after 4 h | none |
 | Finding | Your call | you · reminds after 4 h | none |
 | PR | Behind main | app | 25 min |
-| PR | Conflicts with main | conflict session | 200 min |
-| PR | Check failing | check session | 1 h |
+| PR | Conflicts with main | conflict session | 200 min; at the AI plan's limit, 200 min after its reset |
+| PR | Check failing | check session | 1 h; at the AI plan's limit, 1 h after its reset |
 | PR | Draft | you (your own draft) or PR Watch (a ticket's draft) | waits: you mark your draft ready; PR Watch reviews a ticket's draft privately and marks it ready once nothing is left |
 | PR | Not reviewed | you · you moved it here · never reminds | none |
 | PR | Reworking | build session | 1 h |

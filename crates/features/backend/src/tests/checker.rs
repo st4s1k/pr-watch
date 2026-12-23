@@ -310,7 +310,7 @@ fn base_skips_plus_loops() {
         assert_eq!(registry.steps(Place::Merge).count(), 1);
         assert_eq!(registry.steps(Place::Before).count(), 1);
         assert_eq!(registry.steps(Place::Reviews).count(), 1);
-        assert_eq!(registry.steps(Place::After).count(), 7);
+        assert_eq!(registry.steps(Place::After).count(), 8);
     } else {
         assert_eq!(registry.steps(Place::Read).count(), 0);
         assert_eq!(registry.steps(Place::Base).count(), 0);

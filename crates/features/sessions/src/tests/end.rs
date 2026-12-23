@@ -222,7 +222,7 @@ fn reap_answers_trust_question_writes_trust_and_keeps_session_open() {
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
 
     let host = FakeHost::new(&TRUST_SCREEN).with_db(state_dir.db());
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
 
@@ -249,14 +249,14 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
 
     let host = FakeHost::new(&TRUST_SCREEN).with_db(state_dir.db());
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 60));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
     assert_eq!(host.pressed.borrow().len(), 1);
     assert_eq!(*host.restarted.borrow(), 0);
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 120));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
     assert_eq!(host.pressed.borrow().len(), 1);
@@ -270,7 +270,7 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
     );
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 601));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
     assert_eq!(*host.restarted.borrow(), 1);
@@ -294,7 +294,7 @@ fn reap_closes_starting_session_without_trust_question_at_limit() {
 
     let host = FakeHost::new(&["Claude Code v1", "Loading..."]);
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 601));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
 
@@ -330,7 +330,7 @@ fn a_reaped_idle_session_keeps_idle_too_long_as_its_reason() {
         .unwrap();
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100_000));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &FakeHost::new(&[]))
         .unwrap();
 
@@ -368,7 +368,7 @@ fn a_session_that_cannot_be_read_stays_while_its_program_runs_and_the_others_are
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100_000));
     let host = FakeHost::new(&[]);
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
 
@@ -575,7 +575,7 @@ fn a_starting_agy_session_whose_transcript_moves_is_not_reaped() {
 
     let host = FakeHost::new(&[]);
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(now));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &host)
         .unwrap();
 
@@ -584,6 +584,10 @@ fn a_starting_agy_session_whose_transcript_moves_is_not_reaped() {
         "starting"
     );
     assert_eq!(*host.ended.borrow(), 0);
+}
+
+fn quiet_sessions() -> MockSessions {
+    MockSessions::new()
 }
 
 fn quiet_docker() -> MockPrograms {
@@ -804,7 +808,7 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
     put_agy(&mut conn, "T-12-plan");
     let host_live = FakeHost::new(&[]);
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100_000));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &host_live)
         .unwrap();
     assert!(keep::Keep::on(&conn)
@@ -831,7 +835,7 @@ fn waiting_agy(conn: &mut Db, cli: prw_core::cli::Cli, began: i64, task: &str) -
 
 fn reap_at(state_dir: &StateDir, conn: &mut Db, host: &FakeHost, now: i64) {
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(now));
-    End::of(state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(conn, host)
         .unwrap();
 }
@@ -956,7 +960,7 @@ fn a_working_session_whose_host_is_slow_to_answer_is_not_ended() {
         id: id.into(),
         why: std::io::Error::new(std::io::ErrorKind::TimedOut, "no answer in 10s"),
     });
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &slow)
         .unwrap();
 
@@ -979,7 +983,7 @@ fn a_session_whose_host_is_still_coming_up_is_not_ended() {
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 45));
     let absent = SilentHost(|id| ClientError::NotRunning(id.into()));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &absent)
         .unwrap();
 
@@ -1003,7 +1007,7 @@ fn a_starting_session_whose_host_is_gone_past_the_grace_is_ended() {
 
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
     let absent = SilentHost(|id| ClientError::NotRunning(id.into()));
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &quiet_sessions(), &quiet_docker())
         .reap_with(&mut conn, &absent)
         .unwrap();
 
@@ -1179,7 +1183,7 @@ fn overdue_close_logs_when_host_does_not_go() {
     std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 601));
 
     let ((), said) = prw_core::log::captured(|| {
-        End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        End::of(&state_dir, &quiet_sessions(), &quiet_docker())
             .reap_with(&mut conn, &host)
             .unwrap();
     });
@@ -1477,7 +1481,7 @@ fn reap_ends_gone_session_when_restarted_done_mine_or_closed_and_ignores_timeout
             why: std::io::Error::new(std::io::ErrorKind::TimedOut, "slow"),
         });
         std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
-        End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        End::of(&state_dir, &quiet_sessions(), &quiet_docker())
             .reap_with(&mut conn, &slow)
             .unwrap();
         assert_eq!(
@@ -1522,7 +1526,7 @@ fn reap_keeps_going_and_logs_once_when_restart_fails() {
         host.restart_ok = false;
         std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100));
         let (res, said) = prw_core::log::captured(|| {
-            End::of(&state_dir, &MockSessions::new(), &quiet_docker()).reap_with(&mut conn, &host)
+            End::of(&state_dir, &quiet_sessions(), &quiet_docker()).reap_with(&mut conn, &host)
         });
         assert!(res.is_ok(), "{}", cli.word());
         assert_eq!(

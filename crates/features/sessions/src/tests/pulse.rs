@@ -1655,6 +1655,16 @@ fn a_fix_session_at_the_plans_limit_waits_for_the_reset_too() {
 }
 
 #[test]
+fn a_check_session_at_the_plans_limit_waits_for_the_reset_too() {
+    waits_for_the_reset_then_goes_on("limitcheck", "check-1", Kind::Check, true);
+}
+
+#[test]
+fn a_conflict_session_at_the_plans_limit_waits_for_the_reset_too() {
+    waits_for_the_reset_then_goes_on("limitconflict", "conflict-1", Kind::Conflict, true);
+}
+
+#[test]
 fn an_app_that_was_off_during_the_limit_still_sends_the_message_after_the_reset() {
     let mut w = world("limitoff");
     let session = limited(&mut w, "PRJ-7-build", Kind::Build);

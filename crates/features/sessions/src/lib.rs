@@ -29,6 +29,7 @@ pub mod learned;
 mod learnedchange;
 pub mod learnedguard;
 pub mod learnedpass;
+pub mod limitnotice;
 pub mod listed;
 mod listfault;
 pub mod live;

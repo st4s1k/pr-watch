@@ -39,6 +39,7 @@ pub mod outcome;
 pub mod picture;
 pub mod pictures;
 pub mod pictureshelf;
+pub mod planwait;
 pub mod pr;
 pub mod prchange;
 pub mod presses;

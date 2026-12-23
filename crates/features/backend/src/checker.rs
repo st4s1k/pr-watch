@@ -164,6 +164,10 @@ impl Checker {
             let dir = round.state_dir;
             prw_reviews::Act::run(round, &a.reviews(dir));
         });
+        Self::register_after_steps(registry, parts);
+    }
+
+    fn register_after_steps(registry: &mut Registry, parts: &Arc<dyn BackendParts>) {
         #[cfg(feature = "plus")]
         {
             let a = Arc::clone(parts);
@@ -217,6 +221,16 @@ impl Checker {
                         Self::clear_run_note(round.conn, repo);
                     }
                 }
+            });
+            let a = Arc::clone(parts);
+            registry.add_step(Place::After, move |round| {
+                prw_sessions::planhold::PlanHold::handover_pr_sessions(
+                    round,
+                    a.sessions(),
+                    a.programs(),
+                    a.claude(),
+                    a.notifier(),
+                );
             });
             let a = Arc::clone(parts);
             registry.add_step(Place::After, move |round| {

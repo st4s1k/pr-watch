@@ -949,3 +949,52 @@ fn a_healthy_empty_database_has_no_database_line() {
 
     assert!(database_problems(&health).is_empty(), "{}", health.text());
 }
+
+#[test]
+fn a_pr_waiting_for_the_plans_reset_has_no_health_problem() {
+    let base = fresh_dir("plan-wait-health");
+    let state_dir = StateDir::new(base.join("state"));
+    fs::create_dir_all(&state_dir).unwrap();
+    fs::write(
+        state_dir.config(),
+        serde_json::json!({
+            "repos": {"orders": {"repo": "acme/orders", "host": "github.com"}}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let t0 = clock::parse("2025-11-02T10:00:00Z").unwrap();
+    let now = t0 + 3 * 3600;
+    let conn = store::open(&state_dir.db()).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why) \
+             VALUES ('pr', 'orders#171', 'check_failing', 1, ?1, 'app', '')",
+            [t0],
+        )?;
+        Ok::<_, prw_store::store::SqlError>(())
+    })
+    .unwrap();
+    prw_pr::planwait::PlanWait::keep(
+        &conn,
+        "orders#171",
+        t0 + 60,
+        prw_core::cli::reset::Reset::Named(t0 + 4 * 3600),
+    )
+    .unwrap();
+
+    let mut registry = prw_store::registry::Registry::default();
+    prw_pr::register(&mut registry);
+    clock::fix(&clock::stamp(now));
+    uncounted::reset();
+    let problems = crate::flow::Flow {
+        state_dir: &state_dir,
+        registry: &registry,
+    }
+    .late()
+    .unwrap();
+    drop(conn);
+    let _ = fs::remove_dir_all(&base);
+
+    assert!(problems.is_empty());
+}

@@ -12,6 +12,7 @@ use prw_types::uncounted;
 
 use crate::autofix::FixOwner;
 use crate::engine::{Beats, PR};
+use crate::planwait::PlanWait;
 use crate::pr::Pr;
 
 const LONG_WAITS: [Pr; 3] = [Pr::YourCall, Pr::Staged, Pr::MergeRefused];
@@ -69,11 +70,32 @@ impl<'a> Late<'a> {
                 None => None,
             },
             Some(Pr::BehindMain) => self.checks_wait_from(since, settings, now)?,
+            Some(_)
+                if state
+                    .owner
+                    .session()
+                    .is_some_and(|kind| kind.waits_for_plan() && !kind.on_ticket()) =>
+            {
+                self.plan_wait_from(key, since, now)?
+            }
             _ => Some(since),
         };
         Ok(counted_from
             .is_some_and(|from| state.overdue(from, now, settings))
             .then_some(state))
+    }
+
+    fn plan_wait_from(&self, key: &str, since: i64, now: i64) -> Result<Option<i64>, Failure> {
+        let Some(wait) = PlanWait::read(self.conn, key)? else {
+            return Ok(Some(since));
+        };
+        if wait.noted < since {
+            return Ok(Some(since));
+        }
+        if now < wait.until {
+            return Ok(None);
+        }
+        Ok(Some(since.max(wait.until)))
     }
 
     fn merge_turn_from(&self, key: &str, since: i64) -> Result<Option<i64>, Failure> {

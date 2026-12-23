@@ -53,6 +53,7 @@ const ON_THE_PR: &[&str] = &[
     "pass-stop-waits",
     "pass-words",
     "plan-stopped",
+    "plan-wait",
     "pr-sign",
     "private-ended",
     "privreviewed",

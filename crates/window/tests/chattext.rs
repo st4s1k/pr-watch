@@ -1240,7 +1240,11 @@ fn a_link_after_a_code_piece_opens_on_its_own_words_only() {
         let room = theme::CODE_PAD_X + theme::CODE_GAP_X;
         words(ctx, "Run ", theme::regular(theme::BODY))
             + room
-            + words(ctx, "cargo test", egui::FontId::monospace(theme::CODE_SIZE))
+            + words(
+                ctx,
+                "cargo test",
+                egui::FontId::monospace(theme::INLINE_CODE_SIZE),
+            )
             + room
             + words(ctx, " then ", theme::regular(theme::BODY))
     };

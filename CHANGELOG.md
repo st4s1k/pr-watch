@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Inline code uses 11 pt text with taller lines
+
+- **Changed** Inline code in chats, ticket descriptions, comments, and PR details now uses 11 pt text with 2 px taller lines. Every character, including `y` and `_`, stays inside its box, and stacked boxes stay 2 px apart.
+
 ### My tickets
 
 - **Fixed** Clicking a PR link in My tickets or Linked PRs now opens that PR inside PR Watch. Open PRs open in My PRs, teammate PRs open in Reviews, and merged PRs open in My PRs.

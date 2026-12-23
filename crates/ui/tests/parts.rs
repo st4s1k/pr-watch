@@ -3,7 +3,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use num_traits::ToPrimitive;
 use prw_ui::parts::{code_job, cut, grid, log_box, pill, time_tail, LOG_DEFAULT};
-use prw_ui::theme::{regular, semibold, Tone, BODY, CONTROL_HIGH, SMALL};
+use prw_ui::theme::{regular, semibold, Tone, BODY, CONTROL_HIGH, INLINE_CODE_LINE_EXTRA, SMALL};
 use std::rc::Rc;
 
 fn in_a_small_room(words: &'static str) -> (bool, Harness<'static>) {
@@ -204,7 +204,7 @@ fn a_line_break_after_a_wrapped_wide_piece_adds_no_empty_row() {
     let wide = "a".repeat(120);
     let broken = measure(vec![Piece::Code(wide.clone()), Piece::Text("\nx".into())]);
     let alone = measure(vec![Piece::Code(wide)]);
-    let row = measure(vec![Piece::Text("x".into())]).height();
+    let row = measure(vec![Piece::Text("x".into())]).height() + INLINE_CODE_LINE_EXTRA;
     assert!(
         (broken.height() - alone.height() - row).abs() < 2.0,
         "one row for the line break: {} after {} with a row of {row}",
@@ -331,6 +331,12 @@ fn a_cut_text_with_code_stays_one_row_in_its_room_and_keeps_its_time() {
     let (with, kept) = measure("a long `prw` title cut in a small room 14:41");
     let (without, _) = measure("a long prw title cut in a small room 14:41");
     assert!(kept, "the time stays whole");
-    assert_eq!(with.height(), without.height(), "one row, as without code");
+    assert!(
+        (with.height() - (without.height() + INLINE_CODE_LINE_EXTRA)).abs() < 0.01,
+        "one row with inline code room: {} vs {} + {}",
+        with.height(),
+        without.height(),
+        INLINE_CODE_LINE_EXTRA
+    );
     assert!(with.width() <= 110.0, "inside its room: {}", with.width());
 }

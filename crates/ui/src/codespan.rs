@@ -18,6 +18,7 @@ pub struct CodeJob {
     plain_font: FontId,
     code_size: f32,
     line: Option<f32>,
+    row_height: Option<f32>,
 }
 
 pub struct Coded {
@@ -46,6 +47,7 @@ impl CodeJob {
             plain_font,
             code_size,
             line: None,
+            row_height: None,
         }
     }
 
@@ -53,16 +55,27 @@ impl CodeJob {
         let code_font = FontId::monospace(self.code_size);
         let mut row_height = 0.0;
         let line = ui.ctx().fonts_mut(|f| {
-            let a = f.layout_no_wrap("x".into(), self.plain_font.clone(), Color32::TRANSPARENT);
+            let base = f.layout_no_wrap("x".into(), self.plain_font.clone(), Color32::TRANSPARENT);
+            let row = base.rows[0].glyphs[0].line_height + theme::INLINE_CODE_LINE_EXTRA;
+            row_height = row;
+            let mut plain_job = LayoutJob::default();
+            plain_job.append(
+                "x",
+                0.0,
+                TextFormat {
+                    line_height: Some(row),
+                    ..TextFormat::simple(self.plain_font.clone(), Color32::TRANSPARENT)
+                },
+            );
+            let a = f.layout_job(plain_job);
             let b = f.layout_no_wrap("x".into(), code_font, Color32::TRANSPARENT);
             let (ga, gb) = (&a.rows[0].glyphs[0], &b.rows[0].glyphs[0]);
-            let row = ga.line_height;
-            row_height = row;
             let want = ga.pos.y;
             let line = 2.0 * (gb.font_face_ascent + row - 0.5 * gb.font_face_height - want);
             line.clamp(self.code_size / 2.0, row)
         });
         self.job.first_row_min_height = row_height;
+        self.row_height = Some(row_height);
         line
     }
 
@@ -112,6 +125,13 @@ impl CodeJob {
             let owed = std::mem::take(&mut self.owed);
             self.push("", owed, format, false);
         }
+        if let Some(row_height) = self.row_height {
+            for (section, is_code) in self.job.sections.iter_mut().zip(&self.code) {
+                if !is_code && section.format.line_height.is_none() {
+                    section.format.line_height = Some(row_height);
+                }
+            }
+        }
         Coded {
             job: self.job,
             code: self.code,
@@ -138,7 +158,7 @@ pub fn backticks(text: &str) -> Vec<(&str, bool)> {
 
 impl Coded {
     pub fn from_backticks(ui: &Ui, text: &str, font: FontId, colour: Color32) -> Self {
-        let size = theme::CODE_SIZE.min(font.size);
+        let size = theme::INLINE_CODE_SIZE.min(font.size);
         let mut job = CodeJob::new(font.clone(), size);
         let format = TextFormat::simple(font, colour);
         for (piece, code) in backticks(text) {

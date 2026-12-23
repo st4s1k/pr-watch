@@ -403,9 +403,14 @@ fn prose_keeps_the_places_egui_commonmark_gave_it() {
         };
         let (old, new) = (find(&old_texts), find(&new_texts));
         let drift = new.y - old.y;
+        let expected = if snippet == "Second paragraph" {
+            before + prw_ui::theme::INLINE_CODE_LINE_EXTRA
+        } else {
+            before
+        };
         assert!(
-            (old.x - new.x).abs() < SAME_PLACE && (drift - before).abs() <= ONE_PIXEL,
-            "{snippet:?} moved from {old:?} to {new:?}, after {before:.2}"
+            (old.x - new.x).abs() < SAME_PLACE && (drift - expected).abs() <= ONE_PIXEL,
+            "{snippet:?} moved from {old:?} to {new:?}, expected drift {expected:.2}"
         );
         drifts.push((old.y, drift));
         before = drift;

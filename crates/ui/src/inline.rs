@@ -15,7 +15,7 @@ impl InlineText {
     pub fn draw(ui: &mut Ui, pieces: &[Piece], colour: Color32) -> Response {
         let regular = theme::regular(theme::BODY);
         let bold = theme::semibold(theme::BODY);
-        let mut job = CodeJob::new(regular.clone(), theme::CODE_SIZE);
+        let mut job = CodeJob::new(regular.clone(), theme::INLINE_CODE_SIZE);
         Self::append(ui, &mut job, pieces, [&regular, &bold], false, colour);
         codespan::label(ui, job.finish(), TextWrapMode::Wrap, false)
     }

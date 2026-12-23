@@ -467,7 +467,7 @@ impl ChatView<'_> {
     }
 
     fn job<'a>(ui: &Ui, t: &Palette, lines: &'a [Vec<Span>], ink: Ink) -> BuiltJob<'a> {
-        let mut job = CodeJob::new(theme::regular(ink.size), theme::CODE_SIZE);
+        let mut job = CodeJob::new(theme::regular(ink.size), theme::INLINE_CODE_SIZE);
         let span_count: usize = lines.iter().map(Vec::len).sum();
         let mut links = Vec::new();
         let mut recorded = Vec::with_capacity(span_count);

@@ -1,7 +1,7 @@
 use egui::{vec2, Color32, Painter, Pos2, Rect, Ui};
 use egui_kittest::Harness;
 use prw_ui::codespan::{CodeBox, Coded, Laid};
-use prw_ui::theme::{regular, BODY, SPRING_NIGHT};
+use prw_ui::theme::{regular, BODY, INLINE_CODE_LINE_EXTRA, INLINE_CODE_SIZE, SPRING_NIGHT};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -40,11 +40,12 @@ fn row_of(laid: &Laid, chr: char) -> usize {
 }
 
 #[test]
-fn code_in_a_line_leaves_its_height_and_baseline_and_its_text_plain() {
-    let (with, without, text) = in_a_ui(400.0, |ui| {
+fn code_in_a_line_adds_line_room_and_keeps_baseline_and_plain_text() {
+    let (with, without, text, code_font_size) = in_a_ui(400.0, |ui| {
         let with = laid(ui, "Add `pinned` to Orders", 400.0);
         let without = laid(ui, "Add pinned to Orders", 400.0);
         let text = with.galley.text().to_string();
+        let code_font_size = with.galley.job.sections[1].format.font_id.size;
         let rows = |l: &Laid| {
             let row = &l.galley.rows[0].row;
             (
@@ -54,10 +55,17 @@ fn code_in_a_line_leaves_its_height_and_baseline_and_its_text_plain() {
                 row.glyphs[1].pos.y,
             )
         };
-        (rows(&with), rows(&without), text)
+        (rows(&with), rows(&without), text, code_font_size)
     });
     assert_eq!(text, "Add pinned to Orders");
-    assert_eq!(with.0, without.0, "the row is as high as without code");
+    assert_eq!(code_font_size, INLINE_CODE_SIZE);
+    assert!(
+        (with.0 - (without.0 + INLINE_CODE_LINE_EXTRA)).abs() < 0.01,
+        "row height {} should be {} + {}",
+        with.0,
+        without.0,
+        INLINE_CODE_LINE_EXTRA
+    );
     assert!(
         (with.1 - with.2).abs() < 0.01,
         "code glyph y {} is the words' {}",
@@ -65,6 +73,34 @@ fn code_in_a_line_leaves_its_height_and_baseline_and_its_text_plain() {
         with.1
     );
     assert_eq!(with.1, with.3);
+}
+
+#[test]
+fn inline_code_descenders_stay_inside_box_and_stacked_boxes_keep_two_px_gap() {
+    let (glyph_bottom, box_bottom, gap) = in_a_ui(150.0, |ui| {
+        let l = laid(ui, "Use `retry_limit` then `empty_query` now", 150.0);
+        assert!(l.galley.rows.len() >= 2);
+        let boxes = all_boxes(ui, &l);
+        assert!(boxes.len() >= 2);
+        let row0 = &l.galley.rows[0];
+        let max_descender = row0
+            .row
+            .glyphs
+            .iter()
+            .filter(|g| g.chr == 'y' || g.chr == '_')
+            .map(|g| row0.pos.y + g.pos.y + g.uv_rect.size.y + g.uv_rect.offset.y)
+            .fold(f32::NEG_INFINITY, f32::max);
+        let gap = boxes[1].rect.min.y - boxes[0].rect.max.y;
+        (max_descender, boxes[0].rect.max.y, gap)
+    });
+    assert!(
+        glyph_bottom <= box_bottom,
+        "descender bottom {glyph_bottom} must stay inside box bottom {box_bottom}"
+    );
+    assert!(
+        gap >= 2.0 - 0.01,
+        "stacked boxes must be at least 2 px apart, got {gap}"
+    );
 }
 
 #[test]

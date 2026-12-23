@@ -252,13 +252,10 @@ pub struct Scorecard {
 }
 
 impl Scorecard {
-    pub fn read(path: &Path) -> Self {
-        let mut card: Self = fs::read_to_string(path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
+    pub fn read(path: &Path) -> Result<Self, crate::Error> {
+        let mut card: Self = crate::cmds::files::strict_json(path, "perf-scorecard.json")?;
         card.ensure_defaults();
-        card
+        Ok(card)
     }
 
     pub fn ensure_defaults(&mut self) {

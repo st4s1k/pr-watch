@@ -56,8 +56,8 @@ impl OptimizerWorld for FakeWorld {
     fn paused(&mut self) -> bool {
         self.paused
     }
-    fn read_scorecard(&mut self) -> Scorecard {
-        self.card.clone()
+    fn read_scorecard(&mut self) -> Result<Scorecard, prw_dev::Error> {
+        Ok(self.card.clone())
     }
     fn save_scorecard(&mut self, card: &Scorecard) {
         self.saved = Some(card.clone());
@@ -816,10 +816,25 @@ fn real_helpers_read_open_topics_existing_shipped_and_roundtrip_scorecard() {
         ..DayMetrics::default()
     });
     card.write(&card_path);
-    let read = Scorecard::read(&card_path);
+    let read = Scorecard::read(&card_path).unwrap();
     assert_eq!(read.days.len(), 1);
     assert_eq!(read.budgets.limit_for("step:wait:train"), Some(25));
     let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_broken_scorecard_leaves_the_file_unchanged_and_queues_nothing() {
+    let w = queueworld::ready("optimizer-broken-scorecard");
+    let state = w.q.tools.join("state");
+    fs::create_dir_all(&state).unwrap();
+    let card_path = state.join("perf-scorecard.json");
+    let broken = b"{not json";
+    fs::write(&card_path, broken).unwrap();
+    let mut real = prw_dev::cmds::optimizer::Real::at(&w.q.tools);
+    OptimizerEngine::pass(&mut real, "", "2026-12-22", None, "");
+    assert_eq!(fs::read(&card_path).unwrap(), broken);
+    let log = fs::read_to_string(state.join("queue.log")).unwrap_or_default();
+    assert!(log.contains("perf-scorecard.json"), "{log}");
 }
 
 #[test]
@@ -1235,7 +1250,7 @@ fn old_scorecard_loads_keeps_history_and_seeds_once() {
     });
     fs::write(&path, serde_json::to_string_pretty(&old_json).unwrap()).unwrap();
 
-    let mut card = Scorecard::read(&path);
+    let mut card = Scorecard::read(&path).unwrap();
     assert_eq!(card.days.len(), 1);
     assert_eq!(card.days[0].day, "2026-12-16");
     assert_eq!(card.budgets.limit_for("step:cargo"), Some(12));
@@ -1248,7 +1263,7 @@ fn old_scorecard_loads_keeps_history_and_seeds_once() {
 
     card.tracked.retain(|t| t.key != "app:frames");
     card.write(&path);
-    let reloaded = Scorecard::read(&path);
+    let reloaded = Scorecard::read(&path).unwrap();
     assert!(!reloaded.tracked.iter().any(|t| t.key == "app:frames"));
     let _ = fs::remove_dir_all(&base);
 }

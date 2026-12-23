@@ -227,7 +227,7 @@ impl OptimizerWorld for Real {
         .is_some()
     }
 
-    fn read_scorecard(&mut self) -> Scorecard {
+    fn read_scorecard(&mut self) -> Result<Scorecard, Error> {
         Scorecard::read(&self.scorecard_path())
     }
 

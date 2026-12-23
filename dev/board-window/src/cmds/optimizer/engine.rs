@@ -67,7 +67,7 @@ pub fn reopened_topic(old: &str, new: &str) -> String {
 pub trait OptimizerWorld {
     fn today(&mut self) -> String;
     fn paused(&mut self) -> bool;
-    fn read_scorecard(&mut self) -> Scorecard;
+    fn read_scorecard(&mut self) -> Result<Scorecard, crate::Error>;
     fn save_scorecard(&mut self, card: &Scorecard);
     fn existing_ids(&mut self) -> Vec<String>;
     fn shipped_ids(&mut self) -> BTreeMap<String, String>;
@@ -286,7 +286,13 @@ impl OptimizerEngine {
         app_spans: Option<&Value>,
         cargo_log: &str,
     ) {
-        let mut card = w.read_scorecard();
+        let mut card = match w.read_scorecard() {
+            Ok(card) => card,
+            Err(why) => {
+                w.say(&format!("optimizer: {why}"));
+                return;
+            }
+        };
         let lines: Vec<Line> = trace_text.lines().filter_map(Line::parse).collect();
         let analysis = Analyzer::analyze(
             &lines,

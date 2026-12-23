@@ -3,7 +3,6 @@ use crate::Error;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -56,11 +55,12 @@ impl Waits {
         state.join(format!("picture-{id}.end"))
     }
 
+    pub fn read_checked(state: &Path) -> Result<BTreeMap<String, Wait>, Error> {
+        files::strict_json(&Self::file(state), "picture-waits.json")
+    }
+
     pub fn read(state: &Path) -> BTreeMap<String, Wait> {
-        fs::read_to_string(Self::file(state))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+        Self::read_checked(state).unwrap_or_default()
     }
 
     pub fn put(state: &Path, id: &str, wait: Wait) -> Result<(), Error> {

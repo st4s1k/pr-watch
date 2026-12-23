@@ -323,6 +323,25 @@ fn a_live_fetch_keeps_one_extra_usage_reading() {
 }
 
 #[test]
+fn a_broken_extra_usage_file_is_kept_unchanged_on_a_live_fetch() {
+    let reset = now() + 7 * DAY / 2;
+    let mut answer: Value =
+        serde_json::from_str(include_str!("../fixtures/usage-answer.json")).unwrap();
+    answer["seven_day"] = json!({"utilization": 100.0, "resets_at": iso(reset)});
+    answer["five_hour"] = Value::Null;
+    answer["extra_usage"]["is_enabled"] = json!(true);
+    answer["extra_usage"]["monthly_limit"] = json!(5000.0);
+    let c = Case::new("figures-extra-broken");
+    c.log("x", "s", &[(now() - DAY, 100000.0)]);
+    let path = c.at("usage", "usage-extra.json");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let broken = [0xff, 0xfe];
+    fs::write(&path, broken).unwrap();
+    c.figures_as(now(), Some("ultra"), move || Ok(answer.clone()));
+    assert_eq!(fs::read(&path).unwrap(), broken);
+}
+
+#[test]
 fn builds_do_not_count_as_own_use() {
     let clone = "-Users-x-pr-watch";
     let reset = now() + 7 * DAY / 2;

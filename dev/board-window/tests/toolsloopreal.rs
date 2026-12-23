@@ -495,6 +495,28 @@ fn a_drawn_picture_holds_until_the_yes() {
 }
 
 #[test]
+fn picture_yes_refuses_a_broken_waits_file_and_changes_nothing() {
+    let (w, _real) = with_pictures("broken-pic-waits");
+    queued(&w, "held-pic", "Held picture.", json!({}));
+    let item_path = w.q.pairs.root.join("items/held-pic.md");
+    let before = "See ~/.pr-watch-dev/mockups/held/pic.png.\n";
+    fs::write(&item_path, before).unwrap();
+    let waits_path = w.q.tools.join("state/picture-waits.json");
+    fs::create_dir_all(waits_path.parent().unwrap()).unwrap();
+    let broken = [0xff, 0xfe];
+    fs::write(&waits_path, broken).unwrap();
+
+    let err = prw_dev::cmds::queuedir::run_on(
+        &w.q,
+        &["picture-yes".into(), "tools".into(), "held-pic".into()],
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("picture-waits.json"), "{err}");
+    assert_eq!(fs::read(&waits_path).unwrap(), broken);
+    assert_eq!(fs::read_to_string(&item_path).unwrap(), before);
+}
+
+#[test]
 fn the_mockup_agent_starts_once_per_wait() {
     let (w, real) = with_pictures("mockup-once");
     let ship = real.ship.borrow();

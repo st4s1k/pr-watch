@@ -40,22 +40,35 @@ impl Extra {
         Extra::from_kept(&w.json(&w.usage("usage-anchor.json"))?["extra"])
     }
 
+    fn parse_readings(w: &World, list: &[Value]) -> Vec<Reading> {
+        list.iter()
+            .filter_map(|r| {
+                Some((
+                    w.moment(r["at"].as_str()?)?,
+                    r["used"].as_f64()?,
+                    r["limit"].as_f64(),
+                ))
+            })
+            .collect()
+    }
+
     pub fn readings(w: &World) -> Vec<Reading> {
         let list = w.json(&w.usage("usage-extra.json")).unwrap_or(Value::Null);
-        let at = |r: &Value| {
-            Some((
-                w.moment(r["at"].as_str()?)?,
-                r["used"].as_f64()?,
-                r["limit"].as_f64(),
-            ))
-        };
         list.as_array()
-            .map(|a| a.iter().filter_map(at).collect())
+            .map(|a| Extra::parse_readings(w, a))
             .unwrap_or_default()
     }
 
     pub fn keep(w: &World, now_extra: &Extra, now: i64) {
-        let mut all = Extra::readings(w);
+        let path = w.usage("usage-extra.json");
+        let raw: Vec<Value> = match crate::cmds::files::strict_json(&path, "usage-extra.json") {
+            Ok(list) => list,
+            Err(why) => {
+                eprintln!("usage: {why}");
+                return;
+            }
+        };
+        let mut all = Extra::parse_readings(w, &raw);
         let same = all.last().is_some_and(|(at, used, _)| {
             (*used - now_extra.used).abs() < f64::EPSILON && now - at <= Extra::SAME
         });
@@ -67,7 +80,7 @@ impl Extra {
             .iter()
             .map(|(at, used, limit)| json!({"at": World::iso(*at), "used": used, "limit": limit}))
             .collect();
-        w.put(&w.usage("usage-extra.json"), &Value::Array(list));
+        w.put(&path, &Value::Array(list));
     }
 
     pub fn course(readings: &[Reading], full: i64, now: i64) -> Option<(Vec<(i64, f64)>, f64)> {

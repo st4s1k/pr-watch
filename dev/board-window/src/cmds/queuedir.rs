@@ -92,6 +92,34 @@ fn saved(q: &Queue, moved: Result<(), Error>, message: &str) -> Went {
     }
 }
 
+fn picture_yes(q: &Queue, lane: &str, name: &str, state: &str, title: &str) -> Went {
+    let state_dir = DevHome::of(&q.tools).join("state");
+    let mut waits = match Waits::read_checked(&state_dir) {
+        Ok(waits) => waits,
+        Err(why) => {
+            return Went::Refused(format!(
+                "the redrawn pictures of {title} could not be read: {why}"
+            ));
+        }
+    };
+    let Some(wait) = waits.remove(name) else {
+        return Went::Refused(format!(
+            "the redrawn pictures of {title} could not be read: no wait record"
+        ));
+    };
+    let now = Queue::now();
+    let lines = wait
+        .missing
+        .iter()
+        .map(|path| format!("Picture: the maintainer, {now}, yes to the redrawn {path}.\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let done = appended(q, lane, name, state, &lines).map(|()| {
+        let _ = Waits::drop(&state_dir, name);
+    });
+    edited(q, done, &format!("picture: {title}"))
+}
+
 fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
     match done {
         Ok(()) if q.branch.save(message) => Went::Pushed(message.to_string()),
@@ -353,23 +381,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             ok(q.queue_it(lane, &name)),
             &format!("queued again: {title}"),
         ),
-        "picture-yes" => {
-            let state_dir = DevHome::of(&q.tools).join("state");
-            let missing = Waits::read(&state_dir)
-                .remove(&name)
-                .map(|w| w.missing)
-                .unwrap_or_default();
-            let now = Queue::now();
-            let lines = missing
-                .iter()
-                .map(|path| format!("Picture: the maintainer, {now}, yes to the redrawn {path}.\n"))
-                .collect::<Vec<_>>()
-                .concat();
-            let done = appended(q, lane, &name, state, &lines).map(|()| {
-                let _ = Waits::drop(&state_dir, &name);
-            });
-            edited(q, done, &format!("picture: {title}"))
-        }
+        "picture-yes" => picture_yes(q, lane, &name, state, &title),
         "join" => join(q, lane, &name, state, last),
         "drop" => saved(
             q,

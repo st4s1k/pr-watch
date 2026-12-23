@@ -1,5 +1,6 @@
 use crate::cmds::devhome::DevHome;
 use crate::error::{Error, IoAt};
+use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::{ser::PrettyFormatter, Map, Serializer, Value};
 use std::fs;
@@ -141,15 +142,19 @@ pub fn object(path: &Path) -> Map<String, Value> {
     }
 }
 
-pub fn strict_object(path: &Path, name: &str) -> Result<Map<String, Value>, Error> {
+pub fn strict_json<T: DeserializeOwned + Default>(path: &Path, name: &str) -> Result<T, Error> {
     let text = match fs::read_to_string(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
         read => read.at(name)?,
     };
     if text.trim().is_empty() {
-        return Ok(Map::new());
+        return Ok(T::default());
     }
     serde_json::from_str(&text).map_err(|e| Error::Unread(format!("{name} does not parse: {e}")))
+}
+
+pub fn strict_object(path: &Path, name: &str) -> Result<Map<String, Value>, Error> {
+    strict_json(path, name)
 }
 
 pub fn update_record(

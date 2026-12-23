@@ -1132,6 +1132,7 @@ fn waiting_parks_the_item_with_its_question_and_counts_no_park() {
 #[test]
 fn waiting_with_a_park_that_fails_stops_it() {
     let mut w = kit("", &["A.", ""], vec![ended("WAITING A.", "opus")]);
+    w.still_queued = vec!["A.".into()];
     w.no_park = true;
     assert_eq!(run(&mut w), LoopEnd::Stopping);
     assert!(w.has("park -: waits for the maintainer: no question given"));
@@ -1492,6 +1493,94 @@ fn an_already_built_item_still_queued_whose_park_fails_stops_it() {
     assert_eq!(run(&mut w), LoopEnd::Stopping);
     assert_eq!(w.said.last().unwrap(), "stopping: could not park A.");
     assert_eq!(w.stops, [prw_dev::standing::Stop::Error]);
+}
+
+#[test]
+fn a_cannot_check_item_gone_from_the_queue_goes_on() {
+    let mut w = kit(
+        "",
+        &["A.", "B.", ""],
+        vec![
+            ended("FAILED A. · cannot check here: needs WebKit", "sonnet"),
+            ready("sha2", "B."),
+        ],
+    );
+    w.no_park = true;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(w.says("  \"A.\" is already done and left the queue: not a failure"));
+    assert!(w.has("ship sha2"));
+    assert!(!w.stops.contains(&prw_dev::standing::Stop::Error));
+}
+
+#[test]
+fn a_cannot_check_item_with_unreadable_queue_goes_on() {
+    let mut w = kit(
+        "",
+        &["A.", "B.", ""],
+        vec![
+            ended("FAILED A. · cannot check here: needs WebKit", "sonnet"),
+            ready("sha2", "B."),
+        ],
+    );
+    w.no_park = true;
+    w.on_session = Some(|k| k.queue.unread = true);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(
+        w.says("  \"A.\" cannot be found in the queue, a file there cannot be read: not parked")
+    );
+    assert!(w.has("ship sha2"));
+    assert!(!w.stops.contains(&prw_dev::standing::Stop::Error));
+}
+
+#[test]
+fn a_cannot_check_item_still_queued_whose_park_fails_stops_it() {
+    let mut w = kit(
+        "",
+        &["A.", ""],
+        vec![ended(
+            "FAILED A. · cannot check here: needs WebKit",
+            "sonnet",
+        )],
+    );
+    w.still_queued = vec!["A.".into()];
+    w.no_park = true;
+    assert_eq!(run(&mut w), LoopEnd::Stopping);
+    assert_eq!(w.said.last().unwrap(), "stopping: could not park A.");
+    assert_eq!(w.stops, [prw_dev::standing::Stop::Error]);
+}
+
+#[test]
+fn waiting_with_a_park_that_fails_goes_on_when_item_left_the_queue() {
+    let mut w = kit(
+        "",
+        &["A.", "B.", ""],
+        vec![ended("WAITING A.", "opus"), ready("sha2", "B.")],
+    );
+    w.no_park = true;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(w.says("  \"A.\" is already done and left the queue: not a failure"));
+    assert!(w.has("ship sha2"));
+    assert!(!w.stops.contains(&prw_dev::standing::Stop::Error));
+}
+
+#[test]
+fn an_already_built_item_with_unreadable_queue_and_no_park_goes_on() {
+    let mut w = kit(
+        "",
+        &["A.", "B.", ""],
+        vec![
+            ended("FAILED A. · already built at base abc1234", "sonnet"),
+            ready("sha2", "B."),
+        ],
+    );
+    w.no_park = true;
+    w.on_session = Some(|k| k.queue.unread = true);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(
+        w.says("  \"A.\" cannot be found in the queue, a file there cannot be read: not parked")
+    );
+    assert!(w.has("ship sha2"));
+    assert!(!w.stops.contains(&prw_dev::standing::Stop::Error));
 }
 
 #[test]

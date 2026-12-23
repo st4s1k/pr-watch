@@ -30,6 +30,13 @@ struct BatchFlags {
     seeded: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ParkOutcome {
+    Parked,
+    Gone,
+    Failed,
+}
+
 pub(super) struct Run<'a> {
     pub pass: &'a mut dyn PassWorld,
     pub git: &'a dyn Git,
@@ -228,7 +235,39 @@ impl<'a> Run<'a> {
         true
     }
 
+    fn park_unbuilt(&mut self, why: &str, item: &str, cannot: &str) -> ParkOutcome {
+        if self.ship.park("-", why, item) {
+            self.base.clear();
+            self.keep_item.clear();
+            return ParkOutcome::Parked;
+        }
+        let line = match self.queue.listed(item) {
+            Some(true) => {
+                self.pass.standing_stop(Stop::Error);
+                self.pass.say(cannot);
+                return ParkOutcome::Failed;
+            }
+            Some(false) => {
+                format!("  \"{item}\" is already done and left the queue: not a failure")
+            }
+            None => format!(
+                "  \"{item}\" cannot be found in the queue, a file there cannot be read: not parked"
+            ),
+        };
+        self.pass.say(&line);
+        self.base.clear();
+        self.keep_item.clear();
+        ParkOutcome::Gone
+    }
+
     pub fn park_it(&mut self, sha: &str, why: &str, item: &str, cannot: &str) -> bool {
+        if sha == "-" {
+            return match self.park_unbuilt(why, item, cannot) {
+                ParkOutcome::Parked => self.parked(),
+                ParkOutcome::Gone => true,
+                ParkOutcome::Failed => false,
+            };
+        }
         if !self.ship.park(sha, why, item) {
             self.pass.standing_stop(Stop::Error);
             self.pass.say(cannot);
@@ -804,19 +843,15 @@ impl<'a> Run<'a> {
             } else {
                 asked.trim()
             };
-            if !self.finish(false) {
-                return STOPPING;
-            }
-            if !self
-                .ship
-                .park("-", &format!("waits for the maintainer: {why}"), item)
+            if !self.finish(false)
+                || self.park_unbuilt(
+                    &format!("waits for the maintainer: {why}"),
+                    item,
+                    &could_not,
+                ) == ParkOutcome::Failed
             {
-                self.pass.standing_stop(Stop::Error);
-                self.pass.say(&could_not);
                 return STOPPING;
             }
-            self.base.clear();
-            self.keep_item.clear();
         } else if !cannot.is_empty() {
             if !self.finish(false) || !self.park_it("-", &cannot, item, &could_not) {
                 return STOPPING;

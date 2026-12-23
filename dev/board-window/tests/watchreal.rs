@@ -165,33 +165,29 @@ fn script(path: &Path, body: &str) {
 fn the_prw_reads_pass_their_words_and_give_their_json_and_a_failing_prw_is_a_reason() {
     let (dir, w) = at_home("prw");
     assert_eq!(
-        w.tables().map_err(|e| e.to_string()),
+        w.moves("2026-11-02").map_err(|e| e.to_string()),
         Err("prw is not found".to_string())
     );
     let prw = dir.join(".local/bin/prw");
     script(
         &prw,
         &format!(
-            "echo \"$@\" >> \"{}/prw.args\"\necho '{{\"version\":1,\"tables\":[]}}'",
+            "echo \"$@\" >> \"{}/prw.args\"\necho '{{\"version\":1,\"moves\":[]}}'",
             dir.display()
         ),
     );
     assert_eq!(
-        w.tables().map_err(|e| e.to_string()),
-        Ok(json!({"version": 1, "tables": []}))
-    );
-    assert_eq!(
         w.moves("2026-11-02").map_err(|e| e.to_string()),
-        Ok(json!({"version": 1, "tables": []}))
+        Ok(json!({"version": 1, "moves": []}))
     );
     assert_eq!(
         fs::read_to_string(dir.join("prw.args")).unwrap(),
-        "tables --json\nstate moves --since 2026-11-02 --json\n"
+        "state moves --since 2026-11-02 --json\n"
     );
     script(&prw, "echo oops >&2; exit 2");
     assert_eq!(
-        w.tables().map_err(|e| e.to_string()),
-        Err("prw tables --json failed (exit 2): oops".to_string())
+        w.moves("2026-11-02").map_err(|e| e.to_string()),
+        Err("prw state moves --since 2026-11-02 --json failed (exit 2): oops".to_string())
     );
     script(&prw, "echo '{\"version\":2}'");
     assert_eq!(
@@ -205,24 +201,6 @@ fn the_prw_reads_pass_their_words_and_give_their_json_and_a_failing_prw_is_a_rea
         !w.yields(),
         "a read of the Mac's waits that fails holds nothing"
     );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn checks_are_manual_when_the_apps_settings_say_check_interval_0() {
-    let (dir, w) = at_home("manual");
-    let app = dir.join("Library/Application Support/PR Watch");
-    fs::create_dir_all(&app).unwrap();
-    assert!(!w.manual_checks(), "no settings");
-    for (config, manual) in [
-        (r#"{"check_interval": 0}"#, true),
-        (r#"{"check_interval": 60}"#, false),
-        ("{}", false),
-        ("not json", false),
-    ] {
-        fs::write(app.join("config.json"), config).unwrap();
-        assert_eq!(w.manual_checks(), manual, "{config}");
-    }
     let _ = fs::remove_dir_all(&dir);
 }
 

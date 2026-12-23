@@ -456,19 +456,6 @@ impl Health for Real {
         said.is_ok_and(|out| Dark::in_pmset(&String::from_utf8_lossy(&out.stdout)))
     }
 
-    fn manual_checks(&self) -> bool {
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-        let config: Option<Value> =
-            fs::read_to_string(home.join("Library/Application Support/PR Watch/config.json"))
-                .ok()
-                .and_then(|text| serde_json::from_str(&text).ok());
-        config.is_some_and(|config| config["check_interval"] == 0)
-    }
-
-    fn tables(&self) -> Result<Value, Error> {
-        Prw::ask(&Prw::path(&self.tools), &["tables", "--json"], PRW_LIMIT)
-    }
-
     fn moves(&self, since: &str) -> Result<Value, Error> {
         Prw::ask(
             &Prw::path(&self.tools),

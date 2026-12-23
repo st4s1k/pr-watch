@@ -21,3 +21,4 @@ skip it. The Running (10) and Paused (15) limits stay, and so does In review for
 together make one Errors record after 10 minutes. They are a queued pass with no hold, a free worker and a start that
 fails for any reason but a hold. Was: Queued 10, In review 10 beside it. 9 false alarms in 3 days, every one a named
 session of the same PR holding the review, 0 real stalls.
+Then (2026-12-22): the flow watch has no late rule of its own; a late step is Health's row.

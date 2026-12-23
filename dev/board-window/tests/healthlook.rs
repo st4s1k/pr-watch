@@ -218,6 +218,33 @@ fn a_key_no_longer_found_leaves() {
 }
 
 #[test]
+fn a_late_row_from_app_health_is_kept_with_its_text() {
+    let app = json!({
+        "version": 1,
+        "green": false,
+        "checks": [{
+            "id": "late:step:ABC-101",
+            "name": "Late moves",
+            "level": "red",
+            "text": "step ABC-101 in Testing since 19:00"
+        }]
+    });
+    let mut w = Made {
+        app: Ok(app),
+        ..world()
+    };
+    watchkit::health_look(&mut w);
+    let saved = problems(&w);
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0]["source"], "App");
+    assert_eq!(
+        saved[0]["what"],
+        "Late moves: step ABC-101 in Testing since 19:00"
+    );
+    assert_eq!(saved[0]["clears"], false);
+}
+
+#[test]
 fn a_clearing_problem_is_saved_amber_with_no_who() {
     let mut w = Made {
         dev: vec![Problem {

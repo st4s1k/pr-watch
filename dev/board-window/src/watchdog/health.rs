@@ -10,8 +10,6 @@ pub trait Health {
     fn asleep(&self) -> Option<i64>;
     fn claude_at(&self) -> Option<f64>;
     fn dark(&self) -> bool;
-    fn manual_checks(&self) -> bool;
-    fn tables(&self) -> Result<Value, Error>;
     fn moves(&self, since: &str) -> Result<Value, Error>;
     fn dev_problems(&self) -> Vec<crate::control::health::Problem>;
     fn app_health(&self) -> Result<Value, Error>;

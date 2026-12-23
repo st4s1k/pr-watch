@@ -22,7 +22,6 @@ pub mod sleep;
 pub mod sonarnet;
 pub mod state;
 pub mod stuck;
-pub mod table;
 pub mod trouble;
 pub mod watch;
 pub mod world;

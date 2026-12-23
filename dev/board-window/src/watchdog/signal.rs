@@ -1,16 +1,6 @@
 use super::moves::Move;
-use super::table::Table;
-use crate::reader::hang::{awake, hours_minutes, Note};
-use crate::whole::Whole;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct Key<'a> {
-    table: &'a str,
-    key: &'a str,
-}
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Signal {
@@ -65,85 +55,8 @@ impl Signal {
         moves.iter().enumerate().filter_map(open).collect()
     }
 
-    fn number(limit: f64) -> String {
-        if limit.fract() == 0.0 {
-            format!("{}", Whole::of(limit))
-        } else {
-            limit.to_string()
-        }
-    }
-
-    fn lates(
-        moves: &[Move],
-        tables: &[Table],
-        now: Timestamp,
-        asleep: &[Note],
-        manual: bool,
-    ) -> Vec<Signal> {
-        let mut order: Vec<Key> = vec![];
-        let mut last: HashMap<Key, &Move> = HashMap::new();
-        for m in moves.iter().filter(|m| !m.refused) {
-            let key = Key {
-                table: m.table.as_str(),
-                key: m.key.as_str(),
-            };
-            if last.insert(key, m).is_none() {
-                order.push(key);
-            }
-        }
-        let coming = |m: &Move| {
-            m.table == "pr"
-                && m.to == "in_review"
-                && last
-                    .get(&Key {
-                        table: "pass",
-                        key: m.key.as_str(),
-                    })
-                    .is_some_and(|pass| matches!(pass.to.as_str(), "queued" | "running" | "paused"))
-        };
-        let late = |m: &Move| {
-            if coming(m) || (manual && m.table == "pr") {
-                return None;
-            }
-            let t = tables.iter().find(|t| t.name == m.table)?;
-            let (limit, minutes) = (*t.limits.get(&m.to)?, awake(m.at, now, asleep));
-            if minutes <= limit || m.old(now) {
-                return None;
-            }
-            let owner = t
-                .owners
-                .get(&m.to)
-                .filter(|owner| !owner.is_empty())
-                .map(|owner| format!(", owner {owner}"))
-                .unwrap_or_default();
-            let word = t.labels.get(&m.to).unwrap_or(&m.to);
-            let line = format!(
-                "Flow: {} {word} {} (limit {}){owner}",
-                m.key,
-                hours_minutes(minutes),
-                Signal::number(limit)
-            );
-            Some(Signal::new(
-                "late",
-                m,
-                format!("late {} {} {} {}", m.table, m.key, m.to, m.stamp()),
-                line,
-            ))
-        };
-        order.iter().filter_map(|key| late(last[key])).collect()
-    }
-
-    pub fn all_of(
-        moves: &[Move],
-        tables: &[Table],
-        now: Timestamp,
-        asleep: &[Note],
-        manual: bool,
-    ) -> Vec<Signal> {
+    pub fn all_of(moves: &[Move], now: Timestamp) -> Vec<Signal> {
         Signal::refusals(moves, now)
-            .into_iter()
-            .chain(Signal::lates(moves, tables, now, asleep, manual))
-            .collect()
     }
 
     pub fn merged(old: &[Signal], open: Vec<Signal>, at: &str) -> Vec<Signal> {

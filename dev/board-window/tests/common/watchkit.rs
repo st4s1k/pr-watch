@@ -105,14 +105,13 @@ pub struct Dig {
 #[derive(Default)]
 pub struct Fails {
     pub start: bool,
-    pub tables: bool,
+    pub moves: bool,
     pub spawn: bool,
 }
 
 #[derive(Default)]
 pub struct Mode {
     pub dark: bool,
-    pub manual: bool,
 }
 
 pub struct Made {
@@ -145,7 +144,6 @@ pub struct Made {
     pub fix_at: Option<i64>,
     pub cut_waits: Option<String>,
     pub tagged: Vec<String>,
-    pub tables: Result<Value, String>,
     pub moves: Result<Value, String>,
     pub dev: Vec<Problem>,
     pub app: Result<Value, String>,
@@ -204,7 +202,6 @@ pub fn world() -> Made {
         fix_at: None,
         cut_waits: None,
         tagged: vec![],
-        tables: Ok(json!({"version": 1, "tables": []})),
         moves: Ok(json!({"version": 1, "moves": []})),
         dev: vec![],
         app: Ok(json!({"version": 1, "green": true, "checks": []})),
@@ -526,16 +523,9 @@ impl Health for Roles {
     fn dark(&self) -> bool {
         self.borrow().mode.dark
     }
-    fn manual_checks(&self) -> bool {
-        self.borrow().mode.manual
-    }
-    fn tables(&self) -> Result<Value, Error> {
-        let w = self.borrow();
-        assert!(!w.fails.tables, "boom");
-        w.tables.clone().map_err(Error::Failed)
-    }
     fn moves(&self, since: &str) -> Result<Value, Error> {
         let mut w = self.borrow_mut();
+        assert!(!w.fails.moves, "boom");
         w.sinces.push(since.into());
         w.moves.clone().map_err(Error::Failed)
     }

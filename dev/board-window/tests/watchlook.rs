@@ -1676,10 +1676,7 @@ fn a_suite_slowed_by_47_min_of_dark_wake_gets_no_doctor_and_the_same_47_min_awak
     let looks = |dark: bool| {
         let mut w = Made {
             asleep: Some(600),
-            mode: Mode {
-                dark,
-                ..Mode::default()
-            },
+            mode: Mode { dark },
             results: [doc("READY - doctor · ended the hung test")].into(),
             ..suite(52)
         };

@@ -2,11 +2,8 @@ use super::clock::Clock;
 use super::health::Health;
 use super::moves::Move;
 use super::signal::Signal;
-use super::sleep::SLEEP_FILE;
 use super::state::WatchState;
-use super::table::Table;
 use crate::cmds::files::pretty;
-use crate::reader::hang::notes;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -47,16 +44,13 @@ impl FlowLook {
         );
     }
 
-    fn reads(health: &dyn Health, now: Timestamp) -> Result<(Vec<Table>, Vec<Move>), Error> {
-        let tables = Table::all_of(&health.tables()?)
-            .ok_or_else(|| Error::Unread("prw tables gave no tables list".to_string()))?;
+    fn reads(health: &dyn Health, now: Timestamp) -> Result<Vec<Move>, Error> {
         let yesterday = (now - SignedDuration::from_hours(24))
             .to_zoned(TimeZone::UTC)
             .strftime("%Y-%m-%d")
             .to_string();
-        let moves = Move::all_of(&health.moves(&yesterday)?)
-            .ok_or_else(|| Error::Unread("prw state moves gave no moves list".to_string()))?;
-        Ok((tables, moves))
+        Move::all_of(&health.moves(&yesterday)?)
+            .ok_or_else(|| Error::Unread("prw state moves gave no moves list".to_string()))
     }
 
     pub fn run(clock: &dyn Clock, state: &dyn WatchState, health: &dyn Health) {
@@ -66,7 +60,7 @@ impl FlowLook {
             return;
         }
         let now = Timestamp::from_second(at).unwrap_or_default();
-        let (tables, moves) = match FlowLook::reads(health, now) {
+        let moves = match FlowLook::reads(health, now) {
             Ok(read) => read,
             Err(failed) => {
                 let failed = failed.to_string();
@@ -81,13 +75,7 @@ impl FlowLook {
                 .save(state);
             }
         };
-        let open = Signal::all_of(
-            &moves,
-            &tables,
-            now,
-            &notes(&state.read(SLEEP_FILE)),
-            health.manual_checks(),
-        );
+        let open = Signal::all_of(&moves, now);
         let signals = Signal::merged(
             &saved.signals,
             open,

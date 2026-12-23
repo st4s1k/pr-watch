@@ -5,7 +5,7 @@ section: product
 state: in force
 ---
 
-# PR Watch calls the Jira and GitHub APIs itself, with a token you paste in the app, and needs neither acli nor gh (2026-12-08).
+# PR Watch calls GitHub, Jira and Slack itself, with pasted tokens for GitHub and Jira and browser sign-in for Slack (2026-12-23).
 
 PR Watch reads and writes Jira by running `acli`, the way it runs `gh` for GitHub. It keeps no Jira email or API token
 of its own. The sign-in is acli's (`acli jira auth login --web`), done once. PR Watch only checks that acli is
@@ -36,3 +36,7 @@ password store, where the GitHub token already is. On a system with no store, or
 file that only the user can read. Settings says where each one is, and an existing file moves once at app start. Why: the
 Jira token lies in a plain file, although SECURITY.md says that tokens are in the store. The maintainer agreed on
 2026-12-17 ([sec-updates-2]). The downside: any program of the same user can still ask the store.
+
+Then (2026-12-23, topic oauth-sign-in): Slack signs in with one browser button through OAuth PKCE. It needs no secret, no server, and only 10 read scopes. It starts as an internal app in your workspace so reads keep full speed. GitHub and Jira keep pasted tokens with links that tick the scopes, saved in the system's password store. Every service keeps a hidden paste field as a way out. Why: on 2026-12-23, the maintainer settled [oauth-ghes-app] and [oauth-slack-home]. Keeping GitHub and Jira on pasted tokens avoids an app visible to company admins and needs no server for Jira's 1-hour refresh. It also keeps `prw jira fetch` and `prw jira credential` working. An internal Slack app avoids the May 2025 1 req/min cap on unlisted outside apps.
+
+Was: PR Watch calls the Jira and GitHub APIs itself, with a token you paste in the app, and needs neither acli nor gh (2026-12-08).

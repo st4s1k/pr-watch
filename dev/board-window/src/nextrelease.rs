@@ -120,14 +120,14 @@ impl NextReleaseStrip {
         t: &Palette,
     ) -> bool {
         let markers = Self::markers(nr, segs, t);
-        let dot_w = SplitRow::text_w(ui, "·", regular(BODY));
+        let dot_w = prw_ui::parts::text_width(ui.ctx(), "·", regular(BODY));
         let mut marker_parts = Vec::new();
         for (i, (label, _, bold)) in markers.iter().enumerate() {
             if i > 0 {
                 marker_parts.push(dot_w);
             }
             let font = if *bold { semibold(BODY) } else { regular(BODY) };
-            marker_parts.push(SplitRow::text_w(ui, label, font));
+            marker_parts.push(prw_ui::parts::text_width(ui.ctx(), label, font));
         }
         let right_w = ui
             .scope(|ui| {
@@ -139,7 +139,7 @@ impl NextReleaseStrip {
             + SMALL_GAP
             + TAG_SIZE
             + SMALL_GAP
-            + SplitRow::text_w(ui, "Next release", semibold(BODY)).min(TITLE_MIN);
+            + prw_ui::parts::text_width(ui.ctx(), "Next release", semibold(BODY)).min(TITLE_MIN);
         let (status_text, status_colour) = Self::header_status(nr, t);
         let top_left = ui.cursor().min;
         let avail = ui.available_width();

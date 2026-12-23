@@ -3,6 +3,7 @@ use crate::look;
 use crate::widthmatrix::TicketsHarness;
 
 use common::fixed::{ASKS_WORLD, REVIEWS_WORLD, STEPS_TICKETS_WORLD, WORLD};
+use common::painted::{painted, shapes, starting};
 use common::windowed::served;
 use common::{actions_world, stages_world, ticket_row, waiting_world, world};
 use eframe::egui::{self, epaint::Shape, Rect};
@@ -67,47 +68,6 @@ pub(crate) fn detail_of(
     )
 }
 
-fn drawn<S>(harness: &Harness<'static, S>) -> Vec<Shape> {
-    fn flat(shape: &Shape, out: &mut Vec<Shape>) {
-        match shape {
-            Shape::Vec(many) => many.iter().for_each(|one| flat(one, out)),
-            one => out.push(one.clone()),
-        }
-    }
-    let mut out = Vec::new();
-    for clipped in &harness.output().shapes {
-        flat(&clipped.shape, &mut out);
-    }
-    out
-}
-
-fn words_at<S>(harness: &Harness<'static, S>, start: &str) -> Rect {
-    drawn(harness)
-        .iter()
-        .find_map(|shape| match shape {
-            Shape::Text(text) if text.galley.text().starts_with(start) => {
-                Some(text.visual_bounding_rect())
-            }
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("no words start with {start:?}"))
-}
-
-fn lines_with<S>(harness: &Harness<'static, S>, words: &str) -> Vec<(String, Rect)> {
-    drawn(harness)
-        .iter()
-        .filter_map(|shape| match shape {
-            Shape::Text(text) if text.galley.text().contains(words) => Some(text),
-            _ => None,
-        })
-        .flat_map(|text| {
-            let at = text.pos.to_vec2();
-            let rows = text.galley.rows.iter();
-            rows.map(move |row| (row.text(), row.rect_without_leading_space().translate(at)))
-        })
-        .collect()
-}
-
 fn assert_apart(harness: &Harness<'static, TicketsHarness>, width: f32) {
     collision::assert_no_collisions(
         &harness.ctx,
@@ -151,7 +111,7 @@ fn buttons_never_lie_over_a_rows_key_or_leave_its_title_no_room() {
         ("API-206", "Export the"),
     ] {
         let link = harness.get_by_label(&format!("{key} \u{2197}")).rect();
-        let words = words_at(&harness, title);
+        let words = starting(&harness, title).rect;
         let detail = harness
             .get_by_label(&format!("Open Detail for {key}"))
             .rect();
@@ -226,11 +186,11 @@ fn an_opened_rows_detail_button_stays_in_its_column() {
 #[test]
 fn an_open_story_ends_with_the_line_a_closed_one_has() {
     let harness = list(WIDE, waiting_world(), &["API-31"]);
-    let last = words_at(&harness, "Drop the old keys").bottom();
-    let next = words_at(&harness, "Cache the price list").top();
+    let last = starting(&harness, "Drop the old keys").rect.bottom();
+    let next = starting(&harness, "Cache the price list").rect.top();
     let hair = theme::SPRING_NIGHT.hair;
-    let lines = drawn(&harness)
-        .iter()
+    let lines = shapes(&harness.output().shapes)
+        .into_iter()
         .filter(|shape| {
             matches!(shape, Shape::LineSegment { points, stroke }
                 if stroke.color == hair
@@ -247,7 +207,7 @@ fn a_cut_line_shows_all_its_words_on_hover() {
     let row = ticket_row(&mut tickets, "WEB-9").expect("WEB-9 is a row");
     row.now.as_mut().expect("it has an owner line").text = LONG_LINE.into();
     let mut harness = list(NARROW, tickets, &[]);
-    let line = words_at(&harness, "answer the question");
+    let line = starting(&harness, "answer the question").rect;
     assert!(harness.query_by_label(LONG_LINE).is_none());
     harness.hover_at(line.center());
     harness.run_steps(30);
@@ -260,8 +220,8 @@ fn a_cut_line_shows_all_its_words_on_hover() {
 #[test]
 fn an_opened_plans_content_starts_after_its_chevron() {
     let harness = list(WIDE, actions_world(), &["API-202"]);
-    let title = words_at(&harness, "Plan \u{b7} 1 item").left();
-    let content = words_at(&harness, "Fully automatic").left();
+    let title = starting(&harness, "Plan \u{b7} 1 item").rect.left();
+    let content = starting(&harness, "Fully automatic").rect.left();
     assert!((title - content).abs() <= 1.0, "{title} and {content}");
 }
 
@@ -270,8 +230,8 @@ fn a_questions_words_stay_apart_when_the_pane_is_narrow() {
     let tickets = || Tickets::parse(ASKS_WORLD).expect("valid asks world");
     let harness = list(NARROW, tickets(), &[]);
     assert_apart(&harness, NARROW);
-    let title = words_at(&harness, "A booking");
-    let blocks = words_at(&harness, "Blocks AC 3");
+    let title = starting(&harness, "A booking").rect;
+    let blocks = starting(&harness, "Blocks AC 3").rect;
     assert!(title.width() >= theme::TICKET_TITLE_MIN, "{title:?}");
     assert!(blocks.top() >= title.bottom(), "{title:?} and {blocks:?}");
     assert!(
@@ -279,16 +239,16 @@ fn a_questions_words_stay_apart_when_the_pane_is_narrow() {
         "{blocks:?}"
     );
     let wide = list(WIDE, tickets(), &[]);
-    let title = words_at(&wide, "A booking");
-    let blocks = words_at(&wide, "Blocks AC 3");
+    let title = starting(&wide, "A booking").rect;
+    let blocks = starting(&wide, "Blocks AC 3").rect;
     assert!((title.center().y - blocks.center().y).abs() < 2.0);
 }
 
 #[test]
 fn the_words_of_mixed_steps_start_at_one_left_edge() {
     let harness = detail_of("look-steps.json", STEPS_TICKETS_WORLD, "API-230", 1600.0);
-    let agent = words_at(&harness, "Build the cap").left();
-    let you = words_at(&harness, "Check the cap on staging").left();
+    let agent = starting(&harness, "Build the cap").rect.left();
+    let you = starting(&harness, "Check the cap on staging").rect.left();
     assert!((agent - you).abs() <= 1.0, "{agent} and {you}");
 }
 
@@ -317,7 +277,7 @@ fn the_decisions_words_start_at_one_left_edge() {
         .folds
         .keep(&Folds::ticket_part("API-212", "decisions"), true);
     harness.run_steps(6);
-    let [first, second] = says.map(|words| words_at(&harness, words).left());
+    let [first, second] = says.map(|words| starting(&harness, words).rect.left());
     assert!((first - second).abs() <= 0.5, "{first} and {second}");
 }
 
@@ -333,21 +293,30 @@ fn a_tickets_facts_wrap_from_the_left_edge_with_no_hole() {
     row["side"]["sprint"] = "Sprint 24 of the platform group".into();
     let tickets = Box::leak(value.to_string().into_boxed_str());
     let harness = detail_of("look-facts.json", tickets, "API-212", 700.0);
-    let left = words_at(&harness, "Refunds for lost parcels").left();
-    let lines = lines_with(&harness, "Sam Ortiz of");
+    let left = starting(&harness, "Refunds for lost parcels").rect.left();
+    let lines: Vec<_> = painted(&harness)
+        .into_iter()
+        .filter(|text| text.words.contains("Sam Ortiz of"))
+        .flat_map(|text| text.rows)
+        .collect();
     assert!(lines.len() > 1, "the facts wrap: {lines:?}");
     assert!(
         lines
             .iter()
-            .any(|(line, _)| line.contains("\u{2191}\u{a0}High")),
+            .any(|line| line.words.contains("\u{2191}\u{a0}High")),
         "the arrow stays by its word: {lines:?}"
     );
     for pair in lines.windows(2) {
-        let (_, above) = &pair[0];
-        let (words, line) = &pair[1];
-        assert!((line.left() - left).abs() <= 1.0, "{words:?} at {line:?}");
-        let step = line.center().y - above.center().y;
-        assert!(step <= theme::ROW, "{step} px down to {words:?}");
+        let above = &pair[0].rect;
+        let line = &pair[1];
+        assert!(
+            (line.rect.left() - left).abs() <= 1.0,
+            "{:?} at {:?}",
+            line.words,
+            line.rect
+        );
+        let step = line.rect.center().y - above.center().y;
+        assert!(step <= theme::ROW, "{step} px down to {:?}", line.words);
     }
 }
 
@@ -355,15 +324,11 @@ fn a_tickets_facts_wrap_from_the_left_edge_with_no_hole() {
 fn a_tickets_priority_stands_level_with_its_status() {
     let world = common::fixed::STAGES_TICKETS_WORLD;
     let harness = detail_of("look-level.json", world, "API-212", 1600.0);
-    let priority = words_at(&harness, " \u{b7} \u{2191}");
-    let status = drawn(&harness)
-        .iter()
-        .filter_map(|shape| match shape {
-            Shape::Text(text) if text.galley.text() == "In Progress" => {
-                Some(text.visual_bounding_rect())
-            }
-            _ => None,
-        })
+    let priority = starting(&harness, " \u{b7} \u{2191}").visual_rect;
+    let status = painted(&harness)
+        .into_iter()
+        .filter(|text| text.words == "In Progress")
+        .map(|text| text.visual_rect)
         .find(|rect| rect.right() < priority.left() && priority.left() - rect.right() < theme::ROW)
         .expect("the status before the priority");
     let off = priority.bottom() - status.bottom();
@@ -433,15 +398,14 @@ fn a_maps_words_stay_inside_their_box_at_any_width() {
             let harness = open(width);
             let boxes = boxes(&harness);
             assert_ne!(boxes.len(), 0, "the map is drawn at {width}");
-            for shape in drawn(&harness) {
-                let Shape::Text(text) = shape else { continue };
-                let words = text.visual_bounding_rect();
+            for text in painted(&harness) {
+                let words = text.rect;
                 for one in &boxes {
                     if one.contains(words.left_center()) {
                         assert!(
                             words.right() <= one.right() + 1.0,
                             "{:?} {words:?} leaves {one:?} at {width}",
-                            text.galley.text()
+                            text.words
                         );
                     }
                 }
@@ -462,7 +426,7 @@ fn a_legends_marks_stand_by_their_own_words_and_none_is_cut() {
     for width in [480.0, 700.0, 1100.0] {
         let harness = stages_of_the_pr(width);
         let edge = harness.get_by_label("Close Stages").rect().right();
-        let places = LEGEND.map(|words| words_at(&harness, words));
+        let places = LEGEND.map(|words| starting(&harness, words).rect);
         for (words, place) in LEGEND.iter().zip(places) {
             assert!(place.right() <= edge + 1.0, "{words} at {place:?}, {width}");
         }

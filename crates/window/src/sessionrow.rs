@@ -346,7 +346,7 @@ impl SessionRowView<'_> {
         let reasons = self.reasons(places);
         let taken: f32 = reasons
             .iter()
-            .map(|why| SplitRow::label_w(ui, why).ceil() + theme::WIDE_GAP)
+            .map(|why| SplitRow::label_w(ui, *why).ceil() + theme::WIDE_GAP)
             .sum();
         let name_w = plan.names_right - taken;
         let fits = beside && name_w >= theme::KIT_CUT_WIDTH;

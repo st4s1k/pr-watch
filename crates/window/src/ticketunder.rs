@@ -1,4 +1,5 @@
 use crate::blockedline::{BlockedLine, BlockedLineUi};
+use crate::rowtext::RowSpot;
 use crate::tickets::{JiraLine, Note, OwnerLine, TicketRow};
 use eframe::egui::{
     self, text::LayoutJob, Color32, Galley, Pos2, Rect, Sense, TextFormat, TextWrapMode, Ui,
@@ -229,13 +230,13 @@ impl<'a> TicketUnder<'a> {
             return;
         }
         let galley = self.galley(ui, room);
-        if galley.elided {
-            let id = ui.make_persistent_id(("ticket-line-tip", key, &self.words.text));
-            widgets::tooltip(ui.interact(spot, id, Sense::hover()), &self.words.text);
+        if self.wraps {
+            let unset = theme::tokens(ui.ctx()).text;
+            let top = cy - Self::line_high(&galley) / 2.0;
+            ui.painter().galley(Pos2::new(x, top), galley, unset);
+        } else {
+            RowSpot { left: x, cy }.words(ui, galley, &self.words.text, (key, &self.words.text));
         }
-        let unset = theme::tokens(ui.ctx()).text;
-        let top = cy - Self::line_high(&galley) / 2.0;
-        ui.painter().galley(Pos2::new(x, top), galley, unset);
     }
 
     pub fn show(self, ui: &mut Ui) {

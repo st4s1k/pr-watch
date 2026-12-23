@@ -10,6 +10,7 @@ use eframe::egui::{
 use prw_ui::buttonpopup::ButtonPopup;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
+use prw_ui::parts;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets;
@@ -121,7 +122,7 @@ impl PanelView {
             ui,
             &[
                 theme::DOT_BOX.x,
-                SplitRow::text_w(ui, &answer.state.text, font.clone()),
+                parts::text_width(ui.ctx(), &answer.state.text, font.clone()),
                 since.as_deref().map_or(0.0, |s| SplitRow::label_w(ui, s)),
             ],
         );

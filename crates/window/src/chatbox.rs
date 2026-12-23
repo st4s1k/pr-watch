@@ -264,7 +264,8 @@ impl ChatBox<'_> {
                 |ui| {
                     let pressed = Self::thumb(ui, row);
                     let note = row.note();
-                    let note_w = SplitRow::label_w(ui, &note).ceil() + ui.spacing().item_spacing.x;
+                    let note_w =
+                        SplitRow::label_w(ui, note.as_str()).ceil() + ui.spacing().item_spacing.x;
                     ui.scope(|ui| {
                         ui.set_max_width((ui.available_width() - note_w).max(0.0));
                         ui.add(Label::new(RichText::new(row.title()).color(t.text)).truncate());

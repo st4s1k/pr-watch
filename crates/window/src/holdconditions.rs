@@ -64,7 +64,7 @@ impl HoldConditions {
         let right_w = SplitRow::sum_w(ui, &[SplitRow::label_w(ui, word), mark_met_w]);
         let left_min = (SplitRow::label_w(ui, mark)
             + ui.spacing().item_spacing.x
-            + SplitRow::label_w(ui, &condition.text))
+            + SplitRow::label_w(ui, condition.text.as_str()))
         .min(theme::KIT_INLINE_WIDTH);
         let ((), pressed) = SplitRow::wrap(right_w, left_min).show(
             ui,

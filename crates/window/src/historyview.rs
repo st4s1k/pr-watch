@@ -80,10 +80,7 @@ impl HistoryCols {
     }
 
     fn link(pr: &HistoryPr) -> RowLink<'_> {
-        RowLink {
-            name: &pr.place,
-            url: &pr.url,
-        }
+        RowLink::new(&pr.place, &pr.url)
     }
 
     fn at(self, level: u8) -> f32 {
@@ -227,11 +224,7 @@ impl HistoryView<'_> {
             &story.title
         };
         let count = format!("\u{b7} {}", story.count);
-        let link_words = RowLink {
-            name: &story.key,
-            url: &story.url,
-        }
-        .words();
+        let link_words = RowLink::new(&story.key, &story.url).words();
         let link = (!story.url.is_empty()).then_some((link_words.as_str(), story.url.as_str()));
         let head = Self::indented_header(ui, cols.left, 2, title, &count, link, &mut open);
         if open != kept {
@@ -277,11 +270,7 @@ impl HistoryView<'_> {
             left: cols.at(level),
             cy,
         };
-        let link = RowLink {
-            name: &ticket.key,
-            url: &ticket.url,
-        }
-        .show(ui, spot, salt);
+        let link = RowLink::new(&ticket.key, &ticket.url).show(ui, spot, salt);
         if !ticket.title.is_empty() {
             let left = link.right() + theme::SMALL_GAP;
             let room = (rect.right() - theme::PAD - left).max(theme::NO_GAP);

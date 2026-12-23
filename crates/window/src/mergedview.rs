@@ -289,10 +289,7 @@ impl MergedView<'_> {
         let acts_width = theme::SMALL_GAP * 2.0
             + theme::ICON_BUTTON.x
             + label.as_ref().map_or(0.0, |label| {
-                ui.painter()
-                    .layout_no_wrap(label.clone(), theme::regular(theme::BODY), t.red)
-                    .size()
-                    .x
+                parts::text_width(ui.ctx(), label, theme::regular(theme::BODY))
             });
         let left = rect.left() + self.indent;
         let acts_shown = hot || deleting;

@@ -231,7 +231,7 @@ impl TopicsCard {
                     if let Some(level) = t.level().filter(|_| !t.closed()) {
                         PriorityPill(level).show(ui);
                     }
-                    let title_w = SplitRow::text_w(ui, &t.name, semibold(BODY));
+                    let title_w = prw_ui::parts::text_width(ui.ctx(), &t.name, semibold(BODY));
                     let show_line =
                         !t.line.is_empty() && ui.available_width() - title_w - BAR_GAP >= MIN_LINE;
                     ui.add(

@@ -2,6 +2,7 @@ use crate::chattext::{ChatText, ChatView};
 use crate::detail::Detail;
 use crate::expand::ExpandView;
 use crate::folds::Folds;
+use crate::rowtext::RowLink;
 use crate::ticketcomments::{CommentThread, ShownComment, TicketComments};
 use crate::ticketparts::ShownPart;
 use crate::ticketpictures::TicketPictures;
@@ -36,13 +37,7 @@ pub struct TicketBody<'a> {
 
 impl TicketBody<'_> {
     pub fn key_link(ui: &mut Ui, row: &TicketRow) {
-        let key = format!("{} \u{2197}", row.key);
-        if row.url.is_empty() {
-            let t = theme::tokens(ui.ctx());
-            ui.label(RichText::new(key).color(t.blue));
-        } else {
-            controls::web_link(ui, &key, &row.url);
-        }
+        RowLink::blue(&row.key, &row.url).show_inline(ui);
     }
 
     pub fn status(ui: &mut Ui, row: &TicketRow, more: &[&str]) {

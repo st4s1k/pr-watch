@@ -1,5 +1,6 @@
 use crate::chatstate::ChatUse;
 use crate::folds::Folds;
+use crate::rowtext::RowSpot;
 use crate::tickets::OtherQuestion;
 use eframe::egui::{self, Color32, Pos2, Rect, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo};
 use prw_ui::chatbutton::ChatButton;
@@ -191,11 +192,10 @@ impl QuestionsBand<'_> {
     fn blocks_line(ui: &Ui, line: Rect, q: &OtherQuestion, blocks: &str, ink: Color32) {
         let font = theme::regular(theme::BODY);
         let words = widgets::truncated(ui, blocks, font, ink, line.width());
-        if words.elided {
-            let id = ui.make_persistent_id(("question-blocks", &q.key, &q.id));
-            widgets::tooltip(ui.interact(line, id, Sense::hover()), blocks);
+        RowSpot {
+            left: line.left(),
+            cy: line.center().y,
         }
-        let at = Pos2::new(line.left(), line.center().y - words.size().y / 2.0);
-        ui.painter().galley(at, words, ink);
+        .words(ui, words, blocks, (&q.key, &q.id));
     }
 }

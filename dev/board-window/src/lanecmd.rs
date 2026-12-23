@@ -218,20 +218,20 @@ impl LaneCmd {
             .unwrap_or(settings.auto_scale_workers);
         let mut widths = Vec::new();
         if auto_scale {
-            widths.push(SplitRow::label_w(ui, &format!("Workers Auto · {count}")));
+            widths.push(SplitRow::label_w(ui, format!("Workers Auto · {count}")));
             let running = LaneHead::running_workers(&b.snap, l);
             if running > count {
-                widths.push(SplitRow::label_w(ui, &format!("· {running} running")));
+                widths.push(SplitRow::label_w(ui, format!("· {running} running")));
             }
         } else {
             if let Some(words) = LaneHead::short_workers(&b.snap, l) {
-                widths.push(SplitRow::label_w(ui, &words));
+                widths.push(SplitRow::label_w(ui, words));
             }
             widths.push(SplitRow::label_w(ui, "Workers"));
         }
         widths.push(Controls::quiet_w());
         if !auto_scale {
-            widths.push(SplitRow::label_w(ui, &count.to_string()));
+            widths.push(SplitRow::label_w(ui, count.to_string()));
         }
         widths.push(Controls::quiet_w());
         SplitRow::sum_w(ui, &widths)

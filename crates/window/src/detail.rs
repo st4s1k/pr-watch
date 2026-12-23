@@ -499,16 +499,9 @@ impl Detail<'_> {
             .is_none()
             .then(|| OwnerOffer::of(card, &row.owner))
             .flatten();
-        let offer_width = offer.as_ref().map(|offer| {
-            ui.painter()
-                .layout_no_wrap(
-                    offer.words(outs.pending).to_owned(),
-                    theme::regular(theme::BODY),
-                    t.blue,
-                )
-                .size()
-                .x
-        });
+        let offer_width = offer
+            .as_ref()
+            .map(|offer| SplitRow::label_w(ui, offer.words(outs.pending)));
         let offer_space = offer_width.map_or(theme::NO_GAP, |w| w + theme::WIDE_GAP);
         let avail = (right - x).max(theme::NO_GAP);
         let min_title = (avail * 0.4).min(120.0);
@@ -658,7 +651,7 @@ impl Detail<'_> {
         let number_w = criteria
             .rows
             .iter()
-            .map(|row| SplitRow::text_w(ui, &row.n, font.clone()))
+            .map(|row| prw_ui::parts::text_width(ui.ctx(), &row.n, font.clone()))
             .fold(theme::NO_GAP, f32::max);
         for row in &criteria.rows {
             ui.add_space(theme::TIGHT_GAP);

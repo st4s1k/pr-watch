@@ -1,9 +1,10 @@
 use crate::common::fixed::{REVIEWS_WORLD, TICKETS_WORLD};
+use crate::common::painted::{painted, shapes, starting};
 use crate::common::windowed::served;
 use crate::history::sample_history;
 use crate::look::pane_window_with;
 use crate::minepictures;
-use eframe::egui::{epaint::ClippedShape, epaint::TextShape, vec2, Color32, Rect, Shape};
+use eframe::egui::{vec2, Rect, Shape};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::theme;
@@ -18,80 +19,6 @@ pub(crate) const LONG: &str = "Move the monthly report archive writer and its ba
 pub(crate) const LONG_REPO: &str = "api-warehouses-service-of-the-northern-region";
 pub(crate) const CLOSE_TO: f32 = 1.0;
 const HIGH: f32 = 1500.0;
-
-pub(crate) struct Drawn {
-    pub(crate) words: String,
-    pub(crate) rect: Rect,
-    pub(crate) ink_left: f32,
-    pub(crate) ink: Color32,
-    pub(crate) faded: bool,
-    pub(crate) cut: bool,
-    pub(crate) lines: Vec<String>,
-}
-
-impl Drawn {
-    fn of(text: &TextShape) -> Self {
-        let ink = text
-            .galley
-            .job
-            .sections
-            .first()
-            .map(|section| section.format.color);
-        let line = |row: &eframe::egui::epaint::text::PlacedRow| row.text().clone();
-        let first = &text.galley.rows[0];
-        Self {
-            ink_left: text.pos.x + first.pos.x + first.visuals.mesh_bounds.left(),
-            words: text.galley.text().replace('\u{a0}', " "),
-            rect: text.galley.rect.translate(text.pos.to_vec2()),
-            ink: ink.unwrap_or(text.fallback_color),
-            faded: text.opacity_factor < 1.0,
-            cut: text.galley.elided,
-            lines: text.galley.rows.iter().map(line).collect(),
-        }
-    }
-}
-
-fn shapes_in<'a>(shape: &'a Shape, found: &mut Vec<&'a Shape>) {
-    if let Shape::Vec(shapes) = shape {
-        for one in shapes {
-            shapes_in(one, found);
-        }
-    } else {
-        found.push(shape);
-    }
-}
-
-pub(crate) fn shapes(clipped: &[ClippedShape]) -> Vec<&Shape> {
-    let mut found = Vec::new();
-    for one in clipped {
-        shapes_in(&one.shape, &mut found);
-    }
-    found
-}
-
-pub(crate) fn drawn<S>(harness: &Harness<'_, S>) -> Vec<Drawn> {
-    shapes(&harness.output().shapes)
-        .into_iter()
-        .filter_map(|shape| match shape {
-            Shape::Text(text) if !text.galley.text().trim().is_empty() => Some(Drawn::of(text)),
-            _ => None,
-        })
-        .collect()
-}
-
-pub(crate) fn starting(texts: &[Drawn], words: &str) -> Rect {
-    one(texts, words).rect
-}
-
-pub(crate) fn one<'a>(texts: &'a [Drawn], words: &str) -> &'a Drawn {
-    texts
-        .iter()
-        .find(|text| text.words.starts_with(words))
-        .unwrap_or_else(|| {
-            let all: Vec<_> = texts.iter().map(|text| &text.words).collect();
-            panic!("no {words:?} among {all:?}")
-        })
-}
 
 pub(crate) fn close(a: f32, b: f32) -> bool {
     (a - b).abs() <= CLOSE_TO
@@ -147,9 +74,8 @@ fn a_slow_row_with_a_long_repo_keeps_its_state_and_a_short_link() {
         });
     }
     let harness = window("shape-slow", 480.0, data, |_| ());
-    let texts = drawn(&harness);
-    let link = starting(&texts, "#243 \u{2197}");
-    let state = starting(&texts, "Not reviewed yet");
+    let link = starting(&harness, "#243 \u{2197}").rect;
+    let state = starting(&harness, "Not reviewed yet").rect;
     let button = harness.get_by_label("Open Detail for api#243").rect();
     assert!(close(state.center().y, link.center().y));
     assert!(state.right() <= link.left(), "{state:?} {link:?}");
@@ -160,7 +86,7 @@ fn a_slow_row_with_a_long_repo_keeps_its_state_and_a_short_link() {
 fn a_long_repo_never_takes_the_room_of_the_titles() {
     for width in [700.0, 1100.0, 1600.0] {
         let harness = window("shape-repo", width, long_repos(), |_| ());
-        for text in drawn(&harness) {
+        for text in painted(&harness) {
             if text.words.starts_with(LONG) {
                 assert!(
                     text.rect.width() >= theme::PR_TITLE_MIN,
@@ -194,21 +120,19 @@ fn the_chat_buttons_of_stories_and_rows_stand_in_one_column() {
 #[test]
 fn rebase_all_behind_starts_where_the_pane_title_does() {
     let harness = window("shape-rebase", 1100.0, minepictures::world(), |_| ());
-    let texts = drawn(&harness);
-    let title = one(&texts, "My PRs 6").rect.left();
-    let rebase = starting(&texts, "Rebase all behind").left();
+    let title = starting(&harness, "My PRs 6").rect.left();
+    let rebase = starting(&harness, "Rebase all behind").rect.left();
     assert!((title - rebase).abs() < 0.5, "{title} against {rebase}");
 }
 
 #[test]
 fn history_days_and_links_stand_in_columns() {
     let harness = history_window("shape-history", 1600.0, sample_history());
-    let texts = drawn(&harness);
     let links: Vec<_> = ["harbor #214", "harbor #209", "lantern #58", "quarry #27"]
-        .map(|words| starting(&texts, words))
+        .map(|words| starting(&harness, words).rect)
         .into();
     let days: Vec<_> = ["16 Nov", "12 Nov", "5 Nov"]
-        .map(|words| starting(&texts, words))
+        .map(|words| starting(&harness, words).rect)
         .into();
     for link in &links {
         assert!(close(link.left(), links[0].left()), "{links:?}");
@@ -221,7 +145,7 @@ fn history_days_and_links_stand_in_columns() {
 #[test]
 fn the_last_history_branch_meets_the_first_line_of_its_row() {
     let harness = history_window("shape-elbow", 480.0, sample_history());
-    let row = starting(&drawn(&harness), "Drop the old report flag");
+    let row = starting(&harness, "Drop the old report flag").rect;
     let guide = theme::tokens(&harness.ctx).guide;
     let ends: Vec<f32> = shapes(&harness.output().shapes)
         .into_iter()
@@ -245,10 +169,10 @@ fn a_history_story_says_its_key_once_and_links_only_with_an_address() {
     let mut answer = sample_history();
     answer.sprints[0].tickets[0].prs[0].url = String::new();
     let harness = history_window("shape-key", 1100.0, answer);
-    let texts = drawn(&harness);
+    let texts = painted(&harness);
     let keyed = texts.iter().filter(|text| text.words.contains("KIT-140"));
     assert_eq!(keyed.count(), 1);
-    assert_eq!(one(&texts, "lantern #58").words, "lantern #58");
+    assert_eq!(starting(&harness, "lantern #58").words, "lantern #58");
 }
 
 fn many_prs(count: usize) -> Vec<HistoryPr> {
@@ -268,7 +192,7 @@ fn texts_laid_out(answer: HistoryAnswer) -> usize {
         app.state.history.set_answer(Some(answer));
         app.state.folds.keep(&Folds::history("all"), true);
     });
-    assert!(drawn(&harness)
+    assert!(painted(&harness)
         .iter()
         .any(|text| text.words.starts_with("lantern #58")));
     let mut laid_out = 0;
@@ -307,4 +231,77 @@ fn the_rows_and_history_draw_no_word_over_another() {
         let past = history_window("shape-past", width, sample_history());
         no_word_over_another("history", width, &past);
     }
+}
+
+#[test]
+fn a_cut_row_link_stays_within_its_room_and_still_opens_its_url() {
+    use prw_window::rowtext::{RowLink, RowSpot};
+    let url = "https://example.test/browse/SHOP-12345";
+    let mut harness = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, crate::common::setup)
+        .with_size(vec2(200.0, 60.0))
+        .build_ui_state(
+            move |ui, rect: &mut Rect| {
+                let link = RowLink::blue("SHOP-12345", url);
+                assert!(link.width(ui) > 30.0);
+                *rect = link.show_within(
+                    ui,
+                    RowSpot {
+                        left: 10.0,
+                        cy: 24.0,
+                    },
+                    30.0,
+                    "cut-link",
+                );
+            },
+            Rect::NOTHING,
+        );
+    harness.run_steps(2);
+    let rect = *harness.state();
+    assert!(rect.width() <= 30.0, "{rect:?}");
+    let at = rect.center();
+    let input = harness.input_mut();
+    input.events.push(eframe::egui::Event::PointerMoved(at));
+    input.events.push(eframe::egui::Event::PointerButton {
+        pos: at,
+        button: eframe::egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: eframe::egui::Modifiers::NONE,
+    });
+    input.events.push(eframe::egui::Event::PointerButton {
+        pos: at,
+        button: eframe::egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: eframe::egui::Modifiers::NONE,
+    });
+    let mut opened = false;
+    for _ in 0..4 {
+        harness.step();
+        opened |= harness.output().platform_output.commands.iter().any(|cmd| {
+            matches!(
+                cmd,
+                eframe::egui::OutputCommand::OpenUrl(open) if open.url == url
+            )
+        });
+    }
+    assert!(opened, "clicking the cut link opens {url}");
+}
+
+#[test]
+fn painted_gives_two_lines_of_a_wrapped_text_apart() {
+    let mut harness = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, crate::common::setup)
+        .with_size(vec2(100.0, 100.0))
+        .build_ui(|ui| {
+            ui.add(
+                eframe::egui::Label::new("first line words that wrap onto a second line").wrap(),
+            );
+        });
+    harness.run_steps(2);
+    let text = starting(&harness, "first line");
+    assert!(text.rows.len() >= 2, "{:?}", text.rows);
+    assert_ne!(text.rows[0].words, text.rows[1].words);
+    assert!(
+        text.rows[1].rect.top() > text.rows[0].rect.top(),
+        "{:?}",
+        text.rows
+    );
 }

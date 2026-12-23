@@ -35,9 +35,19 @@ pub fn fact(value: impl std::fmt::Display, what: impl Into<String>, tone: Tone) 
     }
 }
 
-pub fn text_width(ctx: &Context, words: &str, font: FontId) -> f32 {
+pub(crate) fn owned_text_width(ctx: &Context, words: String, font: FontId) -> f32 {
+    if words.is_empty() {
+        return 0.0;
+    }
     let colour = theme::tokens(ctx).text;
-    ctx.fonts_mut(|f| f.layout_no_wrap(words.into(), font, colour).size().x)
+    ctx.fonts_mut(|f| f.layout_no_wrap(words, font, colour).size().x)
+}
+
+pub fn text_width(ctx: &Context, words: &str, font: FontId) -> f32 {
+    if words.is_empty() {
+        return 0.0;
+    }
+    owned_text_width(ctx, words.into(), font)
 }
 
 pub fn facts(ui: &mut Ui, all: &[Fact]) {

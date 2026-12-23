@@ -1,5 +1,6 @@
 use crate::controls;
 use crate::icons::Icon;
+use crate::parts;
 pub use crate::summaryfold::summary_fold;
 use crate::theme::{self, Palette, Tone};
 use egui::{
@@ -179,12 +180,8 @@ fn badge_colours(t: &Palette, tone: Tone) -> BadgeColours {
 }
 
 pub fn badge_width(ui: &Ui, text: &str) -> f32 {
-    let galley = ui.painter().layout_no_wrap(
-        text.to_owned(),
-        theme::semibold(theme::BADGE_TEXT),
-        Color32::TRANSPARENT,
-    );
-    (galley.size().x + theme::BADGE_PAD_X).max(theme::BADGE_SIDE)
+    let width = parts::text_width(ui.ctx(), text, theme::semibold(theme::BADGE_TEXT));
+    (width + theme::BADGE_PAD_X).max(theme::BADGE_SIDE)
 }
 
 pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
@@ -994,12 +991,8 @@ pub fn status_width(ui: &Ui, text: &str) -> f32 {
     if text.is_empty() {
         return 0.0;
     }
-    let galley = ui.painter().layout_no_wrap(
-        text.to_owned(),
-        theme::regular(theme::BODY),
-        Color32::TRANSPARENT,
-    );
-    theme::STATUS_DOT_BOX + theme::STATUS_DOT_GAP + galley.size().x
+    let width = parts::text_width(ui.ctx(), text, theme::regular(theme::BODY));
+    theme::STATUS_DOT_BOX + theme::STATUS_DOT_GAP + width
 }
 
 pub fn status_in(ui: &mut Ui, rect: Rect, text: &str, dot_colour: Color32, muted: bool) {

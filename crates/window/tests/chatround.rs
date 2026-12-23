@@ -1,8 +1,7 @@
 use crate::common;
 
-use crate::common::painted::{count, find, frame_around, starting, within};
+use crate::common::painted::{count, find, frame_around, shapes, starting, within};
 use crate::common::Told;
-use crate::mineshape::shapes;
 use common::watching::{window, window_sized, Seen, Watching};
 use eframe::egui::{self, vec2, Rect};
 use egui_kittest::kittest::{NodeT, Queryable};

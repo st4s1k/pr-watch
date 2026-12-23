@@ -544,25 +544,18 @@ impl TitleBox {
             harness.get_by_label("Type").rect().top() >= edge.bottom(),
             "the box of {title:?} runs over the next field"
         );
-        let text = shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                egui::Shape::Text(text)
-                    if text.galley.text() == title && edge.contains(text.pos) =>
-                {
-                    Some(text)
-                }
-                _ => None,
-            })
+        let text = painted(harness)
+            .into_iter()
+            .find(|text| text.words == title && edge.contains(text.rect.min))
             .expect("the title's text");
-        let shown = &text.galley.rows[..text.galley.rows.len().min(6)];
+        let shown = &text.rows[..text.rows.len().min(6)];
         TitleBox {
-            rows: text.galley.rows.len(),
+            rows: text.lines,
             height: edge.height(),
             edge,
-            text: text.galley.rect.translate(text.pos.to_vec2()),
-            above: text.pos.y + shown[0].min_y() - edge.top(),
-            below: edge.bottom() - text.pos.y - shown[shown.len() - 1].max_y(),
+            text: text.rect,
+            above: shown[0].rect.top() - edge.top(),
+            below: edge.bottom() - shown[shown.len() - 1].rect.bottom(),
         }
     }
 }

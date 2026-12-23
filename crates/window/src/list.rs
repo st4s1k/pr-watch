@@ -427,11 +427,7 @@ impl List<'_> {
             rest: &group.say,
             room: theme::ICON_BUTTON.x,
         };
-        let words = RowLink {
-            name: &group.key,
-            url: &group.url,
-        }
-        .words();
+        let words = RowLink::new(&group.key, &group.url).words();
         let link = (!group.url.is_empty()).then_some((words.as_str(), group.url.as_str()));
         let head = widgets::story_header(ui, &group.title, &group.count, note, link, &mut open);
         let cell = Picks::cell(head.room.right() - theme::PAD, head.room.center().y);
@@ -536,11 +532,7 @@ impl List<'_> {
         let left = caret + theme::TREE_STEP;
         let max_right = (cell.left() - theme::WIDE_GAP).max(left);
         let cy = rect.center().y;
-        let link = RowLink {
-            name: &sub.key,
-            url: &sub.url,
-        }
-        .show(ui, RowSpot { left, cy }, &sub.key);
+        let link = RowLink::new(&sub.key, &sub.url).show(ui, RowSpot { left, cy }, &sub.key);
         if !sub.title.is_empty() {
             let spot = RowSpot {
                 left: link.right(),

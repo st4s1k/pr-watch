@@ -11,6 +11,7 @@ use eframe::egui::{
 };
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::icons::Icon;
+use prw_ui::parts;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -107,7 +108,8 @@ impl Sidebar<'_> {
                 bottom: theme::NO_MARGIN,
             })
             .show(ui, |ui| {
-                let label_w = SplitRow::text_w(ui, "Auto review", theme::regular(theme::MAP_SMALL));
+                let label_w =
+                    parts::text_width(ui.ctx(), "Auto review", theme::regular(theme::MAP_SMALL));
                 let right_w = SplitRow::sum_w(ui, &[label_w, SplitRow::switch_w()]);
                 SplitRow::single(right_w).min_height(theme::HEAD_ROW).show(
                     ui,

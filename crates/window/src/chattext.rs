@@ -584,7 +584,7 @@ impl ChatView<'_> {
     ) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
         let column = (0..items.len())
-            .map(|at| SplitRow::label_w(ui, &marker(at)).ceil())
+            .map(|at| SplitRow::label_w(ui, marker(at)).ceil())
             .fold(theme::LIST_MARK, f32::max);
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = theme::ROW_GAP;

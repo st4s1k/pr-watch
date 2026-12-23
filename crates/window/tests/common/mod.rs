@@ -182,36 +182,7 @@ pub fn wheel_until(harness: &mut Harness<'static, App>, at: egui::Pos2, label: &
     panic!("{label} never came into view under {at:?}");
 }
 
-pub fn words_ink_in<S>(
-    harness: &Harness<'static, S>,
-    words: &str,
-    within: egui::Rect,
-) -> Option<egui::Color32> {
-    fn walk(shape: &egui::Shape, words: &str, within: egui::Rect) -> Option<egui::Color32> {
-        match shape {
-            egui::Shape::Vec(items) => items.iter().find_map(|item| walk(item, words, within)),
-            egui::Shape::Text(text)
-                if text.galley.text() == words
-                    && within.contains(text.pos + text.galley.size() * 0.5) =>
-            {
-                let section = text.galley.job.sections.first()?;
-                Some(text.override_text_color.unwrap_or_else(|| {
-                    if section.format.color == egui::Color32::PLACEHOLDER {
-                        text.fallback_color
-                    } else {
-                        section.format.color
-                    }
-                }))
-            }
-            _ => None,
-        }
-    }
-    harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| walk(&clipped.shape, words, within))
-}
+pub use painted::words_ink_in;
 
 pub fn part_ink<S>(harness: &Harness<'static, S>, words: &str) -> Option<egui::Color32> {
     fn walk(shape: &egui::Shape, words: &str) -> Option<egui::Color32> {

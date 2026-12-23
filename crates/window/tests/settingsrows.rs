@@ -1,8 +1,7 @@
 use crate::common;
 
-use common::painted::{find, painted};
+use common::painted::{find, painted, words_ink_in, Painted};
 use common::watching::{accounts_world, fields_world, window_sized, Watching};
-use common::words_ink_in;
 use eframe::egui::{self, vec2, Key, Rect, Role, Shape, Vec2};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -75,37 +74,11 @@ fn has(harness: &Harness<'static, App>, words: &str) -> bool {
     harness.query_all_by_label(words).next().is_some()
 }
 
-struct Drawn {
-    rect: Rect,
-    cut: bool,
-    letters: f32,
-    inks: Vec<egui::Color32>,
-}
-
-fn drawn(harness: &Harness<'static, App>, words: &str) -> Vec<Drawn> {
-    fn walk(shape: &Shape, words: &str, found: &mut Vec<Drawn>) {
-        match shape {
-            Shape::Vec(list) => list.iter().for_each(|one| walk(one, words, found)),
-            Shape::Text(text) if text.galley.text() == words => found.push(Drawn {
-                rect: Rect::from_min_size(text.pos, text.galley.size()),
-                cut: text.galley.elided,
-                letters: text.galley.job.sections[0].format.font_id.size,
-                inks: text
-                    .galley
-                    .job
-                    .sections
-                    .iter()
-                    .map(|one| one.format.color)
-                    .collect(),
-            }),
-            _ => {}
-        }
-    }
-    let mut found = Vec::new();
-    for clipped in &harness.output().shapes {
-        walk(&clipped.shape, words, &mut found);
-    }
-    found
+fn drawn(harness: &Harness<'static, App>, words: &str) -> Vec<Painted> {
+    painted(harness)
+        .into_iter()
+        .filter(|text| text.words == words)
+        .collect()
 }
 
 fn boxes(harness: &Harness<'static, App>, beside: Rect) -> Vec<Rect> {
@@ -396,8 +369,8 @@ fn the_undo_dialog_writes_each_change_as_one_sentence_and_a_key_you_can_read() {
 #[test]
 fn the_accounts_heads_are_larger_than_the_names_of_their_rows() {
     let accounts = section("rows-heads.json", Section::Accounts, WIDE);
-    let head = drawn(&accounts, "GitHub")[0].letters;
-    let row = drawn(&accounts, "Token")[0].letters;
+    let head = drawn(&accounts, "GitHub")[0].font.size;
+    let row = drawn(&accounts, "Token")[0].font.size;
     assert!(
         head > row,
         "the head is written at {head}, a row's name at {row}"

@@ -1,7 +1,6 @@
+use crate::common::painted::{painted, shapes, starting};
 use crate::minepictures;
-use crate::mineshape::{
-    close, drawn, no_word_over_another, one, shapes, starting, window, CLOSE_TO, LONG, LONG_REPO,
-};
+use crate::mineshape::{close, no_word_over_another, window, CLOSE_TO, LONG, LONG_REPO};
 use eframe::egui::{Rect, Shape};
 use egui_kittest::kittest::NodeT;
 use egui_kittest::Harness;
@@ -31,7 +30,7 @@ fn a_long_session_name_leaves_detail_where_it_was() {
         let mut data = minepictures::world();
         data.band.cards[0].tell.as_mut().unwrap().name = session.into();
         let harness = card_window(name, 700.0, data);
-        starting(&drawn(&harness), "Not ready").left()
+        starting(&harness, "Not ready").rect.left()
     };
     let short = left_of("shape-session-short", "API-12-api-fix");
     let long = left_of(
@@ -54,12 +53,12 @@ fn long_hand_steps_are_read_whole_inside_detail() {
                 .unwrap(),
             );
             let harness = card_window("shape-hand", width, data);
-            let texts = drawn(&harness);
+            let texts = painted(&harness);
             let step = texts
                 .iter()
                 .rfind(|text| text.words == LONG)
                 .expect("the step");
-            let edge = starting(&texts, "#221").right();
+            let edge = starting(&harness, "#221").rect.right();
             assert!(
                 step.rect.right() <= edge + CLOSE_TO,
                 "{width}: {:?} passes {edge}",
@@ -72,7 +71,7 @@ fn long_hand_steps_are_read_whole_inside_detail() {
 #[test]
 fn the_caret_of_a_card_row_stands_clear_of_its_mark() {
     let harness = card_window("shape-caret", 1100.0, minepictures::world());
-    let row = starting(&drawn(&harness), "Backoff jitter drops below zero");
+    let row = starting(&harness, "Backoff jitter drops below zero").rect;
     let near = |rect: Rect| {
         rect.right() <= row.left()
             && rect.left() > row.left() - 2.0 * theme::ICON_BUTTON.x
@@ -95,8 +94,8 @@ fn the_caret_of_a_card_row_stands_clear_of_its_mark() {
 #[test]
 fn the_card_state_and_calls_start_under_the_title() {
     let harness = card_window("shape-calls", 1600.0, minepictures::world());
-    let texts = drawn(&harness);
-    let head = starting(&texts, "api \u{b7} 142 lines");
+    let texts = painted(&harness);
+    let head = starting(&harness, "api \u{b7} 142 lines").rect;
     let calls = texts
         .iter()
         .filter(|text| text.words.starts_with("Needs your call"))
@@ -117,18 +116,18 @@ fn a_long_card_title_takes_two_lines_and_its_byline_breaks_between_facts() {
     });
     for width in [480.0, 1100.0] {
         let harness = card_window("shape-title", width, data.clone());
-        let texts = drawn(&harness);
-        let byline = one(&texts, &format!("{LONG_REPO} \u{b7} 142 lines"));
+        let texts = painted(&harness);
+        let byline = starting(&harness, &format!("{LONG_REPO} \u{b7} 142 lines"));
         let title = texts
             .iter()
             .filter(|text| text.words == LONG)
             .find(|text| close(text.rect.left(), byline.rect.left()))
             .expect("the title");
-        assert_eq!(title.lines.len(), 2, "{width}");
-        for line in &byline.lines {
-            let line = line.replace('\u{a0}', " ");
-            assert!(!line.starts_with('\u{b7}'), "{width}: {:?}", byline.lines);
-            assert_ne!(line.trim(), "h", "{width}: {:?}", byline.lines);
+        assert_eq!(title.rows.len(), 2, "{width}");
+        for row in &byline.rows {
+            let line = row.words.replace('\u{a0}', " ");
+            assert!(!line.starts_with('\u{b7}'), "{width}: {:?}", byline.rows);
+            assert_ne!(line.trim(), "h", "{width}: {:?}", byline.rows);
         }
     }
 }
@@ -136,25 +135,23 @@ fn a_long_card_title_takes_two_lines_and_its_byline_breaks_between_facts() {
 #[test]
 fn a_switch_that_cannot_be_pressed_keeps_its_name_readable() {
     let harness = card_window("shape-switch", 1100.0, minepictures::world());
-    let texts = drawn(&harness);
-    let name = one(&texts, "Auto-push");
-    assert_eq!(name.ink, theme::tokens(&harness.ctx).faint);
+    let name = starting(&harness, "Auto-push");
+    assert_eq!(name.colour, theme::tokens(&harness.ctx).faint);
     assert!(!name.faded);
 }
 
 #[test]
 fn the_criteria_of_a_review_start_at_one_edge() {
     let harness = card_window("shape-criteria", 1100.0, minepictures::world());
-    let texts = drawn(&harness);
-    let first = one(&texts, "Caps retries").ink_left;
-    let second = one(&texts, "Preserves idempotency").ink_left;
+    let first = starting(&harness, "Caps retries").mesh_left;
+    let second = starting(&harness, "Preserves idempotency").mesh_left;
     assert!(close(first, second), "{first} against {second}");
 }
 
 #[test]
 fn an_open_review_says_its_summary_once() {
     let harness = card_window("shape-summary", 1100.0, minepictures::world());
-    let texts = drawn(&harness);
+    let texts = painted(&harness);
     let said = texts
         .iter()
         .filter(|text| text.words.starts_with("Upload retry backoff"));
@@ -168,7 +165,7 @@ fn a_cut_blocker_says_its_whole_title_on_hover() {
     let row = fold.rows.iter_mut().find(|row| row.id == "f1").unwrap();
     row.title = LONG.into();
     let mut harness = card_window("shape-hover", 700.0, data);
-    let cut = starting(&drawn(&harness), LONG);
+    let cut = starting(&harness, LONG).rect;
     assert_eq!(whole(&harness), 0);
     harness.hover_at(cut.center());
     harness.run_steps(40);

@@ -1,7 +1,7 @@
 use crate::common;
 
+use crate::common::painted::{shapes, starting};
 use crate::common::Told;
-use crate::mineshape::{drawn, shapes, starting};
 use common::*;
 use eframe::egui::Shape;
 use egui_kittest::{
@@ -259,8 +259,7 @@ fn a_ticket_that_is_needed_stands_under_its_story_and_each_press_names_its_ask()
 
 fn hairs_between(harness: &Harness<'static, App>, above: &str, below: &str) -> usize {
     let hair = theme::tokens(&harness.ctx).hair;
-    let texts = drawn(harness);
-    let gap = starting(&texts, above).bottom()..starting(&texts, below).top();
+    let gap = starting(harness, above).rect.bottom()..starting(harness, below).rect.top();
     shapes(&harness.output().shapes)
         .into_iter()
         .filter(|shape| {

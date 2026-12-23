@@ -1,5 +1,5 @@
-use crate::{controls, theme, widgets};
-use egui::{self, vec2, Align, Id, Image, Layout, Response, TextStyle, Ui};
+use crate::{controls, splitrow::SplitRow, widgets};
+use egui::{self, vec2, Align, Id, Image, Layout, Response, Ui};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Weight {
@@ -83,21 +83,13 @@ impl Foot<'_> {
     }
 
     fn natural_width(&self, ui: &Ui) -> f32 {
-        let font = TextStyle::Button.resolve(ui.style());
-        let spacing = ui.spacing();
-        let widths = self.presses.iter().chain(&self.cancel).map(|press| {
-            let words = ui.painter().layout_no_wrap(
-                press.words.to_owned(),
-                font.clone(),
-                ui.visuals().text_color(),
-            );
-            let icon = press
-                .icon
-                .as_ref()
-                .map_or(0.0, |_| theme::ICON + spacing.icon_spacing);
-            words.size().x + icon + 2.0 * spacing.button_padding.x + spacing.item_spacing.x
-        });
-        widths.sum::<f32>() - spacing.item_spacing.x
+        let gap = ui.spacing().item_spacing.x;
+        let widths = self
+            .presses
+            .iter()
+            .chain(&self.cancel)
+            .map(|press| SplitRow::button_w(ui, press.words, press.icon.is_some()) + gap);
+        widths.sum::<f32>() - gap
     }
 
     fn laid_out(&self, ui: &mut Ui, on_cancel: bool) -> Pressed {

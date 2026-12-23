@@ -154,10 +154,7 @@ impl ActivityPane<'_> {
         let mut columns = [0.0_f32; 3];
         for line in &answer.models {
             for (width, cell) in columns.iter_mut().zip(&line.cells) {
-                let cell =
-                    ui.painter()
-                        .layout_no_wrap(cell.clone(), theme::regular(theme::BODY), t.muted);
-                *width = width.max(cell.size().x);
+                *width = width.max(prw_ui::splitrow::SplitRow::label_w(ui, cell.as_str()));
             }
         }
         let cells_w: f32 = columns.iter().sum::<f32>() + theme::WIDE_GAP * 3.0;

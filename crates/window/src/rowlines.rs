@@ -3,9 +3,10 @@ use crate::lastread::{
 };
 use crate::myprs::{Card, CardUi};
 use crate::rowroom::RowRoom;
+use crate::rowtext::{RowLink, RowSpot};
 use eframe::egui::{self, Color32, Galley, Pos2, Rect, Ui};
-use prw_ui::controls;
 use prw_ui::spin::Spin;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::sync::Arc;
@@ -60,7 +61,7 @@ pub struct RowLines<'a> {
 
 impl RowLines<'_> {
     pub fn number_width(ui: &Ui, card: &Card) -> f32 {
-        Self::body_width(ui, card.link_words())
+        SplitRow::label_w(ui, card.link_words())
     }
 
     pub fn fits_wide(room: f32, num_w: f32) -> bool {
@@ -160,7 +161,7 @@ impl RowLines<'_> {
         let least = slots.link + facts.least_age(ui);
         if fit.calls_room < slots.calls || fit.state_room < slots.state || least > room {
             link = self.card.number_words();
-            slots.link = Self::body_width(ui, &link);
+            slots.link = SplitRow::label_w(ui, link.as_str());
             fit = facts.fit(ui, &slots);
         }
 
@@ -226,17 +227,6 @@ impl RowLines<'_> {
         }
     }
 
-    fn body_width(ui: &Ui, text: impl Into<String>) -> f32 {
-        ui.painter()
-            .layout_no_wrap(
-                text.into(),
-                theme::regular(theme::BODY),
-                Color32::TRANSPARENT,
-            )
-            .size()
-            .x
-    }
-
     fn calls(&self, ui: &Ui) -> Option<Arc<Galley>> {
         let t = theme::tokens(ui.ctx());
         self.card.calls_words().map(|calls| {
@@ -259,23 +249,17 @@ impl RowLines<'_> {
     }
 
     fn number(&self, ui: &mut Ui, words: String, left: f32, cy: f32) -> (bool, f32) {
-        let t = theme::tokens(ui.ctx());
-        let galley = ui
-            .painter()
-            .layout_no_wrap(words, theme::regular(theme::BODY), t.blue);
-        let rect = Rect::from_min_size(Pos2::new(left, cy - galley.size().y / 2.0), galley.size());
-        if self.card.url.is_empty() {
-            ui.painter().galley(rect.min, galley, t.blue);
-            return (false, rect.right());
-        }
-        let mut child = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(rect)
-                .id_salt(("pr-link", &self.card.key)),
+        let rect = RowLink::show_words(
+            ui,
+            words,
+            &self.card.url,
+            RowSpot { left, cy },
+            ("pr-link", &self.card.key),
         );
-        child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-        controls::web_link(&mut child, galley.text(), &self.card.url);
-        (child.ui_contains_pointer(), rect.right())
+        (
+            !self.card.url.is_empty() && ui.rect_contains_pointer(rect),
+            rect.right(),
+        )
     }
 
     fn title(&self, ui: &Ui, left: f32, cy: f32, room: f32) -> bool {
@@ -340,9 +324,9 @@ impl RowAge<'_> {
     }
 
     fn widths(&self, ui: &Ui) -> KeptAge {
-        let long = RowLines::body_width(ui, self.text(AgeForm::Long));
+        let long = SplitRow::label_w(ui, self.text(AgeForm::Long));
         let short = match self {
-            Self::Read(read) => RowLines::body_width(ui, read.short()),
+            Self::Read(read) => SplitRow::label_w(ui, read.short()),
             Self::Own(_) => long,
         };
         KeptAge { long, short }
@@ -375,20 +359,20 @@ impl<'a> RowFacts<'a> {
     fn fit(&self, ui: &Ui, slots: &FitSlots) -> MyRowFit {
         fit_my_row(&MyRowWidths {
             room: slots.room,
-            dot: RowLines::body_width(ui, BETWEEN),
+            dot: SplitRow::label_w(ui, BETWEEN),
             calls: slots.calls,
             state: slots.state,
             spin: slots.spin,
             link: slots.link,
             facts: self.words.len(),
-            facts_width: &|kept| RowLines::body_width(ui, self.first(kept)),
+            facts_width: &|kept| SplitRow::label_w(ui, self.first(kept)),
             age: self.age.as_ref().map(|age| age.widths(ui)),
         })
     }
 
     fn least_age(&self, ui: &Ui) -> f32 {
         self.age.as_ref().map_or(0.0, |age| {
-            RowLines::body_width(ui, BETWEEN) + RowLines::body_width(ui, age.text(AgeForm::Short))
+            SplitRow::label_w(ui, BETWEEN) + SplitRow::label_w(ui, age.text(AgeForm::Short))
         })
     }
 }

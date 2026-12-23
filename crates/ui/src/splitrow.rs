@@ -1,8 +1,7 @@
+use crate::parts;
 use crate::theme;
 use crate::widgets;
-use egui::{
-    Align, Color32, FontId, Layout, Pos2, Rect, TextStyle, TextWrapMode, Ui, UiBuilder, Vec2,
-};
+use egui::{Align, Layout, Pos2, Rect, TextStyle, TextWrapMode, Ui, UiBuilder, Vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SplitMode {
@@ -60,27 +59,17 @@ impl SplitRow {
         self
     }
 
-    pub fn text_w(ui: &Ui, text: &str, font: FontId) -> f32 {
-        if text.is_empty() {
-            return 0.0;
-        }
-        ui.painter()
-            .layout_no_wrap(text.to_owned(), font, Color32::TRANSPARENT)
-            .size()
-            .x
-    }
-
-    pub fn label_w(ui: &Ui, text: &str) -> f32 {
-        Self::text_w(ui, text, theme::regular(theme::BODY))
+    pub fn label_w(ui: &Ui, text: impl Into<String>) -> f32 {
+        parts::owned_text_width(ui.ctx(), text.into(), theme::regular(theme::BODY))
     }
 
     pub fn small_w(ui: &Ui, text: &str) -> f32 {
         let font = TextStyle::Small.resolve(ui.style());
-        Self::text_w(ui, text, font)
+        parts::text_width(ui.ctx(), text, font)
     }
 
     pub fn main_button_w(ui: &Ui, words: &str) -> f32 {
-        Self::text_w(ui, words, theme::semibold(theme::BODY)) + theme::SMALL_GAP * 2.0
+        parts::text_width(ui.ctx(), words, theme::semibold(theme::BODY)) + theme::SMALL_GAP * 2.0
     }
 
     pub fn button_w(ui: &Ui, words: &str, has_icon: bool) -> f32 {
@@ -91,11 +80,11 @@ impl SplitRow {
         } else {
             0.0
         };
-        Self::text_w(ui, words, font) + icon + 2.0 * spacing.button_padding.x
+        parts::text_width(ui.ctx(), words, font) + icon + 2.0 * spacing.button_padding.x
     }
 
     pub fn link_w(ui: &Ui, text: &str, external: bool) -> f32 {
-        Self::label_w(ui, &widgets::link_words(text, external))
+        Self::label_w(ui, widgets::link_words(text, external))
     }
 
     pub fn icon_button_w() -> f32 {

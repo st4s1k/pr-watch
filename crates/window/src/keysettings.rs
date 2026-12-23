@@ -225,11 +225,7 @@ impl KeysSection<'_> {
         let gap = ui.spacing().item_spacing.x;
         let has_reset = !keys.table.is_default(act);
         let reset_w = if has_reset {
-            ui.painter()
-                .layout_no_wrap("Reset".to_owned(), theme::regular(theme::BODY), t.blue)
-                .size()
-                .x
-                + gap
+            parts::text_width(ui.ctx(), "Reset", theme::regular(theme::BODY)) + gap
         } else {
             0.0
         };

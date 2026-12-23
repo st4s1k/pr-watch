@@ -15,6 +15,7 @@ use num_traits::ToPrimitive;
 use prw_types::AskFor;
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -33,22 +34,18 @@ pub struct Painted {
 
 impl QueueRowView<'_> {
     fn presses_width(&self, ui: &Ui) -> f32 {
-        let t = theme::tokens(ui.ctx());
         let drawn: Vec<String> = self
             .row
             .presses
             .iter()
             .flat_map(|press| self.press_texts(press))
             .collect();
+        let count = drawn.len();
         let words: f32 = drawn
-            .iter()
-            .map(|text| {
-                let font = theme::regular(theme::BODY);
-                let galley = ui.painter().layout_no_wrap(text.clone(), font, t.text);
-                galley.size().x
-            })
+            .into_iter()
+            .map(|text| SplitRow::label_w(ui, text))
             .sum();
-        words + drawn.len().saturating_sub(1).to_f32().unwrap_or_default() * theme::WIDE_GAP
+        words + count.saturating_sub(1).to_f32().unwrap_or_default() * theme::WIDE_GAP
     }
 
     fn press_texts(&self, press: &FoldPress) -> impl Iterator<Item = String> {

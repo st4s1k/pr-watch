@@ -542,24 +542,6 @@ pub(crate) fn icon_ink(
         .next_back()
 }
 
-fn words_ink(harness: &Harness<'static, App>, words: &str) -> Option<egui::Color32> {
-    harness.output().shapes.iter().find_map(|clipped| {
-        let egui::Shape::Text(text) = &clipped.shape else {
-            return None;
-        };
-        let section = text.galley.job.sections.first()?;
-        (text.galley.text() == words).then(|| {
-            text.override_text_color.unwrap_or_else(|| {
-                if section.format.color == egui::Color32::PLACEHOLDER {
-                    text.fallback_color
-                } else {
-                    section.format.color
-                }
-            })
-        })
-    })
-}
-
 #[test]
 fn hovering_the_chip_lights_it_and_shows_the_hand() {
     let (mut harness, _) = open("chip-hover.json", WORLD);
@@ -632,7 +614,7 @@ fn top_bar_buttons_hover_for_the_chrome_and_power_is_green_off_red_on() {
                 harness.run_steps(4);
                 assert_ne!(top_fill(&harness, rect), before, "{name} {label}");
                 let shown = if label == "Check now" {
-                    words_ink(&harness, label)
+                    crate::common::painted::words_ink_in(&harness, label, egui::Rect::EVERYTHING)
                 } else {
                     icon_ink(&harness, rect)
                 };

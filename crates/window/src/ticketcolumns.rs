@@ -49,7 +49,7 @@ impl Columns {
                     .filter(|row| !row.quiet.priority)
                     .map(TicketRow::priority_mark)
                     .collect(),
-                SplitRow::label_w,
+                |ui, word| SplitRow::label_w(ui, word),
             ),
             points: widest(
                 shown
@@ -57,7 +57,7 @@ impl Columns {
                     .copied()
                     .map(TicketRow::points_number)
                     .collect(),
-                SplitRow::label_w,
+                |ui, word| SplitRow::label_w(ui, word),
             ),
             status: widest(
                 shown

@@ -1,7 +1,8 @@
 use crate::common;
 use crate::common::fixed::WORLD;
+use crate::common::painted::{painted, shapes, starting, Painted};
 use crate::history::sample_history;
-use crate::mineshape::{drawn, one, shapes, stories, Drawn};
+use crate::mineshape::stories;
 use crate::widthmatrix::TicketsHarness;
 use eframe::egui::{self, epaint::ColorMode, vec2, Rect, Shape};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -45,7 +46,7 @@ fn list(width: f32, data: MyPrs) -> Harness<'static, State> {
     list_in(&SPRING_NIGHT, width, data)
 }
 
-fn named<'a>(texts: &'a [Drawn], words: &str) -> &'a Drawn {
+fn named<'a>(texts: &'a [Painted], words: &str) -> &'a Painted {
     texts
         .iter()
         .find(|text| text.words == words)
@@ -69,7 +70,7 @@ fn branch_ends(harness: &Harness<'_, State>) -> Vec<egui::Pos2> {
         .collect()
 }
 
-fn gap_before(harness: &Harness<'_, State>, text: &Drawn) -> f32 {
+fn gap_before(harness: &Harness<'_, State>, text: &Painted) -> f32 {
     let end = branch_ends(harness)
         .into_iter()
         .filter(|end| (end.y - text.rect.center().y).abs() <= 1.0)
@@ -81,10 +82,10 @@ fn gap_before(harness: &Harness<'_, State>, text: &Drawn) -> f32 {
 #[test]
 fn a_narrow_story_keeps_its_title_whole_and_says_its_key_once() {
     let harness = list(NARROW, stories());
-    let texts = drawn(&harness);
+    let texts = painted(&harness);
     let title = named(&texts, "Cancel an order");
     assert!(!title.cut, "the title is drawn whole");
-    let on_head = |text: &&Drawn| {
+    let on_head = |text: &&Painted| {
         (text.rect.center().y - title.rect.center().y).abs() < theme::STORY_HEAD / 2.0
     };
     let keyed = texts
@@ -103,13 +104,13 @@ fn a_narrow_row_cuts_no_grey_fact_and_keeps_its_age() {
     }
     for width in [NARROW, 320.0] {
         let harness = list(width, data.clone());
-        let texts = drawn(&harness);
+        let texts = painted(&harness);
         for card in &data.band.cards {
             let title = named(&texts, &card.title).rect;
             let age = card.age.clone().unwrap();
-            let grey: Vec<&Drawn> = texts
+            let grey: Vec<&Painted> = texts
                 .iter()
-                .filter(|text| text.ink == SPRING_NIGHT.muted)
+                .filter(|text| text.colour == SPRING_NIGHT.muted)
                 .filter(|text| text.rect.top() >= title.center().y)
                 .filter(|text| text.rect.top() < title.top() + theme::CARD_ROW)
                 .collect();
@@ -129,15 +130,15 @@ fn a_narrow_row_cuts_no_grey_fact_and_keeps_its_age() {
 fn every_word_after_a_caret_or_a_mark_starts_on_one_edge() {
     for width in [NARROW, WIDE] {
         let harness = list(width, stories());
-        let texts = drawn(&harness);
-        let head = named(&texts, "Cancel an order").ink_left;
+        let texts = painted(&harness);
+        let head = named(&texts, "Cancel an order").mesh_left;
         let first = if width < theme::ROW_BREAK {
             "Bump the retry crate"
         } else {
             "api #219 \u{2197}"
         };
         for words in [first, "History", "Cache the totals"] {
-            let left = named(&texts, words).ink_left;
+            let left = named(&texts, words).mesh_left;
             assert!((left - head).abs() <= 1.0, "{width} {words}: {left} {head}");
         }
     }
@@ -161,7 +162,7 @@ fn a_box_of_left_for_you_starts_on_the_edge_of_its_heads_words() {
                 Folds::default(),
             );
         harness.run_steps(2);
-        let head = named(&drawn(&harness), "Left for you").rect.left();
+        let head = named(&painted(&harness), "Left for you").rect.left();
         let step = harness.get_by_label("Tell the support team").rect().left();
         assert!((step - head).abs() <= 1.0, "{width}: {step} against {head}");
     }
@@ -249,13 +250,17 @@ fn the_refresh_icon_stands_over_the_chat_buttons() {
 #[test]
 fn a_branch_ends_a_gap_before_the_words_it_leads_to() {
     let harness = list(WIDE, stories());
-    let texts = drawn(&harness);
+    let texts = painted(&harness);
     let row = named(&texts, "Drop the old report flag").rect.center().y;
     let state = texts
         .iter()
         .find(|text| text.words == "closed" && (text.rect.center().y - row).abs() < 1.0)
         .expect("the PR's state");
-    for text in [one(&texts, "KIT-151"), one(&texts, "KIT-143"), state] {
+    for text in [
+        &starting(&harness, "KIT-151"),
+        &starting(&harness, "KIT-143"),
+        state,
+    ] {
         let gap = gap_before(&harness, text);
         assert!((gap - 4.0).abs() <= 0.5, "{}: {gap}", text.words);
     }
@@ -269,7 +274,7 @@ fn a_group_without_an_address_shows_its_key_in_its_title() {
     data.band.groups[0].url = String::new();
     data.band.groups[0].title = "[API-5] Cancel an order".into();
     let harness = list(NARROW, data);
-    let texts = drawn(&harness);
-    assert!(one(&texts, "[API-5]").words.contains("API-5"));
+    let texts = painted(&harness);
+    assert!(starting(&harness, "[API-5]").words.contains("API-5"));
     assert!(texts.iter().all(|text| text.words != "API-5 \u{2197}"));
 }

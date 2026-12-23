@@ -74,11 +74,17 @@ impl LaneInfo {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LaneHolds {
+    pub paused: bool,
+    pub stopped: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaneSnapshot {
     pub info: LaneInfo,
     pub running: bool,
-    pub paused: bool,
+    pub holds: LaneHolds,
     pub workers: u32,
     pub buildable_waiting: u32,
     pub in_flight: u32,
@@ -87,7 +93,7 @@ pub struct LaneSnapshot {
 
 impl LaneSnapshot {
     pub fn active_workers(&self) -> u32 {
-        if self.running && !self.paused {
+        if self.running && !self.holds.paused {
             if self.buildable_waiting == 0 && self.in_flight == 0 {
                 0
             } else {
@@ -100,7 +106,8 @@ impl LaneSnapshot {
 
     fn wants_more(&self) -> bool {
         self.running
-            && !self.paused
+            && !self.holds.paused
+            && !self.holds.stopped
             && self.buildable_waiting >= 2
             && self.workers < self.buildable_waiting.min(MAX_WORKERS)
     }
@@ -362,14 +369,17 @@ impl ScaleWorld for RealAutoScale<'_> {
         let board = Progress::read(&self.tools);
         let settings = BoardSnapshot::settings_of(&board);
         let board_lanes = BoardSnapshot::lanes_of(&board);
+        let holds = BoardSnapshot::holds_of(&board);
         let lanes = PRIORITY_LANES
             .iter()
             .map(|&info| {
                 let workers = info.workers(&settings);
                 let found = board_lanes.iter().find(|l| l.key == info.state);
                 let running = found.is_some_and(|l| l.runner.as_ref().is_ok_and(|r| r.running));
-                let paused =
-                    RowState::paused_in(&BoardSnapshot::holds_of(&board), info.state).is_some();
+                let lane_holds = LaneHolds {
+                    paused: RowState::paused_in(&holds, info.state).is_some(),
+                    stopped: holds.stops.contains_key(info.state),
+                };
                 let buildable_waiting = found.map_or(0, |l| {
                     u32::try_from(
                         l.queue
@@ -387,7 +397,7 @@ impl ScaleWorld for RealAutoScale<'_> {
                 LaneSnapshot {
                     info,
                     running,
-                    paused,
+                    holds: lane_holds,
                     workers,
                     buildable_waiting,
                     in_flight,

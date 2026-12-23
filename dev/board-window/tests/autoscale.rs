@@ -6,8 +6,8 @@ use prw_dev::reader::items::Listed;
 use prw_dev::reader::settings;
 use prw_dev::reader::Kept;
 use prw_dev::watchdog::autoscale::{
-    AutoScale, DownReason, LaneInfo, LaneSnapshot, RealAutoScale, ScaleAction, ScaleWorld,
-    Snapshot, PRIORITY_LANES,
+    AutoScale, DownReason, LaneHolds, LaneInfo, LaneSnapshot, RealAutoScale, ScaleAction,
+    ScaleWorld, Snapshot, PRIORITY_LANES,
 };
 use prw_dev::watchdog::pressure::{PressureWorld, RealPressure};
 use prw_dev::watchdog::sessions::Sessions;
@@ -23,7 +23,7 @@ fn idle_lane(id: &str) -> LaneSnapshot {
     LaneSnapshot {
         info: lane_info(id),
         running: true,
-        paused: false,
+        holds: LaneHolds::default(),
         workers: 1,
         buildable_waiting: 0,
         in_flight: 0,
@@ -557,5 +557,77 @@ fn manual_set_workers_logs_auto_scale_off_only_when_flipped() {
         log.matches("setting: auto-scale workers: on → off").count(),
         1,
         "{log}"
+    );
+}
+
+#[test]
+fn a_stopped_lane_gets_no_scale_up() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    let bugs = lanes.iter_mut().find(|l| l.info.id == "bugs").unwrap();
+    bugs.holds.stopped = true;
+    bugs.buildable_waiting = 5;
+
+    let decision = AutoScale::decide(&base_snapshot(lanes), 0);
+    assert_eq!(decision.actions, []);
+}
+
+#[test]
+fn scale_up_goes_to_running_lower_lane_when_higher_lane_is_stopped() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    let bugs = lanes.iter_mut().find(|l| l.info.id == "bugs").unwrap();
+    bugs.holds.stopped = true;
+    bugs.buildable_waiting = 5;
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.buildable_waiting = 5;
+
+    let decision = AutoScale::decide(&base_snapshot(lanes), 0);
+    assert_eq!(
+        decision.actions,
+        vec![ScaleAction::Up {
+            lane: lane_info("tools"),
+            workers: 2,
+        }]
+    );
+}
+
+#[test]
+fn a_stopped_higher_lane_takes_no_worker_from_a_lower_lane() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    let bugs = lanes.iter_mut().find(|l| l.info.id == "bugs").unwrap();
+    bugs.holds.stopped = true;
+    bugs.workers = 1;
+    bugs.buildable_waiting = 5;
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.workers = 3;
+    tools.buildable_waiting = 3;
+    tools.in_flight = 3;
+
+    let decision = AutoScale::decide(&base_snapshot(lanes), 0);
+    assert_eq!(decision.actions, []);
+}
+
+#[test]
+fn the_snapshot_marks_only_the_stopped_lane_from_holds() {
+    let t = Tools::new("autoscale-stopped-from-holds");
+    t.file(
+        "state/holds.json",
+        r#"{"stopped": {"tests": {"at": "x", "why": "", "by": "you"}}}"#,
+    );
+    let sessions = NoSessions;
+    let snap = RealAutoScale::at(t.path(), &sessions).snapshot().unwrap();
+    let seen: Vec<(&str, bool)> = snap
+        .lanes
+        .iter()
+        .map(|l| (l.info.id, l.holds.stopped))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("bugs", false),
+            ("tests", true),
+            ("app", false),
+            ("tools", false),
+            ("refactor", false),
+        ]
     );
 }

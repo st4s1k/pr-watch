@@ -1,3 +1,4 @@
+use crate::Error;
 use lazy_regex::regex;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -55,31 +56,39 @@ impl Diff {
         found
     }
 
-    fn git(wt: &Path, args: &[&str]) -> String {
+    fn git(wt: &Path, args: &[&str]) -> Result<String, Error> {
         let ran = Command::new("git")
             .args(["--literal-pathspecs", "-c", "core.quotePath=false", "-C"])
             .arg(wt)
             .args(args)
-            .output();
-        ran.ok()
-            .filter(|out| out.status.success())
-            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
-            .unwrap_or_default()
+            .output()
+            .map_err(|e| Error::Failed(e.to_string()))?;
+        if ran.status.success() {
+            Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
+        } else {
+            let err = String::from_utf8_lossy(&ran.stderr);
+            let first = err
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+                .map_or_else(|| format!("git exited with {}", ran.status), String::from);
+            Err(Error::Failed(first))
+        }
     }
 
-    fn new_files(wt: &Path, paths: &[&str]) -> Vec<String> {
-        Self::names(&Self::git(
+    fn new_files(wt: &Path, paths: &[&str]) -> Result<Vec<String>, Error> {
+        Ok(Self::names(&Self::git(
             wt,
             &[
                 &["ls-files", "-z", "--others", "--exclude-standard", "--"][..],
                 paths,
             ]
             .concat(),
-        ))
+        )?))
     }
 
-    pub fn looks(wt: &Path) -> BTreeSet<String> {
-        Self::names(&Self::git(
+    pub fn looks(wt: &Path) -> Result<BTreeSet<String>, Error> {
+        Ok(Self::names(&Self::git(
             wt,
             &[
                 "ls-files",
@@ -90,10 +99,10 @@ impl Diff {
                 "--",
                 LOOKS,
             ],
-        ))
+        )?)
         .into_iter()
         .filter(|name| Self::is_look(name))
-        .collect()
+        .collect())
     }
 
     fn text_lines(path: &Path) -> Vec<String> {
@@ -108,9 +117,9 @@ impl Diff {
         }
     }
 
-    pub fn added(wt: &Path, paths: &[&str]) -> Vec<Added> {
+    pub fn added(wt: &Path, paths: &[&str]) -> Result<Vec<Added>, Error> {
         let mut found = Vec::new();
-        for name in Self::new_files(wt, paths) {
+        for name in Self::new_files(wt, paths)? {
             found.extend(
                 Self::text_lines(&wt.join(&name))
                     .into_iter()
@@ -137,7 +146,7 @@ impl Diff {
                 paths,
             ]
             .concat(),
-        ));
+        )?);
         for name in touched {
             found.extend(Self::new_lines(
                 &Self::git(
@@ -152,10 +161,10 @@ impl Diff {
                         "--",
                         &name,
                     ],
-                ),
+                )?,
                 &name,
             ));
         }
-        found
+        Ok(found)
     }
 }

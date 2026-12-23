@@ -69,8 +69,8 @@ struct Made {
     folder: String,
     files: BTreeMap<String, String>,
     written: BTreeMap<String, String>,
-    added: Vec<Added>,
-    pictures: Vec<String>,
+    added: Result<Vec<Added>, String>,
+    pictures: Result<Vec<String>, String>,
     shows: BTreeMap<String, Result<Vec<Shown>, String>>,
     check: WritingCheck,
 }
@@ -82,8 +82,8 @@ impl Made {
             folder: folder.into(),
             files,
             written: BTreeMap::new(),
-            added: Vec::new(),
-            pictures: Vec::new(),
+            added: Ok(Vec::new()),
+            pictures: Ok(Vec::new()),
             shows: BTreeMap::new(),
             check: WritingCheck::Real,
         }
@@ -95,14 +95,14 @@ impl Made {
     }
 
     fn adds(mut self, lines: &[(&str, usize, &str)]) -> Made {
-        self.added = lines
+        self.added = Ok(lines
             .iter()
             .map(|(file, n, text)| Added {
                 name: file.to_string(),
                 line: *n,
                 text: text.to_string(),
             })
-            .collect();
+            .collect());
         self
     }
 
@@ -141,11 +141,11 @@ impl World for Made {
         self.written.insert(path.into(), text.into());
         Ok(())
     }
-    fn added(&mut self, _paths: &[&str]) -> Vec<Added> {
-        self.added.clone()
+    fn added(&mut self, _paths: &[&str]) -> Result<Vec<Added>, Error> {
+        self.added.clone().map_err(Error::Failed)
     }
-    fn pictures(&mut self) -> Vec<String> {
-        self.pictures.clone()
+    fn pictures(&mut self) -> Result<Vec<String>, Error> {
+        self.pictures.clone().map_err(Error::Failed)
     }
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {
         self.shows
@@ -338,7 +338,7 @@ fn a_picture_that_shows_a_real_word_or_cannot_be_read_is_refused() {
         "tests/looks/b.png".to_string(),
     ];
     let mut w = Made::at(WT);
-    w.pictures = pictures.clone();
+    w.pictures = Ok(pictures.clone());
     let shown = vec![
         Shown {
             word: "XYZ-7829".to_string(),
@@ -358,7 +358,7 @@ fn a_picture_that_shows_a_real_word_or_cannot_be_read_is_refused() {
     assert!(w.written.is_empty());
 
     let mut w = Made::at(WT);
-    w.pictures = pictures.clone();
+    w.pictures = Ok(pictures.clone());
     w.shows.insert(
         "tests/looks/b.png".into(),
         Err("readwords: Vision is not there".into()),
@@ -367,7 +367,7 @@ fn a_picture_that_shows_a_real_word_or_cannot_be_read_is_refused() {
     assert_eq!(w.ship(None).unwrap_err(), want);
 
     let mut clean = Made::at(WT);
-    clean.pictures = pictures;
+    clean.pictures = Ok(pictures);
     assert_eq!(clean.ship(None), Ok(()));
 }
 
@@ -452,7 +452,7 @@ fn real_git_the_lines_a_build_adds() {
         ".xterm .link { cursor: pointer; }\n",
     );
     put(&wt, "mockups/rows/extra.css", ".row { cursor: pointer; }\n");
-    let said = Refusal::hand(Diff::added(&wt, &["dashboard/"])).unwrap();
+    let said = Refusal::hand(Diff::added(&wt, &["dashboard/"]).unwrap()).unwrap();
     let lines = [
         "dashboard/index.html:2: .tile { CURSOR : Pointer; }",
         "dashboard/ui/my rows [2]/rows.css:2: .b { cursor: pointer; }",
@@ -480,6 +480,7 @@ fn real_git_the_lines_a_build_adds() {
     );
     git(&wt, &["add", "-A"]);
     let mut found: Vec<String> = Diff::added(&wt, &["dashboard/"])
+        .unwrap()
         .iter()
         .map(|added| format!("{}:{}", added.name, added.line))
         .collect();
@@ -500,7 +501,10 @@ fn real_git_the_lines_a_build_adds() {
         "dashboard/ui/rows/rows.css",
         format!("{ROWS}.row .grip {{ cursor: grab; }}\n"),
     );
-    assert_eq!(Refusal::hand(Diff::added(&clean, &["dashboard/"])), None);
+    assert_eq!(
+        Refusal::hand(Diff::added(&clean, &["dashboard/"]).unwrap()),
+        None
+    );
 }
 
 #[test]
@@ -508,12 +512,45 @@ fn real_git_the_builds_pictures() {
     let wt = built("pictures", "dev");
     put(&wt, ".gitignore", "/tests/looks/\n");
     let mut w = Real::at(Path::new("/t"), wt.to_str().unwrap());
-    assert_eq!(w.pictures(), Vec::<String>::new());
+    assert_eq!(w.pictures().unwrap(), Vec::<String>::new());
     put(&wt, "tests/looks/b.png", PNG);
     put(&wt, "tests/looks/a.png", "not a picture");
     put(&wt, "docs/using/shot.png", PNG);
     put(&wt, "tests/looks/c.png", PNG);
-    assert_eq!(w.pictures(), ["tests/looks/b.png", "tests/looks/c.png"]);
+    assert_eq!(
+        w.pictures().unwrap(),
+        ["tests/looks/b.png", "tests/looks/c.png"]
+    );
+}
+
+#[test]
+fn missing_folder_is_an_error_for_looks_and_added() {
+    let missing = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("shipdocs-missing-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&missing);
+    assert!(Diff::looks(&missing).is_err());
+    assert!(Diff::added(&missing, &["dashboard/"]).is_err());
+}
+
+#[test]
+fn an_error_listing_pictures_or_added_lines_is_refused_and_writes_nothing() {
+    let mut w = Made::at(WT);
+    w.pictures = Err("fatal: not a git repository".into());
+    let said = w.ship(Some(&section(3, "**Fixed**"))).unwrap_err();
+    assert_eq!(
+        said,
+        "ship-docs: the build's new pictures and pages could not be listed, so real names cannot be ruled out: fatal: not a git repository"
+    );
+    assert!(w.written.is_empty());
+
+    let mut w = Made::at(WT);
+    w.added = Err("fatal: cannot change to '/missing'".into());
+    let said = w.ship(Some(&section(3, "**Fixed**"))).unwrap_err();
+    assert_eq!(
+        said,
+        "ship-docs: the build's new pictures and pages could not be listed, so real names cannot be ruled out: fatal: cannot change to '/missing'"
+    );
+    assert!(w.written.is_empty());
 }
 
 const PRW: &str = r#"#!/bin/sh
@@ -582,7 +619,9 @@ fn the_tool_writes_the_section_only_or_refuses_with_exit_1() {
     );
     assert_eq!(fs::read_to_string(wt.join("CHANGELOG.md")).unwrap(), want);
 
-    let quiet = format!("{folder}/../tools/x/..");
+    let quiet_wt = built("tool-quiet", "tools");
+    fs::create_dir_all(quiet_wt.join("x")).unwrap();
+    let quiet = format!("{}/x/..", quiet_wt.to_str().unwrap());
     let (status, err) = run(&[&quiet, "--changelog", &file("section.md")]);
     assert_eq!(status, Some(1), "{err}");
     assert_eq!(err, "ship-docs: a tests or tools build adds no CHANGELOG section: it waits for the next app release (nothing was written)\n");

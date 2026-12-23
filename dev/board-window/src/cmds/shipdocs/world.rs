@@ -64,15 +64,15 @@ impl World for Real {
         std::fs::write(path, text).at(path)
     }
 
-    fn added(&mut self, paths: &[&str]) -> Vec<Added> {
+    fn added(&mut self, paths: &[&str]) -> Result<Vec<Added>, Error> {
         Diff::added(&self.wt, paths)
     }
 
-    fn pictures(&mut self) -> Vec<String> {
-        Diff::looks(&self.wt)
+    fn pictures(&mut self) -> Result<Vec<String>, Error> {
+        Ok(Diff::looks(&self.wt)?
             .into_iter()
             .filter(|name| Real::is_png(&self.wt.join(name)))
-            .collect()
+            .collect())
     }
 
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {

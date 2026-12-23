@@ -38,8 +38,8 @@ pub trait World {
     fn folder(&self) -> String;
     fn read(&mut self, path: &str) -> Result<String, Error>;
     fn write(&mut self, path: &str, text: &str) -> Result<(), Error>;
-    fn added(&mut self, paths: &[&str]) -> Vec<diff::Added>;
-    fn pictures(&mut self) -> Vec<String>;
+    fn added(&mut self, paths: &[&str]) -> Result<Vec<diff::Added>, Error>;
+    fn pictures(&mut self) -> Result<Vec<String>, Error>;
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error>;
     fn writing(&mut self, section: &str) -> Option<Ran>;
 }
@@ -90,9 +90,20 @@ impl ShipDocs {
             .map(|pair| (pair[0].as_str(), pair[1].as_str()))
             .collect();
         let failed = |why: Error| Error::Failed(format!("ship-docs: {why}"));
-        let (pictures, tools) = (w.pictures(), w.tools());
-        let mut refused = vec![Refusal::hand(w.added(&[PAGES]))];
-        refused.push(Refusal::name(&pictures, &mut |name| w.shows(name), &tools));
+        let tools = w.tools();
+        let (pictures, added) = (w.pictures(), w.added(&[PAGES]));
+        let mut refused = Vec::new();
+        match (pictures, added) {
+            (Ok(pictures), Ok(added)) => {
+                refused.push(Refusal::hand(added));
+                refused.push(Refusal::name(&pictures, &mut |name| w.shows(name), &tools));
+            }
+            (Err(why), _) | (_, Err(why)) => {
+                refused.push(Some(format!(
+                    "ship-docs: the build's new pictures and pages could not be listed, so real names cannot be ruled out: {why}"
+                )));
+            }
+        }
         let file = opts.get("--changelog").copied();
         let mut section = String::new();
         let folder = w.folder();

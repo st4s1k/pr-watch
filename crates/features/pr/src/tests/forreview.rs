@@ -152,7 +152,7 @@ fn an_architect_question_beside_an_unreadable_list_is_refused_and_the_list_stays
 #[test]
 fn a_review_is_told_that_the_instructions_list_cannot_be_read() {
     let (path, state_dir) = state("cut", &json!([]), &[]);
-    let list = path.join("instructions/list.json");
+    let list = path.join("instructions").join("list.json");
     std::fs::write(&list, r#"{"items": [{"id": 1, "#).unwrap();
     let told = told_from(&state_dir);
     std::fs::remove_dir_all(&path).unwrap();

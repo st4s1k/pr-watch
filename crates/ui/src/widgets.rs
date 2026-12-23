@@ -603,7 +603,7 @@ fn paint_words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response 
     } else {
         galley
     };
-    let at = Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0);
+    let at = ui.layout().align_size_within_rect(galley.size(), rect).min;
     ui.painter().galley(at, galley, colour);
     if enabled {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)

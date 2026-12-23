@@ -28,7 +28,7 @@ fn a_list_that_cannot_be_read_is_one_error_until_a_start_reads_it() {
         std::fs::create_dir_all(&at).unwrap();
         std::fs::write(at.join("SKILL.md"), format!("---\nname: {skill}\n---\n")).unwrap();
     }
-    let list = state_dir.join("instructions/list.json");
+    let list = state_dir.join("instructions").join("list.json");
     std::fs::create_dir_all(list.parent().unwrap()).unwrap();
     std::fs::write(&list, "{").unwrap();
 

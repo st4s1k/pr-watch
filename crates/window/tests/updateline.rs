@@ -475,7 +475,8 @@ fn a_file_link_in_the_notes_opens_through_prw_and_says_when_it_could_not() {
 fn a_file_link_that_could_not_open_leaves_no_line_in_the_dialog_opened_next() {
     let (prw, seen) = Watching::new();
     let mut world = update_world();
-    world.dialog.notes[0].lines = vec!["[the guide](file:///gone/guide.md)".to_string()];
+    let guide = std::env::temp_dir().join("prw-updateline-gone-guide.md");
+    world.dialog.notes[0].lines = vec![format!("[the guide](file://{})", guide.display())];
     let mut harness = open(
         "updateline-file-again.json",
         prw.update_answers(vec![Ok(world)]),

@@ -316,7 +316,7 @@ fn a_start_stops_when_the_instructions_list_cannot_be_read() {
     let home = Home::new("cut-list");
     home.shipped("prw-pr-implement", "DEFAULT-MAIN");
     home.add(&row("text", "", "Be brief"));
-    let list = home.state_dir.join("instructions/list.json");
+    let list = home.state_dir.join("instructions").join("list.json");
     let whole = std::fs::read(&list).unwrap();
     std::fs::write(&list, &whole[..whole.len() / 2]).unwrap();
     let said = home

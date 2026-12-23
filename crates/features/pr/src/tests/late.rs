@@ -42,6 +42,7 @@ fn late_for(
             BEGAN + minutes_in * MINUTE,
         )
         .unwrap();
+    drop(conn);
     drop(std::fs::remove_dir_all(path));
     found
 }
@@ -71,6 +72,7 @@ fn read_at(
     let def = *reg.table(PR).unwrap().state(state.id()).unwrap();
     let at = |text: &str| clock::parse(text).unwrap();
     let found = Late::of(&conn, false).state(PR, KEY, at(began), def, settings, at(looked));
+    drop(conn);
     drop(std::fs::remove_dir_all(path));
     found.map(|late| late.is_some())
 }

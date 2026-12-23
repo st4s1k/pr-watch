@@ -1851,7 +1851,10 @@ fn sleeps_from_six_pm() {
 
 fn stays_awake_to(now: i64, since: i64) {
     let awake = u64::try_from(now - since).unwrap();
-    uncounted::tick_at(now, std::time::Duration::from_secs(awake));
+    uncounted::tick_at(
+        now,
+        prw_types::awakeclock::AwakeClock::now() + std::time::Duration::from_secs(awake),
+    );
 }
 
 fn is_kept_when_the_first_look_after_a_sleep_over_the_reset_comes_through(door: Door, name: &str) {

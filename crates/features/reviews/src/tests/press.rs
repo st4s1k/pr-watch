@@ -988,7 +988,7 @@ fn review_now_says_at_once_that_the_instructions_list_cannot_be_read() {
     w.watched();
     w.opened();
     review_rules_file(&w);
-    let list = w.state_dir().join("instructions/list.json");
+    let list = w.state_dir().join("instructions").join("list.json");
     let whole = std::fs::read(&list).unwrap();
     std::fs::write(&list, &whole[..whole.len() / 2]).unwrap();
     let why = format!(

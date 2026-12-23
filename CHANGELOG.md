@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Windows test fixes on befb0c1
+
+- **Fixed** Links beside labels in horizontal rows now align with the label on Windows at every display scale.
+- **Fixed** Nine Windows-only test failures from path separators, open database handles, awake-clock offsets, and Unix-only file links.
+
 ### Taking off a reviewer that GitHub keeps says so
 
 - **Fixed** Pressing `×` on a reviewer that GitHub keeps, such as a CODEOWNER, now leaves them in Reviewers. PR Watch shows a note explaining why instead of claiming they were taken off.

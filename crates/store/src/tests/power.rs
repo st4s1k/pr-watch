@@ -51,5 +51,6 @@ fn the_row_of_checks_has_a_start_only_when_the_entry_names_one_that_reads() {
     for damaged in ["{", r#"{"rowStartedAt": "soon"}"#, r#"{"rowStartedAt": 5}"#] {
         assert!(since(damaged).is_err(), "{damaged}");
     }
+    drop(conn);
     std::fs::remove_dir_all(&dir).unwrap();
 }

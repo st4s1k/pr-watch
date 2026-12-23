@@ -104,6 +104,7 @@ fn run_as_the_app_does(
             prefetched,
             branches: None,
             pictures: None,
+            main_shas: None,
         },
     )
 }
@@ -448,7 +449,17 @@ fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
         |check| {
             Read::keep(&mut conn, Arc::new(data.clone()));
             prw_types::loads::Loads::reset();
-            check.follow_all(&reg, &mut conn, &board, &data, None, &shelf);
+            check.follow_all(
+                &reg,
+                &mut conn,
+                &board,
+                &data,
+                FollowRound {
+                    branches: None,
+                    shelf: &shelf,
+                    main_shas: None,
+                },
+            );
             let reads_4 = prw_types::loads::Loads::count(prw_types::loads::Load::Live);
 
             assert_eq!(Others::questions(&conn, &["KIT-11"]).len(), 0);
@@ -469,7 +480,17 @@ fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
             });
             Read::keep(&mut conn, Arc::new(more_data.clone()));
             prw_types::loads::Loads::reset();
-            check.follow_all(&reg, &mut conn, &board, &more_data, None, &shelf);
+            check.follow_all(
+                &reg,
+                &mut conn,
+                &board,
+                &more_data,
+                FollowRound {
+                    branches: None,
+                    shelf: &shelf,
+                    main_shas: None,
+                },
+            );
             let reads_7 = prw_types::loads::Loads::count(prw_types::loads::Load::Live);
 
             assert_eq!(reads_7, reads_4);
@@ -535,7 +556,21 @@ fn follow_a_plan_with_no_agent_step(
             sessions.expect_start().returning(|_, _, _, _| Ok(()));
             sessions.expect_screen().returning(|_| Ok(json!({})));
         },
-        |check| log::captured(|| check.follow_all(&reg, &mut conn, &board, &data, None, &shelf)),
+        |check| {
+            log::captured(|| {
+                check.follow_all(
+                    &reg,
+                    &mut conn,
+                    &board,
+                    &data,
+                    FollowRound {
+                        branches: None,
+                        shelf: &shelf,
+                        main_shas: None,
+                    },
+                )
+            })
+        },
     );
     let step = crate::ticket::Ticket::of(&conn, "PRJ-21").step();
     drop(conn);
@@ -766,7 +801,19 @@ fn follow_a_ticket_not_yours(name: &str, cut: &[(&str, &str)]) -> (Option<Step>,
         |sessions| {
             sessions.expect_list().returning(Vec::new);
         },
-        |check| check.follow_all(&reg, &mut conn, &board, &data, Some(&read), &shelf),
+        |check| {
+            check.follow_all(
+                &reg,
+                &mut conn,
+                &board,
+                &data,
+                FollowRound {
+                    branches: Some(&read),
+                    shelf: &shelf,
+                    main_shas: None,
+                },
+            )
+        },
     );
     let step = step_of(&conn);
     drop(conn);
@@ -994,4 +1041,127 @@ fn a_failed_first_read_keeps_the_site_that_failed_until_a_read_works() {
     assert!(good.get("failedSite").is_none(), "{good}");
     assert!(good.get("failedAt").is_none(), "{good}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn run_with_passes_round_main_shas_to_onbase_follow() {
+    use mockall::predicate::eq;
+    use prw_core::state::table_of;
+    use prw_sessions::record::Record as SessionRecord;
+    use prw_sessions::SessionKey;
+    use prw_store::door::Call;
+    use prw_types::CommitSha;
+
+    let root = fresh_dir("prw-check-main-shas");
+    let state_dir = StateDir::new(&root);
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+
+    let work_dir = state_dir.ticket_work(&"PRJ-30".parse().unwrap());
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), "Base: main\n").unwrap();
+    for (event, by) in [
+        ("plan", "session:b"),
+        ("written", "session:b"),
+        ("build_it", "you"),
+    ] {
+        Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-30",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    let folder = root.join("checkout");
+    crate::work::Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, "PRJ-30")
+    .unwrap();
+    let sid: prw_types::SessionId = "PRJ-30-orders-build".parse().unwrap();
+    let record = SessionRecord {
+        kind: Kind::Build,
+        key: SessionKey::parse("PRJ-30"),
+        host: Some(sid.clone()),
+        event: "stop".into(),
+        began: 1_000_000,
+        ..SessionRecord::new(sid.clone())
+    };
+    SessionRecord::claim(&mut conn, &record, false).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET event = 'stop', state = 'running' WHERE id = ?1",
+            [sid.as_str()],
+        )
+    })
+    .unwrap();
+
+    let sha: CommitSha = "aaaa11112222".parse().unwrap();
+    let main_shas = HashMap::from([("orders".to_string(), sha.clone())]);
+
+    let git = crate::runparts::RunParts::git(|git| {
+        git.expect_fetch_prune().times(0);
+        git.expect_intent_to_add().times(0);
+        git.expect_unstage_paths().times(0);
+        git.expect_resolve()
+            .times(1)
+            .with(eq(folder.clone()), eq("origin/main"))
+            .returning(move |_, _| Some(sha.clone()));
+        git.expect_is_ancestor()
+            .times(1)
+            .with(eq(folder), eq("origin/main"), eq("HEAD"))
+            .returning(|_, _, _| true);
+    });
+
+    let board = signed_in_board(Vec::new);
+    let mut parts = crate::runparts::RunParts::new();
+    parts
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(json!({"attached": true})));
+    parts.sessions.expect_screen().returning(|_| Ok(json!({})));
+    parts.sessions.expect_list().returning(Vec::new);
+    let run = crate::ticketrun::TicketRun {
+        git: Some(&git),
+        ..parts.run(&state_dir, None)
+    };
+    let check = Check {
+        run: &run,
+        now: 1_000_100,
+    };
+    let step = check.run_with(
+        &reg,
+        &mut conn,
+        &board,
+        RoundContext {
+            prefetched: RoundFetch::Done {
+                statuses: None,
+                result: Ok(TicketsRead::New(json!({
+                    "rows": [{
+                        "key": "PRJ-30",
+                        "title": "t",
+                        "mine": true,
+                        "components": [],
+                        "status": "In Progress",
+                        "category": crate::read::PROGRESS,
+                    }]
+                }))),
+                seconds: 0.0,
+            },
+            branches: None,
+            pictures: None,
+            main_shas: Some(&main_shas),
+        },
+    );
+    assert_eq!(step.state, "done", "{}", step.summary);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
 }

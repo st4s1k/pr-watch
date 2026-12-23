@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -16,6 +17,7 @@ use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
+use prw_types::CommitSha;
 use serde_json::Value;
 use tracing::Span;
 
@@ -75,6 +77,14 @@ pub struct RoundContext<'a> {
     pub prefetched: RoundFetch,
     pub branches: Option<&'a PrefetchedBranches<'a>>,
     pub pictures: Option<&'a prw_pr::pictureshelf::PictureShelf>,
+    pub main_shas: Option<&'a HashMap<String, CommitSha>>,
+}
+
+#[derive(Copy, Clone)]
+struct FollowRound<'a> {
+    branches: Option<&'a PrefetchedBranches<'a>>,
+    shelf: &'a prw_pr::pictureshelf::PictureShelf,
+    main_shas: Option<&'a HashMap<String, CommitSha>>,
 }
 
 pub struct Check<'a> {
@@ -190,7 +200,17 @@ impl Check<'_> {
         let follow_began = clock::begin();
         let (data, lines) = Self::part("jira_follow").in_scope(|| {
             let data = Self::part("keep").in_scope(|| self.keep(conn, board, fetched));
-            let lines = self.follow_all(reg, conn, board, &data, round.branches, shelf);
+            let lines = self.follow_all(
+                reg,
+                conn,
+                board,
+                &data,
+                FollowRound {
+                    branches: round.branches,
+                    shelf,
+                    main_shas: round.main_shas,
+                },
+            );
             (data, lines)
         });
         let count = data["rows"].as_array().map_or(0, Vec::len);
@@ -222,9 +242,9 @@ impl Check<'_> {
         conn: &mut Db,
         board: &dyn TicketBoard,
         data: &Value,
-        branches_prefetched: Option<&PrefetchedBranches<'_>>,
-        shelf: &prw_pr::pictureshelf::PictureShelf,
+        round: FollowRound<'_>,
     ) -> Vec<String> {
+        let shelf = round.shelf;
         let Self { now, .. } = *self;
         let run = &TicketRun {
             jira: Some(board),
@@ -241,7 +261,7 @@ impl Check<'_> {
             state_dir,
             branches,
         }
-        .look_with(conn, data, branches_prefetched);
+        .look_with(conn, data, round.branches);
         let live = match Record::live(conn) {
             Ok(live) => live,
             Err(why) => {
@@ -259,7 +279,7 @@ impl Check<'_> {
         }));
         lines.extend(
             Self::part("stories")
-                .in_scope(|| self.stories(reg, conn, board, data, branches_prefetched, shelf)),
+                .in_scope(|| self.stories(reg, conn, board, data, round.branches, shelf)),
         );
         Self::part("others")
             .in_scope(|| Others::close_done_on(state_dir, conn, data, shelf, &live));
@@ -282,7 +302,7 @@ impl Check<'_> {
         lines.extend(
             Self::part("parts").in_scope(|| Parts { run }.follow_on(conn, data, shelf, now)),
         );
-        lines.extend(Self::part("on_base").in_scope(|| OnBase::follow(conn, run)));
+        lines.extend(Self::part("on_base").in_scope(|| OnBase::follow(conn, run, round.main_shas)));
         lines.extend(Self::part("back").in_scope(|| Back { board, data }.follow(conn, run)));
         lines.extend(
             Self::part("triage").in_scope(|| Triage::follow_on(run, conn, board, data, now, shelf)),

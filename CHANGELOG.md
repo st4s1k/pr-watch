@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Checks skip git fetch for waiting build sessions when main has not moved
+
+- **Changed** A check with a ticket's build session waiting ends about 2 seconds sooner when `main` has not moved.
+
 ### Windows test fixes on befb0c1
 
 - **Fixed** Links beside labels in horizontal rows now align with the label on Windows at every display scale.

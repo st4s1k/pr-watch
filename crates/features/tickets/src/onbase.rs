@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use prw_core::cli::log::SessionLog;
@@ -12,6 +13,7 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
+use prw_types::CommitSha;
 
 use crate::firstpr::FirstPr;
 use crate::heard::Heard;
@@ -209,7 +211,29 @@ impl OnBase {
         keep.note_put(HELD, key, &next).or_log("held base note");
     }
 
-    pub fn follow(conn: &mut Db, run: &TicketRun<'_>) -> Vec<String> {
+    fn already_on_newest_main(
+        git: Option<&dyn Git>,
+        folder: &Path,
+        repo: &str,
+        base: &str,
+        main_shas: Option<&HashMap<String, CommitSha>>,
+    ) -> bool {
+        if base != prw_pr::mainred::BRANCH {
+            return false;
+        }
+        let (Some(git), Some(known)) = (git, main_shas.and_then(|map| map.get(repo))) else {
+            return false;
+        };
+        let target = format!("origin/{base}");
+        git.resolve(folder, &target).as_ref() == Some(known)
+            && git.is_ancestor(folder, &target, "HEAD")
+    }
+
+    pub fn follow(
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        main_shas: Option<&HashMap<String, CommitSha>>,
+    ) -> Vec<String> {
         let state_dir = run.state_dir;
         let mut lines = Vec::new();
         let all_live = match Record::live(conn) {
@@ -268,6 +292,15 @@ impl OnBase {
             ) else {
                 continue;
             };
+            if Self::already_on_newest_main(
+                run.git,
+                Path::new(&here.folder),
+                &here.repo,
+                &base,
+                main_shas,
+            ) {
+                continue;
+            }
             let Some(line) = OnBase::put(&here, conn, run.git, &key_str, &base, true).line() else {
                 continue;
             };

@@ -300,12 +300,6 @@ fn with_run<R>(
     run(&ticket_run)
 }
 
-fn mock_git(setup: impl FnOnce(&mut prw_core::git::MockGit)) -> prw_core::git::MockGit {
-    let mut git = prw_core::git::MockGit::new();
-    setup(&mut git);
-    git
-}
-
 #[test]
 fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     use mockall::predicate::{eq, function};
@@ -356,12 +350,12 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     };
     Record::claim(&mut conn, &record, false).unwrap();
 
-    let untouched_git = mock_git(|_| {});
+    let untouched_git = RunParts::git(|_| {});
     let mid_lines = with_run(
         &dir,
         Some(&untouched_git),
         |_| {},
-        |run| OnBase::follow(&mut conn, run),
+        |run| OnBase::follow(&mut conn, run, None),
     );
     assert_eq!(mid_lines, Vec::<String>::new());
 
@@ -372,7 +366,7 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
         )
     })
     .unwrap();
-    let git = mock_git(|git| {
+    let git = RunParts::git(|git| {
         git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
         git.expect_fetch_prune().returning(|_| Ok(()));
         git.expect_resolve()
@@ -404,7 +398,7 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
                 )
                 .returning(|_, _| Ok(()));
         },
-        |run| OnBase::follow(&mut conn, run),
+        |run| OnBase::follow(&mut conn, run, None),
     );
     assert_eq!(
         lines,
@@ -468,13 +462,13 @@ fn a_kept_base_line_waits_at_a_prompt_and_is_told_once_after_it() {
                 .returning(|_, _| Ok(()));
         },
         |run| {
-            OnBase::follow(&mut conn, run);
+            OnBase::follow(&mut conn, run, None);
             let held = keep::Keep::on(&conn)
                 .note_get("ticket-base-held", "PRJ-9")
                 .unwrap();
             state(&conn, "idle");
-            OnBase::follow(&mut conn, run);
-            OnBase::follow(&mut conn, run);
+            OnBase::follow(&mut conn, run, None);
+            OnBase::follow(&mut conn, run, None);
             held
         },
     );
@@ -543,21 +537,21 @@ fn a_held_base_line_survives_approval_and_tool_events_until_idle() {
         },
         |run| {
             set_session(&conn, "waits_for_approval", "approval");
-            OnBase::follow(&mut conn, run);
+            OnBase::follow(&mut conn, run, None);
             assert!(keep::Keep::on(&conn)
                 .note_get("ticket-base-held", "PRJ-9")
                 .unwrap()
                 .is_some());
 
             set_session(&conn, "working", "tool");
-            OnBase::follow(&mut conn, run);
+            OnBase::follow(&mut conn, run, None);
             assert!(keep::Keep::on(&conn)
                 .note_get("ticket-base-held", "PRJ-9")
                 .unwrap()
                 .is_some());
 
             set_session(&conn, "idle", "idle");
-            OnBase::follow(&mut conn, run);
+            OnBase::follow(&mut conn, run, None);
             assert_eq!(
                 keep::Keep::on(&conn)
                     .note_get("ticket-base-held", "PRJ-9")
@@ -650,7 +644,7 @@ fn a_held_base_line_stays_while_working_with_no_live_session_and_clears_when_don
         },
         |run| {
             TestDb::rename_table(&dir.db(), "states", "states_gone").unwrap();
-            OnBase::follow(&mut conn, run);
+            OnBase::follow(&mut conn, run, None);
             TestDb::rename_table(&dir.db(), "states_gone", "states").unwrap();
             assert_eq!(
                 keep::Keep::on(&conn)
@@ -660,7 +654,7 @@ fn a_held_base_line_stays_while_working_with_no_live_session_and_clears_when_don
                 Some("Your folder moved to origin/main at 1234567.")
             );
 
-            OnBase::follow(&mut conn, run);
+            OnBase::follow(&mut conn, run, None);
             assert!(keep::Keep::on(&conn)
                 .note_get("ticket-base-held", "PRJ-9@billing")
                 .unwrap()
@@ -686,7 +680,7 @@ fn a_held_base_line_stays_while_working_with_no_live_session_and_clears_when_don
                 )
             })
             .unwrap();
-            OnBase::follow(&mut conn, run);
+            OnBase::follow(&mut conn, run, None);
             assert_eq!(
                 keep::Keep::on(&conn)
                     .note_get("ticket-base-held", "PRJ-9@billing")
@@ -757,7 +751,7 @@ fn a_failed_base_line_send_is_held_and_sent_on_the_next_check() {
     })
     .unwrap();
 
-    let git_move = mock_git(|git_move| {
+    let git_move = RunParts::git(|git_move| {
         git_move
             .expect_intent_to_add()
             .returning(|_| Ok(Vec::new()));
@@ -789,7 +783,7 @@ fn a_failed_base_line_send_is_held_and_sent_on_the_next_check() {
                 .times(1)
                 .returning(|_, _| Err(ClientError::NotRunning("gone".into())));
         },
-        |run| OnBase::follow(&mut conn, run),
+        |run| OnBase::follow(&mut conn, run, None),
     );
     assert_eq!(
         keep::Keep::on(&conn)
@@ -799,7 +793,7 @@ fn a_failed_base_line_send_is_held_and_sent_on_the_next_check() {
         Some("Your folder moved to origin/main at 1234567.")
     );
 
-    let git_stayed = mock_git(|git_stayed| {
+    let git_stayed = RunParts::git(|git_stayed| {
         git_stayed
             .expect_intent_to_add()
             .returning(|_| Ok(Vec::new()));
@@ -827,7 +821,7 @@ fn a_failed_base_line_send_is_held_and_sent_on_the_next_check() {
                 )
                 .returning(|_, _| Ok(()));
         },
-        |run| OnBase::follow(&mut conn, run),
+        |run| OnBase::follow(&mut conn, run, None),
     );
     assert_eq!(
         keep::Keep::on(&conn)
@@ -911,7 +905,7 @@ fn put_detaches_onto_amended_base_when_head_is_only_replaced_base_tip() {
 
     let aside = prw_core::git::Aside::new("4444444".parse().unwrap());
     let returned = aside.clone();
-    let git = mock_git(|git| {
+    let git = RunParts::git(|git| {
         let mut order = Sequence::new();
         git.expect_intent_to_add()
             .times(1)
@@ -1034,7 +1028,7 @@ fn follow_detaches_and_tells_build_session_when_base_amended_twice() {
 
     let aside = prw_core::git::Aside::new("5555555".parse().unwrap());
     let returned = aside.clone();
-    let git = mock_git(|git| {
+    let git = RunParts::git(|git| {
         let mut order = Sequence::new();
         git.expect_intent_to_add()
             .returning(|_| Ok(vec!["notes.txt".into()]));
@@ -1095,7 +1089,7 @@ fn follow_detaches_and_tells_build_session_when_base_amended_twice() {
                 )
                 .returning(|_, _| Ok(()));
         },
-        |run| OnBase::follow(&mut conn, run),
+        |run| OnBase::follow(&mut conn, run, None),
     );
     assert_eq!(
         lines,
@@ -1125,7 +1119,7 @@ fn put_rolls_back_when_amended_base_clashes_with_changed_file() {
 
     let aside = prw_core::git::Aside::new("6666666".parse().unwrap());
     let returned = aside.clone();
-    let git = mock_git(|git| {
+    let git = RunParts::git(|git| {
         git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
         git.expect_fetch_prune().returning(|_| Ok(()));
         git.expect_resolve()
@@ -1195,7 +1189,7 @@ fn put_still_rebases_when_worktree_has_own_commit_on_replaced_base_tip() {
         branch: String::new(),
     };
 
-    let git = mock_git(|git| {
+    let git = RunParts::git(|git| {
         git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
         git.expect_fetch_prune().returning(|_| Ok(()));
         git.expect_resolve()
@@ -1233,6 +1227,353 @@ fn put_still_rebases_when_worktree_has_own_commit_on_replaced_base_tip() {
             staged: false,
         }
     );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn seed_ready_build(
+    dir: &StateDir,
+    conn: &mut Db,
+    key: &str,
+    repo: &str,
+    base: &str,
+    folder: &std::path::Path,
+) -> prw_types::SessionId {
+    use prw_core::state::table_of;
+    use prw_store::door::Call;
+    use prw_store::registry::Registry;
+
+    let work_dir = dir.ticket_work(&key.parse().unwrap());
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), format!("Base: {base}\n")).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<crate::step::Step>());
+    for (event, by) in [
+        ("plan", "session:b"),
+        ("written", "session:b"),
+        ("build_it", "you"),
+    ] {
+        Call {
+            tbl: crate::flow::TABLE,
+            key,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    Work {
+        repo: repo.into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    }
+    .keep(conn, key)
+    .unwrap();
+    let sid: prw_types::SessionId = format!("{key}-{repo}-build").parse().unwrap();
+    let record = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse(key),
+        host: Some(sid.clone()),
+        event: "stop".into(),
+        ..Record::new(sid.clone())
+    };
+    Record::claim(conn, &record, false).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET event = 'stop' WHERE id = ?1",
+            [sid.as_str()],
+        )
+    })
+    .unwrap();
+    sid
+}
+
+#[test]
+fn follow_skips_fetch_when_main_is_unmoved_and_head_holds_it() {
+    use mockall::predicate::eq;
+    use prw_store::store;
+
+    let root = fresh_dir("prw-onbase-unmoved");
+    let dir = StateDir::new(&root);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let folder = root.join("checkout");
+    seed_ready_build(&dir, &mut conn, "PRJ-20", "orders", "main", &folder);
+
+    let sha: CommitSha = "aaaa11112222".parse().unwrap();
+    let main_shas = HashMap::from([("orders".to_string(), sha.clone())]);
+
+    let git = RunParts::git(|git| {
+        git.expect_fetch_prune().times(0);
+        git.expect_intent_to_add().times(0);
+        git.expect_unstage_paths().times(0);
+        git.expect_resolve()
+            .times(1)
+            .with(eq(folder.clone()), eq("origin/main"))
+            .returning(move |_, _| Some(sha.clone()));
+        git.expect_is_ancestor()
+            .times(1)
+            .with(eq(folder.clone()), eq("origin/main"), eq("HEAD"))
+            .returning(|_, _, _| true);
+    });
+
+    let lines = with_run(
+        &dir,
+        Some(&git),
+        |_| {},
+        |run| OnBase::follow(&mut conn, run, Some(&main_shas)),
+    );
+    assert_eq!(lines, Vec::<String>::new());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn follow_fetches_and_moves_when_main_moved() {
+    use mockall::predicate::{eq, function};
+    use prw_store::store;
+
+    let root = fresh_dir("prw-onbase-moved");
+    let dir = StateDir::new(&root);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let folder = root.join("checkout");
+    let sid = seed_ready_build(&dir, &mut conn, "PRJ-21", "orders", "main", &folder);
+
+    let old_sha: CommitSha = "aaaa11112222".parse().unwrap();
+    let new_sha: CommitSha = "bbbb33334444".parse().unwrap();
+    let main_shas = HashMap::from([("orders".to_string(), new_sha.clone())]);
+
+    let mut resolves = 0;
+    let git = RunParts::git(|git| {
+        git.expect_resolve()
+            .with(eq(folder.clone()), eq("origin/main"))
+            .returning(move |_, _| {
+                resolves += 1;
+                if resolves == 1 {
+                    Some(old_sha.clone())
+                } else {
+                    Some(new_sha.clone())
+                }
+            });
+        git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
+        git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+        git.expect_head()
+            .returning(|_| Ok("aaaa11112222".parse().unwrap()));
+        git.expect_is_ancestor().returning(|_, _, _| false);
+        git.expect_rebasing().returning(|_| false);
+        git.expect_files().returning(|_, _| Ok(Vec::new()));
+        git.expect_cherry_ahead().returning(|_, _| Ok(false));
+        git.expect_detach().times(1).returning(|_, _| Ok(()));
+        git.expect_short_sha()
+            .returning(|_, _| Ok("bbbb333".parse().unwrap()));
+        git.expect_count().returning(|_, _, _| Ok(0));
+    });
+
+    let lines = with_run(
+        &dir,
+        Some(&git),
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(
+                    eq(sid),
+                    function(|msg: &str| {
+                        msg.contains("Your folder moved to origin/main at bbbb333.")
+                    }),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| OnBase::follow(&mut conn, run, Some(&main_shas)),
+    );
+    assert_eq!(lines.len(), 1);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn follow_fetches_when_repo_unlisted_base_is_not_main_or_head_is_behind() {
+    use mockall::predicate::{eq, function};
+    use prw_store::store;
+
+    let sha: CommitSha = "aaaa11112222".parse().unwrap();
+    let main_shas = HashMap::from([("orders".to_string(), sha.clone())]);
+
+    {
+        let root = fresh_dir("prw-onbase-unlisted");
+        let dir = StateDir::new(&root);
+        let mut conn = store::open(&dir.db()).unwrap();
+        let folder = root.join("checkout");
+        seed_ready_build(&dir, &mut conn, "PRJ-22", "billing", "main", &folder);
+
+        let sha_copy = sha.clone();
+        let git = RunParts::git(|git| {
+            git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
+            git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+            git.expect_resolve()
+                .returning(move |_, _| Some(sha_copy.clone()));
+            git.expect_head()
+                .returning(|_| Ok("aaaa11112222".parse().unwrap()));
+            git.expect_is_ancestor().returning(|_, _, _| true);
+        });
+        let lines = with_run(
+            &dir,
+            Some(&git),
+            |_| {},
+            |run| OnBase::follow(&mut conn, run, Some(&main_shas)),
+        );
+        assert_eq!(lines, Vec::<String>::new());
+        drop(conn);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    {
+        let root = fresh_dir("prw-onbase-other-branch");
+        let dir = StateDir::new(&root);
+        let mut conn = store::open(&dir.db()).unwrap();
+        let folder = root.join("checkout");
+        seed_ready_build(&dir, &mut conn, "PRJ-23", "orders", "release", &folder);
+
+        let sha_copy = sha.clone();
+        let git = RunParts::git(|git| {
+            git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
+            git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+            git.expect_resolve()
+                .with(eq(folder.clone()), eq("origin/release"))
+                .returning(move |_, _| Some(sha_copy.clone()));
+            git.expect_head()
+                .returning(|_| Ok("aaaa11112222".parse().unwrap()));
+            git.expect_is_ancestor().returning(|_, _, _| true);
+        });
+        let lines = with_run(
+            &dir,
+            Some(&git),
+            |_| {},
+            |run| OnBase::follow(&mut conn, run, Some(&main_shas)),
+        );
+        assert_eq!(lines, Vec::<String>::new());
+        drop(conn);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    {
+        let root = fresh_dir("prw-onbase-head-behind");
+        let dir = StateDir::new(&root);
+        let mut conn = store::open(&dir.db()).unwrap();
+        let folder = root.join("checkout");
+        let sid = seed_ready_build(&dir, &mut conn, "PRJ-24", "orders", "main", &folder);
+
+        let sha_copy = sha.clone();
+        let git = RunParts::git(|git| {
+            git.expect_resolve()
+                .with(eq(folder.clone()), eq("origin/main"))
+                .returning(move |_, _| Some(sha_copy.clone()));
+            git.expect_is_ancestor().returning(|_, _, _| false);
+            git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
+            git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+            git.expect_head()
+                .returning(|_| Ok("000011112222".parse().unwrap()));
+            git.expect_rebasing().returning(|_| false);
+            git.expect_files().returning(|_, _| Ok(Vec::new()));
+            git.expect_cherry_ahead().returning(|_, _| Ok(false));
+            git.expect_detach().times(1).returning(|_, _| Ok(()));
+            git.expect_short_sha()
+                .returning(|_, _| Ok("aaaa111".parse().unwrap()));
+            git.expect_count().returning(|_, _, _| Ok(0));
+        });
+        let lines = with_run(
+            &dir,
+            Some(&git),
+            |sessions| {
+                sessions
+                    .expect_send()
+                    .times(1)
+                    .with(
+                        eq(sid),
+                        function(|msg: &str| {
+                            msg.contains("Your folder moved to origin/main at aaaa111.")
+                        }),
+                    )
+                    .returning(|_, _| Ok(()));
+            },
+            |run| OnBase::follow(&mut conn, run, Some(&main_shas)),
+        );
+        assert_eq!(lines.len(), 1);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn follow_fetches_only_moved_repo_across_two_waiting_sessions() {
+    use mockall::predicate::eq;
+    use prw_store::store;
+
+    let root = fresh_dir("prw-onbase-two-repos");
+    let dir = StateDir::new(&root);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let folder_a = root.join("checkout-a");
+    let folder_b = root.join("checkout-b");
+    seed_ready_build(&dir, &mut conn, "PRJ-25", "orders", "main", &folder_a);
+    let sid_b = seed_ready_build(&dir, &mut conn, "PRJ-26", "billing", "main", &folder_b);
+
+    let sha_a: CommitSha = "aaaa11112222".parse().unwrap();
+    let old_b: CommitSha = "bbbb11112222".parse().unwrap();
+    let new_b: CommitSha = "cccc33334444".parse().unwrap();
+    let main_shas = HashMap::from([
+        ("orders".to_string(), sha_a.clone()),
+        ("billing".to_string(), new_b.clone()),
+    ]);
+
+    let mut b_resolves = 0;
+    let folder_a_cmp = folder_a.clone();
+    let git = RunParts::git(|git| {
+        git.expect_resolve().returning(move |folder, _| {
+            if folder == folder_a_cmp {
+                Some(sha_a.clone())
+            } else {
+                b_resolves += 1;
+                if b_resolves == 1 {
+                    Some(old_b.clone())
+                } else {
+                    Some(new_b.clone())
+                }
+            }
+        });
+        let folder_a_anc = folder_a.clone();
+        git.expect_is_ancestor()
+            .returning(move |folder, _, _| folder == folder_a_anc);
+        git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
+        git.expect_fetch_prune()
+            .times(1)
+            .with(eq(folder_b.clone()))
+            .returning(|_| Ok(()));
+        git.expect_head()
+            .returning(|_| Ok("bbbb11112222".parse().unwrap()));
+        git.expect_rebasing().returning(|_| false);
+        git.expect_files().returning(|_, _| Ok(Vec::new()));
+        git.expect_cherry_ahead().returning(|_, _| Ok(false));
+        git.expect_detach().times(1).returning(|_, _| Ok(()));
+        git.expect_short_sha()
+            .returning(|_, _| Ok("cccc333".parse().unwrap()));
+        git.expect_count().returning(|_, _, _| Ok(0));
+    });
+
+    let lines = with_run(
+        &dir,
+        Some(&git),
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(eq(sid_b), mockall::predicate::always())
+                .returning(|_, _| Ok(()));
+        },
+        |run| OnBase::follow(&mut conn, run, Some(&main_shas)),
+    );
+    assert_eq!(lines.len(), 1);
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
 }

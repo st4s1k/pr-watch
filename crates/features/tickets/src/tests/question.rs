@@ -150,6 +150,7 @@ impl World {
                 },
                 branches: None,
                 pictures: None,
+                main_shas: None,
             },
         );
         assert_eq!(step.state, "done", "{}", step.summary);

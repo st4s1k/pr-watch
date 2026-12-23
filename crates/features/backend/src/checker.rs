@@ -445,6 +445,7 @@ impl Checker {
                     prefetched: jira_prefetched,
                     branches: Some(&prefetched_branches),
                     pictures: Some(&shelf),
+                    main_shas: Some(main_shas),
                 },
             )
         };

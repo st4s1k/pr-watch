@@ -40,6 +40,12 @@ impl RunParts {
         Sorting::new(std::sync::Arc::new(MockProvider::new()))
     }
 
+    pub(crate) fn git(setup: impl FnOnce(&mut prw_core::git::MockGit)) -> prw_core::git::MockGit {
+        let mut git = prw_core::git::MockGit::new();
+        setup(&mut git);
+        git
+    }
+
     pub(crate) fn run<'a>(
         &'a self,
         state_dir: &'a StateDir,

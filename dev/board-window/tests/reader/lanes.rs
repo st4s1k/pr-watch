@@ -1,5 +1,5 @@
 use prw_dev::reader::lanes::{
-    in_release_suite, is_start, lock_wait_for, room_note, since_resume, split, stamp_at,
+    calm, in_release_suite, is_start, lock_wait_for, room_note, since_resume, split, stamp_at,
     start_item, stopped, watched,
 };
 
@@ -242,4 +242,23 @@ fn since_ignores_a_line_shorter_than_a_stamp() {
         "2026-12-04 11:05 resumed: nothing paused, the health check is green",
     ];
     assert_eq!(since(&lines, true, &lines), at("2026-12-04 11:05"));
+}
+
+#[test]
+fn split_excludes_watchdog_and_health_lines_from_queue() {
+    let log = [
+        "2026-12-23 18:07 health: its code changed: it starts again on the new files",
+        "2026-12-23 18:08 stopped (STOP file)",
+        "2026-12-23 18:08 watchdog: its code changed: it starts again on the new files",
+        "2026-12-23 18:09 groom: swept",
+        "2026-12-23 18:09 docs sweep: done",
+    ]
+    .map(String::from);
+    let lanes = split(&log);
+    let queue = &lanes.iter().find(|(k, _)| *k == "queue").unwrap().1;
+    assert_eq!(queue, &["2026-12-23 18:08 stopped (STOP file)"]);
+    let mut kept = prw_dev::reader::Kept::default();
+    let s = stopped(&mut kept, queue).expect("stopped line found");
+    assert!(calm(&s), "{s:?}");
+    assert_eq!(s.why, "stopped (STOP file)");
 }

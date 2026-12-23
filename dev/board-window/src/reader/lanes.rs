@@ -28,7 +28,7 @@ static STOP_WORDS: LazyLock<&'static Regex> = LazyLock::new(|| {
 static NO_RESULT: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"session: no result line \(see (\S+)\)"));
 static NOT_A_LANE: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"^.{17}(watchdog|groom|docs sweep): "));
+    LazyLock::new(|| lazy_regex::regex!(r"^.{17}(watchdog|groom|docs sweep|health): "));
 static WAITS: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^ {2}waits for (.+?), then (.+)$"));
 static RELEASE_SUITE: LazyLock<&'static Regex> =
@@ -129,6 +129,7 @@ pub(crate) fn split_walked(log: &[String], walked: &Walked) -> Vec<(&'static str
     for (i, l) in log.iter().enumerate() {
         let words = text(l);
         if walked.job_lines.contains(&i)
+            || NOT_A_LANE.is_match(l)
             || numbered(words)
             || [ERRORS, TOOLS, TESTFIX, REFACTOR, HAND]
                 .iter()
@@ -156,9 +157,6 @@ pub(crate) fn split_walked(log: &[String], walked: &Walked) -> Vec<(&'static str
 pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     let walked = walk(log);
     let mut all = split_walked(log, &walked);
-    if let Some((_, items)) = all.iter_mut().find(|(key, _)| *key == "queue") {
-        items.retain(|l| !NOT_A_LANE.is_match(l));
-    }
     all.push((
         "tests",
         log.iter()

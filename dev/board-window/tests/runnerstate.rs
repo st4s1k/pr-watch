@@ -669,3 +669,27 @@ fn a_worker_of_a_lane_on_antigravity_is_not_paused_either() {
         "the lane's workers spend none of the week either"
     );
 }
+
+#[test]
+fn watchdog_and_health_code_change_lines_do_not_hide_a_clean_stop() {
+    let t = Tools::new("clean-stop-not-hidden");
+    let case = Case::new("  1     0    10:00 launchd\n");
+    let all = case.read(
+        &t,
+        &[
+            "2026-10-30 09:00 start: A feature",
+            "2026-10-30 09:05 stopped (STOP file)",
+            "2026-10-30 09:06 watchdog: its code changed: it starts again on the new files",
+            "2026-10-30 09:07 health: its code changed: it starts again on the new files",
+        ],
+    );
+    let queue = of(&all, "queue");
+    let why = queue.stopped.clone().expect("clean stop recorded");
+    assert!(calm(&why), "{why:?}");
+    let now = jiff::civil::date(2026, 10, 30)
+        .at(10, 30, 0, 0)
+        .to_zoned(jiff::tz::TimeZone::system())
+        .unwrap();
+    let found = prw_dev::errors::runner::RunnerErrors::of(&json!({"runner": queue}), &now);
+    assert!(found.is_empty(), "{found:?}");
+}

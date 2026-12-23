@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `ticket-workflow uninstall` removes the login item
+
+- **Fixed** `ticket-workflow uninstall` now tells the running app to remove its login item before quitting.
+  When the app is not running on macOS, it prints how to turn the login item off in System Settings.
+
 ### Checks stop at once when the database is busy
 
 - **Fixed** When PR Watch's database is busy, a check now stops at once and logs one error instead of waiting and failing on every PR.

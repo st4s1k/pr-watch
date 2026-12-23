@@ -195,6 +195,9 @@ impl LoginItem for FakeLogin {
 
     fn unregister(&self) -> Result<(), SystemError> {
         self.asked.lock().unwrap().push("unregister");
+        if let Some(why) = self.refuses {
+            return Err(SystemError::Login(why.into()));
+        }
         *self.state.lock().unwrap() = LoginState::Off;
         Ok(())
     }
@@ -1958,5 +1961,58 @@ fn install_plus_completion_releases_lock_via_shell_switch_to() {
 
     told.finish_stop();
     let (commands, _) = collected(&mut harness, 4);
+    assert!(commands.contains(&ViewportCommand::Close));
+}
+
+#[test]
+fn the_knock_of_a_typed_uninstall_turns_the_login_item_off_then_stops_and_quit_alone_leaves_it_on()
+{
+    let (fake, state, _) = FakeLogin::new();
+    *state.lock().unwrap() = LoginState::On;
+    let mut run = running("knock-quit-keeps-login", WORLD, fake);
+    run.harness.state().knocks().send(Knock::Quit).unwrap();
+    run.harness.run_steps(2);
+    assert_eq!(*state.lock().unwrap(), LoginState::On);
+    assert!(run.told.calls().iter().any(|c| c.starts_with("stop ")));
+
+    let (fake, state, _) = FakeLogin::new();
+    *state.lock().unwrap() = LoginState::On;
+    let mut run = running("knock-uninstall-forgets-login", WORLD, fake);
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    run.harness
+        .state()
+        .knocks()
+        .send(Knock::Uninstall(Some(prw_types::leave::LoginReply::new(
+            tx,
+        ))))
+        .unwrap();
+    run.harness.run_steps(2);
+    assert_eq!(*state.lock().unwrap(), LoginState::Off);
+    assert_eq!(rx.try_recv(), Ok(Some(Ok(()))));
+    assert!(run.told.calls().iter().any(|c| c == "stop prw uninstall"));
+    run.told.finish_stop();
+    let (commands, _) = collected(&mut run.harness, 4);
+    assert!(commands.contains(&ViewportCommand::Close));
+}
+
+#[test]
+fn a_refused_login_item_unregister_still_quits_the_app_and_returns_the_error() {
+    let (mut fake, state, _) = FakeLogin::new();
+    *state.lock().unwrap() = LoginState::On;
+    fake.refuses = Some("macOS said no");
+    let mut run = running("knock-uninstall-refused-login", WORLD, fake);
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    run.harness
+        .state()
+        .knocks()
+        .send(Knock::Uninstall(Some(prw_types::leave::LoginReply::new(
+            tx,
+        ))))
+        .unwrap();
+    run.harness.run_steps(2);
+    assert_eq!(rx.try_recv(), Ok(Some(Err("macOS said no".to_string()))));
+    assert!(run.told.calls().iter().any(|c| c == "stop prw uninstall"));
+    run.told.finish_stop();
+    let (commands, _) = collected(&mut run.harness, 4);
     assert!(commands.contains(&ViewportCommand::Close));
 }

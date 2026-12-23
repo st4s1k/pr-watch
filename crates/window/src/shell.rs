@@ -115,11 +115,22 @@ impl Shell {
 
     pub fn uninstalled(&mut self, app: AppFate) {
         if app == AppFate::Goes {
-            self.login.forget_bg();
+            if let Some(Err(why)) = self.login.forget() {
+                self.keep(&LoginFailed {
+                    way: "off",
+                    detail: why.to_string(),
+                });
+            }
         }
         self.around.uninstalled();
         self.uninstalled = Some(app);
         self.quit.leave_alone();
+    }
+
+    pub fn forget_login(&mut self) -> Option<Result<(), String>> {
+        self.login
+            .forget()
+            .map(|res| res.map_err(|why| why.to_string()))
     }
 
     pub fn is_uninstalled(&self) -> bool {
@@ -241,6 +252,10 @@ impl ShellHost {
         };
         shell.toggle_login();
         shell.failed().is_some()
+    }
+
+    pub fn forget_login(&mut self) -> Option<Result<(), String>> {
+        self.shell.as_mut().and_then(Shell::forget_login)
     }
 
     pub fn quit(&mut self, now: f64, reason: &str) -> bool {

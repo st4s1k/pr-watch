@@ -91,10 +91,22 @@ impl InstallWords<'_> {
         let adapters = self.app.adapters();
         let uninstall = Uninstall::new(state_dir, adapters.sessions(), adapters.tokens(), &ask);
         uninstall.refuse().map_err(|why| refused(why.to_string()))?;
-        if !ask.dry {
-            crate::appclient::AppClient::of(state_dir).quit()?;
+        let login_line = if ask.dry {
+            None
+        } else {
+            let app = prw_install::sharedapp::SharedApp::after_uninstall(state_dir);
+            if app == prw_answers::uninstall::AppFate::Goes {
+                crate::appclient::AppClient::of(state_dir).quit_for_uninstall()?
+            } else {
+                crate::appclient::AppClient::of(state_dir).quit()?;
+                None
+            }
+        };
+        let mut done = uninstall.run().map_err(|why| refused(why.to_string()))?;
+        if let Some(line) = login_line {
+            let pos = done.lines.len().saturating_sub(1);
+            done.lines.insert(pos, line);
         }
-        let done = uninstall.run().map_err(|why| refused(why.to_string()))?;
         if args.json() {
             return Ok(wire::json(json!({"lines": done.lines, "left": done.left})));
         }

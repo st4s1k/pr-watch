@@ -662,7 +662,13 @@ impl App {
     fn take_knocks(&mut self, ctx: &Context) {
         let knock = self.presence.knocked(ctx);
         if self.refusal.is_some() {
-            if knock.is_some() {
+            if let Some(Knock::Uninstall(reply)) = knock {
+                let outcome = self.shell.forget_login();
+                if let Some(reply) = reply {
+                    reply.send(outcome);
+                }
+                self.presence.quit(ctx);
+            } else if knock.is_some() {
                 self.presence.quit(ctx);
             }
             return;
@@ -679,6 +685,15 @@ impl App {
             }),
             Some(Knock::Quit) => self.timed("quit", |app| {
                 app.shell.set_quit_reason(Leave::Quit.reason());
+                let now = ctx.input(|i| i.time);
+                app.panel_outside(Outside::Quit, ctx, now);
+            }),
+            Some(Knock::Uninstall(reply)) => self.timed("quit", |app| {
+                let outcome = app.shell.forget_login();
+                if let Some(reply) = reply {
+                    reply.send(outcome);
+                }
+                app.shell.set_quit_reason(Leave::Uninstall(None).reason());
                 let now = ctx.input(|i| i.time);
                 app.panel_outside(Outside::Quit, ctx, now);
             }),

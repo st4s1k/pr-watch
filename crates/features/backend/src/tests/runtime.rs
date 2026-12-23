@@ -1834,3 +1834,50 @@ async fn a_database_from_a_newer_build_stops_the_start_and_the_actions_log_says_
     assert!(said[0].contains("is from a newer PR Watch"), "{actions}");
     assert!(!running, "a failed start keeps the app's lock");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn uninstall_quit_ask_sends_leave_uninstall_and_plain_quit_sends_leave_quit() {
+    let dir = fresh_dir("prw-runtime-uninstall-quit");
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), "{}").unwrap();
+    Logs::new(&state_dir).init();
+
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let (quit_tx, quit_rx) = mpsc::sync_channel(4);
+    let parts: Arc<dyn BackendParts> = Arc::new(TestParts::new());
+    let runtime = AppRuntime::start(state_dir.clone(), parts, lock, None, Some(quit_tx))
+        .await
+        .unwrap();
+
+    let rt = Arc::clone(&runtime);
+    tokio::task::spawn_blocking(move || {
+        let plain = AskRow {
+            id: 1,
+            kind: Ask::Quit,
+            body: json!({}),
+            at: "2026-12-23T00:00:00Z".into(),
+        };
+        rt.run_ask(&plain);
+        let uninstall = AskRow {
+            id: 2,
+            kind: Ask::Quit,
+            body: json!({"uninstall": true}),
+            at: "2026-12-23T00:00:01Z".into(),
+        };
+        rt.run_ask(&uninstall);
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(quit_rx.try_recv(), Ok(Leave::Quit));
+    let second = quit_rx.try_recv();
+    assert!(
+        matches!(second, Ok(Leave::Uninstall(Some(_)))),
+        "expected Leave::Uninstall, got {second:?}"
+    );
+    if let Ok(Leave::Uninstall(Some(reply))) = second {
+        reply.send(Some(Ok(())));
+    }
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&dir);
+}

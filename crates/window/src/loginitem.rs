@@ -21,6 +21,9 @@ pub trait LoginItem: Send + Sync {
     fn register(&self) -> Result<(), SystemError>;
     fn unregister(&self) -> Result<(), SystemError>;
     fn open_settings(&self);
+    fn supported(&self) -> bool {
+        true
+    }
 }
 
 pub trait AskedStore: Send + Sync {
@@ -156,24 +159,15 @@ impl Login {
         turned
     }
 
-    pub fn forget(&mut self) {
+    pub fn forget(&mut self) -> Option<Result<(), SystemError>> {
         self.on = Some(false);
         self.looking = None;
         self.looked = None;
-        let _ = self.item.unregister();
         self.asked.clear();
-    }
-
-    pub(crate) fn forget_bg(&mut self) {
-        self.on = Some(false);
-        self.looking = None;
-        self.looked = None;
-        let item = Arc::clone(&self.item);
-        let asked = Arc::clone(&self.asked);
-        let _ = self.wake.on_thread(move || {
-            let _ = item.unregister();
-            asked.clear();
-        });
+        if !self.item.supported() {
+            return None;
+        }
+        Some(self.item.unregister())
     }
 
     fn turn_item(item: &dyn LoginItem, on: bool) -> Result<(), LoginFailed> {
@@ -248,4 +242,8 @@ impl LoginItem for NoLogin {
     }
 
     fn open_settings(&self) {}
+
+    fn supported(&self) -> bool {
+        false
+    }
 }

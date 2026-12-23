@@ -943,3 +943,75 @@ fn uninstall_with_an_empty_or_a_missing_state_folder_finds_nothing_there() {
         assert_eq!(folder.exists(), made);
     }
 }
+
+#[test]
+fn typed_uninstall_prints_login_item_line_with_and_without_running_app_and_dry_run_sends_nothing() {
+    let w = World::new(&signed_in());
+    fs::write(w.s.state().join("config.json"), "{}").unwrap();
+
+    let dry = w.prw(&["uninstall", "--dry-run"]);
+    assert_eq!(dry.code, 0, "{}{}", dry.out, dry.err);
+    assert!(!dry.out.contains("login item:"), "{}", dry.out);
+
+    let stopped = w.prw(&["uninstall", "--keep"]);
+    assert_eq!(stopped.code, 0, "{}{}", stopped.out, stopped.err);
+    if cfg!(target_os = "macos") {
+        assert!(
+            stopped.out.contains(
+                "login item: PR Watch does not run, so it stays until the app is in the Trash; \
+                 turn it off in System Settings, General, Login Items"
+            ),
+            "{}",
+            stopped.out
+        );
+    } else {
+        assert!(!stopped.out.contains("login item:"), "{}", stopped.out);
+    }
+
+    let state_dir = prw_types::statedir::StateDir::new(w.s.state());
+    let lock = prw_store::applock::AppLock::acquire(&state_dir, false)
+        .unwrap()
+        .unwrap();
+    let db = prw_store::store::Store::open_app(&state_dir).unwrap();
+    let state_for_thread = state_dir.clone();
+    let responder = std::thread::spawn(move || {
+        let asks = prw_store::asks::Asks::on(&db);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut saw_uninstall = false;
+        while std::time::Instant::now() < deadline {
+            if let Ok(rows) = asks.list() {
+                if let Some(row) = rows
+                    .into_iter()
+                    .find(|r| r.kind == prw_store::asks::Ask::Quit)
+                {
+                    saw_uninstall =
+                        row.body.get("uninstall").and_then(Value::as_bool) == Some(true);
+                    let at = clock::stamp(clock::now());
+                    asks.finish_ask(
+                        row.id,
+                        true,
+                        &json!({"ok": true, "login_item": {"removed": true}}),
+                        &at,
+                    )
+                    .unwrap();
+                    break;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        drop(db);
+        drop(lock);
+        let _ = state_for_thread;
+        saw_uninstall
+    });
+
+    let running = w.prw(&["uninstall", "--keep"]);
+    let saw_uninstall = responder.join().unwrap();
+    assert!(saw_uninstall, "expected Ask::Quit with uninstall: true");
+    assert_eq!(running.code, 0, "{}{}", running.out, running.err);
+    assert!(
+        running.out.contains("login item: removed"),
+        "{}",
+        running.out
+    );
+}

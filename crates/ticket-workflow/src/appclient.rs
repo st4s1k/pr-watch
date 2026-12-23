@@ -43,17 +43,59 @@ impl<'a> AppClient<'a> {
         if !AppLock::is_running(self.0)? {
             return Ok("PR Watch is not running\n".into());
         }
-        let db = Store::open_cli(self.0, Role::TicketWorkflow).map_err(usage)?;
-        let asks = Asks::on(&db);
-        let id = asks.enqueue(Ask::Quit, &json!({}), &clock::stamp(clock::now()))?;
-        asks.wait_answer(id, QUIT_ANSWER_WAIT)?
-            .ok_or_else(|| usage("PR Watch did not answer quit"))?;
-        drop(db);
+        let _ = self.send_quit(&json!({}))?;
         Self::wait_stopped(
             || AppLock::is_running(self.0),
             std::thread::sleep,
             |line| eprintln!("{line}"),
         )
+    }
+
+    pub fn quit_for_uninstall(&self) -> Result<Option<String>, Failure> {
+        if !AppLock::is_running(self.0)? {
+            return Ok(Self::login_item_not_running());
+        }
+        let answer = self.send_quit(&json!({"uninstall": true}))?;
+        let _ = Self::wait_stopped(
+            || AppLock::is_running(self.0),
+            std::thread::sleep,
+            |line| eprintln!("{line}"),
+        )?;
+        Ok(Self::login_item_line(&answer))
+    }
+
+    fn send_quit(&self, body: &Value) -> Result<Value, Failure> {
+        let db = Store::open_cli(self.0, Role::TicketWorkflow).map_err(usage)?;
+        let asks = Asks::on(&db);
+        let id = asks.enqueue(Ask::Quit, body, &clock::stamp(clock::now()))?;
+        let answer = asks
+            .wait_answer(id, QUIT_ANSWER_WAIT)?
+            .ok_or_else(|| usage("PR Watch did not answer quit"))?;
+        Ok(answer.body)
+    }
+
+    fn login_item_not_running() -> Option<String> {
+        if cfg!(target_os = "macos") {
+            Some(
+                "login item: PR Watch does not run, so it stays until the app is in the Trash; \
+                 turn it off in System Settings, General, Login Items"
+                    .into(),
+            )
+        } else {
+            None
+        }
+    }
+
+    fn login_item_line(answer: &Value) -> Option<String> {
+        let item = answer.get("login_item")?;
+        if item.get("removed").and_then(Value::as_bool) == Some(true) {
+            return Some("login item: removed".into());
+        }
+        let why = item
+            .get("error")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown error");
+        Some(format!("login item: not removed: {why}"))
     }
 
     fn wait_stopped(

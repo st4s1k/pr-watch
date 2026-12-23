@@ -1,14 +1,15 @@
 use eframe::egui::{Context, ViewportCommand, ViewportId};
-use prw_types::leave::Leave;
+use prw_types::leave::{Leave, LoginReply};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 
 const SETTLING: u8 = 3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Knock {
     Reopen,
     CmdQ,
     Quit,
+    Uninstall(Option<LoginReply>),
     Restart,
 }
 
@@ -16,6 +17,7 @@ impl From<Leave> for Knock {
     fn from(leave: Leave) -> Knock {
         match leave {
             Leave::Quit => Knock::Quit,
+            Leave::Uninstall(reply) => Knock::Uninstall(reply),
             Leave::Restart => Knock::Restart,
         }
     }
@@ -91,6 +93,12 @@ impl Presence {
         let knocks: Vec<Knock> = self.dock.try_iter().collect();
         if knocks.contains(&Knock::Reopen) {
             self.show(ctx);
+        }
+        if let Some(uninstall) = knocks
+            .iter()
+            .find(|knock| matches!(knock, Knock::Uninstall(_)))
+        {
+            return Some(uninstall.clone());
         }
         if knocks.contains(&Knock::Quit) {
             return Some(Knock::Quit);

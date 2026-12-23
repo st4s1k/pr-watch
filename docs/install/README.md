@@ -238,3 +238,4 @@ ticket-workflow uninstall                   # also deletes config.json, PR Watch
 ```
 
 - The app dragged to the Trash without Uninstall: only its login item stays; there is no launchd job.
+- `ticket-workflow uninstall` asks the running app to remove its login item before quitting. When the app is not running, the login item stays until the app is in the Trash or turned off in System Settings → General → Login Items.

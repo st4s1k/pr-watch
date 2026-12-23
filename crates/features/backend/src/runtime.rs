@@ -406,7 +406,7 @@ impl AppRuntime {
         self.leave(Leave::Quit);
     }
 
-    fn leave(self: &Arc<Self>, leave: Leave) {
+    fn leave(self: &Arc<Self>, leave: Leave) -> bool {
         let sender = self
             .quit_window
             .lock()
@@ -415,11 +415,13 @@ impl AppRuntime {
             .cloned();
         if let Some(sender) = sender {
             let _ = sender.try_send(leave);
+            true
         } else {
             let rt = Arc::clone(self);
             self.tokio.spawn(async move {
                 rt.shutdown(leave.reason()).await;
             });
+            false
         }
     }
 
@@ -465,16 +467,25 @@ impl AppRuntime {
                     .or_log("finish ask");
             }
             Ask::Quit => {
-                let at = clock::stamp(clock::now());
-                let answer = json!({"ok": true});
-                self.write_blocking_quiet(AskAnswered {
-                    id,
-                    ok: true,
-                    answer,
-                    at,
-                })
-                .or_log("finish ask");
-                self.request_quit();
+                let uninstall = row
+                    .body
+                    .get("uninstall")
+                    .and_then(serde_json::Value::as_bool)
+                    == Some(true);
+                if uninstall {
+                    self.answer_uninstall_quit(id);
+                } else {
+                    let at = clock::stamp(clock::now());
+                    let answer = json!({"ok": true});
+                    self.write_blocking_quiet(AskAnswered {
+                        id,
+                        ok: true,
+                        answer,
+                        at,
+                    })
+                    .or_log("finish ask");
+                    self.request_quit();
+                }
             }
             Ask::Status => self.answer_button(id, LoopButton::Status),
             Ask::Shutdown => self.answer_button(id, LoopButton::Shutdown),
@@ -482,6 +493,41 @@ impl AppRuntime {
             Ask::Reopen => self.answer_button(id, LoopButton::Reopen),
             Ask::Run => self.answer_button(id, LoopButton::Run),
         }
+    }
+
+    fn answer_uninstall_quit(self: &Arc<Self>, id: i64) {
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        let has_window = self.leave(Leave::Uninstall(Some(prw_types::leave::LoginReply::new(
+            tx,
+        ))));
+        let rt = Arc::clone(self);
+        self.spawn_task("ask", async move {
+            let login = if has_window {
+                rt.tokio
+                    .spawn_blocking(move || rx.recv_timeout(Duration::from_secs(4)).ok().flatten())
+                    .await
+                    .ok()
+                    .flatten()
+            } else {
+                None
+            };
+            let mut answer = json!({"ok": true});
+            if let Some(outcome) = login {
+                answer["login_item"] = match outcome {
+                    Ok(()) => json!({"removed": true}),
+                    Err(why) => json!({"removed": false, "error": why}),
+                };
+            }
+            let at = clock::stamp(clock::now());
+            rt.write_quiet(AskAnswered {
+                id,
+                ok: true,
+                answer,
+                at,
+            })
+            .await
+            .or_log("finish ask");
+        });
     }
 
     fn answer_button(self: &Arc<Self>, id: i64, button: LoopButton) {

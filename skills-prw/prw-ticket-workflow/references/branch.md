@@ -97,8 +97,8 @@ parent, not `main`. Use `rebase-onto-helper` to restack after an amend or after 
 rebases and retargets your PRs at each check within those hours, and pushes those itself. A PR's own Auto-fix and
 Auto-push live in PR Watch's state: don't read those files; with Auto-push off, no "push the fixes" message comes. It
 skips a PR that is not in Behind main (a conflict, a red check, a running review or a fix session hold it elsewhere),
-a push made meanwhile (the lease fails, nothing is forced), and every PR of a ticket you claimed. Rust does not yet
-skip a PR with unpushed commits or uncommitted changes in your checkout of that branch. When you work a ticket by hand,
+a push made meanwhile (the lease fails, nothing is forced), every PR of a ticket you claimed, and a PR whose local
+branch has unpushed commits, uncommitted changes, or an active rebase. When you work a ticket by hand,
 run `ticket-workflow claim-ticket <story key>` first: PR Watch then starts no rebase, conflict, fix or check session on any PR of
 that story or its subtasks (reviews go on). Hand it back with `ticket-workflow unclaim-ticket <story key>`, or with red **Claim** on its My tickets row (asks first).
 A session of yours claims the PR before it acts on it: `ticket-workflow claim <repo> <pr>`, and `ticket-workflow unclaim <repo> <pr>` when done. The claim lasts in every stage until then, until the PR closes or merges, or until your session ends. A session PR Watch started needs none.

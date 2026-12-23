@@ -32,7 +32,7 @@ A small native desktop app for macOS, Linux, and Windows.
 1. Download **`PR-Watch-vX.Y.Z-windows-x86_64.zip`** from the newest release and verify it against its `.sha256` file.
 2. Extract the archive and run `pr-watch-app.exe` inside the extracted folder.
 3. Updates install themselves from the app, or automatically when enabled. If you cannot write to the app's folder, PR Watch links the release page instead.
-4. Claude Code and Antigravity sessions do not work on Windows yet. Their tests still fail there.
+4. Claude Code and Antigravity sessions work on Windows (they start, hear prompts, and end).
 
 Welcome has one row for each thing that is missing, with what to do:
 

@@ -22,16 +22,14 @@ PRs group under the first Jira ticket key found in their branch or title. Groups
 
 ## A card
 
-Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for test** with a still blue dot. Open a card in **Detail** to see its four steps and open **Not ready** items first; **Reviewers**, **Plan**, **Review**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
+Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for test** with a hollow ring. Open a card in **Detail** to see its four steps and open **Not ready** items first; **Reviewers**, **Plan**, **Review**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
 
 | Mark and color | Meaning |
 |---|---|
-| Amber dot | Needs your call, approval, failing optional check, or open findings. |
-| Red diamond | Behind main, conflicts, stuck session, or a failing check a session owns. |
-| Blue dot | A private review or check runs now. |
-| Still blue dot | Required checks run on GitHub. |
-| Hollow ring | Queued or waits on a base change. |
-| Green mark | **All handled** or **Nothing found**. |
+| Amber ring | Needs your call, approval, failing optional check, or open findings. |
+| Red ring | Behind main, conflicts, stuck session, or a failing check a session owns. |
+| Blue ring | A private review or check runs now. |
+| Hollow ring | Queued, waits on a base change, running required checks, or all clear (**All handled** or **Nothing found**). |
 
 | Step | What it shows |
 |---|---|
@@ -54,7 +52,7 @@ When **Not ready** reaches zero, the card turns green and reads **Ready to merge
 ![Pointer hovering the live progress line under the step strip](my-prs-live-line-hover.png)
 
 - **Failing checks.** PR Watch reruns a failing required check once per commit. If it fails again, PR Watch starts a check session to fix it, regardless of **Look into failing checks**. If that session cannot fix it, the card goes to **Your call** with **Try the fix again**.
-- **Multi-commit warning.** If a PR has more than one commit, **Branch** warns you to fold them into one.
+- **Multi-commit warning.** If a PR has more than one commit, the **Behind main** or **Conflicts** row under **Not ready** warns you to fold them into one.
 - **Paused or stopped work.** Stopping a fix, conflict, or check session moves the PR to **Stopped by you** and pauses **Auto-fix** until you press **Resume**. Settled items fold into **Settled** at the bottom of **Review**.
 - **Failing network.** If GitHub is unreachable, a red cover with **Retry** sits over the list while stale rows stay visible underneath.
 

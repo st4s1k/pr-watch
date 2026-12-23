@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated docs and skills to match the current app
+
+- **Changed** Updated user docs and `README.md` to match current screens, settings, and Windows support.
+  Pages across `docs/using/`, `docs/reviews/`, `docs/configuration/`, `docs/install/`, `docs/troubleshooting/`,
+  `docs/how-it-works/`, and `docs/development/` now match the app.
+- **Changed** Updated `prw-jira-ticket`, `prw-pr-implement`, `prw-pr-fix`, `prw-pr-check`, `prw-pr-conflict`,
+  and `prw-ticket-workflow`. Their docs now match current command exit codes, guard rules, Auto-fix routing,
+  and Auto-rebase checks.
+
 ### Checks skip git fetch for waiting build sessions when main has not moved
 
 - **Changed** A check with a ticket's build session waiting ends about 2 seconds sooner when `main` has not moved.

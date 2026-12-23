@@ -32,6 +32,6 @@ guess: say so, as PR Watch's start and end of this step says, and stop. Write th
 
 A `git commit`, `git push`, `git rebase`, `git merge`, `git reset` or `git checkout` of another branch; a change
 outside the conflicted files beyond what their resolution needs; a PR comment; a Jira write. Your list is fixed at
-your start: reads, git's reads, `git add`, `git rm`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder), the repo's build and test commands, `ticket-workflow` with
-`conflicts-solved` and `conflicts-call` only. What is not on it is refused, and nobody is there to answer.
+your start: reads, git's reads, `git add`, `git rm`, `git mv`, `git update-index --chmod=+x`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder), `ticket-workflow read` (`refs`, `pr`), `ticket-workflow libfile`, the repo's build and test commands, and `ticket-workflow` with
+`conflicts-solved`, `conflicts-call`, `now`, `writing`, `wait-build`, `merge-after` and `report` only. What is not on it is refused, and nobody is there to answer.
 Never end a turn to wait for PR Watch: say your result with your `ticket-workflow` word and end the turn.

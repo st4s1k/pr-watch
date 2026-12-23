@@ -24,7 +24,7 @@ once.
 - Dark: Spring Night, Darcula, Gruvbox Dark, GitHub Dark, Catppuccin Frappé, Macchiato and Mocha, Ocean Breeze Dark.
 - Light: Spring, Light, Gruvbox Light, GitHub Light, Catppuccin Latte, Ocean Breeze Light.
 
-Each theme names where its colours come from beside its picker. They are our own (Spring Night, Spring, Light), IntelliJ
+Each theme names where its colours come from beside its picker. They are our own (Spring Night, Spring, Light, Ocean Breeze Light), IntelliJ
 Community (Darcula, Apache 2.0), morhetz/gruvbox, primer/github-vscode-theme, catppuccin/palette and creativwork's Ocean
-Breeze themes (all MIT). A pick is a look, not a setting: pr-watch keeps it at once in `pr-watch.db` as `mode`,
+Breeze Dark (all MIT). A pick is a look, not a setting: pr-watch keeps it at once in `pr-watch.db` as `mode`,
 `darkTheme` and `lightTheme`, and there is no Save and no Undo.

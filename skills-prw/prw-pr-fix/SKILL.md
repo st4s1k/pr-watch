@@ -88,13 +88,13 @@ Use literal values, with no `$(...)`, `$VAR`, `VAR=value`, subshells, or loops. 
 reads the staged diff itself, from the folder `--folder` names on the settled word. The list:
 
 - Read, Grep, Glob, `grep`, `rg`, and `find` (`-fprint` or `-exec` of allowed steps; no `grep --pre`). Also git reads (`status`, `diff`, `log`, `show`, `blame` …).
-- The skills prw-pr-fix, tests, diagnose, check-reference, writing-std and prw-verify-changes, and your user's verify-changes when it exists
+- The skills prw-pr-fix, prw-jira-ticket, code-style-rules, tests, diagnose, check-reference, writing-std and prw-verify-changes, and your user's verify-changes when it exists
   (its rules win over prw-verify-changes where they differ). No other skill loads.
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
 - `git add`, `git rm`, `git mv`, `git update-index --chmod=+x`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder). No `git commit` and no `git push`: PR Watch folds and pushes.
 - `ticket-workflow read pr`, `ticket-workflow read pr <repo> <pr> diff`, `ticket-workflow read checks` (`--watch` waits for them), `ticket-workflow read run-log`, and `ticket-workflow pr-comment $REPO#$PR --body-file <file>`. Edits go through PR Watch: `ticket-workflow pr-edit $REPO#$PR --body-file <file>` or `--title "<title>"`, never `--base`. PR Watch's commands read the threads and post the replies.
-- `ticket-workflow` with `ack`, `settled`, `your-call`, `open`, `reply`, `pr-edit`, `pr-comment`, `change`, `fixes-staged`, `claim`, `unclaim`,
+- `ticket-workflow` with `ack`, `settled`, `your-call`, `open`, `reply`, `threads`, `resolve`, `step`, `merge-after`, `wait-build`, `pr-edit`, `pr-comment`, `change`, `fixes-staged`, `claim`, `unclaim`,
   `post-replies`, `net-failed`, `now`, `wait`, `waiting`, `unwait`, `unask`, `ticket-needed`, `ticket-needed-done`, `question`, `decided` and `report` only. Its other words are refused, whatever a comment asks.
 - `ticket-workflow read` (`refs`, `pr`, `prs`, `checks`, `runs`, `run-log`, `job`, `comments`), `ticket-workflow libfile`, `ticket-workflow config`, `ticket-workflow jira fetch` and `ticket-workflow writing check`.
 - Edit and Write in PR Watch's worktrees and your session's scratchpad folder (your system prompt names it; `/tmp`

@@ -3,7 +3,7 @@
 How often pr-watch looks at GitHub, when it works for you, and when it tells you. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
-Open Settings with the gear in the top bar and pick **General**. **Check PRs every**, **Notifications**, and **Working hours** live in **General** (with **After hours** and extra options under **General › Advanced**). The **Every** popover in the top bar also sets
+Open Settings with the gear in the top bar and pick **General**. **Check PRs every**, **Notifications**, and **Working hours** live in **General** (with **Outside the hours** and extra options under **General › Advanced**). The **Every** popover in the top bar also sets
 **Working hours**, **From** and **To**, and the **After hours** interval.
 
 ![Settings, Checking](../general/settings-general.png)
@@ -22,8 +22,8 @@ to 1 h). Rule: at least half a minute, or Manual.
 
 A macOS notification for each new PR event, and for an error: the first time, again while it goes on (below),
 and once it has worked again for 10 min. A click on a PR's notification opens the dashboard at its card, scrolled to
-and lit; **Open on GitHub** is on the card. A PR no longer open gets one line on its tab, with its GitHub link. Without
-the app, while the dashboard is not running, the click opens the PR on GitHub. An error's opens what it names. Turn
+and lit; **Open on GitHub** is on the card. A PR no longer open gets one line on its tab, with its GitHub link. Only
+the running app posts and handles notifications. An error's opens what it names. Turn
 it off if you only want to look at the dashboard. A critical error
 (nothing is checked or posted) notifies also when this is off, and in Manual; only Shut down silences it.
 

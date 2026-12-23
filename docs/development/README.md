@@ -25,7 +25,7 @@ cargo test --doc                       # doctests (nextest runs none)
 - **The fakes** are small Rust programs (`crates/testprograms`), so they run on Mac, Windows and Linux: `fake-claude`, `fake-agy`, `fake-installer`, `fake-docker`, `fake-tty` and `fake-security`; `FakeGithub` and `FakeJira` are HTTP servers inside the test.
 - **Nothing real**: a test never reaches GitHub, Jira, launchd or the Mac's screen (`whole_app.rs` block `nothing_real`).
 - **The release cut**: `updates.rs` block `release_cut` runs `bin/release.sh` against a local bare remote with a stub `prw-dev`.
-- **Python stays gone**: `code.rs` block `python_gone` fails when a `.py` file outside `dev/`, a `skills/` folder, or a name of a
+- **Python stays gone**: `crates/codeguard/tests/code.rs` block `python_gone` fails when a `.py` file outside `dev/`, a `skills/` folder, or a name of a
   deleted file in these docs, the README or the build scripts comes back.
 - Windows, Linux, and macOS (two jobs, `macos-1` and `macos-2`) run the full test suite on GitHub Actions nightly at 03:00 UTC and on release suites (`.github/workflows/rust.yml`).
 

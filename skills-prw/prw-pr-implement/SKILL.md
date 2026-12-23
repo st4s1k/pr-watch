@@ -76,8 +76,8 @@ folder.
 
 ## Who you work with
 
-You are the story's session. Below you are its fix sessions, one per PR ("<KEY>-<repo>-<PR>-fix") while Build by itself
-is on, and the private reviews of those PRs. PR Watch's first prompt to a fix session says it answers to you.
+You are the story's session. Below you are its fix sessions, one per PR ("<KEY>-<repo>-<PR>-fix") while that PR's Auto-fix
+is on (defaulted on by Fully automatic), and the private reviews of those PRs. PR Watch's first prompt to a fix session says it answers to you.
 
 - **A PR's rebase and test run are its fix session's, its push is PR Watch's.** Hand each one with `ticket-workflow change <repo> <PR> "<what>"`
   and collect the status on the PR's card or in its fix session's answer. PR Watch tells you when a fix session
@@ -188,15 +188,13 @@ Read `references/other-repo.md` when a part is in another repo.
    description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"). This wins over Claude Code's own default.
    Check the last line of both files before you open the PR, and do the same in each reply and push note. PR Watch's
    start and end of this step says how the PR is opened.
-7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While My tickets'
-   Build by itself is on, each PR gets a fix session of its own, "<KEY>-<repo>-<PR>-fix": its findings, comments and
-   failing checks go there, never to you. You hear one line when it pushes; go on building ("Who you work with"). A
-   change one of those PRs needs that reaches you (an answer someone gave you) goes to its fix session through PR
-   Watch, never as your own message: `ticket-workflow change <repo> <PR> "<what to change>" [--why <link>] [--finding <id>]` (pass the finding's id when the change is its fix). It shows on the PR's card until that session
-   says it is done, and PR Watch pushes it as a finding's fix. With the switch off, they come to you as PR Watch's
-   messages: answer them by the prw-pr-fix skill.
-   A message that timed out never reaches you: before you reply or ack an item you have not read, read it word for
-   word with `ticket-workflow open <repo> <PR>`, never from a summary.
+7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While a PR's Auto-fix
+   is on (defaulted on by Fully automatic), that PR gets a fix session of its own, "<KEY>-<repo>-<PR>-fix": its
+   findings, comments and failing checks go there, never to you. You hear one line when it pushes; go on building
+   ("Who you work with"). A change one of those PRs needs that reaches you (an answer someone gave you) goes to its
+   fix session through PR Watch, never as your own message: `ticket-workflow change <repo> <PR> "<what to change>" [--why <link>] [--finding <id>]` (pass the finding's id when the change is its fix). It shows on the PR's card
+   until that session says it is done, and PR Watch pushes it as a finding's fix. With Auto-fix off, findings wait on
+   the PR's card and are never sent to this build session.
 
 A story with subtasks: PR Watch gives them one at a time, each with its own key, folder, plan, branch and PR.
 The next one starts only once the PR before it is open, merged or closed, as a new session of PR Watch's in the same

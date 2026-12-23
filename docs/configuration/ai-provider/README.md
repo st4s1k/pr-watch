@@ -6,7 +6,7 @@ instructions for PR Watch's sessions on your tickets. PR Watch's own sessions ne
 
 Open Settings from the top bar gear button and pick **AI provider**.
 
-The top of the section shows **Claude Code** and, when `agy` is installed, **Antigravity**. When signed in, Claude
+The top of the section shows **Claude Code** and **Antigravity** (which says `agy is not installed` when `agy` is missing). When signed in, Claude
 Code shows your account email and plan, and Antigravity shows **Signed in**. When signed out, a row shows the
 reason and **Sign in**, which runs the sign-in flow under the row (or **Try again** if it fails).
 

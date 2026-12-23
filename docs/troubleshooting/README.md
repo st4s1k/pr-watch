@@ -30,7 +30,7 @@ Check the bell in the header (a slash: notifications are off), and allow notific
 **"Update" never shows up, or Updates in Health says the last look failed.**
 
 - It shows only for a release newer than yours: new commits on `main` without a release tag are no update.
-- `ticket-workflow update check` runs the same fetch and prints the error, and `newVersion`, the newest release it found.
+- `ticket-workflow update check` runs the same fetch and prints a plain status line (`<version> is available` or `up to date`), or the error. Pass `--json` to print `newVersion`.
 - The app reads releases over GitHub's API: on an Enterprise host it must be signed in there (save a token in Settings › Accounts).
 - The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt
   (`ssh -o BatchMode=yes -T git@<host>`). An https remote uses PR Watch (`ticket-workflow git-credential`) as its credential helper.

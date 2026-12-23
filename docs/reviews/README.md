@@ -33,7 +33,7 @@ ticket-workflow rules                   # prints permission rules with this inst
 - **Local skill folder.** `--skills` puts a copy of each skill in `<state_dir>/skills/`, linked from `~/.claude/skills/`. Plain-name folders (`pr-review`, `write-ticket`, `ticket-workflow`) are never touched, even with `--force`.
 - **Session-only skills.** PR Watch links `prw-chat-widgets`, `prw-local-work`, `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix`, `prw-pr-implement`, and `prw-session-watch` into `<state>/session-skills/skills/` for its own sessions.
 - **Merging edits.** On each update, PR Watch merges your skill edits against `<state_dir>/skills-base/`. Unedited files take the release copy, and clean merges write automatically.
-- **Clashes and backups.** If both changed the same lines, your copy stays active and the release copy saves as `<file>.new` with an **Errors** notice. Health › **Skills** lists edited files.
+- **Clashes and backups.** If both changed the same lines, your copy stays active and the release copy saves as `<file>.new` with an **Errors** notice. Settings › AI provider › **How it works** notes edited skills.
 - **Guard hook limits.** A guard hook judges each command by its effect, blocking merges, pushes, external writes, and Jira edits. It allows chained reads, own-folder writes, safe deletes, repo builds, and fixed `ticket-workflow` actions, and logs refused steps as info in **Errors**.
 
 </details>

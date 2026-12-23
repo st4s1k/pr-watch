@@ -61,7 +61,7 @@ Sits after open errors and starts folded when every check is green. It opens on 
 - **State folder**: can it be written, also on a full disk.
 - **Config**: `config.json` checked as ⚙ Settings checks it.
 - **Updates**: the last look for a new release; goes amber when an update check fails.
-- **State checks.** When red, Health also lists Antigravity telemetry, Database, Last check, Sessions, Waiting sessions, Late moves, Missed moves, State against the world, and Refused rebases. Each names a problem PR Watch found in its own state, with the fix under it.
+- **State checks.** When red, Health also lists Antigravity telemetry, Database, Errors, Last check, Sessions, Waiting sessions, Late moves, Missed moves, State against the world, and Refused rebases. Each names a problem PR Watch found in its own state, with the fix under it.
 
 The menu-bar panel's **Errors** row opens the window's **Errors**: see [The menu-bar panel](../menu-bar-panel/README.md).
 

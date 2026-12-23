@@ -74,7 +74,7 @@ ticket-workflow jira changes --mark ABC-123 ABC-124 # ...then save "seen up to n
 ```
 
 Baseline: the last `--mark` (`<tickets_dir>/.jira-seen.json`), else the `<updated>` of the local XML export.
-Exit 10 means something changed. Use it whenever the user asks whether a ticket was edited ("did the architect
+It exits 0 both when changed and unchanged, printing `CHANGED` or `unchanged` per ticket. Use it whenever the user asks whether a ticket was edited ("did the architect
 change it?"), and before relying on an export that is days old. Why: a full re-sync of every ticket to spot
 edits was too heavy. Rank, priority and assignee edits show up too; say they are not content changes.
 

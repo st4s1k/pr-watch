@@ -145,8 +145,8 @@ Key `tickets.at_once`, default `1`. Rule: a whole number from 1 to 4.
 ### Remind after
 
 A state that waits for you reminds you once, after this many hours, with `reminded HH:MM` on the ticket row and in a
-notification. They are a ticket's **Plan ready**, **Stopped**, **Not yours** and **Over**, a parked ticket, a question's **Asks you**,
-a PR's **Checks running**, **Waits for approval**, **Ready to merge**, **Staged**, **Your call** and **Merge refused**, a finding's **Your call**, and a session
+notification. They are a ticket's **Plan ready**, **Your call**, **New comment**, **Stopped**, **Not yours**, **Over**, and unconfirmed own-task **Moving in Jira** or **Done**, a parked ticket, a question's **Asked**,
+a PR's **Checks running**, **Waits for approval**, **Ready to merge**, **Staged**, **Your call**, **Stopped**, and **Merge refused**, a finding's **Your call**, and a session
 that **Waits for approval**. A teammate's PR never reminds, nor does a PR you moved to **Not reviewed**. The notice names who it waits for: you, GitHub or your teammates. A state you leave sooner never reminds. The notification follows your Notifications
 switch and working hours; one held back by them comes at the next check inside the hours.
 
@@ -177,7 +177,7 @@ opens on the page, and **Open terminal** on the row or card opens it again while
 PR Watch claims the ticket first, so its own session never starts there. The row then says *"Claimed by <name>"* and
 shows whether the session is working, idle or not running. The claim stays after your session ends: a ticket you
 began stays yours. **Start in my session** does not show while a session is on the ticket already, yours or PR Watch's. It
-shows only on the Mac.
+shows on any OS whenever Claude Code is an active provider.
 
 **None** turns it off. A pick counts at once: no **Save** needed. Kept in
 `<state folder>/instructions/mine.json`, and each change is a line in `settings.log`.

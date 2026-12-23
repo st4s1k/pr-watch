@@ -28,13 +28,13 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   counts: the question, one short line, then its answers as rows.
 - **Four counts**: **needs you**, **reviewing**, **queued**, **my PRs** (blue while some need you). A click
   on one shows its PRs under it, headed by its name; the count stays on the tile. It opens nothing.
-- **One line a PR**: repo, title, and its number, failing check, step ("step 3/6"), place ("starting" while a free
-  worker takes it, "next", "2nd") or the state of its private review ("2 findings", "behind main", "test failed" while a check GitHub requires
-  fails and nothing more urgent shows). A click on the row opens the PR
-  on GitHub. A cut title shows in full on hover. Past 5, "+3 more" opens it in the window.
+- **One line a PR**: repo, title, and its number, failing check, step ("Step N of M · <what>" or "Starting in the
+  background"), place ("1st in the queue", "2nd in the queue", or "Waits in the queue") or the state of its private
+  review ("2 findings", "behind main", or the card's state word in red when a required check fails). A click on the row
+  opens the PR on GitHub. A cut title shows in full on hover. Past 5, "+3 more" opens it in the window.
 - A new release, with **Update**.
 - **Switches**: **Auto review**, **Notifications**, and **Working hours** (with its time range). **Auto-rebase**
-  and **Private review of my PRs** stay in Settings.
+  and **Private review** stay in Settings › **My PRs**.
 - **Menu**: **Open PR Watch**, then **Errors** (with a count badge), **Sessions**, and **Logs**, then **Settings…**.
   Each row opens the window there.
 - **Footer**: **Shut down** (or **Power on** while shut down) on the left and **Quit PR Watch** on the right. Both keep
@@ -76,8 +76,6 @@ and Quit PR Watch. A click on a PR opens it on GitHub, and "+3 more" opens the p
 Closing the window hides it and the app goes on from the menu bar, with the icon and the panel. The panel's Open PR Watch
 and a click on the Dock icon show the window again, and Quit ends the app. The window's top bar has the same Power button
 (it asks first) and the check interval's choices (**Every**). The bell turns notifications on or off. The state beside
-**Check now** opens the check's steps, the version in the status bar opens **What's new**, and the moon picks the theme. A note under the bar
-says when a pause from before has become Manual (**OK**, **Back to 5 min**), and a banner says when the config has a typo, the
-watcher runs from another copy (**Run it from here**) or GitHub cannot be reached.
+**Check now** opens the check's steps, the version in the status bar opens **What's new**, and the moon picks the theme. A banner under the bar says when the config has a typo or GitHub cannot be reached.
 
 The app also has the plain menu and the number on its Dock icon.

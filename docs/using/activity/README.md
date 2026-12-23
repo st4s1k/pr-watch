@@ -44,7 +44,7 @@ PR Watch watches every long session once a minute, for free. A live row's grey l
 session writes its own line, such as `12:08 started`. A line of another day starts with its day, such as
 `11-11 21:26`. No `ok ×` count crosses a start or a day. A PR's card shows
 the newest line under the session's row. On a sign of trouble (no beat for 15 minutes, a refusal loop, the same call
-again and again, a turn that ended with work open and no result) the session gets one message; 10 minutes later with no progress a fresh Sonnet session looks, at most 3
+again and again, a turn that ended with work open and no result) the session gets one message; 10 minutes later with no progress a fresh session using the configured **Watch** model (Sonnet on Claude Code, Gemini 4 Hydrogen on Antigravity, editable under Settings › AI provider › **Model per kind**) looks, at most 3
 times in 12 hours, and asks the app to leave it, tell it, start it again or send it to Your call.
 A session that sits idle with work open is told its open items after 2 minutes, on any model, and is not closed at 30
 minutes before the watch looked.

@@ -41,11 +41,11 @@ Usage is not a section: it is a window of its own, **View › Show Usage** ([Usa
 - **Check GitHub access**, in **Accounts**, says what it read ("GitHub access is fine. 3 repos read.") or each problem.
 - **An empty field means its default.** A key missing from `config.json` shows its default, and a field you empty goes back to it. Only the repos are required, because your login comes from the GitHub token in Keychain.
 - **Undo last save**, at the end of each section, lists only what the last save changed and asks before putting `config.json.bak` back.
-- It reloads the watcher only when Manual is switched on or off.
+- Manual changes take effect directly on the next check, with no separate watcher reload.
 
-**A `config.json` that does not read** (a typo by hand, or no right to read the file) does not take the window down. Its red line says what is
+**A `config.json` that does not read** (a typo by hand, or no right to read the file) does not take the window down. Its red banner says what is
 wrong ("config.json does not parse: line 12: …") and that the last good settings are used until it reads again, with **Open
-Settings** and **Undo last save**; Errors has one critical record until then. Undo last save keeps the broken file as
+Settings** and a note that **Undo last save** is inside Settings when a backup exists; Errors has one critical record until then. Undo last save keeps the broken file as
 `config.json.broken`; updates wait until it reads, and with auto-update on the top bar says so beside the new version.
 
 The sidebar ends with **Uninstall PR Watch**, a red link. One press opens a dialog that says what it stops and
@@ -58,7 +58,7 @@ in seconds.
 
 | Key | In section |
 | --- | --- |
-| `ui`, `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors`, `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval`, `merged_keep`, `keep_logs_days`, `update_branch` | [General](general/README.md) |
+| `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors`, `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval`, `merged_keep`, `keep_logs_days`, `update_branch` | [General](general/README.md) |
 | `jira_site`, `jira_team` | **Accounts** ([Jira](jira/README.md)) |
 | `repos`, `reference_repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
 | `auto_review` (teammates' switch, limits, workers), `auto_approve`, `review_level`, `suggest_conflicts`, `investigate_checks` | [Reviews](reviews/README.md) |

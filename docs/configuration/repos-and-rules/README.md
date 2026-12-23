@@ -51,7 +51,7 @@ Confluence page URL (`/wiki/...`), read with your Jira login; press **Add**.
 
 Git folders are read at their latest main, fetched just before each pass, never from the files in the folder: your
 files and branches there are never changed. **Fetch now** fetches them all. A failed fetch does not stop a review; it
-says "as of" the last good one.
+shows "<error> · reading <branch> at <sha>" (and "reading …" in review notes).
 
 A folder with no git is read as it is on disk, so your own edits count, and shows "docs 3fa91c2": the short hash of
 its files (hidden files and folders left out). Settings refuses a folder inside a git repo, and one it cannot read,
@@ -184,12 +184,12 @@ there are none until you add one. Each preset names its host; the evidence of a 
 - An update never touches your file (the app's swaps only the app), and `ticket-workflow uninstall --keep` keeps it,
   as **Uninstall PR Watch…** does with **Keep my settings** ticked.
 
-**Use** on a preset in ⚙ Settings → **Team presets** adds its repos, sets their switches and fills its hours and
+**Use** on a preset in ⚙ Settings › **Repos & rules** › **Groups & presets** adds its repos, sets their switches and fills its hours and
 interval.
 
 - It saves only the preset's merge, and is checked with GitHub first.
 
-**Your own:** ⚙ Settings → **Team presets** lists the ones you added.
+**Your own:** ⚙ Settings › **Repos & rules** › **Groups & presets** lists the ones you added.
 
 - **+ Add preset** starts an empty one. **+ Add from your config** fills it with the repos you watch and their switches,
   your hours, interval and Jira team.
@@ -200,11 +200,11 @@ interval.
 - Each change is saved at once. A preset another tab changed or deleted since you opened it is not saved over without
   asking.
 
-**Applying adds; it never removes.** A repo you watch that the preset does not list stays, and the changes name it
-("Not in this preset, kept"). A preset's Jira team fills yours only when it is empty.
+**Applying adds; it never removes.** A repo you watch that the preset does not list stays. **Use** saves at once with a
+one-line summary of added or changed repos and settings, with no preview listing kept repos. A preset's Jira team fills yours only when it is empty.
 
 **When there are none, or one is wrong:**
 
 - **Team presets** is there even with none.
 - Your file that is wrong: **Team presets** says so, and your next change there keeps it as
-  `presets.json.broken` and starts a new one. It also goes to **Errors**.
+  `presets.json.broken` and starts a new one.

@@ -33,7 +33,7 @@ fills once its step is done, green; the running step is blue, the rest grey.
 
 In **Detail**, a PR in **Review requested** or **In review** leads with its review stages, verdict pill, action links, and open blockers. **Description**, **Reviewers**, **Settled**, and **Auto review** start folded until you expand them.
 
-- The result line says how the last review ended: *"Approved · c75bcf5 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. Findings are amber, *"Nothing found"* and *"Approved"* green, and a stopped review is red, *"Stopped early"*.
+- The result line says how the last review ended: *"Approved · c75bcf5 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. Findings are amber, *"Nothing found"* and *"Approved"* green. Stopped passes show the **Stopped** tag and `Try N stopped` lines in **Detail**.
 - A Comments-only PR says *"comments only"* here once with its rule on hover. With no review yet it reads *"Not reviewed yet · comments only"*.
 - The row of links holds **Review now**, **Approve**, **Resume**, **Move to Not reviewed**, and **What it did ›**.
 
@@ -62,7 +62,7 @@ In **Detail**, a PR in **Review requested** or **In review** leads with its revi
 - **Done** has each state once, with its count and its latest time (*"Reviewing now · 5 rounds"*). Each round is a
   grey line under it: when, review or recheck, and how it ended (*"reviewed"*, *"stopped"*, *"hung"* or *"dropped"*). **Now** is amber while it waits and blue while a review runs.
   **To go** is the way to merged. Tap a row for its when, who and why.
-- The diagram draws the review pass as four boxes in a row: **Queued**, **Running**, **Paused** and **Ended**.
+- The diagram shows the PR's full review states, from **Draft** through **Merged**.
 - Now is always the card's band, with its owner and since when (*"Author's turn since yesterday 20:27 · the author"*). The history comes from the moves PR Watch keeps; a PR
   that PR Watch met late shows *"Kept from Oct 22"*.
 
@@ -183,7 +183,7 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - **Detail** takes the place of the **Review queue** panel. The **Review queue** button on the right bar brings the queue back. With nothing picked, **Detail** says *"Pick a pull request in PR reviews"*.
 - **Detail** shows the title, the repo and number link, the author, the size, and the row's tag. Under them come the review stages, action links, **Open blockers**, and any running session. **Description**, **Reviewers**, **Settled**, and **Auto review** sit below and start folded.
 - The pills are **Stale main**, **Changes asked**, **Conflicts**, each failing check, **Checks running**, the base branch, and the level. Past three checks, **+N more** shows all and **Show less** folds them back.
-- The review line reads *"Approved · c75bcf5 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. A pass that stopped with no steps says *"Stopped early"* in red.
+- The review line reads *"Approved · c75bcf5 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*.
 - **Approve** stands in the **Detail** of a **Ready to approve** PR. **Approve again** stands when a review dropped your prior approval. Both post your approval at that commit.
 - A running review shows its actions and nine steps with a progress bar, **Pause**, **Stop**, and **Open terminal**.
 - When a pass stops early on its own, PR Watch tries it once more automatically. When the second try stops too, the row gets a **Stopped** tag. **Detail** gets **Resume** and lines saying why each try stopped (`Try 1 stopped · ...`, `Try 2 stopped · ...`).

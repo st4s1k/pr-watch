@@ -80,7 +80,7 @@ jobs:
   lint:
     name: lint
     needs: changes
-    if: needs.changes.outputs.linux == 'true'
+    if: needs.changes.outputs.linux == 'true' || needs.changes.outputs.board == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -106,18 +106,19 @@ jobs:
           git config --global user.email linux-check@example.invalid
 
       - name: Format
+        if: needs.changes.outputs.linux == 'true'
         run: cargo fmt --check
 
       - name: Shipped clippy
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
         run: cargo clippy --lib --bins -- -D warnings
 
       - name: Clippy
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
         run: cargo clippy --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
 
       - name: Dev clippy
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (needs.changes.outputs.linux == 'true' || needs.changes.outputs.board == 'true') }}
         run: cargo clippy -p prw-app -p prw-window --all-targets --features dev -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
 
   guard:

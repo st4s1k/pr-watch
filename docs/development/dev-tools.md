@@ -86,7 +86,7 @@ login):
   `Shipping`, and `ToolsLand` push ready commits to `ci/check/train`. While another ship leads a merge train, a check
   pushes to `ci/check/ship` instead. Ships that wait for the train are checked alone on `ci/check/own-1` and
   `ci/check/own-2`, and a check nobody needs any more is cancelled. `linux-check.yml` runs the steps of `Cargo::cloud_steps` in parallel jobs.
-  `lint` runs the app's fmt and clippy for shipped code, all targets, and the dev build on a change of the app. `guard`
+  `lint` runs the app's fmt and clippy for shipped code, all targets, and the dev build on a change of the app. A change of the board alone also compiles the app's window with it there. `guard`
   runs the `codeguard` code rules for every change and reads the `lint` kept build. `dev` runs the board's fmt and
   clippy, the dev tests, and fmt, clippy and tests of the two small crates (`dev/cargo-slot` and the ticket board's
   reader). `windows-lint` runs the app's clippy for the target `x86_64-pc-windows-msvc` (shipped code, then every target; nothing is linked) for a change of the app, so a Windows-only error stops a ship. So the cloud covers every change, and the merge train never runs cargo on this Mac. `linux process` builds and runs `ticket-workflow`, `pr-watch`, and `prw-host`, while `linux rest` runs every other app crate except `codeguard`. `board 1` and `board 2` each run one slice of the board tests (`cargo nextest run --partition`). Files changed against `origin/main` decide whether the app's or the board's jobs run.

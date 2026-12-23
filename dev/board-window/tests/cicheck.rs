@@ -1215,19 +1215,51 @@ fn the_guard_tests_run_for_every_change_and_for_a_replay() {
     );
 
     let lint = job(&linux, "lint");
-    let (lint_head, lint_steps) = lint.split_once("    steps:\n").unwrap();
-    assert!(
-        lint_head.contains("if: needs.changes.outputs.linux == 'true'\n"),
-        "{lint_head}"
-    );
-    assert!(
-        !lint_steps.contains("needs.changes.outputs.linux"),
-        "{lint_steps}"
-    );
+    let (_, lint_steps) = lint.split_once("    steps:\n").unwrap();
     assert!(
         lint_steps.contains("cargo clippy --lib --bins -- -D warnings\n"),
         "{lint_steps}"
     );
+}
+
+#[test]
+fn a_change_of_the_board_alone_runs_dev_clippy_and_no_other_lint_step() {
+    assert_eq!(started_by(&["dev/board-window/src/settle.rs"]), ["board"]);
+
+    let linux = workflow("linux-check.yml");
+    let lint = job(&linux, "lint");
+    let (lint_head, lint_steps) = lint.split_once("    steps:\n").unwrap();
+    assert!(
+        lint_head.contains("needs.changes.outputs.linux == 'true'")
+            && lint_head.contains("needs.changes.outputs.board == 'true'"),
+        "lint job must start for linux or board: {lint_head}"
+    );
+
+    let step = |name: &str| {
+        lint_steps
+            .split("\n\n")
+            .find(|block| block.contains(&format!("name: {name}\n")))
+            .unwrap_or_else(|| panic!("missing step {name} in {lint_steps}"))
+    };
+
+    let dev_clippy = step("Dev clippy");
+    assert!(
+        dev_clippy.contains("needs.changes.outputs.linux == 'true'")
+            && dev_clippy.contains("needs.changes.outputs.board == 'true'"),
+        "Dev clippy must run for linux or board: {dev_clippy}"
+    );
+
+    for name in ["Format", "Shipped clippy", "Clippy"] {
+        let block = step(name);
+        assert!(
+            block.contains("needs.changes.outputs.linux == 'true'"),
+            "{name} must run for linux: {block}"
+        );
+        assert!(
+            !block.contains("needs.changes.outputs.board"),
+            "{name} must not run for board alone: {block}"
+        );
+    }
 }
 
 #[test]

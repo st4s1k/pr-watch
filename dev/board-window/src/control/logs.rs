@@ -30,6 +30,7 @@ const MAX_DAYS: i64 = 365;
 const SID: &str = ".txt.sid";
 const SID_DAYS: i64 = 28;
 const AGY_DAYS: i64 = 14;
+const TMP_DAYS: i64 = 1;
 
 #[derive(Clone, Copy)]
 pub struct LogDay<'a> {
@@ -198,6 +199,32 @@ impl LogDay<'_> {
         Ok(old.len())
     }
 
+    fn delete_temp_files(&self, dirs: &[&Path]) -> Result<usize, Error> {
+        let at = |path: &Path| path.display().to_string();
+        let mut removed = 0;
+        for dir in dirs {
+            for entry in fs::read_dir(dir).if_there(at(dir))?.into_iter().flatten() {
+                let path = entry.at(at(dir))?.path();
+                if path.extension().is_none_or(|e| e != "tmp") {
+                    continue;
+                }
+                let Some(data) = path.symlink_metadata().if_there(at(&path))? else {
+                    continue;
+                };
+                if !data.is_file() {
+                    continue;
+                }
+                let written = data.modified().at(at(&path))?;
+                if self.older_than(written, TMP_DAYS)
+                    && fs::remove_file(&path).if_there(at(&path))?.is_some()
+                {
+                    removed += 1;
+                }
+            }
+        }
+        Ok(removed)
+    }
+
     pub fn rotate(&self) -> Result<Option<String>, Error> {
         let LogDay { tools, now, .. } = *self;
         let (state, archive) = (
@@ -205,6 +232,7 @@ impl LogDay<'_> {
             DevHome::of(tools).join("state/archive"),
         );
         let sessions = DevHome::of(tools).join("sessions");
+        let usage = DevHome::of(tools).join("usage");
         let (marker, today) = (
             state.join(".logs-day"),
             now.strftime("%Y-%m-%d").to_string(),
@@ -261,9 +289,10 @@ impl LogDay<'_> {
             let archives = clean(&|| self.delete_archives(&archive, keep));
             let conversations = clean(&|| self.delete_conversations(&sessions));
             let session_files = clean(&|| self.delete_session_files(&sessions, keep));
+            let temp_files = clean(&|| self.delete_temp_files(&[&state, &usage]));
             let mut line = format!(
                 "logs: moved {moved} to archive, removed {} old files",
-                archives + session_files
+                archives + session_files + temp_files
             );
             if conversations > 0 {
                 let _ = write!(line, ", {conversations} agy conversations");

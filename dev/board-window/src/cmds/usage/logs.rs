@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 pub struct Row {
     pub at: i64,
@@ -90,28 +90,6 @@ impl<'a> Logs<'a> {
         }
     }
 
-    fn drop_old_tmp(path: &Path) {
-        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-            return;
-        };
-        let mine = format!("{}.", name.to_string_lossy());
-        let Ok(entries) = fs::read_dir(dir) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let found = entry.file_name().to_string_lossy().to_string();
-            let old = entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| {
-                SystemTime::now().duration_since(t).unwrap_or_default() > Duration::from_secs(3600)
-            });
-            if found.starts_with(&mine)
-                && entry.path().extension().is_some_and(|e| e == "tmp")
-                && old
-            {
-                let _ = fs::remove_file(entry.path());
-            }
-        }
-    }
-
     pub fn since(&self, since: i64) -> Vec<Row> {
         let w = self.w;
         let file = w.usage("usage-cache.json");
@@ -159,7 +137,6 @@ impl<'a> Logs<'a> {
             }
             fresh.insert(key, entry);
         }
-        Logs::drop_old_tmp(&file);
         w.put(&file, &Value::Object(fresh));
         rows.retain(|r| r.at >= since);
         rows

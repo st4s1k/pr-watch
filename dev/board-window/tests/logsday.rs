@@ -431,3 +431,33 @@ fn without_agy_installed_nothing_runs_and_nothing_is_said() {
     assert_eq!(said(&f.tools).lines().count(), 1, "{}", said(&f.tools));
     assert!(said(&f.tools).ends_with("removed 0 old files\n"));
 }
+
+#[test]
+fn old_temp_files_in_state_and_usage_go_at_the_daily_clean_up() {
+    let t = tools("tmp-old");
+    aged(&t.join("state/.usage-x.json.123.0.tmp"), "x", 2);
+    aged(&t.join("state/old.json.99.tmp"), "x", 2);
+    aged(&t.join("usage/.usage-cache.json.123.4.tmp"), "x", 2);
+    rotate(&t);
+    assert!(!t.join("state/.usage-x.json.123.0.tmp").exists());
+    assert!(!t.join("state/old.json.99.tmp").exists());
+    assert!(!t.join("usage/.usage-cache.json.123.4.tmp").exists());
+    let log = said(&t);
+    assert!(log.contains("removed 3 old files"), "{log}");
+}
+
+#[test]
+fn recent_temp_files_non_temp_files_folders_and_nested_temp_files_stay() {
+    let t = tools("tmp-keep");
+    aged(&t.join("state/.fresh.json.1.0.tmp"), "x", 1);
+    aged(&t.join("state/holds.json"), "x", 40);
+    fs::create_dir_all(t.join("state/x.tmp")).unwrap();
+    aged(&t.join("state/sub/nested.tmp"), "x", 2);
+    rotate(&t);
+    assert!(t.join("state/.fresh.json.1.0.tmp").exists());
+    assert!(t.join("state/holds.json").exists());
+    assert!(t.join("state/x.tmp").is_dir());
+    assert!(t.join("state/sub/nested.tmp").exists());
+    let log = said(&t);
+    assert!(log.contains("removed 0 old files"), "{log}");
+}

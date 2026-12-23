@@ -90,8 +90,8 @@ impl WatchState for CellWorld {
     fn stopped(&self) -> bool {
         false
     }
-    fn holds(&self) -> Holds {
-        Holds::default()
+    fn holds(&self) -> Result<Holds, prw_dev::Error> {
+        Ok(Holds::default())
     }
     fn keep_stop(&self, _id: &str, _stop: &Stop) {}
     fn set_pause(&self, _key: &str, _why: Option<&str>) {}

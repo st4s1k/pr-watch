@@ -51,7 +51,7 @@ impl Real {
     }
 
     pub fn cut_by_pause(state: &Path) -> bool {
-        Holds::read(state).paused.contains_key(ALL)
+        Holds::shown(state).paused.contains_key(ALL)
     }
 
     fn json_in(path: &Path) -> Option<Value> {
@@ -213,7 +213,11 @@ impl ErrorsWorld for Real {
     }
 
     fn paused(&mut self) -> bool {
-        Self::held_by_you(&Holds::read(&DevHome::of(&self.ship.q.tools).join("state")).paused)
+        Holds::bars(
+            &DevHome::of(&self.ship.q.tools).join("state"),
+            pause_id("triage"),
+        )
+        .is_some()
     }
 
     fn nap(&mut self, seconds: u64) {

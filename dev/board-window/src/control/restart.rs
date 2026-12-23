@@ -18,7 +18,7 @@ pub struct Restarts<'a> {
 impl Restarts<'_> {
     fn turned_off(&self, key: &str) -> bool {
         let w = self.w;
-        Holds::read(&w.dir())
+        Holds::shown(&w.dir())
             .waiting
             .get(key)
             .is_some_and(|why| why == OFF_WHY)
@@ -117,7 +117,8 @@ impl Restarts<'_> {
         if found.is_empty() {
             return lines(&["no runner runs: prw-dev run start starts them".to_string()]);
         }
-        let stopped = |id: &str| Holds::read(&w.dir()).held(w.there(STOPPED), id).held == "stopped";
+        let stopped =
+            |id: &str| Holds::shown(&w.dir()).held(w.there(STOPPED), id).held == "stopped";
         let stays = |r: &(String, &str)| stopped(r.1) && !w.there(&format!("{MARK}{}", r.0));
         let (stay, again): (Vec<_>, Vec<_>) = found.into_iter().partition(stays);
         self.ask_restart(&Self::names(&again));
@@ -150,7 +151,7 @@ impl Restarts<'_> {
 
     fn clear_restart_holds(&self) {
         let w = self.w;
-        for (key, stop) in Holds::read(&w.dir()).stopped {
+        for (key, stop) in Holds::shown(&w.dir()).stopped {
             if !stop.by_you && stop.why == RESTART_WHY {
                 if let Err(why) = Holds::set_text(&w.dir(), Kind::Stopped, &key, "") {
                     w.say(&format!("holds: {key} stop not saved: {why}"));

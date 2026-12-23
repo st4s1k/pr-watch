@@ -2128,7 +2128,7 @@ fn pause_pause_at_and_stop_after_keep_optional_reason() {
         lab.holds()["stopped"]["tools"],
         json!({"at": "2026-10-07T18:02:00", "why": "a restart on new code", "by": "you"})
     );
-    let holds = Holds::read(&lab.t.join("state"));
+    let holds = Holds::read(&lab.t.join("state")).unwrap();
     assert!(holds.stopped["tools"].by_you);
     assert_eq!(
         holds.held(false, "tools").words(),
@@ -2287,7 +2287,7 @@ fn holds_set_keeps_broken_or_unwritable_file_and_writes_missing_or_empty() {
         &json!({"at": "t", "why": "w"}),
     )
     .unwrap();
-    assert!(Holds::read(&state).paused.contains_key("bugs"));
+    assert!(Holds::read(&state).unwrap().paused.contains_key("bugs"));
 
     fs::write(&file, "").unwrap();
     Holds::set(
@@ -2297,7 +2297,7 @@ fn holds_set_keeps_broken_or_unwritable_file_and_writes_missing_or_empty() {
         &json!({"at": "t", "why": "w"}),
     )
     .unwrap();
-    assert!(Holds::read(&state).paused.contains_key("tools"));
+    assert!(Holds::read(&state).unwrap().paused.contains_key("tools"));
 
     let cut = b"{\"paused\": {\"bugs\": ";
     fs::write(&file, cut).unwrap();

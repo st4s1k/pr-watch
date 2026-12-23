@@ -362,7 +362,9 @@ fn only_the_top_pause_holds_the_loop_and_its_triage_session() {
     let paused = |tools: &Path| {
         (
             Real::at(tools).paused(),
-            SessionWorld::at(tools, tools, Real::flags()).paused(),
+            SessionWorld::at(tools, tools, Real::flags())
+                .paused()
+                .is_some(),
         )
     };
     assert_eq!(paused(&tools), (false, false));

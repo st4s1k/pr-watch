@@ -18,7 +18,7 @@ use crate::cmds::sonarissues::{all_issues, scan_error, Issue};
 use crate::cmds::sonarscan::{sonar_api, sonar_cli, sonar_text};
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;
-use crate::control::holds::{Holds, ALL};
+use crate::control::holds::Holds;
 use crate::control::id_of;
 use crate::control::runners::{LoopSessions, TESTS};
 use crate::error::IoAt;
@@ -279,8 +279,11 @@ impl TestsWorld for Real {
     }
 
     fn paused(&mut self) -> bool {
-        let paused = Holds::read(&DevHome::of(&self.ship.q.tools).join("state")).paused;
-        paused.contains_key(ALL) || paused.contains_key(&id_of("tests"))
+        Holds::bars(
+            &DevHome::of(&self.ship.q.tools).join("state"),
+            &id_of("tests"),
+        )
+        .is_some()
     }
 
     fn nap(&mut self, seconds: u64) {

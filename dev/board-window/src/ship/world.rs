@@ -1093,7 +1093,7 @@ impl ShipQueue for Real {
             .into_iter()
             .map(|(item, ..)| item)
             .collect();
-        let paused = Holds::read(&state).paused;
+        let paused = Holds::shown(&state).paused;
         if paused.contains_key(ALL) || paused.contains_key(&id_of(folder)) {
             return found.into_iter().map(|item| item.id).collect();
         }
@@ -1265,17 +1265,26 @@ impl CutLock for Real {
 impl ScanStop for Real {
     fn scan_pause(&self, why: &str) -> Result<(), Error> {
         let stamp = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
+        let pause = crate::control::holds::Pause {
+            at: stamp,
+            why: why.trim().to_string(),
+            by_scan: true,
+        };
         crate::control::holds::Holds::set(
             &DevHome::of(&self.q.tools).join("state"),
             crate::control::holds::Kind::Paused,
             "release",
-            &serde_json::json!({"at": stamp, "why": why.trim(), "by": "scan"}),
+            &pause.value(),
         )
     }
 
     fn lift_scan_pause(&self) {
         let state = DevHome::of(&self.q.tools).join("state");
-        if crate::control::holds::Holds::paused_by_scan(&state, "release") {
+        if crate::control::holds::Holds::read(&state)
+            .ok()
+            .and_then(|holds| holds.paused.get("release").map(|p| p.by_scan))
+            .unwrap_or(false)
+        {
             if let Err(why) = crate::control::holds::Holds::set_text(
                 &state,
                 crate::control::holds::Kind::Paused,

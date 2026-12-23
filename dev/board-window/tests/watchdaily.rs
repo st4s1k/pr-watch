@@ -80,11 +80,12 @@ fn the_ticks_moves_and_starts_send_nothing_and_are_not_said() {
 
 fn paused(id: &str, w: Made) -> Made {
     let mut w = w;
-    w.holds.paused.insert(
+    w.holds.as_mut().unwrap().paused.insert(
         id.into(),
         prw_dev::control::holds::Pause {
             at: "2026-11-12T10:00:00".into(),
             why: String::new(),
+            by_scan: false,
         },
     );
     w
@@ -99,7 +100,7 @@ fn a_paused_groom_runs_no_check_and_no_sweep() {
     watchkit::groom_look(&mut w);
     assert_eq!(w.ticks, 0, "the code check does not run");
     assert!(w.started.is_empty() && w.said.is_empty());
-    w.holds.paused.clear();
+    w.holds.as_mut().unwrap().paused.clear();
     watchkit::groom_look(&mut w);
     assert_eq!(
         (w.ticks, w.started.len()),
@@ -193,7 +194,13 @@ fn to_cut() -> Made {
 
 fn release_paused(why: &str, w: Made) -> Made {
     let mut w = paused("release", w);
-    w.holds.paused.get_mut("release").unwrap().why = why.into();
+    w.holds
+        .as_mut()
+        .unwrap()
+        .paused
+        .get_mut("release")
+        .unwrap()
+        .why = why.into();
     w
 }
 
@@ -207,7 +214,7 @@ fn a_paused_release_cut_says_since_when_and_why_once_and_starts_at_resume() {
         w.said,
         ["watchdog: release waits: paused since 2026-11-12 10:00, a fault in the cut is being mended"]
     );
-    w.holds.paused.clear();
+    w.holds.as_mut().unwrap().paused.clear();
     watchkit::cut_left(&mut w);
     assert_eq!(w.started.len(), 1, "after Resume the cut starts");
     assert!(w.started[0].starts_with(CUT), "{:?}", w.started);
@@ -344,7 +351,7 @@ fn a_paused_finder_starts_nothing() {
     );
     watchkit::finder_due(&mut w);
     assert_eq!(w.started, Vec::<String>::new());
-    w.holds.paused.clear();
+    w.holds.as_mut().unwrap().paused.clear();
     watchkit::finder_due(&mut w);
     assert_eq!(w.started.len(), 1);
 }
@@ -358,7 +365,7 @@ fn a_paused_optimizer_starts_nothing() {
     );
     watchkit::optimizer_due(&mut w);
     assert_eq!(w.started, Vec::<String>::new());
-    w.holds.paused.clear();
+    w.holds.as_mut().unwrap().paused.clear();
     watchkit::optimizer_due(&mut w);
     assert_eq!(w.started.len(), 1);
 }
@@ -483,4 +490,34 @@ fn a_paused_release_sweep_lets_the_full_one_start() {
     );
     watchkit::docs_due(&mut both);
     assert_eq!(both.started, Vec::<String>::new());
+}
+
+#[test]
+fn an_unread_holds_file_holds_a_due_cut_says_so_once_and_starts_when_good() {
+    let mut w = Made {
+        unreleased: true,
+        tag_at: NOW - 4000,
+        holds: Err("state/holds.json does not parse: EOF; fix or delete it".into()),
+        ..world()
+    };
+    w.set(prw_dev::ship::world::KIND, "minor");
+    watchkit::cut_left(&mut w);
+    watchkit::cut_left(&mut w);
+    assert_eq!(w.started, Vec::<String>::new());
+    assert_eq!(
+        w.said,
+        ["watchdog: state/holds.json does not parse: EOF; fix or delete it: nothing is started until it is read again"]
+    );
+
+    w.holds = Ok(prw_dev::control::holds::Holds::default());
+    watchkit::cut_left(&mut w);
+    assert_eq!(w.started.len(), 1);
+    assert!(w.started[0].starts_with(CUT), "{:?}", w.started);
+    assert_eq!(
+        w.said[1..],
+        [
+            "watchdog: state/holds.json is read again",
+            "watchdog: unreleased commits on main: release cut"
+        ]
+    );
 }

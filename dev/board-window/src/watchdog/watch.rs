@@ -13,7 +13,7 @@ use super::pressure::{self, PressureWorld, RealPressure};
 use super::releases::Releases;
 use super::seen::Seen;
 use super::sessions::Sessions;
-use super::state::WatchState;
+use super::state::{read_holds, WatchState};
 use super::trouble::Trouble;
 use super::world::Real;
 use crate::control::HostSessions;
@@ -150,6 +150,9 @@ impl<'a> Watch<'a> {
         if self.clock.seconds() < until {
             return false;
         }
+        let Some(holds) = read_holds(self.state) else {
+            return false;
+        };
         let now = Seen::now(
             self.clock,
             self.state,
@@ -176,7 +179,7 @@ impl<'a> Watch<'a> {
                 Doctor::back_again(self.state, &l);
                 continue;
             }
-            if l.paused_by_you(self.state) {
+            if l.paused_by_you(&holds) {
                 continue;
             }
             let k = Look::at(self.state, self.releases, self.health, &l, &now);
@@ -201,7 +204,15 @@ impl<'a> Watch<'a> {
                 && l.key != "tools"
                 && Trouble::release(self.clock, self.state, self.sessions, self.releases, &l, &k))
                 || (!running
-                    && Trouble::down(self.clock, self.state, self.sessions, &l, &k, was_up))
+                    && Trouble::down(
+                        self.clock,
+                        self.state,
+                        self.sessions,
+                        &l,
+                        &k,
+                        was_up,
+                        &holds,
+                    ))
                 || (running
                     && Trouble::stuck(
                         self.clock,

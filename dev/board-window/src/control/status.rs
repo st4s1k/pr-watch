@@ -12,7 +12,7 @@ pub(crate) struct StatusLines<'a> {
 impl StatusLines<'_> {
     pub(crate) fn lines(&self) -> Told {
         let w = self.w;
-        let holds = Holds::read(&w.dir());
+        let holds = Holds::shown(&w.dir());
         let stopped = w.there("STOPPED");
         let line_of = |id: &str| {
             let Some(row) = LANES.iter().find(|l| l.0 == id) else {

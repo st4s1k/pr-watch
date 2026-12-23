@@ -37,14 +37,25 @@ pub struct Holds {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Bar {
+    Paused,
+    Unread(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pause {
     pub at: String,
     pub why: String,
+    pub by_scan: bool,
 }
 
 impl Pause {
     pub fn value(&self) -> Value {
-        json!({"at": self.at, "why": self.why})
+        if self.by_scan {
+            json!({"at": self.at, "why": self.why, "by": "scan"})
+        } else {
+            json!({"at": self.at, "why": self.why})
+        }
     }
 
     pub fn since_and_why(&self) -> String {
@@ -93,13 +104,16 @@ impl Holds {
                     Pause {
                         at: at.to_string(),
                         why: String::new(),
+                        by_scan: false,
                     }
                 } else {
                     let at = v.get("at").and_then(Value::as_str)?;
                     let why = v.get("why").and_then(Value::as_str).unwrap_or("");
+                    let by_scan = v.get("by").and_then(Value::as_str) == Some("scan");
                     Pause {
                         at: at.to_string(),
                         why: why.to_string(),
+                        by_scan,
                     }
                 };
                 Some((k.clone(), pause))
@@ -107,9 +121,8 @@ impl Holds {
             .collect()
     }
 
-    pub fn parse(text: &str) -> Holds {
-        let json: Value = serde_json::from_str(text).unwrap_or(Value::Null);
-        let stopped = match json.get("stopped") {
+    fn from_map(record: &Map<String, Value>) -> Holds {
+        let stopped = match record.get("stopped") {
             Some(Value::Object(map)) => map
                 .iter()
                 .map(|(k, v)| {
@@ -133,24 +146,43 @@ impl Holds {
             _ => BTreeMap::new(),
         };
         Holds {
-            paused: Self::pauses(json.get("paused")),
+            paused: Self::pauses(record.get("paused")),
             stopped,
-            waiting: Self::texts(json.get("waiting")),
+            waiting: Self::texts(record.get("waiting")),
         }
     }
 
-    pub fn read(state: &Path) -> Holds {
-        Self::parse(&std::fs::read_to_string(state.join("holds.json")).unwrap_or_default())
+    pub fn parse(text: &str) -> Holds {
+        let record: Map<String, Value> = serde_json::from_str(text).unwrap_or_default();
+        Self::from_map(&record)
     }
 
-    pub fn paused_by_scan(state: &Path, key: &str) -> bool {
-        let text = std::fs::read_to_string(state.join("holds.json")).unwrap_or_default();
-        let json: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-        json.get("paused")
-            .and_then(|p| p.get(key))
-            .and_then(|v| v.get("by"))
-            .and_then(Value::as_str)
-            == Some("scan")
+    pub fn read(state: &Path) -> Result<Holds, Error> {
+        let record = strict_object(&state.join("holds.json"), FILE)
+            .map_err(|e| Error::Unread(format!("{e}; fix or delete it")))?;
+        Ok(Self::from_map(&record))
+    }
+
+    pub fn shown(state: &Path) -> Holds {
+        Self::read(state).unwrap_or_default()
+    }
+
+    pub fn bar(state: &Path, id: &str) -> Option<Bar> {
+        let holds = match Self::read(state) {
+            Ok(holds) => holds,
+            Err(err) => return Some(Bar::Unread(err.to_string())),
+        };
+        let own_only = matches!(id, "optimizer" | "finder");
+        let paused = (!id.is_empty() && holds.paused.contains_key(id))
+            || (!own_only && holds.paused.contains_key(ALL));
+        paused.then_some(Bar::Paused)
+    }
+
+    pub fn bars(state: &Path, id: &str) -> Option<String> {
+        Self::bar(state, id).map(|bar| match bar {
+            Bar::Paused => crate::session::waits::PAUSED_WHY.to_string(),
+            Bar::Unread(why) => why,
+        })
     }
 
     pub fn held(&self, stopped: bool, lane: &str) -> Held {

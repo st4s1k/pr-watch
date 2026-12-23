@@ -200,9 +200,13 @@ pub fn open_waiting_topic(tools: &Path, topic: &str, text: &str, brief: &str) ->
     }
 }
 
-struct Real(Ship);
+pub struct Real(Ship);
 
 impl Real {
+    pub fn at(tools: &Path) -> Real {
+        Real(Ship::at(tools, ""))
+    }
+
     fn scorecard_path(&self) -> PathBuf {
         DevHome::of(&self.0.q.tools)
             .join("state")
@@ -216,9 +220,11 @@ impl OptimizerWorld for Real {
     }
 
     fn paused(&mut self) -> bool {
-        Holds::read(&DevHome::of(&self.0.q.tools).join("state"))
-            .paused
-            .contains_key(pause_id("optimizer"))
+        Holds::bars(
+            &DevHome::of(&self.0.q.tools).join("state"),
+            pause_id("optimizer"),
+        )
+        .is_some()
     }
 
     fn read_scorecard(&mut self) -> Scorecard {

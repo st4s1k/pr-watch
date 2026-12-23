@@ -203,7 +203,7 @@ impl Pass {
     }
 
     pub fn wait_now(&mut self) -> String {
-        Holds::read(&self.state())
+        Holds::shown(&self.state())
             .waiting
             .get(&self.id())
             .cloned()

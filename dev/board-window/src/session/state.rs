@@ -1,8 +1,9 @@
+use crate::control::holds::Bar;
 use crate::reader::sources::Step;
 
 pub trait SessionState {
     fn stopped(&self) -> String;
-    fn paused(&self) -> bool;
+    fn paused(&self) -> Option<Bar>;
     fn mac_wait(&self) -> Option<&'static str> {
         None
     }

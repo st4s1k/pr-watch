@@ -135,11 +135,12 @@ fn a_runner_paused_by_you_gets_no_doctor_until_resume_and_the_headers_pause_hold
         "standing-bugs.json",
         &stop_standing("bugs", StandingStop::Error, 1),
     );
-    w.holds.paused.insert(
+    w.holds.as_mut().unwrap().paused.insert(
         "app".into(),
         prw_dev::control::holds::Pause {
             at: "2026-10-09T21:04:00".into(),
             why: String::new(),
+            by_scan: false,
         },
     );
     assert!(watchkit::look_once(&mut w));
@@ -151,7 +152,7 @@ fn a_runner_paused_by_you_gets_no_doctor_until_resume_and_the_headers_pause_hold
         (w.tasks.len(), &w.started),
         (1, &vec!["pr-watch-bugs FIRST=".to_string()])
     );
-    w.holds.paused.clear();
+    w.holds.as_mut().unwrap().paused.clear();
     assert!(watchkit::look_once(&mut w));
     assert_eq!(w.tasks, ["doctor", "doctor"]);
     let mut all = Made {
@@ -178,11 +179,12 @@ fn a_runner_paused_by_you_gets_no_doctor_until_resume_and_the_headers_pause_hold
         "standing-tools.json",
         &stop_standing("tools", StandingStop::Error, 1),
     );
-    all.holds.paused.insert(
+    all.holds.as_mut().unwrap().paused.insert(
         "all".into(),
         prw_dev::control::holds::Pause {
             at: String::new(),
             why: String::new(),
+            by_scan: false,
         },
     );
     assert!(!watchkit::look_once(&mut all));
@@ -194,11 +196,12 @@ fn the_tests_job_paused_by_you_is_left_alone_and_under_the_headers_pause_it_is_s
     let mut own = world();
     own.alive(&[]);
     own.set(".watchdog-up", "pr-watch-tests\n");
-    own.holds.paused.insert(
+    own.holds.as_mut().unwrap().paused.insert(
         "suite".into(),
         prw_dev::control::holds::Pause {
             at: "2026-10-15T03:18:00".into(),
             why: String::new(),
+            by_scan: false,
         },
     );
     assert!(!watchkit::look_once(&mut own));
@@ -206,11 +209,12 @@ fn the_tests_job_paused_by_you_is_left_alone_and_under_the_headers_pause_it_is_s
     let mut all = world();
     all.alive(&[]);
     all.set(".watchdog-up", "pr-watch-tests\n");
-    all.holds.paused.insert(
+    all.holds.as_mut().unwrap().paused.insert(
         "all".into(),
         prw_dev::control::holds::Pause {
             at: String::new(),
             why: String::new(),
+            by_scan: false,
         },
     );
     watchkit::look_once(&mut all);
@@ -345,11 +349,12 @@ fn a_scan_stopped_release_holds_the_watchdog_cut_even_after_main_moves() {
         fix_at: Some(0),
         ..world()
     };
-    w.holds.paused.insert(
+    w.holds.as_mut().unwrap().paused.insert(
         "release".into(),
         prw_dev::control::holds::Pause {
             at: "2026-12-19T10:00:00".into(),
             why: "STOP: found token".into(),
+            by_scan: false,
         },
     );
     w.alive(&["pr-watch-tests", "pr-watch-queue"]);
@@ -360,7 +365,12 @@ fn a_scan_stopped_release_holds_the_watchdog_cut_even_after_main_moves() {
         w.started
     );
     assert_eq!(
-        w.holds.paused.get("release").map(|p| p.why.as_str()),
+        w.holds
+            .as_ref()
+            .unwrap()
+            .paused
+            .get("release")
+            .map(|p| p.why.as_str()),
         Some("STOP: found token")
     );
 }
@@ -508,7 +518,7 @@ fn still_stuck_after_its_doctor_the_lane_restarts_its_build_shipped_first_and_it
         results: [doc("READY - doctor · found nothing to end").then(later)].into(),
         ..hung()
     };
-    w.holds.stopped.insert(
+    w.holds.as_mut().unwrap().stopped.insert(
         "bugs".into(),
         Stop {
             at: "2026-10-09T21:04:00".into(),
@@ -520,7 +530,7 @@ fn still_stuck_after_its_doctor_the_lane_restarts_its_build_shipped_first_and_it
     assert_eq!(w.killed, ["pr-watch-bugs"]);
     assert_eq!(w.started, ["pr-watch-bugs FIRST=3cf1224abcdef"]);
     assert!(
-        w.holds.stopped.contains_key("bugs"),
+        w.holds.as_ref().unwrap().stopped.contains_key("bugs"),
         "the maintainer asked it to stop after its item: it still does"
     );
     assert_eq!(w.said.last().unwrap(), "watchdog: the bug runner Check unstuck (it ran 4 h): found nothing to end; the bug runner restarted");
@@ -737,11 +747,12 @@ fn a_paused_doctor_starts_no_session_counts_no_try_and_comes_after_resume() {
         stop_at: 3,
         ..world()
     };
-    w.holds.paused.insert(
+    w.holds.as_mut().unwrap().paused.insert(
         "doctor".into(),
         prw_dev::control::holds::Pause {
             at: "2026-11-12T10:00:00".into(),
             why: String::new(),
+            by_scan: false,
         },
     );
     watching(&mut w, |w| {
@@ -758,7 +769,7 @@ fn a_paused_doctor_starts_no_session_counts_no_try_and_comes_after_resume() {
     );
     assert_eq!(w.mark("runner", "tries"), "", "no try counted");
     assert!(w.said.is_empty(), "{:?}", w.said);
-    w.holds.paused.clear();
+    w.holds.as_mut().unwrap().paused.clear();
     pass(&mut w);
     assert_eq!(
         w.tasks,
@@ -783,11 +794,12 @@ fn a_paused_doctor_holds_no_other_lane() {
         "standing-queue.json",
         &stop_standing("queue", StandingStop::Error, 1),
     );
-    w.holds.paused.insert(
+    w.holds.as_mut().unwrap().paused.insert(
         "doctor".into(),
         prw_dev::control::holds::Pause {
             at: "2026-11-12T10:00:00".into(),
             why: String::new(),
+            by_scan: false,
         },
     );
     w.alive(&["pr-watch-tests"]);
@@ -801,7 +813,7 @@ fn a_paused_doctor_holds_no_other_lane() {
     );
     assert!(w.tasks.is_empty(), "no doctor while paused");
     assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
-    w.holds.paused.clear();
+    w.holds.as_mut().unwrap().paused.clear();
     w.results = [doc("READY - doctor · settled it")].into();
     watchkit::look_once(&mut w);
     assert_eq!(
@@ -1224,7 +1236,11 @@ fn a_lane_gone_with_no_word_starts_again_once_one_lane_a_look_and_one_turned_off
         ".watchdog-up",
         "pr-watch-tools-runner\npr-watch-tests\npr-watch-errors\n",
     );
-    w.holds.waiting.insert("errors".into(), OFF.into());
+    w.holds
+        .as_mut()
+        .unwrap()
+        .waiting
+        .insert("errors".into(), OFF.into());
     watchkit::look_once(&mut w);
     assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
     assert_eq!(w.said, ["watchdog: the tools runner stopped with no word of its own (last: build session: READY x): started it again"]);
@@ -1288,11 +1304,15 @@ fn gone_with_no_word() -> Made {
 #[test]
 fn a_runner_gone_with_no_word_starts_again_and_keeps_the_stop_you_set_on_it() {
     let mut w = gone_with_no_word();
-    w.holds.stopped.insert("tools".into(), stop_by_you());
+    w.holds
+        .as_mut()
+        .unwrap()
+        .stopped
+        .insert("tools".into(), stop_by_you());
     watchkit::look_once(&mut w);
     assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
     assert_eq!(
-        w.holds.stopped.get("tools"),
+        w.holds.as_ref().unwrap().stopped.get("tools"),
         Some(&stop_by_you()),
         "the maintainer asked it to stop after its item: it still does"
     );
@@ -1303,7 +1323,7 @@ fn a_runner_gone_with_no_word_and_no_stop_starts_again_with_no_stop() {
     let mut w = gone_with_no_word();
     watchkit::look_once(&mut w);
     assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
-    assert!(w.holds.stopped.is_empty());
+    assert!(w.holds.as_ref().unwrap().stopped.is_empty());
 }
 
 #[test]
@@ -1313,7 +1333,11 @@ fn a_runner_its_doctor_cured_starts_again_and_keeps_the_stop_you_set_on_it() {
         stop_at: 3,
         ..world()
     };
-    w.holds.stopped.insert("app".into(), stop_by_you());
+    w.holds
+        .as_mut()
+        .unwrap()
+        .stopped
+        .insert("app".into(), stop_by_you());
     watching(&mut w, |w| {
         w.log = vec![ago(1, "stopping: the build session did not finish")];
         put_standing(
@@ -1324,7 +1348,7 @@ fn a_runner_its_doctor_cured_starts_again_and_keeps_the_stop_you_set_on_it() {
     });
     assert_eq!(w.started, ["pr-watch-queue FIRST=1234567890abc"]);
     assert_eq!(
-        w.holds.stopped.get("app"),
+        w.holds.as_ref().unwrap().stopped.get("app"),
         Some(&stop_by_you()),
         "the maintainer asked it to stop after its item: it still does"
     );
@@ -1346,7 +1370,11 @@ fn the_tests_job_gone_starts_again_at_one_look_though_never_seen_up_and_one_turn
     );
     let mut off = world();
     off.alive(&[]);
-    off.holds.waiting.insert("suite".into(), OFF.into());
+    off.holds
+        .as_mut()
+        .unwrap()
+        .waiting
+        .insert("suite".into(), OFF.into());
     watchkit::look_once(&mut off);
     assert_eq!(off.started, Vec::<String>::new());
 }
@@ -2147,4 +2175,26 @@ fn a_process_count_back_to_calm_lets_the_looks_work_in_the_same_pass() {
     watchkit::run_watch(&mut w);
     assert_eq!(w.file(".process-high"), "");
     assert!(w.file(".watchdog-up").contains("pr-watch-tests\n"));
+}
+
+#[test]
+fn an_unread_holds_file_starts_no_dead_lane_and_starts_it_when_good_again() {
+    let mut w = Made {
+        holds: Err("state/holds.json does not parse: EOF; fix or delete it".into()),
+        ..world()
+    };
+    w.alive(&[]);
+    w.set(".watchdog-up", "pr-watch-bugs\n");
+    assert!(!watchkit::look_once(&mut w));
+    assert!(!watchkit::look_once(&mut w));
+    assert_eq!(w.started, Vec::<String>::new());
+    assert_eq!(
+        w.said,
+        ["watchdog: state/holds.json does not parse: EOF; fix or delete it: nothing is started until it is read again"]
+    );
+
+    w.holds = Ok(prw_dev::control::holds::Holds::default());
+    assert!(watchkit::look_once(&mut w));
+    assert_eq!(w.started, ["pr-watch-bugs FIRST="]);
+    assert_eq!(w.said[1], "watchdog: state/holds.json is read again");
 }

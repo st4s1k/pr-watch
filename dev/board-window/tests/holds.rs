@@ -250,3 +250,135 @@ fn the_watchdogs_pause_holds_every_lane_and_is_not_said_as_yours() {
     assert_eq!(mine.who("bugs"), "you");
     assert!(stuck::crowded(&mine).is_none());
 }
+
+#[test]
+fn control_holds_read_and_bars_cover_missing_empty_paused_and_broken_files() {
+    use prw_dev::control::holds::Holds as ControlHolds;
+    use std::fs;
+
+    enum Input {
+        Missing,
+        Bytes(&'static [u8]),
+    }
+
+    let cases: &[(&str, Input, &str, bool, Option<&str>)] = &[
+        ("missing", Input::Missing, "bugs", true, None),
+        ("empty", Input::Bytes(b"  \n"), "bugs", true, None),
+        (
+            "paused own id",
+            Input::Bytes(br#"{"paused":{"bugs":"2026-12-22T05:00:00"}}"#),
+            "bugs",
+            true,
+            Some("paused by you"),
+        ),
+        (
+            "paused all",
+            Input::Bytes(br#"{"paused":{"all":"2026-12-22T05:00:00"}}"#),
+            "bugs",
+            true,
+            Some("paused by you"),
+        ),
+        (
+            "paused all does not bar optimizer",
+            Input::Bytes(br#"{"paused":{"all":"2026-12-22T05:00:00"}}"#),
+            "optimizer",
+            true,
+            None,
+        ),
+        (
+            "paused all does not bar finder",
+            Input::Bytes(br#"{"paused":{"all":"2026-12-22T05:00:00"}}"#),
+            "finder",
+            true,
+            None,
+        ),
+        (
+            "paused another id",
+            Input::Bytes(br#"{"paused":{"tools":"2026-12-22T05:00:00"}}"#),
+            "bugs",
+            true,
+            None,
+        ),
+        (
+            "cut json",
+            Input::Bytes(b"{ cut"),
+            "bugs",
+            false,
+            Some("state/holds.json does not parse"),
+        ),
+        (
+            "array not object",
+            Input::Bytes(b"[]"),
+            "bugs",
+            false,
+            Some("state/holds.json does not parse"),
+        ),
+        (
+            "not utf-8",
+            Input::Bytes(&[0xff, 0xfe, 0x00]),
+            "bugs",
+            false,
+            Some("state/holds.json"),
+        ),
+    ];
+
+    for (i, (label, input, id, ok, expected_bar)) in cases.iter().enumerate() {
+        let t = Tools::new(&format!("control-holds-{i}"));
+        let state = t.path().join("state");
+        fs::create_dir_all(&state).unwrap();
+        if let Input::Bytes(bytes) = input {
+            fs::write(state.join("holds.json"), bytes).unwrap();
+        }
+        let read = ControlHolds::read(&state);
+        assert_eq!(read.is_ok(), *ok, "{label}: {read:?}");
+        if let Err(err) = &read {
+            let msg = err.to_string();
+            assert!(msg.contains("state/holds.json"), "{label}: {msg}");
+            assert!(msg.contains("fix or delete it"), "{label}: {msg}");
+        }
+        let bar = ControlHolds::bars(&state, id);
+        match expected_bar {
+            None => assert_eq!(bar, None, "{label}"),
+            Some(part) => {
+                let got = bar.unwrap_or_else(|| panic!("{label}: expected bar containing {part}"));
+                assert!(got.contains(part), "{label}: {got}");
+            }
+        }
+    }
+}
+
+#[test]
+fn looping_jobs_treat_a_broken_holds_file_as_paused() {
+    use prw_dev::cmds::groomrun::{self, GroomWorld};
+    use prw_dev::cmds::optimizer::{self, engine::OptimizerWorld};
+    use prw_dev::cmds::refactorfind::{self, FinderWorld};
+    use prw_dev::errors::world::Real as ErrorsReal;
+    use prw_dev::errors::ErrorsWorld;
+    use prw_dev::testsjob::world::Real as TestsReal;
+    use prw_dev::testsjob::TestsWorld;
+    use std::fs;
+
+    let t = Tools::new("jobs-broken-holds");
+    let tools = t.path();
+    let state = tools.join("state");
+    fs::create_dir_all(&state).unwrap();
+
+    for (label, bytes) in [
+        ("cut json", b"{ cut".as_slice()),
+        ("not utf-8", &[0xff, 0xfe, 0x00]),
+    ] {
+        fs::write(state.join("holds.json"), bytes).unwrap();
+        assert!(ErrorsReal::at(tools).paused(), "{label}: errors");
+        assert!(TestsReal::at(tools).paused(), "{label}: tests");
+        assert!(groomrun::real(tools, "all").paused(), "{label}: groom");
+        assert!(optimizer::Real::at(tools).paused(), "{label}: optimizer");
+        assert!(refactorfind::real(tools).paused(), "{label}: finder");
+    }
+
+    fs::write(state.join("holds.json"), "{}").unwrap();
+    assert!(!ErrorsReal::at(tools).paused());
+    assert!(!TestsReal::at(tools).paused());
+    assert!(!groomrun::real(tools, "all").paused());
+    assert!(!optimizer::Real::at(tools).paused());
+    assert!(!refactorfind::real(tools).paused());
+}

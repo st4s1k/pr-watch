@@ -1,4 +1,5 @@
 use jiff::Timestamp;
+use prw_dev::control::holds::Bar;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{Pool, Step, Way};
@@ -57,7 +58,7 @@ pub struct Call {
 
 #[derive(Default)]
 pub struct HoldFlags {
-    pub paused: bool,
+    pub paused: Option<Bar>,
     pub resting: bool,
     pub crowded: VecDeque<bool>,
 }
@@ -76,7 +77,7 @@ pub struct Fake {
     pub lane: &'static str,
     pub pauses: &'static str,
     pub charter: &'static str,
-    pub looks: VecDeque<bool>,
+    pub looks: VecDeque<Option<Bar>>,
     pub hold: HoldFlags,
     pub agy: bool,
     pub on: VecDeque<Masters>,
@@ -310,9 +311,9 @@ impl SessionState for Roles {
     fn stopped(&self) -> String {
         self.borrow().stopped.to_string()
     }
-    fn paused(&self) -> bool {
+    fn paused(&self) -> Option<Bar> {
         let mut w = self.borrow_mut();
-        let default = w.hold.paused;
+        let default = w.hold.paused.clone();
         w.looks.pop_front().unwrap_or(default)
     }
     fn mac_wait(&self) -> Option<&'static str> {

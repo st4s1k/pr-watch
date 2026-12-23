@@ -1,12 +1,11 @@
 use super::clock::Clock;
 use super::releases::Releases;
 use super::sessions::Sessions;
-use super::state::WatchState;
+use super::state::{read_holds, WatchState};
 use super::trouble::CUT;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 pub use crate::cmds::groomcheck::SWEEP;
-use crate::control::holds::Pause;
 use crate::loops::digs::DIG;
 use crate::program::Program;
 use crate::reader::holds::pause_id;
@@ -87,7 +86,10 @@ impl Daily {
             Self::clear_wait(state);
             return;
         }
-        if let Some(pause) = Daily::pause_of(state, "release") {
+        let Some(holds) = read_holds(state) else {
+            return;
+        };
+        if let Some(pause) = holds.paused.get(pause_id("release")) {
             Self::say_wait_once(
                 state,
                 &format!("watchdog: release waits: {}", pause.since_and_why()),
@@ -227,11 +229,7 @@ impl Daily {
     }
 
     pub(super) fn paused(state: &dyn WatchState, job_key: &str) -> bool {
-        Self::pause_of(state, job_key).is_some()
-    }
-
-    fn pause_of(state: &dyn WatchState, job_key: &str) -> Option<Pause> {
-        state.holds().paused.remove(pause_id(job_key))
+        read_holds(state).is_none_or(|holds| holds.paused.contains_key(pause_id(job_key)))
     }
 
     pub fn dig_look(state: &dyn WatchState, sessions: &dyn Sessions, releases: &dyn Releases) {

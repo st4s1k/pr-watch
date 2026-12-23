@@ -11,7 +11,7 @@ pub mod end;
 pub mod ends;
 mod files;
 pub mod flags;
-mod goeson;
+pub mod goeson;
 pub mod holdwake;
 pub mod keychain;
 pub mod limitwait;

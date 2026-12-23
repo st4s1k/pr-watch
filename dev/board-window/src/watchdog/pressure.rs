@@ -151,7 +151,10 @@ pub fn tick(state: &dyn WatchState, world: &dyn PressureWorld) {
         ));
     }
     if now == Level::Severe {
-        if !state.holds().paused.contains_key(ALL) {
+        if state
+            .holds()
+            .is_ok_and(|holds| !holds.paused.contains_key(ALL))
+        {
             state.set_pause(ALL, Some(PROC_WHY));
         }
         world.sweep();
@@ -253,11 +256,15 @@ fn retry(state: &dyn WatchState, world: &dyn PressureWorld) {
 fn resume(state: &dyn WatchState, world: &dyn PressureWorld, pct: u64) {
     let ours: Vec<String> = state
         .holds()
-        .paused
-        .into_iter()
-        .filter(|(_, pause)| pause.why == PROC_WHY)
-        .map(|(key, _)| key)
-        .collect();
+        .map(|holds| {
+            holds
+                .paused
+                .into_iter()
+                .filter(|(_, pause)| pause.why == PROC_WHY)
+                .map(|(key, _)| key)
+                .collect()
+        })
+        .unwrap_or_default();
     for key in &ours {
         state.set_pause(key, None);
     }

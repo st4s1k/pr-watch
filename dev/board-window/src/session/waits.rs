@@ -1,6 +1,7 @@
 use super::clock::Clock;
 use super::config::SessionConfig;
 use super::state::SessionState;
+use crate::control::holds::Bar;
 use crate::control::stop::StopAll;
 use crate::ship::macwait::{Hold, POLL};
 use crate::standing::{self, WaitWhy};
@@ -25,6 +26,13 @@ pub struct Wait<'a> {
     pub held: &'a str,
     pub item: &'a str,
     pub wait_only: bool,
+}
+
+enum HoldWhy {
+    Clear,
+    Wait(String),
+    SkipWait(&'static str),
+    Unread(String),
 }
 
 impl Waits {
@@ -65,28 +73,48 @@ impl Waits {
         String::new()
     }
 
+    fn why_of(
+        clock: &dyn Clock,
+        state: &dyn SessionState,
+        config: &dyn SessionConfig,
+        held: &str,
+    ) -> HoldWhy {
+        if StopAll::stops_now(&state.stopped()) && held.is_empty() {
+            return HoldWhy::SkipWait(STOP_WHY);
+        }
+        if let Some(why) = state.mac_wait() {
+            return HoldWhy::Wait(why.to_string());
+        }
+        match state.paused() {
+            Some(Bar::Paused) => return HoldWhy::SkipWait(PAUSED_WHY),
+            Some(Bar::Unread(why)) => return HoldWhy::Unread(why),
+            None => {}
+        }
+        if let Some(red) = state.red() {
+            return HoldWhy::Wait(format!(
+                "paused: {}; goes on by itself when green",
+                red.strip_prefix("red: ").unwrap_or(&red)
+            ));
+        }
+        let login = Self::login_why(clock, state, config);
+        if login.is_empty() {
+            HoldWhy::Clear
+        } else {
+            HoldWhy::Wait(login)
+        }
+    }
+
     pub fn why_not(
         clock: &dyn Clock,
         state: &dyn SessionState,
         config: &dyn SessionConfig,
         held: &str,
     ) -> String {
-        if StopAll::stops_now(&state.stopped()) && held.is_empty() {
-            return STOP_WHY.to_string();
+        match Self::why_of(clock, state, config, held) {
+            HoldWhy::Clear => String::new(),
+            HoldWhy::Wait(why) | HoldWhy::Unread(why) => why,
+            HoldWhy::SkipWait(why) => why.to_string(),
         }
-        if let Some(why) = state.mac_wait() {
-            return why.to_string();
-        }
-        if state.paused() {
-            return PAUSED_WHY.to_string();
-        }
-        if let Some(red) = state.red() {
-            return format!(
-                "paused: {}; goes on by itself when green",
-                red.strip_prefix("red: ").unwrap_or(&red)
-            );
-        }
-        Self::login_why(clock, state, config)
     }
 
     pub fn ready(
@@ -106,17 +134,24 @@ impl Waits {
         let mut h = Hold::default();
         let mut pause = None;
         let mut waited = false;
+        let mut unread = false;
         loop {
             if over() {
-                return Self::end(state, Ready::Ended);
+                return Self::end(state, Ready::Ended, unread);
             }
             if !item.is_empty() && state.item_parked(item) {
-                return Self::end(state, Ready::Ended);
+                return Self::end(state, Ready::Ended, unread);
             }
             if state.came(file) && (!said.is_empty() || !h.said.is_empty() || !wait_only) {
-                return Self::end(state, Ready::Ended);
+                return Self::end(state, Ready::Ended, unread);
             }
-            let why = Self::why_not(clock, state, config, held);
+            let (why, write_wait, is_unread) = match Self::why_of(clock, state, config, held) {
+                HoldWhy::Clear => (String::new(), true, false),
+                HoldWhy::Wait(why) => (why, true, false),
+                HoldWhy::SkipWait(why) => (why.to_string(), false, false),
+                HoldWhy::Unread(why) => (why, false, true),
+            };
+            unread = is_unread;
             if why.is_empty() {
                 drop(pause.take());
                 if !said.is_empty() {
@@ -127,7 +162,7 @@ impl Waits {
                     let hold = h.said.trim_start().strip_prefix("holds: ");
                     let hold = hold.unwrap_or(&h.said);
                     if !held.is_empty() {
-                        return Self::holder_goes_on(state, hold);
+                        return Self::holder_goes_on(state, hold, false);
                     }
                     state.waiting(hold);
                     standing::update_current(|s, now| s.set_wait(WaitWhy::Hold, None, now));
@@ -135,18 +170,16 @@ impl Waits {
                     clock.nap(POLL);
                     continue;
                 }
-                return Self::end(state, Ready::Go { waited });
+                return Self::end(state, Ready::Go { waited }, false);
             }
             if !held.is_empty() {
-                return Self::holder_goes_on(state, &why);
+                return Self::holder_goes_on(state, &why, unread);
             }
             if why != said {
                 state.say(&why);
-                state.waiting(if why == PAUSED_WHY || why == STOP_WHY {
-                    ""
-                } else {
-                    &why
-                });
+                if !unread {
+                    state.waiting(if write_wait { &why } else { "" });
+                }
             }
             standing::update_current(|s, now| {
                 s.set_wait(WaitWhy::from_wait_text(&why), None, now);
@@ -158,13 +191,15 @@ impl Waits {
         }
     }
 
-    fn holder_goes_on(state: &dyn SessionState, why: &str) -> Ready {
+    fn holder_goes_on(state: &dyn SessionState, why: &str, unread: bool) -> Ready {
         state.say(&format!("{why}; the lock's holder does not wait"));
-        Self::end(state, Ready::HolderGoesOn)
+        Self::end(state, Ready::HolderGoesOn, unread)
     }
 
-    fn end(state: &dyn SessionState, ready: Ready) -> Ready {
-        state.waiting("");
+    fn end(state: &dyn SessionState, ready: Ready, unread: bool) -> Ready {
+        if !unread {
+            state.waiting("");
+        }
         standing::update_current(standing::Standing::clear_wait);
         ready
     }

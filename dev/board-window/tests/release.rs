@@ -733,11 +733,13 @@ fn real_scan_pause_writes_holds_and_lifts_only_scan_set_pause() {
     let w = Real::at(&tools, "");
 
     w.scan_pause("STOP: secret in DMG").unwrap();
-    assert!(Holds::paused_by_scan(&state, "release"));
-    let got = Holds::read(&state);
+    let got = Holds::read(&state).unwrap();
+    let pause = got.paused.get("release").expect("scan pause saved");
+    assert!(pause.by_scan);
+    assert_eq!(pause.why, "STOP: secret in DMG");
     assert_eq!(
-        got.paused.get("release").map(|p| p.why.as_str()),
-        Some("STOP: secret in DMG")
+        pause.value(),
+        serde_json::json!({"at": pause.at, "why": "STOP: secret in DMG", "by": "scan"})
     );
     let mut kept = Kept::default();
     let shown = reader_holds::read(&mut kept, &state);
@@ -745,7 +747,7 @@ fn real_scan_pause_writes_holds_and_lifts_only_scan_set_pause() {
     assert_eq!(shown.job_why("release"), "STOP: secret in DMG");
 
     w.lift_scan_pause();
-    assert!(!Holds::read(&state).paused.contains_key("release"));
+    assert!(!Holds::read(&state).unwrap().paused.contains_key("release"));
 
     Holds::set(
         &state,
@@ -754,14 +756,22 @@ fn real_scan_pause_writes_holds_and_lifts_only_scan_set_pause() {
         &serde_json::json!({"at": "2026-12-19T10:00:00", "why": "by hand"}),
     )
     .unwrap();
-    assert!(!Holds::paused_by_scan(&state, "release"));
+    assert!(!Holds::read(&state).unwrap().paused["release"].by_scan);
     w.lift_scan_pause();
     assert_eq!(
         Holds::read(&state)
+            .unwrap()
             .paused
             .get("release")
             .map(|p| p.why.as_str()),
         Some("by hand")
+    );
+
+    fs::write(state.join("holds.json"), "{ cut").unwrap();
+    w.lift_scan_pause();
+    assert_eq!(
+        fs::read_to_string(state.join("holds.json")).unwrap(),
+        "{ cut"
     );
 }
 

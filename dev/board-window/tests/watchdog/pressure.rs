@@ -73,8 +73,8 @@ impl WatchState for CellFake {
     fn stopped(&self) -> bool {
         false
     }
-    fn holds(&self) -> Holds {
-        self.borrow().holds.clone()
+    fn holds(&self) -> Result<Holds, Error> {
+        Ok(self.borrow().holds.clone())
     }
     fn keep_stop(&self, _id: &str, _stop: &Stop) {}
     fn set_pause(&self, key: &str, why: Option<&str>) {
@@ -84,6 +84,7 @@ impl WatchState for CellFake {
                 let pause = Pause {
                     at: "now".into(),
                     why: why.into(),
+                    by_scan: false,
                 };
                 paused.insert(key.into(), pause);
             }
@@ -295,6 +296,7 @@ fn below_50_percent_takes_back_the_pauses_a_lanes_resume_copied_and_keeps_the_ma
     let pause = |why: &str| Pause {
         at: "then".into(),
         why: why.into(),
+        by_scan: false,
     };
     w.borrow_mut().holds.paused = [
         ("bugs".to_string(), pause(PROC_WHY)),

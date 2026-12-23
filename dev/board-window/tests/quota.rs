@@ -129,8 +129,8 @@ impl SessionState for QuotaWorld {
     fn stopped(&self) -> String {
         String::new()
     }
-    fn paused(&self) -> bool {
-        false
+    fn paused(&self) -> Option<prw_dev::control::holds::Bar> {
+        None
     }
     fn came(&self, _stop: &str) -> bool {
         false

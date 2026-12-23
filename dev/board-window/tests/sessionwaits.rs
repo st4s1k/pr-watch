@@ -1,5 +1,6 @@
 use crate::common::traced;
 use crate::sessionkit;
+use prw_dev::control::holds::Bar;
 use prw_dev::reader::settings::Source;
 use prw_dev::session::waits::{Ready, PAUSED_WHY, STOP_WHY};
 use prw_dev::session::Opts;
@@ -16,7 +17,7 @@ const NO_WAIT: &str = "the lock's holder does not wait";
 fn paused() -> Fake {
     Fake {
         hold: HoldFlags {
-            paused: true,
+            paused: Some(Bar::Paused),
             ..HoldFlags::default()
         },
         came: |_, slept| slept >= 3,
@@ -57,7 +58,7 @@ fn a_crowded_mac_holds_a_start_under_its_own_words() {
 #[test]
 fn a_pause_holds_a_start_and_is_said_once() {
     let mut w = Fake {
-        looks: [true, true, false].into(),
+        looks: [Some(Bar::Paused), Some(Bar::Paused), None].into(),
         ..world(&[])
     };
     assert!(starts(&mut w, "", false));
@@ -82,7 +83,7 @@ fn stop_now_holds_unless_a_lock_is_held() {
     let mut now = Fake {
         stopped: "2026-10-09T21:04:00 now\n",
         hold: HoldFlags {
-            paused: true,
+            paused: Some(Bar::Paused),
             ..HoldFlags::default()
         },
         ..world(&[])
@@ -188,7 +189,7 @@ fn a_paused_session_of_the_locks_holder_ends_as_waiting_for_a_source() {
 fn the_over_and_the_stop_end_a_wait() {
     let mut w = Fake {
         hold: HoldFlags {
-            paused: true,
+            paused: Some(Bar::Paused),
             ..HoldFlags::default()
         },
         came: |stop, slept| stop == "bugs" && slept > 0,
@@ -217,7 +218,7 @@ fn the_over_and_the_stop_end_a_wait() {
     };
     let mut held = Fake {
         hold: HoldFlags {
-            paused: true,
+            paused: Some(Bar::Paused),
             ..HoldFlags::default()
         },
         ..world(&[])
@@ -293,4 +294,184 @@ fn ready_reports_whether_it_waited() {
         waits_start(&mut paused, "", "", "", false, &mut || false),
         Ready::Go { waited: true }
     );
+}
+
+#[test]
+fn an_unread_holds_file_holds_the_session_once_leaves_the_file_untouched_and_resumes_when_good() {
+    use prw_dev::session::clock::Clock;
+    use prw_dev::session::config::SessionConfig;
+    use prw_dev::session::flags::Flags;
+    use prw_dev::session::waits::{Wait, Waits};
+    use prw_dev::session::world::Real;
+    use prw_dev::ship::macwait::Hold;
+    use std::cell::RefCell;
+    use std::fs;
+    use std::path::PathBuf;
+
+    struct StepClock {
+        holds_path: PathBuf,
+        naps: RefCell<usize>,
+        seen_bytes: RefCell<Vec<Vec<u8>>>,
+    }
+    impl Clock for StepClock {
+        fn seconds(&self) -> i64 {
+            1000
+        }
+        fn clock(&self) -> String {
+            "17:32".into()
+        }
+        fn sleep(&self, _: u64) {
+            let mut n = self.naps.borrow_mut();
+            *n += 1;
+            self.seen_bytes
+                .borrow_mut()
+                .push(fs::read(&self.holds_path).unwrap());
+            if *n == 3 {
+                fs::write(&self.holds_path, "{}").unwrap();
+            }
+        }
+        fn now(&self) -> jiff::Timestamp {
+            "2026-12-23T06:00:00Z".parse().unwrap()
+        }
+    }
+    struct NoMac;
+    impl SessionConfig for NoMac {
+        fn settings(&self, _: &str, _: &str) -> prw_dev::session::Settings {
+            prw_dev::session::Settings::default()
+        }
+        fn lane(&self) -> String {
+            String::new()
+        }
+        fn pauses(&self) -> String {
+            String::new()
+        }
+        fn held(&self) -> String {
+            String::new()
+        }
+        fn guard(&self) -> String {
+            String::new()
+        }
+        fn mcp(&self) -> String {
+            String::new()
+        }
+        fn charter(&self) -> String {
+            String::new()
+        }
+        fn answer_file(&self, _: &str) -> String {
+            String::new()
+        }
+        fn started(&self, _: &str) {}
+        fn probe(&self) -> bool {
+            false
+        }
+        fn mac_holds(&self, _: &mut Hold) -> bool {
+            false
+        }
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-unread-ready-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let state_dir = dir.join("state");
+    fs::create_dir_all(&state_dir).unwrap();
+    let now_stamp = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
+    fs::write(
+        state_dir.join("health.json"),
+        serde_json::json!({"green": true, "at": now_stamp}).to_string(),
+    )
+    .unwrap();
+    let holds_path = state_dir.join("holds.json");
+    let broken = b"{ cut";
+    fs::write(&holds_path, broken).unwrap();
+
+    let real = Real::at(
+        &dir,
+        &dir,
+        Flags {
+            pauses: Some("bugs".into()),
+            ..Flags::default()
+        },
+    );
+    let clock = StepClock {
+        holds_path: holds_path.clone(),
+        naps: RefCell::new(0),
+        seen_bytes: RefCell::new(vec![]),
+    };
+    let wait = Wait {
+        file: "",
+        held: "",
+        item: "",
+        wait_only: false,
+    };
+    assert_eq!(
+        Waits::ready(&clock, &real, &NoMac, &wait, &mut || false),
+        Ready::Go { waited: true }
+    );
+    assert_eq!(*clock.naps.borrow(), 3);
+    assert_eq!(
+        *clock.seen_bytes.borrow(),
+        vec![broken.to_vec(), broken.to_vec(), broken.to_vec()]
+    );
+    let log = fs::read_to_string(state_dir.join("queue.log")).unwrap_or_default();
+    let unread_lines: Vec<&str> = log
+        .lines()
+        .filter(|l| l.contains("state/holds.json") && l.contains("fix or delete it"))
+        .collect();
+    assert_eq!(unread_lines.len(), 1, "{log}");
+    assert!(!log.contains("wait not saved"), "{log}");
+    assert!(log.contains(RESUMED), "{log}");
+
+    fs::write(&holds_path, broken).unwrap();
+    let held_wait = Wait {
+        file: "",
+        held: HELD,
+        item: "",
+        wait_only: false,
+    };
+    assert_eq!(
+        Waits::ready(&clock, &real, &NoMac, &held_wait, &mut || false),
+        Ready::HolderGoesOn
+    );
+    assert_eq!(fs::read(&holds_path).unwrap(), broken);
+    let log = fs::read_to_string(state_dir.join("queue.log")).unwrap_or_default();
+    assert!(!log.contains("wait not saved"), "{log}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn goes_on_uses_network_words_when_holds_file_is_unread() {
+    use prw_dev::session::goeson::GoesOn;
+    use prw_dev::session::state::SessionState;
+
+    struct UnreadState;
+    impl SessionState for UnreadState {
+        fn stopped(&self) -> String {
+            String::new()
+        }
+        fn paused(&self) -> Option<Bar> {
+            Some(Bar::Unread(
+                "state/holds.json does not parse: EOF; fix or delete it".into(),
+            ))
+        }
+        fn came(&self, _: &str) -> bool {
+            false
+        }
+        fn waiting(&self, _: &str) {}
+        fn red(&self) -> Option<String> {
+            None
+        }
+        fn login_read(&self) -> String {
+            String::new()
+        }
+        fn login_write(&self, _: &str) {}
+        fn login_clear(&self) {}
+        fn say(&self, _: &str) {}
+        fn write(&self, _: &str, _: &str) {}
+        fn read(&self, _: &str) -> String {
+            String::new()
+        }
+    }
+
+    let on = GoesOn::of(&UnreadState, "", "ECONNRESET", false).expect("offline goes on");
+    assert_eq!(on.said, "cut off (the network or the API)");
+    assert!(GoesOn::of(&UnreadState, "", "", false).is_none());
 }

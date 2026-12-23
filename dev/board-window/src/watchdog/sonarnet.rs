@@ -17,7 +17,7 @@ pub trait SonarIdle {
     fn since(&mut self) -> Option<i64>;
     fn used_at(&mut self) -> Option<i64>;
     fn scanning(&mut self) -> bool;
-    fn holds(&mut self) -> Holds;
+    fn holds(&mut self) -> Result<Holds, Error>;
     fn stopped(&mut self) -> bool;
     fn idle(&mut self, mark: &str) -> bool;
     fn tests_running(&mut self) -> bool;
@@ -36,7 +36,7 @@ impl SonarNet {
         if w.now() - used < IDLE || w.scanning() || w.tests_running() {
             return;
         }
-        let holds = w.holds();
+        let Ok(holds) = w.holds() else { return };
         let stopped = w.stopped();
         for l in LANES.iter().take(5) {
             let held = holds.held(stopped, l.0).held != "running";
@@ -92,7 +92,7 @@ impl SonarIdle for RealSonar {
             .status()
             .is_ok_and(|s| s.success())
     }
-    fn holds(&mut self) -> Holds {
+    fn holds(&mut self) -> Result<Holds, Error> {
         Holds::read(&self.state)
     }
     fn stopped(&mut self) -> bool {

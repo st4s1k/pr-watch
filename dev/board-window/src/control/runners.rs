@@ -141,7 +141,7 @@ impl LoopSessions<'_> {
         let dead = watchdog_dead(
             &w.now,
             w.there(STOPPED),
-            &Holds::read(&w.dir()),
+            &Holds::shown(&w.dir()),
             up,
             watchdog_look_of(w),
         );
@@ -232,7 +232,7 @@ impl LoopSessions<'_> {
         let key = Self::key_of(name);
         let mut out = vec![];
         if w.by != Who::Autoscale
-            && Holds::read(&w.dir())
+            && Holds::shown(&w.dir())
                 .stopped
                 .get(key)
                 .is_some_and(|stop| stop.by_you)

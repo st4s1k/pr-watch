@@ -959,7 +959,7 @@ impl Facts {
             now: w.now.clone(),
             watchdog_look: watchdog_look_of(w),
             up,
-            holds: Holds::read(&w.dir()),
+            holds: Holds::shown(&w.dir()),
             stopped: w.there("STOPPED"),
             restarts,
             lines: crate::reader::log::PastLog {

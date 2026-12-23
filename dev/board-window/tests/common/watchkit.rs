@@ -120,7 +120,7 @@ pub struct Made {
     pub wrote: Vec<String>,
     pub marks: BTreeMap<(String, String), String>,
     pub tmux: BTreeSet<String>,
-    pub holds: Holds,
+    pub holds: Result<Holds, String>,
     pub log: Vec<String>,
     pub now: i64,
     pub results: VecDeque<Doc>,
@@ -175,7 +175,7 @@ pub fn world() -> Made {
         wrote: vec![],
         marks: BTreeMap::new(),
         tmux: ["pr-watch-tests".to_string()].into(),
-        holds: Holds::default(),
+        holds: Ok(Holds::default()),
         log: vec![],
         now: NOW,
         results: VecDeque::new(),
@@ -364,22 +364,25 @@ impl WatchState for Roles {
         let w = self.borrow();
         w.stop_at > 0 && w.looks >= w.stop_at
     }
-    fn holds(&self) -> Holds {
-        self.borrow().holds.clone()
+    fn holds(&self) -> Result<Holds, Error> {
+        self.borrow().holds.clone().map_err(Error::Unread)
     }
     fn keep_stop(&self, id: &str, stop: &Stop) {
-        self.borrow_mut()
-            .holds
-            .stopped
-            .insert(id.into(), stop.clone());
+        if let Ok(holds) = &mut self.borrow_mut().holds {
+            holds.stopped.insert(id.into(), stop.clone());
+        }
     }
     fn set_pause(&self, key: &str, why: Option<&str>) {
-        let paused = &mut self.borrow_mut().holds.paused;
+        let Ok(holds) = &mut self.borrow_mut().holds else {
+            return;
+        };
+        let paused = &mut holds.paused;
         match why {
             Some(why) => {
                 let pause = Pause {
                     at: "now".into(),
                     why: why.into(),
+                    by_scan: false,
                 };
                 paused.insert(key.into(), pause);
             }
@@ -432,8 +435,10 @@ impl Sessions for Roles {
     }
     fn start_runner(&self, name: &str, first: &str) {
         let mut w = self.borrow_mut();
-        w.holds.stopped.remove(id_of(name));
-        w.holds.waiting.remove(id_of(name));
+        if let Ok(holds) = &mut w.holds {
+            holds.stopped.remove(id_of(name));
+            holds.waiting.remove(id_of(name));
+        }
         w.started.push(format!("{name} FIRST={first}"));
         w.tmux.insert(name.into());
     }

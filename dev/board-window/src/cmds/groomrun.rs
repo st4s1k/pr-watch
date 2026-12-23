@@ -2,10 +2,11 @@ use super::files::{age_of, alive};
 use super::survived::Survived;
 use super::{groom, groomcheck};
 use crate::cmds::devhome::DevHome;
+use crate::control::holds::Holds;
 use crate::decisionlist::DecisionList;
 use crate::program::PROGRAM;
 use crate::queue::Queue;
-use crate::reader::{holds, Kept};
+use crate::reader::holds::pause_id;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::state::SessionState as _;
@@ -437,9 +438,7 @@ impl GroomWorld for Real {
     fn paused(&mut self) -> bool {
         let now =
             self.scope == "all" && std::env::var_os("PRW_GROOM_NOW").is_some_and(|v| v == "1");
-        !now && holds::read(&mut Kept::default(), &self.state)
-            .job_paused("groom")
-            .is_some()
+        !now && Holds::bars(&self.state, pause_id("groom")).is_some()
     }
 
     fn lock(&mut self) -> bool {

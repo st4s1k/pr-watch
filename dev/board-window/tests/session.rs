@@ -362,7 +362,12 @@ fn cut_off_by_the_network_it_goes_on_in_the_same_session_after_a_minute() {
 #[test]
 fn cut_off_by_a_pause_it_goes_on_at_resume() {
     let mut w = Fake {
-        looks: [false, true, true].into(),
+        looks: [
+            None,
+            Some(prw_dev::control::holds::Bar::Paused),
+            Some(prw_dev::control::holds::Bar::Paused),
+        ]
+        .into(),
         ..world(&[failed("", "s9"), answered("WAITING for the maintainer\n")])
     };
     let end = run(&mut w, "Do it.", "build");
@@ -463,9 +468,14 @@ fn at_most_six_times_on_and_never_with_no_session_id() {
 #[test]
 fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
     let mut w = Fake {
-        looks: [false, true, true].into(),
+        looks: [
+            None,
+            Some(prw_dev::control::holds::Bar::Paused),
+            Some(prw_dev::control::holds::Bar::Paused),
+        ]
+        .into(),
         hold: HoldFlags {
-            paused: true,
+            paused: Some(prw_dev::control::holds::Bar::Paused),
             ..HoldFlags::default()
         },
         came: |stop, slept| stop == "app" && slept > 0,
@@ -1158,7 +1168,7 @@ fn a_build_goes_neon_then_claude_code() {
 
     let mut cut = Fake {
         agy: true,
-        looks: [false, true, false].into(),
+        looks: [None, Some(prw_dev::control::holds::Bar::Paused), None].into(),
         ..world(&[failed("", "conv-1\n"), answered(READY)])
     };
     run(&mut cut, "Do it.", "build");
@@ -3146,7 +3156,12 @@ fn a_full_week_with_the_credit_running_out_waits_and_never_ends_with_no_step_lef
 #[test]
 fn a_parked_item_ends_without_resume_or_fallback() {
     let mut w = Fake {
-        looks: [false, true, true].into(),
+        looks: [
+            None,
+            Some(prw_dev::control::holds::Bar::Paused),
+            Some(prw_dev::control::holds::Bar::Paused),
+        ]
+        .into(),
         item_parked: |item, _, slept| item == "My item." && slept > 0,
         ..world(&[failed("", "s9"), answered(READY)])
     };
@@ -4685,7 +4700,12 @@ fn cut_off_resume_rechecks_switches_and_gate_via_next_ready() {
 #[test]
 fn cut_off_stopped_or_parked_keeps_prior_answer_path() {
     let mut parked = Fake {
-        looks: [false, true, true].into(),
+        looks: [
+            None,
+            Some(prw_dev::control::holds::Bar::Paused),
+            Some(prw_dev::control::holds::Bar::Paused),
+        ]
+        .into(),
         item_parked: |item, _, slept| item == "My item." && slept > 0,
         ..world(&[failed("", "s9"), answered(READY)])
     };
@@ -4702,7 +4722,12 @@ fn cut_off_stopped_or_parked_keeps_prior_answer_path() {
     assert_eq!(end.answer, ANSWER);
 
     let mut stopped = Fake {
-        looks: [false, true, true].into(),
+        looks: [
+            None,
+            Some(prw_dev::control::holds::Bar::Paused),
+            Some(prw_dev::control::holds::Bar::Paused),
+        ]
+        .into(),
         came: |stop, slept| stop == "app" && slept > 0,
         ..world(&[failed("API Error: ECONNRESET\n", "s1\n"), answered(READY)])
     };
@@ -4945,7 +4970,7 @@ fn deaf_agy_offline_or_paused_keeps_same_prompt_while_handed_over_uses_cut_off()
     let mut paused = Fake {
         agy: true,
         order: Some(vec![GEMINI_SUB]),
-        looks: [false, true, false].into(),
+        looks: [None, Some(prw_dev::control::holds::Bar::Paused), None].into(),
         ..world(&[
             Run {
                 sid: "conv-deaf\n",

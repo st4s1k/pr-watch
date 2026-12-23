@@ -1,6 +1,6 @@
 use super::sessions::Sessions;
 use super::state::WatchState;
-use crate::control::holds::ALL;
+use crate::control::holds::{Holds, ALL};
 use crate::control::id_of;
 use crate::control::runners::LoopSessions;
 use crate::control::worker::LaneWorker;
@@ -106,22 +106,27 @@ impl Lane {
         );
     }
 
-    pub(crate) fn paused_by_you(&self, state: &dyn WatchState) -> bool {
-        let paused = state.holds().paused;
+    pub(crate) fn paused_by_you(&self, holds: &Holds) -> bool {
         self.left_to_you(
-            paused.contains_key(ALL),
+            holds.paused.contains_key(ALL),
             self.pause
-                .is_some_and(|lane| paused.contains_key(&id_of(lane))),
+                .is_some_and(|lane| holds.paused.contains_key(&id_of(lane))),
         )
     }
 
-    pub(crate) fn start(&self, state: &dyn WatchState, sessions: &dyn Sessions, first: &str) {
+    pub(crate) fn start(
+        &self,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        first: &str,
+        holds: &Holds,
+    ) {
         if !self.runner {
             sessions.start_loop(self.tmux);
             return;
         }
         let id = LoopSessions::key_of(self.tmux);
-        let kept = state.holds().stopped.get(id).cloned();
+        let kept = holds.stopped.get(id).cloned();
         sessions.start_runner(self.tmux, first);
         if let Some(stop) = kept {
             state.keep_stop(id, &stop);
@@ -130,7 +135,8 @@ impl Lane {
 
     pub(crate) fn restart(&self, state: &dyn WatchState, sessions: &dyn Sessions, first: &str) {
         sessions.kill(self.tmux);
-        self.start(state, sessions, first);
+        let holds = state.holds().unwrap_or_default();
+        self.start(state, sessions, first, &holds);
     }
 
     pub(crate) fn env(&self) -> String {

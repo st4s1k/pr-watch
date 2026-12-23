@@ -8,7 +8,7 @@ struct Idle {
     used: Option<i64>,
     scan: bool,
     tests: bool,
-    holds: Holds,
+    holds: Result<Holds, String>,
     stopped: bool,
     marks: Vec<String>,
     stop_error: Option<&'static str>,
@@ -31,7 +31,7 @@ fn idle() -> Idle {
         used: Some(7200 - 61 * 60),
         scan: false,
         tests: false,
-        holds: all_wait(),
+        holds: Ok(all_wait()),
         stopped: false,
         marks: vec![],
         stop_error: None,
@@ -54,8 +54,8 @@ impl SonarIdle for Idle {
     fn scanning(&mut self) -> bool {
         self.scan
     }
-    fn holds(&mut self) -> Holds {
-        self.holds.clone()
+    fn holds(&mut self) -> Result<Holds, Error> {
+        self.holds.clone().map_err(Error::Unread)
     }
     fn stopped(&mut self) -> bool {
         self.stopped
@@ -87,7 +87,7 @@ fn a_stale_stamp_with_every_lane_waiting_or_idle_stops_it() {
     let mut w = idle();
     for (i, l) in LANES.iter().take(5).enumerate() {
         if i % 2 == 0 {
-            w.holds.waiting.remove(l.0);
+            w.holds.as_mut().unwrap().waiting.remove(l.0);
             w.marks.push(l.1.to_string());
         }
     }
@@ -121,7 +121,7 @@ fn a_running_scan_stops_nothing() {
 #[test]
 fn a_building_lane_or_a_running_tests_job_stops_nothing() {
     let mut w = idle();
-    w.holds.waiting.remove(LANES[0].0);
+    w.holds.as_mut().unwrap().waiting.remove(LANES[0].0);
     SonarNet::run(&mut w);
     assert_eq!(w.stops, 0);
     let mut w = Idle {
@@ -164,19 +164,28 @@ fn a_failed_stop_says_why_and_sets_no_card() {
 #[test]
 fn a_global_pause_or_the_stopped_file_holds_every_lane() {
     let mut w = idle();
-    w.holds = Holds::default();
-    w.holds.paused.insert(
+    w.holds = Ok(Holds::default());
+    w.holds.as_mut().unwrap().paused.insert(
         "all".into(),
         prw_dev::control::holds::Pause {
             at: "x".into(),
             why: String::new(),
+            by_scan: false,
         },
     );
     SonarNet::run(&mut w);
     assert_eq!(w.stops, 1);
     let mut w = idle();
-    w.holds = Holds::default();
+    w.holds = Ok(Holds::default());
     w.stopped = true;
     SonarNet::run(&mut w);
     assert_eq!(w.stops, 1);
+}
+
+#[test]
+fn an_unread_holds_file_does_not_stop_sonar() {
+    let mut w = idle();
+    w.holds = Err("state/holds.json does not parse: EOF; fix or delete it".into());
+    SonarNet::run(&mut w);
+    assert_eq!(w.stops, 0);
 }

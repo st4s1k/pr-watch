@@ -204,7 +204,7 @@ impl WatchState for Real {
         LoopCmd::stopped(&self.tools)
     }
 
-    fn holds(&self) -> Holds {
+    fn holds(&self) -> Result<Holds, Error> {
         Holds::read(&self.state())
     }
 
@@ -221,6 +221,7 @@ impl WatchState for Real {
             Pause {
                 at,
                 why: why.to_string(),
+                by_scan: false,
             }
             .value()
         });
@@ -367,7 +368,9 @@ impl Releases for Real {
     }
 
     fn held(&self) -> bool {
-        self.holds().paused.contains_key(ALL) || !healthcheck::look(&self.tools, Some(90.0)).green
+        self.holds()
+            .map_or(true, |holds| holds.paused.contains_key(ALL))
+            || !healthcheck::look(&self.tools, Some(90.0)).green
     }
 
     fn dig_queued(&self) -> bool {

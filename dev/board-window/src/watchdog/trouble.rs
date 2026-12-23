@@ -8,7 +8,7 @@ use super::releases::Releases;
 use super::seen::Seen;
 use super::sessions::Sessions;
 use super::state::WatchState;
-use crate::control::holds::OFF_WHY;
+use crate::control::holds::{Holds, OFF_WHY};
 use crate::control::runners::{LoopSessions, TESTS};
 use crate::program::Program;
 use crate::progress::lines::Lines;
@@ -108,6 +108,7 @@ impl Trouble {
         l: &Lane,
         k: &Look,
         was_up: bool,
+        holds: &Holds,
     ) -> bool {
         let from = l.seen(state, k.lines);
         let prev_stop = l.stop_seen(state);
@@ -119,7 +120,7 @@ impl Trouble {
             let word = Look::said(&hit.line).trim();
             let what = format!("stopped ({word})");
             if !state.read(LOGIN_FAILED).is_empty() {
-                l.start(state, sessions, "");
+                l.start(state, sessions, "", holds);
                 state.say(&format!("watchdog: {} {what}: the login fails, no doctor; started again, it waits for the login", l.name));
                 return true;
             }
@@ -143,7 +144,7 @@ impl Trouble {
             let Cure::Done { words, sha } = cure else {
                 return true;
             };
-            l.start(state, sessions, &sha);
+            l.start(state, sessions, &sha, holds);
             let first = if sha.is_empty() {
                 String::new()
             } else {
@@ -156,8 +157,7 @@ impl Trouble {
             ));
             return true;
         }
-        let off = state
-            .holds()
+        let off = holds
             .waiting
             .get(LoopSessions::key_of(l.tmux))
             .is_some_and(|why| why == OFF_WHY);
@@ -172,7 +172,7 @@ impl Trouble {
         let what = Look::outside(k.lines)
             .unwrap_or_else(|| format!("stopped with no word of its own{last}"));
         if Doctor::one_more(clock, state, l, &what) {
-            l.start(state, sessions, "");
+            l.start(state, sessions, "", holds);
             state.say(&format!("watchdog: {} {what}: started it again", l.name));
         }
         true

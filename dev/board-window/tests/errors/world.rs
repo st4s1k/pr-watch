@@ -14,6 +14,7 @@ fn the_triage_is_held_by_the_top_pause_or_its_own() {
                     prw_dev::control::holds::Pause {
                         at: "2026-11-12T10:00:00".to_string(),
                         why: String::new(),
+                        by_scan: false,
                     },
                 )
             })

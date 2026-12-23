@@ -589,9 +589,11 @@ impl FinderWorld for Real {
     }
 
     fn paused(&mut self) -> bool {
-        crate::control::holds::Holds::read(&DevHome::of(&self.w.q.tools).join("state"))
-            .paused
-            .contains_key(pause_id("finder"))
+        crate::control::holds::Holds::bars(
+            &DevHome::of(&self.w.q.tools).join("state"),
+            pause_id("finder"),
+        )
+        .is_some()
     }
 
     fn seconds(&mut self) -> i64 {
@@ -658,10 +660,14 @@ pub fn read_answer(end: &End) -> Option<String> {
     fs::read_to_string(&end.answer).ok()
 }
 
-pub fn main(tools: &Path) -> i32 {
-    finder_pass(&mut Real {
+pub fn real(tools: &Path) -> impl FinderWorld {
+    Real {
         w: Ship::at(tools, ""),
         unread: vec![],
-    });
+    }
+}
+
+pub fn main(tools: &Path) -> i32 {
+    finder_pass(&mut real(tools));
     0
 }

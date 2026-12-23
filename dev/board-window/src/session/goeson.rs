@@ -2,6 +2,7 @@ use super::ends::Ends;
 use super::state::SessionState;
 use super::texts::{Texts, BACKGROUND_PROMPT};
 use super::AFTER_DROP;
+use crate::control::holds::Bar;
 use crate::watchdog::pressure::CROWDED_WHY;
 
 pub struct GoesOn {
@@ -12,7 +13,7 @@ pub struct GoesOn {
 
 impl GoesOn {
     pub fn of(state: &dyn SessionState, text: &str, err: &str, on_agy: bool) -> Option<GoesOn> {
-        if state.paused() {
+        if state.paused() == Some(Bar::Paused) {
             return Some(GoesOn {
                 said: if state.mac_wait() == Some(CROWDED_WHY) {
                     "cut off (process count high)"

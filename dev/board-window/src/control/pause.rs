@@ -167,7 +167,7 @@ impl Pauses<'_> {
             return no;
         }
         let state = w.dir();
-        let top_why = Holds::read(&state).paused.get(ALL).map(|p| p.why.clone());
+        let top_why = Holds::shown(&state).paused.get(ALL).map(|p| p.why.clone());
         let under_top = !lane.is_empty() && lane != "tests" && top_why.is_some();
         if let Some(why) = top_why.filter(|_| under_top) {
             if let Err(why) = self.pause_others(lane, &why) {
@@ -188,7 +188,7 @@ impl Pauses<'_> {
             }
         }
         if !lane.is_empty()
-            && Holds::read(&state)
+            && Holds::shown(&state)
                 .waiting
                 .get(&id_of(lane))
                 .is_some_and(|why| why.starts_with(REACHED))
@@ -213,7 +213,7 @@ impl Pauses<'_> {
             Self::runner_of(lane)
         };
         w.say(&format!("{}resumed {who}, {}", tag_of(lane), w.who()));
-        let paused = Holds::read(&state).paused;
+        let paused = Holds::shown(&state).paused;
         let holders = PAUSE_LANES.iter().copied().chain(Self::job_ids());
         let still: Vec<&str> = if under_top {
             vec![]
@@ -248,7 +248,7 @@ impl Pauses<'_> {
 
     fn end_for_restart(&self, lane: &str) {
         let w = self.w;
-        let paused = Holds::read(&w.dir()).paused;
+        let paused = Holds::shown(&w.dir()).paused;
         for (name, id) in (LoopSessions { w }).running() {
             if !lane.is_empty() && id != id_of(lane) {
                 continue;
@@ -261,7 +261,7 @@ impl Pauses<'_> {
 
     fn pause_others(&self, lane: &str, why: &str) -> Result<(), crate::Error> {
         let w = self.w;
-        let paused = Holds::read(&w.dir()).paused;
+        let paused = Holds::shown(&w.dir()).paused;
         let keys: Vec<String> = RUNNER_PAUSES
             .iter()
             .copied()

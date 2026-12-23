@@ -27,11 +27,7 @@ use crate::cmds::switches::Switches;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, healthcheck, usage};
 use crate::control::{
-    holds::{Holds, ALL},
-    id_of,
-    restart::RESTART_WHY,
-    start::STOPPED,
-    worker::LaneWorker,
+    holds::Holds, id_of, restart::RESTART_WHY, start::STOPPED, worker::LaneWorker,
 };
 use crate::loops::gate::GateAsk;
 use crate::loops::handplan::HandItem;
@@ -86,7 +82,7 @@ impl Real {
         if !self.tmux.is_empty() {
             let _ = std::fs::remove_file(state.join(format!(".restart-{}", self.tmux)));
         }
-        Holds::read(&state)
+        Holds::shown(&state)
             .stopped
             .get(lane)
             .is_some_and(|stop| !stop.by_you && stop.why == RESTART_WHY)
@@ -430,10 +426,13 @@ impl SessionState for Real {
         fs::read_to_string(self.state().join(STOPPED)).unwrap_or_default()
     }
 
-    fn paused(&self) -> bool {
-        let paused = Holds::read(&self.state()).paused;
-        paused.contains_key(ALL)
-            || (!self.pauses.is_empty() && paused.contains_key(&id_of(&self.pauses)))
+    fn paused(&self) -> Option<crate::control::holds::Bar> {
+        let id = if self.pauses.is_empty() {
+            String::new()
+        } else {
+            id_of(&self.pauses)
+        };
+        Holds::bar(&self.state(), &id)
     }
 
     fn mac_wait(&self) -> Option<&'static str> {
@@ -455,12 +454,9 @@ impl SessionState for Real {
             {
                 true
             }
-            lane => {
-                Holds::read(&state)
-                    .held(state.join(STOPPED).exists(), lane)
-                    .held
-                    == "stopped"
-            }
+            lane => Holds::read(&state).is_ok_and(|holds| {
+                holds.held(state.join(STOPPED).exists(), lane).held == "stopped"
+            }),
         }
     }
 

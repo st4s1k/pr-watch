@@ -937,3 +937,63 @@ fn next_release_cutting_keeps_cutting_version_over_bumped_changelog() {
     );
     assert_eq!(got.next_tag, "v1.429.1");
 }
+
+#[test]
+fn next_release_drops_old_scan_stop_and_failure_when_newer_cut_starts_or_resumes() {
+    let t = Tools::new("next-drops-old-stop");
+    commit_files(&t, "Release v1.429.0", &[("a.txt", "a")]);
+    tag_head(&t, "v1.429.0");
+    commit_files(
+        &t,
+        "Add change",
+        &[(
+            "CHANGELOG.md",
+            "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** Done.\n",
+        )],
+    );
+    push(&t);
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.join("lane-suite.json"), r#"{"freeze":["suite-a"]}"#).unwrap();
+    let queues = vec![(
+        "testfix",
+        Listed {
+            rows: vec![next_row("suite-a", "Fix red suite test", false)],
+            bad: vec![],
+        },
+    )];
+    let stops = [
+        "2026-12-17 15:39   release v1.429.1 stopped by the scan of its files: STOP: leaked token (see /tmp/release-v1.429.1-failed-1539.log)",
+        "2026-12-17 15:39   release v1.429.1 failed (see /tmp/release-v1.429.1-failed-1539.log)",
+    ];
+    let clears = [
+        "2026-12-17 16:00   release suite on abc1234: the full suite on main's head",
+        "2026-12-17 16:00   resuming draft release v1.429.1",
+        "2026-12-17 16:00 resumed Release cut, by hand",
+    ];
+    for stop in stops {
+        for clear in clears {
+            let log = vec![stop.to_string(), clear.to_string()];
+            let got = releases::read_next(
+                &mut Kept::default(),
+                &NextInputs {
+                    tools: t.path(),
+                    log: &log,
+                    runs: &walk(&log).runs,
+                    procs: &[],
+                    queues: &queues,
+                    parked: &[],
+                    gate_holds: false,
+                    now: at("2026-12-17 16:05"),
+                },
+            );
+            assert_eq!(got.scan_stopped, None, "stop={stop} clear={clear}");
+            assert_eq!(got.failed_log, None, "stop={stop} clear={clear}");
+            assert_eq!(
+                got.steps(),
+                [Seg::Done, Seg::Done, Seg::Held, Seg::Wait],
+                "stop={stop} clear={clear}"
+            );
+        }
+    }
+}

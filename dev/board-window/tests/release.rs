@@ -2431,6 +2431,7 @@ fn scan_stop_in_finish_cut_opens_a_topic() {
     );
     assert!(body.contains("False find"), "body: {body}");
     assert!(body.contains("Real find"), "body: {body}");
+    assert!(!body.contains("until a cut passes"), "body: {body}");
 }
 
 #[test]
@@ -2540,4 +2541,100 @@ fn scan_pause_failure_says_releases_are_not_paused_and_keeps_broken_holds() {
         body.contains("releases are NOT paused: state/holds.json does not parse"),
         "{body}"
     );
+}
+
+#[test]
+fn retry_cut_lifts_scan_pause_on_early_stop_and_resets_it_on_another_scan_stop() {
+    let red_suite = || {
+        vec![Suite::Red {
+            log: "/tmp/s.log".into(),
+            failed: vec!["x".into()],
+            found: Found::RerunRed,
+        }]
+    };
+
+    for cut in [
+        shipkit::release_again as fn(&mut Kit),
+        shipkit::release_left,
+    ] {
+        let mut scan = kit();
+        scan.release_pause = Some(("STOP: secret in DMG".into(), true));
+        scan.suites = red_suite();
+        cut(&mut scan);
+        assert_eq!(scan.release_pause, None);
+
+        let mut manual = kit();
+        manual.release_pause = Some(("waiting for a fix".into(), false));
+        manual.suites = red_suite();
+        cut(&mut manual);
+        assert_eq!(
+            manual.release_pause,
+            Some(("waiting for a fix".into(), false))
+        );
+    }
+
+    let mut frozen = kit();
+    frozen.release_pause = Some(("STOP: secret in DMG".into(), true));
+    frozen.lists("bugs", Some(&["a"]), Some(&["a"]));
+    shipkit::release_left(&mut frozen);
+    assert_eq!(frozen.release_pause, None);
+
+    let mut again_stopped = kit();
+    again_stopped.release_pause = Some(("STOP: old find".into(), true));
+    again_stopped.cuts = vec![CutEnd::ScanStopped("STOP: new find".into())];
+    shipkit::release_again(&mut again_stopped);
+    assert_eq!(
+        again_stopped.release_pause,
+        Some(("STOP: new find".into(), true))
+    );
+
+    let mut draft_failed = kit();
+    draft_failed.tag = "v1.2.0".into();
+    draft_failed.draft_tags = vec!["v1.2.0".into()];
+    draft_failed.release_pause = Some(("STOP: old find".into(), true));
+    draft_failed.resumes = vec![CutEnd::Failed];
+    shipkit::release_again(&mut draft_failed);
+    assert_eq!(draft_failed.release_pause, None);
+
+    let mut draft_stopped = kit();
+    draft_stopped.tag = "v1.2.0".into();
+    draft_stopped.draft_tags = vec!["v1.2.0".into()];
+    draft_stopped.release_pause = Some(("STOP: old find".into(), true));
+    draft_stopped.resumes = vec![CutEnd::ScanStopped("STOP: draft find".into())];
+    shipkit::release_again(&mut draft_stopped);
+    assert_eq!(
+        draft_stopped.release_pause,
+        Some(("STOP: draft find".into(), true))
+    );
+}
+
+#[test]
+fn noop_release_exits_do_not_lift_scan_pause() {
+    let pause = || Some(("STOP: secret in DMG".into(), true));
+
+    let mut busy = kit();
+    busy.release_pause = pause();
+    busy.cut_since = Some("19:34".into());
+    shipkit::release_again(&mut busy);
+    assert_eq!(busy.release_pause, pause());
+
+    let mut unknown = kit();
+    unknown.release_pause = pause();
+    unknown
+        .release_state_errors
+        .insert("v1.2.3".into(), "offline".into());
+    shipkit::release_again(&mut unknown);
+    assert_eq!(unknown.release_pause, pause());
+
+    let mut no_shipped = kit();
+    no_shipped.release_pause = pause();
+    no_shipped.shipped_files = vec![];
+    shipkit::release_again(&mut no_shipped);
+    assert_eq!(no_shipped.release_pause, pause());
+
+    let mut no_version = kit();
+    no_version.release_pause = pause();
+    no_version.changelog = "## v1.2.3\n".into();
+    shipkit::release_again(&mut no_version);
+    assert_eq!(no_version.release_pause, pause());
 }

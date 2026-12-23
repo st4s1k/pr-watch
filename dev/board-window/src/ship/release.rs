@@ -197,6 +197,7 @@ impl ReleaseCut {
             }
             if !checked_waits {
                 checked_waits = true;
+                release.lift_scan_pause();
                 let held = if waits {
                     Self::waits(clock, git, queue, release, false)
                 } else {
@@ -245,7 +246,7 @@ impl ReleaseCut {
             .strftime("%Y-%m-%d %H:%M")
             .to_string();
         let pause_line = match pause_err {
-            None => "The release pause stays until a cut passes (`lift_scan_pause`).".to_string(),
+            None => "The release pause lifts when the next release cut starts.".to_string(),
             Some(why) => format!("releases are NOT paused: {why}"),
         };
         let body = format!(
@@ -293,11 +294,11 @@ impl ReleaseCut {
         release: &dyn ShipRelease,
         version: &str,
     ) {
+        release.lift_scan_pause();
         release.say(&format!("  resuming draft release {version}"));
         match git.resume_draft(version) {
             CutEnd::Released => {
                 Freeze::reset(queue);
-                release.lift_scan_pause();
                 release.say(&format!("  released {version}"));
                 release.keep_symbols(version);
             }
@@ -332,7 +333,6 @@ impl ReleaseCut {
                 CutEnd::Released => {
                     Self::spend(release, kind);
                     Freeze::reset(queue);
-                    release.lift_scan_pause();
                     release.say(&format!("  released {next}"));
                     release.keep_symbols(next);
                     return;
@@ -352,7 +352,6 @@ impl ReleaseCut {
                 if git.release_state(next) == ReleaseState::Published {
                     Freeze::reset(queue);
                 }
-                release.lift_scan_pause();
             }
             if moved == seen_head || out || recuts == RECUTS {
                 return release.say(&format!("  release {next} failed (see {log})"));

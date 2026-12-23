@@ -423,7 +423,11 @@ impl NextRelease {
                 line.as_str()
             };
             let trimmed = words.trim_start();
-            if trimmed.starts_with("released ") {
+            if trimmed.starts_with("released ")
+                || trimmed.starts_with("release suite ")
+                || trimmed.starts_with("resuming draft release ")
+                || trimmed.starts_with("resumed Release cut")
+            {
                 return None;
             }
             if let Some(rest) = trimmed.strip_prefix("release ") {

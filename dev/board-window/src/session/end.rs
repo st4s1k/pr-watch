@@ -60,6 +60,10 @@ impl End {
         self.result == WAITS_FOR_SOURCE
     }
 
+    pub fn cannot_start(&self) -> bool {
+        self.waits() || self.stopped
+    }
+
     pub fn cut_off(&self) -> bool {
         self.limited || self.offline || self.cutoff.login || self.cutoff.credit
     }

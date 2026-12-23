@@ -409,6 +409,38 @@ impl Real {
         }
     }
 
+    pub fn clash_opts(folder: &str, held: bool) -> Opts<'static> {
+        Opts {
+            ends: if held {
+                String::new()
+            } else {
+                folder.to_string()
+            },
+            ..Opts::default()
+        }
+    }
+
+    pub fn replay_or_wait(
+        &mut self,
+        dir: &Path,
+        sha: &str,
+        onto: &str,
+        from: &str,
+        session: &mut dyn FnMut(&str, &str) -> End,
+    ) -> Replayed {
+        let mut waits = false;
+        let mut run = |task: &str, label: &str| {
+            let end = session(task, label);
+            waits |= end.cannot_start();
+            end
+        };
+        match self.replay_with(dir, sha, onto, from, &mut run) {
+            _ if waits => Replayed::WaitsForSource,
+            moved if moved.is_empty() => Replayed::Failed,
+            moved => Replayed::On(moved),
+        }
+    }
+
     fn replay_by_hand(&mut self, dir: &Path, sha: &str, onto: &str, from: &str) -> Replayed {
         let session = &mut |_: &str, _: &str| End::default();
         let mut clash = Clash { w: self, session };
@@ -444,22 +476,22 @@ impl Real {
         let title = Flight::record_of(self, self, &folder, sha)
             .and_then(|record| record.titles.into_iter().next())
             .unwrap_or_default();
-        let mut waits = false;
-        let mut session = |task: &str, label: &str| {
+        self.replay_or_wait(dir, sha, onto, from, &mut |task: &str, label: &str| {
             let end = QueueBy::as_no_runner(|| {
-                SessionCmd::start_as(&tools, &repo, task, label, Opts::default(), flags.clone())
+                SessionCmd::start_as(
+                    &tools,
+                    &repo,
+                    task,
+                    label,
+                    Self::clash_opts(&folder, held),
+                    flags.clone(),
+                )
             });
             if !title.is_empty() {
                 itemcosts::rebased_now(&tools, &folder, &title, &end.answer);
             }
-            waits |= end.waits();
             end
-        };
-        match self.replay_with(dir, sha, onto, from, &mut session) {
-            _ if waits => Replayed::WaitsForSource,
-            moved if moved.is_empty() => Replayed::Failed,
-            moved => Replayed::On(moved),
-        }
+        })
     }
 
     pub(crate) fn line_out(tools: &Path, tag: &str, line: &str, loud: bool) {

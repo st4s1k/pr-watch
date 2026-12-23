@@ -11,6 +11,7 @@ use prw_dev::ship::lane::Lane;
 use prw_dev::ship::push::Push;
 use prw_dev::ship::shipenv::ShipEnv;
 use prw_dev::ship::world::Real;
+use prw_dev::ship::Replayed;
 use serde_json::{json, Value};
 use shipkit::{kit, Kit};
 use std::cell::RefCell;
@@ -855,6 +856,34 @@ fn a_clash_is_settled_in_the_fix_folder_and_checked_out() {
     assert!(queueworld::log(&w.q).contains(&format!(
         "kept what the fix folder had uncommitted: branch {kept}\n"
     )));
+}
+
+#[test]
+fn clash_opts_sets_stop_name_only_when_no_lock_is_held() {
+    assert_eq!(Real::clash_opts("bugs", false).ends, "bugs");
+    assert_eq!(Real::clash_opts("bugs", true).ends, "");
+}
+
+#[test]
+fn end_cannot_start_is_true_for_stopped_and_waits_for_source_only() {
+    assert!(End::stopped("x".to_string()).cannot_start());
+    assert!(End::waits_for_source().cannot_start());
+    assert!(!End::default().cannot_start());
+    assert!(!end("FAILED x").cannot_start());
+}
+
+#[test]
+fn stopped_rebase_session_counts_as_waits_for_source() {
+    let (mut w, sha, _) = clashing(
+        "push-clash-stopped",
+        &[("a.txt", "the fork's\n", Some("the item's\n"), "main's\n")],
+    );
+    let ship = w.work.join("ship");
+    let mut stopped = |_: &str, _: &str| End::stopped("stopped".into());
+    assert_eq!(
+        w.replay_or_wait(&ship, &sha, "origin/main", "", &mut stopped),
+        Replayed::WaitsForSource
+    );
 }
 
 #[test]

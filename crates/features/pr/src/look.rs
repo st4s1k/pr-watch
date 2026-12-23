@@ -169,15 +169,10 @@ impl<'a> Look<'a> {
         let settings = &self.settings;
         picture.pass.active = Pass::is_active(self.conn, key)?;
         let own = keep::Keep::on(self.conn).switch(key, keep::AUTO_REVIEW)?;
-        let auto = own.unwrap_or_else(|| {
-            key.parse::<PrKey>()
-                .ok()
-                .and_then(|pr| pr.repo_name())
-                .or_else(|| key.parse::<prw_types::reponame::RepoName>().ok())
-                .is_some_and(|repo| settings.private_review_starts(&repo))
-        }) && settings
-            .review_max_lines()
-            .is_none_or(|max| picture.size <= max);
+        let auto = own.unwrap_or_else(|| settings.private_review_starts())
+            && settings
+                .review_max_lines()
+                .is_none_or(|max| picture.size <= max);
         picture.pass.coming = picture.pass.active || (picture.mine && auto);
         picture.ended_head = keep::Keep::on(self.conn)
             .note_get(PASS_ENDED, key)?

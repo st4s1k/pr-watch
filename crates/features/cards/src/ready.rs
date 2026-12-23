@@ -221,7 +221,7 @@ impl<'a> Ready<'a> {
                 "Private review runs".into(),
                 ReadyOwner::TheReview,
             ));
-        } else if !pic.reviewed() {
+        } else if !pic.reviewed() && self.card.review.by_itself {
             found.push(plain(
                 1,
                 ReadyKind::Unreviewed,

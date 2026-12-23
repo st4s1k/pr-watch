@@ -105,16 +105,8 @@ impl Level {
         (Settings::level_starts(level.level), level.kind)
     }
 
-    pub fn private_source(settings: &Settings, repo: &str) -> (bool, RuleKind) {
-        let on = repo
-            .parse()
-            .is_ok_and(|name| settings.private_review_starts(&name));
-        let kind = if settings.auto_review() && settings.private_review() {
-            RuleKind::Repo
-        } else {
-            RuleKind::Everyone
-        };
-        (on, kind)
+    pub fn private_source(settings: &Settings) -> (bool, RuleKind) {
+        (settings.private_review_starts(), RuleKind::Everyone)
     }
 
     fn resolve(config: &Value, repo: &str, author: &str, reading: Reading) -> Level {

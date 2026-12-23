@@ -519,7 +519,7 @@ mod cards_comment_words {
         card_with(bodies, &json!({}))
     }
 
-    fn card_with(bodies: &[&str], extra: &Value) -> Value {
+    fn world_with(bodies: &[&str], extra: &Value) -> World {
         let w = World::new(CONFIG);
         let threads: Vec<Value> = bodies
             .iter()
@@ -540,6 +540,11 @@ mod cards_comment_words {
         );
         let run = w.run(&[], "", &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
+        w
+    }
+
+    fn card_with(bodies: &[&str], extra: &Value) -> Value {
+        let w = world_with(bodies, extra);
         let server = Server::start(&w.s, &[]);
         let status = server.api("GET", "/api/status", &json!({})).json();
         status["myPrs"][0].clone()
@@ -574,7 +579,12 @@ mod cards_comment_words {
 
     #[test]
     fn the_heading_says_not_ready_while_an_item_is_amber_or_running() {
-        let shown = card(&[]);
+        let w = world_with(&[], &json!({}));
+        w.s.config(
+            r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_review": {"mine": {"on": true}}}"#,
+        );
+        let server = Server::start(&w.s, &[]);
+        let shown = server.api("GET", "/api/status", &json!({})).json()["myPrs"][0].clone();
         let items: Vec<&str> = shown["ready"]["line"]["items"]
             .as_array()
             .unwrap()
@@ -607,7 +617,7 @@ mod cards_comment_words {
     #[test]
     fn the_line_counts_each_open_comment_and_each_failing_check_and_says_not_ready() {
         let shown = card(&["a", "b", "c", "d"]);
-        assert_eq!(line(&shown), ("not".to_string(), 6));
+        assert_eq!(line(&shown), ("not".to_string(), 5));
         let mine = review("me", "COMMENTED");
         let rollup = json!({"totalCount": 2, "nodes": [{"commit": {"statusCheckRollup": {"contexts":
         {"nodes": [failing("build"), failing("lint")]}}}}]});

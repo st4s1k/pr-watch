@@ -170,8 +170,8 @@ fn picture_of_mine(tag: &str, cfg: &serde_json::Value, own: Option<bool>) -> Pic
 }
 
 #[test]
-fn picture_sets_pass_coming_from_repo_auto_review() {
-    let off = picture_of_mine(
+fn picture_sets_pass_coming_for_own_pr_even_when_repo_auto_review_is_off() {
+    let repo_off = picture_of_mine(
         "off",
         &json!({
             "me": "me",
@@ -179,13 +179,27 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
         }),
         None,
     );
-    assert!(!off.pass.coming);
+    assert!(repo_off.pass.coming);
     assert_eq!(
-        Pr::BehindMain.next(Outcome::Rebased, &off),
-        Some(Pr::WaitsForApproval)
+        Pr::BehindMain.next(Outcome::Rebased, &repo_off),
+        Some(Pr::InReview)
     );
 
-    let level_none = picture_of_mine(
+    let repo_level_none = picture_of_mine(
+        "repo-level-none",
+        &json!({
+            "me": "me",
+            "repos": [{"repo": "acme/infra", "name": "infra", "review_level": "none"}],
+        }),
+        None,
+    );
+    assert!(repo_level_none.pass.coming);
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &repo_level_none),
+        Some(Pr::InReview)
+    );
+
+    let rule_level_none = picture_of_mine(
         "level-none",
         &json!({
             "me": "me",
@@ -194,10 +208,10 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
         }),
         None,
     );
-    assert!(!level_none.pass.coming);
+    assert!(rule_level_none.pass.coming);
     assert_eq!(
-        Pr::BehindMain.next(Outcome::Rebased, &level_none),
-        Some(Pr::WaitsForApproval)
+        Pr::BehindMain.next(Outcome::Rebased, &rule_level_none),
+        Some(Pr::InReview)
     );
 
     let on = picture_of_mine(
@@ -213,6 +227,39 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
         Pr::BehindMain.next(Outcome::Rebased, &on),
         Some(Pr::InReview)
     );
+
+    let now = 1_000_000;
+    let key = "infra#12";
+    let path = fresh_dir("prw-engine-review-too-big");
+    let state_dir = StateDir::new(path.clone());
+    std::fs::write(
+        state_dir.config(),
+        json!({
+            "me": "me",
+            "auto_review": {"max_lines": 100},
+            "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": false}],
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let stored = Picture {
+        key: key.into(),
+        head: "aaaa001".parse().ok(),
+        mine: true,
+        size: 101,
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, now, &serde_json::to_string(&stored).unwrap())
+        .unwrap();
+    let ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
+    let too_big = ctx.picture(key).unwrap();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    assert!(!too_big.pass.coming);
 }
 
 #[test]

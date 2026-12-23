@@ -221,8 +221,8 @@ impl Settings {
         self.auto_review() && self.repo_auto_review(repo) && !self.repo_review_none(repo)
     }
 
-    pub fn private_review_starts(&self, repo: &RepoName) -> bool {
-        self.repo_review_on(repo) && self.private_review()
+    pub fn private_review_starts(&self) -> bool {
+        self.auto_review() && self.private_review()
     }
 
     fn repo_review_none(&self, repo: &RepoName) -> bool {

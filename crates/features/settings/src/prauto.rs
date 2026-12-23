@@ -40,7 +40,7 @@ impl PrAuto {
         }
         let repo = prw_types::prkey::PrKey::repo_of(key).unwrap_or(key);
         let (on, kind) = if mine {
-            Level::private_source(settings, repo)
+            Level::private_source(settings)
         } else {
             Level::auto_source(settings, repo, author)
         };

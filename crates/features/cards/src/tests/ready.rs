@@ -674,3 +674,20 @@ fn a_conflict_solved_by_a_session_names_the_session_in_the_line_and_points() {
     );
     assert_eq!(in_line, in_missing);
 }
+
+#[test]
+fn an_unreviewed_head_blames_the_review_only_when_private_review_starts_by_itself() {
+    let pic = open();
+    let off = card(Pr::WaitsForApproval, "", pic.clone());
+    assert_eq!(points(&off, 1), Vec::<Value>::new());
+    assert!(off.nothing_left());
+
+    let mut on = card(Pr::InReview, "", pic);
+    on.review.by_itself = true;
+    let found = points(&on, 1);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["kind"], "unreviewed");
+    assert_eq!(found[0]["say"], "No private review of this head");
+    assert_eq!(found[0]["owner"], "the review");
+    assert!(!on.nothing_left());
+}

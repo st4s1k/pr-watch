@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your own PRs still get automatic private reviews when a repo turns auto review off
+
+- **Fixed** Your own PRs now start automatic private reviews even when a repo turns off auto review or sets `review_level` to `none`.
+- **Fixed** When automatic private review is off for a PR, its card no longer blames the review. App-opened drafts then mark themselves ready without waiting.
+
 ### My PRs with hundreds of PRs scrolls as smoothly as with ten
 
 - **Fixed** My PRs stays smooth when you have hundreds of open PRs. Before, every story and PR in the list was drawn again in each frame, also those far out of view.

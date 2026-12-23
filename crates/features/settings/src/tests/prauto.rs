@@ -192,11 +192,30 @@ fn a_pr_set_by_you_beats_the_opposite_rule_and_a_later_repo_change() {
 #[test]
 fn my_pr_follows_private_review() {
     let world = World::new("mine", &repo(&json!({})));
-    assert_eq!(world.shown(true), (true, "From the repo rule"));
+    assert_eq!(world.shown(true), (true, "From the Everyone rule"));
+    for ignored in [
+        repo(&json!({"auto_review": false})),
+        repo(&json!({"review_level": "none"})),
+        {
+            let mut config = repo(&json!({}));
+            config["rules"] = json!([{"repo": "orders", "review_level": "none"}]);
+            config
+        },
+    ] {
+        world.config(&ignored);
+        assert_eq!(
+            world.shown(true),
+            (true, "From the Everyone rule"),
+            "{ignored}"
+        );
+    }
     let mut config = repo(&json!({}));
     config["auto_review"] = json!({"mine": {"on": false}});
     world.config(&config);
     assert_eq!(world.shown(true), (false, "From the Everyone rule"));
+    world.config(&repo(&json!({})));
+    world.set(false);
+    assert_eq!(world.shown(true), (false, "Set by you"));
 }
 
 #[test]
@@ -218,7 +237,7 @@ fn my_pr_with_no_setting_is_on_exactly_when_a_private_review_starts_by_itself() 
         let settings = Settings::of(&world.state_dir);
         assert_eq!(
             world.shown(true).0,
-            settings.private_review_starts(&"orders".parse().unwrap()),
+            settings.private_review_starts(),
             "{config}"
         );
     }

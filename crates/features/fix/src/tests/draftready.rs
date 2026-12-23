@@ -60,6 +60,39 @@ fn nothing_left_marks_the_draft_ready_once() {
 }
 
 #[test]
+fn an_unreviewed_app_draft_with_auto_private_review_off_is_marked_ready() {
+    let mut world = World::holding(
+        "unreviewed-auto-off",
+        Pr::WaitsForApproval,
+        drafted(picture()),
+    );
+    Keep::on(&world.conn).note_put(APP_DRAFT, KEY, "1").unwrap();
+    Keep::on(&world.conn)
+        .put_switch(KEY, prw_store::keep::AUTO_REVIEW, false)
+        .unwrap();
+
+    run(&mut world, &mocks_with_ready(1));
+
+    assert!(!world.picture().flags.draft);
+    assert!(!world.picture().by_app());
+}
+
+#[test]
+fn an_unreviewed_app_draft_waiting_for_auto_private_review_stays_draft() {
+    let mut world = World::holding(
+        "unreviewed-auto-on",
+        Pr::WaitsForApproval,
+        drafted(picture()),
+    );
+    Keep::on(&world.conn).note_put(APP_DRAFT, KEY, "1").unwrap();
+
+    run(&mut world, &mocks_with_ready(0));
+
+    assert!(world.picture().flags.draft);
+    assert!(world.picture().by_app());
+}
+
+#[test]
 fn an_approved_draft_is_marked_ready_though_its_merge_still_waits_for_that() {
     let approved = Picture {
         reviews: vec![Review {

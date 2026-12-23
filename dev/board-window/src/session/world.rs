@@ -63,6 +63,36 @@ use std::time::Duration;
 
 const CLOUD_START_LIMIT: Duration = Duration::from_secs(180);
 const BIN_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
+const CLAIM_TRIES: u32 = 100;
+
+pub fn claim_answer_file(sessions: &Path, time: &str, label: &str) -> String {
+    let plain = sessions
+        .join(format!("{time}-{label}.txt"))
+        .display()
+        .to_string();
+    if fs::create_dir_all(sessions).is_err() {
+        return plain;
+    }
+    let mut path = plain.clone();
+    for n in 1..=CLAIM_TRIES {
+        if n > 1 {
+            path = sessions
+                .join(format!("{time}-{n}-{label}.txt"))
+                .display()
+                .to_string();
+        }
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(format!("{path}.how"))
+        {
+            Ok(_) => return path,
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return plain,
+        }
+    }
+    path
+}
 
 pub struct Real {
     pub ship: Ship,
@@ -586,14 +616,8 @@ impl SessionConfig for Real {
     fn answer_file(&self, label: &str) -> String {
         Self::end_with_parent();
         let sessions = DevHome::of(self.tools()).join("sessions");
-        let _ = fs::create_dir_all(&sessions);
-        sessions
-            .join(format!(
-                "{}-{label}.txt",
-                jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
-            ))
-            .display()
-            .to_string()
+        let now = jiff::Zoned::now().strftime("%Y%m%d-%H%M%S").to_string();
+        claim_answer_file(&sessions, &now, label)
     }
 
     fn started(&self, answer: &str) {

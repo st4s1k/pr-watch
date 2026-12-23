@@ -22,6 +22,7 @@ mod activityfit;
 mod agentspan;
 mod agy;
 mod agylog;
+mod answerfile;
 mod artifact;
 mod autoscale;
 mod badges;

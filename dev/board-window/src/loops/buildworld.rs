@@ -11,7 +11,7 @@ use super::plan::Ask;
 use super::prompts::On;
 use super::shipbeside::How;
 use super::starts::LaneStart;
-use super::workers::Worker;
+use super::workers::{Claimed, Worker};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
@@ -30,6 +30,7 @@ use crate::reader::log::PastLog;
 use crate::reader::parts::Parts;
 use crate::reader::settings::{LaneSet, RunsWhere};
 use crate::reader::Kept;
+use crate::session::waits::LOOK;
 use crate::session::End;
 use crate::ship::cargo::Cargo;
 use crate::ship::flight::Flight;
@@ -430,7 +431,20 @@ impl BuildQueue for Real {
     }
 
     fn claim(&self, item: &str) -> bool {
-        self.worker.borrow_mut().claim(item)
+        match self
+            .worker
+            .borrow_mut()
+            .try_claim(item, |line| self.pass.borrow_mut().say(line))
+        {
+            Claimed::Mine => true,
+            Claimed::Other => false,
+            Claimed::Unsaved { sleep } => {
+                if sleep {
+                    self.pass.borrow_mut().sleep(LOOK);
+                }
+                false
+            }
+        }
     }
 
     fn first_lifted(&self) -> Option<Pick> {

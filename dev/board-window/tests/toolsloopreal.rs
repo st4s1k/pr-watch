@@ -640,3 +640,26 @@ fn a_tools_lane_worker_two_gets_its_own_tools_folders() {
         (1, "dev", "fix")
     );
 }
+
+#[test]
+fn a_real_claim_over_an_unwritable_file_says_why_once() {
+    let w = ready("tools-unsaved-claim");
+    let mut real = ToolsReal::at(&w.q.tools);
+    let claims = DevHome::of(&w.q.tools).join("state/workers-tools.json");
+    fs::remove_file(&claims).unwrap();
+    fs::create_dir_all(&claims).unwrap();
+
+    let first = real.claim_once("First item.");
+    let second = real.claim_once("First item.");
+    assert_eq!(
+        first,
+        prw_dev::loops::workers::Claimed::Unsaved { sleep: true }
+    );
+    assert_eq!(second, first);
+    assert_eq!(
+        log(&w.q).matches("could not be saved").count(),
+        1,
+        "{}",
+        log(&w.q)
+    );
+}

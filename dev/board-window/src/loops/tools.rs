@@ -341,6 +341,7 @@ impl ToolsLoop {
                 continue;
             }
             if !w.claim(&pick.title) {
+                built.again();
                 continue;
             }
             if !w.picture_ready(&pick) {

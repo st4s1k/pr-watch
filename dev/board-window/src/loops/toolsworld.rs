@@ -4,12 +4,13 @@ use super::pick::Pick;
 use super::plan::Ask;
 use super::starts::LaneStart;
 use super::tools::ToolsWorld;
-use super::workers::Worker;
+use super::workers::{Claimed, Worker};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::groom;
 use crate::control::worker::LaneWorker;
 use crate::queue::joined::Joined;
 use crate::reader::Kept;
+use crate::session::waits::LOOK;
 use crate::session::End;
 use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::queueby::QueueBy;
@@ -47,6 +48,10 @@ impl Real {
             pass: Pass::at(tools),
             worker,
         }
+    }
+
+    pub fn claim_once(&mut self, item: &str) -> Claimed {
+        self.worker.try_claim(item, |line| self.pass.say(line))
     }
 
     fn count(ship: &Ship) -> u32 {
@@ -233,7 +238,16 @@ impl ToolsWorld for Real {
     }
 
     fn claim(&mut self, item: &str) -> bool {
-        self.worker.claim(item)
+        match self.claim_once(item) {
+            Claimed::Mine => true,
+            Claimed::Other => false,
+            Claimed::Unsaved { sleep } => {
+                if sleep {
+                    self.pass.sleep(LOOK);
+                }
+                false
+            }
+        }
     }
 
     fn over(&mut self) -> Option<u32> {

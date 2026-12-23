@@ -1,6 +1,8 @@
 use crate::cmds::files::{object, update_record};
 use crate::control::worker::standing_tools;
+use crate::error::Error;
 use crate::reader::items::same_title;
+use crate::session::waits::LOOK;
 use crate::ship::flight::Flight;
 use crate::standing::{Stage, Standing};
 use serde_json::{json, Map, Value};
@@ -8,10 +10,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Claimed {
+    Mine,
+    Other,
+    Unsaved { sleep: bool },
+}
+
 pub struct Worker {
     claims: Option<(PathBuf, String)>,
     building: String,
     shipping: Option<(String, JoinHandle<String>)>,
+    unsaved_said: bool,
 }
 
 impl Worker {
@@ -129,6 +139,7 @@ impl Worker {
             claims,
             building: String::new(),
             shipping: None,
+            unsaved_said: false,
         };
         if let Some((file, _)) = &worker.claims {
             let _ = update_record(file, |record| {
@@ -194,9 +205,10 @@ impl Worker {
         self.claims.as_ref().is_some_and(theirs)
     }
 
-    pub fn claim(&mut self, item: &str) -> bool {
+    pub fn claim(&mut self, item: &str) -> Result<bool, Error> {
         self.ship_title();
         let mut ok = true;
+        let mut failed = None;
         if let Some((file, me)) = &self.claims {
             let saved = update_record(file, |record| {
                 ok = !Self::taken_by(record, me, item)
@@ -205,12 +217,46 @@ impl Worker {
                     record.insert(me.clone(), json!(self.held(item)));
                 }
             });
-            ok &= saved.is_ok();
+            if let Err(why) = saved {
+                failed = Some(why);
+            }
+        }
+        if item.is_empty() {
+            self.building.clear();
+        }
+        if let Some(why) = failed {
+            return Err(why);
         }
         if ok {
             self.building = item.to_string();
         }
-        ok
+        Ok(ok)
+    }
+
+    pub fn try_claim(&mut self, item: &str, say: impl FnOnce(&str)) -> Claimed {
+        match self.claim(item) {
+            Ok(true) => {
+                self.unsaved_said = false;
+                Claimed::Mine
+            }
+            Ok(false) => Claimed::Other,
+            Err(why) => {
+                if !self.unsaved_said {
+                    self.unsaved_said = true;
+                    let line = if item.is_empty() {
+                        format!("the claim release could not be saved ({why})")
+                    } else {
+                        format!(
+                            "the claim on \"{item}\" could not be saved ({why}): looked at again every {LOOK} s"
+                        )
+                    };
+                    say(&line);
+                }
+                Claimed::Unsaved {
+                    sleep: !item.is_empty(),
+                }
+            }
+        }
     }
 
     pub fn ship(&mut self, title: String, ship: JoinHandle<String>) {

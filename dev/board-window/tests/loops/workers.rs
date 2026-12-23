@@ -57,9 +57,9 @@ fn shrinking_workers_keeps_claims_of_draining_workers_with_active_flight() {
     let mut worker_two = Worker::new(Some((claims.clone(), "2".into())), 1);
 
     assert!(worker_one.taken_by_other("Draining item."));
-    assert!(!worker_one.claim("Draining item."));
+    assert!(!worker_one.claim("Draining item.").unwrap());
     assert!(worker_two.taken_by_other("Draining item."));
-    assert!(!worker_two.claim("Draining item."));
+    assert!(!worker_two.claim("Draining item.").unwrap());
 
     let record: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&claims).unwrap()).unwrap();
@@ -75,13 +75,15 @@ fn a_claim_that_could_not_be_saved_is_refused() {
     std::fs::create_dir_all(&dir).unwrap();
     let plain = dir.join("plain");
     std::fs::write(&plain, "not a folder").unwrap();
-    let mut worker = Worker::new(
-        Some((plain.join("state/workers-tools.json"), "1".into())),
-        2,
-    );
+    let claims = plain.join("state/workers-tools.json");
+    let mut worker = Worker::new(Some((claims.clone(), "1".into())), 2);
     let claimed = worker.claim("Item one.");
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(!claimed);
+    let why = claimed.unwrap_err().to_string();
+    assert!(
+        why.contains(&plain.join("state").display().to_string()),
+        "error should name path: {why}"
+    );
 }
 
 #[test]
@@ -92,9 +94,35 @@ fn a_saved_claim_is_seen_by_the_other_worker() {
     let claims = dir.join("workers-tools.json");
     let mut worker_one = Worker::new(Some((claims.clone(), "1".into())), 2);
     let worker_two = Worker::new(Some((claims, "2".into())), 2);
-    let claimed = worker_one.claim("Item one.");
+    let claimed = worker_one.claim("Item one.").unwrap();
     let seen = worker_two.taken_by_other("Item one.");
     let _ = std::fs::remove_dir_all(&dir);
     assert!(claimed);
     assert!(seen);
+}
+
+#[test]
+fn an_unsaved_release_still_clears_building() {
+    let dir = std::env::temp_dir().join(format!("prw-workers-release-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state = dir.join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    let claims = state.join("workers-tools.json");
+    let mut worker = Worker::new(Some((claims.clone(), "1".into())), 2);
+    assert!(worker.claim("Item one.").unwrap());
+
+    std::fs::remove_dir_all(&state).unwrap();
+    std::fs::write(&state, "not a folder").unwrap();
+    assert!(worker.claim("").is_err());
+
+    std::fs::remove_file(&state).unwrap();
+    std::fs::create_dir_all(&state).unwrap();
+    let done = std::thread::spawn(String::new);
+    worker.ship("Item two.".into(), done);
+    let saved = std::fs::read_to_string(&claims).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        !saved.contains("Item one."),
+        "finished item stayed in claims: {saved}"
+    );
 }

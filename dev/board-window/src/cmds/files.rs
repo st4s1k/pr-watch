@@ -85,7 +85,7 @@ impl Drop for Held<'_> {
 
 pub fn with_lock<T>(lock: &Path, f: impl FnOnce() -> T) -> Result<T, Error> {
     if let Some(parent) = lock.parent() {
-        fs::create_dir_all(parent)?;
+        fs::create_dir_all(parent).at(parent.display().to_string())?;
     }
     loop {
         match fs::create_dir(lock) {
@@ -99,7 +99,7 @@ pub fn with_lock<T>(lock: &Path, f: impl FnOnce() -> T) -> Result<T, Error> {
                 }
                 std::thread::sleep(Duration::from_millis(50));
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(e).at(lock.display().to_string()),
         }
     }
     let _held = Held(lock);

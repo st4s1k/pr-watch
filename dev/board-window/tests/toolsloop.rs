@@ -90,6 +90,7 @@ struct Kit {
     pictures: Vec<bool>,
     pictured: Vec<String>,
     held_asks: Vec<String>,
+    refuse_claims: usize,
     shared: Option<(Claims, u32)>,
     over: Option<u32>,
     left: bool,
@@ -428,6 +429,10 @@ impl ToolsWorld for Kit {
     }
     fn claim(&mut self, item: &str) -> bool {
         self.held_asks.push(format!("claim {item}"));
+        if !item.is_empty() && self.refuse_claims > 0 {
+            self.refuse_claims -= 1;
+            return false;
+        }
         let Some((claims, me)) = &self.shared else {
             return true;
         };
@@ -1456,4 +1461,22 @@ fn waking_from_a_pause_repicks_from_queue_and_main() {
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("land Second item. tools/second-item"), 1);
     assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 0);
+}
+
+#[test]
+fn a_refused_claim_does_not_count_as_no_progress() {
+    let mut w = kit();
+    w.refuse_claims = 5;
+    w.items = vec![
+        Some(small()),
+        Some(small()),
+        Some(small()),
+        Some(small()),
+        Some(small()),
+        Some(small()),
+    ];
+    w.sessions = vec![ended("READY abc First item.", "opus")];
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert!(!w.says("no progress"), "{:?}", w.said);
 }

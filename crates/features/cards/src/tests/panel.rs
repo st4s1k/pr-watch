@@ -2,12 +2,15 @@ use prw_answers::errors::Summary;
 use prw_answers::panel::{Badge, IconLook, PanelAnswer, PanelTone};
 use prw_answers::updates::UpdateStatus;
 use prw_answers::watcher::{HealthKind, WatcherAfterHours, WatcherHealth, WatcherPaused};
-use prw_types::clock;
+use prw_types::{clock, PrNumber};
 use serde_json::{json, Value};
 
 use super::Panel;
 use crate::pageheader::PageHeader;
+use crate::section::Section;
 use crate::seeded::Seeded;
+use crate::tag::Tag;
+use crate::teammate::{RepoState, TeammateCard};
 
 fn now() -> i64 {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
@@ -20,46 +23,32 @@ fn at(stamp: &str) -> i64 {
 
 struct World {
     header: PageHeader,
+    repos: Vec<RepoState>,
     cards: Value,
     update: UpdateStatus,
 }
 
-fn pr(number: u32, turn: &str) -> Value {
-    let (section, tag, needs) = match turn {
-        "me" => (
-            "in_review",
-            Some(json!({"words": "Asks you", "tone": "amber"})),
-            true,
-        ),
-        "ready" => (
-            "in_review",
-            Some(json!({"words": "Ready to approve", "tone": "green"})),
-            true,
-        ),
-        "reviewing" => (
-            "in_review",
-            Some(json!({"words": "Reviewing", "tone": "blue"})),
-            false,
-        ),
-        "queued" => (
-            "in_review",
-            Some(json!({"words": "Queued", "tone": "muted"})),
-            false,
-        ),
-        _ => (
-            "in_review",
-            Some(json!({"words": "Changes asked", "tone": "muted"})),
-            false,
-        ),
+fn pr(number: u64, turn: &str) -> TeammateCard {
+    let (tag, needs) = match turn {
+        "me" => (Some(Tag::AsksYou), true),
+        "ready" => (Some(Tag::ReadyToApprove), true),
+        "reviewing" => (Some(Tag::Reviewing), false),
+        "queued" => (Some(Tag::Queued), false),
+        _ => (Some(Tag::ChangesAsked), false),
     };
-    json!({
-        "repo": "api", "number": number, "title": format!("PR {number}"),
-        "url": format!("https://github.com/acme/api/pull/{number}"), "section": section,
-        "tag": tag, "needsYou": needs, "move": true,
-        "reason": "waits", "activeAt": "2026-11-23T10:00:00Z", "author": "lena", "authorName": "Lena Kim",
-        "lines": number * 10, "ci": {"state": "green"}, "queued": null, "background": null, "lock": null,
-        "liveLock": false,
-    })
+    TeammateCard {
+        number: PrNumber::new(number),
+        title: format!("PR {number}"),
+        url: format!("https://github.com/acme/api/pull/{number}"),
+        section: Section::InReview,
+        tag,
+        needs_you: needs,
+        can_move: true,
+        reason: "waits".into(),
+        active_at: clock::parse("2026-11-23T10:00:00Z"),
+        lines: u32::try_from(number * 10).unwrap_or(u32::MAX),
+        ..TeammateCard::calm()
+    }
 }
 
 fn mine(number: u32, needs: bool) -> Value {
@@ -70,7 +59,7 @@ fn mine(number: u32, needs: bool) -> Value {
     })
 }
 
-fn state(prs: &[Value], my: &[Value]) -> World {
+fn state(prs: &[TeammateCard], my: &[Value]) -> World {
     let mut header = PageHeader::calm();
     header.watcher.last_finished = Some(at("2026-11-23T11:58:00Z"));
     header.errors = Some(Summary {
@@ -79,13 +68,25 @@ fn state(prs: &[Value], my: &[Value]) -> World {
     });
     World {
         header,
-        cards: json!({"repos": [{"name": "api", "prs": prs}], "myPrs": my}),
+        repos: vec![RepoState {
+            name: "api".into(),
+            prs: prs.to_vec(),
+            ..RepoState::default()
+        }],
+        cards: json!({"myPrs": my}),
         update: UpdateStatus::default(),
     }
 }
 
 fn typed(world: &World, now: i64) -> PanelAnswer {
-    Panel::of_typed(&world.header, &world.cards, &world.update, now, true)
+    Panel::of_typed(
+        &world.header,
+        &world.repos,
+        &world.cards,
+        &world.update,
+        now,
+        true,
+    )
 }
 
 fn of(world: &World, now: i64) -> Value {
@@ -274,7 +275,7 @@ fn four_tiles_count_and_list_their_rows() {
 
 #[test]
 fn a_list_stops_at_five_and_counts_the_rest() {
-    let prs: Vec<Value> = (1..=8).map(|n| pr(n, "me")).collect();
+    let prs: Vec<TeammateCard> = (1..=8).map(|n| pr(n, "me")).collect();
     let panel = of(&state(&prs, &[]), now());
     let me = tile(&panel, "me");
     assert_eq!(me["count"], 8);
@@ -356,13 +357,20 @@ fn a_review_that_runs_is_named_for_quit() {
     assert_eq!(typed(&state(&[], &[]), now()).running, [""; 0]);
 }
 
-fn theirs(repo: &str, number: u32, title: &str, turn: &str, lines: u32, reason: &str) -> Value {
+fn theirs(
+    repo: &str,
+    number: u64,
+    title: &str,
+    turn: &str,
+    lines: u32,
+    reason: &str,
+) -> TeammateCard {
     let mut one = pr(number, turn);
-    one["repo"] = json!(repo);
-    one["title"] = json!(title);
-    one["lines"] = json!(lines);
-    one["reason"] = json!(reason);
-    one["url"] = json!(format!("https://github.com/acme/{repo}/pull/{number}"));
+    one.repo = repo.into();
+    one.title = title.into();
+    one.lines = lines;
+    one.reason = reason.into();
+    one.url = format!("https://github.com/acme/{repo}/pull/{number}");
     one
 }
 
@@ -375,51 +383,57 @@ fn yours(repo: &str, number: u32, title: &str, needs: bool, word: &str, colour: 
 }
 
 fn working_day() -> World {
+    let prs = [
+        ("api", 212, "Cancel an order", "me", 40, "waits for you"),
+        (
+            "web",
+            78,
+            "Fix the empty cart on mobile",
+            "me",
+            12,
+            "waits for you",
+        ),
+        (
+            "api",
+            219,
+            "Add the weekly report",
+            "me",
+            310,
+            "waits for you",
+        ),
+        (
+            "orders",
+            301,
+            "Retry a failed capture",
+            "ready",
+            55,
+            "approved by Lena",
+        ),
+        (
+            "web",
+            80,
+            "Cache the price list",
+            "reviewing",
+            90,
+            "reviewing",
+        ),
+        (
+            "api",
+            221,
+            "Rename the ledger columns",
+            "queued",
+            480,
+            "waits",
+        ),
+        ("orders", 305, "Drop the old export", "queued", 20, "waits"),
+    ]
+    .into_iter()
+    .map(|(repo, number, title, turn, lines, reason)| {
+        theirs(repo, number, title, turn, lines, reason)
+    })
+    .collect::<Vec<_>>();
     let mut world = state(
-        &[
-            theirs("api", 212, "Cancel an order", "me", 40, "waits for you"),
-            theirs(
-                "web",
-                78,
-                "Fix the empty cart on mobile",
-                "me",
-                12,
-                "waits for you",
-            ),
-            theirs(
-                "api",
-                219,
-                "Add the weekly report",
-                "me",
-                310,
-                "waits for you",
-            ),
-            theirs(
-                "orders",
-                301,
-                "Retry a failed capture",
-                "ready",
-                55,
-                "approved by Lena",
-            ),
-            theirs(
-                "web",
-                80,
-                "Cache the price list",
-                "reviewing",
-                90,
-                "reviewing",
-            ),
-            theirs(
-                "api",
-                221,
-                "Rename the ledger columns",
-                "queued",
-                480,
-                "waits",
-            ),
-            theirs("orders", 305, "Drop the old export", "queued", 20, "waits"),
-        ],
+        &prs,
         &[
             yours(
                 "api",
@@ -617,10 +631,11 @@ fn the_counts_agree() {
 
     let summary = seeded.status().summary().unwrap();
     let page = seeded.status_state(now_ts, Some(&MockGitHost::new()));
-    let bands = crate::reviewband::ReviewBand::window(&page.header, &page.rest, now_ts);
+    let bands = crate::reviewband::ReviewBand::window(&page.header, &page.repos, now_ts);
     let in_review = bands.bands.iter().find(|b| b.name == "in_review").unwrap();
     let panel = Panel::of_typed(
         &page.header,
+        &page.repos,
         &page.rest,
         &UpdateStatus::default(),
         now_ts,
@@ -660,7 +675,14 @@ fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
         behind: 1,
         new_version: Some("v2.0.0".into()),
     };
-    let panel = Panel::of_typed(&world.header, &world.cards, &offered, now(), true);
+    let panel = Panel::of_typed(
+        &world.header,
+        &world.repos,
+        &world.cards,
+        &offered,
+        now(),
+        true,
+    );
     assert_eq!(panel.version, "v1.9.0");
     assert_eq!(
         panel.update,
@@ -674,7 +696,14 @@ fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
         behind: 0,
         new_version: Some("v2.0.0".into()),
     };
-    let panel = Panel::of_typed(&world.header, &world.cards, &current, now(), true);
+    let panel = Panel::of_typed(
+        &world.header,
+        &world.repos,
+        &world.cards,
+        &current,
+        now(),
+        true,
+    );
     assert_eq!(panel.version, "v1.9.0");
     assert_eq!(panel.update, None);
 }
@@ -695,7 +724,14 @@ fn of_icon_matches_of_typed_for_paused_off_critical_and_update() {
         new_version: Some("v2.0.0".into()),
         ..Default::default()
     };
-    let full = Panel::of_typed(&paused.header, &paused.cards, &update, now(), true);
+    let full = Panel::of_typed(
+        &paused.header,
+        &paused.repos,
+        &paused.cards,
+        &update,
+        now(),
+        true,
+    );
     let icon = Panel::of_icon(&super::IconInputs {
         configured: true,
         your_turn: 1,

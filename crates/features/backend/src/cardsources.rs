@@ -82,6 +82,7 @@ impl CardParts for CardSources<'_> {
             &conn,
             self.parts.board(),
             &state.header,
+            &state.repos,
             &state.rest,
             clock::now(),
         ))
@@ -92,6 +93,7 @@ impl CardParts for CardSources<'_> {
         let state = self.read_status(&conn)?;
         Ok(prw_cards::reviewqueue::ReviewQueue::window_for(
             &state.header,
+            &state.repos,
             &state.rest,
             clock::now(),
             cfg!(feature = "plus"),

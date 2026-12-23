@@ -110,8 +110,9 @@ impl<'a> Place<'a> {
             Some(Tag::Queued) => card
                 .review
                 .note
-                .get("queued")
-                .and_then(|queued| queued["place"].as_i64())
+                .queued
+                .as_ref()
+                .and_then(|queued| queued.place)
                 .filter(|place| *place > 0)
                 .map_or_else(
                     || "Waits in the queue".into(),

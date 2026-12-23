@@ -3,29 +3,26 @@ use prw_types::clock;
 use serde_json::Value;
 
 use crate::github::GithubKind;
-use crate::mineentry::{list, truthy};
 use crate::pageheader::PageHeader;
+use crate::teammate::RepoState;
 
 pub struct Cover;
 
 impl Cover {
-    pub fn of(header: &PageHeader, cards: &Value, now: i64) -> Option<Value> {
-        Self::typed(header, cards, now).and_then(|cover| serde_json::to_value(cover).ok())
+    pub fn of(header: &PageHeader, repos: &[RepoState], now: i64) -> Option<Value> {
+        Self::typed(header, repos, now).and_then(|cover| serde_json::to_value(cover).ok())
     }
 
-    pub fn typed(header: &PageHeader, cards: &Value, now: i64) -> Option<CoverAnswer> {
-        let failed = Self::read_failed(cards);
-        if header.loading || (!failed && !Self::all_slow(cards)) {
+    pub fn typed(header: &PageHeader, repos: &[RepoState], now: i64) -> Option<CoverAnswer> {
+        let failed = Self::read_failed(repos);
+        if header.loading || (!failed && !Self::all_slow(repos)) {
             return None;
         }
         let github = header.github.as_ref();
         let watcher = &header.watcher;
-        let as_of = github.and_then(|github| github.as_of).or_else(|| {
-            list(&cards["repos"])
-                .iter()
-                .filter_map(|repo| repo["asOf"].as_str().and_then(clock::parse))
-                .min()
-        });
+        let as_of = github
+            .and_then(|github| github.as_of)
+            .or_else(|| repos.iter().filter_map(|repo| repo.as_of).min());
         let last = match as_of {
             Some(at) => format!(
                 "last read {} ({})",
@@ -94,14 +91,15 @@ impl Cover {
         })
     }
 
-    fn read_failed(cards: &Value) -> bool {
-        let repos = list(&cards["repos"]);
-        !repos.is_empty() && repos.iter().all(|repo| truthy(&repo["error"]))
+    fn read_failed(repos: &[RepoState]) -> bool {
+        !repos.is_empty()
+            && repos
+                .iter()
+                .all(|repo| repo.error.as_deref().is_some_and(|e| !e.is_empty()))
     }
 
-    fn all_slow(cards: &Value) -> bool {
-        let repos = list(&cards["repos"]);
-        !repos.is_empty() && repos.iter().all(|repo| truthy(&repo["slow"]))
+    fn all_slow(repos: &[RepoState]) -> bool {
+        !repos.is_empty() && repos.iter().all(|repo| repo.slow)
     }
 }
 

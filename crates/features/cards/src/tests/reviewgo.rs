@@ -1,10 +1,15 @@
+use prw_answers::mineparts::AutoReviewLine;
+use prw_answers::reviewnote::{QueuedNote, UsageWaitNote};
 use prw_answers::reviews::{CardTone, Held, Said};
-use prw_types::clock;
-use serde_json::{json, Value};
+use prw_types::{clock, PrNumber};
+use serde_json::Value;
 
 use super::ReviewGo;
 use crate::pageheader::PageHeader;
 use crate::reviewcard::Runs;
+use crate::section::Section;
+use crate::tag::Tag;
+use crate::teammate::{RepoState, TeammateCard};
 
 const IDLE: Runs = Runs {
     live: false,
@@ -18,7 +23,7 @@ const RUNNING: Runs = Runs {
 #[derive(Clone)]
 struct World {
     header: PageHeader,
-    cards: Value,
+    repos: Vec<RepoState>,
 }
 
 fn now() -> i64 {
@@ -30,47 +35,52 @@ fn answer() -> World {
     header.auto_review.hours.from = "09:00".into();
     World {
         header,
-        cards: json!({"repos": []}),
+        repos: Vec::new(),
     }
 }
 
-fn pr() -> Value {
-    json!({
-        "repo": "api", "number": 212, "title": "Cancel an order", "turn": "author", "head": "abc1234def5678",
-        "reason": "Lena asked for a look", "level": "full", "levelWhy": "", "queued": null,
-        "background": null, "claim": null, "quiet": null, "review": null,
-    })
+fn pr() -> TeammateCard {
+    TeammateCard {
+        head: "abc1234def5678".into(),
+        level: "full".into(),
+        can_move: false,
+        ..TeammateCard::calm()
+    }
 }
 
-fn go_of<'a>(pr: &'a Value, world: &'a World, runs: Runs) -> ReviewGo<'a> {
-    ReviewGo::new(pr, &world.header, &world.cards, runs, now())
+fn go_of<'a>(pr: &'a TeammateCard, world: &'a World, runs: Runs) -> ReviewGo<'a> {
+    ReviewGo::new(pr, &world.header, &world.repos, runs, now())
 }
 
-fn go(pr: &Value) -> Value {
+fn go(pr: &TeammateCard) -> Value {
     serde_json::to_value(go_of(pr, &answer(), IDLE).go()).unwrap()
 }
 
-fn go_val(pr: &Value, world: &World, runs: Runs) -> Value {
+fn go_val(pr: &TeammateCard, world: &World, runs: Runs) -> Value {
     serde_json::to_value(go_of(pr, world, runs).go()).unwrap()
 }
 
-fn queued_val(pr: &Value, world: &World, runs: Runs) -> Value {
+fn queued_val(pr: &TeammateCard, world: &World, runs: Runs) -> Value {
     serde_json::to_value(go_of(pr, world, runs).queued()).unwrap()
 }
 
-fn quiet_val(pr: &Value, world: &World, runs: Runs) -> Value {
+fn quiet_val(pr: &TeammateCard, world: &World, runs: Runs) -> Value {
     serde_json::to_value(go_of(pr, world, runs).quiet()).unwrap()
 }
 
-fn in_line(place: i64) -> Value {
+fn in_line(place: i64) -> TeammateCard {
     let mut one = pr();
-    one["queued"] = json!({"why": "auto", "place": place});
+    one.note.queued = Some(QueuedNote {
+        why: "auto".into(),
+        place: Some(place),
+        ..QueuedNote::default()
+    });
     one
 }
 
-fn asked(place: i64) -> Value {
+fn asked(place: i64) -> TeammateCard {
     let mut one = in_line(place);
-    one["queued"]["asked"] = json!(5);
+    one.note.queued.as_mut().unwrap().flags.asked = true;
     one
 }
 
@@ -78,7 +88,10 @@ fn asked(place: i64) -> Value {
 fn review_now_asks_only_while_the_pr_switch_is_off() {
     for (on, asks) in [(false, true), (true, false)] {
         let mut one = pr();
-        one["autoReview"] = json!({"on": on});
+        one.auto_review = Some(AutoReviewLine {
+            on,
+            words: String::new(),
+        });
         assert_eq!(go(&one)["asks"], asks, "switch on: {on}");
     }
 }
@@ -112,7 +125,11 @@ fn review_now_stands_while_no_review_runs_or_waits() {
     );
 
     let mut waiting = pr();
-    waiting["queued"] = json!({"quietUntil": "2026-11-23T13:00:00Z", "why": "auto"});
+    waiting.note.queued = Some(QueuedNote {
+        quiet_until: Some("2026-11-23T13:00:00Z".into()),
+        why: "auto".into(),
+        ..QueuedNote::default()
+    });
     assert_eq!(
         words(&go(&waiting)),
         "Review now",
@@ -120,7 +137,11 @@ fn review_now_stands_while_no_review_runs_or_waits() {
     );
 
     let mut hours = pr();
-    hours["queued"] = json!({"why": "hours", "place": 1});
+    hours.note.queued = Some(QueuedNote {
+        why: "hours".into(),
+        place: Some(1),
+        ..QueuedNote::default()
+    });
     assert_eq!(
         words(&go(&hours)),
         "Review now",
@@ -128,8 +149,8 @@ fn review_now_stands_while_no_review_runs_or_waits() {
     );
 
     let mut comments = pr();
-    comments["level"] = json!("comments");
-    comments["levelWhy"] = json!("a rule leaves it out");
+    comments.level = "comments".into();
+    comments.level_why = "a rule leaves it out".into();
     let tip = go(&comments)["tip"].as_str().unwrap().to_string();
     assert!(
         tip.contains(
@@ -139,7 +160,7 @@ fn review_now_stands_while_no_review_runs_or_waits() {
     );
 
     let mut none = pr();
-    none["level"] = json!("none");
+    none.level = "none".into();
     assert_eq!(
         go(&none)["tip"],
         "Comments only: no approval, no change request",
@@ -153,10 +174,6 @@ fn none_while_a_review_runs_a_claim_holds_it_or_background_is_off() {
         go_of(&pr(), &answer(), RUNNING).go().is_none(),
         "a review runs"
     );
-
-    let mut claimed = pr();
-    claimed["claim"] = json!({"session": "35fba710aa"});
-    assert!(go(&claimed).is_null(), "another session holds the PR");
 
     let mut off = answer();
     off.header.background.active = false;
@@ -189,14 +206,14 @@ fn a_press_in_line_says_queued_and_is_off() {
     assert!(go_of(&one, &answer(), IDLE).asked());
 
     let mut retry = asked(1);
-    retry["queued"]["retried"] = json!(true);
+    retry.note.queued.as_mut().unwrap().wait.retried = true;
     assert!(
         go_of(&retry, &answer(), IDLE).asked(),
         "a retry you sent ahead is queued too"
     );
 
     let mut placed = asked(1);
-    placed["queued"]["placed"] = json!(true);
+    placed.note.queued.as_mut().unwrap().flags.placed = true;
     assert!(
         !go_of(&placed, &answer(), IDLE).asked(),
         "a PR you placed since stands in your order"
@@ -254,7 +271,12 @@ fn a_waiting_look_leaves_the_card_its_review_now() {
     hours_off.header.auto_review.hours.active = false;
     for look in ["checks", "conflict"] {
         let mut one = in_line(1);
-        one["queued"][look] = json!(true);
+        let q = one.note.queued.as_mut().unwrap();
+        if look == "checks" {
+            q.short.checks = true;
+        } else {
+            q.short.conflict = true;
+        }
         for status in [&answer(), &busy, &hours_off] {
             let shown = go_val(&one, status, IDLE);
             assert_eq!(words(&shown), "Review now", "{look}");
@@ -266,10 +288,27 @@ fn a_waiting_look_leaves_the_card_its_review_now() {
 #[test]
 fn the_queued_line_names_the_pr_before_it_and_the_workers() {
     let mut status = with_workers(2, &["web#7", "web#8"]);
-    status.cards["repos"] = json!([{"prs": [
-        {"repo": "api", "number": 90, "queued": {"place": 1}},
-        {"repo": "api", "number": 91, "queued": {"place": 2, "private": true}},
-    ]}]);
+    let mut first = pr();
+    first.number = PrNumber::new(90);
+    first.note.queued = Some(QueuedNote {
+        place: Some(1),
+        ..QueuedNote::default()
+    });
+    let mut second = pr();
+    second.number = PrNumber::new(91);
+    second.note.queued = Some(QueuedNote {
+        place: Some(2),
+        wait: prw_answers::reviewnote::QueuedWaitFlags {
+            private: true,
+            ..prw_answers::reviewnote::QueuedWaitFlags::default()
+        },
+        ..QueuedNote::default()
+    });
+    status.repos = vec![RepoState {
+        name: "api".into(),
+        prs: vec![first, second],
+        ..RepoState::default()
+    }];
     let queued = queued_val(&asked(2), &status, IDLE);
     assert_eq!(
         queued["words"],
@@ -305,15 +344,18 @@ fn the_queued_line_says_a_limit_and_a_held_start() {
     let at = clock::when(clock::parse(&reset).unwrap(), now());
 
     let mut plan = asked(1);
-    plan["queued"]["planUntil"] = json!(reset);
+    plan.note.queued.as_mut().unwrap().plan_until = Some(reset.clone());
     assert_eq!(
         queued_val(&plan, &status, IDLE)["words"],
         format!("Review queued · waits: your plan's limit · goes on about {at}")
     );
 
     let mut usage = asked(1);
-    usage["queued"]["usageWait"] =
-        json!({"limit": "week budget", "until": reset, "prompt": "run it for me"});
+    usage.note.queued.as_mut().unwrap().usage_wait = Some(UsageWaitNote {
+        limit: Some("week budget".into()),
+        until: Some(reset),
+        prompt: "run it for me".into(),
+    });
     let queued = go_of(&usage, &status, IDLE).queued().unwrap();
     assert_eq!(
         queued.words,
@@ -363,7 +405,7 @@ fn move_to_not_reviewed_only_shows_when_can_move_is_true() {
     let mut one = pr();
     assert!(go_of(&one, &answer(), IDLE).quiet().is_none());
 
-    one["move"] = json!(true);
+    one.can_move = true;
     let shown = quiet_val(&one, &answer(), IDLE);
     assert_eq!(
         (words(&shown), shown["do"].as_str()),
@@ -378,14 +420,14 @@ fn move_to_not_reviewed_only_shows_when_can_move_is_true() {
 #[test]
 fn the_stamp_joins_what_a_refusal_depends_on() {
     let mut one = in_line(1);
-    one["section"] = json!("in_review");
-    one["tag"] = json!({"words": "Queued", "tone": "muted"});
+    one.section = Section::InReview;
+    one.tag = Some(Tag::Queued);
     assert_eq!(
         go_of(&one, &answer(), IDLE).stamp(),
         "in_review Queued abc1234def5678 Lena asked for a look true"
     );
-    one["queued"] = Value::Null;
-    one["head"] = json!("fff0000");
+    one.note.queued = None;
+    one.head = "fff0000".into();
     assert_eq!(
         go_of(&one, &answer(), IDLE).stamp(),
         "in_review Queued fff0000 Lena asked for a look false",

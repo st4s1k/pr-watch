@@ -1,4 +1,5 @@
 use prw_answers::background::ReviewSide;
+use prw_answers::reviewnote::{BlockedByNote, QueuedNote};
 use prw_types::clock;
 use serde_json::Value;
 
@@ -153,6 +154,78 @@ impl Workers {
         };
         format!(" · {most} workers, {taken}")
     }
+}
+
+pub(crate) struct TypedQueue<'a> {
+    queued: &'a QueuedNote,
+    now: i64,
+}
+
+impl<'a> TypedQueue<'a> {
+    pub(crate) fn of(
+        queued: Option<&'a QueuedNote>,
+        reviewing: bool,
+        now: i64,
+    ) -> Option<TypedQueue<'a>> {
+        let queued = queued.filter(|_| !reviewing)?;
+        Some(TypedQueue { queued, now })
+    }
+
+    pub(crate) fn limited(&self) -> bool {
+        self.queued
+            .plan_until
+            .as_deref()
+            .is_some_and(|s| !s.is_empty())
+            || self.queued.usage_wait.is_some()
+    }
+
+    pub(crate) fn limit(&self) -> String {
+        if let Some(plan) = self.queued.plan_until.as_deref().filter(|s| !s.is_empty()) {
+            let about = clock::parse(plan).map_or_else(String::new, |at| clock::when(at, self.now));
+            return format!("waits: your plan's limit · goes on about {about}");
+        }
+        if let Some(usage) = &self.queued.usage_wait {
+            let until = usage
+                .until
+                .as_deref()
+                .and_then(clock::parse)
+                .map_or_else(String::new, |at| clock::when(at, self.now));
+            let limit = usage.limit.as_deref().unwrap_or_default();
+            return format!("Waits: {limit} · {until}");
+        }
+        String::new()
+    }
+
+    pub(crate) fn blocked(&self) -> String {
+        let Some(by) = &self.queued.blocked_by else {
+            return String::new();
+        };
+        blocked_words(by, self.now)
+    }
+}
+
+fn blocked_words(by: &BlockedByNote, now: i64) -> String {
+    let doing = BLOCKED
+        .iter()
+        .find(|(name, _)| *name == by.state)
+        .map_or(by.state.as_str(), |(_, doing)| doing);
+    let heard = clock::parse(&by.at).map_or_else(String::new, |at| clock::when(at, now));
+    format!(
+        "Review waits for {} to close ({doing}, last heard {heard})",
+        by.session
+    )
+}
+
+pub(crate) fn reviews_start_for_auto(auto_on: bool, header: &PageHeader) -> bool {
+    header.background.active || auto_on
+}
+
+pub(crate) fn queued_review_starts_typed(
+    queued: &QueuedNote,
+    auto_on: bool,
+    header: &PageHeader,
+) -> bool {
+    queued.flags.asked || reviews_start_for_auto(auto_on, header)
 }
 
 pub(crate) fn reviews_start_for(pr: &Value, header: &PageHeader) -> bool {

@@ -48,7 +48,10 @@ fn review_requested_tags_only_when_auto_review_is_on() {
 
     let mut running = card(Pr::InReview, "", pic.clone());
     running.review.by_itself = true;
-    running.review.note = json!({"background": {"phase": "reviewing"}});
+    running.review.note.background = Some(prw_answers::reviewnote::BackgroundNote {
+        phase: "reviewing".into(),
+        ..prw_answers::reviewnote::BackgroundNote::default()
+    });
     assert_eq!(
         Tag::of(&running, Section::ReviewRequested).map(Tag::json),
         Some(json!({"words": "Reviewing", "tone": "blue"}))
@@ -57,7 +60,7 @@ fn review_requested_tags_only_when_auto_review_is_on() {
     let manual = card(Pr::InReview, "", pic);
     assert_eq!(Tag::of(&manual, Section::ReviewRequested), None);
 
-    auto.review.note = json!({"notStarted": "from the next push (repo just added)"});
+    auto.review.note.not_started = Some("from the next push (repo just added)".into());
     assert_eq!(Tag::of(&auto, Section::ReviewRequested), None);
 }
 
@@ -141,9 +144,16 @@ fn in_review_tags_follow_priority_order() {
     };
 
     let mut c = card(Pr::InReview, "", pic);
-    c.review.note = json!({
-        "background": {"asking": true, "running": true},
-        "queued": {"place": 1}
+    c.review.note.background = Some(prw_answers::reviewnote::BackgroundNote {
+        activity: prw_answers::reviewnote::BackgroundActivity {
+            asking: true,
+            ..prw_answers::reviewnote::BackgroundActivity::default()
+        },
+        ..prw_answers::reviewnote::BackgroundNote::default()
+    });
+    c.review.note.queued = Some(prw_answers::reviewnote::QueuedNote {
+        place: Some(1),
+        ..prw_answers::reviewnote::QueuedNote::default()
     });
     c.review.offered = Some(sha("a").to_string());
     c.review.stopped = Some(sha("a").to_string());
@@ -151,14 +161,14 @@ fn in_review_tags_follow_priority_order() {
 
     assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::AsksYou));
 
-    c.review.note["background"]["asking"] = json!(false);
+    c.review.note.background.as_mut().unwrap().activity.asking = false;
     assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::Reviewing));
 
-    c.review.note["background"]["running"] = json!(false);
+    c.review.note.background = None;
     c.pic.reviews.clear();
     assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::Queued));
 
-    c.review.note["queued"] = json!(null);
+    c.review.note.queued = None;
     assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::Stopped));
 
     c.review.stopped = None;

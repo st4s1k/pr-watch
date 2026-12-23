@@ -1,11 +1,9 @@
 use prw_answers::reviews::{Bands, ReviewBand as ReviewBandAnswer, ReviewRow as ReviewRowAnswer};
-use prw_types::clock;
-use serde_json::Value;
 
-use crate::mineentry::{list, text, truthy};
 use crate::pageheader::PageHeader;
 use crate::reviewrow::ReviewRow;
 use crate::section::Section;
+use crate::teammate::{RepoState, TeammateCard};
 
 const CALM: &str = "nothing needs you";
 
@@ -22,29 +20,26 @@ impl ReviewBand {
         WINDOW_CALLS.get()
     }
 
-    pub fn window(header: &PageHeader, cards: &Value, now: i64) -> Bands {
+    pub fn window(header: &PageHeader, repos: &[RepoState], now: i64) -> Bands {
         #[cfg(any(test, feature = "mocks"))]
         WINDOW_CALLS.set(WINDOW_CALLS.get() + 1);
-        let prs: Vec<&Value> = list(&cards["repos"])
-            .iter()
-            .flat_map(|repo| list(&repo["prs"]))
-            .collect();
+        let prs: Vec<&TeammateCard> = repos.iter().flat_map(|repo| &repo.prs).collect();
         let bands: Vec<ReviewBandAnswer> = Section::ALL
             .iter()
             .filter_map(|&section| {
-                let own: Vec<&Value> = prs
+                let own: Vec<&TeammateCard> = prs
                     .iter()
                     .copied()
-                    .filter(|pr| pr["section"] == section.id())
+                    .filter(|pr| pr.section == section)
                     .collect();
                 if own.is_empty() && section != Section::ReviewRequested {
                     return None;
                 }
                 let own = Self::in_order(section, own);
-                Some(Self::band(section, &own, header, cards, now))
+                Some(Self::band(section, &own, header, repos, now))
             })
             .collect();
-        let watched = !list(&cards["repos"]).is_empty();
+        let watched = !repos.is_empty();
         Bands {
             bands,
             loading: Self::loading(header),
@@ -53,11 +48,10 @@ impl ReviewBand {
         }
     }
 
-    fn in_order(section: Section, mut own: Vec<&Value>) -> Vec<&Value> {
-        let active =
-            |pr: &&Value| std::cmp::Reverse(clock::parse(text(&pr["activeAt"])).unwrap_or(0));
+    fn in_order(section: Section, mut own: Vec<&TeammateCard>) -> Vec<&TeammateCard> {
+        let active = |pr: &&TeammateCard| std::cmp::Reverse(pr.active_at.unwrap_or(0));
         if section == Section::InReview {
-            own.sort_by_key(|pr| (!truthy(&pr["needsYou"]), active(pr)));
+            own.sort_by_key(|pr| (!pr.needs_you, active(pr)));
             return own;
         }
         own.sort_by_key(active);
@@ -66,16 +60,16 @@ impl ReviewBand {
 
     fn band(
         section: Section,
-        own: &[&Value],
+        own: &[&TeammateCard],
         header: &PageHeader,
-        cards: &Value,
+        repos: &[RepoState],
         now: i64,
     ) -> ReviewBandAnswer {
         let id = section.id();
-        let needs = own.iter().filter(|pr| truthy(&pr["needsYou"])).count();
+        let needs = own.iter().filter(|pr| pr.needs_you).count();
         let rows: Vec<ReviewRowAnswer> = own
             .iter()
-            .map(|pr| ReviewRow::of(pr, id, header, cards, now))
+            .map(|pr| ReviewRow::of(pr, section, header, repos, now))
             .collect();
         let said = if rows.is_empty() {
             CALM

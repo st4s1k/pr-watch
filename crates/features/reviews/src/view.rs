@@ -368,11 +368,18 @@ impl View {
     }
 
     pub fn held_prompt(conn: &prw_store::store::Db, key: &str) -> Option<String> {
-        let card: Value =
-            serde_json::from_str(&keep::Keep::on(conn).note_get(CARD, key).ok()??).ok()?;
-        card["queued"]["usageWait"]["prompt"]
-            .as_str()
-            .map(String::from)
+        let raw = keep::Keep::on(conn).note_get(CARD, key).ok()??;
+        let card: prw_answers::reviewnote::ReviewCardNote = match serde_json::from_str(&raw) {
+            Ok(note) => note,
+            Err(why) => {
+                prw_core::log::action(&format!("review note for {key} did not parse: {why}"));
+                return None;
+            }
+        };
+        card.queued
+            .and_then(|queued| queued.usage_wait)
+            .map(|wait| wait.prompt)
+            .filter(|prompt| !prompt.is_empty())
     }
 
     pub fn background(

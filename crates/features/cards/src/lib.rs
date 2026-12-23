@@ -64,7 +64,7 @@ mod readfields;
 mod ready;
 pub mod recent;
 mod review_map;
-mod review_notes;
+pub mod review_notes;
 pub mod reviewband;
 mod reviewcard;
 mod reviewed;
@@ -86,6 +86,7 @@ mod status;
 mod stored;
 pub mod tag;
 mod team;
+pub mod teammate;
 mod timeline;
 pub mod watched;
 #[cfg(test)]
@@ -103,6 +104,9 @@ pub use picture::Part;
 pub use review_map::ReviewMap;
 pub use stages::Stages;
 pub use status::Status;
+pub use teammate::{
+    BehindMain, CiState, CiSummary, FailingCheck, RepoState, ReviewDecision, TeammateCard,
+};
 
 #[cfg(test)]
 #[path = "tests/random_texts.rs"]

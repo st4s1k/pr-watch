@@ -15,7 +15,7 @@ use prw_cards::minegroups::MineGroups;
 use prw_cards::recent::Recent;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
-use prw_cards::{AutoRebase, PageHeader, PageState, ProviderNote};
+use prw_cards::{AutoRebase, PageHeader, PageState, ProviderNote, RepoState};
 use prw_core::config::Settings;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
@@ -106,6 +106,7 @@ impl CardRoutes {
         conn: &Db,
         board: &dyn TicketBoard,
         header: &PageHeader,
+        repos: &[RepoState],
         answer: &Value,
         now: i64,
     ) -> MyPrs {
@@ -114,8 +115,8 @@ impl CardRoutes {
             let _ = (state_dir, conn, board);
             return MyPrs {
                 band: Band::default(),
-                cover: prw_cards::cover::Cover::typed(header, answer, now),
-                watched: prw_cards::watched::Watched::typed(answer),
+                cover: prw_cards::cover::Cover::typed(header, repos, now),
+                watched: prw_cards::watched::Watched::typed(repos),
                 auto_review: header.auto_review.enabled,
                 jira_signed_in: false,
                 config_stamp: String::new(),
@@ -134,8 +135,8 @@ impl CardRoutes {
             band.groups = MineGroups::of(&band.cards, &asked);
             MyPrs {
                 band,
-                cover: prw_cards::cover::Cover::typed(header, answer, now),
-                watched: prw_cards::watched::Watched::typed(answer),
+                cover: prw_cards::cover::Cover::typed(header, repos, now),
+                watched: prw_cards::watched::Watched::typed(repos),
                 auto_review: header.auto_review.enabled,
                 jira_signed_in: !board.nothing_saved(),
                 config_stamp: String::new(),
@@ -157,6 +158,7 @@ impl CardRoutes {
             &conn,
             parts.board(),
             &answer.header,
+            &answer.repos,
             &answer.rest,
             now,
         );
@@ -184,8 +186,8 @@ impl CardRoutes {
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Ok(Reviews {
-            band: ReviewBand::window(&answer.header, &answer.rest, now),
-            cover: prw_cards::cover::Cover::typed(&answer.header, &answer.rest, now),
+            band: ReviewBand::window(&answer.header, &answer.repos, now),
+            cover: prw_cards::cover::Cover::typed(&answer.header, &answer.repos, now),
         })
     }
 
@@ -200,6 +202,7 @@ impl CardRoutes {
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Ok(ReviewQueue::window_for(
             &answer.header,
+            &answer.repos,
             &answer.rest,
             now,
             cfg!(feature = "plus"),
@@ -217,6 +220,7 @@ impl CardRoutes {
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Ok(prw_cards::panel::Panel::of_typed(
             &answer.header,
+            &answer.repos,
             &answer.rest,
             &update,
             now,
@@ -410,8 +414,35 @@ impl CardRoutes {
             answer.rest["now"] = json!(clock::stamp(now));
             Self::add_header(state_dir, conn, errors, window, &mut answer.header);
             let marks = WaitMarks::live(state_dir);
-            prw_sessions::page::Page::on_cards(conn, &marks, &mut answer.rest)?;
-            prw_reviews::Runs::on_cards(conn, &mut answer.rest)?;
+            let sessions = prw_sessions::page::Page::session_cards(conn, &marks)?;
+            for repo in &mut answer.repos {
+                for pr in &mut repo.prs {
+                    let key = pr.key();
+                    let background_session = pr
+                        .note
+                        .background
+                        .as_ref()
+                        .map(|bg| bg.session.as_deref().unwrap_or_default());
+                    pr.sessions = sessions.for_pr(&key, background_session);
+                    let reviewing = pr.reviewing();
+                    let ending = pr
+                        .note
+                        .background
+                        .as_ref()
+                        .is_some_and(|bg| bg.activity.ending);
+                    let has_past = pr.sessions.past.is_some();
+                    pr.run = prw_reviews::Runs::for_pr(
+                        conn,
+                        &key,
+                        reviewing,
+                        ending,
+                        has_past,
+                        prw_reviews::RunSide::Theirs,
+                    )?;
+                }
+            }
+            sessions.on_my_prs(&mut answer.rest);
+            prw_reviews::Runs::on_my_prs(conn, &mut answer.rest)?;
             prw_fix::thread::Lines::on_cards(
                 conn,
                 state_dir,

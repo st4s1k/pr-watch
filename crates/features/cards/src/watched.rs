@@ -1,33 +1,27 @@
-use prw_answers::mineparts::MainCi;
 use prw_answers::myprs::Watched as WatchedRepo;
 use serde_json::Value;
 
-use crate::mineentry::{list, text, truthy};
+use crate::teammate::RepoState;
 
 pub struct Watched;
 
 impl Watched {
-    pub fn of(answer: &Value) -> Value {
-        serde_json::to_value(Self::typed(answer)).unwrap_or_else(|_| Value::Array(Vec::new()))
+    pub fn of(repos: &[RepoState]) -> Value {
+        serde_json::to_value(Self::typed(repos)).unwrap_or_else(|_| Value::Array(Vec::new()))
     }
 
-    pub fn typed(answer: &Value) -> Vec<WatchedRepo> {
-        list(&answer["repos"])
+    pub fn typed(repos: &[RepoState]) -> Vec<WatchedRepo> {
+        repos
             .iter()
-            .map(|repo| {
-                let main_ci = (!repo["mainCi"].is_null())
-                    .then(|| serde_json::from_value::<MainCi>(repo["mainCi"].clone()).ok())
-                    .flatten();
-                WatchedRepo {
-                    name: text(&repo["name"]).to_string(),
-                    host: text(&repo["host"]).to_string(),
-                    repo: text(&repo["repo"]).to_string(),
-                    branch: text(&repo["branch"]).to_string(),
-                    auto_review: truthy(&repo["autoReview"]),
-                    waiting: truthy(&repo["waiting"]),
-                    error: text(&repo["error"]).to_string(),
-                    main_ci,
-                }
+            .map(|repo| WatchedRepo {
+                name: repo.name.clone(),
+                host: repo.host.clone(),
+                repo: repo.repo.clone(),
+                branch: repo.branch.clone(),
+                auto_review: repo.auto_review,
+                waiting: repo.waiting,
+                error: repo.error.clone().unwrap_or_default(),
+                main_ci: repo.main_ci.clone(),
             })
             .collect()
     }

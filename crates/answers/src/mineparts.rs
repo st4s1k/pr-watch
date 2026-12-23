@@ -123,7 +123,10 @@ pub struct MainCi {
     pub running: Option<u64>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub going: Vec<RunningCheck>,
-    #[serde(deserialize_with = "NullDefault::read")]
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        serialize_with = "NullDefault::write_empty_as_null"
+    )]
     pub red_since: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub read_at: Option<String>,

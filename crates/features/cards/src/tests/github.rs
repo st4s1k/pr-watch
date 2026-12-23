@@ -4,8 +4,9 @@ use prw_core::process::STOPPED;
 use prw_store::keep::{self, ReadFailing};
 use prw_store::store;
 
-use super::{block, Failing};
-use serde_json::json;
+use super::{block, Failing, GithubKind};
+use crate::teammate::RepoState;
+use prw_types::clock;
 
 #[test]
 fn failing_kind_uses_stored_network_flag_across_failure_table() {
@@ -104,20 +105,22 @@ fn failing_and_block_recognize_pause_kind_and_latest_until_stamp() {
     assert_eq!(Failing::of(&conn, "orders").unwrap().kind, "pause");
 
     let repos = vec![
-        json!({
-            "name": "orders",
-            "host": "github.com",
-            "error": "GitHub's rate limit is used up until 2026-12-17T14:41:00Z",
-            "errorKind": "rate",
-            "asOf": "2026-12-17T14:02:00Z",
-        }),
-        json!({
-            "name": "web",
-            "host": "github.com",
-            "error": "GitHub's rate limit is used up until 2026-12-17T14:45:00Z",
-            "errorKind": "rate",
-            "asOf": "2026-12-17T14:03:00Z",
-        }),
+        RepoState {
+            name: "orders".into(),
+            host: "github.com".into(),
+            error: Some("GitHub's rate limit is used up until 2026-12-17T14:41:00Z".into()),
+            error_kind: Some(GithubKind::Rate),
+            as_of: clock::parse("2026-12-17T14:02:00Z"),
+            ..RepoState::default()
+        },
+        RepoState {
+            name: "web".into(),
+            host: "github.com".into(),
+            error: Some("GitHub's rate limit is used up until 2026-12-17T14:45:00Z".into()),
+            error_kind: Some(GithubKind::Rate),
+            as_of: clock::parse("2026-12-17T14:03:00Z"),
+            ..RepoState::default()
+        },
     ];
     let got = block(&repos, &[None, None], None, 1_800_000_000).unwrap();
     assert_eq!(got.kind, super::GithubKind::Rate);
@@ -126,12 +129,13 @@ fn failing_and_block_recognize_pause_kind_and_latest_until_stamp() {
         Some("2026-12-17T14:45:00Z")
     );
 
-    let no_stamp = vec![json!({
-        "name": "orders",
-        "host": "github.com",
-        "error": "API rate limit exceeded (HTTP 403)",
-        "errorKind": "rate",
-    })];
+    let no_stamp = vec![RepoState {
+        name: "orders".into(),
+        host: "github.com".into(),
+        error: Some("API rate limit exceeded (HTTP 403)".into()),
+        error_kind: Some(GithubKind::Rate),
+        ..RepoState::default()
+    }];
     assert!(block(&no_stamp, &[None], None, 1_800_000_000)
         .unwrap()
         .until
@@ -155,12 +159,13 @@ fn an_outage_of_minutes_that_ends_on_a_network_text_shows_offline_since_its_star
         )
         .unwrap();
     let failing = Failing::of(&conn, "orders").unwrap();
-    let repos = [json!({
-        "name": "orders",
-        "host": "github.com",
-        "error": failing.why,
-        "errorKind": failing.kind,
-    })];
+    let repos = [RepoState {
+        name: "orders".into(),
+        host: "github.com".into(),
+        error: Some(failing.why),
+        error_kind: Some(GithubKind::of(failing.kind)),
+        ..RepoState::default()
+    }];
 
     let got = block(&repos, &[Some(failing.since)], None, now).unwrap();
 

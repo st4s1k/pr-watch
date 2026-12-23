@@ -1,13 +1,15 @@
 use prw_answers::reviews::{
-    CardTone, Checks, PassState, ReviewRow as ReviewRowAnswer, RowKind, RunTone, Said,
+    CardTone, Checks, ReviewRow as ReviewRowAnswer, RowKind, RunTone, Said,
 };
-use prw_types::{clock, PrNumber};
-use serde_json::Value;
+use prw_pr::picture::StaleMain;
+use prw_types::clock;
 
-use crate::mineentry::{text, truthy};
 use crate::minestate::MineState;
 use crate::pageheader::PageHeader;
 use crate::reviewcard::{ReviewCard, Runs};
+use crate::section::Section;
+use crate::tag::Tag;
+use crate::teammate::{CiState, RepoState, ReviewDecision, TeammateCard};
 
 struct Running {
     words: String,
@@ -16,84 +18,72 @@ struct Running {
 }
 
 pub(crate) struct ReviewRow<'a> {
-    pr: &'a Value,
-    band: &'a str,
+    pr: &'a TeammateCard,
+    band: Section,
     now: i64,
 }
 
 impl<'a> ReviewRow<'a> {
     pub(crate) fn of(
-        pr: &'a Value,
-        band: &'a str,
+        pr: &'a TeammateCard,
+        band: Section,
         header: &'a PageHeader,
-        cards: &'a Value,
+        repos: &'a [RepoState],
         now: i64,
     ) -> ReviewRowAnswer {
-        ReviewRow { pr, band, now }.typed(header, cards)
+        ReviewRow { pr, band, now }.typed(header, repos)
     }
 
-    fn typed(&self, header: &PageHeader, cards: &Value) -> ReviewRowAnswer {
+    fn typed(&self, header: &PageHeader, repos: &[RepoState]) -> ReviewRowAnswer {
         let pr = self.pr;
         let (words, tone, at, old) = if self.running() {
             let run = self.lock();
             (run.words, run.tone, run.at, false)
         } else {
-            let moved = self.moved();
-            let old = moved.is_some_and(|(_, secs)| self.now - secs > clock::AGE_OLD);
-            let at = moved.map(|(at, _)| at.to_string());
-            (text(&pr["reason"]).to_string(), RunTone::Calm, at, old)
+            let old = pr
+                .active_at
+                .is_some_and(|secs| self.now - secs > clock::AGE_OLD);
+            let at = pr.active_at.map(clock::stamp);
+            (pr.reason.clone(), RunTone::Calm, at, old)
         };
         ReviewRowAnswer {
-            key: format!("{}#{}", text(&pr["repo"]), pr["number"]),
-            repo: text(&pr["repo"]).to_string(),
-            number: PrNumber::new(pr["number"].as_u64().unwrap_or(0)),
-            title: text(&pr["title"]).to_string(),
-            url: text(&pr["url"]).to_string(),
-            author: text(&pr["author"]).to_string(),
-            author_name: text(&pr["authorName"]).to_string(),
-            lines: pr["lines"].as_u64().and_then(|n| u32::try_from(n).ok()),
+            key: pr.key(),
+            repo: pr.repo.clone(),
+            number: pr.number,
+            title: pr.title.clone(),
+            url: pr.url.clone(),
+            author: pr.author.clone(),
+            author_name: pr.author_name.clone(),
+            lines: Some(pr.lines),
             mark: self.mark(),
             words,
             tone,
             at,
             old,
-            last_read: crate::github::last_read(&pr["lastRead"], self.now),
+            last_read: crate::github::last_read_at(pr.last_read, self.now),
             checks: self.checks(),
-            pass: self.pass(),
+            pass: pr.pass.clone(),
             tag: self.tag(),
-            needs_you: Some(truthy(&self.pr["needsYou"])),
-            card: ReviewCard::of(pr, header, cards, self.band, self.runs(), self.now),
+            needs_you: Some(pr.needs_you),
+            card: ReviewCard::of(pr, header, repos, self.band, self.runs(), self.now),
         }
     }
 
-    fn pass(&self) -> Option<PassState> {
-        let pass = &self.pr["pass"];
-        pass.is_object().then(|| PassState {
-            state: text(&pass["state"]).to_string(),
-            since: pass["since"].as_i64().unwrap_or(0),
-        })
-    }
-
     fn tag(&self) -> Option<Said> {
-        let tag = &self.pr["tag"];
-        tag.is_object().then(|| Said {
-            words: text(&tag["words"]).to_string(),
-            tone: CardTone::of(text(&tag["tone"])),
-            tip: text(&tag["tip"]).to_string(),
+        self.pr.tag.map(|tag| Said {
+            words: tag.words().to_string(),
+            tone: CardTone::of(tag.tone()),
+            tip: String::new(),
         })
-    }
-
-    fn tag_words(&self) -> &str {
-        text(&self.pr["tag"]["words"])
     }
 
     fn runs_now(&self) -> bool {
-        truthy(&self.pr["liveLock"]) || self.pr["background"]["phase"] == "reviewing"
+        self.pr.live_lock || self.pr.reviewing()
     }
 
     fn running(&self) -> bool {
-        matches!(self.tag_words(), "Reviewing" | "Asks you")
-            || (self.band == "not_reviewed" && self.runs_now())
+        matches!(self.pr.tag, Some(Tag::Reviewing | Tag::AsksYou))
+            || (self.band == Section::NotReviewed && self.runs_now())
     }
 
     fn runs(&self) -> Runs {
@@ -104,13 +94,13 @@ impl<'a> ReviewRow<'a> {
     }
 
     fn mark(&self) -> RowKind {
-        match self.tag_words() {
-            "Stopped" => RowKind::Fix,
-            "Asks you" | "Ready to approve" => RowKind::You,
-            "Reviewing" => RowKind::Run,
-            "Changes asked" if self.fix() => RowKind::Fix,
-            "" if self.band == "review_requested" => RowKind::You,
-            _ if truthy(&self.pr["needsYou"]) => RowKind::You,
+        match self.pr.tag {
+            Some(Tag::Stopped) => RowKind::Fix,
+            Some(Tag::AsksYou | Tag::ReadyToApprove) => RowKind::You,
+            Some(Tag::Reviewing) => RowKind::Run,
+            Some(Tag::ChangesAsked) if self.fix() => RowKind::Fix,
+            None if self.band == Section::ReviewRequested => RowKind::You,
+            _ if self.pr.needs_you => RowKind::You,
             _ if self.running() => RowKind::Run,
             _ => RowKind::Idle,
         }
@@ -118,35 +108,35 @@ impl<'a> ReviewRow<'a> {
 
     fn fix(&self) -> bool {
         let pr = self.pr;
-        pr["ci"]["state"] == "red"
-            || truthy(&pr["behindMain"]["conflicts"])
-            || pr["reviewDecision"] == "CHANGES_REQUESTED"
-            || pr["staleMain"]["state"] == "red"
+        pr.ci.state == CiState::Red
+            || pr
+                .behind_main
+                .as_ref()
+                .is_some_and(|behind| behind.conflicts)
+            || pr.review_decision == ReviewDecision::ChangesRequested
+            || pr.stale_main.as_ref().is_some_and(StaleMain::red)
     }
 
     fn checks(&self) -> Checks {
-        match text(&self.pr["ci"]["state"]) {
-            "green" => Checks::Green,
-            "red" => Checks::Red,
-            _ => Checks::None,
+        match self.pr.ci.state {
+            CiState::Green => Checks::Green,
+            CiState::Red => Checks::Red,
+            CiState::None | CiState::Amber | CiState::Running => Checks::None,
         }
     }
 
-    fn moved(&self) -> Option<(&'a str, i64)> {
-        let at = text(&self.pr["activeAt"]);
-        clock::parse(at).map(|secs| (at, secs))
-    }
-
     fn lock(&self) -> Running {
-        let (lock, background) = (&self.pr["lock"], &self.pr["background"]);
-        let some = |at: &'a str| Some(at).filter(|at| !at.is_empty());
-        let changed = some(text(&lock["changedAt"])).or(some(text(&background["startedAt"])));
+        let lock = self.pr.run.lock.as_ref();
+        let background = self.pr.note.background.as_ref();
+        let some = |at: &'a str| (!at.is_empty()).then_some(at);
+        let lock_changed = lock.and_then(|l| some(&l.changed_at));
+        let changed = lock_changed.or_else(|| background.and_then(|b| some(&b.started_at)));
         let quiet = changed
             .and_then(clock::parse)
             .map_or(0, |at| (self.now - at).max(0));
-        let locked = truthy(&lock["changedAt"]);
-        let asking = !locked && truthy(&background["asking"]);
-        let held = MineState::held_word(background);
+        let locked = lock_changed.is_some();
+        let asking = !locked && background.is_some_and(|b| b.activity.asking);
+        let held = background.and_then(MineState::held_word_typed);
         let tone = if held.is_some() {
             RunTone::Paused
         } else if asking {
@@ -176,23 +166,19 @@ impl<'a> ReviewRow<'a> {
     }
 
     fn while_it_runs(&self, asking: bool) -> String {
-        let lock = &self.pr["lock"];
-        if let (Some(step), Some(of)) = (
-            lock["step"].as_u64().filter(|s| *s > 0),
-            lock["of"].as_u64().filter(|o| *o > 0),
-        ) {
-            let detail = text(&lock["detail"]);
-            let name = text(&lock["name"]);
-            let what = if !asking && !detail.is_empty() {
-                detail
-            } else {
-                name
-            };
-            if !what.is_empty() {
-                return format!("Step {step} of {of} · {what}");
+        if let Some(lock) = self.pr.run.lock.as_ref() {
+            if lock.step > 0 && lock.of > 0 {
+                let what = if !asking && !lock.detail.is_empty() {
+                    lock.detail.as_str()
+                } else {
+                    lock.name.as_str()
+                };
+                if !what.is_empty() {
+                    return format!("Step {} of {} · {what}", lock.step, lock.of);
+                }
             }
         }
-        if truthy(&self.pr["lock"]["step"]) || truthy(&self.pr["liveLock"]) {
+        if self.pr.run.lock.as_ref().is_some_and(|l| l.step > 0) || self.pr.live_lock {
             "Reviewing".to_string()
         } else if asking {
             "May be waiting for your answer".to_string()

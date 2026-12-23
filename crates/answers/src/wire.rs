@@ -33,6 +33,17 @@ impl NullDefault {
     pub fn is_zero(value: &i64) -> bool {
         *value == 0
     }
+
+    pub fn write_empty_as_null<S>(value: &str, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        if value.is_empty() {
+            serializer.serialize_none()
+        } else {
+            serializer.serialize_str(value)
+        }
+    }
 }
 
 pub struct WireNumber;

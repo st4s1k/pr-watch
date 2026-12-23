@@ -54,16 +54,18 @@ impl Sent {
             &conn,
             runtime.parts.board(),
             &state.header,
+            &state.repos,
             &state.rest,
             now,
         );
-        let review_band = ReviewBand::window(&state.header, &state.rest, now);
+        let review_band = ReviewBand::window(&state.header, &state.repos, now);
         let bands = Bands {
             reviews: &review_band.bands,
             mine: &my_prs.band,
         };
         found.panel = Some(Panel::of_bands(
             &state.header,
+            &state.repos,
             &state.rest,
             &update,
             now,
@@ -73,10 +75,11 @@ impl Sent {
         found.my_prs = Some(my_prs);
         found.reviews = Some(Reviews {
             band: review_band,
-            cover: Cover::typed(&state.header, &state.rest, now),
+            cover: Cover::typed(&state.header, &state.repos, now),
         });
         found.queue = Some(ReviewQueue::window_for(
             &state.header,
+            &state.repos,
             &state.rest,
             now,
             cfg!(feature = "plus"),

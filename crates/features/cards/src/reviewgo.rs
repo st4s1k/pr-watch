@@ -1,13 +1,13 @@
 use prw_answers::background::ReviewSide;
+use prw_answers::reviewnote::QueuedNote;
 use prw_answers::reviews::{CardGo, CardPress, CardTone, Held, QueuedLine, Said};
-use prw_types::AskFor;
-use serde_json::Value;
+use prw_types::{AskFor, PrNumber};
 
-use crate::mineentry::{list, text, truthy};
-use crate::minequeue::{hours_on, ordinal, Queue, Workers};
+use crate::minequeue::{hours_on, ordinal, TypedQueue, Workers};
 use crate::pageheader::PageHeader;
 use crate::reviewcard::{Runs, COMMENTS_WHY};
 use crate::reviewqueue::Short;
+use crate::teammate::{RepoState, TeammateCard};
 
 const NOW_TIP: &str = "A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs";
 const NONE_TIP: &str = "Comments only: no approval, no change request";
@@ -19,40 +19,46 @@ const MINE_WORDS: &str = "Open in my session";
 const STARTING: &str = "Review starting…";
 
 pub(crate) struct ReviewGo<'a> {
-    pr: &'a Value,
+    pr: &'a TeammateCard,
     header: &'a PageHeader,
-    cards: &'a Value,
+    repos: &'a [RepoState],
     runs: Runs,
     now: i64,
 }
 
 impl<'a> ReviewGo<'a> {
     pub(crate) fn new(
-        pr: &'a Value,
+        pr: &'a TeammateCard,
         header: &'a PageHeader,
-        cards: &'a Value,
+        repos: &'a [RepoState],
         runs: Runs,
         now: i64,
     ) -> Self {
         ReviewGo {
             pr,
             header,
-            cards,
+            repos,
             runs,
             now,
         }
     }
 
     pub(crate) fn asked(&self) -> bool {
-        let queued = &self.pr["queued"];
-        Self::sent_ahead(queued)
-            && !truthy(&queued["quietUntil"])
-            && self.active()
-            && !self.runs.live
+        let Some(queued) = self.pr.note.queued.as_ref() else {
+            return false;
+        };
+        Self::sent_ahead(queued) && !Self::has_quiet(queued) && self.active() && !self.runs.live
     }
 
-    pub(crate) fn sent_ahead(queued: &Value) -> bool {
-        truthy(&queued["asked"]) && !truthy(&queued["placed"])
+    pub(crate) fn sent_ahead(queued: &QueuedNote) -> bool {
+        queued.flags.asked && !queued.flags.placed
+    }
+
+    fn has_quiet(queued: &QueuedNote) -> bool {
+        queued
+            .quiet_until
+            .as_deref()
+            .is_some_and(|at| !at.is_empty())
     }
 
     pub(crate) fn active(&self) -> bool {
@@ -64,22 +70,24 @@ impl<'a> ReviewGo<'a> {
         if self.asked() {
             return Some(Self::press("Queued", QUEUED_TIP, true));
         }
-        let queued = &self.pr["queued"];
-        if self.runs.live || truthy(&self.pr["claim"]) || !self.active() {
+        if self.runs.live || !self.active() {
             return None;
         }
-        let in_line = truthy(queued)
-            && !Self::sent_ahead(queued)
-            && !truthy(&queued["quietUntil"])
-            && queued["why"] == "auto"
-            && hours_on(self.header);
-        let waits_less = !truthy(queued)
-            || Short::of(queued).is_some()
-            || truthy(&queued["quietUntil"])
-            || (!in_line && !Self::sent_ahead(queued));
+        let queued = self.pr.note.queued.as_ref();
+        let in_line = queued.is_some_and(|queued| {
+            !Self::sent_ahead(queued)
+                && !Self::has_quiet(queued)
+                && queued.why == "auto"
+                && hours_on(self.header)
+        });
+        let waits_less = queued.is_none_or(|queued| {
+            Short::of_queued(queued).is_some()
+                || Self::has_quiet(queued)
+                || (!in_line && !Self::sent_ahead(queued))
+        });
         if waits_less {
             let mut now = Self::press("Review now", &self.now_tip(), false);
-            now.asks = !truthy(&self.pr["autoReview"]["on"]);
+            now.asks = !self.pr.auto_review.as_ref().is_some_and(|auto| auto.on);
             return Some(now);
         }
         if in_line && !self.soon() {
@@ -107,11 +115,11 @@ impl<'a> ReviewGo<'a> {
     }
 
     pub(crate) fn resume(&self) -> Option<CardGo> {
-        let stopped = text(&self.pr["stopped"]);
-        if stopped.is_empty() || self.runs.live || truthy(&self.pr["queued"]) || !self.active() {
+        let stopped = self.pr.stopped.as_deref().filter(|s| !s.is_empty())?;
+        if self.runs.live || self.pr.note.queued.is_some() || !self.active() {
             return None;
         }
-        let tip = if stopped == text(&self.pr["head"]) {
+        let tip = if stopped == self.pr.head {
             "Resume in the same conversation while this head is unchanged"
         } else {
             "The PR has a new head: Resume starts a fresh pass"
@@ -125,31 +133,36 @@ impl<'a> ReviewGo<'a> {
     }
 
     fn now_tip(&self) -> String {
-        let pr = self.pr;
-        match text(&pr["level"]) {
-            "none" => NONE_TIP.to_string(),
-            "comments" => format!(
+        if self.pr.level == "none" {
+            NONE_TIP.to_string()
+        } else if self.pr.level == "comments" {
+            format!(
                 "{NOW_TIP}. Comments only ({}){COMMENTS_WHY}",
-                text(&pr["levelWhy"])
-            ),
-            _ => NOW_TIP.to_string(),
+                self.pr.level_why
+            )
+        } else {
+            NOW_TIP.to_string()
         }
     }
 
     pub(crate) fn soon(&self) -> bool {
-        let (queued, header) = (&self.pr["queued"], self.header);
+        let Some(queued) = self.pr.note.queued.as_ref() else {
+            return false;
+        };
+        let header = self.header;
         let watcher = &header.watcher;
         let free = Workers::of(header, Self::queue_of(queued)).free();
-        truthy(&queued["place"])
+        let place = queued.place.unwrap_or(0);
+        place > 0
             && self.active()
             && watcher.off_since.is_none()
             && !watcher.manual
             && hours_on(header)
-            && queued["place"].as_i64().unwrap_or(0) <= free
+            && place <= free
     }
 
-    fn queue_of(queued: &Value) -> ReviewSide {
-        if truthy(&queued["private"]) {
+    fn queue_of(queued: &QueuedNote) -> ReviewSide {
+        if queued.wait.private {
             ReviewSide::Mine
         } else {
             ReviewSide::Prs
@@ -165,17 +178,18 @@ impl<'a> ReviewGo<'a> {
         Some(QueuedLine {
             words: words.unwrap_or_else(|| STARTING.to_string()),
             spin,
-            held: Self::held(self.pr),
+            held: Self::held_for(&self.pr.repo, self.pr.number, self.pr.note.queued.as_ref()),
         })
     }
 
     fn waits(&self) -> Option<String> {
-        let (pr, queued) = (self.pr, &self.pr["queued"]);
+        let queued = self.pr.note.queued.as_ref()?;
         let queue = Self::queue_of(queued);
         let workers = Workers::of(self.header, queue);
         let running = self.running(queue);
-        let limit = Queue::of(pr, self.header, self.now).filter(Queue::limited);
-        let place = queued["place"].as_i64().unwrap_or(0);
+        let limit =
+            TypedQueue::of(Some(queued), self.pr.reviewing(), self.now).filter(TypedQueue::limited);
+        let place = queued.place.unwrap_or(0);
         let words = if let Some(limit) = limit {
             limit.limit()
         } else {
@@ -233,26 +247,31 @@ impl<'a> ReviewGo<'a> {
         if place <= 1 {
             return running;
         }
-        list(&self.cards["repos"])
+        self.repos
             .iter()
-            .flat_map(|repo| list(&repo["prs"]))
+            .flat_map(|repo| &repo.prs)
             .filter(|other| {
-                let queued = &other["queued"];
-                truthy(queued)
-                    && !truthy(&queued["private"])
-                    && queued["place"].as_i64() == Some(place - 1)
+                other
+                    .note
+                    .queued
+                    .as_ref()
+                    .is_some_and(|queued| !queued.wait.private && queued.place == Some(place - 1))
             })
-            .map(|other| format!("{} #{}", text(&other["repo"]), other["number"]))
+            .map(|other| format!("{} #{}", other.repo, other.number))
             .collect()
     }
 
-    pub(crate) fn held(pr: &Value) -> Option<Held> {
-        let prompt = text(&pr["queued"]["usageWait"]["prompt"]);
-        if prompt.is_empty() {
-            return None;
-        }
-        let repo = text(&pr["repo"]);
-        let key = format!("{repo}#{}", pr["number"]);
+    pub(crate) fn held_for(
+        repo: &str,
+        number: PrNumber,
+        queued: Option<&QueuedNote>,
+    ) -> Option<Held> {
+        let prompt = queued?
+            .usage_wait
+            .as_ref()
+            .map(|wait| wait.prompt.as_str())
+            .filter(|prompt| !prompt.is_empty())?;
+        let key = format!("{repo}#{number}");
         let mine_tip = format!(
             "Your own session on this PR, in your folder of {repo}, started with that line"
         );
@@ -273,7 +292,7 @@ impl<'a> ReviewGo<'a> {
     }
 
     pub(crate) fn quiet(&self) -> Option<CardPress> {
-        truthy(&self.pr["move"]).then(|| CardPress {
+        self.pr.can_move.then(|| CardPress {
             does: "quiet-move".into(),
             words: "Move to Not reviewed".into(),
             tip: "Move this PR to Not reviewed. It stays there until GitHub asks you again.".into(),
@@ -284,11 +303,11 @@ impl<'a> ReviewGo<'a> {
         let pr = self.pr;
         format!(
             "{} {} {} {} {}",
-            text(&pr["section"]),
-            text(&pr["tag"]["words"]),
-            text(&pr["head"]),
-            text(&pr["reason"]),
-            truthy(&pr["queued"]),
+            pr.section.id(),
+            pr.tag.map_or("", crate::tag::Tag::words),
+            pr.head,
+            pr.reason,
+            pr.note.queued.is_some(),
         )
     }
 }

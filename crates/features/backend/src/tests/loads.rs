@@ -397,11 +397,7 @@ async fn a_page_read_builds_each_band_once_and_its_panel_is_the_one_built_from_i
             CardRoutes::state_on_with_update(&reading, &conn, slices.errors.as_ref()).unwrap();
         let some = |rows: &Value| rows.as_array().is_some_and(|rows| !rows.is_empty());
         assert!(some(&state.rest["myPrs"]));
-        assert!(state.rest["repos"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|repo| some(&repo["prs"])));
+        assert!(state.repos.iter().any(|repo| !repo.prs.is_empty()));
         let panel = slices.panel.unwrap();
         let tile = panel.tiles.iter().find(|tile| tile.id == "mine");
         assert_eq!(
@@ -412,6 +408,7 @@ async fn a_page_read_builds_each_band_once_and_its_panel_is_the_one_built_from_i
             panel,
             Panel::of_typed(
                 &state.header,
+                &state.repos,
                 &state.rest,
                 &update,
                 clock::now(),
@@ -733,6 +730,7 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
                 &conn,
                 reading.parts.board(),
                 &state.header,
+                &state.repos,
                 &state.rest,
                 now,
             )
@@ -742,17 +740,19 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
             &conn,
             reading.parts.board(),
             &state.header,
+            &state.repos,
             &state.rest,
             now,
         );
         let review_panel = median_of(9, || {
-            let review_band = ReviewBand::window(&state.header, &state.rest, now);
+            let review_band = ReviewBand::window(&state.header, &state.repos, now);
             let bands = Bands {
                 reviews: &review_band.bands,
                 mine: &my_prs_raw.band,
             };
             Panel::of_bands(
                 &state.header,
+                &state.repos,
                 &state.rest,
                 &update,
                 now,
@@ -760,16 +760,17 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
                 bands,
             )
         });
-        let review_band = ReviewBand::window(&state.header, &state.rest, now);
+        let review_band = ReviewBand::window(&state.header, &state.repos, now);
         let mut review_bands: Vec<prw_answers::reviews::Bands> =
             (0..9).map(|_| review_band.clone()).collect();
         let decodes = median_of(9, || {
             let reviews_s: Option<Reviews> = Some(Reviews {
                 band: review_bands.pop().unwrap(),
-                cover: Cover::typed(&state.header, &state.rest, now),
+                cover: Cover::typed(&state.header, &state.repos, now),
             });
             let queue_s: Option<QueueAnswer> = Some(ReviewQueue::window_for(
                 &state.header,
+                &state.repos,
                 &state.rest,
                 now,
                 cfg!(feature = "plus"),

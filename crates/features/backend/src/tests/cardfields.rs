@@ -63,7 +63,7 @@ fn state() -> Value {
     let parts = FakeParts::new();
     let (_, answer) = CardRoutes::read_state(&state_dir, &reg, &parts, None).unwrap();
     let _ = fs::remove_dir_all(&dir);
-    answer.rest
+    answer.json()
 }
 
 const VIEWS: &str = include_str!("cardfields.txt");

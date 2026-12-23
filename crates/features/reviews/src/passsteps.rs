@@ -1,8 +1,9 @@
 use std::cmp::Ordering;
 
+use prw_answers::cardrun::{DidEntry, RunStepInfo};
 use prw_sessions::did::Done;
 use prw_store::pass::COMMENTS;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::lock::STEPS;
 
@@ -92,19 +93,33 @@ impl Pass<'_> {
         }
     }
 
-    pub fn steps(&self, rows: &[Done], ending: &Ending) -> Vec<Value> {
+    pub fn steps_typed(&self, rows: &[Done], ending: &Ending) -> Vec<RunStepInfo> {
         let by_step = self.rows_by_step(rows);
         (1..=6)
             .map(|step| {
                 let (state, why) = self.state(step, ending);
                 let count = by_step[step - 1].len();
-                let actions = (["done", "working"].contains(&state) && count > 0).then_some(count);
-                json!({"name": STEPS[step - 1], "what": WHAT[step - 1], "state": state, "why": why, "actions": actions})
+                let actions = (["done", "working"].contains(&state) && count > 0)
+                    .then(|| i64::try_from(count).unwrap_or(i64::MAX));
+                RunStepInfo {
+                    name: STEPS[step - 1].to_string(),
+                    what: WHAT[step - 1].to_string(),
+                    state: state.to_string(),
+                    why,
+                    actions,
+                }
             })
             .collect()
     }
 
-    pub fn did(&self, rows: &[Done]) -> Vec<Value> {
+    pub fn steps(&self, rows: &[Done], ending: &Ending) -> Vec<Value> {
+        self.steps_typed(rows, ending)
+            .into_iter()
+            .map(|step| serde_json::to_value(step).unwrap_or(Value::Null))
+            .collect()
+    }
+
+    pub fn did_typed(&self, rows: &[Done]) -> Vec<DidEntry> {
         let mut listed = Vec::new();
         for (step, rows) in self.rows_by_step(rows).iter().enumerate() {
             let mut merged: Vec<(&Done, usize)> = Vec::new();
@@ -117,17 +132,22 @@ impl Pass<'_> {
                     None => merged.push((row, 1)),
                 }
             }
-            listed.extend(merged.into_iter().map(|(row, count)| {
-                json!([
-                    STEPS[step],
-                    row.what,
-                    row.why,
-                    count,
-                    if row.book { "bookkeeping" } else { "" }
-                ])
+            listed.extend(merged.into_iter().map(|(row, count)| DidEntry {
+                step: STEPS[step].to_string(),
+                what: row.what.clone(),
+                why: row.why.clone(),
+                count: i64::try_from(count).unwrap_or(i64::MAX),
+                kind: if row.book { "bookkeeping" } else { "" }.to_string(),
             }));
         }
         listed
+    }
+
+    pub fn did(&self, rows: &[Done]) -> Vec<Value> {
+        self.did_typed(rows)
+            .into_iter()
+            .map(|entry| entry.json())
+            .collect()
     }
 }
 

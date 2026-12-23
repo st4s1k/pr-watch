@@ -1393,7 +1393,7 @@ fn last_read_status_json_parses() {
         .json(now, None, &|_| Vec::new())
         .unwrap();
     let mine = MineBand::window(&status.header, &status.rest, now);
-    let reviews = ReviewBand::window(&status.header, &status.rest, now);
+    let reviews = ReviewBand::window(&status.header, &status.repos, now);
 
     let row = reviews
         .bands

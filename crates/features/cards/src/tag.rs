@@ -2,7 +2,6 @@ use prw_pr::lockline::{Heading, Lock};
 use serde_json::{json, Value};
 
 use crate::card::Card;
-use crate::mineentry::truthy;
 use crate::section::Section;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,7 +97,7 @@ impl Tag {
                 {
                     Some(Tag::Reviewing)
                 } else {
-                    (card.review.by_itself && card.review.note["notStarted"].is_null())
+                    (card.review.by_itself && card.review.note.not_started.is_none())
                         .then_some(Tag::AutoReview)
                 }
             }
@@ -108,7 +107,13 @@ impl Tag {
     }
 
     fn in_review(card: &Card) -> Tag {
-        if truthy(&card.review.note["background"]["asking"]) {
+        if card
+            .review
+            .note
+            .background
+            .as_ref()
+            .is_some_and(|background| background.activity.asking)
+        {
             return Tag::AsksYou;
         }
         if card.review.running() || card.review.lock_live || Self::live_lock(card).is_some() {

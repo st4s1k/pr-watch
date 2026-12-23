@@ -1,3 +1,6 @@
+use prw_answers::cardrun::{
+    CardRunState, DidEntry, ReviewedRun, RunLock, RunProgress, RunStepInfo,
+};
 use prw_core::log::OrLog;
 use prw_pr::engine::{Ctx, REVIEW_MOVES};
 use prw_sessions::did::Done;
@@ -29,6 +32,12 @@ pub struct Ended<'a> {
     pub head: &'a str,
     pub private: bool,
     pub how: How,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RunSide {
+    Theirs,
+    Mine,
 }
 
 pub struct Runs;
@@ -226,17 +235,23 @@ impl Runs {
         moves
     }
 
+    #[cfg(test)]
     fn running(moves: &[(usize, i64)], rows: &[Done], private: bool) -> Vec<Value> {
         let skips: &[(usize, &str)] = if private { &PRIVATE } else { &[] };
         Pass { moves, skips }.steps(rows, &Ending::Running)
     }
 
-    fn progress(
+    fn running_typed(moves: &[(usize, i64)], rows: &[Done], private: bool) -> Vec<RunStepInfo> {
+        let skips: &[(usize, &str)] = if private { &PRIVATE } else { &[] };
+        Pass { moves, skips }.steps_typed(rows, &Ending::Running)
+    }
+
+    fn progress_typed(
         conn: &Db,
         key: &str,
         ending: bool,
         private: bool,
-    ) -> Result<Option<Value>, Failure> {
+    ) -> Result<Option<RunProgress>, Failure> {
         let kept = Self::moves(conn, key)?;
         let began = kept.last().map_or(0, |&(_, at)| at);
         let ended_at = if ending {
@@ -251,7 +266,7 @@ impl Runs {
         };
         let session = ReviewPass::of(key).session_in(conn)?.unwrap_or_default();
         let rows = Done::of(conn, &session).map_err(usage)?;
-        let steps = Self::running(&moves, &rows, private);
+        let steps = Self::running_typed(&moves, &rows, private);
         let pass = Pass {
             moves: &moves,
             skips: &[],
@@ -259,31 +274,43 @@ impl Runs {
         let lock = Lock::get(conn, key)?.unwrap_or_default();
         let changed = rows.last().map_or(0, |row| row.at).max(lock.at).max(began);
         let detail = if ending { String::new() } else { lock.detail };
-        Ok(Some(json!({
-            "step": step, "of": STEPS.len(), "name": STEPS[step - 1], "detail": detail, "waiting": null,
-            "actions": steps[step - 1]["actions"], "steps": steps, "did": pass.did(&rows),
-            "changedAt": clock::stamp(changed),
-        })))
+        Ok(Some(RunProgress {
+            step,
+            of: STEPS.len(),
+            name: STEPS[step - 1].to_string(),
+            detail,
+            waiting: None,
+            actions: steps[step - 1].actions,
+            steps,
+            did: pass.did_typed(&rows),
+            changed_at: clock::stamp(changed),
+        }))
     }
 
-    fn lock_of(progress: &Value, now: i64) -> Value {
-        let changed = progress["changedAt"].as_str().unwrap_or_default();
-        let age = clock::parse(changed).map_or(0, |at| (now - at).max(0));
+    fn lock_of_typed(progress: &RunProgress, now: i64) -> RunLock {
+        let age = clock::parse(&progress.changed_at).map_or(0, |at| (now - at).max(0));
         let state = match age {
             age if age >= clock::LOCK_STUCK => "stuck",
             age if age >= clock::LOCK_SLOW => "slow",
             _ => "ok",
         };
-        let mut lock = json!({"changedAt": changed, "age": age, "state": state, "local": true});
-        for key in [
-            "step", "of", "name", "detail", "waiting", "actions", "steps", "did",
-        ] {
-            lock[key] = progress[key].clone();
+        RunLock {
+            changed_at: progress.changed_at.clone(),
+            age,
+            state: state.to_string(),
+            local: true,
+            step: progress.step,
+            of: progress.of,
+            name: progress.name.clone(),
+            detail: progress.detail.clone(),
+            waiting: progress.waiting.clone(),
+            actions: progress.actions,
+            steps: progress.steps.clone(),
+            did: progress.did.clone(),
         }
-        lock
     }
 
-    fn reviewed(conn: &Db, key: &str) -> Result<Option<Value>, Failure> {
+    fn reviewed_typed(conn: &Db, key: &str) -> Result<Option<ReviewedRun>, Failure> {
         let last = Self::list(conn, key)?
             .into_iter()
             .next()
@@ -293,45 +320,89 @@ impl Runs {
             None => None,
         };
         Ok(run.map(|run| {
-            json!({
-                "steps": run["steps"], "title": run["title"], "did": run["did"],
-                "startedAt": run["startedAt"], "endedAt": run["endedAt"], "head": run["head"],
-            })
+            let steps: Vec<RunStepInfo> = run["steps"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|step| serde_json::from_value(step.clone()).ok())
+                .collect();
+            let did: Vec<DidEntry> = run["did"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(DidEntry::from_json)
+                .collect();
+            ReviewedRun {
+                steps,
+                title: run["title"].as_str().unwrap_or_default().to_string(),
+                did,
+                started_at: run["startedAt"].as_str().unwrap_or_default().to_string(),
+                ended_at: run["endedAt"].as_str().unwrap_or_default().to_string(),
+                head: run["head"].as_str().unwrap_or_default().to_string(),
+            }
         }))
     }
 
-    pub fn on_cards(conn: &Db, state: &mut Value) -> Result<(), Failure> {
-        let put = |card: &mut Value, private: bool| -> Result<(), Failure> {
-            let number = prw_types::PrNumber::new(card["number"].as_u64().unwrap_or(0));
-            let key = card["repo"]
-                .as_str()
-                .unwrap_or_default()
-                .parse()
-                .map_or_else(|_| PrKey::empty(number), |repo| PrKey::new(repo, number))
-                .to_string();
-            if card["background"]["phase"] == "reviewing" {
-                let ending = card["background"]["ending"] == true;
-                if let Some(progress) = Self::progress(conn, &key, ending, private)? {
-                    card["lock"] = Self::lock_of(&progress, clock::now());
-                    card["background"]["progress"] = progress;
-                }
-            }
-            if card["past"].is_object() {
-                if let Some(reviewed) = Self::reviewed(conn, &key)? {
-                    card["past"]["reviewed"] = reviewed;
-                }
-            }
-            Ok(())
-        };
-        for list in state["repos"].as_array_mut().into_iter().flatten() {
-            for card in list["prs"].as_array_mut().into_iter().flatten() {
-                put(card, false)?;
+    pub fn for_pr(
+        conn: &Db,
+        key: &str,
+        reviewing: bool,
+        ending: bool,
+        has_past: bool,
+        side: RunSide,
+    ) -> Result<CardRunState, Failure> {
+        let mut run = CardRunState::default();
+        if reviewing {
+            if let Some(progress) = Self::progress_typed(conn, key, ending, side == RunSide::Mine)?
+            {
+                run.lock = Some(Self::lock_of_typed(&progress, clock::now()));
+                run.progress = Some(progress);
             }
         }
-        for card in state["myPrs"].as_array_mut().into_iter().flatten() {
-            put(card, true)?;
+        if has_past {
+            run.reviewed = Self::reviewed_typed(conn, key)?;
+        }
+        Ok(run)
+    }
+
+    fn apply_json(conn: &Db, card: &mut Value, side: RunSide) -> Result<(), Failure> {
+        let number = prw_types::PrNumber::new(card["number"].as_u64().unwrap_or(0));
+        let key = card["repo"]
+            .as_str()
+            .unwrap_or_default()
+            .parse()
+            .map_or_else(|_| PrKey::empty(number), |repo| PrKey::new(repo, number))
+            .to_string();
+        let reviewing = card["background"]["phase"] == "reviewing";
+        let ending = card["background"]["ending"] == true;
+        let has_past = card["past"].is_object();
+        let found = Self::for_pr(conn, &key, reviewing, ending, has_past, side)?;
+        if let Some(lock) = &found.lock {
+            card["lock"] = lock.json();
+        }
+        if let Some(progress) = &found.progress {
+            card["background"]["progress"] = progress.json();
+        }
+        if let Some(reviewed) = &found.reviewed {
+            card["past"]["reviewed"] = reviewed.json();
         }
         Ok(())
+    }
+
+    pub fn on_my_prs(conn: &Db, state: &mut Value) -> Result<(), Failure> {
+        for card in state["myPrs"].as_array_mut().into_iter().flatten() {
+            Self::apply_json(conn, card, RunSide::Mine)?;
+        }
+        Ok(())
+    }
+
+    pub fn on_cards(conn: &Db, state: &mut Value) -> Result<(), Failure> {
+        for list in state["repos"].as_array_mut().into_iter().flatten() {
+            for card in list["prs"].as_array_mut().into_iter().flatten() {
+                Self::apply_json(conn, card, RunSide::Theirs)?;
+            }
+        }
+        Self::on_my_prs(conn, state)
     }
 }
 

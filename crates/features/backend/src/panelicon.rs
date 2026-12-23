@@ -1,8 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
 use prw_answers::panel::PanelAnswer;
+use prw_answers::reviewnote::ReviewCardNote;
 use prw_answers::slices::ErrorsSlice;
 use prw_cards::panel::{IconInputs, Panel};
+use prw_cards::review_notes::ReviewNotes;
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::state::State;
@@ -181,7 +183,7 @@ struct OpenRow {
 }
 
 struct TurnNotes {
-    reviewcard: HashMap<String, Value>,
+    reviewcard: HashMap<String, ReviewCardNote>,
     review_lock: HashSet<String>,
     review_runs: HashMap<String, Vec<Value>>,
     review_stopped: HashMap<String, String>,
@@ -197,7 +199,10 @@ impl TurnNotes {
             .notes_under(REVIEWCARD, "")
             .unwrap_or_default()
             .into_iter()
-            .filter_map(|(k, v)| Some((k, serde_json::from_str(&v).ok()?)))
+            .map(|(k, v)| {
+                let note = ReviewNotes::parse_note(&k, &v);
+                (k, note)
+            })
             .collect();
         let review_lock = keep
             .notes_under(REVIEW_LOCK, "")
@@ -251,34 +256,39 @@ impl TurnNotes {
     }
 
     fn asking(&self, conn: &Db, key: &str) -> bool {
-        let Some(note) = self.reviewcard.get(key) else {
+        let Some(background) = self
+            .reviewcard
+            .get(key)
+            .and_then(|note| note.background.as_ref())
+        else {
             return false;
         };
-        let background = &note["background"];
-        if background["phase"] != "reviewing" || !background["paused"].is_null() {
+        if !background.reviewing() || background.paused.is_some() {
             return false;
         }
-        background["session"]
-            .as_str()
+        background
+            .session
+            .as_deref()
             .is_some_and(|id| Keep::on(conn).session_asks(id).unwrap_or(false))
     }
 
     fn running(&self, key: &str) -> bool {
         self.reviewcard
             .get(key)
-            .is_some_and(|note| note["background"]["phase"] == "reviewing")
+            .is_some_and(ReviewCardNote::reviewing)
     }
 
     fn paused(&self, key: &str) -> bool {
         self.reviewcard
             .get(key)
-            .is_some_and(|note| !note["background"]["paused"].is_null())
+            .and_then(|note| note.background.as_ref())
+            .is_some_and(|background| background.paused.is_some())
     }
 
     fn queued(&self, key: &str) -> bool {
         self.reviewcard
             .get(key)
-            .is_some_and(|note| !note["queued"].is_null())
+            .is_some_and(|note| note.queued.is_some())
     }
 
     fn stop_count(&self, key: &str, head: &str) -> usize {

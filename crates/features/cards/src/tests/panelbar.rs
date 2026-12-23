@@ -44,7 +44,8 @@ fn bar(header: &PageHeader) -> Value {
 fn bar_with(header: &PageHeader, update: &UpdateStatus) -> Value {
     serde_json::to_value(Panel::of_typed(
         header,
-        &json!({"repos": [], "myPrs": []}),
+        &[],
+        &json!({"myPrs": []}),
         update,
         now(),
         true,

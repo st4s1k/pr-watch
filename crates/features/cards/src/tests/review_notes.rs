@@ -31,7 +31,7 @@ fn the_summary_note_reaches_the_card() {
     assert_eq!(notes.summary, "S");
 }
 
-fn running_note(conn: &prw_store::store::Db, state: &str, paused: bool) -> Value {
+fn running_note(conn: &prw_store::store::Db, state: &str, paused: bool) -> ReviewCardNote {
     conn.write(|tx| {
         tx.exec(
             "INSERT OR REPLACE INTO sessions (id, kind, key, pr, job, host, claude, since, state)
@@ -57,22 +57,50 @@ fn running_note(conn: &prw_store::store::Db, state: &str, paused: bool) -> Value
 #[test]
 fn a_review_whose_session_waits_at_a_question_says_it_asks() {
     let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
-    assert_eq!(
-        running_note(&conn, "working", false)["background"]["asking"],
-        Value::Null
+    assert!(
+        !running_note(&conn, "working", false)
+            .background
+            .unwrap()
+            .activity
+            .asking
     );
-    assert_eq!(
-        running_note(&conn, "waits_for_approval", false)["background"]["asking"],
-        true
+    assert!(
+        running_note(&conn, "waits_for_approval", false)
+            .background
+            .unwrap()
+            .activity
+            .asking
     );
-    assert_eq!(
-        running_note(&conn, "working", false)["background"]["asking"],
-        Value::Null,
+    assert!(
+        !running_note(&conn, "working", false)
+            .background
+            .unwrap()
+            .activity
+            .asking,
         "the next event: no question any more"
     );
-    assert_eq!(
-        running_note(&conn, "waits_for_approval", true)["background"]["asking"],
-        Value::Null,
+    assert!(
+        !running_note(&conn, "waits_for_approval", true)
+            .background
+            .unwrap()
+            .activity
+            .asking,
         "a paused review needs nobody"
+    );
+}
+
+#[test]
+fn a_review_note_that_does_not_parse_is_logged() {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_put(REVIEW, "o/r#1", "{not json")
+        .unwrap();
+    let (notes, lines) =
+        prw_core::log::captured(|| ReviewNotes::of(&conn, "o/r#1", None, "").unwrap());
+    assert!(!notes.queued());
+    assert!(!notes.running());
+    assert!(
+        lines.iter().any(|line| line.contains("o/r#1")),
+        "expected a log line naming the card, got: {lines:?}"
     );
 }

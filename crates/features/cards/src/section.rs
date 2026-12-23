@@ -3,8 +3,9 @@ use prw_pr::pr::Pr;
 use crate::card::Card;
 use crate::tag::Tag;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Section {
+    #[default]
     ReviewRequested,
     InReview,
     Approved,

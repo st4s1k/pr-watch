@@ -17,6 +17,7 @@ use crate::seeded::Seeded;
 fn panel(state: &crate::PageState, now: i64) -> PanelAnswer {
     Panel::of_typed(
         &state.header,
+        &state.repos,
         &state.rest,
         &UpdateStatus::from_json(&state.rest["update"]),
         now,
@@ -268,17 +269,24 @@ fn teammate_line(findings: u32) -> serde_json::Value {
         ..Picture::default()
     };
     seeded.entered(&pic, now, &[(Pr::InReview, Who::App)]);
-    let out = seeded.status_json(now, None);
-    let mut shown = out["repos"][0]["prs"][0].clone();
-    shown["past"] = json!({
-        "reviewed": {"head": "9f8e7d6c5b4a", "steps": [{"state": "done", "actions": 4}]},
+    let state = seeded.status_state(now, None);
+    let mut shown = state.repos[0].prs[0].clone();
+    shown.sessions.past = Some(prw_answers::cardsessions::PastSession::default());
+    shown.run.reviewed = Some(prw_answers::cardrun::ReviewedRun {
+        head: "9f8e7d6c5b4a".into(),
+        steps: vec![prw_answers::cardrun::RunStepInfo {
+            state: "done".into(),
+            actions: Some(4),
+            ..prw_answers::cardrun::RunStepInfo::default()
+        }],
+        ..prw_answers::cardrun::ReviewedRun::default()
     });
     let header = crate::pageheader::PageHeader::calm();
     let card = crate::reviewcard::ReviewCard::of(
         &shown,
         &header,
-        &json!({}),
-        "in_review",
+        &[],
+        crate::section::Section::InReview,
         crate::reviewcard::Runs {
             live: false,
             shown: false,
@@ -608,7 +616,7 @@ fn a_repo_without_open_prs_counts_as_read_by_its_note() {
     assert_eq!(out["repos"][0]["waiting"], json!(false), "{out}");
     assert_eq!(out["repos"][0]["asOf"], json!(clock::stamp(read)));
     assert_eq!(out["loading"], json!(false));
-    let band = crate::reviewband::ReviewBand::window(&state.header, &state.rest, now);
+    let band = crate::reviewband::ReviewBand::window(&state.header, &state.repos, now);
     assert!(band.loading.is_none(), "{band:?}");
     let asks = band
         .bands
@@ -648,7 +656,7 @@ fn a_quiet_repo_read_once_and_now_failing_gets_the_cover() {
     assert_eq!(out["loading"], json!(false));
     state.header.watcher.checking = false;
     state.header.watcher.interval = 60;
-    let cover = crate::cover::Cover::of(&state.header, &state.rest, now).expect("cover");
+    let cover = crate::cover::Cover::of(&state.header, &state.repos, now).expect("cover");
     assert_eq!(cover["line"], "Can't reach github.com · VPN or network?");
     assert!(
         cover["sub"].as_str().unwrap().contains("last read"),
@@ -772,7 +780,7 @@ fn both_pr_lists_follow_githubs_time_not_the_time_the_state_changed() {
     let mine = crate::mineband::MineBand::window(&state.header, &state.rest, now);
     let mine_numbers: Vec<u64> = mine.cards.iter().map(|card| card.number.get()).collect();
     assert_eq!(mine_numbers, [2, 1]);
-    let theirs = crate::reviewband::ReviewBand::window(&state.header, &state.rest, now);
+    let theirs = crate::reviewband::ReviewBand::window(&state.header, &state.repos, now);
     let filled: Vec<Vec<u64>> = theirs
         .bands
         .iter()
@@ -928,4 +936,117 @@ fn summary_interval_uses_config_least_value() {
 
     let summary = seeded.status().summary().unwrap();
     assert_eq!(summary["interval"], json!(30), "{summary}");
+}
+
+#[test]
+fn prw_cards_json_pins_every_key_of_a_teammates_card() {
+    let mut seeded = Seeded::watching_repos("prw-cards-public-teammate", &["orders"]);
+    let now = Seeded::now();
+    let mut pic = Picture {
+        key: "orders#11".into(),
+        mine: false,
+        title: "Tighten retries".into(),
+        branch: "fix/retries".into(),
+        base: "main".into(),
+        main: "main".into(),
+        author: "sam".into(),
+        head: Some("abcdef1234567890".parse().unwrap()),
+        size: 42,
+        created_at: "2026-11-20T09:00:00Z".into(),
+        updated_at: "2026-11-20T10:00:00Z".into(),
+        merge_state: "CLEAN".into(),
+        ..Picture::default()
+    };
+    pic.flags.review_requested = true;
+    seeded.seen_open(&pic, now);
+
+    let public = seeded.status().public().unwrap();
+    assert_eq!(public["version"], json!(1));
+    let card = &public["cards"][0];
+    let mut keys: Vec<&str> = card
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "activeAt",
+            "approvalDropped",
+            "author",
+            "authorName",
+            "autoReview",
+            "background",
+            "base",
+            "behindMain",
+            "branch",
+            "changesUrl",
+            "ci",
+            "claim",
+            "createdAt",
+            "defaultBranch",
+            "draft",
+            "head",
+            "key",
+            "lastRead",
+            "level",
+            "levelWhy",
+            "lines",
+            "live",
+            "liveLock",
+            "lock",
+            "mergeAfter",
+            "mergeState",
+            "missingChecks",
+            "move",
+            "myOpenThreads",
+            "needsYou",
+            "notStarted",
+            "number",
+            "owner",
+            "parked",
+            "pass",
+            "past",
+            "queued",
+            "readyAt",
+            "reason",
+            "rebase",
+            "repo",
+            "reviewDecision",
+            "section",
+            "since",
+            "stale",
+            "staleMain",
+            "state",
+            "stateName",
+            "stateWord",
+            "stopped",
+            "stops",
+            "tag",
+            "ticket",
+            "title",
+            "url",
+            "why",
+        ]
+    );
+    let mut ci_keys: Vec<&str> = card["ci"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    ci_keys.sort_unstable();
+    assert_eq!(
+        ci_keys,
+        ["failing", "passed", "pending", "runningChecks", "state"]
+    );
+    assert_eq!(card["stale"], json!(false));
+    assert_eq!(card["claim"], serde_json::Value::Null);
+    assert_eq!(card["lock"], serde_json::Value::Null);
+    assert_eq!(card["past"], serde_json::Value::Null);
+    assert_eq!(card["live"], json!([]));
+    assert_eq!(card["section"], json!("review_requested"));
+    assert_eq!(card["move"], json!(true));
 }

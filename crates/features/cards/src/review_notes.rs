@@ -1,3 +1,4 @@
+use prw_answers::reviewnote::ReviewCardNote;
 use prw_pr::engine::{PASS, PASS_ENDED, PASS_ENDED_AT};
 use prw_pr::headsup::HeadsUp;
 use prw_pr::items::{CRITERIA, SUMMARY};
@@ -22,7 +23,7 @@ const REVIEW_RUNS: &str = "review-runs";
 
 #[derive(Default)]
 pub struct ReviewNotes {
-    pub note: Value,
+    pub note: ReviewCardNote,
     pub changed_since: String,
     pub offered: Option<String>,
     pub offered_at: String,
@@ -72,10 +73,7 @@ impl ReviewNotes {
                 .collect()
         };
         stops.reverse();
-        let mut note: Value = keep::Keep::on(conn)
-            .note_get(REVIEW, key)?
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
+        let mut note = Self::read_note(conn, key)?;
         Self::asking_into(conn, &mut note)?;
         Ok(Self {
             note,
@@ -126,17 +124,36 @@ impl ReviewNotes {
         })
     }
 
-    fn asking_into(conn: &Db, note: &mut Value) -> Result<(), Failure> {
-        let background = &note["background"];
-        if background["phase"] != "reviewing" || !background["paused"].is_null() {
+    pub fn parse_note(key: &str, raw: &str) -> ReviewCardNote {
+        match serde_json::from_str(raw) {
+            Ok(note) => note,
+            Err(why) => {
+                prw_core::log::action(&format!("review note for {key} did not parse: {why}"));
+                ReviewCardNote::default()
+            }
+        }
+    }
+
+    pub fn read_note(conn: &Db, key: &str) -> Result<ReviewCardNote, Failure> {
+        Ok(match keep::Keep::on(conn).note_get(REVIEW, key)? {
+            Some(text) => Self::parse_note(key, &text),
+            None => ReviewCardNote::default(),
+        })
+    }
+
+    fn asking_into(conn: &Db, note: &mut ReviewCardNote) -> Result<(), Failure> {
+        let Some(background) = note.background.as_mut() else {
+            return Ok(());
+        };
+        if !background.reviewing() || background.paused.is_some() {
             return Ok(());
         }
-        let asks = match background["session"].as_str() {
+        let asks = match background.session.as_deref() {
             Some(id) => keep::Keep::on(conn).session_asks(id)?,
             None => false,
         };
         if asks {
-            note["background"]["asking"] = Value::Bool(true);
+            background.activity.asking = true;
         }
         Ok(())
     }
@@ -146,11 +163,11 @@ impl ReviewNotes {
     }
 
     pub fn running(&self) -> bool {
-        self.note["background"]["phase"] == "reviewing"
+        self.note.reviewing()
     }
 
     pub fn queued(&self) -> bool {
-        !self.note["queued"].is_null()
+        self.note.queued.is_some()
     }
 
     pub fn waits(&self) -> bool {

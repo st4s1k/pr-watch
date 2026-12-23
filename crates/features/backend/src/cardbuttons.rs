@@ -458,6 +458,7 @@ impl CardButtons {
             CardRoutes::read_state_without_window(state_dir, &*ctx.conn, ctx.reg, parts).ok()?;
         ReviewQueue::moved(
             &state.header,
+            &state.repos,
             &state.rest,
             ctx.now,
             cfg!(feature = "plus"),

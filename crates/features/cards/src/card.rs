@@ -93,7 +93,7 @@ impl Card {
         Some((job, call))
     }
 
-    pub fn failing_checks(&self) -> Vec<Value> {
+    pub fn failing_checks_typed(&self) -> Vec<crate::teammate::FailingCheck> {
         let pic = &self.pic;
         let rerun = |name: &str| {
             self.merge
@@ -110,12 +110,23 @@ impl Card {
         let optional = pic.checks.optional.iter().map(|row| (row, false));
         required
             .chain(optional)
-            .map(|(row, required)| {
-                json!({
-                    "name": row.name, "required": required, "url": row.url, "at": row.at, "run": row.run(),
-                    "canRerun": presses::rerun(pic, row).is_ok(), "rerun": rerun(&row.name), "session": session,
-                })
+            .map(|(row, required)| crate::teammate::FailingCheck {
+                name: row.name.clone(),
+                required,
+                url: row.url.clone(),
+                at: row.at.clone(),
+                run: row.run().map(str::to_string),
+                can_rerun: presses::rerun(pic, row).is_ok(),
+                rerun: rerun(&row.name),
+                session: session.clone(),
             })
+            .collect()
+    }
+
+    pub fn failing_checks(&self) -> Vec<Value> {
+        self.failing_checks_typed()
+            .iter()
+            .map(crate::teammate::FailingCheck::json)
             .collect()
     }
 
@@ -417,9 +428,9 @@ impl Card {
     pub(crate) fn private_review_coming(&self) -> bool {
         self.auto_review.on
             && !self.pic.reviewed()
-            && ["queued", "background", "notStarted"]
-                .iter()
-                .all(|part| self.review.note[*part].is_null())
+            && self.review.note.queued.is_none()
+            && self.review.note.background.is_none()
+            && self.review.note.not_started.is_none()
     }
 
     pub(crate) fn starts_by_itself(settings: &Settings, auto: PrAuto, pic: &Picture) -> bool {

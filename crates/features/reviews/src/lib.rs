@@ -96,7 +96,7 @@ pub use reported::Reported;
 pub use reread::Reread;
 pub use reviewrules::Rules;
 pub use rules::pass::ByHand;
-pub use runs::Runs;
+pub use runs::{RunSide, Runs};
 pub use session::{Beat, SessionWords};
 pub use settle::Settle;
 pub use shortpost::ShortPost;

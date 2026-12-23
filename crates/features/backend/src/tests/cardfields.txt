@@ -71,5 +71,6 @@ stages.rs other
 status.rs none
 tag.rs none
 team.rs none
+teammate.rs none
 timeline.rs none
 watched.rs answer

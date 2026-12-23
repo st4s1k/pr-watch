@@ -1,3 +1,5 @@
+use prw_answers::cardsessions::LiveSession;
+use prw_answers::mineparts::MainCi;
 use prw_answers::recent::Doer;
 use prw_answers::slices::TimelineEntry;
 use prw_core::config::Settings;
@@ -22,7 +24,7 @@ use std::collections::BTreeMap;
 
 use crate::card::Card;
 use crate::deploys::Deploys;
-use crate::github::{self, Failing};
+use crate::github::{self, Failing, GithubKind};
 use crate::merged;
 use crate::mergeline::MergeLine;
 use crate::pagestate::PageState;
@@ -33,20 +35,10 @@ use crate::reviewers::ReviewersRow;
 use crate::reviewlinks::ReviewLinks;
 use crate::tag::Tag;
 use crate::team::Team;
+use crate::teammate::{BehindMain, CiState, RepoState, ReviewDecision, TeammateCard};
 
 fn behind_main(pic: &Picture) -> Value {
-    if !(pic.main_diff.behind_main
-        || pic.main_diff.conflicts
-        || pic.stale_main_red()
-        || pic.behind_by > 0)
-    {
-        return Value::Null;
-    }
-    json!({
-        "branch": pic.base, "main": pic.tip.as_ref().filter(|_| pic.base_pr.get() == 0), "forked": pic.forked,
-        "behind": pic.behind_by, "pr": (pic.base_pr.get() > 0).then_some(pic.base_pr), "conflicts": pic.main_diff.conflicts,
-        "onMain": !pic.base.is_empty() && pic.base == pic.main,
-    })
+    BehindMain::of(pic).map_or(Value::Null, |behind| behind.json())
 }
 
 struct Timeline;
@@ -167,13 +159,7 @@ impl<'a> Shown<'a> {
         let card = self.card;
         let pic = &card.pic;
         let url = format!("https://{}/{}/pull/{}", self.host, self.repo, card.number);
-        let ci = match (pic.checks.total, pic.checks.failing, pic.checks.pending) {
-            (0, 0, 0) => "none",
-            (_, 0, 0) if !pic.checks.optional.is_empty() => "amber",
-            (_, 0, 0) => "green",
-            (_, 0, _) => "running",
-            _ => "red",
-        };
+        let ci = CiState::of(pic).as_str();
         json!({
             "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
             "head": pic.head_str(), "lines": pic.size, "draft": pic.flags.draft, "author": pic.author, "authorName": card.author_name,
@@ -182,11 +168,12 @@ impl<'a> Shown<'a> {
                    "runningChecks": pic.checks.running.iter().map(|name| json!({"name": name, "required": true})).collect::<Vec<_>>()},
             "behindMain": behind_main(pic), "rebase": card.push.rebase_part(pic.head_str()),
             "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
-            "reviewDecision": if pic.approved() { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
+            "reviewDecision": ReviewDecision::of(pic).as_str(),
             "state": card.state.id(), "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
             "createdAt": (!pic.created_at.is_empty()).then_some(&pic.created_at),
             "since": clock::stamp(card.since), "activeAt": clock::stamp(card.last_activity()), "parked": card.parked, "why": card.why,
-            "stale": false, "lastRead": self.last_read.map(clock::stamp), "queued": card.review.note["queued"], "background": card.review.note["background"], "notStarted": card.review.note["notStarted"],
+            "stale": false, "lastRead": self.last_read.map(clock::stamp),
+            "queued": card.review.note.queued_json(), "background": card.review.note.background_json(), "notStarted": card.review.note.not_started_json(),
             "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),
             "staleMain": pic.stale_main,
             "stopped": card.stopped_left.map(|left| json!({"left": left.id(), "leftWord": def(left).word})),
@@ -281,37 +268,119 @@ impl<'a> Shown<'a> {
     }
 
     fn theirs(&self) -> Value {
-        let card = self.card;
-        let (pic, place) = (&card.pic, Place::new(card));
-        let mut card_json = self.facts();
-        let dropped = card.review.dropped.as_ref().filter(|head| {
-            head.as_str() == pic.head_str()
-                && !pic.approved_by_me()
-                && !pic.asks_changes_by_me()
-                && !matches!(card.level, "comments" | "none")
-        });
-        let extra = json!({
-            "section": place.section().id(),
-            "tag": place.tag().map(Tag::json),
-            "needsYou": place.needs_you(),
-            "move": place.can_move(),
-            "reason": place.detail(),
-            "lock": null,
-            "liveLock": card.review.lock_live || place.lock().is_some(),
-            "readyAt": card.review.ready_at(pic.head_str()),
-            "level": card.level,
-            "levelWhy": card.level_why,
-            "approvalDropped": dropped,
-            "stopped": card.review.stopped.as_ref().filter(|_| card.review.pass_state.as_ref().is_none_or(|(s, _)| s == "ended")),
-            "stops": card.review.stops,
-            "base": pic.base,
-            "defaultBranch": pic.main,
-        });
+        let pr = TeammateCard::from_card(self.card, self.host, self.repo, self.last_read);
+        Self::theirs_json(&pr)
+    }
+
+    pub(crate) fn theirs_json(pr: &TeammateCard) -> Value {
+        let mut card_json = Self::theirs_facts(pr);
+        let extra = Self::theirs_extra(pr);
         card_json
             .as_object_mut()
             .into_iter()
             .for_each(|map| map.extend(extra.as_object().cloned().unwrap_or_default()));
+        if let Some(solve) = &pr.sessions.solve {
+            card_json["solve"] = json!({"who": solve.who, "at": solve.at});
+        }
         card_json
+    }
+
+    fn theirs_facts(pr: &TeammateCard) -> Value {
+        let mut background = pr.note.background_json();
+        if let Some(provider) = &pr.sessions.provider {
+            provider.write_into(&mut background);
+        }
+        if let Some(progress) = &pr.run.progress {
+            if background.is_object() {
+                background["progress"] = progress.json();
+            }
+        }
+        let reviewed = pr
+            .run
+            .reviewed
+            .as_ref()
+            .map_or(Value::Null, prw_answers::cardrun::ReviewedRun::json);
+        let past = pr
+            .sessions
+            .past
+            .as_ref()
+            .map_or(Value::Null, |past| past.json(&reviewed));
+        let live: Vec<Value> = pr.sessions.live.iter().map(LiveSession::json).collect();
+        json!({
+            "repo": pr.repo,
+            "number": pr.number,
+            "title": pr.title,
+            "url": pr.url,
+            "branch": pr.branch,
+            "head": pr.head,
+            "lines": pr.lines,
+            "draft": pr.flags.draft,
+            "author": pr.author,
+            "authorName": pr.author_name,
+            "ticket": pr.ticket,
+            "ci": {
+                "state": pr.ci.state.as_str(),
+                "failing": pr.ci.failing.iter().map(crate::teammate::FailingCheck::json).collect::<Vec<_>>(),
+                "pending": pr.ci.pending,
+                "passed": pr.ci.passed,
+                "runningChecks": pr.ci.running_checks.iter().map(|name| json!({"name": name, "required": true})).collect::<Vec<_>>(),
+            },
+            "behindMain": pr.behind_main.as_ref().map(BehindMain::json),
+            "rebase": pr.rebase,
+            "mergeState": pr.merge_state,
+            "missingChecks": pr.missing_checks,
+            "reviewDecision": pr.review_decision.as_str(),
+            "state": pr.state.id(),
+            "stateWord": pr.state_word,
+            "owner": pr.owner,
+            "stateName": pr.state_name,
+            "createdAt": pr.created_at,
+            "since": clock::stamp(pr.since),
+            "activeAt": pr.active_at.map(clock::stamp),
+            "parked": pr.flags.parked,
+            "why": pr.why,
+            "stale": false,
+            "lastRead": pr.last_read.map(clock::stamp),
+            "queued": pr.note.queued_json(),
+            "background": background,
+            "notStarted": pr.note.not_started_json(),
+            "claim": null,
+            "past": past,
+            "live": live,
+            "changesUrl": pr.changes_url,
+            "staleMain": pr.stale_main,
+            "stopped": pr.stopped,
+        })
+    }
+
+    fn theirs_extra(pr: &TeammateCard) -> Value {
+        let lock = pr
+            .run
+            .lock
+            .as_ref()
+            .map_or(Value::Null, prw_answers::cardrun::RunLock::json);
+        json!({
+            "pass": pr.pass.as_ref().map(|pass| json!({"state": pass.state, "since": pass.since})),
+            "autoReview": pr.auto_review.as_ref().map(|auto| json!({"on": auto.on, "words": auto.words})),
+            "mergeAfter": pr.merge_after.as_ref().map(|line| json!({
+                "lead": line.lead, "key": line.key, "url": line.url, "rest": line.rest, "text": line.text, "hover": line.hover,
+            })),
+            "myOpenThreads": pr.my_open_threads,
+            "section": pr.section.id(),
+            "tag": pr.tag.map(Tag::json),
+            "needsYou": pr.needs_you,
+            "move": pr.can_move,
+            "reason": pr.reason,
+            "lock": lock,
+            "liveLock": pr.live_lock,
+            "readyAt": pr.ready_at,
+            "level": pr.level,
+            "levelWhy": pr.level_why,
+            "approvalDropped": pr.approval_dropped,
+            "stops": pr.stops,
+            "base": pr.base,
+            "defaultBranch": pr.default_branch,
+        })
     }
 }
 
@@ -361,7 +430,7 @@ impl<'a> Status<'a> {
         setup: &Value,
         auto_merge: bool,
         mine_cards: &mut Vec<(i64, Value)>,
-    ) -> Result<(Value, Option<i64>, Option<i64>), Failure> {
+    ) -> Result<(RepoState, Option<i64>, Option<i64>), Failure> {
         let own: Vec<&Card> = cards
             .iter()
             .filter(|card| card.repo == repo.name.as_str() && card.open())
@@ -386,34 +455,44 @@ impl<'a> Status<'a> {
                     .mine(&steps, auto_merge, card.private_review_coming()),
             ));
         }
-        let prs: Vec<Value> = own
+        let prs: Vec<TeammateCard> = own
             .iter()
             .filter(|card| !card.pic.mine)
-            .map(|card| {
-                Shown::new(card, host, repo.repo.as_str())
-                    .with_last_read(last_read)
-                    .theirs()
-            })
+            .map(|card| TeammateCard::from_card(card, host, repo.repo.as_str(), last_read))
             .collect();
         let tried = failing.as_ref().map(|one| one.tried);
         let (error, error_kind, error_since) = if let Some(gone_since) = server_gone {
             let why = failing
                 .as_ref()
                 .map_or_else(|| format!("could not reach {host}"), |one| one.why.clone());
-            (Some(why), Some("offline"), Some(gone_since))
+            (Some(why), Some(GithubKind::Offline), Some(gone_since))
         } else if let Some(one) = failing.as_ref() {
-            (Some(one.why.clone()), Some(one.kind), Some(one.since))
+            (
+                Some(one.why.clone()),
+                Some(GithubKind::of(one.kind)),
+                Some(one.since),
+            )
         } else {
             (None, None, None)
         };
-        let row = json!({
-            "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_pr::mainred::BRANCH, "prs": prs, "stale": false,
-            "mainCi": prw_pr::mainred::Main::of(repo.name.as_str()).ci(self.conn),
-            "autoReview": automatic_review(setup, repo.repo.as_str()),
-            "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
-            "slow": Failing::is_slow(self.conn, repo.name.as_str()),
-            "error": error, "errorKind": error_kind,
-        });
+        let main_ci = prw_pr::mainred::Main::of(repo.name.as_str())
+            .ci(self.conn)
+            .and_then(|value| serde_json::from_value::<MainCi>(value).ok());
+        let row = RepoState {
+            name: repo.name.to_string(),
+            host: host.to_string(),
+            repo: repo.repo.to_string(),
+            branch: prw_pr::mainred::BRANCH.to_string(),
+            prs,
+            main_ci,
+            auto_review: automatic_review(setup, repo.repo.as_str()),
+            waiting: read_at.is_none(),
+            fetched_at: read_at,
+            as_of: read_at,
+            slow: Failing::is_slow(self.conn, repo.name.as_str()),
+            error,
+            error_kind,
+        };
         Ok((row, error_since, tried))
     }
 
@@ -476,7 +555,7 @@ impl<'a> Status<'a> {
             })
         });
         let github = github::block(&repos, &since_by_repo, tried, now);
-        let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
+        let loading = !repos.is_empty() && repos.iter().all(|repo| repo.waiting);
         let timeline = Timeline::of(self.conn, self.reg, &cards, &watched)?;
         let header = crate::pageheader::PageHeader {
             configured: self.state_dir.config().is_file(),
@@ -487,13 +566,14 @@ impl<'a> Status<'a> {
         };
         let rest = json!({
             "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
-            "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(),
+            "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(),
             "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
             "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
             "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}),
         });
         Ok(PageState {
             header,
+            repos,
             rest,
             merged: merged_prs,
             timeline,

@@ -1,22 +1,24 @@
-use std::borrow::Cow;
 use std::collections::HashMap;
 
 use prw_answers::background::ReviewSide;
+use prw_answers::cardrun::{RunLock, RunProgress};
 use prw_answers::queue::{
     Moves, QueueAnswer, QueueBar, QueueList, QueueMark, QueueOpens, QueueRow, QueueTone,
     QueueWorkers, Step,
 };
+use prw_answers::reviewnote::{BackgroundNote, QueuedNote};
 use prw_types::{clock, PrNumber};
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use crate::mineentry::{list, said, span, text, truthy};
-use crate::minequeue::{hours_on, hours_start, reviews_start_for, Queue, Workers};
+use crate::mineentry::{list, span, text, truthy};
+use crate::minequeue::{hours_on, hours_start, reviews_start_for_auto, TypedQueue, Workers};
 use crate::minestate::MineState;
 use crate::pageheader::PageHeader;
-use crate::queueorder::QueueOrder;
+use crate::queueorder::{Orderable, QueueOrder};
 use crate::ready::plural;
 use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
+use crate::teammate::{RepoState, TeammateCard};
 
 const NEXT_REVIEW: &str = "review again";
 
@@ -46,6 +48,26 @@ impl Short {
     pub(crate) fn of(note: &Value) -> Option<&'static Short> {
         SHORT.iter().find(|short| truthy(&note[short.key]))
     }
+
+    pub(crate) fn of_queued(queued: &QueuedNote) -> Option<&'static Short> {
+        if queued.short.conflict {
+            Some(&SHORT[0])
+        } else if queued.short.checks {
+            Some(&SHORT[1])
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn of_background(background: &BackgroundNote) -> Option<&'static Short> {
+        if background.short.conflict {
+            Some(&SHORT[0])
+        } else if background.short.checks {
+            Some(&SHORT[1])
+        } else {
+            None
+        }
+    }
 }
 
 struct Which {
@@ -73,32 +95,122 @@ const QUEUES: [Which; 2] = [
     },
 ];
 
-#[derive(Clone, Copy)]
-struct Pr<'a> {
-    value: &'a Value,
+#[derive(Clone)]
+struct QueuePr {
+    repo: String,
+    number: PrNumber,
+    title: String,
+    lines: Option<u64>,
     mine: bool,
+    reason: String,
+    auto_review_on: bool,
+    queued: Option<QueuedNote>,
+    background: Option<BackgroundNote>,
+    lock: Option<RunLock>,
+    progress: Option<RunProgress>,
 }
 
-impl Pr<'_> {
+impl QueuePr {
+    fn from_teammate(pr: &TeammateCard) -> Self {
+        Self {
+            repo: pr.repo.clone(),
+            number: pr.number,
+            title: pr.title.clone(),
+            lines: Some(u64::from(pr.lines)),
+            mine: false,
+            reason: pr.reason.clone(),
+            auto_review_on: pr.auto_review.as_ref().is_some_and(|auto| auto.on),
+            queued: pr.note.queued.clone(),
+            background: pr.note.background.clone(),
+            lock: pr.run.lock.clone(),
+            progress: pr.run.progress.clone(),
+        }
+    }
+
+    fn from_mine_json(pr: &Value) -> Self {
+        let queued = (!pr["queued"].is_null())
+            .then(|| serde_json::from_value::<QueuedNote>(pr["queued"].clone()).ok())
+            .flatten();
+        let background = (!pr["background"].is_null())
+            .then(|| serde_json::from_value::<BackgroundNote>(pr["background"].clone()).ok())
+            .flatten();
+        let lock = (!pr["lock"].is_null()).then(|| RunLock {
+            step: usize::try_from(pr["lock"]["step"].as_u64().unwrap_or(0)).unwrap_or(0),
+            of: usize::try_from(pr["lock"]["of"].as_u64().unwrap_or(0)).unwrap_or(0),
+            ..RunLock::default()
+        });
+        let progress = (!pr["background"]["progress"].is_null()).then(|| RunProgress {
+            step: usize::try_from(pr["background"]["progress"]["step"].as_u64().unwrap_or(0))
+                .unwrap_or(0),
+            of: usize::try_from(pr["background"]["progress"]["of"].as_u64().unwrap_or(0))
+                .unwrap_or(0),
+            ..RunProgress::default()
+        });
+        Self {
+            repo: text(&pr["repo"]).to_string(),
+            number: PrNumber::new(pr["number"].as_u64().unwrap_or(0)),
+            title: text(&pr["title"]).to_string(),
+            lines: pr["lines"].as_u64(),
+            mine: true,
+            reason: text(&pr["reason"]).to_string(),
+            auto_review_on: truthy(&pr["autoReview"]["on"]),
+            queued,
+            background,
+            lock,
+            progress,
+        }
+    }
+
+    fn stub(repo: &str, number: PrNumber, mine: bool) -> Self {
+        Self {
+            repo: repo.to_string(),
+            number,
+            title: String::new(),
+            lines: None,
+            mine,
+            reason: String::new(),
+            auto_review_on: false,
+            queued: None,
+            background: Some(BackgroundNote {
+                phase: "reviewing".into(),
+                ..BackgroundNote::default()
+            }),
+            lock: None,
+            progress: None,
+        }
+    }
+
     fn key(&self) -> String {
-        key_of(self.value)
+        format!("{}#{}", self.repo, self.number)
     }
 
     fn runs(&self) -> bool {
-        self.value["background"]["phase"] == "reviewing"
+        self.background
+            .as_ref()
+            .is_some_and(BackgroundNote::reviewing)
     }
 
-    fn mine(&self) -> bool {
-        self.mine || truthy(&self.value["queued"]["private"])
+    fn is_mine(&self) -> bool {
+        self.mine
+            || self
+                .queued
+                .as_ref()
+                .is_some_and(|queued| queued.wait.private)
     }
 }
 
-fn key_of(pr: &Value) -> String {
-    format!("{}#{}", text(&pr["repo"]), pr["number"])
+impl Orderable for QueuePr {
+    fn queued_note(&self) -> Option<&QueuedNote> {
+        self.queued.as_ref()
+    }
+
+    fn line_count(&self) -> i64 {
+        self.lines.and_then(|n| i64::try_from(n).ok()).unwrap_or(0)
+    }
 }
 
-struct Line<'a> {
-    pr: Cow<'a, Value>,
+struct Line {
+    pr: QueuePr,
     running: bool,
     mine: bool,
     stub: bool,
@@ -106,9 +218,9 @@ struct Line<'a> {
     place: String,
 }
 
-impl<'a> Line<'a> {
-    fn new(pr: Cow<'a, Value>, mine: bool, running: bool, stub: bool) -> Self {
-        let mine = mine || truthy(&pr["queued"]["private"]);
+impl Line {
+    fn new(pr: QueuePr, mine: bool, running: bool, stub: bool) -> Self {
+        let mine = mine || pr.queued.as_ref().is_some_and(|queued| queued.wait.private);
         Line {
             pr,
             running,
@@ -120,12 +232,15 @@ impl<'a> Line<'a> {
     }
 
     fn key(&self) -> String {
-        key_of(&self.pr)
+        self.pr.key()
     }
 
     fn held(&self) -> bool {
-        let background = &self.pr["background"];
-        truthy(&background["paused"])
+        self.pr
+            .background
+            .as_ref()
+            .and_then(|background| background.paused.as_deref())
+            .is_some_and(|at| !at.is_empty())
     }
 
     fn movable(&self) -> bool {
@@ -133,12 +248,11 @@ impl<'a> Line<'a> {
     }
 
     fn short(&self) -> Option<&'static Short> {
-        let note = if self.running {
-            &self.pr["background"]
+        if self.running {
+            self.pr.background.as_ref().and_then(Short::of_background)
         } else {
-            &self.pr["queued"]
-        };
-        Short::of(note)
+            self.pr.queued.as_ref().and_then(Short::of_queued)
+        }
     }
 }
 
@@ -235,6 +349,7 @@ impl Order {
 
 pub struct ReviewQueue<'a> {
     header: &'a PageHeader,
+    repos: &'a [RepoState],
     cards: &'a Value,
     now: i64,
     plus: bool,
@@ -243,6 +358,7 @@ pub struct ReviewQueue<'a> {
 impl ReviewQueue<'_> {
     pub fn moved(
         header: &PageHeader,
+        repos: &[RepoState],
         cards: &Value,
         now: i64,
         plus: bool,
@@ -256,6 +372,7 @@ impl ReviewQueue<'_> {
         };
         let queue = ReviewQueue {
             header,
+            repos,
             cards,
             now,
             plus,
@@ -264,9 +381,16 @@ impl ReviewQueue<'_> {
         Order::of(&queue.lines(&prs)).moved(key, down)
     }
 
-    pub fn window_for(header: &PageHeader, cards: &Value, now: i64, plus: bool) -> QueueAnswer {
+    pub fn window_for(
+        header: &PageHeader,
+        repos: &[RepoState],
+        cards: &Value,
+        now: i64,
+        plus: bool,
+    ) -> QueueAnswer {
         let queue = ReviewQueue {
             header,
+            repos,
             cards,
             now,
             plus,
@@ -279,7 +403,9 @@ impl ReviewQueue<'_> {
             .filter(|which| plus || !which.mine)
             .map(|which| queue.list(which, &lines, &order))
             .collect();
-        let placed = prs.iter().any(|pr| truthy(&pr.value["queued"]["placed"]));
+        let placed = prs
+            .iter()
+            .any(|pr| pr.queued.as_ref().is_some_and(|q| q.flags.placed));
         QueueAnswer {
             queues,
             notes: queue.notes(&lines),
@@ -287,32 +413,29 @@ impl ReviewQueue<'_> {
         }
     }
 
-    fn prs(&self) -> Vec<Pr<'_>> {
-        let others = list(&self.cards["repos"])
+    fn prs(&self) -> Vec<QueuePr> {
+        let others = self
+            .repos
             .iter()
-            .flat_map(|repo| list(&repo["prs"]))
-            .map(|value| Pr { value, mine: false });
+            .flat_map(|repo| &repo.prs)
+            .map(QueuePr::from_teammate);
         if !self.plus {
             return others.collect();
         }
         let mine = list(&self.cards["myPrs"])
             .iter()
-            .map(|value| Pr { value, mine: true });
+            .map(QueuePr::from_mine_json);
         others.chain(mine).collect()
     }
 
-    fn lines<'p>(&self, prs: &[Pr<'p>]) -> Vec<Line<'p>> {
+    fn lines(&self, prs: &[QueuePr]) -> Vec<Line> {
         let waiting = Self::waiting(prs);
         let mut top = [0_i64; 2];
         for line in &waiting {
             let at = usize::from(line.mine);
             top[at] = top[at].max(Self::server_place(line));
         }
-        let queued: Vec<&Value> = prs
-            .iter()
-            .filter(|pr| truthy(&pr.value["queued"]))
-            .map(|pr| pr.value)
-            .collect();
+        let queued: Vec<&QueuePr> = prs.iter().filter(|pr| pr.queued.is_some()).collect();
         let ordered = QueueOrder::placed(&queued);
         let mut lines = Self::fold(self.running(prs).into_iter().chain(waiting));
         for line in lines.iter_mut().filter(|line| !line.running) {
@@ -330,33 +453,40 @@ impl ReviewQueue<'_> {
     }
 
     fn server_place(line: &Line) -> i64 {
-        line.pr["queued"]["place"].as_i64().unwrap_or(0)
+        line.pr.queued.as_ref().and_then(|q| q.place).unwrap_or(0)
     }
 
-    fn running<'p>(&self, prs: &[Pr<'p>]) -> Vec<Line<'p>> {
+    fn running(&self, prs: &[QueuePr]) -> Vec<Line> {
         let named = self.header.background.running.iter().cloned();
         let mut keys: Vec<String> = Vec::new();
-        for key in named.chain(prs.iter().filter(|pr| pr.runs()).map(Pr::key)) {
+        for key in named.chain(prs.iter().filter(|pr| pr.runs()).map(QueuePr::key)) {
             if !keys.contains(&key) {
                 keys.push(key);
             }
         }
         let mut lines: Vec<Line> = keys.iter().map(|key| self.pass(key, prs)).collect();
         let began = |line: &Line| {
-            clock::parse(text(&line.pr["background"]["startedAt"])).unwrap_or(i64::MAX)
+            line.pr
+                .background
+                .as_ref()
+                .and_then(|b| clock::parse(&b.started_at))
+                .unwrap_or(i64::MAX)
         };
         lines.sort_by_key(|line| (line.held(), began(line)));
         lines
     }
 
-    fn pass<'p>(&self, key: &str, prs: &[Pr<'p>]) -> Line<'p> {
+    fn pass(&self, key: &str, prs: &[QueuePr]) -> Line {
         if let Some(pr) = prs.iter().find(|pr| pr.key() == key && pr.runs()) {
-            return Line::new(Cow::Borrowed(pr.value), pr.mine, true, false);
+            return Line::new(pr.clone(), pr.mine, true, false);
         }
         if let Some(pr) = prs.iter().find(|pr| pr.key() == key) {
-            let mut value = pr.value.clone();
-            value["background"] = json!({"phase": "reviewing"});
-            return Line::new(Cow::Owned(value), pr.mine, true, false);
+            let mut pr = pr.clone();
+            pr.background = Some(BackgroundNote {
+                phase: "reviewing".into(),
+                ..BackgroundNote::default()
+            });
+            return Line::new(pr.clone(), pr.mine, true, false);
         }
         let (repo, number) = key.split_once('#').unwrap_or((key, ""));
         let yours = self
@@ -366,31 +496,32 @@ impl ReviewQueue<'_> {
             .mine
             .iter()
             .any(|one| one == key);
-        let stub = json!({
-            "repo": repo, "number": number.parse::<i64>().unwrap_or(0), "background": {"phase": "reviewing"},
-        });
-        Line::new(Cow::Owned(stub), yours, true, true)
+        let stub = QueuePr::stub(
+            repo,
+            PrNumber::new(number.parse::<u64>().unwrap_or(0)),
+            yours,
+        );
+        Line::new(stub, yours, true, true)
     }
 
-    fn waiting<'p>(prs: &[Pr<'p>]) -> Vec<Line<'p>> {
+    fn waiting(prs: &[QueuePr]) -> Vec<Line> {
         let mut lines = Vec::new();
         for mine in [false, true] {
-            let group: Vec<&Value> = prs
+            let group: Vec<&QueuePr> = prs
                 .iter()
-                .filter(|pr| truthy(&pr.value["queued"]) && pr.mine() == mine)
-                .map(|pr| pr.value)
+                .filter(|pr| pr.queued.is_some() && pr.is_mine() == mine)
                 .collect();
             let ordered = QueueOrder::of(&group);
             lines.extend(
                 ordered
                     .into_iter()
-                    .map(|pr| Line::new(Cow::Borrowed(pr), mine, false, false)),
+                    .map(|pr| Line::new(pr.clone(), mine, false, false)),
             );
         }
         lines
     }
 
-    fn fold<'p>(lines: impl Iterator<Item = Line<'p>>) -> Vec<Line<'p>> {
+    fn fold(lines: impl Iterator<Item = Line>) -> Vec<Line> {
         let mut kept: Vec<Line> = Vec::new();
         for line in lines {
             let key = line.key();
@@ -464,14 +595,14 @@ impl ReviewQueue<'_> {
     }
 
     fn row(&self, line: &Line, order: &Order) -> QueueRow {
-        let pr = &*line.pr;
-        let mark = match (line.running, truthy(&pr["background"]["paused"])) {
+        let pr = &line.pr;
+        let mark = match (line.running, line.held()) {
             (true, true) => QueueMark::Paused,
             (true, false) => QueueMark::Running,
             (false, _) => QueueMark::Place,
         };
-        let what = format!("{} #{}", text(&pr["repo"]), pr["number"]);
-        let what = match pr["lines"].as_u64() {
+        let what = format!("{} #{}", pr.repo, pr.number);
+        let what = match pr.lines {
             Some(lines) => format!(
                 "{what} · {}",
                 plural(u32::try_from(lines).unwrap_or(u32::MAX), "line")
@@ -484,7 +615,9 @@ impl ReviewQueue<'_> {
             QueueTone::Muted
         };
         let presses = match (line.running, line.stub) {
-            (true, false) => ReviewRun::presses(pr, line.mine),
+            (true, false) => {
+                ReviewRun::presses_for(&pr.repo, pr.number, pr.background.as_ref(), line.mine)
+            }
             _ => Vec::new(),
         };
         let opens = match (line.stub, line.mine) {
@@ -495,13 +628,13 @@ impl ReviewQueue<'_> {
         let held = if line.running || line.stub {
             None
         } else {
-            ReviewGo::held(pr)
+            ReviewGo::held_for(&pr.repo, pr.number, pr.queued.as_ref())
         };
         QueueRow {
             key: line.key(),
-            repo: text(&pr["repo"]).to_string(),
-            number: PrNumber::new(pr["number"].as_u64().unwrap_or(0)),
-            title: text(&pr["title"]).to_string(),
+            repo: pr.repo.clone(),
+            number: pr.number,
+            title: pr.title.clone(),
             mine: line.mine,
             stub: line.stub,
             mark,
@@ -530,24 +663,38 @@ impl ReviewQueue<'_> {
     }
 
     fn running_why(&self, line: &Line) -> Vec<String> {
-        let (pr, background) = (&*line.pr, &line.pr["background"]);
-        if line.held() {
-            return vec![MineState::held_why(background, self.now)];
+        let pr = &line.pr;
+        let background = pr.background.as_ref();
+        if let Some(bg) = background.filter(|_| line.held()) {
+            return vec![MineState::held_why_typed(bg, self.now)];
         }
         let kind = line.short().map_or("Reviewing now", |short| short.running);
         let mut parts = vec![kind.to_string()];
-        let lock = if truthy(&pr["lock"]) {
-            &pr["lock"]
+        let (step, of) = if let Some(lock) = pr.lock.as_ref() {
+            (
+                (lock.step > 0).then_some(lock.step),
+                (lock.of > 0).then_some(lock.of),
+            )
+        } else if let Some(progress) = pr.progress.as_ref() {
+            (
+                (progress.step > 0).then_some(progress.step),
+                (progress.of > 0).then_some(progress.of),
+            )
         } else {
-            &background["progress"]
+            (None, None)
         };
-        match (lock["step"].as_i64(), lock["of"].as_i64()) {
+        let has_begun = background
+            .and_then(|bg| bg.begun_at.as_deref())
+            .is_some_and(|at| !at.is_empty());
+        match (step, of) {
             (Some(step), Some(of)) => parts.push(format!("step {step} of {of}")),
             (Some(step), None) => parts.push(format!("step {step}")),
-            (None, _) if !truthy(&background["begunAt"]) => parts.push("starting".to_string()),
+            (None, _) if !has_begun => parts.push("starting".to_string()),
             (None, _) => {}
         }
-        let since = said(&background["startedAt"], self.now);
+        let since = background
+            .and_then(|bg| clock::parse(&bg.started_at))
+            .map_or_else(String::new, |at| clock::when(at, self.now));
         if !since.is_empty() {
             parts.push(format!("since {since}"));
         }
@@ -555,43 +702,55 @@ impl ReviewQueue<'_> {
     }
 
     fn queued_why(&self, line: &Line) -> Vec<String> {
-        let (pr, queued) = (&*line.pr, &line.pr["queued"]);
+        let pr = &line.pr;
+        let Some(queued) = pr.queued.as_ref() else {
+            return Vec::new();
+        };
         let mut parts = Vec::new();
         if let Some(short) = line.short() {
             parts.push(short.queued.to_string());
         }
-        let limit = Queue::of(pr, self.header, self.now).filter(Queue::limited);
+        let limit = TypedQueue::of(Some(queued), pr.runs(), self.now).filter(TypedQueue::limited);
         if let Some(limit) = limit {
             parts.push(limit.limit());
-        } else if truthy(&queued["quietUntil"]) {
-            let until = said(&queued["quietUntil"], self.now);
-            parts.push(if truthy(&queued["pushes"]) {
+        } else if let Some(until) = queued.quiet_until.as_deref().filter(|at| !at.is_empty()) {
+            let until =
+                clock::parse(until).map_or_else(String::new, |at| clock::when(at, self.now));
+            parts.push(if queued.wait.pushes.unwrap_or(false) {
                 format!("waits until you stop pushing, until {until}")
             } else {
                 format!("waits for its author until {until}")
             });
-        } else if !truthy(&queued["place"])
-            && !truthy(&queued["asked"])
-            && (queued["why"] == "hours" || !hours_on(self.header))
+        } else if queued.place.unwrap_or(0) == 0
+            && !queued.flags.asked
+            && (queued.why == "hours" || !hours_on(self.header))
         {
             parts.push(format!("starts at {}", hours_start(self.header)));
         }
-        let held = Queue::of(pr, self.header, self.now).filter(|_| truthy(&queued["blockedBy"]));
+        let held = TypedQueue::of(Some(queued), pr.runs(), self.now)
+            .filter(|_| queued.blocked_by.is_some());
         let holds = held.is_some();
         parts.extend(held.map(|held| held.blocked()));
-        if !truthy(&queued["placed"]) && truthy(&queued["asked"]) && !holds {
+        if !queued.flags.placed && queued.flags.asked && !holds {
             parts.push("Review now".to_string());
         }
-        if truthy(&queued["retried"]) {
+        if queued.wait.retried {
             parts.push("once more (stopped at its time limit)".to_string());
         }
-        if truthy(&queued["waitingSince"]) {
-            let waited = span(text(&queued["waitingSince"]), self.now);
+        if let Some(since) = queued
+            .waiting_since
+            .as_deref()
+            .filter(|since| !since.is_empty())
+        {
+            let waited = span(since, self.now);
             parts.push(format!("waited {waited}, goes first"));
         }
         if parts.is_empty() {
-            let reason = Some(text(&pr["reason"])).filter(|reason| !reason.is_empty());
-            let reason = reason.filter(|_| !line.mine).unwrap_or("new push");
+            let reason = if !pr.reason.is_empty() && !line.mine {
+                pr.reason.as_str()
+            } else {
+                "new push"
+            };
             parts.push(reason.to_string());
         }
         parts
@@ -608,7 +767,7 @@ impl ReviewQueue<'_> {
             "The watcher is off: nothing starts until Power on".to_string()
         } else if !lines
             .iter()
-            .any(|line| reviews_start_for(&line.pr, self.header))
+            .any(|line| reviews_start_for_auto(line.pr.auto_review_on, self.header))
         {
             format!("Nothing starts by itself: {why}")
         } else if watcher.manual {

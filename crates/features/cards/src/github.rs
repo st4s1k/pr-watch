@@ -4,6 +4,8 @@ use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
 
+use crate::teammate::RepoState;
+
 const KINDS: [(&str, &[&str]); 6] = [
     ("slow", &["took over"]),
     (
@@ -190,20 +192,18 @@ impl Failing {
 }
 
 pub fn block(
-    repos: &[Value],
+    repos: &[RepoState],
     since: &[Option<i64>],
     tried: Option<i64>,
     now: i64,
 ) -> Option<GithubIssue> {
-    let broken: Vec<(&Value, Option<i64>, GithubKind)> = repos
+    let broken: Vec<(&RepoState, Option<i64>, GithubKind)> = repos
         .iter()
         .enumerate()
         .filter_map(|(at, repo)| {
-            if !repo["error"].is_string() {
-                return None;
-            }
+            repo.error.as_ref()?;
             let repo_since = since.get(at).copied().flatten();
-            let kind = GithubKind::of(repo["errorKind"].as_str().unwrap_or("error"));
+            let kind = repo.error_kind.unwrap_or(GithubKind::Error);
             if kind == GithubKind::Offline
                 && repo_since.is_some_and(|started| now - started < OFFLINE_SHOWN_AFTER)
             {
@@ -219,41 +219,36 @@ pub fn block(
         .into_iter()
         .find(|wanted| broken.iter().any(|(_, _, kind)| kind == wanted))
         .unwrap_or(GithubKind::Error);
-    let chosen: Vec<(&Value, Option<i64>)> = broken
+    let chosen: Vec<(&RepoState, Option<i64>)> = broken
         .into_iter()
         .filter(|(_, _, found)| *found == kind)
         .map(|(repo, at, _)| (repo, at))
         .collect();
     let mut hosts: Vec<String> = chosen
         .iter()
-        .filter_map(|(repo, _)| repo["host"].as_str().map(str::to_string))
+        .filter(|(repo, _)| !repo.host.is_empty())
+        .map(|(repo, _)| repo.host.clone())
         .collect();
     hosts.sort_unstable();
     hosts.dedup();
-    let as_of = chosen
-        .iter()
-        .filter_map(|(repo, _)| repo["asOf"].as_str().and_then(clock::parse))
-        .min();
+    let as_of = chosen.iter().filter_map(|(repo, _)| repo.as_of).min();
     let earliest = chosen.iter().filter_map(|(_, at)| *at).min();
     let until = chosen
         .iter()
-        .filter_map(|(repo, _)| repo["error"].as_str().and_then(until_in))
+        .filter_map(|(repo, _)| repo.error.as_deref().and_then(until_in))
         .max();
     let every = !repos.is_empty() && chosen.len() == repos.len();
     let detail = if matches!(kind, GithubKind::Error | GithubKind::Down) {
         chosen
             .first()
-            .and_then(|(repo, _)| repo["error"].as_str())
+            .and_then(|(repo, _)| repo.error.as_deref())
             .unwrap_or("")
             .to_string()
     } else {
         String::new()
     };
     Some(GithubIssue {
-        repos: chosen
-            .iter()
-            .filter_map(|(repo, _)| repo["name"].as_str().map(str::to_string))
-            .collect(),
+        repos: chosen.iter().map(|(repo, _)| repo.name.clone()).collect(),
         every,
         kind,
         hosts,
@@ -272,12 +267,16 @@ fn until_in(error: &str) -> Option<i64> {
         .and_then(clock::parse)
 }
 
-pub(crate) fn last_read(last_read: &Value, now: i64) -> Option<LastRead> {
-    let at = last_read.as_str().and_then(clock::parse)?;
+pub(crate) fn last_read_at(at: Option<i64>, now: i64) -> Option<LastRead> {
+    let at = at?;
     Some(LastRead {
         age: clock::span((now - at).max(0)),
         when: clock::when(at, now),
     })
+}
+
+pub(crate) fn last_read(last_read: &Value, now: i64) -> Option<LastRead> {
+    last_read_at(last_read.as_str().and_then(clock::parse), now)
 }
 
 #[cfg(test)]

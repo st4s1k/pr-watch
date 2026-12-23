@@ -1,36 +1,45 @@
-use prw_types::clock;
-use serde_json::{json, Value};
+use prw_types::{clock, PrNumber};
+use serde_json::Value;
 
 use super::ReviewBand;
 use crate::pageheader::PageHeader;
+use crate::section::Section;
+use crate::tag::Tag;
+use crate::teammate::{RepoState, TeammateCard};
 
 fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-fn pr(number: u32, section: &str, tag: Option<(&str, &str)>, needs: bool, active: &str) -> Value {
-    json!({
-        "repo": "api", "number": number, "title": format!("PR {number}"),
-        "url": format!("https://github.com/acme/api/pull/{number}"), "section": section,
-        "tag": tag.map(|(words, tone)| json!({"words": words, "tone": tone})),
-        "needsYou": needs,
-        "move": matches!(section, "review_requested" | "in_review"),
-        "reason": "waits", "activeAt": active, "author": "lena", "authorName": "Lena Kim",
-        "lines": 40, "ci": {"state": "green"}, "queued": null, "background": null, "lock": null,
-        "liveLock": false,
-    })
+fn pr(number: u64, section: Section, tag: Option<Tag>, needs: bool, active: &str) -> TeammateCard {
+    TeammateCard {
+        number: PrNumber::new(number),
+        title: format!("PR {number}"),
+        url: format!("https://github.com/acme/api/pull/{number}"),
+        section,
+        tag,
+        needs_you: needs,
+        can_move: matches!(section, Section::ReviewRequested | Section::InReview),
+        reason: "waits".into(),
+        active_at: clock::parse(active),
+        ..TeammateCard::calm()
+    }
 }
 
-fn answer(prs: &[Value]) -> Value {
-    json!({"repos": [{"name": "api", "prs": prs}]})
+fn answer(prs: Vec<TeammateCard>) -> Vec<RepoState> {
+    vec![RepoState {
+        name: "api".into(),
+        prs,
+        ..RepoState::default()
+    }]
 }
 
-fn window_json(cards: &Value) -> Value {
-    window_with(&PageHeader::calm(), cards)
+fn window_json(repos: &[RepoState]) -> Value {
+    window_with(&PageHeader::calm(), repos)
 }
 
-fn window_with(header: &PageHeader, cards: &Value) -> Value {
-    serde_json::to_value(ReviewBand::window(header, cards, now())).unwrap()
+fn window_with(header: &PageHeader, repos: &[RepoState]) -> Value {
+    serde_json::to_value(ReviewBand::window(header, repos, now())).unwrap()
 }
 
 fn names(band: &Value) -> Vec<&str> {
@@ -58,18 +67,18 @@ fn band<'a>(window: &'a Value, name: &str) -> &'a Value {
 #[test]
 fn bands_stand_in_order_and_empty_ones_go() {
     let prs = vec![
-        pr(5, "not_reviewed", None, false, "2026-11-23T09:00:00Z"),
-        pr(4, "draft", None, false, "2026-11-23T09:00:00Z"),
-        pr(3, "approved", None, false, "2026-11-23T09:00:00Z"),
+        pr(5, Section::NotReviewed, None, false, "2026-11-23T09:00:00Z"),
+        pr(4, Section::Draft, None, false, "2026-11-23T09:00:00Z"),
+        pr(3, Section::Approved, None, false, "2026-11-23T09:00:00Z"),
         pr(
             2,
-            "in_review",
-            Some(("Asks you", "amber")),
+            Section::InReview,
+            Some(Tag::AsksYou),
             true,
             "2026-11-23T09:00:00Z",
         ),
     ];
-    let window = window_json(&answer(&prs));
+    let window = window_json(&answer(prs));
     assert_eq!(
         names(&window),
         [
@@ -95,11 +104,11 @@ fn bands_stand_in_order_and_empty_ones_go() {
 #[test]
 fn a_band_says_what_it_holds_while_folded() {
     let prs = vec![
-        pr(2, "approved", None, false, "2026-11-23T09:00:00Z"),
-        pr(3, "draft", None, false, "2026-11-23T09:00:00Z"),
-        pr(4, "not_reviewed", None, false, "2026-11-23T09:00:00Z"),
+        pr(2, Section::Approved, None, false, "2026-11-23T09:00:00Z"),
+        pr(3, Section::Draft, None, false, "2026-11-23T09:00:00Z"),
+        pr(4, Section::NotReviewed, None, false, "2026-11-23T09:00:00Z"),
     ];
-    let window = window_json(&answer(&prs));
+    let window = window_json(&answer(prs));
     assert_eq!(band(&window, "approved")["said"], "nothing needs you");
     assert_eq!(band(&window, "draft")["said"], "nothing needs you");
     assert_eq!(band(&window, "not_reviewed")["said"], "no review yet");
@@ -113,25 +122,43 @@ fn a_band_says_what_it_holds_while_folded() {
 #[test]
 fn each_band_is_newest_first() {
     let prs = vec![
-        pr(1, "review_requested", None, false, "2026-11-23T08:00:00Z"),
-        pr(2, "review_requested", None, false, "2026-11-23T11:00:00Z"),
-        pr(3, "review_requested", None, false, "2026-11-23T09:30:00Z"),
+        pr(
+            1,
+            Section::ReviewRequested,
+            None,
+            false,
+            "2026-11-23T08:00:00Z",
+        ),
+        pr(
+            2,
+            Section::ReviewRequested,
+            None,
+            false,
+            "2026-11-23T11:00:00Z",
+        ),
+        pr(
+            3,
+            Section::ReviewRequested,
+            None,
+            false,
+            "2026-11-23T09:30:00Z",
+        ),
         pr(
             4,
-            "in_review",
-            Some(("Asks you", "amber")),
+            Section::InReview,
+            Some(Tag::AsksYou),
             true,
             "2026-11-22T09:30:00Z",
         ),
         pr(
             5,
-            "in_review",
-            Some(("Ready to approve", "green")),
+            Section::InReview,
+            Some(Tag::ReadyToApprove),
             true,
             "2026-11-23T09:30:00Z",
         ),
     ];
-    let window = window_json(&answer(&prs));
+    let window = window_json(&answer(prs));
     assert_eq!(numbers(&window, "review_requested"), [2, 3, 1]);
     assert_eq!(numbers(&window, "in_review"), [5, 4]);
 }
@@ -141,59 +168,65 @@ fn in_review_puts_needs_you_first_then_newest_first() {
     let prs = vec![
         pr(
             1,
-            "in_review",
-            Some(("Changes asked", "muted")),
+            Section::InReview,
+            Some(Tag::ChangesAsked),
             false,
             "2026-11-23T11:30:00Z",
         ),
         pr(
             2,
-            "in_review",
-            Some(("Asks you", "amber")),
+            Section::InReview,
+            Some(Tag::AsksYou),
             true,
             "2026-11-23T09:00:00Z",
         ),
         pr(
             3,
-            "in_review",
-            Some(("Stopped", "red")),
+            Section::InReview,
+            Some(Tag::Stopped),
             true,
             "2026-11-23T10:00:00Z",
         ),
         pr(
             4,
-            "in_review",
-            Some(("Reviewing", "blue")),
+            Section::InReview,
+            Some(Tag::Reviewing),
             false,
             "2026-11-23T11:45:00Z",
         ),
     ];
-    let window = window_json(&answer(&prs));
+    let window = window_json(&answer(prs));
     assert_eq!(numbers(&window, "in_review"), [3, 2, 4, 1]);
     assert_eq!(band(&window, "in_review")["needs"], 2);
 }
 
 #[test]
 fn a_pr_with_no_known_time_goes_last() {
-    let mut unknown = pr(1, "review_requested", None, false, "");
-    unknown["activeAt"] = Value::Null;
+    let mut unknown = pr(1, Section::ReviewRequested, None, false, "");
+    unknown.active_at = None;
     let prs = vec![
         unknown,
-        pr(2, "review_requested", None, false, "2026-11-23T08:00:00Z"),
+        pr(
+            2,
+            Section::ReviewRequested,
+            None,
+            false,
+            "2026-11-23T08:00:00Z",
+        ),
     ];
-    let window = window_json(&answer(&prs));
+    let window = window_json(&answer(prs));
     assert_eq!(numbers(&window, "review_requested"), [2, 1]);
 }
 
 #[test]
 fn approved_draft_and_not_reviewed_start_folded() {
     let prs = vec![
-        pr(1, "in_review", None, false, "2026-11-23T08:00:00Z"),
-        pr(2, "approved", None, false, "2026-11-23T08:00:00Z"),
-        pr(3, "draft", None, false, "2026-11-23T08:00:00Z"),
-        pr(4, "not_reviewed", None, false, "2026-11-23T08:00:00Z"),
+        pr(1, Section::InReview, None, false, "2026-11-23T08:00:00Z"),
+        pr(2, Section::Approved, None, false, "2026-11-23T08:00:00Z"),
+        pr(3, Section::Draft, None, false, "2026-11-23T08:00:00Z"),
+        pr(4, Section::NotReviewed, None, false, "2026-11-23T08:00:00Z"),
     ];
-    let window = window_json(&answer(&prs));
+    let window = window_json(&answer(prs));
     assert_eq!(band(&window, "review_requested")["folded"], false);
     assert_eq!(band(&window, "in_review")["folded"], false);
     assert_eq!(band(&window, "approved")["folded"], true);
@@ -203,20 +236,19 @@ fn approved_draft_and_not_reviewed_start_folded() {
 
 #[test]
 fn no_watched_repo_says_how_to_add_one() {
-    let none = json!({"loading": false, "repos": []});
-    let window = window_json(&none);
+    let window = window_json(&[]);
     assert_eq!(
         window["none"],
         "No repos watched yet. Add one with + on the Repos line."
     );
 
-    let window = window_json(&answer(&[]));
+    let window = window_json(&answer(Vec::new()));
     assert!(window["none"].is_null(), "a watched repo with no PR");
 }
 
 #[test]
 fn before_the_first_check_it_says_why_there_is_nothing() {
-    let empty = answer(&[]);
+    let empty = answer(Vec::new());
     let mut header = PageHeader::calm();
     header.loading = true;
     header.watcher.checking = true;
@@ -245,12 +277,12 @@ fn before_the_first_check_it_says_why_there_is_nothing() {
 fn a_row_of_a_band_carries_its_card_from_the_status() {
     let prs = vec![pr(
         1,
-        "in_review",
-        Some(("Ready to approve", "green")),
+        Section::InReview,
+        Some(Tag::ReadyToApprove),
         true,
         "2026-11-23T11:00:00Z",
     )];
-    let shown = window_json(&answer(&prs));
+    let shown = window_json(&answer(prs));
     let row = &band(&shown, "in_review")["rows"][0];
     assert_eq!(row["card"]["approve"]["words"], "Approve");
 }

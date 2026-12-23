@@ -1,3 +1,4 @@
+use prw_answers::reviewnote::BackgroundNote;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -216,6 +217,35 @@ impl MineState {
         } else {
             "next"
         }
+    }
+
+    pub(crate) fn held_word_typed(background: &BackgroundNote) -> Option<String> {
+        background
+            .paused
+            .as_deref()
+            .filter(|at| !at.is_empty())
+            .map(|_| {
+                let goes = if background.flags.resume {
+                    "first"
+                } else {
+                    "next"
+                };
+                format!("Paused · goes on {goes}")
+            })
+    }
+
+    pub(crate) fn held_why_typed(background: &BackgroundNote, now: i64) -> String {
+        let at = background
+            .paused
+            .as_deref()
+            .and_then(clock::parse)
+            .map_or_else(String::new, |at| clock::when(at, now));
+        let goes = if background.flags.resume {
+            "first"
+        } else {
+            "next"
+        };
+        format!("paused at {at} · goes on {goes}, in its own session")
     }
 
     pub(crate) fn held_word(background: &Value) -> Option<String> {

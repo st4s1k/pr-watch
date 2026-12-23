@@ -184,8 +184,8 @@ impl<'a> Row<'a> {
                 auto_fix: truthy(&pr["autoFix"]["on"]),
                 auto_push: truthy(&pr["fixPush"]["on"]),
             },
-            auto_review: crate::reviewcard::auto_review_of(pr.0),
-            merge_after: crate::reviewcard::merge_after_of(pr.0),
+            auto_review: auto_review_of(pr.0),
+            merge_after: merge_after_of(pr.0),
             ticket: pr["ticket"].as_str().map(str::to_string),
             plan: Vec::new(),
             go: with_extras.then(|| MineGo::of(pr.0, header, now)).flatten(),
@@ -208,6 +208,28 @@ impl<'a> Row<'a> {
             key,
         }
     }
+}
+
+fn auto_review_of(pr: &Value) -> Option<prw_answers::mineparts::AutoReviewLine> {
+    let line = &pr["autoReview"];
+    line.is_object()
+        .then(|| prw_answers::mineparts::AutoReviewLine {
+            on: truthy(&line["on"]),
+            words: text(&line["words"]).to_string(),
+        })
+}
+
+fn merge_after_of(pr: &Value) -> Option<prw_answers::mineparts::BlockedLine> {
+    let line = &pr["mergeAfter"];
+    line.is_object()
+        .then(|| prw_answers::mineparts::BlockedLine {
+            lead: text(&line["lead"]).to_string(),
+            key: text(&line["key"]).to_string(),
+            url: text(&line["url"]).to_string(),
+            rest: text(&line["rest"]).to_string(),
+            text: text(&line["text"]).to_string(),
+            hover: text(&line["hover"]).to_string(),
+        })
 }
 
 fn steps_of(value: &Value) -> Vec<CardStep> {

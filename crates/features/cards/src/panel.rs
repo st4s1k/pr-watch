@@ -16,6 +16,7 @@ use crate::pageheader::PageHeader;
 use crate::panelbar::PanelBar;
 use crate::reviewband::ReviewBand;
 use crate::status::CHECK_PRESETS;
+use crate::teammate::RepoState;
 
 const ROWS: usize = 5;
 
@@ -40,6 +41,7 @@ pub struct Bands<'a> {
 
 pub struct Panel<'a> {
     header: &'a PageHeader,
+    repos: &'a [RepoState],
     cards: &'a Value,
     update: &'a UpdateStatus,
     now: i64,
@@ -50,12 +52,13 @@ pub struct Panel<'a> {
 impl Panel<'_> {
     pub fn of_typed(
         header: &PageHeader,
+        repos: &[RepoState],
         cards: &Value,
         update: &UpdateStatus,
         now: i64,
         plus: bool,
     ) -> PanelAnswer {
-        let reviews = ReviewBand::window(header, cards, now);
+        let reviews = ReviewBand::window(header, repos, now);
         let mine = if plus {
             MineBand::band(header, cards, now)
         } else {
@@ -65,11 +68,12 @@ impl Panel<'_> {
             reviews: &reviews.bands,
             mine: &mine,
         };
-        Self::of_bands(header, cards, update, now, plus, bands)
+        Self::of_bands(header, repos, cards, update, now, plus, bands)
     }
 
     pub fn of_bands(
         header: &PageHeader,
+        repos: &[RepoState],
         cards: &Value,
         update: &UpdateStatus,
         now: i64,
@@ -78,6 +82,7 @@ impl Panel<'_> {
     ) -> PanelAnswer {
         Panel {
             header,
+            repos,
             cards,
             update,
             now,
@@ -172,9 +177,10 @@ impl Panel<'_> {
     }
 
     fn your_turn(&self) -> usize {
-        self.prs()
+        self.repos
             .iter()
-            .filter(|pr| truthy(&pr["needsYou"]))
+            .flat_map(|repo| &repo.prs)
+            .filter(|pr| pr.needs_you)
             .count()
     }
 
@@ -184,13 +190,6 @@ impl Panel<'_> {
         }
         let needs = |pr: &&Value| truthy(&pr["mineState"]["needs"]);
         list(&self.cards["myPrs"]).iter().filter(needs).count()
-    }
-
-    fn prs(&self) -> Vec<&Value> {
-        list(&self.cards["repos"])
-            .iter()
-            .flat_map(|repo| list(&repo["prs"]))
-            .collect()
     }
 
     fn line_for(

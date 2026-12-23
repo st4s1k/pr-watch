@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::{said, Failed, Git};
+use prw_core::git::{said, Git};
 use prw_core::githost::Wrote;
 use prw_core::log::OrLog;
 use prw_core::{log, GitError, HostError};
@@ -13,7 +13,7 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{settings, TicketKey};
 
-use crate::onbase::{Holds, Try};
+use crate::onbase::{Holds, OnBase, Try};
 use crate::prs::Pr;
 use crate::rules::firstpr::FirstPrPlan;
 use crate::ticket::Ticket;
@@ -78,19 +78,6 @@ impl FirstPr<'_> {
             .map(Pr::key)
     }
 
-    fn holds_only_a_replaced_base_tip(
-        git: &dyn Git,
-        folder: &Path,
-        target: &str,
-    ) -> Result<bool, Failed> {
-        let on_one_line =
-            git.is_ancestor(folder, target, "HEAD") || git.is_ancestor(folder, "HEAD", target);
-        if on_one_line {
-            return Ok(false);
-        }
-        Ok(git.fork_point(folder, target)? == Some(git.head(folder)?))
-    }
-
     fn commit(&self, landing: &Landing, base: &str) -> Result<(), FirstPrError> {
         let Landing {
             watched,
@@ -127,7 +114,7 @@ impl FirstPr<'_> {
             if current.is_some() {
                 git.detach(folder, "HEAD")?;
             }
-            let holds = if staged && Self::holds_only_a_replaced_base_tip(git, folder, &target)? {
+            let holds = if staged && OnBase::holds_only_a_replaced_base_tip(git, folder, &target)? {
                 Holds::StagedFilesOnly
             } else {
                 Holds::Commits {

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stacked ticket folders move onto amended bases
+
+- **Fixed** A stacked ticket folder now moves cleanly onto its base branch after the base PR amends.
+  Previously, PR Watch tried to rebase the old base commit and stopped on a conflict.
+  It now sets your tracked edits aside, detaches onto `origin/<base>`, and brings those edits back.
+  Folders with commits of their own still rebase onto `origin/<base>`.
+
 ### Answering a question on a parked ticket unparks it
 
 - **Fixed** Answering a question on a parked ticket now unparks the ticket and resumes its ended session.

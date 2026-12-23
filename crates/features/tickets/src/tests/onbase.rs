@@ -69,6 +69,7 @@ fn put_moves_a_clean_folder_and_keeps_intent_to_add_when_carrying() {
         .with(eq(folder.clone()), eq(Files::Tracked))
         .returning(|_, _| Ok(vec!["src/lib.rs".into()]));
     git.expect_cherry_ahead().returning(|_, _| Ok(true));
+    git.expect_fork_point().returning(|_, _| Ok(None));
     let aside = prw_core::git::Aside::new("1111111".parse().unwrap());
     let returned = aside.clone();
     git.expect_set_aside()
@@ -133,6 +134,7 @@ fn put_aborts_conflicting_rebase_strips_recorded_preimage_and_warns_once_per_sha
         git.expect_rebasing().returning(|_| false);
         git.expect_files().returning(|_, _| Ok(Vec::new()));
         git.expect_cherry_ahead().returning(|_, _| Ok(true));
+        git.expect_fork_point().returning(|_, _| Ok(None));
         git.expect_rebase_onto().returning(|_, _, _| {
             Err(Failed::Said(
                 "CONFLICT in a.txt\nRecorded preimage for 'a.txt'".into(),
@@ -889,4 +891,348 @@ fn reset_hard_to_failure_names_reset_and_folder() {
         line.contains("reset_hard_to") && line.contains(&folder.display().to_string()),
         "{line}"
     );
+}
+
+#[test]
+fn put_detaches_onto_amended_base_when_head_is_only_replaced_base_tip() {
+    use mockall::predicate::eq;
+    use mockall::Sequence;
+    use prw_store::store;
+
+    let root = fresh_dir("prw-onbase-amended-once");
+    let dir = StateDir::new(&root);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let folder = root.join("checkout");
+    let work = Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    };
+
+    let aside = prw_core::git::Aside::new("4444444".parse().unwrap());
+    let returned = aside.clone();
+    let git = mock_git(|git| {
+        let mut order = Sequence::new();
+        git.expect_intent_to_add()
+            .times(1)
+            .returning(|_| Ok(vec!["untracked.rs".into()]));
+        git.expect_unstage_paths()
+            .times(1)
+            .with(eq(folder.clone()), eq(vec!["untracked.rs".to_string()]))
+            .returning(|_, _| Ok(()));
+        git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+        git.expect_resolve()
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| "bbbb22222222".parse().ok());
+        git.expect_head()
+            .returning(|_| Ok("aaaa11111111".parse().unwrap()));
+        git.expect_is_ancestor().returning(|_, _, _| false);
+        git.expect_fork_point()
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| Ok(Some("aaaa11111111".parse().unwrap())));
+        git.expect_rebasing().returning(|_| false);
+        git.expect_files()
+            .with(eq(folder.clone()), eq(Files::Tracked))
+            .returning(|_, _| Ok(vec!["staged.rs".into(), "unstaged.rs".into()]));
+        git.expect_cherry_ahead().returning(|_, _| Ok(true));
+        git.expect_rebase_onto().times(0);
+        git.expect_set_aside()
+            .withf(|_, what| *what == prw_core::git::SetAside::Tracked)
+            .times(1)
+            .in_sequence(&mut order)
+            .returning(move |_, _| Ok(Some(returned.clone())));
+        git.expect_detach()
+            .times(1)
+            .in_sequence(&mut order)
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| Ok(()));
+        git.expect_bring_back()
+            .withf(move |_, back, with_index| *back == aside && *with_index)
+            .times(1)
+            .in_sequence(&mut order)
+            .returning(|_, _, _| Ok(()));
+        git.expect_short_sha()
+            .with(eq(folder.clone()), eq("bbbb22222222"))
+            .returning(|_, _| Ok("bbbb222".parse().unwrap()));
+        git.expect_count().returning(|_, _, _| Ok(0));
+        git.expect_add_intent()
+            .times(1)
+            .with(eq(folder.clone()), eq(vec!["untracked.rs".to_string()]))
+            .returning(|_, _| Ok(()));
+    });
+
+    let got = OnBase::put(&work, &mut conn, Some(&git), "PRJ-1", "feat-base", true);
+    assert_eq!(
+        got,
+        OnBase::Moved {
+            base: "feat-base".into(),
+            short: "bbbb222".into(),
+            commits: 0,
+            staged: true,
+        }
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn follow_detaches_and_tells_build_session_when_base_amended_twice() {
+    use mockall::predicate::{eq, function};
+    use mockall::Sequence;
+    use prw_core::state::table_of;
+    use prw_store::door::Call;
+    use prw_store::registry::Registry;
+    use prw_store::store;
+
+    let root = fresh_dir("prw-onbase-amended-twice");
+    let dir = StateDir::new(&root);
+    let work_dir = dir.ticket_work(&"PRJ-12".parse().unwrap());
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), "Base: feat-base\n").unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<crate::step::Step>());
+    for (event, by) in [
+        ("plan", "session:b"),
+        ("written", "session:b"),
+        ("build_it", "you"),
+    ] {
+        Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-12",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    let folder = root.join("checkout");
+    Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, "PRJ-12")
+    .unwrap();
+    let record = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-12"),
+        host: Some("PRJ-12-orders-build".parse().unwrap()),
+        ..Record::new("PRJ-12-orders-build".parse().unwrap())
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'idle', event = 'stop' WHERE id = ?1",
+            ["PRJ-12-orders-build"],
+        )
+    })
+    .unwrap();
+
+    let aside = prw_core::git::Aside::new("5555555".parse().unwrap());
+    let returned = aside.clone();
+    let git = mock_git(|git| {
+        let mut order = Sequence::new();
+        git.expect_intent_to_add()
+            .returning(|_| Ok(vec!["notes.txt".into()]));
+        git.expect_unstage_paths().times(1).returning(|_, _| Ok(()));
+        git.expect_fetch_prune().returning(|_| Ok(()));
+        git.expect_resolve()
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| "cccc33333333".parse().ok());
+        git.expect_head()
+            .returning(|_| Ok("aaaa11111111".parse().unwrap()));
+        git.expect_is_ancestor().returning(|_, _, _| false);
+        git.expect_fork_point()
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| Ok(Some("aaaa11111111".parse().unwrap())));
+        git.expect_rebasing().returning(|_| false);
+        git.expect_files()
+            .with(eq(folder.clone()), eq(Files::Tracked))
+            .returning(|_, _| Ok(vec!["src/lib.rs".into()]));
+        git.expect_cherry_ahead().returning(|_, _| Ok(true));
+        git.expect_rebase_onto().times(0);
+        git.expect_set_aside()
+            .withf(|_, what| *what == prw_core::git::SetAside::Tracked)
+            .times(1)
+            .in_sequence(&mut order)
+            .returning(move |_, _| Ok(Some(returned.clone())));
+        git.expect_detach()
+            .times(1)
+            .in_sequence(&mut order)
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| Ok(()));
+        git.expect_bring_back()
+            .withf(move |_, back, with_index| *back == aside && *with_index)
+            .times(1)
+            .in_sequence(&mut order)
+            .returning(|_, _, _| Ok(()));
+        git.expect_short_sha()
+            .with(eq(folder.clone()), eq("cccc33333333"))
+            .returning(|_, _| Ok("cccc333".parse().unwrap()));
+        git.expect_count().returning(|_, _, _| Ok(0));
+        git.expect_add_intent()
+            .times(1)
+            .with(eq(folder.clone()), eq(vec!["notes.txt".to_string()]))
+            .returning(|_, _| Ok(()));
+    });
+    let sid: prw_types::SessionId = "PRJ-12-orders-build".parse().unwrap();
+    let lines = with_run(
+        &dir,
+        Some(&git),
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(
+                    eq(sid),
+                    function(|text: &str| {
+                        text.contains("Your folder moved to origin/feat-base at cccc333.")
+                    }),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| OnBase::follow(&mut conn, run),
+    );
+    assert_eq!(
+        lines,
+        vec![
+            "PRJ-12: Your folder moved to origin/feat-base at cccc333. Your staged files are kept."
+        ]
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn put_rolls_back_when_amended_base_clashes_with_changed_file() {
+    use mockall::predicate::eq;
+    use prw_core::git::Failed;
+    use prw_store::store;
+
+    let root = fresh_dir("prw-onbase-amended-clash");
+    let dir = StateDir::new(&root);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let folder = root.join("checkout");
+    let work = Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    };
+
+    let aside = prw_core::git::Aside::new("6666666".parse().unwrap());
+    let returned = aside.clone();
+    let git = mock_git(|git| {
+        git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
+        git.expect_fetch_prune().returning(|_| Ok(()));
+        git.expect_resolve()
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| "bbbb22222222".parse().ok());
+        git.expect_head()
+            .returning(|_| Ok("aaaa11111111".parse().unwrap()));
+        git.expect_is_ancestor().returning(|_, _, _| false);
+        git.expect_fork_point()
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| Ok(Some("aaaa11111111".parse().unwrap())));
+        git.expect_rebasing().returning(|_| false);
+        git.expect_files()
+            .with(eq(folder.clone()), eq(Files::Tracked))
+            .returning(|_, _| Ok(vec!["shared.rs".into()]));
+        git.expect_cherry_ahead().returning(|_, _| Ok(true));
+        git.expect_rebase_onto().times(0);
+        git.expect_set_aside()
+            .withf(|_, what| *what == prw_core::git::SetAside::Tracked)
+            .times(1)
+            .returning(move |_, _| Ok(Some(returned.clone())));
+        git.expect_detach()
+            .times(1)
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| Ok(()));
+        let mut pops = 0;
+        git.expect_bring_back()
+            .withf(move |_, back, with_index| *back == aside && *with_index)
+            .times(2)
+            .returning(move |_, _, _| {
+                pops += 1;
+                if pops == 1 {
+                    Err(Failed::Said("CONFLICT in shared.rs".into()))
+                } else {
+                    Ok(())
+                }
+            });
+        git.expect_reset_hard_to()
+            .times(1)
+            .with(eq(folder.clone()), eq("aaaa11111111"))
+            .returning(|_, _| Ok(()));
+    });
+
+    let got = OnBase::put(&work, &mut conn, Some(&git), "PRJ-13", "feat-base", true);
+    let line = got.line().unwrap();
+    assert!(
+        matches!(got, OnBase::NotMoved { .. })
+            && line.contains("Its change does not fit on origin/feat-base"),
+        "{line}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn put_still_rebases_when_worktree_has_own_commit_on_replaced_base_tip() {
+    use mockall::predicate::eq;
+    use prw_store::store;
+
+    let root = fresh_dir("prw-onbase-own-commit");
+    let dir = StateDir::new(&root);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let folder = root.join("checkout");
+    let work = Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    };
+
+    let git = mock_git(|git| {
+        git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
+        git.expect_fetch_prune().returning(|_| Ok(()));
+        git.expect_resolve()
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| "bbbb22222222".parse().ok());
+        git.expect_head()
+            .returning(|_| Ok("dddd44444444".parse().unwrap()));
+        git.expect_is_ancestor().returning(|_, _, _| false);
+        git.expect_fork_point()
+            .with(eq(folder.clone()), eq("origin/feat-base"))
+            .returning(|_, _| Ok(Some("aaaa11111111".parse().unwrap())));
+        git.expect_rebasing().returning(|_| false);
+        git.expect_files()
+            .with(eq(folder.clone()), eq(Files::Tracked))
+            .returning(|_, _| Ok(Vec::new()));
+        git.expect_cherry_ahead().returning(|_, _| Ok(true));
+        git.expect_detach().times(0);
+        git.expect_rebase_onto()
+            .times(1)
+            .with(eq(folder.clone()), eq("origin/feat-base"), eq(None))
+            .returning(|_, _, _| Ok(()));
+        git.expect_short_sha()
+            .with(eq(folder.clone()), eq("bbbb22222222"))
+            .returning(|_, _| Ok("bbbb222".parse().unwrap()));
+        git.expect_count().returning(|_, _, _| Ok(1));
+    });
+
+    let got = OnBase::put(&work, &mut conn, Some(&git), "PRJ-14", "feat-base", true);
+    assert_eq!(
+        got,
+        OnBase::Moved {
+            base: "feat-base".into(),
+            short: "bbbb222".into(),
+            commits: 1,
+            staged: false,
+        }
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
 }

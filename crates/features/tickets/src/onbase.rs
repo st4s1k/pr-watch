@@ -87,6 +87,19 @@ impl OnBase {
         kept.join(" ").trim().trim_end_matches('.').to_string()
     }
 
+    pub(crate) fn holds_only_a_replaced_base_tip(
+        git: &dyn Git,
+        folder: &Path,
+        target: &str,
+    ) -> Result<bool, prw_core::git::Failed> {
+        let on_one_line =
+            git.is_ancestor(folder, target, "HEAD") || git.is_ancestor(folder, "HEAD", target);
+        if on_one_line {
+            return Ok(false);
+        }
+        Ok(git.fork_point(folder, target)? == Some(git.head(folder)?))
+    }
+
     pub fn put(
         work: &Work,
         conn: &mut Db,
@@ -347,7 +360,16 @@ impl Try<'_> {
         let ahead = git
             .cherry_ahead(self.folder, self.target)
             .map_err(|said| fail(&git::said(said)))?;
-        if let Err(why) = self.shift(git, head.as_str(), ahead, dirty) {
+        let replaced = ahead
+            && matches!(self.holds, Holds::Commits { .. })
+            && OnBase::holds_only_a_replaced_base_tip(git, self.folder, self.target)
+                .map_err(|said| fail(&git::said(said)))?;
+        let holds = if replaced {
+            &Holds::StagedFilesOnly
+        } else {
+            &self.holds
+        };
+        if let Err(why) = self.shift(git, head.as_str(), ahead, dirty, holds) {
             return not_moved(why.to_string());
         }
         let short = git
@@ -372,6 +394,7 @@ impl Try<'_> {
         head: &str,
         ahead: bool,
         dirty: bool,
+        holds: &Holds,
     ) -> Result<(), crate::Error> {
         let target = self.target;
         let aside = if dirty {
@@ -380,7 +403,7 @@ impl Try<'_> {
         } else {
             None
         };
-        let moved = match &self.holds {
+        let moved = match holds {
             Holds::Commits { delivered } if ahead => git
                 .rebase_onto(self.folder, target, delivered.clone())
                 .map_err(|said| {

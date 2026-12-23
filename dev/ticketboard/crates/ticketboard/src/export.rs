@@ -7,15 +7,28 @@ use crate::Error;
 
 pub struct Export;
 
+struct Fetched {
+    key: String,
+    text: String,
+}
+
 impl Export {
     pub fn save(jira: &Jira, folder: &Path, story: &str) -> Result<Vec<String>, Error> {
-        let text = Self::fetch(jira, story)?;
-        Self::write(folder, story, &text)?;
-        let mut saved = vec![story.to_string()];
-        for sub in IssueXml::of(&text).item().subtasks() {
-            let text = Self::fetch(jira, &sub)?;
-            Self::write(folder, &sub, &text)?;
-            saved.push(sub);
+        let story_text = Self::fetch(jira, story)?;
+        let subs = IssueXml::of(&story_text).item().subtasks();
+        let mut fetched = Vec::with_capacity(1 + subs.len());
+        fetched.push(Fetched {
+            key: story.to_string(),
+            text: story_text,
+        });
+        for key in subs {
+            let text = Self::fetch(jira, &key)?;
+            fetched.push(Fetched { key, text });
+        }
+        let mut saved = Vec::with_capacity(fetched.len());
+        for item in fetched {
+            Self::write(folder, &item.key, &item.text)?;
+            saved.push(item.key);
         }
         Ok(saved)
     }

@@ -721,3 +721,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   letters like `ü` and the second `git grep` finds the file. `drain` (`crates/ticketboard/src/process.rs`) now reads
   bytes and converts them with `String::from_utf8_lossy` instead of `read_to_string`, so one non-UTF-8 byte in a
   program's output no longer empties the whole answer. Live after `prw-dev run setup ticketboard`.
+- **0.48.15 A failed subtask fetch leaves saved Jira files untouched** (found by reading, 2026-12-22; no run showed it).
+  `Export::save` (`crates/ticketboard/src/export.rs`) used to write the story's XML file before fetching its subtasks,
+  so a subtask fetch that failed or returned a non-XML page left a half-new set on disk. It now fetches the story and
+  every subtask first, and writes the files only after all fetches succeed. Live after `prw-dev run setup ticketboard`.

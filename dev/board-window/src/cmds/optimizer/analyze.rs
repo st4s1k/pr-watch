@@ -130,20 +130,89 @@ impl Analyzer {
         (tokens + 500) / 1_000
     }
 
-    pub fn slow_tests_of(log: &str) -> Vec<(String, u64)> {
-        let mut all: Vec<(String, u64)> = log
-            .lines()
-            .filter_map(|line| {
-                let timed = line.trim_start().strip_prefix("PASS [")?;
-                let (secs, rest) = timed.split_once("s]")?;
-                let what = rest.split_once(')')?.1.trim();
-                let secs = Whole::unsigned(secs.trim().parse::<f64>().ok()?.round());
-                (secs > 0).then(|| (what.to_string(), secs))
-            })
-            .collect();
-        all.sort_by(|a, b| Reverse(a.1).cmp(&Reverse(b.1)).then_with(|| a.0.cmp(&b.0)));
-        all.truncate(TOP);
+    fn strip_gh_timestamp(line: &str) -> &str {
+        let b = line.as_bytes();
+        if b.len() >= 20
+            && b[0..4].iter().all(u8::is_ascii_digit)
+            && b[4] == b'-'
+            && b[5..7].iter().all(u8::is_ascii_digit)
+            && b[7] == b'-'
+            && b[8..10].iter().all(u8::is_ascii_digit)
+            && b[10] == b'T'
+        {
+            if let Some((ts, rest)) = line.split_once(' ') {
+                if ts.ends_with('Z') {
+                    return rest.trim_start();
+                }
+            }
+        }
+        line
+    }
+
+    pub fn all_tests_of(log: &str) -> BTreeMap<String, u64> {
+        let mut all = BTreeMap::new();
+        for raw in log.lines() {
+            let clean = raw.strip_prefix('\u{feff}').unwrap_or(raw).trim_start();
+            let line = Self::strip_gh_timestamp(clean);
+            let Some(timed) = line.strip_prefix("PASS [") else {
+                continue;
+            };
+            let Some((secs, rest)) = timed.split_once("s]") else {
+                continue;
+            };
+            let Some((_, what)) = rest.split_once(')') else {
+                continue;
+            };
+            let name = what.trim();
+            if name.is_empty() {
+                continue;
+            }
+            let Ok(parsed) = secs.trim().parse::<f64>() else {
+                continue;
+            };
+            let secs = Self::round_u64(parsed);
+            all.entry(name.to_string())
+                .and_modify(|cur: &mut u64| *cur = (*cur).max(secs))
+                .or_insert(secs);
+        }
         all
+    }
+
+    fn top_slow_tests(all: BTreeMap<String, u64>) -> Vec<(String, u64)> {
+        let mut slow: Vec<(String, u64)> = all.into_iter().filter(|(_, secs)| *secs > 0).collect();
+        slow.sort_by(|a, b| Reverse(a.1).cmp(&Reverse(b.1)).then_with(|| a.0.cmp(&b.0)));
+        slow.truncate(TOP);
+        slow
+    }
+
+    pub fn slow_tests_of(log: &str) -> Vec<(String, u64)> {
+        Self::top_slow_tests(Self::all_tests_of(log))
+    }
+
+    fn record_slow_tests(
+        cargo_log: &str,
+        observed: &mut BTreeMap<String, u64>,
+        findings: &mut Vec<Finding>,
+    ) -> BTreeMap<String, u64> {
+        let all_tests = Self::all_tests_of(cargo_log);
+        for (name, secs) in &all_tests {
+            observed.insert(format!("slow:{name}"), *secs);
+        }
+        let mut slow_tests_s = BTreeMap::new();
+        for (name, secs) in Self::top_slow_tests(all_tests) {
+            slow_tests_s.insert(name.clone(), secs);
+            if secs > SLOW_TEST_BUDGET_S {
+                findings.push(Finding {
+                    kind: FindingKind::SlowTest,
+                    key: format!("slow:{name}"),
+                    what: name,
+                    number: secs,
+                    budget: SLOW_TEST_BUDGET_S,
+                    unit: "s per test".to_string(),
+                });
+            }
+        }
+        slow_tests_s
     }
 
     fn round_u64(v: f64) -> u64 {
@@ -576,22 +645,7 @@ impl Analyzer {
         }
         findings.extend(spans_res.findings);
 
-        let slow_list = Self::slow_tests_of(cargo_log);
-        let mut slow_tests_s = BTreeMap::new();
-        for (name, secs) in slow_list {
-            observed.insert(format!("slow:{name}"), secs);
-            slow_tests_s.insert(name.clone(), secs);
-            if secs > SLOW_TEST_BUDGET_S {
-                findings.push(Finding {
-                    kind: FindingKind::SlowTest,
-                    key: format!("slow:{name}"),
-                    what: name,
-                    number: secs,
-                    budget: SLOW_TEST_BUDGET_S,
-                    unit: "s per test".to_string(),
-                });
-            }
-        }
+        let slow_tests_s = Self::record_slow_tests(cargo_log, &mut observed, &mut findings);
 
         findings.sort_by(|a, b| {
             Reverse(a.severity())

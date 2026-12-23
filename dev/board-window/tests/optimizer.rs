@@ -8,7 +8,8 @@ use prw_dev::cmds::optimizer::scorecard::{
     BudgetRule, Budgets, DayMetrics, Percentile, Scorecard, TrackedFix,
 };
 use prw_dev::cmds::optimizer::{
-    add_item, existing_ids_in, open_topic, open_trace_keys_in, run_rotation, shipped_ids_in, start,
+    add_item, existing_ids_in, open_topic, open_trace_keys_in, read_test_log_for_day_in,
+    run_rotation, shipped_ids_in, start,
 };
 use prw_dev::control::SessionHost;
 use prw_dev::queue::devbug::DevBug;
@@ -1325,4 +1326,151 @@ fn tracked_seed_in_app_and_refactor_survives_drop_closed_and_reads_done() {
         "window-frame-fix",
     );
     assert_eq!(sha.as_deref(), Some(crate::queueworld::LANDED));
+}
+
+fn write_log_at(dir: &Path, name: &str, body: &str, ts: &str) {
+    let path = dir.join(name);
+    fs::write(&path, body).unwrap();
+    let epoch = ts.parse::<jiff::Timestamp>().unwrap();
+    let mtime = std::time::SystemTime::from(epoch);
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(mtime)
+        .unwrap();
+}
+
+#[test]
+fn read_test_log_for_day_ignores_stale_and_prefers_suite_over_cargo() {
+    let base = std::env::temp_dir().join(format!("prw-opt-logs-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    let tz = jiff::tz::TimeZone::UTC;
+
+    write_log_at(
+        &base,
+        "cargo-old.log",
+        "PASS [ 66.000s] (1/1) prw::stale\n",
+        "2026-12-21T10:00:00Z",
+    );
+    assert_eq!(read_test_log_for_day_in(&base, "2026-12-23", &tz), "");
+
+    write_log_at(
+        &base,
+        "cargo-day.log",
+        "PASS [  4.000s] (1/1) prw::cargo_test\n",
+        "2026-12-23T12:00:00Z",
+    );
+    assert_eq!(
+        read_test_log_for_day_in(&base, "2026-12-23", &tz),
+        "PASS [  4.000s] (1/1) prw::cargo_test\n"
+    );
+
+    write_log_at(
+        &base,
+        "suite-day-empty.log",
+        "no passing lines here\n",
+        "2026-12-23T14:00:00Z",
+    );
+    write_log_at(
+        &base,
+        "suite-day.log",
+        "PASS [  2.000s] (1/1) prw::suite_test\n",
+        "2026-12-23T11:00:00Z",
+    );
+    assert_eq!(
+        read_test_log_for_day_in(&base, "2026-12-23", &tz),
+        "PASS [  2.000s] (1/1) prw::suite_test\n"
+    );
+
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn all_tests_of_parses_gh_timestamps_crlf_skips_setup_and_dedups_by_max() {
+    let log = "\u{feff}2026-12-23T08:00:01.1234567Z   SETUP PASS [ 12.000s] (1/1) setup::build\r\n\
+2026-12-23T08:00:02.1234567Z         PASS [  0.200s] (1/3) crate::fast_zero\r\n\
+2026-12-23T08:00:03.1234567Z         PASS [  1.800s] (2/3) crate::dup_test\r\n\
+2026-12-23T08:00:04.1234567Z         PASS [  5.300s] (3/3) crate::dup_test\r\n\
+        PASS [  3.100s] (1/1) crate::plain_test\r\n";
+
+    let all = Analyzer::all_tests_of(log);
+    assert!(!all.contains_key("setup::build"));
+    assert_eq!(all.get("crate::fast_zero"), Some(&0));
+    assert_eq!(all.get("crate::dup_test"), Some(&5));
+    assert_eq!(all.get("crate::plain_test"), Some(&3));
+
+    let slow = Analyzer::slow_tests_of(log);
+    assert_eq!(
+        slow,
+        vec![
+            ("crate::dup_test".to_string(), 5),
+            ("crate::plain_test".to_string(), 3),
+        ]
+    );
+}
+
+#[test]
+fn fixed_slow_test_below_top_3_and_zero_s_verifies_while_empty_log_stays_unverified() {
+    let log = [
+        "PASS [ 15.000s] (1/5) crate::slow_a",
+        "PASS [ 14.000s] (2/5) crate::slow_b",
+        "PASS [ 13.000s] (3/5) crate::slow_c",
+        "PASS [  2.000s] (4/5) crate::fixed_below_top3",
+        "PASS [  0.100s] (5/5) crate::fixed_zero",
+    ]
+    .join("\n");
+
+    let analysis = Analyzer::analyze(&[], "2026-12-23", &Budgets::default(), None, "", &log);
+    assert_eq!(analysis.metrics.slow_tests_s.len(), 3);
+    assert_eq!(
+        analysis.observed.get("slow:crate::fixed_below_top3"),
+        Some(&2)
+    );
+    assert_eq!(analysis.observed.get("slow:crate::fixed_zero"), Some(&0));
+
+    let mut card = Scorecard {
+        tracked: vec![
+            TrackedFix {
+                key: "slow:crate::fixed_below_top3".into(),
+                item_id: "fix-below-top3".into(),
+                queued_day: "2026-12-20".into(),
+                baseline: 20,
+                allowed: 10,
+                shipped_day: Some("2026-12-22".into()),
+                after: None,
+                reopened: false,
+            },
+            TrackedFix {
+                key: "slow:crate::fixed_zero".into(),
+                item_id: "fix-zero".into(),
+                queued_day: "2026-12-20".into(),
+                baseline: 20,
+                allowed: 10,
+                shipped_day: Some("2026-12-22".into()),
+                after: None,
+                reopened: false,
+            },
+        ],
+        ..Scorecard::default()
+    };
+
+    let shipped = BTreeMap::new();
+    let empty = Analyzer::analyze(&[], "2026-12-23", &Budgets::default(), None, "", "");
+    let empty_verified =
+        card.verify_shipped("2026-12-24", &empty.metrics, &empty.observed, &shipped);
+    assert_eq!(empty_verified.len(), 0);
+    assert!(card.tracked.iter().all(|t| t.after.is_none()));
+
+    let verified = card.verify_shipped(
+        "2026-12-24",
+        &analysis.metrics,
+        &analysis.observed,
+        &shipped,
+    );
+    assert_eq!(verified.len(), 2);
+    assert!(verified.iter().all(|v| !v.still_over));
+    assert_eq!(card.tracked[0].after, Some(2));
+    assert_eq!(card.tracked[1].after, Some(0));
 }

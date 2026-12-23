@@ -27,6 +27,7 @@ use crate::topics;
 use crate::watchdog::daily::{OPTIMIZER, OPTIMIZER_TRIED};
 use crate::Error;
 use engine::{reopened_topic, AddResult, OptimizerEngine, OptimizerWorld, Places};
+use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use scorecard::{Scorecard, SCORECARD_FILE};
 use serde_json::Value;
@@ -309,28 +310,43 @@ fn read_app_spans(tools: &Path) -> Option<Value> {
     Prw::ask(&Prw::path(tools), &["logs", "spans", "--json"], PRW_LIMIT).ok()
 }
 
-fn read_latest_cargo_log(tools: &Path) -> String {
-    let Ok(dir) = fs::read_dir(DevHome::of(tools).join("sessions")) else {
+pub fn read_test_log_for_day_in(sessions: &Path, day: &str, tz: &TimeZone) -> String {
+    let Ok(dir) = fs::read_dir(sessions) else {
         return String::new();
     };
-    let mut logs: Vec<(std::time::SystemTime, PathBuf)> = dir
+    let mut logs: Vec<(bool, std::time::SystemTime, PathBuf)> = dir
         .flatten()
-        .filter(|e| {
+        .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
-            name.starts_with("cargo-")
-                && Path::new(&name)
+            let is_suite = name.starts_with("suite-");
+            if (!is_suite && !name.starts_with("cargo-"))
+                || !Path::new(&name)
                     .extension()
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("log"))
+            {
+                return None;
+            }
+            let modified = e.metadata().ok()?.modified().ok()?;
+            let ts = Timestamp::try_from(modified).ok()?;
+            let log_day = ts.to_zoned(tz.clone()).strftime("%Y-%m-%d").to_string();
+            (log_day == day).then_some((is_suite, modified, e.path()))
         })
-        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
         .collect();
-    logs.sort_by_key(|l| Reverse(l.0));
+    logs.sort_by_key(|l| (Reverse(l.0), Reverse(l.1)));
     logs.iter()
-        .find_map(|(_, path)| {
+        .find_map(|(_, _, path)| {
             let text = fs::read_to_string(path).ok()?;
             text.contains("PASS [").then_some(text)
         })
         .unwrap_or_default()
+}
+
+fn read_test_log_for_day(tools: &Path, day: &str) -> String {
+    read_test_log_for_day_in(
+        &DevHome::of(tools).join("sessions"),
+        day,
+        Zoned::now().time_zone(),
+    )
 }
 
 fn stamp_tried(tools: &Path) {
@@ -398,7 +414,7 @@ pub fn start(tools: &Path, day: Option<&str>, host: &dyn SessionHost) -> Result<
 
 fn pass(tools: &Path, day: &str, trace: &str) {
     let app_spans = read_app_spans(tools);
-    let cargo_log = read_latest_cargo_log(tools);
+    let cargo_log = read_test_log_for_day(tools, day);
     OptimizerEngine::pass(
         &mut Real(Ship::at(tools, "")),
         trace,

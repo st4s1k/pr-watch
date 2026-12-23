@@ -1,13 +1,11 @@
 use std::cell::RefCell;
 use std::fmt::Debug;
 use std::fmt::Write as _;
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, BufReader, Write};
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
-use flate2::write::GzEncoder;
-use flate2::Compression;
 use tracing::field::{Field, Visit};
 use tracing::{Event, Metadata, Subscriber};
 use tracing_subscriber::filter::filter_fn;
@@ -19,7 +17,6 @@ use tracing_subscriber::Registry;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
-use crate::spanday::SpanDay;
 use crate::spans::Spans;
 
 pub const ACTIONS: &str = "actions";
@@ -207,91 +204,6 @@ pub(crate) fn append(path: &Path, line: &str) {
     if let Ok(mut file) = opened {
         let _ = file.write_all(line.as_bytes());
     }
-}
-
-#[derive(Debug, Default, PartialEq)]
-pub struct Rotated {
-    pub archived: usize,
-    pub deleted: usize,
-    pub spans: Option<SpanDay>,
-}
-
-pub fn expired(day: &str, now: i64, keep_days: u32) -> bool {
-    clock::parse(day).is_some_and(|then| now - then > i64::from(keep_days) * clock::DAY)
-}
-
-impl Logs<'_> {
-    pub fn rotate(&self, keep_days: u32, now: i64) -> io::Result<Rotated> {
-        let mut done = Rotated::default();
-        let today = clock::day(now);
-        let logs = self.state.logs();
-        let archive = self.state.archive();
-        for entry in fs::read_dir(&logs).into_iter().flatten().flatten() {
-            let path = entry.path();
-            let Some(name) = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .and_then(|n| n.strip_suffix(".log"))
-            else {
-                continue;
-            };
-            let Some(day) = first_day(&path)?.filter(|day| *day < today) else {
-                continue;
-            };
-            fs::create_dir_all(&archive)?;
-            if name == SPANS {
-                let bytes = fs::read(&path)?;
-                done.spans = Some(SpanDay::read(&day, &String::from_utf8_lossy(&bytes)));
-            }
-            let part = archive.join(format!("{name}-{day}.part"));
-            fs::rename(&path, &part)?;
-            append_gzip(&part, &archive.join(format!("{name}-{day}.log.gz")))?;
-            fs::remove_file(&part)?;
-            done.archived += 1;
-        }
-        for entry in fs::read_dir(&archive).into_iter().flatten().flatten() {
-            let file = entry.file_name().to_string_lossy().into_owned();
-            let day = file
-                .strip_suffix(".log.gz")
-                .and_then(|stem| stem.get(stem.len().saturating_sub(10)..));
-            if day.is_some_and(|day| expired(day, now, keep_days)) {
-                fs::remove_file(entry.path())?;
-                done.deleted += 1;
-            }
-        }
-        Ok(done)
-    }
-}
-
-fn first_day(path: &Path) -> io::Result<Option<String>> {
-    let file = File::open(path)?;
-    let meta = file.metadata()?;
-    if meta.len() == 0 {
-        return Ok(None);
-    }
-    let mut lines = BufReader::new(file);
-    let mut line = Vec::new();
-    while lines.read_until(b'\n', &mut line)? > 0 {
-        if let Some(day) = day_at_start(&line) {
-            return Ok(Some(day));
-        }
-        line.clear();
-    }
-    Ok(Some(clock::day(clock::secs(meta.modified()?))))
-}
-
-fn day_at_start(line: &[u8]) -> Option<String> {
-    let start = std::str::from_utf8(line.get(..10)?).ok()?;
-    clock::parse(start).map(clock::day)
-}
-
-fn append_gzip(from: &Path, to: &Path) -> io::Result<()> {
-    let mut encoder = GzEncoder::new(
-        OpenOptions::new().create(true).append(true).open(to)?,
-        Compression::default(),
-    );
-    io::copy(&mut File::open(from)?, &mut encoder)?;
-    encoder.finish()?.sync_all()
 }
 
 #[cfg(test)]

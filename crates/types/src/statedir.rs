@@ -279,6 +279,10 @@ impl StateDir {
         self.logs().join(format!("{name}.log"))
     }
 
+    pub fn rotate_lock(&self) -> PathBuf {
+        self.logs().join("rotate.lock")
+    }
+
     pub fn archive(&self) -> PathBuf {
         self.logs().join("archive")
     }

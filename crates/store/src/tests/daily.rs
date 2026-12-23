@@ -1,12 +1,16 @@
 use super::*;
-use serde_json::Value;
 use std::fs::{File, FileTimes};
+use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 fn job_file(state: &StateDir, id: &str, age_days: u64) {
     let dir = state.join("jobs").join(id);
     std::fs::create_dir_all(&dir).unwrap();
-    let file = File::create(dir.join("prompt.md")).unwrap();
+    aged_file(&dir.join("prompt.md"), age_days);
+}
+
+fn aged_file(path: &Path, age_days: u64) {
+    let file = File::create(path).unwrap();
     let when = SystemTime::now() - Duration::from_secs(age_days * 86_400);
     file.set_times(FileTimes::new().set_modified(when)).unwrap();
 }
@@ -121,4 +125,49 @@ fn the_daily_step_drops_an_unread_on_demand_clone_and_counts_it() {
     assert!(reply.contains("1 unread repo clones dropped"), "{reply}");
     assert!(!old.exists() && fresh.exists() && watched.exists());
     let _ = std::fs::remove_dir_all(state.join(""));
+}
+
+fn spans_line(day: &str) -> String {
+    format!("{day}T10:00:00Z {{\"ms\":40.0,\"span\":\"github.call\"}}\n")
+}
+
+fn kept_day(state: &StateDir) -> Value {
+    let conn = store::open(&state.db()).unwrap();
+    let kept: Value = serde_json::from_str(&Daily::kept_spans(&conn)).unwrap();
+    kept["day"].clone()
+}
+
+#[test]
+fn a_log_that_fails_stops_no_other_step_and_is_named_at_the_end() {
+    let state = StateDir::new(prw_types::fresh_dir("prw-daily-log-fails"));
+    let bad = state.log("x");
+    std::fs::create_dir_all(bad.join("inside")).unwrap();
+    std::fs::write(state.log("spans"), spans_line("2026-01-02")).unwrap();
+    job_file(&state, "old", 8);
+    std::fs::create_dir_all(state.join("sessions")).unwrap();
+    let screen = state.join("sessions").join("old.screen");
+    aged_file(&screen, 8);
+
+    let failed = Daily::new(&state).run(&Registry::default()).unwrap_err();
+
+    assert!(failed.line.contains(&bad.display().to_string()), "{failed}");
+    assert_eq!(kept_day(&state), "2026-01-02");
+    assert!(!screen.exists());
+    assert!(!state.join("jobs").join("old").exists());
+}
+
+#[test]
+fn a_late_spans_day_does_not_replace_a_newer_one() {
+    let state = StateDir::new(prw_types::fresh_dir("prw-daily-late-spans"));
+    std::fs::create_dir_all(state.archive()).unwrap();
+    for (day, kept) in [
+        ("2026-01-03", "2026-01-03"),
+        ("2026-01-02", "2026-01-03"),
+        ("2026-01-04", "2026-01-04"),
+    ] {
+        let part = state.archive().join(format!("spans-{day}.part"));
+        std::fs::write(part, spans_line(day)).unwrap();
+        Daily::new(&state).run(&Registry::default()).unwrap();
+        assert_eq!(kept_day(&state), kept);
+    }
 }

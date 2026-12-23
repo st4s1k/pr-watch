@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A day's log is no longer lost when its archiving stops half way, and one bad log no longer stops the daily clean-up
+
+- **Fixed** Once a day PR Watch archives the logs of the day before. When that stopped half way, for example on a full disk, the day was gone from Logs for good. Now the next try archives it. An archive that was already damaged shows the lines before the damage.
+- **Fixed** One log that cannot be read no longer stops the other logs and the rest of the daily clean-up. The message names the log and the reason. One unreadable character in a log no longer hides its whole day.
+
 ### `ticket-workflow uninstall` removes the login item
 
 - **Fixed** `ticket-workflow uninstall` now tells the running app to remove its login item before quitting.

@@ -7,10 +7,6 @@ fn state() -> StateDir {
     StateDir::from(Path::new("/orders/state"))
 }
 
-fn named(path: &Path) -> String {
-    path.file_name().unwrap().to_string_lossy().into_owned()
-}
-
 fn full(unix: &str) -> PathBuf {
     if cfg!(windows) {
         PathBuf::from(format!("C:{}", unix.replace('/', "\\")))
@@ -189,12 +185,14 @@ fn every_lock_file_the_state_folder_names_has_a_row_in_the_table() {
         state.push_lock(),
         state.comment_lock(),
         state.config_lock(),
+        state.rotate_lock(),
     ];
     for lock in locks {
-        let name = named(&lock);
+        let name = lock.strip_prefix(&*state).unwrap();
         assert!(
-            ENTRIES.iter().any(|row| row.path == name),
-            "no table row for {name}"
+            ENTRIES.iter().any(|row| Path::new(row.path) == name),
+            "no table row for {}",
+            name.display()
         );
     }
 }

@@ -534,6 +534,29 @@ async fn a_daily_cleanup_that_panics_is_tried_once_that_day() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn a_log_that_fails_does_not_keep_the_old_error_history() {
+    let dir = manual("daily-bad-log");
+    let state = StateDir::new(&dir);
+    std::fs::create_dir_all(state.log("x").join("inside")).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO error_history (at, error_id, source, severity, message) VALUES (0, 'e', 's', 'warning', 'old')",
+            [],
+        )
+    })
+    .unwrap();
+
+    let ran = Watcher::cleanup(&state, &Registry::default(), "2026-11-02");
+
+    assert!(ran.is_err());
+    let history = prw_errors::Occurrence::history(&conn, 0, 10).unwrap();
+    assert!(history.iter().all(|one| one.message != "old"));
+    drop(conn);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 struct Held {
     calls: AtomicU64,
     live: AtomicU64,

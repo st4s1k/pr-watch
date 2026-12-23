@@ -42,7 +42,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 - `pr-watch.db`: errors, health, main's CI (`crates/features/pr/src/mainred/`), review marks, sessions and UI state.
 - `logs/<name>.log` (such as `events.log`, `actions.log`, `settings.log`): what the watcher saw, what PR Watch did and
   each change to `config.json`. A log holds today; each past day is `logs/archive/<name>-YYYY-MM-DD.log.gz` (read with
-  `zless`), kept 7 days (`crates/core/src/log.rs`).
+  `zless`), kept 7 days (`crates/core/src/rotation.rs`).
 - `presets.json`: your own team presets.
 - `skills/` and `skills-base/`: your copy of the skills, and the release's copy they merge against.
 - `checkouts/`: fix clones, worktrees, and on-demand unwatched repos (`<owner>__<repo>`). Background reviews run in `jobs/<session>/`.

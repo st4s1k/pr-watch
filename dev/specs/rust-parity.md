@@ -467,7 +467,7 @@ Format: folder | behaviour | in Rust: path / missing / unsure | evidence. Paths 
 Design note: Rust holds one owner per PR in a state table (pr/flow.rs `pick`), so the branch lock and its order are not separate files.
 
 activity | Activity sheet of what PR Watch did (50 a page, kinds comment/approval/merge/closed/red-check) | in Rust: features/activity/src/sheet.rs | GET /api/activity, KINDS table
-activity | Logs sheet: events and errors, today plus archived days in front, follow by offset | in Rust: features/activity/src/logs.rs, lines.rs | reads archive/*.log.gz, MultiGzDecoder
+activity | Logs sheet: events and errors, today plus archived days in front, follow by offset | in Rust: features/activity/src/logs.rs, lines.rs | reads archive/*.log.gz, core/src/archivedday.rs
 activity | Weekly numbers per kind of session and model (passes, new findings, missed findings, units, share) | missing | sessions page rows set "model": null, "units": null (sessions/src/page.rs:80); no "missed" anywhere
 activity | Export of a review session as a Markdown file of the turns (prompts, answers, commands, results folded) | different (part 2) | only a screen dump exists: serve/src/terminal.rs `export` writes exports/<id>.md with the terminal text, not the Claude log turns
 apppush | Fold staged fixes into the PR's one commit, push with a lease on the head read | in Rust: features/push/src/push.rs | `commit --amend`, `--force-with-lease=ref:read`
@@ -570,7 +570,7 @@ health | GitHub and Claude reachable probe, shown as header state | in Rust: loo
 health | Claude Code login check (`claude auth status`, kept 10 min) before a background start; Setup line | in Rust: core/src/claudenet.rs | -
 health | Which Claude Code sessions run on this Mac; kept "started" record live or dead | in Rust: sessions/src/end.rs `reap`, health/src/local.rs | host answers or not
 health | Failing step lines in actions.log at most every 30 min | different (part 2) | loop/steps.rs keeps the step summary; no 30 min rate found
-logs | Daily move to archive/<name>-DAY.log.gz, keep N days (1-90), at the first check | in Rust: core/src/log.rs `rotate`, daily.rs, prw logs rotate |
+logs | Daily move to archive/<name>-DAY.log.gz, keep N days (1-90), at the first check | in Rust: core/src/rotation.rs, daily.rs, prw logs rotate |
 logs | Line written while moving lands in the new file | in Rust: core/src/log.rs | append reopens each line
 logs | errors.log not moved | not needed: errors live in pr-watch.db | errors/src/records.rs
 logs | Read old days (`zless`), Logs sheet joins archive | in Rust: activity/src/lines.rs |

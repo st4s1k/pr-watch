@@ -4,7 +4,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 51] = [
+pub const ENTRIES: [Entry; 53] = [
     Entry {
         path: "app.lock",
         owner: "prw-store's app lock",
@@ -44,6 +44,16 @@ pub const ENTRIES: [Entry; 51] = [
         path: "logs/<name>.log",
         owner: "prw-core's log",
         lifetime: "today; then archived",
+    },
+    Entry {
+        path: "logs/rotate.lock",
+        owner: "prw-core's log rotation",
+        lifetime: "locked while the logs are archived, so one run does it at a time; the system drops the lock with the process",
+    },
+    Entry {
+        path: "logs/archive/<name>-YYYY-MM-DD.part",
+        owner: "prw-core's log rotation: a day's log until it is packed",
+        lifetime: "while its day is packed; one left by a stop is packed at the next rotation",
     },
     Entry {
         path: "logs/archive/<name>-YYYY-MM-DD.log.gz",

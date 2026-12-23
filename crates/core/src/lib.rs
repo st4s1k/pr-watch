@@ -1,3 +1,4 @@
+pub mod archivedday;
 pub mod budget;
 pub mod changelog;
 mod changelogkept;
@@ -49,6 +50,7 @@ mod releaseerror;
 pub mod releasefeed;
 pub mod rulescope;
 pub use prw_types::safefile;
+pub mod rotation;
 pub mod session;
 pub mod sessions;
 pub mod sessionskills;

@@ -438,8 +438,9 @@ impl Watcher {
         if keep::Keep::on(&conn).serve_get(DAILY)?.as_deref() == Some(today) {
             return Ok(());
         }
-        Daily::new(state_dir).run(registry)?;
+        let ran = Daily::new(state_dir).run(registry);
         prw_errors::Occurrence::forget_old(state_dir, Settings::of(state_dir).keep_logs_days());
+        ran?;
         keep::Keep::on(&conn).serve_put(DAILY, today)
     }
 

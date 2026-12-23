@@ -1,7 +1,8 @@
 use prw_action::wire::{self, Args};
 use prw_core::config::Settings;
-use prw_core::log::{self, Logs};
+use prw_core::log;
 use prw_core::open::Target;
+use prw_core::rotation::Rotation;
 use prw_core::table::{Limit, StateDef, TableDef};
 use prw_store::daily::Daily;
 use prw_store::store;
@@ -119,17 +120,14 @@ impl Words<'_> {
 
     pub fn rotate(&self) -> Reply {
         let state_dir = self.app.state_dir();
-        let rotated = Logs::new(state_dir)
-            .rotate(Settings::of(state_dir).keep_logs_days(), clock::now())
-            .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
         let conn = store::open(&state_dir.db()).map_err(usage)?;
+        let keep = Settings::of(state_dir).keep_logs_days();
+        let rotated = Rotation::new(state_dir, keep, clock::now()).run();
         Daily::keep_spans(&conn, &rotated);
-        let line = format!(
+        rotated.reply(&format!(
             "logs rotate: {} archived, {} deleted",
             rotated.archived, rotated.deleted
-        );
-        log::action(&line);
-        Ok(format!("{line}\n"))
+        ))
     }
 
     pub fn spans(&self) -> Reply {

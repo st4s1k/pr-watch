@@ -6,13 +6,15 @@ use crate::ondemand::OnDemand;
 use crate::registry::Registry;
 use crate::store::{self, Db, SqlResult};
 use prw_core::config::Settings;
-use prw_core::log::{self, Logs, OrLog, Rotated};
+use prw_core::log::OrLog;
+use prw_core::rotation::{Rotated, Rotation};
 use prw_core::session::jobs::JobFolders;
 use prw_core::session::last::LastScreens;
 use prw_core::spanday::SpanDay;
 use prw_types::clock;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
+use serde_json::Value;
 
 const SPANS_DAY: &str = "spans-day";
 
@@ -29,9 +31,7 @@ impl<'a> Daily<'a> {
         let (now, keep) = (clock::now(), Settings::of(self.state).keep_logs_days());
         let mut conn = store::open(&self.state.db()).map_err(usage)?;
         let forgotten = door::Kept::prune(&mut conn, registry, now, keep)?;
-        let rotated = Logs::new(self.state)
-            .rotate(keep, now)
-            .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
+        let rotated = Rotation::new(self.state, keep, now).run();
         Self::keep_spans(&conn, &rotated);
         let (at, screens) = (std::time::SystemTime::now(), LastScreens::new(self.state));
         let screens = screens.prune(at, keep);
@@ -43,18 +43,27 @@ impl<'a> Daily<'a> {
             "daily: {} logs archived, {} archives deleted, {forgotten} keys forgotten, {screens} last screens deleted, {jobs} job folders deleted, {clones} unread repo clones dropped",
             rotated.archived, rotated.deleted
         );
-        log::action(&line);
-        Ok(format!("{line}\n"))
+        rotated.reply(&line)
     }
 
     pub fn keep_spans(conn: &Db, rotated: &Rotated) {
-        if let Some(day) = &rotated.spans {
+        if let Some(day) = rotated
+            .spans
+            .as_ref()
+            .filter(|day| Self::is_no_older(conn, day))
+        {
             if let Ok(json) = serde_json::to_string(day) {
                 Keep::on(conn)
                     .serve_put(SPANS_DAY, &json)
                     .or_log("spans day");
             }
         }
+    }
+
+    fn is_no_older(conn: &Db, spans: &SpanDay) -> bool {
+        let kept: Option<Value> = serde_json::from_str(&Self::kept_spans(conn)).ok();
+        let kept_day = kept.as_ref().and_then(|kept| kept["day"].as_str());
+        kept_day <= spans.day.as_deref()
     }
 
     pub fn kept_spans(conn: &Db) -> String {

@@ -759,16 +759,13 @@ fn both_pr_lists_follow_githubs_time_not_the_time_the_state_changed() {
     }
     let now = at("2026-11-02T10:00:00Z");
     let out = seeded.status_json(now, None);
-    let numbers = |rows: &serde_json::Value| -> Vec<u64> {
-        let rows = rows.as_array().unwrap().iter();
-        rows.map(|row| row["number"].as_u64().unwrap()).collect()
-    };
     assert_eq!(
         crate::mineband::MineBand::keys(&out),
         ["orders#2", "orders#1"]
     );
     let mine = crate::mineband::MineBand::window(&out, now);
-    assert_eq!(numbers(&mine["cards"]), [2, 1]);
+    let mine_numbers: Vec<u64> = mine.cards.iter().map(|card| card.number.get()).collect();
+    assert_eq!(mine_numbers, [2, 1]);
     let theirs = crate::reviewband::ReviewBand::window(&out, now);
     let filled: Vec<Vec<u64>> = theirs
         .bands

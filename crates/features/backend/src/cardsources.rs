@@ -1,3 +1,4 @@
+use prw_answers::myprs::MyPrs;
 use prw_answers::queue::QueueAnswer;
 use prw_chat::card::Card;
 use prw_chat::members::Members;
@@ -75,7 +76,7 @@ impl CardParts for CardSources<'_> {
         .facts(&pr.number().to_string())
     }
 
-    fn my_prs(&self) -> Result<Value, Failure> {
+    fn my_prs(&self) -> Result<MyPrs, Failure> {
         let conn = Store::open_read(&self.state_dir.db()).map_err(|why| usage(why.to_string()))?;
         let state = self.read_status(&conn)?;
         Ok(CardRoutes::my_prs_from(

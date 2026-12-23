@@ -1,3 +1,4 @@
+use prw_answers::myprs::{Band, Card};
 use prw_answers::panel::{
     Badge, IconLook, PanelAfterHours, PanelAnswer, PanelChip, PanelErrors, PanelHours, PanelPreset,
     PanelRight, PanelRow, PanelSwitch, PanelTile, PanelTone, PanelUpdate,
@@ -32,7 +33,7 @@ pub struct IconInputs<'a> {
 
 pub struct Bands<'a> {
     pub reviews: &'a [ReviewBandAnswer],
-    pub mine: &'a Value,
+    pub mine: &'a Band,
 }
 
 pub struct Panel<'a> {
@@ -49,7 +50,7 @@ impl Panel<'_> {
         let mine = if plus {
             MineBand::band(answer, now)
         } else {
-            Value::Null
+            Band::default()
         };
         let bands = Bands {
             reviews: &reviews.bands,
@@ -327,13 +328,7 @@ impl Panel<'_> {
             Self::tile("queued", "queued", "Queued", with_tag("Queued")),
         ];
         if self.plus {
-            let mine: Vec<PanelRow> = list(&self.bands.mine["cards"])
-                .iter()
-                .map(|card| {
-                    let said = text(&card["word"]).to_string();
-                    Self::row(card, said, PanelTone::of(text(&card["colour"])))
-                })
-                .collect();
+            let mine: Vec<PanelRow> = self.bands.mine.cards.iter().map(Self::mine_row).collect();
             tiles.push(Self::tile("mine", "my PRs", "My PRs", mine));
         }
         tiles
@@ -354,19 +349,21 @@ impl Panel<'_> {
         }
     }
 
-    fn row(row: &Value, said: String, tone: PanelTone) -> PanelRow {
-        let number = prw_types::PrNumber::new(row["number"].as_u64().unwrap_or(0));
-        let said = if said.is_empty() {
-            format!("#{number}")
+    fn mine_row(card: &Card) -> PanelRow {
+        let said = if card.word.is_empty() {
+            format!("#{}", card.number)
         } else {
-            said
+            card.word.clone()
         };
         PanelRow {
-            repo: text(&row["repo"]).to_string(),
-            number,
-            title: text(&row["title"]).to_string(),
-            url: text(&row["url"]).to_string(),
-            right: PanelRight { text: said, tone },
+            repo: card.repo.clone(),
+            number: card.number,
+            title: card.title.clone(),
+            url: card.url.clone(),
+            right: PanelRight {
+                text: said,
+                tone: card.colour.panel_tone(),
+            },
         }
     }
 

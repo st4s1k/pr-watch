@@ -1,5 +1,5 @@
 use proptest::prelude::*;
-use serde_json::{json, Value};
+use serde_json::json;
 use testkit::Texts;
 
 use crate::filenames::FileNames;
@@ -58,6 +58,6 @@ proptest! {
             "mineState": {"kind": "clean"},
             "review": {"head": head, "previousHead": head, "summary": summary, "findings": [finding], "fixed": [fixed]},
         });
-        let _: Value = MineReview::json(&pr, &json!({}), NOW);
+        let _ = MineReview::of(&pr, &json!({}), NOW);
     }
 }

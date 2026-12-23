@@ -9,12 +9,9 @@ use prw_cards::mineband::MineBand;
 use prw_cards::panel::{Bands, Panel};
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
-use prw_core::log::{self, Logs};
 use prw_settings::file::ConfigFile;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde::de::DeserializeOwned;
-use serde_json::Value;
 
 use crate::cards::CardRoutes;
 use crate::errorslice::ErrorSlice;
@@ -39,21 +36,6 @@ impl SliceStore {
 pub struct Sent(Arc<Slices>);
 
 impl Sent {
-    pub(crate) fn decode_slice<T: DeserializeOwned>(
-        state_dir: &StateDir,
-        name: &str,
-        raw: Value,
-    ) -> Option<T> {
-        match serde_json::from_value(raw) {
-            Ok(slice) => Some(slice),
-            Err(why) => {
-                Logs::new(state_dir)
-                    .line(log::ACTIONS, &format!("slice {name} decode failed: {why}"));
-                None
-            }
-        }
-    }
-
     pub fn read(runtime: &AppRuntime) -> Result<Slices, FailedRead> {
         let now = clock::now();
         let mut found = Slices::default();
@@ -67,7 +49,7 @@ impl Sent {
                 Ok(built) => built,
                 Err(why) => return Err(FailedRead::new(found, why)),
             };
-        let my_prs_raw = CardRoutes::my_prs_from(
+        let my_prs = CardRoutes::my_prs_from(
             &runtime.state_dir,
             &conn,
             runtime.parts.board(),
@@ -77,7 +59,7 @@ impl Sent {
         let review_band = ReviewBand::window(&state.rest, now);
         let bands = Bands {
             reviews: &review_band.bands,
-            mine: &my_prs_raw["band"],
+            mine: &my_prs.band,
         };
         found.panel = Some(Panel::of_bands(
             &state.rest,
@@ -86,7 +68,7 @@ impl Sent {
             cfg!(feature = "plus"),
             bands,
         ));
-        found.my_prs = Self::decode_slice(&runtime.state_dir, "my_prs", my_prs_raw);
+        found.my_prs = Some(my_prs);
         found.reviews = Some(Reviews {
             band: review_band,
             cover: Cover::typed(&state.rest, now),

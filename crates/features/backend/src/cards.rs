@@ -1,5 +1,5 @@
 use prw_answers::merged::MergedAnswer;
-use prw_answers::myprs::MyPrs;
+use prw_answers::myprs::{Band, MyPrs};
 use prw_answers::panel::PanelAnswer;
 use prw_answers::queue::QueueAnswer;
 use prw_answers::recent::{RecentAnswer, RecentAsk};
@@ -8,6 +8,7 @@ use prw_answers::reviews::Reviews;
 use prw_answers::slices::ErrorsSlice;
 use prw_answers::updates::UpdateStatus;
 use prw_cards::mergedlists::MergedLists;
+#[cfg(feature = "plus")]
 use prw_cards::mineband::MineBand;
 #[cfg(feature = "plus")]
 use prw_cards::minegroups::MineGroups;
@@ -106,38 +107,38 @@ impl CardRoutes {
         board: &dyn TicketBoard,
         answer: &Value,
         now: i64,
-    ) -> Value {
+    ) -> MyPrs {
         #[cfg(not(feature = "plus"))]
         {
             let _ = (state_dir, conn, board);
-            return json!({
-                "band": {"cards": [], "groups": []},
-                "cover": prw_cards::cover::Cover::of(answer, now),
-                "watched": prw_cards::watched::Watched::of(answer),
-                "autoReview": answer["autoReview"]["enabled"].as_bool().unwrap_or(true),
-                "jiraSignedIn": false,
-            });
+            return MyPrs {
+                band: Band::default(),
+                cover: prw_cards::cover::Cover::typed(answer, now),
+                watched: prw_cards::watched::Watched::typed(answer),
+                auto_review: answer["autoReview"]["enabled"].as_bool().unwrap_or(true),
+                jira_signed_in: false,
+                config_stamp: String::new(),
+            };
         }
         #[cfg(feature = "plus")]
         {
             let mut band = MineBand::window(answer, now);
-            if let Some(cards) = band["cards"].as_array_mut() {
-                for card in cards.iter_mut() {
-                    if let Some(ticket) = card["ticket"].as_str().filter(|t| !t.is_empty()) {
-                        card["plan"] = json!(prw_tickets::Card::plan_criteria(state_dir, ticket));
-                    }
+            for card in &mut band.cards {
+                if let Some(ticket) = card.ticket.as_deref().filter(|t| !t.is_empty()) {
+                    card.plan = prw_tickets::Card::plan_criteria(state_dir, ticket);
                 }
             }
             let asked = Self::asked(state_dir, conn, &band, board);
-            MineGroups::stops(&mut band, &asked);
-            band["groups"] = Self::groups(&band, &asked);
-            json!({
-                "band": band,
-                "cover": prw_cards::cover::Cover::of(answer, now),
-                "watched": prw_cards::watched::Watched::of(answer),
-                "autoReview": answer["autoReview"]["enabled"].as_bool().unwrap_or(true),
-                "jiraSignedIn": !board.nothing_saved(),
-            })
+            MineGroups::stops(&mut band.cards, &asked);
+            band.groups = MineGroups::of(&band.cards, &asked);
+            MyPrs {
+                band,
+                cover: prw_cards::cover::Cover::typed(answer, now),
+                watched: prw_cards::watched::Watched::typed(answer),
+                auto_review: answer["autoReview"]["enabled"].as_bool().unwrap_or(true),
+                jira_signed_in: !board.nothing_saved(),
+                config_stamp: String::new(),
+            }
         }
     }
 
@@ -150,25 +151,16 @@ impl CardRoutes {
         let now = clock::now();
         let (conn, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        let raw = Self::my_prs_from(state_dir, &conn, parts.board(), &answer.rest, now);
-        Ok(SliceStore::stamp_my_prs(
-            state_dir,
-            Refusal::from_json(raw)?,
-        ))
+        let my_prs = Self::my_prs_from(state_dir, &conn, parts.board(), &answer.rest, now);
+        Ok(SliceStore::stamp_my_prs(state_dir, my_prs))
     }
 
     #[cfg(feature = "plus")]
-    fn groups(band: &Value, asked: &Value) -> Value {
-        let cards = band["cards"].as_array().map_or(&[][..], Vec::as_slice);
-        MineGroups::of(cards, asked)
-    }
-
-    #[cfg(feature = "plus")]
-    fn asked(state_dir: &StateDir, conn: &Db, band: &Value, board: &dyn TicketBoard) -> Value {
-        let cards = band["cards"].as_array().map_or(&[][..], Vec::as_slice);
-        let tickets: Vec<&str> = cards
+    fn asked(state_dir: &StateDir, conn: &Db, band: &Band, board: &dyn TicketBoard) -> Value {
+        let tickets: Vec<&str> = band
+            .cards
             .iter()
-            .filter_map(|card| card["ticket"].as_str())
+            .filter_map(|card| card.ticket.as_deref())
             .filter(|ticket| !ticket.is_empty())
             .collect();
         prw_tickets::Tab::groups_of(state_dir, conn, board, &tickets)

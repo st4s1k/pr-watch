@@ -40,7 +40,7 @@ fn drawn(pr: &Value) -> Card {
     let mut answer = json!({"myPrs": [pr]});
     on_cards(&mut answer, now);
     let band = MineBand::window(&answer, now);
-    serde_json::from_value(band["cards"][0].clone()).unwrap()
+    band.cards.into_iter().next().unwrap()
 }
 
 fn expected(more: Value) -> Card {
@@ -453,10 +453,10 @@ fn a_card_with_no_review_has_a_review_part_only_when_its_mac_line_says_something
                 for claim in &claims {
                     let pr = json!({"repo": "orders", "number": 12, "background": background,
                         "past": past, "claim": claim});
-                    let line = Facts::of(&pr, answer, now()).json()["mac"]["mode"].clone();
-                    let drawn = MineReview::json(&pr, answer, now());
-                    assert_eq!(drawn.is_null(), line == "none", "{answer} {pr}: {drawn}");
-                    if drawn.is_null() {
+                    let line = Facts::of(&pr, answer, now()).typed().mac.mode;
+                    let drawn = MineReview::of(&pr, answer, now());
+                    assert_eq!(drawn.is_none(), line == "none", "{answer} {pr}: {drawn:?}");
+                    if drawn.is_none() {
                         bare += 1;
                     } else {
                         said += 1;

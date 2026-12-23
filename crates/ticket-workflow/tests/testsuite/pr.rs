@@ -1402,7 +1402,7 @@ fn last_read_status_json_parses() {
         .flat_map(|band| &band.rows)
         .find(|row| row.key == "api#220")
         .expect("api#220 in review bands");
-    assert_eq!(mine["cards"][0]["lastRead"]["age"], "12 min");
+    assert_eq!(mine.cards[0].last_read.as_ref().unwrap().age, "12 min");
     assert_eq!(row.last_read.as_ref().unwrap().age, "12 min");
 }
 

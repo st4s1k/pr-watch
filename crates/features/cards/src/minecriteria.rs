@@ -1,4 +1,5 @@
-use serde_json::{json, Value};
+use prw_answers::myprs::{ReviewCriteria, ReviewCriterion};
+use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy};
 use crate::mineitems::js_string;
@@ -31,10 +32,10 @@ impl<'a> Criteria<'a> {
         }
     }
 
-    pub(crate) fn json(&self) -> Value {
+    pub(crate) fn typed(&self) -> Option<ReviewCriteria> {
         let rows = self.rows();
         if rows.is_empty() && !truthy(&self.review["noCriteria"]) {
-            return Value::Null;
+            return None;
         }
         let numbered = self.review["acs_numbered"] == true
             || !self
@@ -43,20 +44,24 @@ impl<'a> Criteria<'a> {
                 .is_some_and(|map| map.contains_key("acs_from"));
         let out = |row: &&Value| row["verdict"] == OUT_OF_SCOPE;
         let (last, first): (Vec<&Value>, Vec<&Value>) = rows.iter().partition(out);
-        let each: Vec<Value> = first
+        let rows: Vec<ReviewCriterion> = first
             .into_iter()
             .chain(last)
-            .map(|row| row_json(row, numbered))
+            .map(|row| criterion(row, numbered))
             .collect();
-        json!({"rows": each})
+        Some(ReviewCriteria { rows })
     }
 }
 
-fn row_json(row: &Value, numbered: bool) -> Value {
+fn criterion(row: &Value, numbered: bool) -> ReviewCriterion {
     let n = if numbered {
         js_string(&row["ac"])
     } else {
         "•".to_string()
     };
-    json!({"n": n, "says": text(&row["says"]), "verdict": js_string(&row["verdict"])})
+    ReviewCriterion {
+        n,
+        says: text(&row["says"]).to_string(),
+        verdict: js_string(&row["verdict"]),
+    }
 }

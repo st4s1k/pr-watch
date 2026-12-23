@@ -18,11 +18,7 @@ fn fold_opens_round_trips_production_variants_identically() {
         "owner": {
             "kind": "you",
             "name": "You",
-            "said": "You",
-            "title": "",
-            "again": null,
-            "start": false,
-            "holds": ""
+            "said": "You"
         },
         "opens": {
             "fix": null,

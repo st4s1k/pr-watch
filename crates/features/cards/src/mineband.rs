@@ -1,4 +1,5 @@
-use serde_json::{json, Value};
+use prw_answers::myprs::{Band, Card, Count};
+use serde_json::Value;
 
 use crate::minebehind::BehindBody;
 use crate::mineentry::list;
@@ -18,8 +19,8 @@ impl MineBand {
         BAND_CALLS.get()
     }
 
-    pub fn band(answer: &Value, now: i64) -> Value {
-        Self::band_of(&Self::rows(answer), answer, now)
+    pub fn band(answer: &Value, now: i64) -> Band {
+        Self::band_of(&Self::rows(answer), answer, now, false)
     }
 
     fn rows(answer: &Value) -> Vec<Row<'_>> {
@@ -28,14 +29,20 @@ impl MineBand {
         rows
     }
 
-    fn band_of(rows: &[Row], answer: &Value, now: i64) -> Value {
+    fn band_of(rows: &[Row], answer: &Value, now: i64, with_extras: bool) -> Band {
         #[cfg(any(test, feature = "mocks"))]
         BAND_CALLS.set(BAND_CALLS.get() + 1);
-        let cards: Vec<Value> = rows.iter().map(|row| row.json(answer, now)).collect();
-        json!({
-            "count": rows.len(), "counts": Self::counts(rows),
-            "cards": cards,
-        })
+        let cards: Vec<Card> = rows
+            .iter()
+            .map(|row| row.card(answer, now, with_extras))
+            .collect();
+        Band {
+            count: rows.len(),
+            counts: Self::counts(rows),
+            cards,
+            groups: Vec::new(),
+            rebase_all: Vec::new(),
+        }
     }
 
     pub fn keys(answer: &Value) -> Vec<String> {
@@ -45,25 +52,23 @@ impl MineBand {
             .collect()
     }
 
-    pub fn window(answer: &Value, now: i64) -> Value {
+    pub fn window(answer: &Value, now: i64) -> Band {
         let rows = Self::rows(answer);
-        let mut band = Self::band_of(&rows, answer, now);
-        let cards = band["cards"].as_array_mut().into_iter().flatten();
-        for (card, row) in cards.zip(&rows) {
-            if let Value::Object(extras) = row.window_extras(answer, now) {
-                for (field, value) in extras {
-                    card[field] = value;
-                }
-            }
-        }
+        let mut band = Self::band_of(&rows, answer, now, true);
         let prs: Vec<&Value> = list(&answer["myPrs"]).iter().collect();
         let behind = BehindBody::all_behind(&prs, answer);
-        band["rebaseAll"] = json!(if behind.len() > 1 { behind } else { Vec::new() });
+        if behind.len() > 1 {
+            band.rebase_all = behind;
+        }
         band
     }
 
-    fn counts(rows: &[Row]) -> Vec<Value> {
-        let said = |count: usize, word: &str, strong: bool| json!({"count": count, "word": word, "strong": strong});
+    fn counts(rows: &[Row]) -> Vec<Count> {
+        let said = |count: usize, word: &str, strong: bool| Count {
+            count,
+            word: word.into(),
+            strong,
+        };
         let needing = rows
             .iter()
             .filter(|row| row.needs() && row.kind() != "stopped")
@@ -94,7 +99,7 @@ impl MineBand {
                 calm.into_iter()
                     .map(|(word, count)| said(count, word, false)),
             );
-        all.filter(|part| part["count"] != 0).collect()
+        all.filter(|part| part.count != 0).collect()
     }
 }
 

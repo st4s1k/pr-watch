@@ -1,5 +1,6 @@
+use prw_answers::myprs::Go;
 use prw_types::AskFor;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{text, truthy};
 use crate::minequeue::{hours_on, queued_review_starts};
@@ -12,7 +13,7 @@ const FIRST_TIP: &str = "Review this one next, ahead of your others in the queue
 pub(crate) struct MineGo;
 
 impl MineGo {
-    pub(crate) fn json(pr: &Value, answer: &Value, now: i64) -> Value {
+    pub(crate) fn of(pr: &Value, answer: &Value, now: i64) -> Option<Go> {
         let go = ReviewGo::new(
             pr,
             answer,
@@ -26,11 +27,8 @@ impl MineGo {
         let background = &answer["background"];
         let running = pr["background"]["phase"] == "reviewing";
         if truthy(&pr["ticketClaim"]) {
-            return if running {
-                Value::Null
-            } else {
-                Self::press("Review now", text(&pr["ticketClaim"]["hover"]), true)
-            };
+            return (!running)
+                .then(|| Self::press("Review now", text(&pr["ticketClaim"]["hover"]), true));
         }
         let in_line = truthy(queued) && !running;
         let pushing = in_line && truthy(&queued["pushes"]) && truthy(&queued["quietUntil"]);
@@ -42,38 +40,43 @@ impl MineGo {
             && by_itself
             && !go.soon()
         {
-            return Self::first();
+            return Some(Self::first());
         }
         if running || (in_line && !pushing && (ReviewGo::sent_ahead(queued) || by_itself)) {
-            return Value::Null;
+            return None;
         }
         if go.active() {
-            return if truthy(&pr["startsByItself"]) {
-                Value::Null
-            } else {
+            return (!truthy(&pr["startsByItself"])).then(|| {
                 let mut now = Self::press("Review now", NOW_TIP, false);
-                now["asks"] = json!(!truthy(&pr["autoReview"]["on"]));
+                now.asks = !truthy(&pr["autoReview"]["on"]);
                 now
-            };
+            });
         }
         let why = match text(&background["why"]) {
             "" => "they are off",
             said => said,
         };
-        Self::press(
+        Some(Self::press(
             "Review now",
             &format!("Private reviews run in the background: {why}"),
             true,
-        )
+        ))
     }
 
-    fn press(words: &str, tip: &str, off: bool) -> Value {
-        json!({"do": "review-mine", "words": words, "tip": tip, "off": off, "asks": false, "askFor": AskFor::Full})
+    fn press(words: &str, tip: &str, off: bool) -> Go {
+        Go {
+            word: "review-mine".into(),
+            words: words.into(),
+            tip: tip.into(),
+            off,
+            asks: false,
+            ask_for: AskFor::Full,
+        }
     }
 
-    fn first() -> Value {
+    fn first() -> Go {
         let mut first = Self::press("Go first", FIRST_TIP, false);
-        first["askFor"] = json!(AskFor::First);
+        first.ask_for = AskFor::First;
         first
     }
 }

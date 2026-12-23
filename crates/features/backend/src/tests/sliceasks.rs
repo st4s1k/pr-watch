@@ -588,3 +588,30 @@ async fn a_page_read_gives_the_reviews_and_the_queue_without_decode_failures() {
     .unwrap();
     world.end(runtime).await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_fills_all_of_slices() {
+    let world = World::build("all-slices");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here) = (Arc::clone(&runtime), world.clone());
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        here.seed();
+        let slices = Sent::read(&rt).unwrap();
+        assert!(slices.my_prs.is_some());
+        assert!(slices.reviews.is_some());
+        assert!(slices.queue.is_some());
+        assert!(slices.panel.is_some());
+        assert!(slices.errors.is_some());
+        assert!(slices.ui.is_some());
+        assert!(slices.merged_source.is_some());
+        assert!(slices.mine_keys.is_some());
+        assert!(slices.update_line.is_some());
+        assert!(slices.timeline.is_some());
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
+}

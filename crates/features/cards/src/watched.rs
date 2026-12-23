@@ -1,6 +1,6 @@
 use prw_answers::mineparts::MainCi;
 use prw_answers::myprs::Watched as WatchedRepo;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy};
 
@@ -8,7 +8,7 @@ pub struct Watched;
 
 impl Watched {
     pub fn of(answer: &Value) -> Value {
-        serde_json::to_value(Self::typed(answer)).unwrap_or_else(|_| json!([]))
+        serde_json::to_value(Self::typed(answer)).unwrap_or_else(|_| Value::Array(Vec::new()))
     }
 
     pub fn typed(answer: &Value) -> Vec<WatchedRepo> {

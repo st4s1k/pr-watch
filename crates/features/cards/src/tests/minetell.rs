@@ -11,13 +11,9 @@ fn pr(tell: &Value, findings: &Value, told: &Value) -> Value {
 }
 
 fn moves(pr: &Value) -> Vec<String> {
-    let said = MineTell::of(pr).json();
-    said["moves"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|one| one["do"].as_str().unwrap_or_default().to_string())
-        .collect()
+    MineTell::of(pr).typed().map_or_else(Vec::new, |tell| {
+        tell.moves.into_iter().map(|one| one.word).collect()
+    })
 }
 
 #[test]
@@ -42,8 +38,8 @@ fn leftovers_of_an_earlier_session_are_kept_or_set_aside() {
 fn a_card_with_no_move_says_nothing_of_its_session() {
     let tell = json!({"state": "none"});
     assert!(MineTell::of(&pr(&tell, &json!([]), &json!({})))
-        .json()
-        .is_null());
+        .typed()
+        .is_none());
 }
 
 #[test]

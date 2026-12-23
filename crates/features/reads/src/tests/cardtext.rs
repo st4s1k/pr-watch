@@ -1,34 +1,82 @@
 use mockall::predicate::eq;
+use prw_answers::mineparts::{CardFold, FoldLine, FoldOwner, FoldRow};
+use prw_answers::myprs::{
+    Band, Card, CardAuto, CardMark, CardReview, CardStep, Fact, Group, MyPrs, PlanCriterion, Sub,
+};
 use prw_answers::queue::{QueueAnswer, QueueList, QueueMark, QueueRow};
 use prw_types::clock;
 use prw_types::failure::usage;
-use serde_json::{json, Value};
 
 use super::*;
 use crate::cardparts::MockCardParts;
 
 const NOW: i64 = 1_793_610_000;
 
-fn card(key: &str, ticket: &str, word: &str) -> Value {
-    json!({
-        "key": key, "ticket": ticket, "word": word, "mark": "idle",
-        "fact": {"text": format!("{key} waits on a person")},
-        "fold": {
-            "line": {"state": "not", "left": 2},
-            "rows": [{"title": format!("Retry cap of {key}"), "owner": {"said": "your session · idle"}}]
+fn card(key: &str, ticket: &str, word: &str) -> Card {
+    Card {
+        key: key.into(),
+        ticket: Some(ticket.into()),
+        word: word.into(),
+        mark: CardMark::Idle,
+        fact: Some(Fact {
+            text: format!("{key} waits on a person"),
+            ..Fact::default()
+        }),
+        fold: Some(CardFold {
+            line: FoldLine {
+                state: "not".into(),
+                left: Some(2),
+                ..FoldLine::default()
+            },
+            rows: vec![FoldRow {
+                title: format!("Retry cap of {key}"),
+                owner: FoldOwner {
+                    said: "your session · idle".into(),
+                    ..FoldOwner::default()
+                },
+                ..FoldRow::default()
+            }],
+            ..CardFold::default()
+        }),
+        steps: vec![CardStep {
+            name: "Review".into(),
+            word: "Waiting".into(),
+            doing: "reads the diff".into(),
+            ..CardStep::default()
+        }],
+        review: Some(CardReview {
+            count: "1 of 2 met".into(),
+            ..CardReview::default()
+        }),
+        auto: CardAuto {
+            auto_fix: true,
+            auto_push: false,
         },
-        "steps": [{"name": "Review", "word": "Waiting", "doing": "reads the diff"}],
-        "review": {"count": "1 of 2 met"},
-        "autoFix": true, "autoPush": false,
-        "plan": [{"text": "Retry is capped", "status": "done", "opens": "a long body", "words": "w"}],
-    })
+        plan: vec![PlanCriterion {
+            text: "Retry is capped".into(),
+            status: "done".into(),
+            ..PlanCriterion::default()
+        }],
+        ..Card::default()
+    }
 }
 
-fn bare(cards: Vec<Value>, actions: Vec<String>) -> MockCardParts {
+fn my_prs_of(cards: Vec<Card>, groups: Vec<Group>) -> MyPrs {
+    MyPrs {
+        band: Band {
+            cards,
+            groups,
+            ..Band::default()
+        },
+        ..MyPrs::default()
+    }
+}
+
+fn bare(cards: Vec<Card>, actions: Vec<String>) -> MockCardParts {
     let mut parts = MockCardParts::new();
     parts
         .expect_my_prs()
-        .returning(move || Ok(json!({"band": {"cards": cards.clone(), "groups": []}})));
+        .returning(move || Ok(my_prs_of(cards.clone(), Vec::new())));
     parts.expect_actions().returning(move || actions.clone());
     parts
         .expect_queue()
@@ -57,7 +105,7 @@ fn queue_row(key: &str, mark: QueueMark, why: &str) -> QueueRow {
     }
 }
 
-fn ready(cards: Vec<Value>, sessions: Vec<String>, actions: Vec<String>) -> MockCardParts {
+fn ready(cards: Vec<Card>, sessions: Vec<String>, actions: Vec<String>) -> MockCardParts {
     let mut parts = bare(cards, actions);
     parts
         .expect_sessions()
@@ -143,13 +191,20 @@ fn a_ticket_with_two_prs_holds_the_ticket_each_prs_checks_the_state_word_the_fol
 fn the_sessions_are_asked_for_by_the_tickets_and_prs_of_the_cards() {
     let mut parts = MockCardParts::new();
     parts.expect_my_prs().returning(|| {
-        Ok(json!({"band": {
-            "cards": [
+        Ok(my_prs_of(
+            vec![
                 card("orders#186", "API-8121", "Not ready"),
                 card("orders#187", "API-8121", "Not ready"),
             ],
-            "groups": [{"key": "API-8120", "subs": [{"key": "API-8121"}]}],
-        }}))
+            vec![Group {
+                key: "API-8120".into(),
+                subs: vec![Sub {
+                    key: "API-8121".into(),
+                    ..Sub::default()
+                }],
+                ..Group::default()
+            }],
+        ))
     });
     parts.expect_actions().returning(Vec::new);
     parts
@@ -235,13 +290,20 @@ fn a_pr_with_no_card_says_so_and_reads_no_ticket() {
 fn a_story_takes_the_cards_of_its_subtasks() {
     let mut parts = MockCardParts::new();
     parts.expect_my_prs().returning(|| {
-        Ok(json!({"band": {
-            "cards": [
+        Ok(my_prs_of(
+            vec![
                 card("orders#186", "API-8121", "Not ready"),
                 card("orders#190", "API-7000", "Not ready"),
             ],
-            "groups": [{"key": "API-8120", "subs": [{"key": "API-8121"}]}],
-        }}))
+            vec![Group {
+                key: "API-8120".into(),
+                subs: vec![Sub {
+                    key: "API-8121".into(),
+                    ..Sub::default()
+                }],
+                ..Group::default()
+            }],
+        ))
     });
     parts.expect_sessions().returning(|_, _| Ok(vec![]));
     parts.expect_actions().returning(Vec::new);
@@ -381,11 +443,14 @@ fn a_target_that_is_no_key_is_refused() {
 fn a_review_that_waits_says_why_from_the_queue_and_the_notes_stand_under_it() {
     let mut parts = MockCardParts::new();
     parts.expect_my_prs().returning(|| {
-        Ok(json!({"band": {"cards": [
-            card("orders#186", "API-8120", "Not ready"),
-            card("orders#187", "API-8120", "Not ready"),
-            card("orders#188", "API-8120", "Not ready"),
-        ], "groups": []}}))
+        Ok(my_prs_of(
+            vec![
+                card("orders#186", "API-8120", "Not ready"),
+                card("orders#187", "API-8120", "Not ready"),
+                card("orders#188", "API-8120", "Not ready"),
+            ],
+            Vec::new(),
+        ))
     });
     parts.expect_actions().returning(Vec::new);
     parts.expect_sessions().returning(|_, _| Ok(vec![]));
@@ -428,7 +493,10 @@ fn a_review_that_waits_says_why_from_the_queue_and_the_notes_stand_under_it() {
 fn a_queue_read_that_fails_says_not_read_and_the_rest_stays() {
     let mut parts = MockCardParts::new();
     parts.expect_my_prs().returning(|| {
-        Ok(json!({"band": {"cards": [card("orders#186", "API-8120", "Not ready")], "groups": []}}))
+        Ok(my_prs_of(
+            vec![card("orders#186", "API-8120", "Not ready")],
+            Vec::new(),
+        ))
     });
     parts.expect_actions().returning(Vec::new);
     parts.expect_sessions().returning(|_, _| Ok(vec![]));
@@ -448,7 +516,7 @@ fn a_queue_read_that_fails_says_not_read_and_the_rest_stays() {
 #[test]
 fn a_card_with_no_pr_reads_no_queue() {
     let mut parts = MockCardParts::new();
-    parts.expect_my_prs().returning(|| Ok(json!({"band": {}})));
+    parts.expect_my_prs().returning(|| Ok(MyPrs::default()));
     parts.expect_actions().returning(Vec::new);
     parts.expect_sessions().returning(|_, _| Ok(vec![]));
     parts.expect_queue().never();

@@ -1,38 +1,22 @@
 use std::cmp::Ordering;
 
-use prw_types::clock;
-use serde_json::{json, Value};
+use prw_answers::handsteps::{HandStep, HandSteps};
+use prw_answers::mineparts::{GroupChoice, Offer, Person, Reviewers, TakenOff};
+use prw_answers::myprs::{
+    Card, CardAuto, CardColour, CardMark, CardStep, Fact, StoppedInfo, TicketClaim,
+};
+use prw_types::{clock, PrNumber};
+use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy, Entry};
 use crate::minefacts::Facts;
+use crate::minefold::MineFold;
 use crate::minego::MineGo;
 use crate::minequeue::Queue;
 use crate::minereview::MineReview;
 use crate::minetell::MineTell;
 
-const MARKS: [(&str, &str); 3] = [("amber", "you"), ("red", "fix"), ("blue", "run")];
 const OWN_LINE: [&str; 2] = ["reviewing", "unreviewed"];
-
-#[derive(Default)]
-struct Fact {
-    text: String,
-    link: Value,
-    link_name: Value,
-    ready: Value,
-    left: Value,
-    checks: bool,
-    quiet: Value,
-    say: Value,
-}
-
-impl Fact {
-    fn json(self) -> Value {
-        json!({
-            "text": self.text, "link": self.link, "linkName": self.link_name, "ready": self.ready,
-            "left": self.left, "checks": self.checks, "quiet": self.quiet, "say": self.say,
-        })
-    }
-}
 
 pub(crate) struct Row<'a> {
     pr: Entry<'a>,
@@ -91,14 +75,18 @@ impl<'a> Row<'a> {
             .then(newest)
     }
 
-    fn mark(&self) -> &'a str {
+    fn mark(&self) -> CardMark {
         let state = self.state();
         let colour = text(&state["colour"]);
-        let by_colour = || MARKS.iter().find(|(name, _)| *name == colour);
         match text(&state["mark"]) {
-            "" if self.kind() == "reviewing" && colour != "red" => "run",
-            "" => by_colour().map_or("idle", |(_, mark)| mark),
-            own => own,
+            "" if self.kind() == "reviewing" && colour != "red" => CardMark::Run,
+            "" => match colour {
+                "amber" => CardMark::You,
+                "red" => CardMark::Fix,
+                "blue" => CardMark::Run,
+                _ => CardMark::Idle,
+            },
+            own => CardMark::of(own),
         }
     }
 
@@ -120,8 +108,8 @@ impl<'a> Row<'a> {
         if truthy(line) {
             return Some(Fact {
                 text: text(&line["text"]).to_string(),
-                link: line["link"].clone(),
-                link_name: line["linkName"].clone(),
+                link: line["link"].as_str().map(str::to_string),
+                link_name: line["linkName"].as_str().map(str::to_string),
                 ..Fact::default()
             });
         }
@@ -129,10 +117,10 @@ impl<'a> Row<'a> {
             let said = &ready["line"];
             let how = Some(text(&said["state"])).filter(|how| !how.is_empty());
             return Some(Fact {
-                ready: json!(how.unwrap_or("ready")),
-                left: said["left"].clone(),
+                ready: Some(how.unwrap_or("ready").to_string()),
+                left: said["left"].as_u64(),
                 checks: truthy(&said["checks"]),
-                say: said["say"].clone(),
+                say: text(&said["say"]).to_string(),
                 ..Fact::default()
             });
         }
@@ -143,21 +131,19 @@ impl<'a> Row<'a> {
         let ticks = Queue::of(&self.pr, answer, now).and_then(|queue| queue.ticks());
         (!said.is_empty()).then(|| Fact {
             text: said.to_string(),
-            quiet: json!(ticks),
+            quiet: ticks.map(str::to_string),
             ..Fact::default()
         })
     }
 
-    pub(crate) fn json(&self, answer: &Value, now: i64) -> Value {
+    pub(crate) fn card(&self, answer: &Value, now: i64, with_extras: bool) -> Card {
         let (pr, state) = (&self.pr, self.state());
-        let (repo, number) = (text(&pr["repo"]), &pr["number"]);
+        let repo = text(&pr["repo"]);
+        let number = PrNumber::new(pr["number"].as_u64().unwrap_or(0));
         let moved = Some(self.active()).filter(|at| *at != 0);
         let age = moved.map(|at| (now - at).max(0));
         let limit = answer["limits"]["ageOld"].as_i64();
-        let fact = self.fact(answer, now);
-        let steps = list(&pr["mineSteps"]);
-        let fold = pr["mineFold"].clone();
-        let review = MineReview::json(pr.0, answer, now);
+        let key = self.key();
         let stopped = (self.kind() == "stopped").then(|| {
             let stays = match text(&pr["stopped"]["left"]) {
                 "conflicts_with_main" => {
@@ -166,29 +152,146 @@ impl<'a> Row<'a> {
                 "reworking" => "Its branch, worktree and plan stay.",
                 _ => "Its staged and unsaved files stay in your checkout.",
             };
-            json!({"left": pr.left_word(), "stays": stays})
+            StoppedInfo {
+                left: pr.left_word().to_string(),
+                stays: stays.into(),
+            }
         });
-        json!({
-            "key": self.key(), "id": format!("mine-{repo}-{number}"), "repo": repo, "number": number,
-            "title": pr["title"], "url": pr["url"], "lines": pr["lines"], "draft": truthy(&pr["draft"]),
-            "stale": truthy(&pr["stale"]), "lastRead": crate::github::last_read_json(&pr["lastRead"], now), "colour": state["colour"], "word": state["word"],
-            "icon": state["icon"], "tip": state["title"], "mark": self.mark(), "calls": self.calls(),
-            "age": age.map(clock::span),
-            "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)),
-            "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
-            "stopped": stopped,
-            "hand": pr["hand"], "reviewers": pr["reviewers"], "autoFix": truthy(&pr["autoFix"]["on"]), "autoPush": truthy(&pr["fixPush"]["on"]),
-            "autoReview": pr["autoReview"], "mergeAfter": pr["mergeAfter"],
-            "ticket": pr["ticket"], "ticketClaim": pr["ticketClaim"], "plan": [], "needs": self.needs(),
-        })
+        let tell = MineTell::of(pr.0);
+        Card {
+            id: Some(format!("mine-{repo}-{}", pr["number"])),
+            repo: repo.to_string(),
+            number,
+            title: text(&pr["title"]).to_string(),
+            url: text(&pr["url"]).to_string(),
+            lines: pr["lines"].as_u64(),
+            draft: truthy(&pr["draft"]),
+            stale: Some(truthy(&pr["stale"])),
+            colour: CardColour::of(text(&state["colour"])),
+            word: text(&state["word"]).to_string(),
+            icon: state["icon"].as_str().map(str::to_string),
+            tip: state["title"].as_str().map(str::to_string),
+            mark: self.mark(),
+            calls: self.calls(),
+            age: age.map(clock::span),
+            old: age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)),
+            last_read: crate::github::last_read(&pr["lastRead"], now),
+            fact: self.fact(answer, now),
+            steps: steps_of(&pr["mineSteps"]),
+            fold: MineFold::of(pr.0, answer, now),
+            review: MineReview::of(pr.0, answer, now),
+            auto: CardAuto {
+                auto_fix: truthy(&pr["autoFix"]["on"]),
+                auto_push: truthy(&pr["fixPush"]["on"]),
+            },
+            auto_review: crate::reviewcard::auto_review_of(pr.0),
+            merge_after: crate::reviewcard::merge_after_of(pr.0),
+            ticket: pr["ticket"].as_str().map(str::to_string),
+            plan: Vec::new(),
+            go: with_extras.then(|| MineGo::of(pr.0, answer, now)).flatten(),
+            send_all: with_extras && tell.send_all(),
+            tell: with_extras.then(|| tell.typed()).flatten(),
+            wait_ticket: if with_extras {
+                text(&pr["wait"]["ticket"]).to_string()
+            } else {
+                String::new()
+            },
+            ticket_stop: None,
+            stopped,
+            did: with_extras
+                .then(|| Facts::of(pr.0, answer, now).did(&key))
+                .flatten(),
+            hand: hand_of(&pr["hand"]),
+            ticket_claim: ticket_claim_of(&pr["ticketClaim"]),
+            reviewers: reviewers_of(&pr["reviewers"]),
+            needs: Some(self.needs()),
+            key,
+        }
     }
+}
 
-    pub(crate) fn window_extras(&self, answer: &Value, now: i64) -> Value {
-        let pr = &self.pr;
-        json!({
-            "go": MineGo::json(pr.0, answer, now), "sendAll": MineTell::of(pr.0).send_all(),
-            "tell": MineTell::of(pr.0).json(), "waitTicket": text(&pr["wait"]["ticket"]),
-            "did": Facts::of(pr.0, answer, now).did(&self.key()),
+fn steps_of(value: &Value) -> Vec<CardStep> {
+    list(value)
+        .iter()
+        .map(|step| CardStep {
+            name: text(&step["name"]).to_string(),
+            state: text(&step["state"]).to_string(),
+            word: text(&step["word"]).to_string(),
+            fact: text(&step["fact"]).to_string(),
+            lead: text(&step["lead"]).to_string(),
+            clock: text(&step["clock"]).to_string(),
+            since: text(&step["since"]).to_string(),
+            life: text(&step["life"]).to_string(),
+            doing: text(&step["doing"]).to_string(),
+            doing_since: text(&step["doingSince"]).to_string(),
+            doing_clock: text(&step["doingClock"]).to_string(),
+            said: text(&step["said"]).to_string(),
+            session: text(&step["session"]).to_string(),
+            session_name: text(&step["sessionName"]).to_string(),
+            url: text(&step["url"]).to_string(),
+            label: text(&step["label"]).to_string(),
         })
-    }
+        .collect()
+}
+
+fn hand_of(value: &Value) -> Option<HandSteps> {
+    value.is_object().then(|| HandSteps {
+        word: text(&value["word"]).to_string(),
+        done: truthy(&value["done"]),
+        tickable: truthy(&value["tickable"]),
+        steps: list(&value["steps"])
+            .iter()
+            .map(|step| HandStep {
+                text: text(&step["text"]).to_string(),
+                ticked: truthy(&step["ticked"]),
+            })
+            .collect(),
+    })
+}
+
+fn ticket_claim_of(value: &Value) -> Option<TicketClaim> {
+    value.is_object().then(|| TicketClaim {
+        key: text(&value["key"]).to_string(),
+        name: text(&value["name"]).to_string(),
+        line: text(&value["line"]).to_string(),
+        closed: text(&value["closed"]).to_string(),
+        hover: text(&value["hover"]).to_string(),
+    })
+}
+
+fn reviewers_of(value: &Value) -> Option<Reviewers> {
+    value.is_object().then(|| Reviewers {
+        people: list(&value["people"])
+            .iter()
+            .map(|person| Person {
+                login: text(&person["login"]).to_string(),
+                approved: truthy(&person["approved"]),
+            })
+            .collect(),
+        asked_line: text(&value["askedLine"]).to_string(),
+        off: list(&value["off"])
+            .iter()
+            .map(|off| TakenOff {
+                login: text(&off["login"]).to_string(),
+                at: text(&off["at"]).to_string(),
+            })
+            .collect(),
+        default: value["default"].is_object().then(|| Offer {
+            group: text(&value["default"]["group"]).to_string(),
+            count: usize::try_from(value["default"]["count"].as_u64().unwrap_or(0)).unwrap_or(0),
+            own: truthy(&value["default"]["own"]),
+        }),
+        groups: list(&value["groups"])
+            .iter()
+            .map(|group| GroupChoice {
+                name: text(&group["name"]).to_string(),
+                count: usize::try_from(group["count"].as_u64().unwrap_or(0)).unwrap_or(0),
+                new: list(&group["new"])
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect(),
+            })
+            .collect(),
+    })
 }

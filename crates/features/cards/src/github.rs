@@ -203,12 +203,6 @@ pub(crate) fn last_read(last_read: &Value, now: i64) -> Option<LastRead> {
     })
 }
 
-pub(crate) fn last_read_json(last_read: &Value, now: i64) -> Value {
-    self::last_read(last_read, now)
-        .and_then(|read| serde_json::to_value(read).ok())
-        .unwrap_or(Value::Null)
-}
-
 #[cfg(test)]
 #[path = "tests/github.rs"]
 mod tests;

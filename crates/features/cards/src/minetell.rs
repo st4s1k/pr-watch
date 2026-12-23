@@ -1,4 +1,5 @@
-use serde_json::{json, Value};
+use prw_answers::myprs::{Tell, TellMove};
+use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy, unmarked};
 use crate::mineitems::js_string;
@@ -66,19 +67,30 @@ impl<'a> MineTell<'a> {
             .collect()
     }
 
-    pub(crate) fn json(&self) -> Value {
+    pub(crate) fn typed(&self) -> Option<Tell> {
         let tell = self.tell();
         let moves = Self::moves(tell);
         if !truthy(&tell["state"]) || moves.is_empty() {
-            return Value::Null;
+            return None;
         }
-        let each: Vec<Value> = moves
-            .iter()
-            .map(|(word, words, tip)| json!({"do": word, "words": words, "tip": tip}))
+        let each: Vec<TellMove> = moves
+            .into_iter()
+            .map(|(word, words, tip)| TellMove {
+                word: word.into(),
+                words: words.into(),
+                tip: tip.into(),
+            })
             .collect();
-        json!({
-            "name": text(&tell["name"]), "session": text(&tell["session"]), "moves": each,
-            "leftovers": list(&tell["leftovers"]),
+        let leftovers: Vec<String> = list(&tell["leftovers"])
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect();
+        Some(Tell {
+            name: text(&tell["name"]).to_string(),
+            session: text(&tell["session"]).to_string(),
+            moves: each,
+            leftovers,
         })
     }
 }

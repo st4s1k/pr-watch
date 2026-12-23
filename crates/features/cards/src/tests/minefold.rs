@@ -6,7 +6,7 @@ const NOW: &str = "2026-11-02T10:00:00Z";
 
 fn fold(pr: &Value) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    MineFold::json(pr, &json!({}), clock::parse(NOW).unwrap())
+    serde_json::to_value(MineFold::of(pr, &json!({}), clock::parse(NOW).unwrap())).unwrap()
 }
 
 fn card(findings: Value, items: Value, more: Value) -> Value {
@@ -308,7 +308,7 @@ fn claimed_pr_names_session_and_hides_acts() {
         );
     }
 
-    let opened = MineFold::json(&pr, &answer, now);
+    let opened = serde_json::to_value(MineFold::of(&pr, &answer, now)).unwrap();
     let rows = opened["rows"].as_array().unwrap();
     let by_kind = |kind: &str| {
         rows.iter()
@@ -326,21 +326,21 @@ fn claimed_pr_names_session_and_hides_acts() {
         Vec::<String>::new()
     );
 
-    let go = crate::minego::MineGo::json(&pr, &answer, now);
-    assert_eq!(go["words"], "Review now");
-    assert_eq!(go["off"], true);
+    let go = crate::minego::MineGo::of(&pr, &answer, now).unwrap();
+    assert_eq!(go.words, "Review now");
+    assert!(go.off);
     assert_eq!(
-        go["tip"],
+        go.tip,
         "Claimed by ORD-734-orders. Claim hands it to PR Watch."
     );
 
     pr["background"] = json!({"phase": "reviewing"});
-    assert_eq!(crate::minego::MineGo::json(&pr, &answer, now), Value::Null);
+    assert_eq!(crate::minego::MineGo::of(&pr, &answer, now), None);
 
     pr.as_object_mut().unwrap().remove("ticketClaim");
     pr.as_object_mut().unwrap().remove("background");
-    let plain_go = crate::minego::MineGo::json(&pr, &answer, now);
-    assert_eq!(plain_go["off"], false);
+    let plain_go = crate::minego::MineGo::of(&pr, &answer, now).unwrap();
+    assert!(!plain_go.off);
     assert_eq!(
         crate::minebehind::BehindBody::all_behind(&[&pr], &answer),
         Vec::<String>::new()

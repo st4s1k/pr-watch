@@ -1,12 +1,16 @@
 use std::collections::HashSet;
 
-use serde_json::{json, Value};
+use prw_answers::mineparts::{
+    CardFold, FoldLine, FoldOwner, FoldPress, FoldRow, PressAsk, SoftFold,
+};
+use prw_answers::myprs::RowMark;
+use prw_types::capital::capital;
+use serde_json::Value;
 
 use crate::mineentry::{list, short, text, truthy, Entry};
 use crate::mineitems::{js_string, Item, MineItems};
 use crate::mineopens::row_body;
 use crate::mineowners::{Group, Groups};
-use prw_types::capital::capital;
 
 const NAMES: [&str; 7] = [
     "Review",
@@ -37,7 +41,7 @@ struct Line {
     group: Option<usize>,
     owner: String,
     begin: bool,
-    again: Value,
+    again: Option<FoldPress>,
     act: String,
 }
 
@@ -48,20 +52,16 @@ pub struct MineFold<'a> {
 }
 
 impl<'a> MineFold<'a> {
-    pub fn json(pr: &'a Value, answer: &'a Value, now: i64) -> Value {
+    pub fn of(pr: &'a Value, answer: &'a Value, now: i64) -> Option<CardFold> {
         let fold = MineFold {
             pr: Entry(pr),
             answer,
             now,
         };
-        if truthy(&pr["ready"]) {
-            fold.draw()
-        } else {
-            Value::Null
-        }
+        truthy(&pr["ready"]).then(|| fold.draw())
     }
 
-    pub(crate) fn review_rows(pr: &'a Value, now: i64) -> Vec<Value> {
+    pub(crate) fn review_rows(pr: &'a Value, now: i64) -> Vec<FoldRow> {
         let fold = MineFold {
             pr: Entry(pr),
             answer: &Value::Null,
@@ -72,27 +72,31 @@ impl<'a> MineFold<'a> {
         found.map(|item| fold.review_row(item, &tool)).collect()
     }
 
-    fn review_row(&self, mut item: Item, tool: &Groups) -> Value {
+    fn review_row(&self, mut item: Item, tool: &Groups) -> FoldRow {
         item.title = format!("{} · {}", item.title, item.place);
         let part = format!("review {}", item.id);
-        let owner = if item.existing {
-            json!({"kind": "plain", "said": "Already there"})
-        } else {
-            json!({"kind": "plain"})
+        let owner = FoldOwner {
+            kind: "plain".into(),
+            said: if item.existing {
+                "Already there".into()
+            } else {
+                String::new()
+            },
+            ..FoldOwner::default()
         };
         let mut row = self.row(&Line::of(item, None), &[], tool, false);
-        row["part"] = json!(part);
-        row["owner"] = owner;
+        row.part = part;
+        row.owner = owner;
         row
     }
 
-    fn draw(&self) -> Value {
+    fn draw(&self) -> CardFold {
         let line = &self.pr["ready"]["line"];
         let groups = Groups::of(self.pr.0, self.now);
         let told = groups.groups();
-        let heads: Vec<&str> = list(&self.pr["ready"]["headsUp"])
+        let heads: Vec<String> = list(&self.pr["ready"]["headsUp"])
             .iter()
-            .map(text)
+            .map(|head| text(head).to_string())
             .collect();
         let soft = groups.not_required();
         let state = text(&line["state"]);
@@ -102,16 +106,30 @@ impl<'a> MineFold<'a> {
             self.lines(&told, &groups)
         };
         let mine = |at: usize| self.row(&lines[at], &told, &groups, true);
-        let rows: Vec<Value> = (0..lines.len()).map(mine).collect();
+        let rows: Vec<FoldRow> = (0..lines.len()).map(mine).collect();
         let green = if state == "ready" {
             String::new()
         } else {
             self.green(&lines, soft.len())
         };
-        json!({
-            "line": {"state": state, "left": line["left"], "checks": truthy(&line["checks"]), "say": line["say"], "asked": line["asked"]},
-            "rows": rows, "green": green, "heads": heads, "soft": self.soft(&soft, &groups),
-        })
+        let asked: Vec<String> = list(&line["asked"])
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect();
+        CardFold {
+            line: FoldLine {
+                state: state.to_string(),
+                left: line["left"].as_u64(),
+                checks: truthy(&line["checks"]),
+                say: text(&line["say"]).to_string(),
+                asked,
+            },
+            rows,
+            green,
+            heads,
+            soft: self.soft(&soft, &groups),
+        }
     }
 
     fn lines(&self, groups: &[Group], tool: &Groups) -> Vec<Line> {
@@ -192,7 +210,8 @@ impl<'a> MineFold<'a> {
         };
         let waiting = WAITING.contains(&kind);
         let act = text(&point["act"]);
-        let pressed = truthy(&point["again"]);
+        let again = press_of(&point["again"]);
+        let pressed = again.is_some();
         let claimed = truthy(&self.pr["ticketClaim"]);
         let title = match (
             !claimed && text(&point["owner"]) == "you" && !act.is_empty() && !pressed,
@@ -208,11 +227,11 @@ impl<'a> MineFold<'a> {
             format!("{kind}-{say}")
         };
         let mark = if kind == "running" {
-            "run"
+            RowMark::Run
         } else if waiting {
-            "wait"
+            RowMark::Wait
         } else {
-            "act"
+            RowMark::Act
         };
         let item = Item {
             call: kind == SESSION_CALL || (kind == "go" && owner == "you"),
@@ -224,7 +243,7 @@ impl<'a> MineFold<'a> {
             group: None,
             owner: owner.to_string(),
             begin: false,
-            again: point["again"].clone(),
+            again,
             act: if pressed {
                 act.to_string()
             } else {
@@ -241,7 +260,7 @@ impl<'a> MineFold<'a> {
         let number = point["point"].as_i64().unwrap_or(0);
         let item = Item {
             call: true,
-            ..Item::new("ended", "ended".to_string(), "act", title)
+            ..Item::new("ended", "ended".to_string(), RowMark::Act, title)
         };
         Line {
             point: number,
@@ -249,7 +268,7 @@ impl<'a> MineFold<'a> {
             group: None,
             owner: "you".to_string(),
             begin: true,
-            again: Value::Null,
+            again: None,
             act: String::new(),
         }
     }
@@ -275,35 +294,45 @@ impl<'a> MineFold<'a> {
         format!("{}: clear", capital(&names.join(", ")))
     }
 
-    fn soft(&self, soft: &[Item], groups: &Groups) -> Value {
+    fn soft(&self, soft: &[Item], groups: &Groups) -> Option<SoftFold> {
         if soft.is_empty() {
-            return Value::Null;
+            return None;
         }
         let passed = self.pr["ci"]["passed"].as_i64().unwrap_or(0);
         let count = soft.len();
         let plural = if count == 1 { "" } else { "s" };
-        let rows: Vec<Value> = soft
+        let rows: Vec<FoldRow> = soft
             .iter()
             .map(|item| {
                 let line = Line::of(item.clone(), None);
                 self.row(&line, &[], groups, true)
             })
             .collect();
-        json!({"summary": format!("{count} optional check{plural} failed · {passed} passed"), "rows": rows})
+        Some(SoftFold {
+            summary: format!("{count} optional check{plural} failed · {passed} passed"),
+            rows,
+        })
     }
 
-    fn row(&self, line: &Line, groups: &[Group], tool: &Groups, with_body: bool) -> Value {
+    fn row(&self, line: &Line, groups: &[Group], tool: &Groups, with_body: bool) -> FoldRow {
         let item = &line.item;
         let opens = with_body
             .then(|| row_body(self.pr.0, self.answer, self.now, &item.kind, &item.id))
             .flatten();
-        json!({
-            "id": item.id, "kind": item.kind, "mark": item.mark, "severity": item.severity,
-            "title": item.title, "who": item.who, "words": item.words, "call": item.call,
-            "body": opens.is_some(), "part": self.part(item),
-            "owner": self.owner(line, groups, tool),
-            "opens": opens,
-        })
+        FoldRow {
+            id: item.id.clone(),
+            kind: item.kind.clone(),
+            mark: item.mark,
+            severity: Some(item.severity.clone()),
+            title: item.title.clone(),
+            who: item.who.clone(),
+            words: item.words.clone(),
+            call: item.call,
+            body: opens.is_some(),
+            part: self.part(item),
+            owner: self.owner(line, groups, tool),
+            opens,
+        }
     }
 
     fn part(&self, item: &Item) -> String {
@@ -317,14 +346,22 @@ impl<'a> MineFold<'a> {
         part
     }
 
-    fn owner(&self, line: &Line, groups: &[Group], tool: &Groups) -> Value {
+    fn owner(&self, line: &Line, groups: &[Group], tool: &Groups) -> FoldOwner {
         let item = &line.item;
         if item.soft {
-            return json!({"kind": "soft"});
+            return FoldOwner {
+                kind: "soft".into(),
+                ..FoldOwner::default()
+            };
         }
         if truthy(&self.pr["ticketClaim"]) {
-            let name = text(&self.pr["ticketClaim"]["name"]);
-            return json!({"kind": "plain", "name": name, "said": name});
+            let name = text(&self.pr["ticketClaim"]["name"]).to_string();
+            return FoldOwner {
+                kind: "plain".into(),
+                name: name.clone(),
+                said: name,
+                ..FoldOwner::default()
+            };
         }
         let group = line.group.map(|at| &groups[at]);
         let tell = &self.pr["thread"]["tell"];
@@ -358,25 +395,67 @@ impl<'a> MineFold<'a> {
                 .chain(std::iter::once(item.clock.clone()))
                 .chain(lives.map(str::to_string));
             let title: Vec<String> = parts.filter(|part| !part.is_empty()).collect();
-            return json!({"kind": "told", "name": name, "said": said, "title": title.join(" · ")});
+            return FoldOwner {
+                kind: "told".into(),
+                name: name.to_string(),
+                said,
+                title: title.join(" · "),
+                ..FoldOwner::default()
+            };
         }
         if line.begin {
-            let holds = text(&tell["holds"]);
-            return json!({"kind": "call", "name": name, "said": said, "start": tool.no_session(), "holds": holds, "again": null, "act": ""});
+            let holds = text(&tell["holds"]).to_string();
+            return FoldOwner {
+                kind: "call".into(),
+                name: name.to_string(),
+                said,
+                start: tool.no_session(),
+                holds,
+                act: Some(String::new()),
+                ..FoldOwner::default()
+            };
         }
-        if truthy(&line.again) {
-            return json!({"kind": "call", "name": name, "said": said, "start": false, "holds": "", "again": line.again, "act": line.act});
+        if line.again.is_some() {
+            return FoldOwner {
+                kind: "call".into(),
+                name: name.to_string(),
+                said,
+                again: line.again.clone(),
+                act: Some(line.act.clone()),
+                ..FoldOwner::default()
+            };
         }
         if you {
-            return json!({"kind": "you", "name": "You", "said": said});
+            return FoldOwner {
+                kind: "you".into(),
+                name: "You".into(),
+                said,
+                ..FoldOwner::default()
+            };
         }
-        match group {
-            Some(group) if group.key.starts_with("s:") => {
-                json!({"kind": "session", "name": name, "said": said})
-            }
-            _ => json!({"kind": "plain", "name": name, "said": said}),
+        let kind = match group {
+            Some(group) if group.key.starts_with("s:") => "session",
+            _ => "plain",
+        };
+        FoldOwner {
+            kind: kind.into(),
+            name: name.to_string(),
+            said,
+            ..FoldOwner::default()
         }
     }
+}
+
+fn press_of(value: &Value) -> Option<FoldPress> {
+    value.is_object().then(|| FoldPress {
+        word: text(&value["do"]).to_string(),
+        words: text(&value["words"]).to_string(),
+        tip: text(&value["tip"]).to_string(),
+        ask: value["ask"].is_object().then(|| PressAsk {
+            title: text(&value["ask"]["title"]).to_string(),
+            sub: text(&value["ask"]["sub"]).to_string(),
+        }),
+    })
 }
 
 impl Line {
@@ -387,7 +466,7 @@ impl Line {
             group,
             owner: String::new(),
             begin: false,
-            again: Value::Null,
+            again: None,
             act: String::new(),
         }
     }

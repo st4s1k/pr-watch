@@ -402,7 +402,7 @@ fn calm_card(title: &str) -> Card {
         word: "Ready to merge".into(),
         icon: None,
         tip: None,
-        mark: CardMark::Other,
+        mark: CardMark::Idle,
         calls: 0,
         age: Some("1 h".into()),
         old: false,

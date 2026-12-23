@@ -1,3 +1,4 @@
+use prw_answers::myprs::RowMark;
 use serde_json::Value;
 
 use crate::mineentry::{already_there, comment_settled, list, text, truthy, unmarked, Entry};
@@ -6,7 +7,7 @@ use crate::mineentry::{already_there, comment_settled, list, text, truthy, unmar
 pub(crate) struct Item {
     pub kind: String,
     pub id: String,
-    pub mark: &'static str,
+    pub mark: RowMark,
     pub severity: String,
     pub title: String,
     pub existing: bool,
@@ -22,7 +23,7 @@ pub(crate) struct Item {
 }
 
 impl Item {
-    pub(crate) fn new(kind: &str, id: String, mark: &'static str, title: String) -> Item {
+    pub(crate) fn new(kind: &str, id: String, mark: RowMark, title: String) -> Item {
         Item {
             kind: kind.to_string(),
             id,
@@ -111,9 +112,9 @@ impl<'a> MineItems<'a> {
             own
         };
         let mark = match severity {
-            "critical" => "crit",
-            "major" => "major",
-            _ => "minor",
+            "critical" => RowMark::Crit,
+            "major" => RowMark::Major,
+            _ => RowMark::Minor,
         };
         let place = match text(&found["where"]) {
             "" if text(&found["file"]).is_empty() => "the PR".to_string(),
@@ -167,7 +168,7 @@ impl<'a> MineItems<'a> {
         Some(Item::new(
             "conflict",
             "conflict".to_string(),
-            "conflict",
+            RowMark::Conflict,
             title,
         ))
     }
@@ -206,7 +207,7 @@ fn comment(thread: &Value) -> Item {
         who: by.to_string(),
         words: words.to_string(),
         call: asked,
-        ..Item::new("comment", id, "comment", format!("{by}: “{words}”"))
+        ..Item::new("comment", id, RowMark::Comment, format!("{by}: “{words}”"))
     }
 }
 
@@ -214,7 +215,7 @@ fn change(handed: &Value) -> Item {
     Item::new(
         "change",
         js_string(&handed["id"]),
-        "comment",
+        RowMark::Comment,
         first_line(text(&handed["what"])).to_string(),
     )
 }
@@ -227,7 +228,11 @@ fn check(failed: &Value) -> Item {
         ..Item::new(
             "check",
             format!("check:{name}"),
-            if required { "check" } else { "check-soft" },
+            if required {
+                RowMark::Check
+            } else {
+                RowMark::CheckSoft
+            },
             format!("{name} failed"),
         )
     }

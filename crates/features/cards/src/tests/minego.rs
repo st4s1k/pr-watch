@@ -1,4 +1,4 @@
-use prw_types::clock;
+use prw_types::{clock, AskFor};
 use serde_json::{json, Value};
 
 use super::MineGo;
@@ -20,17 +20,17 @@ fn pr() -> Value {
     json!({"repo": "api", "number": 221, "queued": null, "background": null, "startsByItself": false})
 }
 
-fn words(pr: &Value, answer: &Value) -> Value {
-    MineGo::json(pr, answer, now())["words"].clone()
+fn words(pr: &Value, answer: &Value) -> Option<String> {
+    MineGo::of(pr, answer, now()).map(|go| go.words)
 }
 
 #[test]
 fn a_card_nothing_waits_on_offers_review_now() {
-    let press = MineGo::json(&pr(), &answer(), now());
-    assert_eq!(press["do"], "review-mine");
-    assert_eq!(press["words"], "Review now");
-    assert_eq!(press["off"], false);
-    assert_eq!(press["askFor"], "full");
+    let press = MineGo::of(&pr(), &answer(), now()).unwrap();
+    assert_eq!(press.word, "review-mine");
+    assert_eq!(press.words, "Review now");
+    assert!(!press.off);
+    assert_eq!(press.ask_for, AskFor::Full);
 }
 
 #[test]
@@ -38,8 +38,8 @@ fn review_now_asks_only_while_the_pr_switch_is_off() {
     for (on, asks) in [(false, true), (true, false)] {
         let mut one = pr();
         one["autoReview"] = json!({"on": on});
-        let press = MineGo::json(&one, &answer(), now());
-        assert_eq!(press["asks"], asks, "switch on: {on}");
+        let press = MineGo::of(&one, &answer(), now()).unwrap();
+        assert_eq!(press.asks, asks, "switch on: {on}");
     }
 }
 
@@ -47,23 +47,23 @@ fn review_now_asks_only_while_the_pr_switch_is_off() {
 fn a_review_that_runs_offers_nothing_here() {
     let mut running = pr();
     running["background"] = json!({"phase": "reviewing"});
-    assert!(MineGo::json(&running, &answer(), now()).is_null());
+    assert!(MineGo::of(&running, &answer(), now()).is_none());
 }
 
 #[test]
 fn a_card_the_check_starts_by_itself_offers_nothing() {
     let mut by_itself = pr();
     by_itself["startsByItself"] = json!(true);
-    assert!(MineGo::json(&by_itself, &answer(), now()).is_null());
+    assert!(MineGo::of(&by_itself, &answer(), now()).is_none());
 }
 
 #[test]
 fn in_line_behind_a_worker_it_offers_go_first() {
     let mut waiting = pr();
     waiting["queued"] = json!({"why": "auto", "place": 2});
-    let press = MineGo::json(&waiting, &answer(), now());
-    assert_eq!(press["words"], "Go first");
-    assert_eq!(press["askFor"], "first");
+    let press = MineGo::of(&waiting, &answer(), now()).unwrap();
+    assert_eq!(press.words, "Go first");
+    assert_eq!(press.ask_for, AskFor::First);
 }
 
 #[test]
@@ -72,34 +72,34 @@ fn in_line_outside_the_hours_it_offers_review_now_which_asks_for_the_full_review
     waiting["queued"] = json!({"why": "auto", "place": 2});
     let mut outside = answer();
     outside["autoReview"]["hours"]["active"] = json!(false);
-    let press = MineGo::json(&waiting, &outside, now());
-    assert_eq!(press["words"], "Review now");
-    assert_eq!(press["askFor"], "full");
+    let press = MineGo::of(&waiting, &outside, now()).unwrap();
+    assert_eq!(press.words, "Review now");
+    assert_eq!(press.ask_for, AskFor::Full);
 }
 
 #[test]
 fn in_line_with_a_free_worker_it_offers_nothing() {
     let mut next = pr();
     next["queued"] = json!({"why": "auto", "place": 1});
-    assert!(MineGo::json(&next, &answer(), now()).is_null());
+    assert!(MineGo::of(&next, &answer(), now()).is_none());
 }
 
 #[test]
 fn sent_ahead_it_offers_nothing_more() {
     let mut sent = pr();
     sent["queued"] = json!({"why": "auto", "place": 2, "asked": true});
-    assert!(MineGo::json(&sent, &answer(), now()).is_null());
+    assert!(MineGo::of(&sent, &answer(), now()).is_none());
 }
 
 #[test]
 fn with_the_background_off_review_now_is_cut_off_and_says_why() {
     let mut off = answer();
     off["background"] = json!({"active": false, "why": "the usage limit is reached"});
-    let press = MineGo::json(&pr(), &off, now());
-    assert_eq!(press["words"], "Review now");
-    assert_eq!(press["off"], true);
+    let press = MineGo::of(&pr(), &off, now()).unwrap();
+    assert_eq!(press.words, "Review now");
+    assert!(press.off);
     assert_eq!(
-        press["tip"],
+        press.tip,
         "Private reviews run in the background: the usage limit is reached"
     );
 }
@@ -114,9 +114,9 @@ fn nothing_starts() -> Value {
 #[test]
 fn with_automatic_review_off_a_review_in_line_offers_go_first_when_its_pr_starts_it() {
     for (on, asked, offered) in [
-        (true, false, json!("Go first")),
-        (false, true, json!("Go first")),
-        (false, false, Value::Null),
+        (true, false, Some("Go first".to_string())),
+        (false, true, Some("Go first".to_string())),
+        (false, false, None),
     ] {
         let mut waiting = pr();
         waiting["autoReview"] = json!({"on": on});

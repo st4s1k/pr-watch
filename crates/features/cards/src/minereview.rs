@@ -1,4 +1,6 @@
-use serde_json::{json, Value};
+use prw_answers::mineparts::{FixedFile, FixedHead, FixedItem, ReviewFixed};
+use prw_answers::myprs::{CardReview, Run};
+use serde_json::Value;
 
 use crate::minecriteria::Criteria;
 use crate::mineentry::{list, text, truthy, Entry};
@@ -10,38 +12,48 @@ use crate::reviewrun::ReviewRun;
 pub struct MineReview;
 
 impl MineReview {
-    pub fn json(pr: &Value, answer: &Value, now: i64) -> Value {
+    pub fn of(pr: &Value, answer: &Value, now: i64) -> Option<CardReview> {
         let entry = Entry(pr);
         let facts = Facts::of(pr, answer, now);
         if facts.running() {
-            return json!({
-                "running": true, "facts": facts.json(),
-                "steps": ReviewRun::steps(pr, now), "presses": ReviewRun::presses(pr, true),
-                "session": ReviewRun::session(pr),
+            return Some(CardReview {
+                running: true,
+                facts: facts.typed(),
+                run: Run {
+                    steps: ReviewRun::steps(pr, now),
+                    presses: ReviewRun::presses(pr, true),
+                    session: ReviewRun::session(pr),
+                },
+                ..CardReview::default()
             });
         }
         let review = &pr["review"];
         let (summary, criteria) = (text(&review["summary"]), Criteria::of(review));
-        let (criteria_json, fixed) = (criteria.json(), fixed(&entry));
-        let settled = if review.is_null() {
-            Value::Null
-        } else {
-            SettledFold::json(pr, now)
-        };
-        let facts_json = facts.json();
+        let (criteria_typed, fixed) = (criteria.typed(), fixed(&entry));
+        let settled = (!review.is_null())
+            .then(|| SettledFold::of(pr, now))
+            .flatten();
+        let facts_typed = facts.typed();
         let rows = MineFold::review_rows(pr, now);
         let bare = summary.is_empty()
             && rows.is_empty()
-            && criteria_json.is_null()
-            && fixed.is_null()
-            && settled.is_null();
-        if bare && facts_json["mac"]["mode"] == "none" {
-            return Value::Null;
+            && criteria_typed.is_none()
+            && fixed.is_none()
+            && settled.is_none();
+        if bare && facts_typed.mac.mode == "none" {
+            return None;
         }
         let count = review_count(rows.len(), &criteria.count());
-        json!({
-            "running": false, "count": count, "summary": summary, "criteria": criteria_json, "fixed": fixed,
-            "facts": facts_json, "settled": settled, "rows": rows,
+        Some(CardReview {
+            running: false,
+            count,
+            summary: summary.to_string(),
+            criteria: criteria_typed,
+            facts: facts_typed,
+            fixed,
+            settled,
+            rows,
+            run: Run::default(),
         })
     }
 }
@@ -58,7 +70,7 @@ fn review_count(findings: usize, criteria: &str) -> String {
     }
 }
 
-fn fixed(pr: &Entry) -> Value {
+fn fixed(pr: &Entry) -> Option<ReviewFixed> {
     let review = &pr["review"];
     let all = if truthy(&review["previousHead"]) {
         list(&review["fixed"])
@@ -66,7 +78,7 @@ fn fixed(pr: &Entry) -> Value {
         &[]
     };
     if all.is_empty() {
-        return Value::Null;
+        return None;
     }
     let place = |item: &Value| match text(&item["where"]) {
         "" => text(&item["file"]).to_string(),
@@ -79,38 +91,58 @@ fn fixed(pr: &Entry) -> Value {
             files.push(at);
         }
     }
-    let each: Vec<Value> = files
+    let each: Vec<FixedFile> = files
         .iter()
         .map(|file| {
-            let items: Vec<&Value> = all.iter().filter(|item| place(item) == *file).collect();
-            json!({"head": file_head(file), "items": items.iter().map(|item| fix_json(item)).collect::<Vec<_>>()})
+            let items: Vec<FixedItem> = all
+                .iter()
+                .filter(|item| place(item) == *file)
+                .map(fix_item)
+                .collect();
+            FixedFile {
+                head: file_head(file),
+                items,
+            }
         })
         .collect();
     let since: String = text(&review["previousHead"]).chars().take(7).collect();
-    json!({
-        "summary": format!("Fixed since {since}: {}", all.len()),
-        "files": each,
+    Some(ReviewFixed {
+        summary: format!("Fixed since {since}: {}", all.len()),
+        files: each,
     })
 }
 
-fn file_head(file: &str) -> Value {
+fn file_head(file: &str) -> FixedHead {
     if let Some(about) = file.strip_prefix('@') {
-        return json!({"text": format!("The PR {about}")});
+        return FixedHead {
+            text: format!("The PR {about}"),
+            ..FixedHead::default()
+        };
     }
     if file.is_empty() {
-        return json!({"text": "The PR"});
+        return FixedHead {
+            text: "The PR".into(),
+            ..FixedHead::default()
+        };
     }
     let cut = file.rfind('/').map_or(0, |at| at + 1);
-    json!({"dir": &file[..cut], "name": &file[cut..]})
+    FixedHead {
+        text: String::new(),
+        dir: file[..cut].to_string(),
+        name: file[cut..].to_string(),
+    }
 }
 
-fn fix_json(item: &Value) -> Value {
+fn fix_item(item: &Value) -> FixedItem {
     let line = if truthy(&item["line"]) {
         crate::mineitems::js_string(&item["line"])
     } else {
         String::new()
     };
-    json!({"line": line, "problem": text(&item["problem"])})
+    FixedItem {
+        line,
+        problem: text(&item["problem"]).to_string(),
+    }
 }
 
 #[cfg(test)]

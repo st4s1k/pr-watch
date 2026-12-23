@@ -1,3 +1,5 @@
+use prw_answers::did::DidPart;
+use prw_answers::myprs::{Band, Count, StoppedInfo};
 use serde_json::{json, Value};
 
 use super::MineBand;
@@ -19,29 +21,27 @@ fn answer() -> Value {
 #[test]
 fn the_window_band_carries_what_the_window_draws_on_each_card() {
     let band = MineBand::window(&answer(), 0);
-    let card = &band["cards"][0];
-    assert_eq!(card["go"]["do"], "review-mine");
-    assert_eq!(card["waitTicket"], "API-12");
-    assert_eq!(card["sendAll"], false);
-    assert_eq!(card["tell"]["moves"][0]["do"], "again");
-    assert!(card.get("open").is_none());
-    assert!(card.get("planOpen").is_none());
+    let card = &band.cards[0];
+    assert_eq!(card.go.as_ref().unwrap().word, "review-mine");
+    assert_eq!(card.wait_ticket, "API-12");
+    assert!(!card.send_all);
+    assert_eq!(card.tell.as_ref().unwrap().moves[0].word, "again");
 }
 
 #[test]
 fn the_window_band_names_the_prs_rebase_all_behind_takes_when_there_are_two() {
     let band = MineBand::window(&answer(), 0);
-    assert_eq!(band["rebaseAll"], json!(["api#1", "api#2"]));
+    assert_eq!(band.rebase_all, ["api#1", "api#2"]);
     let mut one = answer();
     one["myPrs"].as_array_mut().unwrap().pop();
-    assert_eq!(MineBand::window(&one, 0)["rebaseAll"], json!([]));
+    assert_eq!(MineBand::window(&one, 0).rebase_all, Vec::<String>::new());
 }
 
 #[test]
 fn the_web_band_stays_as_it_was() {
     let band = MineBand::band(&answer(), 0);
-    assert!(band["cards"][0]["go"].is_null());
-    assert!(band["rebaseAll"].is_null());
+    assert!(band.cards[0].go.is_none());
+    assert_eq!(band.rebase_all, Vec::<String>::new());
 }
 
 #[test]
@@ -53,14 +53,17 @@ fn a_card_with_a_finished_pass_carries_what_it_did_as_the_panel() {
         "did": [["Code", "read `src/upload.rs`", "to see the loop", 2, "read"]],
     }});
     let band = MineBand::window(&one, 0);
-    let panel = &band["cards"][0]["did"];
-    assert_eq!(panel["title"], "What the review did");
-    assert_eq!(panel["steps"][0]["name"], "Code");
+    let panel = band.cards[0].did.as_ref().unwrap();
+    assert_eq!(panel.title, "What the review did");
+    assert_eq!(panel.steps[0].name, "Code");
     assert_eq!(
-        panel["steps"][0]["rows"][0]["what"][1],
-        json!({"t": "src/upload.rs", "code": true})
+        panel.steps[0].rows[0].what[1],
+        DidPart {
+            t: "src/upload.rs".into(),
+            code: true,
+        }
     );
-    assert!(band["cards"][1]["did"].is_null());
+    assert!(band.cards[1].did.is_none());
 }
 
 #[test]
@@ -101,24 +104,25 @@ fn detail_names_one_owner_when_fixing_and_when_your_call() {
     let mut world = json!({"myPrs": [pr.clone()], "background": {"active": true}});
     crate::minestate::on_cards(&mut world, now);
     let band = MineBand::window(&world, now);
-    let card = &band["cards"][0];
+    let card = &band.cards[0];
     assert_eq!(
-        card["calls"], 0,
-        "live fix owns it, no needs your call: {card}"
+        card.calls, 0,
+        "live fix owns it, no needs your call: {card:?}"
     );
     assert_ne!(
-        card["steps"][1]["state"], "you",
-        "Fix cell must not say your call: {}",
-        card["steps"][1]
+        card.steps[1].state, "you",
+        "Fix cell must not say your call: {:?}",
+        card.steps[1]
     );
     assert!(
-        card["fold"]["rows"]
-            .as_array()
+        card.fold
+            .as_ref()
             .unwrap()
+            .rows
             .iter()
-            .all(|row| row["owner"]["kind"] != "you" && row["owner"]["kind"] != "call"),
-        "Fixing must not name you/call as owner: {}",
-        card["fold"]
+            .all(|row| row.owner.kind != "you" && row.owner.kind != "call"),
+        "Fixing must not name you/call as owner: {:?}",
+        card.fold
     );
 
     pr["state"] = json!("your_call");
@@ -131,11 +135,11 @@ fn detail_names_one_owner_when_fixing_and_when_your_call() {
     let mut world = json!({"myPrs": [pr], "background": {"active": true}});
     crate::minestate::on_cards(&mut world, now);
     let band = MineBand::window(&world, now);
-    let card = &band["cards"][0];
-    assert_eq!(card["calls"], 1, "{card}");
-    assert_eq!(card["steps"][1]["state"], "you", "{}", card["steps"][1]);
-    assert_eq!(card["steps"][1]["fact"], "1 of 2 · your call");
-    assert_eq!(card["fold"]["rows"][0]["owner"]["kind"], "call");
+    let card = &band.cards[0];
+    assert_eq!(card.calls, 1, "{card:?}");
+    assert_eq!(card.steps[1].state, "you", "{:?}", card.steps[1]);
+    assert_eq!(card.steps[1].fact, "1 of 2 · your call");
+    assert_eq!(card.fold.as_ref().unwrap().rows[0].owner.kind, "call");
 }
 
 #[test]
@@ -152,14 +156,18 @@ fn a_stopped_pr_counts_under_stopped_and_carries_stays_and_left() {
     crate::minestate::on_cards(&mut world, 0);
     let band = MineBand::band(&world, 0);
     assert_eq!(
-        band["counts"],
-        json!([{"count": 1, "word": "stopped", "strong": false}])
+        band.counts,
+        vec![Count {
+            count: 1,
+            word: "stopped".into(),
+            strong: false,
+        }]
     );
     assert_eq!(
-        band["cards"][0]["stopped"],
-        json!({
-            "left": "Conflicts with main",
-            "stays": "Its rebase stays where it stopped, with the files solved so far."
+        band.cards[0].stopped,
+        Some(StoppedInfo {
+            left: "Conflicts with main".into(),
+            stays: "Its rebase stays where it stopped, with the files solved so far.".into(),
         })
     );
 }
@@ -188,11 +196,9 @@ fn a_stopped_pr_shows_where_it_left_even_with_ready_and_wait_mark() {
     let mut world = json!({"myPrs": [pr], "background": {"active": true}});
     crate::minestate::on_cards(&mut world, 0);
     let band = MineBand::band(&world, 0);
-    assert_eq!(
-        band["cards"][0]["fact"]["text"],
-        "left at Conflicts with main · 1 finding open"
-    );
-    assert!(band["cards"][0]["fact"]["ready"].is_null());
+    let fact = band.cards[0].fact.as_ref().unwrap();
+    assert_eq!(fact.text, "left at Conflicts with main · 1 finding open");
+    assert_eq!(fact.ready, None);
 }
 
 #[test]
@@ -201,16 +207,17 @@ fn last_read_reaches_mine_card_and_grows_with_now() {
     let at = now - 12 * 60;
     let mut one = answer();
     one["myPrs"][0]["lastRead"] = json!(prw_types::clock::stamp(at));
-    let card = &MineBand::window(&one, now)["cards"][0];
-    assert_eq!(card["lastRead"]["age"], "12 min");
-    assert_eq!(card["lastRead"]["when"], prw_types::clock::when(at, now));
-    assert!(MineBand::window(&one, now)["cards"][1]["lastRead"].is_null());
+    let band = MineBand::window(&one, now);
+    let last_read = band.cards[0].last_read.as_ref().unwrap();
+    assert_eq!(last_read.age, "12 min");
+    assert_eq!(last_read.when, prw_types::clock::when(at, now));
+    assert_eq!(band.cards[1].last_read, None);
 
-    let later = &MineBand::window(&one, at + 3600)["cards"][0];
-    assert_eq!(later["lastRead"]["age"], "1 h");
+    let later = MineBand::window(&one, at + 3600);
+    assert_eq!(later.cards[0].last_read.as_ref().unwrap().age, "1 h");
 }
 
-fn pills(cards: Vec<Value>) -> Value {
+fn pills(cards: Vec<Value>) -> Band {
     let rows: Vec<Value> = cards
         .into_iter()
         .enumerate()
@@ -228,18 +235,8 @@ fn every_card_lands_in_a_pill_whatever_its_kind_and_whether_it_needs_you() {
     for kind in Kind::ALL {
         for needs in [false, true] {
             let band = pills(vec![shaped(kind, needs)]);
-            let sum: u64 = band["counts"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|pill| pill["count"].as_u64().unwrap())
-                .sum();
-            assert_eq!(
-                sum,
-                band["count"].as_u64().unwrap(),
-                "{} needs {needs}",
-                kind.name()
-            );
+            let sum: usize = band.counts.iter().map(|pill| pill.count).sum();
+            assert_eq!(sum, band.count, "{} needs {needs}", kind.name());
         }
     }
 }
@@ -248,8 +245,12 @@ fn every_card_lands_in_a_pill_whatever_its_kind_and_whether_it_needs_you() {
 fn a_calm_findings_card_is_a_pill_of_its_own() {
     let band = pills(vec![shaped(Kind::Findings, false)]);
     assert_eq!(
-        band["counts"],
-        json!([{"count": 1, "word": "findings", "strong": false}])
+        band.counts,
+        vec![Count {
+            count: 1,
+            word: "findings".into(),
+            strong: false,
+        }]
     );
 }
 
@@ -260,12 +261,7 @@ fn the_pills_keep_their_order() {
         shaped(Kind::Stopped, true),
         shaped(Kind::Findings, true),
     ]);
-    let words: Vec<&str> = band["counts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|pill| pill["word"].as_str().unwrap())
-        .collect();
+    let words: Vec<&str> = band.counts.iter().map(|pill| pill.word.as_str()).collect();
     assert_eq!(words, ["needs you", "stopped", "clean"]);
 }
 
@@ -273,26 +269,33 @@ fn the_pills_keep_their_order() {
 fn needs_you_uses_singular_at_one_and_plural_at_two() {
     let one = pills(vec![shaped(Kind::Findings, true)]);
     assert_eq!(
-        one["counts"],
-        json!([{"count": 1, "word": "needs you", "strong": true}])
+        one.counts,
+        vec![Count {
+            count: 1,
+            word: "needs you".into(),
+            strong: true,
+        }]
     );
     let two = pills(vec![
         shaped(Kind::Findings, true),
         shaped(Kind::Findings, true),
     ]);
     assert_eq!(
-        two["counts"],
-        json!([{"count": 2, "word": "need you", "strong": true}])
+        two.counts,
+        vec![Count {
+            count: 2,
+            word: "need you".into(),
+            strong: true,
+        }]
     );
 }
 
 #[test]
 fn the_keys_are_the_keys_of_the_window_cards() {
-    let mut window_keys: Vec<String> = MineBand::window(&answer(), 0)["cards"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|card| card["key"].as_str().unwrap().to_string())
+    let mut window_keys: Vec<String> = MineBand::window(&answer(), 0)
+        .cards
+        .into_iter()
+        .map(|card| card.key)
         .collect();
     window_keys.sort();
     let mut keys = MineBand::keys(&answer());
@@ -333,37 +336,25 @@ fn each_window_card_carries_the_extras_of_its_own_pr_when_the_sort_moves_them() 
     let world = ordered_three();
     let now = prw_types::clock::parse("2026-11-23T13:00:00Z").unwrap();
     let band = MineBand::window(&world, now);
-    let keys: Vec<&str> = band["cards"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|card| card["key"].as_str().unwrap())
-        .collect();
+    let keys: Vec<&str> = band.cards.iter().map(|card| card.key.as_str()).collect();
     assert_eq!(keys, ["api#2", "api#3", "api#1"]);
-    let extras_of = |key: &str| {
+    let card_of = |key: &str| {
         let pr = world["myPrs"]
             .as_array()
             .unwrap()
             .iter()
             .find(|pr| crate::minerow::Row::of(pr).key() == key)
             .unwrap();
-        crate::minerow::Row::of(pr).window_extras(&world, now)
+        crate::minerow::Row::of(pr).card(&world, now, true)
     };
-    for field in ["go", "tell", "did"] {
-        let all: Vec<Value> = keys
-            .iter()
-            .map(|key| extras_of(key)[field].clone())
-            .collect();
-        assert!(
-            all[0] != all[1] && all[1] != all[2] && all[0] != all[2],
-            "{field} must differ between the PRs: {all:?}"
-        );
-    }
-    for (card, key) in band["cards"].as_array().unwrap().iter().zip(&keys) {
-        let extras = extras_of(key);
-        for field in ["go", "tell", "did"] {
-            assert_eq!(card[field], extras[field], "{field} of {key}");
-        }
+    let singles: Vec<_> = keys.iter().map(|key| card_of(key)).collect();
+    assert!(singles[0].go != singles[1].go && singles[1].go != singles[2].go);
+    assert!(singles[0].tell != singles[1].tell && singles[1].tell != singles[2].tell);
+    assert!(singles[0].did != singles[1].did && singles[1].did != singles[2].did);
+    for (card, single) in band.cards.iter().zip(&singles) {
+        assert_eq!(card.go, single.go, "go of {}", card.key);
+        assert_eq!(card.tell, single.tell, "tell of {}", card.key);
+        assert_eq!(card.did, single.did, "did of {}", card.key);
     }
 }
 
@@ -371,12 +362,6 @@ fn each_window_card_carries_the_extras_of_its_own_pr_when_the_sort_moves_them() 
 fn a_card_says_its_age_without_a_copy_of_when_it_moved() {
     let now = prw_types::clock::parse("2026-11-23T13:00:00Z").unwrap();
     let band = MineBand::window(&ordered_three(), now);
-    let card = band["cards"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|card| card["key"] == "api#1")
-        .unwrap();
-    assert!(card.get("activeAt").is_none());
-    assert_eq!(card["age"], "3 h");
+    let card = band.cards.iter().find(|card| card.key == "api#1").unwrap();
+    assert_eq!(card.age.as_deref(), Some("3 h"));
 }

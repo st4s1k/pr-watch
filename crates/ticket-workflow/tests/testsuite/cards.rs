@@ -194,7 +194,7 @@ mod cards_calls {
     fn sends(w: &common::World) -> Value {
         let now = prw_types::clock::parse(B).unwrap();
         let card = my_card(w, B);
-        let fold = MineFold::json(&card, &json!({}), now);
+        let fold = serde_json::to_value(MineFold::of(&card, &json!({}), now)).unwrap();
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         let each: serde_json::Map<String, Value> = rows
             .iter()
@@ -205,7 +205,7 @@ mod cards_calls {
             })
             .collect();
         let band = MineBand::window(&json!({"myPrs": [card]}), now);
-        json!({"send": each, "sendAll": band["cards"][0]["sendAll"]})
+        json!({"send": each, "sendAll": band.cards[0].send_all})
     }
 
     #[test]
@@ -245,7 +245,7 @@ mod cards_calls {
         let run = at(&w, B, &moved);
         assert_eq!(run.code, 0, "{}", run.err);
         let now = prw_types::clock::parse(B).unwrap();
-        let fold = MineFold::json(&my_card(&w, B), &json!({}), now);
+        let fold = serde_json::to_value(MineFold::of(&my_card(&w, B), &json!({}), now)).unwrap();
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         let change = rows
             .iter()
@@ -277,7 +277,7 @@ mod cards_calls {
         let card = my_card(&w, B);
         assert_ne!(card["state"], "your_call", "{card}");
         assert_eq!(card["handed"][0]["done"]["pushed"], false, "{card}");
-        let fold = MineFold::json(&card, &json!({}), now);
+        let fold = serde_json::to_value(MineFold::of(&card, &json!({}), now)).unwrap();
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         assert!(!rows.iter().any(|row| row["id"] == "h1"), "{fold}");
     }
@@ -1637,7 +1637,7 @@ mod my_prs_band {
     }
 
     fn band(answer: &Value) -> Value {
-        MineBand::band(answer, now())
+        serde_json::to_value(MineBand::band(answer, now())).unwrap()
     }
 
     fn keys(band: &Value) -> Vec<&str> {
@@ -1740,7 +1740,7 @@ mod my_prs_band {
             found.unwrap().clone()
         };
         let none = json!({"text": "", "link": null, "linkName": null, "ready": null, "left": null, "checks": false,
-        "quiet": null, "say": null});
+        "quiet": null, "say": ""});
         let fact = |more: Value| {
             let mut fact = none.clone();
             for (key, value) in more.as_object().unwrap() {
@@ -2059,8 +2059,11 @@ mod my_prs_band {
         shut["wait"] = json!({
             "mark": {"yours": true, "who": "me", "what": "run the migration", "pr": "orders#3"}
         });
-        let window_band =
-            MineBand::window(&status(json!([needs_fix, ready, shut]), json!({})), now());
+        let window_band = serde_json::to_value(MineBand::window(
+            &status(json!([needs_fix, ready, shut]), json!({})),
+            now(),
+        ))
+        .unwrap();
         let cards = window_band["cards"].as_array().unwrap();
         let card1 = cards.iter().find(|c| c["number"] == 1).unwrap();
         let card2 = cards.iter().find(|c| c["number"] == 2).unwrap();

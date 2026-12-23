@@ -110,7 +110,7 @@ fn stops_of(pr: &Value) -> Vec<String> {
         .collect()
 }
 
-fn auto_review_of(pr: &Value) -> Option<AutoReviewLine> {
+pub(crate) fn auto_review_of(pr: &Value) -> Option<AutoReviewLine> {
     let line = &pr["autoReview"];
     line.is_object().then(|| AutoReviewLine {
         on: truthy(&line["on"]),
@@ -118,7 +118,7 @@ fn auto_review_of(pr: &Value) -> Option<AutoReviewLine> {
     })
 }
 
-fn merge_after_of(pr: &Value) -> Option<BlockedLine> {
+pub(crate) fn merge_after_of(pr: &Value) -> Option<BlockedLine> {
     let line = &pr["mergeAfter"];
     line.is_object().then(|| BlockedLine {
         lead: text(&line["lead"]).to_string(),

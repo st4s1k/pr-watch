@@ -1,3 +1,4 @@
+use prw_answers::myprs::{Piece, PlanCriterion};
 use prw_core::cli::providers::Providers;
 use prw_core::parkedexit::ParkedExit;
 use prw_sessions::record::Record;
@@ -41,19 +42,21 @@ fn merged_of(prs: &[Pr], step: Option<Step>) -> usize {
 }
 
 impl Card<'_> {
-    pub fn plan_criteria(state_dir: &StateDir, key: &str) -> Vec<Value> {
+    pub fn plan_criteria(state_dir: &StateDir, key: &str) -> Vec<PlanCriterion> {
         Self::criteria_of(&Plan::of(state_dir, key))
     }
 
-    fn criteria_of(plan: &Plan) -> Vec<Value> {
+    fn criteria_of(plan: &Plan) -> Vec<PlanCriterion> {
         plan.criteria
             .iter()
-            .map(|one| {
-                json!({
-                    "text": one.text,
-                    "pieces": inline(&one.text),
-                    "status": if one.status == "planned" { "" } else { &one.status }
-                })
+            .map(|one| PlanCriterion {
+                text: one.text.clone(),
+                pieces: Piece::parse(&one.text),
+                status: if one.status == "planned" {
+                    String::new()
+                } else {
+                    one.status.clone()
+                },
             })
             .collect()
     }

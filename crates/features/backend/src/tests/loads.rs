@@ -3,10 +3,9 @@ use std::io::Write as _;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use prw_answers::myprs::MyPrs;
 use prw_answers::queue::QueueAnswer;
 use prw_answers::reviews::Reviews;
-use prw_answers::slices::{Slices, TimelineEntry};
+use prw_answers::slices::Slices;
 use prw_cards::cover::Cover;
 use prw_cards::mineband::MineBand;
 use prw_cards::panel::{Bands, Panel};
@@ -38,7 +37,6 @@ use crate::errorslice::ErrorSlice;
 use crate::lookpress::LookPress;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
-use prw_types::fresh_dir;
 
 const SITE: &str = "https://jira.example";
 const NOW: i64 = 1_800_000_000;
@@ -629,21 +627,6 @@ async fn a_page_read_reads_the_errors_once_and_the_look_once() {
     assert_eq!((errors, look), (1, 1), "errors {errors}, look {look}");
 }
 
-#[test]
-fn decode_slice_logs_malformed_json_instead_of_swallowing_it() {
-    let dir = fresh_dir("prw-slice-log");
-    let state_dir = StateDir::new(&dir);
-    let decoded: Option<prw_answers::myprs::MyPrs> =
-        crate::slices::Sent::decode_slice(&state_dir, "my_prs", json!("bad"));
-    let log = fs::read_to_string(state_dir.log(prw_core::log::ACTIONS)).unwrap_or_default();
-    let _ = fs::remove_dir_all(&dir);
-    assert!(decoded.is_none());
-    assert!(
-        log.contains("slice my_prs decode failed:"),
-        "expected actions log entry, got: {log:?}"
-    );
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[allow(clippy::disallowed_methods)]
 async fn a_read_whose_state_cannot_be_built_fails_with_the_reason_and_keeps_the_errors_and_the_look(
@@ -680,12 +663,6 @@ async fn a_read_whose_state_cannot_be_built_fails_with_the_reason_and_keeps_the_
 struct TimingSample {
     wall_ms: f64,
     cpu_ms: Option<f64>,
-}
-
-struct DecodeInput {
-    my_prs: Value,
-    review_band: prw_answers::reviews::Bands,
-    timeline: Value,
 }
 
 struct SizeTiming {
@@ -766,31 +743,21 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
             let review_band = ReviewBand::window(&state, now);
             let bands = Bands {
                 reviews: &review_band.bands,
-                mine: &my_prs_raw["band"],
+                mine: &my_prs_raw.band,
             };
             Panel::of_bands(&state, &update, now, cfg!(feature = "plus"), bands)
         });
         let review_band = ReviewBand::window(&state, now);
-        let mut decode_inputs: Vec<DecodeInput> = (0..9)
-            .map(|_| DecodeInput {
-                my_prs: my_prs_raw.clone(),
-                review_band: review_band.clone(),
-                timeline: state["timeline"].clone(),
-            })
-            .collect();
+        let mut review_bands: Vec<prw_answers::reviews::Bands> =
+            (0..9).map(|_| review_band.clone()).collect();
         let decodes = median_of(9, || {
-            let input = decode_inputs.pop().unwrap();
-            let my_prs_s: Option<MyPrs> =
-                Sent::decode_slice(&reading.state_dir, "my_prs", input.my_prs);
             let reviews_s: Option<Reviews> = Some(Reviews {
-                band: input.review_band,
+                band: review_bands.pop().unwrap(),
                 cover: Cover::typed(&state, now),
             });
             let queue_s: Option<QueueAnswer> =
                 Some(ReviewQueue::window_for(&state, now, cfg!(feature = "plus")));
-            let timeline_s: Option<Vec<TimelineEntry>> =
-                Sent::decode_slice(&reading.state_dir, "timeline", input.timeline);
-            (my_prs_s, reviews_s, queue_s, timeline_s)
+            (reviews_s, queue_s)
         });
         let keys_update = median_of(9, || {
             (

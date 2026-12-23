@@ -18,7 +18,13 @@ impl RowMarkUi for RowMark {
             RowMark::Crit => Mark::Diamond,
             RowMark::Major | RowMark::Act => Mark::Ring(Tone::Amber),
             RowMark::Run => Mark::Ring(Tone::Blue),
-            RowMark::Other => Mark::Hollow,
+            RowMark::Minor
+            | RowMark::Comment
+            | RowMark::Check
+            | RowMark::CheckSoft
+            | RowMark::Conflict
+            | RowMark::Wait
+            | RowMark::Ok => Mark::Hollow,
         }
     }
 }
@@ -51,7 +57,6 @@ impl CardUi for Card {
             CardColour::Blue => Tone::Blue,
             CardColour::Green => Tone::Green,
             CardColour::Grey => Tone::Muted,
-            CardColour::Other => Tone::Plain,
         }
     }
 
@@ -60,7 +65,7 @@ impl CardUi for Card {
             CardMark::You => Mark::Ring(Tone::Amber),
             CardMark::Fix => Mark::Ring(Tone::Red),
             CardMark::Run => Mark::Ring(Tone::Blue),
-            CardMark::Other => Mark::Hollow,
+            CardMark::Idle | CardMark::Chk => Mark::Hollow,
         }
     }
 

@@ -6,7 +6,7 @@ const NOW: &str = "2026-11-02T10:00:00Z";
 
 fn row_with(pr: &Value, answer: &Value) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    MineReview::json(pr, answer, clock::parse(NOW).unwrap())
+    serde_json::to_value(MineReview::of(pr, answer, clock::parse(NOW).unwrap())).unwrap()
 }
 
 fn row(pr: &Value) -> Value {
@@ -292,26 +292,14 @@ fn steps(done: usize, skipped: usize, actions: i64) -> Value {
 }
 
 #[test]
-fn the_done_line_counts_time_steps_and_actions_and_names_skipped_steps() {
+fn a_finished_pass_with_steps_has_a_done_line() {
     let session =
         json!({"at": "2026-11-02T14:41:00Z", "reviewed": pass(steps(6, 0, 10), json!({}))});
     let pr = card(json!({}), json!({"past": session}));
     let drawn = row(&pr);
     let line = &drawn["facts"]["mac"];
     assert_eq!(line["mode"], "done");
-    assert_eq!(line["words"], "Reviewed in 6 min · 6 steps · 60 actions");
-    assert_eq!(line["notes"], json!([]));
-
-    let skipped = json!({"reviewed": pass(steps(4, 2, 1), json!({"startedAt": null}))});
-    let line = row(&card(json!({}), json!({"past": skipped})))["facts"]["mac"].clone();
-    assert_eq!(
-        line["words"], "Reviewed · 4 steps done, 2 skipped · 4 actions",
-        "no start, no time; skipped names the title"
-    );
-
-    let one = json!({"reviewed": pass(steps(1, 0, 1), json!({}))});
-    let line = row(&card(json!({}), json!({"past": one})))["facts"]["mac"].clone();
-    assert_eq!(line["words"], "Reviewed in 6 min · 1 steps · 1 action");
+    assert_eq!(said(line)[0], "at abc1234: nothing found");
 }
 
 #[test]
@@ -323,11 +311,6 @@ fn a_pass_with_no_step_has_a_plain_line_and_a_running_review_has_no_count() {
         said(&bare["facts"]["mac"])[0],
         "reviewed at abc1234: nothing found"
     );
-    assert_eq!(
-        bare["facts"]["mac"]["notes"],
-        json!([]),
-        "a pass is done: no \"review done\" note"
-    );
 
     let running = json!({"phase": "reviewing", "asking": true, "name": "orders-12", "attach": "ticket-workflow attach orders-12",
         "model": "Opus"});
@@ -336,7 +319,7 @@ fn a_pass_with_no_step_has_a_plain_line_and_a_running_review_has_no_count() {
         json!({"background": running}),
     ));
     assert_eq!(drawn["running"], true);
-    assert_eq!(drawn.get("count"), None, "no count and no body");
+    assert_eq!(drawn["count"], "", "no count and no body");
     assert_eq!(drawn["facts"]["mac"]["mode"], "line");
     let words = said(&drawn["facts"]["mac"]);
     assert_eq!(

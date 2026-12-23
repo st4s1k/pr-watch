@@ -32,7 +32,7 @@ fn open_fold(pr: &Value) -> Value {
 fn open_answered(pr: &Value, answer: &Value) -> Value {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let now = clock::parse(NOW).unwrap();
-    MineFold::json(pr, answer, now)
+    serde_json::to_value(MineFold::of(pr, answer, now)).unwrap()
 }
 
 fn card(findings: Value, items: Value, more: Value) -> Value {

@@ -8989,7 +8989,7 @@ mod debate_unread {
     fn opened_thread(w: &World, now: &str) -> Value {
         let card = my_card(w, now);
         let now = clock::parse(now).unwrap();
-        let fold = MineFold::json(&card, &json!({}), now);
+        let fold = serde_json::to_value(MineFold::of(&card, &json!({}), now)).unwrap();
         let rows = fold["rows"].as_array().unwrap();
         let row = rows
             .iter()

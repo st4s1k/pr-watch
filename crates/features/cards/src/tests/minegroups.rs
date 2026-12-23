@@ -1,15 +1,26 @@
+use prw_answers::myprs::{Card, CardColour};
 use serde_json::{json, Value};
 
 use super::MineGroups;
 
-fn card(number: u32, ticket: &str, needs: bool, word: &str) -> Value {
-    let ticket = (!ticket.is_empty()).then_some(ticket);
-    json!({"key": format!("api#{number}"), "ticket": ticket, "needs": needs, "word": word, "colour": ""})
+fn card(number: u32, ticket: &str, needs: bool, word: &str) -> Card {
+    Card {
+        key: format!("api#{number}"),
+        ticket: (!ticket.is_empty()).then(|| ticket.to_string()),
+        needs: Some(needs),
+        word: word.to_string(),
+        colour: CardColour::Grey,
+        ..Card::default()
+    }
 }
 
-fn amber(mut card: Value) -> Value {
-    card["colour"] = json!("amber");
+fn amber(mut card: Card) -> Card {
+    card.colour = CardColour::Amber;
     card
+}
+
+fn groups_json(cards: &[Card], tickets: &Value) -> Value {
+    serde_json::to_value(MineGroups::of(cards, tickets)).unwrap()
 }
 
 fn running(key: &str, owner: &str, say: &str, tone: &str, merged: u32) -> (String, Value) {
@@ -52,7 +63,7 @@ fn a_ticket_with_two_prs_is_one_fold_in_its_first_cards_place() {
         info("API-7", "API-7", "Cancel an order"),
         info("API-9", "API-9", "Tell its users"),
     ]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     let groups = groups.as_array().unwrap();
     let order: Vec<&str> = groups.iter().map(|g| g["key"].as_str().unwrap()).collect();
     assert_eq!(order, ["API-7", "API-9"], "the first card's place");
@@ -70,7 +81,7 @@ fn a_ticket_with_two_prs_is_one_fold_in_its_first_cards_place() {
 fn a_ticket_with_one_pr_stays_a_plain_card() {
     let cards = [card(21, "API-9", false, "Clean")];
     let tickets = signed_in(&[info("API-9", "API-9", "Tell its users")]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     assert_eq!(groups[0]["fold"], true, "a one-PR ticket has a story head");
     assert_eq!(keys(&groups[0]), ["api#21"]);
 }
@@ -88,7 +99,7 @@ fn a_story_puts_its_own_cards_first_then_each_subtask_with_its_cards() {
         info("API-9", "API-5", "Tell its users"),
         info("API-5", "API-5", "Cancel an order"),
     ]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     assert_eq!(groups.as_array().unwrap().len(), 1, "one story: {groups}");
     let story = &groups[0];
     assert_eq!(story["key"], "API-5");
@@ -114,7 +125,7 @@ fn prs_with_no_ticket_are_the_last_fold() {
         card(43, "API-7", false, "Clean"),
     ];
     let tickets = signed_in(&[info("API-7", "API-7", "Cancel an order")]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     let groups = groups.as_array().unwrap();
     let order: Vec<&str> = groups.iter().map(|g| g["key"].as_str().unwrap()).collect();
     assert_eq!(order, ["API-7", "none"], "No ticket comes last");
@@ -141,7 +152,7 @@ fn a_started_ticket_with_no_pr_gives_no_card() {
         info("API-6", "API-6", "Close the payment check"),
     ]);
     tickets["tickets"]["API-6"]["running"] = json!(true);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     let named: Vec<&str> = groups
         .as_array()
         .unwrap()
@@ -159,7 +170,7 @@ fn groups_carry_no_open_field() {
         card(13, "", false, "Clean"),
     ];
     let tickets = signed_in(&[info("API-7", "API-7", "Cancel an order")]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     assert!(groups[0].get("open").is_none());
     assert!(groups[1].get("open").is_none());
 }
@@ -172,7 +183,7 @@ fn with_jira_signed_out_every_card_is_plain() {
         card(13, "", false, "Clean"),
     ];
     let signed_out = json!({"login": false, "tickets": {}});
-    assert_eq!(MineGroups::of(&cards, &signed_out), json!([]));
+    assert_eq!(groups_json(&cards, &signed_out), json!([]));
 }
 
 #[test]
@@ -187,7 +198,7 @@ fn a_group_whose_card_needs_you_says_you() {
         info("API-7", "API-7", "Cancel an order"),
         info("API-9", "API-9", "Tell its users"),
     ]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     assert_eq!(groups[0]["owner"], "You:");
     assert_eq!(groups[0]["say"], "Clean", "the first card's word");
     assert_eq!(groups[0]["needs"], true, "the window paints \"You:\" warm");
@@ -204,7 +215,7 @@ fn a_running_tickets_group_says_its_cards_line_while_a_question_waits_for_you() 
     ];
     let asks = "answer its question before the build.";
     let tickets = signed_in(&[running("API-7", "You:", asks, "you", 0)]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     assert_eq!(groups[0]["owner"], "You:");
     assert_eq!(
         groups[0]["say"], asks,
@@ -224,7 +235,7 @@ fn a_running_ticket_with_nothing_for_you_says_its_card_line() {
     ];
     let said = "its PRs are open, on My PRs.";
     let tickets = signed_in(&[running("API-7", "Nothing for you now:", said, "run", 0)]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     assert_eq!(groups[0]["owner"], "Nothing for you now:");
     assert_eq!(groups[0]["say"], said);
     assert_eq!(groups[0]["needs"], false);
@@ -243,7 +254,7 @@ fn a_running_ticket_says_an_amber_prs_words_unless_its_card_asks_you() {
         card(11, "API-7", false, "Clean"),
         amber(card(12, "API-7", false, "Waits for Lena")),
     ];
-    let groups = MineGroups::of(&waits, &tickets);
+    let groups = groups_json(&waits, &tickets);
     assert_eq!(groups[0]["owner"], "Nothing for you now:");
     assert_eq!(
         groups[0]["say"], "Waits for Lena.",
@@ -255,13 +266,13 @@ fn a_running_ticket_says_an_amber_prs_words_unless_its_card_asks_you() {
         card(11, "API-7", false, "Clean"),
         amber(card(12, "API-7", true, "2 findings")),
     ];
-    let groups = MineGroups::of(&yours, &tickets);
+    let groups = groups_json(&yours, &tickets);
     assert_eq!(groups[0]["owner"], "You:");
     assert_eq!(groups[0]["say"], "2 findings");
     assert_eq!(groups[0]["needs"], true);
 
     let asks = signed_in(&[running("API-7", "You:", "answer its question.", "you", 0)]);
-    let groups = MineGroups::of(&waits, &asks);
+    let groups = groups_json(&waits, &asks);
     assert_eq!(
         groups[0]["say"], "answer its question.",
         "a question to you keeps its line"
@@ -286,38 +297,38 @@ fn a_group_counts_its_merged_prs() {
         ),
         info("API-9", "API-9", "Tell its users"),
     ]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     assert_eq!(groups[0]["count"], "2 open · 2 merged");
     assert_eq!(groups[1]["count"], "2 PRs", "none merged");
 }
 
 #[test]
 fn a_card_shows_stop_when_its_ticket_or_its_story_has_a_session_to_stop() {
-    let mut band = json!({"cards": [
+    let mut cards = vec![
         card(11, "API-7", false, "Clean"),
         card(12, "API-9", false, "Clean"),
         card(13, "API-3", false, "Clean"),
-    ]});
+    ];
     let (seven, mut own) = running("API-7", "You:", "", "you", 0);
     own["card"]["stop"] = json!(true);
-    own["version"] = json!("1.4");
+    own["version"] = json!("14");
     let (nine, mut subtask) = info("API-9", "API-8", "Pay refunds");
-    subtask["version"] = json!("2.0");
+    subtask["version"] = json!("20");
     let (eight, mut story) = running("API-8", "You:", "", "you", 0);
     story["card"]["stop"] = json!(true);
-    story["version"] = json!("3.1");
+    story["version"] = json!("31");
     let (three, idle) = info("API-3", "API-3", "Cap retries");
     let tickets = signed_in(&[(seven, own), (nine, subtask), (eight, story), (three, idle)]);
-    MineGroups::stops(&mut band, &tickets);
+    MineGroups::stops(&mut cards, &tickets);
     assert_eq!(
-        band["cards"][0]["ticketStop"],
-        json!({"key": "API-7", "version": "1.4"})
+        serde_json::to_value(&cards[0].ticket_stop).unwrap(),
+        json!({"key": "API-7", "version": "14"})
     );
     assert_eq!(
-        band["cards"][1]["ticketStop"],
-        json!({"key": "API-8", "version": "3.1"})
+        serde_json::to_value(&cards[1].ticket_stop).unwrap(),
+        json!({"key": "API-8", "version": "31"})
     );
-    assert!(band["cards"][2]["ticketStop"].is_null());
+    assert!(cards[2].ticket_stop.is_none());
 }
 
 #[test]
@@ -337,7 +348,7 @@ fn a_group_title_keeps_its_key_only_when_the_head_has_no_link_or_no_other_words(
         without_url("API-9"),
         info("API-3", "API-3", ""),
     ]);
-    let groups = MineGroups::of(&cards, &tickets);
+    let groups = groups_json(&cards, &tickets);
     let titles: Vec<&str> = groups
         .as_array()
         .unwrap()

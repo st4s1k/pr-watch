@@ -1,7 +1,7 @@
+use prw_answers::myprs::{Card, MyPrs};
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
-use serde_json::Value;
 use std::fmt::Write as _;
 
 use crate::cardparts::CardParts;
@@ -59,7 +59,7 @@ impl<'a> CardText<'a> {
         format!("lately:\n{lines}")
     }
 
-    fn view(band: &Result<Value, Failure>, card: Option<&Value>) -> String {
+    fn view(band: &Result<MyPrs, Failure>, card: Option<&Card>) -> String {
         match (band, card) {
             (Err(why), _) => format!("PR Watch: not read: {}\n", why.line),
             (Ok(_), Some(card)) => CardView(card).text(),
@@ -108,11 +108,11 @@ impl<'a> CardText<'a> {
         Ok(out)
     }
 
-    fn tickets(cards: &[&Value], ticket: Option<String>) -> Vec<String> {
+    fn tickets(cards: &[&Card], ticket: Option<String>) -> Vec<String> {
         let mut tickets: Vec<String> = Vec::new();
         for one in cards
             .iter()
-            .filter_map(|card| card["ticket"].as_str().map(String::from))
+            .filter_map(|card| card.ticket.clone())
             .chain(ticket)
         {
             if !tickets.contains(&one) {

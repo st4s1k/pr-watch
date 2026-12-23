@@ -797,12 +797,10 @@ fn the_state_and_the_row_say_the_stopped_word_the_status_sent() {
         let mut pr = card(json!({"state": "stopped", "stopped": stopped}));
         pr["mineState"] = state(&pr);
         assert_eq!(pr["mineState"]["when"], format!("left at {word}"));
-        let row = crate::minerow::Row::of(&pr).json(&json!({}), 0);
-        assert_eq!(row["stopped"]["left"], word);
-        assert_eq!(
-            row["stopped"]["stays"],
-            "Its branch, worktree and plan stay."
-        );
+        let row = crate::minerow::Row::of(&pr).card(&json!({}), 0, false);
+        let stopped = row.stopped.as_ref().unwrap();
+        assert_eq!(stopped.left, word);
+        assert_eq!(stopped.stays, "Its branch, worktree and plan stay.");
     }
 }
 

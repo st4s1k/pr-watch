@@ -36,14 +36,14 @@ impl<'a> Holder<'a> {
     }
 }
 
+pub(crate) struct Onto {
+    pub(crate) base: String,
+    pub(crate) stood_on: Option<String>,
+}
+
 pub(crate) enum News {
-    Conflict {
-        stood_on: Option<String>,
-    },
-    Behind {
-        since: String,
-        stood_on: Option<String>,
-    },
+    Conflict { onto: Option<Onto> },
+    Behind { since: String, onto: Option<Onto> },
 }
 
 pub(crate) enum Telling {
@@ -76,18 +76,39 @@ impl Held<'_> {
             }
         };
         match news {
-            News::Conflict { stood_on } => self.conflict(lane, one, stood_on.as_deref()),
+            News::Conflict { onto } => self.conflict(lane, one, onto.as_ref()),
             News::Behind { .. } if one.waiting => Ok(Telling::NotTold),
-            News::Behind { since, stood_on } => self.behind(lane, one, since, stood_on.as_deref()),
+            News::Behind { since, onto } => self.behind(lane, one, since, onto.as_ref()),
         }
+    }
+
+    pub(crate) fn conflict_id(&self) -> String {
+        let tip = self
+            .picture
+            .tip
+            .as_ref()
+            .map_or(self.picture.base.as_str(), prw_types::CommitSha::as_str);
+        format!("conflict-{tip}")
+    }
+
+    pub(crate) fn will_tell(&self, ctx: &Ctx, id: &str, behind: bool) -> bool {
+        let Ok(Some(one)) = &self.session else {
+            return false;
+        };
+        if one.socket.is_empty() || (behind && one.waiting) {
+            return false;
+        }
+        Once::at(ctx.conn, &self.key, id).is_none()
     }
 
     pub(crate) fn log(&self) {
         log::action(&format!("{}: left alone: {}", self.key, self.claim));
     }
 
-    fn how_to_rebase(&self, stood_on: Option<&str>) -> String {
-        let (base, branch) = (&self.picture.base, &self.picture.branch);
+    fn how_to_rebase(&self, onto: Option<&Onto>) -> String {
+        let base = onto.map_or(self.picture.base.as_str(), |one| one.base.as_str());
+        let stood_on = onto.and_then(|one| one.stood_on.as_deref());
+        let branch = &self.picture.branch;
         match stood_on {
             Some(old) => format!("Rebase `{branch}` with `git rebase --onto origin/{base} {old}`"),
             None => format!("Rebase `{branch}` onto origin/{base}"),
@@ -98,7 +119,7 @@ impl Held<'_> {
         &self,
         lane: &impl CtxLane,
         one: &Listed,
-        stood_on: Option<&str>,
+        onto: Option<&Onto>,
     ) -> Result<Telling, Failure> {
         let picture = &self.picture;
         let tip = picture
@@ -108,14 +129,14 @@ impl Held<'_> {
         let key = &self.key;
         let (repo, number) = PrKey::parts_of(key);
         let base = &picture.base;
-        let rebase = self.how_to_rebase(stood_on);
+        let rebase = self.how_to_rebase(onto);
         let text = format!(
             "{key} conflicts with {base} at {tip}. Your session holds it, so PR Watch starts no rebase. {rebase}, \
              solve each file, run the tests, `git add` your fixes, then run `ticket-workflow fixes-staged {repo} \
              {number} --folder <your folder>`. PR Watch pushes it with a lease on origin's head."
         );
         let said = format!("told of the conflict with {base} {tip}");
-        self.once(lane, one, format!("conflict-{tip}"), &text, &said)
+        self.once(lane, one, self.conflict_id(), &text, &said)
     }
 
     fn behind(
@@ -123,11 +144,11 @@ impl Held<'_> {
         lane: &impl CtxLane,
         one: &Listed,
         since: &str,
-        stood_on: Option<&str>,
+        onto: Option<&Onto>,
     ) -> Result<Telling, Failure> {
         let key = &self.key;
         let base = &self.picture.base;
-        let rebase = self.how_to_rebase(stood_on);
+        let rebase = self.how_to_rebase(onto);
         let behind = if self.picture.into_main() {
             "Behind main".to_string()
         } else {

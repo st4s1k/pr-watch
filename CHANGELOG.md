@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your session on a PR whose base just merged is told to move only its own commits
+
+- **Fixed** When your session holds a PR whose base PR just merged, PR Watch now tells it to run
+  `git rebase --onto origin/main <old head>` instead of a plain rebase. Your session no longer gets
+  conflicts from the merged PR's old commits or a deleted base branch.
+
 ### Support file hides plain-word repo names in more log lines
 
 - **Fixed** The support file now hides a plain-word repo name in settings rename lines, unread check lines, and unreadable origin errors. It also matches repo names and logins without letter case, hides secret-like reference page titles, and hides Windows home paths with either slash.

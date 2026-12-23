@@ -4,7 +4,6 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_pr::engine::Ctx;
 use prw_pr::lane::DirectCtx;
-use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Looked;
 use prw_store::check::Round;
@@ -26,7 +25,7 @@ use crate::rules::act::{
     ActRule, FreeFixingBlockers, FreeFixingSnap, MoveOffGate, MoveOffSnap, RebaseSwitches,
     RebaseTurnSnap, TurnStep,
 };
-use crate::told::{Holder, News, Telling};
+use crate::told::{Held, Holder, News, Onto, Telling};
 use crate::Error;
 
 pub struct Act;
@@ -346,7 +345,7 @@ impl Act {
         let Some(held) = holder.of(ctx, key)? else {
             return Ok(false);
         };
-        let told = Self::news(ctx, rebases, pr, &held.picture)
+        let told = Self::news(ctx, rebases, pr, &held)
             .and_then(|news| held.leave_alone(&DirectCtx::on(ctx), &news));
         match told {
             Ok(Telling::Now | Telling::Before) => {}
@@ -360,23 +359,38 @@ impl Act {
     }
 
     fn news(
-        ctx: &Ctx,
+        ctx: &mut Ctx,
         rebases: Rebases,
         pr: &PullRequest,
-        picture: &Picture,
+        held: &Held<'_>,
     ) -> Result<News, Failure> {
+        let picture = &held.picture;
+        let conflict = pr.is_solving_conflict();
         let heads = Rebase::base_of(ctx, picture)?
             .map(|(_, below)| BaseHeads::of(ctx, &below))
             .transpose()?;
-        let stood_on = match &heads {
-            Some(heads) => heads.left_under(rebases, picture)?,
-            None => None,
+        let onto = if let Some(heads) = &heads {
+            heads.left_under(rebases, picture)?.map(|old| Onto {
+                base: picture.base.clone(),
+                stood_on: Some(old),
+            })
+        } else {
+            let id = if conflict {
+                held.conflict_id()
+            } else {
+                format!("behind-{}", pr.kept().since)
+            };
+            if held.will_tell(ctx, &id, !conflict) {
+                Under::merged_onto(ctx, rebases, pr.key(), conflict)?
+            } else {
+                None
+            }
         };
-        if pr.is_solving_conflict() {
-            return Ok(News::Conflict { stood_on });
+        if conflict {
+            return Ok(News::Conflict { onto });
         }
         let since = heads.map_or_else(|| pr.kept().since.to_string(), |heads| heads.new);
-        Ok(News::Behind { since, stood_on })
+        Ok(News::Behind { since, onto })
     }
 }
 

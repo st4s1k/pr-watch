@@ -20,7 +20,7 @@ use crate::conflict::ConflictJob;
 use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
 use crate::rules::act::ActRule;
-use crate::told::{Held, Holder, News, Telling};
+use crate::told::{Held, Holder, News, Onto, Telling};
 use crate::waiting::Waiting;
 
 const LEFT_FOR_REVIEW: &str = "left-for-review";
@@ -138,7 +138,10 @@ impl<'a> Followers<'a> {
             Hold::Yours(held) => {
                 let news = News::Behind {
                     since: heads.new.clone(),
-                    stood_on: Some(stood_on),
+                    onto: Some(Onto {
+                        base: other.base.clone(),
+                        stood_on: Some(stood_on),
+                    }),
                 };
                 return Self::leave_alone(lane, &held, &news);
             }

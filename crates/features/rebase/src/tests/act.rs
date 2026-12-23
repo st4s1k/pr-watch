@@ -559,11 +559,142 @@ fn your_session_is_told_of_a_plain_rebase_when_its_pr_goes_into_main() {
         world.your_session("ORD-5 by hand");
         let mut mocks = pushes_nothing();
         let heard = mocks.hears();
+        if state == Pr::ConflictsWithMain {
+            world.worktree();
+            mocks.signed_in("me");
+            mocks.checked_out("0000111");
+            mocks
+                .git
+                .expect_head()
+                .returning(|_| Ok("0000111".parse().unwrap()));
+            mocks.git.expect_files().returning(|_, _| Ok(vec![]));
+            mocks
+                .host
+                .expect_merged_into()
+                .times(1)
+                .returning(|_, _| Ok(vec![]));
+            mocks
+                .git
+                .expect_commits_between()
+                .returning(|_, _, _| Ok(vec![]));
+        }
 
         acted(&mut world, &mocks, NOW);
 
         assert_eq!(letters(&heard), [text]);
     }
+}
+
+#[test]
+fn your_session_is_told_to_rebase_onto_main_from_merged_bases_old_head() {
+    let mut world = World::new("told-merged-base");
+    let mut card = Picture {
+        ticket: "ORD-5".parse().ok(),
+        tip: "aaaa111".parse().ok(),
+        ..picture("0000111")
+    };
+    card.main_diff.conflicts = true;
+    world.pr(KEY, Pr::ConflictsWithMain, card);
+    world.worktree();
+    auto_rebasing(&world);
+    world.your_session("ORD-5 by hand");
+    prw_push::rebasedfrom::RebasedFrom::add(&world.conn, "orders#166", "1111aaa").unwrap();
+    let mut mocks = pushes_nothing();
+    let heard = mocks.hears();
+    mocks.signed_in("me");
+    mocks.checked_out("0000111");
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(vec![]));
+    mocks.host.expect_set_base().never();
+    mocks.host.expect_merged_into().times(1).returning(|_, _| {
+        Ok(vec![(
+            prw_types::PrNumber::new(166),
+            "aaaa166".parse().unwrap(),
+        )])
+    });
+    mocks.git.expect_commits_between().returning(|_, _, _| {
+        Ok(["0000111", "1111aaa"]
+            .map(|sha| sha.parse().unwrap())
+            .into())
+    });
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(|_, _, _| Ok("1111aaa".parse().unwrap()));
+    mocks.git.expect_is_ancestor().returning(|_, _, _| true);
+
+    acted(&mut world, &mocks, NOW);
+    acted(&mut world, &mocks, NOW + 120);
+
+    let sent = letters(&heard);
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(
+        sent[0].contains("git rebase --onto origin/main 1111aaa"),
+        "{sent:?}"
+    );
+}
+
+#[test]
+fn your_session_is_told_to_rebase_onto_main_when_its_deleted_base_merged() {
+    let mut world = World::new("told-deleted-base");
+    let mut card = Picture {
+        base: PARENT_BRANCH.into(),
+        ticket: "ORD-5".parse().ok(),
+        tip: "aaaa111".parse().ok(),
+        ..picture("0000111")
+    };
+    card.main_diff.conflicts = true;
+    world.pr(KEY, Pr::ConflictsWithMain, card);
+    world.worktree();
+    auto_rebasing(&world);
+    world.your_session("ORD-5 by hand");
+    prw_push::rebasedfrom::RebasedFrom::add(&world.conn, "orders#166", "1111aaa").unwrap();
+    let mut mocks = pushes_nothing();
+    let heard = mocks.hears();
+    mocks.signed_in("me");
+    mocks.checked_out("0000111");
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(vec![]));
+    mocks.host.expect_set_base().never();
+    mocks.git.expect_remote_head().returning(|_, _| Ok(None));
+    mocks
+        .host
+        .expect_merged_under()
+        .times(1)
+        .returning(|_, _, _| {
+            Ok(Some((
+                prw_types::PrNumber::new(166),
+                "aaaa166".parse().unwrap(),
+            )))
+        });
+    mocks
+        .git
+        .expect_is_ancestor()
+        .returning(|_, old, new| old == "1111aaa" && new == "0000111");
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(|_, _, _| Ok("1111aaa".parse().unwrap()));
+
+    acted(&mut world, &mocks, NOW);
+    acted(&mut world, &mocks, NOW + 120);
+
+    let sent = letters(&heard);
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(
+        sent[0].contains("git rebase --onto origin/main 1111aaa"),
+        "{sent:?}"
+    );
+    assert!(
+        !sent[0].contains(&format!("origin/{PARENT_BRANCH}")),
+        "{sent:?}"
+    );
 }
 
 #[test]

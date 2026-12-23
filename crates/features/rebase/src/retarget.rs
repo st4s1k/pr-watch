@@ -17,6 +17,7 @@ use crate::rebase::Rebase;
 use crate::rebases::Rebases;
 use crate::result::Last;
 use crate::rules::retarget::{MergedPr, RetargetRule};
+use crate::told::Onto;
 
 const NONE: &str = "squash-none";
 
@@ -45,7 +46,7 @@ impl Under {
         Self::stranded_in(&DirectCtx::on(ctx), rebase, None)
     }
 
-    pub fn stranded_in(
+    fn stranded_merged_in(
         lane: &impl CtxLane,
         rebase: &Rebase,
         version: Option<i64>,
@@ -57,7 +58,7 @@ impl Under {
             picture,
             ..
         } = *rebase;
-        let (state_dir, git) = (rebases.state_dir, rebases.git);
+        let git = rebases.git;
         let gone = Self::base_gone(git, folder, &picture.base).map_err(|why| {
             refused(format!(
                 "{}: no answer about {}: {}",
@@ -92,7 +93,6 @@ impl Under {
             return Ok(BaseNow::Gone(Skip::base_gone(&picture.base, &default)));
         };
         let pr_key: PrKey = picture.key.parse()?;
-        let own = pr_key.number();
         let below = format!("{}#{number}", pr_key.repo());
         let old_heads = lane
             .read(|ctx| RebasedFrom::heads(ctx.conn, &below))?
@@ -110,6 +110,35 @@ impl Under {
         let stands_on = merged
             .stood_on(|head| git.is_ancestor(folder, head, picture.head_str()))
             .map(String::from);
+        Ok(BaseNow::Merged(Under {
+            number,
+            head: merged.last_head,
+            stands_on,
+            default,
+            base_set: false,
+        }))
+    }
+
+    pub fn stranded_in(
+        lane: &impl CtxLane,
+        rebase: &Rebase,
+        version: Option<i64>,
+    ) -> Result<BaseNow, Failure> {
+        let mut under = match Self::stranded_merged_in(lane, rebase, version)? {
+            BaseNow::Merged(under) => under,
+            other => return Ok(other),
+        };
+        let Rebase {
+            rebases,
+            repo,
+            picture,
+            ..
+        } = *rebase;
+        let state_dir = rebases.state_dir;
+        let pr_key: PrKey = picture.key.parse()?;
+        let own = pr_key.number();
+        let number = under.number;
+        let default = under.default.clone();
         RetargetRule::decide_stranded_merged(
             &picture.key,
             &picture.base,
@@ -137,12 +166,51 @@ impl Under {
             "{}: base set to {default} after #{number} merged",
             picture.key
         ));
-        Ok(BaseNow::Merged(Under {
-            number,
-            head: merged.last_head,
-            stands_on,
-            default,
-            base_set: true,
+        under.base_set = true;
+        Ok(BaseNow::Merged(under))
+    }
+
+    pub(crate) fn merged_onto(
+        ctx: &mut Ctx,
+        rebases: Rebases,
+        key: &str,
+        conflict: bool,
+    ) -> Result<Option<Onto>, Failure> {
+        let picture = ctx.picture(key)?;
+        if picture.into_main() && !conflict {
+            return Ok(None);
+        }
+        let (repo, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.host))?;
+        let folder = rebases
+            .worktree(&pr_key)
+            .ensure(ctx, &repo, &picture)
+            .map_err(|why| refused(why.to_string()))?;
+        let rebase = Rebase {
+            rebases,
+            repo: &repo,
+            pr: &pr_key,
+            folder: &folder,
+            picture: &picture,
+        };
+        let lane = DirectCtx::on(ctx);
+        let under = if picture.base == rebases.git.default_branch(&folder) {
+            if conflict {
+                Self::squashed_in(&lane, &rebase)?
+            } else {
+                None
+            }
+        } else {
+            match Self::stranded_merged_in(&lane, &rebase, None)? {
+                BaseNow::Merged(under) => Some(under),
+                BaseNow::Stands | BaseNow::Gone(_) => None,
+            }
+        };
+        Ok(under.map(|one| {
+            let stood_on = one.start(rebases.git, &folder, picture.head_str());
+            Onto {
+                base: one.default,
+                stood_on,
+            }
         }))
     }
 

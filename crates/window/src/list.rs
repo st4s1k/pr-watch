@@ -9,14 +9,14 @@ use crate::mergedview::{MergedGo, MergedView};
 use crate::myprs::{Band, Card, CardUi, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
+use crate::prlines::{PrLine, PrLines};
 use crate::rowactions::{detail_button, Show};
 use crate::rowlines::{RowLines, RowStand};
 use crate::rowtext::{RowLink, RowSpot};
 use crate::state::State;
-use crate::ticketbranch::{Branch, Kid};
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, Frame, IdSalt, Margin, Pos2, Rect, RichText, Sense,
-    Stroke, TextFormat, Ui, WidgetInfo,
+    self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, Sense, Stroke,
+    TextFormat, Ui, WidgetInfo,
 };
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::controls;
@@ -360,25 +360,26 @@ impl List<'_> {
         retried
     }
 
-    fn matches_repo(card: &Card, repo_filter: Option<&str>) -> bool {
-        repo_filter.is_none_or(|repo| card.repo == repo)
-    }
-
     fn band(ui: &mut Ui, band: &Band, picks: &mut Picks, folds: &mut Folds, pending: &Pending) {
         let num_w = Self::number_width(ui, band);
-        if band.groups.is_empty() {
-            let cards: Vec<&Card> = band
-                .cards
-                .iter()
-                .filter(|card| Self::matches_repo(card, picks.repo_filter))
-                .collect();
-            let list = LongList::new(("my_prs", ""), "My PRs", "PR");
-            Self::card_rows(ui, list, &cards, num_w, picks, pending, 0);
-            return;
-        }
-        for group in &band.groups {
-            Self::group(ui, band, group, num_w, picks, folds, pending);
-        }
+        let lines = PrLines::of(band, picks.repo_filter, folds);
+        let origin = ui.cursor().min;
+        LongList::new("my_prs", "My PRs", "PR")
+            .says(lines.pr_count())
+            .known(&|at| lines.line(at).height())
+            .show(
+                ui,
+                lines.count(),
+                |at| lines.key(at),
+                |ui, at| match lines.line(at) {
+                    PrLine::Story { group, open } => Self::story(ui, group, open, picks, folds),
+                    PrLine::Subtask { sub, open, .. } => {
+                        Self::sub_line(ui, sub, open, picks, folds);
+                    }
+                    PrLine::Pr { card, level } => Self::row(ui, card, num_w, picks, pending, level),
+                },
+            );
+        lines.paint_branches(ui, origin);
     }
 
     fn number_width(ui: &Ui, band: &Band) -> f32 {
@@ -388,39 +389,7 @@ impl List<'_> {
             .fold(0.0, f32::max)
     }
 
-    fn group(
-        ui: &mut Ui,
-        band: &Band,
-        group: &Group,
-        num_w: f32,
-        picks: &mut Picks,
-        folds: &mut Folds,
-        pending: &Pending,
-    ) {
-        let repo_filter = picks.repo_filter;
-        let cards: Vec<&Card> = group
-            .cards
-            .iter()
-            .filter_map(|key| band.card(key))
-            .filter(|card| Self::matches_repo(card, repo_filter))
-            .collect();
-        let has_sub_cards = group.subs.iter().any(|sub| {
-            sub.cards
-                .iter()
-                .filter_map(|key| band.card(key))
-                .any(|card| Self::matches_repo(card, repo_filter))
-        });
-        if repo_filter.is_some() && cards.is_empty() && !has_sub_cards {
-            return;
-        }
-        let list = LongList::new(("my_prs", &group.key), &group.title, "PR");
-        if !group.fold {
-            Self::card_rows(ui, list, &cards, num_w, picks, pending, 0);
-            return;
-        }
-        let key = Folds::group(&group.key);
-        let kept = folds.open(&key, true);
-        let mut open = kept;
+    fn story(ui: &mut Ui, group: &Group, open: bool, picks: &mut Picks, folds: &mut Folds) {
         let note = FoldNote {
             lead: &group.owner,
             warm: group.needs,
@@ -429,77 +398,25 @@ impl List<'_> {
         };
         let words = RowLink::new(&group.key, &group.url).words();
         let link = (!group.url.is_empty()).then_some((words.as_str(), group.url.as_str()));
-        let head = widgets::story_header(ui, &group.title, &group.count, note, link, &mut open);
+        let mut shown = open;
+        let head = widgets::story_header(ui, &group.title, &group.count, note, link, &mut shown);
         let cell = Picks::cell(head.room.right() - theme::PAD, head.room.center().y);
         picks.chat(ui, cell, &group.key, || ChatUse::ticket(&group.key));
-        if open {
-            let mut kids = Self::card_rows(ui, list, &cards, num_w, picks, pending, 1);
-            for sub in &group.subs {
-                let sub_cards: Vec<&Card> = sub
-                    .cards
-                    .iter()
-                    .filter_map(|key| band.card(key))
-                    .filter(|card| Self::matches_repo(card, repo_filter))
-                    .collect();
-                if repo_filter.is_some() && sub_cards.is_empty() {
-                    continue;
-                }
-                let skey = Folds::group(&sub.key);
-                let was = folds.open(&skey, true);
-                let mut shown = was;
-                let line = Self::sub_line(ui, sub, picks, &mut shown);
-                let mut inner = Vec::new();
-                if shown {
-                    let title = if sub.title.is_empty() {
-                        &sub.key
-                    } else {
-                        &sub.title
-                    };
-                    let list = LongList::new(("my_prs", &sub.key), title, "PR");
-                    inner = Self::card_rows(ui, list, &sub_cards, num_w, picks, pending, 2);
-                }
-                Branch::from_head(line.left(), line.center().y, 1, &inner).paint(ui);
-                kids.push(Kid::sub(line, 1, !sub_cards.is_empty()));
-                if shown != was {
-                    folds.keep(&skey, shown);
-                }
-            }
-            Branch::from_head(head.row.left(), head.row.center().y, 0, &kids).paint(ui);
-        }
-        if open != kept {
-            folds.keep(&key, open);
+        if shown != open {
+            Self::keep_fold(ui, folds, &group.key, shown);
         }
     }
 
-    fn card_rows(
-        ui: &mut Ui,
-        list: LongList<'_>,
-        cards: &[&Card],
-        num_w: f32,
-        picks: &mut Picks,
-        pending: &Pending,
-        level: u8,
-    ) -> Vec<Kid> {
-        let drawn = list.show(
-            ui,
-            cards.len(),
-            |at| IdSalt::new(&cards[at].key),
-            |ui, at| {
-                Kid::pr(
-                    Self::row(ui, cards[at], num_w, picks, pending, level),
-                    level,
-                )
-            },
-        );
-        let mut kids = drawn.rows;
-        kids.extend(drawn.end.map(|end| Kid::pr(end, level)));
-        kids
+    fn keep_fold(ui: &Ui, folds: &mut Folds, key: &str, open: bool) {
+        folds.keep(&Folds::group(key), open);
+        ui.ctx()
+            .request_discard("a pressed fold of My PRs changes the lines below it");
     }
 
-    fn sub_line(ui: &mut Ui, sub: &Sub, picks: &mut Picks, open: &mut bool) -> Rect {
+    fn sub_line(ui: &mut Ui, sub: &Sub, open: bool, picks: &mut Picks, folds: &mut Folds) {
         let t = theme::tokens(ui.ctx());
         let (rect, response) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), theme::ROW + 2.0 * theme::ROW_PAD),
+            egui::vec2(ui.available_width(), PrLine::SUBTASK_HIGH),
             Sense::click(),
         );
         let title_label = if sub.title.is_empty() {
@@ -507,10 +424,12 @@ impl List<'_> {
         } else {
             sub.title.as_str()
         };
-        response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, *open, title_label));
+        let mut shown = open;
         if response.clicked() && !sub.cards.is_empty() {
-            *open = !*open;
+            shown = !open;
+            Self::keep_fold(ui, folds, &sub.key, shown);
         }
+        response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, shown, title_label));
         if !sub.cards.is_empty() && response.hovered() {
             ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
         }
@@ -524,7 +443,7 @@ impl List<'_> {
             widgets::caret(
                 ui,
                 Pos2::new(caret + theme::CARET / 2.0, rect.center().y),
-                *open,
+                shown,
             );
         }
         let cell = Picks::cell(rect.right() - theme::PAD, rect.center().y);
@@ -544,22 +463,14 @@ impl List<'_> {
             let galley = widgets::truncated(ui, words, font, t.muted, room);
             spot.words(ui, galley, &sub.title, &sub.key);
         }
-        rect
     }
 
-    fn row(
-        ui: &mut Ui,
-        card: &Card,
-        num_w: f32,
-        picks: &mut Picks,
-        pending: &Pending,
-        level: u8,
-    ) -> Rect {
+    fn row(ui: &mut Ui, card: &Card, num_w: f32, picks: &mut Picks, pending: &Pending, level: u8) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let is_selected = picks.selected.as_deref() == Some(card.key.as_str());
         let (rect, response) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), theme::CARD_ROW + 2.0 * theme::ROW_PAD),
+            egui::vec2(ui.available_width(), PrLine::PR_HIGH),
             Sense::click(),
         );
         response.widget_info(|| {
@@ -646,7 +557,6 @@ impl List<'_> {
         if drawn.title_cut {
             response.on_hover_text(card.title.as_str());
         }
-        rect
     }
 
     fn has_edge(card: &Card) -> bool {

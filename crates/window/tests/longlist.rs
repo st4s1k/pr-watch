@@ -42,6 +42,7 @@ struct Rows {
     seen: BTreeSet<usize>,
     content: f32,
     text: Option<String>,
+    known: bool,
 }
 
 impl Rows {
@@ -58,28 +59,27 @@ impl Rows {
         self.focused = None;
         let output = area.show(ui, |ui| {
             frame.view = ui.clip_rect();
-            LongList::new("rows", "Rows", "row").reveal(reveal).show(
-                ui,
-                COUNT,
-                IdSalt::new,
-                |ui, at| {
-                    let fold = if self.opens(ui, at) { FOLD } else { 0.0 };
-                    let size = [ui.available_width(), (self.height)(at) + fold];
-                    let response = ui.add_sized(size, Button::new(format!("Row {at}")));
-                    if self.ask_focus == Some(at) {
-                        response.request_focus();
-                        self.ask_focus = None;
-                    }
-                    if response.has_focus() {
-                        self.focused = Some(at);
-                    }
-                    if reveal == Some(at) {
-                        response.scroll_to_me(Some(Align::Center));
-                    }
-                    self.ids.insert(at, response.id);
-                    frame.rows.insert(at, response.rect);
-                },
-            );
+            let height = self.height;
+            let known = |at| height(at);
+            let list = LongList::new("rows", "Rows", "row").reveal(reveal);
+            let list = if self.known { list.known(&known) } else { list };
+            list.show(ui, COUNT, IdSalt::new, |ui, at| {
+                let fold = if self.opens(ui, at) { FOLD } else { 0.0 };
+                let size = [ui.available_width(), (self.height)(at) + fold];
+                let response = ui.add_sized(size, Button::new(format!("Row {at}")));
+                if self.ask_focus == Some(at) {
+                    response.request_focus();
+                    self.ask_focus = None;
+                }
+                if response.has_focus() {
+                    self.focused = Some(at);
+                }
+                if reveal == Some(at) {
+                    response.scroll_to_me(Some(Align::Center));
+                }
+                self.ids.insert(at, response.id);
+                frame.rows.insert(at, response.rect);
+            });
         });
         self.content = output.content_size.y;
         self.seen.extend(frame.rows.keys());
@@ -151,6 +151,10 @@ impl Rows {
 }
 
 fn rows(height: fn(usize) -> f32, view: f32) -> Harness<'static, Rows> {
+    rows_with(height, view, false)
+}
+
+fn rows_with(height: fn(usize) -> f32, view: f32, known: bool) -> Harness<'static, Rows> {
     let rows = Rows {
         height,
         to: None,
@@ -164,6 +168,7 @@ fn rows(height: fn(usize) -> f32, view: f32) -> Harness<'static, Rows> {
         seen: BTreeSet::new(),
         content: 0.0,
         text: None,
+        known,
     };
     let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, |_| {})
         .with_size(egui::vec2(WIDE, view))
@@ -308,6 +313,26 @@ fn rows_keep_their_measured_heights_and_an_unseen_row_gets_the_mean() {
             rows.content,
             rows.seen.len()
         );
+    }
+}
+
+#[test]
+fn a_list_that_knows_its_heights_lands_a_jump_at_once_and_corrects_nothing() {
+    let mut harness = rows_with(mixed, VIEW, true);
+    let top_of = |row: usize| (0..row).map(|at| mixed(at) + SPACING).sum::<f32>();
+    let whole = top_of(COUNT) - SPACING;
+    let start = harness.state().rect(0).top();
+    assert_eq!(harness.state().content, whole, "no row is guessed");
+
+    let jump = top_of(300) + 10.0;
+    harness.state_mut().to = Some(jump);
+    for frame in 0..4 {
+        harness.step();
+        let rows = harness.state();
+        assert_eq!(rows.gap(), None, "frame {frame}");
+        assert_eq!(rows.drawn().first(), Some(&299), "frame {frame}");
+        assert_eq!(rows.rect(300).top(), start - 10.0, "frame {frame}");
+        assert_eq!(rows.content, whole, "frame {frame}");
     }
 }
 

@@ -2739,6 +2739,412 @@ fn a_group_never_pressed_starts_open() {
         .is_some());
 }
 
+const PANE: egui::Vec2 = egui::vec2(720.0, 720.0);
+const CARD_HIGH: f32 = theme::CARD_ROW + 2.0 * theme::ROW_PAD;
+const SUBTASK_HIGH: f32 = theme::ROW + 2.0 * theme::ROW_PAD;
+
+#[derive(Default)]
+struct Stories {
+    band: prw_window::myprs::Band,
+    lines: Vec<(String, f32)>,
+}
+
+impl Stories {
+    fn of_one_pr(count: usize) -> Stories {
+        let mut stories = Stories::default();
+        for at in 0..count {
+            stories.story(&format!("{at}"), 1, None);
+        }
+        stories
+    }
+
+    fn with_subtasks(count: usize) -> Stories {
+        let mut stories = Stories::default();
+        for at in 0..count {
+            stories.story(&format!("{at}"), 1, Some(1));
+        }
+        stories
+    }
+
+    fn cards(&mut self, of: &str, count: usize) -> Vec<String> {
+        (0..count)
+            .map(|_| {
+                let at = self.band.cards.len();
+                let title = format!("Change {at} of {of}");
+                self.lines.push((title.clone(), CARD_HIGH));
+                let key = format!("api#{at}");
+                self.band.cards.push(Card {
+                    key: key.clone(),
+                    number: prw_types::PrNumber::new(u64::try_from(at).unwrap()),
+                    ..calm_card(&title)
+                });
+                key
+            })
+            .collect()
+    }
+
+    fn story(&mut self, name: &str, prs: usize, subtask_prs: Option<usize>) {
+        let title = format!("Story {name}");
+        self.lines.push((title.clone(), theme::STORY_HEAD));
+        let cards = self.cards(&title, prs);
+        let subs = subtask_prs.map(|prs| {
+            let title = format!("Subtask {name}");
+            self.lines.push((title.clone(), SUBTASK_HIGH));
+            prw_window::myprs::Sub {
+                key: format!("SUB-{name}"),
+                cards: self.cards(&title, prs),
+                title,
+                ..Default::default()
+            }
+        });
+        self.band.groups.push(prw_window::myprs::Group {
+            key: format!("API-{name}"),
+            title,
+            fold: true,
+            cards,
+            subs: subs.into_iter().collect(),
+            ..Default::default()
+        });
+        self.band.count = self.band.cards.len();
+    }
+
+    fn high(&self) -> f32 {
+        self.lines.iter().map(|(_, high)| high).sum()
+    }
+
+    fn top_of(&self, line: &str) -> f32 {
+        let above = self.lines.iter().take_while(|(name, _)| name != line);
+        above.map(|(_, high)| high).sum()
+    }
+
+    fn middle_of(&self, line: &str) -> f32 {
+        let (_, high) = self.lines.iter().find(|(name, _)| name == line).unwrap();
+        self.top_of(line) + high / 2.0
+    }
+
+    fn pane(&self) -> StoryPane {
+        let mut state = State::new();
+        state.my_prs = Some(MyPrs {
+            band: self.band.clone(),
+            ..Default::default()
+        });
+        StoryPane::showing(state)
+    }
+}
+
+struct StoryPane(Harness<'static, State>);
+
+impl StoryPane {
+    fn showing(state: State) -> StoryPane {
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(PANE)
+                .build_ui_state(
+                    |ui, state: &mut State| {
+                        List { state }.ui(ui);
+                    },
+                    state,
+                );
+        harness.run_steps(3);
+        StoryPane(harness)
+    }
+
+    fn lines(&self) -> Vec<(String, egui::Rect)> {
+        let mut lines: Vec<(String, egui::Rect)> = self
+            .0
+            .query_all_by_role(egui::Role::Button)
+            .filter_map(|node| {
+                let label = node.accesskit_node().label()?;
+                ["Story ", "Subtask ", "Change "]
+                    .iter()
+                    .any(|kind| label.starts_with(kind))
+                    .then(|| (label, node.rect()))
+            })
+            .collect();
+        lines.sort_by(|(_, one), (_, other)| one.top().total_cmp(&other.top()));
+        lines
+    }
+
+    fn drawn(&self, kind: &str) -> usize {
+        let lines = self.lines();
+        lines
+            .iter()
+            .filter(|(name, _)| name.starts_with(kind))
+            .count()
+    }
+
+    fn view(&self) -> egui::Rangef {
+        let head = self.0.get_by_label("Refresh My PRs").rect();
+        egui::Rangef::new(head.bottom() + theme::ROW, PANE.y - self.list().left())
+    }
+
+    fn list(&self) -> egui::Rect {
+        self.0
+            .get_by(|node| {
+                node.role() == egui::Role::List
+                    && node
+                        .label()
+                        .is_some_and(|label| label.starts_with("My PRs, "))
+            })
+            .rect()
+    }
+
+    fn scroll(&mut self, by: f32) {
+        self.0.hover_at(egui::pos2(PANE.x / 2.0, PANE.y / 2.0));
+        self.0.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -by),
+            modifiers: egui::Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        });
+        self.0.run_steps(3);
+    }
+
+    fn press(&mut self, line: &str) {
+        self.0
+            .get_by_role_and_label(egui::Role::Button, line)
+            .click();
+        self.0.run_steps(2);
+    }
+
+    fn stand_as(&self, stories: &Stories, at: &str) {
+        let lines = self.lines();
+        let list = self.list();
+        for (name, rect) in &lines {
+            assert_eq!(
+                rect.top(),
+                list.top() + stories.top_of(name),
+                "{at}: {name} starts where the lines above it end"
+            );
+        }
+        for pair in lines.windows(2) {
+            assert_eq!(
+                pair[0].1.bottom(),
+                pair[1].1.top(),
+                "{at}: no gap and no overlap from {} to {}",
+                pair[0].0,
+                pair[1].0
+            );
+        }
+        let view = self.view();
+        let (_, first) = lines.first().expect("a line is drawn");
+        let (name, last) = lines.last().expect("a line is drawn");
+        assert!(first.top() <= view.min, "{at}: the top of the view is full");
+        assert!(
+            last.bottom() >= view.max || *name == stories.lines.last().unwrap().0,
+            "{at}: the view is full down to {name}"
+        );
+        assert_eq!(list.height(), stories.high(), "{at}: the list's height");
+    }
+
+    fn branches(&self) -> (Vec<PaintedLine>, Vec<PaintedPath>) {
+        let mut lines = Vec::new();
+        let mut paths = Vec::new();
+        for clipped in &self.0.output().shapes {
+            collect_branch_shapes(&clipped.shape, &mut lines, &mut paths);
+        }
+        lines.retain(|line| line.color == SPRING_NIGHT.guide);
+        paths.retain(|path| path.color == egui::epaint::ColorMode::Solid(SPRING_NIGHT.guide));
+        (lines, paths)
+    }
+}
+
+#[test]
+fn a_hundred_stories_draw_only_the_lines_in_view() {
+    let pane = Stories::of_one_pr(100).pane();
+    let (heads, cards) = (pane.drawn("Story "), pane.drawn("Change "));
+    assert!(0 < cards && cards < 30, "{cards} of 100 cards are drawn");
+    assert!(0 < heads && heads < 30, "{heads} of 100 heads are drawn");
+}
+
+#[test]
+fn the_subtask_lines_out_of_view_are_not_drawn() {
+    let pane = Stories::with_subtasks(100).pane();
+    let subtasks = pane.drawn("Subtask ");
+    assert!(
+        0 < subtasks && subtasks < 30,
+        "{subtasks} of 100 subtask lines are drawn"
+    );
+}
+
+#[test]
+fn the_lines_of_my_prs_stand_without_a_gap_wherever_the_list_is_scrolled() {
+    let stories = Stories::with_subtasks(100);
+    let last = "Change 199 of Subtask 99";
+    let mut pane = stories.pane();
+    pane.stand_as(&stories, "at the top");
+    for step in 1..=20 {
+        pane.scroll(50.0);
+        pane.stand_as(&stories, &format!("after {step} turns of the wheel"));
+    }
+    pane.scroll(stories.high() / 2.0);
+    pane.stand_as(&stories, "after a jump to the middle");
+    pane.scroll(stories.high());
+    pane.stand_as(&stories, "after a jump to the end");
+    let shown = pane
+        .0
+        .get_by_role_and_label(egui::Role::Button, last)
+        .rect();
+    assert!(
+        pane.view().contains(shown.top()) && pane.view().contains(shown.bottom()),
+        "the last PR of the last story is reached: {shown:?}"
+    );
+}
+
+#[test]
+fn my_prs_is_one_list_that_says_how_many_prs_it_shows() {
+    let mut pane = Stories::with_subtasks(100).pane();
+    assert!(pane.0.query_by_label("My PRs, 200 PRs").is_some());
+    pane.press("Story 0");
+    assert!(
+        pane.0.query_by_label("My PRs, 198 PRs").is_some(),
+        "the PRs of a closed story are not in the list"
+    );
+}
+
+#[test]
+fn a_tree_line_reaches_from_a_head_above_the_view_to_a_pr_below_it() {
+    let mut stories = Stories::default();
+    stories.story("first", 40, Some(40));
+    stories.story("second", 1, None);
+    let mut pane = stories.pane();
+    let left = pane.list().left();
+    let corner = |level: f32| left + theme::PAD + level * theme::TREE_STEP + theme::CARET / 2.0;
+    let stub_end = |level: f32| left + theme::PAD + level * theme::TREE_STEP + theme::KIT_STROKE;
+
+    let own_middle = stories.top_of("Change 20 of Story first");
+    pane.scroll(own_middle);
+    let top = pane.list().top();
+    assert!(top + stories.top_of("Change 0 of Story first") < 0.0);
+    let (stubs, paths) = pane.branches();
+    assert_eq!(paths.len(), 1, "only the story's own line is in view");
+    let line = &paths[0].points;
+    let head = top + stories.middle_of("Story first") + theme::CARET / 2.0;
+    let subtask = top + stories.middle_of("Subtask first");
+    assert!(subtask > PANE.y, "the line ends below the view");
+    assert_eq!(line[0], egui::pos2(corner(0.0), head));
+    assert_eq!(
+        line[1],
+        egui::pos2(corner(0.0), subtask - theme::TREE_CORNER)
+    );
+    let subtask_caret = left + theme::PAD + theme::TREE_STEP;
+    assert_eq!(*line.last().unwrap(), egui::pos2(subtask_caret, subtask));
+    for at in 20..30 {
+        let cy = top + stories.middle_of(&format!("Change {at} of Story first"));
+        let ends = [egui::pos2(corner(0.0), cy), egui::pos2(stub_end(1.0), cy)];
+        assert!(
+            stubs.iter().any(|stub| stub.points == ends),
+            "a stub leads to PR {at} at {ends:?}"
+        );
+    }
+
+    pane.scroll(stories.top_of("Change 60 of Subtask first") - own_middle);
+    let top = pane.list().top();
+    let (_, paths) = pane.branches();
+    assert_eq!(paths.len(), 1, "only the subtask's own line is in view");
+    let line = &paths[0].points;
+    let head = top + stories.middle_of("Subtask first") + theme::CARET / 2.0;
+    let last = top + stories.middle_of("Change 79 of Subtask first");
+    assert!(head < 0.0 && last > PANE.y, "both ends are out of view");
+    assert_eq!(line[0], egui::pos2(corner(1.0), head));
+    assert_eq!(line[1], egui::pos2(corner(1.0), last - theme::TREE_CORNER));
+    assert_eq!(*line.last().unwrap(), egui::pos2(stub_end(2.0), last));
+}
+
+#[test]
+fn tab_goes_from_the_last_card_in_view_through_the_stories_below() {
+    let stories = Stories::with_subtasks(100);
+    let mut pane = stories.pane();
+    let view = pane.view();
+    let (from, _) = pane
+        .lines()
+        .into_iter()
+        .rfind(|(name, rect)| name.starts_with("Change ") && rect.bottom() <= view.max)
+        .expect("a card is whole in view");
+    pane.0
+        .get_by_role_and_label(egui::Role::Button, &from)
+        .focus();
+    pane.0.run_steps(2);
+    let start = stories.lines.iter().position(|(name, _)| *name == from);
+    for (name, _) in &stories.lines[start.unwrap() + 1..][..9] {
+        let reached = (0..6).any(|_| {
+            pane.0.key_press(egui::Key::Tab);
+            pane.0.run_steps(3);
+            pane.0
+                .query_by_role_and_label(egui::Role::Button, name)
+                .is_some_and(|line| line.accesskit_node().is_focused())
+        });
+        assert!(reached, "Tab goes on to {name}");
+        let rect = pane
+            .0
+            .get_by_role_and_label(egui::Role::Button, name)
+            .rect();
+        assert!(
+            view.contains(rect.top()) && rect.bottom() <= view.max,
+            "{name} is scrolled into view: {rect:?}"
+        );
+    }
+}
+
+#[test]
+fn a_press_on_a_head_or_a_subtask_line_folds_it_at_once() {
+    let mut pane = Stories::with_subtasks(100).pane();
+    let of_first = |pane: &StoryPane| {
+        let lines = pane.lines().into_iter().map(|(name, _)| name);
+        lines.take(4).collect::<Vec<_>>()
+    };
+    let open = [
+        "Story 0",
+        "Change 0 of Story 0",
+        "Subtask 0",
+        "Change 1 of Subtask 0",
+    ];
+    assert_eq!(of_first(&pane), open);
+    pane.press("Subtask 0");
+    assert_eq!(of_first(&pane), [open[0], open[1], open[2], "Story 1"]);
+    pane.press("Story 0");
+    assert_eq!(
+        of_first(&pane),
+        [open[0], "Story 1", "Change 2 of Story 1", "Subtask 1"]
+    );
+    pane.press("Story 0");
+    pane.press("Subtask 0");
+    assert_eq!(of_first(&pane), open);
+}
+
+#[test]
+fn a_pr_that_stands_in_two_stories_is_drawn_under_both() {
+    let mut stories = Stories::of_one_pr(2);
+    stories.band.groups[1].cards = stories.band.groups[0].cards.clone();
+    let lines = stories.pane().lines();
+    let names: Vec<&str> = lines.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Story 0",
+            "Change 0 of Story 0",
+            "Story 1",
+            "Change 0 of Story 0"
+        ]
+    );
+}
+
+#[test]
+fn a_picked_repo_leaves_only_the_stories_that_hold_its_prs() {
+    let mut stories = Stories::with_subtasks(3);
+    stories.band.cards[3].repo = "web".into();
+    let mut state = State::new();
+    state.my_prs = Some(MyPrs {
+        band: stories.band,
+        ..Default::default()
+    });
+    state.repo_filter = Some("web".into());
+    let lines = StoryPane::showing(state).lines();
+    let names: Vec<&str> = lines.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["Story 1", "Subtask 1", "Change 3 of Subtask 1"]);
+}
+
 #[test]
 fn a_card_part_never_pressed_starts_by_its_rule() {
     let (harness, _, _) = on_the_card("card-starts.json");

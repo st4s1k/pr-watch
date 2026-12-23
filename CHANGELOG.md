@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My PRs with hundreds of PRs scrolls as smoothly as with ten
+
+- **Fixed** My PRs stays smooth when you have hundreds of open PRs. Before, every story and PR in the list was drawn again in each frame, also those far out of view.
+
 ### Inline code uses 11 pt text with taller lines
 
 - **Changed** Inline code in chats, ticket descriptions, comments, and PR details now uses 11 pt text with 2 px taller lines. Every character, including `y` and `_`, stays inside its box, and stacked boxes stay 2 px apart.

@@ -17,6 +17,8 @@ pub struct LongList<'a> {
     unit: &'a str,
     sticks: bool,
     reveal: Option<usize>,
+    known: Option<&'a dyn Fn(usize) -> f32>,
+    says: Option<usize>,
 }
 
 pub struct Drawn<R> {
@@ -48,9 +50,16 @@ struct Kept {
     top: f32,
 }
 
-struct Plan {
+#[derive(Clone, Copy)]
+struct Estimate<'a> {
+    guess: f32,
+    known: Option<&'a dyn Fn(usize) -> f32>,
+    gap: f32,
+}
+
+struct Plan<'a> {
     count: usize,
-    estimate: f32,
+    estimate: Estimate<'a>,
     first: usize,
     below: usize,
     end: f32,
@@ -75,7 +84,7 @@ struct Spot {
 
 struct Walk<'k> {
     kept: &'k mut Kept,
-    plan: Plan,
+    plan: Plan<'k>,
     list: Id,
     view: Rect,
     gap: f32,
@@ -95,6 +104,8 @@ impl<'a> LongList<'a> {
             unit,
             sticks: false,
             reveal: None,
+            known: None,
+            says: None,
         }
     }
 
@@ -106,6 +117,22 @@ impl<'a> LongList<'a> {
     #[must_use]
     pub fn reveal(self, reveal: Option<usize>) -> Self {
         LongList { reveal, ..self }
+    }
+
+    #[must_use]
+    pub fn known(self, height: &'a dyn Fn(usize) -> f32) -> Self {
+        LongList {
+            known: Some(height),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn says(self, units: usize) -> Self {
+        LongList {
+            says: Some(units),
+            ..self
+        }
     }
 
     pub fn area() -> ScrollArea {
@@ -140,16 +167,16 @@ impl<'a> LongList<'a> {
         });
         let mut kept = kept.lock();
         let scope = ui.scope(|ui| self.rows(ui, list, &mut kept, count, &key, &mut row));
-        scope
-            .response
-            .widget_info(|| WidgetInfo::labeled(Role::List, true, self.label(count)));
+        scope.response.widget_info(|| {
+            WidgetInfo::labeled(Role::List, true, self.label(self.says.unwrap_or(count)))
+        });
         Self::add(ui.ctx(), count, scope.inner.rows.len());
         scope.inner
     }
 
-    fn label(&self, count: usize) -> String {
-        let many = if count == 1 { "" } else { "s" };
-        format!("{}, {count} {}{many}", self.title, self.unit)
+    fn label(&self, units: usize) -> String {
+        let many = if units == 1 { "" } else { "s" };
+        format!("{}, {units} {}{many}", self.title, self.unit)
     }
 
     fn add(ctx: &Context, rows: usize, drawn: usize) {
@@ -180,7 +207,12 @@ impl<'a> LongList<'a> {
         let gap = ui.spacing().item_spacing.y;
         let origin = ui.cursor().top();
         let seen = Rangef::new(view.top() - origin, view.bottom() - origin);
-        let plan = kept.plan(count, key, seen, gap);
+        let estimate = Estimate {
+            guess: kept.guess.unwrap_or(theme::ROW),
+            known: self.known,
+            gap,
+        };
+        let plan = kept.plan(count, key, seen, estimate);
         let spans = plan.spans(self.reveal);
         let was_at_end = kept.at_end.unwrap_or(self.sticks);
         let stayed_at_end = self.sticks && was_at_end && plan.seen.min >= kept.top - SETTLED;
@@ -213,16 +245,13 @@ impl<'a> LongList<'a> {
 }
 
 impl Kept {
-    fn estimate(&self) -> f32 {
-        self.guess.unwrap_or(theme::ROW)
-    }
-
     fn mean(&self) -> Option<f32> {
         (self.measured > 0.0).then(|| self.sum / self.measured)
     }
 
-    fn height(&self, key: IdSalt, estimate: f32) -> f32 {
-        self.heights.get(&key).copied().unwrap_or(estimate)
+    fn height(&self, at: usize, key: IdSalt, estimate: Estimate<'_>) -> f32 {
+        let kept = self.heights.get(&key).copied();
+        kept.unwrap_or_else(|| estimate.of(at))
     }
 
     fn learn(&mut self, key: IdSalt, height: f32) {
@@ -233,12 +262,22 @@ impl Kept {
         }
     }
 
-    fn span(&self, rows: Range<usize>, key: &impl Fn(usize) -> IdSalt, estimate: f32) -> f32 {
-        rows.map(|at| self.height(key(at), estimate)).sum()
+    fn span(
+        &self,
+        rows: Range<usize>,
+        key: &impl Fn(usize) -> IdSalt,
+        estimate: Estimate<'_>,
+    ) -> f32 {
+        rows.map(|at| self.height(at, key(at), estimate)).sum()
     }
 
-    fn plan(&self, count: usize, key: &impl Fn(usize) -> IdSalt, seen: Rangef, gap: f32) -> Plan {
-        let estimate = self.estimate();
+    fn plan<'e>(
+        &self,
+        count: usize,
+        key: &impl Fn(usize) -> IdSalt,
+        seen: Rangef,
+        estimate: Estimate<'e>,
+    ) -> Plan<'e> {
         let mut plan = Plan {
             count,
             estimate,
@@ -256,11 +295,11 @@ impl Kept {
                 plan.focus = Some(at);
             }
             let kept = self.heights.get(&key).copied();
-            let height = kept.unwrap_or(estimate);
+            let height = kept.unwrap_or_else(|| estimate.of(at));
             if plan.first == count {
-                if top + height - gap > seen.min {
+                if top + height - estimate.gap > seen.min {
                     plan.first = at;
-                } else if kept.is_none() {
+                } else if kept.is_none() && estimate.known.is_none() {
                     plan.unseen_above += 1;
                 }
             }
@@ -269,12 +308,19 @@ impl Kept {
             }
             top += height;
         }
-        plan.end = top - gap;
+        plan.end = top - estimate.gap;
         plan
     }
 }
 
-impl Plan {
+impl Estimate<'_> {
+    fn of(&self, at: usize) -> f32 {
+        self.known
+            .map_or(self.guess, |height| height(at) + self.gap)
+    }
+}
+
+impl Plan<'_> {
     fn spans(&self, reveal: Option<usize>) -> [Option<Span>; 3] {
         let last = self.count - 1;
         let from = self.first.saturating_sub(1).min(last);
@@ -351,9 +397,8 @@ impl Walk<'_> {
         let widgets = first_widget..widgets_on_layer(ui);
         let height = ui.cursor().top() - top;
         if at < self.plan.first {
-            let kept = self.kept.heights.get(&key).copied();
-            self.shift += height - kept.unwrap_or(self.plan.estimate);
-            self.seen_above += usize::from(kept.is_none());
+            self.shift += height - self.kept.height(at, key, self.plan.estimate);
+            self.seen_above += usize::from(!self.kept.heights.contains_key(&key));
         }
         self.kept.learn(key, height);
         let rect = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=top + height - self.gap);
@@ -383,7 +428,9 @@ impl Walk<'_> {
         let rest = self.kept.span(self.next..count, key, self.plan.estimate);
         ui.add_space((rest - self.gap).max(0.0));
         let bottom = ui.cursor().top();
-        let last = self.kept.height(key(count - 1), self.plan.estimate);
+        let last = self
+            .kept
+            .height(count - 1, key(count - 1), self.plan.estimate);
         let top = bottom - last + self.gap;
         Some(Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=bottom))
     }

@@ -149,6 +149,7 @@ pub mod picturedialog;
 pub mod pictureerror;
 pub mod presence;
 pub mod presetsection;
+pub mod prlines;
 #[cfg(target_os = "macos")]
 pub mod processactivity;
 pub mod profile;

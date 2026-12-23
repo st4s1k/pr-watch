@@ -723,6 +723,8 @@ How a list keeps its rows in place:
 - A focused row stays drawn when it scrolls out, so Tab and the arrow keys go on from it. A row that gets focus out of view
   scrolls into view.
 - Each list tells a screen reader its name and its length, such as "Sessions, 60 sessions".
+- A list whose rows have fixed heights says them (`LongList::known`), so it guesses nothing. My PRs does. It is one list of
+  stories, subtasks and PRs (`crates/window/src/prlines.rs`), and its tree lines are painted from those heights.
 - A test that looks for a row out of view scrolls to it first, with `wheel_until` in `crates/window/tests/common/mod.rs`.
 
 ## In a dev build

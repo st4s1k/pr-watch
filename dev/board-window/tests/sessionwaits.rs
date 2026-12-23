@@ -141,7 +141,10 @@ fn a_red_health_check_does_not_hold_the_locks_holder() {
     };
     assert_eq!(holder_start(&mut w), Ready::HolderGoesOn);
     assert_eq!(w.slept, Vec::<u64>::new());
-    said_once(&w, "main is red");
+    assert_eq!(
+        w.said,
+        ["paused: main is red; the lock's holder does not wait"]
+    );
 }
 
 #[test]

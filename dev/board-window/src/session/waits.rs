@@ -11,6 +11,7 @@ pub const PROBE_EVERY: i64 = 300;
 
 pub const PAUSED_WHY: &str = "paused by you: no session starts until Resume";
 pub const STOP_WHY: &str = "Stop now pressed: no session starts";
+const GOES_ON_WHEN_GREEN: &str = "; goes on by itself when green";
 
 pub struct Waits;
 
@@ -92,7 +93,7 @@ impl Waits {
         }
         if let Some(red) = state.red() {
             return HoldWhy::Wait(format!(
-                "paused: {}; goes on by itself when green",
+                "paused: {}{GOES_ON_WHEN_GREEN}",
                 red.strip_prefix("red: ").unwrap_or(&red)
             ));
         }
@@ -192,6 +193,7 @@ impl Waits {
     }
 
     fn holder_goes_on(state: &dyn SessionState, why: &str, unread: bool) -> Ready {
+        let why = why.strip_suffix(GOES_ON_WHEN_GREEN).unwrap_or(why);
         state.say(&format!("{why}; the lock's holder does not wait"));
         Self::end(state, Ready::HolderGoesOn, unread)
     }

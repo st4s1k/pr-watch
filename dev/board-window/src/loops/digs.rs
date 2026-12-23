@@ -46,12 +46,16 @@ impl Dig {
 pub trait DigWorld {
     fn digs(&mut self) -> Vec<Dig>;
     fn topic_state(&mut self, topic: &str) -> Option<String>;
-    fn has_dig(&mut self, topic: &str) -> bool;
+    fn dig_text(&mut self, topic: &str) -> Option<String>;
     fn run(&mut self, d: &Dig) -> End;
     fn put(&mut self, d: &Dig);
     fn drop_dig(&mut self, topic: &str, why: &str);
     fn unmark(&mut self, topic: &str);
     fn say(&mut self, line: &str);
+}
+
+fn wrote_dig(before: Option<&str>, after: Option<&str>) -> bool {
+    after.is_some() && after != before
 }
 
 fn rank(d: &Dig, open: bool) -> (bool, String, String) {
@@ -115,8 +119,10 @@ pub fn step(w: &mut dyn DigWorld) -> bool {
     d.state = Dig::RUNNING.into();
     w.put(&d);
     w.say(&format!("dig start: {}", d.topic));
+    let before = w.dig_text(&d.topic);
     let end = w.run(&d);
-    if w.has_dig(&d.topic) {
+    let after = w.dig_text(&d.topic);
+    if wrote_dig(before.as_deref(), after.as_deref()) {
         end_dig(w, &d.topic, &format!("dig done: {}", d.topic));
         return true;
     }
@@ -178,8 +184,16 @@ impl Real {
         DevHome::of(&self.tools).join(format!("topics/{topic}.md"))
     }
 
-    fn file_has_dig(path: &Path) -> bool {
-        fs::read_to_string(path).is_ok_and(|text| text.lines().any(|l| l.trim_end() == "## Dig"))
+    pub fn file_dig_text(path: &Path) -> Option<String> {
+        let text = fs::read_to_string(path).ok()?;
+        let mut offset = 0;
+        for line in text.split_inclusive('\n') {
+            if line.trim_end() == "## Dig" {
+                return Some(text[offset..].to_string());
+            }
+            offset += line.len();
+        }
+        None
     }
 
     fn prompt(&self, d: &Dig) -> String {
@@ -217,13 +231,17 @@ impl DigWorld for Real {
         topics::read(&self.tools, topic).map(|t| t.state)
     }
 
-    fn has_dig(&mut self, topic: &str) -> bool {
-        Self::file_has_dig(&self.topic_file(topic))
+    fn dig_text(&mut self, topic: &str) -> Option<String> {
+        Self::file_dig_text(&self.topic_file(topic))
     }
 
     fn run(&mut self, d: &Dig) -> End {
         let topic_file = self.topic_file(&d.topic);
-        let mut done = || Self::file_has_dig(&topic_file);
+        let before = Self::file_dig_text(&topic_file);
+        let mut done = || {
+            let after = Self::file_dig_text(&topic_file);
+            wrote_dig(before.as_deref(), after.as_deref())
+        };
         SessionCmd::start_as(
             &self.tools,
             &self.q.branch.repo,

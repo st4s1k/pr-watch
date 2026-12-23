@@ -57,6 +57,35 @@ fn mark_off_drops_the_line() {
     assert_eq!(fs::read_to_string(&file).unwrap(), TOPIC);
 }
 
+#[test]
+fn file_dig_text_reads_from_dig_heading_only() {
+    let w = ready("dig-text");
+    let file = topic_file(&w);
+    assert_eq!(Real::file_dig_text(&file), None);
+    fs::write(&file, format!("{TOPIC}\n## Dig\nfirst\n")).unwrap();
+    assert_eq!(
+        Real::file_dig_text(&file).as_deref(),
+        Some("## Dig\nfirst\n")
+    );
+    fs::write(
+        &file,
+        format!(
+            "{}\n## Dig\nfirst\n",
+            TOPIC.replace("It is slow.", "Still slow.")
+        ),
+    )
+    .unwrap();
+    assert_eq!(
+        Real::file_dig_text(&file).as_deref(),
+        Some("## Dig\nfirst\n")
+    );
+    fs::write(&file, format!("{TOPIC}\n## Dig\nfirst\nsecond\n")).unwrap();
+    assert_eq!(
+        Real::file_dig_text(&file).as_deref(),
+        Some("## Dig\nfirst\nsecond\n")
+    );
+}
+
 fn dig(topic: &str, queued: &str) -> Dig {
     Dig {
         topic: topic.into(),
@@ -72,7 +101,8 @@ struct Kit {
     digs: Vec<Dig>,
     states: HashMap<String, String>,
     end: Option<End>,
-    section: bool,
+    before: Option<String>,
+    after: Option<String>,
     ran: Vec<String>,
     dropped: Vec<String>,
     unmarked: Vec<String>,
@@ -97,8 +127,12 @@ impl DigWorld for Kit {
     fn topic_state(&mut self, topic: &str) -> Option<String> {
         self.states.get(topic).cloned()
     }
-    fn has_dig(&mut self, _topic: &str) -> bool {
-        self.section
+    fn dig_text(&mut self, _topic: &str) -> Option<String> {
+        if self.ran.is_empty() {
+            self.before.clone()
+        } else {
+            self.after.clone()
+        }
     }
     fn run(&mut self, d: &Dig) -> End {
         self.ran.push(d.topic.clone());
@@ -167,7 +201,44 @@ fn a_cut_off_dig_counts_no_try_and_lets_the_builds_go_on() {
 #[test]
 fn section_written_ends_the_dig() {
     let mut w = Kit::with(&[("a", "waiting")]);
-    w.section = true;
+    w.after = Some("## Dig\nfound\n".into());
+    assert!(step(&mut w));
+    assert_eq!(w.digs, Vec::<Dig>::new());
+    assert_eq!(w.dropped, ["dig done: a"]);
+    assert_eq!(w.unmarked, ["a"]);
+}
+
+#[test]
+fn a_second_dig_that_is_cut_off_stays_queued() {
+    let mut w = Kit::with(&[("a", "waiting")]);
+    w.before = Some("## Dig\nfirst\n".into());
+    w.after = Some("## Dig\nfirst\n".into());
+    w.end = Some(End {
+        offline: true,
+        ..End::default()
+    });
+    assert!(!step(&mut w));
+    assert_eq!((w.digs[0].tries, w.digs[0].state.as_str()), (0, "queued"));
+    assert_eq!(w.dropped, Vec::<String>::new());
+    assert_eq!(w.unmarked, Vec::<String>::new());
+}
+
+#[test]
+fn a_second_dig_that_writes_nothing_counts_a_try() {
+    let mut w = Kit::with(&[("a", "waiting")]);
+    w.before = Some("## Dig\nfirst\n".into());
+    w.after = Some("## Dig\nfirst\n".into());
+    assert!(step(&mut w));
+    assert_eq!((w.digs[0].tries, w.digs[0].state.as_str()), (1, "queued"));
+    assert_eq!(w.dropped, Vec::<String>::new());
+    assert_eq!(w.unmarked, Vec::<String>::new());
+}
+
+#[test]
+fn a_second_dig_that_writes_its_section_is_done() {
+    let mut w = Kit::with(&[("a", "waiting")]);
+    w.before = Some("## Dig\nfirst\n".into());
+    w.after = Some("## Dig\nfirst\n\nsecond\n".into());
     assert!(step(&mut w));
     assert_eq!(w.digs, Vec::<Dig>::new());
     assert_eq!(w.dropped, ["dig done: a"]);

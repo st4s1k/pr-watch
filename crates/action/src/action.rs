@@ -359,8 +359,13 @@ impl<'a> Action<'a> {
             Word::Jira => Some(Action::Jira(jira::parse(rest))),
             Word::Tickets => bare(rest, Action::Tickets),
             Word::Claims => bare(rest, Action::Claims),
-            Word::Step => Some(on_ticket(rest, |key, rest| {
-                one(rest).map(|step| Ticket::Step { key, step })
+            Word::Step => Some(on_ticket(rest, |key, rest| match rest {
+                ["waits-for", siblings @ ..] if !siblings.is_empty() => {
+                    Some(Ticket::WaitsFor { key, siblings })
+                }
+                ["waits-for"] => None,
+                [step] => Some(Ticket::Step { key, step }),
+                _ => None,
             })),
             Word::PrStaged => Some(ticket(one(rest).map(Ticket::PrStaged))),
             Word::Ask => Some(ticket(rest.first().map(|key| Ticket::Ask(key)))),

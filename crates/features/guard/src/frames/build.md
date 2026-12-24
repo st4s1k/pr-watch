@@ -8,6 +8,9 @@ and card show it.
   follow. Write it in the shape of `{own}/references/plan-template.md`, with its `Base:` line and its steps.
 - `planned` once plan.md is written, then stop. Build only on PR Watch's word "Build it": your user's yes, or their
   switch that builds after the plan.
+- `waits-for <SIBLING>...` when this subtask cannot start until one or more open sibling subtasks finish (after the
+  user confirms, if you asked). PR Watch records the order, parks `$KEY` as waiting, ends this session, and starts the
+  first unblocked sibling on the next check.
 - `build` when the build starts, `test` before its tests, `done` after the merge.
 
 A plan with no Agent step: write plan.md, `{bin} now`, then `{bin} step $KEY planned` last. PR Watch starts a Local

@@ -251,6 +251,8 @@ impl TicketWords<'_> {
                 let words = prw_tickets::Words { session: &me, key };
                 words.step(registry, &mut conn, &run, said, ready, now)
             }
+            Ticket::WaitsFor { key, siblings } => prw_tickets::Words { session: &me, key }
+                .waits_for(registry, &mut conn, siblings, now),
             Ticket::PrStaged(key) => {
                 return Ok(format!(
                     "{}\n",
@@ -350,6 +352,7 @@ impl TicketWords<'_> {
     fn stops_on<'a>(said: &Ticket<'a>) -> Option<&'a str> {
         match said {
             Ticket::Step { key, .. }
+            | Ticket::WaitsFor { key, .. }
             | Ticket::Ask(key)
             | Ticket::Question(key)
             | Ticket::Wrong { key, .. } => Some(key),

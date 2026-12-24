@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Subtasks under a started story sort before start, and a session can defer behind siblings
+
+- **Fixed** PR Watch now sorts two or more unstarted subtasks under an already started story before picking one.
+  The parent story keeps its own step.
+- **Added** A session can run `ticket-workflow step <KEY> waits-for <SIBLING>...` to defer a subtask behind open siblings.
+  PR Watch records the order, moves the subtask to waiting, ends its session, and starts the unblocked sibling on the next check.
+- **Fixed** Expanding a waiting subtask row on My tickets keeps its `Waits for <KEY>` line visible.
+
 ### Jira ticket pictures in a framed thumbnail grid
 
 - **Changed** Consecutive pictures in a Jira description or comment now sit in a wrapping grid of framed cards

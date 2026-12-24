@@ -211,6 +211,8 @@ Fan this out across several readers when the story is large; one reader per area
 
 Read `references/order.md` when you decide the order of the subtasks.
 
+When the current subtask cannot start until one or more open sibling subtasks finish (after the user confirms, if you asked), record the wait with PR Watch's `waits-for` step instead of writing only to `notes.md` and idling. PR Watch records the order, parks `<KEY>` as waiting, ends this session, and starts the first unblocked sibling on the next check.
+
 ## 6. Write `WORK.md`
 
 *Keep one shared, plain todo file per story that lets the work resume.*

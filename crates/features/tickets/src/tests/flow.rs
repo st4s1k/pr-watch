@@ -803,6 +803,69 @@ mod reads {
         }
     }
 
+    #[test]
+    fn deferring_a_subtask_behind_siblings_unblocks_the_sibling_on_next_flow_check() {
+        let path = prw_types::fresh_dir("prw-flow-waits-for");
+        let state_dir = StateDir::new(path.clone());
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<Step>());
+
+        let data = json!({
+            "site": "https://j.test",
+            "meId": "me-id",
+            "rows": [
+                {"key": "API-10", "title": "Story", "status": "In Progress", "category": "indeterminate", "subtask": false, "mine": true},
+                {"key": "API-11", "title": "Sub 1", "status": "To Do", "category": "new", "subtask": true, "mine": true, "parent": {"key": "API-10"}},
+                {"key": "API-12", "title": "Sub 2", "status": "To Do", "category": "new", "subtask": true, "mine": true, "parent": {"key": "API-10"}},
+                {"key": "API-13", "title": "Sub 3", "status": "To Do", "category": "new", "subtask": true, "mine": true, "parent": {"key": "API-10"}}
+            ],
+            "family": []
+        });
+        crate::read::Read::keep(&mut conn, std::sync::Arc::new(data.clone()));
+
+        go(&mut conn, &reg, "API-11", &["read"]);
+        go(&mut conn, &reg, "API-12", &["wait"]);
+        go(&mut conn, &reg, "API-13", &["wait"]);
+
+        crate::words::Words {
+            session: "API-11-plan",
+            key: "API-11",
+        }
+        .waits_for(&reg, &mut conn, &["API-12", "API-13"], 1_000_010)
+        .unwrap();
+
+        let rows = crate::read::all(&data);
+        let children = Children::of(&rows);
+        let steps = Ticket::with_steps(&conn, &rows);
+        let needs = Needs::of(&conn, &rows);
+        assert_eq!(needs.blocker(&children, &steps, "API-12"), None);
+        assert_eq!(needs.blocker(&children, &steps, "API-11"), Some("API-12"));
+
+        let live = Record::live(&conn).unwrap_or_default();
+        let listing = Listing::Read {
+            named: std::collections::BTreeMap::new(),
+            failed: Vec::new(),
+        };
+        with_flow(&state_dir, &reg, 1_000_020, |flow| {
+            flow.pass_on(
+                &mut conn,
+                &prw_pr::pictureshelf::PictureShelf::new(),
+                &live,
+                &rows,
+                true,
+                &listing,
+            )
+            .unwrap();
+        });
+        assert_eq!(Ticket::of(&conn, "API-12").step(), Some(Step::Plan));
+        assert_eq!(Ticket::of(&conn, "API-11").step(), Some(Step::Waits));
+        assert_eq!(Ticket::of(&conn, "API-13").step(), Some(Step::Waits));
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
     mod origin {
         use super::*;
         use crate::listing::Listing;

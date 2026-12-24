@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use prw_store::store::Db;
 use serde_json::Value;
@@ -90,6 +90,25 @@ impl Needs {
             .first()
             .copied()
             .filter(|first| *first != key)
+    }
+
+    pub fn would_cycle(&self, key: &str, siblings: &[&str]) -> bool {
+        let mut seen = HashSet::new();
+        let mut stack: Vec<&str> = siblings.to_vec();
+        while let Some(one) = stack.pop() {
+            if one == key {
+                return true;
+            }
+            if !seen.insert(one) {
+                continue;
+            }
+            if let Some(deps) = self.0.get(one) {
+                for dep in deps {
+                    stack.push(dep.as_str());
+                }
+            }
+        }
+        false
     }
 
     pub fn turns<'a>(&self, children: &Children<'a>, story: &str) -> Vec<&'a str> {

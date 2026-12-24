@@ -4,6 +4,7 @@ events!(StepEvent {
     Read = "read",
     Plan = "plan",
     Wait = "wait",
+    Defer = "defer",
     Written = "written",
     SiblingDone = "sibling_done",
     OnIt = "on_it",

@@ -10,18 +10,24 @@ use prw_store::story::Story;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use std::collections::HashSet;
+
 use crate::asks::Asks;
+use crate::children::Children;
 use crate::claims::Claims;
 use crate::donewords::DoneWords;
 use crate::event::StepEvent;
 use crate::firstpr::FirstPr;
 use crate::localwork::LocalWork;
 use crate::mirror::Mirror;
+use crate::order::{Needs, ENDED};
 use crate::prs::{Pr, TicketPrs};
 use crate::question::{NewQuestion, Question, QuestionEvent};
+use crate::read::{self, Read};
 use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
+use crate::triage::Triage;
 use crate::work::Work;
 
 const STEPS: [(&str, StepEvent, &str); 9] = [
@@ -81,6 +87,76 @@ impl Words<'_> {
             key: self.key,
         }
         .with(conn, words, |conn| self.step_to(reg, conn, run, word, now))
+    }
+
+    pub fn waits_for(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        siblings: &[&str],
+        now: i64,
+    ) -> Result<String, Error> {
+        let key = self.key;
+        if siblings.is_empty() {
+            return Err(Error::Usage(
+                "usage: ticket-workflow step <KEY> waits-for <SIBLING>...",
+            ));
+        }
+        let data = Read::kept(conn);
+        let rows = read::all(&data);
+        let children = Children::of(&rows);
+        let own = children
+            .row(key)
+            .filter(|row| row["subtask"] == true)
+            .ok_or_else(|| Error::Refused(format!("{key} is not a subtask of a story")))?;
+        let parent = prw_store::claimed::story_in(own)
+            .filter(|one| !one.is_empty())
+            .ok_or_else(|| Error::Refused(format!("{key} has no parent story")))?;
+        let steps = Ticket::with_steps(conn, &rows);
+        let mut seen = HashSet::new();
+        for sib in siblings {
+            if *sib == key {
+                return Err(Error::Refused(format!("{key} cannot wait for itself")));
+            }
+            if !seen.insert(*sib) {
+                return Err(Error::Refused(format!("duplicate sibling {sib}")));
+            }
+            let Some(sib_row) = children.row(sib).filter(|row| {
+                row["subtask"] == true && prw_store::claimed::story_in(row) == Some(parent)
+            }) else {
+                return Err(Error::Refused(format!(
+                    "{sib} is not a subtask of {parent}"
+                )));
+            };
+            if read::done(sib_row)
+                || steps
+                    .get(*sib)
+                    .is_some_and(|ticket| ENDED.contains(&ticket.id()))
+            {
+                return Err(Error::Refused(format!("{sib} is already done")));
+            }
+        }
+        let needs = Needs::of(conn, &rows);
+        if needs.would_cycle(key, siblings) {
+            return Err(Error::Refused(format!(
+                "{key} waiting for {} would create a cycle",
+                siblings.join(", ")
+            )));
+        }
+        let why = format!("waits for {}", siblings.join(", "));
+        let ticket = Ticket::of(conn, key);
+        let at = ticket.kept_state().map(String::from);
+        ticket
+            .advance(conn, reg, StepEvent::Defer, &why, self.by(), now)
+            .map_err(|why| match at.as_deref() {
+                Some(from) if !why.to_string().contains("is in ") => Error::Refused(format!(
+                    "{key} is in {from}: waits-for is not a step from there ({why})"
+                )),
+                _ => why,
+            })?;
+        Triage::add_after(conn, key, siblings, now);
+        ticket.end_sessions(conn, &why)?;
+        Ok(format!("{key}: waits for {}", siblings.join(", ")))
     }
 
     fn step_to(

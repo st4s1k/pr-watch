@@ -62,13 +62,15 @@ impl Triage {
         }
     }
 
-    fn sub_snapshot(row: &Value, stage: TriageStage) -> TriageSub<'_> {
+    fn sub_snapshot(row: &Value, stage: TriageStage, unstarted: bool) -> TriageSub<'_> {
         TriageSub {
             key: key(row),
             title: row["title"].as_str().unwrap_or(""),
             description: String::new(),
             stage,
             unassigned: row["assignee"].as_str().is_none_or(str::is_empty),
+            mine: row["mine"] == true,
+            unstarted,
         }
     }
 
@@ -100,25 +102,30 @@ impl Triage {
         };
         let mut all = Vec::new();
         for head in candidates {
-            if !nobody(head) {
-                continue;
-            }
+            let started = !nobody(head);
             let mut subs = Vec::new();
             let mut ok = true;
+            let mut open_unstarted = 0usize;
             for one in children.under(key(head)) {
                 let stage = Self::stage_of(one);
-                if stage == TriageStage::Progress || !nobody(one) {
+                let free = nobody(one);
+                if !started && (stage == TriageStage::Progress || !free) {
                     ok = false;
                     break;
                 }
-                subs.push(Self::sub_snapshot(one, stage));
+                let unstarted = stage == TriageStage::Open && free;
+                if unstarted {
+                    open_unstarted += 1;
+                }
+                subs.push(Self::sub_snapshot(one, stage, unstarted));
             }
-            if ok {
+            if ok && (!started || open_unstarted >= 2) {
                 all.push(TriageStory {
                     key: key(head),
                     title: head["title"].as_str().unwrap_or(""),
                     description: String::new(),
                     subs,
+                    started,
                 });
             }
         }
@@ -136,6 +143,27 @@ impl Triage {
 
     pub fn after(conn: &Db) -> HashMap<String, Vec<String>> {
         TriagePlan::after_map(&Self::kept(conn))
+    }
+
+    pub fn add_after(conn: &mut Db, key: &str, siblings: &[&str], now: i64) {
+        let mut all = Self::kept(conn);
+        let mut after: Vec<String> = all[key]["after"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|item| item.as_str().map(String::from))
+            .collect();
+        for sib in siblings {
+            if !after.iter().any(|one| one == sib) {
+                after.push((*sib).to_string());
+            }
+        }
+        if !all[key].is_object() {
+            all[key] = json!({});
+        }
+        all[key]["after"] = json!(after);
+        all[key]["at"] = json!(clock::stamp(now));
+        Self::put(conn, &all);
     }
 
     fn put(conn: &mut Db, answers: &Value) {
@@ -345,7 +373,7 @@ impl Triage {
         let answers = Self::kept(conn);
         let next = Self::stories(conn, prs, &rows)
             .into_iter()
-            .find(|story| !TriagePlan::due_subs(&story.subs, &answers).is_empty());
+            .find(|story| !TriagePlan::due_for(story, &answers).is_empty());
         let Some(mut story) = next else {
             return Ok(());
         };
@@ -358,7 +386,7 @@ impl Triage {
         for sub in &mut story.subs {
             sub.description = desc(sub.key);
         }
-        let due = TriagePlan::due_subs(&story.subs, &answers);
+        let due = TriagePlan::due_for(&story, &answers);
         Self::sort(parts, &story, &due, &active_pick)
     }
 

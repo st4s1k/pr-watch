@@ -30,6 +30,8 @@ pub struct TriageSub<'a> {
     pub description: String,
     pub stage: TriageStage,
     pub unassigned: bool,
+    pub mine: bool,
+    pub unstarted: bool,
 }
 
 #[derive(Clone)]
@@ -38,6 +40,7 @@ pub struct TriageStory<'a> {
     pub title: &'a str,
     pub description: String,
     pub subs: Vec<TriageSub<'a>>,
+    pub started: bool,
 }
 
 pub struct TriageWordRow<'a> {
@@ -54,6 +57,27 @@ impl TriagePlan {
                 one.stage != TriageStage::Done && one.unassigned && answers[one.key].is_null()
             })
             .collect()
+    }
+
+    pub fn due_for<'a, 'b>(story: &'b TriageStory<'a>, answers: &Value) -> Vec<&'b TriageSub<'a>> {
+        if !story.started {
+            return Self::due_subs(&story.subs, answers);
+        }
+        let due: Vec<&TriageSub<'a>> = story
+            .subs
+            .iter()
+            .filter(|one| {
+                one.stage == TriageStage::Open
+                    && one.unstarted
+                    && (one.unassigned || one.mine)
+                    && answers[one.key].is_null()
+            })
+            .collect();
+        if due.len() >= 2 {
+            due
+        } else {
+            Vec::new()
+        }
     }
 
     pub fn prompt(
@@ -170,6 +194,7 @@ impl TriagePlan {
         untouched
             .iter()
             .flat_map(|story| story.subs.iter())
+            .filter(|one| one.unassigned)
             .map(|one| one.key)
             .filter(|key| all[*key]["for"] == "you" && all[*key]["assigned"].is_null())
             .collect()
@@ -196,7 +221,7 @@ impl TriagePlan {
             shown.insert(row.key.to_string(), text);
         }
         for story in untouched {
-            for one in Self::due_subs(&story.subs, answers) {
+            for one in Self::due_for(story, answers) {
                 shown.insert(one.key.to_string(), SORTING.to_string());
             }
         }

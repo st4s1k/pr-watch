@@ -723,3 +723,85 @@ fn subtasks_with_an_open_pr_are_not_sorted_nor_assigned_while_the_pull_requests_
     );
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn triage_sorts_two_unstarted_subtasks_under_a_started_story_without_changing_story_step() {
+    let (state_dir, mut conn) = world("started-story");
+    let mut reg = prw_store::registry::Registry::default();
+    crate::step::register(&mut reg);
+    for (event, by) in [
+        ("plan", "session:API-10-plan"),
+        ("written", "session:API-10-plan"),
+        ("build_it", "you"),
+        ("test", "session:API-10-build"),
+        ("pr_opened", "session:API-10-build"),
+    ] {
+        prw_store::door::Call {
+            tbl: crate::flow::TABLE,
+            key: "API-10",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, NOW)
+        .unwrap();
+    }
+    assert_eq!(
+        crate::ticket::Ticket::of(&conn, "API-10").step(),
+        Some(crate::step::Step::Pr)
+    );
+    let head = json!({
+        "key": "API-10",
+        "title": "Add export endpoint",
+        "status": "In Progress",
+        "category": "indeterminate",
+        "subtask": false,
+        "mine": true,
+        "assignee": "Me",
+        "descriptionDoc": doc("Story details"),
+    });
+    let mk_sub = |key: &str| {
+        json!({
+            "key": key,
+            "title": format!("Part {key}"),
+            "status": "To Do",
+            "category": "new",
+            "subtask": true,
+            "mine": true,
+            "assignee": "Me",
+            "parent": {"key": "API-10", "title": "Add export endpoint"},
+            "descriptionDoc": doc("Subtask details"),
+        })
+    };
+    let read = json!({
+        "meId": "me-id",
+        "rows": [head, mk_sub("API-11"), mk_sub("API-12")],
+        "family": []
+    });
+    let sorter = Sorter::new(|claude| {
+        claude
+            .expect_turn()
+            .times(1)
+            .withf(|turn| turn.prompt.contains("- API-11:") && turn.prompt.contains("- API-12:"))
+            .returning(|_| {
+                Ok(
+                    r#"{"API-11": {"for": "you", "who": "", "after": ["API-12"]},
+                    "API-12": {"for": "you", "who": "", "after": []}}"#
+                        .into(),
+                )
+            });
+    });
+    let lines = sorter.two_checks(&state_dir, &mut conn, &read, |board| {
+        board.expect_read_ticket().times(0);
+        board.expect_assign_ticket().times(0);
+    });
+    assert_eq!(sorted_lines(&lines), 1, "{lines:?}");
+    assert_eq!(Triage::after(&conn)["API-11"], ["API-12"]);
+    assert_eq!(
+        crate::ticket::Ticket::of(&conn, "API-10").step(),
+        Some(crate::step::Step::Pr)
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+}

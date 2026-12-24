@@ -373,6 +373,13 @@ impl Ticket {
             .map(|_| format!("{}: waits for its sibling", self.key()))
     }
 
+    pub fn end_sessions(&self, conn: &mut Db, why: &str) -> Result<(), Error> {
+        for record in self.sessions(conn)? {
+            Record::end_as(conn, &record.id, why).map_err(Error::Sessions)?;
+        }
+        Ok(())
+    }
+
     pub fn told(&self, conn: &Db, state_dir: &StateDir) -> Result<bool, Error> {
         Ok(Self::finishes(state_dir) && self.any_last_session(conn)?.is_some())
     }

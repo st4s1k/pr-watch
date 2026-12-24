@@ -7,6 +7,8 @@ fn sub(key: &str, unassigned: bool) -> TriageSub<'_> {
         description: String::new(),
         stage: TriageStage::Open,
         unassigned,
+        mine: false,
+        unstarted: true,
     }
 }
 
@@ -16,6 +18,7 @@ fn story<'a>(key: &'a str, subs: Vec<TriageSub<'a>>) -> TriageStory<'a> {
         title: "Story",
         description: String::new(),
         subs,
+        started: false,
     }
 }
 
@@ -154,16 +157,40 @@ fn sorting_prompt_holds_outside_rule_and_wraps_titles_and_descriptions() {
         description: INJECT.into(),
         stage: TriageStage::Open,
         unassigned: true,
+        mine: false,
+        unstarted: true,
     };
     let st = TriageStory {
         key: "PRJ-1",
         title: &head_title,
         description: INJECT.into(),
         subs: vec![sub_one],
+        started: false,
     };
     let due = vec![&st.subs[0]];
     let text = TriagePlan::prompt(&st, &due, "Team rules", None);
     assert!(text.contains(RULE), "{text}");
     assert!(Outside::contains_only_wrapped(&text, INJECT), "{text}");
     assert_eq!(text.matches(INJECT).count(), 5, "{text}");
+}
+
+#[test]
+fn due_for_started_story_requires_two_unstarted_open_subtasks() {
+    let mut a = sub("API-11", false);
+    a.mine = true;
+    let mut b = sub("API-12", false);
+    b.mine = true;
+    let mut st = story("API-10", vec![a.clone(), b]);
+    st.started = true;
+    let due = TriagePlan::due_for(&st, &json!({}));
+    assert_eq!(
+        due.iter().map(|s| s.key).collect::<Vec<_>>(),
+        ["API-11", "API-12"]
+    );
+    let one = TriageStory {
+        subs: vec![a],
+        started: true,
+        ..story("API-10", Vec::new())
+    };
+    assert!(TriagePlan::due_for(&one, &json!({})).is_empty());
 }

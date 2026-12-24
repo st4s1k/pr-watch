@@ -47,3 +47,8 @@ Sort them by what each one needs to already exist:
 Write the chosen order in `WORK.md` with one line of why for each, especially where it differs from
 the numbering. Then work them one at a time in that order. Typical case: the consumer is numbered before the state
 machine, but the state machine carries the migration and the write path the consumer routes into, so it goes first.
+
+If PR Watch started this subtask out of order and it must wait for one or more open sibling subtasks (after the user
+confirms, if you asked), run `ticket-workflow step <KEY> waits-for <SIBLING>...` rather than writing only to `notes.md`
+and idling. PR Watch records the dependency, moves `<KEY>` to waiting, ends this session, and starts the unblocked
+sibling next.

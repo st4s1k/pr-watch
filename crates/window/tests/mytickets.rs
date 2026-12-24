@@ -2662,3 +2662,59 @@ fn clicking_an_internal_pr_link_in_detail_linked_prs_opens_that_pr() {
         Some(key.as_str())
     );
 }
+
+#[test]
+fn expanding_a_waiting_subtask_keeps_its_waits_for_line_visible() {
+    let tickets = tickets_with_row(&serde_json::json!({
+        "key": "API-10",
+        "title": "Story with waiting subtask",
+        "status": "In Progress",
+        "tone": "prog",
+        "subtasks": [
+            {
+                "key": "API-11",
+                "title": "Deferred subtask",
+                "status": "To Do",
+                "tone": "todo",
+                "stage": {
+                    "state": "waits",
+                    "word": "Waits for a subtask",
+                    "text": "Waits for API-12"
+                },
+                "work": {
+                    "key": "API-11",
+                    "parts": [
+                        {"name": "Read", "state": ""},
+                        {"name": "Plan", "state": ""},
+                        {"name": "Build", "state": ""},
+                        {"name": "Test", "state": ""},
+                        {"name": "PR", "state": ""}
+                    ]
+                }
+            }
+        ]
+    }));
+    let (mut harness, _, _) = window_with("waiting-subtask-expanded.json", vec![Ok(tickets)]);
+    harness
+        .state_mut()
+        .state
+        .folds
+        .keep(&Folds::ticket("API-10"), true);
+    harness.run_steps(2);
+    assert_eq!(
+        height(&harness, "Deferred subtask"),
+        theme::TICKET_ROW + theme::SUB_ROW,
+        "collapsed waiting subtask shows Waits for API-12"
+    );
+    harness
+        .state_mut()
+        .state
+        .folds
+        .keep(&Folds::ticket("API-11"), true);
+    harness.run_steps(2);
+    assert_eq!(
+        height(&harness, "Deferred subtask"),
+        theme::TICKET_ROW + theme::SUB_ROW,
+        "expanded waiting subtask must keep Waits for API-12 visible"
+    );
+}

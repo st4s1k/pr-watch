@@ -769,3 +769,146 @@ fn a_question_asked_while_the_list_cannot_be_read_leaves_the_earlier_ones() {
     assert!(said.is_err(), "{said:?}");
     assert_eq!(asking.kept(), before);
 }
+
+#[test]
+fn step_waits_for_defers_from_read_plan_and_plan_ready_ends_session_and_rejects_invalid_targets() {
+    use prw_sessions::record::Record;
+
+    let story_rows = || {
+        json!({
+            "site": "https://j.test",
+            "meId": "me-id",
+            "rows": [
+                {"key": "API-10", "title": "Story", "status": "In Progress", "category": "indeterminate", "subtask": false, "mine": true},
+                {"key": "API-11", "title": "Sub 1", "status": "To Do", "category": "new", "subtask": true, "mine": true, "parent": {"key": "API-10"}},
+                {"key": "API-12", "title": "Sub 2", "status": "To Do", "category": "new", "subtask": true, "mine": true, "parent": {"key": "API-10"}},
+                {"key": "API-13", "title": "Sub 3", "status": "To Do", "category": "new", "subtask": true, "mine": true, "parent": {"key": "API-10"}},
+                {"key": "API-14", "title": "Done sub", "status": "Done", "category": "done", "subtask": true, "mine": true, "parent": {"key": "API-10"}},
+                {"key": "API-20", "title": "Other story", "status": "To Do", "category": "new", "subtask": false, "mine": true},
+                {"key": "API-21", "title": "Other sub", "status": "To Do", "category": "new", "subtask": true, "mine": true, "parent": {"key": "API-20"}}
+            ],
+            "family": []
+        })
+    };
+
+    for (name, events) in [
+        ("read", vec![("read", "you")]),
+        (
+            "plan",
+            vec![("read", "you"), ("plan", "session:API-11-plan")],
+        ),
+        (
+            "plan_ready",
+            vec![
+                ("read", "you"),
+                ("plan", "session:API-11-plan"),
+                ("written", "session:API-11-plan"),
+            ],
+        ),
+    ] {
+        let dir = fresh_dir(&format!("prw-words-waits-for-{name}"));
+        let state_dir = prw_types::statedir::StateDir::new(dir.clone());
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(prw_core::state::table_of::<crate::step::Step>());
+        crate::read::Read::keep(&mut conn, Arc::new(story_rows()));
+        for (event, by) in events {
+            prw_store::door::Call {
+                tbl: crate::flow::TABLE,
+                key: "API-11",
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, 1_000_000)
+            .unwrap();
+        }
+        let sid: prw_types::SessionId = "API-11-plan".parse().unwrap();
+        let live = Record {
+            kind: prw_core::session::Kind::Plan,
+            key: prw_sessions::SessionKey::parse("API-11"),
+            host: Some(sid.clone()),
+            ..Record::new(sid.clone())
+        };
+        Record::claim(&mut conn, &live, false).unwrap();
+
+        let words = Words {
+            session: "API-11-plan",
+            key: "API-11",
+        };
+        assert!(words
+            .waits_for(&reg, &mut conn, &["API-11"], 1_000_010)
+            .is_err());
+        assert!(words
+            .waits_for(&reg, &mut conn, &["API-14"], 1_000_010)
+            .is_err());
+        assert!(words
+            .waits_for(&reg, &mut conn, &["API-21"], 1_000_010)
+            .is_err());
+        assert!(words
+            .waits_for(&reg, &mut conn, &["API-99"], 1_000_010)
+            .is_err());
+        assert!(words
+            .waits_for(&reg, &mut conn, &["API-12", "API-12"], 1_000_010)
+            .is_err());
+
+        let said = words
+            .waits_for(&reg, &mut conn, &["API-12", "API-13"], 1_000_020)
+            .unwrap_or_else(|why| panic!("{name}: {why}"));
+        assert_eq!(said, "API-11: waits for API-12, API-13", "{name}");
+        assert_eq!(
+            Ticket::of(&conn, "API-11").step(),
+            Some(crate::step::Step::Waits),
+            "{name}"
+        );
+        assert_eq!(
+            Triage::after(&conn)["API-11"],
+            ["API-12", "API-13"],
+            "{name}"
+        );
+        assert!(
+            Ticket::of(&conn, "API-11")
+                .sessions(&conn)
+                .unwrap()
+                .is_empty(),
+            "{name}: live session must be ended"
+        );
+        assert_eq!(
+            Record::get(&conn, &sid).unwrap().unwrap().state,
+            "ended",
+            "{name}"
+        );
+
+        prw_store::door::Call {
+            tbl: crate::flow::TABLE,
+            key: "API-12",
+            event: "read",
+            by: "you",
+            version: None,
+            why: Some("read"),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_030)
+        .unwrap();
+        let cycle = Words {
+            session: "API-12-plan",
+            key: "API-12",
+        }
+        .waits_for(&reg, &mut conn, &["API-11"], 1_000_040)
+        .unwrap_err();
+        assert!(
+            cycle.to_string().contains("cycle"),
+            "{name}: expected cycle error, got {cycle}"
+        );
+        assert_eq!(
+            Ticket::of(&conn, "API-12").step(),
+            Some(crate::step::Step::Read),
+            "{name}"
+        );
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

@@ -67,7 +67,8 @@ impl<'a> TicketUnder<'a> {
             }
             lines.push(under);
         }
-        let barred = open && row.work.is_some();
+        let waiting = stage.is_some_and(|stage| stage.state() == "waits");
+        let barred = open && row.work.is_some() && !waiting;
         if let Some(stage) = stage.filter(|_| !barred && joined.is_none()) {
             lines.push(Self::step(stage, t));
         }

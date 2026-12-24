@@ -238,6 +238,7 @@ impl Column {
 
 const PLAN_LINKS: &[Link<Step>] = &[
     link(StepEvent::Written, Step::PlanReady, SESSION),
+    link(StepEvent::Defer, Step::Waits, SESSION).quiet(),
     link(StepEvent::ByHand, Step::Local, CHECK_OR_SESSION).quiet(),
     link(StepEvent::PrOpened, Step::Pr, CHECK),
 ];
@@ -265,7 +266,14 @@ impl State for Step {
 
     fn links(self) -> &'static [Link<Step>] {
         match self {
-            Step::Read => const { &[link(StepEvent::Plan, Step::Plan, SESSION)] },
+            Step::Read => {
+                const {
+                    &[
+                        link(StepEvent::Plan, Step::Plan, SESSION),
+                        link(StepEvent::Defer, Step::Waits, SESSION).quiet(),
+                    ]
+                }
+            }
             Step::Plan => PLAN_LINKS,
             Step::Waits => {
                 const {
@@ -279,6 +287,7 @@ impl State for Step {
                 const {
                     &[
                         link(StepEvent::Changes, Step::Plan, SESSION),
+                        link(StepEvent::Defer, Step::Waits, SESSION).quiet(),
                         link(StepEvent::BuildIt, Step::Build, BUILDERS),
                         link(StepEvent::ByHand, Step::Local, CHECK_OR_SESSION).quiet(),
                         link(StepEvent::PrOpened, Step::Pr, CHECK),

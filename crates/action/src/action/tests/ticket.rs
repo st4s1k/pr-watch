@@ -21,6 +21,13 @@ fn a_ticket_word_parses_into_its_ticket_and_its_own_fields() {
         }))
     );
     assert_eq!(
+        parsed(&["step", "API-11", "waits-for", "API-12", "API-13"]),
+        Action::Ticket(Ok(Ticket::WaitsFor {
+            key: "API-11",
+            siblings: &["API-12", "API-13"]
+        }))
+    );
+    assert_eq!(
         parsed(&["ask", "SHOP-12", "which table", "which key"]),
         Action::Ticket(Ok(Ticket::Ask("SHOP-12")))
     );
@@ -82,6 +89,7 @@ fn a_ticket_word_in_a_wrong_shape_parses_into_the_usage_line_and_keeps_a_ticket_
     }
     for words in [
         &["step", "SHOP-12"][..],
+        &["step", "SHOP-12", "waits-for"],
         &["step", "SHOP-12", "pr", "more"],
         &["question", "SHOP-12", "more"],
     ] {

@@ -33,7 +33,12 @@ says "Answered", not "Blocks the build". Why: on API-8138 the two columns existe
 Then (2026-11-22) there are no others. A question is for you, the list is "Questions", and a row shows its title, what it blocks and one press. The press opens the chat with the question and its card as the first context. It is plain text, with no widget and no recommended-answer button, and you decide in words. A work session's own question on its card opens the chat the same way. A decision needs no link. This replaces the Thens of 2026-11-11 11:24 (the short message) and 11:28 (Short and Long), and the answer with a link. The Then of 11:43 holds, with the chat doing the press. Was: kept for a decider who is someone else, and answered with their link. Why: on 2026-11-22 at 02:36, the maintainer noted only the app and the user exist. Clicking a row opens a chat where the user decides.
 
 Then (2026-12-10, topic closed-ticket-questions): non-blocking Note rows in Questions also show a one-click close mark (×) beside Chat. You can dismiss a Note without a chat. Blocking rows stay chat-only. Why: clearing a Note took a chat turn while NeededCard let you dismiss in one click. The maintainer picked this in [closed-q-dismiss].
-Then (2026-12-15): a round's questions in the chat get **Accept**, **Accept all**, **Undo** and a one-line answer, and the
+Then (2026-12-15): a round's questions in the chat get **Accept**, **Accept all**, **Undo** and a one-line answer. The
 round folds to a short summary once answered. This lifts the 2026-11-22 "no recommended-answer button"; the My tickets
 card stays plain text. A reply typed in the chat sends the answers already accepted with it; one never sent is
 never shown as answered. Why: the maintainer picked option 2 on the mockup on 2026-12-15.
+
+Then (2026-12-24): a Question card on My tickets and Detail also shows **Accept recommended** beside Chat. It appears
+when every open question in the round has a recommended answer, and one press accepts and sends them without opening
+Chat. Why: on 2026-12-24, a recommended answer with only a Chat button looked unclear, so the maintainer picked adding
+one-click acceptance on the card too.

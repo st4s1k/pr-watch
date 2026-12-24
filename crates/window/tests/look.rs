@@ -1099,6 +1099,7 @@ fn settings_section_shot(section: Section, height: f32) -> RgbaImage {
                         state,
                         folds,
                         tabs: prw_window::keys::TabNames::default(),
+                        chat_tabs: prw_window::framelayout::ChatTabSide::Top,
                     }
                     .ui(ui);
                 },
@@ -1273,6 +1274,7 @@ fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool
                         state,
                         folds,
                         tabs: prw_window::keys::TabNames::default(),
+                        chat_tabs: prw_window::framelayout::ChatTabSide::Top,
                     }
                     .ui(ui);
                 },

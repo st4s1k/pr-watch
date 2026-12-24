@@ -216,6 +216,10 @@ impl SettingsScenes {
             .after(&[Target::label("General")])
             .pressing(Target::role(Role::CheckBox, "Reduce animations"))
             .sends("POST /api/ui"),
+            Scene::of("Settings › Chat tabs", Pane::Settings, Worlds::appearance)
+                .after(&[Target::label("General")])
+                .pressing(Target::role(Role::ComboBox, "Chat tabs"))
+                .shows("Left"),
             Scene::of("Sidebar › Add repo", Pane::Sidebar, Worlds::prs)
                 .after(&[Target::label("Add repo")])
                 .pressing(Target::label("acme/web"))

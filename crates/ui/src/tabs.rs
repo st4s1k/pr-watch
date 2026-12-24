@@ -5,8 +5,8 @@ use crate::tablist::TabList;
 use crate::theme::{self, Palette};
 use crate::widgets;
 use egui::{
-    Align, Color32, Frame, Layout, Pos2, Response, Role, Sense, Stroke, TextStyle, Ui, Vec2,
-    Visuals, WidgetInfo,
+    Align, Color32, Frame, Layout, Margin, Pos2, Rect, Response, Role, ScrollArea, Sense, Stroke,
+    TextStyle, Ui, Vec2, Visuals, WidgetInfo,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,16 +99,29 @@ pub(crate) struct Washes {
 
 impl Washes {
     fn of_tab(t: &Palette, visuals: &Visuals) -> Washes {
-        let hovered = visuals.widgets.hovered;
-        Washes {
-            picked: Wash {
-                fill: t.picked,
-                edge: t.raised_edge,
-            },
-            hover: Wash {
-                fill: hovered.bg_fill,
-                edge: hovered.bg_stroke.color,
-            },
+        if theme::is_dark(t) {
+            let hovered = visuals.widgets.hovered;
+            Washes {
+                picked: Wash {
+                    fill: t.picked,
+                    edge: t.raised_edge,
+                },
+                hover: Wash {
+                    fill: hovered.bg_fill,
+                    edge: hovered.bg_stroke.color,
+                },
+            }
+        } else {
+            Washes {
+                picked: Wash {
+                    fill: t.panel,
+                    edge: t.edge,
+                },
+                hover: Wash {
+                    fill: t.hover,
+                    edge: t.edge,
+                },
+            }
         }
     }
 
@@ -332,7 +345,17 @@ impl TabStrip<'_> {
                 ui.spacing_mut().item_spacing.x = theme::NO_GAP;
                 mark.paint(ui, own.map(|(_, colour)| colour), on);
                 let mut go = None;
-                if Self::name(ui, title, label, name_width, ink, on).clicked() {
+                if TabStrip::tab_name(
+                    ui,
+                    title,
+                    label,
+                    Vec2::new(name_width, theme::ICON_BUTTON.y),
+                    ink,
+                    on,
+                    false,
+                )
+                .clicked()
+                {
                     go = Some(TabGo::Pick(at));
                 }
                 if controls::close_mark(ui, &format!("{close_verb} {title}")).clicked() {
@@ -357,12 +380,19 @@ impl TabStrip<'_> {
         go
     }
 
-    fn name(ui: &mut Ui, title: &str, label: &str, width: f32, ink: Color32, on: bool) -> Response {
-        let size = Vec2::new(width, theme::ICON_BUTTON.y);
+    pub(crate) fn tab_name(
+        ui: &mut Ui,
+        title: &str,
+        label: &str,
+        size: Vec2,
+        ink: Color32,
+        on: bool,
+        always_tip: bool,
+    ) -> Response {
         let (rect, response) = ui.allocate_exact_size(size, Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), on, label));
         let font = TextStyle::Button.resolve(ui.style());
-        let galley = widgets::truncated(ui, title, font, ink, width);
+        let galley = widgets::truncated(ui, title, font, ink, size.x);
         let cut = galley.elided;
         let painter = ui.painter_at(rect.intersect(ui.clip_rect()));
         painter.galley(
@@ -370,10 +400,173 @@ impl TabStrip<'_> {
             galley,
             ink,
         );
-        if cut {
+        if always_tip || cut {
             response.on_hover_text(title)
         } else {
             response
         }
+    }
+}
+
+pub struct TabRail<'a> {
+    pub tabs: &'a [(String, TabMark)],
+    pub picked: usize,
+    pub dot: Option<(usize, Color32)>,
+}
+
+impl TabRail<'_> {
+    pub fn show(&self, ui: &mut Ui) -> Option<TabGo> {
+        self.show_enabled(ui, true)
+    }
+
+    pub fn show_enabled(&self, ui: &mut Ui, add_enabled: bool) -> Option<TabGo> {
+        self.show_with_labels(ui, TabLabels::CHAT, add_enabled)
+    }
+
+    pub fn show_with_labels(
+        &self,
+        ui: &mut Ui,
+        labels: TabLabels<'_>,
+        add_enabled: bool,
+    ) -> Option<TabGo> {
+        Frame::new()
+            .inner_margin(Margin::symmetric(theme::SMALL_MARGIN, theme::ROW_MARGIN))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = theme::TIGHT_GAP;
+                let add_h = theme::TAB_RAIL_ROW + theme::ROW_GAP;
+                let max_list_h = (ui.available_height() - add_h).max(theme::TAB_RAIL_ROW);
+                let mut go = ScrollArea::vertical()
+                    .id_salt("tab_rail")
+                    .auto_shrink([false, true])
+                    .max_height(max_list_h)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = theme::TIGHT_GAP;
+                        let mut picked = None;
+                        for at in 0..self.tabs.len() {
+                            picked = self.row(ui, at, labels.close_verb).or(picked);
+                        }
+                        picked
+                    })
+                    .inner;
+                ui.add_space(theme::ROW_GAP);
+                let added = ui
+                    .add_enabled_ui(add_enabled, |ui| Self::add_row(ui, labels.add))
+                    .inner;
+                if added {
+                    go = Some(TabGo::Add);
+                }
+                go
+            })
+            .inner
+    }
+
+    fn row(&self, ui: &mut Ui, at: usize, close_verb: &str) -> Option<TabGo> {
+        let (title, mark) = &self.tabs[at];
+        let on = at == self.picked;
+        let t = theme::tokens(ui.ctx());
+        let ink = if !on && mark.is_dim() {
+            t.faint
+        } else {
+            t.text
+        };
+        let own = self.dot.filter(|(own, _)| *own == at);
+        let washes = Washes::of_tab(t, ui.visuals());
+        let row_w = ui.available_width().max(0.0);
+        let row_rect = Rect::from_min_size(ui.cursor().min, Vec2::new(row_w, theme::TAB_RAIL_ROW));
+        let hovered = ui.rect_contains_pointer(row_rect) || theme::forced_hover(ui.ctx());
+        let show_close = on || hovered;
+        let wash = if on {
+            Some(washes.picked)
+        } else if hovered {
+            Some(washes.hover)
+        } else {
+            None
+        };
+        let (fill, edge) = wash.map_or((Color32::TRANSPARENT, Color32::TRANSPARENT), |w| {
+            (w.fill, w.edge)
+        });
+        let inner_w = (row_w - 2.0 * theme::TAB_EDGE).max(0.0);
+        let inner_h = (theme::TAB_RAIL_ROW - 2.0 * theme::TAB_EDGE).max(theme::ICON_BUTTON.y);
+        let close_w = if show_close {
+            theme::ICON_BUTTON.x
+        } else {
+            0.0
+        };
+        let lead = f32::from(theme::ROW_MARGIN);
+        let name_w = (inner_w - lead - theme::MARK_BOX - close_w).max(0.0);
+        Frame::new()
+            .corner_radius(theme::corner())
+            .fill(fill)
+            .stroke(Stroke::new(theme::TAB_EDGE, edge))
+            .show(ui, |ui| {
+                ui.allocate_ui_with_layout(
+                    Vec2::new(inner_w, inner_h),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                        ui.add_space(lead);
+                        mark.paint(ui, own.map(|(_, colour)| colour), on);
+                        let mut go = None;
+                        if TabStrip::tab_name(
+                            ui,
+                            title,
+                            title,
+                            Vec2::new(name_w, inner_h),
+                            ink,
+                            on,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            go = Some(TabGo::Pick(at));
+                        }
+                        if show_close
+                            && controls::close_mark(ui, &format!("{close_verb} {title}")).clicked()
+                        {
+                            go = Some(TabGo::Hide(at));
+                        }
+                        go
+                    },
+                )
+                .inner
+            })
+            .inner
+    }
+
+    fn add_row(ui: &mut Ui, label: &str) -> bool {
+        let t = theme::tokens(ui.ctx());
+        let row_w = ui.available_width().max(0.0);
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(row_w, theme::TAB_RAIL_ROW), Sense::click());
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
+        let hovered = response.hovered() && ui.is_enabled();
+        if hovered {
+            let washes = Washes::of_tab(t, ui.visuals());
+            ui.painter()
+                .rect_filled(rect, theme::corner(), washes.hover.fill);
+        }
+        let ink = if !ui.is_enabled() {
+            t.faint
+        } else if hovered {
+            t.text
+        } else {
+            t.muted
+        };
+        let lead = f32::from(theme::ROW_MARGIN) + theme::TAB_EDGE;
+        let icon_rect = Rect::from_center_size(
+            Pos2::new(rect.left() + lead + theme::MARK_BOX / 2.0, rect.center().y),
+            Vec2::splat(theme::ICON - 2.0),
+        );
+        Icon::Plus.paint(ui, icon_rect, ink);
+        let text_left = rect.left() + lead + theme::MARK_BOX;
+        let text_w = (rect.right() - text_left - lead).max(0.0);
+        let font = TextStyle::Button.resolve(ui.style());
+        let galley = widgets::truncated(ui, label, font, ink, text_w);
+        ui.painter().galley(
+            Pos2::new(text_left, rect.center().y - galley.size().y / 2.0),
+            galley,
+            ink,
+        );
+        response.clicked()
     }
 }

@@ -4,6 +4,7 @@ use crate::chatpane::{ChatGo, ChatPane};
 use crate::detail::Detail;
 use crate::draftpane::DraftPane;
 use crate::errorspane::ErrorsPane;
+use crate::framelayout::ChatTabSide;
 use crate::frames::Step;
 use crate::list::List;
 use crate::logspane::LogsPane;
@@ -38,6 +39,8 @@ pub struct Look<'a> {
     pub view: MainView,
     pub tabs: crate::keys::TabNames,
     pub draft_on: bool,
+    pub chat_tabs: ChatTabSide,
+    pub chat_tab_width: f32,
 }
 
 impl Look<'_> {
@@ -97,6 +100,8 @@ impl Look<'_> {
                 let go = (ChatPane {
                     tabs: &mut self.state.chats,
                     draft_on: self.draft_on,
+                    tab_side: self.chat_tabs,
+                    tab_width: self.chat_tab_width,
                 })
                 .controls(ui);
                 self.asked.chat_go = go.or(self.asked.chat_go.take());
@@ -361,6 +366,7 @@ impl Look<'_> {
                 state: &mut self.state.settings,
                 folds: &mut self.state.folds,
                 tabs: self.tabs,
+                chat_tabs: self.chat_tabs,
             })
             .ui(ui),
         );
@@ -409,6 +415,8 @@ impl Look<'_> {
         if let Some(go) = (ChatPane {
             tabs: &mut self.state.chats,
             draft_on: self.draft_on,
+            tab_side: self.chat_tabs,
+            tab_width: self.chat_tab_width,
         })
         .ui(ui)
         {

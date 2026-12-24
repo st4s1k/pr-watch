@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Resizable vertical chat tabs
+- **Added** The chat pane now supports vertical tabs on the left or right, in addition to top tabs.
+  Pick a side from the `Chat tabs` header menu or Settings › General, and drag the divider to resize the rail.
+
 ### New teammate Jira comments start a read-only triage in Chat
 
 - **Added** A new teammate Jira comment on an active or Testing ticket of yours now starts a read-only triage in Chat.

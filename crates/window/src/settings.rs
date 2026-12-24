@@ -4,6 +4,7 @@ use crate::ask::Ask;
 use crate::fields::{FieldPart, FieldsState};
 use crate::fieldssection::FieldsSection;
 use crate::folds::Folds;
+use crate::framelayout::ChatTabSide;
 use crate::jirasettings::{JiraSection, JiraState};
 use crate::keysettings::{KeysSection, KeysState};
 use crate::longlist::LongList;
@@ -128,7 +129,7 @@ impl Section {
     pub fn search_words(self) -> &'static str {
         match self {
             Section::General => {
-                "appearance theme dark light checking interval notifications updates logs branch"
+                "appearance theme dark light chat tabs vertical left right top checking interval notifications updates logs branch"
             }
             Section::Accounts => {
                 if cfg!(feature = "plus") {
@@ -201,6 +202,7 @@ pub enum SettingsAsk {
     },
     KeepKeys(BTreeMap<String, String>),
     KeepLook(Appearance),
+    ChatTabs(ChatTabSide),
     ReadLook,
     Tool(Box<ToolAsk>),
     Show(Section),
@@ -338,6 +340,7 @@ impl SettingsState {
             }
             SettingsAsk::KeepKeys(kept) => self.keys.keep(kept, prw),
             SettingsAsk::KeepLook(look) => self.appearance.keep(look, prw),
+            SettingsAsk::ChatTabs(_) => {}
             SettingsAsk::ReadLook => self.appearance.retry(prw),
             SettingsAsk::CheckUpdates => self.update_check.press(prw),
             SettingsAsk::Tool(ask) => self.tools.send(*ask, prw),
@@ -851,6 +854,7 @@ pub struct Settings<'a> {
     pub state: &'a mut SettingsState,
     pub folds: &'a mut Folds,
     pub tabs: crate::keys::TabNames,
+    pub chat_tabs: ChatTabSide,
 }
 
 impl Settings<'_> {
@@ -1137,6 +1141,7 @@ impl Settings<'_> {
         if !looks.is_empty() {
             AppearanceSection {
                 settings: self.state,
+                chat_tabs: self.chat_tabs,
             }
             .ui(ui, &looks, asks);
         }

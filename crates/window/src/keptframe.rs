@@ -1,9 +1,23 @@
-use crate::framelayout::{DraftState, FrameLayout};
+use crate::framelayout::{ChatTabSide, DraftState, FrameLayout};
 use crate::mainview::MainView;
 use crate::panelsizes::PanelSizes;
 use crate::slotstate::SlotState;
 use crate::tool::Tool;
+use prw_ui::theme;
 use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum MaybeChatTabSide {
+    Known(ChatTabSide),
+    Unknown(serde::de::IgnoredAny),
+}
+
+impl Default for MaybeChatTabSide {
+    fn default() -> Self {
+        Self::Known(ChatTabSide::Top)
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -52,6 +66,10 @@ pub struct KeptFrame {
     view: MaybeView,
     #[serde(default)]
     sizes: PanelSizes,
+    #[serde(default)]
+    chat_tabs: MaybeChatTabSide,
+    #[serde(default = "KeptFrame::default_chat_tab_width")]
+    chat_tab_width: f32,
     #[serde(default = "KeptFrame::default_true")]
     left_labels: bool,
     #[serde(default = "KeptFrame::default_true")]
@@ -70,6 +88,10 @@ impl KeptFrame {
         true
     }
 
+    fn default_chat_tab_width() -> f32 {
+        theme::TAB_RAIL_WIDTH
+    }
+
     pub fn into_frame(self) -> FrameLayout {
         let view = match self.view {
             MaybeView::Known(view) => view,
@@ -84,9 +106,15 @@ impl KeptFrame {
         } else {
             None
         };
+        let chat_tabs = match self.chat_tabs {
+            MaybeChatTabSide::Known(side) => side,
+            MaybeChatTabSide::Unknown(_) => ChatTabSide::Top,
+        };
         FrameLayout {
             version: self.version,
             view,
+            chat_tabs,
+            chat_tab_width: ChatTabSide::clamp_width(self.chat_tab_width),
             left_labels: self.left_labels,
             right_labels: self.right_labels,
             #[cfg(feature = "dev")]

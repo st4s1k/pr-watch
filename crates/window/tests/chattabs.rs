@@ -4,7 +4,7 @@ use common::{label_shown, tabs};
 use crate::common::Told;
 use common::plus::plus;
 use common::watching::{posted, window, Seen, Watching, CHAT_WORLD};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_ui::tabs::TabMark;
 use prw_window::app::App;
@@ -344,4 +344,282 @@ fn a_seen_mark_the_app_keeps_refusing_is_tried_once_per_read() {
         assert_eq!(seen_posts(&seen).len(), 1 + read, "one try for read {read}");
     }
     assert_eq!(unread_mark(&harness), TabMark::Unread);
+}
+
+fn chat_window(name: &str, width: f32) -> (Harness<'static, App>, std::path::PathBuf) {
+    let (prw, _) = Watching::new();
+    common::watching::fix_clock();
+    let layout = common::watching::fresh(name);
+    let path = layout.clone();
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(eframe::egui::vec2(width, 700.0))
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(4);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().frame.sizes.right = 520.0;
+    harness.state_mut().focus_pane(Pane::Chat);
+    harness.run_steps(4);
+    (harness, path)
+}
+
+#[test]
+fn switching_chat_tabs_between_top_left_and_right_renders_vertical_rail() {
+    use prw_window::framelayout::ChatTabSide;
+
+    let (mut harness, _) = chat_window("chat-vert-switch.json", 1100.0);
+    opened(&mut harness, ChatUse::ticket("API-11"));
+    opened(&mut harness, ChatUse::ticket("WEB-42"));
+    assert_eq!(harness.state().frame.chat_tabs, ChatTabSide::Top);
+
+    harness.get_by_label("Chat tabs").click();
+    harness.run_steps(3);
+    harness.get_by_label("Top");
+    harness.get_by_label("Left").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.chat_tabs, ChatTabSide::Left);
+
+    let api_tab = harness.get_by_label("API-11").rect();
+    let web_tab = harness.get_by_label("WEB-42").rect();
+    let msg = harness.get_by_label("Message").rect();
+    assert!(
+        api_tab.right() <= msg.left(),
+        "left rail sits left of thread"
+    );
+    assert!(
+        (api_tab.left() - web_tab.left()).abs() <= 1.0,
+        "aligned rows"
+    );
+    assert!(
+        web_tab.top() >= api_tab.bottom() - 1.0,
+        "stacked vertically"
+    );
+    let add_btn = harness.get_by_label("New chat").rect();
+    assert!(
+        add_btn.top() >= web_tab.bottom() - 1.0,
+        "new chat under tabs"
+    );
+
+    harness.get_by_label("Chat tabs").click();
+    harness.run_steps(3);
+    let left_item = harness.get_by_label("Left");
+    assert_eq!(
+        left_item.accesskit_node().toggled(),
+        Some(eframe::egui::accesskit::Toggled::True)
+    );
+    harness.get_by_label("Right").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.chat_tabs, ChatTabSide::Right);
+
+    let api_tab = harness.get_by_label("API-11").rect();
+    let msg = harness.get_by_label("Message").rect();
+    assert!(
+        api_tab.left() >= msg.right(),
+        "right rail sits right of thread"
+    );
+
+    harness.get_by_label("Chat tabs").click();
+    harness.run_steps(3);
+    harness.get_by_label("Top").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.chat_tabs, ChatTabSide::Top);
+    let api_tab = harness.get_by_label("API-11").rect();
+    let web_tab = harness.get_by_label("WEB-42").rect();
+    assert!(
+        (api_tab.top() - web_tab.top()).abs() <= 1.0,
+        "top strip is horizontal"
+    );
+}
+
+#[test]
+fn clicking_tab_switches_and_close_hides_in_vertical_left_and_right() {
+    use prw_window::framelayout::ChatTabSide;
+
+    for side in [ChatTabSide::Left, ChatTabSide::Right] {
+        let (mut harness, _) = chat_window(&format!("chat-vert-act-{side:?}.json"), 1100.0);
+        harness.state_mut().frame.chat_tabs = side;
+        opened(&mut harness, ChatUse::ticket("API-11"));
+        opened(&mut harness, ChatUse::ticket("WEB-42"));
+        assert_eq!(harness.state().state.chats.picked, 1);
+
+        harness.get_by_label("API-11").click();
+        harness.run_steps(4);
+        assert_eq!(harness.state().state.chats.picked, 0);
+
+        harness.get_by_label("Hide API-11").click();
+        harness.run_steps(4);
+        assert_eq!(tabs(&harness), 1);
+    }
+}
+
+#[test]
+fn old_layout_defaults_chat_tabs_and_width_and_resize_clamps_and_persists() {
+    use prw_window::framelayout::{ChatTabSide, FrameLayout};
+    use prw_window::layout::{Layout, LayoutStore};
+
+    struct Stored(Arc<Mutex<Option<String>>>);
+    impl LayoutStore for Stored {
+        fn read(&self) -> Option<String> {
+            self.0.lock().unwrap().clone()
+        }
+        fn write(&self, json: String) {
+            *self.0.lock().unwrap() = Some(json);
+        }
+    }
+
+    let old = serde_json::json!({
+        "version": 4,
+        "view": "MyPrs",
+        "left_top": {"tools": [], "open": null},
+        "right_top": {"tools": ["Chat"], "open": "Chat"},
+        "left_bottom": {"tools": [], "open": null},
+        "right_bottom": {"tools": [], "open": null}
+    })
+    .to_string();
+    let buf = Arc::new(Mutex::new(Some(old)));
+    let (mut layout, mut frame, folds) = Layout::open(Box::new(Stored(Arc::clone(&buf))));
+    assert_eq!(frame.chat_tabs, ChatTabSide::Top);
+    assert_eq!(frame.chat_tab_width, 156.0);
+
+    assert_eq!(ChatTabSide::clamp_width(50.0), 120.0);
+    assert_eq!(ChatTabSide::clamp_width(400.0), 260.0);
+    assert_eq!(ChatTabSide::fit_width(260.0, 380.0), 180.0);
+
+    frame.chat_tabs = ChatTabSide::Left;
+    frame.chat_tab_width = 210.0;
+    layout.keep(&frame, &folds);
+    let saved = buf.lock().unwrap().clone().unwrap();
+    let (_, reloaded, _) = Layout::open(Box::new(Stored(Arc::new(Mutex::new(Some(saved))))));
+    assert_eq!(reloaded.chat_tabs, ChatTabSide::Left);
+    assert_eq!(reloaded.chat_tab_width, 210.0);
+    let _ = FrameLayout::default();
+
+    let (mut harness, path) = chat_window("chat-vert-resize.json", 1100.0);
+    harness.state_mut().frame.chat_tabs = ChatTabSide::Left;
+    opened(&mut harness, ChatUse::ticket("API-11"));
+    opened(&mut harness, ChatUse::ticket("WEB-42"));
+    let before = harness.state().frame.chat_tab_width;
+    let chat_rect = harness.state().pane_rect(Pane::Chat).unwrap();
+    let grip_x = chat_rect.left() + before;
+    let grip_y = harness.get_by_label("API-11").rect().center().y;
+    let start = eframe::egui::pos2(grip_x, grip_y);
+    let end = eframe::egui::pos2(grip_x + 50.0, grip_y);
+    harness
+        .input_mut()
+        .events
+        .push(eframe::egui::Event::PointerMoved(start));
+    harness.step();
+    harness
+        .input_mut()
+        .events
+        .push(eframe::egui::Event::PointerButton {
+            pos: start,
+            button: eframe::egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: eframe::egui::Modifiers::NONE,
+        });
+    harness.step();
+    harness
+        .input_mut()
+        .events
+        .push(eframe::egui::Event::PointerMoved(end));
+    harness.step();
+    harness
+        .input_mut()
+        .events
+        .push(eframe::egui::Event::PointerButton {
+            pos: end,
+            button: eframe::egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: eframe::egui::Modifiers::NONE,
+        });
+    harness.run_steps(4);
+    assert!(
+        harness.state().frame.chat_tab_width > before + 10.0,
+        "dragging grip widens rail: before={before}, after={}",
+        harness.state().frame.chat_tab_width
+    );
+    let saved = std::fs::read_to_string(&path).unwrap();
+    let saved_json: Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(saved_json["chat_tabs"], "Left");
+    assert_eq!(
+        saved_json["chat_tab_width"].as_f64().unwrap(),
+        f64::from(harness.state().frame.chat_tab_width)
+    );
+}
+
+#[test]
+fn narrow_chat_pane_falls_back_to_top_and_restores_vertical_on_widen() {
+    use prw_window::framelayout::ChatTabSide;
+
+    let (mut harness, _) = chat_window("chat-vert-narrow.json", 1100.0);
+    harness.state_mut().frame.chat_tabs = ChatTabSide::Left;
+    opened(&mut harness, ChatUse::ticket("API-11"));
+    opened(&mut harness, ChatUse::ticket("WEB-42"));
+    assert!(
+        harness.get_by_label("API-11").rect().right()
+            <= harness.get_by_label("Message").rect().left()
+    );
+
+    harness.state_mut().frame.sizes.right = 320.0;
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.chat_tabs, ChatTabSide::Left);
+    let api_tab = harness.get_by_label("API-11").rect();
+    let msg = harness.get_by_label("Message").rect();
+    assert!(
+        api_tab.bottom() <= msg.top(),
+        "falls back to top strip when < 360 px"
+    );
+
+    harness.state_mut().frame.sizes.right = 520.0;
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.chat_tabs, ChatTabSide::Left);
+    assert!(
+        harness.get_by_label("API-11").rect().right()
+            <= harness.get_by_label("Message").rect().left(),
+        "restores vertical rail when widened"
+    );
+}
+
+#[test]
+fn single_chat_hides_vertical_rail_and_switcher_shows_footer() {
+    use prw_window::framelayout::ChatTabSide;
+
+    let (mut harness, _) = chat_window("chat-vert-single.json", 700.0);
+    harness.state_mut().frame.chat_tabs = ChatTabSide::Left;
+    opened(&mut harness, ChatUse::ticket("API-11"));
+    assert!(harness.query_by_label("Hide API-11").is_none());
+
+    harness.get_by_label("Chat tabs").click();
+    harness.run_steps(3);
+    harness.get_by_label("Shows when 2+ chats are open.");
+}
+
+#[test]
+fn settings_general_chat_tabs_dropdown_updates_layout_and_is_searchable() {
+    use prw_window::framelayout::ChatTabSide;
+    use prw_window::settings::Section;
+
+    let (mut harness, path) = chat_window("chat-vert-settings.json", 1000.0);
+    harness.state_mut().state.settings.section = Section::General;
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.run_steps(6);
+
+    harness.get_by_label("Search settings").click();
+    harness.run_steps(2);
+    harness
+        .get_by_label("Search settings")
+        .type_text("chat tabs vertical left right top");
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(eframe::egui::Role::ComboBox, "Chat tabs")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("Right").click();
+    harness.run_steps(4);
+
+    assert_eq!(harness.state().frame.chat_tabs, ChatTabSide::Right);
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(saved["chat_tabs"], "Right");
 }

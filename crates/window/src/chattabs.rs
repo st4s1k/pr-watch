@@ -164,6 +164,7 @@ impl ChatTabs {
                 self.hide(at);
                 return None;
             }
+            ChatGo::TabSide(_) | ChatGo::TabWidth(_) => return None,
             ChatGo::Terminal(session) => return Some(ChatOut::Terminal(session)),
             ChatGo::Draft(draft_go) => {
                 let chat = self.current_mut()?;

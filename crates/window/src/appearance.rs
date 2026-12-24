@@ -1,3 +1,4 @@
+use crate::framelayout::ChatTabSide;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settingrow::{Edges, SettingRow};
@@ -198,14 +199,16 @@ pub enum LookRow {
     DarkTheme,
     LightTheme,
     ReduceAnimations,
+    ChatTabs,
 }
 
 impl LookRow {
-    pub const ALL: [LookRow; 4] = [
+    pub const ALL: [LookRow; 5] = [
         LookRow::Mode,
         LookRow::DarkTheme,
         LookRow::LightTheme,
         LookRow::ReduceAnimations,
+        LookRow::ChatTabs,
     ];
 
     pub fn name(self) -> &'static str {
@@ -214,6 +217,7 @@ impl LookRow {
             LookRow::DarkTheme => "Dark theme",
             LookRow::LightTheme => "Light theme",
             LookRow::ReduceAnimations => "Reduce animations",
+            LookRow::ChatTabs => "Chat tabs",
         }
     }
 
@@ -223,6 +227,7 @@ impl LookRow {
             LookRow::DarkTheme => "dark theme appearance look",
             LookRow::LightTheme => "light theme appearance look",
             LookRow::ReduceAnimations => "reduce animations motion appearance look",
+            LookRow::ChatTabs => "chat tabs vertical left right top appearance look",
         }
     }
 
@@ -237,6 +242,7 @@ impl LookRow {
 
 pub struct AppearanceSection<'a> {
     pub settings: &'a mut SettingsState,
+    pub chat_tabs: ChatTabSide,
 }
 
 impl AppearanceSection<'_> {
@@ -261,14 +267,21 @@ impl AppearanceSection<'_> {
         let busy = state.saving();
         let look = state.look.clone();
         let system_motion = state.system_reduced_motion;
-        ui.add_enabled_ui(!busy, |ui| {
-            for row in rows {
-                if let Some(next) = Self::picked(ui, *row, &look, system_motion) {
-                    asks.push(SettingsAsk::KeepLook(next));
+        let chat_tabs = self.chat_tabs;
+        for row in rows {
+            if *row == LookRow::ChatTabs {
+                if let Some(side) = Self::chat_tabs(ui, chat_tabs) {
+                    asks.push(SettingsAsk::ChatTabs(side));
                 }
-                ui.add_space(theme::ROW_GAP);
+            } else {
+                ui.add_enabled_ui(!busy, |ui| {
+                    if let Some(next) = Self::picked(ui, *row, &look, system_motion) {
+                        asks.push(SettingsAsk::KeepLook(next));
+                    }
+                });
             }
-        });
+            ui.add_space(theme::ROW_GAP);
+        }
         ui.add_space(theme::SECTION_GAP);
         ui.label(
             RichText::new("A look, not a setting: a pick is kept as soon as you make it.")
@@ -299,7 +312,26 @@ impl AppearanceSection<'_> {
                     }
                 })
             }
+            LookRow::ChatTabs => None,
         }
+    }
+
+    fn chat_tabs(ui: &mut Ui, shown: ChatTabSide) -> Option<ChatTabSide> {
+        let words: Vec<&str> = ChatTabSide::ALL.iter().map(|side| side.label()).collect();
+        let picked = Self::row(ui, LookRow::ChatTabs.name(), |ui| {
+            controls::dropdown_with(
+                ui,
+                LookRow::ChatTabs.name(),
+                shown.label(),
+                &words,
+                &[],
+                None,
+                &Barred::default(),
+            )
+        })?;
+        ChatTabSide::ALL
+            .into_iter()
+            .find(|side| side.label() == picked)
     }
 
     fn row(

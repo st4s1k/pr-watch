@@ -300,6 +300,8 @@ fn chat_pane_with_tabs_round_and_add_text_has_no_collisions_across_width_matrix(
                         ChatPane {
                             tabs,
                             draft_on: false,
+                            tab_side: prw_window::framelayout::ChatTabSide::Top,
+                            tab_width: prw_ui::theme::TAB_RAIL_WIDTH,
                         }
                         .ui(ui);
                     },

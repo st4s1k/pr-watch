@@ -232,10 +232,14 @@ fn picked_tab_uses_neutral_picked_fill_not_green_selection_in_dark_and_light() {
         for clipped in &harness.output().shapes {
             walk(&clipped.shape, tab_rect, &mut fills);
         }
-        assert!(
-            fills.contains(&scheme_palette.picked),
-            "picked tab must fill with t.picked {:?}, got {fills:?}",
+        let expected = if theme::is_dark(scheme_palette) {
             scheme_palette.picked
+        } else {
+            scheme_palette.panel
+        };
+        assert!(
+            fills.contains(&expected),
+            "picked tab must fill with {expected:?}, got {fills:?}",
         );
         assert!(
             !fills.contains(&scheme_palette.green),

@@ -85,6 +85,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("tabs.rs::show", "chat-tab"),
     ("tabs.rs::show_enabled", "chat-tab"),
     ("tabs.rs::show_with_extra", "chat-tab"),
+    ("tabs.rs::show_with_labels", "chat-tab"),
     ("question.rs::show", "question"),
     ("spin.rs::spinner", "spinner"),
     ("spin.rs::paint", "spinner"),

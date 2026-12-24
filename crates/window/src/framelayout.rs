@@ -40,6 +40,50 @@ pub enum TabTarget {
     Pane(Pane),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum ChatTabSide {
+    #[default]
+    Top,
+    Left,
+    Right,
+}
+
+impl ChatTabSide {
+    pub const ALL: [ChatTabSide; 3] = [ChatTabSide::Top, ChatTabSide::Left, ChatTabSide::Right];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ChatTabSide::Top => "Top",
+            ChatTabSide::Left => "Left",
+            ChatTabSide::Right => "Right",
+        }
+    }
+
+    pub fn icon(self) -> prw_ui::icons::Icon {
+        match self {
+            ChatTabSide::Top => prw_ui::icons::Icon::TabsTop,
+            ChatTabSide::Left => prw_ui::icons::Icon::TabsLeft,
+            ChatTabSide::Right => prw_ui::icons::Icon::TabsRight,
+        }
+    }
+
+    pub fn clamp_width(width: f32) -> f32 {
+        if width.is_finite() {
+            width.clamp(theme::TAB_RAIL_MIN, theme::TAB_RAIL_MAX)
+        } else {
+            theme::TAB_RAIL_WIDTH
+        }
+    }
+
+    pub fn max_width(pane_width: f32) -> f32 {
+        (pane_width - theme::CHAT_THREAD_MIN).clamp(theme::TAB_RAIL_MIN, theme::TAB_RAIL_MAX)
+    }
+
+    pub fn fit_width(width: f32, pane_width: f32) -> f32 {
+        Self::clamp_width(width).min(Self::max_width(pane_width))
+    }
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct FrameLayout {
     #[serde(default)]
@@ -47,6 +91,10 @@ pub struct FrameLayout {
     pub view: MainView,
     #[serde(default)]
     pub sizes: PanelSizes,
+    #[serde(default)]
+    pub chat_tabs: ChatTabSide,
+    #[serde(default = "FrameLayout::default_chat_tab_width")]
+    pub chat_tab_width: f32,
     #[serde(default = "FrameLayout::default_true")]
     pub left_labels: bool,
     #[serde(default = "FrameLayout::default_true")]
@@ -81,6 +129,8 @@ impl Default for FrameLayout {
                 MainView::Reviews
             },
             sizes: PanelSizes::default(),
+            chat_tabs: ChatTabSide::Top,
+            chat_tab_width: theme::TAB_RAIL_WIDTH,
             left_labels: true,
             right_labels: false,
             #[cfg(feature = "dev")]
@@ -106,6 +156,10 @@ impl FrameLayout {
 
     fn default_true() -> bool {
         true
+    }
+
+    fn default_chat_tab_width() -> f32 {
+        theme::TAB_RAIL_WIDTH
     }
 
     pub fn dev_tools_on(&self) -> bool {
@@ -497,6 +551,7 @@ impl FrameLayout {
         if !self.dev_tools_on() && self.view.is_dev() {
             self.view = MainView::MyPrs;
         }
+        self.chat_tab_width = ChatTabSide::clamp_width(self.chat_tab_width);
         self.version = Self::VERSION;
     }
 
@@ -645,6 +700,8 @@ impl FrameLayout {
             view: self.view,
             tabs,
             draft_on: self.on_screen(Pane::Draft),
+            chat_tabs: self.chat_tabs,
+            chat_tab_width: self.chat_tab_width,
         };
         let drawn = SlotPanels {
             frame: self,

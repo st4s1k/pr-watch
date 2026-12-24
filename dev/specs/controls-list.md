@@ -149,6 +149,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Chat, model and effort (menu) · `POST /api/chat/model` · rust-chat · test: chats · window: Chat › Sonnet · sends POST /api/chat/model
 - Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls_own · window: Chat › Stop · at once: Stopping…
 - Chat, Clear (an eraser icon in the head): ends the tab's session and opens a clean chat in the same tab (button) · `POST /api/chat/clear` · rust-chat · test: chats · window: Chat › Clear this chat · asks first · at once: Clearing…
+- Chat, Chat tabs switches between Top, Left and Right tab placement (menu) · reads the kept layout, no request · rust-chat · test: chattabs · window: Chat › Chat tabs
 - Chat, a tab's name (without "Chat · ") picks it and the × in its box hides it, its session running on (button) · no request · rust-chat · test: chats · window: Chat › Hide Chat
 - Chat, ⌄ More chats lists every open chat; a pick opens it and its × hides it (button) · no request · rust-chat · test: chats · window: Chat › More chats · window: Chat › Open Chat
 - Chat, Picture or file… opens the system's file dialog and attaches every file picked (button) · no request · rust-chat · test: chatattach · window: Chat › Picture or file…
@@ -245,6 +246,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Search settings (input), now Find on /settings · opens /settings · rust-install · test: settings_page · window: Settings › Search settings · sends GET /api/settings/fields?find
 - Section list (link), now the section links on /settings · opens /settings · rust-install · test: settings_page · window: Settings › Reviews
 - Theme tiles (button), now General then Theme · `POST /api/ui` · rust-serve · test: serve · window: Settings › Dark theme · window: Settings › Reduce animations
+- Chat tabs, in General (menu) · reads the kept layout, no request · rust-chat · test: chattabs · window: Settings › Chat tabs
 - Every field and Save (button), now Save of each section · `GET /api/config` `POST /api/config` · rust-settings · test: settings · window: Settings › Auto-fix · sends POST /api/settings/set auto_fix.on
 - Check (button), now Check of each section · `POST /api/config` · rust-settings · test: settings · window: Settings › Check GitHub access · sends POST /api/settings/github/access
 - Discard (button), now a section shows what is saved until Save · no request · rust-install · test: settings_page · window: dropped · DECISIONS "Settings checks each field with the rules Save applies"

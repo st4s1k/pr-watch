@@ -6,6 +6,7 @@ use crate::chattabs::ChatOut;
 use crate::did::DidView;
 use crate::errors::ErrorsAsk;
 use crate::folds::Folds;
+use crate::framelayout::ChatTabSide;
 use crate::frames::Step;
 use crate::keys::Act;
 use crate::list::ListAction;
@@ -129,7 +130,11 @@ impl Asked {
         }
         app.state.settings.finish_frame(&mut self.settings_asks);
         for ask in self.settings_asks {
-            app.state.settings_ask(ask, &*app.prw);
+            if let SettingsAsk::ChatTabs(side) = ask {
+                app.frame.chat_tabs = side;
+            } else {
+                app.state.settings_ask(ask, &*app.prw);
+            }
         }
     }
 
@@ -206,6 +211,14 @@ impl Asked {
     }
 
     fn chat(go: ChatGo, app: &mut App, ctx: &Context) {
+        if let ChatGo::TabSide(side) = go {
+            app.frame.chat_tabs = side;
+            return;
+        }
+        if let ChatGo::TabWidth(width) = go {
+            app.frame.chat_tab_width = ChatTabSide::clamp_width(width);
+            return;
+        }
         let draft_on = app.on_screen(Pane::Draft);
         match app.state.chats.go(go, &*app.prw, &*app.desk, draft_on) {
             Some(ChatOut::Open(using)) => app.open_chat(using),

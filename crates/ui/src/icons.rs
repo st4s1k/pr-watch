@@ -28,6 +28,12 @@ const WARNING: &str =
     svg!(r#"<path d="M8 2.5l6 10.5H2z"/><path d="M8 6.6v3"/><path d="M8 11.3v.2"/>"#);
 const BOTTOM_PANEL: &str =
     svg!(r#"<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 9.5h13"/>"#);
+const TABS_TOP: &str =
+    svg!(r#"<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 6h13"/>"#);
+const TABS_LEFT: &str =
+    svg!(r#"<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/>"#);
+const TABS_RIGHT: &str =
+    svg!(r#"<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M10 2.5v11"/>"#);
 const MOON: &str = svg!(r#"<path d="M13 9.6A5.5 5.5 0 1 1 6.4 3a4.4 4.4 0 0 0 6.6 6.6z"/>"#);
 const BELL: &str =
     svg!(r#"<path d="M4 11V7.2a4 4 0 0 1 8 0V11l1.2 1.4H2.8z"/><path d="M6.6 14.2h2.8"/>"#);
@@ -177,6 +183,9 @@ icons! {
     Activity: ACTIVITY,
     Warning: WARNING,
     BottomPanel: BOTTOM_PANEL,
+    TabsTop: TABS_TOP,
+    TabsLeft: TABS_LEFT,
+    TabsRight: TABS_RIGHT,
     Moon: MOON,
     Bell: BELL,
     BellOff: BELL_OFF,

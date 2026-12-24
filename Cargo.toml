@@ -37,6 +37,7 @@ members = [
     "crates/cli",
     "crates/codeguard",
     "crates/app",
+    "crates/bundle",
     "crates/pr-watch",
     "crates/ticket-workflow",
     "crates/testkit",

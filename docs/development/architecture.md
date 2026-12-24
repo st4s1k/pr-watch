@@ -42,6 +42,7 @@ crates/
                  `prw-app`, `ticket-workflow` and `prw-host` name it
   answers/       prw-answers: the shared typed answer, request, refusal and slice structs passed between `prw-backend`, `prw-app` and `prw-window`; it names only `prw-types`, keeping the crate graph depth at 7
   app/           prw-app (`pr-watch-app`): the one-process Mac app holding the window (`prw-window`), `AppLock`, tray menu and background runtime (`prw-backend`); its tests (tests/all.rs) check second-start focus, slice updates and 20-process SQLite concurrency
+  bundle/        prw-bundle: app build inputs, cargo calls, Info.plist, home-path check and output names; it names only prw-types, and never ships
   cli/           prw-cli: shared CLI plumbing (`Adapters`, `Places`, `guard`, `event`, `libfile`, and shared read/config/writing/jira words)
   core/          prw-core: the ports and the crate that touches the rest of the outside world (files, Claude,
                  Antigravity, the state folder), each with a stand-in for tests; its three ports are `Provider` for

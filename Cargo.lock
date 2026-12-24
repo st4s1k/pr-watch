@@ -5040,6 +5040,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "prw-bundle"
+version = "0.1.0"
+dependencies = [
+ "prw-types",
+]
+
+[[package]]
 name = "prw-cards"
 version = "0.1.0"
 dependencies = [

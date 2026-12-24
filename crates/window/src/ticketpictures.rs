@@ -2,21 +2,21 @@ use crate::adfpart::AdfPicture;
 use crate::loadedpicture::LoadedPicture;
 use crate::picturedialog::PictureDialog;
 use crate::pictureerror::PictureError;
+use crate::picturegrid::{Chip, PictureGrid, Tile};
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::ticketfiles::{Found, TicketFiles};
-use eframe::egui::{load::TexturePoll, Context, Image, ImageSource, RichText, Sense, Ui};
+use eframe::egui::{load::TexturePoll, Context, Image, ImageSource, Ui};
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
-use prw_ui::theme;
 use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::Receiver;
 
 const AT_ONCE: usize = 4;
 
-const NO_NAME: &str = "File: no name, see it in Jira";
+const NO_NAME: &str = "no name";
+const NO_NAME_TIP: &str = "No filename in Jira. Open the ticket in Jira to see it.";
 const NOT_DRAWN: &str =
-    "PR Watch shows png and jpg pictures only. Open the ticket in Jira to see it.";
-const READING: &str = "Reading Jira\u{2026}";
+    "PR Watch shows png, jpg, webp and gif pictures only. Open the ticket in Jira to see it.";
 
 enum SmallCopy {
     Waits,
@@ -34,11 +34,9 @@ enum Asked {
     Picture(String, PictureSize, Receiver<Result<Vec<u8>, String>>),
 }
 
-enum Look {
-    Unasked(String),
-    Reads,
-    Small(String, ImageSource<'static>),
-    Not(String),
+enum Entry {
+    Tile(Tile),
+    Chip(Chip),
 }
 
 struct Full {
@@ -118,61 +116,119 @@ impl TicketPictures {
         }
     }
 
-    pub fn show(&mut self, ui: &mut Ui, key: &str, picture: &AdfPicture) {
-        let name = picture.name.as_str();
-        if name.is_empty() {
-            Self::line(ui, NO_NAME);
-            return;
+    pub fn show_group(&mut self, ui: &mut Ui, key: &str, pictures: &[AdfPicture]) {
+        let mut tiles = Vec::new();
+        let mut chips = Vec::new();
+        for picture in pictures {
+            match self.entry(ui, key, picture) {
+                Entry::Tile(tile) => tiles.push(tile),
+                Entry::Chip(chip) => chips.push(chip),
+            }
         }
-        let words = format!("File: {name}");
-        if !PictureDialog::draws(name) {
-            Self::line(ui, &words).on_hover_text(NOT_DRAWN);
-            return;
+        let action = PictureGrid::show(ui, &tiles, &chips);
+        for id in action.ask {
+            if !self.small.contains_key(&id) {
+                self.small.insert(id.clone(), SmallCopy::Waits);
+                self.waiting
+                    .push_back(Wanted::Picture(id, PictureSize::Thumb));
+                ui.ctx().request_repaint();
+            }
         }
-        match self.look(ui, key, name) {
-            Look::Small(id, source) => {
-                if PictureDialog::thumb(ui, source.clone(), name) {
-                    self.open(ui.ctx(), id, name, source);
-                }
-                Self::line(ui, &words);
-            }
-            Look::Not(why) => {
-                Self::line(ui, &words).on_hover_text(why);
-            }
-            Look::Reads => {
-                Self::place(ui, picture, &words);
-            }
-            Look::Unasked(id) => {
-                if Self::place(ui, picture, &words) {
-                    self.small.insert(id.clone(), SmallCopy::Waits);
-                    self.waiting
-                        .push_back(Wanted::Picture(id, PictureSize::Thumb));
-                    ui.ctx().request_repaint();
-                }
-            }
+        if let Some(open) = action.open {
+            self.open(ui.ctx(), open.id, &open.name, open.source);
+        }
+        if !self.asked.is_empty() || !self.waiting.is_empty() {
+            ui.ctx().request_repaint();
         }
     }
 
-    fn look(&mut self, ui: &Ui, key: &str, name: &str) -> Look {
-        let one = match self.files.find(name) {
+    fn entry(&mut self, ui: &Ui, key: &str, picture: &AdfPicture) -> Entry {
+        let name = picture.name.as_str();
+        let id = picture.id.as_str();
+        if name.is_empty() && id.is_empty() {
+            return Entry::Chip(Chip::Unsupported {
+                name: NO_NAME.into(),
+                tip: NO_NAME_TIP.into(),
+            });
+        }
+        if !name.is_empty() && !PictureDialog::draws(name) {
+            return Entry::Chip(Chip::Unsupported {
+                name: name.into(),
+                tip: NOT_DRAWN.into(),
+            });
+        }
+        let one = match self.files.find(name, id) {
             Found::One(one) => one,
             Found::Asks => {
                 self.waiting.push_back(Wanted::List(key.to_string()));
                 ui.ctx().request_repaint();
-                return Look::Reads;
+                return Entry::Tile(Tile::Loading {
+                    name: Self::display_name(name),
+                });
             }
-            Found::Reads => return Look::Reads,
-            Found::Not(why) => return Look::Not(why.into()),
+            Found::Reads => {
+                return Entry::Tile(Tile::Loading {
+                    name: Self::display_name(name),
+                });
+            }
+            Found::Not(why) => {
+                if name.is_empty() && why == TicketFiles::NOT_FOUND {
+                    return Entry::Chip(Chip::Unsupported {
+                        name: NO_NAME.into(),
+                        tip: NO_NAME_TIP.into(),
+                    });
+                }
+                return Entry::Chip(Chip::Failed {
+                    name: Self::display_name(name),
+                    why: why.into(),
+                });
+            }
         };
+        let shown_name = if name.is_empty() {
+            one.name.as_str()
+        } else {
+            name
+        };
+        if !PictureDialog::draws(shown_name) {
+            return Entry::Chip(Chip::Unsupported {
+                name: shown_name.into(),
+                tip: NOT_DRAWN.into(),
+            });
+        }
         match self.small.get(&one.id) {
-            None => Look::Unasked(one.id.clone()),
-            Some(SmallCopy::Waits) => Look::Reads,
-            Some(SmallCopy::Failed(why)) => Look::Not(why.clone()),
+            None => Entry::Tile(Tile::Unasked {
+                id: one.id.clone(),
+                name: shown_name.into(),
+            }),
+            Some(SmallCopy::Waits) => Entry::Tile(Tile::Loading {
+                name: shown_name.into(),
+            }),
+            Some(SmallCopy::Failed(why)) => Entry::Chip(Chip::Failed {
+                name: shown_name.into(),
+                why: why.clone(),
+            }),
             Some(SmallCopy::Got(small)) => match Self::drawn(ui.ctx(), small) {
-                Ok(Some(source)) => Look::Small(one.id.clone(), source),
-                Ok(None) => Look::Reads,
-                Err(why) => Look::Not(why.to_string()),
+                Ok(Some(source)) => Entry::Tile(Tile::Loaded {
+                    id: one.id.clone(),
+                    name: shown_name.into(),
+                    source,
+                }),
+                Ok(None) => Entry::Tile(Tile::Loading {
+                    name: shown_name.into(),
+                }),
+                Err(why) => Entry::Chip(Chip::Failed {
+                    name: shown_name.into(),
+                    why: why.to_string(),
+                }),
             },
+        }
+    }
+
+    fn display_name(name: &str) -> String {
+        if name.is_empty() {
+            NO_NAME.into()
+        } else {
+            name.into()
         }
     }
 
@@ -186,20 +242,6 @@ impl TicketPictures {
             Ok(TexturePoll::Pending { .. }) => Ok(None),
             Err(_) => Err(PictureError::Broken),
         }
-    }
-
-    fn line(ui: &mut Ui, words: &str) -> eframe::egui::Response {
-        let t = theme::tokens(ui.ctx());
-        ui.label(RichText::new(words).color(t.muted))
-    }
-
-    fn place(ui: &mut Ui, picture: &AdfPicture, words: &str) -> bool {
-        let kept = picture.size.map(|size| {
-            let room = PictureDialog::thumb_size(ui, size);
-            ui.allocate_exact_size(room, Sense::hover()).0
-        });
-        let line = Self::line(ui, words).on_hover_text(READING).rect;
-        ui.is_rect_visible(kept.map_or(line, |kept| kept.union(line)))
     }
 
     fn open(&mut self, ctx: &Context, id: String, name: &str, source: ImageSource<'static>) {
@@ -232,6 +274,9 @@ impl TicketPictures {
                     full.loaded = None;
                 }
             }
+        }
+        if !self.asked.is_empty() || !self.waiting.is_empty() {
+            ctx.request_repaint();
         }
         let words = self
             .no_full

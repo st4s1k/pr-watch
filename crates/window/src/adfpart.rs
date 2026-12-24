@@ -4,6 +4,7 @@ use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct AdfPicture {
+    pub id: String,
     pub name: String,
     pub size: Option<Vec2>,
 }
@@ -17,6 +18,7 @@ impl AdfPicture {
                 .filter(|long| *long > 0.0)
         };
         Self {
+            id: attrs["id"].as_str().unwrap_or_default().to_string(),
             name: attrs["alt"].as_str().unwrap_or_default().to_string(),
             size: side("width").zip(side("height")).map(|(w, h)| vec2(w, h)),
         }

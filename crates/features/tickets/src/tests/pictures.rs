@@ -27,14 +27,59 @@ fn why<T: std::fmt::Debug>(read: Result<T, PicturesError>) -> String {
     read.unwrap_err().to_string()
 }
 
+fn mock_board() -> MockTicketBoard {
+    MockTicketBoard::new()
+}
+
 #[test]
-fn a_name_one_attachment_has_is_listed_and_a_name_two_have_is_not() {
+fn duplicate_attachment_filenames_are_kept_deterministically() {
     let files = vec![
+        file("7", "diagram-flow.png"),
         file("5", "image-1.png"),
-        file("6", "twice.png"),
-        file("7", "twice.png"),
+        file("6", "diagram-flow.png"),
     ];
-    assert_eq!(Pictures::singles(files), [picture("5", "image-1.png")]);
+    assert_eq!(
+        Pictures::listed_files(files),
+        [
+            picture("6", "diagram-flow.png"),
+            picture("7", "diagram-flow.png"),
+            picture("5", "image-1.png"),
+        ]
+    );
+}
+
+#[test]
+fn missing_thumbnail_falls_back_to_full_attachment_bytes() {
+    let mut board = mock_board();
+    board
+        .expect_attachment_thumb()
+        .with(eq("8"), eq(480), eq(240))
+        .times(1)
+        .returning(|_, _, _| {
+            Err(Fail::Failed {
+                status: Some(404),
+                line: "HTTP 404".into(),
+            })
+        });
+    board
+        .expect_attachment_thumb()
+        .with(eq("9"), eq(480), eq(240))
+        .times(1)
+        .returning(|_, _, _| Ok(Vec::new()));
+    board.expect_attachment_bytes().returning(|id| match id {
+        "8" => Ok(b"full-from-404".to_vec()),
+        "9" => Ok(b"full-from-empty".to_vec()),
+        _ => Err(Fail::Refused("403".into())),
+    });
+    let pictures = Pictures { board: Ok(&board) };
+    assert_eq!(
+        pictures.bytes("8", PictureSize::Thumb).unwrap(),
+        b"full-from-404"
+    );
+    assert_eq!(
+        pictures.bytes("9", PictureSize::Thumb).unwrap(),
+        b"full-from-empty"
+    );
 }
 
 #[test]
@@ -62,7 +107,7 @@ fn a_login_that_cannot_be_read_is_not_a_missing_one() {
 
 #[test]
 fn each_read_asks_jira_for_its_own_part_and_a_failed_one_says_the_reason() {
-    let mut board = MockTicketBoard::new();
+    let mut board = mock_board();
     board
         .expect_read_ticket()
         .withf(|_, scope| *scope == TicketScope::Attachments)

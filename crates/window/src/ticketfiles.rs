@@ -24,7 +24,7 @@ pub struct TicketFiles {
 }
 
 impl TicketFiles {
-    const NOT_ONE: &str = "Jira has no single file with this name on the ticket.";
+    pub const NOT_FOUND: &str = "Jira has no file with this name on the ticket.";
 
     pub fn text_changed(&mut self) {
         self.age = match self.age {
@@ -33,9 +33,16 @@ impl TicketFiles {
         };
     }
 
-    pub fn find(&mut self, name: &str) -> Found<'_> {
-        if let Some(one) = self.files.iter().find(|one| one.name == name) {
-            return Found::One(one);
+    pub fn find(&mut self, name: &str, id: &str) -> Found<'_> {
+        if !id.is_empty() {
+            if let Some(one) = self.files.iter().find(|one| one.id == id) {
+                return Found::One(one);
+            }
+        }
+        if !name.is_empty() {
+            if let Some(one) = self.files.iter().find(|one| one.name == name) {
+                return Found::One(one);
+            }
         }
         match self.age {
             Age::OlderThanText => {
@@ -55,7 +62,7 @@ impl TicketFiles {
         self.why_not = match answer {
             Ok(files) => {
                 self.files = files;
-                Self::NOT_ONE.into()
+                Self::NOT_FOUND.into()
             }
             Err(why) => why,
         };

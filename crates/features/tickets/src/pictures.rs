@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_core::jira::ticket::Attachment;
 use prw_core::ticketboard::signedout::SignedOut;
@@ -19,29 +17,33 @@ impl Pictures<'_> {
             .board
             .clone()?
             .read_ticket(&key, TicketScope::Attachments)?;
-        Ok(Self::singles(ticket.attachments))
+        Ok(Self::listed_files(ticket.attachments))
     }
 
-    fn singles(files: Vec<Attachment>) -> Vec<TicketPicture> {
-        let mut named: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for file in files {
-            named.entry(file.filename).or_default().push(file.id);
-        }
-        named
+    fn listed_files(files: Vec<Attachment>) -> Vec<TicketPicture> {
+        let mut pictures: Vec<TicketPicture> = files
             .into_iter()
-            .filter_map(|(name, ids)| {
-                let [id] = <[String; 1]>::try_from(ids).ok()?;
-                Some(TicketPicture { id, name })
+            .map(|file| TicketPicture {
+                id: file.id,
+                name: file.filename,
             })
-            .collect()
+            .collect();
+        pictures.sort_by(|left, right| left.name.cmp(&right.name).then(left.id.cmp(&right.id)));
+        pictures.dedup();
+        pictures
     }
 
     pub fn bytes(&self, id: &str, size: PictureSize) -> Result<Vec<u8>, PicturesError> {
         let board = self.board.clone()?;
         Ok(match size {
-            PictureSize::Thumb => {
-                board.attachment_thumb(id, PictureSize::THUMB_WIDTH, PictureSize::THUMB_HEIGHT)?
-            }
+            PictureSize::Thumb => match board.attachment_thumb(
+                id,
+                PictureSize::THUMB_WIDTH,
+                PictureSize::THUMB_HEIGHT,
+            ) {
+                Ok(bytes) if !bytes.is_empty() => bytes,
+                Ok(_) | Err(_) => board.attachment_bytes(id)?,
+            },
             PictureSize::Full => board.attachment_bytes(id)?,
         })
     }

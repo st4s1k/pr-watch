@@ -148,6 +148,7 @@ pub mod panelwindow;
 pub mod pending;
 pub mod picturedialog;
 pub mod pictureerror;
+pub mod picturegrid;
 pub mod presence;
 pub mod presetsection;
 pub mod prlines;

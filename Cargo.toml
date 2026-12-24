@@ -76,7 +76,7 @@ fontique = { version = "0.11.1", features = ["system", "fontconfig-dlopen"] }
 getrandom = { version = "0.3.4", features = ["std"] }
 getrandom4 = { package = "getrandom", version = "0.4.3", features = ["std", "sys_rng"] }
 jc-adf = "0.2"
-image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "webp", "gif"] }
 jsonschema = { version = "0.64.0", default-features = false }
 junction = { version = "2.1.0", default-features = false }
 keyring = "4.2.0"

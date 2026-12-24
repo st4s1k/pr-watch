@@ -187,15 +187,24 @@ impl TicketBody<'_> {
     }
 
     fn parts(ui: &mut Ui, parts: &[ShownPart], pictures: &mut TicketPictures, key: &str) {
-        for part in parts {
+        for (idx, part) in parts.iter().enumerate() {
             if !part.blocks.is_empty() || part.pictures.is_empty() {
                 let _ = ChatView {
                     blocks: &part.blocks,
                 }
                 .show(ui);
             }
-            for picture in &part.pictures {
-                pictures.show(ui, key, picture);
+            if !part.pictures.is_empty() {
+                if !part.blocks.is_empty() {
+                    ui.add_space(theme::WIDE_GAP);
+                }
+                pictures.show_group(ui, key, &part.pictures);
+                if parts
+                    .get(idx + 1)
+                    .is_some_and(|next| !next.blocks.is_empty())
+                {
+                    ui.add_space(theme::WIDE_GAP);
+                }
             }
         }
     }

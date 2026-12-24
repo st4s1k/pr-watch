@@ -6,10 +6,16 @@ use eframe::egui::{self, vec2};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_ui::theme;
+use prw_ui::themes::Scheme;
+use prw_window::adfmark::AdfMark;
+use prw_window::adfpart::AdfPicture;
 use prw_window::app::App;
 use prw_window::expand::{Comment, Comments};
+use prw_window::loadedpicture::LoadedPicture;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
+use prw_window::picturedialog::PictureDialog;
+use prw_window::picturegrid::PictureGrid;
 use prw_window::prw::Prw;
 use prw_window::tickets::{Tickets, TicketsRead};
 use serde_json::{json, Value};
@@ -20,7 +26,7 @@ use std::sync::{Arc, Mutex};
 const STORY: &str = "API-212";
 const SUBTASK: &str = "API-213";
 const CLOSE: &str = "Close the picture";
-const NOT_ONE: &str = "Jira has no single file with this name on the ticket.";
+const NOT_FOUND: &str = "Jira has no file with this name on the ticket.";
 
 type File = Result<Vec<u8>, String>;
 type List = Result<Vec<TicketPicture>, String>;
@@ -260,7 +266,7 @@ fn a_picture_in_a_comment_shows_small_and_a_click_shows_it_large_until_esc() {
         Pictured::with(one_picture(), &["image-1.png"]).window("click", STORY);
     open_fold(&mut harness, "Comments");
     wait_for(&mut harness, "Open image-1.png");
-    assert!(label_shown(&harness, "File: image-1.png"));
+    assert!(!label_shown(&harness, "File: image-1.png"));
     assert_eq!(reads.all(), ["list API-212", "small 1"]);
 
     harness.get_by_label("Open image-1.png").click();
@@ -296,7 +302,6 @@ fn a_picture_in_the_description_shows_small_between_its_words() {
     let shown = [
         y("The first words"),
         y("Open image-1.png"),
-        y("File: image-1.png"),
         y("The last words"),
     ];
     assert!(shown.is_sorted(), "{shown:?}");
@@ -356,7 +361,14 @@ impl Edited {
     }
 
     fn says(&mut self, name: &str, why: &str) {
-        self.harness.get_by_label(&format!("File: {name}")).hover();
+        let failed = format!("{name} \u{b7} Couldn't load");
+        let loading = format!("Loading {name}");
+        let label = if label_shown(&self.harness, &failed) {
+            failed
+        } else {
+            loading
+        };
+        self.harness.get_by_label(&label).hover();
         self.harness.run_steps(60);
         assert!(label_shown(&self.harness, why), "{name}: {why}");
     }
@@ -381,7 +393,7 @@ fn the_pictures_that_show_stay_while_the_list_is_read_again() {
     ticket.add_a_picture(None);
     assert_eq!(ticket.reads.of("list").len(), 2);
     assert!(ticket.shows("image-1.png"));
-    ticket.says("image-2.png", "Reading Jira\u{2026}");
+    ticket.says("image-2.png", "image-2.png \u{2014} Reading Jira\u{2026}");
     ticket.answer_list(Ok(files(&["image-1.png", "image-2.png"])));
     wait_for(&mut ticket.harness, "Open image-2.png");
     assert_eq!(ticket.reads.of("small"), ["small 1", "small 2"]);
@@ -391,7 +403,7 @@ fn the_pictures_that_show_stay_while_the_list_is_read_again() {
 fn a_new_name_jira_has_no_file_for_is_asked_about_once_more_only() {
     let mut ticket = Edited::open("no-file", Ok(files(&["image-1.png"])));
     ticket.add_a_picture(Some(Ok(files(&["image-1.png"]))));
-    ticket.says("image-2.png", NOT_ONE);
+    ticket.says("image-2.png", NOT_FOUND);
     ticket.harness.run_steps(20);
     assert_eq!(ticket.reads.of("list").len(), 2);
 }
@@ -508,40 +520,42 @@ fn at_most_four_pictures_are_read_at_once() {
 }
 
 #[test]
-fn a_picture_that_cannot_show_leaves_its_file_line_and_is_asked_once() {
+fn a_picture_that_cannot_show_leaves_its_chip_and_is_asked_once() {
     let content = [
         media("gone.png"),
-        media("moves.gif"),
+        media("spec.pdf"),
         media("image-1.png"),
         unnamed(),
     ];
     let mut prw = Pictured::with(
         vec![comment(STORY, "1", &content)],
-        &["image-1.png", "moves.gif"],
+        &["image-1.png", "spec.pdf"],
     );
     prw.file = Err("Can't read Jira pictures: 404".into());
     let (mut harness, reads) = prw.window("lines", STORY);
     open_fold(&mut harness, "Comments");
     harness.run_steps(20);
-    for line in [
-        "File: gone.png",
-        "File: moves.gif",
-        "File: image-1.png",
-        "File: no name, see it in Jira",
+    for chip in [
+        "gone.png \u{b7} Couldn't load",
+        "spec.pdf \u{b7} Jira only",
+        "image-1.png \u{b7} Couldn't load",
+        "no name \u{b7} Jira only",
     ] {
-        assert!(label_shown(&harness, line), "{line}");
+        assert!(label_shown(&harness, chip), "{chip}");
     }
-    for name in ["gone.png", "moves.gif", "image-1.png"] {
+    for name in ["gone.png", "spec.pdf", "image-1.png"] {
         assert!(!label_shown(&harness, &format!("Open {name}")), "{name}");
     }
     assert_eq!(reads.all(), ["list API-212", "small 1"]);
-    harness.get_by_label("File: image-1.png").hover();
+    harness
+        .get_by_label("image-1.png \u{b7} Couldn't load")
+        .hover();
     harness.run_steps(60);
     assert!(label_shown(&harness, "Can't read Jira pictures: 404"));
 }
 
 #[test]
-fn a_failed_list_and_bytes_that_are_no_picture_leave_the_file_line() {
+fn a_failed_list_and_bytes_that_are_no_picture_leave_the_failed_chip() {
     let refused = Pictured::with(one_picture(), &[]);
     refused.jira.lock().unwrap().list = Some(Err("Can't read Jira pictures: no Jira login".into()));
     let mut broken = Pictured::with(one_picture(), &["image-1.png"]);
@@ -550,7 +564,10 @@ fn a_failed_list_and_bytes_that_are_no_picture_leave_the_file_line() {
         let (mut harness, _) = prw.window(name, STORY);
         open_fold(&mut harness, "Comments");
         harness.run_steps(20);
-        assert!(label_shown(&harness, "File: image-1.png"), "{name}");
+        assert!(
+            label_shown(&harness, "image-1.png \u{b7} Couldn't load"),
+            "{name}"
+        );
         assert!(!label_shown(&harness, "Open image-1.png"), "{name}");
         assert!(label_shown(&harness, "The last words"), "{name}");
     }
@@ -585,7 +602,10 @@ fn the_text_under_a_picture_does_not_move_when_the_picture_comes() {
     wait_for(&mut harness, "Open image-1.png");
     assert_eq!(harness.get_by_label("The last words").rect(), before);
     let shown = harness.get_by_label("Open image-1.png").rect();
-    assert_eq!(shown.size(), vec2(240.0, theme::THUMB_SENT));
+    assert_eq!(
+        shown.size(),
+        vec2(theme::PIC_CARD_WIDTH, theme::PIC_CARD_HEIGHT)
+    );
 }
 
 #[test]
@@ -691,13 +711,22 @@ fn closing_expand_ticket_leaves_the_pictures_detail_holds() {
 #[test]
 fn another_ticket_forgets_the_small_pictures_of_the_last_one() {
     let (mut harness, _) = Pictured::with(one_picture(), &["image-1.png"]).window("forget", STORY);
-    let before = held_bytes(&harness.ctx);
     open_fold(&mut harness, "Comments");
     wait_for(&mut harness, "Open image-1.png");
-    assert!(held_bytes(&harness.ctx) > before);
+    let shown = held_bytes(&harness.ctx);
     harness.state_mut().state.tickets.picked = Some(SUBTASK.into());
     harness.run_steps(4);
-    assert_eq!(held_bytes(&harness.ctx), before);
+    let after_first = held_bytes(&harness.ctx);
+    assert!(
+        after_first < shown,
+        "{after_first} should be less than {shown}"
+    );
+    harness.state_mut().state.tickets.picked = Some(STORY.into());
+    wait_for(&mut harness, "Open image-1.png");
+    assert_eq!(held_bytes(&harness.ctx), shown);
+    harness.state_mut().state.tickets.picked = Some(SUBTASK.into());
+    harness.run_steps(4);
+    assert_eq!(held_bytes(&harness.ctx), after_first);
 }
 
 #[test]
@@ -725,4 +754,176 @@ fn in_the_tickets_own_dialog_esc_closes_the_picture_first_and_the_ticket_second(
 fn a_small_copy_is_asked_at_twice_the_height_it_is_drawn_at() {
     let height = u16::try_from(PictureSize::THUMB_HEIGHT).map(f32::from);
     assert_eq!(height, Ok(2.0 * theme::THUMB_SENT));
+}
+
+#[test]
+fn adfmark_folds_consecutive_picture_blocks_while_keeping_prose() {
+    let body = doc(&[
+        words("Before"),
+        media("diagram-flow.png"),
+        media("trace-view.png"),
+        json!({"type": "mediaGroup", "content": [
+            {"type": "media", "attrs": {"type": "file", "id": "m-3", "alt": "retry-chart.png"}},
+            {"type": "media", "attrs": {"type": "file", "id": "m-4", "alt": "spec.pdf"}}
+        ]}),
+        words("After"),
+    ]);
+    let parts = AdfMark::parts(&body);
+    assert_eq!(parts.len(), 2);
+    assert_eq!(parts[0].markdown, "Before\n");
+    let names: Vec<&str> = parts[0]
+        .pictures
+        .iter()
+        .map(|pic| pic.name.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "diagram-flow.png",
+            "trace-view.png",
+            "retry-chart.png",
+            "spec.pdf"
+        ]
+    );
+    assert_eq!(parts[1].markdown, "After\n");
+    assert_eq!(parts[1].pictures, []);
+}
+
+#[test]
+fn adf_picture_captures_media_id_alongside_alt() {
+    let node = json!({
+        "type": "media",
+        "attrs": {"type": "file", "id": "uuid-214", "alt": "diagram-flow.png", "width": 640, "height": 320}
+    });
+    let pic = AdfPicture::of(&node);
+    assert_eq!(pic.id, "uuid-214");
+    assert_eq!(pic.name, "diagram-flow.png");
+    assert_eq!(pic.size, Some(vec2(640.0, 320.0)));
+}
+
+#[test]
+fn picture_dialog_and_loaded_picture_accept_and_decode_webp_and_gif() {
+    for name in [
+        "a.png", "b.jpg", "c.jpeg", "d.webp", "e.gif", "F.WEBP", "G.GIF",
+    ] {
+        assert!(PictureDialog::draws(name), "{name}");
+    }
+    assert!(!PictureDialog::draws("spec.pdf"));
+
+    let ctx = egui::Context::default();
+    let img = image::RgbaImage::from_pixel(16, 12, image::Rgba([40, 120, 200, 255]));
+    for (uri, fmt) in [
+        ("bytes://test-webp", image::ImageFormat::WebP),
+        ("bytes://test-gif", image::ImageFormat::Gif),
+    ] {
+        let mut bytes = Vec::new();
+        img.write_to(&mut Cursor::new(&mut bytes), fmt).unwrap();
+        let loaded = LoadedPicture::new(uri, bytes);
+        assert!(loaded.source(&ctx).is_ok(), "{uri}");
+    }
+}
+
+#[test]
+fn framed_grid_wraps_cards_shows_chips_and_opens_dialog() {
+    assert_eq!(PictureGrid::columns(480.0), 3);
+    assert_eq!(PictureGrid::columns(340.0), 2);
+    assert_eq!(PictureGrid::columns(620.0), 4);
+    assert_eq!(PictureGrid::columns(100.0), 1);
+
+    let content = [
+        words("Captured states for API-214"),
+        media("diagram-flow.png"),
+        media("trace-view.png"),
+        media("error-state.png"),
+        media("retry-chart.png"),
+        media("spec.pdf"),
+        media("missing-shot.png"),
+        words("See trace above"),
+    ];
+    let prw = Pictured::with(
+        vec![comment(STORY, "1", &content)],
+        &[
+            "diagram-flow.png",
+            "trace-view.png",
+            "error-state.png",
+            "retry-chart.png",
+            "spec.pdf",
+        ],
+    );
+    let (mut harness, _) = prw.window("grid", STORY);
+    open_fold(&mut harness, "Comments");
+    wait_for(&mut harness, "Open retry-chart.png");
+
+    let first = harness.get_by_label("Open diagram-flow.png").rect();
+    let second = harness.get_by_label("Open trace-view.png").rect();
+    assert_eq!(
+        first.size(),
+        vec2(theme::PIC_CARD_WIDTH, theme::PIC_CARD_HEIGHT)
+    );
+    assert!((first.top() - second.top()).abs() < 1.0);
+    assert!(second.left() > first.right());
+    assert!(!label_shown(&harness, "File: diagram-flow.png"));
+
+    let chip_unsupported = harness.get_by_label("spec.pdf \u{b7} Jira only").rect();
+    let chip_failed = harness
+        .get_by_label("missing-shot.png \u{b7} Couldn't load")
+        .rect();
+    assert!(chip_unsupported.top() >= first.bottom());
+    assert!(chip_failed.top() >= first.bottom());
+
+    harness
+        .get_by_label("missing-shot.png \u{b7} Couldn't load")
+        .hover();
+    harness.run_steps(60);
+    assert!(label_shown(&harness, NOT_FOUND));
+
+    harness.get_by_label("Open diagram-flow.png").click();
+    harness.run_steps(6);
+    assert!(label_shown(&harness, CLOSE));
+}
+
+#[test]
+fn more_than_four_queued_thumbs_finish_batches_without_stalling() {
+    let names = [
+        "diagram-1.png",
+        "diagram-2.png",
+        "diagram-3.png",
+        "diagram-4.png",
+        "diagram-5.png",
+        "diagram-6.png",
+    ];
+    let content: Vec<Value> = names.iter().map(|name| media(name)).collect();
+    let prw = Pictured::with(vec![comment(STORY, "1", &content)], &names);
+    let (mut harness, reads) = prw.window("batches", STORY);
+    open_fold(&mut harness, "Comments");
+    wait_for(&mut harness, "Open diagram-6.png");
+    assert_eq!(reads.of("small").len(), 6);
+    for name in names {
+        assert!(label_shown(&harness, &format!("Open {name}")), "{name}");
+    }
+}
+
+#[test]
+fn picture_grid_and_chips_hold_contrast_across_all_fourteen_themes() {
+    assert_eq!(Scheme::ALL.len(), 14);
+    let mut short = Vec::new();
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for (pair, fg, bg) in [
+            ("loaded footer text on raised", p.text, p.raised),
+            ("loaded footer text on hovered_fill", p.text, p.hovered_fill),
+            ("loading text on well", p.muted, p.well),
+            ("loading filename on raised", p.muted, p.raised),
+            ("unsupported chip name on raised", p.text, p.raised),
+            ("unsupported chip suffix on raised", p.muted, p.raised),
+            ("failed chip name on red_wash", p.text, p.red_wash),
+            ("failed chip suffix on red_wash", p.red, p.red_wash),
+        ] {
+            let ratio = theme::contrast(fg, bg);
+            if ratio < 4.5 {
+                short.push(format!("{}: {pair} is {ratio:.2}:1 (< 4.5:1)", scheme.name));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
 }

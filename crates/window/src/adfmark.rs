@@ -54,12 +54,21 @@ impl AdfMark {
             pictures,
         };
         let blocks = Self::children(doc);
-        let mut parts = Vec::new();
+        let mut parts: Vec<Part> = Vec::new();
         let mut from = 0;
         for (at, block) in blocks.iter().enumerate() {
             let pictures = Self::pictures(block);
             if !pictures.is_empty() {
-                parts.push(part(&blocks[from..=at], pictures));
+                let markdown =
+                    Self::markdown(&json!({"type": "doc", "content": &blocks[from..=at]}));
+                if markdown.is_empty() {
+                    if let Some(last) = parts.last_mut().filter(|last| !last.pictures.is_empty()) {
+                        last.pictures.extend(pictures);
+                        from = at + 1;
+                        continue;
+                    }
+                }
+                parts.push(Part { markdown, pictures });
                 from = at + 1;
             }
         }

@@ -312,6 +312,7 @@ fn image(attrs: &Value) -> Value {
 
 fn named(name: &str) -> AdfPicture {
     AdfPicture {
+        id: String::new(),
         name: name.into(),
         size: None,
     }
@@ -327,6 +328,7 @@ fn a_picture_ends_the_part_of_the_text_it_stands_in() {
             Part {
                 markdown: "before\n".into(),
                 pictures: vec![AdfPicture {
+                    id: "6f1c".into(),
                     name: "image-1.png".into(),
                     size: Some(egui::vec2(800.0, 400.0)),
                 }],
@@ -369,7 +371,21 @@ fn a_picture_with_no_name_in_jira_is_still_a_picture() {
         .iter()
         .flat_map(|part| part.pictures.clone())
         .collect();
-    assert_eq!(pictures, [named(""), named("")]);
+    assert_eq!(
+        pictures,
+        [
+            AdfPicture {
+                id: "6f1c".into(),
+                name: String::new(),
+                size: None,
+            },
+            AdfPicture {
+                id: "7a2d".into(),
+                name: String::new(),
+                size: None,
+            },
+        ]
+    );
 }
 
 #[test]

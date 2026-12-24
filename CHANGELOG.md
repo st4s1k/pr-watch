@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Jira ticket pictures in a framed thumbnail grid
+
+- **Changed** Consecutive pictures in a Jira description or comment now sit in a wrapping grid of framed cards
+  with clean filenames. Unsupported and failed attachments sit below the grid as compact chips.
+- **Fixed** WebP and GIF attachments now load and display in ticket previews and the picture dialog.
+- **Fixed** Duplicate attachment filenames, missing Jira thumbnails, media nodes matched by id, and batches
+  beyond four visible thumbnails now load reliably.
+
 ### Subtask question Chat button opens the story chat
 
 - **Fixed** Clicking `Chat` or `Reply in Chat` on a subtask question now opens the parent story's chat, instead of an empty subtask chat.

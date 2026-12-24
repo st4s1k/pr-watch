@@ -1,12 +1,12 @@
 use eframe::egui::{
-    self, containers::Sides, vec2, Frame, Id, Image, ImageSource, RichText, Sense, Stroke, Ui, Vec2,
+    self, containers::Sides, vec2, Frame, Id, Image, ImageSource, RichText, Sense, Stroke, Ui,
 };
 use prw_ui::controls;
 use prw_ui::dialog::Dialog;
 use prw_ui::theme;
 use std::path::Path;
 
-const DRAWN: [&str; 3] = ["png", "jpg", "jpeg"];
+const DRAWN: [&str; 5] = ["png", "jpg", "jpeg", "webp", "gif"];
 const MIN_WIDTH: f32 = 260.0;
 
 #[derive(Clone, Debug)]
@@ -32,10 +32,6 @@ impl PictureDialog {
             .sense(Sense::click())
             .alt_text(format!("Open {name}"));
         ui.add(image).clicked()
-    }
-
-    pub fn thumb_size(ui: &Ui, natural: Vec2) -> Vec2 {
-        Self::small(ui, ImageSource::Uri("".into())).calc_size(ui.available_size(), Some(natural))
     }
 
     pub fn show(ctx: &egui::Context, slot: &mut Option<PictureDialog>) {

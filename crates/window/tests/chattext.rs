@@ -246,6 +246,7 @@ fn a_png_row_and_a_kept_png_have_a_thumbnail_and_a_text_has_none() {
     let mut input = ChatInput::default();
     input.attach_file("shot.png", b"png");
     input.attach_file("clip.gif", b"gif");
+    input.attach_file("photo.heic", b"heic");
     input.text = String::new();
     assert!(input.is_pasted_away(&"a".repeat(300)));
     let uris: Vec<Option<String>> = input
@@ -260,7 +261,11 @@ fn a_png_row_and_a_kept_png_have_a_thumbnail_and_a_text_has_none() {
         .collect();
     assert!(matches!(
         uris.as_slice(),
-        [Some(uri), None, None] if uri.starts_with("bytes://chat-row/") && uri.ends_with("/shot.png")
+        [Some(png), Some(gif), None, None]
+            if png.starts_with("bytes://chat-row/")
+                && png.ends_with("/shot.png")
+                && gif.starts_with("bytes://chat-row/")
+                && gif.ends_with("/clip.gif")
     ));
     let kept = |path: &str| Attached {
         name: "shot.png".into(),

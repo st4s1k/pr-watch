@@ -481,8 +481,11 @@ impl GithubPr<'_> {
         let Some(mut head) = ChecksPage::first(self.number, view)? else {
             return Ok(Vec::new());
         };
-        self.github
-            .owed_checks(self.repo, self.number, &mut head, &Deadline::start(LIMIT))?;
+        self.github.batch(self.repo).owed_checks(
+            self.number,
+            &mut head,
+            &Deadline::start(LIMIT),
+        )?;
         Ok(head.contexts().iter().map(Check::from).collect())
     }
 

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split crates/adapters/src/github.rs
+
+- **Changed** Nothing changes for you. `GithubApi` now delegates host, actions, batch, branch, and release calls to helper types under `crates/adapters/src/github/`, cutting `github.rs` from 1412 to 777 lines.
+
 ### Remove the unused dependencies of prw-settings
 
 - **Changed** Nothing changes for you, only an internal cleanup. Removed the unused `num-traits` dependency from `prw-settings`.

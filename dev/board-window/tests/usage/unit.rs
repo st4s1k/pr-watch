@@ -394,6 +394,7 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
         .with_pixels_per_point(2.0)
         .build_ui(move |ui| UsageCard::sources(ui, &shown));
         h.run_ok();
+        assert_eq!(h.query_by_label("Other active sources").is_some(), rows);
         assert_eq!(h.query_by_label("Extra usage").is_some(), rows);
         assert_eq!(h.query_by_label("Claude API credit").is_some(), rows);
         assert_eq!(h.query_by_label("Antigravity").is_some(), rows);

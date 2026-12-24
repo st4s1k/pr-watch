@@ -422,6 +422,12 @@ impl UsageCard {
             return;
         }
         split(ui);
+        let t = theme::tokens(ui.ctx());
+        ui.label(
+            RichText::new("Other active sources")
+                .font(theme::semibold(theme::SMALL))
+                .color(t.muted),
+        );
         crate::parts::grid(ui, "source rows", 2, |ui| {
             for r in rows {
                 crate::parts::row(ui, &r.name, |ui| {

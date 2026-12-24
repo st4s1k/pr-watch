@@ -35,7 +35,7 @@ into Rust items or wait for the switch. The builds' share Python no longer uses 
 built beside the old app, not inside it. No Python caller switches to it. It has no Python fallback (`prw serve`
 passing an address to Python, `prw ctl` passing a word to a script). It does not match the old words, log lines,
 exit codes or JSON beyond what the page reads. It has its own empty `pr-watch.db`, and nothing is imported (the old
-JSON state, logs and records stay behind). The plan shrinks from 73 items to about 30 (dev/specs/rust-migration.md).
+JSON state, logs and records stay behind). The plan shrinks from 73 items to about 30 (the Rust plan, in git's history until 2026-12-22).
 (4) The switch is one step, with no run beside the old app first. When the Rust items are done and their tests pass
 on this Mac, one install switches and the old app's LaunchAgent goes. What breaks after it is fixed forward. On 2026-10-30, the maintainer skipped a three-day side-by-side run in favor of taking risks and moving fast in non-production code. (5) The page and the Swift app stay for now. `prw serve`
 serves the page and the JSON its addresses give. The htmx cards and the Tauri window come after the switch, for

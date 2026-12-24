@@ -14,8 +14,8 @@ That is a session's terminal, starting at login, notifications, the state folder
 files. The window moves to Tauri (the stack agreed on 2026-10-13). It uses the system's own web view, with the menu
 bar on the Mac and the tray on Windows and Linux. The page is in Preact TSX built by Vite. Tauri replaces the Swift
 app. Then (2026-10-29): the page moves to htmx instead, card by card ("The page moves to htmx, card by card").
-Windows and Linux work once the backend's Python and the Swift app are gone; the order is in
-dev/specs/rust-migration.md.
+Windows and Linux work once the backend's Python and the Swift app are gone; what differs per system is in
+dev/specs/systems.md.
 Then (2026-10-30): the order after the switch is first the Rust done right (the best code, fast, no leaks). Then comes
 Windows (the Windows PC runner included). Neither starts now; the Rust lane keeps its bandaid pace until the switch.
 On the Rust done right's list is how prw reads its words. Until the switch it stays the hand-written parser

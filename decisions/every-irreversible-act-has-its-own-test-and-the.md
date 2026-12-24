@@ -14,7 +14,7 @@ the branch). A rebase's force push. A merge (refused while a required check is r
 GitHub comment or review post (never an approval where the rules say comments only). A Jira write (a comment, a
 move). Each test sits in the item that does the act (rust-pr-actions, rust-reviews, rust-tickets, and rust-chat for
 the New ticket chat's Create). It runs `prw` as a program, with real git on temp bare remotes and the fake gh and fake
-Jira. See dev/specs/rust-migration.md, rule 4 and "Tests". (2) Before the switch, one agent pass lists every control
+Jira. See the Rust plan (in git's history until 2026-12-22), rule 4 and "Tests". (2) Before the switch, one agent pass lists every control
 of today's page, card by card. These are buttons, switches, inputs, menus and links, from dashboard/ and its routes.
 It checks each one in prw. A control prw lacks becomes a line in rust-switch's checklist and is built before the
 switch. It is a list read against the code, not a run beside the old app (rust-switch; the spec's "The switch").

@@ -9,7 +9,7 @@ state: retired
 
 App and bug items build in Rust, in the Rust
 lane. The app runner and the bug runner rest, and the tests job and the tests runner are paused. One item
-(python-goes) deletes the old app's Python, its tests and `skills/`, as dev/specs/rust-migration.md says for after the
+(python-goes) deletes the old app's Python, its tests and `skills/`, as the Rust plan (in git's history until 2026-12-22) says for after the
 switch. It waits for every item that reads the Python as its reference. The two features that shipped only into Python
 that day are ported (rust-question-round-and-accept). A queued item that asks for the old look of a page the decisions
 redrew is built to the decided look. The item rust-settings-look-as-before (v1.272.0's Settings) is folded into

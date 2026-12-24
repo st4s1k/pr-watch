@@ -7,7 +7,7 @@ state: in force
 
 # The Rust plan's choices (2026-10-29).
 
-dev/specs/rust-migration.md holds the order of every piece and its
+The Rust plan (in git's history until 2026-12-22) holds the order of every piece and its
 "Decided" list. Only prw opens pr-watch.db. prw is required. Logs go through tracing (not tracing-appender). The bugs
 lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane.
 Windows and Linux build and test on the private github.com copy. The maintainer's Windows PC is a self-hosted

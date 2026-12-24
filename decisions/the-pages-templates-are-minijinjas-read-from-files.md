@@ -15,7 +15,7 @@ shows on the real page with no rebuild and no restart. A release packs the same 
 every page catches a typo. That is the check askama made when the code compiled, moved to a test. The crates, from
 crates.io that day, are minijinja, minijinja-autoreload and minijinja-embed 2.24.0 (the 2.x line since 2024-04-28).
 3.0 is three weeks old, and its autoreload crate is still an alpha. Also tower-livereload 0.10.3
-(dev/specs/rust-migration.md, "Crates"). It replaces askama 0.16.1 ("The page moves to htmx, card by card"). askama
+(the Rust plan, in git's history until 2026-12-22, "Crates"). It replaces askama 0.16.1 ("The page moves to htmx, card by card"). askama
 compiles the templates into prw, so each HTML change needs a rebuild and a restart. So "with hot reloading, its
 changes are made live on the real page" ("The Rust move is ripped off like a bandaid", 6cd17073f) would not hold.
 minijinja reads them at run time, like Thymeleaf.

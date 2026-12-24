@@ -11,7 +11,7 @@ Each shell script of the app becomes a `prw` command. These are install.sh and u
 are Install PR Watch.command, the words of bin/pr-watch-ctl.sh, bin/session-start.sh and the skills' config.sh. The
 skills' refs.sh and jira-*.sh are the last two. Each Python helper of the skills (the seven jira-*.py,
 writing-std's check.py and the five scripts of its references/) becomes one too. Each is built in the Rust
-item that owns its work, by the table in dev/specs/rust-migration.md ("The shell scripts"). A skill that called a
+item that owns its work, by the table in the Rust plan (in git's history until 2026-12-22, "The shell scripts"). A skill that called a
 script calls the command, and the shipped skills hold no `.sh` and no `.py` file (rust-install's test checks it).
 `bin/watch-events.sh` goes with no replacement. prw starts every review session itself, in a host. So a session you
 opened has no use for the fallback that followed the events and armed a Monitor. The dev tools' scripts are the next

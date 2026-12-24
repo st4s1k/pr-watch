@@ -265,8 +265,8 @@ impl SystemsReport<'_> {
         let title = format!("{name} fails on {sha7} ({}).", self.run.night);
         let text = format!(
             "**{title}** *(S · bug)* Found by the check of the three systems on main's head {sha7} ({}): {found} \
-             Fix the code for that system, and keep what differs per system behind the core adapter (dev/specs/rust-migration.md, \
-             rule 4). Add a test that fails without the fix, where this Mac can run it. The next nightly run checks {name} again.\n",
+             Fix the code for that system, and keep what differs per system behind the core adapter (dev/specs/systems.md). \
+             Add a test that fails without the fix, where this Mac can run it. The next nightly run checks {name} again.\n",
             w.now().strftime("%Y-%m-%d %H:%M")
         );
         let item = Item {

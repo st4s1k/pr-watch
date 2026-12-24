@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs sweep: `docs/using/README.md`
+
+- **Changed** Nothing changes in the app, only the docs. `docs/using/README.md` now says to pick **Agent** or **You** from a step's owner dropdown instead of clicking the owner label.
+
 ### Editions section with icons and previews in README
 
 - **Added** `README.md` now has an **Editions** section with each edition's icon, macOS archive name, included

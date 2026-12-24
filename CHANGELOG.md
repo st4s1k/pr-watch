@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster What's new and Update dialogs with long release notes
+
+- **Fixed** Opening What's new or Update with a long changelog no longer slows window frames past 0.1 s.
+- **Fixed** Release notes are now parsed once instead of on every frame, and off-screen entries are skipped until scrolled into view.
+
 ### Updated Repos and rules docs for Auto review
 
 - **Changed** Updated `docs/configuration/repos-and-rules/README.md` to say that turning Auto review off applies only

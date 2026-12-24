@@ -295,3 +295,34 @@ fn whats_new_that_is_read_after_its_dialog_opened_has_its_full_height() {
     let high = close.top() - title.bottom();
     assert!(high >= theme::DIALOG_LIST, "the notes have {high}");
 }
+
+#[test]
+fn long_release_notes_cull_offscreen_entries_and_parse_once() {
+    let parts: Vec<NotePart> = (0..150)
+        .map(|at| NotePart {
+            title: format!("Change {at}"),
+            lines: (0..6)
+                .map(|line| format!("- **Fixed** Entry {at} line {line} with `code_{at}`."))
+                .collect(),
+        })
+        .collect();
+    let entries = vec![Note {
+        title: NOTE.into(),
+        parts,
+        ..Note::default()
+    }];
+    let mut cache = prw_window::notesview::ParsedNotes::default();
+    cache.sync(&entries);
+    cache.sync(&entries);
+    assert_eq!(cache.parse_count(), 1);
+
+    let (prw, _) = Watching::new();
+    let mut harness = window("updatenews-long.json", prw.with_news(entries));
+    harness.state_mut().open_whats_new("v1.4.0");
+    harness.run_steps(4);
+    harness.get_by_label("Change 0");
+    assert!(
+        harness.query_by_label("Change 149").is_none(),
+        "off-screen release note entries should not be drawn"
+    );
+}

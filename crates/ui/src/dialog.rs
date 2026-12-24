@@ -38,6 +38,15 @@ impl Dialog {
     }
 
     pub fn list<T>(ui: &mut Ui, area: ScrollArea, most: f32, rows: impl FnOnce(&mut Ui) -> T) -> T {
+        Self::list_viewport(ui, area, most, |ui, _| rows(ui))
+    }
+
+    pub fn list_viewport<T>(
+        ui: &mut Ui,
+        area: ScrollArea,
+        most: f32,
+        rows: impl FnOnce(&mut Ui, egui::Rect) -> T,
+    ) -> T {
         let id = ui.layer_id().id.with("dialog-list");
         let last = DrawnList::last(ui.ctx(), id);
         let room = last.map_or(f32::INFINITY, |last| last.room(ui));
@@ -45,7 +54,7 @@ impl Dialog {
         let shown = area
             .max_height(high)
             .min_scrolled_height(high)
-            .show(ui, rows);
+            .show_viewport(ui, rows);
         let drawn = DrawnList {
             pass: ui.ctx().cumulative_pass_nr(),
             height: drawn_height(&shown),

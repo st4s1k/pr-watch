@@ -1,7 +1,7 @@
 use crate::fileopens::FileOpens;
+use crate::notesview::ParsedNotes;
 use crate::prw::Prw;
 use crate::reading::Reading;
-use crate::updateline::UpdateDialog;
 use crate::updatenews::UpdateNews;
 use eframe::egui::{Align, Context, Id, Layout, RichText, Ui};
 pub use prw_answers::whatsnew::WhatsNew;
@@ -21,6 +21,7 @@ pub struct WhatsNewState {
     reading: Option<Receiver<Result<WhatsNew, String>>>,
     answer: Option<Result<WhatsNew, String>>,
     files: FileOpens,
+    notes: ParsedNotes,
     never_again: Option<bool>,
 }
 
@@ -30,6 +31,7 @@ impl WhatsNewState {
             reading: Some(prw.whats_new(version.into())),
             answer: None,
             files: FileOpens::default(),
+            notes: ParsedNotes::default(),
             never_again: None,
         }
     }
@@ -39,6 +41,7 @@ impl WhatsNewState {
             reading: None,
             answer: Some(Ok(news)),
             files: FileOpens::default(),
+            notes: ParsedNotes::default(),
             never_again: Some(false),
         }
     }
@@ -108,7 +111,7 @@ impl WhatsNewDialog {
             Some(Ok(news)) if news.entries.is_empty() => {
                 ui.label(RichText::new("No changelog entry for this version.").color(t.muted));
             }
-            Some(Ok(news)) => file = UpdateDialog::notes(ui, &news.entries),
+            Some(Ok(news)) => file = state.notes.show(ui, &news.entries),
         }
         if !state.files.note().is_empty() {
             ui.label(RichText::new(state.files.note()).color(t.red));

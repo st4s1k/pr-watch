@@ -1,5 +1,5 @@
-use crate::chattext::{ChatText, ChatView};
 use crate::fileopens::FileOpens;
+use crate::notesview::ParsedNotes;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use eframe::egui::{
@@ -28,6 +28,7 @@ pub struct UpdateState {
     fresh: bool,
     install: Install,
     files: FileOpens,
+    notes: ParsedNotes,
 }
 
 impl Default for UpdateState {
@@ -39,6 +40,7 @@ impl Default for UpdateState {
             fresh: true,
             install: Install::Idle,
             files: FileOpens::default(),
+            notes: ParsedNotes::default(),
         }
     }
 }
@@ -202,7 +204,14 @@ impl UpdateDialog {
             .map(|line| line.dialog.clone())
             .unwrap_or_default();
         let modal = Dialog::modal(ctx, Id::unique("prw-update-available")).show(ctx, |ui| {
-            Self::body(ui, &text, &state.install, state.fresh, state.files.note())
+            Self::body(
+                ui,
+                &text,
+                &state.install,
+                state.fresh,
+                state.files.note(),
+                &mut state.notes,
+            )
         });
         state.fresh = false;
         let running = state.is_installing();
@@ -215,7 +224,14 @@ impl UpdateDialog {
         }
     }
 
-    fn body(ui: &mut Ui, text: &UpdateText, install: &Install, first: bool, note: &str) -> Answer {
+    fn body(
+        ui: &mut Ui,
+        text: &UpdateText,
+        install: &Install,
+        first: bool,
+        note: &str,
+        notes: &mut ParsedNotes,
+    ) -> Answer {
         let t = theme::tokens(ui.ctx());
         ui.set_max_width(theme::DIALOG_WIDTH);
         ui.label(RichText::new("Update available").font(semibold(theme::HEADING)));
@@ -233,7 +249,7 @@ impl UpdateDialog {
             ui.add_space(theme::ROW_GAP);
         }
         let file = match install {
-            Install::Idle => Self::notes(ui, &text.notes),
+            Install::Idle => notes.show(ui, &text.notes),
             Install::Running(_) => {
                 ui.horizontal(|ui| {
                     ui.add(egui::Spinner::new().size(theme::SPINNER_SMALL));
@@ -259,40 +275,6 @@ impl UpdateDialog {
         ui.add_space(theme::SECTION_GAP);
         let answer = Self::foot(ui, install, first);
         file.map_or(answer, Answer::Open)
-    }
-
-    pub(crate) fn notes(ui: &mut Ui, notes: &[Note]) -> Option<PathBuf> {
-        let t = theme::tokens(ui.ctx());
-        let area = ScrollArea::vertical().auto_shrink([false, true]);
-        Dialog::list(ui, area, theme::DIALOG_LIST, |ui| {
-            let mut file = None;
-            for note in notes {
-                ui.label(RichText::new(&note.title).font(semibold(theme::BODY)));
-                file = Self::marked(ui, &note.lines).or(file);
-                for part in &note.parts {
-                    ui.add_space(theme::SECTION_GAP);
-                    ui.label(
-                        RichText::new(&part.title)
-                            .font(semibold(theme::BODY))
-                            .color(t.muted),
-                    );
-                    file = Self::marked(ui, &part.lines).or(file);
-                }
-                ui.add_space(theme::SECTION_GAP);
-            }
-            file
-        })
-    }
-
-    fn marked(ui: &mut Ui, lines: &[String]) -> Option<PathBuf> {
-        if lines.is_empty() {
-            return None;
-        }
-        ChatView {
-            blocks: &ChatText::blocks(&lines.join("\n\n")),
-        }
-        .show(ui)
-        .file
     }
 
     fn foot(ui: &mut Ui, install: &Install, first: bool) -> Answer {

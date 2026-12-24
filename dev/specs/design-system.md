@@ -97,6 +97,7 @@ Their source is "The app's look has one page of rules".
   with 1 px hair lines between stories and no gap above them. Rows pad 2 px (`ROW_PAD`) at top and bottom. A theme may set its own section and story band line shape. The UX
   sweep, part 6, 2026-12-03.
 - **Four-role spacing and calm prose.** Panes use 12 px outer padding. Cards, bubbles, code blocks, and swatches use 12 by 10 px inner padding in one flat frame, never a card inside a card. Keep 4 px inside a group, 8 to 10 px between items, and 14 px between sections. `TableParts` keeps 8 px left space clear of the row accent bar. Inline code uses a soft tinted fill with no border. Inline chat links underline on hover only. Surface footers place `Chat about this` or `Dismiss` as quiet muted text on the right. Settled 2026-12-24.
+- **Light-theme marks and soft edges.** Usage charts, legends, and status dots use `*_mark` graphic colours, and reference lines like Calendar use the soft guide colour. `Week used` and its dotted estimate share one colour (`green_mark` on or behind calendar, `amber_mark` ahead within gate, `red_mark` over gate or full). Light-theme picked tabs use `panel` with a hairline `edge`, and form controls derive their 3:1 edge against `panel` and `bg` only. Settled 2026-12-24.
 
 ## Components
 

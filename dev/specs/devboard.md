@@ -63,7 +63,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   build lock, `reader/originlock.rs`: "Here", "On <host> since <time>" and "No lock held" plain and not counted, "No network"
   amber and counted), Read (the lines of `unread`, the reads that came out wrong, and the last read's time, "read 220 ms") and Source (the active source and per-source notes). A click outside closes it. The Watchdog
   row left the Runners card, and the red "N not read" is gone: Status's Read row counts it. A narrow window drops, by measured
-  room (not by fixed widths), the load's "· N cores", then Update, then the normal/away mode toggle, then Done, then the load's cells, then the Dev tools label, then the load text, then the Dev tools switch, then Status
+  room (not by fixed widths), the load's "· N cores", then the normal/away mode toggle, then Done, then the load's cells, then the Dev tools label, then the load text, then the Dev tools switch, then Status
   (`StripFit` in `crates/window/src/status.rs`). The load reads "Load 3.2 · 10 cores" and its cells left to right.
 - **Done N** (the maintainer, 2026-11-13: top bar button, 13 pt green, since Mark all seen, read only): in the top bar, between
   the normal/away mode toggle and the load. The bar reads Status, the normal/away mode toggle, Done and Load from left to right, with no Live, week or time. N is the five lanes' done added up (`LaneHead::done_total`); "Done" is dim, N green above 0, grey at 0,
@@ -73,7 +73,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - **A costly build** (approved on 2026-10-31 to build as drawn): Notifications says once per build, amber, when a
   build's own cost is twice its usual: "Tools: <item> has cost 9.0 M, twice a usual build (3.0 M)" (`notes.rs`,
   `tests/costly.rs`). A dismissal is by the lane and the item's part, so a cost that moves on does not bring it back.
-- **Restart to update** (requested on 2026-10-30): `prw-dev restart`, `restart::auto_start`, the `git fetch` rebuild loop and the standalone devboard app are gone. The devboard docks inside `PR Watch (Dev).app`, installed by `prw-dev run dev-edition`. `PR Watch (Dev).app` updates itself from each release's dev zip.
+- **Restart to update**: the board has no update of its own; the developer edition's app updates it from each release's dev DMG.
 - **It reads** itself, in Rust, on a thread (`live.rs`), with no node: at the start, when a file changes in `state/`,
   `queue/` or `sessions/` (the `notify` crate) once it has been quiet for 60 ms, never twice within 250 ms
   (`MIN_GAP`) nor within twice what a read took, and every 30 s for the clock. A changed file shows within 0.5 s

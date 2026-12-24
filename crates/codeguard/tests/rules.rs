@@ -15,7 +15,6 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("dev/board-window/src/cells.rs", 0, 3, 0),
     ("dev/board-window/src/dayview.rs", 0, 1, 0),
     ("dev/board-window/src/flight.rs", 0, 3, 0),
-    ("dev/board-window/src/restart.rs", 0, 2, 0),
     ("dev/board-window/src/rowmenu.rs", 0, 1, 0),
     ("dev/board-window/src/settings.rs", 0, 3, 0),
     ("dev/board-window/src/side.rs", 0, 1, 0),

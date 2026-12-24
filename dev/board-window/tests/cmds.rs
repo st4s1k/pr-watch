@@ -1422,34 +1422,20 @@ fn set_setting_workers_writes_a_number_and_refuses_builders() {
 }
 
 #[test]
-fn set_setting_auto_update_is_kept_and_read_back() {
+fn set_setting_auto_update_is_unknown_and_leftover_key_stays() {
     let t = tools("autoupdate");
-    let read = |t: &Path| {
-        prw_dev::reader::settings::read(
-            &mut prw_dev::reader::Kept::default(),
-            &t.join("state"),
-            &t.join("sessions"),
-            &t.join("home"),
-        )
-        .auto_update
-    };
-    assert!(read(&t), "no sessions.json: on");
-    press(&t, &["set-setting", "auto-update", "off"]).unwrap();
-    assert_eq!(
-        json_of(&t.join("state/sessions.json"))["autoUpdate"],
-        json!(false)
-    );
-    assert!(!read(&t));
-    assert!(
-        log(&t).contains("setting: auto-update: on → off"),
-        "{}",
-        log(&t)
-    );
-    press(&t, &["set-setting", "auto-update", "on"]).unwrap();
-    assert!(read(&t));
-    assert!(press(&t, &["set-setting", "auto-update", "maybe"])
+    std::fs::write(
+        t.join("state/sessions.json"),
+        serde_json::to_string(&json!({ "autoUpdate": false })).unwrap(),
+    )
+    .unwrap();
+    assert!(press(&t, &["set-setting", "auto-update", "off"])
         .unwrap_err()
         .starts_with("usage:"));
+    press(&t, &["set-setting", "keep-logs-days", "14"]).unwrap();
+    let saved = json_of(&t.join("state/sessions.json"));
+    assert_eq!(saved["autoUpdate"], json!(false));
+    assert_eq!(saved["keepLogsDays"], json!(14));
 }
 
 #[test]

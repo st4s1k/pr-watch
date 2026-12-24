@@ -34,7 +34,7 @@ pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor>
 <groom|dig|docsweep|docsfull|doctor|triage|finder|optimizer|retry|queue-add> <source word> <model|effort> <value> | \
 keep-logs-days <7 to 365> | \
 by-size <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> \
-<plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off> | autoScaleWorkers <true|false>";
+<plan|build|review> <S|M|L|XL> <model|effort> <value> | autoScaleWorkers <true|false>";
 
 pub struct SetSetting;
 
@@ -166,23 +166,6 @@ impl SetSetting {
             tools,
             &format!("setting: {name}: {was} → {now}, {}", who(board)),
         );
-    }
-
-    fn auto_update(tools: &Path, value: &str) -> Result<Option<(String, String, String)>, Error> {
-        let on = match value {
-            "on" => true,
-            "off" => false,
-            _ => return Err(Self::wrong()),
-        };
-        Self::edit(tools, |all| {
-            let was = all
-                .get("autoUpdate")
-                .and_then(Value::as_bool)
-                .unwrap_or(true);
-            all.insert("autoUpdate".into(), json!(on));
-            let word = |b: bool| (if b { "on" } else { "off" }).to_string();
-            Some(("auto-update".into(), word(was), word(on)))
-        })
     }
 
     fn auto_scale_workers(
@@ -523,7 +506,6 @@ impl SetSetting {
         let mut flipped_auto_scale = false;
         let said = match at(0).unwrap_or("") {
             "keep-logs-days" => Self::keep_days(tools, at(1).unwrap_or(""))?,
-            "auto-update" => Self::auto_update(tools, at(1).unwrap_or(""))?,
             "autoScaleWorkers" => Self::auto_scale_workers(tools, at(1).unwrap_or(""))?,
             "by-size" => Self::by_size_part(
                 tools,

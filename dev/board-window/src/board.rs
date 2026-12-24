@@ -10,14 +10,14 @@ use crate::reader::flight::Flight;
 use crate::reader::stagelog::Want;
 use crate::reader::stages::StageName;
 use crate::reader::suitelog::{self, SuiteLog};
-use crate::run::{self, Cmd, Done, Recorder, Runner, Then};
+use crate::run::{self, Cmd, Done, Recorder, Runner};
 use crate::sessionview::{self, Target};
 use crate::snapshot::Snapshot;
 use crate::sources::Sources;
 use crate::tablesort::Sorts;
 use crate::{
-    cards, chart, checklog, confirm, header, hold, live, notes, parts, pin, restart, runners, seen,
-    side, topics, usage, whatsnew, Error,
+    cards, chart, checklog, confirm, header, hold, live, notes, parts, pin, runners, seen, side,
+    topics, usage, whatsnew, Error,
 };
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
 use serde_json::Value;
@@ -26,6 +26,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, OnceLock};
+
+pub const BUILT: Option<&str> = option_env!("BOARD_COMMIT");
 
 pub struct Board {
     pub base: Arc<Snapshot>,
@@ -42,7 +44,6 @@ pub struct Board {
     pub day: Option<i64>,
     pub switches: HashMap<String, bool>,
     pub presses: Vec<String>,
-    pub restart: restart::Restart,
     pub failed: Vec<seen::Failed>,
     pub news: Option<whatsnew::News>,
     pub seen: seen::Seen,
@@ -105,7 +106,6 @@ enum Work {
 struct Job {
     what: String,
     work: Work,
-    then: Then,
 }
 
 const WIDEST: f32 = 1100.0;
@@ -135,7 +135,7 @@ impl Board {
         let ctx: Arc<OnceLock<egui::Context>> = Arc::default();
         let again = Arc::clone(&ctx);
         std::thread::spawn(move || {
-            for Job { what, work, then } in waiting {
+            for Job { what, work } in waiting {
                 if let Work::WriteFile { path, seq, body } = work {
                     seen::Seen::write_file(&path, seq, &body);
                     continue;
@@ -160,7 +160,7 @@ impl Board {
                     }
                     Work::WriteFile { .. } => unreachable!(),
                 };
-                let _ = done.send(Done { what, then, answer });
+                let _ = done.send(Done { what, answer });
                 if let Some(ctx) = again.get() {
                     ctx.request_repaint();
                 }
@@ -185,7 +185,6 @@ impl Board {
             day: None,
             switches: HashMap::new(),
             presses: vec![],
-            restart: restart::Restart::default(),
             failed: vec![],
             seen: seen::Seen::default(),
             news: None,
@@ -267,7 +266,7 @@ impl Board {
     pub fn press(&mut self, words: impl Into<String>, cmd: Cmd) {
         let words = words.into();
         if !cmd.is_empty() {
-            self.run(&words, cmd, Then::Nothing);
+            self.run(&words, cmd);
         }
         self.presses.push(words);
     }
@@ -313,7 +312,6 @@ impl Board {
             self.enqueue_job(Job {
                 what: String::new(),
                 work: Work::WriteFile { path, seq, body },
-                then: Then::Nothing,
             });
         }
     }
@@ -323,7 +321,7 @@ impl Board {
         self.discard.later(std::mem::replace(&mut self.snap, next));
     }
 
-    pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
+    pub fn run(&mut self, what: &str, steps: Cmd) {
         if let Some(args) = steps.first() {
             let op = PressOp::of(args);
             let applied = op.is_some();
@@ -335,7 +333,6 @@ impl Board {
         self.enqueue_job(Job {
             what: what.to_string(),
             work: Work::Cmd(steps),
-            then,
         });
     }
 
@@ -370,7 +367,6 @@ impl Board {
                 pick: pick.to_string(),
                 why: why.to_string(),
             },
-            then: Then::Nothing,
         });
     }
 
@@ -443,9 +439,6 @@ impl Board {
             .map(|l| l.took.load(Ordering::Relaxed))
             .filter(|ms| *ms > 0);
         while let Ok(d) = self.answers.try_recv() {
-            if d.then == Then::Restart {
-                restart::answered(self, d.answer.is_ok());
-            }
             if d.answer.is_ok() {
                 self.holds.answered(&d.what);
             } else {
@@ -500,12 +493,9 @@ impl Board {
         });
         board.tools = Some(tools.to_path_buf());
         board.keep_seen(tools);
-        board.keep_built(tools, restart::BUILT);
+        board.keep_built(tools, BUILT);
         board.web = crate::Links::web(tools.parent().unwrap_or(tools));
         let mut live = live::start(tools, Some(ctx.clone()));
-        let newer_ctx = Arc::new(OnceLock::new());
-        let _ = newer_ctx.set(ctx.clone());
-        board.restart.newer = Arc::new(restart::Newer::waking(newer_ctx));
         live.slow = Some(crate::slow::start(
             tools,
             crate::slow::Calls::of(tools),
@@ -534,7 +524,7 @@ impl Board {
             Press::PauseAll => self.press("Pause all", run::cmd(&["pause"])),
             Press::ResumeAll => {
                 let steps = runners::resume_calls(&self.snap);
-                self.run("Resume all", steps, run::Then::Nothing);
+                self.run("Resume all", steps);
             }
             Press::StopNow => {
                 if self.snap.is_empty() {

@@ -84,10 +84,6 @@ impl DevPanes {
         self.last_revive.is_some()
     }
 
-    pub fn wants_quit(&self) -> bool {
-        self.board.as_ref().is_some_and(|b| b.restart.closed)
-    }
-
     pub fn show_dialogs(&mut self, ctx: &egui::Context) {
         if let Some(board) = &mut self.board {
             prw_dev::confirm::show_ctx(ctx, board);

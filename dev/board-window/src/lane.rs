@@ -14,7 +14,6 @@ use crate::reader::done::DoneRow;
 use crate::reader::estimate::Estimate;
 use crate::reader::flight::InFlight;
 use crate::reader::parked::ParkedRow;
-use crate::run::Then;
 use crate::sessionview::View;
 use crate::snapshot::Lane;
 use crate::tables::{col, inset, nothing, table, Cell, Col, Row, RowCut, Table};
@@ -237,7 +236,7 @@ impl Lanes {
                     vec![],
                 ) {
                     let command = LaneCmd::mark_seen(l);
-                    b.run("Mark all seen", command, Then::Nothing);
+                    b.run("Mark all seen", command);
                 }
             },
             |ui, b| {

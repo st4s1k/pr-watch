@@ -30,3 +30,5 @@ with the `dev` feature and from the same tag. It goes next to the app's DMG on t
 installs and updates from that DMG, so nobody builds it by hand on the Mac. Why: on 2026-12-06, the maintainer decided the developer edition should ship as its own build or installer. That evening the standalone devboard went
 (e0ef0a902) before a developer edition could be built. `prw-dev run dev-edition` builds only from a release, and
 v1.405.0 is older than the dev panes.
+
+Then (2026-12-22): the devboard's header has no Update item and no Auto-update switch. Why: nothing told them of newer code since the edition updates with the app's own Update, so they said Up to date without a look.

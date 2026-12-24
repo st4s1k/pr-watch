@@ -2,7 +2,7 @@ use crate::common;
 use common::{board, card, fold, picture, settle, tall, WIDE};
 
 use eframe::egui::{self, Rect};
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_dev::{drawn, Board};
 
@@ -98,174 +98,49 @@ fn a_wide_window_keeps_the_cards_within_1100_and_in_the_middle_with_notification
 }
 
 #[test]
-fn update_is_beside_live_in_every_state() {
-    let mut h = board(WIDE);
-    for newer in [false, true] {
-        h.state().restart.newer.set(newer);
-        settle(&mut h);
-        let (button, live) = (
-            h.get_by_label("Update").rect(),
-            h.get_by_label("Live").rect(),
+fn the_header_has_no_update_item_and_keeps_the_other_items_in_order() {
+    for width in [WIDE, 640.0] {
+        let h = board(width);
+        let screen = h.ctx.content_rect();
+        assert!(
+            h.query_by_label("Update").is_none(),
+            "{width}: Update item is still in the header"
         );
         assert!(
-            (button.center().y - live.center().y).abs() <= 2.0,
-            "newer {newer}: the button is not on Live's row"
+            h.query_by_label("Update · manual").is_none(),
+            "{width}: Update · manual item is still in the header"
         );
-        assert!(
-            button.max.x <= live.min.x,
-            "newer {newer}: the button is not left of Live"
-        );
-    }
-}
-
-#[test]
-fn update_is_a_flat_item_and_greys_while_it_builds() {
-    let mut h = board(WIDE);
-    h.state().restart.newer.set(true);
-    settle(&mut h);
-    assert!(
-        h.query_by_label("Restart to update").is_none(),
-        "the old words are still on the button"
-    );
-    let update = h.get_by_label("Update").rect();
-    let status = h.get_by_label("Status").rect();
-    assert!(
-        (update.height() - status.height()).abs() <= 1.0,
-        "not sized like Status: {update:?} {status:?}"
-    );
-    let ctx = h.ctx.clone();
-    let fits = prw_dev::restart::width(&ctx, h.state());
-    assert!(
-        update.width() + 8.0 <= fits + 0.5,
-        "the room {fits} is less than the face {}",
-        update.width() + 8.0
-    );
-    h.state_mut().restart.building = true;
-    settle(&mut h);
-    let building = h.get_by_label("Building…");
-    assert!(
-        building.accesskit_node().is_disabled(),
-        "the building item is not greyed"
-    );
-    let room = prw_dev::restart::width(&ctx, h.state());
-    assert!(
-        (room - fits).abs() <= 1.0,
-        "the room changes with the words: {fits} then {room}"
-    );
-    assert!(
-        building.rect().width() + 8.0 <= room + 0.5,
-        "the header counts {room}, the item takes {}",
-        building.rect().width() + 8.0
-    );
-}
-
-#[test]
-fn pictures_of_the_update_item() {
-    let states = [
-        (false, true, false, false, false, false),
-        (true, true, false, false, false, false),
-        (true, true, false, false, true, true),
-        (true, false, false, false, true, false),
-        (true, true, true, false, true, false),
-        (false, true, false, false, true, false),
-        (true, true, false, true, false, false),
-    ];
-    for (n, (newer, auto, failed, building, open, hover)) in states.into_iter().enumerate() {
-        let mut h = board(WIDE);
-        h.state_mut().snap =
-            std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(&serde_json::json!({})));
-        h.state().restart.newer.set(newer);
-        h.state_mut().restart.tried = Some("x".into());
-        h.state_mut().switches.insert("Auto-update".into(), auto);
-        h.state_mut().restart.failed = failed;
-        settle(&mut h);
-        h.state_mut().restart.building = building;
-        if open {
-            h.get_by_label_contains("Update").click();
-            for _ in 0..4 {
-                settle(&mut h);
-            }
-            let both: Vec<_> = h.query_all_by_label("Update").map(|n| n.rect()).collect();
-            let button = both
-                .into_iter()
-                .max_by(|a, b| a.min.y.total_cmp(&b.min.y))
-                .expect("the popup's Update");
-            let tick = h.get_by_label("Auto-update").rect();
+        let status = h.get_by_label("Status").rect();
+        let live = h.get_by_label("Live").rect();
+        let load = h.get_by_label("Load").rect();
+        let mut row = vec![status];
+        if let Some(mode) = h
+            .query_by_label("normal")
+            .or_else(|| h.query_by_label("away"))
+        {
+            row.push(mode.rect());
+        } else {
+            assert!(width < WIDE, "mode button missing at WIDE");
+        }
+        row.push(load);
+        row.push(live);
+        for rect in &row {
             assert!(
-                button.min.x > tick.max.x,
-                "state {}: the Update button is not at the right: {button:?} {tick:?}",
-                n + 1
+                rect.min.x >= screen.min.x - 0.5 && rect.max.x <= screen.max.x + 0.5,
+                "{width}: header item {rect:?} runs past {screen:?}"
             );
             assert!(
-                button.max.x - tick.min.x < 260.0,
-                "state {}: the popup is wider than the picture's",
-                n + 1
+                (rect.center().y - live.center().y).abs() <= 2.0,
+                "{width}: header item {rect:?} is not on Live's row {live:?}"
             );
-            if hover {
-                h.hover_at(button.center());
-                for _ in 0..6 {
-                    settle(&mut h);
-                }
-            }
         }
-        let top = h.get_by_label_contains("Live").rect();
-        picture(
-            &mut h,
-            &format!("update-{}", n + 1),
-            Some(Rect::from_min_max(
-                egui::pos2(top.max.x - 330.0, 0.0),
-                egui::pos2(top.max.x + 20.0, top.max.y + 160.0),
-            )),
-        );
-    }
-}
-
-fn auto_update_box(auto: bool) -> (egui::Color32, egui::Stroke) {
-    use eframe::egui::epaint::Shape;
-    fn walk(shape: &Shape, tick: Rect, out: &mut Vec<(egui::Color32, egui::Stroke)>) {
-        match shape {
-            Shape::Rect(r)
-                if tick.contains_rect(r.rect)
-                    && r.rect.width() < 20.0
-                    && (r.rect.width() - r.rect.height()).abs() < 0.5 =>
-            {
-                out.push((r.fill, r.stroke));
-            }
-            Shape::Vec(all) => all.iter().for_each(|s| walk(s, tick, out)),
-            _ => {}
+        for pair in row.windows(2) {
+            assert!(
+                pair[0].max.x <= pair[1].min.x + 0.5,
+                "{width}: header items out of order: {:?} then {:?}",
+                pair[0],
+                pair[1]
+            );
         }
-    }
-    let mut h = board(WIDE);
-    h.state_mut().snap = std::sync::Arc::new(prw_dev::snapshot::Snapshot::empty());
-    h.state_mut().restart.tried = Some("x".into());
-    h.state_mut().switches.insert("Auto-update".into(), auto);
-    settle(&mut h);
-    h.get_by_label_contains("Update").click();
-    for _ in 0..4 {
-        settle(&mut h);
-    }
-    let tick = h.get_by_label("Auto-update").rect();
-    let mut found = vec![];
-    for clipped in &h.output().shapes {
-        walk(&clipped.shape, tick, &mut found);
-    }
-    assert_eq!(found.len(), 1, "one box on the checkbox, got {found:?}");
-    found[0]
-}
-
-#[test]
-fn the_auto_update_box_is_drawn_with_an_edge_when_off() {
-    for auto in [false, true] {
-        let (fill, edge) = auto_update_box(auto);
-        assert_eq!(
-            edge,
-            egui::Stroke::new(1.0, prw_ui::theme::SPRING_NIGHT.raised_edge),
-            "the box's edge, Auto-update {auto}"
-        );
-        assert_eq!(
-            fill,
-            prw_ui::theme::SPRING_NIGHT.bg,
-            "the box's fill, Auto-update {auto}"
-        );
     }
 }

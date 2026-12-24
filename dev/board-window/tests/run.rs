@@ -796,66 +796,6 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     h.get_by_label("Mark all seen failed: it broke");
 }
 
-fn offered(rec: &Recorder) -> common::H {
-    let mut h = running(read(), rec, WIDE);
-    h.state_mut().restart.tried = Some("x".into());
-    h.state_mut().restart.failed = true;
-    h.state().restart.newer.set(true);
-    settle(&mut h);
-    h
-}
-
-fn press_update(h: &mut common::H) {
-    click(h, "Update", 0);
-    click(h, "Update", 1);
-}
-
-#[test]
-fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
-    let rec = Recorder::new();
-    let hold = rec.hold();
-    let mut h = offered(&rec);
-    press_update(&mut h);
-    assert!(
-        h.query_by_label("Building…").is_some(),
-        "the button does not say it builds"
-    );
-    assert!(h.query_by_label("Update").is_none());
-    h.get_by_label("Building…").click();
-    settle(&mut h);
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["dev-edition --restart"]);
-    drop(hold);
-    let end = std::time::Instant::now() + Duration::from_secs(3);
-    while !h.state().restart.closed && std::time::Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(50));
-        settle(&mut h);
-    }
-    assert!(
-        h.state().restart.closed,
-        "the old window stays open after a good build"
-    );
-}
-
-#[test]
-fn a_failed_restart_is_a_notification_and_the_button_shows_again() {
-    let rec = Recorder::new();
-    rec.answers(Err("warning: x\nerror: could not compile"));
-    let mut h = offered(&rec);
-    press_update(&mut h);
-    wait_for(&mut h, &rec, 1);
-    assert!(h
-        .state()
-        .failed
-        .iter()
-        .any(|f| f.words == "Restart to update failed: error: could not compile"));
-    assert!(
-        h.query_by_label("Update").is_some(),
-        "the button does not come back"
-    );
-    assert!(!h.state().restart.closed);
-}
-
 fn gate_read(mode: &str, change: impl FnOnce(&mut Usage)) -> Value {
     let mut r = read();
     common::usage(&mut r, |u| {

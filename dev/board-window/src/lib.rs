@@ -96,8 +96,6 @@ pub mod quota_beat;
 pub mod quota_read;
 pub mod quotes;
 pub mod reader;
-pub mod restart;
-pub mod restartwatch;
 pub mod room;
 pub mod rowstate;
 pub mod run;

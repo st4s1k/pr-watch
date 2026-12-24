@@ -1,7 +1,6 @@
 use crate::controls::dot;
 use crate::loadmeter;
 use crate::modebutton::ModeButton;
-use crate::restart;
 use crate::status;
 use crate::widths::Widths;
 use crate::Board;
@@ -67,7 +66,6 @@ struct RightKey {
     mode_w: u32,
     done_w: u32,
     week_w: u32,
-    restart_w: u32,
 }
 
 #[derive(Clone)]
@@ -140,7 +138,6 @@ impl Header {
         let fixed = Widths::text(&ctx, "pr-watch dev", semibold(BODY))
             + Widths::text(&ctx, "Read failed", regular(BODY))
             + GAP
-            + restart::width(&ctx, b)
             + loadmeter::width(&ctx)
             + Widths::text(&ctx, "Week 100.0 %", semibold(BODY))
             + WEEK_FALLBACK_W
@@ -238,7 +235,6 @@ impl Header {
             } else {
                 0.0
             };
-        let restart_w = restart::button_width(ctx, b);
         let state_w = Widths::text(ctx, args.words, regular(BODY));
         let now_w = if args.parts.has(RightParts::TIME) {
             Widths::text(ctx, args.now, semibold(BODY))
@@ -254,8 +250,7 @@ impl Header {
         let est_right_w = SplitRow::sum_w(
             ui,
             &[
-                status_w, mode_w, done_w, week_w, load_w, restart_w, DOT_W, state_w, now_w,
-                follows_w,
+                status_w, mode_w, done_w, week_w, load_w, DOT_W, state_w, now_w, follows_w,
             ],
         ) + between_spaces
             + theme::ROW_GAP;
@@ -267,7 +262,6 @@ impl Header {
             mode_w: mode_w.to_bits(),
             done_w: done_w.to_bits(),
             week_w: week_w.to_bits(),
-            restart_w: restart_w.to_bits(),
         };
         (est_right_w, key)
     }
@@ -309,7 +303,6 @@ impl Header {
                 run_command: prw_core::process::command_output,
             },
         );
-        restart::button(ui, b);
         dot(ui, args.colour, true);
         ui.label(RichText::new(args.words).color(args.colour));
         if args.parts.has(RightParts::TIME) {

@@ -56,15 +56,8 @@ impl Runner for Shell {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Then {
-    Nothing,
-    Restart,
-}
-
 pub struct Done {
     pub what: String,
-    pub then: Then,
     pub answer: Result<String, Error>,
 }
 

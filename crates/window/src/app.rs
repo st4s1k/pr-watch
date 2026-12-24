@@ -178,10 +178,6 @@ impl App {
         self.timed("dev_panes", |app| {
             let seen = app.seen(ui.ctx());
             app.state.dev_panes.tick(ui.ctx(), seen);
-            if app.state.dev_panes.wants_quit() {
-                app.shell.leave_alone();
-                app.presence.quit(ui.ctx());
-            }
         });
         if self.presence.is_hidden() {
             self.state.settings.begin_frame();

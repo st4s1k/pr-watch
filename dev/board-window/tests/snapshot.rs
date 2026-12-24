@@ -7,7 +7,7 @@ use prw_dev::{live, Board};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const EXPECTED_LABELS: [&str; 548] = [
+const EXPECTED_LABELS: [&str; 547] = [
     "#",
     "#",
     "#",
@@ -390,7 +390,6 @@ const EXPECTED_LABELS: [&str; 548] = [
     "Title",
     "Title",
     "Title",
-    "Update",
     "Used",
     "Used",
     "Used",

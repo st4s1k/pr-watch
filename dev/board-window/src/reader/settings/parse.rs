@@ -73,10 +73,6 @@ fn mac() -> Placed {
     RunsWhere::named("mac").ok_or_else(|| "no place".to_string())
 }
 
-fn on() -> bool {
-    true
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct JobSet {
     pub model: Known,
@@ -186,8 +182,6 @@ pub struct Settings {
     pub on: Masters,
     #[serde(default)]
     pub on_unread: Option<String>,
-    #[serde(default = "on")]
-    pub auto_update: bool,
     #[serde(default)]
     pub auto_scale_workers: bool,
     #[serde(default)]
@@ -244,7 +238,6 @@ impl Default for Settings {
             by_size: BySizes::default(),
             on: Masters::default(),
             on_unread: None,
-            auto_update: true,
             auto_scale_workers: false,
             rests: BTreeMap::new(),
             used_up: Ok(None),
@@ -614,10 +607,6 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         by_size,
         on,
         on_unread,
-        auto_update: sessions_file
-            .as_ref()
-            .and_then(|j| j.get("autoUpdate")?.as_bool())
-            .unwrap_or(true),
         auto_scale_workers: sessions_file
             .as_ref()
             .and_then(|j| j.get("autoScaleWorkers")?.as_bool())

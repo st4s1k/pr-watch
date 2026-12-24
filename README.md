@@ -31,19 +31,19 @@ GitHub notifications treat every push and comment alike, while cloud review bots
 
 All three editions share `~/.pr-watch`, so switching between them keeps your settings and history.
 
-### <img src="crates/window/assets/icon.svg" width="24" align="absmiddle" alt="PR Watch icon, a white radar P with an amber ping on a blue tile"> PR Watch
+### <img src="crates/window/assets/icon.svg" width="64" align="absmiddle" alt="PR Watch icon, a white radar P with an amber ping on a blue tile"> PR Watch
 
 Watch and review teammates' pull requests with queue, repos, detail, chat, sessions, logs, errors, and usage. Download `PR-Watch-vX.Y.Z.dmg` on macOS.
 
 ![PR Watch in Spring Night showing PR reviews on the left and PR details on the right](docs/using/pr-watch-standard.png)
 
-### <img src="crates/window/assets/icon-plus.svg" width="24" align="absmiddle" alt="PR Watch Plus icon, a white radar P with an amber plus on a purple tile"> PR Watch Plus
+### <img src="crates/window/assets/icon-plus.svg" width="64" align="absmiddle" alt="PR Watch Plus icon, a white radar P with an amber plus on a purple tile"> PR Watch Plus
 
 Everything in PR Watch, plus **My PRs**, **My tickets**, Jira, `Auto-fix`, and `Auto-push`. Download `PR-Watch-Plus-vX.Y.Z.dmg` on macOS.
 
 ![PR Watch Plus in Spring Night showing My PRs on the left and PR details on the right](docs/using/dashboard-all.png)
 
-### <img src="crates/window/assets/icon-dev.svg" width="24" align="absmiddle" alt="PR Watch Dev icon, an amber radar P with white code brackets on a dark tile"> PR Watch (Dev)
+### <img src="crates/window/assets/icon-dev.svg" width="64" align="absmiddle" alt="PR Watch Dev icon, an amber radar P with white code brackets on a dark tile"> PR Watch (Dev)
 
 Everything in PR Watch Plus, plus maintainer dev tools, runner lanes, and usage pace charts. Download `PR-Watch-Dev-vX.Y.Z.dmg` on macOS.
 

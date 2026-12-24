@@ -32,7 +32,7 @@ sessions, so its own never starts there. The claim stays after your session ends
 ends within 1.5 s; the row then says how. Not while a session is on the ticket, yours or PR Watch's. Its row in
 Settings has the look of the two numbers above it, not the mockup's one line. One look per section. The page grows
 about 4 KB (`dashboard_bytes` raised). The row is drawn with Settings. The ⋯ menu loads with the tab.
-Why: on 2026-10-09, the maintainer asked for the flow to accept custom skills, prompts, or local rule files. They left room to refine the design (`specs/mytickets.md`, part 4). The order is the rules model's. Most specific wins. The file: the first prompt goes on tmux's command line, which refuses a long one.
+Why: on 2026-10-09, the maintainer asked for the flow to accept custom skills, prompts, or local rule files. They left room to refine the design (the first My tickets spec, part 4). The order is the rules model's. Most specific wins. The file: the first prompt goes on tmux's command line, which refuses a long one.
 Then (2026-10-12) a skill taken as rules only added checks; replaced 2026-10-15 after the maintainer ruled that custom skills must take priority over defaults. Yours win. Where a file, a
 text or a skill of Your instructions differs from pr-implement, yours wins. That covers the branch's name, commits,
 the PR's title and description, scope, the order of the work, and what to check. Only PR Watch's limits stand above

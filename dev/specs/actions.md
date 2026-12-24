@@ -41,7 +41,7 @@ Running body (the status loop, while a pass runs)
   finished steps' folds folded, green. The maintainer asked to keep the main spoiler closed and the current step unfolded to reduce noise while letting authors inspect progress.
 
 Per-step table
-- Columns "What it did | Why | ×" (was "Kind" until 2026-10-01, see specs/whycol.md). The why is what the review
+- Columns "What it did | Why | ×" (was "Kind" until 2026-10-01). The why is what the review
   wanted to know, from the session's "<what> — to <why>", never a verdict; empty for file reads, searches, posts and
   old descriptions; ticket rows "to know what the PR must do", bookkeeping "to keep the lock and the status current".
 - The × column of a step ADDS UP to its count ("actions don't match count and displayed" was rejected). Every action is

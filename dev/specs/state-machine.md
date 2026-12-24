@@ -1,8 +1,7 @@
 # Ticket state machine
 
 On 2026-10-20, the maintainer asked for one state machine uniting ticket and PR flows. Each state owns one job, backed by deterministic `<job>-<ticket>-<pr>` sessions and a repo README.
-The picture as agreed: `dev/specs/ticket-state-machine.html` (published page: Ticket State Machine). The critic's and
-the rival's designs that shaped it: `dev/specs/state-machine-draft.md` (the rival's, mostly kept).
+The picture as agreed: `dev/specs/ticket-state-machine.html` (published page: Ticket State Machine).
 
 ## The parts
 

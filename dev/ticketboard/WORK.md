@@ -129,7 +129,7 @@ Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/tick
 - Offered, not chosen: Claude starting the other repo's session itself (tmux) when none runs.
 - check.sh's "ALL CHECKS PASSED" stays. If it ever changes, pr-watch-dev changes create-mod and the devboard first,
   then tells this session (agreed 2026-10-07; the board's three writing exceptions are now general rules in
-  pr-watch-tools specs/writing-std.md, "Where a rule gives way").
+  `skills-prw/prw-writing-std/SKILL.md`, "Where a rule gives way").
 - A linked ticket's PRs (0.36.0), known limits, deferred on 2026-10-13 until a real case arises: the search asks gh's default host only (prw, part 3, asks the origin's host), so a repo on another GitHub address shows
   no PRs; a deploy is only a workflow whose name says deploy; the search is not limited to an org.
 - Moved into the pr-watch repo 2026-10-13 22:55 (pushed as 99f16039), with its history. Keep

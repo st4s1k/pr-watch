@@ -16,7 +16,7 @@ plan; the row says "You stopped it", with Resume. Open terminal opens its window
 the row's Build it, which the phone's row has no room for. The page grows by 153 bytes: `dashboard_bytes` raised by
 that.
 Was: A ticket PR Watch's session holds has a card; you answer its question there, from the Mac or the phone.
-Why: specs/mytickets.md (part 2, "The card" and "Asking you, on the page"): "the card's answer box sends your answer
+Why: the first My tickets spec, part 2 ("The card" and "Asking you, on the page"), "the card's answer box sends your answer
 to the session through the messenger … It works from the phone; Open terminal stays for the Mac".
 Then (2026-10-16) a story built as itself has a session that works its subtasks one after another and reports under
 each subtask's key (`bin/tickets/storywork.py`). Its row says the newest step among them ("ABC-12 · Plan"). With a
@@ -34,7 +34,7 @@ from Jira when the card opens, newest first, each with an arrow link to it. It i
 (`bin/tickets/jiracomments.py`, `ui/jiracomments/`). Why: on 2026-10-16 comments drafted by a story's session went up
 by hand and nothing on the card showed what was posted where. The maintainer wanted to track comments posted on the ticket.
 Then (2026-10-22): everyone's comments on the story and its subtasks, not only those your account posted. Each is
-under its author's name (built with "My tickets is calmer…", part 2; specs/ticket-redesign.md). Why: on 2026-10-22, the maintainer picked showing everyone's comments as in the ticket redesign mockup.
+under its author's name (built with "My tickets is calmer…", part 2). Why: on 2026-10-22, the maintainer picked showing everyone's comments as in the ticket redesign mockup.
 Then (2026-10-22) a click on any row but its key opens its card, a ticket's with no session of PR Watch's too. A
 story's subtasks are a part of it, "Subtasks · N", never rows under its row. The card says no state sentence (the
 row's owner line does, "You: …" or "Nothing for you now: …", `card.SAY`). It has Flow, not "Its PRs", and keeps Open

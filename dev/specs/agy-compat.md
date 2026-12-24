@@ -595,12 +595,11 @@ These files are history and design notes. Only the ones a part must read are lis
 |---|---|---|
 | `session-settings.md` (13 hits) | The model and effort chain. It reads Claude Code's `/model` list, `.claude.json` and `ANTHROPIC_MODEL`. Also the "Claude week" gate. | A1 (the model list), D4 (the gate) |
 | `chat-sessions.md` (7) | The chat is "your own Claude session". Claude Code holds messages between sessions. | A5 |
-| `usage-tab.md` (6), `usage.md` (2) | The plan's % comes from Claude Code's keychain login and Anthropic's usage address. | A6 |
 | `watchdog.md` (4) | The devboard reads `~/.claude/projects/*/*.jsonl` to see a stalled service. | D4 |
 | `state-machine.md` (1), `stop-start.md` (3) | `claude --resume`, `claude -p` pids | A1, D3 |
 | `controls-list.md` (lines 205, 211, 212) | Three controls sit under "Claude Code". The routes are `/api/settings/claude/...`. | A1. The new pick adds one line and a scene (BUILDING.md, Tests). |
-| `plugin-architecture.md` (7), `devboard.md` (14), `tools-runner.md` (2), `plan-build-split.md` (1) | Runner and board design in Claude Code words | D3 |
-| `rust-parity.md` (39), `rust-migration.md` (14) | The old Python app's parity list | nobody. History. |
+| `devboard.md` (14), `tools-runner.md` (2), `plan-build-split.md` (1) | Runner and board design in Claude Code words | D3 |
+| `rust-migration.md` (14) | The old Python app's parity list | nobody. History. |
 
 #### Tests
 

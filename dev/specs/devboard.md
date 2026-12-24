@@ -35,7 +35,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - Tests: `prw-dev run check` runs them all. The settle mod's tests, the type check of the settle mod and the ticket board's mod, the plugin check (`claude plugin validate` on the settle mod), the Python left, and the
   window's (`cargo nextest run` then `cargo test --doc` in `board-window/`, a failed test rerun once alone: each button gives its command to a recorder, a stand-in script at the program's place
   gives reads, egui_kittest presses hover, fold, sort and resize). Nothing real runs in a test.
-- Its words follow `specs/writing-std.md`, as the maintainer ruled on 2026-10-07 for mods, skills, and outputs. A control says what it does, one word for one thing, an error says what
+- Its words follow `skills-prw/prw-writing-std/SKILL.md`, as the maintainer ruled on 2026-10-07 for mods, skills, and outputs. A control says what it does, one word for one thing, an error says what
   to do next. The queue.log lines it shows stay as the runner writes them, because its readers read them word for word.
 - Done when the maintainer can answer "what is running now, and is anything stuck" from the window alone.
 

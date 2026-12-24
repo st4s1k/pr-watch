@@ -40,7 +40,7 @@ merges, PR Watch's rebase and retarget move the stacked PR onto main, as for any
 the push, `step <KEY> pr` asks Jira whether the ticket is still yours. Reassigned, Done, or out of the active sprint
 it was in at its start. In those cases the session stops there and keeps its branch, worktree and plan, and the row
 says why. A Jira that does not answer leaves it to the kept read.
-Why: specs/mytickets.md (part 2), after a critic and a rival designer argued over the first draft. It had one session
+Why: the first My tickets spec, part 2, after a critic and a rival designer argued over the first draft. It had one session
 per story, a plan before the build, and the one Jira move at the build "so your team and a second PR Watch see it
 taken". It also had the subtasks in order, "the next one only once the previous PR is merged" (until 2026-10-15,
 below), and a ticket that leaves you stopped "before the push". On 2026-10-09, the maintainer left details open for improvement.

@@ -22,7 +22,7 @@ wide. A switch turns as My PRs' do (`pr-watch-ctl.sh ticket-plan-on`, …), so e
 "?" words. Sessions at once is in a section of Settings, **Tickets**, after My PRs, as a plain field, checked as you
 type and by Save. The stepper sits in the page, not in the tab's part, so the tour can show it from the main page. It
 adds about 6 KB with the Settings section and the tour's stops (`dashboard_bytes` raised).
-Why: specs/mytickets.md (part 3). On 2026-10-09, the maintainer asked for toggles like auto-implement and left the design improvements open. The hours: what runs on its own keeps to them (above). The count: a
+Why: the first My tickets spec, part 3. On 2026-10-09, the maintainer asked for toggles like auto-implement and left the design improvements open. The hours: what runs on its own keeps to them (above). The count: a
 session that waits for you still holds its Claude session, and at the draft PR My PRs' flow takes over. No Start on a
 queued row: the queue keeps to its number, as the review queues do. The hold: a missing skill or a stopped tmux would
 fail every ticket of the sprint, one per check.

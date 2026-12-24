@@ -722,9 +722,14 @@ impl Analyzer {
     }
 
     fn fail_key(line: &Line) -> String {
-        let target = match TraceDay::text_of(line, "item") {
-            "" => TraceDay::text_of(line, "log").trim_end_matches(".log"),
-            item => item.trim_end_matches('.'),
+        let log = TraceDay::text_of(line, "log").trim_end_matches(".log");
+        let item = TraceDay::text_of(line, "item").trim_end_matches('.');
+        let target = if line.name == "cargo" && !log.is_empty() {
+            log
+        } else if !item.is_empty() {
+            item
+        } else {
+            log
         };
         match target {
             "" => TraceDay::step_of(line),

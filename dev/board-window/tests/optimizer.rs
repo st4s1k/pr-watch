@@ -644,6 +644,32 @@ fn cargo_fails_on_different_logs_do_not_lump_together() {
 }
 
 #[test]
+fn cargo_fails_on_different_logs_for_one_item_do_not_lump_together() {
+    let trace = [
+        r#"2026-12-24T21:36:00Z {"name":"cargo","ms":56912,"id":"72525.6","failed":1,"item":"The menu-bar panel opens over full-screen apps on Mac","log":"quick-045a4e9.log","result":"fail"}"#,
+        r#"2026-12-24T21:40:36Z {"name":"cargo","ms":207813,"id":"72525.9","failed":1,"item":"The menu-bar panel opens over full-screen apps on Mac","log":"quick-162e0c9.log","result":"fail"}"#,
+    ]
+    .join("\n");
+    let lines: Vec<Line> = trace.lines().filter_map(Line::parse).collect();
+    let analysis = Analyzer::analyze(&lines, "2026-12-24", &Budgets::default(), None, "", "");
+    assert_eq!(
+        analysis
+            .observed
+            .get("fails:cargo of The menu-bar panel opens over full-screen apps on Mac"),
+        None
+    );
+    assert_eq!(
+        analysis.observed.get("fails:cargo of quick-045a4e9"),
+        Some(&1)
+    );
+    assert_eq!(
+        analysis.observed.get("fails:cargo of quick-162e0c9"),
+        Some(&1)
+    );
+    assert_eq!(analysis.findings, []);
+}
+
+#[test]
 fn a_second_pass_over_a_day_counts_it_once_and_a_day_still_running_not_at_all() {
     let trace = ship_lock_wait("2026-12-14", 1);
     let mut w = FakeWorld::base();

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Slow window frames stay quiet on a busy computer
+
+- **Fixed** A window frame that waited on a busy computer no longer writes a slow-frame error once load passes the core count.
+  Before, load had to pass twice the core count first.
+
 ### Faster What's new and Update dialogs with long release notes
 
 - **Fixed** Opening What's new or Update with a long changelog no longer slows window frames past 0.1 s.

@@ -10,10 +10,14 @@ pub struct Effort {
 
 impl Effort {
     pub fn now(own: Option<Duration>) -> Self {
+        Self::at(own, Computer::load(), Computer::cores())
+    }
+
+    pub fn at(own: Option<Duration>, load: f64, cores: usize) -> Self {
         Self {
             own,
-            load: Computer::load(),
-            busy: Computer::loaded(),
+            load,
+            busy: Computer::busy_at(load, cores),
         }
     }
 }

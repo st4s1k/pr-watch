@@ -48,6 +48,10 @@ impl Computer {
         Self::load() > 2.0 * Self::cores().to_f64().unwrap_or_default()
     }
 
+    pub fn busy_at(load: f64, cores: usize) -> bool {
+        load > cores.to_f64().unwrap_or_default()
+    }
+
     pub fn own_cpu() -> Option<Duration> {
         #[cfg(unix)]
         {

@@ -226,3 +226,10 @@ fn a_frame_that_only_waits_has_little_time_of_its_own() {
     println!("own_ms {own}");
     assert!(own < 100.0, "a sleeping thread uses no processor: {own}");
 }
+
+#[test]
+fn a_computer_above_its_core_count_is_busy_for_a_frame() {
+    assert!(Effort::at(Some(Duration::from_millis(16)), 12.4, 10).busy);
+    assert!(!Effort::at(Some(Duration::from_millis(16)), 10.0, 10).busy);
+    assert!(!Effort::at(Some(Duration::from_millis(16)), 4.0, 10).busy);
+}

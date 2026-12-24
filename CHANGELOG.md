@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fresh Antigravity conversation when moving a ticket to another repo
+
+- **Fixed** Moving a ticket to another repo now starts a fresh Antigravity conversation in the new folder with handover context. Before this fix, Antigravity resumed the old conversation bound to the removed checkout folder.
+
 ### An unfinished subtask handed back moves to Pending, never Closed
 
 - **Fixed** An unfinished subtask handed back to you now moves to Pending, never Closed, even with Fully automatic on.

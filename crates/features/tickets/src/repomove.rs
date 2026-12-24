@@ -6,6 +6,7 @@ use prw_core::programs::Programs;
 use prw_core::session::Tool;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
+use prw_sessions::handover::Handover;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::launch::Launcher;
 use prw_sessions::{end::End, record::Record};
@@ -109,16 +110,16 @@ impl RepoMove<'_> {
         let id = lane.write(move |conn| moving.move_to(conn, &repo, &kept))??;
         drop(taken);
         let line = Words::moved_line(name);
+        let move_note =
+            format!("{line} Your ticket is {key}. Your folder is now {folder}: go on there.");
+        let prompt = if before.drops_conversation(&folder) {
+            Handover::move_prompt(&before.session, &move_note)
+        } else {
+            move_note
+        };
         let end = End::of(state_dir, self.sessions, self.programs);
-        let started = LivePart::end_for_its_ticket(lane, &end, key, name).and_then(|()| {
-            how.run(
-                state_dir,
-                self.sessions,
-                self.programs,
-                &id,
-                &format!("{line} Your ticket is {key}. Your folder is now {folder}: go on there."),
-            )
-        });
+        let started = LivePart::end_for_its_ticket(lane, &end, key, name)
+            .and_then(|()| how.run(state_dir, self.sessions, self.programs, &id, &prompt));
         if let Err(first) = started {
             lane.write(move |conn| before.put_back(conn, &id))
                 .map_err(Error::from)

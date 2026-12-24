@@ -247,12 +247,30 @@ impl Handover {
     }
 
     pub fn prompt(record: &Record) -> String {
-        let entries = record
+        let entries = Self::entries_of(record);
+        Self::prompt_from_entries(record, &entries)
+    }
+
+    pub fn move_prompt(prior: &Record, note: &str) -> String {
+        let entries = Self::entries_of(prior);
+        let lead = format!(
+            "Continue the work of session {} in its new repo folder. Do not redo finished steps.",
+            prior.id
+        );
+        let mut out = Self::build_prompt(prior, &entries, &lead);
+        if !note.trim().is_empty() {
+            out.push('\n');
+            out.push_str(note.trim());
+        }
+        out
+    }
+
+    fn entries_of(record: &Record) -> Vec<prw_core::cli::logentry::LogEntry> {
+        record
             .conversation
             .as_ref()
             .and_then(|id| SessionLog::of(record.cli, Path::new(&record.folder), id))
-            .map_or_else(Vec::new, |log| log.entries());
-        Self::prompt_from_entries(record, &entries)
+            .map_or_else(Vec::new, |log| log.entries())
     }
 
     pub(crate) fn resume_prompt(prior: &Record, input: &str) -> String {
@@ -296,11 +314,20 @@ impl Handover {
         record: &Record,
         entries: &[prw_core::cli::logentry::LogEntry],
     ) -> String {
-        let mut out = format!(
-            "Continue the work of session {} (which reached {}'s usage limit). Keep its folder and branch; do not redo finished steps.\n",
+        let lead = format!(
+            "Continue the work of session {} (which reached {}'s usage limit). Keep its folder and branch; do not redo finished steps.",
             record.id,
             record.cli.name()
         );
+        Self::build_prompt(record, entries, &lead)
+    }
+
+    fn build_prompt(
+        record: &Record,
+        entries: &[prw_core::cli::logentry::LogEntry],
+        lead: &str,
+    ) -> String {
+        let mut out = format!("{lead}\n");
         if let Some(task) = Self::original_task(record, entries) {
             let _ = write!(out, "\nOriginal task:\n{task}\n");
         }

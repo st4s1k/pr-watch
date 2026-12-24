@@ -1404,3 +1404,9 @@ fn claude_slug_strips_verbatim_prefix_and_mac_scratchpad_uses_tmp() {
         );
     }
 }
+
+#[test]
+fn agy_conversation_binds_folder_and_claude_does_not() {
+    assert!(Cli::Agy.provider().info().conversation_binds_folder());
+    assert!(!Cli::Claude.provider().info().conversation_binds_folder());
+}

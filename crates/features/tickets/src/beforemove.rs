@@ -18,8 +18,20 @@ pub(crate) struct BeforeMove {
 }
 
 impl BeforeMove {
+    pub fn drops_conversation(&self, folder: &str) -> bool {
+        self.session
+            .cli
+            .provider()
+            .info()
+            .conversation_binds_folder()
+            && self.session.folder != folder
+    }
+
     pub fn move_to(&self, conn: &mut Db, repo: &str, folder: &str) -> Result<SessionId, Error> {
         let id = self.renamed(conn, repo)?;
+        let conversation = (!self.drops_conversation(folder))
+            .then_some(self.session.conversation.as_ref())
+            .flatten();
         Work {
             repo: repo.to_string(),
             folder: folder.to_string(),
@@ -27,7 +39,10 @@ impl BeforeMove {
         }
         .keep(conn, &self.key)
         .map_err(Error::from)
-        .and_then(|()| Record::retarget(conn, &id, self.session.kind, folder).map_err(Error::from))
+        .and_then(|()| {
+            Record::retarget(conn, &id, self.session.kind, folder, conversation)
+                .map_err(Error::from)
+        })
         .and_then(|()| Self::swap(conn, self.takes_up.as_ref(), self.leaves.as_ref()))
         .inspect_err(|_| {
             self.put_back(conn, &id)
@@ -44,6 +59,7 @@ impl BeforeMove {
             &self.session.id,
             self.session.kind,
             &self.session.folder,
+            self.session.conversation.as_ref(),
         )
         .map_err(Error::from);
         let noted = Self::swap(conn, self.leaves.as_ref(), self.takes_up.as_ref());

@@ -654,10 +654,14 @@ fn an_agy_session_links_a_missing_session_only_skill_from_release_and_starts() {
         .is_file());
 }
 
+fn mock_pair() -> (MockSessions, MockPrograms) {
+    (MockSessions::new(), MockPrograms::new())
+}
+
 #[test]
 fn with_claude_code_picked_a_launch_is_todays_command() {
     let state = StateDir::new("/no/such/state");
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = mock_pair();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
     let job = job_of(Kind::Review, "", "201");
@@ -705,7 +709,7 @@ fn agy_launch_uses_trusted_workspaces() {
     let dir = std::env::temp_dir().join(format!("prw-agy-trust-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let state = StateDir::new(dir.to_str().unwrap());
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = mock_pair();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
     let mut job = job_of(Kind::Review, "", "201");
@@ -2152,4 +2156,54 @@ fn a_review_starts_beside_a_live_session_of_another_pr_that_cannot_be_read() {
             .any(|row| row.as_ref().is_err_and(|row| row.id == "orders-302-review")),
         "{live:?}"
     );
+}
+
+#[test]
+fn retargeted_agy_session_without_conversation_starts_fresh_in_new_folder_via_resume_only() {
+    let world = SessionWorld::new("agy-retargeted");
+    let new_dir = world.dir.join("new-checkout");
+    std::fs::create_dir_all(&new_dir).unwrap();
+    let skill = world.state.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    let mut conn = store::open(&world.state.db()).unwrap();
+    let sid: SessionId = "PRJ-1-billing-plan".parse().unwrap();
+    let record = Record {
+        kind: Kind::Plan,
+        key: crate::sessionkey::SessionKey::parse("PRJ-1"),
+        host: Some(sid.clone()),
+        folder: new_dir.display().to_string(),
+        conversation: None,
+        cli: Cli::Agy,
+        state: "ended".into(),
+        ..Record::new(sid.clone())
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    Record::set_state(&mut conn, &sid, Session::Ended).unwrap();
+    drop(conn);
+
+    let expected_dir = new_dir.clone();
+    let (mut sessions, mut programs) = mock_pair();
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(1)
+        .withf(move |id, _job, setup, command| {
+            id.as_str() == "PRJ-1-billing-plan"
+                && setup.dir.as_deref() == Some(expected_dir.as_path())
+                && !command.iter().any(|arg| arg == "--conversation")
+        })
+        .returning(|_, _, _, _| Ok(()));
+    programs
+        .expect_find()
+        .returning(|name| (name == "agy").then(|| PathBuf::from("/fake/agy")));
+
+    let handover = "Continue in new folder. Moved to billing.";
+    Launcher::resume_only(&world.state, &sessions, &programs, &sid, handover).unwrap();
+
+    let conn = store::open(&world.state.db()).unwrap();
+    let kept = Record::get(&conn, &sid).unwrap().unwrap();
+    assert!(kept.first.contains(handover), "{}", kept.first);
 }

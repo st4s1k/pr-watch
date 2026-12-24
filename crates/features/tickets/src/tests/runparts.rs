@@ -66,15 +66,19 @@ impl RunParts {
     }
 }
 
-pub(crate) fn programs_with_claude() -> MockPrograms {
+pub(crate) fn programs_with(bin: &'static str) -> MockPrograms {
     let mut programs = MockPrograms::new();
     programs
         .expect_find()
-        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        .returning(move |name| (name == bin).then(|| PathBuf::from(format!("/fake/{bin}"))));
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
     programs
+}
+
+pub(crate) fn programs_with_claude() -> MockPrograms {
+    programs_with("claude")
 }
 
 pub(crate) fn sessions_starting(

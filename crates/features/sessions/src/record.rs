@@ -844,11 +844,18 @@ impl Record {
         })
     }
 
-    pub fn retarget(conn: &mut Db, id: &SessionId, kind: Kind, folder: &str) -> Result<(), Error> {
+    pub fn retarget(
+        conn: &mut Db,
+        id: &SessionId,
+        kind: Kind,
+        folder: &str,
+        conversation: Option<&ConversationId>,
+    ) -> Result<(), Error> {
+        let claude = conversation.map_or("", ConversationId::as_str);
         conn.write(|tx| {
             tx.exec(
-                "UPDATE sessions SET kind = ?2, job = ?2, folder = ?3, restarted = 0 WHERE id = ?1",
-                params![id, kind, folder],
+                "UPDATE sessions SET kind = ?2, job = ?2, folder = ?3, claude = ?4, restarted = 0 WHERE id = ?1",
+                params![id, kind, folder, claude],
             )?;
             Ok(())
         })

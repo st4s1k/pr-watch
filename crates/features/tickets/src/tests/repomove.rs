@@ -836,3 +836,141 @@ fn a_move_holds_the_repo_until_the_ticket_is_written_to_its_new_folder() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&moved.path);
 }
+
+fn make_agy_session(moved: &Moved, conn: &mut Db, conv: &str) {
+    let sid: prw_types::SessionId = "PRJ-1-orders-plan".parse().unwrap();
+    conn.write(|tx| {
+        tx.exec("DELETE FROM sessions WHERE id = ?1", [&sid])?;
+        Ok::<(), prw_store::store::SqlError>(())
+    })
+    .unwrap();
+    let record = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
+        host: Some(sid.clone()),
+        folder: moved.old.display().to_string(),
+        conversation: conv.parse().ok(),
+        cli: prw_core::cli::Cli::Agy,
+        first: "Investigate PRJ-1 in orders".into(),
+        ..Record::new(sid)
+    };
+    Record::claim(conn, &record, false).unwrap();
+    let logs = moved
+        .path
+        .join(".gemini/antigravity-cli/brain")
+        .join(conv)
+        .join(".system_generated/logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    std::fs::write(
+        logs.join("transcript_full.jsonl"),
+        concat!(
+            r#"{"type":"USER_INPUT","content":"Investigate PRJ-1 in orders"}"#,
+            "\n",
+            r#"{"type":"PLANNER_RESPONSE","content":"Found the root cause in billing"}"#,
+            "\n",
+        ),
+    )
+    .unwrap();
+}
+
+#[test]
+fn agy_move_now_starts_fresh_conversation_in_new_folder_with_handover() {
+    let moved = Moved::new("agy-now");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    make_agy_session(&moved, &mut conn, "agy-conv-1");
+    let git = moved.git(1);
+    let mut sessions = Moved::sessions();
+    sessions.expect_end().times(1).returning(|_| Ok(()));
+    let target = moved.target.clone();
+    sessions
+        .expect_start()
+        .times(1)
+        .withf(move |id, _job, setup, command| {
+            id.as_str() == "PRJ-1-billing-plan"
+                && setup.dir.as_deref() == Some(target.as_path())
+                && !command.iter().any(|arg| arg == "--conversation")
+                && !command.iter().any(|arg| arg == "agy-conv-1")
+        })
+        .returning(|_, _, _, _| Ok(()));
+
+    let line = moved
+        .run(
+            &mut conn,
+            &git,
+            &sessions,
+            &crate::runparts::programs_with("agy"),
+            &Restart::Now,
+        )
+        .unwrap();
+
+    assert_eq!(line, "Moved to billing: its session starts there.");
+    let kept = Record::get(&conn, &"PRJ-1-billing-plan".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.conversation, None);
+    assert!(
+        kept.first.contains("Found the root cause in billing"),
+        "{}",
+        kept.first
+    );
+    assert!(kept.first.contains("PRJ-1"), "{}", kept.first);
+    assert!(
+        kept.first.contains(&moved.target.display().to_string()),
+        "{}",
+        kept.first
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn agy_move_detached_passes_handover_clears_conversation_and_rolls_back_on_error() {
+    let moved = Moved::new("agy-detached");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    make_agy_session(&moved, &mut conn, "agy-conv-2");
+    let git = moved.git(1);
+    let sessions = Moved::sessions();
+    let db = moved.dir.db();
+    let target_str = moved.target.display().to_string();
+    let mut programs = crate::runparts::programs_with("agy");
+    programs
+        .expect_prw()
+        .times(1)
+        .withf(move |tool, args| {
+            let cleared = Record::get(
+                &store::open(&db).unwrap(),
+                &"PRJ-1-billing-plan".parse().unwrap(),
+            )
+            .unwrap()
+            .unwrap()
+            .conversation
+            .is_none();
+            *tool == prw_core::session::Tool::TicketWorkflow
+                && args.len() == 4
+                && args[0] == "sessions"
+                && args[1] == "restart"
+                && args[2] == "PRJ-1-billing-plan"
+                && args[3].contains("Found the root cause in billing")
+                && args[3].contains("PRJ-1")
+                && args[3].contains(&target_str)
+                && cleared
+        })
+        .returning(|_, _| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no prw")));
+
+    let err = moved.run(&mut conn, &git, &sessions, &programs, &Restart::Detached);
+
+    assert!(err.unwrap_err().to_string().contains("no prw"));
+    moved.is_put_back(&conn);
+    let restored = Record::get(&conn, &"PRJ-1-orders-plan".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        restored
+            .conversation
+            .as_ref()
+            .map(prw_types::conversationid::ConversationId::as_str),
+        Some("agy-conv-2")
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}

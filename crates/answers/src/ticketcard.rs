@@ -71,6 +71,11 @@ pub struct CardPrs {
 pub struct CardQuestion {
     #[serde(deserialize_with = "NullDefault::read")]
     pub key: String,
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "String::is_empty"
+    )]
+    pub chat_key: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub text: String,
     pub answer: Option<String>,
@@ -90,6 +95,16 @@ pub struct CardQuestion {
     pub round: Vec<RoundQuestion>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
+}
+
+impl CardQuestion {
+    pub fn chat_key(&self) -> &str {
+        if self.chat_key.is_empty() {
+            &self.key
+        } else {
+            &self.chat_key
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

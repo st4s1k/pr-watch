@@ -380,7 +380,7 @@ impl TicketDetail<'_> {
             CardQuestions::round(ui, one, &q.text);
         }
         if widgets::link(ui, REPLY_IN_CHAT, false).clicked() {
-            *outs.show = Some(Show::Chat(ChatUse::ticket(&q.key)));
+            *outs.show = Some(Show::Chat(ChatUse::ticket(q.chat_key())));
         }
     }
 

@@ -126,7 +126,7 @@ impl CardQuestions<'_> {
             ui.label(RichText::new(line).color(t.muted));
             return None;
         }
-        Self::chat(ui, &q.key)
+        Self::chat(ui, q.chat_key())
     }
 
     fn chat(ui: &mut Ui, key: &str) -> Option<Pressed> {

@@ -498,3 +498,21 @@ fn text_lefts(shape: &eframe::egui::Shape, words: &str, found: &mut Vec<f32>) {
         _ => {}
     }
 }
+
+#[test]
+fn subtask_question_chat_button_opens_its_owning_chat_key() {
+    let mut harness = asked("asks-subtask-chat-key.json", |q| {
+        q.key = "API-11".into();
+        q.chat_key = "API-10".into();
+    });
+    press_card_chat(&mut harness, "API-10", "Refund after check-in");
+}
+
+#[test]
+fn question_chat_button_falls_back_to_question_key_when_chat_key_empty() {
+    let mut harness = asked("asks-subtask-chat-key-empty.json", |q| {
+        q.key = "API-11".into();
+        q.chat_key.clear();
+    });
+    press_card_chat(&mut harness, "API-11", "Refund after check-in");
+}

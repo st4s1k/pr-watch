@@ -198,3 +198,78 @@ fn card_sends_criteria_repo_why_and_question_as_pieces() {
         ])
     );
 }
+
+#[test]
+fn subtask_question_carries_parent_story_chat_key_and_standalone_uses_own_key() {
+    let path = std::env::temp_dir().join(format!("prw-card-chat-key-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let dir = StateDir::new(&path);
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
+    for key in ["API-10", "API-11", "API-12"] {
+        Work {
+            repo: "storage".into(),
+            folder: "/work/storage".into(),
+            branch: String::new(),
+        }
+        .keep(&mut conn, key)
+        .unwrap();
+    }
+    prw_store::claimed::Claims(&conn)
+        .keep_read(std::sync::Arc::new(json!({
+            "rows": [
+                {"key": "API-10", "subtask": false},
+                {"key": "API-11", "subtask": true, "parent": {"key": "API-10"}},
+                {"key": "API-12", "subtask": false},
+            ]
+        })))
+        .unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    reg.add(table_of::<Question>());
+    for key in ["API-11", "API-12"] {
+        Question::advance(
+            &reg,
+            &mut conn,
+            key,
+            crate::question::QuestionEvent::Ask,
+            Who::Session("session-1"),
+            1_000_000,
+        )
+        .unwrap();
+        prw_store::keep::Keep::on(&conn)
+            .note_put(Question::ASKED, key, "Which path?")
+            .unwrap();
+    }
+    let subtasks = vec!["API-11".to_string()];
+    let story_family = Family::new("API-10", &subtasks);
+    let story_card = Card {
+        state_dir: &dir,
+        family: &story_family,
+        prs: &TicketPrs::default(),
+    }
+    .of(&conn, None);
+    let empty: Vec<String> = Vec::new();
+    let subtask_family = Family::new("API-11", &empty);
+    let subtask_card = Card {
+        state_dir: &dir,
+        family: &subtask_family,
+        prs: &TicketPrs::default(),
+    }
+    .of(&conn, None);
+    let standalone_family = Family::new("API-12", &empty);
+    let standalone_card = Card {
+        state_dir: &dir,
+        family: &standalone_family,
+        prs: &TicketPrs::default(),
+    }
+    .of(&conn, None);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+
+    assert_eq!(story_card["questions"][0]["key"], "API-11");
+    assert_eq!(story_card["questions"][0]["chat_key"], "API-10");
+    assert_eq!(subtask_card["questions"][0]["key"], "API-11");
+    assert_eq!(subtask_card["questions"][0]["chat_key"], "API-10");
+    assert_eq!(standalone_card["questions"][0]["key"], "API-12");
+    assert_eq!(standalone_card["questions"][0]["chat_key"], "API-12");
+}

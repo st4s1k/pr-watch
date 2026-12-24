@@ -3,8 +3,10 @@ use prw_core::cli::providers::Providers;
 use prw_core::parkedexit::ParkedExit;
 use prw_sessions::record::Record;
 use prw_store::store::Db;
+use prw_store::story::Story;
 use prw_types::inline::inline;
 use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::autofix::AutoFix;
@@ -68,7 +70,11 @@ impl Card<'_> {
             key,
         };
         let (named, found) = drafts.named(&text);
-        let mut one = json!({"key": key, "text": named, "pieces": inline(&named), "answer": null,
+        let chat_key = key.parse::<TicketKey>().map_or_else(
+            |_| key.to_string(),
+            |ticket| Story::of(conn, &ticket).key.to_string(),
+        );
+        let mut one = json!({"key": key, "chat_key": chat_key, "text": named, "pieces": inline(&named), "answer": null,
             "version": Ticket::of(conn, key).version().to_string()});
         if !found.is_empty() {
             one["drafts"] = json!(found);

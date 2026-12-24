@@ -1450,3 +1450,27 @@ fn a_failed_read_of_the_comments_keeps_its_own_words() {
         "Jira says no"
     );
 }
+
+#[test]
+fn detail_reply_in_chat_opens_subtask_questions_owning_chat_key() {
+    let mut world = stages_world();
+    let row = ticket_row(&mut world, "API-212").expect("the story row");
+    row.card = Some(prw_window::tickets::TicketCard {
+        questions: vec![prw_window::tickets::CardQuestion {
+            key: "API-11".into(),
+            chat_key: "API-10".into(),
+            text: "Which path?".into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    let (mut harness, _, _) = window_answering("td-subtask-chat-key.json", vec![Ok(world)]);
+    pick(&mut harness, STORY);
+    press(&mut harness, "Reply in Chat \u{203a}");
+    let tab = harness.state().state.chats.current().expect("a chat");
+    let using = tab.using.as_ref().expect("a chat about something");
+    assert_eq!(
+        using.title,
+        prw_window::chatstate::ChatUse::ticket("API-10").title
+    );
+}

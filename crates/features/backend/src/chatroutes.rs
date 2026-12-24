@@ -31,7 +31,7 @@ use serde_json::{json, Value};
 use crate::cardsources::CardSources;
 use crate::chatundo::ChatUndo;
 use crate::chatwrites::{
-    ChatOpened, ChatPlain, ChatTypedWrite, ChatWrite, ChipsClaimed, ChipsKept, Plain,
+    ChatOpened, ChatPlain, ChatTypedWrite, ChatWrite, ChipsClaimed, ChipsKept, OpenedTriage, Plain,
 };
 use crate::inflight::FlightGuard;
 use crate::lane::RuntimeLane;
@@ -126,16 +126,44 @@ impl ChatRoutes {
     }
 
     fn open_typed(runtime: &Arc<AppRuntime>, args: &Value) -> Result<ChatPressOutcome, Refusal> {
-        let (outcome, need_chips) = runtime
+        let (outcome, need_chips, triage) = runtime
             .write_blocking(ChatOpened {
                 args: args.clone(),
                 registry: Arc::clone(&runtime.registry),
             })
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        if let Some(id) = need_chips {
+        if let Some(triage) = triage {
+            let rt = Arc::clone(runtime);
+            runtime.typer.push(move || Self::wake_triage(&rt, &triage));
+        } else if let Some(id) = need_chips {
             Self::ask_chips(runtime, id, true);
         }
         outcome
+    }
+
+    fn wake_triage(rt: &AppRuntime, triage: &OpenedTriage) {
+        let id = triage.chat_id.as_str();
+        let _flight = rt.inflight.wait_enter(&format!("chat:{id}"), TYPING_WAIT);
+        let card = Self::card_text(rt, id);
+        let lane = RuntimeLane(rt);
+        let now = clock::now();
+        let Some(chat) = lane.read(|conn| Chat::get(conn, id)).ok().flatten() else {
+            return;
+        };
+        let parts = &*rt.parts;
+        let session = ChatSession::of(
+            &rt.state_dir,
+            parts.sessions(),
+            parts.programs(),
+            parts.claude(),
+            parts.notifier(),
+            &chat,
+        )
+        .with_card(&card);
+        if let Err(why) = session.wake_with(&lane, triage.n, &triage.prompt, now) {
+            log::action(&format!("chat {id}: {why}"));
+        }
+        rt.nudge();
     }
 
     fn ask_chips(runtime: &Arc<AppRuntime>, id: String, with_card: bool) {

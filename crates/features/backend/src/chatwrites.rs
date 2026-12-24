@@ -13,13 +13,23 @@ use prw_tickets::CommentSeen;
 use prw_types::clock;
 use serde_json::Value;
 
+pub(crate) struct OpenedTriage {
+    pub chat_id: String,
+    pub n: i64,
+    pub prompt: String,
+}
+
 pub(crate) struct ChatOpened {
     pub args: Value,
     pub registry: Arc<Registry>,
 }
 
 impl DbChange for ChatOpened {
-    type Answer = (Result<ChatPressOutcome, Refusal>, Option<String>);
+    type Answer = (
+        Result<ChatPressOutcome, Refusal>,
+        Option<String>,
+        Option<OpenedTriage>,
+    );
 
     fn apply(self, db: &mut Db) -> Self::Answer {
         let now = clock::now();
@@ -29,22 +39,30 @@ impl DbChange for ChatOpened {
             .ok()
             .and_then(|out| out.chat_id.as_deref())
             .and_then(|id| Chat::get(db, id));
-        if let Some((id, key)) = chat
+        let triage = chat
             .as_ref()
             .and_then(|chat| Some((&chat.id, chat.ticket()?)))
-        {
-            CommentSeen {
-                reg: &self.registry,
-                key,
-                now,
-            }
-            .into_chat(db, id);
-        }
-        let need_chips = chat
-            .as_ref()
-            .filter(|chat| Chips::claim(db, chat))
-            .map(|chat| chat.id.clone());
-        (opened, need_chips)
+            .and_then(|(id, key)| {
+                CommentSeen {
+                    reg: &self.registry,
+                    key,
+                    now,
+                }
+                .into_chat(db, id)
+                .map(|triaged| OpenedTriage {
+                    chat_id: id.clone(),
+                    n: triaged.n,
+                    prompt: triaged.triage.prompt(),
+                })
+            });
+        let need_chips = if triage.is_some() {
+            None
+        } else {
+            chat.as_ref()
+                .filter(|chat| Chips::claim(db, chat))
+                .map(|chat| chat.id.clone())
+        };
+        (opened, need_chips, triage)
     }
 }
 

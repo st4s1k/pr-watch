@@ -1,5 +1,7 @@
+use crate::read::Read;
 use crate::remind::Remind;
-use crate::rules::newcomments::CommentLine;
+use crate::rules::newcomments::{CommentLine, CommentTriage, TriageDue};
+use crate::testing::Testing;
 use crate::Error;
 use prw_core::events;
 use prw_core::log::OrLog;
@@ -10,7 +12,8 @@ use prw_store::door::{self, Advance, Machine};
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use serde_json::Value;
+use prw_types::statedir::StateDir;
+use serde_json::{json, Value};
 
 states!(NewComment { New, Seen });
 
@@ -73,6 +76,7 @@ pub fn table() -> TableDef {
 
 pub(crate) const PRINT: &str = "ticket-comment-print";
 pub(crate) const KEPT: &str = "ticket-comment";
+pub(crate) const TRIAGED: &str = "ticket-comment-triage";
 
 impl NewComment {
     pub(crate) fn of(conn: &Db, key: &str) -> Machine<NewComment> {
@@ -88,6 +92,48 @@ impl NewComment {
         keep::Keep::on(conn)
             .note_put(kind, key, &value.to_string())
             .or_log("new comment note");
+    }
+
+    pub fn triaged_id(conn: &Db, key: &str) -> Option<String> {
+        Self::note(conn, TRIAGED, key)
+            .and_then(|value| value["id"].as_str().map(String::from))
+            .filter(|id| !id.is_empty())
+    }
+
+    pub fn mark_triaged(conn: &Db, key: &str, comment_id: &str) {
+        Self::put(conn, TRIAGED, key, &json!({"id": comment_id}));
+    }
+
+    pub fn due_triages(conn: &Db, state_dir: &StateDir) -> Vec<CommentTriage> {
+        let kept = Read::kept(conn);
+        let testing = Testing::given(state_dir);
+        let mut out = Vec::new();
+        for row in kept["rows"].as_array().into_iter().flatten() {
+            if row["mine"] != true {
+                continue;
+            }
+            let Some(key) = row["key"].as_str() else {
+                continue;
+            };
+            let status = row["status"].as_str().unwrap_or("");
+            let category = row["category"].as_str().unwrap_or("");
+            let machine = Self::of(conn, key);
+            let comment = Self::note(conn, KEPT, key);
+            let triaged = Self::triaged_id(conn, key);
+            let due = TriageDue {
+                key,
+                category,
+                status,
+                in_testing: testing.named(status),
+                state: machine.state(),
+                comment: comment.as_ref(),
+                triaged_id: triaged.as_deref(),
+            };
+            if let Some(triage) = due.decide() {
+                out.push(triage);
+            }
+        }
+        out
     }
 
     pub(crate) fn send(

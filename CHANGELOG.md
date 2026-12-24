@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### New teammate Jira comments start a read-only triage in Chat
+
+- **Added** A new teammate Jira comment on an active or Testing ticket of yours now starts a read-only triage in Chat.
+  PR Watch treats the comment as untrusted outside data and makes no Jira, GitHub, or code writes until you confirm.
+  The session posts a short summary with clear choices and highlights the ticket row when your decision is needed.
+- **Changed** Opening Chat by hand on a ticket with an un-triaged Jira comment now wakes the session with that comment.
+  Closed tickets keep their amber comment line without starting an automatic session.
+
 ### Accept recommended on Question cards
 
 - **Added** Question cards on My tickets and Detail now show an Accept recommended button beside Chat when every open question has a recommendation.

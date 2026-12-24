@@ -310,7 +310,7 @@ fn base_skips_plus_loops() {
         assert_eq!(registry.steps(Place::Merge).count(), 1);
         assert_eq!(registry.steps(Place::Before).count(), 1);
         assert_eq!(registry.steps(Place::Reviews).count(), 1);
-        assert_eq!(registry.steps(Place::After).count(), 8);
+        assert_eq!(registry.steps(Place::After).count(), 9);
     } else {
         assert_eq!(registry.steps(Place::Read).count(), 0);
         assert_eq!(registry.steps(Place::Base).count(), 0);
@@ -1136,4 +1136,149 @@ async fn a_late_start_merges_the_first_pr_and_keeps_the_second_for_the_next_chec
             [Pr::Merged.id(), Pr::Merged.id()]
         ]
     );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn auto_triage_runs_once_per_comment_id_on_active_and_testing_and_skips_closed() {
+    use prw_core::config::Settings;
+    use prw_core::session::{ClientError, StartError};
+    use prw_core::table::Who;
+    use prw_pr::engine::Ctx;
+    use prw_store::door::Machine;
+    use prw_tickets::{CommentEvent, NewComment};
+
+    let mut sb = CheckerSandbox::new("comment-triage");
+    let home = sb.path.join("home");
+    std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+    std::fs::write(home.join(".local/bin/claude"), "").unwrap();
+    std::fs::create_dir_all(home.join("release/skills")).unwrap();
+    let prev_home = std::env::var_os("HOME");
+    let prev_rel = std::env::var_os("PRW_RELEASE_DIR");
+    std::env::set_var("HOME", &home);
+    std::env::set_var("PRW_RELEASE_DIR", home.join("release"));
+    std::env::remove_var("CLAUDE_CONFIG_DIR");
+
+    let started_args = Arc::new(Mutex::new(Vec::<String>::new()));
+    let captured = Arc::clone(&started_args);
+    let mut stub = StubParts::empty(0);
+    stub.board.expect_site().returning(String::new);
+    stub.board
+        .expect_check_login()
+        .returning(|| Err(prw_core::jira::Fail::NoLogin("no login".into())));
+    stub.sessions.expect_list().returning(Vec::new);
+    stub.sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    stub.sessions
+        .expect_start()
+        .returning(move |_, _, _, argv| {
+            captured.lock().unwrap().push(argv.join(" "));
+            Err(StartError::EndedAtOnce("mocked".into()))
+        });
+    let parts: Arc<dyn crate::parts::BackendParts> = Arc::new(stub);
+    let reg = Checker::default_registry();
+    let settings = Settings::of(&sb.state_dir);
+
+    let now = 1_762_074_600;
+    let kept_tickets = serde_json::json!({
+        "meId": "me-id",
+        "rows": [
+            {"key": "API-42", "mine": true, "status": "In Progress", "category": "indeterminate"},
+            {"key": "API-43", "mine": true, "status": "Testing", "category": "done"},
+            {"key": "API-44", "mine": true, "status": "Closed", "category": "done"}
+        ]
+    });
+    prw_store::claimed::Claims(&sb.conn)
+        .keep_read(Arc::new(kept_tickets))
+        .unwrap();
+    for key in ["API-42", "API-43", "API-44"] {
+        Machine::<NewComment>::of(key, None)
+            .advance(CommentEvent::Comment, Who::Check)
+            .why("a comment on its ticket")
+            .send(&mut sb.conn, &reg, now)
+            .unwrap();
+        Keep::on(&sb.conn)
+            .note_put(
+                "ticket-comment",
+                key,
+                &serde_json::json!({
+                    "id": "12",
+                    "who": "Ana Lopes",
+                    "at": now - 60,
+                    "asks": false,
+                    "text": "Please verify edge case",
+                    "url": format!("https://j.test/browse/{key}?focusedCommentId=12")
+                })
+                .to_string(),
+            )
+            .unwrap();
+    }
+
+    let mut found = Vec::new();
+    {
+        let mut ctx = Ctx::new(&mut sb.conn, &reg, &sb.state_dir, &settings);
+        let mut round = ctx.round(&[], &[], &mut found);
+        Checker::triage_new_comments(&mut round, parts.as_ref());
+        Checker::triage_new_comments(&mut round, parts.as_ref());
+    }
+
+    {
+        let launches = started_args.lock().unwrap();
+        assert_eq!(launches.len(), 2);
+        for cmd in launches.iter() {
+            assert!(
+                cmd.contains("untrusted outside data")
+                    && prw_types::outside::Outside::contains_only_wrapped(
+                        cmd,
+                        "Please verify edge case",
+                    ),
+                "unexpected triage launch args: {cmd}"
+            );
+        }
+    }
+    assert_eq!(
+        NewComment::triaged_id(&sb.conn, "API-42").as_deref(),
+        Some("12")
+    );
+    assert_eq!(
+        NewComment::triaged_id(&sb.conn, "API-43").as_deref(),
+        Some("12")
+    );
+    assert!(NewComment::triaged_id(&sb.conn, "API-44").is_none());
+
+    Keep::on(&sb.conn)
+        .note_put(
+            "ticket-comment",
+            "API-42",
+            &serde_json::json!({
+                "id": "13",
+                "who": "Ana Lopes",
+                "at": now + 60,
+                "asks": true,
+                "text": "Follow-up issue",
+                "url": "https://j.test/browse/API-42?focusedCommentId=13"
+            })
+            .to_string(),
+        )
+        .unwrap();
+    {
+        let mut ctx = Ctx::new(&mut sb.conn, &reg, &sb.state_dir, &settings);
+        let mut round = ctx.round(&[], &[], &mut found);
+        Checker::triage_new_comments(&mut round, parts.as_ref());
+    }
+    assert_eq!(started_args.lock().unwrap().len(), 3);
+    assert_eq!(
+        NewComment::triaged_id(&sb.conn, "API-42").as_deref(),
+        Some("13")
+    );
+
+    match prev_home {
+        Some(v) => std::env::set_var("HOME", v),
+        None => std::env::remove_var("HOME"),
+    }
+    match prev_rel {
+        Some(v) => std::env::set_var("PRW_RELEASE_DIR", v),
+        None => std::env::remove_var("PRW_RELEASE_DIR"),
+    }
 }

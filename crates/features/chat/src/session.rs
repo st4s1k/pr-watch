@@ -254,6 +254,33 @@ impl<'a> ChatSession<'a> {
         Ok(())
     }
 
+    pub fn wake_with(&self, lane: &impl Lane, n: i64, prompt: &str, now: i64) -> Result<(), Error> {
+        if let Some(record) = self.live_in(lane)? {
+            let line = prompt.split_whitespace().collect::<Vec<_>>().join(" ");
+            match self.deliver(&record, &line) {
+                Ok(Sent::Typed) => {
+                    let session_id = record.id;
+                    lane.write(move |conn| Self::mark_working(conn, &session_id, now))?;
+                    Ok(())
+                }
+                Ok(Sent::NotNow(wait)) => {
+                    self.mark(lane, n, UNTOLD, json!(line));
+                    self.say(lane, Self::waits(wait), now);
+                    Ok(())
+                }
+                Err(why) => {
+                    self.mark(lane, n, UNTOLD, json!(line));
+                    Self::not_taken(lane, &self.chat.id, &why, now);
+                    Err(why.into())
+                }
+            }
+        } else {
+            self.launch(lane, false, prompt)
+                .inspect_err(|why| self.did_not_start(lane, why, now))?;
+            Ok(())
+        }
+    }
+
     fn did_not_start(&self, lane: &impl Lane, why: &Error, now: i64) {
         self.say(lane, format!("{NOT_STARTED}{why}"), now);
     }

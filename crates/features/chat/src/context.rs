@@ -124,6 +124,11 @@ impl<'a> Context<'a> {
             } else {
                 said.chars().take(LONGEST_LINE).collect()
             };
+            let text = if one["fields"]["from"] == "Jira" {
+                Outside::wrap("jira-comment", None, &text)
+            } else {
+                text
+            };
             let attachments = one["fields"]["attachments"]
                 .as_array()
                 .map_or(&[][..], Vec::as_slice);

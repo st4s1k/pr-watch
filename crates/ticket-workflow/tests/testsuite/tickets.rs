@@ -7595,8 +7595,17 @@ mod tickets_new_comment {
     }
 
     #[test]
-    fn no_check_starts_a_session_for_a_comment() {
-        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
+    fn a_closed_ticket_starts_no_session_for_a_comment() {
+        let mut routes = base(&[]);
+        routes.retain(|(route, _)| route != SEARCH);
+        for at in ["u1", "u2"] {
+            routes.push((SEARCH.into(), page(&[ticket(KEY, true, at)])));
+        }
+        routes.push((
+            format!("GET /rest/api/3/issue/{KEY}/comment"),
+            json!({"comments": [ana("11", AT_0905)], "total": 1}).to_string(),
+        ));
+        let jira = start(&routes);
         let w = world(&jira);
         check(&w, T0);
         check(&w, T1);

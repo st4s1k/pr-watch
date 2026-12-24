@@ -6,6 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 #[cfg(feature = "plus")]
+use prw_chat::session::ChatSession;
+#[cfg(feature = "plus")]
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
@@ -20,9 +22,15 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 use prw_pr::read::{Logins, Repos};
 #[cfg(feature = "plus")]
+use prw_reads::cardtext::CardText;
+#[cfg(feature = "plus")]
+use prw_sessions::lane::Direct;
+#[cfg(feature = "plus")]
 use prw_sessions::learned::RUN_NOTE;
 #[cfg(feature = "plus")]
 use prw_sessions::learnedpass::{LearnedBatch, LearnedPass};
+#[cfg(feature = "plus")]
+use prw_store::chat::Chat;
 use prw_store::check::{Place, Round};
 use prw_store::keep;
 use prw_store::prjob::JobSpawning;
@@ -31,12 +39,18 @@ use prw_store::store::{Db, Store};
 use prw_store::Role;
 #[cfg(feature = "plus")]
 use prw_tickets::ticket::Ticket;
+#[cfg(feature = "plus")]
+use prw_tickets::NewComment;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
+#[cfg(feature = "plus")]
+use serde_json::json;
 
 use crate::acts::Acts;
+#[cfg(feature = "plus")]
+use crate::cardsources::CardSources;
 use crate::parts::BackendParts;
 
 #[cfg(test)]
@@ -92,11 +106,67 @@ impl Checker {
 
     pub fn full_registry(parts: &Arc<dyn BackendParts>) -> Arc<Registry> {
         let mut registry = Self::check_registry(parts);
+        #[cfg(feature = "plus")]
+        {
+            let a = Arc::clone(parts);
+            registry.add_step(Place::After, move |round| {
+                Self::triage_new_comments(round, a.as_ref());
+            });
+        }
         let a = Arc::clone(parts);
         registry.add_step(Place::After, move |round| {
             prw_chat::sweep(round, a.sessions(), a.programs(), a.claude(), a.notifier());
         });
         Arc::new(registry)
+    }
+
+    #[cfg(feature = "plus")]
+    fn triage_new_comments(round: &mut Round, parts: &dyn BackendParts) {
+        let due = NewComment::due_triages(round.conn, round.state_dir);
+        for triage in due {
+            let Ok(chat) = Chat::open_record(round.conn, &json!({"key": triage.key}), round.now)
+            else {
+                continue;
+            };
+            let fields = json!({"from": "Jira", "comment": triage.comment_id});
+            let Ok(n) = Chat::add(
+                round.conn,
+                &chat.id,
+                "session",
+                "say",
+                &triage.bubble(round.now),
+                &fields,
+                round.now,
+            ) else {
+                continue;
+            };
+            NewComment::mark_triaged(round.conn, &triage.key, &triage.comment_id);
+            let card = if ChatSession::live(round.conn, &chat).is_none() {
+                chat.card()
+                    .and_then(|target| {
+                        CardText::of(
+                            &CardSources::of(round.state_dir, parts).with_registry(round.registry),
+                        )
+                        .text(target, round.now)
+                        .ok()
+                    })
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            let session = ChatSession::of(
+                round.state_dir,
+                parts.sessions(),
+                parts.programs(),
+                parts.claude(),
+                parts.notifier(),
+                &chat,
+            )
+            .with_card(&card);
+            session
+                .wake_with(&Direct::on(round.conn), n, &triage.prompt(), round.now)
+                .or_log("new comment triage");
+        }
     }
 
     pub(crate) fn registry_with(

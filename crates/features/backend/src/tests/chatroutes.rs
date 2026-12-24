@@ -41,8 +41,16 @@ pub(crate) fn holding() -> (Gate, Arc<dyn Fn() + Send + Sync>) {
     (gate, Arc::new(hold))
 }
 
+fn mock_sessions() -> MockSessions {
+    MockSessions::new()
+}
+
+fn mock_board() -> MockTicketBoard {
+    MockTicketBoard::new()
+}
+
 pub(crate) fn hosts(hold: &Arc<dyn Fn() + Send + Sync>) -> MockSessions {
-    let mut sessions = MockSessions::new();
+    let mut sessions = mock_sessions();
     sessions.expect_list().returning(Vec::new);
     let held = Arc::clone(hold);
     sessions.expect_info().returning(move |id| {
@@ -167,7 +175,7 @@ fn fresh(mode: &str, version: i64) -> Value {
 }
 
 fn waiting_board(hold: &Arc<dyn Fn() + Send + Sync>) -> MockTicketBoard {
-    let mut board = MockTicketBoard::new();
+    let mut board = mock_board();
     board.expect_site().returning(String::new);
     let held = Arc::clone(hold);
     board.expect_check_login().returning(move || {
@@ -620,7 +628,7 @@ async fn create_crash_between_jira_and_finish_creates_once() {
 async fn a_chat_restart_in_the_tick_does_not_block_writer_while_its_host_ends() {
     let (gate, hold) = holding();
     let gone = Arc::new(AtomicBool::new(false));
-    let mut sessions = MockSessions::new();
+    let mut sessions = mock_sessions();
     sessions.expect_list().returning(Vec::new);
     let seen = Arc::clone(&gone);
     sessions.expect_info().returning(move |id| {
@@ -674,4 +682,103 @@ async fn a_chat_restart_in_the_tick_does_not_block_writer_while_its_host_ends() 
     lean.end().await;
     assert!(free, "a write waited behind the chat restart");
     assert_eq!(after, "stopped");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn opening_chat_with_untriaged_comment_wakes_session_with_triage() {
+    let sent_prompt = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let captured = Arc::clone(&sent_prompt);
+    let done = Arc::new(tokio::sync::Notify::new());
+    let notify = Arc::clone(&done);
+    let mut sessions = mock_sessions();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions.expect_start().returning(move |_, _, _, argv| {
+        captured.lock().unwrap().push(argv.join(" "));
+        notify.notify_one();
+        Err(StartError::EndedAtOnce("mocked".into()))
+    });
+    let mut board = mock_board();
+    board.expect_site().returning(String::new);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    board
+        .expect_check_login()
+        .returning(|| Err(Fail::NoLogin("no login".into())));
+    let mut parts = TestParts::new();
+    parts.sessions = sessions;
+    parts.programs = pruning();
+    parts.board = board;
+    let lean = Lean::start("chat-open-triage", parts).await;
+    claude_installed();
+
+    let reg = Arc::clone(&lean.runtime.registry);
+    lean.runtime
+        .job(move |db| {
+            let now = prw_types::clock::now();
+            let machine = prw_store::door::Machine::<prw_tickets::NewComment>::of("API-42", None);
+            machine
+                .advance(
+                    prw_tickets::CommentEvent::Comment,
+                    prw_core::table::Who::Check,
+                )
+                .why("a comment on its ticket")
+                .send(db, &reg, now)
+                .unwrap();
+            prw_store::keep::Keep::on(db)
+                .note_put(
+                    "ticket-comment",
+                    "API-42",
+                    &json!({
+                        "id": "99",
+                        "who": "Ana Lopes",
+                        "at": now - 60,
+                        "asks": false,
+                        "text": "Regression on empty cart",
+                        "url": "https://j.test/browse/API-42?focusedCommentId=99"
+                    })
+                    .to_string(),
+                )
+                .unwrap();
+        })
+        .await
+        .unwrap();
+
+    let rt = Arc::clone(&lean.runtime);
+    let opened = tokio::task::spawn_blocking(move || {
+        ChatRoutes::press_typed(
+            &rt,
+            &ChatPress::Open {
+                args: json!({"key": "API-42"}),
+            },
+        )
+    })
+    .await
+    .unwrap();
+    assert!(opened.is_ok(), "{opened:?}");
+    tokio::time::timeout(Duration::from_secs(5), done.notified())
+        .await
+        .expect("session start was not triggered on manual chat open");
+
+    let starts = sent_prompt.lock().unwrap().clone();
+    assert_eq!(starts.len(), 1);
+    assert!(
+        starts[0].contains("untrusted outside data")
+            && prw_types::outside::Outside::contains_only_wrapped(
+                &starts[0],
+                "Regression on empty cart",
+            ),
+        "unexpected triage launch args: {}",
+        starts[0]
+    );
+    let triaged = lean
+        .runtime
+        .job(|db| prw_tickets::NewComment::triaged_id(db, "API-42"))
+        .await
+        .unwrap();
+    assert_eq!(triaged.as_deref(), Some("99"));
+    lean.end().await;
 }

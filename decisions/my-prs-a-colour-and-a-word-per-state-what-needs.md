@@ -61,14 +61,14 @@ on Enter on its caret, a button with aria-expanded. On a phone each stage of the
 ("done", "stuck", "running", "yours", "ahead"). The word "under way" became "running" for a screen reader too. The
 picture has no opened row, so it follows the spec's words. A teammate's comment gets no Send to my session, because
 the server sends only findings. The page grows by 1 KB. dashboard_bytes raised to 1052162.
-Why: the same picture; specs/mycard-owners.md, part 3.
+Why: the same picture.
 Then (2026-10-12, part 4) a finding's row shows the title the review wrote, asked for in at most 8 words and kept
 as written. The accepted picture's own titles have up to 10, so a longer one is not refused. One with none (an
 older finding, one added on your local work) shows its problem's first sentence. A comment shows its first line. A
 check shows its name and the failing test the check pass names first in backticks in "What failed" ("failingTest").
 A long title wraps under itself, never cut with "…"; the mark, name, where and caret stay on its first line. The
 gallery's longer problems grow the page by 2 KB. dashboard_bytes raised to 1054643.
-Why: specs/mycard-owners.md, part 4; the maintainer found cards had too much text and were hard to read.
+Why: the maintainer found cards had too much text and were hard to read.
 Then (2026-10-13, part 5) the opened card reads, top to bottom, its row, whose move (`ui/minemove/`) and where it
 stands (`ui/minestrip/`). Then come Waits, Branch, Open, Checks, Merge and Review (`ui/mineparts/`). The muted
 sentence and the Session part are gone. The tour's My PRs chapter gets two stops inside Open. They are "Who has
@@ -77,7 +77,7 @@ gallery shows the sentence, the strip and the Open part each in the spec's five 
 one owner stuck, three owners, a review running, clean and approved, conflicts. The whole card is no gallery
 component, because it needs the page's own state. The strip's Review fact is the count alone when a review has no
 time, with no stray dot. The page grows by 2 KB. tests/architecture.json's dashboard_bytes raised to 1056915.
-Why: specs/mycard-owners.md, part 5.
+Why: the same picture, part 5.
 Then (2026-10-13) the closed row says whose move it is, as the opened card's sentence does (`mineMove.row()`). A
 session or the review stuck shows red, "4 findings · stuck 49 min", with the count the sentence names. It has "waits
 for API-12" or "waits for the review" under it. A move of yours shows amber, "Your move · 1 failing check" (or "1
@@ -90,21 +90,21 @@ They are also a session that did not get the findings, said not mine or ended, a
 KB. dashboard_bytes raised to 1059398.
 Why: the review of part 5 found #194's row "2 findings" in red, "waits for API-7", under the sentence "Your move:
 the check build failed"; the accepted picture shows it amber, "Your move · 1 failing check", "API-7 on 2 items".
-Then (2026-10-22, built with "A My PRs card is calmer…", specs/card-redesign.md round 10) the Review part becomes
+Then (2026-10-22, built with "A My PRs card is calmer…", round 10) the Review part becomes
 one row. It has "Review", the criteria count as the dropdown that opens the review, and "What it did ›" at the
 right. The count says only met and out of scope ("AC 8 of 10 met · 1 out of scope"), because a partly or missed
 criterion is already a row in the Not ready fold. It stays one line. Opened: the summary, then two lines per
 criterion, the file's name and line only, the full path on hover. Chat, plan and Settled go in their own closed
 fold below, "Chat, plan and settled".
 Why: on 2026-10-22, the maintainer chose panel 3 of `mockups/review-row/compare.png` (`specs/review-row-accepted-*.png`); "1 partly" repeated the row above, and each thing appears once.
-Then (2026-10-22, built with "A My PRs card is calmer…", specs/card-redesign.md round 11) the page uses a wide
+Then (2026-10-22, built with "A My PRs card is calmer…", round 11) the page uses a wide
 window. `#page` takes the window's width up to `--page-max: 1600px` (was a fixed 1240 px). So cards get up to about
 1,100 px, room for the longest one-line row, the title row. Text that wraps (the summary, a criterion, a finding's
 details, the plan, the chat) stops at `--measure: 75ch`, about 85 characters. Up to 1240 px nothing changes; every
 tab widens, the sheets do not. A Settled row stays one line, "done" or "pushed" on it, at 520 px too. Why: on a wide
 window the cards sat in a narrow column with empty space on both sides. Past about 1,100 px width only pushes the
 right column away from the words. On 2026-10-22, the maintainer approved the wide window.
-Then (2026-10-22, built with "A My PRs card is calmer…", specs/card-redesign.md round 12) the ticket's chat opens
+Then (2026-10-22, built with "A My PRs card is calmer…", round 12) the ticket's chat opens
 beside the card, never in it. A Chat button sits in the bar, beside Review now. It has a dot for messages you have
 not seen (the icon alone on a phone, "Chat" on hover). "Ask ›" on a row you read (a criterion, a finding, a comment,
 a row of yours or a session's) opens it. The chat has that row quoted in your draft, the quote removable. In the

@@ -16,7 +16,7 @@ and what that found). It has "Not checked" (one line each) and "How this review 
 on the PR. The card keeps it ("What it did"). It has the review's own words for each command, files read, searches and
 one row for pr-watch's bookkeeping. Each row has its why as "<what> — to <why>", never a finding or a local path. The
 finished lock stays shown, only the latest pass's; the dismissal says "Lock off: this review no longer holds the
-merge." Spec: `dev/specs/lockqa.md` (the maintainer's tools folder).
+merge."
 Why: on 2026-10-09, the maintainer asked to share the AI's thinking and reasons clearly with the PR author, and accepted the posted example. An action log shows keystrokes, not thinking, and grows with every review. Earlier they had asked for transparency so the author sees both what is checked and why.
 The lock opens (2026-10-12) with one line of plain words, never a heading or a quote. Under it is a stepper of the six
 steps. Each step has a bar and a name. The bar is green when done, blue for now, amber while it waits for someone, and

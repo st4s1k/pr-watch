@@ -1,8 +1,6 @@
 # Chat sessions: who they talk to
 
-Settled 2026-10-27 (section 7); queued as section 6's items. Sections 2 and 4, a chat's word table and its never list,
-and checks 1 to 5 and 7 of section 5 went with the guard of a chat (2026-11-22). The goal: a chat never breaks for a
-missing permission, and never gets in the way of a session at work. The maintainer asked for chats to interact with related PR or ticket sessions and read ended histories. Clear permission and communication rules protect active session work.
+Settled 2026-10-27. The goal: a chat never breaks for a missing permission, and never gets in the way of a session at work. The maintainer asked for chats to interact with related PR or ticket sessions and read ended histories. Clear permission and communication rules protect active session work.
 
 ## 1. Who
 
@@ -79,7 +77,7 @@ question is answered in words, never by the box itself.
    in words, and the chat's session passes the answer on. The session's ask, plan, PR and ticket-needed still show in
    the thread, as now.
 10. A change asked goes through the table (`dev/specs/state-machine.md`, "Chat with the ticket session"). The chat's
-   session sends the event "change asked" through the door (`bin/core/statemachine.py`, `bin/tickets/states.py`),
+   session sends the event "change asked" through the door,
    sender "you via chat". "The open PR needs a change" moves the story to Reworking. The app, never the chat, then
    resumes the build session, the one conversation with the plan. The merge holds while the change is
    open. "The plan changes": back to Planning. An answer only moves nothing. Rework is the build session's job, never
@@ -138,56 +136,3 @@ question is answered in words, never by the box itself.
     attach as a picked one. "Picture or file…" opens the system's file dialog (`rfd`, `SystemDesk` behind `Desk`).
     A sent picture is drawn from its kept path, read by egui's own loaders. A click on a thumbnail shows the picture
     large (`PictureDialog`), until Esc, a click outside or its cross.
-
-## 5. The check that stops "missing permission" bugs
-
-The reply command a chat tells a session (`chat <id> ask` and `say`) passes that session's list and guard. That covers
-the fix session's (`bin/fixtools.py`) and the ticket's session's (`bin/devhands.py`). A chat's own words need no check:
-its session has no list and no guard.
-
-## 6. Items, each test first and seen failing
-
-1. **A start record says "started" while no process runs, so Resume refuses.** *(S · bug)* Why: the tickets' sweep
-   (`bin/tickets/start.py` `sweep`) ends a "started" record only when tmux says its pane is dead or its window gone.
-   It has three holes. A failed tmux read counts as running (`core/tmux.py` `dead`). A Claude stuck exiting (ps state
-   E or Z) keeps the pane up. A window that went keeps its record until the next check. Start then says "PR Watch's
-   session is on PRJ-1 already". Fix: the sweep and Resume use DECISIONS' live rule (one ps call: it runs, its start matches, it
-   is not exiting). A "started" record over 2 minutes old with no live process ends ("no process ran"), and Resume
-   goes on. Reuse `settle` from 04297ec. Test in `bin/tickets/tests/`: pane up, no live process, Resume starts it.
-2. **One table of words per chat.** *(M · bug)* `Word(name, forms, says)` in `bin/chat/spec.py`; `rules_of`, the
-   guard's limits and the "Your words" block all come from it. New ticket's context loses its word list. Test: checks
-   1 to 5 and 7 of section 5.
-3. **The `sessions` word: list and read.** *(M · behaviour)* `list`: each session of the card, its role, name, state
-   (working, idle, waits for approval, ended and how), its line and since when. `read <who> [--last <n>]`: its last 40
-   prompts and answers from its Claude Code log, live or ended. It prints plain text, no tool output, 800 characters
-   each, through the spec's `clean`. Only the chat's own session runs it. Tests in `bin/chat/tests/test_sessions.py`: another
-   card's session is refused; an ended session's history reads.
-4. **`sessions tell`, the reply, and a change asked through the door.** *(M · behaviour)* Waits: state machine step 3.
-   Rules 3.2 to 3.8 and 3.10: one marked send, the reply with `chat <id> ask` or `say` under the session's name, the event
-   "change asked" with sender "you via chat". A fix session hears only about its own findings and comments.
-5. **The Ticket chat gets its own session.** *(M · behaviour)* Waits: state machine step 3. Remove `Spec.borrow`,
-   `Borrow` and `told()`. The Ticket spec launches like New ticket's: its own context, no pr-implement, the "Chat"
-   row, the idle end, End chat session, × hides. The card's answer stays a spec hook run first (rule 3.9). It gets
-   `ticket-draft`, and drafts any ticket you ask it for (2026-11-19). Your press of
-   "Update <KEY>" writes Jira, and so does a typed "update it" (DECISIONS 2026-10-21, Then 2026-11-22). The preview's highlight of body changes is not in this item.
-   Waits: the ticket-edit-diff mockup.
-
-Order: 1, 2 and 3 now, as they change no state. 4 and 5 wait for state machine step 3; 5 needs 4.
-
-## 7. Settled by the maintainer, 2026-10-27 (all four as proposed)
-
-- **Q1. Model:** a new row, "Chat", in Settings › Model, Claude Code's own by default, for every chat's session.
-- **Q2. Who a chat messages:** the story's sessions. A fix session keeps only its findings and comments. A chat
-  reads it, and tells a running one only about those, never a new change. Then, as the maintainer picked for handling table events, a change asked is an event through the door and resumes the build session.
-- **Q3. A question open on the card:** what you type is the answer, sent word for word by PR Watch, as today.
-- **Q4. History:** a chat reads the history of live and ended sessions alike, read-only.
-
-## Decisions this changes
-
-- "My PRs groups PRs by ticket", part 2 (2026-10-21): the Ticket chat has its own session, no borrow. Kept: it never
-  starts or closes the ticket's session, and your answer goes as the card's.
-- "A chat's session reads with PR Watch's own words" (2026-10-26): the Ticket chat has its own table now.
-- "PR Watch's own sessions may always run its own command": the own fixer's words gain `chat`, only to answer a chat
-  that asked it.
-- "You talk to a part of the app through its chat": another session may now post `say` in a chat, only while it
-  holds an open ask from that chat.

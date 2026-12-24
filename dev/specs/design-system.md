@@ -2,7 +2,7 @@
 
 Read this page before any mockup, ux-check or build of the page. It gathers the look rules of `DECISIONS.md`.
 A double-quoted text here is the title of a DECISIONS entry. The entry stays the source. Read it in full before
-you decide by it. `crates/prw/tests/testsuite/pages.rs` (block `page_rules`) holds each rule that code can check.
+you decide by it. `crates/codeguard/tests/rules.rs` checks raw colours, raw sizes, and hand-built tables outside `theme.rs` and `tables.rs`.
 
 ## The index
 
@@ -25,7 +25,7 @@ Parts
 
 - "The window and the devboard share one egui toolkit": one part, drawn once for every place.
 - "Every visual component has a style sheet in every theme": each part's picture and its contrast.
-- "A UI kit": where each part is shown in each state. It was the parts page at `/ui-kit`; it is now the UI kit pane of the developer edition.
+- The components' pictures are in the UI kit pane of the developer edition.
 - "Every close mark is one SVG X": the close mark. See the sheet `close-mark`.
 - "A tooltip sits at the end of the page": the hover text.
 

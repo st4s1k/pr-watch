@@ -296,7 +296,7 @@ straight down there. Calendar, the pill and the calibration still count from the
 `{"week_reset": ISO, "falls": [{"at": ISO, "before": 80.0, "after": 32.0, "estimate": true}]}`. `estimate` marks a
 level worked out from the logs, and the chart's tip says it with "≈".
 
-Builds may use (settled on 2026-10-15 from the usage-modes mockup, `specs/board-ghostty.md`): `"mode"` in `state/gate.json`, set on the Usage card. Only builds wait; the maintainer's own sessions and PR Watch's never. There are three choices, one per control
+Builds may use (settled on 2026-10-15 from the usage-modes mockup): `"mode"` in `state/gate.json`, set on the Usage card. Only builds wait; the maintainer's own sessions and PR Watch's never. There are three choices, one per control
 (DECISIONS, 2026-11-30). They are the whole week (`whole`), all but my work days (`workdays`) and up to the calendar
 (`calendar`). A file with no `points` reads 0. Each keeps its own numbers, so a switch back finds them. An old
 word still reads: `share` as `workdays`; `line`, `budget`, `rate`, `auto` and `auto-daily` as `calendar`. The old

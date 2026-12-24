@@ -222,7 +222,7 @@ fn follow_and_answer_in_wire_need_loop_carry_and_move() {
 
     let edits = Arc::new(Mutex::new(Vec::new()));
     let edits_ref = Arc::clone(&edits);
-    let mut board = MockTicketBoard::new();
+    let mut board = quiet();
     board.expect_me().returning(|| Ok(Person::default()));
     board.expect_site().returning(|| "https://jira.test".into());
     board.expect_check_login().returning(|| Ok(()));
@@ -936,5 +936,89 @@ fn a_draft_prs_ticket_is_not_moved_while_the_pull_requests_cannot_be_read() {
     });
 
     assert_eq!(lines, Vec::<String>::new());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn unfinished_yielded_subtask_with_by_hand_moves_to_pending_never_closed() {
+    let (state_dir, mut conn, reg) = world(
+        "yield-unfinished",
+        &json!({"me": "me", "tickets": {"auto_full": true}}),
+    );
+    let work = state_dir.join("tickets/PRJ-3");
+    fs::create_dir_all(&work).unwrap();
+    fs::write(
+        work.join("plan.md"),
+        "# PRJ-3\n\nBy hand: run the nightly job\n",
+    )
+    .unwrap();
+    set_step(
+        &mut conn,
+        &reg,
+        "PRJ-3",
+        &[StepEvent::Plan, StepEvent::Written, StepEvent::BuildIt],
+    );
+    let read = json!({"rows": [
+        issue_row("PRJ-3", "In Progress", "indeterminate", Some("PRJ-9")),
+        issue_row("PRJ-9", "In Progress", "indeterminate", None),
+    ]});
+    Read::keep(&mut conn, Arc::new(read.clone()));
+    keep::Keep::on(&conn)
+        .note_put(prw_jira::OWN, "PRJ-9 77", "1")
+        .unwrap();
+
+    let mut board = quiet();
+    board.expect_me().returning(|| Ok(Person::default()));
+    board.expect_site().returning(|| "https://jira.test".into());
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("In Progress", "indeterminate", "Sub-task")));
+    board.expect_transitions().returning(|_| {
+        Ok(transition_list(&[
+            ("21", "Pending", "indeterminate"),
+            ("31", "Closed", "done"),
+        ]))
+    });
+    board.expect_comments().returning(|_| {
+        Ok(vec![Comment::from_rest(&json!({
+            "id": "77",
+            "body": {"type": "doc", "version": 1, "content": [
+                {"type": "paragraph", "content": [{"type": "text", "text": "Status"}]},
+                {"type": "heading", "attrs": {"level": 4}, "content": [{"type": "text", "text": "For QA"}]},
+                {"type": "paragraph", "content": [{"type": "text", "text": "No: not yet"}]},
+            ]}
+        }))])
+    });
+    board
+        .expect_status_samples()
+        .returning(|_, _, _| Ok(Vec::new()));
+    board
+        .expect_move_ticket()
+        .with(
+            eq("PRJ-3".parse::<prw_types::TicketKey>().unwrap()),
+            eq("21"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    board.expect_edit_comment().times(0);
+
+    with_claims(&state_dir, &board, |claims| {
+        claims
+            .own(
+                &reg,
+                &mut conn,
+                "PRJ-3",
+                "session:t",
+                "needs manual setup",
+                NOW,
+            )
+            .unwrap();
+        Moves {
+            state_dir: &state_dir,
+        }
+        .follow(&reg, &mut conn, &board, claims, &read, NOW);
+    });
+
     let _ = fs::remove_dir_all(&state_dir);
 }

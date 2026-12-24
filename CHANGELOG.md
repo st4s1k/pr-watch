@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An unfinished subtask handed back moves to Pending, never Closed
+
+- **Fixed** An unfinished subtask handed back to you now moves to Pending, never Closed, even with Fully automatic on.
+  PR Watch also leaves the parent story's `For QA` comment untouched until the subtask finishes.
+
 ### Consistent spacing and calmer chat layout
 
 - **Changed** Panes across the window now share 12 px outer padding.

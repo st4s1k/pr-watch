@@ -68,25 +68,36 @@ fn done_subtask_is_due_only_when_last_by_hand_or_at_standin_target() {
 #[test]
 fn carry_check_requires_story_opt_in_and_left_by_hand() {
     assert!(CarryCheck {
-        has_story: true,
+        finished: true,
+        story: Some("PRJ-9"),
         subtask_is_row: false,
         has_left_by_hand: true
     }
     .carries());
     assert!(!CarryCheck {
-        has_story: false,
+        finished: false,
+        story: Some("PRJ-9"),
         subtask_is_row: false,
         has_left_by_hand: true
     }
     .carries());
     assert!(!CarryCheck {
-        has_story: true,
+        finished: true,
+        story: None,
+        subtask_is_row: false,
+        has_left_by_hand: true
+    }
+    .carries());
+    assert!(!CarryCheck {
+        finished: true,
+        story: Some("PRJ-9"),
         subtask_is_row: true,
         has_left_by_hand: true
     }
     .carries());
     assert!(!CarryCheck {
-        has_story: true,
+        finished: true,
+        story: Some("PRJ-9"),
         subtask_is_row: false,
         has_left_by_hand: false
     }

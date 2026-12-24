@@ -510,7 +510,8 @@ impl Moves<'_> {
     fn carries(&self, conn: &Db, round: &Round, key: &str) -> bool {
         let block = Settings::of(self.state_dir).setting("tickets");
         CarryCheck {
-            has_story: round.story_of(key).is_some(),
+            finished: round.finished(key),
+            story: round.story_of(key),
             subtask_is_row: block["jira_moves"]["hand"]["subtask"] == "row",
             has_left_by_hand: LeftByHand::left(self.state_dir, conn, key).is_some(),
         }

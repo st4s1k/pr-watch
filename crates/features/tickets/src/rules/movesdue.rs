@@ -176,15 +176,16 @@ impl<'r> DuePlan<'_, 'r, '_> {
     }
 }
 
-pub struct CarryCheck {
-    pub has_story: bool,
+pub struct CarryCheck<'a> {
+    pub finished: bool,
+    pub story: Option<&'a str>,
     pub subtask_is_row: bool,
     pub has_left_by_hand: bool,
 }
 
-impl CarryCheck {
+impl CarryCheck<'_> {
     pub fn carries(&self) -> bool {
-        self.has_story && !self.subtask_is_row && self.has_left_by_hand
+        self.finished && self.story.is_some() && !self.subtask_is_row && self.has_left_by_hand
     }
 }
 

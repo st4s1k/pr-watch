@@ -152,6 +152,22 @@ impl<'a> Event<'a> {
             return Ok(self.ended_reply(&session, word));
         }
         let payload = session.cli.provider().read_hook(&hook);
+        let of_subagent = session
+            .conversation
+            .as_ref()
+            .is_some_and(|own| session.cli.provider().hook_of_subagent(own, &payload));
+        if of_subagent {
+            let reply = if word == "ask" {
+                HookReply::Ask { id }
+            } else {
+                HookReply::Ok { id, word }
+            };
+            return Ok(session
+                .cli
+                .provider()
+                .hook_reply(&reply)
+                .unwrap_or_default());
+        }
         let hands_task = word == "prompt" && session.waits_for_task();
         let opened = session
             .opening()

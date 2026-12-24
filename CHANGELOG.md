@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Antigravity subagent hooks no longer overwrite the parent session
+
+- **Fixed** An Antigravity session that starts a subagent no longer loses its own
+  conversation id or state. Subagent hooks now return a neutral reply and leave
+  the parent session untouched.
+
 ### Fixed a pass ending with 0 open while a staged fix is not pushed
 
 - **Fixed** A finding whose fix was staged but not yet pushed no longer drops out of the open count.

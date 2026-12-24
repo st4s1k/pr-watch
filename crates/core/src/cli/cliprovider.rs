@@ -37,6 +37,9 @@ pub trait CliProvider: Send + Sync {
 
     fn read_hook(&self, payload: &Value) -> HookPayload;
     fn hook_reply<'a>(&self, reply: &'a HookReply<'a>) -> Option<String>;
+    fn hook_of_subagent(&self, _own: &ConversationId, _payload: &HookPayload) -> bool {
+        false
+    }
 
     fn guard_command(&self, prw: &Path, limits: &Value) -> String;
     fn guard_hook_settings(&self, command: &str) -> String;

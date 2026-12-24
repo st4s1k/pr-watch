@@ -393,6 +393,13 @@ impl CliProvider for Agy {
         }
     }
 
+    fn hook_of_subagent(&self, own: &ConversationId, payload: &HookPayload) -> bool {
+        payload
+            .conversation_id
+            .as_ref()
+            .is_some_and(|conversation| conversation != own)
+    }
+
     fn guard_command(&self, prw: &Path, limits: &Value) -> String {
         let escaped = limits.to_string().replace('\'', "'\\''");
         format!(

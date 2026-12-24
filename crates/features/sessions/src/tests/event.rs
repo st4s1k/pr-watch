@@ -53,7 +53,7 @@ fn agy_start_records_conversation_id_and_sets_working() {
     let dir = Dir::new("start");
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "orders-1-review", Kind::Review, "", "/work");
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let event = Event::of(&state_dir, &sessions, &programs, "orders-1-review");
     let out = event
         .apply("start", &json!({"conversationId": "conv-abc"}).to_string())
@@ -73,7 +73,7 @@ fn agy_stop_with_fully_idle_false_stays_working() {
     let dir = Dir::new("notidle");
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "orders-2-review", Kind::Review, "", "/work");
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let event = Event::of(&state_dir, &sessions, &programs, "orders-2-review");
     event
         .apply("start", &json!({"conversationId": "conv-2"}).to_string())
@@ -100,7 +100,7 @@ fn agy_stop_with_fully_idle_true_sets_idle_and_reads_last_answer() {
     )
     .unwrap();
     insert_agy(&state_dir, "orders-3-review", Kind::Review, "", "/work");
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let event = Event::of(&state_dir, &sessions, &programs, "orders-3-review");
     event
         .apply("start", &json!({"conversationId": "conv-3"}).to_string())
@@ -138,7 +138,7 @@ fn agy_stop_with_reply_owed_returns_continue_and_respects_continuation_active() 
     .unwrap();
     drop(conn);
 
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let event = Event::of(&state_dir, &sessions, &programs, "chat-1");
     let out = event
         .apply(
@@ -175,7 +175,7 @@ fn agy_ask_stores_question_and_tool_or_prompt_clears_it() {
     let dir = Dir::new("ask");
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "plan-1", Kind::Plan, "T-1", "/work");
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let event = Event::of(&state_dir, &sessions, &programs, "plan-1");
     let out = event
         .apply(
@@ -218,7 +218,7 @@ fn agy_tool_sets_doing_line_and_records_review_done() {
     let dir = Dir::new("tool");
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "orders-4-review", Kind::Review, "", "/work");
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let event = Event::of(&state_dir, &sessions, &programs, "orders-4-review");
     let out = event
         .apply(
@@ -268,7 +268,7 @@ fn agy_start_clears_a_stale_asking_note() {
     let dir = Dir::new("start-clears-ask");
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "plan-2", Kind::Plan, "T-2", "/work");
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let event = Event::of(&state_dir, &sessions, &programs, "plan-2");
     event
         .apply(
@@ -359,7 +359,7 @@ fn a_chat_started_with_no_prompt_is_idle_at_its_start_hook() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "quiet-chat", Kind::Chat, "", "/work");
 
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
 
     Event::of(&state_dir, &sessions, &programs, "quiet-chat")
         .apply("start", "{}")
@@ -376,7 +376,7 @@ fn a_chat_started_with_no_prompt_is_idle_at_its_start_hook() {
 fn hook_start_replies_for_both_providers() {
     let dir = Dir::new("hook-start");
     let state_dir = StateDir::new(&dir.0);
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
 
     insert_provider_session(
         &state_dir,
@@ -427,7 +427,7 @@ fn hook_start_replies_for_both_providers() {
 fn hook_ask_replies_for_both_providers() {
     let dir = Dir::new("hook-ask");
     let state_dir = StateDir::new(&dir.0);
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
 
     insert_provider_session(
         &state_dir,
@@ -456,7 +456,7 @@ fn hook_ask_replies_for_both_providers() {
 fn hook_stop_replies_for_both_providers() {
     let dir = Dir::new("hook-stop");
     let state_dir = StateDir::new(&dir.0);
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
 
     insert_provider_session(
         &state_dir,
@@ -529,7 +529,7 @@ fn hook_stop_replies_for_both_providers() {
 fn hook_prompt_replies_for_both_providers() {
     let dir = Dir::new("hook-prompt");
     let state_dir = StateDir::new(&dir.0);
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
 
     insert_provider_session(
         &state_dir,
@@ -576,7 +576,7 @@ fn hook_prompt_replies_for_both_providers() {
 fn hook_status_replies_for_both_providers() {
     let dir = Dir::new("hook-status");
     let state_dir = StateDir::new(&dir.0);
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
 
     insert_provider_session(
         &state_dir,
@@ -643,7 +643,7 @@ fn hook_status_replies_for_both_providers() {
 fn hook_ended_replies_for_both_providers() {
     let dir = Dir::new("hook-ended");
     let state_dir = StateDir::new(&dir.0);
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
 
     write_story(&state_dir, "T-1", "PR #4 open");
     insert_provider_session(
@@ -692,7 +692,7 @@ fn hook_ended_replies_for_both_providers() {
 fn tool_hook_without_args_sets_doing_line_and_clears_asking() {
     let dir = Dir::new("tool-no-args");
     let state_dir = StateDir::new(&dir.0);
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
 
     insert_provider_session(
         &state_dir,
@@ -804,7 +804,7 @@ fn session_start_with_compact_source_adds_line_to_chat() {
             .unwrap();
         chat.id
     };
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let event = Event::of(&state_dir, &sessions, &programs, "orders-1-chat");
     event
         .apply("start", &json!({"source": "compact"}).to_string())
@@ -841,7 +841,7 @@ fn session_start_with_other_source_or_other_session_adds_nothing() {
             .unwrap();
         chat.id
     };
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let chat_event = Event::of(&state_dir, &sessions, &programs, "orders-2-chat");
     chat_event
         .apply("start", &json!({"source": "startup"}).to_string())
@@ -867,7 +867,7 @@ fn chat_tool_events_record_done_entries_with_category_target_and_failure() {
         };
         Record::claim(&mut conn, &rec, false).unwrap();
     }
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     let event = Event::of(&state_dir, &sessions, &programs, "orders-9-chat");
     event.apply("prompt", "{}").unwrap();
     event
@@ -1005,7 +1005,7 @@ fn review_of(state_dir: &StateDir) -> Record {
 }
 
 fn heard(state_dir: &StateDir, id: &str, word: &str, payload: &Value) -> String {
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (sessions, programs) = quiet_mocks();
     Event::of(state_dir, &sessions, &programs, id)
         .apply(word, &payload.to_string())
         .unwrap()
@@ -1250,4 +1250,172 @@ fn a_fix_session_whose_last_word_failed_on_the_database_waits_after_its_stop_hoo
             tried: None,
         })
     );
+}
+
+#[test]
+fn agy_subagent_hooks_do_not_overwrite_parent_conversation_or_state() {
+    let dir = Dir::new("agy-subagent");
+    let state_dir = StateDir::new(&dir.0);
+    insert_agy(&state_dir, "chat-sub", Kind::Chat, "c-sub", "/work");
+    let conn = store::open(&state_dir.db()).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO chats (id, spec, args, session, state, at, last) VALUES ('c-sub', 'Chat', '{}', 'chat-sub', 'started', 0, 0)",
+            [],
+        )
+    })
+    .unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES ('c-sub', 1, 1, 'you', 'say', 'hi', '{}')",
+            [],
+        )
+    })
+    .unwrap();
+    drop(conn);
+
+    let (sessions, programs) = quiet_mocks();
+    let event = Event::of(&state_dir, &sessions, &programs, "chat-sub");
+    event
+        .apply(
+            "start",
+            &json!({"conversationId": "conv-parent"}).to_string(),
+        )
+        .unwrap();
+    event
+        .apply(
+            "prompt",
+            &json!({"conversationId": "conv-parent", "prompt": "hi"}).to_string(),
+        )
+        .unwrap();
+
+    let sub_start = event
+        .apply(
+            "start",
+            &json!({"conversationId": "conv-subagent"}).to_string(),
+        )
+        .unwrap();
+    assert_eq!(sub_start.trim(), "{}");
+
+    let sub_prompt = event
+        .apply(
+            "prompt",
+            &json!({"conversationId": "conv-subagent", "prompt": "check"}).to_string(),
+        )
+        .unwrap();
+    assert_eq!(sub_prompt.trim(), "{}");
+
+    let sub_tool = event
+        .apply(
+            "tool",
+            &json!({
+                "conversationId": "conv-subagent",
+                "toolCall": {
+                    "name": "read_file",
+                    "args": {"Path": "/work/src/lib.rs"}
+                }
+            })
+            .to_string(),
+        )
+        .unwrap();
+    assert_eq!(sub_tool.trim(), "{}");
+
+    let sub_ask = event
+        .apply(
+            "ask",
+            &json!({
+                "conversationId": "conv-subagent",
+                "toolCall": {
+                    "id": "q-sub",
+                    "name": "ask_question",
+                    "args": {"questions": [{"question": "Pick", "options": ["A", "B"]}]}
+                }
+            })
+            .to_string(),
+        )
+        .unwrap();
+    let ask_parsed: Value = serde_json::from_str(&sub_ask).unwrap();
+    assert_eq!(ask_parsed["decision"], "allow");
+
+    let sub_stop = event
+        .apply(
+            "stop",
+            &json!({
+                "conversationId": "conv-subagent",
+                "fullyIdle": true,
+                "continuationActive": false
+            })
+            .to_string(),
+        )
+        .unwrap();
+    assert_eq!(sub_stop.trim(), "{}");
+
+    let conn = store::open(&state_dir.db()).unwrap();
+    let rec = Record::get(&conn, &"chat-sub".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(rec.conversation, "conv-parent".parse().ok());
+    assert_eq!(rec.state, "working");
+    assert_eq!(rec.tool, "");
+    assert!(crate::debt::Debt::all(&conn).is_empty());
+    assert!(keep::Keep::on(&conn)
+        .note_get(ASKING, "chat-sub")
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn claude_clear_and_compact_still_rotate_conversation_id() {
+    let dir = Dir::new("claude-rotate");
+    let state_dir = StateDir::new(&dir.0);
+    let sid: prw_types::SessionId = "orders-13-fix".parse().unwrap();
+    {
+        let mut conn = store::open(&state_dir.db()).unwrap();
+        let rec = Record {
+            kind: Kind::Fix,
+            pr: "orders#13".into(),
+            job: "fix".into(),
+            host: Some(sid.clone()),
+            conversation: "conv-1".parse().ok(),
+            since: 1_000_000,
+            began: 1_000_000,
+            state: "working".into(),
+            folder: dir.0.display().to_string(),
+            cli: Cli::Claude,
+            ..Record::new(sid.clone())
+        };
+        Record::claim(&mut conn, &rec, false).unwrap();
+    }
+
+    let (sessions, programs) = quiet_mocks();
+    let event = Event::of(&state_dir, &sessions, &programs, sid.as_str());
+
+    event
+        .apply(
+            "start",
+            &json!({"session_id": "conv-2", "source": "clear"}).to_string(),
+        )
+        .unwrap();
+    let conn = store::open(&state_dir.db()).unwrap();
+    assert_eq!(
+        Record::get(&conn, &sid).unwrap().unwrap().conversation,
+        "conv-2".parse().ok()
+    );
+    drop(conn);
+
+    event
+        .apply(
+            "start",
+            &json!({"session_id": "conv-3", "source": "compact"}).to_string(),
+        )
+        .unwrap();
+    let conn = store::open(&state_dir.db()).unwrap();
+    assert_eq!(
+        Record::get(&conn, &sid).unwrap().unwrap().conversation,
+        "conv-3".parse().ok()
+    );
+}
+
+fn quiet_mocks() -> (MockSessions, MockPrograms) {
+    (MockSessions::new(), MockPrograms::new())
 }

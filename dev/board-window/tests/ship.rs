@@ -256,10 +256,7 @@ fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
     let src = "dev/board-window/src/ship/cargo.rs";
     assert_eq!(
         cargo_steps(&[src]),
-        [
-            "cargo quick dev/board-window abc1234def",
-            "cargo rest dev/board-window abc1234def"
-        ]
+        ["cargo quick dev/board-window abc1234def"]
     );
     assert_eq!(
         cargo_steps(&[src, RUST_FILE]),
@@ -271,17 +268,11 @@ fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
     );
     assert_eq!(
         cargo_steps(&["dev/board-window/tests/ship.rs"]),
-        [
-            "cargo quick dev/board-window abc1234def",
-            "cargo rest dev/board-window abc1234def"
-        ]
+        ["cargo quick dev/board-window abc1234def"]
     );
     assert_eq!(
         cargo_steps(&["dev/board-window/tests/x.rs"]),
-        [
-            "cargo quick dev/board-window abc1234def",
-            "cargo rest dev/board-window abc1234def"
-        ]
+        ["cargo quick dev/board-window abc1234def"]
     );
     assert_eq!(
         cargo_steps(&["dev/other/src/z.rs"]),
@@ -294,17 +285,11 @@ fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
 fn the_ticket_boards_crate_runs_only_its_own_fmt_and_clippy() {
     assert_eq!(
         cargo_steps(&["dev/ticketboard/crates/ticketboard/src/y.rs"]),
-        [
-            "cargo quick dev/ticketboard/crates/ticketboard abc1234def",
-            "cargo rest dev/ticketboard/crates/ticketboard abc1234def"
-        ]
+        ["cargo quick dev/ticketboard/crates/ticketboard abc1234def"]
     );
     assert_eq!(
         cargo_steps(&["dev/ticketboard/crates/ticketboard/Cargo.toml"]),
-        [
-            "cargo quick dev/ticketboard/crates/ticketboard abc1234def",
-            "cargo rest dev/ticketboard/crates/ticketboard abc1234def"
-        ]
+        ["cargo quick dev/ticketboard/crates/ticketboard abc1234def"]
     );
 }
 

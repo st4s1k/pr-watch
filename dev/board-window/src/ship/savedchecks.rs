@@ -1,12 +1,21 @@
-use super::cargo::{Checks, CRATES};
+use super::cargo::{Checks, Skills, CRATES};
 use super::wrong::Failing;
 use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Default)]
+enum SavedSkills {
+    #[default]
+    None,
+    Changed,
+}
 
 #[derive(Serialize, Deserialize)]
 pub(super) struct SavedChecks {
     app: bool,
     guard: bool,
     devboard: bool,
+    #[serde(default)]
+    skills: SavedSkills,
     crates: Vec<String>,
 }
 
@@ -27,6 +36,10 @@ impl SavedChecks {
             app: checks.app,
             guard: checks.guard,
             devboard: checks.devboard,
+            skills: match checks.skills {
+                Skills::None => SavedSkills::None,
+                Skills::Changed => SavedSkills::Changed,
+            },
             crates: checks.crates.iter().map(|c| (*c).to_string()).collect(),
         }
     }
@@ -40,6 +53,10 @@ impl SavedChecks {
             app: self.app,
             guard: self.guard,
             devboard: self.devboard,
+            skills: match self.skills {
+                SavedSkills::None => Skills::None,
+                SavedSkills::Changed => Skills::Changed,
+            },
             crates,
             touched: Box::default(),
         }

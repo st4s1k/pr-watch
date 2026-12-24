@@ -226,3 +226,82 @@ fn dev_test_filter_selects_only_dev_tests() {
         "{DEV_FILTER}"
     );
 }
+
+#[test]
+fn touched_test_maps_changed_crates_and_skills_and_skips_wide_and_codeguard() {
+    let package = |name: &str, dir: &str| json!({"name": name, "manifest_path": format!("/r/{dir}/Cargo.toml"), "features": {"dev": ["dep:prw-dev"]}});
+    let metadata = json!({"workspace_root": "/r", "packages": [
+        package("prw-pr", "crates/features/pr"),
+        package("prw-ui", "crates/ui"),
+        package("prw-guard", "crates/features/guard"),
+        package("codeguard", "crates/codeguard"),
+    ]});
+    let found = Packages::of(&metadata.to_string()).unwrap();
+
+    let direct = found
+        .touched_test(
+            &touched(&[
+                "crates/features/pr/src/lib.rs",
+                "crates/ui/src/kit.rs",
+                "crates/codeguard/tests/code.rs",
+            ]),
+            false,
+        )
+        .expect("direct touched crates");
+    assert_eq!(
+        direct,
+        [
+            "nextest",
+            "run",
+            "--no-fail-fast",
+            "--no-tests=pass",
+            "-E",
+            "package(=prw-pr) | package(=prw-ui)",
+        ]
+    );
+
+    let skills_only = checks(&["skills-prw/pr-review/SKILL.md"]);
+    assert!(
+        skills_only.skills.is_changed() && !skills_only.is_empty(),
+        "{skills_only:?}"
+    );
+    assert_eq!(
+        found.touched_test(&skills_only.touched, skills_only.skills.is_changed()),
+        Some(vec![
+            "nextest".into(),
+            "run".into(),
+            "--no-fail-fast".into(),
+            "--no-tests=pass".into(),
+            "-E".into(),
+            "package(=prw-guard)".into(),
+        ])
+    );
+
+    let both_guard_and_skills = checks(&[
+        "crates/features/guard/src/lib.rs",
+        "skills-prw/pr-review/SKILL.md",
+    ]);
+    assert_eq!(
+        found
+            .touched_test(
+                &both_guard_and_skills.touched,
+                both_guard_and_skills.skills.is_changed(),
+            )
+            .unwrap()
+            .last()
+            .map(String::as_str),
+        Some("package(=prw-guard)")
+    );
+
+    assert_eq!(found.touched_test(&[], false), None);
+    assert_eq!(found.touched_test(&touched(&["Cargo.lock"]), false), None);
+    assert_eq!(
+        found.touched_test(&touched(&["crates/codeguard/tests/code.rs"]), false),
+        None
+    );
+    let every = Checks::of_changed(None);
+    assert_eq!(
+        found.touched_test(&every.touched, every.skills.is_changed()),
+        None
+    );
+}

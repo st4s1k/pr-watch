@@ -82,7 +82,11 @@ impl Push {
         let ci_moved = gained.iter().any(|path| Checks::sets_up_ci(path));
         if !ci_moved
             && (delta.is_empty()
-                || (!delta.app && !own.devboard && own.crates.is_empty() && !paired))
+                || (!delta.app
+                    && !delta.skills.is_changed()
+                    && !own.devboard
+                    && own.crates.is_empty()
+                    && !paired))
         {
             return Checks::default();
         }
@@ -94,7 +98,7 @@ impl Push {
             && !gained
                 .iter()
                 .any(|path| ROOT_MANIFESTS.contains(&path.as_str()));
-        if !own.app && board_unmoved {
+        if !own.app && !own.skills.is_changed() && board_unmoved {
             return Checks::default();
         }
         if own.devboard && delta.crates.contains(&BOARD_CRATE) && !own.crates.contains(&BOARD_CRATE)

@@ -455,13 +455,7 @@ fn main_moved_with_devboard_rust_runs_its_free_steps() {
         shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
         Some("item'")
     );
-    assert_eq!(
-        w.steps_of("cargo"),
-        [
-            "cargo quick dev/board-window item'",
-            "cargo rest dev/board-window item'"
-        ]
-    );
+    assert_eq!(w.steps_of("cargo"), ["cargo quick dev/board-window item'"]);
 }
 
 fn moved_over(main_gained: &str, own: &[&str]) -> Kit {
@@ -513,32 +507,32 @@ fn a_replayed_build_is_checked_again_only_where_the_new_code_and_its_own_meet() 
         ReplayCase {
             main_gained: "crates/ui/src/a.rs",
             own: &["dev/board-window/src/x.rs"],
-            expected: Some("cargo full dev/board-window item'"),
+            expected: Some("cargo quick dev/board-window item'"),
         },
         ReplayCase {
             main_gained: "crates/window/src/a.rs",
             own: &["dev/board-window/src/x.rs"],
-            expected: Some("cargo full dev/board-window item'"),
+            expected: Some("cargo quick dev/board-window item'"),
         },
         ReplayCase {
             main_gained: "Cargo.toml",
             own: &["dev/board-window/src/x.rs"],
-            expected: Some("cargo full dev/board-window item'"),
+            expected: Some("cargo quick dev/board-window item'"),
         },
         ReplayCase {
             main_gained: "crates/codeguard/tests/code.rs",
             own: &["dev/board-window/src/x.rs"],
-            expected: Some("cargo full dev/board-window item'"),
+            expected: Some("cargo quick dev/board-window item'"),
         },
         ReplayCase {
             main_gained: "crates/codeguard/tests/rules.rs",
             own: &["dev/board-window/src/x.rs"],
-            expected: Some("cargo full dev/board-window item'"),
+            expected: Some("cargo quick dev/board-window item'"),
         },
         ReplayCase {
             main_gained: ".github/workflows/linux-check.yml",
             own: &["dev/board-window/src/x.rs"],
-            expected: Some("cargo full dev/board-window item'"),
+            expected: Some("cargo quick dev/board-window item'"),
         },
         ReplayCase {
             main_gained: ".github/actions/kept-build/action.yml",
@@ -548,12 +542,12 @@ fn a_replayed_build_is_checked_again_only_where_the_new_code_and_its_own_meet() 
         ReplayCase {
             main_gained: "crates/ui/assets/fonts/a.ttf",
             own: &["dev/board-window/src/x.rs"],
-            expected: Some("cargo full dev/board-window item'"),
+            expected: Some("cargo quick dev/board-window item'"),
         },
         ReplayCase {
             main_gained: "dev/board-window/fixtures/a.json",
             own: &["dev/board-window/src/x.rs"],
-            expected: Some("cargo full dev/board-window item'"),
+            expected: Some("cargo quick dev/board-window item'"),
         },
         ReplayCase {
             main_gained: "crates/prw/src/b.rs",
@@ -563,7 +557,7 @@ fn a_replayed_build_is_checked_again_only_where_the_new_code_and_its_own_meet() 
         ReplayCase {
             main_gained: "dev/cargo-slot/src/b.rs",
             own: &["dev/cargo-slot/src/a.rs"],
-            expected: Some("cargo full dev/cargo-slot item'"),
+            expected: Some("cargo quick dev/cargo-slot item'"),
         },
         ReplayCase {
             main_gained: "docs/a.md",
@@ -586,10 +580,14 @@ fn a_replayed_build_is_checked_again_only_where_the_new_code_and_its_own_meet() 
             .expected
             .into_iter()
             .flat_map(|s| {
-                [
-                    s.replacen("cargo full ", "cargo quick ", 1),
-                    s.replacen("cargo full ", "cargo rest ", 1),
-                ]
+                if s.starts_with("cargo full ") {
+                    vec![
+                        s.replacen("cargo full ", "cargo quick ", 1),
+                        s.replacen("cargo full ", "cargo rest ", 1),
+                    ]
+                } else {
+                    vec![s.to_string()]
+                }
             })
             .collect();
         if head.as_deref() != Some("item'") || got != want {
@@ -1181,7 +1179,10 @@ fn the_quick_steps_and_the_rest_make_each_call_of_a_full_run_once() {
     };
     let (quick, rest) = (calls_of(Steps::Quick), calls_of(Steps::Rest));
     let is_quick = |call: &String| {
-        call.starts_with("fmt") || call.starts_with("clippy") || call.ends_with("-p codeguard")
+        call.starts_with("fmt")
+            || call.starts_with("clippy")
+            || call.ends_with("-p codeguard")
+            || call.contains("--manifest-path ")
     };
     assert!(quick.iter().all(is_quick), "{quick:?}");
     assert!(!rest.iter().any(is_quick), "{rest:?}");
@@ -1229,7 +1230,7 @@ fn the_quick_check_keeps_a_log_of_its_own_beside_the_rests() {
     let log = queueworld::log(&world.q);
     assert!(
         log.contains(&format!(
-            "  {build} runs quick checks (fmt, clippy, guard tests)"
+            "  {build} runs quick checks (fmt, clippy, guard + touched tests)"
         )),
         "{log}"
     );
@@ -2794,4 +2795,186 @@ fn fully_checked_stops_before_ci_when_quick_fails() {
     assert_eq!(broke.bad, ["clippy"]);
     assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
     assert_eq!(w.steps_of("cargo"), ["cargo quick item'"]);
+}
+
+#[test]
+fn quick_steps_run_touched_crates_skills_and_dev_crates_disjoint_from_rest() {
+    use prw_dev::ship::cargo::{Cargo, Checks};
+    use prw_dev::ship::steps::Steps;
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("push-quick-touched-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let (cargo, calls) = (dir.join("cargo"), dir.join("calls"));
+    let meta = json!({
+        "workspace_root": dir.display().to_string(),
+        "packages": [
+            {"name": "prw-pr", "manifest_path": dir.join("crates/features/pr/Cargo.toml").display().to_string(), "features": {}},
+            {"name": "prw-ui", "manifest_path": dir.join("crates/ui/Cargo.toml").display().to_string(), "features": {}},
+            {"name": "prw-window", "manifest_path": dir.join("crates/window/Cargo.toml").display().to_string(), "features": {"dev": ["dep:prw-dev"]}},
+            {"name": "prw-guard", "manifest_path": dir.join("crates/features/guard/Cargo.toml").display().to_string(), "features": {}},
+            {"name": "codeguard", "manifest_path": dir.join("crates/codeguard/Cargo.toml").display().to_string(), "features": {}}
+        ]
+    });
+    fs::write(dir.join("meta.json"), meta.to_string()).unwrap();
+    fs::write(
+        &cargo,
+        "#!/bin/sh\nif [ \"$1\" = metadata ]; then cat \"${0%/*}/meta.json\"; exit 0; fi\necho \"$*\" >> \"${0%/*}/calls\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let old_cargo = std::env::var_os("CARGO");
+    std::env::set_var("CARGO", &cargo);
+    let run_steps = |steps: Steps, files: &[&str]| -> Vec<String> {
+        fs::write(&calls, "").unwrap();
+        let files: Vec<String> = files.iter().map(ToString::to_string).collect();
+        let checks = Checks::of(&files);
+        let bad = Cargo {
+            root: &dir,
+            log: &dir.join("cargo.log"),
+            program: &cargo,
+        }
+        .run_only(steps, &checks, &mut |run| run(), &mut |_| {});
+        assert!(bad.is_empty(), "{bad:?}");
+        fs::read_to_string(&calls)
+            .unwrap()
+            .lines()
+            .map(str::to_string)
+            .collect()
+    };
+
+    let pr_and_ui = &["crates/features/pr/src/lib.rs", "crates/ui/src/kit.rs"];
+    let quick = run_steps(Steps::Quick, pr_and_ui);
+    let rest = run_steps(Steps::Rest, pr_and_ui);
+    let all = run_steps(Steps::All, pr_and_ui);
+    assert!(
+        quick.iter().any(|c| c
+            == "nextest run --no-fail-fast --no-tests=pass -E package(=prw-pr) | package(=prw-ui)"),
+        "{quick:?}"
+    );
+    assert!(
+        !quick.iter().any(|c| c.contains("rdeps(")),
+        "quick must never run rdeps: {quick:?}"
+    );
+    assert!(
+        !quick
+            .iter()
+            .any(|c| c.contains("--manifest-path dev/board-window/Cargo.toml")),
+        "transitive devboard stays in rest: {quick:?}"
+    );
+    assert!(
+        rest.iter()
+            .any(|c| c.contains("--manifest-path dev/board-window/Cargo.toml")),
+        "transitive devboard runs in rest: {rest:?}"
+    );
+    assert_eq!([quick.clone(), rest.clone()].concat(), all);
+    let unique: std::collections::BTreeSet<&String> = quick.iter().chain(&rest).collect();
+    assert_eq!(unique.len(), quick.len() + rest.len());
+
+    let skills_quick = run_steps(Steps::Quick, &["skills-prw/pr-review/SKILL.md"]);
+    let skills_rest = run_steps(Steps::Rest, &["skills-prw/pr-review/SKILL.md"]);
+    assert!(
+        skills_quick
+            .iter()
+            .any(|c| c == "nextest run --no-fail-fast --no-tests=pass -E package(=prw-guard)"),
+        "{skills_quick:?}"
+    );
+    assert!(skills_rest.is_empty(), "{skills_rest:?}");
+
+    for dev_dir in [
+        "dev/board-window",
+        "dev/ticketboard/crates/ticketboard",
+        "dev/cargo-slot",
+    ] {
+        let file = format!("{dev_dir}/src/lib.rs");
+        let dq = run_steps(Steps::Quick, &[&file]);
+        let dr = run_steps(Steps::Rest, &[&file]);
+        assert!(
+            dq.iter().any(|c| c
+                == &format!("nextest run --no-fail-fast --manifest-path {dev_dir}/Cargo.toml")),
+            "{dev_dir}: {dq:?}"
+        );
+        assert!(dr.is_empty(), "{dev_dir}: {dr:?}");
+    }
+
+    let wide = run_steps(Steps::Quick, &["Cargo.lock"]);
+    assert!(
+        !wide.iter().any(|c| c.contains("not package(=codeguard)")),
+        "wide diff must not run full workspace in quick: {wide:?}"
+    );
+
+    match old_cargo {
+        Some(v) => std::env::set_var("CARGO", v),
+        None => std::env::remove_var("CARGO"),
+    }
+}
+
+#[test]
+fn quick_touched_test_failure_blocks_ci_push_with_exact_test_name_across_shipping_train_and_own() {
+    use prw_dev::ship::cargo::Checks;
+    use prw_dev::ship::ownchecks::{Own, OwnReal};
+    use prw_dev::ship::shipped::Shipped;
+    use prw_dev::ship::train::{RedFail, TrainCheck};
+    use prw_dev::ship::trainworld::TrainReal;
+    use prw_dev::ship::wrong::Failing;
+
+    let fail = "touched test: prw-pr::review a_failing_test";
+    let checks = Checks::of(&["crates/features/pr/src/review.rs".to_string()]);
+
+    let mut train_w = kit();
+    train_w.cargos = vec![vec![fail.into()]];
+    train_w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
+    let train_red = shipkit::with_kit(&mut train_w, |c| {
+        TrainReal::check_ci(c, c, c, "tip1", checks.clone(), &|| false)
+    });
+    assert_eq!(
+        train_red,
+        Ok(TrainCheck::Red {
+            bad: vec![fail.into()],
+            log: "/t/sessions/cargo.log".into(),
+            failing: Failing::Cargo(checks.clone()),
+        })
+    );
+    assert!(train_w.ci_calls.is_empty(), "{:?}", train_w.ci_calls);
+
+    let mut own_w = kit();
+    own_w.cargos = vec![vec![fail.into()]];
+    let own_red = shipkit::with_kit(&mut own_w, |c| {
+        OwnReal::quick_for_own(c, c, "car1", &checks)
+    });
+    assert_eq!(
+        own_red,
+        Err(Some(Own::Red(RedFail {
+            bad: vec![fail.into()],
+            log: "/t/sessions/cargo.log".into(),
+            failing: Failing::Cargo(checks.clone()),
+        })))
+    );
+    assert!(own_w.ci_calls.is_empty(), "{:?}", own_w.ci_calls);
+
+    let mut ship_w = kit();
+    ship_w.changed = vec!["crates/features/pr/src/review.rs".into()];
+    ship_w.files = vec![(
+        "crates/features/pr/src/review.rs".into(),
+        "fn f() {}\n".into(),
+    )];
+    ship_w.cargos = vec![vec![fail.into()]];
+    ship_w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
+    assert_eq!(
+        shipkit::ship(&mut ship_w, &Lane::by_hand("item"), "abc1234def", "Item"),
+        Shipped::Held
+    );
+    assert!(ship_w.ci_calls.is_empty(), "{:?}", ship_w.ci_calls);
+    assert!(
+        ship_w.said.iter().any(|line| line.contains(fail)),
+        "{:?}",
+        ship_w.said
+    );
 }

@@ -418,3 +418,35 @@ fn tests_head_is_omitted_for_refactor_and_items_without_tests() {
         "{with_tests}"
     );
 }
+
+#[test]
+fn builder_prompts_and_building_md_require_full_edited_crate_tests_before_ready() {
+    let files = [
+        ("prompt.md", include_str!("../../../runner/prompt.md")),
+        (
+            "prompt-agy.md",
+            include_str!("../../../runner/prompt-agy.md"),
+        ),
+        (
+            "prompt-tools.md",
+            include_str!("../../../runner/prompt-tools.md"),
+        ),
+        (
+            "prompt-cloud.md",
+            include_str!("../../../runner/prompt-cloud.md"),
+        ),
+        ("BUILDING.md", include_str!("../../../../BUILDING.md")),
+    ];
+    for (name, text) in files {
+        assert!(
+            text.contains("cargo nextest run -p <edited-crate>")
+                || text.contains("cargo nextest run --manifest-path dev/board-window/Cargo.toml")
+                || text.contains("cargo nextest run --manifest-path board-window/Cargo.toml"),
+            "{name} must require running the full test suite of every edited crate before READY"
+        );
+        assert!(
+            text.contains("READY"),
+            "{name} must tie the full edited-crate test run to READY"
+        );
+    }
+}

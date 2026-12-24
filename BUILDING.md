@@ -57,8 +57,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - Every feature in lane app ships fully tested, as decided on 2026-10-26. Each behaviour and each What you'll see and Expected line gets one test at the lowest layer with mocked traits, with no test for words or looks. The runner refuses the commit when it changes no test file, and a fix session follows.
 - A bug fix: a test that fails without the change, only for PR Watch's pushes, merges, replies and state; none for
   looks.
-- Run the tests you wrote alone (`cargo nextest run -p <crate> -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
-  board), never the whole suite: the runner's check runs it. The dev board's tests build into one binary,
+- Keep `cargo nextest run -p <crate> -E 'test(<name>)'` for red-first TDD of each new test. Before READY, run the full test suite of every crate you edited (`cargo nextest run -p <edited-crate>`, or `cargo nextest run --manifest-path dev/board-window/Cargo.toml` for the dev board), never only a single `-E 'test(...)'` filter (why: 9 consecutive Linux CI failures were ordinary unit test failures inside edited crates that pass/fail locally in ~15-35 s, 2026-12-24). Never run the whole workspace suite: the runner's check runs it. The dev board's tests build into one binary,
   `dev/board-window/tests/all.rs`: a new test file needs its `mod name;` line there (a test fails naming a missing one), and a file's tests run alone by
   `-E 'test(/^name::/)'`. Every app crate with a `tests/all.rs` (`crates/window`, `crates/ui`, `crates/features/writing`)
   builds into that one binary too; `crates/ticket-workflow` and `crates/core` keep their tests in a folder (`crates/codeguard/tests/code.rs`, block `one_program`, names any missing `mod name;`

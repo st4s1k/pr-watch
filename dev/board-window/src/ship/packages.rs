@@ -12,6 +12,7 @@ pub const DEV_FILTER: &str = concat!(
 );
 
 pub const GUARD_PACKAGE: &str = "codeguard";
+pub const SKILL_GUARD_PACKAGE: &str = "prw-guard";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Packages {
@@ -101,6 +102,36 @@ impl Packages {
             DEV_FILTER.to_string(),
         ]);
         args
+    }
+
+    pub fn touched_test(&self, touched: &[String], skills: bool) -> Option<Vec<String>> {
+        let mut names: Vec<String> = Vec::new();
+        for dir in touched {
+            if let Some((_, pkg)) = self.crates.iter().find(|(known, _)| known == dir) {
+                if pkg != GUARD_PACKAGE && !names.contains(pkg) {
+                    names.push(pkg.clone());
+                }
+            }
+        }
+        if skills && !names.iter().any(|known| known == SKILL_GUARD_PACKAGE) {
+            names.push(SKILL_GUARD_PACKAGE.to_string());
+        }
+        if names.is_empty() {
+            return None;
+        }
+        let filter = names
+            .iter()
+            .map(|pkg| format!("package(={pkg})"))
+            .collect::<Vec<_>>()
+            .join(" | ");
+        Some(vec![
+            "nextest".to_string(),
+            "run".to_string(),
+            "--no-fail-fast".to_string(),
+            "--no-tests=pass".to_string(),
+            "-E".to_string(),
+            filter,
+        ])
     }
 
     pub fn app_test(&self, touched: &[String]) -> Vec<String> {

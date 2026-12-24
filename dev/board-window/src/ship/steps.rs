@@ -49,6 +49,17 @@ pub(super) fn phases(checks: &Checks, packages: &Packages, doctests: bool) -> [V
     if !checks.is_empty() {
         quick.push(owned(GUARD_TEST));
     }
+    if let Some(args) = packages.touched_test(&checks.touched, checks.skills.is_changed()) {
+        quick.push(("touched test", args));
+    }
+    for dir in &checks.crates {
+        let name = if *dir == BOARD_CRATE {
+            "devboard test"
+        } else {
+            "crate test"
+        };
+        quick.push(crate_test(name, dir));
+    }
     if checks.app {
         slow.push(("test", packages.app_test(&checks.touched)));
         slow.push(("dev test", packages.dev_test()));
@@ -56,9 +67,7 @@ pub(super) fn phases(checks: &Checks, packages: &Packages, doctests: bool) -> [V
             slow.push(owned(DOCTEST));
         }
     }
-    let small = checks.crates.iter().filter(|dir| **dir != BOARD_CRATE);
-    slow.extend(small.map(|dir| crate_test("crate test", dir)));
-    if checks.devboard {
+    if checks.devboard && !checks.crates.contains(&BOARD_CRATE) {
         slow.push(crate_test("devboard test", BOARD_CRATE));
     }
     [fmt, quick, slow]
@@ -122,7 +131,7 @@ impl Steps {
 
     pub fn name(self) -> &'static str {
         match self {
-            Steps::Quick => "quick checks (fmt, clippy, guard tests)",
+            Steps::Quick => "quick checks (fmt, clippy, guard + touched tests)",
             Steps::All | Steps::Rest => "cargo tests",
         }
     }

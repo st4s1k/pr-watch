@@ -75,21 +75,41 @@ static FAIL_HEAD: LazyLock<&'static Regex> = LazyLock::new(|| {
 pub type Run<'a> = dyn FnMut() -> Vec<String> + 'a;
 pub type Around<'a> = dyn FnMut(&mut Run) -> Vec<String> + 'a;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Skills {
+    #[default]
+    None,
+    Changed,
+}
+
+impl Skills {
+    pub fn is_changed(self) -> bool {
+        self == Self::Changed
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Checks {
     pub app: bool,
     pub guard: bool,
     pub devboard: bool,
+    pub skills: Skills,
     pub crates: Vec<&'static str>,
     pub touched: Box<[String]>,
 }
 
 impl Checks {
     pub fn of(files: &[String]) -> Checks {
+        let skills = if files.iter().any(|path| path.starts_with("skills-prw/")) {
+            Skills::Changed
+        } else {
+            Skills::None
+        };
         Checks {
             app: files.iter().any(|path| Cargo::is_rust(path)),
             guard: files.iter().any(|path| Cargo::is_devboard_source(path)),
             devboard: files.iter().any(|path| Checks::devboard_uses(path)),
+            skills,
             crates: CRATES
                 .into_iter()
                 .filter(|dir| files.iter().any(|path| Checks::touches(dir, path)))
@@ -105,6 +125,7 @@ impl Checks {
                 app: true,
                 guard: true,
                 devboard: true,
+                skills: Skills::None,
                 crates: CRATES.to_vec(),
                 touched: Box::default(),
             },
@@ -167,7 +188,11 @@ impl Checks {
     }
 
     pub fn is_empty(&self) -> bool {
-        !self.app && !self.guard && !self.devboard && self.crates.is_empty()
+        !self.app
+            && !self.guard
+            && !self.devboard
+            && !self.skills.is_changed()
+            && self.crates.is_empty()
     }
 }
 

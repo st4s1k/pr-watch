@@ -8,7 +8,8 @@ use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueRow, QueueState, Ste
 use crate::queuepress::{self, QueuePress, ORDER};
 use crate::queuerow::QueueRowView;
 use eframe::egui::{
-    self, containers::Sides, Direction, Frame, IdSalt, Label, Layout, Margin, RichText, Stroke, Ui,
+    self, containers::Sides, Align, Direction, Frame, IdSalt, Label, Layout, Margin, RichText,
+    Stroke, Ui,
 };
 use prw_ui::icons::Icon;
 use prw_ui::theme;
@@ -164,9 +165,17 @@ impl QueuePane<'_> {
                     |ui| {
                         let workers = &queue.workers;
                         ui.horizontal(|ui| {
-                            let said = RichText::new(&workers.words).color(t.muted);
-                            ui.add_space(rooms.words - Self::words_width(ui, queue));
-                            ui.label(said).on_hover_text(&workers.tip);
+                            let said = RichText::new(&workers.words)
+                                .font(theme::regular(theme::BODY))
+                                .color(t.muted);
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(rooms.words, ui.spacing().interact_size.y),
+                                Layout::left_to_right(Align::Center),
+                                |ui| {
+                                    ui.add(Label::new(said).extend())
+                                        .on_hover_text(&workers.tip)
+                                },
+                            );
                             let mut step = |ui: &mut Ui, icon, what, step: &Step, n| {
                                 let name = format!("{}: {what}", queue.title);
                                 let pressed = ui

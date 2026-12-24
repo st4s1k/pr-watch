@@ -518,10 +518,36 @@ struct TitleBox {
 
 impl TitleBox {
     fn with_rows(harness: &mut Harness<'static, App>, rows: usize) -> Self {
-        (1..=25)
-            .map(|times| Self::of(harness, "Close the payment check ".repeat(times).trim_end()))
-            .find(|one| one.rows == rows)
-            .unwrap_or_else(|| panic!("no title takes {rows} lines"))
+        let words = |times| "a ".repeat(times).trim_end().to_string();
+        let mut lo = 1usize;
+        let mut hi = 1usize;
+        loop {
+            let one = Self::of(harness, &words(hi));
+            if one.rows == rows {
+                return one;
+            }
+            if one.rows > rows {
+                break;
+            }
+            assert!(hi < 2048, "no title takes {rows} lines");
+            lo = hi + 1;
+            hi *= 2;
+        }
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let one = Self::of(harness, &words(mid));
+            if one.rows == rows {
+                return one;
+            }
+            if one.rows < rows {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        let one = Self::of(harness, &words(lo));
+        assert_eq!(one.rows, rows, "no title takes {rows} lines");
+        one
     }
 
     fn of(harness: &mut Harness<'static, App>, title: &str) -> Self {

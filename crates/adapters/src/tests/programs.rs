@@ -38,7 +38,10 @@ fn bg_child_sleeps() {
     let Some(pid_file) = std::env::var_os("PRW_TEST_PID_FILE") else {
         return;
     };
-    std::fs::write(pid_file, std::process::id().to_string()).unwrap();
+    let pid_file = PathBuf::from(pid_file);
+    let tmp_file = pid_file.with_extension("tmp");
+    std::fs::write(&tmp_file, std::process::id().to_string()).unwrap();
+    std::fs::rename(&tmp_file, &pid_file).unwrap();
     std::thread::sleep(Duration::from_secs(30));
 }
 

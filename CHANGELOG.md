@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed worker stepper alignment on Windows
+
+- **Fixed** The plus and minus worker buttons in the Review queue now line up across queues on Windows as well as macOS.
+
 ### Slow window frames stay quiet on a busy computer
 
 - **Fixed** A window frame that waited on a busy computer no longer writes a slow-frame error once load passes the core count.

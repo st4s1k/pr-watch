@@ -228,3 +228,30 @@ fn a_part_with_a_place_names_it_and_one_without_says_none_yet() {
     harness.run();
     assert!(harness.query_by_label("No app place yet.").is_some());
 }
+
+#[test]
+fn table_parts_busy_lacks_note_wraps_inside_constrained_ui_kit_pane() {
+    let mut state = UiKitState::new();
+    state.select("table-parts");
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(520.0, 760.0))
+            .with_accessibility_check(true)
+            .build_ui_state(
+                |ui, state: &mut UiKitState| {
+                    UiKit { state }.ui(ui);
+                },
+                state,
+            );
+    harness.run();
+    let max_x = harness.ctx.viewport_rect().right();
+    let note = harness
+        .get_by_label("None. Table rows show busy work through a pill or spinner inside a cell.")
+        .rect();
+    assert!(
+        note.right() <= max_x - f32::from(prw_ui::theme::KIT_CARD_PAD),
+        "Busy Lacks note clipped past card/pane right edge ({} > {})",
+        note.right(),
+        max_x - f32::from(prw_ui::theme::KIT_CARD_PAD)
+    );
+}

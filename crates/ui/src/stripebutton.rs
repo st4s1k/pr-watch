@@ -71,6 +71,17 @@ impl StripeButton<'_> {
         icon_box.right() + theme::STRIPE_LABEL_LEFT
     }
 
+    pub fn labelled_width(ui: &Ui, text: &str) -> f32 {
+        let t = theme::tokens(ui.ctx());
+        let text_width = ui
+            .painter()
+            .layout_no_wrap(text.to_owned(), theme::regular(theme::BODY), t.text)
+            .size()
+            .x
+            .ceil();
+        theme::TOOL_BUTTON + theme::STRIPE_LABEL_LEFT + text_width + theme::STRIPE_LABEL_RIGHT
+    }
+
     pub fn show(self, ui: &mut Ui, picked: bool, sense: Sense) -> Response {
         let (rect, response) =
             ui.allocate_exact_size(Vec2::new(self.width, theme::TOOL_BUTTON), sense);

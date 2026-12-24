@@ -340,3 +340,219 @@ fn a_cut_text_with_code_stays_one_row_in_its_room_and_keeps_its_time() {
     );
     assert!(with.width() <= 110.0, "inside its room: {}", with.width());
 }
+
+fn run_part_shapes(
+    size: egui::Vec2,
+    part_id: &str,
+    state: prw_ui::kit::PartState,
+) -> (egui::Rect, Vec<egui::epaint::ClippedShape>) {
+    use prw_ui::kit::{Catalog, Fixture};
+
+    let ctx = egui::Context::default();
+    prw_ui::kit_harness::semibold_as_regular(&ctx);
+    prw_ui::theme::install(&ctx, &prw_ui::theme::SPRING_NIGHT);
+    let catalog = Catalog::toolkit();
+    let part = catalog.by_id(part_id).expect("kit part");
+    let mut fixture = Fixture::from_settings(&part.settings());
+    let mut drawn = egui::Rect::NOTHING;
+    let mut shapes = Vec::new();
+    for _ in 0..2 {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                drawn = ui
+                    .scope(|ui| {
+                        Catalog::draw_state(part, ui, state, &mut fixture);
+                    })
+                    .response
+                    .rect;
+            });
+        });
+        out.textures_delta.clear();
+        shapes = out.shapes;
+    }
+    (drawn, shapes)
+}
+
+#[test]
+fn stripe_button_part_keeps_every_label_inside_its_pill() {
+    use prw_ui::kit::PartState;
+    use prw_ui::stripebutton::StripeButton;
+
+    let ctx = egui::Context::default();
+    prw_ui::kit_harness::semibold_as_regular(&ctx);
+    prw_ui::theme::install(&ctx, &prw_ui::theme::SPRING_NIGHT);
+    let mut measured = 0.0;
+    let mut galley_w = 0.0;
+    let mut out = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                vec2(400.0, 80.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            measured = StripeButton::labelled_width(ui, "Dev chat");
+            galley_w = ui
+                .painter()
+                .layout_no_wrap("Dev chat".to_owned(), regular(BODY), Color32::WHITE)
+                .size()
+                .x;
+        },
+    );
+    out.textures_delta.clear();
+    assert!(
+        measured
+            >= prw_ui::theme::TOOL_BUTTON
+                + prw_ui::theme::STRIPE_LABEL_LEFT
+                + galley_w
+                + prw_ui::theme::STRIPE_LABEL_RIGHT,
+        "labelled_width ({measured}) must include right padding past galley ({galley_w})"
+    );
+
+    let (_, shapes) = run_part_shapes(vec2(520.0, 200.0), "stripe-button", PartState::Normal);
+    let mut pills: Vec<egui::Rect> = Vec::new();
+    let mut labels: Vec<(String, egui::Rect)> = Vec::new();
+    for clipped in &shapes {
+        collect_shapes(&clipped.shape, &mut pills, &mut labels);
+    }
+    let labels: Vec<_> = labels
+        .into_iter()
+        .filter(|(text, _)| text == "Chat" || text == "Dev chat")
+        .collect();
+    assert!(!labels.is_empty(), "expected stripe button labels");
+    for (text, rect) in &labels {
+        let holder = pills.iter().find(|p| {
+            p.contains(rect.left_center()) && (p.height() - prw_ui::theme::TOOL_BUTTON).abs() < 1.0
+        });
+        if let Some(pill) = holder {
+            assert!(
+                rect.right() + prw_ui::theme::STRIPE_LABEL_RIGHT - 1.0 <= pill.right(),
+                "stripe label `{text}` ({rect:?}) overflows pill right edge ({pill:?})"
+            );
+        }
+    }
+}
+
+fn collect_shapes(
+    shape: &egui::Shape,
+    rects: &mut Vec<egui::Rect>,
+    texts: &mut Vec<(String, egui::Rect)>,
+) {
+    match shape {
+        egui::Shape::Rect(r) => rects.push(r.rect),
+        egui::Shape::Text(t) => {
+            let rect = egui::Rect::from_min_size(t.pos, t.galley.size());
+            texts.push((t.galley.text().to_owned(), rect));
+        }
+        egui::Shape::Vec(v) => {
+            for s in v {
+                collect_shapes(s, rects, texts);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn table_parts_entry_keeps_row_bar_clear_of_text_and_aligns_header() {
+    use prw_ui::kit::PartState;
+
+    let (frame_rect, shapes) =
+        run_part_shapes(vec2(320.0, 120.0), "table-parts", PartState::Normal);
+    let t = &prw_ui::theme::SPRING_NIGHT;
+    let mut bars: Vec<egui::Rect> = Vec::new();
+    let mut texts: Vec<(String, egui::Rect)> = Vec::new();
+    for clipped in &shapes {
+        collect_table_shapes(&clipped.shape, t.green, &mut bars, &mut texts);
+    }
+    let bar = bars.first().copied().expect("green row_bar");
+    let item_head = texts
+        .iter()
+        .find(|(w, _)| w == "Item")
+        .map(|(_, r)| *r)
+        .expect("Item header");
+    let body_title = texts
+        .iter()
+        .find(|(w, _)| w != "Item" && w != "State" && w != "Ready")
+        .map(|(_, r)| *r)
+        .expect("body title");
+
+    assert!(
+        bar.left() >= frame_rect.left() - 0.5,
+        "row_bar ({bar:?}) must stay inside inset frame ({frame_rect:?})"
+    );
+    assert!(
+        bar.right() + prw_ui::theme::PAD <= body_title.left() + 0.5,
+        "row_bar right ({}) + {} gap must be <= body title left ({})",
+        bar.right(),
+        prw_ui::theme::PAD,
+        body_title.left()
+    );
+    assert!(
+        (item_head.left() - body_title.left()).abs() <= 0.5,
+        "header Item left ({}) must align with body title left ({})",
+        item_head.left(),
+        body_title.left()
+    );
+}
+
+fn collect_table_shapes(
+    shape: &egui::Shape,
+    bar_colour: Color32,
+    bars: &mut Vec<egui::Rect>,
+    texts: &mut Vec<(String, egui::Rect)>,
+) {
+    match shape {
+        egui::Shape::Rect(r) if r.fill == bar_colour && r.rect.width() <= 3.0 => {
+            bars.push(r.rect);
+        }
+        egui::Shape::Text(t) => {
+            let rect = egui::Rect::from_min_size(t.pos, t.galley.size());
+            texts.push((t.galley.text().to_owned(), rect));
+        }
+        egui::Shape::Vec(v) => {
+            for s in v {
+                collect_table_shapes(s, bar_colour, bars, texts);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn surfaces_part_pads_every_swatch_by_12_by_10() {
+    use prw_ui::kit::PartState;
+
+    let (_, shapes) = run_part_shapes(vec2(900.0, 600.0), "surfaces", PartState::Normal);
+    let mut swatches: Vec<egui::Rect> = Vec::new();
+    let mut texts: Vec<(String, egui::Rect)> = Vec::new();
+    for clipped in &shapes {
+        collect_shapes(&clipped.shape, &mut swatches, &mut texts);
+    }
+    let swatches: Vec<egui::Rect> = swatches
+        .into_iter()
+        .filter(|r| (r.size() - prw_ui::theme::KIT_SURFACE).length() < 1.0)
+        .collect();
+    assert_eq!(swatches.len(), 17, "expected all 17 surface swatches");
+    for (words, text_rect) in &texts {
+        let swatch = swatches
+            .iter()
+            .find(|s| s.contains(text_rect.center()))
+            .unwrap_or_else(|| panic!("text `{words}` ({text_rect:?}) not inside any swatch"));
+        assert!(
+            text_rect.left() >= swatch.left() + 12.0 - 0.5
+                && text_rect.right() <= swatch.right() - 12.0 + 0.5,
+            "swatch text `{words}` ({text_rect:?}) lacks 12 px horizontal padding in {swatch:?}"
+        );
+        assert!(
+            text_rect.top() >= swatch.top() + 10.0 - 0.5
+                && text_rect.bottom() <= swatch.bottom() - 10.0 + 0.5,
+            "swatch text `{words}` ({text_rect:?}) lacks 10 px vertical padding in {swatch:?}"
+        );
+    }
+}

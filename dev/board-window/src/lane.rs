@@ -16,7 +16,7 @@ use crate::reader::flight::InFlight;
 use crate::reader::parked::ParkedRow;
 use crate::sessionview::View;
 use crate::snapshot::Lane;
-use crate::tables::{col, inset, nothing, table, Cell, Col, Row, RowCut, Table};
+use crate::tables::{col, nothing, table, text_inset, Cell, Col, Row, RowCut, Table};
 use crate::testruns::TestRuns;
 use crate::topicscard::TopicsCard;
 use crate::Board;
@@ -268,7 +268,7 @@ impl Lanes {
 
     pub fn unread_lines(ui: &mut Ui, bad: &[String]) {
         let t = theme::tokens(ui.ctx());
-        inset(ui, |ui| {
+        text_inset(ui, |ui| {
             for why in bad {
                 ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
             }

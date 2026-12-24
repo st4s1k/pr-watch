@@ -71,8 +71,9 @@ impl Part for SurfacesPart {
                     StrokeKind::Inside,
                 );
                 let font = theme::regular(theme::BODY);
-                let row = rect.height() / 3.0;
-                let mut y = rect.top() + row / 2.0;
+                let inner = rect.shrink2(theme::KIT_SURFACE_PAD);
+                let row = inner.height() / 3.0;
+                let mut y = inner.top() + row / 2.0;
                 let (ink, muted, faint) = if name == "chrome" || name == "foot" {
                     (t.on_chrome, t.on_chrome_muted, t.on_chrome_muted)
                 } else {
@@ -80,7 +81,7 @@ impl Part for SurfacesPart {
                 };
                 for (words, ink) in [(name, ink), ("muted", muted), ("faint", faint)] {
                     p.text(
-                        egui::pos2(rect.left() + theme::SMALL_GAP, y),
+                        egui::pos2(inner.left(), y),
                         Align2::LEFT_CENTER,
                         words,
                         font.clone(),

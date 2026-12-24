@@ -84,19 +84,10 @@ impl IconRails<'_> {
         if !open {
             return theme::TOOL_BUTTON;
         }
-        let t = theme::tokens(ui.ctx());
-        let font = theme::regular(theme::BODY);
-        let widest = std::iter::once("Hide labels")
+        std::iter::once("Hide labels")
             .chain(titles)
-            .map(|title| {
-                ui.painter()
-                    .layout_no_wrap(title.to_owned(), font.clone(), t.text)
-                    .size()
-                    .x
-                    .ceil()
-            })
-            .fold(theme::NO_GAP, f32::max);
-        theme::TOOL_BUTTON + theme::STRIPE_LABEL_LEFT + widest + theme::STRIPE_LABEL_RIGHT
+            .map(|title| StripeButton::labelled_width(ui, title))
+            .fold(theme::NO_GAP, f32::max)
     }
 
     fn draw_fold_button(ui: &mut Ui, is_left: bool, fold: Fold, width: f32) -> bool {

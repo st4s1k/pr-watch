@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### UI kit stripe buttons, surface swatches, table row bars and state notes fit cleanly
+
+- **Fixed** Labelled stripe buttons in the UI kit now size to their text so `Dev chat` no longer touches the right edge.
+- **Fixed** Table row bars now leave an 8 px gap before first-column text, and header titles align with body rows.
+- **Fixed** Long missing-state notes in the UI kit now wrap inside their card instead of clipping past the right edge.
+- **Fixed** Surface swatches in the UI kit now use 12 by 10 px inner padding so all three lines fit cleanly.
+
 ### Subtasks under a started story sort before start, and a session can defer behind siblings
 
 - **Fixed** PR Watch now sorts two or more unstarted subtasks under an already started story before picking one.

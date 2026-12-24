@@ -116,6 +116,7 @@ impl UiKit<'_> {
             .id_salt("ui_kit_page_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                let page_width = ui.available_width();
                 let Some(part) = self.state.catalog.by_id(selected_id) else {
                     ui.label(RichText::new("No toolkit part selected.").color(t.muted));
                     return;
@@ -140,7 +141,7 @@ impl UiKit<'_> {
                 Self::block_settings(ui, part.id(), &settings);
                 ui.add_space(theme::KIT_SECTION_GAP);
 
-                Self::block_how_it_looks(ui, part, &settings, &mut self.state.fixtures);
+                Self::block_how_it_looks(ui, part, &settings, &mut self.state.fixtures, page_width);
             });
 
         if let Some(id) = navigate {
@@ -254,10 +255,12 @@ impl UiKit<'_> {
         part: &dyn Part,
         settings: &[Setting],
         fixtures: &mut BTreeMap<FixtureKey, Fixture>,
+        page_width: f32,
     ) {
         let t = theme::tokens(ui.ctx());
         Self::section_heading(ui, "How it looks");
         let states = part.states();
+        let card_inner_width = (page_width - f32::from(theme::KIT_CARD_PAD) * 2.0).max(0.0);
 
         for state in PartState::ALL {
             let card = Frame::new()
@@ -276,7 +279,10 @@ impl UiKit<'_> {
 
                 match states.get(state) {
                     StateEntry::Lacks(reason) => {
-                        ui.label(RichText::new(reason).color(t.muted));
+                        ui.scope(|ui| {
+                            ui.set_max_width(card_inner_width);
+                            ui.add(egui::Label::new(RichText::new(reason).color(t.muted)).wrap());
+                        });
                     }
                     StateEntry::Shown => {
                         let key = FixtureKey {

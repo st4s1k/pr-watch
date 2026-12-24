@@ -41,9 +41,14 @@ impl TableParts {
 
     pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(3, 0))
+            .inner_margin(theme::TABLE_INSET)
             .show(ui, add)
             .inner
+    }
+
+    pub fn bar_gap(ui: &Ui) -> f32 {
+        (theme::TABLE_ROW_BAR + theme::TABLE_ROW_BAR_GAP - ui.spacing().item_spacing.x / 2.0)
+            .max(theme::NO_GAP)
     }
 
     pub fn head_cell(ui: &Ui) {
@@ -114,7 +119,7 @@ impl TableParts {
         p.set_clip_rect(ui.clip_rect().expand2(half));
         let strip = ui.max_rect().expand2(half);
         p.rect_filled(
-            Rect::from_min_size(strip.min, egui::vec2(2.0, strip.height())),
+            Rect::from_min_size(strip.min, egui::vec2(theme::TABLE_ROW_BAR, strip.height())),
             0.0,
             colour,
         );

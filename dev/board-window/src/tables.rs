@@ -213,9 +213,26 @@ pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     TableParts::inset(ui, add)
 }
 
+pub(crate) fn bar_gap() -> f32 {
+    (theme::TABLE_ROW_BAR + theme::TABLE_ROW_BAR_GAP - theme::GAP.x / 2.0).max(theme::NO_GAP)
+}
+
+pub(crate) fn text_inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    inset(ui, |ui| {
+        let left = bar_gap().round().to_i8().unwrap_or_default();
+        egui::Frame::new()
+            .inner_margin(egui::Margin {
+                left,
+                ..egui::Margin::ZERO
+            })
+            .show(ui, add)
+            .inner
+    })
+}
+
 pub(crate) fn no_rows(ui: &mut Ui, words: &str) {
     let faint = theme::tokens(ui.ctx()).faint;
-    inset(ui, |ui| crate::parts::quiet(ui, words, faint));
+    text_inset(ui, |ui| crate::parts::quiet(ui, words, faint));
 }
 
 pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
@@ -500,6 +517,9 @@ impl Table<'_> {
                     let pad_right = Self::pad_right_after(d.drawn_cols, col_idx);
                     strip.cell(|ui| {
                         RowMenu::tint(ui, r, col_idx == 0);
+                        if col_idx == 0 {
+                            ui.add_space(TableParts::bar_gap(ui));
+                        }
                         let whole = ui.available_rect_before_wrap();
                         let (words, buttons) =
                             whole.split_left_right_at_x((whole.right() - slot).max(whole.left()));
@@ -555,6 +575,9 @@ impl Table<'_> {
         let ctx = ui.ctx().clone();
         let tok = theme::tokens(&ctx);
         let c = &drawn_cols[drawn_i];
+        if drawn_i == 0 {
+            ui.add_space(TableParts::bar_gap(ui));
+        }
         let pad_right = Self::pad_right_after(drawn_cols, drawn_i);
         if c.cell == Cell::Number {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -657,6 +680,9 @@ impl Table<'_> {
             );
             if res.double_clicked() {
                 let mut target = widths_calc.auto_fit(&head.cols[i], head.kept[i], i == last, slot);
+                if i == 0 {
+                    target += bar_gap();
+                }
                 if Self::pad_right_after(head.cols, i) {
                     target += theme::SECTION_GAP;
                 }

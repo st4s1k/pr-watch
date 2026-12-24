@@ -86,6 +86,7 @@ impl Part for TablePartsEntry {
                 .header(TableParts::HEAD_HIGH, |mut header| {
                     header.col(|ui| {
                         TableParts::head_cell(ui);
+                        ui.add_space(TableParts::bar_gap(ui));
                         ui.label(RichText::new("Item").color(t.muted));
                     });
                     header.col(|ui| {
@@ -103,6 +104,7 @@ impl Part for TablePartsEntry {
                             } else {
                                 TableParts::row_bar(ui, t.green);
                             }
+                            ui.add_space(TableParts::bar_gap(ui));
                             ui.label(&title);
                         });
                         row.col(|ui| {

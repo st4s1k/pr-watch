@@ -702,7 +702,7 @@ impl Part for StripeButtonPart {
                         for picked in [false, true] {
                             for labelled in [true, false] {
                                 let width = if labelled {
-                                    theme::KIT_STRIPE_WIDTH
+                                    StripeButton::labelled_width(ui, name)
                                 } else {
                                     theme::TOOL_BUTTON
                                 };
@@ -724,7 +724,7 @@ impl Part for StripeButtonPart {
                     for mark in [TabMark::Unread, TabMark::Waits] {
                         for labelled in [true, false] {
                             let width = if labelled {
-                                theme::KIT_STRIPE_WIDTH
+                                StripeButton::labelled_width(ui, "Dev chat")
                             } else {
                                 theme::TOOL_BUTTON
                             };

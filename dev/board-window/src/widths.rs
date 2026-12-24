@@ -182,23 +182,36 @@ impl<'a> Widths<'a> {
         .max(Self::text(self.ctx, cols[d].name, regular(SMALL)))
         .max(MIN_COL)
         .ceil();
+        let bar = if d == 0 {
+            crate::tables::bar_gap()
+        } else {
+            0.0
+        };
         let pad = if Table::pad_right_after(cols, d) {
             SECTION_GAP
         } else {
             0.0
         };
-        base + pad
+        base + bar + pad
     }
 
     fn natural_col(&self, cols: &[Col], d: usize, full: usize) -> f32 {
         let c = &cols[d];
+        let bar = if d == 0 {
+            crate::tables::bar_gap()
+        } else {
+            0.0
+        };
         let base = match c.cell {
             Cell::Title => 0.0,
-            Cell::Number => NUMBER
-                .max(self.widest(full, &regular(BODY), SIDES))
-                .max(Self::text(self.ctx, c.name, regular(SMALL)) + SIDES),
-            Cell::Name | Cell::Quiet => self.fit(c, full).min(CAP),
-            _ => self.fit(c, full),
+            Cell::Number => {
+                NUMBER
+                    .max(self.widest(full, &regular(BODY), SIDES))
+                    .max(Self::text(self.ctx, c.name, regular(SMALL)) + SIDES)
+                    + bar
+            }
+            Cell::Name | Cell::Quiet => (self.fit(c, full) + bar).min(CAP),
+            _ => self.fit(c, full) + bar,
         };
         if c.cell != Cell::Title && Table::pad_right_after(cols, d) {
             base + SECTION_GAP
@@ -353,7 +366,12 @@ impl<'a> Widths<'a> {
             Self::shrink_to_fit(&mut w, cols, &mins, sum - usable);
         }
         for (i, c) in cols.iter().enumerate() {
-            let full = self.widest(kept[i], &regular(BODY), 0.0);
+            let bar = if i == 0 {
+                crate::tables::bar_gap()
+            } else {
+                0.0
+            };
+            let full = self.widest(kept[i], &regular(BODY), 0.0) + bar;
             if c.cell == Cell::Time && w[i] < full {
                 w[i] = mins[i];
             }

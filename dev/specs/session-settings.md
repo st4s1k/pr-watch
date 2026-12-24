@@ -7,11 +7,11 @@ On 2026-10-06, the maintainer asked to pick Claude model and effort for spawned 
 
 ## What you see
 
-One line in the RUNNERS card's SETTINGS card (since 2026-10-13; under the board's top before), per runner (the runner, the bug runner, the tools runner: specs/tools-runner.md): "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾
+One line in the RUNNERS card's SETTINGS card (since 2026-10-13; under the board's top before), per runner (the runner, the bug runner, the tools runner): "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾
 [ workflows off ]", the model and the effort dropdowns (the board's own since 2026-10-10, specs/devboard.md; dropdowns were requested on 2026-10-07). A click
 opens the list over the board, and a click on an option picks it. Workflows is a button. Model matches /model rows (adjusted on 2026-10-15). It shows five rows, Default, Opus, Fable, Sonnet, Haiku, each with its version and its line ("Fable 5.2 · Most capable for your hardest and longest-running tasks"; shut, "model: Fable · Fable 5.2 ▾"); the version and the
 line from the newest session that ran on the alias, then from Claude Code's cache of /model in `.claude.json`, then
-from the board's own table (`hooks/models.ts`). best, opusplan and the [1m] ones are gone; a value set by hand shows as
+from the board's own table (`board-window/src/reader/models.rs`). best, opusplan and the [1m] ones are gone; a value set by hand shows as
 it is. Effort: default, low, medium, high, xhigh, max (`claude --help`; "default":
 no --effort, Claude Code's own, "why isn't the effort showing default as well?"). "default" names which, known, not
 guessed: what the latest such session's init event said, else Claude Code's settings (modelSettings.<model>.effortLevel,
@@ -44,7 +44,7 @@ running session runs on.
   first source not yet tried that can run now, the subscription only with room in the Claude week. When none can run it waits and goes on at the first that opens.
 - The board writes state/sessions.json, press by press, through `prw-dev run set-setting` (one writer, under a lock) ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
   reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
-  and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps
+  and fixes, `prw-dev run settings`) and passes --model and --effort (none for default); a session already running keeps
   its settings.
 - Workflows on: the build prompt allows one workflow. The review step left the prompt (2026-11-13): the runner runs the review
   itself, so this switch changes nothing for it now.
@@ -72,27 +72,4 @@ running session runs on.
 - A session that meets Fable's limit stops and says "Fable's limit is reached; it runs again after the reset"; its item
   waits. No other model takes its place.
 - Each build's queue.log line says model, effort and workflows, so the board's costs compare like with like.
-
-## Built (tools-batch1, 2026-10-07)
-
-Each part is a button that moves it to its next value (a dropdown's drawn width in the terminal cannot be measured to
-fit the line, the board's rule); the lines sit right under the board's top. `runner/settings.py` reads the file for
-`session()`; a bad or missing value is the default. The errors loop's triage and the watchdog's doctors take the
-runner's line. Live at the runner's next restart (session() is in the runner); the board at /reload-plugins.
-"default" names which model it is (requested so devboard clarifies which default runs): "default (Opus
-5.5)", from the model the lane's latest session on the default ran on (live.py keeps it from Claude Code's init event
-in <answer>.model), else Claude Code's own setting (ANTHROPIC_MODEL in settings.json's env or the environment, else
-its "model"), else "default (not known yet)".
-
-Then 2026-11-11: the settings tool runs in Rust: `prw-dev run settings`, in
-`board-window/src/session/settingsline.rs`. A session reads its line there as it starts (`board-window/src/session/world.rs`).
-Its tests are `board-window/tests/settingsline.rs`.
-
-## The trial
-
-Workflows on for the feature runner's next L item; its minutes and units against the last L items' (Channels retire:
-about 60 min, 15 M units). Kept on when the time saved is worth the units; the maintainer decides.
-
-## Stays
-
-Defaults: Claude Code's own model and effort (xhigh for Opus 5.5 in its settings on 2026-10-07), workflows off. Usage gate as today.
+- The settings tool runs as `prw-dev run settings` in `board-window/src/session/settingsline.rs`. A session reads its line there as it starts (`board-window/src/session/world.rs`). Its tests are in `board-window/tests/settingsline.rs`.

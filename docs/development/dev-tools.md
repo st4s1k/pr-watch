@@ -648,7 +648,7 @@ On 2026-12-03, inspecting a screenshot of In flight, the maintainer required the
 ## The tools runner (2026-10-07)
 
 Automated on 2026-10-07 as a third runner, "tool runner" (session `pr-watch-tools-runner`,
-`prw-dev run loop` with LANE `tools`; `specs/tools-runner.md`). It builds `~/.pr-watch-dev/queue/tools/` one item at a time, in a fresh worktree
+`prw-dev run loop` with LANE `tools`). It builds `~/.pr-watch-dev/queue/tools/` one item at a time, in a fresh worktree
 of the repo on a branch `tools/<slug>`, with the dev side's own check (the worktree's `prw-dev run check --no-update`, built by cargo first), and lands the
 item on main under the ship lock. The tools are the pr-watch repo's `dev/` (moved into the repo on 2026-10-13 so work resumes from any host). Their queue is a folder (approved on 2026-10-21). Adding an item commits on `queue` only, so main never
 moves. A change only under `dev/` makes no release. Then the clone takes main by a fast-forward, never over its own

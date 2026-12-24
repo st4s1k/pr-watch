@@ -24,13 +24,13 @@ Rules across rows:
 - A repo with auto review off, with no rule that takes the PR, starts no review by itself. A new PR there waits in `Not reviewed`, or in `Review requested` with no tag when GitHub asks you, until **Review now**.
 - Closed PRs leave the list.
 
-## The 10 state tags
+## The 11 state tags
 
 Each card carries at most one tag (`Tag::of`):
 
 | Section | Tag (in priority order) | Tone | Needs you | When |
 |---|---|---|---|---|
-| `Review requested` | **Auto review** | `blue` | No | A review starts by itself: auto review is on, the repo or its rule takes the author, the PR is within the size limit, and nothing marks it not started |
+| `Review requested` | **Auto review** | `muted` | No | A review starts by itself: auto review is on, the repo or its rule takes the author, the PR is within the size limit, and nothing marks it not started |
 | `In review` | **Asks you** | `amber` | Yes | Pass asks you in your terminal |
 | `In review` | **Reviewing** | `blue` | No | Pass is running, or live lock is held |
 | `In review` | **Queued** | `muted` | No | Entry sits in the review queue |

@@ -598,7 +598,7 @@ These files are history and design notes. Only the ones a part must read are lis
 | `watchdog.md` (4) | The devboard reads `~/.claude/projects/*/*.jsonl` to see a stalled service. | D4 |
 | `state-machine.md` (1), `stop-start.md` (3) | `claude --resume`, `claude -p` pids | A1, D3 |
 | `controls-list.md` (lines 205, 211, 212) | Three controls sit under "Claude Code". The routes are `/api/settings/claude/...`. | A1. The new pick adds one line and a scene (BUILDING.md, Tests). |
-| `devboard.md` (14), `tools-runner.md` (2), `plan-build-split.md` (1) | Runner and board design in Claude Code words | D3 |
+| `devboard.md` (14), `plan-build-split.md` (1) | Runner and board design in Claude Code words | D3 |
 | `rust-migration.md` (14) | The old Python app's parity list | nobody. History. |
 
 #### Tests

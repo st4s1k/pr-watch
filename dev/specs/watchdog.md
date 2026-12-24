@@ -15,7 +15,7 @@ session and its own lines in queue.log, split as the dev board splits them). Wha
   for the lock), never left for the next ship.
 - **Stuck**: a stage or session past three times its usual time, at least 10 min, with no new line from its lane
   (`board-window/src/reader/hang.rs`, the board's rule too). A Claude session (a build, a fix, a rebase, a triage) is
-  stuck only when its steps stop too: the newest step in its `<answer>.live` (live.py's) is a sign of life, as a line
+  stuck only when its steps stop too: the newest step in its `<answer>.live` (`board-window/src/cmds/livestream.rs`) is a sign of life, as a line
   is. A build that reviews its diff writes no line for 20 min, but a step every minute (three false alarms on
   2026-10-08, each a doctor spent). A suite's sign of life is its report file (the tee of tests/run.sh, found by the
   tee in the tests job's processes): a slow suite that still writes is not stuck (2026-10-20: 54 min under load 45,
@@ -52,7 +52,7 @@ session and its own lines in queue.log, split as the dev board splits them). Wha
 Each lane has at most 3 doctors (or starts) in 12 h (the lane's `tries` in `state/lane-<lane>.json`); the 4th is "left for the maintainer". The dev board's Stuck says each lane out of them in a line: "tests
 job: 3 of 3 doctors used, next free at 17:09" (its oldest try in the 12 h, plus 12 h), amber while that lane runs, red
 while the watchdog would see it gone (its session ended, not turned off by you, not restarting, no step by hand
-running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (queued on 2026-10-08). queue.log says "left for the maintainer" once for each outage of a lane. It says that
+running for a runner) or stuck (the same rule, `board-window/src/reader/hang.rs`); the line goes when a try ages out (queued on 2026-10-08). queue.log says "left for the maintainer" once for each outage of a lane. It says that
 again only after the lane ran or restarted and then ran out of doctors again. If the Mac refuses a new process (os error
 35), the watchdog gives the try back and does no restart for 10 min (`state/.spawn-refused`).
 A doctor has no usage gate. It stops only on the account's limit, counts no try, and tries again once the limit resets, at most 30 min later.
@@ -67,8 +67,8 @@ What went wrong before the watchdog first started, or while `unwatch` had it off
 
 `doctor.rs`: one session in ../pr-watch, its prompt opened by `runner/charter.md` (every runner session's is: build,
 tools build, fix, rebase, triage, groom). It names what went wrong, the log's last 40 lines and what it may do; it fixes
-the cause where it lies: PR Watch's scripts as an S · bug item for the bug runner (`runner/queue-add.py --force`), the
-tools as a tools item in work.md's queue, never the tools' scripts by hand. It ends `READY <sha> doctor · …`,
+the cause where it lies: PR Watch's scripts as an S · bug item for the bug runner (`prw-dev run queue-add --force`), the
+tools as a tools item in `~/.pr-watch-dev/queue/tools/`, never the tools' scripts by hand. It ends `READY <sha> doctor · …`,
 `READY - doctor · …` or `FAILED doctor · …`. Its own queue.log lines start "watchdog: ", so they are no lane's.
 
 queue.log says each step as "watchdog: <lane> <what went wrong>: <what the doctor did>":
@@ -120,7 +120,7 @@ Three signals of the old state-machine.log reads are gone (the maintainer's yes 
 
 A signal closes when its key moves on. `state/flow.json` is `{at, failed, signals}`. A read that fails (prw missing, an
 exit code, no JSON, another version, no list) is one queue.log line, "watchdog: flow: <reason>", said again only when
-the reason changes; the signals stay as they were and are not told again. The Mac's sleep never counts as time in a state (`reader/sleep.ts`, as the stuck rule). A table field of the wrong kind is left out, never a stop of the watchdog (a look that throws is one queue.log line, "watchdog: cut or flow look failed (<why>)").
+the reason changes; the signals stay as they were and are not told again. The Mac's sleep never counts as time in a state (`board-window/src/watchdog/sleep.rs`, as the stuck rule). A table field of the wrong kind is left out, never a stop of the watchdog (a look that throws is one queue.log line, "watchdog: cut or flow look failed (<why>)").
 
 One message to `pr-watch-dev` (by its name) per look with something new, one
 line a new signal, once: said stays set. A session that is not there, or a send that fails, leaves them unsaid for the

@@ -45,12 +45,10 @@ On 2026-10-28, the maintainer established that a PR holds one state at a time, w
    its own table and file; core gives the helper. Nothing writes a state outside it.
 7. **The door.** `move(key, event, by, version)`: allowed by the table, and the state is still the version the sender
    read, then written in one transaction to PR Watch's SQLite database (`pr-watch.db`) and one line logged (what, from, to, why, who, version). The same
-   event twice changes nothing. Until the switch below, a move with no row is logged "would refuse" and kept.
-8. **Refused means parked.** Once the flow watch has gone 3 days with no "would refuse" line, the door refuses every
-   move with no row, not only your clicks. It is switched on by a release, after the flow watch reports the 3
-   clean days and the maintainer says yes; never by itself. A refused move parks the key with one line on its card and in the log
-   (`orders#167 is Pushing: Fixing is not a next state from there`). It never skips ahead, and it is never dropped
-   without a line.
+   event twice changes nothing.
+8. **Refused means parked.** The door refuses every move with no row and parks the key with one line on its card and in
+   the log (`orders#167 is Pushing: Fixing is not a next step from there`). It never skips ahead, and it is never
+   dropped without a line.
 
 ## A reopened ticket
 
@@ -133,8 +131,7 @@ On 2026-10-20, the maintainer asked to open a chat with a ticket's session when 
   compared with main, GitHub does not know yet that it merges, GitHub blocks it. "No check yet" counts only in a repo
   where another open PR has checks. It ends 30 minutes after PR Watch first read the head.
 - Rework is the build session's job, not the fix session's: it has your conversation and the plan. The fix session
-  stays on findings and comments. Built in step 5, with the other owners: the Reworking state and the chat's event
-  "change asked" (scheduled for step 5 on 2026-10-27 as written).
+  stays on findings and comments.
 
 ## Rules on every state
 
@@ -217,52 +214,4 @@ Every state table defines `Mover` on every state (`crates/core/src/table.rs`): `
 
 ## One source
 
-The diagram is drawn by a script from the tables, into `docs/how-it-works/ticket-states/` (README.md and the
-picture), linked from `docs/how-it-works/README.md`. A test fails when the picture is not the one the tables draw. The
-My PRs card and My tickets row show the same state name and owner ("Conflicts with main · conflict session").
-
-## Steps, each shippable alone
-
-1. The tables, the door in log-only mode ("would refuse"), an error on every clash of owners (card, guard, handed
-   change, table), the docs page drawn from the tables. No waiting week and no counts. That wait was dropped on 2026-10-20 because a week is too slow, and logs can be checked during use.
-2. (Dropped: the counts' reading. What step 1 logs is read as we go.) Shipped under this number on 2026-10-20
-   (fb6ef9893): the session words through the door, and every click carries the page's version.
-3. The table decides the clicks (agreed on 2026-10-27): Start, Resume,
-   Stop and Build it are each one move by you, with the page's version, written before they act; one with no row is
-   refused with one line and nothing starts or stops. Build it moves Plan ready to Building. The answer is a message,
-   not a move: checked for its version only. Queue item bugs/sm-step3.
-4. The PR's state kept and owned (DECISIONS, 2026-10-28). It replaces "the check's repair". Eight parts, each ships
-   alone, the store first, then the two failures of 2026-10-28:
-   0. One store. The door keeps every table's states in one SQLite database instead of the callers' JSON files and
-      states/<table>.json, one transaction per move (DECISIONS 2026-10-29). Queue item sm-step4-0.
-   1. Nothing is dropped. A move the table refuses parks the key with one line on its card and in the log. A
-      session's done said where it is not the owner is kept as a fact of the picture the owner reads (the latest one,
-      not a list), never thrown away. Why:
-      PRJ-1664's "done" from PR open was refused and dropped; it stayed in PR open a week while Jira said Closed.
-      Queue item sm-step4-1.
-   2. Pushing owns the branch. No rebase starts while fixes are staged or pushing; "behind main" waits for the push.
-      A rebase that lands anyway (yours) parks the push with one line, never a silent wait. Why: orders#167 went
-      Pushing, Behind main, Fixing, and PR Watch's own rebase dropped the review's read of the staged work, so the
-      push waited for ever. Queue item sm-step4-2.
-   3. The whole picture, log-only. Each check sends the PR's whole current picture to its owner; the table says which
-      facts each state acts on now. Nothing is queued. The state is still worked out as today; a line is logged where
-      the two differ.
-      Queue item sm-step4-3.
-   4. The kept state decides. The working-out goes (`prkeep.state_of()`); the card, the push and the jobs read the
-      kept state; when an owner's job ends, it reads the picture as it is then. Queue item sm-step4-4.
-   5. Done picks the next, for a PR. Each owner of a PR state ends with done(outcome); the table picks the next
-      state and the app starts its owner. Queue item sm-step4-5.
-   6. Done picks the next, for a ticket's step. Today's `sweep()`, `mergedend.py`, `finish.py` and `subtasks.py`
-      become rows of the step table, taken from events and outcomes. Queue item sm-step4-6.
-   7. The door refuses every move with no row, once the flow watch has gone 3 days with no "would refuse" line.
-      Queue item sm-step4-7.
-5. One owner per job: the conflict and check sessions, the app's push, the new names, the reminders, the chat's
-   Reworking and the merge hold. Its goal (approved on 2026-10-20): no orders mid-session. Each session gets
-   one job when it starts (its findings and comments, a conflict, a failing check), reports done with its outcome
-   ("fixes staged", "conflicts solved"), and PR Watch moves the state, pushes, and starts the next session; no "Push
-   now", no handed command sent into a running session. Why: on 2026-10-20 most stalls of PRJ-1664's five PRs were
-   orders read one way, a command not lent, or an old note. Six parts, each ships alone: the names, the app's push,
-   the conflict session (shipped, sm-step5-1 to 5-3), the check session (sm-step5-4), the reminders (sm-step5-5),
-   Reworking (sm-step5-6, after step 4 part 4: "change asked" is an event to the PR's owner).
-6. The PR items behind the door; the duplicate fields go. Three parts: one session record and a ticket's step kept
-   once (parked bugs/session-owner-one-record, after step 5), then a PR's items as kept rows with their own state (sm-step6-3).
+The diagram and its page are kept by hand in `docs/how-it-works/ticket-states/`. The My PRs card and My tickets row show the same state name and owner ("Conflicts with main · conflict session").

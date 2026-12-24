@@ -195,6 +195,18 @@ impl TopicsCard {
         t.bucket() == Some(TopicBucket::NeedsYou)
     }
 
+    fn discuss_for(t: &Topic) -> (Discuss, Option<String>) {
+        let home = std::env::var("HOME").unwrap_or_default();
+        let picture_url = t
+            .picture
+            .as_deref()
+            .and_then(|p| Discuss::picture_url(p, Path::new(&home)));
+        (
+            Discuss::new(&t.stem, &t.name, t.picture.clone()),
+            picture_url,
+        )
+    }
+
     pub fn row(ui: &mut Ui, b: &mut Board, t: &Topic) {
         let tok = theme::tokens(ui.ctx());
         let open = b
@@ -220,12 +232,7 @@ impl TopicsCard {
         );
         let waits = Self::waits_on_you(t);
         let (discuss, picture_url, right_w) = if waits {
-            let home = std::env::var("HOME").unwrap_or_default();
-            let picture_url = t
-                .picture
-                .as_deref()
-                .and_then(|p| Discuss::picture_url(p, Path::new(&home)));
-            let discuss = Discuss::new(&t.stem, &t.name, t.picture.clone());
+            let (discuss, picture_url) = Self::discuss_for(t);
             let right_w = Discuss::buttons_w(&inner, picture_url.is_some(), Faces::Worded);
             (Some(discuss), picture_url, right_w)
         } else {
@@ -282,6 +289,19 @@ impl TopicsCard {
                                 RichText::new(label).font(regular(BODY)).color(tok.faint),
                             ));
                         }
+                    }
+                    if !t.closed() && !waits {
+                        let (discuss, picture_url) = Self::discuss_for(t);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = BAR_GAP;
+                            Discuss::buttons(
+                                ui,
+                                b,
+                                &discuss,
+                                picture_url.as_deref(),
+                                Faces::Worded,
+                            );
+                        });
                     }
                 });
         }

@@ -461,3 +461,116 @@ fn topics_pane_explains_topics_above_facts_and_when_empty() {
         "Topics pane explainer must show when topic list is empty"
     );
 }
+
+#[test]
+fn open_topic_shows_discuss_when_expanded_and_needs_you_never_duplicates_it() {
+    use prw_dev::discuss::{Discuss, LABEL, OPEN_PICTURE};
+    let w = World::new("open-discuss");
+    let pic = "~/.pr-watch-dev/mockups/open-pic/view.png";
+    fs::write(
+        w.0.join("topics/open-pic.md"),
+        format!("# Open with picture\n\nNeeds review later.\n\nState: open. Opened: 2026-12-24\n\nMockup: {pic}\n"),
+    )
+    .unwrap();
+
+    for width in [320.0, 700.0] {
+        let mut b = Board::new(saved());
+        b.tools = Some(w.0.clone());
+        b.topics = Some(prw_dev::topics::open(&w.0));
+        let mut h = common::card_alone(prw_dev::panes::DevCard::Topics, width, 900.0, b);
+        unfold(&mut h, "Open");
+
+        assert_eq!(
+            h.query_all_by_role_and_label(Role::Button, LABEL).count(),
+            1,
+            "width {width}: only the Needs you row should show Discuss while Open rows are collapsed"
+        );
+        assert_eq!(
+            h.query_all_by_role_and_label(Role::Button, OPEN_PICTURE)
+                .count(),
+            0,
+            "width {width}: collapsed Open row must not show Open picture"
+        );
+
+        h.get_by_role_and_label(Role::Button, "topic a").click();
+        settle(&mut h);
+        prw_ui::collision::assert_no_collisions(
+            &h.ctx,
+            &h.output().shapes,
+            eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(width, 900.0),
+            ),
+        );
+        assert_eq!(
+            h.query_all_by_role_and_label(Role::Button, LABEL).count(),
+            2,
+            "width {width}: expanded plain Open row must show Discuss"
+        );
+        assert_eq!(
+            h.query_all_by_role_and_label(Role::Button, OPEN_PICTURE)
+                .count(),
+            0,
+            "width {width}: expanded plain Open row must not show Open picture"
+        );
+        let row_a = row(&h, "a").expect("row a");
+        let discuss_a = h
+            .query_all_by_role_and_label(Role::Button, LABEL)
+            .find(|n| n.rect().min.y > row_a.max.y)
+            .expect("Discuss button below row a");
+        discuss_a.click();
+        h.step();
+        assert_eq!(
+            h.state_mut().take_discuss(),
+            Some(Discuss::new("a", "a", None)),
+            "width {width}: clicking expanded plain Open Discuss must prefill topic a"
+        );
+
+        h.get_by_role_and_label(Role::Button, "topic open-pic")
+            .click();
+        settle(&mut h);
+        prw_ui::collision::assert_no_collisions(
+            &h.ctx,
+            &h.output().shapes,
+            eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(width, 900.0),
+            ),
+        );
+        assert_eq!(
+            h.query_all_by_role_and_label(Role::Button, LABEL).count(),
+            2,
+            "width {width}: expanded pictured Open row must show Discuss"
+        );
+        assert_eq!(
+            h.query_all_by_role_and_label(Role::Button, OPEN_PICTURE)
+                .count(),
+            1,
+            "width {width}: expanded pictured Open row must show Open picture"
+        );
+        let row_pic = row(&h, "open-pic").expect("row open-pic");
+        let discuss_pic = h
+            .query_all_by_role_and_label(Role::Button, LABEL)
+            .find(|n| n.rect().min.y > row_pic.max.y)
+            .expect("Discuss button below row open-pic");
+        discuss_pic.click();
+        h.step();
+        assert_eq!(
+            h.state_mut().take_discuss(),
+            Some(Discuss::new(
+                "open-pic",
+                "Open with picture",
+                Some(pic.into())
+            )),
+            "width {width}: clicking expanded pictured Open Discuss must prefill topic open-pic"
+        );
+
+        h.get_by_role_and_label(Role::Button, "topic b").click();
+        settle(&mut h);
+        assert_eq!(
+            h.query_all_by_role_and_label(Role::Button, LABEL).count(),
+            1,
+            "width {width}: expanding Needs you row must not duplicate Discuss"
+        );
+    }
+}

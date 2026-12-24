@@ -21,3 +21,12 @@ Why: dynamic buckets spawned stray folds like `in`, `done`, and `no state`, and 
 On 2026-12-12, the maintainer asked for deterministic buckets, deleting topic files once an item is created, and approved this plan with the caveat addressed.
 
 Then (2026-12-22, kept from the rule this one replaced): only `Needs you` starts open, and `Open` starts folded. After that the board keeps your own folding.
+
+Then (2026-12-24): every `State: open` topic must have an owner moving it.
+A topic stays `State: open` only while a dig is queued or running, or while an item on its `Tracks` line is active.
+When a dig writes `## Dig`, the dig runner flips `State: open` to `State: asking`, keeping any priority or note.
+Release scan stops open directly as `State: asking, high`.
+When the last tracked item finishes in `queuedir done`, `queuedir done` flips that topic from `State: open` to `State: asking`.
+`topics::invalid_states` reports any `State: open` topic that has no active dig and no active tracked item in `Build errors`.
+Dead `settled` and `closed` state branches are removed.
+Why: finished digs, release stops, and shipped topics stayed hidden in folded `Open` with no badge. On 2026-12-24, the maintainer chose enforcing owner-driven transitions and flagging ownerless `Open` topics in `Build errors` over a partial patch.

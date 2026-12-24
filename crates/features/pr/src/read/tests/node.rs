@@ -355,9 +355,31 @@ mod changes_requested {
     }
 
     #[test]
-    fn a_teammates_lock_counts_as_a_change_request_until_decided() {
-        let (url, waits) = asked(vec![review("bo", &Heading::stopped(3), 1)]);
+    fn a_teammates_running_lock_is_not_a_change_request_and_names_them_as_reviewing() {
+        let body = format!("{} · step 3 of 6", Heading::running());
+        let (url, waits) = asked(vec![review("bo", &body, 1)]);
+        assert_eq!(url, "");
+        assert_eq!(waits, ["bo is reviewing"]);
+    }
+
+    #[test]
+    fn a_teammates_stopped_lock_is_not_a_change_request_and_says_it_blocks_merge() {
+        let (url, waits) = asked(vec![review("cy", &Heading::stopped(3), 1)]);
+        assert_eq!(url, "");
+        assert_eq!(
+            waits,
+            ["cy's review stopped · blocks merge until finished or dismissed"]
+        );
+    }
+
+    #[test]
+    fn a_teammates_plain_change_request_still_counts_beside_another_teammates_lock() {
+        let running = format!("{} · step 2 of 6", Heading::running());
+        let (url, waits) = asked(vec![
+            review("ann", "Please rename it first.", 1),
+            review("bo", &running, 2),
+        ]);
         assert_eq!(url, "https://x/pull/301#pullrequestreview-1");
-        assert_eq!(waits, ["changes requested"]);
+        assert_eq!(waits, ["changes requested", "bo is reviewing"]);
     }
 }

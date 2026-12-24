@@ -73,10 +73,17 @@ fn press(word: &'static str, words: &'static str, tip: &'static str) -> ReadyAga
 }
 
 fn line(items: Vec<ReadyPoint>) -> ReadyLine {
-    let only_approval = items
-        .iter()
-        .all(|item| matches!(item.kind, ReadyKind::Approval | ReadyKind::Running))
-        && items.iter().any(|item| item.kind == ReadyKind::Approval);
+    let only_approval = items.iter().all(|item| {
+        matches!(
+            item.kind,
+            ReadyKind::Approval | ReadyKind::Running | ReadyKind::TeammateReviewing
+        )
+    }) && items.iter().any(|item| {
+        matches!(
+            item.kind,
+            ReadyKind::Approval | ReadyKind::TeammateReviewing
+        )
+    });
     let state = if items.is_empty() {
         ReadyLineState::Ready
     } else if only_approval {
@@ -117,6 +124,14 @@ impl<'a> Ready<'a> {
 
     fn wait_points(&self) -> Vec<ReadyPoint> {
         let mut found = Vec::new();
+        for lock in self.card.pic.teammate_locks() {
+            let kind = if lock.stopped {
+                ReadyKind::TeammateStopped
+            } else {
+                ReadyKind::TeammateReviewing
+            };
+            found.push(plain(0, kind, lock.wait_text(), ReadyOwner::of(&lock.by)));
+        }
         for login in self.card.readers() {
             let say = format!("Waits for {login} to read your reply");
             found.push(plain(2, ReadyKind::Readers, say, ReadyOwner::of(login)));
@@ -431,6 +446,8 @@ impl<'a> Ready<'a> {
             | Missing::Comments(_)
             | Missing::Reader(_)
             | Missing::ChangesRequested
+            | Missing::TeammateReviewing(_)
+            | Missing::TeammateStopped(_)
             | Missing::Approval
             | Missing::NewApproval
             | Missing::Conflicts
@@ -590,9 +607,16 @@ impl<'a> Ready<'a> {
         }
         let mut ready_line = line(items);
         if ready_line.state == ReadyLineState::Review {
+            let reviewing = ready_line
+                .items
+                .iter()
+                .find(|item| item.kind == ReadyKind::TeammateReviewing)
+                .map(|item| item.say.clone());
             if let Some((say, asked)) = said_review {
-                ready_line.say = Some(say);
+                ready_line.say = Some(reviewing.unwrap_or(say));
                 ready_line.asked = Some(asked);
+            } else if let Some(say) = reviewing {
+                ready_line.say = Some(say);
             }
         }
         let mut heads_up: Vec<String> = self.card.fix_fault.iter().cloned().collect();

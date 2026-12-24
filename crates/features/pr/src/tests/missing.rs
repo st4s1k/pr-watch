@@ -207,3 +207,35 @@ fn a_picture_kept_before_this_list_waits_for_the_next_read() {
     assert_eq!(Missing::of(&old), [Missing::Approval]);
     assert!(ready().ready_to_merge(), "a read gives the new facts");
 }
+
+#[test]
+fn a_teammates_review_lock_holds_merge_as_reviewing_or_stopped_not_changes_requested() {
+    use crate::lockline::Heading;
+
+    let with_lock = |by: &str, body: &str, wait: &str| {
+        after(|p| {
+            p.waits = vec![wait.into()];
+            p.reviews.push(Review {
+                by: by.into(),
+                state: "CHANGES_REQUESTED".into(),
+                lock: crate::lockline::of(body),
+                ..Review::default()
+            });
+        })
+    };
+    let running = with_lock(
+        "bo",
+        &format!("{} · step 2 of 6", Heading::running()),
+        "bo is reviewing",
+    );
+    assert_eq!(running, [Missing::TeammateReviewing("bo".into())]);
+    assert_eq!(running[0].fact(), Fact::WaitsForApproval);
+
+    let stopped = with_lock(
+        "cy",
+        &Heading::stopped(3),
+        "cy's review stopped · blocks merge until finished or dismissed",
+    );
+    assert_eq!(stopped, [Missing::TeammateStopped("cy".into())]);
+    assert_eq!(stopped[0].fact(), Fact::WaitsForApproval);
+}

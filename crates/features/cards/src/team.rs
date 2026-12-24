@@ -218,7 +218,7 @@ impl<'a> Team<'a> {
         }
         let head = self.card.pic.head_str();
         last.into_iter()
-            .filter(|review| review.state == "CHANGES_REQUESTED")
+            .filter(|review| review.state == "CHANGES_REQUESTED" && review.lock.is_none())
             .filter(|review| !self.stale_changes_asked(review, head))
             .map(|review| review.by.clone())
             .collect()

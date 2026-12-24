@@ -261,3 +261,18 @@ fn a_red_check_with_no_named_row_keeps_the_event_words() {
 
     assert_eq!(said, ["a required check failed"]);
 }
+
+#[test]
+fn a_teammates_review_lock_wait_is_not_changes_requested_news() {
+    let old = Picture::default();
+    for wait in [
+        "bo is reviewing",
+        "cy's review stopped · blocks merge until finished or dismissed",
+    ] {
+        let new = Picture {
+            waits: vec![wait.into()],
+            ..Picture::default()
+        };
+        assert_eq!(said(&old, &new), Vec::<String>::new(), "{wait}");
+    }
+}

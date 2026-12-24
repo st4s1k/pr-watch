@@ -1,7 +1,8 @@
 use crate::conversation::{teammate, Conversation};
 use crate::latercommits::LaterCommits;
 use crate::picture::{
-    AskEvent, BranchState, Checks, FailedCheck, MergeFacts, Picture, Review, Say, StaleMain, Thread,
+    AskEvent, BranchState, Checks, FailedCheck, MergeFacts, Picture, Review, Say, StaleMain,
+    TeammateLock, Thread,
 };
 use prw_core::githost::remotepr::{
     Author, Context, RemotePr, Reviewer, Say as Line, ThreadNode, TimelineEvent,
@@ -107,12 +108,7 @@ impl<'a> Node<'a> {
             }
         }
         threads.extend(conversation.threads());
-        let (approvals, changes_url) = verdicts(&reviews);
-        let waits = if changes_url.is_some() {
-            vec!["changes requested".into()]
-        } else {
-            Vec::new()
-        };
+        let (approvals, changes_url, waits) = verdicts(&reviews);
         let changes_url = changes_url.unwrap_or_default().to_string();
         let pr_key = self.name.parse().map_or_else(
             |_| PrKey::empty(pull.number),
@@ -373,22 +369,25 @@ impl<'a> Node<'a> {
     }
 }
 
-fn verdicts(reviews: &[Review]) -> (u32, Option<&str>) {
+fn verdicts(reviews: &[Review]) -> (u32, Option<&str>, Vec<String>) {
     let mut last: Vec<&Review> = Vec::new();
-    for review in reviews
-        .iter()
-        .filter(|r| ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].contains(&r.state.as_str()))
-    {
-        last.retain(|kept| kept.by != review.by);
+    for review in reviews.iter().filter(|r| r.is_verdict()) {
+        last.retain(|kept| !kept.by.eq_ignore_ascii_case(&review.by));
         last.push(review);
     }
     let approvals = last.iter().filter(|r| r.state == "APPROVED").count();
-    (
-        u32::try_from(approvals).unwrap_or(0),
-        last.iter()
-            .rfind(|r| r.state == "CHANGES_REQUESTED" && !(r.mine && r.lock.is_some()))
-            .map(|r| r.url.as_str()),
-    )
+    let changes_url = last
+        .iter()
+        .rfind(|r| r.state == "CHANGES_REQUESTED" && r.lock.is_none())
+        .map(|r| r.url.as_str());
+    let mut waits = Vec::new();
+    if changes_url.is_some() {
+        waits.push("changes requested".into());
+    }
+    for lock in TeammateLock::in_reviews(reviews) {
+        waits.push(lock.wait_text());
+    }
+    (u32::try_from(approvals).unwrap_or(0), changes_url, waits)
 }
 
 fn keys(text: &str, branch: bool) -> Vec<String> {

@@ -486,7 +486,9 @@ impl<'a> MineSteps<'a> {
             let bare = say.strip_suffix(&format!(" · {owner}")).unwrap_or(say);
             let short = match item.kind {
                 ReadyKind::Base => format!("after {owner}"),
-                ReadyKind::Fixed => say.split(" · ").next().unwrap_or_default().to_string(),
+                ReadyKind::Fixed | ReadyKind::TeammateStopped => {
+                    say.split(" · ").next().unwrap_or_default().to_string()
+                }
                 ReadyKind::Reviewing
                 | ReadyKind::Unreviewed
                 | ReadyKind::Findings
@@ -508,6 +510,7 @@ impl<'a> MineSteps<'a> {
                 | ReadyKind::Calls
                 | ReadyKind::SessionCall
                 | ReadyKind::Approval
+                | ReadyKind::TeammateReviewing
                 | ReadyKind::Gap
                 | ReadyKind::Push
                 | ReadyKind::Finding => bare.to_string(),

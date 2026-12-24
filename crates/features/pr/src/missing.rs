@@ -15,6 +15,8 @@ pub enum Missing {
     Reader(String),
     ChangeAsked,
     ChangesRequested,
+    TeammateReviewing(String),
+    TeammateStopped(String),
     Approval,
     NewApproval,
     Conflicts,
@@ -50,7 +52,19 @@ impl Missing {
         ];
         let after = [
             (pic.talk.change_asked || pic.handed > 0).then_some(Missing::ChangeAsked),
-            (!pic.waits.is_empty()).then_some(Missing::ChangesRequested),
+            pic.waits
+                .iter()
+                .any(|wait| wait == "changes requested")
+                .then_some(Missing::ChangesRequested),
+        ];
+        let locks = pic.teammate_locks().into_iter().map(|lock| {
+            if lock.stopped {
+                Missing::TeammateStopped(lock.by)
+            } else {
+                Missing::TeammateReviewing(lock.by)
+            }
+        });
+        let tail = [
             Self::approval(pic),
             diff.conflicts.then_some(Missing::Conflicts),
             (diff.behind_main || (!compared && known_behind)).then_some(Missing::Behind),
@@ -70,6 +84,8 @@ impl Missing {
             .flatten()
             .chain(readers)
             .chain(after.into_iter().flatten())
+            .chain(locks)
+            .chain(tail.into_iter().flatten())
             .collect()
     }
 
@@ -112,6 +128,8 @@ impl Missing {
             | Missing::Reader(_)
             | Missing::ChangeAsked
             | Missing::ChangesRequested
+            | Missing::TeammateReviewing(_)
+            | Missing::TeammateStopped(_)
             | Missing::Approval
             | Missing::NewApproval
             | Missing::Conflicts

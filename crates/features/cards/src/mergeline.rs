@@ -82,6 +82,10 @@ impl<'a> MergeLine<'a> {
             Missing::Reader(login) => format!("waits for {login} to read your reply"),
             Missing::ChangeAsked => "waits for a change you asked for".into(),
             Missing::ChangesRequested => "waits: changes requested".into(),
+            Missing::TeammateReviewing(login) => format!("{login} is reviewing"),
+            Missing::TeammateStopped(login) => {
+                format!("{login}'s review stopped · blocks merge until finished or dismissed")
+            }
             Missing::Approval => "waits for an approval".into(),
             Missing::NewApproval => "waits for an approval of the new commit".into(),
             Missing::Conflicts => "waits: it conflicts with main".into(),

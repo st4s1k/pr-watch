@@ -155,7 +155,7 @@ impl NarrowPic {
         }
         let head = self.head_str();
         last.into_iter()
-            .filter(|review| review.state == "CHANGES_REQUESTED")
+            .filter(|review| review.state == "CHANGES_REQUESTED" && review.lock.is_none())
             .any(|review| {
                 let old_head = !head.is_empty()
                     && review

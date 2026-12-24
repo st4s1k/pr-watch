@@ -154,6 +154,7 @@ impl MineState {
             .failing(&pr)
             .stuck(&pr, now)
             .running(&pr)
+            .teammate_lock(&pr)
             .waiting(&pr, now)
             .stopped(&pr)
             .in_line(Queue::of(&pr, header, now))
@@ -439,6 +440,35 @@ impl MineState {
             [_] => "Waits for 1 check".to_string(),
             _ => format!("Waits for {} checks", names.len()),
         };
+        self
+    }
+
+    fn teammate_lock(mut self, pr: &Entry) -> Self {
+        if self.kind != Kind::Clean || self.needs {
+            return self;
+        }
+        let Some(ready) = &pr.ready else {
+            return self;
+        };
+        if let Some(point) = ready
+            .line
+            .items
+            .iter()
+            .find(|item| item.kind == ReadyKind::TeammateStopped)
+        {
+            self.word = format!("{}'s review stopped", point.owner.as_str());
+            self.colour = Colour::Amber;
+            return self;
+        }
+        if let Some(point) = ready
+            .line
+            .items
+            .iter()
+            .find(|item| item.kind == ReadyKind::TeammateReviewing)
+        {
+            self.word.clone_from(&point.say);
+            self.colour = Colour::Blue;
+        }
         self
     }
 

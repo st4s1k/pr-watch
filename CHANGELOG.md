@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A teammate's review lock shows their review running instead of Changes requested
+
+- **Fixed** Your PR no longer shows "Changes requested" when a teammate's PR Watch holds a review lock on it. A running lock shows "<login> is reviewing" and names them as next to move. A stopped lock shows "<login>'s review stopped · blocks merge until finished or dismissed" and names them as next to move. Plain change requests still show "Changes requested".
+
 ### Fewer GitHub probe timeouts on busy repositories
 
 - **Fixed** Checks time out less often on repositories with many open pull requests.

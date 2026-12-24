@@ -26,13 +26,15 @@ pub enum ReadyKind {
     Calls,
     SessionCall,
     Approval,
+    TeammateReviewing,
+    TeammateStopped,
     Gap,
     Fixed,
     Push,
     Finding,
 }
 
-const READY_KINDS: [(ReadyKind, &str); 26] = [
+const READY_KINDS: [(ReadyKind, &str); 28] = [
     (ReadyKind::Reviewing, "reviewing"),
     (ReadyKind::Unreviewed, "unreviewed"),
     (ReadyKind::Findings, "findings"),
@@ -55,6 +57,8 @@ const READY_KINDS: [(ReadyKind, &str); 26] = [
     (ReadyKind::Calls, "calls"),
     (ReadyKind::SessionCall, SESSION_CALL),
     (ReadyKind::Approval, "approval"),
+    (ReadyKind::TeammateReviewing, "teammateReviewing"),
+    (ReadyKind::TeammateStopped, "teammateStopped"),
     (ReadyKind::Gap, "gap"),
     (ReadyKind::Fixed, "fixed"),
     (ReadyKind::Push, "push"),

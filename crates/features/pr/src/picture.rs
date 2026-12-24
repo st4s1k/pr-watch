@@ -75,6 +75,55 @@ impl Review {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TeammateLock {
+    pub by: String,
+    pub stopped: bool,
+}
+
+impl TeammateLock {
+    pub fn in_reviews(reviews: &[Review]) -> Vec<Self> {
+        let mut last: Vec<&Review> = Vec::new();
+        for review in reviews.iter().filter(|r| r.is_verdict()) {
+            last.retain(|kept| !kept.by.eq_ignore_ascii_case(&review.by));
+            last.push(review);
+        }
+        last.into_iter()
+            .filter(|r| !r.mine && r.state == "CHANGES_REQUESTED")
+            .filter_map(|r| match r.lock.as_ref()?.heading {
+                crate::lockline::Heading::Running => Some(Self {
+                    by: r.by.clone(),
+                    stopped: false,
+                }),
+                crate::lockline::Heading::Stopped => Some(Self {
+                    by: r.by.clone(),
+                    stopped: true,
+                }),
+                crate::lockline::Heading::Finished => None,
+            })
+            .collect()
+    }
+
+    pub fn short(&self) -> String {
+        if self.stopped {
+            format!("{}'s review stopped", self.by)
+        } else {
+            format!("{} is reviewing", self.by)
+        }
+    }
+
+    pub fn wait_text(&self) -> String {
+        if self.stopped {
+            format!(
+                "{}'s review stopped · blocks merge until finished or dismissed",
+                self.by
+            )
+        } else {
+            format!("{} is reviewing", self.by)
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct AskEvent {
@@ -902,6 +951,10 @@ impl Picture {
     pub fn asks_changes_by_me(&self) -> bool {
         self.my_verdict()
             .is_some_and(|review| review.state == "CHANGES_REQUESTED" && review.lock.is_none())
+    }
+
+    pub fn teammate_locks(&self) -> Vec<TeammateLock> {
+        TeammateLock::in_reviews(&self.reviews)
     }
 
     pub fn into_main(&self) -> bool {

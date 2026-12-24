@@ -1469,3 +1469,124 @@ fn a_long_stuck_item_reads_in_hours_days_and_weeks() {
         assert_eq!(clean["word"], format!("Stuck {words}"));
     }
 }
+
+#[test]
+fn a_teammates_running_and_stopped_review_locks_show_approved_card_words_and_owner() {
+    use prw_answers::myprs::RowMark;
+    use prw_pr::lockline::Heading;
+    use prw_pr::missing::Missing;
+    use prw_pr::picture::{Picture, Review};
+
+    let build = |by: &str, body: &str| {
+        let head = "a1b2c3d4";
+        let pic = Picture {
+            mine: true,
+            main: "main".into(),
+            base: "main".into(),
+            head: head.parse().ok(),
+            private_head: head.parse().ok(),
+            reviews: vec![Review {
+                by: by.into(),
+                state: "CHANGES_REQUESTED".into(),
+                head: head.parse().ok(),
+                lock: prw_pr::lockline::of(body),
+                ..Review::default()
+            }],
+            ..Picture::default()
+        };
+        let mut card = crate::onecard::card(Pr::WaitsForApproval, "", pic);
+        card.missing = Missing::of(&card.pic);
+        let owner = card.owner_name();
+        let mut own = OwnCard::from_card(crate::owncard::OwnCardBuild {
+            card: &card,
+            host: "github.com",
+            repo: "acme/api",
+            last_read: None,
+            steps: Vec::new(),
+            auto_merge: false,
+            by_itself: false,
+        });
+        let header = PageHeader::default();
+        super::attach(&header, std::slice::from_mut(&mut own), 0);
+        (owner, own)
+    };
+
+    let (owner, running) = build("bo", &format!("{} · step 3 of 6", Heading::running()));
+    assert_eq!(owner, "bo");
+    assert_eq!(running.owner, "bo");
+    assert_eq!(
+        running.from_reviewers.changes_requested,
+        Vec::<String>::new()
+    );
+    let run_state = running.mine_state.as_ref().unwrap().json();
+    assert_eq!(
+        (
+            &run_state["kind"],
+            &run_state["word"],
+            &run_state["colour"],
+            &run_state["needs"]
+        ),
+        (
+            &json!("clean"),
+            &json!("bo is reviewing"),
+            &json!("blue"),
+            &json!(false)
+        )
+    );
+    let run_merge = running
+        .mine_steps
+        .iter()
+        .find(|step| step.name == "Merge")
+        .unwrap();
+    assert_eq!(
+        (run_merge.state.as_str(), run_merge.fact.as_str()),
+        ("waits", "bo is reviewing")
+    );
+    let run_fold = running.mine_fold.as_ref().unwrap();
+    assert_eq!(run_fold.line.state, "review");
+    assert_eq!(run_fold.line.say, "bo is reviewing");
+    assert_eq!(run_fold.rows[0].title, "bo is reviewing");
+    assert_eq!(run_fold.rows[0].owner.name, "bo");
+    assert_eq!(run_fold.rows[0].mark, RowMark::Wait);
+
+    let (owner, stopped) = build("cy", &Heading::stopped(3));
+    assert_eq!(owner, "cy");
+    assert_eq!(stopped.owner, "cy");
+    assert_eq!(
+        stopped.from_reviewers.changes_requested,
+        Vec::<String>::new()
+    );
+    let stop_state = stopped.mine_state.as_ref().unwrap().json();
+    assert_eq!(
+        (
+            &stop_state["kind"],
+            &stop_state["word"],
+            &stop_state["colour"],
+            &stop_state["needs"]
+        ),
+        (
+            &json!("clean"),
+            &json!("cy's review stopped"),
+            &json!("amber"),
+            &json!(false)
+        )
+    );
+    let stop_merge = stopped
+        .mine_steps
+        .iter()
+        .find(|step| step.name == "Merge")
+        .unwrap();
+    assert_eq!(
+        (stop_merge.state.as_str(), stop_merge.fact.as_str()),
+        ("waits", "cy's review stopped")
+    );
+    let stop_fold = stopped.mine_fold.as_ref().unwrap();
+    assert_eq!(stop_fold.line.state, "not");
+    assert_eq!(stop_fold.line.left, Some(2));
+    assert_eq!(
+        stop_fold.rows[0].title,
+        "cy's review stopped · blocks merge until finished or dismissed"
+    );
+    assert_eq!(stop_fold.rows[0].owner.name, "cy");
+    assert_eq!(stop_fold.rows[0].mark, RowMark::Act);
+}

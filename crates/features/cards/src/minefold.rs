@@ -21,7 +21,7 @@ const NAMES: [&str; 7] = [
     "checks",
     "your call",
 ];
-const WAITING: [ReadyKind; 7] = [
+const WAITING: [ReadyKind; 8] = [
     ReadyKind::Wait,
     ReadyKind::After,
     ReadyKind::Base,
@@ -29,6 +29,7 @@ const WAITING: [ReadyKind; 7] = [
     ReadyKind::Fixed,
     ReadyKind::Reviewing,
     ReadyKind::Approval,
+    ReadyKind::TeammateReviewing,
 ];
 const SAID: [ReadyKind; 2] = [ReadyKind::Go, ReadyKind::AfterClosed];
 pub(crate) const SESSION_CALL: &str = "sessioncall";
@@ -199,6 +200,8 @@ impl<'a> MineFold<'a> {
                 | ReadyKind::Merge
                 | ReadyKind::SessionCall
                 | ReadyKind::Approval
+                | ReadyKind::TeammateReviewing
+                | ReadyKind::TeammateStopped
                 | ReadyKind::Gap
                 | ReadyKind::Fixed
                 | ReadyKind::Push

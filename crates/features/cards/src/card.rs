@@ -176,18 +176,28 @@ impl Card {
             .collect()
     }
 
-    fn reader(&self) -> Option<&str> {
+    fn waiter(&self) -> Option<&Missing> {
+        if self.state != Pr::WaitsForApproval {
+            return None;
+        }
         match self.missing.first() {
-            Some(Missing::Reader(login)) if self.state == Pr::WaitsForApproval => {
-                Some(login.as_str())
-            }
+            Some(
+                missing @ (Missing::Reader(_)
+                | Missing::TeammateReviewing(_)
+                | Missing::TeammateStopped(_)),
+            ) => Some(missing),
             _ => None,
         }
     }
 
     pub fn owner_name(&self) -> String {
-        if let Some(login) = self.reader() {
-            return login.into();
+        if let Some(
+            Missing::Reader(login)
+            | Missing::TeammateReviewing(login)
+            | Missing::TeammateStopped(login),
+        ) = self.waiter()
+        {
+            return login.clone();
         }
         Owner::name_of(&self.owner).into()
     }
@@ -211,8 +221,17 @@ impl Card {
                 }
             }
             Pr::WaitsForApproval => {
-                if let Some(login) = self.reader() {
-                    return format!("{login} to read your reply");
+                match self.waiter() {
+                    Some(Missing::Reader(login)) => return format!("{login} to read your reply"),
+                    Some(Missing::TeammateReviewing(login)) => {
+                        return format!("{login} is reviewing");
+                    }
+                    Some(Missing::TeammateStopped(login)) => {
+                        return format!(
+                            "{login}'s review stopped · blocks merge until finished or dismissed"
+                        );
+                    }
+                    _ => {}
                 }
                 let asks = Asks::of(self);
                 let people = asks.people();

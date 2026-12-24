@@ -218,6 +218,9 @@ pub enum TicketPress {
     QuestionDismiss {
         id: String,
     },
+    Mark {
+        marks: Vec<serde_json::Value>,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -13,6 +13,7 @@ use prw_types::StateVersion;
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme;
 use prw_ui::widgets;
+use serde_json::json;
 
 pub struct CardQuestions<'a> {
     pub row: &'a TicketRow,
@@ -37,7 +38,7 @@ impl CardQuestions<'_> {
             let keyed =
                 card.questions.len() > 1 || card.questions.iter().any(|q| q.key != self.row.key);
             for question in &card.questions {
-                if let Some(press) = Self::question(ui, question, keyed, folds, asks) {
+                if let Some(press) = self.question(ui, question, keyed, folds, asks) {
                     pressed = Some(press);
                 }
             }
@@ -102,6 +103,7 @@ impl CardQuestions<'_> {
     }
 
     fn question(
+        &self,
         ui: &mut Ui,
         q: &CardQuestion,
         keyed: bool,
@@ -126,7 +128,55 @@ impl CardQuestions<'_> {
             ui.label(RichText::new(line).color(t.muted));
             return None;
         }
-        Self::chat(ui, q.chat_key())
+        let mut pressed = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+            if let Some(action) = Self::accept_recommended(ui, q, self.version, self.pending) {
+                pressed = Some(Pressed::Ticket(action));
+            }
+            if let Some(chat) = Self::chat(ui, q.chat_key()) {
+                pressed = Some(chat);
+            }
+        });
+        pressed
+    }
+
+    pub(crate) fn accept_recommended(
+        ui: &mut Ui,
+        q: &CardQuestion,
+        version: StateVersion,
+        pending: &Pending,
+    ) -> Option<CardAction> {
+        if q.answer.is_some() {
+            return None;
+        }
+        let open: Vec<(usize, &crate::tickets::RoundQuestion)> = q
+            .round
+            .iter()
+            .enumerate()
+            .filter(|(_, one)| one.said.is_empty())
+            .collect();
+        if open.is_empty() || open.iter().any(|(_, one)| one.recommended.is_empty()) {
+            return None;
+        }
+        let label = if open.len() == 1 {
+            "Accept recommended"
+        } else {
+            "Accept all recommended"
+        };
+        let marks = open
+            .iter()
+            .map(|(idx, one)| json!({"n": one.n.unwrap_or(*idx), "accept": true}))
+            .collect();
+        let action = CardAction::Ticket {
+            key: q.key.clone(),
+            version: q.version.or(Some(version)),
+            press: TicketPress::Mark { marks },
+        };
+        let place = InPlace::of(pending, &action);
+        let clicked = !place.draw(ui) && widgets::main_button(ui, label).clicked();
+        place.reason(ui);
+        clicked.then_some(action)
     }
 
     fn chat(ui: &mut Ui, key: &str) -> Option<Pressed> {

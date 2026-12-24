@@ -1490,3 +1490,106 @@ fn detail_reply_in_chat_opens_subtask_questions_owning_chat_key() {
         prw_window::chatstate::ChatUse::ticket("API-10").title
     );
 }
+
+#[test]
+fn detail_needs_answer_shows_accept_recommended_and_omits_when_missing() {
+    let mut world = stages_world();
+    let row = ticket_row(&mut world, "API-212").expect("the story row");
+    row.card = Some(prw_window::tickets::TicketCard {
+        questions: vec![prw_window::tickets::CardQuestion {
+            key: "API-11".into(),
+            chat_key: "API-10".into(),
+            text: "Keep the fee?".into(),
+            round: vec![prw_window::tickets::RoundQuestion {
+                n: Some(0),
+                text: "Keep the fee?".into(),
+                recommended: "Keep the fee.".into(),
+                said: String::new(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    let (mut harness, _, handles) = window_answering("td-accept-one.json", vec![Ok(world)]);
+    *handles.answer.lock().unwrap() = None;
+    pick(&mut harness, STORY);
+    let rect = detail(&harness);
+    assert!(in_rect(&harness, "Reply in Chat \u{203a}", rect));
+    assert!(in_rect(&harness, "Accept recommended", rect));
+    harness
+        .query_all_by_label("Accept recommended")
+        .find(|node| rect.contains_rect(node.rect()))
+        .expect("Accept recommended in Detail")
+        .click();
+    harness.run_steps(4);
+    assert!(in_rect(&harness, "Sending\u{2026}", detail(&harness)));
+    assert_eq!(
+        handles.actions.lock().unwrap().as_slice(),
+        &[prw_window::prw::CardAction::Ticket {
+            key: "API-11".into(),
+            version: Some(prw_types::StateVersion(10)),
+            press: prw_window::prw::TicketPress::Mark {
+                marks: vec![json!({"n": 0, "accept": true})],
+            },
+        }]
+    );
+
+    let mut world_all = stages_world();
+    let row = ticket_row(&mut world_all, "API-212").expect("the story row");
+    row.card = Some(prw_window::tickets::TicketCard {
+        questions: vec![prw_window::tickets::CardQuestion {
+            key: "API-10".into(),
+            text: "Two choices".into(),
+            round: vec![
+                prw_window::tickets::RoundQuestion {
+                    n: Some(0),
+                    text: "First?".into(),
+                    recommended: "A".into(),
+                    said: String::new(),
+                    ..Default::default()
+                },
+                prw_window::tickets::RoundQuestion {
+                    n: Some(1),
+                    text: "Second?".into(),
+                    recommended: "B".into(),
+                    said: String::new(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    let (mut harness, _, _) = window_answering("td-accept-all.json", vec![Ok(world_all)]);
+    pick(&mut harness, STORY);
+    assert!(in_rect(
+        &harness,
+        "Accept all recommended",
+        detail(&harness)
+    ));
+
+    let mut world_missing = stages_world();
+    let row = ticket_row(&mut world_missing, "API-212").expect("the story row");
+    row.card = Some(prw_window::tickets::TicketCard {
+        questions: vec![prw_window::tickets::CardQuestion {
+            key: "API-10".into(),
+            text: "No recommendation".into(),
+            round: vec![prw_window::tickets::RoundQuestion {
+                n: Some(0),
+                text: "First?".into(),
+                recommended: String::new(),
+                said: String::new(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    let (mut harness, _, _) = window_answering("td-accept-missing.json", vec![Ok(world_missing)]);
+    pick(&mut harness, STORY);
+    let rect = detail(&harness);
+    assert!(!in_rect(&harness, "Accept recommended", rect));
+    assert!(!in_rect(&harness, "Accept all recommended", rect));
+    assert!(in_rect(&harness, "Reply in Chat \u{203a}", rect));
+}

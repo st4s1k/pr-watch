@@ -45,6 +45,61 @@ const NOTE_WORLD: &str = r#"{
   "groups": []
 }"#;
 
+const ROUND_WORLD: &str = r#"{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 14:41",
+  "note": "",
+  "stale": false,
+  "refused": false,
+  "count": 1,
+  "waiting": 1,
+  "checking": false,
+  "startFull": false,
+  "versions": { "API-10": "11" },
+  "questions": [],
+  "groups": [
+    {
+      "id": "sprint:24",
+      "title": "Sprint 24",
+      "fold": true,
+      "open": true,
+      "sprints": [
+        {
+          "id": "status:24:in-progress",
+          "title": "In Progress",
+          "open": true,
+          "rows": [
+            {
+              "key": "API-10",
+              "title": "Refund after check-in",
+              "status": "In Progress",
+              "tone": "prog",
+              "work": { "key": "API-10", "parts": [] },
+              "card": {
+                "questions": [
+                  {
+                    "key": "API-10",
+                    "text": "Keep the fee on late cancel?",
+                    "round": [
+                      {
+                        "n": 0,
+                        "text": "Keep the fee on late cancel?",
+                        "recommended": "Keep the fee.",
+                        "said": ""
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}"#;
+
 const STARTED_ROW: Target = Target::row("Cancel the order state");
 const ASKING_ROW: Target = Target::row("Refund after check-in");
 const STAGES_DETAIL: Target = Target::label("Open Detail for API-212");
@@ -136,6 +191,16 @@ impl TicketScenes {
                 .after(&[Target::row("Pick the target branch")])
                 .pressing(Target::label("release/2.4"))
                 .sends("POST /api/tickets/choose"),
+            Scene::of("My tickets › Accept recommended", Pane::Tickets, || {
+                Worlds::tickets(ROUND_WORLD)
+            })
+            .after(&[ASKING_ROW])
+            .sends("POST /api/tickets/mark"),
+            Scene::of("Detail › Accept recommended", Pane::Tickets, || {
+                Worlds::tickets(ROUND_WORLD)
+            })
+            .after(&[Target::label("Open Detail for API-10")])
+            .sends("POST /api/tickets/mark"),
             Scene::of("My tickets › Open a ticket", Pane::Tickets, Worlds::asks)
                 .sends("POST /api/newticket/needed/open"),
             Scene::of("My tickets › Chat about it", Pane::Tickets, Worlds::asks)

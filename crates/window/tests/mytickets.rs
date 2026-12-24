@@ -2718,3 +2718,148 @@ fn expanding_a_waiting_subtask_keeps_its_waits_for_line_visible() {
         "expanded waiting subtask must keep Waits for API-12 visible"
     );
 }
+
+#[test]
+fn question_card_accept_recommended_sends_mark_and_shows_pending_and_refusal() {
+    let tickets = tickets_with_row(&serde_json::json!({
+        "key": "API-10",
+        "title": "Refund after check-in",
+        "status": "In Progress",
+        "tone": "prog",
+        "work": {"key": "API-10", "parts": []},
+        "card": {
+            "questions": [
+                {
+                    "key": "API-10",
+                    "text": "Keep the fee?",
+                    "round": [
+                        {
+                            "n": 0,
+                            "text": "Keep the fee?",
+                            "recommended": "Keep the fee.",
+                            "said": ""
+                        }
+                    ]
+                }
+            ]
+        }
+    }));
+    let (mut harness, _, handles) = window_answering("card-accept-one.json", vec![Ok(tickets)]);
+    *handles.answer.lock().unwrap() = None;
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Refund after check-in")
+        .click();
+    harness.run_steps(3);
+    assert!(harness.query_all_by_label("Chat about API-10").count() >= 2);
+    harness.get_by_label("Accept recommended").click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label("Sending\u{2026}").is_some());
+    assert_eq!(
+        handles.actions.lock().unwrap().as_slice(),
+        &[CardAction::Ticket {
+            key: "API-10".into(),
+            version: Some(prw_types::StateVersion::default()),
+            press: TicketPress::Mark {
+                marks: vec![serde_json::json!({"n": 0, "accept": true})],
+            },
+        }]
+    );
+    handles.answer_first_held(Err("session is gone".into()));
+    harness.run_steps(3);
+    assert!(harness
+        .query_all_by_label("session is gone")
+        .next()
+        .is_some());
+}
+
+#[test]
+fn question_card_accept_all_recommended_and_omits_when_missing() {
+    let all_rec = tickets_with_row(&serde_json::json!({
+        "key": "API-10",
+        "title": "Story with two round questions",
+        "status": "In Progress",
+        "tone": "prog",
+        "work": {"key": "API-10", "parts": []},
+        "card": {
+            "questions": [
+                {
+                    "key": "API-11",
+                    "chat_key": "API-10",
+                    "text": "Two choices",
+                    "round": [
+                        {
+                            "n": 0,
+                            "text": "First?",
+                            "recommended": "Option A",
+                            "said": ""
+                        },
+                        {
+                            "n": 1,
+                            "text": "Second?",
+                            "recommended": "Option B",
+                            "said": ""
+                        }
+                    ]
+                }
+            ]
+        }
+    }));
+    let (mut harness, _, actions) = window_with("card-accept-all.json", vec![Ok(all_rec)]);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Story with two round questions")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("Accept all recommended").click();
+    harness.run_steps(3);
+    assert_eq!(
+        actions.lock().unwrap().as_slice(),
+        &[CardAction::Ticket {
+            key: "API-11".into(),
+            version: Some(prw_types::StateVersion::default()),
+            press: TicketPress::Mark {
+                marks: vec![
+                    serde_json::json!({"n": 0, "accept": true}),
+                    serde_json::json!({"n": 1, "accept": true}),
+                ],
+            },
+        }]
+    );
+
+    let missing_rec = tickets_with_row(&serde_json::json!({
+        "key": "API-10",
+        "title": "Story missing recommended",
+        "status": "In Progress",
+        "tone": "prog",
+        "work": {"key": "API-10", "parts": []},
+        "card": {
+            "questions": [
+                {
+                    "key": "API-10",
+                    "text": "Two choices",
+                    "round": [
+                        {
+                            "n": 0,
+                            "text": "First?",
+                            "recommended": "Option A",
+                            "said": ""
+                        },
+                        {
+                            "n": 1,
+                            "text": "Second?",
+                            "recommended": "",
+                            "said": ""
+                        }
+                    ]
+                }
+            ]
+        }
+    }));
+    let (mut harness, _, _) = window_with("card-accept-missing.json", vec![Ok(missing_rec)]);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Story missing recommended")
+        .click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label("Accept recommended").is_none());
+    assert!(harness.query_by_label("Accept all recommended").is_none());
+    assert!(harness.query_all_by_label("Chat about API-10").count() >= 2);
+}

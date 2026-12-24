@@ -258,6 +258,10 @@ impl TicketRoutes {
             }
             TicketPress::Steps { does, step } => TicketButton::Steps { key, does, step },
             TicketPress::QuestionDismiss { id } => TicketButton::QuestionDismiss { key, id },
+            TicketPress::Mark { marks } => TicketButton::Mark {
+                key,
+                marks: marks.clone(),
+            },
         };
         Self::press_typed(runtime, button, version)
             .map(|outcome| outcome.message)

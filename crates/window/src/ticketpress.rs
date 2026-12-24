@@ -28,6 +28,7 @@ impl TicketPressUi {
             TicketPress::QuestionDismiss { id } => {
                 return Control::Ticket(format!("question-dismiss:{id}"));
             }
+            TicketPress::Mark { .. } => "mark",
         };
         Control::Ticket(word.to_string())
     }
@@ -45,7 +46,8 @@ impl TicketPressUi {
             TicketPress::Build => "Building\u{2026}",
             TicketPress::JiraMove { yes: false, .. }
             | TicketPress::Choose { .. }
-            | TicketPress::Steps { .. } => "Sending\u{2026}",
+            | TicketPress::Steps { .. }
+            | TicketPress::Mark { .. } => "Sending\u{2026}",
             TicketPress::QuestionDismiss { .. } => "Dismissing\u{2026}",
         };
         Intent::Words(words)

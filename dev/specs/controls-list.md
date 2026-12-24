@@ -110,6 +110,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Fully automatic on one ticket (switch) · `POST /api/tickets/auto` · rust-tickets · test: tickets_auto · window: My tickets › Fully automatic · at once: flipped
 - Send your answer to a ticket's question (button) · `POST /api/tickets/answer` · rust-tickets · test: tickets_work · window: dropped · DECISIONS "A question is kept in parts, listed at the top of My tickets as"
 - Pick one choice of a question (button) · `POST /api/tickets/choose` · rust-tickets · test: tickets_choose · window: My tickets › Pick a choice · at once: Sending…
+- Question card, Accept recommended (button) · `POST /api/tickets/mark` · rust-tickets · test: mytickets · window: My tickets › Accept recommended · at once: Sending… · window: Detail › Accept recommended · at once: Sending…
 - Questions, a row's Chat opens the question's chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: My tickets › Chat about A booking cancelled after check-in: refund the price, or keep the fee?
 - Questions, a Note row's × dismisses the note (button) · `POST /api/tickets/question-dismiss` · rust-tickets · test: tickets_others · window: My tickets › Dismiss CI skips the nightly smoke test on forks.
 - Questions for others, Send (button) · was POST /api/tickets/question · rust-tickets · test: tickets_others · window: dropped · DECISIONS "A question is kept in parts, listed at the top of My tickets as"

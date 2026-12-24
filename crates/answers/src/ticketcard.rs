@@ -119,6 +119,8 @@ pub struct DraftRef {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RoundQuestion {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub n: Option<usize>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub text: String,
     #[serde(deserialize_with = "NullDefault::read")]

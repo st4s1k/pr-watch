@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Accept recommended on Question cards
+
+- **Added** Question cards on My tickets and Detail now show an Accept recommended button beside Chat when every open question has a recommendation.
+- **Added** When more than one question is open, the button says Accept all recommended and sends all of them in one click.
+
 ### Left sidebar and bottom panel can be resized wider and taller
 
 - **Changed** The left sidebar can now be dragged past 45% of the window width, up to the 320 px center floor.

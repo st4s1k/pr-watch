@@ -305,7 +305,7 @@ impl TicketDetail<'_> {
                 }
                 let keyed = card_qs.len() > 1 || card_qs.iter().any(|q| q.key != row.key);
                 for q in &card_qs {
-                    Self::card_question_body(ui, q, keyed, asks, outs);
+                    Self::card_question_body(ui, q, version, keyed, asks, outs);
                 }
                 if dialog.is_none() && card_qs.is_empty() {
                     for q in &other_qs {
@@ -361,6 +361,7 @@ impl TicketDetail<'_> {
     fn card_question_body(
         ui: &mut Ui,
         q: &CardQuestion,
+        version: StateVersion,
         keyed: bool,
         asks: &mut TicketAsks,
         outs: &mut DetailOuts<'_>,
@@ -379,9 +380,15 @@ impl TicketDetail<'_> {
         for one in &q.round {
             CardQuestions::round(ui, one, &q.text);
         }
-        if widgets::link(ui, REPLY_IN_CHAT, false).clicked() {
-            *outs.show = Some(Show::Chat(ChatUse::ticket(q.chat_key())));
-        }
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+            if let Some(action) = CardQuestions::accept_recommended(ui, q, version, outs.pending) {
+                *outs.pressed = Some(action);
+            }
+            if widgets::link(ui, REPLY_IN_CHAT, false).clicked() {
+                *outs.show = Some(Show::Chat(ChatUse::ticket(q.chat_key())));
+            }
+        });
     }
 
     fn pipeline(ui: &mut Ui, row: &TicketRow, version: StateVersion, outs: &mut DetailOuts<'_>) {

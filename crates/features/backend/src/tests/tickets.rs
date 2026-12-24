@@ -613,3 +613,41 @@ fn a_tickets_comments_and_pictures_say_why_the_jira_login_is_not_there_from_one_
     }
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn press_ui_typed_mark_accepts_round_and_sends_it() {
+    let mut parts = TestParts::new();
+    parts.programs = chatroutes::pruning();
+    parts.sessions.expect_send().times(1).returning(|_, text| {
+        assert!(text.contains("Accepted your recommended answer: Keep the fee."));
+        Ok(())
+    });
+    let lean = Lean::start("tickets-mark-ui", parts).await;
+    read_row(&lean).await;
+    plan_session(&lean, Cli::Claude).await;
+    let (text, questions) = prw_tickets::round_lines(&[Asked {
+        question: "Keep the fee?".into(),
+        recommended: "Keep the fee.".into(),
+        ..Asked::default()
+    }])
+    .unwrap();
+    asking(&lean, Box::leak(text.into_boxed_str()), questions).await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let press = prw_answers::tickets::TicketPress::Mark {
+        marks: vec![json!({"n": 0, "accept": true})],
+    };
+    let res =
+        tokio::task::spawn_blocking(move || TicketRoutes::press_ui_typed(&rt, KEY, None, &press))
+            .await
+            .unwrap();
+    assert!(res.is_ok(), "{res:?}");
+
+    let open = lean
+        .runtime
+        .job(|db| prw_tickets::question::Question::asked(db, KEY))
+        .await
+        .unwrap();
+    lean.end().await;
+    assert!(open.is_none(), "round answered and closed");
+}

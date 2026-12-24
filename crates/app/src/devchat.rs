@@ -1,9 +1,13 @@
+use prw_action::action::ButtonWord;
 use prw_adapters::notify::HostNotifier;
 use prw_adapters::programs::HostPrograms;
 use prw_adapters::provider::HostProvider;
 use prw_adapters::session::sessionhost::SessionHost;
 use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer};
 use prw_answers::refusal::Refusal;
+use prw_answers::sessions::{ExportTarget, Screen, ScreenSize, SessionRow, SessionsAnswer};
+use prw_backend::exportpress::ExportPress;
+use prw_backend::sessions::SessionRoutes;
 use prw_chat::api::Api;
 use prw_chat::apityped::TypedApi;
 use prw_chat::session::ChatSession;
@@ -20,12 +24,16 @@ use prw_core::programs::Programs;
 use prw_core::session::start::use_program;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
+use prw_sessions::end::End;
 use prw_sessions::hosted::Hosted;
+use prw_sessions::lane::Direct;
+use prw_sessions::page::{Page, PER_PAGE};
 use prw_sessions::record::Record;
 use prw_sessions::rogue::Rogue;
-use prw_sessions::Session;
+use prw_sessions::view::View as SessionsView;
+use prw_sessions::{Session, Standing};
 use prw_store::chat::Chat;
-use prw_store::store::{self, Db};
+use prw_store::store::{self, Db, Store};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use prw_types::SessionId;
@@ -404,6 +412,223 @@ impl DevChatApi {
             }
         };
         Some(self.route_press(&mut conn, press, active))
+    }
+
+    fn owns_session(&self, id: &str) -> bool {
+        if !self.dev_state_dir.db().exists() {
+            return false;
+        }
+        let Ok(sid) = id.parse::<SessionId>() else {
+            return false;
+        };
+        let conn = match Store::open_read(&self.dev_state_dir.db()) {
+            Ok(conn) => conn,
+            Err(why) => {
+                log::action(&format!("dev chat sessions: {why}"));
+                return false;
+            }
+        };
+        match Record::get(&conn, &sid) {
+            Ok(found) => found.is_some(),
+            Err(why) => {
+                log::action(&format!("dev chat sessions: {why}"));
+                false
+            }
+        }
+    }
+
+    fn all_sessions(
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+    ) -> Result<SessionsAnswer, Refusal> {
+        let mut first = SessionRoutes::list_for(state_dir, sessions, 1)?;
+        for page in 2..=first.pages {
+            let next = SessionRoutes::list_for(state_dir, sessions, page)?;
+            first.rows.extend(next.rows);
+        }
+        Ok(first)
+    }
+
+    fn merge_sessions(
+        app: SessionsAnswer,
+        dev_rows: Vec<SessionRow>,
+        page: usize,
+    ) -> SessionsAnswer {
+        fn time(row: &SessionRow) -> Option<&str> {
+            row.ended_at.as_deref().or(row.started_at.as_deref())
+        }
+        let mut rows = app.rows;
+        rows.extend(dev_rows.into_iter().filter(|row| row.own.is_empty()));
+        let ended = |row: &SessionRow| row.state == "ended";
+        rows.sort_by(|a, b| ended(a).cmp(&ended(b)).then_with(|| time(b).cmp(&time(a))));
+        let total = rows.len();
+        let pages = total.div_ceil(PER_PAGE).max(1);
+        let page = page.clamp(1, pages);
+        let live = rows
+            .iter()
+            .filter(|row| row.state != "ended" && row.own.is_empty())
+            .count();
+        let rogue = rows
+            .iter()
+            .filter(|row| {
+                row.extra
+                    .get("rogue")
+                    .and_then(Value::as_str)
+                    .is_some_and(|text| !text.is_empty())
+            })
+            .count();
+        let shown = rows
+            .into_iter()
+            .skip((page - 1) * PER_PAGE)
+            .take(PER_PAGE)
+            .collect();
+        SessionsAnswer {
+            rows: shown,
+            page,
+            pages,
+            total,
+            live,
+            rogue,
+            path: app.path,
+        }
+    }
+
+    pub fn sessions(
+        &self,
+        app_sessions: &dyn Sessions,
+        page: usize,
+    ) -> Result<SessionsAnswer, Refusal> {
+        if !self.dev_state_dir.db().exists() {
+            return SessionRoutes::list_for(&self.app_state_dir, app_sessions, page);
+        }
+        let app = Self::all_sessions(&self.app_state_dir, app_sessions)?;
+        let dev_rows = match Self::all_sessions(&self.dev_state_dir, &*self.sessions) {
+            Ok(dev) => dev.rows,
+            Err(why) => {
+                log::action(&format!("dev chat sessions: {}", why.words));
+                Vec::new()
+            }
+        };
+        Ok(Self::merge_sessions(app, dev_rows, page))
+    }
+
+    pub fn session_screen(&self, id: &str, since: &str) -> Option<Result<Screen, Refusal>> {
+        if !self.owns_session(id) {
+            return None;
+        }
+        Some(SessionRoutes::screen_for(
+            &self.dev_state_dir,
+            &*self.sessions,
+            id,
+            since,
+        ))
+    }
+
+    pub fn session_size(
+        &self,
+        id: &str,
+        cols: u16,
+        rows: u16,
+    ) -> Option<Result<ScreenSize, Refusal>> {
+        if !self.owns_session(id) {
+            return None;
+        }
+        Some(SessionRoutes::size_for(&*self.sessions, id, cols, rows))
+    }
+
+    pub fn session_keys(&self, id: &str, keys: &str) -> Option<Result<(), Refusal>> {
+        if !self.owns_session(id) {
+            return None;
+        }
+        Some(SessionRoutes::keys_for(&*self.sessions, id, keys))
+    }
+
+    fn end_session(&self, id: &str) -> Result<String, Refusal> {
+        let mut conn = store::open(&self.dev_state_dir.db())
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        let record = Record::live(&conn)
+            .map_err(|why| Refusal::failed(why.to_string()))?
+            .into_iter()
+            .find(|one| one.id.as_str() == id);
+        let Some(record) = record else {
+            return Err(Refusal::not_found("No such session is running."));
+        };
+        match Page::job_open(&conn, &record) {
+            Ok(false) => {}
+            Ok(true) => {
+                return Err(Refusal::conflict(
+                    "Its job is still open: use Stop instead.",
+                ))
+            }
+            Err(why) => return Err(Refusal::failed(why.to_string())),
+        }
+        let ended = End::of(&self.dev_state_dir, &*self.sessions, &*self.programs)
+            .close_in(&Direct::on(&mut conn), &record)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        if ended {
+            Ok(String::new())
+        } else {
+            Err(Refusal::not_found("No such session is running."))
+        }
+    }
+
+    fn end_rogue(&self, id: &str) -> Option<Result<String, Refusal>> {
+        if !self.dev_state_dir.db().exists() {
+            return None;
+        }
+        let conn = match Store::open_read(&self.dev_state_dir.db()) {
+            Ok(conn) => conn,
+            Err(why) => {
+                log::action(&format!("dev chat sessions: {why}"));
+                return None;
+            }
+        };
+        match SessionsView::of(&*self.sessions, &conn).standing(id) {
+            Err(why) => Some(Err(Refusal::failed(why.to_string()))),
+            Ok(Standing::NotRunning) => None,
+            Ok(Standing::Ours) => Some(Err(Refusal::conflict(
+                "A session of PR Watch is not ended here.",
+            ))),
+            Ok(Standing::Rogue) => {
+                let Ok(sid) = id.parse() else {
+                    return Some(Err(Refusal::not_found("No such session is running.")));
+                };
+                Some(
+                    self.sessions
+                        .end(&sid)
+                        .map(|()| String::new())
+                        .map_err(|why| Refusal::failed(why.to_string())),
+                )
+            }
+        }
+    }
+
+    pub fn press_session(&self, id: &str, word: &str) -> Option<Result<String, Refusal>> {
+        if word == Page::EXPORT {
+            if !self.owns_session(id) {
+                return None;
+            }
+            return Some(
+                ExportPress::export_typed(
+                    &self.dev_state_dir,
+                    &ExportTarget {
+                        session: id.to_string(),
+                        ..ExportTarget::default()
+                    },
+                )
+                .map(|done| done.message),
+            );
+        }
+        if word == ButtonWord::SessionEnd.as_str() {
+            if !self.owns_session(id) {
+                return None;
+            }
+            return Some(self.end_session(id));
+        }
+        if word == ButtonWord::EndRogue.as_str() {
+            return self.end_rogue(id);
+        }
+        None
     }
 }
 

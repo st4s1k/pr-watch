@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Dev chat sessions in the Sessions tab
+
+- **Added** In developer builds, Dev chat sessions now appear in the Sessions tab and count toward live sessions in the drawer.
+- **Added** You can open, resize, type in, export, or end Dev chat sessions from the Sessions tab.
+- **Changed** Standard and Plus builds stay unchanged.
+
 ### Guard allows pipe filters from any folder
 - **Fixed** Piped commands like `ticket-workflow read pr acme 12 | head -n 10` are no longer refused
   when the session's folder is outside its read folders. `cat`, `head`, `tail`, `wc`, `cut`, `sort`,

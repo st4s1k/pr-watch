@@ -425,6 +425,15 @@ impl BackendPress {
         key: &str,
         word: &str,
     ) -> Result<String, Refusal> {
+        #[cfg(feature = "dev")]
+        if let Some(dev) = crate::devchat::DevChatApi::for_tools(&rt.state_dir) {
+            if let Some(res) = dev.press_session(id, word) {
+                if res.is_ok() {
+                    rt.nudge();
+                }
+                return res;
+            }
+        }
         if word == Page::EXPORT {
             return ExportPress::export_typed(
                 &rt.state_dir,

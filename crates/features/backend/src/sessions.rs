@@ -6,6 +6,7 @@ use prw_answers::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_chat::chatsweep::Sweep;
 use prw_core::log::{self, OrLog};
 use prw_core::session::ClientError;
+use prw_core::sessions::Sessions;
 use prw_sessions::end::End;
 
 use prw_sessions::page::Page;
@@ -42,11 +43,17 @@ impl SessionRoutes {
         parts: &dyn BackendParts,
         page: usize,
     ) -> Result<SessionsAnswer, Refusal> {
+        Self::list_for(state_dir, parts.sessions(), page)
+    }
+
+    pub fn list_for(
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        page: usize,
+    ) -> Result<SessionsAnswer, Refusal> {
         let sheet = Store::open_read(&state_dir.db())
             .map_err(Read::from)
-            .and_then(|conn| {
-                Page::sheet(state_dir, parts.sessions(), &conn, page).map_err(Read::from)
-            })
+            .and_then(|conn| Page::sheet(state_dir, sessions, &conn, page).map_err(Read::from))
             .map_err(|why| Refusal::failed(why.to_string()))?;
         serde_json::from_value(sheet).map_err(|why| Refusal::failed(why.to_string()))
     }
@@ -57,7 +64,16 @@ impl SessionRoutes {
         id: &str,
         since: &str,
     ) -> Result<Screen, Refusal> {
-        let Some(watched) = Watched::read(state_dir, parts.sessions(), id, since) else {
+        Self::screen_for(state_dir, parts.sessions(), id, since)
+    }
+
+    pub fn screen_for(
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        id: &str,
+        since: &str,
+    ) -> Result<Screen, Refusal> {
+        let Some(watched) = Watched::read(state_dir, sessions, id, since) else {
             return Err(Refusal::not_found("No screen for this session."));
         };
         serde_json::from_value(watched.answer()).map_err(|why| Refusal::failed(why.to_string()))
@@ -69,10 +85,19 @@ impl SessionRoutes {
         cols: u16,
         rows: u16,
     ) -> Result<ScreenSize, Refusal> {
+        Self::size_for(parts.sessions(), id, cols, rows)
+    }
+
+    pub fn size_for(
+        sessions: &dyn Sessions,
+        id: &str,
+        cols: u16,
+        rows: u16,
+    ) -> Result<ScreenSize, Refusal> {
         let sized = Watched::fits(id)
             .then(|| id.parse().ok())
             .flatten()
-            .map(|sid| parts.sessions().resize(&sid, cols, rows));
+            .map(|sid| sessions.resize(&sid, cols, rows));
         match sized {
             Some(Ok((cols, rows))) => Ok(ScreenSize { cols, rows }),
             Some(Err(why)) => {
@@ -99,13 +124,17 @@ impl SessionRoutes {
     }
 
     pub fn keys_typed(parts: &dyn BackendParts, id: &str, keys: &str) -> Result<(), Refusal> {
+        Self::keys_for(parts.sessions(), id, keys)
+    }
+
+    pub fn keys_for(sessions: &dyn Sessions, id: &str, keys: &str) -> Result<(), Refusal> {
         if keys.is_empty() || keys.len() > MOST_KEYS {
             return Err(Refusal::bad_input("keys: the keys typed, as text."));
         }
         let typed = Watched::fits(id)
             .then(|| id.parse().ok())
             .flatten()
-            .map(|sid| parts.sessions().press(&sid, keys.as_bytes()));
+            .map(|sid| sessions.press(&sid, keys.as_bytes()));
         match typed {
             Some(Ok(())) => Ok(()),
             Some(Err(ClientError::NotRunning(_))) | None => {

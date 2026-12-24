@@ -731,3 +731,297 @@ fn regular_chats_pass_through_while_the_dev_db_is_broken() {
         .is_none());
     let _ = fs::remove_dir_all(&root);
 }
+
+struct FakeSessions {
+    listed: Vec<serde_json::Value>,
+    screen: Option<(String, serde_json::Value)>,
+    resized: std::sync::Mutex<Vec<(String, u16, u16)>>,
+    pressed: std::sync::Mutex<Vec<(String, Vec<u8>)>>,
+    ended: std::sync::Mutex<Vec<String>>,
+}
+
+impl FakeSessions {
+    fn listing(listed: Vec<serde_json::Value>) -> Self {
+        Self {
+            listed,
+            screen: None,
+            resized: std::sync::Mutex::new(Vec::new()),
+            pressed: std::sync::Mutex::new(Vec::new()),
+            ended: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+
+    fn with_screen(mut self, id: &str, screen: serde_json::Value) -> Self {
+        self.screen = Some((id.into(), screen));
+        self
+    }
+
+    fn resized(&self) -> Vec<(String, u16, u16)> {
+        self.resized.lock().expect("resized lock").clone()
+    }
+
+    fn pressed(&self) -> Vec<(String, Vec<u8>)> {
+        self.pressed.lock().expect("pressed lock").clone()
+    }
+
+    fn ended(&self) -> Vec<String> {
+        self.ended.lock().expect("ended lock").clone()
+    }
+}
+
+impl prw_core::sessions::Sessions for FakeSessions {
+    fn start<'a>(
+        &self,
+        _id: &prw_types::sessionid::SessionId,
+        _job: &'a prw_core::session::start::Job<'a>,
+        _setup: &prw_core::session::start::Setup,
+        _command: &[String],
+    ) -> Result<(), prw_core::session::StartError> {
+        unreachable!("fake sessions never start")
+    }
+
+    fn send(
+        &self,
+        _id: &prw_types::sessionid::SessionId,
+        _text: &str,
+    ) -> Result<(), prw_core::session::ClientError> {
+        unreachable!("fake sessions never send")
+    }
+
+    fn press(
+        &self,
+        id: &prw_types::sessionid::SessionId,
+        keys: &[u8],
+    ) -> Result<(), prw_core::session::ClientError> {
+        self.pressed
+            .lock()
+            .expect("pressed lock")
+            .push((id.to_string(), keys.to_vec()));
+        Ok(())
+    }
+
+    fn screen(
+        &self,
+        _id: &prw_types::sessionid::SessionId,
+    ) -> Result<serde_json::Value, prw_core::session::ClientError> {
+        unreachable!("fake sessions never read full screen")
+    }
+
+    fn screen_since(
+        &self,
+        id: &prw_types::sessionid::SessionId,
+        _since: &str,
+    ) -> Result<serde_json::Value, prw_core::session::ClientError> {
+        let (expected, value) = self.screen.as_ref().expect("screen configured");
+        assert_eq!(id.as_str(), expected);
+        Ok(value.clone())
+    }
+
+    fn info(
+        &self,
+        id: &prw_types::sessionid::SessionId,
+    ) -> Result<serde_json::Value, prw_core::session::ClientError> {
+        Err(prw_core::session::ClientError::NotRunning(id.to_string()))
+    }
+
+    fn end(
+        &self,
+        id: &prw_types::sessionid::SessionId,
+    ) -> Result<(), prw_core::session::ClientError> {
+        self.ended.lock().expect("ended lock").push(id.to_string());
+        Ok(())
+    }
+
+    fn list(&self) -> Vec<serde_json::Value> {
+        self.listed.clone()
+    }
+
+    fn resize(
+        &self,
+        id: &prw_types::sessionid::SessionId,
+        cols: u16,
+        rows: u16,
+    ) -> Result<(u16, u16), prw_core::session::ClientError> {
+        self.resized
+            .lock()
+            .expect("resized lock")
+            .push((id.to_string(), cols, rows));
+        Ok((cols, rows))
+    }
+
+    fn attach(&self, _id: &str, _cols: u16, _rows: u16) -> prw_core::sessions::Attaching {
+        unreachable!("fake sessions never attach")
+    }
+}
+
+fn insert_session(conn: &mut prw_store::store::Db, id: &str, kind: &str, state: &str, began: i64) {
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from) VALUES (?1, ?2, '', '', '', ?1, '', ?3, ?4, '/tmp', ?3, 'once', 'claude', '', '', '', '')",
+            rusqlite::params![id, kind, began, state],
+        )
+    })
+    .unwrap();
+}
+
+#[test]
+fn sessions_merges_live_ended_and_rogue_dev_chat_sessions_with_app_sessions() {
+    let (root, app_state, dev_home, checkout) = temp_world("sessions-merge");
+
+    let mut app_conn = store::open(&app_state.db()).unwrap();
+    insert_session(&mut app_conn, "app-live", "review", "working", 100);
+    insert_session(&mut app_conn, "app-ended", "review", "ended", 90);
+    drop(app_conn);
+
+    let app_sessions = FakeSessions::listing(vec![json!({"id": "app-live", "attached": false})]);
+    let dev_sessions = FakeSessions::listing(vec![
+        json!({"id": "dev-live", "attached": false, "job": "chat", "pr": "", "ticket": "", "since": "2026-12-24T10:00:00Z"}),
+        json!({"id": "dev-rogue", "attached": false, "job": "chat", "pr": "", "ticket": "", "since": "2026-12-24T10:00:00Z"}),
+    ]);
+
+    let api = DevChatApi::with_paths(app_state, dev_home, checkout)
+        .with_hosts(std::sync::Arc::new(dev_sessions), quiet_programs());
+    let mut dev_conn = store::open(&api.dev_state_dir().db()).unwrap();
+    insert_session(&mut dev_conn, "dev-live", "chat", "working", 200);
+    insert_session(&mut dev_conn, "dev-ended", "chat", "ended", 80);
+    drop(dev_conn);
+
+    let answer = api.sessions(&app_sessions, 1).expect("merged sessions ok");
+    let ids: Vec<&str> = answer.rows.iter().map(|r| r.id.as_str()).collect();
+    assert!(ids.contains(&"app-live"), "{ids:?}");
+    assert!(ids.contains(&"app-ended"), "{ids:?}");
+    assert!(ids.contains(&"dev-live"), "{ids:?}");
+    assert!(ids.contains(&"dev-ended"), "{ids:?}");
+    assert!(ids.contains(&"dev-rogue"), "{ids:?}");
+    assert_eq!(answer.live, 3);
+    assert_eq!(answer.rogue, 1);
+    assert_eq!(answer.total, answer.rows.len());
+    assert_eq!(answer.page, 1);
+    assert_eq!(answer.pages, 1);
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn session_screen_size_and_keys_route_dev_chat_ids_and_skip_app_ids() {
+    use std::sync::Arc;
+
+    let (root, app_state, dev_home, checkout) = temp_world("sessions-io");
+    let dev_sessions = Arc::new(FakeSessions::listing(Vec::new()).with_screen(
+        "dev-sess",
+        json!({
+            "cols": 80,
+            "rows": 24,
+            "lines": ["hello from dev chat"],
+            "cursor": "c1",
+            "adds": false,
+            "kept": 1,
+        }),
+    ));
+
+    let api = DevChatApi::with_paths(app_state, dev_home, checkout).with_hosts(
+        Arc::clone(&dev_sessions) as Arc<dyn prw_core::sessions::Sessions>,
+        quiet_programs(),
+    );
+    let mut dev_conn = store::open(&api.dev_state_dir().db()).unwrap();
+    insert_session(&mut dev_conn, "dev-sess", "chat", "working", 100);
+    drop(dev_conn);
+
+    assert!(api.session_screen("app-sess", "").is_none());
+    assert!(api.session_size("app-sess", 80, 24).is_none());
+    assert!(api.session_keys("app-sess", "hi").is_none());
+
+    let screen = api
+        .session_screen("dev-sess", "")
+        .expect("dev screen routed")
+        .expect("dev screen ok");
+    assert!(screen.live);
+    assert_eq!(screen.rows[0][0].text, "hello from dev chat");
+
+    let size = api
+        .session_size("dev-sess", 100, 30)
+        .expect("dev size routed")
+        .expect("dev size ok");
+    assert_eq!(size.cols, 100);
+    assert_eq!(size.rows, 30);
+    assert_eq!(dev_sessions.resized(), vec![("dev-sess".into(), 100, 30)]);
+
+    api.session_keys("dev-sess", "ls\n")
+        .expect("dev keys routed")
+        .expect("dev keys ok");
+    assert_eq!(
+        dev_sessions.pressed(),
+        vec![("dev-sess".into(), b"ls\n".to_vec())]
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn press_session_routes_export_end_and_end_rogue_for_dev_chat_only() {
+    use prw_action::action::ButtonWord;
+    use prw_sessions::page::Page;
+    use std::sync::Arc;
+
+    let (root, app_state, dev_home, checkout) = temp_world("sessions-press");
+
+    let mut app_conn = store::open(&app_state.db()).unwrap();
+    insert_session(&mut app_conn, "app-sess", "review", "working", 100);
+    drop(app_conn);
+
+    let dev_sessions = Arc::new(FakeSessions::listing(vec![
+        json!({"id": "dev-sess", "attached": false}),
+        json!({"id": "dev-rogue", "attached": false}),
+    ]));
+
+    let api = DevChatApi::with_paths(app_state.clone(), dev_home, checkout).with_hosts(
+        Arc::clone(&dev_sessions) as Arc<dyn prw_core::sessions::Sessions>,
+        quiet_programs(),
+    );
+    let mut dev_conn = store::open(&api.dev_state_dir().db()).unwrap();
+    insert_session(&mut dev_conn, "dev-sess", "chat", "idle", 100);
+    drop(dev_conn);
+
+    assert!(api.press_session("app-sess", Page::EXPORT).is_none());
+    assert!(api
+        .press_session("app-sess", ButtonWord::SessionEnd.as_str())
+        .is_none());
+    assert!(api
+        .press_session("app-sess", ButtonWord::EndRogue.as_str())
+        .is_none());
+
+    let export = api
+        .press_session("dev-sess", Page::EXPORT)
+        .expect("dev export routed");
+    let err = export.expect_err("dev session has no cli log yet");
+    assert!(err.words.contains("nothing to export"), "{}", err.words);
+
+    let end_rogue = api
+        .press_session("dev-rogue", ButtonWord::EndRogue.as_str())
+        .expect("dev rogue routed");
+    assert!(end_rogue.is_ok(), "{end_rogue:?}");
+
+    let end_session = api
+        .press_session("dev-sess", ButtonWord::SessionEnd.as_str())
+        .expect("dev end routed");
+    assert!(end_session.is_ok(), "{end_session:?}");
+
+    assert_eq!(
+        dev_sessions.ended(),
+        vec!["dev-rogue".to_string(), "dev-sess".to_string()]
+    );
+
+    let dev_conn = store::open(&api.dev_state_dir().db()).unwrap();
+    let dev_rec = Record::get(&dev_conn, &"dev-sess".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(dev_rec.state, Session::Ended.id());
+
+    let app_conn = store::open(&app_state.db()).unwrap();
+    let app_rec = Record::get(&app_conn, &"app-sess".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(app_rec.state, "working");
+
+    let _ = fs::remove_dir_all(&root);
+}

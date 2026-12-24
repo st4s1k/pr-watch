@@ -465,7 +465,7 @@ impl GitHost for GithubApi {
 
     fn repo_comments(&self, repo: &Repo, page: u32) -> Result<Vec<LineComment>, Error> {
         let path = format!(
-            "repos/{}/pulls/comments?per_page=100&sort=created&direction=desc&page={page}",
+            "repos/{}/pulls/comments?per_page=30&sort=created&direction=desc&page={page}",
             repo.repo
         );
         let out = self.read(repo, &path)?;

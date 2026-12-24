@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Smaller compressed pages when reading a repo's review comments
+- **Fixed** Reading a repo's review comments now asks GitHub for 30 comments per page instead of 100 and enables gzip compression on HTTP requests.
+  This keeps comment reads under the 10 s slow budget.
+
 ### Fresh Antigravity conversation when moving a ticket to another repo
 
 - **Fixed** Moving a ticket to another repo now starts a fresh Antigravity conversation in the new folder with handover context. Before this fix, Antigravity resumed the old conversation bound to the removed checkout folder.

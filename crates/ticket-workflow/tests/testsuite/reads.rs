@@ -628,7 +628,7 @@ mod github_reads {
                 "body": "failed here\n"
             },
             {
-                "call": "GET repos/acme/orders/pulls/comments?per_page=100&sort=created&direction=desc&page=1",
+                "call": "GET repos/acme/orders/pulls/comments?per_page=30&sort=created&direction=desc&page=1",
                 "body": [{"id": 44, "path": "a.rs", "line": 3, "user": {"login": "bob"}, "body": "Fix"}]
             }
         ]));

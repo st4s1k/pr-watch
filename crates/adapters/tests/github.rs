@@ -2136,7 +2136,7 @@ mod github_owner_reviews {
                 ]}}}
             },
             {
-                "call": "GET repos/acme/orders/pulls/comments?per_page=100&sort=created&direction=desc&page=2",
+                "call": "GET repos/acme/orders/pulls/comments?per_page=30&sort=created&direction=desc&page=2",
                 "body": [{"path": "a.rs", "line": 4, "user": {"login": "bob"}, "body": "Rename it"}]
             }
         ]));

@@ -35,6 +35,17 @@ fn graphql_sends_the_query_variables_and_token() {
 }
 
 #[test]
+fn github_requests_advertise_gzip_encoding() {
+    let (_s, result) = asked(&json!([{
+        "call": "POST graphql",
+        "has": ["accept-encoding: gzip"],
+        "body": {"data": {"viewer": {"login": "me"}}}
+    }]));
+
+    assert!(result.expect("answered").contains("\"login\":\"me\""));
+}
+
+#[test]
 fn graphql_errors_fail_the_call() {
     let (_s, result) = asked(&json!([{
         "call": "POST graphql",

@@ -173,7 +173,14 @@ impl<'a> PrItem<'a> {
     }
 }
 
-pub const OPEN_FINDING: [&str; 5] = ["open", "asked", "agreed", "fixed_locally", "your_call"];
+pub const OPEN_FINDING: [&str; 6] = [
+    "open",
+    "asked",
+    "agreed",
+    "fixed_locally",
+    "staged",
+    "your_call",
+];
 
 #[derive(Serialize)]
 pub struct ItemRow {

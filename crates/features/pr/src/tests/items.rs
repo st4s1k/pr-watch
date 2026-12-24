@@ -60,3 +60,9 @@ fn a_word_for_an_item_another_pr_names_too_moves_only_this_prs() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn a_staged_finding_that_is_not_pushed_is_still_open() {
+    assert!(OPEN_FINDING.contains(&"staged"));
+    assert!(!OPEN_FINDING.contains(&"pushed"));
+}

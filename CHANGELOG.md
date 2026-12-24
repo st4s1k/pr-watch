@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a pass ending with 0 open while a staged fix is not pushed
+
+- **Fixed** A finding whose fix was staged but not yet pushed no longer drops out of the open count.
+  Ending a pass now keeps it open until the push.
+
 ### Fixed worker stepper alignment on Windows
 
 - **Fixed** The plus and minus worker buttons in the Review queue now line up across queues on Windows as well as macOS.

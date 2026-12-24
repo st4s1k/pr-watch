@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated docs for Chat tabs and question cards
+
+- **Changed** Nothing changes in the app, only in the user docs. `docs/configuration/general/README.md` and
+  `docs/configuration/README.md` now list **Chat tabs** under Appearance.
+- **Changed** `docs/using/README.md` now describes the **Chat tabs** switcher in the Chat header and **Accept
+  recommended** on question cards in **My tickets** and **Detail**.
+
 ### Resizable vertical chat tabs
 - **Added** The chat pane now supports vertical tabs on the left or right, in addition to top tabs.
   Pick a side from the `Chat tabs` header menu or Settings › General, and drag the divider to resize the rail.

@@ -44,7 +44,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 
 - **Steps.** Plans list **Agent** and **You** steps. Click a step's owner label to hand it to **Agent** or **You**. When only **You** steps remain and all are ticked, **Done** moves the ticket in Jira.
 - **Comments.** **Comments** shows the full Jira thread with clickable timestamps. A picture in a comment or in the description shows as a small preview, and a click opens it large. A new comment from a teammate turns the owner line amber (*"<Name> commented"*, *"<Name> asks you"*, or *"Someone ..."*) until answered or opened in **Chat**. On active or Testing tickets of yours, a new teammate comment starts a read-only triage in **Chat**. It posts clear choices without writing to Jira, GitHub, or your code until you confirm. Closed tickets stay amber until you open **Chat**, which wakes the session with the comment. A teammate's ask for a change is done only inside the ticket's scope; asks outside it become a question on the card.
-- **Questions.** Blocking questions appear at the top of **My tickets** (**Blocks &lt;what&gt;** in amber) and pause only the named criterion. **Note** rows do not block work. Answer in **Chat**, or use **Accept** and **Accept all** on question rounds with a draft fold when present.
+- **Questions.** Blocking questions appear at the top of **My tickets** (**Blocks &lt;what&gt;** in amber) and pause only the named criterion. **Note** rows do not block work. Answer in **Chat**, or use **Accept recommended** and **Accept all recommended** on question cards in **My tickets** and **Detail**. In **Chat**, question rounds with a draft fold also show **Accept** and **Accept all**.
 - **Decisions.** Answers save under **Decisions** with date and link, and private reviews read them alongside the ticket. Your own session can record one with `ticket-workflow decision <KEY> "<decision>"`. Newer entries win when the ticket, architecture, and a decision disagree.
 
 </details>
@@ -62,7 +62,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 
 ## Chat and New ticket
 
-Open **Chat** from the sidebar, any row's chat icon, or **Ask** in search. Tabs stay separate with **×** to hide, **Clear this chat** to wipe the thread after you confirm, quick-prompt chips above the input, and a model and effort picker beside **Send**.
+Open **Chat** from the sidebar, any row's chat icon, or **Ask** in search. Tabs stay separate with **×** to hide, **Clear this chat** to wipe the thread after you confirm, quick-prompt chips above the input, and a model and effort picker beside **Send**. The **Chat** header also has a **Chat tabs** switcher for **Top**, **Left**, or **Right** resizable vertical tabs.
 
 Paste or drop text to draft a Jira ticket in **New ticket** or any chat. A draft bar appears above the input with **Open ›** to preview fields beside the chat. Press **Create it** to write to Jira, or **Update &lt;KEY&gt;** to rewrite an existing ticket.
 

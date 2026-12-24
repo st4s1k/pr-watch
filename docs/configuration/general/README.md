@@ -9,7 +9,7 @@ Open Settings with the gear in the top bar and pick **General**. Checking interv
 
 ### Appearance
 
-At the top of **General**: **Mode**, **Dark theme**, **Light theme**, and **Reduce animations**. The menu-bar icon
+At the top of **General**: **Mode**, **Dark theme**, **Light theme**, **Reduce animations**, and **Chat tabs** (Top, Left, or Right). The menu-bar icon
 follows the menu bar, never the theme. **Reduce animations** (`ui.motion`) stills what moves on every page; when unset,
 it follows Reduce motion in macOS.
 

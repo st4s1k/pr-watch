@@ -15,37 +15,9 @@ no line, or a file whose first heading differs from its line.
 
 - **Changed** Nothing changes in the app, only the docs. `docs/using/README.md` now says to pick **Agent** or **You** from a step's owner dropdown instead of clicking the owner label.
 
-### Editions section with icons and previews in README
-
-- **Added** `README.md` now has an **Editions** section with each edition's icon, macOS archive name, included
-  features, and app preview.
-- **Added** `docs/using/pr-watch-standard.png` shows the reviews-only PR Watch edition without `My PRs` or
-  `My tickets`. Every full release redraws it alongside the Plus and Dev screenshots.
-- **Changed** The **Install** section links to **Editions** instead of repeating the edition table and screenshots.
-
-### Menu-bar panel over full-screen apps on Mac
-
-- **Fixed** Clicking the PR Watch menu-bar icon over a full-screen app on Mac now opens the panel on that Space without switching Spaces.
-- **Fixed** Clicking outside the panel, pressing `Escape`, or clicking the menu-bar icon again closes the panel without activating PR Watch.
-- **Fixed** The menu-bar icon on Mac now stays highlighted while the panel is open and clears as soon as it closes.
-
-### A teammate's review lock shows their review running instead of Changes requested
-
-- **Fixed** Your PR no longer shows "Changes requested" when a teammate's PR Watch holds a review lock on it. A running lock shows "<login> is reviewing" and names them as next to move. A stopped lock shows "<login>'s review stopped · blocks merge until finished or dismissed" and names them as next to move. Plain change requests still show "Changes requested".
-
-### Fewer GitHub probe timeouts on busy repositories
-
-- **Fixed** Checks time out less often on repositories with many open pull requests.
-  PR Watch now splits each repository probe into batches of at most 8 pull requests.
-- **Changed** PR Watch now checks up to 6 repositories at once instead of 12.
-  It also waits up to 12 s per repository instead of 8 s.
-
-### Settled PR wait states in the state-machine proof
-
-- **Fixed** Nothing changes for you, only a test. The PR state-machine proof now treats `ChecksRunning` and `WaitsForApproval` as settled wait states. Both stay on `Limit::Remind`, and their `check-no-timeout` entries are removed from `OPEN_HOLES`.
-
 ## 2026-12
 
+- [v1.463.0](changelog/v1.463.0.md) · 2026-12-25 · Editions section with icons and previews in README; Menu-bar panel over full-screen apps on Mac; A teammate's review lock shows their review running instead of Changes requested; Fewer GitHub probe timeouts on busy repositories; Settled PR wait states in the state-machine proof
 - [v1.462.0](changelog/v1.462.0.md) · 2026-12-24 · Parked tickets show why they parked and offer Resume directly; Detail Steps uses a compact owner dropdown and formats inline code; Smaller compressed pages when reading a repo's review comments; Fresh Antigravity conversation when moving a ticket to another repo; An unfinished subtask handed back moves to Pending, never Closed; Consistent spacing and calmer chat layout; Brighter chart colours and softer edges in light themes; Updated docs for Chat tabs and question cards; Resizable vertical chat tabs; New teammate Jira comments start a read-only triage in Chat; Accept recommended on Question cards
 - [v1.461.0](changelog/v1.461.0.md) · 2026-12-24 · Left sidebar and bottom panel can be resized wider and taller; UI kit stripe buttons, surface swatches, table row bars and state notes fit cleanly; Subtasks under a started story sort before start, and a session can defer behind siblings; Jira ticket pictures in a framed thumbnail grid; Subtask question Chat button opens the story chat; Fixed app icons sitting too big in the Dock
 - [v1.460.0](changelog/v1.460.0.md) · 2026-12-24 · Dev chat sessions in the Sessions tab; Guard allows pipe filters from any folder; Antigravity subagent hooks no longer overwrite the parent session; Fixed a pass ending with 0 open while a staged fix is not pushed; Fixed worker stepper alignment on Windows; Slow window frames stay quiet on a busy computer; Faster What's new and Update dialogs with long release notes

@@ -19,6 +19,7 @@ use prw_ui::theme::{
 use std::path::{Path, PathBuf};
 
 const MIN_LINE: f32 = 40.0;
+const PANE_EXPLAINER: &str = "Topics hold open discussions and unfinished decisions between dev chats. Nothing builds or deletes them on its own; they wait for you in Dev chat, or settle in Away mode. Digs run read-only research in the background before you decide.";
 
 struct StateStyle {
     title: Option<Tone>,
@@ -135,6 +136,15 @@ impl TopicsCard {
     }
 
     pub fn pane_body(ui: &mut Ui, b: &mut Board) {
+        let t = theme::tokens(ui.ctx());
+        ui.add(
+            Label::new(
+                RichText::new(PANE_EXPLAINER)
+                    .font(regular(BODY))
+                    .color(t.muted),
+            )
+            .wrap(),
+        );
         let topics = b
             .topics
             .clone()

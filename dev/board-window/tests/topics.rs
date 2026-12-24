@@ -618,3 +618,22 @@ fn two_worlds_of_one_name_keep_their_own_folders() {
         "first"
     );
 }
+
+#[test]
+fn parse_skips_markdown_headings_in_preview_but_keeps_hash_prefixed_text() {
+    let w = World::new("headings");
+    fs::write(
+        w.tools().join("topics/with-heading.md"),
+        "# Title\n\nState: open\n\n## State\n\n- First real line.\n",
+    )
+    .unwrap();
+    fs::write(
+        w.tools().join("topics/with-pr-number.md"),
+        "# PR issue\n\nState: open\n\n#42 PR fails\n",
+    )
+    .unwrap();
+    let heading_topic = prw_dev::topics::read(&w.tools(), "with-heading").unwrap();
+    assert_eq!(heading_topic.line, "- First real line.");
+    let hash_topic = prw_dev::topics::read(&w.tools(), "with-pr-number").unwrap();
+    assert_eq!(hash_topic.line, "#42 PR fails");
+}

@@ -58,6 +58,11 @@ pub struct TopicScan {
 
 const NOT_TOPICS: [&str; 2] = ["away", "handover-agy"];
 
+fn is_atx_heading(l: &str) -> bool {
+    let hashes = l.bytes().take_while(|&b| b == b'#').count();
+    (1..=6).contains(&hashes) && l[hashes..].chars().next().is_none_or(char::is_whitespace)
+}
+
 fn parse(stem: &str, text: &str) -> Topic {
     let (mut name, mut line, mut state) = (stem.to_string(), String::new(), String::new());
     let mut named = false;
@@ -71,7 +76,7 @@ fn parse(stem: &str, text: &str) -> Topic {
             if line.is_empty() && at > 0 {
                 line = l[..at].trim().to_string();
             }
-        } else if line.is_empty() && l != DigAdd::MARK {
+        } else if line.is_empty() && l != DigAdd::MARK && !is_atx_heading(l) {
             line = l.to_string();
         }
     }

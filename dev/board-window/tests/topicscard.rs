@@ -411,3 +411,53 @@ fn topics_and_digs_cards_have_no_head_icon() {
         );
     }
 }
+
+#[test]
+fn topics_pane_explains_topics_above_facts_and_when_empty() {
+    let explainer = "Topics hold open discussions and unfinished decisions between dev chats. Nothing builds or deletes them on its own; they wait for you in Dev chat, or settle in Away mode. Digs run read-only research in the background before you decide.";
+    let w = World::new("pane-explainer");
+    w.topic("urg", "Needs attention.", "asking (urgent)");
+    for width in [320.0, 500.0] {
+        let mut b = Board::new(saved());
+        b.tools = Some(w.0.clone());
+        b.topics = Some(prw_dev::topics::open(&w.0));
+        let h = common::card_alone(prw_dev::panes::DevCard::Topics, width, 900.0, b);
+        prw_ui::collision::assert_no_collisions(
+            &h.ctx,
+            &h.output().shapes,
+            eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(width, 900.0),
+            ),
+        );
+        let explainer_rect = h
+            .query_by_label(explainer)
+            .unwrap_or_else(|| panic!("width {width}: missing Topics pane explainer"))
+            .rect();
+        let facts_rect = h
+            .query_all_by_label("Needs you")
+            .next()
+            .expect("Needs you fact")
+            .rect();
+        assert!(
+            explainer_rect.max.y <= facts_rect.min.y + 1.0,
+            "width {width}: explainer ({explainer_rect:?}) must be above facts ({facts_rect:?})"
+        );
+    }
+    let mut empty = Board::new(saved());
+    empty.tools = Some(w.0.clone());
+    empty.topics = Some(Vec::new());
+    let h = common::card_alone(prw_dev::panes::DevCard::Topics, 320.0, 900.0, empty);
+    prw_ui::collision::assert_no_collisions(
+        &h.ctx,
+        &h.output().shapes,
+        eframe::egui::Rect::from_min_size(
+            eframe::egui::Pos2::ZERO,
+            eframe::egui::vec2(320.0, 900.0),
+        ),
+    );
+    assert!(
+        h.query_by_label(explainer).is_some(),
+        "Topics pane explainer must show when topic list is empty"
+    );
+}

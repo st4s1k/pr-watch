@@ -99,7 +99,7 @@ impl TicketDetail<'_> {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 Frame::new()
-                    .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y))
+                    .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
                     .show(ui, |ui| {
                         ui.set_max_width(ui.available_width());
                         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
@@ -288,7 +288,7 @@ impl TicketDetail<'_> {
             .fill(t.amber.gamma_multiply(theme::PILL_WASH))
             .stroke(Stroke::new(theme::KIT_STROKE, t.amber))
             .corner_radius(theme::CARD_CORNER)
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = theme::ROW_GAP;

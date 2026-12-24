@@ -19,8 +19,8 @@ use prw_ui::widgets;
 
 const NEAR: f32 = 80.0;
 const OVER_BOX_PAD: Margin = Margin {
-    left: theme::PAD_MARGIN,
-    right: theme::PAD_MARGIN,
+    left: theme::PANE_PAD,
+    right: theme::PANE_PAD,
     top: theme::NO_MARGIN,
     bottom: theme::SMALL_MARGIN,
 };

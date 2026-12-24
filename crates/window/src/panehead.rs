@@ -14,15 +14,15 @@ pub struct PaneHead<'a> {
 
 impl PaneHead<'_> {
     pub fn line(ui: &mut Ui, words: &str, colour: Color32) {
-        Self::line_at(ui, f32::from(theme::COVER_PAD_X), words, colour);
+        Self::line_at(ui, f32::from(theme::PANE_PAD), words, colour);
     }
 
     pub fn line_at(ui: &mut Ui, left: f32, words: &str, colour: Color32) {
         Frame::new()
-            .inner_margin(Margin::symmetric(theme::NO_MARGIN, theme::COVER_PAD_Y))
+            .inner_margin(Margin::symmetric(theme::NO_MARGIN, theme::PAD_MARGIN))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.set_max_width(ui.available_width() - f32::from(theme::COVER_PAD_X));
+                    ui.set_max_width(ui.available_width() - f32::from(theme::PANE_PAD));
                     ui.add_space(left);
                     ui.add(Label::new(RichText::new(words).color(colour)).wrap());
                 });
@@ -35,7 +35,7 @@ impl PaneHead<'_> {
         let bar = Frame::new()
             .fill(t.pane_head)
             .inner_margin(Margin {
-                left: theme::COVER_PAD_X,
+                left: theme::PANE_PAD,
                 right: theme::PAD_MARGIN,
                 ..Margin::ZERO
             })

@@ -2,7 +2,7 @@
 
 Read this page before any mockup, ux-check or build of the page. It gathers the look rules of `DECISIONS.md`.
 A double-quoted text here is the title of a DECISIONS entry. The entry stays the source. Read it in full before
-you decide by it. `crates/codeguard/tests/rules.rs` checks raw colours, raw sizes, and hand-built tables outside `theme.rs` and `tables.rs`.
+you decide by it. `crates/codeguard/tests/rules.rs` checks raw colours, raw sizes, raw `Margin` literals outside `theme.rs`, and hand-built tables outside `theme.rs` and `tables.rs`.
 
 ## The index
 
@@ -96,7 +96,7 @@ Their source is "The app's look has one page of rules".
   colour, with a 5 px round corner at the last child. A story head is `STORY_HEAD` (28 px) tall on `story_band`,
   with 1 px hair lines between stories and no gap above them. Rows pad 2 px (`ROW_PAD`) at top and bottom. A theme may set its own section and story band line shape. The UX
   sweep, part 6, 2026-12-03.
-- **Four-role spacing and calm prose.** Panes use 12 px outer padding. Cards, bubbles, code blocks, and swatches use 12 by 10 px inner padding in one flat frame, never a card inside a card. Keep 4 px inside a group, 8 to 10 px between items, and 14 px between sections. `TableParts` keeps 8 px left space clear of the row accent bar. Inline code uses a soft tinted fill with no border. Inline chat links underline on hover only. Surface footers place `Chat about this` or `Dismiss` as quiet muted text on the right. Settled 2026-12-24.
+- **Four-role spacing and calm prose.** Panes use `PANE_PAD` (12 px) outer padding. Cards, bubbles, code blocks, and swatches use `CARD_PAD` (12 by 10 px) inner padding in one flat frame, never a card inside a card. Vertical rhythm uses `ROW_GAP` (4 px) inside a group, `SECTION_GAP` / `BAR_GAP` (8 to 10 px) between items, and `SECTION_BREAK` (14 px) between sections. `TableParts` uses `TABLE_INSET` (8 px) left and right space clear of the row accent bar. Inline code uses a soft tinted fill with no border. Inline chat links underline on hover only. Surface footers place `Chat about this` or `Dismiss` as quiet muted text on the right. Settled 2026-12-24.
 - **Light-theme marks and soft edges.** Usage charts, legends, and status dots use `*_mark` graphic colours, and reference lines like Calendar use the soft guide colour. `Week used` and its dotted estimate share one colour (`green_mark` on or behind calendar, `amber_mark` ahead within gate, `red_mark` over gate or full). Light-theme picked tabs use `panel` with a hairline `edge`, and form controls derive their 3:1 edge against `panel` and `bg` only. Settled 2026-12-24.
 
 ## Components

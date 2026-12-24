@@ -35,7 +35,7 @@ impl Sheet {
             if entry == StateEntry::Shown {
                 ui.label(RichText::new(state.title()).color(t.faint));
                 Catalog::draw_state(part, ui, state, fixture);
-                ui.add_space(theme::KIT_GROUP_GAP);
+                ui.add_space(theme::SECTION_GAP);
             }
         }
     }

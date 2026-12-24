@@ -42,7 +42,7 @@ impl LogsPane<'_> {
         let mut go = None;
         Frame::new()
             .fill(t.bg)
-            .inner_margin(Margin::same(theme::KIT_MARGIN))
+            .inner_margin(Margin::same(theme::PANE_PAD))
             .show(ui, |ui| {
                 if self.bar(ui, &mut go) {
                     self.state.to_newest();
@@ -196,7 +196,7 @@ impl LogsPane<'_> {
                 (true, true) => NO_ERRORS,
                 (true, false) => NO_MATCH,
             };
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             ui.vertical_centered(|ui| ui.label(RichText::new(words).color(t.muted)));
         }
         for (at, day) in days.iter().enumerate() {

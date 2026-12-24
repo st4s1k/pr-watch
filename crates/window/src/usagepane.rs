@@ -45,7 +45,7 @@ impl UsagePane<'_> {
         Frame::new()
             .inner_margin(Margin {
                 bottom: theme::NO_MARGIN,
-                ..Margin::same(theme::KIT_MARGIN)
+                ..Margin::same(theme::PANE_PAD)
             })
             .show(ui, |ui| self.first_row(ui, &mut go));
         ui.add_space(theme::ROW_GAP);
@@ -57,7 +57,7 @@ impl UsagePane<'_> {
                 Frame::new()
                     .inner_margin(Margin {
                         top: theme::NO_MARGIN,
-                        ..Margin::same(theme::KIT_MARGIN)
+                        ..Margin::same(theme::PANE_PAD)
                     })
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
@@ -105,10 +105,10 @@ impl UsagePane<'_> {
             ui.label(RichText::new(&answer.message).color(t.red));
             return;
         }
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         let read = if answer.providers.claude {
             let read = self.read_row(ui, answer, go);
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             read
         } else {
             false
@@ -118,12 +118,12 @@ impl UsagePane<'_> {
             self.sources_section(ui, answer, source, controls_on, go);
         } else {
             Self::legacy_numbers(ui, answer, read);
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             ui.horizontal_wrapped(|ui| {
                 UsageGate::mode_pick(ui, state, &answer.limits, controls_on, go);
             });
         }
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         UsageGate::show(ui, state, &answer.limits, controls_on, go);
         Self::kinds_table(ui, answer, go);
     }
@@ -217,7 +217,7 @@ impl UsagePane<'_> {
                 );
             }
         }
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         let has_5h = source.five_hour.is_some();
         let view = if !has_5h && self.state.view == ChartView::FiveHour {
             ChartView::Week
@@ -250,7 +250,7 @@ impl UsagePane<'_> {
             *go = Some(next);
         }
         if answer.sources.len() > 1 {
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             grid(ui, "usage other sources", 2, |ui| {
                 for other in &answer.sources {
                     if other.id == source.id {
@@ -406,7 +406,7 @@ impl UsagePane<'_> {
         if answer.kinds.is_empty() {
             return;
         }
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         TableParts::inset(ui, |ui| {
             TableParts::builder(ui, "usage kinds")
                 .column(Column::auto().at_least(theme::KIT_TABLE_COL))

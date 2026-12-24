@@ -165,7 +165,7 @@ impl TerminalPane<'_> {
         let t = theme::tokens(ui.ctx());
         Frame::new()
             .fill(t.code_bg)
-            .inner_margin(Margin::same(theme::KIT_CARD_PAD))
+            .inner_margin(theme::CARD_PAD)
             .show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
                 let text = self.state.error.as_deref().unwrap_or(NO_TERMINAL);
@@ -174,7 +174,7 @@ impl TerminalPane<'_> {
                 } else {
                     t.muted
                 };
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
                 ui.vertical_centered(|ui| ui.label(RichText::new(text).color(colour)));
             });
     }
@@ -188,7 +188,7 @@ impl TerminalPane<'_> {
             .frame(
                 Frame::new()
                     .fill(t.panel)
-                    .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::NO_MARGIN)),
+                    .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::NO_MARGIN)),
             )
             .show_separator_line(true)
             .show(ui, |ui| {

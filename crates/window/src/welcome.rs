@@ -129,7 +129,7 @@ impl WelcomePane<'_> {
         let mut pressed = None;
         Frame::new()
             .fill(t.bg)
-            .inner_margin(theme::KIT_MARGIN)
+            .inner_margin(theme::PANE_PAD)
             .show(ui, |ui| {
                 let top = ui.cursor().top();
                 ui.label(
@@ -160,7 +160,7 @@ impl WelcomePane<'_> {
                             .iter()
                             .filter(|row| cfg!(feature = "plus") || row.key != "jira")
                         {
-                            ui.add_space(theme::KIT_SECTION_GAP);
+                            ui.add_space(theme::SECTION_BREAK);
                             if let Some(go) = Self::row(ui, row, self.tokens) {
                                 pressed = Some(go);
                             }
@@ -169,7 +169,7 @@ impl WelcomePane<'_> {
                 ModalHost::record_content_height(
                     ui.ctx(),
                     Pane::Welcome,
-                    head + shown.content_size.y + 2.0 * f32::from(theme::KIT_MARGIN),
+                    head + shown.content_size.y + 2.0 * f32::from(theme::PANE_PAD),
                 );
             });
         pressed

@@ -1,6 +1,6 @@
 use crate::chatmessage::{MessageGo, BUBBLE_SHARE};
 use crate::chatstamp::Stamp;
-use eframe::egui::{CornerRadius, Frame, Id, Margin, RichText, Stroke, Ui};
+use eframe::egui::{CornerRadius, Frame, Id, RichText, Stroke, Ui};
 pub use prw_answers::chat::{RoundCard, RoundItem};
 use prw_types::clock;
 use prw_ui::controls;
@@ -41,10 +41,7 @@ impl RoundView<'_> {
             .fill(fill)
             .stroke(Stroke::new(theme::KIT_STROKE, edge))
             .corner_radius(CornerRadius::same(theme::CARD_CORNER))
-            .inner_margin(Margin::symmetric(
-                theme::SMALL_MARGIN,
-                theme::TIGHT_MARGIN * 2,
-            ))
+            .inner_margin(theme::CARD_PAD)
             .show(ui, |ui| {
                 ui.set_width(wide);
                 if self.card.open {
@@ -154,10 +151,7 @@ impl RoundView<'_> {
         let shown = Frame::new()
             .fill(t.well)
             .corner_radius(CornerRadius::same(theme::CARD_CORNER))
-            .inner_margin(Margin::symmetric(
-                theme::SMALL_MARGIN,
-                theme::TIGHT_MARGIN * 2,
-            ))
+            .inner_margin(theme::CARD_PAD)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {

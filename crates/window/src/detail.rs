@@ -101,7 +101,7 @@ impl Detail<'_> {
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::NO_GAP;
                 Frame::new()
-                    .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y))
+                    .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
                     .show(ui, |ui| {
                         Self::head(ui, card, outs.pending);
                         ui.add_space(theme::SECTION_GAP);
@@ -303,7 +303,7 @@ impl Detail<'_> {
             .fill(t.card)
             .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
             .corner_radius(theme::corner())
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
             .show(ui, |ui| {
                 if Density::of_ui(ui).is_compact() {
                     for (at, step) in steps.iter().enumerate() {

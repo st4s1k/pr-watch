@@ -9,7 +9,7 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("crates/ui/src/weekchart.rs", 0, 2, 0),
     ("crates/ui/src/widgets.rs", 0, 8, 0),
     ("crates/window/src/notices.rs", 0, 1, 0),
-    ("crates/window/src/sidebar.rs", 0, 4, 0),
+    ("crates/window/src/sidebar.rs", 0, 3, 0),
     ("dev/board-window/src/board.rs", 0, 2, 0),
     ("dev/board-window/src/cards.rs", 0, 3, 0),
     ("dev/board-window/src/cells.rs", 0, 3, 0),
@@ -19,7 +19,7 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("dev/board-window/src/settings.rs", 0, 3, 0),
     ("dev/board-window/src/side.rs", 0, 1, 0),
     ("dev/board-window/src/status.rs", 0, 3, 0),
-    ("dev/board-window/src/topicscard.rs", 0, 2, 0),
+    ("dev/board-window/src/topicscard.rs", 0, 1, 0),
     ("dev/board-window/src/weekchart.rs", 0, 1, 0),
     ("dev/board-window/src/wheel.rs", 0, 1, 0),
 ];
@@ -415,4 +415,101 @@ fn one_scroll_style_is_built_in_the_theme_alone() {
         scroll_style_files(&root.join(part), &root, &mut found);
     }
     assert_eq!(found, ["crates/ui/src/theme.rs"]);
+}
+
+fn has_numeric_literal(args: &str) -> bool {
+    let bytes = args.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        if b.is_ascii_digit() {
+            let prev = i.checked_sub(1).map(|p| bytes[p]);
+            let part_of_ident = prev.is_some_and(|p| p.is_ascii_alphanumeric() || p == b'_');
+            if !part_of_ident {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn call_args(rest: &str) -> &str {
+    let mut depth = 1usize;
+    for (i, ch) in rest.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &rest[..i];
+                }
+            }
+            _ => {}
+        }
+    }
+    rest
+}
+
+fn margin_literal_hits(root: &Path, dirs: &[&str]) -> Vec<String> {
+    let mut files = vec![];
+    for dir in dirs {
+        board_sources(&root.join(dir), &mut files);
+    }
+    let mut hits = vec![];
+    for file in files {
+        let rel = rel_path(root, &file);
+        if rel == "crates/ui/src/theme.rs" {
+            continue;
+        }
+        let text = fs::read_to_string(&file).unwrap();
+        let code: String = text
+            .lines()
+            .map(|l| l.split("//").next().unwrap_or(""))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for call in ["Margin::symmetric(", "Margin::same("] {
+            for (at, _) in code.match_indices(call) {
+                let args = call_args(&code[at + call.len()..]);
+                if has_numeric_literal(args) {
+                    let line = code[..at].lines().count().max(1);
+                    hits.push(format!("{rel}:{line}: {call}{args})"));
+                }
+            }
+        }
+    }
+    hits.sort();
+    hits
+}
+
+#[test]
+fn no_raw_margin_literals_outside_theme() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let hits = margin_literal_hits(
+        &root,
+        &["crates/ui/src", "crates/window/src", "dev/board-window/src"],
+    );
+    assert!(
+        hits.is_empty(),
+        "use prw_ui::theme spacing tokens instead of raw Margin literals:\n{}",
+        hits.join("\n")
+    );
+}
+
+#[test]
+fn margin_literal_guard_catches_scratch_file() {
+    let dir = std::env::temp_dir().join(format!("prw-margin-guard-{}", std::process::id()));
+    let src = dir.join("crates/window/src");
+    fs::create_dir_all(&src).unwrap();
+    fs::write(
+        src.join("sample.rs"),
+        "let a = Margin::symmetric(4, 2);\n\
+         let b = Margin::same(6);\n\
+         let ok = Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN);\n",
+    )
+    .unwrap();
+    let found = margin_literal_hits(&dir, &["crates/window/src"]);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(found.len(), 2, "expected 2 raw margin hits, got {found:?}");
+    assert!(found
+        .iter()
+        .any(|hit| hit.contains("Margin::symmetric(4, 2)")));
+    assert!(found.iter().any(|hit| hit.contains("Margin::same(6)")));
 }

@@ -40,7 +40,7 @@ impl ActivityPane<'_> {
         let mut go = None;
         Frame::new()
             .fill(t.bg)
-            .inner_margin(Margin::same(theme::KIT_MARGIN))
+            .inner_margin(Margin::same(theme::PANE_PAD))
             .show(ui, |ui| {
                 LongList::area()
                     .id_salt("activity_scroll")
@@ -58,7 +58,7 @@ impl ActivityPane<'_> {
         if let Some(why) = self.state.failed() {
             let words = format!("Activity did not answer: {why}");
             ui.label(RichText::new(words).color(t.amber));
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
         }
     }
 
@@ -76,9 +76,9 @@ impl ActivityPane<'_> {
         let filtered = state.ask.kind.is_some() || state.ask.repo.is_some();
         if answer.items.is_empty() {
             let words = if filtered { NO_MATCH } else { NOTHING_YET };
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             ui.vertical_centered(|ui| ui.label(RichText::new(words).color(t.muted)));
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
         }
         let now = clock::now();
         LongList::new("activity", "Activity", "action").show(

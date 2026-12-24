@@ -19,18 +19,15 @@ struct CellApp {
 impl eframe::App for CellApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let t = theme::tokens(ui.ctx());
-        let pad = f32::from(theme::KIT_CARD_PAD);
+        let pad_x = f32::from(theme::CARD_PAD_X);
+        let pad_y = f32::from(theme::CARD_PAD_Y);
         let inner = egui::CentralPanel::default()
-            .frame(
-                egui::Frame::NONE
-                    .fill(t.bg)
-                    .inner_margin(theme::KIT_CARD_PAD),
-            )
+            .frame(egui::Frame::NONE.fill(t.bg).inner_margin(theme::CARD_PAD))
             .show(ui, |ui| {
                 ui.vertical(|ui| {
                     ui.set_width(CELL_WIDE);
                     ui.label(RichText::new(self.scheme.name).color(t.muted));
-                    ui.add_space(theme::KIT_ROW_GAP);
+                    ui.add_space(theme::ROW_GAP);
                     if let Some(Draw(draw)) = &mut self.draw {
                         draw(ui);
                     }
@@ -41,7 +38,7 @@ impl eframe::App for CellApp {
             .inner;
         let mut rect = egui::Rect::from_min_max(
             egui::Pos2::ZERO,
-            egui::pos2(inner.right() + pad, inner.bottom() + pad),
+            egui::pos2(inner.right() + pad_x, inner.bottom() + pad_y),
         );
         ui.ctx().memory(|mem| {
             for layer_id in mem.areas().visible_layer_ids() {
@@ -64,7 +61,7 @@ pub struct Painted {
 impl Painted {
     pub fn new(scheme: &'static Scheme) -> Self {
         let palette = scheme.palette;
-        let pad = f32::from(theme::KIT_CARD_PAD);
+        let pad = f32::from(theme::CARD_PAD_X);
         let harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
             .with_size(egui::vec2(CELL_WIDE + pad * 2.0, CELL_HIGH))
             .with_render_cursor(false)
@@ -77,7 +74,7 @@ impl Painted {
     }
 
     pub fn cell(&mut self, render: bool, draw: Draw) -> Result<Option<RgbaImage>, String> {
-        let pad = f32::from(theme::KIT_CARD_PAD);
+        let pad = f32::from(theme::CARD_PAD_X);
         self.harness.state_mut().draw = Some(draw);
         self.harness
             .set_size(egui::vec2(CELL_WIDE + pad * 2.0, CELL_HIGH));

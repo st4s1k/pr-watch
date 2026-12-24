@@ -249,9 +249,9 @@ fn table_parts_busy_lacks_note_wraps_inside_constrained_ui_kit_pane() {
         .get_by_label("None. Table rows show busy work through a pill or spinner inside a cell.")
         .rect();
     assert!(
-        note.right() <= max_x - f32::from(prw_ui::theme::KIT_CARD_PAD),
+        note.right() <= max_x - f32::from(prw_ui::theme::CARD_PAD_X),
         "Busy Lacks note clipped past card/pane right edge ({} > {})",
         note.right(),
-        max_x - f32::from(prw_ui::theme::KIT_CARD_PAD)
+        max_x - f32::from(prw_ui::theme::CARD_PAD_X)
     );
 }

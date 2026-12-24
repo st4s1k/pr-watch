@@ -587,7 +587,7 @@ fn boxed_fold(
             let band = Frame::new()
                 .fill(style.band)
                 .corner_radius(band_corner)
-                .inner_margin(Margin::symmetric(BOX_SIDE, 0))
+                .inner_margin(Margin::symmetric(BOX_SIDE, theme::NO_MARGIN))
                 .show(ui, |ui| header(ui, b, level, head, actions));
             let (_, openness, title, chevron) = band.inner;
             content = title;

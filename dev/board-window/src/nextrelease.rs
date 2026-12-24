@@ -13,8 +13,8 @@ use prw_ui::parts::pill_width;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme::{
-    self, regular, semibold, Palette, Tone, BODY, KIT_CARD_PAD, ROW, ROW_GAP, ROW_MARGIN,
-    SMALL_GAP, SMALL_MARGIN, TIGHT_GAP,
+    self, regular, semibold, Palette, Tone, BODY, CARD_PAD_Y, ROW, ROW_GAP, ROW_MARGIN, SMALL_GAP,
+    SMALL_MARGIN, TIGHT_GAP,
 };
 use std::f32::consts::FRAC_PI_2;
 
@@ -36,9 +36,9 @@ impl NextReleaseStrip {
         let t = theme::tokens(ui.ctx());
         let up_to_date = nr.is_up_to_date();
         let margin = if up_to_date {
-            Margin::symmetric(KIT_CARD_PAD, ROW_MARGIN)
+            Margin::symmetric(CARD_PAD_Y, ROW_MARGIN)
         } else {
-            Margin::symmetric(KIT_CARD_PAD, SMALL_MARGIN)
+            Margin::symmetric(CARD_PAD_Y, SMALL_MARGIN)
         };
         let frame = Frame::new()
             .fill(t.panel)

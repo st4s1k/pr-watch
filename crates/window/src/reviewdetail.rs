@@ -40,7 +40,7 @@ impl ReviewDetail<'_> {
     pub fn show(&mut self, ui: &mut Ui) -> Option<ReviewsGo> {
         crate::profile_fn!();
         let mut go = None;
-        let margin = Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y);
+        let margin = Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN);
         ScrollArea::vertical()
             .id_salt(("review_detail", &self.row.key))
             .auto_shrink([false, false])
@@ -184,7 +184,7 @@ impl ReviewDetail<'_> {
             .fill(t.card)
             .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
             .corner_radius(theme::corner())
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = theme::ROW_GAP;

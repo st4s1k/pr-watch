@@ -163,7 +163,7 @@ impl SlotPanels<'_, '_> {
         let fill = if tool == Tool::Repos { t.side } else { t.panel };
         let bar = Frame::new()
             .fill(fill)
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::ROW_MARGIN))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::ROW_MARGIN))
             .show(&mut child, |ui| {
                 ui.set_width(ui.available_width());
                 widgets::back_link(ui, "Back").clicked()

@@ -239,20 +239,21 @@ mod style_sheets {
         status
             .picture(std::slice::from_mut(&mut painted), false)
             .unwrap();
-        let pad = f32::from(prw_ui::theme::KIT_CARD_PAD);
+        let pad_x = f32::from(prw_ui::theme::CARD_PAD_X);
+        let pad_y = f32::from(prw_ui::theme::CARD_PAD_Y);
         let small = f32::from(prw_ui::theme::SMALL_MARGIN);
         let title = painted.label_rect(scheme.name);
         let hover = painted.label_rect("hover");
         let cell = painted.content_rect();
         assert!(
-            (title.left() - pad).abs() < 1.0 && (title.top() - pad).abs() < 1.0,
-            "title ({title:?}) shifted from card pad ({pad}) inside {cell:?}"
+            (title.left() - pad_x).abs() < 1.0 && (title.top() - pad_y).abs() < 1.0,
+            "title ({title:?}) shifted from card pad ({pad_x}x{pad_y}) inside {cell:?}"
         );
         let bottom_space = cell.bottom() - (hover.bottom() + small);
         assert!(
-        bottom_space >= pad - 1.0,
-        "bottom space {bottom_space} below hover row ({hover:?} + {small}) in {cell:?} is less than card pad {pad}"
-    );
+            bottom_space >= pad_y - 1.0,
+            "bottom space {bottom_space} below hover row ({hover:?} + {small}) in {cell:?} is less than card pad {pad_y}"
+        );
     }
 
     #[test]

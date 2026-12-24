@@ -78,7 +78,7 @@ impl TicketBody<'_> {
             Self::facts(ui, t, side);
             Self::decisions(ui, t, &side.decisions);
             if !side.doc.is_null() {
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
                 let (description, pictures) = view.description(&side.doc);
                 Self::boxed(
                     ui,
@@ -252,7 +252,7 @@ impl TicketBody<'_> {
     }
 
     fn heading(ui: &mut Ui, t: &Palette, words: &str) {
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         ui.label(
             RichText::new(words)
                 .font(theme::semibold(theme::TITLE))

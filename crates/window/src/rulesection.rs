@@ -148,7 +148,7 @@ impl RulesSection<'_> {
                 ui.add_space(theme::SECTION_GAP);
             }
             Self::everyone_table(ui, &view, &columns);
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             if self.state.new_rule.is_none() && widgets::link(ui, "+ Add rule", false).clicked() {
                 self.state.new_rule = Some(RuleDraft::default());
             }

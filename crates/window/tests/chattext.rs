@@ -905,6 +905,103 @@ fn heading_has_more_top_breathing_room_than_a_paragraph_and_blocks_keep_clean_ga
 }
 
 #[test]
+fn chat_bubble_uses_card_pad_within_bubble_share() {
+    let message = Message {
+        n: 1,
+        who: "session".into(),
+        kind: "say".into(),
+        text: "Hello from the session.".into(),
+        blocks: ChatText::blocks("Hello from the session."),
+        time: "14:00".into(),
+        ..Message::default()
+    };
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
+        .with_size(egui::vec2(500.0, 140.0))
+        .build_ui(move |ui| {
+            let view = MessageView {
+                message: &message,
+                last: true,
+                run: false,
+                widget: None,
+                trace_open: false,
+                round: RoundState::Ready,
+            };
+            view.show(ui);
+        });
+    harness.run();
+    let out = harness.ctx.run_ui(egui::RawInput::default(), |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
+            let message = Message {
+                n: 1,
+                who: "session".into(),
+                kind: "say".into(),
+                text: "Hello from the session.".into(),
+                blocks: ChatText::blocks("Hello from the session."),
+                time: "14:00".into(),
+                ..Message::default()
+            };
+            MessageView {
+                message: &message,
+                last: true,
+                run: false,
+                widget: None,
+                trace_open: false,
+                round: RoundState::Ready,
+            }
+            .show(ui);
+        });
+    });
+    let mut bubble = None;
+    let mut text_rect = None;
+    fn walk(
+        shape: &egui::Shape,
+        fill: egui::Color32,
+        bubble: &mut Option<egui::Rect>,
+        text_rect: &mut Option<egui::Rect>,
+    ) {
+        match shape {
+            egui::Shape::Rect(r) if r.fill == fill && r.rect.width() > 40.0 => {
+                *bubble = Some(r.rect);
+            }
+            egui::Shape::Text(t) if t.galley.text().contains("Hello from the session.") => {
+                *text_rect = Some(egui::Rect::from_min_size(t.pos, t.galley.size()));
+            }
+            egui::Shape::Vec(v) => {
+                for s in v {
+                    walk(s, fill, bubble, text_rect);
+                }
+            }
+            _ => {}
+        }
+    }
+    for clipped in &out.shapes {
+        walk(
+            &clipped.shape,
+            SPRING_NIGHT.raised,
+            &mut bubble,
+            &mut text_rect,
+        );
+    }
+    let bubble = bubble.expect("session bubble rect");
+    let text = text_rect.expect("bubble body text rect");
+    let left_pad = text.left() - bubble.left();
+    let top_pad = text.top() - bubble.top();
+    assert!(
+        (left_pad - 12.0).abs() <= 1.5,
+        "chat bubble left padding should be 12 px, got {left_pad} (bubble={bubble:?}, text={text:?})"
+    );
+    assert!(
+        (top_pad - 10.0).abs() <= 1.5,
+        "chat bubble top padding should be 10 px, got {top_pad} (bubble={bubble:?}, text={text:?})"
+    );
+    assert!(
+        bubble.width() <= 500.0 * 0.88 + 2.0,
+        "bubble width {} exceeds BUBBLE_SHARE",
+        bubble.width()
+    );
+}
+
+#[test]
 #[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn inline_code_is_a_wash_with_an_edge_and_entities_decode_as_plain_text() {
     let spans = ChatText::spans("a &#42;b&#42; c and [x &#42;y&#42;](https://example.com)");

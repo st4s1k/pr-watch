@@ -103,7 +103,7 @@ impl JiraSection<'_> {
 
         Self::status_row(ui, &jira, t);
 
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         if let Some(set) = Settings::text_field(
             self.settings,
             ui,
@@ -121,7 +121,7 @@ impl JiraSection<'_> {
         self.token_row(ui, &jira, busy, asks);
         self.feedback(ui, t);
 
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         if let Some(set) = Settings::text_field(
             self.settings,
             ui,
@@ -164,7 +164,7 @@ impl JiraSection<'_> {
     }
 
     fn email_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool) {
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         SettingRow::field("Work email", "The email address you sign in to Jira with.").show(
             ui,
             |_| {},
@@ -199,7 +199,7 @@ impl JiraSection<'_> {
         asks: &mut Vec<SettingsAsk>,
     ) {
         let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         let field = TokenField {
             hint: if jira.token_saved {
                 "saved (leave empty to keep)"

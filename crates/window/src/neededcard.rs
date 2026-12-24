@@ -38,7 +38,7 @@ impl NeededCard<'_> {
         Frame::new()
             .inner_margin(Margin {
                 left: left.to_i8().unwrap_or(i8::MAX),
-                ..Margin::symmetric(theme::COVER_PAD_X, theme::SECTION_MARGIN)
+                ..Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN)
             })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());

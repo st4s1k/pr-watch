@@ -589,7 +589,7 @@ fn an_add_line_is_the_field_then_add_then_the_pick_from_github() {
             let (add, pick) = (after("Add"), after("Pick from GitHub…"));
             assert!(field.right() <= add.left(), "{tab} at {width}");
             assert!(
-                add.right() + theme::KIT_SECTION_GAP <= pick.left(),
+                add.right() + theme::SECTION_BREAK <= pick.left(),
                 "{tab} at {width}"
             );
         }

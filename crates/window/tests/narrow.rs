@@ -341,7 +341,7 @@ fn the_button_bar_wraps_inside_detail() {
             );
     harness.run();
 
-    let limit = width - f32::from(theme::DETAIL_PAD_X) + 0.5;
+    let limit = width - f32::from(theme::PANE_PAD) + 0.5;
     for label in [
         "Approve again",
         "Review now",
@@ -547,7 +547,7 @@ fn every_detail_row_ends_inside_the_panel() {
                 );
         harness.run();
 
-        let limit = width - f32::from(theme::DETAIL_PAD_X) + 0.5;
+        let limit = width - f32::from(theme::PANE_PAD) + 0.5;
         let mark = harness.get_by_label("Mark this comment").rect();
         assert!(
             mark.max.x <= limit,

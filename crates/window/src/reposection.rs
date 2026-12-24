@@ -87,7 +87,7 @@ impl ReposSection<'_> {
                 self.repo(ui, &view, &view.repos[at], &labels.repos[at], asks);
             },
         );
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         self.add(ui, adding, asks);
     }
 

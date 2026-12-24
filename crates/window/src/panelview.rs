@@ -81,7 +81,7 @@ impl PanelView {
     fn tool(ui: &mut Ui, answer: &PanelAnswer, checking: bool) -> (Option<PanelGo>, StateSpot) {
         let mut go = None;
         let frame =
-            Frame::new().inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y));
+            Frame::new().inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN));
         let spot = frame
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
@@ -208,10 +208,10 @@ impl PanelView {
             .then_some(answer.panel_line.as_str());
         if answer.off || own_line || line.is_some() || failed.is_some() {
             let frame = Frame::new().inner_margin(Margin {
-                left: theme::DETAIL_PAD_X,
-                right: theme::DETAIL_PAD_X,
+                left: theme::PANE_PAD,
+                right: theme::PANE_PAD,
                 top: theme::NO_MARGIN,
-                bottom: theme::DETAIL_PAD_Y,
+                bottom: theme::PAD_MARGIN,
             });
             frame.show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -244,7 +244,7 @@ impl PanelView {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         let frame =
-            Frame::new().inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y));
+            Frame::new().inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN));
         frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             let gap = theme::SMALL_GAP;
@@ -339,7 +339,7 @@ impl PanelView {
             return None;
         }
         ui.horizontal(|ui| {
-            ui.add_space(theme::DETAIL_PAD_X.into());
+            ui.add_space(theme::PANE_PAD.into());
             ui.label(
                 RichText::new(&tile.caption)
                     .color(t.muted)
@@ -365,7 +365,7 @@ impl PanelView {
                 WidgetInfo::labeled(Role::Link, true, name)
             });
             ui.painter().text(
-                rect.left_center() + Vec2::new(theme::DETAIL_PAD_X.into(), theme::NO_GAP),
+                rect.left_center() + Vec2::new(theme::PANE_PAD.into(), theme::NO_GAP),
                 Align2::LEFT_CENTER,
                 format!("+{} more", tile.more),
                 theme::regular(theme::BODY),
@@ -392,7 +392,7 @@ impl PanelView {
         if response.hovered() {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }
-        let pad = f32::from(theme::DETAIL_PAD_X);
+        let pad = f32::from(theme::PANE_PAD);
         let small = theme::regular(theme::BADGE_TEXT);
         let room = rect.width() - 2.0 * pad;
         let right_ink = row.right.tone.tone().colour(t);
@@ -453,14 +453,14 @@ impl PanelView {
                 Vec2::new(ui.available_width(), theme::ROW),
                 Layout::left_to_right(Align::Center),
                 |ui| {
-                    ui.add_space(theme::DETAIL_PAD_X.into());
+                    ui.add_space(theme::PANE_PAD.into());
                     ui.spacing_mut().item_spacing.x = theme::NO_GAP;
                     ui.label(RichText::new(title).color(t.text));
                     if let Some(rest) = detail {
                         ui.label(RichText::new(rest).color(t.muted));
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.add_space(theme::DETAIL_PAD_X.into());
+                        ui.add_space(theme::PANE_PAD.into());
                         if widgets::switch(ui, &mut on, one.accessible_name()).clicked() {
                             go = Some(PanelGo::Switch {
                                 id: one.id.clone(),
@@ -480,7 +480,7 @@ impl PanelView {
         response.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Open PR Watch"));
         let fill = if response.hovered() { t.hover } else { t.head };
         ui.painter().rect_filled(rect, 0.0, fill);
-        let pad = f32::from(theme::DETAIL_PAD_X);
+        let pad = f32::from(theme::PANE_PAD);
         let icon_rect = Rect::from_center_size(
             egui::pos2(rect.left() + pad + theme::ICON / 2.0, rect.center().y),
             Vec2::splat(theme::ICON),
@@ -518,7 +518,7 @@ impl PanelView {
         if response.hovered() {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }
-        let pad = f32::from(theme::DETAIL_PAD_X);
+        let pad = f32::from(theme::PANE_PAD);
         let icon_rect = Rect::from_center_size(
             egui::pos2(rect.left() + pad + theme::ICON / 2.0, rect.center().y),
             Vec2::splat(theme::ICON),
@@ -551,11 +551,11 @@ impl PanelView {
         }
         if let Some(update) = &answer.update {
             ui.horizontal(|ui| {
-                ui.add_space(theme::DETAIL_PAD_X.into());
+                ui.add_space(theme::PANE_PAD.into());
                 ui.label(RichText::new(&update.version).font(theme::semibold(theme::BODY)));
                 ui.label(RichText::new("is out").color(t.muted));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.add_space(theme::DETAIL_PAD_X.into());
+                    ui.add_space(theme::PANE_PAD.into());
                     if widgets::link(ui, "Update", false).clicked() {
                         go = Some(PanelGo::Update);
                     }
@@ -610,7 +610,7 @@ impl PanelView {
         ui.add_space(theme::ROW_GAP);
         ui.separator();
         let frame =
-            Frame::new().inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y));
+            Frame::new().inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN));
         frame.show(ui, |ui| {
             ui.horizontal(|ui| {
                 if answer.off {
@@ -656,11 +656,11 @@ impl PanelView {
         ui.separator();
         ui.add_space(theme::SMALL_GAP);
         ui.horizontal(|ui| {
-            ui.add_space(theme::DETAIL_PAD_X.into());
+            ui.add_space(theme::PANE_PAD.into());
             ui.label(RichText::new(title).font(theme::semibold(theme::BODY)));
         });
         Frame::new()
-            .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::NO_MARGIN))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::NO_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
@@ -679,7 +679,7 @@ impl PanelView {
                     .rect_filled(rect, 0.0, if danger { t.red_wash } else { t.hover });
             }
             ui.painter().text(
-                rect.left_center() + Vec2::new(f32::from(theme::DETAIL_PAD_X), theme::NO_GAP),
+                rect.left_center() + Vec2::new(f32::from(theme::PANE_PAD), theme::NO_GAP),
                 Align2::LEFT_CENTER,
                 &words,
                 theme::regular(theme::BODY),

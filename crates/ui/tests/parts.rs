@@ -556,3 +556,69 @@ fn surfaces_part_pads_every_swatch_by_12_by_10() {
         );
     }
 }
+
+#[test]
+fn code_block_pads_by_card_pad() {
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, |ctx| {
+        prw_ui::theme::install(ctx, &prw_ui::theme::SPRING_NIGHT);
+        prw_ui::kit_harness::semibold_as_regular(ctx);
+        egui_extras::install_image_loaders(ctx);
+    })
+    .with_size(vec2(320.0, 120.0))
+    .build_ui(|ui| {
+        prw_ui::codeblock::CodeBlock::show(ui, "let x = 1;");
+    });
+    h.run();
+    let mut rects: Vec<egui::Rect> = Vec::new();
+    let mut texts: Vec<(String, egui::Rect)> = Vec::new();
+    let out = h.ctx.run_ui(egui::RawInput::default(), |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
+            prw_ui::codeblock::CodeBlock::show(ui, "let x = 1;");
+        });
+    });
+    for clipped in &out.shapes {
+        collect_shapes(&clipped.shape, &mut rects, &mut texts);
+    }
+    let code_rect = texts
+        .iter()
+        .find(|(words, _)| words.contains("let x = 1;"))
+        .expect("code text")
+        .1;
+    let frame = rects
+        .iter()
+        .find(|r| r.contains_rect(code_rect) && r.width() > 80.0 && r.height() < 100.0)
+        .expect("code block frame");
+    let left_pad = code_rect.left() - frame.left();
+    let top_pad = code_rect.top() - frame.top();
+    assert!(
+        (left_pad - 12.0).abs() <= 1.5,
+        "code block left padding should be 12 px, got {left_pad} (frame={frame:?}, code={code_rect:?})"
+    );
+    assert!(
+        (top_pad - 10.0).abs() <= 1.5,
+        "code block top padding should be 10 px, got {top_pad} (frame={frame:?}, code={code_rect:?})"
+    );
+}
+
+#[test]
+fn table_parts_inset_indents_by_eight_px() {
+    let seen = Rc::new(std::cell::RefCell::new(None));
+    let out = Rc::clone(&seen);
+    let mut h = Harness::builder()
+        .with_size(vec2(240.0, 60.0))
+        .build_ui(move |ui| {
+            let outer = ui.available_rect_before_wrap();
+            let inner = prw_ui::tables::TableParts::inset(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label("Cell").rect
+            });
+            *out.borrow_mut() = Some((outer, inner));
+        });
+    h.run();
+    let (outer, inner) = seen.borrow_mut().take().unwrap();
+    let left_inset = inner.left() - outer.left();
+    assert!(
+        (left_inset - 8.0).abs() <= 0.5,
+        "TableParts::inset left margin should be 8 px, got {left_inset}"
+    );
+}

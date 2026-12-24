@@ -30,7 +30,7 @@ impl ReviewStages<'_> {
             .fill(t.card)
             .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
             .corner_radius(theme::corner())
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {

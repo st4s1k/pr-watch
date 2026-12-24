@@ -859,10 +859,7 @@ fn body_harness(
                     let t = theme::tokens(ui.ctx());
                     ui.painter().rect_filled(ui.max_rect(), 0.0, t.bg);
                     egui::Frame::new()
-                        .inner_margin(egui::Margin::symmetric(
-                            theme::DETAIL_PAD_X,
-                            theme::DETAIL_PAD_Y,
-                        ))
+                        .inner_margin(egui::Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             TicketBody { row, view }.show(ui);

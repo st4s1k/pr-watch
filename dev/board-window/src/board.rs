@@ -549,7 +549,10 @@ impl Board {
             .frame(
                 egui::Frame::new()
                     .fill(t.bg)
-                    .inner_margin(egui::Margin::symmetric(cards::SIDE - 4, 4)),
+                    .inner_margin(egui::Margin::symmetric(
+                        cards::SIDE - prw_ui::theme::ROW_MARGIN,
+                        prw_ui::theme::ROW_MARGIN,
+                    )),
             )
             .show(ui, |ui| header::Header::show(ui, self));
         egui::CentralPanel::default()

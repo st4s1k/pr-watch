@@ -61,7 +61,7 @@ impl UiKit<'_> {
         let index_max = theme::INDEX_MAX.min(avail * theme::INDEX_MAX_SHARE);
         let index_min = theme::INDEX_MIN.min(index_max);
         let index_default = theme::INDEX_WIDTH.clamp(index_min, index_max);
-        let index_frame = Frame::new().fill(t.side).inner_margin(theme::KIT_MARGIN);
+        let index_frame = Frame::new().fill(t.side).inner_margin(theme::PANE_PAD);
         Panel::left("ui_kit_index")
             .resizable(true)
             .default_size(index_default)
@@ -69,7 +69,7 @@ impl UiKit<'_> {
             .frame(index_frame)
             .show(ui, |ui| self.index(ui));
 
-        let page_frame = Frame::new().fill(t.bg).inner_margin(theme::KIT_MARGIN);
+        let page_frame = Frame::new().fill(t.bg).inner_margin(theme::PANE_PAD);
         CentralPanel::default()
             .frame(page_frame)
             .show(ui, |ui| self.page(ui));
@@ -92,14 +92,14 @@ impl UiKit<'_> {
                             .font(theme::semibold(theme::SMALL))
                             .color(t.muted),
                     );
-                    ui.add_space(theme::KIT_ROW_GAP);
+                    ui.add_space(theme::ROW_GAP);
                     for part in group {
                         let active = self.state.selected == part.id();
                         if prw_ui::widgets::picked_line(ui, active, part.title()).clicked() {
                             pick = Some(part.id());
                         }
                     }
-                    ui.add_space(theme::KIT_GROUP_GAP);
+                    ui.add_space(theme::SECTION_GAP);
                 }
             });
         if let Some(id) = pick {
@@ -127,19 +127,19 @@ impl UiKit<'_> {
                         .font(theme::semibold(theme::TITLE))
                         .color(t.text),
                 );
-                ui.add_space(theme::KIT_GROUP_GAP);
+                ui.add_space(theme::SECTION_GAP);
 
                 Self::block_what_it_is(ui, part);
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
 
                 if let Some(target) = Self::block_composition(ui, &self.state.catalog, part) {
                     navigate = Some(target);
                 }
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
 
                 let settings = part.settings();
                 Self::block_settings(ui, part.id(), &settings);
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
 
                 Self::block_how_it_looks(ui, part, &settings, &mut self.state.fixtures, page_width);
             });
@@ -156,7 +156,7 @@ impl UiKit<'_> {
                 .font(theme::semibold(theme::HEADING))
                 .color(t.text),
         );
-        ui.add_space(theme::KIT_ROW_GAP);
+        ui.add_space(theme::ROW_GAP);
     }
 
     fn block_what_it_is(ui: &mut Ui, part: &dyn Part) {
@@ -170,7 +170,7 @@ impl UiKit<'_> {
                     .color(t.text),
             );
         });
-        ui.add_space(theme::KIT_ROW_GAP);
+        ui.add_space(theme::ROW_GAP);
         ui.label(RichText::new(part.note()).color(t.muted));
     }
 
@@ -196,7 +196,7 @@ impl UiKit<'_> {
             });
         }
 
-        ui.add_space(theme::KIT_GROUP_GAP);
+        ui.add_space(theme::SECTION_GAP);
         Self::section_heading(ui, "Part of");
         let part_of = catalog.part_of(part.id());
         if part_of.is_empty() {
@@ -211,7 +211,7 @@ impl UiKit<'_> {
             });
         }
 
-        ui.add_space(theme::KIT_GROUP_GAP);
+        ui.add_space(theme::SECTION_GAP);
         Self::section_heading(ui, "Used in");
         let words = if part.places().is_empty() {
             "No app place yet.".to_string()
@@ -260,14 +260,14 @@ impl UiKit<'_> {
         let t = theme::tokens(ui.ctx());
         Self::section_heading(ui, "How it looks");
         let states = part.states();
-        let card_inner_width = (page_width - f32::from(theme::KIT_CARD_PAD) * 2.0).max(0.0);
+        let card_inner_width = (page_width - f32::from(theme::CARD_PAD_X) * 2.0).max(0.0);
 
         for state in PartState::ALL {
             let card = Frame::new()
                 .fill(t.head)
                 .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
                 .corner_radius(theme::corner())
-                .inner_margin(theme::KIT_CARD_PAD);
+                .inner_margin(theme::CARD_PAD);
             card.show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 ui.label(
@@ -275,7 +275,7 @@ impl UiKit<'_> {
                         .font(theme::semibold(theme::BODY))
                         .color(t.text),
                 );
-                ui.add_space(theme::KIT_ROW_GAP);
+                ui.add_space(theme::ROW_GAP);
 
                 match states.get(state) {
                     StateEntry::Lacks(reason) => {
@@ -296,18 +296,18 @@ impl UiKit<'_> {
                         let side_by_side = !settings.is_empty()
                             && card_width
                                 >= theme::KIT_PREVIEW_MIN
-                                    + theme::KIT_SECTION_GAP
+                                    + theme::SECTION_BREAK
                                     + theme::KIT_FIELDS_MIN;
                         if side_by_side {
                             let preview_max =
-                                card_width - theme::KIT_SECTION_GAP - theme::KIT_FIELDS_MIN;
+                                card_width - theme::SECTION_BREAK - theme::KIT_FIELDS_MIN;
                             ui.horizontal_top(|ui| {
                                 ui.vertical(|ui| {
                                     ui.set_max_width(preview_max);
                                     ui.set_min_width(theme::KIT_PREVIEW_MIN.min(preview_max));
                                     Catalog::draw_state(part, ui, state, fixture);
                                 });
-                                ui.add_space(theme::KIT_SECTION_GAP);
+                                ui.add_space(theme::SECTION_BREAK);
                                 ui.vertical(|ui| {
                                     Self::fixture_fields(ui, part.id(), state, settings, fixture);
                                 });
@@ -318,14 +318,14 @@ impl UiKit<'_> {
                                 Catalog::draw_state(part, ui, state, fixture);
                             });
                             if !settings.is_empty() {
-                                ui.add_space(theme::KIT_GROUP_GAP);
+                                ui.add_space(theme::SECTION_GAP);
                                 Self::fixture_fields(ui, part.id(), state, settings, fixture);
                             }
                         }
                     }
                 }
             });
-            ui.add_space(theme::KIT_GROUP_GAP);
+            ui.add_space(theme::SECTION_GAP);
         }
     }
 

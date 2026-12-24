@@ -4390,7 +4390,7 @@ fn a_running_reviews_long_step_stays_inside_the_narrow_detail() {
     let step = harness
         .get_by_label("a private review: its findings show on My PRs")
         .rect();
-    let edge = width - f32::from(prw_ui::theme::KIT_MARGIN);
+    let edge = width - f32::from(prw_ui::theme::PANE_PAD);
     assert!(step.right() <= edge, "{step:?} passes {edge}");
     let name = harness.get_by_label("Next check").rect().center().y;
     let dot = harness.output().shapes.iter().any(|clipped| {

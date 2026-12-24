@@ -1,5 +1,5 @@
 use eframe::egui::{
-    CursorIcon, Frame, Margin, Pos2, Rect, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo,
+    CursorIcon, Frame, Pos2, Rect, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo,
 };
 use prw_answers::logs::LogLine;
 use prw_types::clock;
@@ -94,7 +94,7 @@ pub fn detail_box(ui: &mut Ui, text: &str) {
     Frame::new()
         .fill(t.code_bg)
         .corner_radius(theme::corner())
-        .inner_margin(Margin::same(theme::KIT_CARD_PAD))
+        .inner_margin(theme::CARD_PAD)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(

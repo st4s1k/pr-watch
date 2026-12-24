@@ -47,10 +47,10 @@ impl SignInBox<'_> {
                 .fill(t.well)
                 .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
                 .corner_radius(theme::corner())
-                .inner_margin(theme::KIT_MARGIN)
+                .inner_margin(theme::PANE_PAD)
                 .show(ui, |ui| {
                     ui.set_width(
-                        (ui.available_width() - f32::from(theme::KIT_MARGIN) * 2.0).max(200.0),
+                        (ui.available_width() - f32::from(theme::PANE_PAD) * 2.0).max(200.0),
                     );
                     self.browser_flow(ui, sending, asks);
                     ui.add_space(theme::ROW_GAP);

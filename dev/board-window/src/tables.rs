@@ -711,7 +711,7 @@ fn draw_drawer(
     room: f32,
     tok: &theme::Palette,
 ) {
-    let inner_w = (room - 20.0).max(0.0);
+    let inner_w = (room - 2.0 * f32::from(theme::CARD_PAD_X)).max(0.0);
     let top = ui.cursor().min;
     let clip = ui
         .clip_rect()
@@ -727,7 +727,7 @@ fn draw_drawer(
     child.set_clip_rect(clip);
     egui::Frame::new()
         .fill(tok.head)
-        .inner_margin(egui::Margin::symmetric(10, 6))
+        .inner_margin(theme::CARD_PAD)
         .show(&mut child, |ui| {
             ui.set_width(inner_w);
             ui.set_max_width(inner_w);

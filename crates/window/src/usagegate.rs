@@ -232,7 +232,7 @@ impl UsageGate {
                     );
                 }
             }
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             Self::stops(ui, state, limits, go);
         });
     }

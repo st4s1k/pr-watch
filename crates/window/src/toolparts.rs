@@ -283,7 +283,7 @@ pub fn add_line(
         if go && !typed.trim().is_empty() {
             added = Added::Typed(typed.trim().to_string());
         }
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         if widgets::link(ui, PICK, false).clicked() {
             added = Added::Open;
         }

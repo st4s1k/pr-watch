@@ -1,7 +1,7 @@
 use crate::icons::Icon;
 use crate::theme;
 use crate::widgets;
-use egui::{Align, Frame, Label, Layout, Margin, Response, RichText, Stroke, Ui, Vec2};
+use egui::{Align, Frame, Label, Layout, Response, RichText, Stroke, Ui, Vec2};
 use std::time::Duration;
 
 const COPIED_HOLD: f64 = 1.5;
@@ -15,7 +15,7 @@ impl CodeBlock {
             .fill(t.code_bg)
             .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
             .corner_radius(theme::CODE_CORNER)
-            .inner_margin(Margin::symmetric(theme::SMALL_MARGIN, theme::TIGHT_MARGIN))
+            .inner_margin(theme::CARD_PAD)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let id = ui.next_auto_id();

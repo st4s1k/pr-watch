@@ -238,7 +238,7 @@ impl ProviderRulesSection<'_> {
             return;
         }
 
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new("Rules")

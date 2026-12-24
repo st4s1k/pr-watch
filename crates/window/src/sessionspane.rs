@@ -38,14 +38,14 @@ impl SessionsPane<'_> {
         let mut go = None;
         Frame::new()
             .fill(t.bg)
-            .inner_margin(Margin::same(theme::KIT_MARGIN))
+            .inner_margin(Margin::same(theme::PANE_PAD))
             .show(ui, |ui| {
                 LongList::area()
                     .id_salt("sessions_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         self.head(ui);
-                        ui.add_space(theme::KIT_SECTION_GAP);
+                        ui.add_space(theme::SECTION_BREAK);
                         self.body(ui, &mut go);
                     });
             });
@@ -85,7 +85,7 @@ impl SessionsPane<'_> {
         let now = clock::now();
         let Some((answer, slots)) = self.state.slots_for(ui, now) else {
             if self.state.failed().is_none() {
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
                 ui.vertical_centered(|ui| {
                     ui.label(RichText::new("Reading Sessions…").color(t.muted));
                 });
@@ -93,7 +93,7 @@ impl SessionsPane<'_> {
             return;
         };
         if answer.rows.is_empty() {
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new(NO_SESSION).color(t.muted));
             });

@@ -32,7 +32,7 @@ impl Sidebar<'_> {
     pub fn ui(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
         egui::Frame::new()
-            .inner_margin(Margin::symmetric(6, 6))
+            .inner_margin(Margin::same(theme::SMALL_MARGIN))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 self.repos(ui);

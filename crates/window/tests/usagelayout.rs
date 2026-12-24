@@ -119,6 +119,81 @@ fn the_source_in_use_is_named_once_and_the_others_stay_inside_the_pane() {
 }
 
 #[test]
+fn usage_pane_uses_pane_pad_outer_margin() {
+    let harness = usage_at("usage-pane-margin.json", 900.0, usage_world());
+    let usage_title = harness.get_by_label("Usage").rect();
+    let intro = harness
+        .get_by_label("How much of your plan PR Watch uses. Your own sessions are never held.")
+        .rect();
+    assert!(
+        (intro.left() - usage_title.left()).abs() <= 1.0,
+        "Usage body left ({}) should align with Usage heading left ({})",
+        intro.left(),
+        usage_title.left()
+    );
+    let mut state = prw_window::usage::UsageState::default();
+    state.set_answer(Some(usage_world()));
+    let mut folds = prw_window::folds::Folds::default();
+    let usage_origin = std::rc::Rc::new(std::cell::Cell::new(0.0_f32));
+    let usage_origin_in = std::rc::Rc::clone(&usage_origin);
+    let mut pane = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+        .with_size(eframe::egui::vec2(640.0, 480.0))
+        .build_ui(move |ui| {
+            usage_origin_in.set(ui.available_rect_before_wrap().left());
+            let _ = prw_window::usagepane::UsagePane {
+                state: &state,
+                folds: &mut folds,
+            }
+            .ui(ui);
+        });
+    pane.run_steps(2);
+    let standalone = pane.get_by_label("Usage").rect();
+    let standalone_intro = pane
+        .get_by_label("How much of your plan PR Watch uses. Your own sessions are never held.")
+        .rect();
+    let mut sessions = prw_window::sessions::SessionsState::default();
+    sessions.set_answer(Some(prw_window::sessions::SessionsAnswer::default()));
+    let pending = prw_window::pending::Pending::default();
+    let sessions_origin = std::rc::Rc::new(std::cell::Cell::new(0.0_f32));
+    let sessions_origin_in = std::rc::Rc::clone(&sessions_origin);
+    let mut sessions_pane =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(640.0, 480.0))
+            .build_ui(move |ui| {
+                sessions_origin_in.set(ui.available_rect_before_wrap().left());
+                let _ = prw_window::sessionspane::SessionsPane {
+                    state: &mut sessions,
+                    pending: &pending,
+                }
+                .ui(ui);
+            });
+    sessions_pane.run_steps(2);
+    let sessions_left = sessions_pane
+        .query_all_by_label_contains("live")
+        .next()
+        .expect("sessions count label")
+        .rect()
+        .left();
+    let usage_pad = standalone.left() - usage_origin.get();
+    let intro_pad = standalone_intro.left() - usage_origin.get();
+    let sessions_pad = sessions_left - sessions_origin.get();
+    assert!(
+        (usage_pad - f32::from(prw_ui::theme::PANE_PAD)).abs() <= 1.0,
+        "UsagePane left pad ({usage_pad}) should equal PANE_PAD ({})",
+        prw_ui::theme::PANE_PAD
+    );
+    assert!(
+        (intro_pad - f32::from(prw_ui::theme::PANE_PAD)).abs() <= 1.0,
+        "UsagePane body left pad ({intro_pad}) should equal PANE_PAD ({})",
+        prw_ui::theme::PANE_PAD
+    );
+    assert!(
+        (usage_pad - sessions_pad).abs() <= 1.0,
+        "UsagePane left pad ({usage_pad}) should match SessionsPane left pad ({sessions_pad})"
+    );
+}
+
+#[test]
 fn the_5h_chart_says_the_split_once() {
     let mut harness = usage_at("usage-5h-split.json", 1280.0, usage_world());
     harness.get_by_label("5h").click();

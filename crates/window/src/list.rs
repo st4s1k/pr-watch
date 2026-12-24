@@ -203,7 +203,7 @@ impl List<'_> {
         if behind < 2 && rebasing.is_none() && reason.is_none() {
             return;
         }
-        let inset = f32::from(theme::COVER_PAD_X);
+        let inset = f32::from(theme::PANE_PAD);
         ui.horizontal(|ui| {
             ui.add_space(inset);
             if let Some(words) = rebasing {
@@ -326,7 +326,7 @@ impl List<'_> {
         Frame::new()
             .fill(t.red_wash)
             .stroke(Stroke::new(theme::KIT_STROKE, t.red_edge))
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
             .show(ui, |ui| {
                 Sides::new().shrink_left().show(
                     ui,

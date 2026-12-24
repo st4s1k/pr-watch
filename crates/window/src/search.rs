@@ -492,7 +492,7 @@ impl Search {
             let mut first = 0;
             for (kind, found) in groups {
                 if first > 0 {
-                    ui.add_space(theme::KIT_SECTION_GAP);
+                    ui.add_space(theme::SECTION_BREAK);
                 }
                 ui.label(
                     RichText::new(format!("{} · {}", kind.title(), found.len()))

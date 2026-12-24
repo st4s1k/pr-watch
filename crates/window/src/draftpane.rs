@@ -35,7 +35,7 @@ impl DraftPane<'_> {
         crate::profile_fn!();
         let mut go = None;
         let shown = self.state.shown.clone();
-        let margin = Margin::symmetric(theme::KIT_MARGIN, theme::SMALL_MARGIN);
+        let margin = Margin::symmetric(theme::PANE_PAD, theme::SMALL_MARGIN);
         Frame::new().inner_margin(margin).show(ui, |ui| {
             Self::head(ui, shown.as_deref(), &mut go);
             match &shown {

@@ -837,7 +837,7 @@ fn drag_the_section_list(h: &mut Window, by: f32) {
     let about = "The repos you watch, review rules, groups, and team presets.";
     let page_left = |h: &Window| h.get_by_label(about).rect().left();
     let was = page_left(h);
-    let edge = egui::pos2(was - f32::from(theme::KIT_MARGIN), HIGH / 2.0);
+    let edge = egui::pos2(was - f32::from(theme::PANE_PAD), HIGH / 2.0);
     h.hover_at(edge);
     h.run_steps(2);
     h.drag_at(edge);

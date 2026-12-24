@@ -190,7 +190,7 @@ impl KeysSection<'_> {
             keys.asking = None;
             asks.push(SettingsAsk::KeepKeys(BTreeMap::new()));
         }
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
 
         let names = Self::names_width(ui, &acts, &self.tabs);
         for act in acts {

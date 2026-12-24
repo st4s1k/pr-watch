@@ -137,12 +137,12 @@ impl Look<'_> {
             } else {
                 t.pane_head
             })
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::NO_MARGIN))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::NO_MARGIN))
             .show(ui, |ui| {
                 if t.shapes.panel_head == theme::PanelHead::AccentTop {
                     let tab = ui
                         .max_rect()
-                        .expand2(eframe::egui::vec2(f32::from(theme::COVER_PAD_X), 0.0));
+                        .expand2(eframe::egui::vec2(f32::from(theme::PANE_PAD), 0.0));
                     ui.painter().rect_filled(
                         eframe::egui::Rect::from_min_size(
                             tab.min,
@@ -175,7 +175,7 @@ impl Look<'_> {
                             .response
                             .rect
                             .width();
-                        let need = width + 2.0 * f32::from(theme::COVER_PAD_X) + theme::HEAD_ROW;
+                        let need = width + 2.0 * f32::from(theme::PANE_PAD) + theme::HEAD_ROW;
                         ui.ctx().data_mut(|data| {
                             data.insert_temp(egui::Id::NULL.with(("title_need", pane)), need)
                         });

@@ -8,8 +8,8 @@ use crate::chattext::{ChatText, ChatView};
 use crate::picturedialog::PictureDialog;
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
-    Align, Color32, Context, CornerRadius, Frame, Layout, Margin, OpenUrl, OutputCommand, Plugin,
-    Rect, Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
+    Align, Color32, Context, CornerRadius, Frame, Layout, OpenUrl, OutputCommand, Plugin, Rect,
+    Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
 };
 use prw_ui::controls;
 use prw_ui::splitrow::SplitRow;
@@ -173,10 +173,7 @@ impl MessageView<'_> {
                 .fill(fill)
                 .stroke(stroke)
                 .corner_radius(CornerRadius::same(theme::CARD_CORNER))
-                .inner_margin(Margin::symmetric(
-                    theme::SMALL_MARGIN,
-                    theme::TIGHT_MARGIN * 2,
-                ))
+                .inner_margin(theme::CARD_PAD)
                 .show(ui, |ui| {
                     ui.set_max_width(wide);
                     view.show(ui)
@@ -275,10 +272,7 @@ impl MessageView<'_> {
                     .fill(fill)
                     .stroke(stroke)
                     .corner_radius(CornerRadius::same(theme::CARD_CORNER))
-                    .inner_margin(Margin::symmetric(
-                        theme::SMALL_MARGIN,
-                        theme::TIGHT_MARGIN * 2,
-                    ))
+                    .inner_margin(theme::CARD_PAD)
                     .show(ui, |ui| {
                         ui.set_max_width(wide);
                         ui.with_layout(Layout::top_down(Align::Min), |ui| self.inside(ui, &mut go))

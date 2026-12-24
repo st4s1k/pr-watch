@@ -192,7 +192,7 @@ impl DidDialog {
 
     fn entry(ui: &mut Ui, step: &DidStep, picked: bool) -> bool {
         let t = theme::tokens(ui.ctx());
-        let pad = f32::from(theme::DETAIL_PAD_X);
+        let pad = f32::from(theme::PANE_PAD);
         let width = ui.available_width();
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, theme::ROW * 2.0), Sense::click());

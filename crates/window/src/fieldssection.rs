@@ -107,7 +107,7 @@ impl FieldsSection<'_> {
             }
         });
         ui.separator();
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
     }
 
     fn claude_plain(
@@ -141,7 +141,7 @@ impl FieldsSection<'_> {
                 .any(|p| p.key == "sessions.cli" || p.key == "sessions.usage_fallback")
         });
         if !provider_fields.is_empty() {
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             self.list(ui, &provider_fields, asks);
         }
         let (claude_in, agy_in) = accounts.unwrap_or((true, true));
@@ -152,7 +152,7 @@ impl FieldsSection<'_> {
         }
         .ui(ui, asks);
         if !other_fields.is_empty() {
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             self.list(ui, &other_fields, asks);
         }
     }
@@ -183,7 +183,7 @@ impl FieldsSection<'_> {
         items: &[&FieldSetting],
         asks: &mut Vec<SettingsAsk>,
     ) {
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         let finding = self.is_finding();
         let was = self.folds.open(fold, false) || finding;
         let mut open = was;
@@ -192,7 +192,7 @@ impl FieldsSection<'_> {
             self.folds.keep(fold, open);
         }
         if open {
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             self.list(ui, items, asks);
         }
     }
@@ -306,7 +306,7 @@ impl FieldsSection<'_> {
         let t = theme::tokens(ui.ctx());
         for (at, setting) in settings.iter().enumerate() {
             if at > 0 {
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
             }
             if !setting.group.is_empty() {
                 ui.add_space(theme::ROW_GAP);
@@ -325,7 +325,7 @@ impl FieldsSection<'_> {
                         .font(theme::semibold(theme::BODY))
                         .color(t.muted),
                 );
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
             }
             self.setting(ui, setting, asks);
         }

@@ -256,7 +256,7 @@ impl TopicsCard {
         }
         if open {
             Frame::new()
-                .inner_margin(Margin::symmetric(6, 3))
+                .inner_margin(Margin::symmetric(theme::SMALL_MARGIN, theme::ROW_MARGIN))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     ui.add(

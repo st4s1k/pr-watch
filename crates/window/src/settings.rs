@@ -879,7 +879,7 @@ impl Settings<'_> {
         if let Some(keep) = UninstallDialog::show(ui.ctx(), &mut self.state.tools.uninstall) {
             asks.push(SettingsAsk::Tool(Box::new(ToolAsk::Uninstall { keep })));
         }
-        let page_frame = Frame::new().fill(t.bg).inner_margin(theme::KIT_MARGIN);
+        let page_frame = Frame::new().fill(t.bg).inner_margin(theme::PANE_PAD);
         if avail < theme::SETTINGS_NARROW {
             CentralPanel::default().frame(page_frame).show(ui, |ui| {
                 if self.state.narrow == NarrowView::Section {
@@ -893,7 +893,7 @@ impl Settings<'_> {
         let index_max = theme::INDEX_MAX.min(avail * theme::INDEX_MAX_SHARE);
         let index_min = theme::INDEX_MIN.min(index_max);
         let index_default = theme::INDEX_WIDTH.clamp(index_min, index_max);
-        let index_frame = Frame::new().fill(t.side).inner_margin(theme::KIT_MARGIN);
+        let index_frame = Frame::new().fill(t.side).inner_margin(theme::PANE_PAD);
         Panel::left("settings_index")
             .resizable(true)
             .default_size(index_default)
@@ -937,7 +937,7 @@ impl Settings<'_> {
 
     fn index(&mut self, ui: &mut Ui) -> Option<SettingsAsk> {
         let mut ask = None;
-        let foot = theme::ROW + theme::KIT_SECTION_GAP;
+        let foot = theme::ROW + theme::SECTION_BREAK;
         ScrollArea::vertical()
             .id_salt("settings_index_scroll")
             .auto_shrink([false, false])
@@ -959,7 +959,7 @@ impl Settings<'_> {
                         self.state.section = section;
                         self.state.narrow = NarrowView::Section;
                     }
-                    ui.add_space(theme::KIT_ROW_GAP);
+                    ui.add_space(theme::ROW_GAP);
                 }
             });
         ui.separator();
@@ -971,7 +971,7 @@ impl Settings<'_> {
 
     fn narrow_index(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         self.find_field(ui, asks);
-        let foot = theme::ROW + theme::KIT_SECTION_GAP;
+        let foot = theme::ROW + theme::SECTION_BREAK;
         ScrollArea::vertical()
             .id_salt("settings_narrow_index_scroll")
             .auto_shrink([false, false])
@@ -983,7 +983,7 @@ impl Settings<'_> {
                         self.state.section = section;
                         self.state.narrow = NarrowView::Section;
                     }
-                    ui.add_space(theme::KIT_ROW_GAP);
+                    ui.add_space(theme::ROW_GAP);
                 }
             });
         ui.separator();
@@ -1052,7 +1052,7 @@ impl Settings<'_> {
                 );
                 ui.add_space(theme::ROW_GAP);
                 ui.label(RichText::new(self.state.section.about()).color(t.muted));
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
 
                 let needs_accounts = self.state.section.needs_accounts();
                 let (unread, failed) = if self.state.section == Section::General {
@@ -1099,7 +1099,7 @@ impl Settings<'_> {
                         .ui(ui, asks);
                     }
                 }
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
                 if widgets::link(ui, "Undo last save", false)
                     .on_hover_text(
                         "Lists what the last save changed, then asks before putting it back",
@@ -1124,7 +1124,7 @@ impl Settings<'_> {
     fn accounts_page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         self.github(ui, asks);
         if cfg!(feature = "plus") {
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             ui.separator();
             ui.add_space(theme::ROW_GAP);
             Self::account_head(ui, "Jira");
@@ -1155,9 +1155,9 @@ impl Settings<'_> {
             if fields.is_some_and(|fields| fields.section("general").is_empty()) {
                 return true;
             }
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             ui.separator();
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
         }
         FieldsSection {
             settings: self.state,
@@ -1166,7 +1166,7 @@ impl Settings<'_> {
         }
         .ui(ui, asks);
         if !finding {
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             if self.state.update_check.ui(ui) {
                 asks.push(SettingsAsk::CheckUpdates);
             }
@@ -1199,7 +1199,7 @@ impl Settings<'_> {
 
         for (index, row) in hosts.iter().enumerate() {
             if index > 0 {
-                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_space(theme::SECTION_BREAK);
             }
             let host = row.effective_host();
             let login = row.login();
@@ -1222,7 +1222,7 @@ impl Settings<'_> {
                 ui.add_space(theme::ROW_GAP);
                 ui.label(RichText::new(why).color(t.red));
             }
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             if let Some((host, token)) = (TokenRow {
                 host,
                 page: &row.token_page,
@@ -1236,7 +1236,7 @@ impl Settings<'_> {
             }
         }
 
-        ui.add_space(theme::KIT_SECTION_GAP);
+        ui.add_space(theme::SECTION_BREAK);
         let checking = self.state.checking_access.is_some() || self.state.after_save.check;
         let check_btn = ui.add_enabled(
             !checking,

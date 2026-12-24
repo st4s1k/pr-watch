@@ -40,16 +40,16 @@ impl ErrorsPane<'_> {
         let mut ask = None;
         Frame::new()
             .fill(t.bg)
-            .inner_margin(Margin::same(theme::KIT_MARGIN))
+            .inner_margin(Margin::same(theme::PANE_PAD))
             .show(ui, |ui| {
                 LongList::area()
                     .id_salt("errors_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         self.head(ui, free, &mut ask);
-                        ui.add_space(theme::KIT_SECTION_GAP);
+                        ui.add_space(theme::SECTION_BREAK);
                         self.list(ui, free, &mut ask);
-                        ui.add_space(theme::KIT_SECTION_GAP);
+                        ui.add_space(theme::SECTION_BREAK);
                         self.health(ui, now, &mut ask);
                     });
             });
@@ -310,9 +310,9 @@ impl ErrorsPane<'_> {
                 (false, 0) => NO_MATCH,
                 (false, _) => NO_OPEN,
             };
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
             ui.vertical_centered(|ui| ui.label(RichText::new(words).color(t.muted)));
-            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_space(theme::SECTION_BREAK);
         }
         let list = LongList::new(("errors", "open"), "Open errors", "error");
         Self::rows(ui, list, &open, &mut state.details, free, ask);

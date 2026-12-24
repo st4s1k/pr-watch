@@ -172,7 +172,7 @@ impl Notices<'_> {
     fn strip_frame(ui: &mut Ui, fill: eframe::egui::Color32, add: impl FnOnce(&mut Ui)) {
         Frame::new()
             .fill(fill)
-            .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::SMALL_MARGIN))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::SMALL_MARGIN))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 add(ui);

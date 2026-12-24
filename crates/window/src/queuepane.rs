@@ -101,7 +101,7 @@ impl QueuePane<'_> {
 
     fn reset(&self, ui: &mut Ui, go: &mut Option<QueueGo>) {
         let pressed = Frame::new()
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
             .show(ui, |ui| {
                 let own = InPlace::at(self.pending, Control::Queue("reset".into()), ORDER);
                 if own.draw(ui) {
@@ -148,7 +148,7 @@ impl QueuePane<'_> {
         );
         let setting = workers_place.waits();
         let bar = Frame::new()
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 Sides::new().shrink_left().truncate().show(
@@ -278,7 +278,7 @@ impl QueuePane<'_> {
         }
         let t = theme::tokens(ui.ctx());
         Frame::new()
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
             .show(ui, |ui| {
                 for note in &answer.notes {
                     ui.label(RichText::new(note).color(t.muted));

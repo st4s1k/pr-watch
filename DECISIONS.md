@@ -269,6 +269,7 @@ It also fails when a line's section, its **(Retired …)** mark and its file's `
 - **[Settings has 8 sections in Plus and 6 in base PR Watch (2026-12-15).](decisions/settings-has-8-sections-in-plus-and-6-in-base.md)** — 2026-12-15
 - **[Lists stay calm by default and Detail opens on demand with folded sections (2026-12-15).](decisions/calm-lists-and-detail-on-demand-across-the-app.md)** — 2026-12-15
 - **[PR waiting states split by owner into checks running, waits for approval, and ready to merge (2026-12-15).](decisions/split-waits-for-github-into-checks-running-waits.md)** — 2026-12-15
+- **[Panes, cards, and prose use one four-role spacing grammar and calm inline text (2026-12-24).](decisions/panes-cards-and-prose-use-one-four-role-spacing.md)** — 2026-12-24
 
 ## How we build
 

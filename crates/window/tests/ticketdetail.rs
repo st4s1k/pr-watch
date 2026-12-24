@@ -1654,3 +1654,33 @@ fn detail_needs_answer_shows_accept_recommended_and_omits_when_missing() {
     assert!(!in_rect(&harness, "Accept all recommended", rect));
     assert!(in_rect(&harness, "Reply in Chat \u{203a}", rect));
 }
+
+#[test]
+fn detail_shows_parked_reason_and_resume_beside_stop() {
+    let mut world = stages_world();
+    let row = ticket_row(&mut world, "API-212").expect("the story row");
+    row.stop = true;
+    row.stop_ask = Some(prw_window::tickets::StopAsk {
+        title: "Stop API-212?".into(),
+        sub: "Ends the session.".into(),
+    });
+    row.button = Some(
+        serde_json::from_value(json!({"label": "Resume", "act": "start", "primary": false}))
+            .unwrap(),
+    );
+    let stage = row.stage.get_or_insert_with(Default::default);
+    stage.parked = true;
+    stage.text = "Planning \u{b7} parked: watch closed stuck session".into();
+    let (mut harness, _, _) = window_answering("td-parked.json", vec![Ok(world)]);
+    pick(&mut harness, STORY);
+    let rect = detail(&harness);
+    assert!(
+        painted_texts(&harness).iter().any(|t| {
+            t.galley.text() == "Planning \u{b7} parked: watch closed stuck session"
+                && rect.contains(t.pos)
+        }),
+        "Detail shows parked stage + reason"
+    );
+    assert!(in_rect(&harness, "Resume", rect));
+    assert!(in_rect(&harness, "Stop", rect));
+}

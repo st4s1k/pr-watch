@@ -71,9 +71,40 @@ fn a_parked_step_names_stop_exactly_when_it_takes_one_from_you() {
             said.words()
         );
         if said.takes_stop {
-            assert_eq!(said.words(), "parked. Stop clears it.", "{step:?}");
+            assert_eq!(
+                said.words(),
+                "parked: the watch looked at it. Resume tries again, or Stop clears it.",
+                "{step:?}"
+            );
         }
     }
+}
+
+#[test]
+fn a_parked_step_without_a_reason_omits_the_colon() {
+    let path = prw_types::fresh_dir("prw-say-parked-empty-why");
+    let state_dir = StateDir::new(path.clone());
+    let conn = store::open(&state_dir.db()).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why, parked) VALUES (?1, ?2, ?3, 1, 1, 'app', '', 1)",
+            params![TABLE, KEY, Step::Plan.def().id],
+        )
+    })
+    .unwrap();
+    let line = OwnerLine {
+        state_dir: &state_dir,
+        key: KEY,
+        plan: &Plan::of(&state_dir, KEY),
+        prs: &TicketPrs::default(),
+    }
+    .of(&conn, None);
+    assert_eq!(
+        line["say"],
+        "parked. Resume tries again, or Stop clears it."
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }
 
 #[test]
@@ -81,7 +112,7 @@ fn parked_local_work_is_yours_to_do_by_hand_and_close_in_jira() {
     let said = Said::parked_at(Step::Local);
     assert_eq!(
         said.words(),
-        "parked. Do the part by hand, then close PRJ-1 in Jira."
+        "parked: the watch looked at it. Do the part by hand, then close PRJ-1 in Jira."
     );
     assert_eq!(said.line["owner"], YOU);
 }
@@ -90,7 +121,7 @@ fn parked_local_work_is_yours_to_do_by_hand_and_close_in_jira() {
 fn a_parked_finishing_ticket_is_yours_to_finish_too() {
     assert_eq!(
         Said::parked_at(Step::Finishing).words(),
-        "parked. Do the part by hand, then close PRJ-1 in Jira."
+        "parked: the watch looked at it. Do the part by hand, then close PRJ-1 in Jira."
     );
 }
 

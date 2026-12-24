@@ -130,6 +130,12 @@ impl Ticket {
         self.kept().is_some_and(|kept| kept.parked)
     }
 
+    pub fn why(&self) -> Option<&str> {
+        self.kept()
+            .map(|kept| kept.why.as_str())
+            .filter(|why| !why.is_empty())
+    }
+
     pub fn id(&self) -> &str {
         self.kept().map_or("", |kept| kept.state.as_str())
     }

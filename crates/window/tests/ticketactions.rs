@@ -718,3 +718,47 @@ fn the_rows_open_terminal_shows_your_session() {
     );
     harness.get_by_label("Refresh Sessions");
 }
+
+#[test]
+fn expanded_parked_ticket_shows_reason_and_resume_beside_stop() {
+    let mut tickets = only(&["API-202"]);
+    let row = &mut tickets.groups[0].rows[0];
+    row.stop = true;
+    row.stop_ask = Some(prw_window::tickets::StopAsk {
+        title: "Stop API-202?".into(),
+        sub: "Ends the session.".into(),
+    });
+    let stage = row.stage.get_or_insert_with(Default::default);
+    stage.parked = true;
+    stage.text = "Planning \u{b7} parked: watch closed stuck session".into();
+    if row.work.is_none() {
+        row.work = Some(prw_window::tickets::Work {
+            key: "API-202".into(),
+            parts: vec![prw_window::tickets::WorkPart {
+                name: "Plan".into(),
+                state: "you".into(),
+            }],
+        });
+    }
+    let (mut harness, _, _) = window_on("action-parked-open.json", tickets);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Cancel the order state")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Plan \u{b7} 1 item")
+        .click();
+    harness.run_steps(3);
+    let mut texts = Vec::new();
+    for clipped in &harness.output().shapes {
+        push_texts(&clipped.shape, &mut texts);
+    }
+    assert!(
+        texts
+            .iter()
+            .any(|t| t.galley.text() == "Planning \u{b7} parked: watch closed stuck session"),
+        "expanded parked card keeps stage + reason visible"
+    );
+    button(&harness, "Resume");
+    link(&harness, "Stop");
+}

@@ -193,3 +193,65 @@ fn reopened_plan_offers_start_before_a_session_and_resume_when_its_session_ended
     );
     assert_eq!(after["label"], "Resume");
 }
+
+#[test]
+fn parked_session_step_shows_why_in_stage_and_offers_resume_without_auto_resume() {
+    use prw_store::door::ParkedLine;
+    use prw_store::store::params;
+
+    for (step, word) in [("plan", "Planning"), ("build", "Building")] {
+        let mut conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+        let row = json!({
+            "key": "PRJ-9",
+            "mine": true,
+            "category": "indeterminate",
+            "status": "In Progress"
+        });
+        crate::read::Read::keep(&mut conn, Arc::new(json!({"rows": [row]})));
+        conn.write(|tx| {
+            tx.exec(
+                "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES (?1, ?2, ?3, 1, 1, 'app', '')",
+                params![crate::flow::TABLE, "PRJ-9", step],
+            )
+        })
+        .unwrap();
+        ParkedLine {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-9",
+            line: "the watch closed a stuck session",
+        }
+        .park(&mut conn)
+        .unwrap();
+
+        let state_dir = StateDir::new("/nowhere");
+        let prs = TicketPrs::default();
+        assert_eq!(
+            Ended {
+                state_dir: &state_dir
+            }
+            .of(&conn, &prs, "PRJ-9"),
+            None
+        );
+        let stage = crate::stage::Stage {
+            conn: &conn,
+            key: "PRJ-9",
+            prs: &prs,
+        }
+        .of(&state_dir, None, false, None)
+        .unwrap();
+        assert_eq!(stage["parked"], true);
+        assert_eq!(
+            stage["text"],
+            format!("{word} · parked: the watch closed a stuck session")
+        );
+        let offered = Button {
+            conn: &conn,
+            key: "PRJ-9",
+        }
+        .of(&state_dir, &row, Some(step), &prs, ButtonFlags::default());
+        assert_eq!(
+            offered,
+            json!({"label": "Resume", "act": "start", "primary": false})
+        );
+    }
+}

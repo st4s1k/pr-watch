@@ -1,8 +1,10 @@
 use prw_core::log::{self, OrLog};
+use prw_core::parkedexit::ParkedExit;
 use prw_pr::engine::TicketQuestions;
 use prw_sessions::end::End;
 use prw_sessions::lane::Lane;
 use prw_sessions::record::Record;
+use prw_store::door;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -91,6 +93,28 @@ impl Ended<'_> {
         eligibility.eligible().then(|| EndedSession::of(last.read))
     }
 
+    pub fn parked_resumable(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<EndedSession> {
+        let ticket = Ticket::of(conn, key);
+        if !ticket.is_parked()
+            || ParkedExit::of(&crate::step::table(), ticket.id()) != ParkedExit::Stop
+            || !ticket.has_no_session(conn)
+            || Question::asked(conn, key).is_some()
+            || Question::open_for_others(conn, key)
+            || self.over(conn, prs, key)
+        {
+            return None;
+        }
+        let last = ticket.last_found(conn).unwrap_or_default();
+        Some(EndedSession::of(
+            last.read.filter(|one| one.state == "ended"),
+        ))
+    }
+
+    pub fn manual_of(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<EndedSession> {
+        self.of(conn, prs, key)
+            .or_else(|| self.parked_resumable(conn, prs, key))
+    }
+
     pub fn line(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<Value> {
         EndedEligibility::line(EndedSession::end_of(self.of(conn, prs, key).as_ref()))
     }
@@ -101,8 +125,16 @@ impl Ended<'_> {
         run: &TicketRun<'_>,
         key: &str,
     ) -> Result<String, Error> {
-        let session = lane.read(|conn| {
-            let found = self.of(conn, &TicketPrs::read(conn), key);
+        let (session, was_parked) = lane.read(|conn| {
+            let prs = TicketPrs::read(conn);
+            let ended = self.of(conn, &prs, key);
+            let (found, parked) = match ended {
+                Some(session) => (Some(session), false),
+                None => match self.parked_resumable(conn, &prs, key) {
+                    Some(session) => (Some(session), true),
+                    None => (None, false),
+                },
+            };
             let on_it = if found.is_some() {
                 Ticket::of(conn, key).on_it(self.state_dir, conn, run.branches)?
             } else {
@@ -114,13 +146,19 @@ impl Ended<'_> {
             }
             .decide();
             match (outcome, found) {
-                (ResumeOutcome::Ready, Some(session)) => Ok::<_, Error>(session),
+                (ResumeOutcome::Ready, Some(session)) => Ok::<_, Error>((session, parked)),
                 (ResumeOutcome::OnIt(line), _) => Err(Error::Refused(line)),
                 _ => Err(Error::Refused(format!(
                     "{key} has no ended session to resume"
                 ))),
             }
         })??;
+        if was_parked {
+            let own = key.to_string();
+            lane.write(move |conn| {
+                door::Kept::unpark(conn, crate::flow::TABLE, &own, "resumed by you")
+            })??;
+        }
         let EndedSession::GoesOn(session) = session else {
             return run.fresh_plan_in(lane, key);
         };

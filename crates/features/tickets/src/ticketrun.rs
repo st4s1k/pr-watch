@@ -128,7 +128,7 @@ impl TicketRun<'_> {
         let reopen_waits =
             word.as_deref() == Some("plan") && (Reopen { state_dir, key }).waits(conn, &prs);
         let has_ended =
-            you && word.is_some() && (Ended { state_dir }).of(conn, &prs, key).is_some();
+            you && word.is_some() && (Ended { state_dir }).manual_of(conn, &prs, key).is_some();
         match StartPlan::step_gate(key, word.as_deref(), you, reopen_waits, has_ended) {
             StepGate::Continue => {}
             StepGate::Resume => return Ok(Begun::Resume),

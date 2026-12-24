@@ -901,3 +901,56 @@ fn resume_at_build_or_test_with_unread_session_starts_build_session() {
         assert_eq!(live[0].kind, Kind::Build, "{name}");
     }
 }
+
+#[test]
+fn pressing_resume_on_parked_plan_or_build_unparks_and_resumes_while_follow_does_not() {
+    use prw_core::table::Who;
+    use prw_store::door::ParkedLine;
+
+    let data = default_rows();
+    for (name, extra_events) in [
+        ("plan", &[][..]),
+        (
+            "build",
+            &[("written", "session:p"), ("build_it", "you")][..],
+        ),
+    ] {
+        let mut env = Env::new(&format!("parked-resume-{name}"), true, &data);
+        env.plan_step(KEY, SESSION, CLAUDE);
+        env.plant_conversation(CLAUDE);
+        for &(event, by) in extra_events {
+            Call {
+                tbl: TABLE,
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut env.conn, &env.reg, T0)
+            .unwrap();
+        }
+        ParkedLine {
+            tbl: TABLE,
+            key: KEY,
+            line: "the watch closed a stuck session",
+        }
+        .park(&mut env.conn)
+        .unwrap();
+
+        let reg = Arc::new(env.reg.clone());
+        let (dir, conn) = (&env.dir, &mut env.conn);
+        with_run(dir, 1, |run, ended| {
+            let auto = ended.follow(&reg, conn, run, &data, T0 + 60);
+            assert!(auto.is_empty(), "{name}: follow never auto-resumes parked");
+            assert!(Ticket::of(conn, KEY).is_parked(), "{name}: stays parked");
+
+            let resumed = run
+                .start_by_in(&reg, &Direct::on(conn), KEY, None, Who::You, T0 + 70)
+                .unwrap();
+            assert!(resumed.contains("resumed"), "{name}: {resumed}");
+            assert!(!Ticket::of(conn, KEY).is_parked(), "{name}: unparked");
+        });
+    }
+}

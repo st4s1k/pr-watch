@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Parked tickets show why they parked and offer Resume directly
+
+- **Fixed** A parked ticket now shows why it parked on its row, expanded card, and Detail.
+- **Fixed** Parked tickets in `read`, `plan`, `build`, and `test` now show `Resume` beside `Stop`. Pressing `Resume` unparks the ticket and resumes it in one click.
+
 ### Detail Steps uses a compact owner dropdown and formats inline code
 
 - **Changed** Each step owner in a ticket's Detail now uses a compact dropdown with uniform width across rows.

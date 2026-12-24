@@ -94,6 +94,11 @@ impl Stage<'_> {
             wait.text
         } else if let Some(sibling) = blocker.filter(|_| state == "waits") {
             format!("Waits for {sibling}")
+        } else if parked {
+            match ticket.why() {
+                Some(why) => format!("{} · parked: {why}", known.word),
+                None => format!("{} · parked", known.word),
+            }
         } else if whose.is_empty() {
             known.word.to_string()
         } else {

@@ -42,7 +42,7 @@ impl Button<'_> {
         Ticket::of(conn, key)
             .step_word()
             .is_some_and(|step| step == "stopped")
-            || Ended { state_dir }.of(conn, prs, key).is_some()
+            || Ended { state_dir }.manual_of(conn, prs, key).is_some()
     }
 
     fn claim(found: &Yours) -> Value {

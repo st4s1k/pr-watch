@@ -103,10 +103,14 @@ impl OwnerLine<'_> {
         if !ticket.is_parked() {
             return None;
         }
+        let head = match ticket.why() {
+            Some(why) => format!("parked: {why}."),
+            None => "parked.".to_string(),
+        };
         match ParkedExit::of(&step::table(), ticket.id()) {
-            ParkedExit::Stop => Some("parked. Stop clears it.".into()),
+            ParkedExit::Stop => Some(format!("{head} Resume tries again, or Stop clears it.")),
             ParkedExit::ByHand => Some(format!(
-                "parked. Do the part by hand, then close {key} in Jira."
+                "{head} Do the part by hand, then close {key} in Jira."
             )),
             ParkedExit::Yours | ParkedExit::NextMove => None,
         }

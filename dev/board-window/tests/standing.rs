@@ -506,16 +506,12 @@ fn judge_table_and_named_past_false_alarms() {
         WaitWhy::Lock,
         WaitWhy::CargoSlot,
         WaitWhy::MergeTrain,
-        WaitWhy::LinuxCi,
-        WaitWhy::ThreeSystems,
-        WaitWhy::TestsJob,
         WaitWhy::PushRetry,
         WaitWhy::Paused,
         WaitWhy::Hold,
         WaitWhy::DiskFull,
         WaitWhy::Login,
         WaitWhy::Network,
-        WaitWhy::MacAsleep,
     ];
     for why in all_waits {
         let mut s = Standing::new("queue", "queue", Stage::Build, t0.as_second());
@@ -559,7 +555,7 @@ fn judge_table_and_named_past_false_alarms() {
         n6581d964d_linux_ci.judge(&usual, &[], None, true, now_long),
         Verdict::Stuck { usual, .. } if (usual - 15.0).abs() < 0.01
     ));
-    n6581d964d_linux_ci.set_wait(WaitWhy::LinuxCi, None, t0.as_second());
+    n6581d964d_linux_ci.set_wait(WaitWhy::MergeTrain, None, t0.as_second());
     assert_eq!(
         n6581d964d_linux_ci.judge(&usual, &[], None, true, now_long),
         Verdict::Waits
@@ -897,7 +893,7 @@ fn stop_for_handles_real_and_synthesized_stop_lines() {
         Some(hit(None, "0000-00-00 00:00 no progress twice: stopping"))
     );
 
-    for maintainer_stop in [Stop::ByYou, Stop::EmptyQueue, Stop::Done, Stop::Restart] {
+    for maintainer_stop in [Stop::ByYou, Stop::Done, Stop::Restart] {
         let mut ignored = s.clone();
         ignored.set_stop(maintainer_stop, s_at);
         assert_eq!(
@@ -1149,4 +1145,14 @@ fn standing_test_guard_panics_on_real_dev_home() {
         let _ = standing::current_path();
     })
     .is_err());
+}
+
+#[test]
+fn unknown_wait_word_parses_as_none() {
+    let mut s = Standing::new("queue", "queue", Stage::Build, 1_700_000_000);
+    s.set_wait(WaitWhy::Hold, None, 1_700_000_000);
+    let json = serde_json::to_string(&s).unwrap();
+    assert!(Standing::parse(&json).is_some());
+    let unknown = json.replace("\"hold\"", "\"mac_asleep\"");
+    assert_eq!(Standing::parse(&unknown), None);
 }

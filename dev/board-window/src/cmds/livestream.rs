@@ -1,7 +1,7 @@
 use super::streamspan::StreamSpan;
 use super::switches::Switches;
 use crate::cmds::devhome::DevHome;
-use crate::whole::Whole;
+use crate::whole::WholeNumber;
 use prw_core::cli::Cli;
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -161,14 +161,6 @@ pub(crate) fn append(file: &Path, line: &str) {
     }
 }
 
-fn number(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 1e15 {
-        format!("{}", Whole::of(n))
-    } else {
-        n.to_string()
-    }
-}
-
 fn beside(answer: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(format!("{}{suffix}", answer.display()))
 }
@@ -231,13 +223,13 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
             tokens += used;
             let _ = fs::write(
                 beside(answer_file, ".tokens"),
-                format!("{}\n", number(tokens)),
+                format!("{}\n", WholeNumber::text(tokens)),
             );
         }
         if let Some(total) = event.tokens_total {
             let _ = fs::write(
                 beside(answer_file, ".tokens"),
-                format!("{}\n", number(total)),
+                format!("{}\n", WholeNumber::text(total)),
             );
         }
         if let Some(res) = event.result {

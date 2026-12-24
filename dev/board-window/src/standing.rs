@@ -109,7 +109,6 @@ pub enum CheckKind {
     Parse,
     Cargo,
     LinuxCi,
-    ThreeSystems,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,16 +125,12 @@ pub enum WaitWhy {
     Lock,
     CargoSlot,
     MergeTrain,
-    LinuxCi,
-    ThreeSystems,
-    TestsJob,
     PushRetry,
     Paused,
     Hold,
     DiskFull,
     Login,
     Network,
-    MacAsleep,
 }
 
 impl WaitWhy {
@@ -181,7 +176,6 @@ pub struct Wait {
 #[serde(rename_all = "snake_case")]
 pub enum Stop {
     ByYou,
-    EmptyQueue,
     NoProgress,
     Error,
     Restart,
@@ -190,13 +184,12 @@ pub enum Stop {
 
 impl Stop {
     pub fn is_maintainers(self) -> bool {
-        matches!(self, Self::ByYou | Self::EmptyQueue | Self::Done)
+        matches!(self, Self::ByYou | Self::Done)
     }
 
     pub fn words(self) -> &'static str {
         match self {
             Self::ByYou => "stopped by you",
-            Self::EmptyQueue => "the queue is empty",
             Self::NoProgress => "no progress twice: stopping",
             Self::Error => "stopping: error",
             Self::Restart => "restarting on new code",
@@ -378,7 +371,6 @@ impl Standing {
             Stage::Check => match self.check_kind {
                 Some(CheckKind::Cargo) => u.cargo,
                 Some(CheckKind::LinuxCi) => 15.0,
-                Some(CheckKind::ThreeSystems) => 70.0,
                 Some(CheckKind::Parse) | None => u.check,
             },
             Stage::Tests => u.tests,

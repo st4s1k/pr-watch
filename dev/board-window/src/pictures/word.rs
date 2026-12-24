@@ -1,5 +1,5 @@
 use super::realwords::{BUILT, CAPTION, MOCKUP, WHOLE};
-use crate::whole::Whole;
+use crate::whole::WholeNumber;
 use fancy_regex::Regex;
 use serde::Deserialize;
 
@@ -26,22 +26,14 @@ impl Word {
         }
     }
 
-    fn number(n: f64) -> String {
-        if n.fract() == 0.0 && n.abs() < 1e15 {
-            format!("{}", Whole::of(n))
-        } else {
-            n.to_string()
-        }
-    }
-
     pub fn box_of(&self, edge: f64) -> String {
         let w = self.w.min((edge - self.x).trunc()).max(1.0);
         format!(
             "{},{},{},{}",
-            Self::number(self.x),
-            Self::number(self.y),
-            Self::number(w),
-            Self::number(self.h)
+            WholeNumber::text(self.x),
+            WholeNumber::text(self.y),
+            WholeNumber::text(w),
+            WholeNumber::text(self.h)
         )
     }
 

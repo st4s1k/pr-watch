@@ -280,6 +280,7 @@ mod watchstuck;
 mod weekchart;
 mod whatsnew;
 mod wheel;
+mod whole;
 mod widths;
 mod workertab;
 mod world_roles;

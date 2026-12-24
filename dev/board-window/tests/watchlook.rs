@@ -94,7 +94,7 @@ fn the_bug_runners_stop_gets_its_own_doctor_and_the_maintainers_stop_is_no_troub
         put_standing(
             w,
             "standing-queue.json",
-            &stop_standing("queue", StandingStop::EmptyQueue, 2),
+            &stop_standing("queue", StandingStop::Done, 2),
         );
         put_standing(
             w,

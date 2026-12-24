@@ -228,17 +228,6 @@ fn a_lane_gone_is_a_problem_unless_you_stopped_it() {
         lines(
             Facts::lanes_run,
             &with_stop(
-                vec![at(30, "[tools] the queue is empty")],
-                prw_dev::standing::Stop::EmptyQueue,
-                30,
-            )
-        ),
-        none()
-    );
-    assert_eq!(
-        lines(
-            Facts::lanes_run,
-            &with_stop(
                 vec![at(30, "[tools] stopped (STOP file)")],
                 prw_dev::standing::Stop::ByYou,
                 30,

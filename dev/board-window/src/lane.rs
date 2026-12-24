@@ -284,7 +284,7 @@ impl Lanes {
         facts
     }
 
-    fn item_name(file: &str) -> String {
+    pub(crate) fn item_name(file: &str) -> String {
         let name = file.rsplit('/').next().unwrap_or_default();
         name.strip_suffix(".json")
             .or_else(|| name.strip_suffix(".md"))

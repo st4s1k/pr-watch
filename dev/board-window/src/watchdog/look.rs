@@ -76,10 +76,7 @@ impl<'a> Look<'a> {
                 ship.waits.is_some_and(|w| {
                     matches!(
                         w.why,
-                        WaitWhy::Lock
-                            | WaitWhy::CargoSlot
-                            | WaitWhy::MergeTrain
-                            | WaitWhy::TestsJob
+                        WaitWhy::Lock | WaitWhy::CargoSlot | WaitWhy::MergeTrain
                     )
                 })
             });

@@ -467,14 +467,6 @@ pub struct NextInputs<'a> {
     pub now: Timestamp,
 }
 
-fn item_id(file: &str) -> String {
-    let name = file.rsplit('/').next().unwrap_or_default();
-    name.strip_suffix(".json")
-        .or_else(|| name.strip_suffix(".md"))
-        .unwrap_or(name)
-        .to_string()
-}
-
 fn freeze_ids(
     kept: &mut Kept,
     state: &Path,
@@ -522,7 +514,10 @@ fn resolve_blockers(
                 title: row.title.clone(),
                 state,
             });
-        } else if let Some(row) = p_rows.iter().find(|r| item_id(&r.file) == *id) {
+        } else if let Some(row) = p_rows
+            .iter()
+            .find(|r| crate::lane::Lanes::item_name(&r.file) == *id)
+        {
             out.push(Blocker {
                 id: id.clone(),
                 title: row.title.clone(),

@@ -474,6 +474,38 @@ fn move_reaches_every_place_with_its_why() {
     );
 }
 
+#[test]
+fn move_to_another_lane_keeps_fields_and_refuses_own_or_taken() {
+    let w = ready("groom-move-lane");
+    put(
+        &w.q,
+        "queued",
+        "refactor",
+        "one",
+        "One.",
+        json!({"kind": "behaviour", "confirmed": ["yes"], "needs": ["other"], "queued": "2026-11-08 18:36"}),
+        true,
+    );
+    run(&w, &["begin", "all"]);
+    assert_eq!(
+        run(&w, &["move", "refactor", "One", "refactor", "same"]).0,
+        1
+    );
+    assert_eq!(files(&w.q, "refactor"), vec!["one.json"]);
+    put(&w.q, "queued", "app", "one", "One again.", json!({}), true);
+    let taken = run(&w, &["move", "refactor", "One", "queue", "taken"]);
+    assert_eq!(taken.0, 1);
+    assert!(taken.2.contains("already there"), "{}", taken.2);
+    assert_eq!(files(&w.q, "refactor"), vec!["one.json"]);
+    assert_eq!(run(&w, &["move", "refactor", "One", "bugs", "a bug"]).0, 0);
+    let got = json_of(&w.q, "bugs/one.json");
+    assert_eq!(got["lane"], "bugs");
+    assert_eq!(got["queued"], "2026-11-08 18:36");
+    assert_eq!(got["needs"], json!(["other"]));
+    assert_eq!(got["confirmed"], json!(["yes"]));
+    assert_eq!(files(&w.q, "refactor"), Vec::<String>::new());
+}
+
 fn write_four(w: &World, name: &str, text: &str) -> String {
     let path = w.tmp.join(name);
     fs::write(&path, text).unwrap();

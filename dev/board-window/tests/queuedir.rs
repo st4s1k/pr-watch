@@ -775,45 +775,6 @@ fn a_whole_name_beats_a_start() {
     assert_eq!(files(&w.q, "tools"), vec!["long.json"]);
 }
 
-fn refactor_item(w: &World) {
-    put(
-        &w.q,
-        "queued",
-        "refactor",
-        "one",
-        "One.",
-        json!({"kind": "behaviour", "confirmed": ["yes"], "needs": ["other"], "queued": "2026-11-08 18:36"}),
-        true,
-    );
-}
-
-#[test]
-fn move_keeps_the_fields() {
-    let w = ready("move-keeps");
-    refactor_item(&w);
-    assert!(call(&w.q, &["move", "refactor", "one", "app"]).is_ok());
-    assert_eq!(on_origin(&w), vec!["app/one.json", "items/one.md"]);
-    let got = json_of(&w.q, "app/one.json");
-    assert_eq!(got["lane"], "app");
-    assert_eq!(got["queued"], "2026-11-08 18:36");
-    assert_eq!(got["needs"], json!(["other"]));
-    assert_eq!(got["confirmed"], json!(["yes"]));
-    assert_eq!(last(&w), "moved: One. (refactor to app)");
-    assert!(log(&w.q).contains("refactor: One.: moved to the app lane by hand"));
-}
-
-#[test]
-fn move_refuses_its_own_lane_and_a_taken_one() {
-    let w = ready("move-refuses");
-    refactor_item(&w);
-    assert!(call(&w.q, &["move", "refactor", "one", "refactor"]).is_err());
-    put(&w.q, "queued", "app", "one", "One again.", json!({}), true);
-    let why = call(&w.q, &["move", "refactor", "one", "app"]).unwrap_err();
-    assert!(why.contains("already there"), "{why}");
-    assert_eq!(files(&w.q, "refactor"), vec!["one.json"]);
-    assert!(call(&w.q, &["move", "app", "one", "nonsense"]).is_err());
-}
-
 #[test]
 #[cfg_attr(not(target_os = "macos"), ignore = "needs a user that is not root")]
 fn a_failed_move_rolls_back() {
@@ -2037,6 +1998,7 @@ fn a_part_need_above_the_total_is_refused() {
 #[test]
 fn a_wrong_call_says_the_usage() {
     let w = ready("wrong-call");
+    add(&w.q, "one", "One.");
     for args in [
         vec!["replace", "tools", "x"],
         vec!["replace", "tools", "x", "f", "s", "extra"],
@@ -2047,6 +2009,7 @@ fn a_wrong_call_says_the_usage() {
         vec!["sync", "x"],
         vec!["replace-part", "tools", "x", "p"],
         vec!["drop-part", "nolane", "x", "p", "w"],
+        vec!["move", "tools", "one", "app"],
         vec![],
     ] {
         assert!(
@@ -2056,6 +2019,8 @@ fn a_wrong_call_says_the_usage() {
             "{args:?}"
         );
     }
+    assert_eq!(files(&w.q, "tools"), vec!["one.json"]);
+    assert_eq!(files(&w.q, "app"), Vec::<String>::new());
 }
 
 #[test]

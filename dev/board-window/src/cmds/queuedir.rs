@@ -12,7 +12,7 @@ use crate::reader::itemcosts;
 use crate::Error;
 use std::path::Path;
 
-pub const VERBS: [&str; 17] = [
+pub const VERBS: [&str; 16] = [
     "ensure",
     "sync",
     "done",
@@ -26,7 +26,6 @@ pub const VERBS: [&str; 17] = [
     "retry",
     "unpark",
     "later",
-    "move",
     "queue-it",
     "picture-yes",
     "join",
@@ -53,7 +52,6 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-wa
   prw-dev run queuedir retry <lane> <name> <why>      the item stays queued, high and with 'Retry alone: <why>'
   prw-dev run queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
   prw-dev run queuedir later <lane> <name> <why>     the item (queued or parked) to later/<lane>/ with 'Valuable: <why>'
-  prw-dev run queuedir move <lane> <name> <to lane>  the item to another lane, queued time, needs and confirmed kept
   prw-dev run queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
   prw-dev run queuedir picture-yes <lane> <name>     the redrawn picture confirmed, its wait record dropped
   prw-dev run queuedir join <lane> <name> <file>     a new yes joins the item: <file>'s words added to its text, and built in its
@@ -73,7 +71,7 @@ enum Went {
 fn states(how: &str) -> &'static [&'static str] {
     match how {
         "unpark" => &["parked"],
-        "move" | "remove" | "drop-part" => &["queued", "later", "parked"],
+        "remove" | "drop-part" => &["queued", "later", "parked"],
         "later" => &["queued", "parked"],
         "queue-it" => &["later"],
         "replace" | "replace-part" | "join" => &["queued", "later", "parked", "done"],
@@ -370,11 +368,6 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             q,
             ok(q.later(lane, &name, last)),
             &format!("later: {title}"),
-        ),
-        "move" => saved(
-            q,
-            ok(q.move_lane(lane, &name, last, state, "")),
-            &format!("moved: {title} ({lane} to {last})"),
         ),
         "queue-it" => saved(
             q,

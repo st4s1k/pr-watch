@@ -158,6 +158,99 @@ const SESSION: &[Who] = &[Who::ANY_SESSION];
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 const YOU_OR_APP: &[Who] = &[Who::You, Who::App];
 
+const DRAFT_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::MarkedReady, Pr::InReview, CHECK_OR_YOU),
+    link(
+        PrEvent::MarkedReadyReviewed,
+        Pr::WaitsForApproval,
+        CHECK_OR_YOU,
+    ),
+    link(PrEvent::ChecksRunning, Pr::ChecksRunning, CHECK_OR_YOU).quiet(),
+    link(PrEvent::ReadyToMerge, Pr::ReadyToMerge, CHECK_OR_YOU).quiet(),
+    link(PrEvent::NewHead, Pr::InReview, APP).quiet(),
+];
+
+const IN_REVIEW_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::Findings, Pr::Fixing, APP_OR_SESSION),
+    link(PrEvent::FixesStaged, Pr::Pushing, SESSION),
+    link(PrEvent::NothingOpen, Pr::WaitsForApproval, APP_OR_SESSION),
+    link(PrEvent::YourCall, Pr::YourCall, APP).quiet(),
+];
+
+const FIXING_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::FixesStaged, Pr::Staged, SESSION),
+    link(PrEvent::FixesStagedPush, Pr::Pushing, SESSION),
+    link(PrEvent::NothingOpen, Pr::WaitsForApproval, APP_OR_SESSION),
+    link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
+];
+
+const WAITING_LINKS: &[Link<Pr>] = &[link(PrEvent::RebaseAgain, Pr::BehindMain, YOU).quiet()];
+
+const PUSHING_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::NewerFix, Pr::Staged, APP),
+    link(PrEvent::Pushed, Pr::InReview, APP),
+    link(PrEvent::PushRefused, Pr::YourCall, APP),
+];
+
+const STAGED_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::Push, Pr::Pushing, YOU_OR_APP),
+    link(PrEvent::ReviewAgain, Pr::InReview, YOU),
+];
+
+const YOUR_CALL_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::FixAgain, Pr::Fixing, YOU_OR_APP),
+    link(PrEvent::ReviewAgain, Pr::InReview, YOU),
+    link(PrEvent::RebaseAgain, Pr::BehindMain, YOU_OR_APP),
+    link(PrEvent::CheckAgain, Pr::CheckFailing, YOU),
+];
+
+const HELD_LINKS: &[Link<Pr>] = &[link(PrEvent::Release, Pr::InReview, CHECK_OR_YOU)];
+
+const BEHIND_MAIN_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::Rebased, Pr::InReview, APP),
+    link(PrEvent::Conflicts, Pr::ConflictsWithMain, APP),
+    link(PrEvent::YourCall, Pr::YourCall, APP),
+];
+
+const CONFLICTS_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::Solved, Pr::InReview, SESSION),
+    link(PrEvent::RebaseAgain, Pr::BehindMain, YOU),
+    link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
+];
+
+const CHECK_FAILING_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::Fixed, Pr::InReview, APP_OR_SESSION),
+    link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
+];
+
+const REWORKING_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::FixesStaged, Pr::Pushing, SESSION),
+    link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
+];
+
+const STOPPED_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::ResumeFixing, Pr::Fixing, YOU).quiet(),
+    link(PrEvent::ResumeConflicts, Pr::ConflictsWithMain, YOU).quiet(),
+    link(PrEvent::ResumeCheck, Pr::CheckFailing, YOU).quiet(),
+    link(PrEvent::ResumeRework, Pr::Reworking, YOU).quiet(),
+];
+
+const MERGING_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::Squashed, Pr::Merged, APP),
+    link(PrEvent::Refused, Pr::MergeRefused, APP),
+    link(PrEvent::YourCall, Pr::YourCall, APP).quiet(),
+];
+
+const MERGE_REFUSED_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::Retry, Pr::Merging, YOU_OR_APP),
+    link(PrEvent::RebaseAgain, Pr::BehindMain, YOU).quiet(),
+];
+
+const CLOSED_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::Reopened, Pr::InReview, CHECK).quiet(),
+    link(PrEvent::ReopenedDraft, Pr::Draft, CHECK).quiet(),
+];
+
 impl State for Pr {
     type Event = PrEvent;
     const TABLE: &'static str = PR;
@@ -176,142 +269,23 @@ impl State for Pr {
 
     fn links(self) -> &'static [Link<Pr>] {
         match self {
-            Pr::Draft => {
-                const {
-                    &[
-                        link(PrEvent::MarkedReady, Pr::InReview, CHECK_OR_YOU),
-                        link(
-                            PrEvent::MarkedReadyReviewed,
-                            Pr::WaitsForApproval,
-                            CHECK_OR_YOU,
-                        ),
-                        link(PrEvent::ChecksRunning, Pr::ChecksRunning, CHECK_OR_YOU).quiet(),
-                        link(PrEvent::ReadyToMerge, Pr::ReadyToMerge, CHECK_OR_YOU).quiet(),
-                        link(PrEvent::NewHead, Pr::InReview, APP).quiet(),
-                    ]
-                }
-            }
-            Pr::InReview => {
-                const {
-                    &[
-                        link(PrEvent::Findings, Pr::Fixing, APP_OR_SESSION),
-                        link(PrEvent::FixesStaged, Pr::Pushing, SESSION),
-                        link(PrEvent::NothingOpen, Pr::WaitsForApproval, APP_OR_SESSION),
-                        link(PrEvent::YourCall, Pr::YourCall, APP).quiet(),
-                    ]
-                }
-            }
-            Pr::Fixing => {
-                const {
-                    &[
-                        link(PrEvent::FixesStaged, Pr::Staged, SESSION),
-                        link(PrEvent::FixesStagedPush, Pr::Pushing, SESSION),
-                        link(PrEvent::NothingOpen, Pr::WaitsForApproval, APP_OR_SESSION),
-                        link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
-                    ]
-                }
-            }
-            Pr::ChecksRunning | Pr::WaitsForApproval | Pr::ReadyToMerge => {
-                const { &[link(PrEvent::RebaseAgain, Pr::BehindMain, YOU).quiet()] }
-            }
+            Pr::Draft => DRAFT_LINKS,
+            Pr::InReview => IN_REVIEW_LINKS,
+            Pr::Fixing => FIXING_LINKS,
+            Pr::ChecksRunning | Pr::WaitsForApproval | Pr::ReadyToMerge => WAITING_LINKS,
             Pr::Merged => &[],
-            Pr::Pushing => {
-                const {
-                    &[
-                        link(PrEvent::NewerFix, Pr::Staged, APP),
-                        link(PrEvent::Pushed, Pr::InReview, APP),
-                        link(PrEvent::PushRefused, Pr::YourCall, APP),
-                    ]
-                }
-            }
-            Pr::Staged => {
-                const {
-                    &[
-                        link(PrEvent::Push, Pr::Pushing, YOU_OR_APP),
-                        link(PrEvent::ReviewAgain, Pr::InReview, YOU),
-                    ]
-                }
-            }
-            Pr::YourCall => {
-                const {
-                    &[
-                        link(PrEvent::FixAgain, Pr::Fixing, YOU_OR_APP),
-                        link(PrEvent::ReviewAgain, Pr::InReview, YOU),
-                        link(PrEvent::RebaseAgain, Pr::BehindMain, YOU_OR_APP),
-                        link(PrEvent::CheckAgain, Pr::CheckFailing, YOU),
-                    ]
-                }
-            }
-            Pr::Held => const { &[link(PrEvent::Release, Pr::InReview, CHECK_OR_YOU)] },
-            Pr::BehindMain => {
-                const {
-                    &[
-                        link(PrEvent::Rebased, Pr::InReview, APP),
-                        link(PrEvent::Conflicts, Pr::ConflictsWithMain, APP),
-                        link(PrEvent::YourCall, Pr::YourCall, APP),
-                    ]
-                }
-            }
-            Pr::ConflictsWithMain => {
-                const {
-                    &[
-                        link(PrEvent::Solved, Pr::InReview, SESSION),
-                        link(PrEvent::RebaseAgain, Pr::BehindMain, YOU),
-                        link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
-                    ]
-                }
-            }
-            Pr::CheckFailing => {
-                const {
-                    &[
-                        link(PrEvent::Fixed, Pr::InReview, APP_OR_SESSION),
-                        link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
-                    ]
-                }
-            }
-            Pr::Reworking => {
-                const {
-                    &[
-                        link(PrEvent::FixesStaged, Pr::Pushing, SESSION),
-                        link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
-                    ]
-                }
-            }
-            Pr::Stopped => {
-                const {
-                    &[
-                        link(PrEvent::ResumeFixing, Pr::Fixing, YOU).quiet(),
-                        link(PrEvent::ResumeConflicts, Pr::ConflictsWithMain, YOU).quiet(),
-                        link(PrEvent::ResumeCheck, Pr::CheckFailing, YOU).quiet(),
-                        link(PrEvent::ResumeRework, Pr::Reworking, YOU).quiet(),
-                    ]
-                }
-            }
-            Pr::Merging => {
-                const {
-                    &[
-                        link(PrEvent::Squashed, Pr::Merged, APP),
-                        link(PrEvent::Refused, Pr::MergeRefused, APP),
-                        link(PrEvent::YourCall, Pr::YourCall, APP).quiet(),
-                    ]
-                }
-            }
-            Pr::MergeRefused => {
-                const {
-                    &[
-                        link(PrEvent::Retry, Pr::Merging, YOU_OR_APP),
-                        link(PrEvent::RebaseAgain, Pr::BehindMain, YOU).quiet(),
-                    ]
-                }
-            }
-            Pr::Closed => {
-                const {
-                    &[
-                        link(PrEvent::Reopened, Pr::InReview, CHECK).quiet(),
-                        link(PrEvent::ReopenedDraft, Pr::Draft, CHECK).quiet(),
-                    ]
-                }
-            }
+            Pr::Pushing => PUSHING_LINKS,
+            Pr::Staged => STAGED_LINKS,
+            Pr::YourCall => YOUR_CALL_LINKS,
+            Pr::Held => HELD_LINKS,
+            Pr::BehindMain => BEHIND_MAIN_LINKS,
+            Pr::ConflictsWithMain => CONFLICTS_LINKS,
+            Pr::CheckFailing => CHECK_FAILING_LINKS,
+            Pr::Reworking => REWORKING_LINKS,
+            Pr::Stopped => STOPPED_LINKS,
+            Pr::Merging => MERGING_LINKS,
+            Pr::MergeRefused => MERGE_REFUSED_LINKS,
+            Pr::Closed => CLOSED_LINKS,
         }
     }
 

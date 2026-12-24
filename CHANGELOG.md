@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split PR state links into named tables
+
+- **Changed** Nothing changes for you. The PR state transition list in `prw-pr` is now split into
+  per-state constant tables, cutting `links` from 138 lines to 21.
+
 ### Docs sweep: `docs/using/README.md`
 
 - **Changed** Nothing changes in the app, only the docs. `docs/using/README.md` now says to pick **Agent** or **You** from a step's owner dropdown instead of clicking the owner label.

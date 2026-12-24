@@ -20,7 +20,7 @@
 - [Notes in my words](notes-in-my-words.md) — repo files: essence + date, never a quote of the maintainer, nothing about the person; exact words only in 3 private places; private facts in ~/.pr-watch-dev/private/; no hash; times from date; plain text passes prw writing check
 - [Job first](job-first.md) — asks from job sessions go first; questions out when ready, workday too; Sat + Sun none on job tickets/PRs; job ticket states not mine
 - [Plan by owner](plan-by-owner.md) — fix by action's owner: correct, consistent, organic; no guard widening/relays
-- [Root fixes, no crutches](root-fixes-no-crutches.md) — solve root causes, never patch crutches; allowed to take the boldest route and ask why the problem exists at all
+- [Root fixes, no crutches](root-fixes-no-crutches.md) — never copy faulty neighbor patterns; rewrite bad code instead of patching (keep working behaviour); no crutches or dropped results; full coverage
 - [Checks](checks.md) — memory-only rules (past mistakes); add a row when a mistake teaches one; <45 KiB
 - [Machine always moves](machine-always-moves.md) — every state moves toward something; stuck card = app bug, name who moves next
 - [Never block the user](never-block-the-user.md) — guard on what maintainer asked only asks in chat w/ buttons, never refuses

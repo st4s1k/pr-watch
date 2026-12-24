@@ -511,7 +511,7 @@ It also fails when a line's section, its **(Retired …)** mark and its file's `
 - **[The review lock shows its six steps as rows from step 1 (2026-11-04).](decisions/the-review-lock-shows-its-six-steps-as-rows-from.md)** — 2026-11-04
 - **[The devboard's program is named prw-dev (2026-11-04).](decisions/the-devboards-program-is-named-prw-dev.md)** — 2026-11-04
 - **[The Refactor lane makes the code better and changes no behaviour (2026-11-08).](decisions/the-refactor-lane-makes-the-code-better-and.md)** — 2026-11-08
-- **[New code is written clean the first time; the Refactor lane cleans the old (2026-11-24).](decisions/new-code-is-written-clean.md)** — 2026-11-24
+- **[New code is written clean the first time, never copies faulty patterns, and rewrites bad code instead of patching it (2026-12-24).](decisions/new-code-is-written-clean.md)** — 2026-11-24
 - **[The code is types with methods; a free function is for a handler, `register`, `main`, word dispatch or a pure helper (2026-11-09).](decisions/the-code-is-types-with-methods-a-free-function-is.md)** — 2026-11-09
 - **[Errors are typed inside a crate and carried with context at the edge: thiserror and anyhow (2026-11-13).](decisions/errors-are-typed-inside-a-crate-and-carried-with.md)** — 2026-11-13
 - **[A ticket with nothing to code goes to Local work first; only parts it leaves as yours, or `ticket-workflow yield <KEY> "<why>"`, become your own task (2026-12-20).](decisions/a-subtask-with-nothing-to-code-is-your-own-task.md)** — 2026-11-09

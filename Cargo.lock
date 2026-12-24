@@ -5487,7 +5487,6 @@ name = "prw-settings"
 version = "0.1.0"
 dependencies = [
  "mockall",
- "num-traits",
  "prw-action",
  "prw-answers",
  "prw-core",

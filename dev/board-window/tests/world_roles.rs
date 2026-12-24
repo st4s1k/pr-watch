@@ -49,7 +49,6 @@ fn fat_worlds_stay_at_most_fifteen_methods() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let scopes = [
         ("watchdog", src.join("watchdog")),
-        ("toolsland", src.join("toolsland")),
         ("loops", src.join("loops/build.rs")),
         ("loops", src.join("loops/build")),
         ("session", src.join("session")),

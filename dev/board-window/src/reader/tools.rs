@@ -173,8 +173,47 @@ pub fn record(kept: &mut Kept, state: &Path, file: &str) -> Result<Option<Record
     parse_standing(&v, &label)
 }
 
+fn live_ship_standing(kept: &mut Kept, state: &Path, n: u32) -> Option<Standing> {
+    let worker = Standing::worker_for("tools", n);
+    let file = Standing::ship_file(&worker);
+    let label = format!("state/{file}");
+    let said = kept.there(&state.join(&file), &label).ok()??;
+    let ship = Standing::parse(&said)?;
+    (ship.pid > 0 && crate::cmds::files::alive(ship.pid) && ship.stop.is_none()).then_some(ship)
+}
+
 pub fn record_for(kept: &mut Kept, state: &Path, n: u32) -> Result<Option<Record>, Error> {
-    record(kept, state, &standing_tools(n))
+    let Some(mut r) = record(kept, state, &standing_tools(n))? else {
+        return Ok(None);
+    };
+    if let Some(ship) = live_ship_standing(kept, state, n) {
+        if same_title(&dots_off(&ship.item), &r.item) {
+            let stage = match ship.stage {
+                StandingStage::Check | StandingStage::Tests | StandingStage::Fix => {
+                    Some(StageName::Check)
+                }
+                StandingStage::Merge | StandingStage::Push | StandingStage::Rebase => {
+                    Some(StageName::Merge)
+                }
+                StandingStage::Live | StandingStage::Release => Some(StageName::Live),
+                _ => None,
+            };
+            if let Some(stage) = stage {
+                r.stage = stage;
+            }
+            if ship.since > 0 {
+                r.since = Timestamp::from_second(ship.since).ok().or(r.since);
+            }
+            if ship.stage == StandingStage::Fix {
+                r.note = "a fix session works on it".to_string();
+            } else if let Some(wait) = ship.waits {
+                r.note = wait.why.words().to_string();
+            } else {
+                r.note.clear();
+            }
+        }
+    }
+    Ok(Some(r))
 }
 
 fn minutes(

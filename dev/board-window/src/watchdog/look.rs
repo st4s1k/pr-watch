@@ -27,8 +27,6 @@ static TESTS_JOB: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run tests\b")).ok());
 static SHIP: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run ship ([0-9a-f]{{7,40}})\b")).ok());
-static TOOLS_LAND: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run tools-land\b")).ok());
 static STEP: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^\d\d:\d\d "));
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -184,17 +182,6 @@ impl<'a> Look<'a> {
                 }));
                 files.push(format!(
                     "{}/sessions/cargo-{sha}.log",
-                    DevHome::of(&dev).display()
-                ));
-            }
-            if let Some(dev) = TOOLS_LAND
-                .as_ref()
-                .and_then(|re| re.find(&p.command))
-                .map(|m| before(&p.command, m.start()))
-                .filter(|dev| !dev.is_empty())
-            {
-                files.push(format!(
-                    "{}/sessions/tools-check-*.log",
                     DevHome::of(&dev).display()
                 ));
             }
@@ -355,11 +342,12 @@ impl<'a> Look<'a> {
             .unwrap_or(45)
             .to_f64()
             .unwrap_or_default();
-        if !matches!(lane.key, "health" | "tests" | "errors" | "tools") {
+        if !matches!(lane.key, "health" | "tests" | "errors") {
             if let Some((ship, sha)) = self.live_ship() {
                 let id = format!("{} {} {}", ship.pid, sha, ship.since);
-                if let Some(stuck) = self.stuck_from_standing(ship, &usuals, sha, id) {
-                    return Some(stuck);
+                let stuck = self.stuck_from_standing(ship, &usuals, sha, id);
+                if lane.key.starts_with("tools") || stuck.is_some() {
+                    return stuck;
                 }
             }
         }

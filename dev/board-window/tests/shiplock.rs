@@ -225,7 +225,7 @@ fn each_runner_is_named_by_its_lane_and_a_doctor_by_who() {
     );
     assert_eq!(
         of("tools", "", ""),
-        ["the tools runner", "[tools] ", "", "tools"]
+        ["the tools runner", "[tools] ", "tools", "tools"]
     );
     assert_eq!(
         of("refactor", "1", ""),

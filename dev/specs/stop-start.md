@@ -24,8 +24,7 @@ On 2026-10-07, the maintainer asked for a Stop button that shuts down devboard o
 writes `state/STOPPED` ("<time> now|after") and starts its end in session `pr-watch-stop` (`prw-dev run stop-wait`), so the board never waits. The end first ends a restart under way (`pr-watch-restart` and the
 `.restart-*` marks: it must start no runner again).
 
-- **Stop now**: no Claude session starts any more (`board-window/src/session/world.rs`) and no push either (`board-window/src/ship/world.rs`, the ship lock); a push or release under way (the ship lock, with a rebase session it needs) or a tools merge with its Done line and
-  its In flight (`.tools-land.lock`) finishes. Then
+- **Stop now**: no Claude session starts any more (`board-window/src/session/world.rs`) and no push either (`board-window/src/ship/world.rs`, the ship lock); a push or release under way (the ship lock, with a rebase session it needs) finishes. Then
   every loop ends: the three runners, the tests job and its suite, the errors loop, the health loop, the watchdog; then
   every runner session still alive, not kept for a resume (a `sessions/*.pid` whose pid is a `claude -p` that
   started before the file was written); then the lock on origin is let go (`board-window/src/control/originlock.rs`: another Mac may

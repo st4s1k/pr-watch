@@ -127,7 +127,6 @@ pub mod sessionview;
 pub mod side;
 pub mod signals;
 pub mod sources;
-pub mod toolsland;
 pub mod topicscard;
 pub mod whole;
 pub mod workertab;

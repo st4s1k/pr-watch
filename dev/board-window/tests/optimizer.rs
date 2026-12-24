@@ -213,7 +213,6 @@ fn split_lock_spans_tracked_separately_and_gate_or_paused_skipped() {
         r#"2026-12-14T08:00:01Z {"name":"cargo","ms":2400000,"id":"1.2","parent":"1.1","lane":"bugs","result":"pass"}"#,
         r#"2026-12-14T08:00:02Z {"name":"wait","ms":1500000,"id":"1.3","parent":"1.2","for":"cargo-lock","lane":"bugs"}"#,
         r#"2026-12-14T08:30:00Z {"name":"wait","ms":1320000,"id":"1.4","for":"ship-lock","lane":"app"}"#,
-        r#"2026-12-14T09:00:00Z {"name":"wait","ms":600000,"id":"1.5","for":"tools-land-lock","lane":"tools"}"#,
         r#"2026-12-14T09:15:00Z {"name":"wait","ms":300000,"id":"1.6","for":"lock","lane":"refactor"}"#,
         r#"2026-12-14T09:30:00Z {"name":"wait","ms":7200000,"id":"1.7","for":"gate"}"#,
         r#"2026-12-14T09:31:00Z {"name":"wait","ms":7200000,"id":"1.8","for":"paused"}"#,
@@ -224,12 +223,20 @@ fn split_lock_spans_tracked_separately_and_gate_or_paused_skipped() {
     assert_eq!(analysis.metrics.pushes, 1);
     assert_eq!(analysis.metrics.locks.cargo_lock_min, 25);
     assert_eq!(analysis.metrics.locks.ship_lock_min, 22);
-    assert_eq!(analysis.metrics.locks.tools_land_lock_min, 10);
     assert_eq!(analysis.metrics.locks.legacy_lock_min, 5);
     assert_eq!(analysis.metrics.ship_min.p95, 20);
     assert_eq!(analysis.metrics.cargo_min.p95, 15);
     let keys: Vec<&str> = analysis.findings.iter().map(|f| f.key.as_str()).collect();
     assert_eq!(keys, ["step:wait:cargo-lock", "step:wait:ship-lock"]);
+}
+
+#[test]
+fn old_scorecard_with_tools_land_lock_min_still_parses() {
+    let old = r#"{"cargo_lock_min": 1, "ship_lock_min": 2, "tools_land_lock_min": 7, "legacy_lock_min": 3}"#;
+    let parsed: prw_dev::cmds::optimizer::scorecard::LockSums = serde_json::from_str(old).unwrap();
+    assert_eq!(parsed.cargo_lock_min, 1);
+    assert_eq!(parsed.ship_lock_min, 2);
+    assert_eq!(parsed.legacy_lock_min, 3);
 }
 
 #[test]

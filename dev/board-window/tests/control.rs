@@ -1441,7 +1441,7 @@ fn stop_all_now_writes_stopped_and_starts_its_end() {
             lab.t.display()
         )]
     );
-    assert!(lab.log().contains("stop: Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends"), "{}", lab.log());
+    assert!(lab.log().contains("stop: Stop pressed (now): a push or a release under way finishes, then everything ends"), "{}", lab.log());
     assert!(
         lab.holds()["stopped"]
             .as_object()
@@ -1682,6 +1682,7 @@ fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
         "bugfix",
         "testfix-fix",
         "refactor-fix",
+        "tools-fix",
         "tools",
         "refactor-2",
         "refactor-2-fix",
@@ -1726,6 +1727,7 @@ fn the_end_keeps_the_folders_of_a_worker_above_the_count() {
         "bugfix",
         "testfix-fix",
         "refactor-fix",
+        "tools-fix",
         "tools",
         "bugs-2",
         "bugs-2-fix",
@@ -1837,25 +1839,20 @@ fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
 
 #[test]
 fn stop_now_names_a_tools_merge_and_never_a_lock_whose_holder_is_gone() {
-    for (living, said) in [
-        (vec![42], "waits: a tools merge under way"),
-        (
-            vec![41, 42],
-            "waits: a push or release, a tools merge under way",
-        ),
-    ] {
-        let lab = Lab::new("wait-locks", &[]);
-        lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
-        for (lock, pid) in [(".ship.lock", "41"), (".tools-land.lock", "42")] {
-            fs::create_dir_all(lab.state(lock)).unwrap();
-            lab.put(&format!("{lock}/pid"), &format!("{pid}\n"));
-        }
-        lab.living.borrow_mut().extend(living);
-        lab.on_sleep(|lab| lab.living.borrow_mut().clear());
-        lab.run(&["stop-wait"]);
-        let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
-        assert_eq!(stopped.lines().nth(1), Some(said), "{stopped}");
-    }
+    let lab = Lab::new("wait-locks", &[]);
+    lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
+    let (lock, pid) = (".ship.lock", "41");
+    fs::create_dir_all(lab.state(lock)).unwrap();
+    lab.put(&format!("{lock}/pid"), &format!("{pid}\n"));
+    lab.living.borrow_mut().insert(41);
+    lab.on_sleep(|lab| lab.living.borrow_mut().clear());
+    lab.run(&["stop-wait"]);
+    let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
+    assert_eq!(
+        stopped.lines().nth(1),
+        Some("waits: a push or release under way"),
+        "{stopped}"
+    );
 }
 
 fn keep_lab(name: &str) -> (PathBuf, PathBuf, Queue) {

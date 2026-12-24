@@ -245,7 +245,6 @@ impl Real {
         match lock.file_name().and_then(|n| n.to_str()) {
             Some(LOCK) => "ship-lock",
             Some(LANDING) => "landing-lock",
-            Some(".tools-land.lock") => "tools-land-lock",
             _ => "lock",
         }
     }

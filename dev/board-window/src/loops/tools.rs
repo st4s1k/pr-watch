@@ -5,13 +5,13 @@ use super::passworld::{LockGate, LoopEnd, PassWorld, Tries, BETWEEN};
 use super::pick::Pick;
 use super::plan::{Ask, Build, PlanBuild, Plans};
 use super::prompts::On;
+use super::toolstree::Unfinished;
 use crate::cmds::devhome::DevHome;
 use crate::queue::text::{free_name, slug_of};
 use crate::reader::parts::Parts;
 use crate::session::End;
 use crate::ship::short;
 use crate::standing::{Stage, Stop, WaitWhy};
-use crate::toolsland::unfinished::Unfinished;
 
 pub const AGAIN_WAIT: u64 = 1800;
 
@@ -32,7 +32,12 @@ pub trait ToolsWorld: PassWorld {
     fn part_path(&mut self, item: &str, n: u32) -> String;
     fn drop_part(&mut self, item: &str, n: u32);
     fn leave_build(&mut self, branch: &str, how: Unfinished);
-    fn land(&mut self, item: &str, branch: &str);
+    fn built_before(&mut self, item: &str, branch: &str) -> bool;
+    fn unready(&mut self, branch: &str) -> Option<String>;
+    fn name_part(&mut self, item: &str);
+    fn ship_beside(&mut self, sha: &str, title: &str, lifted: bool) -> String;
+    fn park_unpushed(&mut self, sha: &str, title: &str) -> bool;
+    fn finish_land(&mut self, branch: &str, shipped: bool);
     fn park_item(&mut self, item: &str, branch: &str, why: &str);
     fn stopped_parked(&mut self, item: &str, branch: &str);
     fn settle_live(&mut self);
@@ -350,10 +355,14 @@ impl ToolsLoop {
                 built.again();
                 continue;
             }
-            let done = Self::build_item(w, &pick);
+            let done = Self::build_item(w, &pick, lifted.is_some());
             w.claim("");
             if done == Built::Stopping {
-                return LoopEnd::Stopping;
+                return if w.came() {
+                    LoopEnd::stopped(w, "stopped (STOP-tools file)")
+                } else {
+                    LoopEnd::Stopping
+                };
             }
             if done == Built::Again {
                 built.again();
@@ -365,20 +374,69 @@ impl ToolsLoop {
         }
     }
 
-    fn resume_parked(w: &mut dyn ToolsWorld, item: &str, branch: &str) -> bool {
-        let Some(parked) = w.parked_build(item) else {
-            return false;
-        };
+    fn land(w: &mut dyn ToolsWorld, item: &str, branch: &str, lifted: bool) -> Built {
+        if w.built_before(item, branch) {
+            return Built::Built;
+        }
+        if let Some(why) = w.unready(branch) {
+            w.park_item(item, branch, &why);
+            return Built::Built;
+        }
+        w.name_part(item);
+        let wt = w.wt();
+        let sha = w.head(&wt);
+        match w.ship_beside(&sha, item, lifted).as_str() {
+            "shipped" => {
+                w.finish_land(branch, true);
+                Built::Built
+            }
+            "parked" => {
+                w.finish_land(branch, false);
+                Built::Built
+            }
+            "held" => {
+                w.finish_land(branch, false);
+                Built::Again
+            }
+            "unpushed" => {
+                if w.park_unpushed(&sha, item) {
+                    w.finish_land(branch, false);
+                    Built::Built
+                } else {
+                    w.standing_stop(Stop::Error);
+                    w.say(&format!(
+                        "stopping: could not park unpushed \"{item}\"; keeping branch {branch}"
+                    ));
+                    Built::Stopping
+                }
+            }
+            _ => {
+                if !w.came() {
+                    w.standing_stop(Stop::Error);
+                    w.say("stopping: the ship ended without an answer");
+                }
+                Built::Stopping
+            }
+        }
+    }
+
+    fn resume_parked(
+        w: &mut dyn ToolsWorld,
+        item: &str,
+        branch: &str,
+        lifted: bool,
+    ) -> Option<Built> {
+        let parked = w.parked_build(item)?;
         if w.on_main(&parked) {
             w.drop_parked(item);
-            return false;
+            return None;
         }
         if !w.rebase_parked(branch, &parked) {
             w.say(&format!(
                 "  parked build {} for \"{item}\" does not rebase onto main, building again from its plan",
                 short(&parked)
             ));
-            return false;
+            return None;
         }
         w.flight(&[
             "build", "--item", item, "--branch", branch, "--by", "runner",
@@ -389,8 +447,7 @@ impl ToolsLoop {
         ));
         w.turn(item);
         w.hold_while();
-        w.land(item, branch);
-        true
+        Some(Self::land(w, item, branch, lifted))
     }
 
     fn no_tree(w: &mut dyn ToolsWorld, branch: &str) -> Built {
@@ -403,12 +460,12 @@ impl ToolsLoop {
         Built::Stopping
     }
 
-    pub fn build_item(w: &mut dyn ToolsWorld, pick: &Pick) -> Built {
+    pub fn build_item(w: &mut dyn ToolsWorld, pick: &Pick, lifted: bool) -> Built {
         let item = pick.title.as_str();
         let branch = OneItem::free_branch(w, pick);
         w.drop_part(item, Parts::hand(&pick.text));
-        if Self::resume_parked(w, item, &branch) {
-            return Built::Built;
+        if let Some(done) = Self::resume_parked(w, item, &branch, lifted) {
+            return done;
         }
         if !w.fresh_tree(&branch) {
             return Self::no_tree(w, &branch);
@@ -430,7 +487,7 @@ impl ToolsLoop {
         };
         if end.result.starts_with("READY") {
             w.hold_while();
-            w.land(item, &branch);
+            return Self::land(w, item, &branch, lifted);
         } else if !end.result.is_empty() {
             w.park_item(
                 item,

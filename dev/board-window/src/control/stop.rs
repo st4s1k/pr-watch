@@ -35,10 +35,7 @@ const LOOPS: [(&str, &str); 8] = [
     (ERRORS, "the errors loop"),
     (WATCHDOG, "the watchdog"),
 ];
-const LOCKS: [(&str, &str); 2] = [
-    (".ship.lock", "a push or release"),
-    (".tools-land.lock", "a tools merge"),
-];
+const LOCKS: [(&str, &str); 1] = [(".ship.lock", "a push or release")];
 const BUILDS: [&str; 9] = [
     "dev",
     "bugs",
@@ -165,7 +162,9 @@ impl StopAll<'_> {
             }
         }
         if how == "now" {
-            self.say("Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends");
+            self.say(
+                "Stop pressed (now): a push or a release under way finishes, then everything ends",
+            );
         } else {
             let line = "Stop pressed (after the current items): each loop finishes its item, then everything ends";
             self.say(&if why.is_empty() {

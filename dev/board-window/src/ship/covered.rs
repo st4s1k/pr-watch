@@ -39,7 +39,7 @@ impl Covered {
         lane: &str,
         sha: &str,
     ) -> Vec<String> {
-        if !matches!(lane, "" | "bugs") {
+        if !matches!(lane, "" | "bugs" | "tools") {
             return vec![];
         }
         let build = short(sha);
@@ -48,7 +48,7 @@ impl Covered {
             .into_iter()
             .filter(|f| w.file_at(sha, f).is_some())
             .collect();
-        if lane == "bugs" {
+        if matches!(lane, "bugs" | "tools") {
             let pages = Self::page_tests(&kept, &mut |f| w.file_at(sha, f));
             if !pages.is_empty() {
                 release.say(&format!("  {build} has a page test: {}", pages.join(" ")));

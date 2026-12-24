@@ -16,7 +16,6 @@ use prw_dev::standing::{
 };
 use prw_dev::watchdog::lane::Lane;
 use prw_dev::watchdog::look::{Look, StopHit};
-use prw_dev::watchdog::stuck::Stuck;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
@@ -952,30 +951,85 @@ fn worker_standing_stuck_id_includes_since_for_same_loop_pid() {
 }
 
 #[test]
-fn tools_check_log_counts_as_life_for_check_stage() {
+fn tools_card_shows_live_ship_stage_and_ignores_dead_ship() {
+    use prw_dev::reader::stages::StageName;
+    use prw_dev::reader::tools::record_for;
+    use prw_dev::reader::Kept;
+
+    let dir = std::env::temp_dir().join(format!("prw-tools-ship-card-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let live_pid = i32::try_from(std::process::id()).unwrap();
+
+    let mut lane = Standing::new("tools", "tools", Stage::Build, 100);
+    lane.item = "Tools item.".into();
+    lane.pid = live_pid;
+    lane.tools = Some(ToolsMeta {
+        note: "building".into(),
+        ..Default::default()
+    });
+    lane.write(&dir.join("standing-tools.json")).unwrap();
+
+    for (ship_stage, expected, expected_note) in [
+        (Stage::Check, StageName::Check, ""),
+        (Stage::Fix, StageName::Check, "a fix session works on it"),
+        (Stage::Push, StageName::Merge, ""),
+    ] {
+        let mut ship = Standing::new("tools", "tools", ship_stage, 200);
+        ship.item = "Tools item".into();
+        ship.pid = live_pid;
+        ship.write(&dir.join("standing-tools-ship.json")).unwrap();
+
+        let mut kept = Kept::default();
+        let rec = record_for(&mut kept, &dir, 1).unwrap().unwrap();
+        assert_eq!(rec.stage, expected, "ship stage {ship_stage:?}");
+        assert_eq!(rec.note, expected_note, "ship stage {ship_stage:?}");
+    }
+
+    let mut dead = Standing::new("tools", "tools", Stage::Push, 300);
+    dead.item = "Tools item".into();
+    dead.pid = 999_999;
+    dead.write(&dir.join("standing-tools-ship.json")).unwrap();
+
+    let mut kept = Kept::default();
+    let rec = record_for(&mut kept, &dir, 1).unwrap().unwrap();
+    assert_eq!(rec.stage, StageName::Build, "dead ship standing is ignored");
+    assert_eq!(rec.note, "building");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn healthy_tools_ship_does_not_flag_old_build_standing_as_stuck() {
     let table = ps_lines(
-        "  400     1    20:00 /x/dev/board-window/target/release/prw-dev run loop\n  410   400    15:00 /x/dev/board-window/target/release/prw-dev run tools-land land Item tools/item\n",
+        "  400     1    120:00 /x/dev/board-window/target/release/prw-dev run loop\n  410   400     1:00 /x/dev/board-window/target/release/prw-dev run ship abc1234 /tmp/ans Item\n",
     );
     let tree: HashSet<String> = ["400", "410"].into_iter().map(String::from).collect();
-    let files = Look::life_files(&table, &tree);
-    assert!(
-        files
-            .iter()
-            .any(|f| f.ends_with("/sessions/tools-check-*.log")),
-        "{files:?}"
+    let now = at("2026-10-30 12:00");
+    let mut build = Standing::new(
+        "tools",
+        "tools",
+        Stage::Build,
+        at("2026-10-30 09:00").as_second(),
     );
-
-    let report = at("2026-10-30 11:59");
+    build.pid = 400;
+    let mut ship = Standing::new(
+        "tools",
+        "tools",
+        Stage::Check,
+        at("2026-10-30 11:59").as_second(),
+    );
+    ship.pid = 410;
     let lines = vec![];
     let look = Look {
         lines: &lines,
         log: &lines,
-        now: at("2026-10-30 12:00"),
+        now,
         table: &table,
         tree,
         lock: "",
         steps: HashMap::new(),
-        report: Some(report),
+        report: None,
         asleep: &[],
         yields: false,
         held_at: None,
@@ -983,18 +1037,17 @@ fn tools_check_log_counts_as_life_for_check_stage() {
         waited_at: None,
         net_down: false,
         net_at: None,
-        standing: None,
-        ship_standing: None,
+        standing: Some(&build),
+        ship_standing: Some(&ship),
     };
-    let stuck = Stuck {
-        stage: "Check",
-        since: at("2026-10-30 11:45"),
-        usual: 5.0,
-        sha: String::new(),
-        id: "410".into(),
-        step: None,
+    let tools_lane = Lane {
+        key: "tools",
+        name: "the tools runner",
+        tmux: "pr-watch-tools-runner",
+        runner: true,
+        pause: Some("tools"),
     };
-    assert_eq!(look.life_of(&stuck), Some(report));
+    assert_eq!(look.stuck_in(&tools_lane), None);
 }
 
 #[test]

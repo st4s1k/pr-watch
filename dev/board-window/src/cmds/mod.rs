@@ -202,7 +202,6 @@ pub const HELP: &[(&str, &str, &str)] = &[
     ("settings", "[lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source", "a runner's or a job's session settings from state/sessions.json: \"<model> <effort> <workflows>\", or its source alone."),
     ("loop", "", "the runner loop for LANE (feature, bug, tests, Refactor or tools), one queue item at a time; start runs it in pr-watch-session.\nFIRST: a built commit shipped first while the next item builds on it. Exit 0 stopped, 1 stopping (said why in queue.log: the watchdog looks)."),
     ("gate-ask", "", "a runner's ask at the usage gate before its next build (LANE names the runner): the build's cost and what the other runners' builds still spend, then `usage --gate`.\nOne ask at a time (state/.gate-ask); one let go leaves its claim (state/.gate-claims.json). Exit 0 there is room, 1 it waits (state/queue.log says why)."),
-    ("tools-land", crate::toolsland::ToolsLand::ARGS, "the tools runner's second half by hand: land (its own check, one fix session, the push to main, the item out of its queue, the clone taking main),\npark (the item to parked/tools/ with the why, its branch kept) and settle (the clone takes main once nothing is in the way). Exit 0 done, parked too; 2 a wrong call."),
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|retry|unpark|later|move|queue-it|picture-yes|join> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|later <lane> <name> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>, picture-yes <lane> <name>, join <lane> <name> <file>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
@@ -417,7 +416,6 @@ pub fn main(args: &[String]) -> i32 {
         "settings" => return crate::session::settingsline::SettingsLine::main(&tools, &args[1..]),
         "loop" => return crate::loops::cmd::LoopCmd::loop_main(&tools),
         "gate-ask" => return crate::loops::gate::GateAsk::main(&tools),
-        "tools-land" => return crate::toolsland::ToolsLand::main(&tools, &args[1..]),
         "queue-propose" => return queuepropose::main(&tools, &args[1..]),
         "groom" => return groom::main(&tools, &args[1..]),
         "docsweep" => return docsweep::main(&tools, &args[1..]),

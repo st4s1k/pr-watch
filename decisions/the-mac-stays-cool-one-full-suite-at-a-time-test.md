@@ -40,6 +40,8 @@ Tools out and the row gave no reason. Tools runs its own loop in one worktree, a
 21:43.
 Then (2026-12-02, workers-stepper). This replaces the Tools rule of 2026-11-14 22:04. Any lane, Tools too, runs any count of workers. Every lane's row has one "Workers − n +" stepper. Plus adds a worker and starts it when the lane runs, minus removes one, off at one worker. Why: on 2026-11-22, the maintainer still wanted multi-worker Tools without a disabled add-builder button. Two Tools workers each build their own item in their own worktree; landings keep the one land lock and checks keep the one test lock. On 2026-11-22, the maintainer approved renaming builders to workers everywhere, including `sessions.json` and state files. Then one switch replaces the old setting and deletes it.
 
+Then (2026-12-22): the Tools lane lands through the same ship as the other lanes, and its own land lock is gone. The merge train and the one landing turn keep its workers in line. Why: two ways to land meant that a fix of one was missed in the other.
+
 Also (2026-12-01). A wait for the Mac never stops a cargo build already running. The runners only hold new starts. Why: at 14:15 a ticket session waited over 6 min while dev builds ran with load about 185. The maintainer asked that running builds go on.
 
 Then (2026-12-03, mac-load-1). The Rust checks' nextest runs at 4 test threads by its config, `test-threads = 4` in both `.config/nextest.toml` files, for every check. The tests job and the failed-test rerun keep their own 4. Why: the dev chat's dig found each check on all 10 cores, because no call passed `--test-threads`. One suite alone gave load 65 to 68, and two at once with a compile on top gave 150. The maintainer approved.

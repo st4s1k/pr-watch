@@ -2,38 +2,30 @@ use crate::queueworld;
 use prw_dev::cmds::devhome::DevHome;
 use prw_dev::cmds::lanemark::LaneMark;
 use prw_dev::loops::lanequeue::LaneQueue;
+use prw_dev::loops::partsubject::PartSubject;
 use prw_dev::loops::pass::Pass;
 use prw_dev::loops::pick::Pick;
 use prw_dev::loops::tools::{ToolsWorld, Tree};
+use prw_dev::loops::toolstree::ToolsTree;
 use prw_dev::loops::toolsworld::Real as ToolsReal;
 use prw_dev::queue::found::Found;
 use prw_dev::queue::listing::Listed;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::trylock::TryLock;
 use prw_dev::ship::world::Real as Ship;
-use prw_dev::toolsland::git::Git as _;
-use prw_dev::toolsland::world::Real;
 use queueworld::{git, log, put, queue_of, ready, second, World};
 use serde_json::{json, Value};
-use std::cell::RefCell;
 use std::fmt::Write as _;
 use std::fs;
 
 const BRANCH: &str = "tools/first-item";
 
-fn made(name: &str) -> (World, Real) {
+fn made(name: &str) -> (World, ToolsTree) {
     let w = ready(name);
     let mut ship = Ship::on(queue_of(&w.clone), Lane::of("tools", "", "", ""));
     ship.work = w.tmp.join("work");
     ship.loud = false;
-    let real = Real {
-        ship: RefCell::new(ship),
-        cargo_lock: w.tmp.join("cargo.lock"),
-        check: prw_dev::program::Program::cargo_run,
-        start: prw_dev::session::cmd::SessionCmd::start,
-        train: false,
-    };
-    (w, real)
+    (w, ToolsTree::on(ship))
 }
 
 fn lifted(ship: &Ship) -> Option<Pick> {
@@ -479,7 +471,7 @@ fn draw_line(ship: &Ship, id: &str, brief: &str) -> bool {
     true
 }
 
-fn with_pictures(name: &str) -> (World, Real) {
+fn with_pictures(name: &str) -> (World, ToolsTree) {
     std::env::remove_var("PR_WATCH_DEV_HOME");
     let (w, real) = made(name);
     real.ship.borrow_mut().home = w.tmp.join("home");
@@ -805,5 +797,143 @@ fn a_real_claim_over_an_unwritable_file_says_why_once() {
         1,
         "{}",
         log(&w.q)
+    );
+}
+
+#[test]
+fn a_tools_item_lands_for_real_through_the_common_ship() {
+    use prw_dev::ship::shipped::Shipped;
+    use prw_dev::ship::shipping::Shipping;
+    use prw_dev::ship::trainworld::TrainReal;
+
+    let (w, tree) = made("tools-lands-real");
+    queueworld::passes_dev_checks(&w.clone);
+    queued(&w, "first", "First item.", json!({}));
+    assert!(tree.fresh_tree(BRANCH));
+    tree.flight(&[
+        "build",
+        "--item",
+        "First item.",
+        "--branch",
+        BRANCH,
+        "--by",
+        "runner",
+    ]);
+    let wt = tree.tree();
+    fs::write(wt.join("dev/notes.txt"), "built\n").unwrap();
+    git(&wt, &["add", "dev/notes.txt"]);
+    git(&wt, &["commit", "-q", "-m", "First item."]);
+    let sha = tree.head(&tree.wt());
+
+    let landed = {
+        let ship = tree.ship.borrow();
+        let lane = ship.lane.clone();
+        Shipping::new(&*ship, &*ship, &*ship, &*ship, &*ship, &*ship).ship_with_train(
+            &TrainReal::of(&ship),
+            &lane,
+            &sha,
+            "First item.",
+        )
+    };
+    assert_eq!(landed, Shipped::Shipped);
+
+    tree.finish_land(BRANCH, true);
+    assert!(!wt.exists(), "worktree is gone");
+    assert!(!tree.branch_exists(BRANCH), "branch is gone");
+    assert!(
+        git(&w.origin, &["log", "-1", "--format=%s", "main"]).contains("First item."),
+        "main has the commit"
+    );
+    assert!(
+        git(&w.clone, &["log", "-1", "--format=%s", "HEAD"]).contains("First item."),
+        "clone took main"
+    );
+    assert_eq!(queueworld::files(&w.q, "tools"), Vec::<String>::new());
+    assert_eq!(queueworld::last(&w), "shipped: First item.");
+}
+
+#[test]
+fn unpushed_parks_the_tools_build_under_refs_parked_and_clears_tree() {
+    let (w, tree) = made("tools-unpushed-park");
+    queued(&w, "first", "First item.", json!({}));
+    assert!(tree.fresh_tree(BRANCH));
+    let wt = tree.tree();
+    fs::write(wt.join("dev/notes.txt"), "unpushed\n").unwrap();
+    git(&wt, &["add", "dev/notes.txt"]);
+    git(&wt, &["commit", "-q", "-m", "First item."]);
+    let sha = tree.head(&tree.wt());
+
+    let shipping = DevHome::of(&w.q.tools).join("state/shipping-tools.json");
+    fs::write(&shipping, "{}").unwrap();
+    assert!(tree.park_unpushed(&sha, "First item."));
+    assert!(!shipping.exists(), "shipping-tools.json cleared on park");
+    assert!(
+        !tree.park_unpushed(&sha, "No such item."),
+        "missing item returns false"
+    );
+    tree.finish_land(BRANCH, false);
+
+    assert!(!wt.exists(), "worktree is gone");
+    assert!(!tree.branch_exists(BRANCH), "branch is gone");
+    assert_eq!(queueworld::files(&w.q, "tools"), Vec::<String>::new());
+    assert_eq!(queueworld::files(&w.q, "parked/tools"), ["first.json"]);
+    assert_eq!(git(&w.clone, &["rev-parse", "refs/parked/first-item"]), sha);
+}
+
+#[test]
+fn part_subject_sets_part_title_and_first_body_line() {
+    let md = "**First item: more** *(S · bug)* Built in 4 parts.\nPart 1 built 2026-11-03: a.\nPart 2 built 2026-11-04: the second thing. Then more.\n";
+    let msg = PartSubject::part_message("First item: more\n\nBody line.", md).unwrap();
+    assert_eq!(
+        msg,
+        "First item, part 2: the second thing\n\nPart 2 of 4.\n\nBody line."
+    );
+}
+
+#[test]
+fn finish_land_keeps_branch_when_keep_left_commits_uncommitted_work() {
+    let (_w, tree) = made("tools-finish-land-keeps-dirty");
+    assert!(tree.fresh_tree(BRANCH));
+    let wt = tree.tree();
+    fs::write(wt.join("dev/notes.txt"), "committed\n").unwrap();
+    git(&wt, &["add", "dev/notes.txt"]);
+    git(&wt, &["commit", "-q", "-m", "First item."]);
+    fs::write(wt.join("dev/unsaved.txt"), "left behind\n").unwrap();
+
+    tree.finish_land(BRANCH, false);
+
+    assert!(!wt.exists(), "worktree is gone");
+    assert!(
+        tree.branch_exists(BRANCH),
+        "branch stays because keep_left committed uncommitted work onto it"
+    );
+    let shown = git(
+        &tree.ship.borrow().q.branch.repo,
+        &["show", &format!("{BRANCH}:dev/unsaved.txt")],
+    );
+    assert_eq!(shown, "left behind");
+}
+
+#[test]
+fn unready_rejects_zero_commits_and_dirty_worktree() {
+    let (_w, tree) = made("tools-unready-checks");
+    assert!(tree.fresh_tree(BRANCH));
+    let wt = tree.tree();
+    assert!(
+        tree.unready(BRANCH)
+            .is_some_and(|why| why.contains("nothing was committed")),
+        "0 commits is unready"
+    );
+
+    fs::write(wt.join("dev/notes.txt"), "committed\n").unwrap();
+    git(&wt, &["add", "dev/notes.txt"]);
+    git(&wt, &["commit", "-q", "-m", "First item."]);
+    assert_eq!(tree.unready(BRANCH), None, "clean commit is ready");
+
+    fs::write(wt.join("dev/dirty.txt"), "unsaved\n").unwrap();
+    assert!(
+        tree.unready(BRANCH)
+            .is_some_and(|why| why.contains("uncommitted")),
+        "dirty worktree is unready"
     );
 }

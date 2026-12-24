@@ -9,11 +9,11 @@ use prw_dev::loops::passworld::{
 use prw_dev::loops::pick::Pick;
 use prw_dev::loops::plan::{Ask, PlanBuild};
 use prw_dev::loops::tools::{Built, ToolsLoop, ToolsWorld, Tree, AGAIN_WAIT};
+use prw_dev::loops::toolstree::Unfinished;
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::waits::LOOK;
 use prw_dev::session::End;
-use prw_dev::toolsland::unfinished::Unfinished;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -96,6 +96,10 @@ struct Kit {
     left: bool,
     parked: Parked,
     wrote: Wrote,
+    ship_answer: Option<String>,
+    built_before_answer: Option<()>,
+    unready_why: Option<String>,
+    park_unpushed_fails: Option<()>,
 }
 
 type Claims = Rc<RefCell<BTreeMap<u32, String>>>;
@@ -344,11 +348,33 @@ impl ToolsWorld for Kit {
             self.branches.push(branch.into());
         }
     }
-    fn land(&mut self, item: &str, branch: &str) {
-        self.step(format!("land {item} {branch}"));
-        if self.req.as_ref().is_some_and(|req| req.title == item) {
+    fn built_before(&mut self, item: &str, branch: &str) -> bool {
+        if self.built_before_answer.is_some() {
+            self.step(format!("built before {item} {branch}"));
+            true
+        } else {
+            false
+        }
+    }
+    fn unready(&mut self, _branch: &str) -> Option<String> {
+        self.unready_why.clone()
+    }
+    fn name_part(&mut self, item: &str) {
+        self.step(format!("name part {item}"));
+    }
+    fn ship_beside(&mut self, sha: &str, title: &str, lifted: bool) -> String {
+        self.step(format!("ship {sha} {title} {lifted}"));
+        if self.req.as_ref().is_some_and(|req| req.title == title) {
             self.req = None;
         }
+        self.ship_answer.clone().unwrap_or_else(|| "shipped".into())
+    }
+    fn park_unpushed(&mut self, sha: &str, title: &str) -> bool {
+        self.step(format!("park unpushed {sha} {title}"));
+        self.park_unpushed_fails.is_none()
+    }
+    fn finish_land(&mut self, branch: &str, shipped: bool) {
+        self.step(format!("finish {branch} {shipped}"));
     }
     fn park_item(&mut self, item: &str, branch: &str, why: &str) {
         self.step(format!("park {item} {branch} · {why}"));
@@ -512,7 +538,7 @@ fn an_item_is_built_then_landed() {
         [TREE.build_prompt("PROMPT\n", ITEM, &Tree::item_note(T, "x.json", PART))]
     );
     assert_eq!(w.asks, [("S".to_string(), Ask::default())]);
-    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert_eq!(w.count(&format!("finish {BRANCH} true")), 1);
 }
 
 #[test]
@@ -526,13 +552,13 @@ fn a_session_that_asks_parks_its_item() {
     ] {
         let mut w = kit();
         w.sessions = vec![ended(result, "opus")];
-        assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
+        assert_eq!(ToolsLoop::build_item(&mut w, &small(), false), Built::Built);
         assert_eq!(
             w.count(&format!("park {ITEM} {BRANCH} · {why}")),
             1,
             "{why}"
         );
-        assert!(!w.steps.iter().any(|step| step.starts_with("land ")));
+        assert!(!w.steps.iter().any(|step| step.starts_with("ship ")));
     }
 }
 
@@ -574,7 +600,7 @@ fn a_cut_off_build_leaves_its_work_and_the_item_starts_afresh() {
         .steps
         .iter()
         .filter(|step| {
-            ["fresh tree", "leave", "land"]
+            ["fresh tree", "leave", "finish"]
                 .iter()
                 .any(|start| step.starts_with(start))
         })
@@ -587,7 +613,7 @@ fn a_cut_off_build_leaves_its_work_and_the_item_starts_afresh() {
             "fresh tree tools/first-item-2",
             "leave tools/first-item-2 CutOff",
             "fresh tree tools/first-item-3",
-            "land First item. tools/first-item-3",
+            "finish tools/first-item-3 true",
         ]
     );
     assert_eq!(
@@ -619,14 +645,14 @@ fn a_branch_a_parked_item_keeps_is_never_taken_again() {
     let mut w = kit();
     w.branches = vec![BRANCH.into(), "tools/first-item-2".into()];
     w.sessions = vec![ready_end()];
-    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
+    assert_eq!(ToolsLoop::build_item(&mut w, &small(), false), Built::Built);
     assert_eq!(w.count("fresh tree tools/first-item-3"), 1);
     assert_eq!(
         w.flights[0],
         format!("build --item {ITEM} --branch tools/first-item-3 --by runner")
     );
     assert!(w.tasks[0].contains(", on branch tools/first-item-3, made from main"));
-    assert_eq!(w.count(&format!("land {ITEM} tools/first-item-3")), 1);
+    assert_eq!(w.count("finish tools/first-item-3 true"), 1);
 }
 
 #[test]
@@ -677,7 +703,7 @@ fn a_high_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
         w.said
     );
     assert!(w.slept >= GATE_WAIT);
-    assert!(w.at("session build") < w.at("land Asked."));
+    assert!(w.at("session build") < w.at("ship wthead0000 Asked."));
     assert_eq!(w.req, None);
     assert!(
         !w.said
@@ -870,11 +896,11 @@ fn a_ticket_session_holds_the_landing() {
     w.items = vec![Some(small())];
     w.sessions = vec![ready_end()];
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
-    assert!(w.at("session build") < w.at("hold while") && w.at("hold while") < w.at("land "));
+    assert!(w.at("session build") < w.at("hold while") && w.at("hold while") < w.at("ship "));
 
     let mut parked = kit();
     parked.sessions = vec![ended("PARKED x", "opus")];
-    ToolsLoop::build_item(&mut parked, &small());
+    ToolsLoop::build_item(&mut parked, &small(), false);
     assert_eq!(parked.count("hold while"), 0);
 }
 
@@ -918,7 +944,7 @@ fn an_m_item_is_planned_first() {
         ended("READY 0 finds", "opus"),
     ];
     assert_eq!(
-        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L"), false),
         Built::Built
     );
     assert_eq!(
@@ -970,7 +996,7 @@ fn a_wrong_plan_gets_one_more_plan() {
         ended("READY 0 finds", "opus"),
     ];
     assert_eq!(
-        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L"), false),
         Built::Built
     );
     assert!(w.says("  the build found the plan wrong (no such file): one more plan"));
@@ -1007,7 +1033,7 @@ fn a_wrong_plan_gets_one_more_plan() {
             ..Ask::default()
         }
     );
-    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert_eq!(w.count(&format!("finish {BRANCH} true")), 1);
 }
 
 #[test]
@@ -1022,7 +1048,7 @@ fn the_second_try_of_a_wrong_plan_builds_beside_the_branch_the_first_one_keeps()
         ended("READY 0 finds", "opus"),
     ];
     assert_eq!(
-        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L"), false),
         Built::Built
     );
     assert_eq!(w.count("fresh tree tools/first-item-2"), 1);
@@ -1037,15 +1063,15 @@ fn the_second_try_of_a_wrong_plan_builds_beside_the_branch_the_first_one_keeps()
             "build --branch tools/first-item-2",
         ]
     );
-    assert_eq!(w.count("land First item. tools/first-item-2"), 1);
+    assert_eq!(w.count("finish tools/first-item-2 true"), 1);
 }
 
 #[test]
 fn a_failed_build_does_not_switch_to_opus() {
     let mut w = kit();
     w.sessions = vec![ended("PARKED the look is open", "sonnet")];
-    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
-    assert_eq!(w.count(&format!("land {ITEM}")), 0);
+    assert_eq!(ToolsLoop::build_item(&mut w, &small(), false), Built::Built);
+    assert_eq!(w.count(&format!("ship wthead0000 {ITEM}")), 0);
     assert_eq!(w.asks.len(), 1);
     assert!(!w.says("one more, on Opus"));
     assert_eq!(
@@ -1057,7 +1083,7 @@ fn a_failed_build_does_not_switch_to_opus() {
 
     let mut failed = kit();
     failed.sessions = vec![ended("FAILED First. · tests stayed red", "sonnet")];
-    ToolsLoop::build_item(&mut failed, &small());
+    ToolsLoop::build_item(&mut failed, &small(), false);
     assert_eq!(failed.asks.len(), 1);
     assert!(!failed.says("one more, on Opus"));
 }
@@ -1139,7 +1165,7 @@ fn an_idle_tools_lane_starts_an_item_queued_during_its_nap_at_the_next_look() {
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.said[1], EMPTY);
     assert!(w.says(&format!("start: {ITEM}")));
-    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert_eq!(w.count(&format!("finish {BRANCH} true")), 1);
     assert_eq!(w.slept, LOOK + BETWEEN);
 }
 
@@ -1156,7 +1182,7 @@ fn an_idle_tools_lane_wakes_for_a_lifted_item() {
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.said[1], EMPTY);
     assert!(w.says("start: Asked."));
-    assert!(w.at("session build") < w.at("land Asked."));
+    assert!(w.at("session build") < w.at("ship wthead0000 Asked."));
     assert_eq!(w.req, None);
     assert_eq!(w.slept, LOOK + BETWEEN);
 }
@@ -1210,7 +1236,7 @@ fn an_m_tools_item_is_reviewed_before_it_lands() {
         ended("READY 0 finds", "opus"),
     ];
     assert_eq!(
-        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L"), false),
         Built::Built
     );
     assert_eq!(
@@ -1219,7 +1245,7 @@ fn an_m_tools_item_is_reviewed_before_it_lands() {
     );
     let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap_or(usize::MAX);
     assert!(
-        at("session review") < at(&format!("land {ITEM} {BRANCH}")),
+        at("session review") < at(&format!("ship wthead0000 {ITEM}")),
         "{:?}",
         w.steps
     );
@@ -1233,7 +1259,7 @@ fn an_m_tools_item_is_reviewed_before_it_lands() {
     for skipped in [self::small(), sized(ITEM, "M")] {
         let mut one = kit();
         one.sessions = vec![ready_end()];
-        ToolsLoop::build_item(&mut one, &skipped);
+        ToolsLoop::build_item(&mut one, &skipped, false);
         assert_eq!(one.sessions_ran(), ["session build"]);
     }
 }
@@ -1262,7 +1288,7 @@ fn a_picture_is_checked_only_after_the_gate_and_ready() {
 fn an_item_parked_while_its_build_session_runs_is_saved_before_its_folder_goes() {
     let mut w = kit();
     w.sessions = vec![End::stopped("/t/sessions/b.txt".into())];
-    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Again);
+    assert_eq!(ToolsLoop::build_item(&mut w, &small(), false), Built::Again);
     assert_eq!(
         w.count(&format!("stopped parked {ITEM} {BRANCH}")),
         1,
@@ -1280,7 +1306,7 @@ fn a_stopped_review_keeps_the_built_commit_and_lands_it() {
         End::stopped("/t/sessions/r.txt".into()),
     ];
     assert_eq!(
-        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L"), false),
         Built::Built
     );
     assert_eq!(
@@ -1289,7 +1315,7 @@ fn a_stopped_review_keeps_the_built_commit_and_lands_it() {
     );
     assert!(
         !w.steps.iter().any(|step| step.starts_with("leave"))
-            && w.count(&format!("land {ITEM} {BRANCH}")) == 1,
+            && w.count(&format!("finish {BRANCH} true")) == 1,
         "{:?}",
         w.steps
     );
@@ -1306,8 +1332,8 @@ fn two_tools_workers_build_two_different_items() {
     second.items = vec![Some(small()), Some(sized(SECOND, "S"))];
     second.sessions = vec![ended("READY abc Second item.", "opus")];
     assert_eq!(ToolsLoop::run(&mut second), LoopEnd::Stopped);
-    assert_eq!(second.count("land Second item. tools/second-item"), 1);
-    assert_eq!(second.count(&format!("land {ITEM} {BRANCH}")), 0);
+    assert_eq!(second.count("finish tools/second-item true"), 1);
+    assert_eq!(second.count(&format!("finish {BRANCH} true")), 0);
     assert_eq!(second.turned, [SECOND]);
     assert_eq!(claims.borrow().get(&1).map(String::as_str), Some(ITEM));
     assert_eq!(claims.borrow().get(&2).map(String::as_str), Some(""));
@@ -1385,7 +1411,7 @@ fn a_worker_started_on_the_restart_hold_waits_once_then_builds() {
         1
     );
     assert!(w.slept >= 60);
-    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert_eq!(w.count(&format!("finish {BRANCH} true")), 1);
 }
 
 #[test]
@@ -1408,10 +1434,10 @@ fn a_restart_hold_turned_into_a_hand_stop_ends_the_waiting_worker() {
 fn unparked_item_with_parked_build_ships_without_session() {
     let mut w = kit();
     w.parked = Parked::Rebases("abcdef123456".into());
-    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
+    assert_eq!(ToolsLoop::build_item(&mut w, &small(), false), Built::Built);
     assert!(w.asks.is_empty(), "no plan or build session");
     assert_eq!(w.count(&format!("rebase parked {BRANCH} abcdef123456")), 1);
-    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert_eq!(w.count(&format!("finish {BRANCH} true")), 1);
     assert!(w.says(&format!("start: {ITEM} (from its parked build abcdef1)")));
 }
 
@@ -1420,14 +1446,14 @@ fn parked_build_that_does_not_rebase_falls_back_to_plan() {
     let mut w = kit();
     w.parked = Parked::Clashes("abcdef123456".into());
     w.sessions = vec![ended("READY 1234567 ok", "sonnet")];
-    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
+    assert_eq!(ToolsLoop::build_item(&mut w, &small(), false), Built::Built);
     assert_eq!(w.count(&format!("rebase parked {BRANCH} abcdef123456")), 1);
     assert!(w.says(&format!(
         "  parked build abcdef1 for \"{ITEM}\" does not rebase onto main, building again from its plan"
     )));
     assert_eq!(w.asks.len(), 1);
     assert_eq!(w.count(&format!("fresh tree {BRANCH}")), 1);
-    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert_eq!(w.count(&format!("finish {BRANCH} true")), 1);
 }
 
 #[test]
@@ -1459,8 +1485,8 @@ fn waking_from_a_pause_repicks_from_queue_and_main() {
         }
     });
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.count("land Second item. tools/second-item"), 1);
-    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 0);
+    assert_eq!(w.count("finish tools/second-item true"), 1);
+    assert_eq!(w.count(&format!("finish {BRANCH} true")), 0);
 }
 
 #[test]
@@ -1477,6 +1503,119 @@ fn a_refused_claim_does_not_count_as_no_progress() {
     ];
     w.sessions = vec![ended("READY abc First item.", "opus")];
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert_eq!(w.count(&format!("finish {BRANCH} true")), 1);
     assert!(!w.says("no progress"), "{:?}", w.said);
+}
+
+#[test]
+fn ready_build_calls_ship_beside_and_handles_all_five_answers() {
+    for (answer, lifted, expected_built, expected_finish, expected_park) in [
+        ("shipped", true, Built::Built, Some(true), false),
+        ("parked", false, Built::Built, Some(false), false),
+        ("held", false, Built::Again, Some(false), false),
+        ("unpushed", false, Built::Built, Some(false), true),
+        ("stopping", false, Built::Stopping, None, false),
+        ("", false, Built::Stopping, None, false),
+    ] {
+        let mut w = kit();
+        w.sessions = vec![ready_end()];
+        w.ship_answer = Some(answer.into());
+        assert_eq!(
+            ToolsLoop::build_item(&mut w, &small(), lifted),
+            expected_built,
+            "answer {answer:?}"
+        );
+        assert_eq!(
+            w.count(&format!("name part {ITEM}")),
+            1,
+            "answer {answer:?}"
+        );
+        assert_eq!(
+            w.count(&format!("ship wthead0000 {ITEM} {lifted}")),
+            1,
+            "answer {answer:?}"
+        );
+        match expected_finish {
+            Some(shipped) => assert_eq!(
+                w.count(&format!("finish {BRANCH} {shipped}")),
+                1,
+                "answer {answer:?}"
+            ),
+            None => assert!(
+                !w.steps.iter().any(|s| s.starts_with("finish ")),
+                "answer {answer:?}"
+            ),
+        }
+        assert_eq!(
+            w.count(&format!("park unpushed wthead0000 {ITEM}")),
+            usize::from(expected_park),
+            "answer {answer:?}"
+        );
+        if expected_built == Built::Stopping {
+            assert_eq!(
+                w.stops,
+                [prw_dev::standing::Stop::Error],
+                "answer {answer:?}"
+            );
+        }
+    }
+
+    let mut stopped = kit();
+    stopped.sessions = vec![ready_end()];
+    stopped.ship_answer = Some("stopping".into());
+    stopped.stopping = true;
+    assert_eq!(
+        ToolsLoop::build_item(&mut stopped, &small(), false),
+        Built::Stopping
+    );
+    assert!(
+        stopped.stops.is_empty(),
+        "stop requested writes no error stop"
+    );
+}
+
+#[test]
+fn branch_with_no_commit_and_all_parts_built_leaves_queue_without_ship() {
+    let mut w = kit();
+    w.sessions = vec![ready_end()];
+    w.built_before_answer = Some(());
+    assert_eq!(ToolsLoop::build_item(&mut w, &small(), false), Built::Built);
+    assert_eq!(w.count(&format!("built before {ITEM} {BRANCH}")), 1);
+    assert!(!w.steps.iter().any(|s| s.starts_with("ship ")));
+    assert!(!w.steps.iter().any(|s| s.starts_with("finish ")));
+}
+
+#[test]
+fn ready_build_with_unready_worktree_parks_without_name_part_or_ship() {
+    let mut w = kit();
+    w.sessions = vec![ready_end()];
+    w.unready_why = Some("nothing was committed on tools/first-item".into());
+    assert_eq!(ToolsLoop::build_item(&mut w, &small(), false), Built::Built);
+    assert_eq!(
+        w.count(&format!(
+            "park {ITEM} {BRANCH} · nothing was committed on tools/first-item"
+        )),
+        1
+    );
+    assert!(!w.steps.iter().any(|s| s.starts_with("name part ")));
+    assert!(!w.steps.iter().any(|s| s.starts_with("ship ")));
+    assert!(!w.steps.iter().any(|s| s.starts_with("finish ")));
+}
+
+#[test]
+fn unpushed_park_failure_stops_and_keeps_branch() {
+    let mut w = kit();
+    w.sessions = vec![ready_end()];
+    w.ship_answer = Some("unpushed".into());
+    w.park_unpushed_fails = Some(());
+    assert_eq!(
+        ToolsLoop::build_item(&mut w, &small(), false),
+        Built::Stopping
+    );
+    assert_eq!(w.count(&format!("park unpushed wthead0000 {ITEM}")), 1);
+    assert!(
+        !w.steps.iter().any(|s| s.starts_with("finish ")),
+        "branch is kept when parking fails"
+    );
+    assert_eq!(w.stops, [prw_dev::standing::Stop::Error]);
 }

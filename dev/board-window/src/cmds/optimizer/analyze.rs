@@ -430,7 +430,6 @@ impl Analyzer {
                 match step.as_str() {
                     "wait:cargo-lock" => locks.cargo_lock_min = total_min,
                     "wait:ship-lock" => locks.ship_lock_min = total_min,
-                    "wait:tools-land-lock" => locks.tools_land_lock_min = total_min,
                     "wait:lock" => locks.legacy_lock_min = total_min,
                     _ => {}
                 }
@@ -661,7 +660,6 @@ impl Analyzer {
             || wait_train_min.p95 > 0
             || locks.cargo_lock_min > 0
             || locks.ship_lock_min > 0
-            || locks.tools_land_lock_min > 0
             || locks.legacy_lock_min > 0
             || overhead_pct > 0
             || retry_park_pct > 0;

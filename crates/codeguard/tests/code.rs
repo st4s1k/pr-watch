@@ -7155,7 +7155,6 @@ mod standing_owner {
             "dev/board-window/src/ship/cicheck.rs",
             "dev/board-window/src/ship/shipping.rs",
             "dev/board-window/src/ship/train.rs",
-            "dev/board-window/src/toolsland/mod.rs",
         ];
         writers.contains(&path) && !pat.contains('|')
     }

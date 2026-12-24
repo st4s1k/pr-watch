@@ -146,6 +146,24 @@ impl WaitWhy {
         }
     }
 
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::CargoSlot => "waits for the cargo lock",
+            Self::Lock => "waits for the ship lock",
+            Self::MergeTrain => "waits for the merge train",
+            Self::PushRetry => "waits for GitHub",
+            Self::DiskFull => "waits for disk space",
+            Self::Room
+            | Self::PoolEmpty
+            | Self::CreditUsedUp
+            | Self::WeekFull
+            | Self::RestingKey => "waits for usage room",
+            Self::Login => "waits for login",
+            Self::Network => "waits for network",
+            Self::Hold | Self::Gate | Self::Paused | Self::Off | Self::PinnedOff => "waits",
+        }
+    }
+
     pub fn from_wait_text(why: &str) -> Self {
         let lower = why.to_lowercase();
         if lower.contains("login") {

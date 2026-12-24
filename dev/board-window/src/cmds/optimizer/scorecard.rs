@@ -20,7 +20,6 @@ pub struct Percentile {
 pub struct LockSums {
     pub cargo_lock_min: u64,
     pub ship_lock_min: u64,
-    pub tools_land_lock_min: u64,
     pub legacy_lock_min: u64,
 }
 
@@ -132,7 +131,6 @@ impl Default for Budgets {
             ("step:wait:train", 25, 5),
             ("step:wait:cargo-lock", 20, 5),
             ("step:wait:ship-lock", 20, 5),
-            ("step:wait:tools-land-lock", 20, 5),
             ("step:wait:lock", 20, 5),
             ("tokens:session:build", 3_000, 1_000),
             ("tokens:session:plan", 5_000, 1_500),

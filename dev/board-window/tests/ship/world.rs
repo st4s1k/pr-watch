@@ -129,9 +129,6 @@ fn take_lock_and_take_slot_emit_specific_lock_wait_spans() {
         let ship_lock = state.join(".ship.lock");
         w.take_lock(&ship_lock, "ship", "next", None);
         let _ = fs::remove_dir_all(&ship_lock);
-        let tools_lock = state.join(".tools-land.lock");
-        w.take_lock(&tools_lock, "tools", "next", None);
-        let _ = fs::remove_dir_all(&tools_lock);
     });
     let fors: Vec<String> = fs::read_to_string(&trace_path)
         .unwrap()
@@ -141,7 +138,7 @@ fn take_lock_and_take_slot_emit_specific_lock_wait_spans() {
         .filter_map(|line| line.fields.get("for")?.as_str().map(String::from))
         .collect();
     let _ = fs::remove_dir_all(&dir);
-    assert_eq!(fors, ["cargo-lock", "ship-lock", "tools-land-lock"]);
+    assert_eq!(fors, ["cargo-lock", "ship-lock"]);
 }
 
 #[test]

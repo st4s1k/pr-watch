@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split `LearnedRules::apply_ops` into smaller functions
+
+- **Changed** Nothing changes for you, only internal code. `LearnedRules::apply_ops` dropped from 180 lines to 31 lines, with op handling moved into `LearnedBatch` (biggest function now 58 lines).
+
 ### Updated dashboard user docs to match the current app
 
 - **Changed** Nothing changes in the app. Five pages under `docs/using/` now match the current window.

@@ -12,6 +12,7 @@ use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
 use crate::atomicfile::{AtomicFile, LockScope};
+use crate::learnedbatch::LearnedBatch;
 use crate::learnedchange::LearnedChange;
 
 pub const ALL_SCOPE: &str = "all";
@@ -20,7 +21,7 @@ pub const REV_NOTE: &str = "learned-rev";
 pub const SEEN_NOTE: &str = "learned-seen";
 pub const THREAD_SEEN_NOTE: &str = "learned-thread";
 pub const RUN_NOTE: &str = "learned-run";
-const REPO_PREFIX: char = 'r';
+pub(crate) const REPO_PREFIX: char = 'r';
 const ALL_PREFIX: char = 'a';
 
 static REV_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -265,165 +266,7 @@ impl LearnedRules {
             |why| refused(format!("learned rules lock failed: {why}")),
             || {
                 let rev = conn.write::<_, Failure>(|tx| {
-                    let before_repo = Self::read_rx(tx, repo)?;
-                    let before_all = Self::read_rx(tx, ALL_SCOPE)?;
-                    let mut after_repo = before_repo.clone();
-                    let mut after_all = before_all.clone();
-                    let mut repeat = false;
-                    let mut pending_promote: Option<PendingPromote> = None;
-                    let mut actions: Vec<String> = Vec::new();
-                    let mut details: Vec<String> = Vec::new();
-
-                    for op in ops {
-                        match op {
-                            LearnedOp::Add { text } => {
-                                let clean = text.trim();
-                                if clean.is_empty()
-                                    || after_repo
-                                        .iter()
-                                        .any(|r| r.text.eq_ignore_ascii_case(clean))
-                                {
-                                    continue;
-                                }
-                                let id = Self::next_id(&after_repo, REPO_PREFIX);
-                                after_repo.push(LearnedRule {
-                                    id,
-                                    text: clean.to_string(),
-                                    hits: 1,
-                                    added_at: stamp.clone(),
-                                    updated_at: stamp.clone(),
-                                    source_pr: pr_text.clone(),
-                                });
-                                actions.push(format!("added \"{clean}\""));
-                                details.push(format!("add: {clean}"));
-                            }
-                            LearnedOp::Merge { ids, text } => {
-                                let clean = text.trim();
-                                if ids.is_empty() || clean.is_empty() {
-                                    continue;
-                                }
-                                let matched: Vec<LearnedRule> = after_repo
-                                    .iter()
-                                    .filter(|r| ids.iter().any(|id| id == &r.id))
-                                    .cloned()
-                                    .collect();
-                                if matched.is_empty() {
-                                    continue;
-                                }
-                                after_repo.retain(|r| !ids.iter().any(|id| id == &r.id));
-                                let hits = matched.iter().map(|r| r.hits).sum::<u32>().max(1);
-                                let added_at = matched
-                                    .iter()
-                                    .map(|r| r.added_at.as_str())
-                                    .min()
-                                    .unwrap_or(&stamp)
-                                    .to_string();
-                                let id = Self::next_id(&after_repo, REPO_PREFIX);
-                                after_repo.push(LearnedRule {
-                                    id,
-                                    text: clean.to_string(),
-                                    hits,
-                                    added_at,
-                                    updated_at: stamp.clone(),
-                                    source_pr: pr_text.clone(),
-                                });
-                                actions.push(format!("merged {} rules", matched.len()));
-                                details.push(format!("merge ({}): {clean}", ids.join(", ")));
-                            }
-                            LearnedOp::Refine { id, text } => {
-                                let clean = text.trim();
-                                if let Some(rule) = after_repo.iter_mut().find(|r| r.id == *id) {
-                                    if !clean.is_empty() && rule.text != clean {
-                                        rule.text = clean.to_string();
-                                        rule.updated_at.clone_from(&stamp);
-                                        actions.push(format!("updated {id}"));
-                                        details.push(format!("refine {id}: {clean}"));
-                                    }
-                                }
-                            }
-                            LearnedOp::Delete { id, reason } => {
-                                let before_len = after_repo.len();
-                                after_repo.retain(|r| r.id != *id);
-                                if after_repo.len() < before_len {
-                                    actions.push(format!("removed {id}"));
-                                    details.push(format!("delete {id}: {reason}"));
-                                }
-                            }
-                            LearnedOp::Promote { id, text } => {
-                                let clean = text.trim();
-                                if pending_promote.is_none()
-                                    && after_repo.iter().any(|r| r.id == *id)
-                                    && !clean.is_empty()
-                                {
-                                    pending_promote = Some(PendingPromote {
-                                        rule_id: id.clone(),
-                                        repo: repo.to_string(),
-                                        text: clean.to_string(),
-                                        resolved: false,
-                                        accepted: false,
-                                    });
-                                    actions.push("asked to move a rule to Every repo".to_string());
-                                    details.push(format!("promote {id}: {clean}"));
-                                }
-                            }
-                            LearnedOp::Repeat { id, note } => {
-                                let mut hit = false;
-                                if let Some(rule) = after_repo.iter_mut().find(|r| r.id == *id) {
-                                    rule.hits = rule.hits.saturating_add(1);
-                                    rule.updated_at.clone_from(&stamp);
-                                    hit = true;
-                                } else if let Some(rule) =
-                                    after_all.iter_mut().find(|r| r.id == *id)
-                                {
-                                    rule.hits = rule.hits.saturating_add(1);
-                                    rule.updated_at.clone_from(&stamp);
-                                    hit = true;
-                                }
-                                if hit {
-                                    repeat = true;
-                                    actions.push(format!("repeat comment on {id}"));
-                                    details.push(format!("repeat {id}: {note}"));
-                                }
-                            }
-                        }
-                    }
-
-                    if after_repo == before_repo
-                        && after_all == before_all
-                        && !repeat
-                        && pending_promote.is_none()
-                    {
-                        return Ok(None);
-                    }
-
-                    if after_repo != before_repo {
-                        Self::write_scope_tx(tx, repo, &after_repo)?;
-                    }
-                    if after_all != before_all {
-                        Self::write_scope_tx(tx, ALL_SCOPE, &after_all)?;
-                    }
-                    let summary = if actions.is_empty() {
-                        format!("{repo}: updated learned rules")
-                    } else {
-                        format!("{repo}: {}", actions.join(", "))
-                    };
-                    let rev = LearnedRevision {
-                        rev_id: Self::next_rev_id(now),
-                        at: stamp.clone(),
-                        repo: repo.to_string(),
-                        pr: pr_text.clone(),
-                        summary,
-                        detail: details.join("\n"),
-                        before_repo,
-                        after_repo,
-                        before_all,
-                        after_all,
-                        undone: false,
-                        repeat,
-                        pending_promote,
-                    };
-                    Self::write_rev_tx(tx, &rev)?;
-                    Ok(Some(rev))
+                    Self::apply_ops_tx(tx, repo, &pr_text, &stamp, ops, now)
                 })?;
                 if let Some(rev) = &rev {
                     Self::render_files_unlocked(
@@ -436,6 +279,67 @@ impl LearnedRules {
                 Ok(rev)
             },
         )
+    }
+
+    fn apply_ops_tx(
+        tx: &Tx<'_>,
+        repo: &str,
+        pr_text: &str,
+        stamp: &str,
+        ops: &[LearnedOp],
+        now: i64,
+    ) -> Result<Option<LearnedRevision>, Failure> {
+        let before_repo = Self::read_rx(tx, repo)?;
+        let before_all = Self::read_rx(tx, ALL_SCOPE)?;
+        let mut batch = LearnedBatch {
+            repo,
+            pr_text,
+            stamp,
+            after_repo: before_repo.clone(),
+            after_all: before_all.clone(),
+            repeat: false,
+            pending_promote: None,
+            actions: Vec::new(),
+            details: Vec::new(),
+        };
+        for op in ops {
+            batch.apply(op);
+        }
+        if batch.after_repo == before_repo
+            && batch.after_all == before_all
+            && !batch.repeat
+            && batch.pending_promote.is_none()
+        {
+            return Ok(None);
+        }
+        if batch.after_repo != before_repo {
+            Self::write_scope_tx(tx, repo, &batch.after_repo)?;
+        }
+        if batch.after_all != before_all {
+            Self::write_scope_tx(tx, ALL_SCOPE, &batch.after_all)?;
+        }
+        let summary = if batch.actions.is_empty() {
+            format!("{repo}: updated learned rules")
+        } else {
+            format!("{repo}: {}", batch.actions.join(", "))
+        };
+        let rev = LearnedRevision {
+            rev_id: Self::next_rev_id(now),
+            at: stamp.to_string(),
+            repo: repo.to_string(),
+            pr: pr_text.to_string(),
+            summary,
+            detail: batch.details.join("\n"),
+            before_repo,
+            after_repo: batch.after_repo,
+            before_all,
+            after_all: batch.after_all,
+            undone: false,
+            repeat: batch.repeat,
+            pending_promote: batch.pending_promote,
+        };
+        Self::write_rev_tx(tx, &rev)?;
+        Ok(Some(rev))
     }
 
     pub fn undo(

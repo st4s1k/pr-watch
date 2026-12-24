@@ -26,6 +26,7 @@ pub mod lane;
 pub mod lastonticket;
 pub mod launch;
 pub mod learned;
+mod learnedbatch;
 mod learnedchange;
 pub mod learnedguard;
 pub mod learnedpass;

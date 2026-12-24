@@ -436,6 +436,27 @@ const fn derive_raised_edge(
     text
 }
 
+const fn derive_light_raised_edge(
+    line: Color32,
+    text: Color32,
+    bg: Color32,
+    panel: Color32,
+    card: Color32,
+) -> Color32 {
+    let mut pct = 1;
+    while pct <= 100 {
+        let cand = mix(line, text, pct);
+        if contrast_at_least(cand, bg, 305)
+            && contrast_at_least(cand, panel, 305)
+            && contrast_at_least(cand, card, 305)
+        {
+            return cand;
+        }
+        pct += 1;
+    }
+    text
+}
+
 pub fn contrast(a: Color32, b: Color32) -> f32 {
     let la = lum_millionths(a).to_f64().unwrap_or(1_000_000.0) / 1_000_000.0;
     let lb = lum_millionths(b).to_f64().unwrap_or(1_000_000.0) / 1_000_000.0;
@@ -632,6 +653,8 @@ impl Palette {
         p.green_edge = mix(r.panel, m.green, 55);
         p.blue_edge = mix(r.panel, m.blue, 45);
         p.red_edge = mix(r.panel, m.red, 50);
+        p.raised_edge = derive_light_raised_edge(r.line, r.text, r.bg, r.panel, r.side);
+        p.guide = mix(r.line, r.faint, 30);
         p.blue_mark = m.blue;
         p.amber_mark = m.amber;
         p.green_mark = m.green;
@@ -676,9 +699,9 @@ impl Palette {
         p.edge = line;
         p.hair = line;
         p.bar_line = line;
-        p.raised_edge = hex(0x191e1e);
-        p.guide = hex(0xa3b3b1);
         p.text = hex(0x191e1e);
+        p.raised_edge = derive_light_raised_edge(line, p.text, p.bg, p.panel, p.card);
+        p.guide = hex(0xa3b3b1);
         p.rail_ink = hex(0x191e1e);
         p.muted = hex(0x5a6865);
         p.faint = hex(0x5f6d6a);
@@ -699,7 +722,7 @@ impl Palette {
     const fn spring_d2_controls(mut p: Palette) -> Palette {
         let white = hex(0xffffff);
         p.blue_mark = hex(0x4090e2);
-        p.amber_mark = hex(0xc07724);
+        p.amber_mark = hex(0xd17300);
         p.green_mark = hex(0x53981e);
         p.red_mark = hex(0xe75746);
         p.violet_mark = hex(0x9a6bfc);
@@ -746,6 +769,13 @@ impl Palette {
     }
 
     pub fn mark(&self, ink: Color32) -> Color32 {
+        if ink == self.builds {
+            return if is_dark(self) {
+                self.builds
+            } else {
+                self.blue_mark
+            };
+        }
         [
             (self.blue, self.blue_mark),
             (self.amber, self.amber_mark),

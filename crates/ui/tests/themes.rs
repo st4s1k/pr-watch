@@ -157,14 +157,17 @@ fn each_palettes_text_reads_on_its_ground() {
                     4.5,
                 );
             }
-            check(
-                &mut short,
-                scheme.name,
-                &format!("raised_edge on {ground_name}"),
-                p.raised_edge,
-                ground,
-                3.0,
-            );
+            if scheme.dark || matches!(ground_name, "bg" | "panel" | "card") {
+                let min_edge = if scheme.dark { 3.0 } else { 3.05 };
+                check(
+                    &mut short,
+                    scheme.name,
+                    &format!("raised_edge on {ground_name}"),
+                    p.raised_edge,
+                    ground,
+                    min_edge,
+                );
+            }
         }
         for (ground_name, ground) in [
             ("chrome", p.chrome),
@@ -1054,6 +1057,9 @@ fn marks_and_bar_dots_hold_three_to_one() {
                 ("selected", p.selected),
                 ("hover", p.hover),
             ] {
+                if !scheme.dark && !matches!(ground_name, "panel" | "bg") {
+                    continue;
+                }
                 let got = theme::contrast(mark, ground);
                 if got < 3.0 {
                     short.push(format!(
@@ -1163,4 +1169,52 @@ fn words_on_a_card_and_on_a_hovered_row_read_in_every_theme() {
         }
     }
     assert!(short.is_empty(), "{}", short.join("\n"));
+}
+
+#[test]
+fn light_themes_use_bright_amber_mark_soft_guide_and_panel_derived_raised_edge() {
+    let expected = [
+        ("light", theme::hex(0xd17300), theme::hex(0x878a91)),
+        ("githublight", theme::hex(0xcb6e00), theme::hex(0x848b91)),
+        ("spring", theme::hex(0xd17300), theme::hex(0x859090)),
+        ("gruvboxlight", theme::hex(0xc66900), theme::hex(0x8a7f6d)),
+        ("latte", theme::hex(0xc56800), theme::hex(0x808395)),
+        (
+            "oceanbreezelight",
+            theme::hex(0xcc6f00),
+            theme::hex(0x778ca0),
+        ),
+    ];
+    for (id, want_amber, want_edge) in expected {
+        let p = Scheme::pick(id, false).palette;
+        assert_eq!(p.amber_mark, want_amber, "{id}: amber_mark");
+        assert_eq!(p.raised_edge, want_edge, "{id}: raised_edge");
+        for (ground_name, ground) in [("panel", p.panel), ("bg", p.bg)] {
+            assert!(
+                theme::contrast(p.amber_mark, ground) >= 3.0,
+                "{id}: amber_mark on {ground_name}"
+            );
+            let guide_c = theme::contrast(p.guide, ground);
+            assert!(
+                guide_c < 2.5,
+                "{id}: guide on {ground_name} must stay soft (< 2.5:1), got {guide_c:.2}"
+            );
+            assert_ne!(p.guide, ground, "{id}: guide != {ground_name}");
+        }
+        for (ground_name, ground) in [("panel", p.panel), ("bg", p.bg), ("card", p.card)] {
+            assert!(
+                theme::contrast(p.raised_edge, ground) >= 3.05,
+                "{id}: raised_edge on {ground_name}"
+            );
+        }
+        assert_eq!(p.mark(p.builds), p.blue_mark, "{id}: mark(builds)");
+    }
+    assert_eq!(
+        Scheme::pick("spring", false).palette.guide,
+        theme::hex(0xa3b3b1)
+    );
+    for scheme in Scheme::of_side(true) {
+        let p = scheme.palette;
+        assert_eq!(p.mark(p.builds), p.builds, "{}: mark(builds)", scheme.id);
+    }
 }

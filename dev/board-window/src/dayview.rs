@@ -16,9 +16,9 @@ use serde_json::Value;
 
 fn who(t: &Palette) -> [(&'static str, &'static str, Color32); 3] {
     [
-        ("Builds", "builds", t.builds),
-        ("PR Watch", "prwatch", t.prwatch),
-        ("Your sessions", "sessions", t.sessions),
+        ("Builds", "builds", t.mark(t.builds)),
+        ("PR Watch", "prwatch", t.prwatch_mark),
+        ("Your sessions", "sessions", t.sessions_mark),
     ]
 }
 
@@ -129,7 +129,7 @@ impl DayView {
             base: Snapshot::num(d, "base"),
             floor: Snapshot::num(d, "floor"),
             high: Snapshot::num(d, "high").max(1.0),
-            week_colour: UsageCard::tone(u).colour(tok),
+            week_colour: tok.mark(UsageCard::week_tone(u).colour(tok)),
             used: &used,
             builds: &builds,
             prwatch: &prwatch,

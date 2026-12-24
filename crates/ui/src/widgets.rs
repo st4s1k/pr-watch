@@ -41,11 +41,23 @@ pub fn caret_coloured(ui: &Ui, c: Pos2, open: bool, colour: Color32) {
 }
 
 pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
+    paint_mark(ui, c, mark, false);
+}
+
+pub fn raw_mark(ui: &Ui, c: Pos2, mark: Mark) {
+    paint_mark(ui, c, mark, true);
+}
+
+fn paint_mark(ui: &Ui, c: Pos2, mark: Mark, raw: bool) {
     let t = theme::tokens(ui.ctx());
     let p = ui.painter();
     match mark {
         Mark::Ring(tone) => {
-            let colour = t.mark(tone.colour(t));
+            let colour = if raw {
+                tone.colour(t)
+            } else {
+                t.mark(tone.colour(t))
+            };
             if t.shapes.dot_halo {
                 p.circle_filled(c, 6.5, colour.gamma_multiply(0.28));
                 p.circle_filled(c, 4.0, colour);
@@ -61,7 +73,8 @@ pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
                 c + egui::vec2(0.0, r),
                 c + egui::vec2(-r, 0.0),
             ];
-            p.add(Shape::convex_polygon(pts, t.red_mark, Stroke::NONE));
+            let colour = if raw { t.red } else { t.red_mark };
+            p.add(Shape::convex_polygon(pts, colour, Stroke::NONE));
         }
         Mark::Hollow => {
             if t.shapes.dot_halo {

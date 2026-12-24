@@ -469,6 +469,20 @@ impl UsageCard {
         }
     }
 
+    pub fn week_tone(u: &Usage) -> Tone {
+        let Some((used, calendar)) = u.used().zip(u.line().and_then(|l| l.calendar)) else {
+            return Tone::Muted;
+        };
+        let ahead = used - calendar;
+        if used >= 100.0 || ahead > crate::gate::points_of(u) {
+            Tone::Red
+        } else if ahead > 0.0 {
+            Tone::Amber
+        } else {
+            Tone::Green
+        }
+    }
+
     fn week_pills(u: &Usage) -> Vec<FigurePill> {
         let mut all = vec![FigurePill {
             words: u.line().map_or(String::new(), |l| l.pace.clone()),

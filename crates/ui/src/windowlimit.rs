@@ -38,10 +38,10 @@ impl WindowLimit {
         let painter = ui.painter().with_clip_rect(frame);
         painter.line_segment(
             [pos2(x0_px, y_px), pos2(x1_px, y_px)],
-            Stroke::new(2.0, t.violet),
+            Stroke::new(2.0, t.violet_mark),
         );
         let tick_bottom = (y_px + 5.0).min(frame.bottom());
-        let tick_stroke = Stroke::new(1.25, t.violet);
+        let tick_stroke = Stroke::new(1.25, t.violet_mark);
         painter.line_segment([pos2(x0_px, y_px), pos2(x0_px, tick_bottom)], tick_stroke);
         painter.line_segment([pos2(x1_px, y_px), pos2(x1_px, tick_bottom)], tick_stroke);
 

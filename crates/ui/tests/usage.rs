@@ -1266,12 +1266,12 @@ fn week_and_day_charts_give_pause_violet_and_at_this_pace_muted_matching_legends
         "Pause line must draw in t.violet"
     );
     assert!(
-        stroke_colours.contains(&SPRING_NIGHT.muted.to_array()),
-        "At this pace dotted line must draw in t.muted"
+        !stroke_colours.contains(&SPRING_NIGHT.muted.to_array()),
+        "At this pace dotted line must draw in week_colour, not t.muted"
     );
     assert!(
         stroke_colours.contains(&SPRING_NIGHT.amber.to_array()),
-        "Week used line must draw in week_colour (amber)"
+        "Week used and At this pace lines must draw in week_colour (amber)"
     );
     let distinct: BTreeSet<[u8; 4]> = [
         SPRING_NIGHT.amber.to_array(),
@@ -1397,7 +1397,7 @@ fn swatch_stepped_and_week_chart_daily_ladder_render_and_skip_duplicate_100_hlin
                     legend(
                         ui,
                         &[
-                            Swatch::stepped("Daily budget", palette.amber),
+                            Swatch::stepped("Daily budget", palette.amber_mark),
                             Swatch::dotted("Estimated usage", palette.faint),
                         ],
                     );
@@ -1419,7 +1419,7 @@ fn swatch_stepped_and_week_chart_daily_ladder_render_and_skip_duplicate_100_hlin
         assert!(h.query_by_label("Estimated usage").is_some());
 
         let rect = plot_rect.get();
-        let amber_points = points_in(&h.output().shapes, palette.amber)
+        let amber_points = points_in(&h.output().shapes, palette.amber_mark)
             .into_iter()
             .filter(|p| rect.contains(*p))
             .count();
@@ -1428,7 +1428,7 @@ fn swatch_stepped_and_week_chart_daily_ladder_render_and_skip_duplicate_100_hlin
             "Daily budget ladder must draw 14 amber points inside plot, got {amber_points}"
         );
 
-        let red = palette.red.gamma_multiply(0.8);
+        let red = palette.red_mark.gamma_multiply(0.8);
         let red_points = points_in(&h.output().shapes, red).len();
         let mut h_no_stair = prw_ui::kit_harness::builder(palette, set_up)
             .with_size(vec2(640.0, 260.0))
@@ -1573,5 +1573,190 @@ fn day_chart_clips_5h_ladder_and_hides_label_below_floor() {
     assert!(
         h_all_below.query_by_label("5h limit · 90 %").is_none(),
         "5h limit label must hide when entire ladder is clipped"
+    );
+}
+
+#[test]
+fn light_charts_and_stripe_button_use_mark_and_guide_colours() {
+    use prw_ui::daychart::{DayChart, DayHour};
+    use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
+    use prw_ui::icons::Icon;
+    use prw_ui::stripebutton::{StripeButton, StripeColours};
+    use prw_ui::tabs::TabMark;
+    use prw_ui::themes::{LIGHT, SPRING};
+
+    fn circles(shape: &Shape, out: &mut Vec<Color32>) {
+        match shape {
+            Shape::Circle(c) => out.push(c.fill),
+            Shape::Vec(list) => list.iter().for_each(|s| circles(s, out)),
+            _ => {}
+        }
+    }
+
+    for p in [&LIGHT, &SPRING] {
+        let mut h = prw_ui::kit_harness::builder(p, |ctx| {
+            prw_ui::kit_harness::semibold_as_regular(ctx);
+            egui_extras::install_image_loaders(ctx);
+        })
+        .with_size(vec2(640.0, 260.0))
+        .build_ui(move |ui| {
+            let plot = WeekPlot {
+                week_colour: p.green_mark,
+                daily_ladder: vec![[0.0, 14.0], [14.0, 14.0]],
+                week_line: vec![[0.0, 0.0], [100.0, 100.0]],
+                pause_line: vec![[0.0, 10.0], [100.0, 100.0]],
+                go_on_line: vec![[0.0, 5.0], [100.0, 95.0]],
+                prwatch: vec![[0.0, 0.0], [40.0, 10.0]],
+                builds: vec![[0.0, 0.0], [40.0, 20.0]],
+                used: vec![[0.0, 0.0], [40.0, 35.0]],
+                ahead: vec![[40.0, 35.0], [100.0, 90.0]],
+                ..blank_week("light-week-marks")
+            };
+            let _ = WeekChart::show(ui, &plot);
+        });
+        h.run_steps(2);
+        let shapes = &h.output().shapes;
+        assert!(
+            !points_in(shapes, p.guide).is_empty(),
+            "Calendar uses guide"
+        );
+        assert!(
+            !points_in(shapes, p.amber_mark).is_empty(),
+            "daily_ladder uses amber_mark"
+        );
+        assert!(
+            !points_in(shapes, p.mark(p.builds)).is_empty(),
+            "builds and week_line use mark(builds)"
+        );
+        assert!(
+            !points_in(shapes, p.prwatch_mark).is_empty(),
+            "prwatch uses prwatch_mark"
+        );
+        assert!(
+            !points_in(shapes, p.violet_mark).is_empty(),
+            "pause uses violet_mark"
+        );
+        assert!(
+            !points_in(shapes, p.green_mark).is_empty(),
+            "go_on and week_colour use green_mark"
+        );
+        assert!(
+            points_in(shapes, p.muted).is_empty(),
+            "dotted ahead must match week_colour, not muted"
+        );
+    }
+
+    let hours = [DayHour {
+        hour: 0,
+        total: 4.0,
+        builds: 1.5,
+        prwatch: 1.0,
+        sessions: 1.5,
+    }];
+    let mut day_h = prw_ui::kit_harness::builder(&LIGHT, |ctx| {
+        prw_ui::kit_harness::semibold_as_regular(ctx);
+        egui_extras::install_image_loaders(ctx);
+    })
+    .with_size(vec2(640.0, 420.0))
+    .build_ui(move |ui| {
+        let day = DayPlot {
+            from: 0.0,
+            to: 24.0,
+            floor: 0.0,
+            high: 30.0,
+            week_colour: LIGHT.green_mark,
+            used: &[[0.0, 0.0], [12.0, 12.0]],
+            builds: &[[0.0, 0.0], [12.0, 4.0]],
+            prwatch: &[[0.0, 0.0], [12.0, 8.0]],
+            calendar: &[[0.0, 0.0], [24.0, 24.0]],
+            pause: &[[0.0, 10.0], [24.0, 28.0]],
+            go_on: &[[0.0, 5.0], [24.0, 22.0]],
+            hours: &hours,
+            show_gate_legend: true,
+            ..blank_day("light-day-marks")
+        };
+        let _ = DayChart::show(ui, &day);
+    });
+    day_h.run_steps(2);
+    let day_shapes = &day_h.output().shapes;
+    assert!(
+        !points_in(day_shapes, LIGHT.guide).is_empty(),
+        "DayChart Calendar uses guide"
+    );
+    assert!(
+        !points_in(day_shapes, LIGHT.violet_mark).is_empty(),
+        "DayChart pause uses violet_mark"
+    );
+    assert!(
+        !points_in(day_shapes, LIGHT.green_mark).is_empty(),
+        "DayChart go_on uses green_mark"
+    );
+
+    let ticks = [
+        "09:00".into(),
+        "10:00".into(),
+        "11:00".into(),
+        "12:00".into(),
+        "13:00".into(),
+        "14:00".into(),
+    ];
+    let mut fh_h = prw_ui::kit_harness::builder(&LIGHT, |ctx| {
+        prw_ui::kit_harness::semibold_as_regular(ctx);
+        egui_extras::install_image_loaders(ctx);
+    })
+    .with_size(vec2(640.0, 320.0))
+    .build_ui(move |ui| {
+        let fh = FiveHourPlot {
+            id: "light-5h-marks",
+            start_ms: 0,
+            now_h: 2.5,
+            used: 60.0,
+            pace_now: 50.0,
+            reset_hm: "14:00",
+            ticks: &ticks,
+            used_pts: &[[0.0, 0.0], [2.5, 60.0]],
+            builds_pts: &[[0.0, 0.0], [2.5, 20.0]],
+            prwatch_pts: &[[0.0, 0.0], [2.5, 35.0]],
+            has_split: true,
+            summary: "60 % of 5h window used",
+        };
+        let _ = FiveHourChart::show(ui, &fh);
+    });
+    fh_h.run_steps(2);
+    assert!(
+        !points_in(&fh_h.output().shapes, LIGHT.amber_mark).is_empty(),
+        "FiveHourChart over-pace line uses amber_mark"
+    );
+
+    let mut stripe_h = prw_ui::kit_harness::builder(&LIGHT, |ctx| {
+        egui_extras::install_image_loaders(ctx);
+    })
+    .with_size(vec2(120.0, 100.0))
+    .build_ui(|ui| {
+        for (name, mark) in [("Wait", TabMark::Waits), ("Unread", TabMark::Unread)] {
+            StripeButton {
+                icon: Icon::Plus,
+                name,
+                label: None,
+                width: prw_ui::theme::TOOL_BUTTON,
+                badge: None,
+                mark,
+                colours: StripeColours::plain(&LIGHT),
+            }
+            .show(ui, false, egui::Sense::click());
+        }
+    });
+    stripe_h.run_steps(2);
+    let mut dot_fills = Vec::new();
+    for clipped in &stripe_h.output().shapes {
+        circles(&clipped.shape, &mut dot_fills);
+    }
+    assert!(
+        dot_fills.contains(&LIGHT.amber_mark),
+        "StripeButton Waits dot uses amber_mark, got {dot_fills:?}"
+    );
+    assert!(
+        dot_fills.contains(&LIGHT.blue_mark),
+        "StripeButton Unread dot uses blue_mark, got {dot_fills:?}"
     );
 }

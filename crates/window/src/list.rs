@@ -494,7 +494,11 @@ impl List<'_> {
         let cy = rect.center().y;
         let mark_x =
             rect.left() + theme::PAD + f32::from(level) * theme::TREE_STEP + theme::CARET / 2.0;
-        widgets::mark(ui, Pos2::new(mark_x, cy), card.mark());
+        if is_selected {
+            widgets::raw_mark(ui, Pos2::new(mark_x, cy), card.mark());
+        } else {
+            widgets::mark(ui, Pos2::new(mark_x, cy), card.mark());
+        }
 
         let chat_cell = Picks::cell(rect.right() - theme::PAD, cy);
         picks.chat(ui, chat_cell, &card.key, || {

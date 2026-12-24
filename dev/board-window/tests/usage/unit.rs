@@ -1760,3 +1760,84 @@ fn limit_marks_tags_name_each_line_and_fit_left_of_plot() {
         "tags {rects:?} overlap plot {plot:?}"
     );
 }
+
+#[test]
+fn week_tone_uses_traffic_light_green_amber_red() {
+    for (used, cal, want) in [
+        (40.0, 50.0, Tone::Green),
+        (50.0, 50.0, Tone::Green),
+        (53.0, 50.0, Tone::Amber),
+        (55.0, 50.0, Tone::Amber),
+        (55.1, 50.0, Tone::Red),
+        (100.0, 100.0, Tone::Red),
+    ] {
+        let mut u = Usage {
+            line: Ok(Line {
+                week_used: Some(used),
+                calendar: Some(cal),
+                ..Line::default()
+            }),
+            ..Usage::default()
+        };
+        u.gate.points = 5.0;
+        assert_eq!(UsageCard::week_tone(&u), want, "used={used} cal={cal}");
+    }
+    assert_eq!(UsageCard::week_tone(&Usage::default()), Tone::Muted);
+}
+
+#[test]
+fn light_week_legend_uses_mark_colours_guide_and_matching_estimate() {
+    use prw_ui::themes::LIGHT;
+
+    for (used, want_week) in [
+        (40.0, LIGHT.green_mark),
+        (52.0, LIGHT.amber_mark),
+        (60.0, LIGHT.red_mark),
+    ] {
+        let mut u = Usage {
+            line: Ok(Line {
+                week_used: Some(used),
+                calendar: Some(50.0),
+                ..Line::default()
+            }),
+            series: Ok(Some(WeekSeries {
+                points: vec![[0.0, 0.0], [50.0, used]],
+                builds: vec![[0.0, 0.0], [50.0, 10.0]],
+                prwatch: vec![[0.0, 0.0], [50.0, 5.0]],
+                extra: vec![[90.0, 100.0], [100.0, 110.0]],
+                ..WeekSeries::default()
+            })),
+            chart: serde_json::json!({
+                "week_line": [[50.0, used], [100.0, 100.0]],
+                "zig": [[50.0, used], [100.0, 95.0]],
+                "limits": {
+                    "pause": [[0.0, 5.0], [100.0, 100.0]],
+                    "go_on": [[0.0, 0.0], [100.0, 95.0]],
+                    "spend": {"base": [], "top": [], "label": "+5 %"},
+                    "ring": [60.0, 60.0],
+                },
+            }),
+            ..Usage::default()
+        };
+        u.gate.points = 5.0;
+        let swatches = prw_dev::weekchart::WeekChart::legend(&u, &LIGHT);
+        let colour = |name: &str| {
+            swatches
+                .iter()
+                .find(|s| s.name == name)
+                .map_or_else(|| panic!("missing swatch {name}"), |s| s.colour)
+        };
+        assert_eq!(colour("Week used"), want_week, "used={used}");
+        assert_eq!(colour("Estimated usage"), want_week, "used={used}");
+        assert_eq!(colour("Builds"), LIGHT.blue_mark);
+        assert_eq!(colour("PR Watch"), LIGHT.prwatch_mark);
+        assert_eq!(colour("Calendar"), LIGHT.guide);
+        assert_eq!(colour("Daily budget"), LIGHT.amber_mark);
+        assert_eq!(colour("Pace to reset"), LIGHT.blue_mark);
+        assert_eq!(colour("Builds stop"), LIGHT.red_mark);
+        assert_eq!(colour("Pause"), LIGHT.violet_mark);
+        assert_eq!(colour("Go on"), LIGHT.green_mark);
+        assert_eq!(colour("Spend now"), LIGHT.amber_mark);
+        assert_eq!(colour("Builds go on"), LIGHT.green_mark);
+    }
+}

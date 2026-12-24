@@ -164,39 +164,39 @@ impl DayChart {
         ui.horizontal_wrapped(|ui| {
             let mut marks = if g.has_builds {
                 vec![
-                    Swatch::band("Builds", t.builds),
-                    Swatch::band("PR Watch", t.prwatch),
-                    Swatch::band("Your sessions", t.sessions),
+                    Swatch::band("Builds", t.mark(t.builds)),
+                    Swatch::band("PR Watch", t.prwatch_mark),
+                    Swatch::band("Your sessions", t.sessions_mark),
                 ]
             } else if !plot.prwatch.is_empty() {
                 vec![
                     Swatch::line("Used", plot.week_colour),
-                    Swatch::band("PR Watch", t.prwatch),
-                    Swatch::band("Your sessions", t.sessions),
+                    Swatch::band("PR Watch", t.prwatch_mark),
+                    Swatch::band("Your sessions", t.sessions_mark),
                 ]
             } else {
                 vec![Swatch::line("Used", plot.week_colour)]
             };
             let drawn = |path: &[[f64; 2]]| !DayScale::runs(path, g.floor, g.high).is_empty();
             if drawn(plot.calendar) {
-                marks.push(Swatch::line("Calendar", t.faint));
+                marks.push(Swatch::line("Calendar", t.guide));
             }
             if drawn(plot.allowed) {
                 marks.push(Swatch::dashed("The week allows", t.muted));
             }
             if plot.show_gate_legend {
                 if !plot.pause.is_empty() {
-                    marks.push(Swatch::dashed("Pause", t.violet));
+                    marks.push(Swatch::dashed("Pause", t.violet_mark));
                 }
                 if !plot.go_on.is_empty() {
-                    marks.push(Swatch::dashed("Go on", t.green));
+                    marks.push(Swatch::dashed("Go on", t.green_mark));
                 }
             }
             if plot.active_5h.is_some() {
-                marks.push(Swatch::band("Active 5h", t.violet));
+                marks.push(Swatch::band("Active 5h", t.violet_mark));
             }
             if drawn(plot.five_h_ladder) {
-                marks.push(Swatch::line("5h limit", t.violet));
+                marks.push(Swatch::line("5h limit", t.violet_mark));
             }
             if !zig_runs.is_empty() {
                 marks.push(Swatch::dotted(
@@ -205,10 +205,10 @@ impl DayChart {
                 ));
             }
             if let Some(name) = plot.extra_label.filter(|_| !extra_runs.is_empty()) {
-                marks.push(Swatch::line(name, t.violet));
+                marks.push(Swatch::line(name, t.violet_mark));
             }
             if !step_runs.is_empty() {
-                marks.push(Swatch::dashed(plot.steps_name, t.red));
+                marks.push(Swatch::dashed(plot.steps_name, t.red_mark));
             }
             legend(ui, &marks);
         });
@@ -377,16 +377,16 @@ impl DayChart {
                 p,
                 &[[clip.x0, g.foot], [clip.x1, g.foot]],
                 &[[clip.x0, g.top], [clip.x1, g.top]],
-                t.violet,
+                t.violet_mark,
                 0.12,
             );
         }
         let line = |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
         if g.has_builds {
             for (band, colour) in [
-                (plot.used, t.sessions),
-                (plot.prwatch, t.prwatch),
-                (plot.builds, t.builds),
+                (plot.used, t.sessions_mark),
+                (plot.prwatch, t.prwatch_mark),
+                (plot.builds, t.mark(t.builds)),
             ] {
                 Area::under(p, band, g.floor, colour, 0.85);
                 for run in DayScale::runs(band, g.floor, g.high) {
@@ -395,9 +395,9 @@ impl DayChart {
             }
         } else if !plot.prwatch.is_empty() {
             if !plot.used.is_empty() {
-                Area::under(p, plot.used, g.floor, t.sessions, 0.35);
+                Area::under(p, plot.used, g.floor, t.sessions_mark, 0.35);
             }
-            Area::under(p, plot.prwatch, g.floor, t.prwatch, 0.55);
+            Area::under(p, plot.prwatch, g.floor, t.prwatch_mark, 0.55);
         }
         if !plot.hours.is_empty() {
             p.hline(
@@ -409,7 +409,7 @@ impl DayChart {
         }
         Self::bars(p, t, plot.hours, g);
         for (path, colour, dashed) in [
-            (plot.calendar, t.faint, false),
+            (plot.calendar, t.guide, false),
             (plot.allowed, t.muted, true),
         ] {
             for run in DayScale::runs(path, g.floor, g.high) {
@@ -428,7 +428,7 @@ impl DayChart {
         for run in step_runs {
             p.line(
                 line(run.clone())
-                    .color(t.red.gamma_multiply(0.8))
+                    .color(t.red_mark.gamma_multiply(0.8))
                     .width(Self::line_width(plot.lit_line, "steps"))
                     .style(LineStyle::Dashed { length: 4.0 }),
             );
@@ -444,7 +444,7 @@ impl DayChart {
         if let Some(top) = DayScale::hundred(plot.base, g.high) {
             p.hline(
                 HLine::new("", top)
-                    .color(t.red.gamma_multiply(0.8))
+                    .color(t.red_mark.gamma_multiply(0.8))
                     .width(1.0)
                     .style(LineStyle::Dashed { length: 4.0 }),
             );
@@ -481,10 +481,10 @@ impl DayChart {
             );
         }
         for run in extra_runs {
-            p.line(line(run.clone()).color(t.violet).width(2.0));
+            p.line(line(run.clone()).color(t.violet_mark).width(2.0));
         }
         for run in DayScale::runs(plot.five_h_ladder, g.floor, g.high) {
-            p.line(line(run).allow_band(false).color(t.violet).width(1.5));
+            p.line(line(run).allow_band(false).color(t.violet_mark).width(1.5));
         }
         p.line(line(plot.used.to_vec()).color(plot.week_colour).width(2.0));
         if let Some(last) = plot.used.last().copied() {
@@ -502,7 +502,7 @@ impl DayChart {
         if let Some(clip) = plot.active_5h {
             let border = |x: f64| {
                 VLine::new("", x)
-                    .color(t.violet.gamma_multiply(0.75))
+                    .color(t.violet_mark.gamma_multiply(0.75))
                     .width(1.0)
                     .style(LineStyle::Dashed { length: 4.0 })
             };
@@ -557,7 +557,7 @@ impl DayChart {
                 .x
                 .clamp(plot_left, plot_right);
             let bracket_y = row_rect.bottom() - 3.0;
-            let stroke = Stroke::new(1.5, t.violet);
+            let stroke = Stroke::new(1.5, t.violet_mark);
             ui.painter()
                 .line_segment([Pos2::new(x0, bracket_y), Pos2::new(x1, bracket_y)], stroke);
             if clip.left_in {
@@ -647,9 +647,9 @@ impl DayChart {
         plot.line(bar(y, y + room.running).color(week.gamma_multiply(0.7)));
         plot.line(
             bar(y + room.running, y + room.running + room.cost).color(if room.fits {
-                t.green
+                t.green_mark
             } else {
-                t.red
+                t.red_mark
             }),
         );
         if let Some(ring) = room.ring {
@@ -658,7 +658,7 @@ impl DayChart {
                     "",
                     PlotPoints::from(vec![[x, y + room.running + room.cost], ring]),
                 )
-                .color(t.red)
+                .color(t.red_mark)
                 .width(1.0)
                 .style(LineStyle::Dotted { spacing: 4.0 }),
             );
@@ -667,7 +667,7 @@ impl DayChart {
                     .shape(MarkerShape::Circle)
                     .radius(5.0)
                     .filled(false)
-                    .color(t.violet),
+                    .color(t.violet_mark),
             );
         }
     }
@@ -690,11 +690,11 @@ impl DayChart {
         let all = [
             (
                 "Builds",
-                t.builds,
+                t.mark(t.builds),
                 (|h: &DayHour| h.builds) as fn(&DayHour) -> f64,
             ),
-            ("PR Watch", t.prwatch, |h| h.prwatch),
-            ("Your sessions", t.sessions, |h| h.sessions),
+            ("PR Watch", t.prwatch_mark, |h| h.prwatch),
+            ("Your sessions", t.sessions_mark, |h| h.sessions),
         ];
         let series = if g.has_builds { &all[..] } else { &all[1..] };
         for &(name, colour, pick) in series {
@@ -744,14 +744,14 @@ impl DayChart {
             .show(ui, |ui| {
                 let rows: Vec<(&str, f64, Color32)> = if has_builds {
                     vec![
-                        ("Builds", row.builds, t.builds),
-                        ("PR Watch", row.prwatch, t.prwatch),
-                        ("Your sessions", row.sessions, t.sessions),
+                        ("Builds", row.builds, t.mark(t.builds)),
+                        ("PR Watch", row.prwatch, t.prwatch_mark),
+                        ("Your sessions", row.sessions, t.sessions_mark),
                     ]
                 } else {
                     vec![
-                        ("PR Watch", row.prwatch, t.prwatch),
-                        ("Your sessions", row.sessions, t.sessions),
+                        ("PR Watch", row.prwatch, t.prwatch_mark),
+                        ("Your sessions", row.sessions, t.sessions_mark),
                     ]
                 };
                 for (name, val, colour) in rows {

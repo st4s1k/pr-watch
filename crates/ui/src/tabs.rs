@@ -52,8 +52,8 @@ impl TabMark {
             }
         };
         match self {
-            TabMark::Waits => paint_dot(t.amber),
-            TabMark::Unread => paint_dot(t.blue),
+            TabMark::Waits => paint_dot(t.amber_mark),
+            TabMark::Unread => paint_dot(t.blue_mark),
             TabMark::Working => {
                 for step in [-1.0, 0.0, 1.0] {
                     ui.painter().circle_filled(
@@ -64,10 +64,10 @@ impl TabMark {
                 }
             }
             TabMark::Ended => {
-                paint_dot(t.faint);
+                paint_dot(t.guide);
                 let half = Vec2::splat(theme::TAB_STRIKE);
                 ui.painter()
-                    .line_segment([c - half, c + half], Stroke::new(1.0, t.faint));
+                    .line_segment([c - half, c + half], Stroke::new(1.0, t.guide));
             }
             TabMark::Stopped | TabMark::None => {
                 if let Some(colour) = idle {
@@ -126,10 +126,16 @@ impl Washes {
     }
 
     pub(crate) fn unedged(t: &Palette, visuals: &Visuals) -> Washes {
-        let mut washes = Washes::of_tab(t, visuals);
-        washes.picked.edge = Color32::TRANSPARENT;
-        washes.hover.edge = Color32::TRANSPARENT;
-        washes
+        Washes {
+            picked: Wash {
+                fill: t.picked,
+                edge: Color32::TRANSPARENT,
+            },
+            hover: Wash {
+                fill: visuals.widgets.hovered.bg_fill,
+                edge: Color32::TRANSPARENT,
+            },
+        }
     }
 }
 

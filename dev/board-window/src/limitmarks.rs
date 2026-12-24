@@ -17,8 +17,8 @@ impl LimitMarks {
         let l = &u.chart["limits"];
         let mut all = vec![];
         for (key, name, colour) in [
-            ("pause", "Pause", t.violet),
-            ("go_on", "Builds go on", t.green),
+            ("pause", "Pause", t.violet_mark),
+            ("go_on", "Builds go on", t.green_mark),
         ] {
             let path = Snapshot::points(&l[key]);
             if path
@@ -40,7 +40,7 @@ impl LimitMarks {
         if let Some(s) = step {
             all.push(Tag {
                 words: format!("Builds stop {} %", tenth(Snapshot::num(s, "y"))),
-                colour: t.red,
+                colour: t.red_mark,
                 y: Snapshot::num(s, "y"),
             });
         }
@@ -50,7 +50,7 @@ impl LimitMarks {
                     .as_str()
                     .unwrap_or_default()
                     .to_string(),
-                colour: t.builds,
+                colour: t.mark(t.builds),
                 y,
             });
         }

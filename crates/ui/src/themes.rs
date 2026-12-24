@@ -24,7 +24,7 @@ pub const LIGHT: Palette = Palette::on_light(
     },
     Marks {
         blue: hex(0x487dff),
-        amber: hex(0xbf7424),
+        amber: hex(0xd17300),
         green: hex(0x359753),
         red: hex(0xea5041),
         violet: hex(0x946afd),
@@ -95,7 +95,7 @@ pub const GRUVBOX_LIGHT: Palette = Palette::on_light(
     },
     Marks {
         blue: hex(0x058ca5),
-        amber: hex(0xb1720c),
+        amber: hex(0xc66900),
         green: hex(0x888204),
         red: hex(0xdc4f43),
         violet: hex(0xb96197),
@@ -126,7 +126,7 @@ pub const GITHUB_LIGHT: Palette = Palette::on_light(
     },
     Marks {
         blue: hex(0x2f84f7),
-        amber: hex(0xb47905),
+        amber: hex(0xcb6e00),
         green: hex(0x39984e),
         red: hex(0xf1484a),
         violet: hex(0x9869f9),
@@ -177,7 +177,7 @@ pub const LATTE: Palette = Palette::on_light(
     },
     Marks {
         blue: hex(0x397bff),
-        amber: hex(0xb87206),
+        amber: hex(0xc56800),
         green: hex(0x34951c),
         red: hex(0xef3a50),
         violet: hex(0x9b5efe),
@@ -288,7 +288,7 @@ pub const OCEAN_BREEZE_LIGHT: Palette = Palette::on_light(
     },
     Marks {
         blue: hex(0x2c8ccc),
-        amber: hex(0xc07526),
+        amber: hex(0xcc6f00),
         green: hex(0x00996f),
         red: hex(0xe65545),
         violet: hex(0x946afd),

@@ -25,10 +25,10 @@ pub struct SourceChartView<'a> {
 impl SourceChartView<'_> {
     fn tone_colour(tone: &str, t: &Palette) -> Color32 {
         match tone {
-            "red" => t.red,
-            "amber" => t.amber,
-            "green" => t.green,
-            "violet" => t.violet,
+            "red" => t.red_mark,
+            "amber" => t.amber_mark,
+            "green" => t.green_mark,
+            "violet" => t.violet_mark,
             _ => t.muted,
         }
     }
@@ -89,27 +89,28 @@ impl SourceChartView<'_> {
 
     pub fn week_legend(ui: &mut Ui, week: &WeekSeries) -> Vec<Swatch> {
         let t = theme::tokens(ui.ctx());
+        let week_colour = Self::tone_colour(&week.week_tone, t);
         let mut marks = vec![
-            Swatch::line("Week used", Self::tone_colour(&week.week_tone, t)),
-            Swatch::line("Calendar", t.faint.gamma_multiply(0.7)),
+            Swatch::line("Week used", week_colour),
+            Swatch::line("Calendar", t.guide),
         ];
         if !week.pause.is_empty() {
-            marks.push(Swatch::dashed("Pause", t.violet));
+            marks.push(Swatch::dashed("Pause", t.violet_mark));
         }
         if !week.go_on.is_empty() {
-            marks.push(Swatch::dashed("Go on", t.green));
+            marks.push(Swatch::dashed("Go on", t.green_mark));
         }
         if !week.steps.is_empty() {
-            marks.push(Swatch::dashed("Workdays", t.red));
+            marks.push(Swatch::dashed("Workdays", t.red_mark));
         }
         if !week.prwatch.is_empty() {
-            marks.push(Swatch::line("PR Watch", t.prwatch));
+            marks.push(Swatch::line("PR Watch", t.prwatch_mark));
         }
         if !week.week_line.is_empty() {
-            marks.push(Swatch::dashed("The week's line", t.builds));
+            marks.push(Swatch::dashed("The week's line", t.mark(t.builds)));
         }
         if !week.zig.is_empty() {
-            marks.push(Swatch::dotted("At this pace", t.muted));
+            marks.push(Swatch::dotted("At this pace", week_colour));
         }
         marks
     }

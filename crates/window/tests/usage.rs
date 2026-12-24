@@ -767,3 +767,77 @@ fn gap_uses_stepper_with_default_when_unset() {
     harness.run_steps(3);
     assert_eq!(saved(&seen), [pair("usage.gap", "5.1")]);
 }
+
+#[test]
+fn light_week_legend_and_plot_use_mark_and_guide_colours() {
+    use prw_ui::themes::LIGHT;
+    use prw_window::usage::UsageDrawCache;
+    use prw_window::usagechart::SourceChartView;
+    use std::cell::RefCell;
+
+    for (tone, want) in [
+        ("green", LIGHT.green_mark),
+        ("amber", LIGHT.amber_mark),
+        ("red", LIGHT.red_mark),
+    ] {
+        let mut src = usage_world().sources[0].clone();
+        src.week.week_tone = tone.into();
+        src.week.steps = vec![[0.0, 20.0], [100.0, 20.0]];
+        src.week.week_line = vec![[40.0, 37.0], [100.0, 100.0]];
+        src.week.zig = vec![[40.0, 37.0], [100.0, 90.0]];
+        src.week.tags = vec![prw_window::usage::AxisTagRow {
+            words: "37 %".into(),
+            tone: tone.into(),
+            y: 37.0,
+        }];
+        let mut got = None;
+        let cache = RefCell::new(UsageDrawCache::default());
+        let mut h = prw_ui::kit_harness::builder(&LIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(640.0, 320.0))
+            .build_ui(|ui| {
+                got = Some(SourceChartView::week_legend(ui, &src.week));
+                let view = SourceChartView {
+                    source: &src,
+                    view: ChartView::Week,
+                    day_start: None,
+                    lit_line: None,
+                    cache: &cache,
+                };
+                let _ = view.show(ui);
+            });
+        h.run_steps(2);
+        let tag_coloured = h
+            .output()
+            .shapes
+            .iter()
+            .any(|clipped| match &clipped.shape {
+                Shape::Text(text) if text.galley.text() == "37 %" => text
+                    .galley
+                    .job
+                    .sections
+                    .iter()
+                    .any(|s| s.format.color == want),
+                _ => false,
+            });
+        assert!(
+            tag_coloured,
+            "tone={tone}: 37 % axis tag must use mark colour {want:?}"
+        );
+        drop(h);
+        let swatches = got.unwrap();
+        let colour = |name: &str| {
+            swatches
+                .iter()
+                .find(|s| s.name == name)
+                .map_or_else(|| panic!("missing swatch {name}"), |s| s.colour)
+        };
+        assert_eq!(colour("Week used"), want, "tone={tone}: Week used");
+        assert_eq!(colour("At this pace"), want, "tone={tone}: At this pace");
+        assert_eq!(colour("Calendar"), LIGHT.guide);
+        assert_eq!(colour("Pause"), LIGHT.violet_mark);
+        assert_eq!(colour("Go on"), LIGHT.green_mark);
+        assert_eq!(colour("Workdays"), LIGHT.red_mark);
+        assert_eq!(colour("PR Watch"), LIGHT.prwatch_mark);
+        assert_eq!(colour("The week's line"), LIGHT.blue_mark);
+    }
+}

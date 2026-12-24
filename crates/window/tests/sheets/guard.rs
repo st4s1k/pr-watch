@@ -78,6 +78,13 @@ const ALLOWED_LOW: &[Allowance] = &[
         except: &[],
         reason: "The danger press wears Power's soft red edge; its red words mark it",
     },
+    Allowance {
+        component: "chat-tab",
+        state: "Error",
+        kind: "circle-fill",
+        except: &[],
+        reason: "Ended chat tab dot renders soft in guide colour intentionally",
+    },
 ];
 
 const READABLE_WHEN_DISABLED: &[&str] = &["main-button", "chip", "switch", "board-switch", "link"];

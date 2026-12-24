@@ -30,8 +30,8 @@ impl TabList<'_> {
     fn news_dot(&self, ui: &Ui, button: &Response) {
         let t = theme::tokens(ui.ctx());
         let colour = match self.news {
-            Some(TabMark::Waits) => t.amber,
-            Some(_) => t.blue,
+            Some(TabMark::Waits) => t.amber_mark,
+            Some(_) => t.blue_mark,
             None => return,
         };
         let inset = Vec2::new(-theme::TAB_NEWS_INSET, theme::TAB_NEWS_INSET);

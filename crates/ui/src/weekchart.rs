@@ -155,10 +155,15 @@ impl WeekChart {
     ) {
         let t = theme::tokens(p.ctx());
         for run in pause {
-            Self::dashed_line(p, run.clone(), t.violet, Self::line_width(lit, "pause"));
+            Self::dashed_line(
+                p,
+                run.clone(),
+                t.violet_mark,
+                Self::line_width(lit, "pause"),
+            );
         }
         for run in go_on {
-            Self::dashed_line(p, run.clone(), t.green, Self::line_width(lit, "go_on"));
+            Self::dashed_line(p, run.clone(), t.green_mark, Self::line_width(lit, "go_on"));
         }
     }
 
@@ -299,20 +304,20 @@ impl WeekChart {
         }
         p.line(
             Self::line(vec![[0.0, 0.0], [100.0, 100.0]])
-                .color(t.faint.gamma_multiply(0.7))
+                .color(t.guide)
                 .width(1.0),
         );
         if !plot.daily_ladder.is_empty() {
             p.line(
                 Self::line(plot.daily_ladder.clone())
-                    .color(t.amber)
+                    .color(t.amber_mark)
                     .width(1.25),
             );
         }
         if !plot.staircase.is_empty() {
             p.line(
                 Self::line(plot.staircase.clone())
-                    .color(t.red.gamma_multiply(0.8))
+                    .color(t.red_mark.gamma_multiply(0.8))
                     .width(if lit_line == Some("steps") { LIT } else { 1.0 })
                     .style(LineStyle::Dashed { length: 4.0 }),
             );
@@ -320,7 +325,7 @@ impl WeekChart {
         if !plot.week_line.is_empty() {
             p.line(
                 Self::line(plot.week_line.clone())
-                    .color(t.builds)
+                    .color(t.mark(t.builds))
                     .width(Self::week_line_width(plot))
                     .style(LineStyle::Dashed { length: 6.0 }),
             );
@@ -333,11 +338,11 @@ impl WeekChart {
     fn limits(p: &mut PlotUi<'_>, plot: &WeekPlot, t: &theme::Palette) {
         let lit_line = plot.lit_line.as_deref();
         if let Some(spend) = &plot.spend {
-            Area::between(p, &spend.base, &spend.top, t.amber, 0.22);
+            Area::between(p, &spend.base, &spend.top, t.amber_mark, 0.22);
             if let Some(end) = &spend.end {
                 p.vline(
                     VLine::new("", end.x)
-                        .color(t.amber)
+                        .color(t.amber_mark)
                         .width(1.0)
                         .style(LineStyle::Dashed { length: 4.0 }),
                 );
@@ -364,7 +369,7 @@ impl WeekChart {
             Self::dashed_line(
                 p,
                 plot.pause_line.clone(),
-                t.violet,
+                t.violet_mark,
                 Self::line_width(lit_line, "pause"),
             );
         }
@@ -372,7 +377,7 @@ impl WeekChart {
             Self::dashed_line(
                 p,
                 plot.go_on_line.clone(),
-                t.green,
+                t.green_mark,
                 Self::line_width(lit_line, "go_on"),
             );
         }
@@ -382,11 +387,15 @@ impl WeekChart {
                     .shape(MarkerShape::Circle)
                     .radius(5.0)
                     .filled(false)
-                    .color(t.green),
+                    .color(t.green_mark),
             );
         }
         if !plot.extra.is_empty() {
-            p.line(Self::line(plot.extra.clone()).color(t.violet).width(2.0));
+            p.line(
+                Self::line(plot.extra.clone())
+                    .color(t.violet_mark)
+                    .width(2.0),
+            );
             if let Some(label) = &plot.extra_label {
                 p.text(
                     Text::new(
@@ -401,7 +410,7 @@ impl WeekChart {
         if !Self::covers_full_hundred(&plot.staircase) {
             p.hline(
                 HLine::new("", 100.0)
-                    .color(t.red.gamma_multiply(0.8))
+                    .color(t.red_mark.gamma_multiply(0.8))
                     .width(1.0)
                     .style(LineStyle::Dashed { length: 4.0 }),
             );
@@ -429,10 +438,18 @@ impl WeekChart {
     fn usage(p: &mut PlotUi<'_>, plot: &WeekPlot, t: &theme::Palette) {
         let week = plot.week_colour;
         if !plot.prwatch.is_empty() {
-            p.line(Self::line(plot.prwatch.clone()).color(t.prwatch).width(1.5));
+            p.line(
+                Self::line(plot.prwatch.clone())
+                    .color(t.prwatch_mark)
+                    .width(1.5),
+            );
         }
         if !plot.builds.is_empty() {
-            p.line(Self::line(plot.builds.clone()).color(t.builds).width(1.5));
+            p.line(
+                Self::line(plot.builds.clone())
+                    .color(t.mark(t.builds))
+                    .width(1.5),
+            );
         }
         if plot.used.len() >= 2 {
             Area::under(p, &plot.used, 0.0, week, 0.14);
@@ -443,7 +460,7 @@ impl WeekChart {
         if !plot.ahead.is_empty() {
             p.line(
                 Self::line(plot.ahead.clone())
-                    .color(t.muted)
+                    .color(week)
                     .width(1.5)
                     .style(LineStyle::Dotted { spacing: 5.0 }),
             );
@@ -465,7 +482,7 @@ impl WeekChart {
         };
         p.vline(
             VLine::new("", ro.x)
-                .color(t.red)
+                .color(t.red_mark)
                 .width(1.0)
                 .style(LineStyle::Dashed { length: 4.0 }),
         );

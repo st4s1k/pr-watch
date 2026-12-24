@@ -35,10 +35,10 @@ impl DayTotals {
                 }
                 ui.end_row();
                 for (name, colour, day_val, max_val) in [
-                    ("PR Watch", t.prwatch, self.prwatch, self.max_prwatch),
+                    ("PR Watch", t.prwatch_mark, self.prwatch, self.max_prwatch),
                     (
                         "Your sessions",
-                        t.sessions,
+                        t.sessions_mark,
                         self.sessions,
                         self.max_sessions,
                     ),

@@ -64,17 +64,17 @@ impl FiveHourChart {
         let mut marks = vec![
             Swatch::line(
                 "5h used",
-                Self::pace_tone(plot.used, plot.pace_now).colour(t),
+                t.mark(Self::pace_tone(plot.used, plot.pace_now).colour(t)),
             ),
             Swatch::dashed("5h pace", t.muted),
         ];
         if plot.has_split {
             if !plot.builds_pts.is_empty() {
-                marks.push(Swatch::band("Builds", t.builds));
+                marks.push(Swatch::band("Builds", t.mark(t.builds)));
             }
             marks.extend([
-                Swatch::band("PR Watch", t.prwatch),
-                Swatch::band("Your sessions", t.sessions),
+                Swatch::band("PR Watch", t.prwatch_mark),
+                Swatch::band("Your sessions", t.sessions_mark),
             ]);
         }
         marks
@@ -83,7 +83,8 @@ impl FiveHourChart {
     pub fn show(ui: &mut Ui, plot: &FiveHourPlot<'_>) -> Response {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| legend(ui, &Self::legend(plot, t)));
-        let tone_colour = Self::pace_tone(plot.used, plot.pace_now).colour(t);
+        let tone_text = Self::pace_tone(plot.used, plot.pace_now).colour(t);
+        let tone_mark = t.mark(tone_text);
         let ticks = plot.ticks.clone();
         let bottom = WeekChart::inset_floor(ui, 0.0, 104.0, CHART_HIGH);
         let prev_text = ui.visuals().override_text_color;
@@ -140,9 +141,9 @@ impl FiveHourChart {
                         String::new()
                     }
                 })])
-            .show(ui, |p| Self::draw_series(p, t, plot, tone_colour));
+            .show(ui, |p| Self::draw_series(p, t, plot, tone_mark));
         ui.visuals_mut().override_text_color = prev_text;
-        Self::used_label(ui, &shown.transform, plot, tone_colour);
+        Self::used_label(ui, &shown.transform, plot, tone_text);
         if let Some(at) = shown.inner.filter(|at| (0.0..=5.0).contains(&at.x)) {
             shown
                 .response
@@ -165,16 +166,16 @@ impl FiveHourChart {
         if plot.has_split {
             if plot.builds_pts.is_empty() {
                 if !plot.used_pts.is_empty() {
-                    Area::under(p, plot.used_pts, 0.0, t.sessions, 0.5);
+                    Area::under(p, plot.used_pts, 0.0, t.sessions_mark, 0.5);
                 }
                 if !plot.prwatch_pts.is_empty() {
-                    Area::under(p, plot.prwatch_pts, 0.0, t.prwatch, 0.75);
+                    Area::under(p, plot.prwatch_pts, 0.0, t.prwatch_mark, 0.75);
                 }
             } else {
                 for (band, colour) in [
-                    (plot.used_pts, t.sessions),
-                    (plot.prwatch_pts, t.prwatch),
-                    (plot.builds_pts, t.builds),
+                    (plot.used_pts, t.sessions_mark),
+                    (plot.prwatch_pts, t.prwatch_mark),
+                    (plot.builds_pts, t.mark(t.builds)),
                 ] {
                     Area::under(p, band, 0.0, colour, 0.85);
                     p.line(line(band.to_vec()).color(t.bg).width(1.0));
@@ -183,7 +184,7 @@ impl FiveHourChart {
         }
         p.hline(
             HLine::new("", 100.0)
-                .color(t.red.gamma_multiply(0.8))
+                .color(t.red_mark.gamma_multiply(0.8))
                 .width(1.0)
                 .style(LineStyle::Dashed { length: 4.0 }),
         );

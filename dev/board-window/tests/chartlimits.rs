@@ -452,13 +452,13 @@ fn estimated_usage_legend_shows_only_when_zig_present() {
         names_with.contains(&"Estimated usage".to_string()),
         "{names_with:?}"
     );
-    let used = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
-        .into_iter()
-        .find(|s| s.name == "Estimated usage");
+    let swatches = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT);
+    let week_used = swatches.iter().find(|s| s.name == "Week used");
+    let used = swatches.iter().find(|s| s.name == "Estimated usage");
     assert_eq!(
         used.map(|s| s.colour),
-        Some(prw_ui::theme::SPRING_NIGHT.muted),
-        "the key has the line's colour"
+        week_used.map(|s| s.colour),
+        "the key matches Week used"
     );
     u.chart["zig"] = json!([]);
     let names_without: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)

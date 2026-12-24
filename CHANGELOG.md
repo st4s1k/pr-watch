@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Brighter chart colours and softer edges in light themes
+
+- **Changed** Charts, legends, and status dots in light themes now use bright mark colours instead of dark text inks.
+  Lines and waiting dots stay distinct.
+- **Changed** The `Week used` line and its dotted estimate now share one colour based on your pace. It is green on or
+  behind calendar, amber ahead, and red over the gate.
+- **Changed** Picked and hovered chat tabs in light themes now use soft hairline borders. Inputs, switches, and box
+  buttons use medium grey borders, while dark themes stay unchanged.
+
 ### Updated docs for Chat tabs and question cards
 
 - **Changed** Nothing changes in the app, only in the user docs. `docs/configuration/general/README.md` and

@@ -29,44 +29,48 @@ pub struct WeekChart;
 
 impl WeekChart {
     pub fn legend(u: &Usage, t: &Palette) -> Vec<Swatch> {
-        let mut all = vec![Swatch::line("Week used", UsageCard::tone(u).colour(t))];
+        let week_colour = t.mark(UsageCard::week_tone(u).colour(t));
+        let mut all = vec![Swatch::line("Week used", week_colour)];
         for (name, key, colour) in [
-            ("Builds", "builds", t.builds),
-            ("PR Watch", "prwatch", t.prwatch),
+            ("Builds", "builds", t.mark(t.builds)),
+            ("PR Watch", "prwatch", t.prwatch_mark),
         ] {
             if !Self::series(u, key).is_empty() {
                 all.push(Swatch::line(name, colour));
             }
         }
-        all.push(Swatch::line("Calendar", t.faint));
-        all.push(Swatch::stepped("Daily budget", t.amber));
+        all.push(Swatch::line("Calendar", t.guide));
+        all.push(Swatch::stepped("Daily budget", t.amber_mark));
         if !Snapshot::points(&Self::chart(u)["week_line"]).is_empty() {
-            all.push(Swatch::dashed("Pace to reset", t.builds));
+            all.push(Swatch::dashed("Pace to reset", t.mark(t.builds)));
         }
-        all.push(Swatch::dashed("Builds stop", t.red));
+        all.push(Swatch::dashed("Builds stop", t.red_mark));
         if !Snapshot::points(&Self::chart(u)["zig"]).is_empty() {
-            all.push(Swatch::dotted("Estimated usage", t.muted));
+            all.push(Swatch::dotted("Estimated usage", week_colour));
         }
-        for (key, name, colour) in [("pause", "Pause", t.violet), ("go_on", "Go on", t.green)] {
+        for (key, name, colour) in [
+            ("pause", "Pause", t.violet_mark),
+            ("go_on", "Go on", t.green_mark),
+        ] {
             if !Self::chart(u)["limits"][key].is_null() {
                 all.push(Swatch::dashed(name, colour));
             }
         }
         if !Self::chart(u)["limits"]["spend"].is_null() {
-            all.push(Swatch::band("Spend now", t.amber));
+            all.push(Swatch::band("Spend now", t.amber_mark));
         }
         if !Self::chart(u)["limits"]["ring"].is_null() {
-            all.push(Swatch::ring("Builds go on", t.green));
+            all.push(Swatch::ring("Builds go on", t.green_mark));
         }
         let tz = Self::zone(u);
         if FiveHour::of(u, &tz)
             .and_then(|fh| fh.week_limit(u, &tz))
             .is_some()
         {
-            all.push(Swatch::line("5h limit", t.violet));
+            all.push(Swatch::line("5h limit", t.violet_mark));
         }
         if !Self::series(u, "extra").is_empty() {
-            all.push(Swatch::line(Self::extra_name(u), t.violet));
+            all.push(Swatch::line(Self::extra_name(u), t.violet_mark));
         }
         all
     }
@@ -249,7 +253,7 @@ impl WeekChart {
         let plot = WeekPlot {
             id: "week",
             top: Limits::top(u),
-            week_colour: UsageCard::tone(u).colour(t),
+            week_colour: t.mark(UsageCard::week_tone(u).colour(t)),
             day_marks: Self::marks(u),
             lit_day: lit.as_ref().map(|d| {
                 [
@@ -518,9 +522,9 @@ impl WeekChart {
                 .spacing([12.0, 2.0])
                 .show(ui, |ui| {
                     for (name, key, colour) in [
-                        ("Builds", "builds", t.builds),
-                        ("Your sessions", "sessions", t.sessions),
-                        ("PR Watch", "prwatch", t.prwatch),
+                        ("Builds", "builds", t.mark(t.builds)),
+                        ("Your sessions", "sessions", t.sessions_mark),
+                        ("PR Watch", "prwatch", t.prwatch_mark),
                     ] {
                         ui.horizontal(|ui| {
                             swatch(ui, &Swatch::band(name, colour));

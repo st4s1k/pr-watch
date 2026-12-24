@@ -114,6 +114,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::caret", "caret"),
     ("widgets.rs::caret_coloured", "caret"),
     ("widgets.rs::mark", "row-mark"),
+    ("widgets.rs::raw_mark", "row-mark"),
     ("widgets.rs::dot", "dot"),
     ("widgets.rs::raw_dot", "dot"),
     ("widgets.rs::badge", "badge"),

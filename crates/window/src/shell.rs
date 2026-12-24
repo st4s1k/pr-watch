@@ -395,6 +395,9 @@ impl ShellHost {
     pub fn close_panel(&mut self, panel: &mut PanelState, now: f64) {
         panel.close();
         self.panel_window.closed(now);
+        if let Some(tray) = &mut self.tray {
+            tray.set_highlighted(false);
+        }
     }
 
     pub fn poll_panel_window(
@@ -418,6 +421,9 @@ impl ShellHost {
                 self.panel_window.place(click, ctx);
                 panel.open();
             }
+        }
+        if let Some(tray) = &mut self.tray {
+            tray.set_highlighted(panel.open);
         }
         self.panel_window.show(ctx, panel, checking);
         outside

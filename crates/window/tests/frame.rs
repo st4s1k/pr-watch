@@ -1025,6 +1025,7 @@ fn top_bar_drops_view_and_help_and_native_menu_carries_their_entries() {
         fn set_app_menu(&self, _menu: &AppMenu) {
             *self.calls.borrow_mut() += 1;
         }
+        fn set_highlighted(&self, _highlighted: bool) {}
     }
     struct FakeBar {
         calls: Rc<RefCell<usize>>,

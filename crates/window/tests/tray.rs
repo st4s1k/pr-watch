@@ -28,6 +28,11 @@ mod status_item {
             self.0.borrow_mut().push(format!("menu {}", entries.len()));
         }
         fn set_app_menu(&self, _menu: &AppMenu) {}
+        fn set_highlighted(&self, highlighted: bool) {
+            self.0
+                .borrow_mut()
+                .push(format!("highlighted {highlighted}"));
+        }
     }
 
     struct FakeBar(Calls);
@@ -226,6 +231,34 @@ mod status_item {
             "show reuses the prepared status item"
         );
         assert!(calls.borrow().contains(&"title \" 2\"".to_string()));
+    }
+
+    #[test]
+    fn highlight_forwards_dedups_and_ignores_removed_item() {
+        let (mut tray, calls) = tray();
+        let ctx = Context::default();
+        tray.set_highlighted(true);
+        assert!(calls.borrow().is_empty());
+
+        tray.prepare(&ctx);
+        tray.set_highlighted(true);
+        tray.set_highlighted(true);
+        tray.set_highlighted(false);
+        tray.set_highlighted(false);
+        tray.set_highlighted(true);
+        tray.remove();
+        tray.set_highlighted(false);
+
+        let highlights: Vec<String> = calls
+            .borrow()
+            .iter()
+            .filter(|call| call.starts_with("highlighted"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            highlights,
+            ["highlighted true", "highlighted false", "highlighted true"]
+        );
     }
 }
 
@@ -1247,5 +1280,303 @@ mod panel_place {
             "the panel spans the icon at x {icon_middle} on the 1x display; it opened at {spot:?}"
         );
         assert_eq!(spot.y, click.y + click.height + theme::PANEL_GAP);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn opening_the_panel_on_mac_does_not_activate_the_app_with_focus() {
+        let ctx = egui::Context::default();
+        ctx.set_embed_viewports(false);
+        let input = || {
+            let mut raw = RawInput::default();
+            raw.viewports.insert(
+                ViewportId::ROOT,
+                ViewportInfo {
+                    native_pixels_per_point: Some(2.0),
+                    monitor_size: Some(egui::vec2(1440.0, 900.0)),
+                    ..ViewportInfo::default()
+                },
+            );
+            raw
+        };
+        let mut window = PanelWindow::default();
+        let mut state = PanelState::default();
+        ctx.run_ui(input(), |ui| window.show(ui.ctx(), &state, false))
+            .textures_delta
+            .clear();
+        state.open();
+        let mut out = ctx.run_ui(input(), |ui| {
+            window.place(
+                Click {
+                    x: 2000.0,
+                    y: 0.0,
+                    width: 60.0,
+                    height: 48.0,
+                    display: None,
+                },
+                ui.ctx(),
+            );
+            window.show(ui.ctx(), &state, false);
+        });
+        out.textures_delta.clear();
+        let panel = ViewportId::from_hash_of("prw menu-bar panel");
+        let commands = &out
+            .viewport_output
+            .get(&panel)
+            .expect("the panel's window")
+            .commands;
+        assert!(
+            commands
+                .iter()
+                .any(|command| matches!(command, ViewportCommand::OuterPosition(_))),
+            "{commands:?}"
+        );
+        assert!(
+            !commands.contains(&ViewportCommand::Focus),
+            "macOS panel must open without activating the app: {commands:?}"
+        );
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod mac_panel {
+    use objc2::{sel, ClassType};
+    use objc2_app_kit::{
+        NSFloatingWindowLevel, NSPanel, NSPopUpMenuWindowLevel, NSWindow,
+        NSWindowCollectionBehavior, NSWindowStyleMask,
+    };
+    use prw_window::macpanel::{panel_class, MacPanel, MacPanelConfig};
+    use prw_window::panelwindow::PanelWindow;
+
+    #[test]
+    fn mac_panel_config_uses_nonactivating_fullscreen_auxiliary_overlay() {
+        let cfg = MacPanelConfig::overlay();
+        assert!(cfg
+            .style_mask
+            .contains(NSWindowStyleMask::NonactivatingPanel));
+        assert!(cfg
+            .collection_behavior
+            .contains(NSWindowCollectionBehavior::CanJoinAllSpaces));
+        assert!(cfg
+            .collection_behavior
+            .contains(NSWindowCollectionBehavior::FullScreenAuxiliary));
+        assert!(cfg
+            .collection_behavior
+            .contains(NSWindowCollectionBehavior::Stationary));
+        assert!(cfg
+            .collection_behavior
+            .contains(NSWindowCollectionBehavior::IgnoresCycle));
+        assert_eq!(cfg.level, NSPopUpMenuWindowLevel);
+        assert!(cfg.level > NSFloatingWindowLevel);
+        assert!(!cfg.hides_on_deactivate);
+        assert!(cfg.floating_panel);
+        assert!(cfg.works_when_modal);
+        assert_eq!(MacPanel::new(PanelWindow::TITLE).config(), cfg);
+    }
+
+    #[test]
+    fn mac_panel_class_inherits_from_nspanel_and_becomes_key_without_main() {
+        let class = panel_class();
+        assert_eq!(class.superclass(), Some(NSPanel::class()));
+        assert!(class.responds_to(sel!(canBecomeKeyWindow)));
+        assert!(class.responds_to(sel!(canBecomeMainWindow)));
+        assert_eq!(class.instance_size(), NSWindow::class().instance_size());
+    }
+}
+
+mod panel_handover {
+    use super::panelled::Panelled;
+    use eframe::egui::{self, Key};
+    use egui_kittest::kittest::Queryable;
+    use prw_window::panelhandover::{Handed, PanelHandover};
+    use prw_window::panelstate::{PanelGo, PanelState};
+    use prw_window::shell::ShellHost;
+    use prw_window::tray::Click;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    const WORLD: &str = include_str!("worlds/panel.json");
+
+    fn loaded_open_state() -> (PanelState, Panelled) {
+        let (prw, _) = Panelled::new(&[WORLD]);
+        let mut state = PanelState::default();
+        state.poll(&prw, 0.0);
+        state.poll(&prw, 0.0);
+        state.open();
+        (state, prw)
+    }
+
+    #[test]
+    fn outside_click_closes_panel_without_prior_focus_and_keeps_in_panel_action() {
+        let (mut state, _) = loaded_open_state();
+        let handover = Rc::new(RefCell::new(PanelHandover::default()));
+        assert_eq!(handover.borrow_mut().hand(&state, false), Handed::Opened);
+
+        let shared = Rc::clone(&handover);
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(300.0, 760.0))
+                .build_ui(move |ui| {
+                    shared.borrow_mut().draw(ui);
+                });
+        harness.run_steps(2);
+        assert!(!handover.borrow_mut().take().close);
+
+        harness.get_by_label("Check now").click();
+        harness.step();
+        handover.borrow_mut().dismiss_outside();
+
+        let said = handover.borrow_mut().take();
+        assert_eq!(said.go, Some(PanelGo::CheckNow));
+        assert!(said.close);
+
+        state.close();
+        assert_eq!(handover.borrow_mut().hand(&state, false), Handed::Same);
+        handover.borrow_mut().dismiss_outside();
+        assert!(!handover.borrow_mut().take().close);
+    }
+
+    #[test]
+    fn escape_and_status_item_toggle_close_panel_without_focus() {
+        let (mut state, prw) = loaded_open_state();
+        let handover = Rc::new(RefCell::new(PanelHandover::default()));
+        assert_eq!(handover.borrow_mut().hand(&state, false), Handed::Opened);
+
+        let shared = Rc::clone(&handover);
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(300.0, 760.0))
+                .build_ui(move |ui| {
+                    shared.borrow_mut().draw(ui);
+                });
+        harness.run_steps(2);
+        harness.key_press(Key::Escape);
+        harness.step();
+        assert!(handover.borrow_mut().take().close);
+
+        let ctx = egui::Context::default();
+        ctx.set_embed_viewports(false);
+        let mut host = ShellHost::default();
+        let click = Click {
+            x: 800.0,
+            y: 0.0,
+            width: 24.0,
+            height: 24.0,
+            display: None,
+        };
+        state.close();
+        let _ = host.poll_panel_window(&ctx, 1.0, &mut state, false, &prw, Some(click));
+        assert!(state.open);
+        let _ = host.poll_panel_window(&ctx, 1.1, &mut state, false, &prw, Some(click));
+        assert!(!state.open);
+    }
+
+    #[test]
+    fn panel_open_and_close_paths_sync_tray_highlight() {
+        use prw_window::pane::Pane;
+        use prw_window::panelstate::Outside;
+        use prw_window::presence::Presence;
+
+        let (mut state, prw) = loaded_open_state();
+        state.close();
+
+        let bars = crate::common::bars::Bars::default();
+        let mut tray = bars.tray();
+        let ctx = egui::Context::default();
+        tray.prepare(&ctx);
+
+        let mut host = ShellHost::default();
+        host.set_tray(tray);
+
+        let click = Click {
+            x: 800.0,
+            y: 0.0,
+            width: 24.0,
+            height: 24.0,
+            display: None,
+        };
+
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = host.poll_panel_window(ui.ctx(), 1.0, &mut state, false, &prw, None);
+        })
+        .textures_delta
+        .clear();
+        assert_eq!(*bars.highlighted.lock().unwrap(), [false]);
+
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = host.poll_panel_window(ui.ctx(), 2.0, &mut state, false, &prw, Some(click));
+        })
+        .textures_delta
+        .clear();
+        assert!(state.open);
+        assert_eq!(*bars.highlighted.lock().unwrap(), [false, true]);
+
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = host.poll_panel_window(ui.ctx(), 2.1, &mut state, false, &prw, Some(click));
+        })
+        .textures_delta
+        .clear();
+        assert!(!state.open);
+        assert_eq!(*bars.highlighted.lock().unwrap(), [false, true, false]);
+
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = host.poll_panel_window(ui.ctx(), 3.0, &mut state, false, &prw, Some(click));
+        })
+        .textures_delta
+        .clear();
+        assert!(state.open);
+        assert_eq!(
+            *bars.highlighted.lock().unwrap(),
+            [false, true, false, true]
+        );
+
+        let mut esc = egui::RawInput::default();
+        esc.events.push(egui::Event::Key {
+            key: Key::Escape,
+            physical_key: Some(Key::Escape),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+        ctx.run_ui(esc, |ui| {
+            let _ = host.poll_panel_window(ui.ctx(), 3.1, &mut state, false, &prw, None);
+        })
+        .textures_delta
+        .clear();
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = host.poll_panel_window(ui.ctx(), 3.2, &mut state, false, &prw, None);
+        })
+        .textures_delta
+        .clear();
+        assert!(!state.open);
+        assert_eq!(
+            *bars.highlighted.lock().unwrap(),
+            [false, true, false, true, false]
+        );
+
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = host.poll_panel_window(ui.ctx(), 4.0, &mut state, false, &prw, Some(click));
+        })
+        .textures_delta
+        .clear();
+        assert!(state.open);
+        assert_eq!(
+            *bars.highlighted.lock().unwrap(),
+            [false, true, false, true, false, true]
+        );
+
+        let mut presence = Presence::default();
+        let _ = host.panel_outside(
+            Outside::Pane(Pane::Settings),
+            &ctx,
+            4.1,
+            &mut state,
+            &mut presence,
+        );
+        assert!(!state.open);
+        assert_eq!(
+            *bars.highlighted.lock().unwrap(),
+            [false, true, false, true, false, true, false]
+        );
     }
 }

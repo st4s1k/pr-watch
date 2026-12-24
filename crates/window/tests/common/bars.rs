@@ -23,6 +23,7 @@ pub struct Bars {
     pub actions: Arc<Mutex<Option<SyncSender<MenuAction>>>>,
     pub menus: Arc<Mutex<Vec<Vec<Entry>>>>,
     pub app_menus: Arc<Mutex<Vec<AppMenu>>>,
+    pub highlighted: Arc<Mutex<Vec<bool>>>,
     pub removed: Arc<Mutex<usize>>,
     pub slow: Arc<Mutex<Option<SlowCall>>>,
 }
@@ -68,6 +69,9 @@ impl Item for FakeItem {
     }
     fn set_app_menu(&self, menu: &AppMenu) {
         self.0.app_menus.lock().unwrap().push(menu.clone());
+    }
+    fn set_highlighted(&self, highlighted: bool) {
+        self.0.highlighted.lock().unwrap().push(highlighted);
     }
 }
 

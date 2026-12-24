@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+use crate::macpanel::MacPanel;
 use crate::panelhandover::{Handed, PanelHandover, PanelSaid};
 use crate::panelstate::PanelState;
 use crate::tray::Click;
@@ -12,6 +14,8 @@ pub struct PanelWindow {
     spot: Pos2,
     closed_at: f64,
     handover: Arc<Mutex<PanelHandover>>,
+    #[cfg(target_os = "macos")]
+    mac: MacPanel,
 }
 
 impl Default for PanelWindow {
@@ -20,11 +24,15 @@ impl Default for PanelWindow {
             spot: Pos2::ZERO,
             closed_at: f64::NEG_INFINITY,
             handover: Arc::default(),
+            #[cfg(target_os = "macos")]
+            mac: MacPanel::new(Self::TITLE),
         }
     }
 }
 
 impl PanelWindow {
+    pub const TITLE: &'static str = "PR Watch Panel";
+
     fn id() -> ViewportId {
         ViewportId::from_hash_of("prw menu-bar panel")
     }
@@ -35,6 +43,8 @@ impl PanelWindow {
 
     pub fn closed(&mut self, now: f64) {
         self.closed_at = now;
+        #[cfg(target_os = "macos")]
+        self.mac.close();
     }
 
     pub fn place(&mut self, click: Click, ctx: &Context) {
@@ -64,7 +74,12 @@ impl PanelWindow {
     }
 
     pub fn said(&mut self) -> PanelSaid {
-        self.handover.lock().take()
+        let mut handover = self.handover.lock();
+        #[cfg(target_os = "macos")]
+        if self.mac.take_dismissed() {
+            handover.dismiss_outside();
+        }
+        handover.take()
     }
 
     pub fn show(&mut self, ctx: &Context, state: &PanelState, checking: bool) {
@@ -74,17 +89,35 @@ impl PanelWindow {
         }
         let handed = self.handover.lock().hand(state, checking);
         let builder = ViewportBuilder::default()
-            .with_title("PR Watch")
+            .with_title(Self::TITLE)
             .with_inner_size(Vec2::splat(theme::PANEL_WIDTH))
             .with_decorations(false)
             .with_resizable(false)
             .with_always_on_top()
             .with_taskbar(false)
             .with_visible(state.open);
+        #[cfg(target_os = "macos")]
+        let builder = builder.with_active(false);
         let handover = Arc::clone(&self.handover);
         ctx.show_viewport_deferred(Self::id(), builder, move |ui, _| {
             handover.lock().draw(ui);
         });
+        #[cfg(target_os = "macos")]
+        {
+            if state.open {
+                if handed == Handed::Opened {
+                    ctx.send_viewport_cmd_to(Self::id(), ViewportCommand::OuterPosition(self.spot));
+                    self.mac.open(ctx);
+                    ctx.request_repaint_of(ViewportId::ROOT);
+                } else {
+                    self.mac.order_front_if_needed(ctx);
+                }
+            } else {
+                let _ = self.mac.ensure_configured();
+                self.mac.close();
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
         if handed == Handed::Opened {
             ctx.send_viewport_cmd_to(Self::id(), ViewportCommand::OuterPosition(self.spot));
             ctx.send_viewport_cmd_to(Self::id(), ViewportCommand::Focus);

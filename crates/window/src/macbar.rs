@@ -6,7 +6,7 @@ use crate::traymenu::{Choice, Entry};
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSEvent, NSScreen};
 use objc2_foundation::NSString;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
@@ -17,6 +17,21 @@ pub struct MacBar;
 struct MacItem {
     icon: TrayIcon,
     app_menu: RefCell<Option<Menu>>,
+    highlighted: Cell<bool>,
+}
+
+impl MacItem {
+    fn apply_highlight(&self, highlighted: bool) {
+        if let Some(main) = MainThreadMarker::new() {
+            if let Some(button) = self
+                .icon
+                .ns_status_item()
+                .and_then(|status_item| status_item.button(main))
+            {
+                button.highlight(highlighted);
+            }
+        }
+    }
 }
 
 impl Bar for MacBar {
@@ -69,6 +84,7 @@ impl Bar for MacBar {
         Some(Box::new(MacItem {
             icon: made,
             app_menu: RefCell::new(None),
+            highlighted: Cell::new(false),
         }))
     }
 }
@@ -81,11 +97,17 @@ impl Item for MacItem {
             } else {
                 self.icon.set_icon(Some(icon))
             };
+            if self.highlighted.get() {
+                self.apply_highlight(true);
+            }
         }
     }
 
     fn set_title(&self, title: &str) {
         self.icon.set_title(Some(title));
+        if self.highlighted.get() {
+            self.apply_highlight(true);
+        }
         if let Some(main) = MainThreadMarker::new() {
             let badge = (!title.trim().is_empty()).then(|| NSString::from_str(title.trim()));
             NSApplication::sharedApplication(main)
@@ -205,6 +227,11 @@ impl Item for MacItem {
         bar.init_for_nsapp();
         help.set_as_help_menu_for_nsapp();
         *self.app_menu.borrow_mut() = Some(bar);
+    }
+
+    fn set_highlighted(&self, highlighted: bool) {
+        self.highlighted.set(highlighted);
+        self.apply_highlight(highlighted);
     }
 }
 

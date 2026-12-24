@@ -154,6 +154,12 @@ fn opening_again_shows_the_same_window_at_the_icon_and_focuses_it() {
         .collect();
     assert_eq!(others, [panel_id()]);
     let told = run.told();
+    #[cfg(target_os = "macos")]
+    {
+        assert!(!told.contains(&ViewportCommand::Focus), "{told:?}");
+        assert_eq!(run.builder().active, Some(false));
+    }
+    #[cfg(not(target_os = "macos"))]
     assert!(told.contains(&ViewportCommand::Focus), "{told:?}");
     assert!(
         told.iter()

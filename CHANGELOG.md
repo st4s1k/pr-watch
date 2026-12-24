@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Menu-bar panel over full-screen apps on Mac
+
+- **Fixed** Clicking the PR Watch menu-bar icon over a full-screen app on Mac now opens the panel on that Space without switching Spaces.
+- **Fixed** Clicking outside the panel, pressing `Escape`, or clicking the menu-bar icon again closes the panel without activating PR Watch.
+- **Fixed** The menu-bar icon on Mac now stays highlighted while the panel is open and clears as soon as it closes.
+
 ### A teammate's review lock shows their review running instead of Changes requested
 
 - **Fixed** Your PR no longer shows "Changes requested" when a teammate's PR Watch holds a review lock on it. A running lock shows "<login> is reviewing" and names them as next to move. A stopped lock shows "<login>'s review stopped · blocks merge until finished or dismissed" and names them as next to move. Plain change requests still show "Changes requested".

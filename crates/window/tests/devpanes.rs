@@ -413,6 +413,7 @@ fn dev_stop_now_from_tray_asks_before_running_even_without_dev_pane_open() {
         fn set_tooltip(&self, _tip: &str) {}
         fn set_menu(&self, _entries: &[Entry]) {}
         fn set_app_menu(&self, _menu: &AppMenu) {}
+        fn set_highlighted(&self, _highlighted: bool) {}
     }
 
     struct CaptureBar(Arc<Mutex<Option<std::sync::mpsc::SyncSender<Choice>>>>);

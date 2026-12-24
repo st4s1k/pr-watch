@@ -295,7 +295,13 @@ fn window_builds_no_raw_button() {
     board_sources(&root.join("crates/window/src"), &mut files);
     let mut hits = vec![];
     for file in files {
+        let rel = rel_path(&root, &file);
         let text = fs::read_to_string(&file).unwrap();
+        let checked = if rel == "crates/window/src/macbar.rs" {
+            text.replace("status_item.button(", "")
+        } else {
+            text
+        };
         for needle in [
             ".button(",
             ".small_button(",
@@ -307,8 +313,8 @@ fn window_builds_no_raw_button() {
             "button(ui, \"OK\"",
             "link(ui, \"OK\"",
         ] {
-            if text.contains(needle) {
-                hits.push(format!("{}: {needle}", rel_path(&root, &file)));
+            if checked.contains(needle) {
+                hits.push(format!("{rel}: {needle}"));
             }
         }
     }

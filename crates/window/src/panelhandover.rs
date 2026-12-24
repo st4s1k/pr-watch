@@ -58,6 +58,12 @@ impl PanelHandover {
         handed
     }
 
+    pub fn dismiss_outside(&mut self) {
+        if self.shown.is_some() {
+            self.said.close = true;
+        }
+    }
+
     pub fn take(&mut self) -> PanelSaid {
         std::mem::take(&mut self.said)
     }

@@ -65,6 +65,7 @@ pub trait Item {
     fn set_tooltip(&self, tip: &str);
     fn set_menu(&self, entries: &[Entry]);
     fn set_app_menu(&self, menu: &AppMenu);
+    fn set_highlighted(&self, highlighted: bool);
 }
 
 pub struct Listen {
@@ -93,6 +94,7 @@ pub struct Tray {
     shown: Option<TrayShown>,
     menu: Option<Vec<Entry>>,
     app_menu: Option<AppMenu>,
+    highlighted: Option<bool>,
     clicks: Receiver<Click>,
     choices: Receiver<Choice>,
     menu_actions: Receiver<MenuAction>,
@@ -118,6 +120,7 @@ impl Tray {
             shown: None,
             menu: None,
             app_menu: None,
+            highlighted: None,
             clicks,
             choices,
             menu_actions,
@@ -187,6 +190,16 @@ impl Tray {
         if self.app_menu.as_ref() != Some(&menu) {
             item.set_app_menu(&menu);
             self.app_menu = Some(menu);
+        }
+    }
+
+    pub fn set_highlighted(&mut self, highlighted: bool) {
+        let Some(item) = &self.item else {
+            return;
+        };
+        if self.highlighted != Some(highlighted) {
+            item.set_highlighted(highlighted);
+            self.highlighted = Some(highlighted);
         }
     }
 

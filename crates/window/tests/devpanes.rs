@@ -1265,6 +1265,7 @@ fn seeded_badge_board() -> Board {
             line: "Line 1".into(),
             state: "waiting".into(),
             picture: None,
+            tracks: Vec::new(),
         },
         prw_dev::topics::Topic {
             stem: "t2".into(),
@@ -1272,6 +1273,7 @@ fn seeded_badge_board() -> Board {
             line: "Line 2".into(),
             state: "waiting, VIP".into(),
             picture: None,
+            tracks: Vec::new(),
         },
         prw_dev::topics::Topic {
             stem: "t3".into(),
@@ -1279,6 +1281,7 @@ fn seeded_badge_board() -> Board {
             line: "Line 3".into(),
             state: "open".into(),
             picture: None,
+            tracks: Vec::new(),
         },
     ]);
     board.digs = Some(vec![
@@ -1847,6 +1850,7 @@ pub(crate) fn populated_board(name: &str) -> Board {
             line: "Unify dev pane widgets with prw-ui".into(),
             state: "asking, high".into(),
             picture: None,
+            tracks: Vec::new(),
         },
         prw_dev::topics::Topic {
             stem: "watch-followups".into(),
@@ -1854,6 +1858,7 @@ pub(crate) fn populated_board(name: &str) -> Board {
             line: "Keep pane contrast across all 14 themes".into(),
             state: "open".into(),
             picture: None,
+            tracks: Vec::new(),
         },
     ]);
     board.digs = Some(vec![
@@ -2343,6 +2348,7 @@ fn topics_pane_draws_topics_and_digs_without_tools_dir() {
         line: "Needs review".into(),
         state: "asking".into(),
         picture: None,
+        tracks: Vec::new(),
     }]);
     board.digs = Some(vec![prw_dev::loops::digs::Dig {
         topic: "t1".into(),

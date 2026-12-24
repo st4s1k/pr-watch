@@ -51,6 +51,7 @@ pub trait DigWorld {
     fn put(&mut self, d: &Dig);
     fn drop_dig(&mut self, topic: &str, why: &str);
     fn unmark(&mut self, topic: &str);
+    fn promote(&mut self, topic: &str);
     fn say(&mut self, line: &str);
 }
 
@@ -88,19 +89,9 @@ fn end_dig(w: &mut dyn DigWorld, topic: &str, why: &str) {
 fn live(w: &mut dyn DigWorld) -> Vec<(Dig, String)> {
     let mut left = Vec::new();
     for d in w.digs() {
-        let state = w.topic_state(&d.topic);
-        let over = match state.as_deref().map(state_word) {
-            None => Some("gone"),
-            Some(word @ ("settled" | "closed")) => Some(word),
-            Some(_) => None,
-        };
-        match over {
-            Some(word) => end_dig(
-                w,
-                &d.topic,
-                &format!("dig dropped: topic {} {word}", d.topic),
-            ),
-            None => left.push((d, state.unwrap_or_default())),
+        match w.topic_state(&d.topic) {
+            None => end_dig(w, &d.topic, &format!("dig dropped: topic {} gone", d.topic)),
+            Some(state) => left.push((d, state)),
         }
     }
     left
@@ -123,6 +114,7 @@ pub fn step(w: &mut dyn DigWorld) -> bool {
     let end = w.run(&d);
     let after = w.dig_text(&d.topic);
     if wrote_dig(before.as_deref(), after.as_deref()) {
+        w.promote(&d.topic);
         end_dig(w, &d.topic, &format!("dig done: {}", d.topic));
         return true;
     }
@@ -269,6 +261,13 @@ impl DigWorld for Real {
 
     fn unmark(&mut self, topic: &str) {
         DigAdd::mark(&self.topic_file(topic), false);
+    }
+
+    fn promote(&mut self, topic: &str) {
+        let path = self.topic_file(topic);
+        if let Err(why) = topics::promote_open(&path, None) {
+            self.say(&format!("dig promote failed for {topic}: {why}"));
+        }
     }
 
     fn say(&mut self, line: &str) {

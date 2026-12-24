@@ -725,25 +725,18 @@ fn an_unconfirmed_dev_only_item_is_queued_high() {
 }
 
 #[test]
-fn a_closed_topic_reopens_as_open_with_its_history() {
+fn open_topic_writes_new_topic_and_keeps_existing_open_topic() {
     let tools = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("optimizer-reopen-{}", std::process::id()));
+        .join(format!("optimizer-open-{}", std::process::id()));
     let _ = fs::remove_dir_all(&tools);
     let file = tools.join("topics/trace-step-cargo.md");
-    let new = "# trace-step-cargo\n\nSecond.\nState: open. Opened: 2026-12-20\nTrace: step:cargo\n\n## Facts\n\n- the second time\n";
-    open_topic(&tools, "trace-step-cargo", new).unwrap();
-    assert_eq!(fs::read_to_string(&file).unwrap(), new);
+    let first = "# trace-step-cargo\n\nFirst.\nState: open. Opened: 2026-12-14\nTrace: step:cargo\n\n## Facts\n\n- the first time\n";
+    let second = "# trace-step-cargo\n\nSecond.\nState: open. Opened: 2026-12-20\nTrace: step:cargo\n\n## Facts\n\n- the second time\n";
+    open_topic(&tools, "trace-step-cargo", first).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), first);
 
-    fs::write(
-        &file,
-        "# trace-step-cargo\n\nFirst.\nState: closed. Opened: 2026-12-14\nTrace: step:cargo\n\n## Facts\n\n- the first time\n",
-    )
-    .unwrap();
-    open_topic(&tools, "trace-step-cargo", new).unwrap();
-    let got = fs::read_to_string(&file).unwrap();
-    assert!(got.contains("State: open. Opened: 2026-12-20"), "{got}");
-    assert!(!got.contains("State: closed"), "{got}");
-    assert!(got.contains("- the first time") && got.contains("- the second time"));
+    open_topic(&tools, "trace-step-cargo", second).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), first);
     assert_eq!(open_trace_keys_in(&tools), ["step:cargo"]);
     let _ = fs::remove_dir_all(&tools);
 }

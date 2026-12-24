@@ -26,7 +26,7 @@ use crate::ship::world::Real as Ship;
 use crate::topics;
 use crate::watchdog::daily::{OPTIMIZER, OPTIMIZER_TRIED};
 use crate::Error;
-use engine::{reopened_topic, AddResult, OptimizerEngine, OptimizerWorld, Places};
+use engine::{AddResult, OptimizerEngine, OptimizerWorld, Places};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use scorecard::{Scorecard, SCORECARD_FILE};
@@ -141,7 +141,7 @@ pub fn version_holds_sha(repo: &Path, sha: &str, version: &str) -> Option<bool> 
 pub fn open_trace_keys_in(tools: &Path) -> Vec<String> {
     let dir = DevHome::of(tools).join("topics");
     let mut keys = Vec::new();
-    for topic in topics::open(tools).into_iter().filter(|t| !t.closed()) {
+    for topic in topics::open(tools) {
         let Ok(text) = fs::read_to_string(dir.join(format!("{}.md", topic.stem))) else {
             continue;
         };
@@ -179,12 +179,8 @@ pub fn open_topic(tools: &Path, topic: &str, text: &str) -> Result<(), Error> {
     let dir = DevHome::of(tools).join("topics");
     fs::create_dir_all(&dir).at("topic folder")?;
     let file = dir.join(format!("{topic}.md"));
-    let Ok(old) = fs::read_to_string(&file) else {
-        return put_unique(&file, text);
-    };
-    let closed = topics::read(tools, topic).is_some_and(|t| t.closed());
-    if closed {
-        put_unique(&file, &reopened_topic(&old, text))?;
+    if !file.exists() {
+        put_unique(&file, text)?;
     }
     Ok(())
 }

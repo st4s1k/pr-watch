@@ -13,6 +13,7 @@ fn topic(state: &str) -> Topic {
         line: String::new(),
         state: state.into(),
         picture: None,
+        tracks: vec![],
     }
 }
 
@@ -97,6 +98,7 @@ fn opened_topic_path_is_a_link_that_opens_the_file() {
         line: "Summary".into(),
         state: "open".into(),
         picture: None,
+        tracks: vec![],
     };
     board.opened = Some((TopicsCard::KEY.into(), "my-topic".into()));
 

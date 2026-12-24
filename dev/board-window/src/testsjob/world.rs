@@ -243,7 +243,7 @@ impl SystemsWorld for Real {
     }
 
     fn topic_open(&mut self, topic: &str) -> bool {
-        crate::topics::read(&self.ship.q.tools, topic).is_some_and(|t| !t.closed())
+        crate::topics::read(&self.ship.q.tools, topic).is_some_and(|t| t.bucket().is_some())
     }
 
     fn open_topic(&mut self, topic: &str, text: &str, brief: &str) -> (bool, String) {

@@ -251,7 +251,7 @@ impl ReleaseCut {
         };
         let body = format!(
             "# Release {version} stopped by the file scan\n\n\
-             State: open, high ({version} release scan stop). Opened: {when}.\n\n\
+             State: asking, high ({version} release scan stop). Opened: {when}.\n\n\
              Release {version} stopped during the file scan.\n\
              Scan: {said}\n\
              Log: {log}\n\n\

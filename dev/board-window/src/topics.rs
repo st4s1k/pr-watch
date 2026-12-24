@@ -1,11 +1,13 @@
 use crate::cmds::devhome::DevHome;
 use crate::cmds::digadd::DigAdd;
+use crate::error::IoAt;
+use crate::loops::digs::Dig;
 use crate::reader::items::Priority;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::cmp::Reverse;
 use std::fs;
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -48,6 +50,8 @@ pub struct Topic {
     pub state: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracks: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -65,6 +69,7 @@ fn is_atx_heading(l: &str) -> bool {
 
 fn parse(stem: &str, text: &str) -> Topic {
     let (mut name, mut line, mut state) = (stem.to_string(), String::new(), String::new());
+    let mut tracks = Vec::new();
     let mut named = false;
     for l in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
         if let Some(n) = l.strip_prefix("# ").filter(|_| !named) {
@@ -76,6 +81,12 @@ fn parse(stem: &str, text: &str) -> Topic {
             if line.is_empty() && at > 0 {
                 line = l[..at].trim().to_string();
             }
+        } else if let Some(rest) = l.strip_prefix("Tracks:") {
+            tracks.extend(
+                rest.split(|c: char| c == ',' || c.is_whitespace())
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string),
+            );
         } else if line.is_empty() && l != DigAdd::MARK && !is_atx_heading(l) {
             line = l.to_string();
         }
@@ -87,7 +98,145 @@ fn parse(stem: &str, text: &str) -> Topic {
         line: bare(line),
         state,
         picture: crate::queue::pictures::first_written(text),
+        tracks,
     }
+}
+
+fn queue_root(tools: &Path) -> PathBuf {
+    DevHome::of(tools).join(crate::queue::BRANCH)
+}
+
+fn has_active_dig(queue: &Path, stem: &str) -> bool {
+    let Ok(text) = fs::read_to_string(Dig::file(queue, stem)) else {
+        return false;
+    };
+    serde_json::from_str::<Dig>(&text).is_ok_and(|d| d.state != Dig::PARKED)
+}
+
+fn item_is_active(queue: &Path, id: &str) -> bool {
+    let id = id.trim_end_matches(".json");
+    if id.is_empty() {
+        return false;
+    }
+    crate::reader::items::lanes().any(|(lane, _)| {
+        queue.join(lane).join(format!("{id}.json")).is_file()
+            || queue
+                .join("parked")
+                .join(lane)
+                .join(format!("{id}.json"))
+                .is_file()
+    })
+}
+
+fn has_active_owner(queue: &Path, topic: &Topic) -> bool {
+    has_active_dig(queue, &topic.stem) || topic.tracks.iter().any(|id| item_is_active(queue, id))
+}
+
+fn split_eol(line: &str) -> (&str, &str) {
+    if let Some(body) = line.strip_suffix("\r\n") {
+        (body, "\r\n")
+    } else if let Some(body) = line.strip_suffix('\n') {
+        (body, "\n")
+    } else {
+        (line, "")
+    }
+}
+
+fn append_note(rest: &str, note: &str) -> String {
+    let (before_opened, opened_tail) = match rest.find(". Opened") {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, ""),
+    };
+    let trimmed = before_opened.trim_end();
+    let (core, dot) = if opened_tail.is_empty() {
+        match trimmed.strip_suffix('.') {
+            Some(c) => (c, "."),
+            None => (trimmed, ""),
+        }
+    } else {
+        (trimmed, "")
+    };
+    let noted = if let Some(inner) = core.strip_suffix(')') {
+        format!("{inner}; {note})")
+    } else {
+        format!("{core} ({note})")
+    };
+    format!("{noted}{dot}{opened_tail}")
+}
+
+pub fn promote_open_text(text: &str, note: Option<&str>) -> Option<String> {
+    let mut out = String::with_capacity(text.len() + 32);
+    let mut changed = false;
+    let mut seen_state = false;
+    for raw in text.split_inclusive('\n') {
+        if !seen_state {
+            let (line, eol) = split_eol(raw);
+            if let Some(at) = line.find("State:") {
+                seen_state = true;
+                let prefix = &line[..at];
+                let after_colon = &line[at + 6..];
+                let body = after_colon.trim_start();
+                let ws = &after_colon[..after_colon.len() - body.len()];
+                if state_word(body) == "open" {
+                    let rest = &body["open".len()..];
+                    let tail = match note {
+                        Some(n) if !n.is_empty() => append_note(rest, n),
+                        _ => rest.to_string(),
+                    };
+                    out.push_str(prefix);
+                    out.push_str("State:");
+                    out.push_str(ws);
+                    out.push_str("asking");
+                    out.push_str(&tail);
+                    out.push_str(eol);
+                    changed = true;
+                    continue;
+                }
+            }
+        }
+        out.push_str(raw);
+    }
+    changed.then_some(out)
+}
+
+pub fn promote_open(path: &Path, note: Option<&str>) -> io::Result<bool> {
+    let text = fs::read_to_string(path)?;
+    let Some(next) = promote_open_text(&text, note) else {
+        return Ok(false);
+    };
+    fs::write(path, next)?;
+    Ok(true)
+}
+
+pub fn on_item_done(tools: &Path, item_id: &str) -> Result<Vec<String>, crate::Error> {
+    let id = item_id.trim_end_matches(".json");
+    if id.is_empty() {
+        return Ok(Vec::new());
+    }
+    let home = DevHome::of(tools);
+    let topics_dir = home.join("topics");
+    let queue = home.join(crate::queue::BRANCH);
+    let mut promoted = Vec::new();
+    for topic in all(tools) {
+        if topic.bucket() != Some(TopicBucket::Open) {
+            continue;
+        }
+        if !topic
+            .tracks
+            .iter()
+            .any(|t| t.trim_end_matches(".json") == id)
+        {
+            continue;
+        }
+        if topic.tracks.iter().any(|t| item_is_active(&queue, t)) {
+            continue;
+        }
+        let path = topics_dir.join(format!("{}.md", topic.stem));
+        if promote_open(&path, Some("tracked items shipped")).at(path.display().to_string())? {
+            promoted.push(topic.stem);
+        }
+    }
+    Ok(promoted)
 }
 
 pub fn all(tools: &Path) -> Vec<Topic> {
@@ -116,20 +265,32 @@ pub fn all(tools: &Path) -> Vec<Topic> {
 
 pub fn scan(tools: &Path) -> TopicScan {
     let mut scan = TopicScan::default();
+    let queue = queue_root(tools);
     for topic in all(tools) {
-        if topic.bucket().is_some() {
-            scan.topics.push(topic);
-        } else if topic.state.is_empty() {
-            scan.bad.push(format!(
-                "Topic {}.md: missing State line (expected \"State: asking\" or \"State: open\")",
-                topic.stem
-            ));
-        } else {
-            scan.bad.push(format!(
-                "Topic {}.md: unrecognized state \"{}\" (expected \"asking\" or \"open\")",
-                topic.stem,
-                state_word(&topic.state)
-            ));
+        match topic.bucket() {
+            Some(TopicBucket::NeedsYou) => scan.topics.push(topic),
+            Some(TopicBucket::Open) => {
+                if !has_active_owner(&queue, &topic) {
+                    scan.bad.push(format!(
+                        "Topic {}.md: open topic has no active dig or tracked item",
+                        topic.stem
+                    ));
+                }
+                scan.topics.push(topic);
+            }
+            None if topic.state.is_empty() => {
+                scan.bad.push(format!(
+                    "Topic {}.md: missing State line (expected \"State: asking\" or \"State: open\")",
+                    topic.stem
+                ));
+            }
+            None => {
+                scan.bad.push(format!(
+                    "Topic {}.md: unrecognized state \"{}\" (expected \"asking\" or \"open\")",
+                    topic.stem,
+                    state_word(&topic.state)
+                ));
+            }
         }
     }
     scan
@@ -167,10 +328,6 @@ impl Topic {
         TopicBucket::of(&self.state)
     }
 
-    pub fn closed(&self) -> bool {
-        self.state.starts_with("closed")
-    }
-
     pub fn level(&self) -> Option<Priority> {
         let rest = self.state[state_word(&self.state).len()..].strip_prefix(", ")?;
         let word: String = rest.chars().take_while(|c| c.is_alphanumeric()).collect();
@@ -181,7 +338,9 @@ impl Topic {
     }
 
     fn rank(&self) -> Priority {
-        self.level().filter(|_| !self.closed()).unwrap_or_default()
+        self.level()
+            .filter(|_| self.bucket().is_some())
+            .unwrap_or_default()
     }
 }
 

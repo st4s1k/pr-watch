@@ -18,7 +18,7 @@ pub const WEEK: i64 = 7 * DAY;
 
 pub const EVENT: [(&str, &str); 10] = [
     ("groom", "after an add · DECISIONS news · weekly"),
-    ("dig", "when a topic waits"),
+    ("dig", "when a dig is queued"),
     ("docsweep", "after each release · blocks nothing"),
     ("docsfull", "once a day"),
     ("doctor", "on trouble · at most 3 per lane in 12 h"),

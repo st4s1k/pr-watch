@@ -17,6 +17,8 @@ Write topic files and the hand-over in programmer shorthand, and keep the mainta
 
 A topic has two deterministic states (the maintainer, 2026-12-12): `State: asking` (Needs you, waiting on the maintainer's pick or answer, such as groom delete proposals or design quizzes) and `State: open` (Open, an undecided topic or ongoing multi-step investigation). Any other or missing state is reported in Build errors.
 
+Every `State: open` topic needs an active owner, either a queued or running dig or a `Tracks: <item-id1>, <item-id2>` header naming a queued or parked item. A `State: open` topic with neither is reported in Build errors. Finishing a dig moves `State: open` to `State: asking` automatically. When the last tracked item finishes through `queuedir done`, the topic moves from `State: open` to `State: asking` automatically.
+
 Settled topics are deleted outright by `settle save` (no `topics/done/` archival). A picture in `~/.pr-watch-dev/topics/images/` that a spec in `~/.pr-watch-dev/queue/items/` links stays until its item is in `~/.pr-watch-dev/queue/done/`. Git ignores `~/.pr-watch-dev/topics`, so deletion cannot be undone.
 
 0. Settle as soon as the decision is written, before the item is queued. A topic with nothing to queue settles on

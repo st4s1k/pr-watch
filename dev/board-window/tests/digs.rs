@@ -106,6 +106,7 @@ struct Kit {
     ran: Vec<String>,
     dropped: Vec<String>,
     unmarked: Vec<String>,
+    promoted: Vec<String>,
 }
 
 impl Kit {
@@ -149,6 +150,9 @@ impl DigWorld for Kit {
     fn unmark(&mut self, topic: &str) {
         self.unmarked.push(topic.into());
     }
+    fn promote(&mut self, topic: &str) {
+        self.promoted.push(topic.into());
+    }
     fn say(&mut self, _line: &str) {}
 }
 
@@ -160,20 +164,13 @@ fn open_topic_goes_first() {
 }
 
 #[test]
-fn settled_topic_drops_its_dig() {
-    let mut w = Kit::with(&[("a", "settled, high (x)"), ("b", "closed")]);
+fn gone_topic_drops_its_dig() {
+    let mut w = Kit::default();
     w.digs.push(dig("c", "2026-11-03 10:00"));
     assert!(!step(&mut w));
     assert_eq!(w.ran, Vec::<String>::new());
-    assert_eq!(
-        w.dropped,
-        [
-            "dig dropped: topic a settled",
-            "dig dropped: topic b closed",
-            "dig dropped: topic c gone"
-        ]
-    );
-    assert_eq!(w.unmarked, ["a", "b", "c"]);
+    assert_eq!(w.dropped, ["dig dropped: topic c gone"]);
+    assert_eq!(w.unmarked, ["c"]);
 }
 
 #[test]
@@ -200,12 +197,43 @@ fn a_cut_off_dig_counts_no_try_and_lets_the_builds_go_on() {
 
 #[test]
 fn section_written_ends_the_dig() {
-    let mut w = Kit::with(&[("a", "waiting")]);
+    let mut w = Kit::with(&[("a", "open")]);
     w.after = Some("## Dig\nfound\n".into());
     assert!(step(&mut w));
     assert_eq!(w.digs, Vec::<Dig>::new());
     assert_eq!(w.dropped, ["dig done: a"]);
     assert_eq!(w.unmarked, ["a"]);
+    assert_eq!(w.promoted, ["a"]);
+}
+
+#[test]
+fn real_promote_flips_open_topic_to_asking_and_keeps_asking_unchanged() {
+    let tools = Tools::new("dig-promote");
+    tools.file("topics/plain.md", "# plain\n\nState: open\n\nBody.\n");
+    tools.file(
+        "topics/high.md",
+        "# high\n\nState: open, high (note). Opened: 2026-12-20\n\nBody.\n",
+    );
+    tools.file(
+        "topics/already.md",
+        "# already\n\nState: asking, high (note). Opened: 2026-12-20\n\nBody.\n",
+    );
+    let mut real = Real::at(tools.path());
+    real.promote("plain");
+    real.promote("high");
+    real.promote("already");
+    assert_eq!(
+        fs::read_to_string(tools.path().join("topics/plain.md")).unwrap(),
+        "# plain\n\nState: asking\n\nBody.\n"
+    );
+    assert_eq!(
+        fs::read_to_string(tools.path().join("topics/high.md")).unwrap(),
+        "# high\n\nState: asking, high (note). Opened: 2026-12-20\n\nBody.\n"
+    );
+    assert_eq!(
+        fs::read_to_string(tools.path().join("topics/already.md")).unwrap(),
+        "# already\n\nState: asking, high (note). Opened: 2026-12-20\n\nBody.\n"
+    );
 }
 
 #[test]

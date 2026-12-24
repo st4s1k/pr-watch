@@ -85,6 +85,7 @@ fn topics_badge_prefers_waiting_topics_over_running_digs() {
         line: "L1".into(),
         state: "waiting".into(),
         picture: None,
+        tracks: vec![],
     }]);
     assert_eq!(
         TabBadge::of(DevCard::Topics, &live),
@@ -148,6 +149,7 @@ fn dev_tab_labels_explain_badge_counts_with_tone() {
         line: "L1".into(),
         state: "waiting".into(),
         picture: None,
+        tracks: vec![],
     }]);
     board.digs = Some(vec![dig("t1", Dig::RUNNING)]);
     board.fail("Build failed", 1);

@@ -210,6 +210,7 @@ fn topics_needs_you_rows_show_discuss_and_open_picture() {
             line: "Needs your decision.".into(),
             state: "asking (needs a yes)".into(),
             picture: Some(pic.into()),
+            tracks: vec![],
         },
         Topic {
             stem: "second-ask".into(),
@@ -217,6 +218,7 @@ fn topics_needs_you_rows_show_discuss_and_open_picture() {
             line: "Needs your pick.".into(),
             state: "asking".into(),
             picture: None,
+            tracks: vec![],
         },
         Topic {
             stem: "open-topic".into(),
@@ -224,6 +226,7 @@ fn topics_needs_you_rows_show_discuss_and_open_picture() {
             line: "Still exploring.".into(),
             state: "open".into(),
             picture: Some(pic.into()),
+            tracks: vec![],
         },
     ]);
     for k in [

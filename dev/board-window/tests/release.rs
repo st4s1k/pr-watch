@@ -2423,7 +2423,7 @@ fn scan_stop_in_finish_cut_opens_a_topic() {
     let (name, body) = &w.topics[0];
     assert!(name.contains("v1-3-0"), "name: {name}");
     assert!(body.starts_with("# "), "body: {body}");
-    assert!(body.contains("State: open"), "body: {body}");
+    assert!(body.contains("State: asking, high"), "body: {body}");
     assert!(body.contains("STOP: secret in DMG"), "body: {body}");
     assert!(
         body.contains("/t/sessions/release-v1.3.0-failed-1146.log"),
@@ -2458,6 +2458,7 @@ fn scan_stop_in_resume_draft_opens_a_topic() {
     let (name, body) = &w.topics[0];
     assert!(name.contains("v1-2-0"), "name: {name}");
     assert!(body.starts_with("# "), "body: {body}");
+    assert!(body.contains("State: asking, high"), "body: {body}");
     assert!(body.contains("v1.2.0"), "body: {body}");
     assert!(body.contains("STOP: secret in draft"), "body: {body}");
     assert!(

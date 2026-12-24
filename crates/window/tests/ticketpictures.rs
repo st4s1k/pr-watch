@@ -852,7 +852,14 @@ fn framed_grid_wraps_cards_shows_chips_and_opens_dialog() {
     );
     let (mut harness, _) = prw.window("grid", STORY);
     open_fold(&mut harness, "Comments");
-    wait_for(&mut harness, "Open retry-chart.png");
+    for name in [
+        "diagram-flow.png",
+        "trace-view.png",
+        "error-state.png",
+        "retry-chart.png",
+    ] {
+        wait_for(&mut harness, &format!("Open {name}"));
+    }
 
     let first = harness.get_by_label("Open diagram-flow.png").rect();
     let second = harness.get_by_label("Open trace-view.png").rect();
@@ -896,7 +903,9 @@ fn more_than_four_queued_thumbs_finish_batches_without_stalling() {
     let prw = Pictured::with(vec![comment(STORY, "1", &content)], &names);
     let (mut harness, reads) = prw.window("batches", STORY);
     open_fold(&mut harness, "Comments");
-    wait_for(&mut harness, "Open diagram-6.png");
+    for name in names {
+        wait_for(&mut harness, &format!("Open {name}"));
+    }
     assert_eq!(reads.of("small").len(), 6);
     for name in names {
         assert!(label_shown(&harness, &format!("Open {name}")), "{name}");

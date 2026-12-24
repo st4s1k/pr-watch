@@ -44,26 +44,6 @@ pub struct DigVerdict {
     pub items: Vec<ProposedItem>,
 }
 
-pub fn reopened_topic(old: &str, new: &str) -> String {
-    let state = new.lines().find(|line| line.contains("State:"));
-    let facts = new.split_once("## Facts").map_or(new, |(_, facts)| facts);
-    let mut put = false;
-    let mut out = String::new();
-    for line in old.lines() {
-        match state {
-            Some(state) if !put && line.contains("State:") => {
-                out.push_str(state);
-                put = true;
-            }
-            _ => out.push_str(line),
-        }
-        out.push('\n');
-    }
-    out.push_str("\n## Reopened\n");
-    out.push_str(facts);
-    out
-}
-
 pub trait OptimizerWorld {
     fn today(&mut self) -> String;
     fn paused(&mut self) -> bool;

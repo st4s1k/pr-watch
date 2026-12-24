@@ -695,8 +695,9 @@ fn invalid_and_missing_topic_states_appear_in_build_errors() {
     );
     t.file(
         "topics/valid-open.md",
-        "# open\n\nOngoing.\n\nState: open.\n",
+        "# open\n\nOngoing.\n\nTracks: tracked-item\nState: open.\n",
     );
+    t.file("queue/app/tracked-item.json", "{}");
     t.file("topics/away.md", "# away\n\nNotes.\n");
     t.file("topics/handover-agy.md", "# handover\n\nNo state.\n");
     t.file("topics/missing.md", "# missing\n\nNo state line.\n");

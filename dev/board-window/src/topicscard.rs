@@ -245,7 +245,7 @@ impl TopicsCard {
                 &mut inner,
                 |ui| {
                     ui.spacing_mut().item_spacing.x = BAR_GAP;
-                    if let Some(level) = t.level().filter(|_| !t.closed()) {
+                    if let Some(level) = t.level().filter(|_| t.bucket().is_some()) {
                         PriorityPill(level).show(ui);
                     }
                     let title_w = prw_ui::parts::text_width(ui.ctx(), &t.name, semibold(BODY));
@@ -290,7 +290,7 @@ impl TopicsCard {
                             ));
                         }
                     }
-                    if !t.closed() && !waits {
+                    if t.bucket().is_some() && !waits {
                         let (discuss, picture_url) = Self::discuss_for(t);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = BAR_GAP;

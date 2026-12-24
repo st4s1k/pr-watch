@@ -12,6 +12,12 @@ impl World {
         let dir = crate::common::fresh(Path::new(env!("CARGO_TARGET_TMPDIR")), "topics", name);
         fs::create_dir_all(dir.join("dev/topics/done")).unwrap();
         fs::create_dir_all(dir.join("dev/state")).unwrap();
+        fs::create_dir_all(dir.join("dev/queue/digs")).unwrap();
+        fs::write(
+            dir.join("dev/queue/digs/a.json"),
+            r#"{"topic":"a","brief":"why","queued":"2026-11-01 10:00","tries":0,"state":"queued"}"#,
+        )
+        .unwrap();
         fs::write(
             dir.join("dev/topics/a.md"),
             "# a\n\nFirst thing. State: open. Opened: 2026-11-01\n",
@@ -97,6 +103,7 @@ fn the_start_list_cuts_a_long_line_and_a_long_state_at_200_characters() {
         line,
         state,
         picture: None,
+        tracks: vec![],
     };
     let (line, state) = ("ä".repeat(200), "→".repeat(200));
     assert_eq!(
@@ -636,4 +643,130 @@ fn parse_skips_markdown_headings_in_preview_but_keeps_hash_prefixed_text() {
     assert_eq!(heading_topic.line, "- First real line.");
     let hash_topic = prw_dev::topics::read(&w.tools(), "with-pr-number").unwrap();
     assert_eq!(hash_topic.line, "#42 PR fails");
+}
+
+#[test]
+fn tracks_header_parses_ids_and_is_skipped_for_preview_line() {
+    let w = World::new("tracks-parse");
+    fs::write(
+        w.tools().join("topics/multi.md"),
+        "# Multi step\n\nState: open. Opened: 2026-12-20\nTracks: item-one, item-two   item-three\n\nSummary line.\n",
+    )
+    .unwrap();
+    let topic = prw_dev::topics::read(&w.tools(), "multi").unwrap();
+    assert_eq!(topic.tracks, ["item-one", "item-two", "item-three"]);
+    assert_eq!(topic.line, "Summary line.");
+}
+
+#[test]
+fn promote_open_text_flips_open_to_asking_preserving_priority_and_notes() {
+    use prw_dev::topics::promote_open_text;
+
+    assert_eq!(
+        promote_open_text("# t\n\nState: open\n", None).as_deref(),
+        Some("# t\n\nState: asking\n")
+    );
+    assert_eq!(
+        promote_open_text(
+            "# t\n\nState: open, high (note). Opened: 2026-12-20\n",
+            None
+        )
+        .as_deref(),
+        Some("# t\n\nState: asking, high (note). Opened: 2026-12-20\n")
+    );
+    assert_eq!(
+        promote_open_text(
+            "# t\n\nState: open, urgent (note). Opened: 2026-12-20\n",
+            Some("tracked items shipped")
+        )
+        .as_deref(),
+        Some("# t\n\nState: asking, urgent (note; tracked items shipped). Opened: 2026-12-20\n")
+    );
+    assert_eq!(
+        promote_open_text(
+            "# t\n\nState: open. Opened: 2026-12-20\n",
+            Some("tracked items shipped")
+        )
+        .as_deref(),
+        Some("# t\n\nState: asking (tracked items shipped). Opened: 2026-12-20\n")
+    );
+    assert_eq!(promote_open_text("# t\n\nState: asking\n", None), None);
+}
+
+#[test]
+fn open_topic_owner_guard_accepts_active_dig_or_tracked_item_and_flags_ownerless() {
+    let w = World::new("owner-guard");
+    let queue = w.tools().join("queue");
+    fs::create_dir_all(queue.join("digs")).unwrap();
+    fs::create_dir_all(queue.join("tools")).unwrap();
+    fs::create_dir_all(queue.join("parked/app")).unwrap();
+    fs::create_dir_all(queue.join("done/tools")).unwrap();
+    fs::create_dir_all(queue.join("later/tools")).unwrap();
+
+    fs::write(
+        w.tools().join("topics/running-dig.md"),
+        "# running-dig\n\nState: open\n",
+    )
+    .unwrap();
+    fs::write(
+        queue.join("digs/running-dig.json"),
+        r#"{"topic":"running-dig","brief":"b","queued":"2026-12-20 10:00","tries":0,"state":"running"}"#,
+    )
+    .unwrap();
+
+    fs::write(
+        w.tools().join("topics/parked-dig.md"),
+        "# parked-dig\n\nState: open\n",
+    )
+    .unwrap();
+    fs::write(
+        queue.join("digs/parked-dig.json"),
+        r#"{"topic":"parked-dig","brief":"b","queued":"2026-12-20 10:00","tries":2,"state":"parked"}"#,
+    )
+    .unwrap();
+
+    fs::write(
+        w.tools().join("topics/tracks-queued.md"),
+        "# tracks-queued\n\nState: open\nTracks: q-item\n",
+    )
+    .unwrap();
+    fs::write(queue.join("tools/q-item.json"), "{}").unwrap();
+
+    fs::write(
+        w.tools().join("topics/tracks-parked.md"),
+        "# tracks-parked\n\nState: open\nTracks: p-item\n",
+    )
+    .unwrap();
+    fs::write(queue.join("parked/app/p-item.json"), "{}").unwrap();
+
+    fs::write(
+        w.tools().join("topics/tracks-done.md"),
+        "# tracks-done\n\nState: open\nTracks: done-item, later-item, missing-item\n",
+    )
+    .unwrap();
+    fs::write(queue.join("done/tools/done-item.json"), "{}").unwrap();
+    fs::write(queue.join("later/tools/later-item.json"), "{}").unwrap();
+
+    fs::write(
+        w.tools().join("topics/orphan.md"),
+        "# orphan\n\nState: open\n",
+    )
+    .unwrap();
+
+    let scan = prw_dev::topics::scan(&w.tools());
+    assert!(scan.topics.iter().any(|t| t.stem == "orphan"));
+    assert!(scan.topics.iter().any(|t| t.stem == "parked-dig"));
+    assert!(scan.topics.iter().any(|t| t.stem == "tracks-done"));
+    assert!(scan.bad.iter().any(|b| b.contains("orphan.md")));
+    assert!(scan.bad.iter().any(|b| b.contains("parked-dig.md")));
+    assert!(scan.bad.iter().any(|b| b.contains("tracks-done.md")));
+    assert!(!scan.bad.iter().any(|b| b.contains("a.md")));
+    assert!(!scan.bad.iter().any(|b| b.contains("running-dig.md")));
+    assert!(!scan.bad.iter().any(|b| b.contains("tracks-queued.md")));
+    assert!(!scan.bad.iter().any(|b| b.contains("tracks-parked.md")));
+
+    let mut kept = prw_dev::reader::Kept::default();
+    let now = jiff::Zoned::now();
+    let errors = prw_dev::reader::errors::read(&mut kept, &w.tools(), &[], true, &now).unwrap();
+    assert!(errors.bad.iter().any(|b| b.contains("orphan.md")));
 }

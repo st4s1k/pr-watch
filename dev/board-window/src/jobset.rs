@@ -118,7 +118,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                     }
                                     "dig" => {
                                         drop(ui.label(
-                                            RichText::new("on a waiting topic").color(t.faint),
+                                            RichText::new("on a queued dig").color(t.faint),
                                         ));
                                     }
                                     "docsfull" | "finder" | "optimizer" => {

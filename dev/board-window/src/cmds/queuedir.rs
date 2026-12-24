@@ -251,6 +251,35 @@ fn handed(q: &Queue, lane: &str, title: &str, text: &str) -> Result<(), Error> {
     Ok(())
 }
 
+fn mark_done(q: &Queue, lane: &str, name: &str, last: &str, title: &str) -> Went {
+    let first = saved(
+        q,
+        Landing::of(q).done_or_park(lane, name, last).map(|_| ()),
+        &format!("done: {title} ({last})"),
+    );
+    if !matches!(first, Went::Pushed(_)) {
+        return first;
+    }
+    itemcosts::shipped_now(&q.tools, name);
+    let specs = Specs(q).names(&crate::queue::pairs::Pairs::rel_of("done", lane, name));
+    let back = q.shipped(lane, name, title);
+    let freed = if back.is_empty() {
+        String::new()
+    } else {
+        format!(" · {} back in the queue", back.len())
+    };
+    let went = q.branch.save(&format!("shipped: {title}{freed}"));
+    if went {
+        Specs(q).drop(&specs, title);
+        if let Err(why) = crate::topics::on_item_done(&q.tools, name) {
+            q.say(&format!("topics: {why}"));
+        }
+        Went::Pushed(format!("done: {title} ({last})"))
+    } else {
+        Went::NotPushed
+    }
+}
+
 fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str) -> Went {
     let seek = |exact_only: bool| {
         states(how)
@@ -327,33 +356,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             ok(q.unpark(lane, &name, "unparked")),
             &format!("unparked: {title}"),
         ),
-        "done" => {
-            let first = saved(
-                q,
-                ok(Landing::of(q).done_or_park(lane, &name, last)),
-                &format!("done: {title} ({last})"),
-            );
-            if !matches!(first, Went::Pushed(_)) {
-                return first;
-            }
-            itemcosts::shipped_now(&q.tools, &name);
-            let specs = Specs(q).names(&crate::queue::pairs::Pairs::rel_of("done", lane, &name));
-            let back = q.shipped(lane, &name, &title);
-            let freed = if back.is_empty() {
-                String::new()
-            } else {
-                format!(" · {} back in the queue", back.len())
-            };
-            let went = q.branch.save(&format!("shipped: {title}{freed}"));
-            if went {
-                Specs(q).drop(&specs, &title);
-            }
-            if went {
-                Went::Pushed(format!("done: {title} ({last})"))
-            } else {
-                Went::NotPushed
-            }
-        }
+        "done" => mark_done(q, lane, &name, last, &title),
         "park" => saved(
             q,
             ok(q.park(lane, &name, last)),

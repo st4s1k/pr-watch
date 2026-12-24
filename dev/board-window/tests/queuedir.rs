@@ -2555,3 +2555,34 @@ fn an_item_in_the_wrong_lane_is_fixed_by_a_whole_write() {
     let fixed = check(&fs::read_to_string(&file).unwrap(), "tools/y.json", "tools").unwrap();
     assert_eq!(fixed.lane, "tools");
 }
+
+#[test]
+fn done_promotes_tracked_open_topic_only_when_last_tracked_item_ships() {
+    let w = ready("done-tracks-topic");
+    add(&w.q, "one", "One thing.");
+    add(&w.q, "two", "Two things.");
+    let topics_dir = w.q.tools.join("topics");
+    fs::create_dir_all(&topics_dir).unwrap();
+    let topic_file = topics_dir.join("tracker.md");
+    fs::write(
+        &topic_file,
+        "# Tracker\n\nState: open, high (multi-step). Opened: 2026-12-20\nTracks: one, two\n\nBody.\n",
+    )
+    .unwrap();
+
+    assert!(call(&w.q, &["done", "tools", "one", LANDED]).is_ok());
+    let after_first = fs::read_to_string(&topic_file).unwrap();
+    assert!(
+        after_first.contains("State: open, high (multi-step). Opened: 2026-12-20"),
+        "{after_first}"
+    );
+
+    assert!(call(&w.q, &["done", "tools", "two", LANDED]).is_ok());
+    let after_second = fs::read_to_string(&topic_file).unwrap();
+    assert!(
+        after_second.contains(
+            "State: asking, high (multi-step; tracked items shipped). Opened: 2026-12-20"
+        ),
+        "{after_second}"
+    );
+}

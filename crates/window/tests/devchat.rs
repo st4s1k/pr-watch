@@ -597,6 +597,7 @@ fn discuss_button_on_waiting_topic_attaches_context_and_mockup_chips_without_ove
         line: "Needs your decision.".into(),
         state: "asking (needs a yes)".into(),
         picture: Some(pic.clone()),
+        tracks: Vec::new(),
     }]);
     harness.state_mut().state.dev_panes.set_board(board);
     harness.state_mut().close_pane(Pane::List);

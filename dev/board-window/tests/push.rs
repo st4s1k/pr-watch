@@ -1372,7 +1372,7 @@ fn a_hand_push_of_a_dev_board_file_that_is_no_rust_starts_with_the_full_check() 
     w.changed = vec!["dev/board-window/tests/fixtures/a.txt".into()];
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(w.ci_calls, ["item"]);
-    assert_eq!(w.steps_of("cargo"), ["cargo rest item"]);
+    assert_eq!(w.steps_of("cargo"), ["cargo quick item", "cargo rest item"]);
     assert_eq!(w.said, ["  pushed item to main"]);
 }
 
@@ -2702,4 +2702,34 @@ fn a_hand_push_with_free_slots_runs_quick_and_cancels_cloud_on_red() {
         ]
     );
     assert!(w.hand_pushed.is_empty(), "{:?}", w.hand_pushed);
+}
+
+#[test]
+fn a_change_to_a_dev_crate_alone_still_gets_the_guard_tests_in_the_quick_steps() {
+    use prw_dev::ship::cargo::{Cargo, Checks};
+    use prw_dev::ship::steps::Steps;
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("push-dev-crate-guard-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let (cargo, calls) = (dir.join("cargo"), dir.join("calls"));
+    fs::write(&cargo, "#!/bin/sh\necho \"$*\" >> \"${0%/*}/calls\"\n").unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(&calls, "").unwrap();
+    let checks = Checks {
+        crates: vec!["dev/cargo-slot"],
+        ..Default::default()
+    };
+    let bad = Cargo {
+        root: &dir,
+        log: &dir.join("cargo.log"),
+        program: &cargo,
+    }
+    .run_only(Steps::Quick, &checks, &mut |run| run(), &mut |_| {});
+    assert!(bad.is_empty(), "{bad:?}");
+    let said = fs::read_to_string(&calls).unwrap();
+    assert!(
+        said.lines().any(|call| call.ends_with("-p codeguard")),
+        "{said}"
+    );
 }

@@ -46,7 +46,7 @@ pub(super) fn phases(checks: &Checks, packages: &Packages, doctests: bool) -> [V
         fmt.push(of_crate(FMT, dir));
         quick.push(of_crate(CLIPPY, dir));
     }
-    if checks.app || checks.guard {
+    if !checks.is_empty() {
         quick.push(owned(GUARD_TEST));
     }
     if checks.app {

@@ -2128,7 +2128,10 @@ fn the_devboard_tests_run_after_the_other_steps() {
             .unwrap()
             .lines()
             .collect::<Vec<_>>(),
-        ["nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml"]
+        [
+            "nextest run --no-fail-fast -p codeguard",
+            "nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml"
+        ]
     );
 }
 

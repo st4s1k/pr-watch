@@ -209,8 +209,7 @@ fn the_tests_and_tools_builders_run_the_runners_fast_checks() {
             "test(/^partsheet::/)",
             "test(/^string_errors::/)",
             "test(/^world_roles::/)",
-            "test(/^code::code_shape::/)",
-            "test(/^code::code_comments::/)",
+            "-p codeguard`",
         ] {
             assert!(said.contains(check), "no '{check}' in:\n{said}");
         }

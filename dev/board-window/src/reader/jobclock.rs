@@ -25,7 +25,7 @@ pub const EVENT: [(&str, &str); 10] = [
     ("triage", "on new errors · one batch per 10 min"),
     (
         "finder",
-        "once a day when the Refactor lane holds under 3 items · the model read weekly",
+        "daily diff scan · Refactor fill under 3 items · weekly crate read",
     ),
     ("optimizer", "once a day · after log rotation"),
     ("release", "on a feature, or a fix 24 h old"),

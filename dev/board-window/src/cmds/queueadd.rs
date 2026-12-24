@@ -186,7 +186,7 @@ fn add_checked(q: &Queue, args: &[String], strings: &Strings, need_files: bool) 
         if Checks::tag_of(&text).is_none_or(|(_, kind)| kind != "refactor") {
             return told.fail(1, "not queued: a refactor item is kind refactor, not behaviour (the tag says *(S · refactor)*)");
         }
-        if !Checks::has_gain(&text) {
+        if !Checks::has_gain(&text) && !Checks::has_file_line(&text) {
             return told.fail(1, "not queued: a refactor item names its gain as a number (lines deleted, ms saved, lints cleared)");
         }
     }

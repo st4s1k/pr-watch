@@ -9,7 +9,7 @@ use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::optimizer::scorecard::{Scorecard, SCORECARD_FILE};
-use crate::cmds::refactorfind::READ_STAMP;
+use crate::cmds::refactorfind::RefactorAudit;
 use crate::said::Said;
 use crate::watchdog::daily::{FINDER, FINDER_TRIED, OPTIMIZER, OPTIMIZER_TRIED};
 use crate::watchdog::trouble::CUT;
@@ -197,15 +197,24 @@ fn timer(
     }
 }
 
-fn finder(
+struct DailyJob<'a> {
+    key: &'a str,
+    name: &'a str,
+    tried: &'a str,
+    pane: &'a str,
+    tip: String,
+}
+
+fn daily_job(
     kept: &mut Kept,
     tools: &Path,
     now: &Zoned,
     panes: &[(String, String)],
     session_runs: bool,
+    spec: DailyJob<'_>,
 ) -> Job {
-    let last = started(kept, tools, FINDER_TRIED);
-    let event = JobClock::event("finder");
+    let last = started(kept, tools, spec.tried);
+    let event = JobClock::event(spec.key);
     let next = match last
         .and_then(|t| Timestamp::from_second(t.as_second() + DAY).ok())
         .filter(|t| *t > now.timestamp())
@@ -213,11 +222,7 @@ fn finder(
         Some(due) => format!("{} · {event}", When::said(due, now)),
         None => format!("at the next look · {event}"),
     };
-    let tip = match started(kept, tools, READ_STAMP) {
-        Some(t) => format!("Last model read: {}.", JobClock::seen(t.as_second(), now)),
-        None => "Last model read: none yet.".to_string(),
-    };
-    let running = session_runs || panes.iter().any(|(s, _)| s == FINDER);
+    let running = session_runs || panes.iter().any(|(s, _)| s == spec.pane);
     Job {
         state: if running {
             "Running".into()
@@ -228,8 +233,45 @@ fn finder(
         last: last.map_or("not yet".to_string(), |t| {
             JobClock::seen(t.as_second(), now)
         }),
-        ..idle("finder", "Refactor finder", &next, tip)
+        ..idle(spec.key, spec.name, &next, spec.tip)
     }
+}
+
+fn finder(
+    kept: &mut Kept,
+    tools: &Path,
+    now: &Zoned,
+    panes: &[(String, String)],
+    session_runs: bool,
+) -> Job {
+    let diff = match started(kept, tools, RefactorAudit::DIFF_READ_STAMP) {
+        Some(t) => format!(
+            "Last daily diff scan: {}.",
+            JobClock::seen(t.as_second(), now)
+        ),
+        None => "Last daily diff scan: none yet.".to_string(),
+    };
+    let read = match started(kept, tools, RefactorAudit::READ_STAMP) {
+        Some(t) => format!(
+            "Last weekly crate read: {}.",
+            JobClock::seen(t.as_second(), now)
+        ),
+        None => "Last weekly crate read: none yet.".to_string(),
+    };
+    daily_job(
+        kept,
+        tools,
+        now,
+        panes,
+        session_runs,
+        DailyJob {
+            key: "finder",
+            name: "Refactor finder",
+            tried: FINDER_TRIED,
+            pane: FINDER,
+            tip: format!("{diff}\n{read}"),
+        },
+    )
 }
 
 fn optimizer(
@@ -239,15 +281,6 @@ fn optimizer(
     panes: &[(String, String)],
     session_runs: bool,
 ) -> Job {
-    let last = started(kept, tools, OPTIMIZER_TRIED);
-    let event = JobClock::event("optimizer");
-    let next = match last
-        .and_then(|t| Timestamp::from_second(t.as_second() + DAY).ok())
-        .filter(|t| *t > now.timestamp())
-    {
-        Some(due) => format!("{} · {event}", When::said(due, now)),
-        None => format!("at the next look · {event}"),
-    };
     let tip = kept
         .read(&DevHome::of(tools).join("state").join(SCORECARD_FILE))
         .and_then(|text| serde_json::from_str::<Scorecard>(&text).ok())
@@ -255,19 +288,20 @@ fn optimizer(
             || "Scorecard: no days recorded yet.".to_string(),
             |card| card.summary_tip(),
         );
-    let running = session_runs || panes.iter().any(|(s, _)| s == OPTIMIZER);
-    Job {
-        state: if running {
-            "Running".into()
-        } else {
-            "Idle".into()
+    daily_job(
+        kept,
+        tools,
+        now,
+        panes,
+        session_runs,
+        DailyJob {
+            key: "optimizer",
+            name: "Optimizer",
+            tried: OPTIMIZER_TRIED,
+            pane: OPTIMIZER,
+            tip,
         },
-        running,
-        last: last.map_or("not yet".to_string(), |t| {
-            JobClock::seen(t.as_second(), now)
-        }),
-        ..idle("optimizer", "Optimizer", &next, tip)
-    }
+    )
 }
 
 pub fn read(

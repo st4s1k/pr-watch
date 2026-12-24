@@ -194,6 +194,13 @@ impl Checks {
         lazy_regex::regex!(r"(?m)^\s*Gain:[^\n]*[0-9]").is_match(text)
     }
 
+    pub fn has_file_line(text: &str) -> bool {
+        lazy_regex::regex!(
+            r"(?:^|[\s(`\[])(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z0-9]+:[0-9]+"
+        )
+        .is_match(text)
+    }
+
     pub fn py_repr(text: &str) -> String {
         let quote = if text.contains('\'') && !text.contains('"') {
             '"'

@@ -1,12 +1,17 @@
 use crate::queueworld::{files, ready};
 use prw_dev::cmds::queueadd::add_job;
 use prw_dev::cmds::refactorfind::{
-    counted_files, find_item, finder_pass, functions_of, lints_of, read_answer, read_prompt,
-    repaired_of, unused_of, worst_crates, worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS,
-    MOST_ITEMS,
+    counted_files, find_item, finder_pass, finder_pass_now, functions_of, lints_of, read_answer,
+    repaired_of, start, unused_of, worst_crates, worst_first, FinderWorld, Kind, Measure,
+    RefactorAudit, SilentDrops, CLIPPY_ARGS, MOST_ITEMS,
 };
+use prw_dev::control::SessionHost;
 use prw_dev::reader::jobclock::{DAY, WEEK};
 use prw_dev::session::End;
+use prw_dev::watchdog::daily::FINDER;
+use std::cell::RefCell;
+use std::fs;
+use std::path::Path;
 
 struct Made {
     queued: usize,
@@ -17,10 +22,15 @@ struct Made {
     unread: Vec<String>,
     seconds: i64,
     last_read: i64,
+    last_diff_read: i64,
+    recent_diff: String,
     reply: Option<String>,
     sessions: usize,
+    prompts: Vec<String>,
     paused: bool,
     stamped: Option<i64>,
+    diff_stamped: Option<i64>,
+    needs_let_underscore_lint: bool,
 }
 
 fn made(queued: usize, measures: Option<Vec<Measure>>) -> Made {
@@ -33,10 +43,15 @@ fn made(queued: usize, measures: Option<Vec<Measure>>) -> Made {
         unread: vec![],
         seconds: 1_000_000,
         last_read: 1_000_000,
+        last_diff_read: 1_000_000,
+        recent_diff: String::new(),
         reply: None,
         sessions: 0,
+        prompts: vec![],
         paused: false,
         stamped: None,
+        diff_stamped: None,
+        needs_let_underscore_lint: false,
     }
 }
 
@@ -80,14 +95,26 @@ impl FinderWorld for Made {
     fn read_done(&mut self, at: i64) {
         (self.last_read, self.stamped) = (at, Some(at));
     }
+    fn last_diff_read(&mut self) -> i64 {
+        self.last_diff_read
+    }
+    fn diff_read_done(&mut self, at: i64) {
+        (self.last_diff_read, self.diff_stamped) = (at, Some(at));
+    }
+    fn recent_diff(&mut self) -> String {
+        self.recent_diff.clone()
+    }
     fn decisions(&mut self) -> String {
-        "- **The Refactor lane makes the code better and changes no behaviour**\n".to_string()
+        "- **The Refactor lane makes the code better and changes no behaviour**\n\
+         - **New code is written clean the first time, never copies faulty patterns, and rewrites bad code instead of patching it (2026-12-24).**\n"
+            .to_string()
     }
     fn places(&mut self) -> (String, String) {
         ("dev".to_string(), "repo".to_string())
     }
-    fn read(&mut self, _task: &str) -> Option<String> {
+    fn read(&mut self, task: &str) -> Option<String> {
         self.sessions += 1;
+        self.prompts.push(task.to_string());
         self.reply.clone()
     }
     fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String) {
@@ -104,6 +131,9 @@ impl FinderWorld for Made {
     }
     fn say(&mut self, line: &str) {
         self.said.push(line.to_string());
+    }
+    fn needs_let_underscore_lint(&mut self) -> bool {
+        self.needs_let_underscore_lint
     }
 }
 
@@ -422,12 +452,12 @@ fn a_second_pass_inside_one_week_starts_no_session() {
 }
 
 #[test]
-fn an_item_with_no_number_is_not_queued() {
+fn an_item_without_gain_or_file_line_is_not_queued() {
     let mut w = made(0, Some(fixture()));
     w.last_read = 0;
     w.reply = Some(format!(
-        "{}{}",
-        block("refactor", "vague", "fewer lines"),
+        "ITEM refactor vague\n**Cut vague.** *(S · refactor)* No location given.\nGain: fewer lines\n\
+         Follows: DECISIONS \"The Refactor lane makes the code better and changes no behaviour\"\nEND ITEM\n{}",
         block("refactor", "sharp", "40 lines cut")
     ));
     finder_pass(&mut w);
@@ -440,7 +470,7 @@ fn an_item_with_no_number_is_not_queued() {
     assert!(
         w.said
             .iter()
-            .any(|s| s == "finder: vague not queued: no gain as a number"),
+            .any(|s| s == "finder: vague not queued: no gain as a number or file:line evidence"),
         "{:?}",
         w.said
     );
@@ -469,22 +499,60 @@ fn an_item_with_no_number_is_not_queued() {
 }
 
 #[test]
-fn a_found_bug_lands_in_bugs() {
+fn bugs_refactor_and_tools_findings_route_to_their_lanes_and_unknown_lanes_are_refused() {
     let mut w = made(0, Some(fixture()));
     w.last_read = 0;
-    w.reply =
-        Some(block("bugs", "wrong-owner", "1 bug fixed") + &block("tools", "elsewhere", "2 lines"));
+    w.reply = Some(
+        "ITEM app elsewhere\n**Wrong lane.** *(S · bug)* In crates/core/src/big.rs:10.\nEND ITEM\n\
+         ITEM bugs dropped-err\n**Stop dropping store read error.** *(S · bug)* In crates/core/src/big.rs:42.\nEND ITEM\n\
+         ITEM tools dev-crutch\n**Remove caller workaround in finder.** *(M · bug)* In dev/board-window/src/cmds/refactorfind.rs:90.\nEND ITEM\n\
+         ITEM refactor rewrite-mod\n**Rewrite tangled state module.** *(L · refactor)* In crates/core/src/state.rs:12.\n\
+         Follows: DECISIONS \"New code is written clean the first time, never copies faulty patterns, and rewrites bad code instead of patching it (2026-12-24).\"\nEND ITEM\n\
+         ITEM bugs fourth-capped\n**Capped fourth item.** *(S · bug)* In crates/core/src/big.rs:99.\nEND ITEM\n"
+            .to_string(),
+    );
+    finder_pass(&mut w);
+    let read = from_read(&w);
+    let routed: Vec<(&str, &str)> = read.iter().map(|a| (a.0.as_str(), a.2.as_str())).collect();
+    assert_eq!(
+        routed,
+        [
+            ("dropped-err", "bugs"),
+            ("dev-crutch", "tools"),
+            ("rewrite-mod", "refactor"),
+        ]
+    );
+    assert!(
+        w.said
+            .iter()
+            .any(|s| s == "finder: elsewhere not queued: lane app"),
+        "{:?}",
+        w.said
+    );
+
+    let mut w = made(0, Some(fixture()));
+    w.last_read = 0;
+    w.reply = Some(
+        "ITEM bugs has-follows\n**Bug with follows.** *(S · bug)* In crates/core/src/big.rs:10.\n\
+         Follows: DECISIONS \"The Refactor lane makes the code better and changes no behaviour\"\nEND ITEM\n\
+         ITEM tools dev-rewrite\n**Rewrite finder helper cleanly.** *(L · refactor)* In dev/board-window/src/cmds/refactorfind.rs:20.\n\
+         Follows: DECISIONS \"New code is written clean the first time, never copies faulty patterns, and rewrites bad code instead of patching it (2026-12-24).\"\nEND ITEM\n"
+            .to_string(),
+    );
     finder_pass(&mut w);
     let read = from_read(&w);
     assert_eq!(read.len(), 1);
     assert_eq!(
         (read[0].0.as_str(), read[0].2.as_str()),
-        ("wrong-owner", "bugs")
+        ("dev-rewrite", "tools")
     );
-    assert!(w
-        .said
-        .iter()
-        .any(|s| s == "finder: elsewhere not queued: lane tools"));
+    assert!(
+        w.said
+            .iter()
+            .any(|s| s == "finder: has-follows not queued: bug item takes no DECISIONS line"),
+        "{:?}",
+        w.said
+    );
 }
 
 #[test]
@@ -587,7 +655,7 @@ fn the_finder_turns_on_each_function_lint_it_measures() {
 }
 
 #[test]
-fn repaired_files_are_counted_per_crate_top_three_without_tests_or_dev() {
+fn repaired_files_are_counted_per_crate_top_three_for_app_and_dev_without_tests() {
     let commits = vec![
         vec![
             "crates/a/src/b.rs".to_string(),
@@ -597,12 +665,16 @@ fn repaired_files_are_counted_per_crate_top_three_without_tests_or_dev() {
             "crates/a/tests/it.rs".to_string(),
             "crates/a/src/tests.rs".to_string(),
             "dev/board-window/src/main.rs".to_string(),
+            "dev/ticketboard/crates/ticketboard/src/lib.rs".to_string(),
+            "dev/cargo-slot/src/main.rs".to_string(),
+            "dev/board-window/tests/all.rs".to_string(),
             "crates/a/Cargo.toml".to_string(),
         ],
         vec![
             "crates/a/src/d.rs".to_string(),
             "crates/a/src/c.rs".to_string(),
             "crates/features/guard/src/roweval.rs".to_string(),
+            "dev/board-window/src/main.rs".to_string(),
         ],
         vec!["crates/a/src/d.rs".to_string()],
     ];
@@ -616,13 +688,37 @@ fn repaired_files_are_counted_per_crate_top_three_without_tests_or_dev() {
             (Kind::Repaired, "crates/a/src/d.rs".to_string(), 3),
             (Kind::Repaired, "crates/a/src/c.rs".to_string(), 2),
             (Kind::Repaired, "crates/a/src/a.rs".to_string(), 1),
+            (Kind::Repaired, "dev/cargo-slot/src/main.rs".to_string(), 1),
             (
                 Kind::Repaired,
                 "crates/features/guard/src/roweval.rs".to_string(),
                 1
             ),
+            (
+                Kind::Repaired,
+                "dev/board-window/src/main.rs".to_string(),
+                2
+            ),
+            (
+                Kind::Repaired,
+                "dev/ticketboard/crates/ticketboard/src/lib.rs".to_string(),
+                1
+            ),
         ]
     );
+    let dev_measures = vec![
+        measure(Kind::File, "dev/board-window/src/a.rs", 500),
+        measure(Kind::Function, "dev/board-window/src/b.rs::f", 120),
+        measure(Kind::Repaired, "dev/cargo-slot/src/main.rs", 2),
+        measure(
+            Kind::File,
+            "dev/ticketboard/crates/ticketboard/src/lib.rs",
+            300,
+        ),
+    ];
+    let worst = worst_crates(&dev_measures);
+    let names: Vec<&str> = worst.iter().map(|c| c.0.as_str()).collect();
+    assert_eq!(names, ["prw-dev", "cargo-slot", "ticketboard"]);
 }
 
 #[test]
@@ -654,7 +750,7 @@ fn read_prompt_lists_the_decisions_as_titles_from_the_repo_it_reads() {
         "guard".to_string(),
         vec![measure(Kind::File, "crates/features/guard/src/big.rs", 400)],
     )];
-    let prompt = read_prompt("/t", "/r", &crates);
+    let prompt = RefactorAudit::read_prompt("/t", "/r", &crates);
     for words in [
         "](decisions.*/\\1/p' /r/DECISIONS.md`",
         "grep -lF \"<some words of the title>\" /r/decisions/*.md`",
@@ -678,7 +774,7 @@ fn read_prompt_names_repaired_files_and_tells_the_read_to_start_with_them() {
             vec![measure(Kind::File, "crates/other/src/a.rs", 500)],
         ),
     ];
-    let prompt = read_prompt("dev", "repo", &crates);
+    let prompt = RefactorAudit::read_prompt("dev", "repo", &crates);
     assert!(
         prompt.contains("repaired crates/features/guard/src/roweval.rs: 6 fix commits in 30 days"),
         "{prompt}"
@@ -719,4 +815,356 @@ fn a_found_item_is_queued_once_even_when_its_number_moved() {
     let (_, _, text) = find_item(&moved, "2026-11-09 04:12").unwrap();
     let (ok, said) = add_job(&w.q, &text, "refactor", false);
     assert!(!ok && said.contains("already queued"), "{said}");
+}
+
+#[test]
+fn daily_diff_audit_runs_when_full_respects_day_pause_and_empty_diff() {
+    assert_eq!(RefactorAudit::DIFF_READ_STAMP, ".finder-diff-read");
+    let diff =
+        "abc1234 2026-12-24 10:00:00 +0000 Fix state\n crates/core/src/state.rs | 12 ++++++\n";
+
+    let mut w = made(MOST_ITEMS, None);
+    w.last_diff_read = 0;
+    w.recent_diff = diff.to_string();
+    w.reply = Some(
+        "ITEM bugs state-err\n**Handle error in state reader.** *(S · bug)* In crates/core/src/state.rs:12.\nEND ITEM\n"
+            .to_string(),
+    );
+    finder_pass(&mut w);
+    assert_eq!((w.sessions, w.diff_stamped), (1, Some(w.seconds)));
+    assert_eq!(w.added.len(), 1);
+    assert_eq!(
+        (w.added[0].0.as_str(), w.added[0].2.as_str()),
+        ("state-err", "bugs")
+    );
+
+    let stamped = w.seconds;
+    w.seconds = stamped + DAY - 60;
+    finder_pass(&mut w);
+    assert_eq!(w.sessions, 1, "inside DAY skips diff audit");
+
+    w.seconds = stamped + DAY;
+    finder_pass(&mut w);
+    assert_eq!(w.sessions, 2, "at DAY runs diff audit again");
+
+    let mut paused = made(MOST_ITEMS, None);
+    paused.last_diff_read = 0;
+    paused.paused = true;
+    paused.recent_diff = diff.to_string();
+    finder_pass(&mut paused);
+    assert_eq!((paused.sessions, paused.diff_stamped), (0, None));
+
+    let mut empty = made(MOST_ITEMS, None);
+    empty.last_diff_read = 0;
+    empty.recent_diff = "   \n".to_string();
+    finder_pass(&mut empty);
+    assert_eq!((empty.sessions, empty.diff_stamped), (0, None));
+
+    let mut cut = made(MOST_ITEMS, None);
+    cut.last_diff_read = 0;
+    cut.recent_diff = diff.to_string();
+    cut.reply = None;
+    finder_pass(&mut cut);
+    assert_eq!((cut.sessions, cut.diff_stamped), (1, None));
+    assert!(cut
+        .said
+        .iter()
+        .any(|s| s == "finder: the daily diff audit was cut; the next pass tries again"));
+}
+
+#[test]
+fn read_and_diff_prompts_cover_dev_crates_all_five_quality_checks_and_large_rewrites() {
+    let crates = vec![(
+        "prw-dev".to_string(),
+        vec![measure(
+            Kind::File,
+            "dev/board-window/src/cmds/refactorfind.rs",
+            600,
+        )],
+    )];
+    let weekly = RefactorAudit::read_prompt("/t", "/r", &crates);
+    assert!(
+        !weekly.contains("Leave the dev tools"),
+        "weekly prompt must not exclude dev tools: {weekly}"
+    );
+    let daily = RefactorAudit::diff_prompt(
+        "/r",
+        "abc1234 2026-12-24 10:00 +0000 Fix\n dev/board-window/src/cmds/refactorfind.rs | 4 ++--\n",
+    );
+    for prompt in [&weekly, &daily] {
+        for needle in [
+            "copied faulty",
+            "workaround",
+            "Result",
+            "missing tests",
+            "rewrite",
+            "ITEM <refactor|bugs|tools>",
+            "L · refactor",
+        ] {
+            assert!(
+                prompt.to_lowercase().contains(&needle.to_lowercase()),
+                "missing '{needle}' in prompt:\n{prompt}"
+            );
+        }
+    }
+    assert!(weekly.contains("prw-dev"), "{weekly}");
+    assert!(daily.contains("abc1234"), "{daily}");
+}
+
+#[test]
+fn add_job_accepts_finder_rewrite_and_dev_findings_with_file_line_and_no_numeric_gain() {
+    let w = ready("refactorfind-rewrite-add");
+    std::fs::write(
+        w.clone.join("DECISIONS.md"),
+        "- **[New code is written clean the first time, never copies faulty patterns, and rewrites bad code instead of patching it (2026-12-24).](decisions/new-code-is-written-clean.md)** — 2026-12-24\n",
+    )
+    .unwrap();
+    let rewrite = "**Rewrite tangled state module cleanly.** *(L · refactor)* In crates/core/src/state.rs:12 the parser mixes IO and state transitions.\n\
+                   Follows: DECISIONS \"New code is written clean the first time, never copies faulty patterns, and rewrites bad code instead of patching it (2026-12-24).\"\n";
+    let (ok, said) = add_job(&w.q, rewrite, "refactor", false);
+    assert!(ok, "rewrite bounced by add_job: {said}");
+
+    let app_bug = "**Handle dropped store error in state reader.** *(S · bug)* In crates/core/src/state.rs:42 `let _ =` hides read failure.\n";
+    let (ok, said) = add_job(&w.q, app_bug, "bugs", false);
+    assert!(ok, "bug bounced by add_job: {said}");
+
+    let dev_bug = "**Fix dropped error in finder.** *(S · bug)* In dev/board-window/src/cmds/refactorfind.rs:90.\n";
+    let (ok, said) = add_job(&w.q, dev_bug, "tools", false);
+    assert!(ok, "dev bug bounced by add_job: {said}");
+
+    let dev_rewrite = "**Rewrite finder loop cleanly.** *(L · refactor)* In dev/board-window/src/cmds/refactorfind.rs:20.\n\
+                       Follows: DECISIONS \"New code is written clean the first time, never copies faulty patterns, and rewrites bad code instead of patching it (2026-12-24).\"\n";
+    let (ok, said) = add_job(&w.q, dev_rewrite, "tools", false);
+    assert!(ok, "dev rewrite bounced by add_job: {said}");
+}
+
+struct FakeHost {
+    running: RefCell<bool>,
+    starts_ok: bool,
+    started: RefCell<Vec<(String, String)>>,
+}
+
+impl SessionHost for FakeHost {
+    fn has(&self, name: &str) -> bool {
+        name == FINDER && *self.running.borrow()
+    }
+    fn start(&self, name: &str, command: &str) {
+        self.started
+            .borrow_mut()
+            .push((name.to_string(), command.to_string()));
+        if self.starts_ok && name == FINDER {
+            *self.running.borrow_mut() = true;
+        }
+    }
+    fn kill(&self, _name: &str) {}
+    fn list(&self) -> Vec<String> {
+        if *self.running.borrow() {
+            vec![FINDER.to_string()]
+        } else {
+            vec![]
+        }
+    }
+}
+
+#[test]
+fn start_spawns_finder_with_now_refuses_duplicate_and_errors_on_host_failure() {
+    let tools = Path::new("/tmp/tools");
+    let host = FakeHost {
+        running: RefCell::new(false),
+        starts_ok: true,
+        started: RefCell::new(vec![]),
+    };
+    let said = start(tools, &host).expect("start idle finder");
+    assert!(said.contains(FINDER), "{said}");
+    let started = host.started.borrow();
+    assert_eq!(started.len(), 1);
+    assert_eq!(started[0].0, FINDER);
+    assert!(
+        started[0].1.starts_with("LANE=refactor ")
+            && started[0].1.ends_with(" refactor-find --now"),
+        "{}",
+        started[0].1
+    );
+    drop(started);
+
+    let again = start(tools, &host).expect("already running returns ok");
+    assert!(again.contains("already runs"), "{again}");
+    assert_eq!(host.started.borrow().len(), 1);
+
+    let broken = FakeHost {
+        running: RefCell::new(false),
+        starts_ok: false,
+        started: RefCell::new(vec![]),
+    };
+    assert!(start(tools, &broken).is_err());
+}
+
+#[test]
+fn finder_pass_now_bypasses_daily_diff_cooldown() {
+    let mut w = made(MOST_ITEMS, None);
+    w.last_diff_read = w.seconds - 60;
+    w.recent_diff =
+        "abc1234 2026-12-24 10:00 +0000 Fix\n crates/core/src/state.rs | 4 ++--\n".to_string();
+    w.reply = Some(
+        "ITEM bugs state-err\n**Handle error in state reader.** *(S · bug)* In crates/core/src/state.rs:12.\nEND ITEM\n"
+            .to_string(),
+    );
+    finder_pass(&mut w);
+    assert_eq!(w.sessions, 0, "regular pass honors 24h cooldown");
+
+    finder_pass_now(&mut w, true);
+    assert_eq!((w.sessions, w.diff_stamped), (1, Some(w.seconds)));
+    assert_eq!(w.added.len(), 1);
+}
+
+fn write_file(root: &Path, rel: &str, text: &str) {
+    let path = root.join(rel);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+#[test]
+fn silent_drop_counter_scans_app_and_dev_src_ignoring_tests_and_literals() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("refactorfind-drops-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    write_file(
+        &dir,
+        "crates/core/src/a.rs",
+        "fn a() {\n    let _ = f();\n    g().ok();\n    let x = h().ok();\n    let s = \"let _ = x; y().ok();\";\n    let r = r#\"let _ = z; w().ok();\"#;\n}\n#[cfg(test)]\nmod tests {\n    fn t() { let _ = ignored(); ignored().ok(); }\n}\n",
+    );
+    write_file(
+        &dir,
+        "crates/core/src/tests.rs",
+        "fn t() { let _ = ignored(); ignored().ok(); }\n",
+    );
+    write_file(
+        &dir,
+        "crates/core/src/tests/sub.rs",
+        "fn t() { let _ = ignored(); ignored().ok(); }\n",
+    );
+    write_file(
+        &dir,
+        "crates/core/tests/it.rs",
+        "fn t() { let _ = ignored(); ignored().ok(); }\n",
+    );
+    write_file(
+        &dir,
+        "dev/board-window/src/a.rs",
+        "fn b() { let _ = one(); let _ = two(); three().ok(); }\n",
+    );
+    write_file(
+        &dir,
+        "dev/ticketboard/crates/ticketboard/src/lib.rs",
+        "fn c() { let _ = one(); }\n",
+    );
+    write_file(
+        &dir,
+        "dev/cargo-slot/src/main.rs",
+        "fn d() -> Option<i32> { let _ = one(); let _ = two(); let _ = three(); let _ = four(); return x().ok(); }\n",
+    );
+
+    let scan = SilentDrops::scan(&dir);
+    assert_eq!(scan.let_underscores, 8);
+    let got: Vec<(Kind, String, u64)> = scan
+        .measures
+        .iter()
+        .map(|m| (m.kind, m.what.clone(), m.number))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (Kind::SilentDrop, "cargo-slot".to_string(), 4),
+            (Kind::SilentDrop, "prw-dev".to_string(), 3),
+            (Kind::SilentDrop, "core".to_string(), 2),
+        ]
+    );
+    assert_eq!(worst_crates(&scan.measures)[0].0, "cargo-slot");
+
+    let mut w = made(0, Some(scan.measures));
+    finder_pass(&mut w);
+    assert_eq!(w.added.len(), 3);
+    assert_eq!(w.added[0].2, "refactor");
+    assert!(
+        w.added[0]
+            .1
+            .contains("Gain: 4 silent drops removed in cargo-slot"),
+        "{}",
+        w.added[0].1
+    );
+    assert!(
+        w.added[0].1.to_lowercase().contains("propagate")
+            && w.added[0].1.to_lowercase().contains("crutches"),
+        "{}",
+        w.added[0].1
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn let_underscore_enable_item_queues_only_at_zero_hits_and_missing_lint() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("refactorfind-lint-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let tables = [
+        "Cargo.toml",
+        "dev/board-window/Cargo.toml",
+        "dev/ticketboard/crates/ticketboard/Cargo.toml",
+        "dev/cargo-slot/Cargo.toml",
+    ];
+    for t in tables {
+        write_file(&dir, t, "[lints.clippy]\nunwrap_used = \"warn\"\n");
+    }
+    write_file(&dir, "crates/core/src/a.rs", "fn a() { let _ = f(); }\n");
+    assert!(!SilentDrops::lint_enabled(&dir));
+    assert_eq!(SilentDrops::scan(&dir).let_underscores, 1);
+
+    write_file(
+        &dir,
+        "crates/core/src/a.rs",
+        "fn a() -> Option<()> { f().ok() }\n",
+    );
+    assert_eq!(SilentDrops::scan(&dir).let_underscores, 0);
+    assert!(!SilentDrops::lint_enabled(&dir));
+
+    for t in tables {
+        write_file(
+            &dir,
+            t,
+            "[lints.clippy]\nlet_underscore_must_use = \"warn\"\n",
+        );
+    }
+    assert!(SilentDrops::lint_enabled(&dir));
+
+    let mut w = made(MOST_ITEMS, None);
+    w.needs_let_underscore_lint = true;
+    finder_pass(&mut w);
+    assert_eq!(w.added.len(), 1);
+    assert_eq!(w.added[0].2, "tools");
+    let text = &w.added[0].1;
+    assert!(text.contains("*(S · refactor)*"), "{text}");
+    assert!(
+        text.contains("Gain: 4 lint tables enforce let_underscore_must_use"),
+        "{text}"
+    );
+    assert!(
+        text.contains("New code is written clean the first time, never copies faulty patterns, and rewrites bad code instead of patching it (2026-12-24)."),
+        "{text}"
+    );
+
+    let q = ready("refactorfind-enable-lint");
+    fs::write(
+        q.clone.join("DECISIONS.md"),
+        "- **[New code is written clean the first time, never copies faulty patterns, and rewrites bad code instead of patching it (2026-12-24).](decisions/new-code-is-written-clean.md)** — 2026-12-24\n",
+    )
+    .unwrap();
+    let (ok, said) = add_job(&q.q, text, "tools", false);
+    assert!(ok, "enable item bounced by add_job: {said}");
+
+    let mut w_off = made(MOST_ITEMS, None);
+    w_off.needs_let_underscore_lint = false;
+    finder_pass(&mut w_off);
+    assert_eq!(w_off.added, []);
+
+    let _ = fs::remove_dir_all(&dir);
 }

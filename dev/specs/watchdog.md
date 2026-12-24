@@ -174,22 +174,14 @@ in queue.log, and the watchdog tries again in 2 min.
 
 ## The Refactor lane's finder pass
 
-The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in session `pr-watch-finder` (approved on 2026-11-08 in the rename item). `board-window/src/cmds/refactorfind.rs` does nothing while the
-Refactor lane holds 3 items. Under 3, it fills the lane to 3 S items (a lane with 2 gets 1). Each item names its gain as a number.
-It reads five code-health measures and they take turns, the worst of each first.
+The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in session `pr-watch-finder` (approved on 2026-11-08 in the rename item). When the Refactor lane holds under 3 items, `board-window/src/cmds/refactorfind.rs` fills the lane to 3 S items (a lane with 2 gets 1). Each measure item names its gain as a number.
+It reads six code-health measures and they take turns, the worst of each first.
 - Long functions and complex functions, from clippy.
 - Unused dependencies per crate, from cargo machete.
-- Clippy pedantic lints counted by name, and the biggest `.rs` files under `crates/`.
+- Clippy pedantic lints counted by name, recently repaired files from `done/bugs` and `done/tools`, and the biggest `.rs` files under `crates/` and `dev/`.
 
 The `Optimizer` job handles dev traces, app spans from `prw logs spans --json`, and slow cargo tests (`board-window/src/cmds/optimizer/`, session `pr-watch-optimizer`, `.watchdog-optimizer`). It runs once a day and at log rotation, each time in that session.
 
-Once a week, after the measures, one model session reads the three worst crates. They are the crates the readings name most. A function,
-file or strays reading names the crate it lies in. A slow check or a lint names none. The session finds what counts miss and writes at
-most 3 items. `state/.finder-read` keeps when the last read ended. A read cut by a limit, the network, the login, the API credit or a Stop stamps nothing, so the
-next day's pass tries again. An item is queued when its lane is refactor or bugs, its Gain line has a number and it has a
-`Follows: DECISIONS` line that names an entry DECISIONS.md holds. A found bug goes to bugs. Else queue.log says why it was not queued. The model's items come on top of the fill,
-so the lane may hold up to 6 that week. The job key is `finder` (Refactor finder in Jobs). It runs on Fable at high till set, and on Fable's limit it
-stops and waits for the reset. Its own Pause holds the pass and the start of the read; a read that runs finishes. No runner's Pause holds it.
+Every day, even when the Refactor lane is full, a model session audits `origin/main` commits from the last 24 hours across `crates/` and `dev/`. `state/.finder-diff-read` keeps when the last daily diff scan finished. Empty diff days skip without starting a session. Once a week, after the measures, one model session reads the three worst app or dev crates (`prw-dev`, `ticketboard`, `cargo-slot`, or app crates). `state/.finder-read` keeps when the last weekly read finished. Both model passes look for copied faulty patterns, workarounds, dropped `Result` or `Option` errors, missing tests, and badly built modules to rewrite. A read cut by a limit, the network, the login, the API credit, or a Stop stamps nothing, so the next day's pass tries again. Each pass writes at most 3 items to `bugs`, `refactor`, or `tools`. An item needs a numeric `Gain` line or concrete `file:line` evidence. Bug items omit `Follows: DECISIONS`, and refactor items include a valid `Follows: DECISIONS` entry. Else `queue.log` says why it was not queued. The job key is `finder` (Refactor finder in Jobs). Its own Pause holds the pass and both model reads, and a read that runs finishes. No runner's Pause holds it.
 
-An add that queue-add refuses ("already queued") leaves its room to the next. A measure with no number queues no item. An item
-changes no behaviour: the tests pass unchanged.
+An add that queue-add refuses ("already queued") leaves its room to the next. A measure with no number queues no item. A refactor item changes no behaviour, so the tests pass unchanged.

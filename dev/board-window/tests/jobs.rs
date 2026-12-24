@@ -154,8 +154,9 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
         );
         assert_eq!(
             button.accesskit_node().is_disabled(),
-            !["groom", "dig", "docsweep", "docsfull", "optimizer"].contains(&job.key.as_str()),
-            "{}: Groom, Dig, Docs sweep, and Optimizer start by hand, the others do not",
+            !["groom", "dig", "docsweep", "docsfull", "finder", "optimizer"]
+                .contains(&job.key.as_str()),
+            "{}: Groom, Dig, Docs sweep, Refactor finder, and Optimizer start by hand, the others do not",
             job.name
         );
     }
@@ -168,6 +169,35 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
     common::settle(&mut h);
     common::wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["docsweep start"]);
+    run_now_of(&h, "Refactor finder").click();
+    common::settle(&mut h);
+    common::wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls(), ["docsweep start", "refactor-find start"]);
+}
+
+#[test]
+fn finder_run_now_matches_idle_and_running_states() {
+    assert_eq!(
+        prw_dev::jobs::Jobs::run_now("finder", false),
+        Ok(vec![vec!["refactor-find".into(), "start".into()]])
+    );
+    assert_eq!(
+        prw_dev::jobs::Jobs::run_now("finder", true),
+        Err(prw_dev::tips::Tips::tip("Running", "finder"))
+    );
+
+    let t = Tools::new("jobs-finder-running");
+    let panes = vec![(prw_dev::watchdog::daily::FINDER.to_string(), String::new())];
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", panes);
+    let rec = Recorder::new();
+    let mut h = running(board_with_jobs(&rows), &rec, WIDE);
+    let button = run_now_of(&h, "Refactor finder");
+    assert!(button.accesskit_node().is_disabled());
+    let rect = button.rect();
+    h.hover_at(rect.center());
+    common::settle(&mut h);
+    common::settle(&mut h);
+    h.get_by_label(prw_dev::tips::Tips::tip("Running", "finder"));
 }
 
 #[test]

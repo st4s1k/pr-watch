@@ -40,6 +40,8 @@ impl Tips {
         ("Running", "docsfull", "A docs sweep runs now (session pr-watch-docs-sweep). Another cannot start until it ends."),
         ("Run now", "optimizer", "Starts the Optimizer pass now, in its own session. It updates the 30-day scorecard and digs the top bottleneck."),
         ("Running", "optimizer", "An optimizer pass runs now (session pr-watch-optimizer). Another cannot start until it ends."),
+        ("Run now", "finder", "Starts the Refactor finder pass now, in its own session. It runs the daily diff audit, fills the Refactor lane and checks code health."),
+        ("Running", "finder", "A refactor finder pass runs now (session pr-watch-finder). Another cannot start until it ends."),
         ("Pause", "", ""),
         ("Resume", "", ""),
         ("Start", "", ""),

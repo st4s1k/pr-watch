@@ -56,9 +56,9 @@ impl Jobs {
         )
     }
 
-    fn run_now(key: &str, running: bool) -> Result<Cmd, &'static str> {
+    pub fn run_now(key: &str, running: bool) -> Result<Cmd, &'static str> {
         match key {
-            "groom" | "docsweep" | "docsfull" | "dig" | "optimizer" if running => {
+            "groom" | "docsweep" | "docsfull" | "dig" | "optimizer" | "finder" if running => {
                 Err(Tips::tip("Running", key))
             }
             "groom" => Ok(cmd(&["groom-check", "start"])),
@@ -66,9 +66,7 @@ impl Jobs {
             "docsfull" => Ok(cmd(&["docsweep", "start", "--full"])),
             "dig" => Ok(cmd(&["dig", "start"])),
             "optimizer" => Ok(cmd(&["optimizer", "start"])),
-            "finder" => {
-                Err("The finder starts once a day when the Refactor lane holds under 3 items.")
-            }
+            "finder" => Ok(cmd(&["refactor-find", "start"])),
             "doctor" => Err("Doctors start on trouble, never by hand."),
             "release" => Err("The cut starts by itself on a feature, or a fix 24 h old."),
             "tests" => Err("The full suite runs in each release cut, before the tag."),

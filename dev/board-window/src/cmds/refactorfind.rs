@@ -1,19 +1,21 @@
-use super::{limited, queueadd};
+pub use super::refactoraudit::RefactorAudit;
+pub use super::silentdrops::{SilentDropScan, SilentDrops};
+use super::{files, limited, queueadd};
 use crate::cmds::devhome::DevHome;
-use crate::decisionlist::DecisionList;
-use crate::queue::checks::Checks;
+use crate::control::SessionHost;
+use crate::program::Program;
 use crate::queue::text::slug_of;
 use crate::reader::holds::pause_id;
-use crate::reader::jobclock::WEEK;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::{End, Opts};
 use crate::ship::release::ShipRelease as _;
 use crate::ship::warning::Warning;
 use crate::ship::world::Real as Ship;
+use crate::watchdog::daily::{FINDER, FINDER_TRIED};
+use crate::Error;
 use serde_json::Value;
 use std::cmp::Reverse;
-use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -24,7 +26,6 @@ const TOP: usize = 3;
 const CLIPPY_LIMIT: Duration = Duration::from_secs(600);
 const MACHETE_LIMIT: Duration = Duration::from_secs(120);
 const LANE: &str = "refactor";
-pub const READ_STAMP: &str = ".finder-read";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
@@ -33,6 +34,7 @@ pub enum Kind {
     Function,
     Complex,
     Unused,
+    SilentDrop,
     Repaired,
 }
 
@@ -51,15 +53,21 @@ pub trait FinderWorld {
     fn seconds(&mut self) -> i64;
     fn last_read(&mut self) -> i64;
     fn read_done(&mut self, at: i64);
+    fn last_diff_read(&mut self) -> i64;
+    fn diff_read_done(&mut self, at: i64);
+    fn recent_diff(&mut self) -> String;
     fn decisions(&mut self) -> String;
     fn places(&mut self) -> (String, String);
     fn read(&mut self, task: &str) -> Option<String>;
     fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String);
     fn now(&mut self) -> String;
     fn say(&mut self, line: &str);
+    fn needs_let_underscore_lint(&mut self) -> bool {
+        false
+    }
 }
 
-fn ask(m: &Measure) -> (&'static str, String, String) {
+pub(super) fn ask(m: &Measure) -> (&'static str, String, String) {
     let (what, n) = (&m.what, m.number);
     match m.kind {
         Kind::Lint => (
@@ -87,6 +95,11 @@ fn ask(m: &Measure) -> (&'static str, String, String) {
             format!("Remove the unused dependencies of {what}."),
             format!("{n} unused dependencies removed"),
         ),
+        Kind::SilentDrop => (
+            "silent-drop",
+            format!("Handle silent error drops in {what}."),
+            format!("{n} silent drops removed in {what}"),
+        ),
         Kind::Repaired => ("repaired", String::new(), String::new()),
     }
 }
@@ -96,8 +109,13 @@ pub fn find_item(m: &Measure, at: &str) -> Option<(String, String, String)> {
         return None;
     }
     let (kind, title, gain) = ask(m);
+    let note = if m.kind == Kind::SilentDrop {
+        " Handle or propagate each dropped Result or Option cleanly rather than adding crutches."
+    } else {
+        ""
+    };
     let text = format!(
-        "**{title}** *(S · refactor)* Found by the finder pass ({at}), measure: {kind} {}, {}. It changes no behaviour: the tests pass unchanged.\n\
+        "**{title}** *(S · refactor)* Found by the finder pass ({at}), measure: {kind} {}, {}. It changes no behaviour: the tests pass unchanged.{note}\n\
          Gain: {gain}; say the new number in the commit.\n\
          Follows: DECISIONS \"The Refactor lane makes the code better and changes no behaviour\"\n",
         m.what, m.number
@@ -110,49 +128,65 @@ pub fn find_item(m: &Measure, at: &str) -> Option<(String, String, String)> {
 }
 
 pub fn finder_pass(w: &mut dyn FinderWorld) {
+    finder_pass_now(w, false);
+}
+
+pub fn finder_pass_now(w: &mut dyn FinderWorld, now: bool) {
+    let at = w.now();
     let held = w.queued();
     let room = MOST_ITEMS.saturating_sub(held);
-    if room == 0 {
-        return;
-    }
-    let at = w.now();
-    let measures = w.measures();
-    let items: Vec<_> = measures.iter().filter_map(|m| find_item(m, &at)).collect();
-    let unread = w.unread();
-    if !unread.is_empty() {
-        w.say(&format!(
-            "finder: the Refactor lane holds {held} of {MOST_ITEMS}; could not read: {}",
-            unread.join("; ")
-        ));
-    }
-    if items.is_empty() {
+    if room > 0 {
+        let measures = w.measures();
+        let items: Vec<_> = measures.iter().filter_map(|m| find_item(m, &at)).collect();
+        let unread = w.unread();
         if !unread.is_empty() {
-            return;
+            w.say(&format!(
+                "finder: the Refactor lane holds {held} of {MOST_ITEMS}; could not read: {}",
+                unread.join("; ")
+            ));
         }
-        return w.say(&format!("finder: the Refactor lane holds {held} of {MOST_ITEMS} and the measures show nothing to queue"));
+        if items.is_empty() {
+            if unread.is_empty() {
+                w.say(&format!("finder: the Refactor lane holds {held} of {MOST_ITEMS} and the measures show nothing to queue"));
+            }
+        } else {
+            let mut went = 0;
+            for (name, title, text) in items {
+                let (ok, said) = w.add(&name, &text, LANE);
+                w.say(&format!("finder: {title} {said}"));
+                went += usize::from(ok);
+                if went == room {
+                    break;
+                }
+            }
+            RefactorAudit::model_read(w, &measures);
+        }
     }
-    let mut went = 0;
-    for (name, title, text) in items {
-        let (ok, said) = w.add(&name, &text, LANE);
+    if w.needs_let_underscore_lint() {
+        let (name, title, text) = SilentDrops::enable_item(&at);
+        let (_, said) = w.add(&name, &text, "tools");
         w.say(&format!("finder: {title} {said}"));
-        went += usize::from(ok);
-        if went == room {
-            break;
-        }
     }
-    model_read(w, &measures);
+    RefactorAudit::diff_read_with(w, now);
 }
 
 fn crate_of(m: &Measure) -> Option<String> {
     match m.kind {
-        Kind::Unused => Some(m.what.strip_prefix("prw-").unwrap_or(&m.what).to_string()),
-        Kind::Function | Kind::Complex | Kind::File | Kind::Repaired => m
-            .what
-            .split_once("/src/")?
-            .0
-            .rsplit('/')
-            .next()
-            .map(str::to_string),
+        Kind::Unused | Kind::SilentDrop => {
+            if m.what == "prw-dev" {
+                Some("prw-dev".to_string())
+            } else {
+                Some(m.what.strip_prefix("prw-").unwrap_or(&m.what).to_string())
+            }
+        }
+        Kind::Function | Kind::Complex | Kind::File | Kind::Repaired => {
+            let dir = m.what.split_once("/src/")?.0.rsplit('/').next()?;
+            Some(if dir == "board-window" {
+                "prw-dev".to_string()
+            } else {
+                dir.to_string()
+            })
+        }
         Kind::Lint => None,
     }
 }
@@ -169,102 +203,6 @@ pub fn worst_crates(measures: &[Measure]) -> Vec<(String, Vec<Measure>)> {
     crates.sort_by_key(|c| std::cmp::Reverse(c.1.len()));
     crates.truncate(TOP);
     crates
-}
-
-pub fn read_prompt(tools: &str, repo: &str, crates: &[(String, Vec<Measure>)]) -> String {
-    let named: String = crates.iter().fold(String::new(), |mut out, (name, found)| {
-        let each: Vec<String> = found
-            .iter()
-            .map(|m| {
-                if m.kind == Kind::Repaired {
-                    format!("repaired {}: {} fix commits in 30 days", m.what, m.number)
-                } else {
-                    format!("{} {}: {}", ask(m).0, m.what, m.number)
-                }
-            })
-            .collect();
-        let _ = writeln!(out, "- {name}: {}", each.join("; "));
-        if found.iter().any(|m| m.kind == Kind::Repaired) {
-            let _ = writeln!(out, "  Read the repaired files first, in that order.");
-        }
-        out
-    });
-    let decisions = DecisionList::ask_in(Path::new(repo));
-    format!(
-        "You are the finder's weekly read, and nobody is watching. The measures name these crates:\n{named}\n\
-         Read these crates' code in {repo} and find what counts miss: a wrong owner, bug-prone code, a rule written twice. Read \
-         the settled choices first ({decisions}). Leave the dev tools ({tools}) alone.\n\
-         Write at most {MOST_ITEMS} items. A refactor changes no behaviour, and its tests pass unchanged. A bug goes to bugs.\n\
-         Write each item in your answer as this block:\n\
-         ITEM <refactor|bugs> <kebab-name>\n\
-         **<title>** *(S|M|L · refactor)* (for a bug `· bug)*`), then what is wrong and where (file:line)\n\
-         Gain: <a number and its unit>\n\
-         Follows: DECISIONS \"<entry title>\"\n\
-         END ITEM\n\
-         Never edit code, commit or push. End with READY finder, or FAILED finder · <why>."
-    )
-}
-
-pub fn items_of(answer: &str) -> Vec<(String, String, String)> {
-    let mut items = vec![];
-    let mut open: Option<(String, String, String)> = None;
-    for line in answer.lines() {
-        if let Some(head) = line.trim().strip_prefix("ITEM ") {
-            let mut words = head.split_whitespace();
-            open = Some((
-                words.next().unwrap_or_default().to_string(),
-                words.next().unwrap_or_default().to_string(),
-                String::new(),
-            ));
-        } else if line.trim() == "END ITEM" {
-            items.extend(open.take());
-        } else if let Some((_, _, text)) = open.as_mut() {
-            text.push_str(line);
-            text.push('\n');
-        }
-    }
-    items
-}
-
-pub fn model_read(w: &mut dyn FinderWorld, measures: &[Measure]) {
-    let started = w.seconds();
-    let crates = worst_crates(measures);
-    if w.last_read() + WEEK > started || crates.is_empty() || w.paused() {
-        return;
-    }
-    let names: Vec<&str> = crates.iter().map(|(name, _)| name.as_str()).collect();
-    w.say(&format!(
-        "finder: the model read of {} starts",
-        names.join(", ")
-    ));
-    let (tools, repo) = w.places();
-    let Some(answer) = w.read(&read_prompt(&tools, &repo, &crates)) else {
-        return w.say("finder: the model read was cut; the next pass tries again");
-    };
-    w.read_done(started);
-    let decisions = w.decisions();
-    for (lane, name, text) in items_of(&answer).into_iter().take(MOST_ITEMS) {
-        if let Some(why) = refusal(&lane, &text, &decisions) {
-            w.say(&format!("finder: {name} not queued: {why}"));
-        } else {
-            let said = w.add(&name, &text, &lane).1;
-            w.say(&format!("finder: {name} {said}"));
-        }
-    }
-}
-
-fn refusal(lane: &str, text: &str, decisions: &str) -> Option<String> {
-    if !matches!(lane, "refactor" | "bugs") {
-        return Some(format!("lane {lane}"));
-    }
-    if !Checks::has_gain(text) {
-        return Some("no gain as a number".to_string());
-    }
-    match Checks::follows_of(text) {
-        None => Some("no DECISIONS line".to_string()),
-        Some(title) => (!Checks::decisions_has_title(decisions, &title))
-            .then(|| "DECISIONS has no such entry".to_string()),
-    }
 }
 
 const FUNCTION_LINT: &str = "clippy::too_many_lines";
@@ -412,7 +350,7 @@ pub fn repaired_of(commits: &[Vec<String>]) -> Vec<Measure> {
     for files in commits {
         let mut seen = std::collections::HashSet::new();
         for path in files {
-            if !path.starts_with("crates/")
+            if !(path.starts_with("crates/") || path.starts_with("dev/"))
                 || !Path::new(path)
                     .extension()
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("rs"))
@@ -464,6 +402,7 @@ pub fn worst_first(lists: Vec<Vec<Measure>>) -> Vec<Measure> {
 struct Real {
     w: Ship,
     unread: Vec<String>,
+    let_underscores: Option<u64>,
 }
 
 impl Real {
@@ -501,7 +440,7 @@ impl Real {
     }
 
     fn files(&self) -> Vec<Measure> {
-        let listed = self.w.git(&["ls-files", "crates/*.rs"]).stdout;
+        let listed = self.w.git(&["ls-files", "crates/*.rs", "dev/*.rs"]).stdout;
         let lines_of = |what: &str| {
             fs::read_to_string(self.w.q.branch.repo.join(what))
                 .map_or(0, |text| text.lines().count() as u64)
@@ -526,6 +465,7 @@ impl Real {
             "--format=%s",
             "--",
             "done/bugs",
+            "done/tools",
         ]);
         if !log.ok() {
             return vec![];
@@ -574,10 +514,13 @@ impl FinderWorld for Real {
             .into_iter()
             .partition(|m| m.kind == Kind::Complex);
         let unused = self.unused();
+        let drops = SilentDrops::scan(&self.w.q.branch.repo);
+        self.let_underscores = Some(drops.let_underscores);
         worst_first(vec![
             functions,
             complex,
             unused,
+            drops.measures,
             lints_of(&clippy),
             self.files(),
             self.repaired(),
@@ -601,17 +544,72 @@ impl FinderWorld for Real {
     }
 
     fn last_read(&mut self) -> i64 {
-        fs::read_to_string(DevHome::of(&self.w.q.tools).join("state").join(READ_STAMP))
-            .ok()
-            .and_then(|t| t.trim().parse().ok())
-            .unwrap_or(0)
+        fs::read_to_string(
+            DevHome::of(&self.w.q.tools)
+                .join("state")
+                .join(RefactorAudit::READ_STAMP),
+        )
+        .ok()
+        .and_then(|t| t.trim().parse().ok())
+        .unwrap_or(0)
     }
 
     fn read_done(&mut self, at: i64) {
         drop(fs::write(
-            DevHome::of(&self.w.q.tools).join("state").join(READ_STAMP),
+            DevHome::of(&self.w.q.tools)
+                .join("state")
+                .join(RefactorAudit::READ_STAMP),
             format!("{at}\n"),
         ));
+    }
+
+    fn last_diff_read(&mut self) -> i64 {
+        fs::read_to_string(
+            DevHome::of(&self.w.q.tools)
+                .join("state")
+                .join(RefactorAudit::DIFF_READ_STAMP),
+        )
+        .ok()
+        .and_then(|t| t.trim().parse().ok())
+        .unwrap_or(0)
+    }
+
+    fn diff_read_done(&mut self, at: i64) {
+        drop(fs::write(
+            DevHome::of(&self.w.q.tools)
+                .join("state")
+                .join(RefactorAudit::DIFF_READ_STAMP),
+            format!("{at}\n"),
+        ));
+    }
+
+    fn recent_diff(&mut self) -> String {
+        let fetched = self.w.git(&["fetch", "-q", "origin", "main"]);
+        if !fetched.ok() {
+            self.say(&format!(
+                "finder: could not fetch origin/main: {}",
+                fetched.stderr.trim()
+            ));
+        }
+        let log = self.w.git(&[
+            "log",
+            "--since=24 hours ago",
+            "--no-merges",
+            "--format=%h %ai %s",
+            "--stat",
+            "origin/main",
+            "--",
+            "crates/",
+            "dev/",
+        ]);
+        if !log.ok() {
+            self.say(&format!(
+                "finder: could not read origin/main log: {}",
+                log.stderr.trim()
+            ));
+            return String::new();
+        }
+        log.stdout
     }
 
     fn places(&mut self) -> (String, String) {
@@ -651,6 +649,16 @@ impl FinderWorld for Real {
     fn say(&mut self, line: &str) {
         self.w.say(line);
     }
+
+    fn needs_let_underscore_lint(&mut self) -> bool {
+        if SilentDrops::lint_enabled(&self.w.q.branch.repo) {
+            return false;
+        }
+        let count = self
+            .let_underscores
+            .unwrap_or_else(|| SilentDrops::scan(&self.w.q.branch.repo).let_underscores);
+        count == 0
+    }
 }
 
 pub fn read_answer(end: &End) -> Option<String> {
@@ -664,10 +672,66 @@ pub fn real(tools: &Path) -> impl FinderWorld {
     Real {
         w: Ship::at(tools, ""),
         unread: vec![],
+        let_underscores: None,
     }
 }
 
-pub fn main(tools: &Path) -> i32 {
-    finder_pass(&mut real(tools));
-    0
+fn stamp_tried(tools: &Path) {
+    let stamp = DevHome::of(tools).join("state").join(FINDER_TRIED);
+    drop(files::put_unique(
+        &stamp,
+        &format!("{}\n", jiff::Timestamp::now().as_second()),
+    ));
+}
+
+pub fn start(tools: &Path, host: &dyn SessionHost) -> Result<String, Error> {
+    if host.has(FINDER) {
+        return Ok("a refactor finder pass already runs".into());
+    }
+    host.start(
+        FINDER,
+        &format!(
+            "LANE=refactor {} refactor-find --now",
+            Program::utility_line(tools)
+        ),
+    );
+    if !host.has(FINDER) {
+        return Err(Error::Failed(
+            "session host did not start the refactor finder".into(),
+        ));
+    }
+    Ok(format!(
+        "refactor finder started: {}",
+        crate::control::attach_hint(FINDER)
+    ))
+}
+
+pub fn main(tools: &Path, args: &[String]) -> i32 {
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    match words[..] {
+        [] => {
+            finder_pass_now(&mut real(tools), false);
+            stamp_tried(tools);
+            0
+        }
+        ["--now"] => {
+            finder_pass_now(&mut real(tools), true);
+            stamp_tried(tools);
+            0
+        }
+        ["start"] => match crate::control::mux(tools).and_then(|host| start(tools, &host)) {
+            Ok(said) => {
+                println!("{said}");
+                0
+            }
+            Err(why) => {
+                eprintln!("{why}");
+                1
+            }
+        },
+        _ => {
+            eprintln!("refactor-find: unknown arguments {}", words.join(" "));
+            2
+        }
+    }
 }

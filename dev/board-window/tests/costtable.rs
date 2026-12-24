@@ -509,7 +509,7 @@ fn folded_line_shows_only_the_source_in_use() {
             Step::Subscription.short_name(),
             "S",
             "1.5 %",
-            "Auto-scale",
+            "Auto-scale workers",
         ]
     );
 }
@@ -540,7 +540,7 @@ fn folded_line_follows_the_source_picked_in_the_dropdown() {
             agy_claude.short_name(),
             "S",
             "4 %",
-            "Auto-scale",
+            "Auto-scale workers",
         ]
     );
 }
@@ -564,7 +564,7 @@ fn folded_line_shows_zero_shipped_for_an_empty_source() {
             Step::Api.short_name(),
             "0",
             "shipped",
-            "Auto-scale",
+            "Auto-scale workers",
         ]
     );
 }
@@ -578,7 +578,7 @@ fn auto_scale_switch_on_estimates_header_toggles_and_syncs_with_runners() {
     assert_eq!(
         h.query_all(by_switch()).count(),
         2,
-        "Runners and Estimates both have Auto-scale"
+        "Runners and Estimates both have Auto-scale workers"
     );
     h.query_all(by_switch()).nth(1).unwrap().click();
     wait_for(&mut h, &rec, 1);

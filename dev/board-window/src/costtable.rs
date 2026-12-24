@@ -67,7 +67,7 @@ impl CostTable {
         } else {
             vec![]
         };
-        let right_w = crate::runners::auto_scale_switch_w(ui, "Auto-scale");
+        let right_w = crate::runners::auto_scale_switch_w(ui);
         part(
             ui,
             b,
@@ -75,7 +75,7 @@ impl CostTable {
             &Head::new(FOLD, "Estimates")
                 .facts(facts)
                 .actions_width(right_w),
-            |ui, b| crate::runners::auto_scale_switch(ui, b, "Auto-scale"),
+            crate::runners::auto_scale_switch,
             |ui, b| Self::body(ui, b, rows, histories),
         );
     }

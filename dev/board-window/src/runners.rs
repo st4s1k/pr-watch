@@ -72,14 +72,17 @@ pub fn session_name(lane: &str, label: &str) -> String {
     format!("{lane} {label}").trim().to_string()
 }
 
-pub fn auto_scale_switch_w(ui: &Ui, label: &str) -> f32 {
-    SplitRow::sum_w(ui, &[SplitRow::label_w(ui, label), SplitRow::switch_w()])
+pub fn auto_scale_switch_w(ui: &Ui) -> f32 {
+    SplitRow::sum_w(
+        ui,
+        &[SplitRow::label_w(ui, AUTO_SCALE), SplitRow::switch_w()],
+    )
 }
 
-pub fn auto_scale_switch(ui: &mut Ui, b: &mut Board, label: &str) {
+pub fn auto_scale_switch(ui: &mut Ui, b: &mut Board) {
     let t = theme::tokens(ui.ctx());
     let auto = b.snap.settings.auto_scale_workers;
-    ui.label(RichText::new(label).color(t.muted));
+    ui.label(RichText::new(AUTO_SCALE).color(t.muted));
     Controls::flip(ui, b, AUTO_SCALE, auto, |on| {
         cmd(&[
             "set-setting",
@@ -90,7 +93,7 @@ pub fn auto_scale_switch(ui: &mut Ui, b: &mut Board, label: &str) {
 }
 
 pub fn actions_w(ui: &Ui, b: &Board) -> f32 {
-    let auto_w = auto_scale_switch_w(ui, AUTO_SCALE);
+    let auto_w = auto_scale_switch_w(ui);
     let pause_w = Controls::action_w(
         ui,
         if RowState::all_paused(&b.snap) {
@@ -111,7 +114,7 @@ pub fn actions_w(ui: &Ui, b: &Board) -> f32 {
 }
 
 pub fn actions(ui: &mut Ui, b: &mut Board) {
-    auto_scale_switch(ui, b, AUTO_SCALE);
+    auto_scale_switch(ui, b);
     if RowState::all_paused(&b.snap) {
         Controls::action(
             ui,

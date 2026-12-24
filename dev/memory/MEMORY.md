@@ -13,7 +13,6 @@
 - [Flag max effort](flag-max-effort.md) — say "Worth /effort max" in 1 line first, wait; ask "Back to /effort medium" once settled
 - [Reviewers](reviewers.md) — team as reviewers on a job PR = only devs of that PR's kind of repo, never another stack/DevOps
 - [Devboard look](dev-board-instrument-look.md) — dense like Blender/IntelliJ: 22 px rows, flat buttons, radius 3; judge layout by alignment + boxes; say "the devboard"
-- [Fast and cheap](fast-and-cheap.md) — not production code: take risks, cheapest path; no trial runs/timers; code clean the first time
 - [Rust for everything](rust-everything.md) — UI too since egui; no Python, no new TS/JS, no shell; new script = Rust command
 - [Live after setup](live-after-setup.md) — "Live after prw-dev run setup <part>" runs by post-merge hook; a commit runs here only once main has it; /reload-plugins
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work needs nothing from the maintainer: no approvals, sign-ins, token passing

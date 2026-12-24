@@ -15,6 +15,8 @@ use prw_types::prkey::PrNumber;
 use prw_types::settings::Repo;
 use prw_types::ticketkey::TicketKey;
 
+const PROBE_CHUNK_SIZE: usize = 8;
+
 pub(super) struct GithubBatch<'a> {
     pub(super) github: &'a GithubApi,
     pub(super) repo: &'a Repo,
@@ -171,14 +173,24 @@ impl GithubBatch<'_> {
         limit: Duration,
     ) -> Result<RepoProbe, Error> {
         let deadline = Deadline::start(limit);
-        let query = PrQuery::probe(numbers, merged);
-        let out = self
-            .github
-            .graphql_within(self.repo, &query, Map::new(), limit)?;
+        let (first, rest) = numbers.split_at(numbers.len().min(PROBE_CHUNK_SIZE));
+        let query = PrQuery::probe(first, merged);
+        let out =
+            self.github
+                .graphql_within(self.repo, &query, Map::new(), deadline.next_call()?)?;
         let ProbeRead { mut probe, next } = PrAnswer::read(&out)
             .map_err(|why| GithubApi::garbled(self.repo, why))?
-            .probe(numbers, merged)
+            .probe(first, merged)
             .map_err(|why| GithubApi::garbled(self.repo, why))?;
+        for chunk in rest.chunks(PROBE_CHUNK_SIZE) {
+            let query = PrQuery::probe_prs(chunk);
+            let out =
+                self.github
+                    .graphql_within(self.repo, &query, Map::new(), deadline.next_call()?)?;
+            let more = PrAnswer::read_probe_prs(&out, chunk)
+                .map_err(|why| GithubApi::garbled(self.repo, why))?;
+            probe.prs.extend(more);
+        }
         if let Some(cursor) = next {
             probe
                 .open

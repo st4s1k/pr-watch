@@ -2574,4 +2574,179 @@ mod github_owner_reviews {
             s2.github_seen()
         );
     }
+
+    fn probe_pr_json(number: u64) -> Value {
+        json!({
+            "number": number,
+            "updatedAt": format!("2026-12-24T00:{number:02}:00Z"),
+            "headRefOid": format!("head{number:036}"),
+            "baseRefName": "main",
+            "baseRefOid": "base111122223333444455556666777788889999",
+            "isDraft": false,
+            "closed": false,
+            "merged": false,
+            "mergeable": "MERGEABLE",
+            "mergeStateStatus": "CLEAN",
+            "reviewDecision": "APPROVED",
+            "reviewRequests": {"totalCount": 0},
+            "timelineItems": {"totalCount": 0},
+            "reviewThreads": {"totalCount": 0, "nodes": []},
+            "comments": {"totalCount": 0, "nodes": []},
+            "reviews": {"totalCount": 0, "nodes": []},
+            "commits": {"nodes": [{"commit": {"oid": format!("head{number:036}"), "statusCheckRollup": null}}]}
+        })
+    }
+
+    fn probe_first_body(open: &[u64], prs: &[u64], merged: &[u64]) -> Value {
+        let mut repo_map = serde_json::Map::new();
+        repo_map.insert(
+            "defaultBranchRef".into(),
+            json!({"name": "main", "target": {"oid": "aaaa111122223333444455556666777788889999"}}),
+        );
+        repo_map.insert("pushedAt".into(), json!("2026-12-24T01:00:00Z"));
+        repo_map.insert(
+            "pullRequests".into(),
+            json!({
+                "pageInfo": {"hasNextPage": false, "endCursor": null},
+                "nodes": open.iter().map(|n| json!({"number": n})).collect::<Vec<_>>()
+            }),
+        );
+        repo_map.insert(
+            "mainRuns".into(),
+            json!({"target": {"oid": "aaaa111122223333444455556666777788889999", "statusCheckRollup": null}}),
+        );
+        for &n in prs {
+            repo_map.insert(format!("pr{n}"), probe_pr_json(n));
+        }
+        for &n in merged {
+            repo_map.insert(
+                format!("m{n}"),
+                json!({"headRef": {"target": {"oid": "cccc111122223333444455556666777788889999"}}}),
+            );
+        }
+        json!({"data": {"repository": repo_map}})
+    }
+
+    fn probe_chunk_body(prs: &[u64]) -> Value {
+        let mut repo_map = serde_json::Map::new();
+        for &n in prs {
+            repo_map.insert(format!("pr{n}"), probe_pr_json(n));
+        }
+        json!({"data": {"repository": repo_map}})
+    }
+
+    #[test]
+    fn repo_probe_chunks_open_prs_to_eight_per_call() {
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+
+        let s0 = testkit::Sandbox::answering(&json!([
+            {
+                "call": "POST graphql",
+                "has": ["pullRequests(states: [OPEN]"],
+                "body": probe_first_body(&[], &[], &[])
+            }
+        ]));
+        let p0 = host
+            .repo_probe(&repo(), &[], &[], Duration::from_secs(30))
+            .expect("0 PRs");
+        assert!(p0.prs.is_empty());
+        assert_eq!(s0.github_seen().len(), 1);
+
+        let eight: Vec<PrNumber> = (1..=8).map(PrNumber::new).collect();
+        let s8 = testkit::Sandbox::answering(&json!([
+            {
+                "call": "POST graphql",
+                "has": ["pullRequests(states: [OPEN]", "pr1:", "pr8:"],
+                "body": probe_first_body(&(1..=8).collect::<Vec<_>>(), &(1..=8).collect::<Vec<_>>(), &[])
+            }
+        ]));
+        let p8 = host
+            .repo_probe(&repo(), &eight, &[], Duration::from_secs(30))
+            .expect("8 PRs");
+        assert_eq!(p8.prs.len(), 8);
+        assert_eq!(s8.github_seen().len(), 1);
+
+        let twenty: Vec<PrNumber> = (1..=20).map(PrNumber::new).collect();
+        let merged = [PrNumber::new(99)];
+        let s20 = testkit::Sandbox::answering(&json!([
+            {
+                "call": "POST graphql",
+                "has": ["pr17:", "pr20:"],
+                "body": probe_chunk_body(&(17..=20).collect::<Vec<_>>())
+            },
+            {
+                "call": "POST graphql",
+                "has": ["pr9:", "pr16:"],
+                "body": probe_chunk_body(&(9..=16).collect::<Vec<_>>())
+            },
+            {
+                "call": "POST graphql",
+                "has": ["pullRequests(states: [OPEN]", "pr1:", "pr8:", "m99:"],
+                "body": probe_first_body(&(1..=20).collect::<Vec<_>>(), &(1..=8).collect::<Vec<_>>(), &[99])
+            }
+        ]));
+        let p20 = host
+            .repo_probe(&repo(), &twenty, &merged, Duration::from_secs(30))
+            .expect("20 PRs");
+        assert_eq!(p20.prs.len(), 20);
+        for n in 1..=20 {
+            assert!(p20.prs.contains_key(&PrNumber::new(n)), "missing PR {n}");
+        }
+        assert!(p20.merged_tips.contains_key(&PrNumber::new(99)));
+        let seen = s20.github_seen();
+        assert_eq!(seen.len(), 3, "{seen:?}");
+        assert!(seen[0].contains("defaultBranchRef"));
+        assert!(seen[0].contains("m99:"));
+        assert!(!seen[0].contains("pr9:"));
+        for followup in &seen[1..] {
+            assert!(!followup.contains("defaultBranchRef"), "{followup}");
+            assert!(!followup.contains("pushedAt"), "{followup}");
+            assert!(!followup.contains("pullRequests"), "{followup}");
+            assert!(!followup.contains("mainRuns"), "{followup}");
+            assert!(!followup.contains("m99:"), "{followup}");
+        }
+    }
+
+    #[test]
+    fn repo_probe_fails_when_a_followup_chunk_fails_or_times_out() {
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let twenty: Vec<PrNumber> = (1..=20).map(PrNumber::new).collect();
+
+        let _s_err = testkit::Sandbox::answering(&json!([
+            {
+                "call": "POST graphql",
+                "has": ["pr9:", "pr16:"],
+                "status": 502,
+                "body": {"message": "Bad Gateway"}
+            },
+            {
+                "call": "POST graphql",
+                "has": ["pullRequests(states: [OPEN]", "pr1:", "pr8:"],
+                "body": probe_first_body(&(1..=20).collect::<Vec<_>>(), &(1..=8).collect::<Vec<_>>(), &[])
+            }
+        ]));
+        assert!(host
+            .repo_probe(&repo(), &twenty, &[], Duration::from_secs(30))
+            .is_err());
+
+        let _s_slow = testkit::Sandbox::answering(&json!([
+            {
+                "call": "POST graphql",
+                "has": ["pr9:", "pr16:"],
+                "sleep_ms": 250,
+                "body": probe_chunk_body(&(9..=16).collect::<Vec<_>>())
+            },
+            {
+                "call": "POST graphql",
+                "has": ["pullRequests(states: [OPEN]", "pr1:", "pr8:"],
+                "body": probe_first_body(&(1..=20).collect::<Vec<_>>(), &(1..=8).collect::<Vec<_>>(), &[])
+            }
+        ]));
+        let err = host
+            .repo_probe(&repo(), &twenty, &[], Duration::from_millis(80))
+            .expect_err("chunk 2 timeout must fail");
+        assert!(matches!(err, prw_core::HostError::TimedOut), "{err:?}");
+    }
 }

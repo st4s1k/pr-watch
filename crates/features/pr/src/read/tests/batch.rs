@@ -995,7 +995,7 @@ mod big {
     }
 
     #[test]
-    fn read_all_caps_concurrent_repos_at_twelve() {
+    fn read_all_caps_concurrent_repos_at_six() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::Arc;
 
@@ -1026,7 +1026,7 @@ mod big {
         let known = vec![Vec::new(); 14];
         let reads = crate::read::Repos::read_all(&conn, Some(&host), &repos, &known, &[], &[], 0);
         assert_eq!(reads.len(), 14);
-        assert_eq!(peak.load(Ordering::SeqCst), 12);
+        assert_eq!(peak.load(Ordering::SeqCst), 6);
     }
 
     #[test]

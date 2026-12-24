@@ -141,8 +141,8 @@ fn cache_teams(conn: &store::Db, now: i64) {
 }
 
 #[test]
-fn real_limit_is_eight_seconds() {
-    assert_eq!(limit(), Duration::from_secs(8));
+fn real_limit_is_twelve_seconds() {
+    assert_eq!(limit(), Duration::from_secs(12));
 }
 
 #[test]
@@ -252,7 +252,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
         read
     };
 
-    assert_eq!(clock2.max_ms(), 8_000);
+    assert_eq!(clock2.max_ms(), 12_000);
     assert!(read2.failed.is_empty(), "{:?}", read2.failed);
     assert_eq!(read2.slow.len(), 1);
     assert_eq!(read2.slow[0].0, "slow");
@@ -583,7 +583,7 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
     };
 
     assert_eq!(team_calls.load(Ordering::SeqCst), 0);
-    assert_eq!(doc_calls.load(Ordering::SeqCst), 12);
+    assert_eq!(doc_calls.load(Ordering::SeqCst), 6);
     assert!(prs_calls.load(Ordering::SeqCst) <= 2);
     assert_eq!(read.skipped.len(), 14);
     assert_eq!(read.slow, Vec::new());

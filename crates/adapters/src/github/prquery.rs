@@ -72,6 +72,16 @@ impl<'a> PrQuery<'a> {
         )
     }
 
+    pub fn probe_prs(numbers: &[PrNumber]) -> String {
+        let parts: String = numbers
+            .iter()
+            .map(|number| Self::probe_part(*number))
+            .collect();
+        format!(
+            "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ {parts}}} }}"
+        )
+    }
+
     fn probe_part(number: PrNumber) -> String {
         format!(
             "pr{number}: pullRequest(number: {number}) {{ number updatedAt headRefOid baseRefName baseRefOid isDraft closed merged mergeable mergeStateStatus reviewDecision \

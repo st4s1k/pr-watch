@@ -67,6 +67,16 @@ struct OpenData {
     repository: OpenRepo,
 }
 
+#[derive(Deserialize)]
+struct ProbeChunkAnswer {
+    data: ProbeChunkData,
+}
+
+#[derive(Deserialize)]
+struct ProbeChunkData {
+    repository: Map<String, Value>,
+}
+
 pub(super) struct DocumentRead {
     pub doc: RepoDocument,
     pub next: Option<String>,
@@ -421,6 +431,14 @@ impl PrAnswer {
         Ok(Self::extract_open(parsed.data.repository.pull_requests))
     }
 
+    pub fn read_probe_prs(
+        text: &str,
+        numbers: &[PrNumber],
+    ) -> Result<std::collections::HashMap<PrNumber, PrSign>, serde_json::Error> {
+        let mut parsed: ProbeChunkAnswer = serde_json::from_str(text)?;
+        Self::parse_probe_prs(&mut parsed.data.repository, numbers)
+    }
+
     fn extract_open(page: OpenNodes) -> (Vec<PrNumber>, Option<String>) {
         let numbers = page
             .nodes
@@ -467,13 +485,13 @@ impl PrAnswer {
         })
     }
 
-    fn probe_prs(
-        &mut self,
+    fn parse_probe_prs(
+        pulls: &mut Map<String, Value>,
         numbers: &[PrNumber],
     ) -> Result<std::collections::HashMap<PrNumber, PrSign>, serde_json::Error> {
         let mut prs = std::collections::HashMap::new();
         for number in numbers {
-            if let Some(node) = self.batch.pulls.remove(&format!("pr{number}")) {
+            if let Some(node) = pulls.remove(&format!("pr{number}")) {
                 if !node.is_null() {
                     let parsed: ProbePr = serde_json::from_value(node)?;
                     prs.insert(*number, parsed.into_sign(*number));
@@ -481,6 +499,13 @@ impl PrAnswer {
             }
         }
         Ok(prs)
+    }
+
+    fn probe_prs(
+        &mut self,
+        numbers: &[PrNumber],
+    ) -> Result<std::collections::HashMap<PrNumber, PrSign>, serde_json::Error> {
+        Self::parse_probe_prs(&mut self.batch.pulls, numbers)
     }
 
     fn probe_merged(

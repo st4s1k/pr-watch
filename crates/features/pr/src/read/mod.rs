@@ -50,10 +50,10 @@ use self::faillog::Faillog;
 use self::probe::{ProbeCache, RepoProbeCache, PR_SIGN, REPO_PROBE};
 use self::repo::{Got, Timed};
 
-pub const LIMIT_SECS: u64 = 8;
-pub(super) const PROBE_AND_FOLLOWUPS_WITHIN_ROUND_SECS: u64 = 14;
+pub const LIMIT_SECS: u64 = 12;
+pub(super) const PROBE_AND_FOLLOWUPS_WITHIN_ROUND_SECS: u64 = 18;
 pub(super) const FOLLOWUPS_AT_LEAST_SECS: u64 = 4;
-pub(super) const REPOS_AT_ONCE: usize = 12;
+pub(super) const REPOS_AT_ONCE: usize = 6;
 const CACHE_TTL: i64 = 3600;
 pub(super) const TEAMS_NOTE: &str = "github_teams";
 

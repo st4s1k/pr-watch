@@ -228,6 +228,34 @@ fn probe_reads_signs_ran_main_runs_and_skips_gone_pr() {
 }
 
 #[test]
+fn probe_prs_parses_chunk_without_pull_requests_skips_null_and_rejects_garbled() {
+    let chunk = json!({
+        "data": {
+            "repository": {
+                "pr7": probe_node(7),
+                "pr8": null
+            }
+        }
+    });
+    let prs = PrAnswer::read_probe_prs(&chunk.to_string(), &[PrNumber::new(7), PrNumber::new(8)])
+        .expect("probe chunk");
+    assert_eq!(prs.len(), 1);
+    assert!(prs.contains_key(&PrNumber::new(7)));
+    assert!(!prs.contains_key(&PrNumber::new(8)));
+    assert_eq!(prs[&PrNumber::new(7)].ran(), vec!["test", "deploy"]);
+
+    assert!(PrAnswer::read_probe_prs("{not json", &[PrNumber::new(7)]).is_err());
+    let bad_node = json!({
+        "data": {
+            "repository": {
+                "pr7": {"reviewThreads": "not-an-object"}
+            }
+        }
+    });
+    assert!(PrAnswer::read_probe_prs(&bad_node.to_string(), &[PrNumber::new(7)]).is_err());
+}
+
+#[test]
 fn a_merged_pr_read_with_no_word_on_its_branch_is_an_error_not_a_gone_branch() {
     let mut answer = probe_answer(&probe_node(7));
     answer["data"]["repository"]["m10"] = json!({});

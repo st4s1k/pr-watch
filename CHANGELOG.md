@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fewer GitHub probe timeouts on busy repositories
+
+- **Fixed** Checks time out less often on repositories with many open pull requests.
+  PR Watch now splits each repository probe into batches of at most 8 pull requests.
+- **Changed** PR Watch now checks up to 6 repositories at once instead of 12.
+  It also waits up to 12 s per repository instead of 8 s.
+
 ### Settled PR wait states in the state-machine proof
 
 - **Fixed** Nothing changes for you, only a test. The PR state-machine proof now treats `ChecksRunning` and `WaitsForApproval` as settled wait states. Both stay on `Limit::Remind`, and their `check-no-timeout` entries are removed from `OPEN_HOLES`.

@@ -167,6 +167,44 @@ fn probe_of_ten_prs_costs_one_point_and_threads_do_not_multiply() {
 }
 
 #[test]
+fn probe_prs_asks_only_pr_fields_omits_repo_fields_and_costs_one_point() {
+    let eight = numbers(8);
+    let query = PrQuery::probe_prs(&eight);
+    let depths = depths(&query);
+    assert_eq!(depths.last(), Some(&0), "unbalanced: {query}");
+    assert!(depths.iter().all(|d| *d >= 0), "closed too early: {query}");
+    assert!(points(&query) <= 1, "points={}: {query}", points(&query));
+    for n in 1..=8 {
+        assert!(
+            query.contains(&format!("pr{n}: pullRequest(number: {n})")),
+            "{query}"
+        );
+    }
+    assert!(
+        query.contains(
+            "reviewThreads(first: 100) { totalCount nodes { id isResolved isOutdated comments { totalCount } } }"
+        ),
+        "{query}"
+    );
+    assert!(
+        query.contains("comments(last: 100) { totalCount nodes { id isMinimized } }"),
+        "{query}"
+    );
+    for forbidden in [
+        "defaultBranchRef",
+        "pushedAt",
+        "pullRequests",
+        "mainRuns",
+        "m1:",
+    ] {
+        assert!(
+            !query.contains(forbidden),
+            "unexpected {forbidden} in {query}"
+        );
+    }
+}
+
+#[test]
 fn a_whole_pr_asks_the_six_newest_commits_of_its_branch() {
     let query = PrQuery::of(&numbers(1)).text();
     assert!(

@@ -2221,7 +2221,7 @@ fn followups_get_their_own_time_after_a_slow_probe() {
 
     let read = sb.read_clocked(now, &host, &repos, &[], true, Some(clock.as_ref()));
 
-    assert_eq!(*given.lock().unwrap(), Some(Duration::from_secs(7)));
+    assert_eq!(*given.lock().unwrap(), Some(Duration::from_secs(11)));
     assert!(read.slow.is_empty(), "{:?}", read.slow);
     assert!(read.unread.is_empty(), "{:?}", read.unread);
     let read_one = read.found.iter().find(|p| p.key == "orders#1").unwrap();
@@ -2254,7 +2254,7 @@ fn followups_run_out_after_a_probe_of(name: &str, probe_took: Duration) -> Strin
     read.slow[0].1.clone()
 }
 
-const SLOW_ORDERS: &str = "reading orders took over 8 s: stopped, tried again at the next check";
+const SLOW_ORDERS: &str = "reading orders took over 12 s: stopped, tried again at the next check";
 
 #[test]
 fn a_repo_too_slow_whatever_its_probe_took_is_still_failing_after_the_half_hour() {
@@ -2711,6 +2711,38 @@ fn the_followup_limit_stops_at_the_repo_limit_after_a_fast_probe() {
         *given.lock().unwrap(),
         Some(Duration::from_secs(super::LIMIT_SECS))
     );
+}
+
+#[test]
+fn probe_concurrency_and_timeout_budget_stay_within_round_limit() {
+    assert_eq!(super::REPOS_AT_ONCE, 6);
+    assert_eq!(super::LIMIT_SECS, 12);
+    assert_eq!(super::PROBE_AND_FOLLOWUPS_WITHIN_ROUND_SECS, 18);
+
+    let mut sb = Sandbox::new("budget-within-round");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 1);
+    let clock = std::sync::Arc::new(StepClock::new());
+    let given = std::sync::Arc::new(Mutex::new(None));
+    let probed = repo.answered();
+    let at_probe = std::sync::Arc::clone(&clock);
+    let given_prs = std::sync::Arc::clone(&given);
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            at_probe.advance(Duration::from_secs(10));
+            Ok(probed.clone())
+        })
+        .with_prs(move |_, numbers, left| {
+            *given_prs.lock().unwrap() = Some(left);
+            Ok(MovedRepo::read_batch(numbers))
+        });
+
+    let _ = sb.read_clocked(now, &host, &repos, &[], true, Some(clock.as_ref()));
+
+    let followup = given.lock().unwrap().expect("followup limit");
+    assert_eq!(followup, Duration::from_secs(8));
+    assert!(Duration::from_secs(10) + followup < Duration::from_secs(20));
 }
 
 fn seed_blocked(sb: &mut Sandbox, now: i64, numbers: &[u64]) -> Vec<PrSign> {

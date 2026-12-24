@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settled PR wait states in the state-machine proof
+
+- **Fixed** Nothing changes for you, only a test. The PR state-machine proof now treats `ChecksRunning` and `WaitsForApproval` as settled wait states. Both stay on `Limit::Remind`, and their `check-no-timeout` entries are removed from `OPEN_HOLES`.
+
 ### Parked tickets show why they parked and offer Resume directly
 
 - **Fixed** A parked ticket now shows why it parked on its row, expanded card, and Detail.

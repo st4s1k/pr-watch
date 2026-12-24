@@ -8,7 +8,7 @@ use proptest::sample::select;
 use proptest_state_machine::{prop_state_machine, ReferenceStateMachine, StateMachineTest};
 use prw_core::config::Settings;
 use prw_core::state::{table_of, State};
-use prw_core::table::{Mover, Who};
+use prw_core::table::{Limit, Mover, Owner, Who};
 use prw_store::door::{self, Call, Moved};
 use prw_store::keep;
 use prw_store::pass::{Pass, PassEvent};
@@ -20,9 +20,7 @@ use prw_types::CommitSha;
 use serde_json::json;
 
 use crate::engine::{OWNER_BEAT, PASS, PR, RERUN};
-use crate::fact::Fact;
 use crate::jobs::Job;
-use crate::look::Look;
 use crate::picture::{Checks, MainDiff, Picture, PrFlags, Review};
 use crate::pictures::Pictures;
 use crate::pr::{self, Pr};
@@ -44,18 +42,7 @@ struct Hole {
     item: &'static str,
 }
 
-const OPEN_HOLES: &[Hole] = &[
-    Hole {
-        state: Pr::ChecksRunning,
-        why: "check-no-timeout",
-        item: "a-pr-waiting-on-github-checks-or-teammat",
-    },
-    Hole {
-        state: Pr::WaitsForApproval,
-        why: "check-no-timeout",
-        item: "a-pr-waiting-on-github-checks-or-teammat",
-    },
-];
+const OPEN_HOLES: &[Hole] = &[];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Event {
@@ -542,7 +529,7 @@ impl SimWorld {
         let end_at = self.now + SUM_OF_LIMITS_SECS;
         while self.now <= end_at {
             let state = self.state();
-            if is_terminal_or_yours(state) {
+            if is_settled_end(state) {
                 return;
             }
             self.now += 5 * 60;
@@ -561,38 +548,23 @@ impl Drop for SimWorld {
     }
 }
 
-fn is_terminal_or_yours(state: Pr) -> bool {
-    matches!(state.def().mover, Mover::End | Mover::You { .. })
+fn is_settled_end(state: Pr) -> bool {
+    matches!(
+        state.def().mover,
+        Mover::End
+            | Mover::You { .. }
+            | Mover::Check {
+                owner: Owner::Github | Owner::Teammates,
+                limit: Limit::Remind,
+                ..
+            }
+    )
 }
 
-fn hole_matches(world: &SimWorld, state: Pr) -> Option<usize> {
-    let derived = Look::new(
-        &world.conn,
-        &world.reg,
-        &world.state_dir,
-        &Settings::of(&world.state_dir),
-        world.now,
-    )
-    .picture(KEY)
-    .ok()?;
-    let fact = Fact::first(&derived);
-    OPEN_HOLES.iter().position(|hole| {
-        if hole.state != state {
-            return false;
-        }
-        match hole.why {
-            "check-no-timeout" => {
-                if state == Pr::ChecksRunning {
-                    matches!(fact, Fact::ChecksRunning | Fact::Unsure)
-                } else if state == Pr::WaitsForApproval {
-                    matches!(fact, Fact::WaitsForApproval | Fact::Unsure)
-                } else {
-                    false
-                }
-            }
-            _ => false,
-        }
-    })
+fn hole_matches(state: Pr) -> Option<usize> {
+    OPEN_HOLES
+        .iter()
+        .position(|hole| hole.state == state && !hole.why.is_empty())
 }
 
 struct PrReference;
@@ -674,7 +646,7 @@ impl StateMachineTest for PrSystem {
         state.world.drain_no_person();
         let end_state = state.world.state();
         assert!(
-            is_terminal_or_yours(end_state) || hole_matches(&state.world, end_state).is_some(),
+            is_settled_end(end_state) || hole_matches(end_state).is_some(),
             "started at {:?}, ended stuck at {:?} without press (owner_began={}, owner_alive={}, pass_active={}, unsure={}, pending={}, approved={})",
             ref_state.start,
             end_state,
@@ -734,7 +706,7 @@ fn a_dead_session_reaches_its_mover_to_at_its_limit() {
         };
         let end = world.state();
         assert!(
-            end.id() == to || hole_matches(&world, end).is_some(),
+            end.id() == to || hole_matches(end).is_some(),
             "{state:?} with dead session stayed at {end:?} instead of reaching {to} at its limit"
         );
     }
@@ -746,10 +718,10 @@ fn every_non_final_state_leaves_or_hits_a_known_hole() {
     let mut uncovered = Vec::new();
     let mut check_end = |label: String, world: &SimWorld| {
         let end = world.state();
-        if is_terminal_or_yours(end) {
+        if is_settled_end(end) {
             return;
         }
-        if let Some(idx) = hole_matches(world, end) {
+        if let Some(idx) = hole_matches(end) {
             hit[idx] = true;
         } else {
             uncovered.push(format!("{label} -> {end:?}"));

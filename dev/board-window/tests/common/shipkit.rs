@@ -10,6 +10,7 @@ use prw_dev::ship::handpush::{Checkout, HandPush};
 use prw_dev::ship::held::{CutLock, LandingTurn, RunsSince};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::MacWait;
+use prw_dev::ship::ownchecks::OwnChecks;
 use prw_dev::ship::park::Park;
 use prw_dev::ship::parsed::Parsed;
 use prw_dev::ship::push::{Landing, Push, Who};
@@ -20,7 +21,9 @@ use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::steps::Steps;
 use prw_dev::ship::suite::Suite;
-use prw_dev::ship::train::TrainWorld;
+use prw_dev::ship::train::{
+    Landed, StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult, TrainWorld,
+};
 use prw_dev::ship::underway::{CiStart, CiUnderWay, NotStarted};
 use prw_dev::ship::{Commit, ItemText, Replayed, ShipJoins, ShipWorld};
 use prw_dev::testsjob::bugs::Found;
@@ -303,10 +306,76 @@ pub fn with_kit<R>(w: &mut Kit, f: impl FnOnce(&Roles) -> R) -> R {
     out
 }
 
+pub struct FakeShipTrain {
+    pub joined: RefCell<Vec<String>>,
+    pub result: TrainResult,
+}
+
+impl FakeShipTrain {
+    pub fn shipping(sha: &str) -> Self {
+        Self {
+            joined: RefCell::new(vec![]),
+            result: TrainResult::Shipped {
+                sha: sha.to_string(),
+            },
+        }
+    }
+
+    pub fn no_ci() -> Self {
+        Self {
+            joined: RefCell::new(vec![]),
+            result: TrainResult::NoCi,
+        }
+    }
+}
+
+impl TrainLog for FakeShipTrain {}
+
+impl OwnChecks for FakeShipTrain {
+    fn proven_on(&self, _main: &str, _stacked: &[StackedCar]) -> Option<StackedCar> {
+        None
+    }
+}
+
+impl TrainWorld for FakeShipTrain {
+    fn enqueue(&self, car: &TrainCar) {
+        self.joined.borrow_mut().push(car.sha.clone());
+    }
+    fn dequeue_batch(&self, _max: usize) -> Vec<TrainCar> {
+        vec![]
+    }
+    fn try_lead(&self) -> bool {
+        true
+    }
+    fn release_lead(&self) {}
+    fn write_result(&self, _id: &str, _result: &TrainResult) {}
+    fn read_result(&self, _id: &str) -> Option<TrainResult> {
+        Some(self.result.clone())
+    }
+    fn fetch_main(&self) -> String {
+        String::new()
+    }
+    fn stack_car(&self, _base: &str, _car: &TrainCar) -> Option<String> {
+        None
+    }
+    fn check_tip(&self, _stacked: &[StackedCar]) -> Result<TrainCheck, RunCancelled> {
+        Ok(TrainCheck::Green)
+    }
+    fn push_tip(&self, _stacked: &[StackedCar]) -> Landed {
+        Landed::Refused
+    }
+    fn mark_shipped(&self, _stacked: &[StackedCar], _sha: &str) {}
+    fn sleep(&self, _seconds: u64) {}
+    fn now(&self) -> i64 {
+        0
+    }
+    fn stopped(&self) -> bool {
+        false
+    }
+}
+
 pub fn ship(w: &mut Kit, lane: &Lane, sha: &str, given: &str) -> Shipped {
-    with_kit(w, |c| {
-        Shipping::new(c, c, c, c, c, c).ship(lane, sha, given)
-    })
+    ship_with_train(w, &FakeShipTrain::no_ci(), lane, sha, given)
 }
 
 pub fn ship_with_train(

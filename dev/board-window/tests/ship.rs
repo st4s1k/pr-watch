@@ -23,7 +23,7 @@ use prw_dev::ship::world::Real;
 use prw_dev::ship::wrong::{Failing, Wrong};
 use prw_dev::ship::{Commit, ItemText, ShipRelease, ShipWorld};
 use serde_json::json;
-use shipkit::{ended, kit, Kit};
+use shipkit::{ended, kit, FakeShipTrain, Kit};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -764,7 +764,11 @@ fn the_item_ended_while_a_fix_session_waited() {
 
     let mut gone = cargo_fails(&[&["fmt"]]);
     gone.ends = stopped();
-    gone.texts = vec![Some("The item's words.".into()), None];
+    gone.texts = vec![
+        Some("The item's words.".into()),
+        Some("The item's words.".into()),
+        None,
+    ];
     assert_eq!(
         shipkit::ship(&mut gone, &lane(""), SHA, TITLE),
         Shipped::Held
@@ -1034,8 +1038,8 @@ fn a_bug_commit_is_refused_a_page_test() {
     assert!(w.prompts[0].starts_with("Commit abc1234def adds or changes a page test (crates/prw/tests/testsuite/chat_page.rs (a page test in a bug or tools commit))."), "{}", w.prompts[0]);
     assert_eq!(
         w.steps_of("cargo"),
-        ["cargo abc1234def"],
-        "cargo first: the file is under crates/"
+        Vec::<&str>::new(),
+        "covered runs before cargo on the shipped path"
     );
 }
 
@@ -1745,7 +1749,11 @@ fn a_stopped_fix_session_on_empty_model_does_not_retry_on_opus() {
         stopped: true,
         ..ended("", "")
     }];
-    w.texts = vec![Some("The item's words.".into()), None];
+    w.texts = vec![
+        Some("The item's words.".into()),
+        Some("The item's words.".into()),
+        None,
+    ];
     assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert_eq!(w.prompts.len(), 1, "{:?}", w.steps);
     assert!(w.steps_of("retry session").is_empty(), "{:?}", w.steps);
@@ -2270,12 +2278,20 @@ fn a_cloud_checked_build_still_replays_over_main_and_asks_the_full_check_of_the_
 fn off_mac_ci_green_ships_without_mac_cargo_and_red_enters_fix() {
     use prw_dev::ship::cicheck::CiOutcome;
 
+    let train = FakeShipTrain {
+        result: TrainResult::Conflict {
+            why: String::new(),
+            tip: None,
+        },
+        ..FakeShipTrain::no_ci()
+    };
+
     let mut green = changed(&[(RUST_FILE, "fn main() {}\n")]);
     green.ci_checks = vec![CiOutcome::Green {
         tree: "tree1".into(),
     }];
     assert_eq!(
-        shipkit::ship(&mut green, &lane(""), SHA, TITLE),
+        shipkit::ship_with_train(&mut green, &train, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(green.ci_calls, [SHA]);
@@ -2298,7 +2314,7 @@ fn off_mac_ci_green_ships_without_mac_cargo_and_red_enters_fix() {
     ];
     red.ends = vec![ended("READY fixed00 fix", "sonnet")];
     assert_eq!(
-        shipkit::ship(&mut red, &lane("bugs"), SHA, TITLE),
+        shipkit::ship_with_train(&mut red, &train, &lane("bugs"), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(red.ci_calls, [SHA, "fixed00"]);
@@ -2410,77 +2426,6 @@ fn cargo_stops_at_the_first_failing_step_inside_a_phase() {
     assert_eq!(lines.len(), 2, "expected only fmt and first clippy: {ran}");
     assert!(lines[0].starts_with("fmt"), "{ran}");
     assert!(lines[1].starts_with("clippy"), "{ran}");
-}
-
-struct FakeShipTrain {
-    joined: std::cell::RefCell<Vec<String>>,
-    result: prw_dev::ship::train::TrainResult,
-}
-
-impl FakeShipTrain {
-    fn shipping(sha: &str) -> Self {
-        Self {
-            joined: std::cell::RefCell::new(vec![]),
-            result: prw_dev::ship::train::TrainResult::Shipped {
-                sha: sha.to_string(),
-            },
-        }
-    }
-}
-
-impl prw_dev::ship::train::TrainLog for FakeShipTrain {}
-
-impl prw_dev::ship::ownchecks::OwnChecks for FakeShipTrain {
-    fn proven_on(
-        &self,
-        _main: &str,
-        _stacked: &[prw_dev::ship::train::StackedCar],
-    ) -> Option<prw_dev::ship::train::StackedCar> {
-        None
-    }
-}
-
-impl prw_dev::ship::train::TrainWorld for FakeShipTrain {
-    fn enqueue(&self, car: &prw_dev::ship::train::TrainCar) {
-        self.joined.borrow_mut().push(car.sha.clone());
-    }
-    fn dequeue_batch(&self, _max: usize) -> Vec<prw_dev::ship::train::TrainCar> {
-        vec![]
-    }
-    fn try_lead(&self) -> bool {
-        true
-    }
-    fn release_lead(&self) {}
-    fn write_result(&self, _id: &str, _result: &prw_dev::ship::train::TrainResult) {}
-    fn read_result(&self, _id: &str) -> Option<prw_dev::ship::train::TrainResult> {
-        Some(self.result.clone())
-    }
-    fn fetch_main(&self) -> String {
-        String::new()
-    }
-    fn stack_car(&self, _base: &str, _car: &prw_dev::ship::train::TrainCar) -> Option<String> {
-        None
-    }
-    fn check_tip(
-        &self,
-        _stacked: &[prw_dev::ship::train::StackedCar],
-    ) -> Result<prw_dev::ship::train::TrainCheck, prw_dev::ship::cicheck::RunCancelled> {
-        Ok(prw_dev::ship::train::TrainCheck::Green)
-    }
-    fn push_tip(
-        &self,
-        _stacked: &[prw_dev::ship::train::StackedCar],
-    ) -> prw_dev::ship::train::Landed {
-        prw_dev::ship::train::Landed::Refused
-    }
-    fn mark_shipped(&self, _stacked: &[prw_dev::ship::train::StackedCar], _sha: &str) {}
-    fn sleep(&self, _seconds: u64) {}
-    fn now(&self) -> i64 {
-        0
-    }
-    fn stopped(&self) -> bool {
-        false
-    }
 }
 
 #[test]
@@ -2767,10 +2712,7 @@ fn a_commit_the_dev_checks_failed_in_the_train_is_not_told_that_cargo_fails() {
 #[test]
 fn a_car_sent_back_without_ci_checks_here_and_does_not_ask_ci_again() {
     let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
-    let train = FakeShipTrain {
-        result: prw_dev::ship::train::TrainResult::NoCi,
-        ..FakeShipTrain::shipping("")
-    };
+    let train = FakeShipTrain::no_ci();
     assert_eq!(
         shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
         Shipped::Shipped
@@ -2874,18 +2816,20 @@ fn numbers_and_words_are_not_treated_as_commit_ids() {
 }
 
 #[test]
-fn item_lines_changed_joins_exact_diff_and_keeps_flight_on_both_roads() {
+fn item_lines_changed_joins_exact_diff_and_keeps_flight() {
     let old = "Keep line.\nChange me.\nRemove me.\n";
     let new = "Keep line.\nChanged!\nAdd me.\n";
     let mut own = changed(&[(RUST_FILE, "fn main() {}\n")]);
     own.texts = vec![Some(old.into()), Some(new.into())];
     own.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    let train = FakeShipTrain::shipping("pushed999");
     assert_eq!(
-        shipkit::ship(&mut own, &lane(""), SHA, TITLE),
+        shipkit::ship_with_train(&mut own, &train, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
+    assert!(train.joined.borrow().is_empty());
     assert_eq!(own.steps_of("fix session"), ["fix session on abc1234def"]);
-    assert_eq!(own.steps_of("cargo"), ["cargo abc1234def", "cargo fixed00"]);
+    assert_eq!(own.steps_of("cargo"), ["cargo fixed00"]);
     assert_eq!(own.steps_of("push"), ["push fixed00"]);
     assert!(own.prompts[0].contains("- Change me.\n- Remove me.\n+ Changed!\n+ Add me."));
     assert!(!own.prompts[0].contains("Keep line."));
@@ -2895,22 +2839,6 @@ fn item_lines_changed_joins_exact_diff_and_keeps_flight_on_both_roads() {
         .take_while(|s| !s.starts_with("push "))
         .any(|s| s == "flight app none");
     assert!(!cleared_before_push, "{:?}", own.steps);
-
-    let mut train_w = changed(&[(RUST_FILE, "fn main() {}\n")]);
-    train_w.texts = vec![Some(old.into()), Some(new.into())];
-    train_w.ends = vec![ended("READY fixed00 fix", "sonnet")];
-    let train = FakeShipTrain::shipping("pushed999");
-    assert_eq!(
-        shipkit::ship_with_train(&mut train_w, &train, &lane(""), SHA, TITLE),
-        Shipped::Shipped
-    );
-    assert!(train.joined.borrow().is_empty());
-    assert_eq!(
-        train_w.steps_of("fix session"),
-        ["fix session on abc1234def"]
-    );
-    assert_eq!(train_w.steps_of("cargo"), ["cargo fixed00"]);
-    assert_eq!(train_w.steps_of("push"), ["push fixed00"]);
 }
 
 #[test]
@@ -3022,7 +2950,7 @@ fn a_build_whose_changed_files_git_could_not_list_gets_every_check() {
     assert_eq!(w.steps_of("cargo"), [EVERY_CHECK], "{:?}", w.steps);
     assert_eq!(
         w.said.iter().filter(|line| *line == UNREAD).count(),
-        1,
+        2,
         "{:?}",
         w.said
     );
@@ -3278,7 +3206,11 @@ fn unfinished_fix_session_returns_held_when_park_fails_and_item_left_queue() {
     let mut w = cargo_fails(&[&["fmt"]]);
     w.ends = vec![ended("FAILED fix", "opus")];
     w.matches = |_| false;
-    w.texts = vec![Some("The item's words.".into()), None];
+    w.texts = vec![
+        Some("The item's words.".into()),
+        Some("The item's words.".into()),
+        None,
+    ];
     assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert!(
         said(&w, "  abc1234 not parked: its item already left the queue"),

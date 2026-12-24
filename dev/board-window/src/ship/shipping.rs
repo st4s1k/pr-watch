@@ -85,10 +85,6 @@ impl<'a> Shipping<'a> {
         }
     }
 
-    pub fn ship(&self, lane: &Lane, sha: &str, given: &str) -> Shipped {
-        Self::in_ship_span(lane, sha, given, || self.walk(lane, sha, given))
-    }
-
     fn in_ship_span(
         lane: &Lane,
         sha: &str,
@@ -129,37 +125,6 @@ impl<'a> Shipping<'a> {
             self.release.say(&format!("  {words}"));
         }
         words.is_some()
-    }
-
-    fn walk(&self, lane: &Lane, sha: &str, given: &str) -> Shipped {
-        let folder = lane.folder.as_str();
-        if self.refused(lane, sha) {
-            return Shipped::Held;
-        }
-        Flight::settle_left(self.git, self.queue, self.release, folder);
-        let title = Flight::title_for(self.git, self.release, folder, sha, given);
-        if !title.is_empty() && self.w.item_done(&title, sha) {
-            self.release.say(&format!(
-                "  {} not checked: its item is done with this commit",
-                short(sha)
-            ));
-            return Shipped::Shipped;
-        }
-        let read = Flight::item_read(self.w, &title);
-        let (gone, seen) = (read.is_gone(), read.text());
-        let skip = Flight::is_checked(self.release, folder, sha);
-        let seen = Flight::note_ship(self.git, self.release, folder, sha, &title, seen);
-        let how = if seen.is_none() && self.parked_during_build(sha, &title) {
-            Shipped::Parked
-        } else if self.left_queue(lane, folder, sha, &title, seen.as_deref(), gone) {
-            return Shipped::Held;
-        } else {
-            self.ship_checked_with(lane, sha, &title, seen.as_deref(), skip, None)
-        };
-        if how == Shipped::Parked {
-            self.release.set_flight(folder, None);
-        }
-        how
     }
 
     fn left_queue(

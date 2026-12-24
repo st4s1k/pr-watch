@@ -230,7 +230,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Then it has Session, State, Last run, Next run, Run now and Share of use as a percent
   (`reader/shares.rs`). A paused job's State reads "Paused by you · <time>" in amber with its pause reason, cut like a lane's, and its Next run reads "on Resume".
   The Pause ends no session. The next start waits.
-  Next run is each job's rule alone, in words, with no clock time. Groom reads "after an add · DECISIONS news · weekly", Dig "when a dig is queued" and Release cut "on a feature, or a fix 24 h old". The Refactor finder's Next run is a day after its last start, then its rule. Its hover names the last weekly model read.
+  Next run is each job's rule alone, in words, with no clock time. Groom reads "after an add · DECISIONS news · weekly", Dig "when a dig is queued" and Release cut "on a feature, or a fix 24 h old". The Refactor finder's Next run is a day after its last start, then its rule. Its hover shows both the last daily diff scan and the last weekly crate read.
   The release Docs sweep reads "after each release · blocks nothing" and the full one "once a day". No When column carries a cron line, and there is no Timer table. The Settings part has a When label for each Claude job. Groom reads "on news", the Dig "on a queued dig" and the release Docs sweep "after each release" and the full one "once a day".
   Run now is the flat Restart icon on
   every row (`groom-check start`, `dig start`, `docsweep start`, `docsweep start --full`, `refactor-find start` and `optimizer start`). Where it cannot act it is greyed. Its hover says why. A

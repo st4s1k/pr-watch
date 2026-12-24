@@ -5,7 +5,7 @@ use super::clock::Clock;
 use super::git::Git;
 use super::held::{Door, Held};
 use super::lane::Lane;
-use super::push::{Push, QuickEnd};
+use super::push::{Broke, Push, QuickEnd};
 use super::release::ShipRelease;
 use super::steps::Steps;
 use super::trylock::{TryLock, TryLockGuard};
@@ -133,8 +133,8 @@ impl HandPush {
         let Some(sha) = Self::rebased(git, release, here) else {
             return 1;
         };
-        if Push::dev_checked(git, release, &sha).is_err() {
-            Self::unchecked(release, "dev");
+        if let Err(broke) = Push::dev_checked(git, release, &sha) {
+            Self::unchecked(release, "dev", broke.as_ref());
             return 1;
         }
         let checks = Push::needed(git, &old, &sha);
@@ -170,7 +170,7 @@ impl HandPush {
                 Err(broke) => {
                     if let Some(broke) = broke {
                         let dev = broke.failing == Failing::Dev;
-                        Self::unchecked(release, if dev { "dev" } else { "full" });
+                        Self::unchecked(release, if dev { "dev" } else { "full" }, Some(&broke));
                     }
                     return false;
                 }
@@ -246,24 +246,33 @@ impl HandPush {
         let fallback = match Push::quick_checked(clock, release, sha, &checks, wait) {
             Ok(QuickEnd::Passed) => Steps::Rest,
             Ok(QuickEnd::Skipped) => Steps::All,
-            Err(_) => {
+            Err(broke) => {
                 if let Ok(run) = cloud {
                     run.cancel();
                 }
-                Self::unchecked(release, "quick");
+                Self::unchecked(release, "quick", broke.as_ref());
                 return false;
             }
         };
         let cloud = CiCheck::settled(CiCheck::finished(cloud, &never));
-        let passed = Push::judged(clock, release, sha, checks, cloud, fallback).is_ok();
-        if !passed {
-            Self::unchecked(release, "full");
+        if let Err(broke) = Push::judged(clock, release, sha, checks, cloud, fallback) {
+            Self::unchecked(release, "full", broke.as_ref());
+            return false;
         }
-        passed
+        true
     }
 
-    fn unchecked(release: &dyn ShipRelease, which: &str) {
-        release.say(&format!("  the {which} check did not pass: nothing pushed"));
+    fn unchecked(release: &dyn ShipRelease, which: &str, broke: Option<&Broke>) {
+        match broke.map(|b| b.log.as_str()).filter(|log| !log.is_empty()) {
+            Some(log) => {
+                release.say(&format!(
+                    "  the {which} check did not pass: nothing pushed · log: {log}"
+                ));
+            }
+            None => {
+                release.say(&format!("  the {which} check did not pass: nothing pushed"));
+            }
+        }
     }
 
     pub fn lane(head: &str) -> Lane {

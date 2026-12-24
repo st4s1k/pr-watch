@@ -438,3 +438,20 @@ fn a_maintainer_quote_fails_in_any_tracked_markdown_and_passes_in_test_folders()
         (1, "notes/other.md:2: quote of the maintainer\n".to_string())
     );
 }
+
+#[test]
+fn a_word_hit_and_an_unreadable_app_file_both_appear_in_the_output() {
+    let w = world("both", WORDS).with_app_file("config.json", b"{ not json");
+    w.put("a.md", "found zorblax here\n");
+    w.add();
+    let (code, said) = w.run(&[]);
+    assert_eq!(code, 1, "{said}");
+    let lines: Vec<&str> = said.lines().collect();
+    assert_eq!(lines.len(), 2, "{said}");
+    assert_eq!(lines[0], "a.md:1:found zorblax here");
+    assert!(lines[1].contains("strings: cannot read "), "{said}");
+    assert!(
+        lines[1].contains(&w.app.join("config.json").display().to_string()),
+        "{said}"
+    );
+}

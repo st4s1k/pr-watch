@@ -129,7 +129,7 @@ login):
 
   `RealCi` waits until every job has ended. A red answer names the failed tests of all failed jobs, and their logs are
   joined in `sessions/ci-<sha7>.log`. `prw-dev run artifact <run-id> <name> <folder>` fetches one result file set of a
-  GitHub Actions run into that folder; the cloud pipeline reads a run's result files this way. The token goes to GitHub
+  GitHub Actions run into that folder, for a person or a session that reads the files of one run. The token goes to GitHub
   only, never to the download host (`board-window/src/cmds/artifact.rs`).
 
   Only a tree whose full check is green lands (2026-12-18, the bors rule: test the exact commit, then land that commit).

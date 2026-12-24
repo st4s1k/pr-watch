@@ -769,3 +769,25 @@ fn workflows_never_use_self_hosted_runners() {
         hits.join("\n")
     );
 }
+
+#[test]
+fn a_settingsfile_change_runs_hooks_and_ticketboard() {
+    assert_eq!(
+        prw_dev::cmds::devsetup::Setup::parts_for_files(&[
+            "dev/board-window/src/cmds/devsetup/settingsfile.rs",
+        ]),
+        ["hooks", "ticketboard"]
+    );
+}
+
+#[test]
+fn every_auto_part_file_exists_in_the_repo() {
+    let root = repo_root();
+    let missing: Vec<&str> = prw_dev::cmds::devsetup::Setup::auto_part_files()
+        .filter(|path| !root.join(path).is_file())
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "AUTO_PARTS names missing files: {missing:?}"
+    );
+}

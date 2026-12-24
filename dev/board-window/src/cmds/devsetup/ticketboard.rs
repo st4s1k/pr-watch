@@ -1,3 +1,4 @@
+use super::settingsfile::SettingsFile;
 use super::Setup;
 use serde_json::{json, Value};
 use std::fs;
@@ -43,7 +44,7 @@ impl TicketBoard {
 
     fn move_tickets_dir(s: &mut Setup, home: &Path) {
         let file = home.join(".pr-watch/config.json");
-        let old = match Setup::read_json(&file, false) {
+        let old = match SettingsFile::read(&file, false) {
             Ok(old) => old.unwrap_or_default(),
             Err((_, why)) => {
                 return s.say_needed(format!(
@@ -127,7 +128,8 @@ impl TicketBoard {
 
     fn rewrite(s: &mut Setup, file: &Path, make: bool, change: impl FnOnce(&mut Value)) {
         let f = file.display();
-        s.rewrite_json(
+        SettingsFile::rewrite(
+            s,
             file,
             make,
             &format!("{f}: there"),

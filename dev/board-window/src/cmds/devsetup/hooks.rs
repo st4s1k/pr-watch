@@ -1,3 +1,4 @@
+use super::settingsfile::SettingsFile;
 use super::Setup;
 use serde_json::{json, Map, Value};
 
@@ -309,7 +310,8 @@ impl SessionHooks {
         let file = s.repo.join(".claude/settings.local.json");
         println!("Hooks of the dev session, in {}", file.display());
         let tools = s.t.to_string_lossy().into_owned();
-        s.rewrite_json(
+        SettingsFile::rewrite(
+            s,
             &file,
             true,
             "there",
@@ -318,7 +320,8 @@ impl SessionHooks {
         );
         let agy_file = s.repo.join(".agents/hooks.json");
         super::exclude::Exclude::add(&s.repo, "/.agents/hooks.json");
-        s.rewrite_json(
+        SettingsFile::rewrite(
+            s,
             &agy_file,
             true,
             "agy hooks: there",

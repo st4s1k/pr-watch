@@ -1297,7 +1297,7 @@ fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
         w.said,
         [
             "  item' fails cargo: test: prw::help a_test (log: /t/sessions/cargo.log)",
-            "  the full check did not pass: nothing pushed"
+            "  the full check did not pass: nothing pushed · log: /t/sessions/cargo.log"
         ]
     );
 }
@@ -1327,7 +1327,7 @@ fn a_hand_push_whose_quick_check_is_red_names_the_step_and_cancels_the_clouds_ru
         w.said,
         [
             "  item fails cargo: guard test: codeguard::all code::a_rule (log: /t/sessions/cargo.log)",
-            "  the quick check did not pass: nothing pushed"
+            "  the quick check did not pass: nothing pushed · log: /t/sessions/cargo.log"
         ]
     );
 }
@@ -1514,7 +1514,7 @@ fn a_hand_push_whose_check_in_its_turn_is_red_pushes_nothing() {
         [
             "  item replayed over main: item'",
             "  item' fails cargo: clippy (log: /t/sessions/cargo.log)",
-            "  the full check did not pass: nothing pushed"
+            "  the full check did not pass: nothing pushed · log: /t/sessions/cargo.log"
         ]
     );
 }
@@ -1945,7 +1945,7 @@ fn a_hand_push_whose_full_check_is_red_names_the_tests_and_pushes_nothing() {
         w.said,
         [
             "  item fails cargo: prw help::a_test (log: /t/ci.log)",
-            "  the full check did not pass: nothing pushed"
+            "  the full check did not pass: nothing pushed · log: /t/ci.log"
         ]
     );
 }
@@ -2148,7 +2148,7 @@ fn a_hand_push_runs_the_dev_checks_again_only_when_main_moved_its_own_files() {
         [
             "  item replayed over main: item'",
             "  item' fails the dev checks: strings (log: /t/sessions/dev.log)",
-            "  the dev check did not pass: nothing pushed"
+            "  the dev check did not pass: nothing pushed · log: /t/sessions/dev.log"
         ]
     );
 }
@@ -2201,7 +2201,7 @@ fn a_hand_push_searches_the_commit_and_not_the_edits_beside_it() {
         "{said}"
     );
     assert!(
-        said.ends_with("  the dev check did not pass: nothing pushed"),
+        said.contains("  the dev check did not pass: nothing pushed · log: "),
         "{said}"
     );
     assert!(!said.to_lowercase().contains("zorblax"), "{said}");

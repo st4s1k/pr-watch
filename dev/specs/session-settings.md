@@ -33,7 +33,7 @@ running session runs on.
   cloud was a source until 2026-10-30 (cloud builds are gone): a stored "cloud", or the older cloud on, reads as the
   subscription.
 - Each Antigravity source has one rest of its own, in `state/antigravity-<claude|gemini>-<subscription|api>-until`, with `-why` and `-misses` beside it. A refusal rests only its source, an hour, or until the time it names, and `-why` holds why. It is billing, rate limit or nothing. A step goes on to the next ready source, and the others keep running. The ten wait and key files of the one-rest days are deleted at the first start.
-- The usage gate judges each Antigravity step of a lane's chain by one rule, `KeyRest::ready`. The step is ready when the switch is on
+- The usage gate judges each Antigravity step of a lane's chain by one rule: the step is ready when the switch is on
   and the key does not rest. The session and the board read the same rule. When the gate has no room in the
   Claude week, a session whose chain has an Antigravity step never takes the subscription: it says so once with the earliest refill, waits, and starts
   again on the first ready step (also after a refusal mid-way). With room, the subscription runs as before (2026-11-21, the dev chat added this).

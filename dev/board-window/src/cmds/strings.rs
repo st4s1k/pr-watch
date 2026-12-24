@@ -124,18 +124,31 @@ impl Strings {
     }
 
     pub fn check(&self, repo: &Path, staged: bool) -> (bool, String) {
-        let found = self.words().and_then(|words| {
-            let mut said = Self::find_words(repo, staged, &words)?;
-            said.push_str(&self.find_untold(repo, staged)?);
-            if !staged {
-                said.push_str(&Self::find_quotes(repo)?);
+        let words = match self.words() {
+            Ok(words) => words,
+            Err(why) => return (false, format!("{why}\n")),
+        };
+        let mut said = String::new();
+        let mut errors = Vec::new();
+        let results = [
+            Self::find_words(repo, staged, &words),
+            self.find_untold(repo, staged),
+            if staged {
+                Ok(String::new())
+            } else {
+                Self::find_quotes(repo)
+            },
+        ];
+        for result in results {
+            match result {
+                Ok(hits) => said.push_str(&hits),
+                Err(why) => errors.push(why),
             }
-            Ok(said)
-        });
-        match found {
-            Ok(said) => (said.is_empty(), said),
-            Err(why) => (false, format!("{why}\n")),
         }
+        for why in &errors {
+            let _ = writeln!(said, "{why}");
+        }
+        (said.is_empty() && errors.is_empty(), said)
     }
 
     fn find_quotes(repo: &Path) -> Result<String, Error> {

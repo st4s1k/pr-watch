@@ -1,5 +1,5 @@
 use super::bugshold::BugsHold;
-use super::cargo::{Cargo, Checks};
+use super::cargo::{Checks, SlotWait};
 use super::checked::Checked;
 use super::cicheck::{CiCheck, CiOutcome};
 use super::clock::Clock;
@@ -18,6 +18,7 @@ use super::release::ShipRelease;
 use super::sessionend::SessionEnd;
 use super::shipenv::ShipEnv;
 use super::shipped::Shipped;
+use super::steps::Steps;
 use super::train::{MergeTrain, TrainCar, TrainResult, TrainWorld};
 use super::trainworld::TrainReal;
 use super::world::Real;
@@ -388,6 +389,11 @@ impl<'a> Shipping<'a> {
         } else {
             let checks = self.checks_of(sha);
             if !checks.is_empty() {
+                match Push::quick_checked(self.clock, self.release, sha, &checks, SlotWait::Block) {
+                    Ok(_) => {}
+                    Err(Some(broke)) => return Ok(Some(Wrong::of(&broke))),
+                    Err(None) => return Err(Shipped::Stopping),
+                }
                 let outcome = if self.no_ci.take() {
                     CiOutcome::Unavailable(String::new())
                 } else {
@@ -404,13 +410,19 @@ impl<'a> Shipping<'a> {
                         return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
                     }
                     CiOutcome::Unavailable(_) => {
-                        crate::standing::update_current(|s, now| {
-                            s.set_check(crate::standing::CheckKind::Cargo, now);
-                        });
-                        let (bad, log) = Cargo::check(self.w, self.clock, self.release, sha)
-                            .ok_or(Shipped::Stopping)?;
-                        if !bad.is_empty() {
-                            return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
+                        match Push::judged(
+                            self.clock,
+                            self.release,
+                            sha,
+                            checks,
+                            CiOutcome::Unavailable(String::new()),
+                            Steps::Rest,
+                        ) {
+                            Ok(()) => {
+                                self.release.say(&format!("  {} passes cargo", short(sha)));
+                            }
+                            Err(Some(broke)) => return Ok(Some(Wrong::of(&broke))),
+                            Err(None) => return Err(Shipped::Stopping),
                         }
                     }
                 }

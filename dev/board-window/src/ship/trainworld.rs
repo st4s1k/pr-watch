@@ -1,5 +1,6 @@
-use super::cargo::Checks;
+use super::cargo::{Checks, SlotWait};
 use super::cicheck::{CiOutcome, RunCancelled};
+use super::ciworld::RealCi;
 use super::clash::Clash;
 use super::clock::Clock;
 use super::devchecks::{CheckParts, DevChecks, DevEnd};
@@ -105,6 +106,36 @@ pub struct TrainReal<'a> {
 }
 
 impl<'a> TrainReal<'a> {
+    pub fn check_ci(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        tip: &str,
+        checks: Checks,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<TrainCheck, RunCancelled> {
+        match Push::quick_checked(clock, release, tip, &checks, SlotWait::Block) {
+            Ok(_) => {}
+            Err(Some(b)) => {
+                return Ok(TrainCheck::Red {
+                    bad: b.bad,
+                    log: b.log,
+                    failing: b.failing,
+                });
+            }
+            Err(None) => return Ok(TrainCheck::Stopping),
+        }
+        match git.ci_check(tip, stop)? {
+            CiOutcome::Green { .. } => Ok(TrainCheck::Green),
+            CiOutcome::Red { bad, log } => Ok(TrainCheck::Red {
+                bad,
+                log,
+                failing: Failing::Cargo(checks),
+            }),
+            CiOutcome::Unavailable(_) => Ok(TrainCheck::NoCi),
+        }
+    }
+
     fn checked(
         &self,
         stacked: &[StackedCar],
@@ -125,16 +156,12 @@ impl<'a> TrainReal<'a> {
                 && self.real.cloud_checked(&last.car.sha)
                 && Push::moved(self.real, &last.car.sha, tip).is_empty());
         if !checks.is_empty() && !already_checked {
-            match self.real.ci_check(tip, stop)? {
-                CiOutcome::Green { .. } => {}
-                CiOutcome::Red { bad, log } => {
-                    return Ok(TrainCheck::Red {
-                        bad,
-                        log,
-                        failing: Failing::Cargo(checks),
-                    })
-                }
-                CiOutcome::Unavailable(_) => return Ok(TrainCheck::NoCi),
+            if !RealCi::has_github_origin(self.real) {
+                return Ok(TrainCheck::NoCi);
+            }
+            match Self::check_ci(self.real, self.real, self.real, tip, checks, stop)? {
+                TrainCheck::Green => {}
+                other => return Ok(other),
             }
         }
         Ok(match self.dev_checked(tip, files.as_deref()) {

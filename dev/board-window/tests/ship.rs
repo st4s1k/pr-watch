@@ -110,31 +110,37 @@ fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
         shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
         Shipped::Shipped
     );
-    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def", "cargo fixed00"]);
+    assert_eq!(
+        w.steps_of("cargo"),
+        [
+            "cargo quick abc1234def",
+            "cargo quick fixed00",
+            "cargo rest fixed00"
+        ]
+    );
     let at = |step: &str| {
         w.steps
             .iter()
             .position(|s| s == step)
             .unwrap_or_else(|| panic!("no step {step}: {:?}", w.steps))
     };
-    assert!(
-        at("fix tree abc1234def") < at("cargo abc1234def")
-            && at("cargo abc1234def") < at("fix session on abc1234def")
-    );
+    assert!(at("cargo quick abc1234def") < at("fix session on abc1234def"));
     assert!(
         at("fix session on abc1234def") < at("push fixed00")
             && at("push fixed00") < at("done bugs First item. fixed00")
     );
     assert!(
-        said(&w, "  abc1234 fails cargo: test: prw::jobs a_job_fails")
-            && said(&w, "  fixed00 passes cargo"),
+        said(
+            &w,
+            "  abc1234 fails cargo: test: prw::jobs a_job_fails (log: /t/sessions/cargo.log)"
+        ) && said(&w, "  fixed00 passes cargo"),
         "{:?}",
         w.said
     );
     let [prompt] = w.prompts.as_slice() else {
         panic!("one fix session: {:?}", w.prompts)
     };
-    assert!(prompt.starts_with("Cargo fails on commit abc1234def (test: prw::jobs a_job_fails; log: /t/sessions/cargo-abc1234.log). You are a fresh pr-watch session"), "{prompt}");
+    assert!(prompt.starts_with("Cargo fails on commit abc1234def (test: prw::jobs a_job_fails; log: /t/sessions/cargo.log). You are a fresh pr-watch session"), "{prompt}");
     assert!(prompt.contains("The commit is checked out in ../pr-watch-work/bugfix: fix the code or the test there and amend the commit there;"), "{prompt}");
     assert!(
         prompt.contains("Do not touch ../pr-watch-work/bugs: the next item is being built in it"),
@@ -168,8 +174,9 @@ fn a_new_part_in_the_check_gets_a_session_then_the_check_again() {
             .unwrap_or_else(|| panic!("no step {step}: {:?}", w.steps))
     };
     assert!(
-        at(&format!("fix session on {SHA}")) < at("cargo fixed00")
-            && at("cargo fixed00") < at("push fixed00")
+        at(&format!("fix session on {SHA}")) < at("cargo quick fixed00")
+            && at("cargo quick fixed00") < at("cargo rest fixed00")
+            && at("cargo rest fixed00") < at("push fixed00")
     );
     let [prompt] = w.prompts.as_slice() else {
         panic!("one session: {:?}", w.prompts)
@@ -177,7 +184,7 @@ fn a_new_part_in_the_check_gets_a_session_then_the_check_again() {
     assert!(prompt.contains("Pass a repeat too."), "{prompt}");
     assert!(w.dropped_joined);
     assert!(
-        at("cargo fixed00") < at("close joins")
+        at("cargo rest fixed00") < at("close joins")
             && at("close joins") < at("push fixed00")
             && at("push fixed00") < at("open joins"),
         "{:?}",
@@ -194,7 +201,11 @@ fn a_full_disk_waits_for_room_and_checks_again_with_no_fix_session() {
     );
     assert_eq!(
         w.steps_of("cargo"),
-        ["cargo abc1234def", "cargo abc1234def"]
+        [
+            "cargo quick abc1234def",
+            "cargo quick abc1234def",
+            "cargo rest abc1234def"
+        ]
     );
     assert!(w.prompts.is_empty(), "{:?}", w.prompts);
     assert!(
@@ -245,24 +256,36 @@ fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
     let src = "dev/board-window/src/ship/cargo.rs";
     assert_eq!(
         cargo_steps(&[src]),
-        ["cargo guard dev/board-window abc1234def"]
+        [
+            "cargo quick dev/board-window abc1234def",
+            "cargo rest dev/board-window abc1234def"
+        ]
     );
     assert_eq!(
         cargo_steps(&[src, RUST_FILE]),
-        ["cargo dev/board-window abc1234def"],
+        [
+            "cargo quick dev/board-window abc1234def",
+            "cargo rest dev/board-window abc1234def"
+        ],
         "an app Rust file in the commit runs the whole check"
     );
     assert_eq!(
         cargo_steps(&["dev/board-window/tests/ship.rs"]),
-        ["cargo guard dev/board-window abc1234def"]
+        [
+            "cargo quick dev/board-window abc1234def",
+            "cargo rest dev/board-window abc1234def"
+        ]
     );
     assert_eq!(
         cargo_steps(&["dev/board-window/tests/x.rs"]),
-        ["cargo guard dev/board-window abc1234def"]
+        [
+            "cargo quick dev/board-window abc1234def",
+            "cargo rest dev/board-window abc1234def"
+        ]
     );
     assert_eq!(
         cargo_steps(&["dev/other/src/z.rs"]),
-        ["cargo guard abc1234def"]
+        ["cargo quick abc1234def"]
     );
     assert_eq!(cargo_steps(&["dev/scripts/x.sh"]), Vec::<String>::new());
 }
@@ -271,17 +294,26 @@ fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
 fn the_ticket_boards_crate_runs_only_its_own_fmt_and_clippy() {
     assert_eq!(
         cargo_steps(&["dev/ticketboard/crates/ticketboard/src/y.rs"]),
-        ["cargo guard dev/ticketboard/crates/ticketboard abc1234def"]
+        [
+            "cargo quick dev/ticketboard/crates/ticketboard abc1234def",
+            "cargo rest dev/ticketboard/crates/ticketboard abc1234def"
+        ]
     );
     assert_eq!(
         cargo_steps(&["dev/ticketboard/crates/ticketboard/Cargo.toml"]),
-        ["cargo dev/ticketboard/crates/ticketboard abc1234def"]
+        [
+            "cargo quick dev/ticketboard/crates/ticketboard abc1234def",
+            "cargo rest dev/ticketboard/crates/ticketboard abc1234def"
+        ]
     );
 }
 
 #[test]
 fn an_app_or_doc_commit_runs_none_of_the_devboards_steps() {
-    assert_eq!(cargo_steps(&[RUST_FILE]), ["cargo abc1234def"]);
+    assert_eq!(
+        cargo_steps(&[RUST_FILE]),
+        ["cargo quick abc1234def", "cargo rest abc1234def"]
+    );
     assert_eq!(cargo_steps(&["docs/x.md"]), Vec::<String>::new());
 }
 
@@ -408,7 +440,7 @@ fn still_failing_after_the_fix_parks_with_the_checks_words() {
         2
     );
     assert_eq!(w.steps_of("retry session"), ["retry session on fixed01"]);
-    assert_eq!(w.steps_of("park"), ["park First item. · its cargo check still fails after a fix session (clippy; log /t/sessions/cargo-fixed02.log) · fixed02"]);
+    assert_eq!(w.steps_of("park"), ["park First item. · its cargo check still fails after a fix session (clippy; log /t/sessions/cargo.log) · fixed02"]);
     assert_eq!(w.steps_of("push"), Vec::<&str>::new());
     assert_eq!(w.steps.last().unwrap(), "flight app none");
 
@@ -436,8 +468,8 @@ fn a_fix_session_with_no_ready_twice_parks() {
     );
     assert_eq!(
         w.steps_of("fix tree").len(),
-        3,
-        "before cargo and before each session: {:?}",
+        2,
+        "before each session: {:?}",
         w.steps
     );
     assert!(
@@ -448,7 +480,7 @@ fn a_fix_session_with_no_ready_twice_parks() {
         &w,
         "  the fix session did not finish: one more, on Opus, high"
     ));
-    assert_eq!(w.steps_of("park"), ["park First item. · the fix session did not finish (FAILED fix · could not); log /t/sessions/cargo-abc1234.log · abc1234"]);
+    assert_eq!(w.steps_of("park"), ["park First item. · the fix session did not finish (FAILED fix · could not); log /t/sessions/cargo.log · abc1234"]);
     assert_eq!(
         w.steps_of("cargo").len(),
         1,
@@ -1806,8 +1838,11 @@ fn a_build_behind_main_is_rebased_before_its_first_cargo_step() {
         shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
         Shipped::Shipped
     );
-    assert_eq!(w.steps_of("cargo"), ["cargo moved00"]);
-    assert!(at(&w, "replay abc1234def") < at(&w, "cargo moved00"));
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo quick moved00", "cargo rest moved00"]
+    );
+    assert!(at(&w, "replay abc1234def") < at(&w, "cargo quick moved00"));
     assert!(
         said(&w, "  abc1234 rebased onto main: moved00"),
         "{:?}",
@@ -1826,13 +1861,23 @@ fn a_failing_cargo_check_gets_a_fix_session_and_no_replay() {
         Shipped::Shipped
     );
     assert_eq!(replay_steps(&w), 1);
-    assert_eq!(w.steps_of("cargo"), ["cargo moved00", "cargo fixed00"]);
+    assert_eq!(
+        w.steps_of("cargo"),
+        [
+            "cargo quick moved00",
+            "cargo quick fixed00",
+            "cargo rest fixed00"
+        ]
+    );
     assert!(at(&w, "fix session on moved00") < at(&w, "push fixed00"));
 }
 
 fn checked_as_it_is(w: &mut Kit, line: &str) {
     shipkit::ship(w, &lane("bugs"), SHA, TITLE);
-    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def"]);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo quick abc1234def", "cargo rest abc1234def"]
+    );
     assert!(said(w, line), "{:?}", w.said);
     assert_eq!(
         w.steps.iter().filter(|s| *s == "hold").count(),
@@ -1864,7 +1909,7 @@ fn a_rebase_that_waits_for_a_source_is_checked_as_it_is() {
 
 #[test]
 fn a_joined_part_clears_the_cargo_fix_count() {
-    let mut w = cargo_fails(&[&["fmt"], &["fmt"], &[], &["fmt"]]);
+    let mut w = cargo_fails(&[&["fmt"], &["fmt"], &[], &[], &["fmt"]]);
     w.joined = Some("Pass a repeat too.".into());
     w.ends = vec![
         ended("READY fixed01 fix", "sonnet"),
@@ -2259,7 +2304,10 @@ fn a_cloud_checked_build_skips_cargo_and_takes_no_slot_across_all_lanes() {
 fn a_build_not_cloud_checked_runs_its_first_cargo_check() {
     let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
     shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
-    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def"]);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo quick abc1234def", "cargo rest abc1234def"]
+    );
 }
 
 #[test]
@@ -2273,7 +2321,12 @@ fn a_cloud_checked_build_still_replays_over_main_and_asks_the_full_check_of_the_
     }];
     shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
     assert_eq!(w.ci_calls, ["abc1234def'"]);
-    assert_eq!(w.steps_of("cargo"), Vec::<&str>::new(), "{:?}", w.steps);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo quick abc1234def'"],
+        "{:?}",
+        w.steps
+    );
     assert_eq!(w.steps_of("replay"), ["replay abc1234def"]);
 }
 
@@ -2298,7 +2351,7 @@ fn off_mac_ci_green_ships_without_mac_cargo_and_red_enters_fix() {
         Shipped::Shipped
     );
     assert_eq!(green.ci_calls, [SHA]);
-    assert_eq!(green.steps_of("cargo"), Vec::<&str>::new());
+    assert_eq!(green.steps_of("cargo"), ["cargo quick abc1234def"]);
     assert_eq!(green.steps_of("push"), ["push abc1234def"]);
     assert!(said(
         &green,
@@ -2321,7 +2374,10 @@ fn off_mac_ci_green_ships_without_mac_cargo_and_red_enters_fix() {
         Shipped::Shipped
     );
     assert_eq!(red.ci_calls, [SHA, "fixed00"]);
-    assert_eq!(red.steps_of("cargo"), Vec::<&str>::new());
+    assert_eq!(
+        red.steps_of("cargo"),
+        ["cargo quick abc1234def", "cargo quick fixed00"]
+    );
     assert_eq!(red.steps_of("push"), ["push fixed00"]);
 }
 
@@ -2344,7 +2400,12 @@ fn a_resumed_cloud_checked_build_checks_its_fix_commit_with_cargo() {
         "{:?}",
         w.said
     );
-    assert_eq!(w.steps_of("cargo"), ["cargo fixed00"], "{:?}", w.steps);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo quick fixed00", "cargo rest fixed00"],
+        "{:?}",
+        w.steps
+    );
 }
 
 #[test]
@@ -2721,7 +2782,10 @@ fn a_car_sent_back_without_ci_checks_here_and_does_not_ask_ci_again() {
         Shipped::Shipped
     );
     assert_eq!(w.ci_calls, Vec::<String>::new());
-    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def"]);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo quick abc1234def", "cargo rest abc1234def"]
+    );
     assert_eq!(w.steps_of("push"), ["push abc1234def"]);
 }
 
@@ -2832,7 +2896,10 @@ fn item_lines_changed_joins_exact_diff_and_keeps_flight() {
     );
     assert!(train.joined.borrow().is_empty());
     assert_eq!(own.steps_of("fix session"), ["fix session on abc1234def"]);
-    assert_eq!(own.steps_of("cargo"), ["cargo fixed00"]);
+    assert_eq!(
+        own.steps_of("cargo"),
+        ["cargo quick fixed00", "cargo rest fixed00"]
+    );
     assert_eq!(own.steps_of("push"), ["push fixed00"]);
     assert!(own.prompts[0].contains("- Change me.\n- Remove me.\n+ Changed!\n+ Add me."));
     assert!(!own.prompts[0].contains("Keep line."));
@@ -2927,6 +2994,7 @@ fn push_cargo_sets_cargo_check_kind_and_restores_push_stage() {
         w.standing_log,
         [
             ("cargo", Stage::Check, Some(CheckKind::Cargo)),
+            ("cargo", Stage::Check, Some(CheckKind::Cargo)),
             ("push", Stage::Push, None),
         ]
     );
@@ -2950,7 +3018,15 @@ fn a_build_whose_changed_files_git_could_not_list_gets_every_check() {
         shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
-    assert_eq!(w.steps_of("cargo"), [EVERY_CHECK], "{:?}", w.steps);
+    assert_eq!(
+        w.steps_of("cargo"),
+        [
+            EVERY_CHECK.replacen("cargo ", "cargo quick ", 1),
+            EVERY_CHECK.replacen("cargo ", "cargo rest ", 1),
+        ],
+        "{:?}",
+        w.steps
+    );
     assert_eq!(
         w.said.iter().filter(|line| *line == UNREAD).count(),
         2,
@@ -2971,7 +3047,12 @@ fn a_build_whose_changed_files_git_could_not_list_is_not_pushed_when_its_check_f
     );
     assert_eq!(
         w.steps_of("cargo"),
-        [EVERY_CHECK, &EVERY_CHECK.replace("abc1234def", "fixed01")]
+        [
+            EVERY_CHECK.replacen("cargo ", "cargo quick ", 1),
+            EVERY_CHECK
+                .replacen("cargo ", "cargo quick ", 1)
+                .replace("abc1234def", "fixed01"),
+        ]
     );
     assert_eq!(w.steps_of("push"), Vec::<&str>::new());
 }
@@ -3237,5 +3318,35 @@ fn unfinished_fix_session_still_stops_when_park_fails_and_item_not_gone() {
     assert_eq!(
         shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Stopping
+    );
+}
+
+#[test]
+fn shipping_stops_before_ci_when_quick_fails() {
+    let train = FakeShipTrain {
+        result: TrainResult::Conflict {
+            why: String::new(),
+            tip: None,
+        },
+        ..FakeShipTrain::no_ci()
+    };
+    let mut w = cargo_fails(&[&["fmt"]]);
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    w.ci_checks = vec![
+        prw_dev::ship::cicheck::CiOutcome::Green {
+            tree: "tree1".into(),
+        },
+        prw_dev::ship::cicheck::CiOutcome::Green {
+            tree: "tree2".into(),
+        },
+    ];
+    assert_eq!(
+        shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.ci_calls, ["fixed00"], "{:?}", w.ci_calls);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo quick abc1234def", "cargo quick fixed00"]
     );
 }

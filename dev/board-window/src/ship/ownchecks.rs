@@ -1,8 +1,11 @@
-use super::cargo::Checks;
+use super::cargo::{Checks, SlotWait};
 use super::cicheck::{CiCheck, CiOutcome, OWN_BRANCHES};
 use super::cirun::CiRun;
 use super::ciworld::RealCi;
+use super::clock::Clock;
 use super::git::{CloudChecks, Git};
+use super::push::Push;
+use super::release::ShipRelease;
 use super::savedchecks::SavedChecks;
 use super::train::{RedFail, StackedCar, TrainCar};
 use super::trainworld::TrainReal;
@@ -92,7 +95,7 @@ enum Turn {
     Over,
 }
 
-pub(super) struct OwnReal<'a> {
+pub struct OwnReal<'a> {
     real: &'a Real,
     turn: RefCell<Turn>,
 }
@@ -105,10 +108,36 @@ impl<'a> OwnReal<'a> {
         }
     }
 
+    pub fn quick_for_own(
+        clock: &dyn Clock,
+        release: &dyn ShipRelease,
+        sha: &str,
+        checks: &Checks,
+    ) -> Result<(), Option<Own>> {
+        match Push::quick_checked(clock, release, sha, checks, SlotWait::Block) {
+            Ok(_) => Ok(()),
+            Err(Some(b)) => Err(Some(Own::Red(RedFail {
+                bad: b.bad,
+                log: b.log,
+                failing: b.failing,
+            }))),
+            Err(None) => Err(None),
+        }
+    }
+
     pub(super) fn start(&self, car: &TrainCar) {
         let checks = match self.turn.replace(Turn::Over) {
             Turn::New => match self.needs(car) {
-                Some(checks) => checks,
+                Some(checks) => {
+                    match Self::quick_for_own(self.real, self.real, &car.sha, &checks) {
+                        Ok(()) => checks,
+                        Err(Some(red)) => {
+                            self.save(car, &red);
+                            return;
+                        }
+                        Err(None) => return,
+                    }
+                }
                 None => return,
             },
             Turn::Ready(checks) => checks,

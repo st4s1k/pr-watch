@@ -285,7 +285,7 @@ fn a_failed_test_goes_back_to_the_builder_by_its_name_with_no_session() {
     );
     assert_eq!(
         w.said.last().unwrap(),
-        "  back to its builder: Cargo fails on commit abc1234def (test: prw::jobs a_job_fails; log: /t/sessions/cargo-abc1234.log)."
+        "  back to its builder: Cargo fails on commit abc1234def (test: prw::jobs a_job_fails; log: /t/sessions/cargo.log)."
     );
 }
 

@@ -207,8 +207,9 @@ impl Push {
         if checks.is_empty() || git.cloud_checked(sha) {
             return Ok(());
         }
+        Self::quick_checked(clock, release, sha, &checks, SlotWait::Block)?;
         let cloud = CiCheck::settled(git.ci_check(sha, &|| false));
-        Self::judged(clock, release, sha, checks, cloud, Steps::All)
+        Self::judged(clock, release, sha, checks, cloud, Steps::Rest)
     }
 
     pub(super) fn judged(
@@ -223,6 +224,9 @@ impl Push {
             CiOutcome::Green { .. } => return Ok(()),
             CiOutcome::Red { bad, log } => (bad, log),
             CiOutcome::Unavailable(_) => {
+                if !here.any(&checks) {
+                    return Ok(());
+                }
                 match Self::cargo_here(clock, release, sha, &checks, here, SlotWait::Block)? {
                     (CargoEnd::Ran(bad), log) => (bad, log),
                     (CargoEnd::Skipped, _) => return Ok(()),

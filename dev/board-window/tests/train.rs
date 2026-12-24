@@ -1,10 +1,10 @@
-use crate::queueworld;
+use crate::{queueworld, shipkit};
 use prw_dev::program::Program;
 use prw_dev::ship::cargo::Checks;
-use prw_dev::ship::cicheck::RunCancelled;
+use prw_dev::ship::cicheck::{CiOutcome, RunCancelled};
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::lane::Lane;
-use prw_dev::ship::ownchecks::{Own, OwnChecks};
+use prw_dev::ship::ownchecks::{Own, OwnChecks, OwnReal};
 use prw_dev::ship::train::{
     Landed, MergeTrain, RedFail, StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult,
     TrainWorld, COALESCE_SECS,
@@ -2249,4 +2249,67 @@ fn a_red_car_is_red_alone_only_with_another_car_stacked() {
     assert!(!w.a_car_is_red_alone(&stacked[..1]));
     assert!(w.a_car_is_red_alone(&stacked[..2]));
     assert!(!w.a_car_is_red_alone(&stacked[1..]));
+}
+
+#[test]
+fn train_check_ci_stops_before_ci_when_quick_fails() {
+    let mut w = shipkit::kit();
+    w.cargos = vec![vec!["clippy".into()]];
+    w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
+    let checks = Checks {
+        app: true,
+        ..Default::default()
+    };
+    let red = shipkit::with_kit(&mut w, |c| {
+        TrainReal::check_ci(c, c, c, "tip1", checks.clone(), &|| false)
+    });
+    assert_eq!(
+        red,
+        Ok(TrainCheck::Red {
+            bad: vec!["clippy".into()],
+            log: "/t/sessions/cargo.log".into(),
+            failing: Failing::Cargo(checks.clone()),
+        })
+    );
+    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
+    assert_eq!(w.steps_of("cargo"), ["cargo quick tip1"]);
+
+    let mut ok = shipkit::kit();
+    ok.ci_checks = vec![CiOutcome::Green {
+        tree: "tree2".into(),
+    }];
+    let green = shipkit::with_kit(&mut ok, |c| {
+        TrainReal::check_ci(c, c, c, "tip2", checks, &|| false)
+    });
+    assert_eq!(green, Ok(TrainCheck::Green));
+    assert_eq!(ok.ci_calls, ["tip2"]);
+    assert_eq!(ok.steps_of("cargo"), ["cargo quick tip2"]);
+}
+
+#[test]
+fn own_quick_check_returns_red_before_own_start() {
+    let mut w = shipkit::kit();
+    w.cargos = vec![vec!["fmt".into()]];
+    let checks = Checks {
+        app: true,
+        ..Default::default()
+    };
+    let red = shipkit::with_kit(&mut w, |c| OwnReal::quick_for_own(c, c, "car1", &checks));
+    assert_eq!(
+        red,
+        Err(Some(Own::Red(RedFail {
+            bad: vec!["fmt".into()],
+            log: "/t/sessions/cargo.log".into(),
+            failing: Failing::Cargo(checks.clone()),
+        })))
+    );
+    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
+    assert_eq!(w.steps_of("cargo"), ["cargo quick car1"]);
+
+    let mut ok = shipkit::kit();
+    let passed = shipkit::with_kit(&mut ok, |c| OwnReal::quick_for_own(c, c, "car2", &checks));
+    assert_eq!(passed, Ok(()));
+    assert_eq!(ok.steps_of("cargo"), ["cargo quick car2"]);
 }

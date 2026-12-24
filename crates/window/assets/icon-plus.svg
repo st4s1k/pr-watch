@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="58.88" fill="#6b3df0"/>
-  <g transform="translate(46.08 46.08) scale(.64)">
+  <g transform="translate(25 25) scale(0.8046875)">
+    <rect width="256" height="256" rx="58.88" fill="#6b3df0"/>
+    <g transform="translate(46.08 46.08) scale(.64)">
     <path fill="#ffffff" fill-rule="evenodd" d="M208 108A76 76 0 0 1 100 176.93V224H56V108A76 76 0 0 1 132 32V76A32 32 0 1 0 164 108H208Z"/>
     <path fill="#f5a524" fill-rule="evenodd" d="M175 27L193 27L193 47L213 47L213 65L193 65L193 85L175 85L175 65L155 65L155 47L175 47Z"/>
+  </g>
   </g>
 </svg>

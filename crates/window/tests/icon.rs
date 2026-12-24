@@ -33,22 +33,22 @@ fn window_icon_and_template_svg_render_expected_pixels() {
         );
     }
 
-    for (x, y) in [(128, 24), (128, 232)] {
+    for (x, y) in [(128, 44), (128, 212)] {
         assert_eq!(px(&icon.rgba, 256, x, y)[3], 255, "tile ({x},{y}) opaque");
     }
 
     let standard = AppIcon::render_rgba(AppIcon::SVG, 256).expect("render standard SVG");
-    assert_eq!(px(&standard, 256, 128, 24), [0x1c, 0x63, 0xed, 255]);
-    assert_eq!(px(&standard, 256, 96, 174), [255, 255, 255, 255]);
-    assert_eq!(px(&standard, 256, 131, 115), [0x1c, 0x63, 0xed, 255]);
-    assert_eq!(px(&standard, 256, 164, 82), [0xf5, 0xa5, 0x24, 255]);
+    assert_eq!(px(&standard, 256, 128, 44), [0x1c, 0x63, 0xed, 255]);
+    assert_eq!(px(&standard, 256, 102, 165), [255, 255, 255, 255]);
+    assert_eq!(px(&standard, 256, 130, 117), [0x1c, 0x63, 0xed, 255]);
+    assert_eq!(px(&standard, 256, 157, 91), [0xf5, 0xa5, 0x24, 255]);
 
     let plus = AppIcon::render_rgba(AppIcon::PLUS_SVG, 256).expect("render plus SVG");
-    assert_eq!(px(&plus, 256, 128, 24), [0x6b, 0x3d, 0xf0, 255]);
-    assert_eq!(px(&plus, 256, 96, 174), [255, 255, 255, 255]);
-    assert_eq!(px(&plus, 256, 131, 115), [0x6b, 0x3d, 0xf0, 255]);
-    assert_eq!(px(&plus, 256, 164, 82), [0xf5, 0xa5, 0x24, 255]);
-    assert_eq!(px(&plus, 256, 150, 68), [0x6b, 0x3d, 0xf0, 255]);
+    assert_eq!(px(&plus, 256, 128, 44), [0x6b, 0x3d, 0xf0, 255]);
+    assert_eq!(px(&plus, 256, 102, 165), [255, 255, 255, 255]);
+    assert_eq!(px(&plus, 256, 130, 117), [0x6b, 0x3d, 0xf0, 255]);
+    assert_eq!(px(&plus, 256, 157, 91), [0xf5, 0xa5, 0x24, 255]);
+    assert_eq!(px(&plus, 256, 146, 80), [0x6b, 0x3d, 0xf0, 255]);
 
     for (name, svg) in [("standard", AppIcon::SVG), ("plus", AppIcon::PLUS_SVG)] {
         for side in [16u32, 32, 64] {
@@ -284,10 +284,10 @@ mod developer {
             ]
         };
 
-        assert_eq!(px(128, 24), [0x1e, 0x21, 0x28, 255], "dark slate tile");
-        assert_eq!(px(96, 174), [0xf5, 0xa5, 0x24, 255], "amber radar P stem");
-        assert_eq!(px(131, 115), [0x1e, 0x21, 0x28, 255], "radar P center hole");
-        assert_eq!(px(165, 81), [255, 255, 255, 255], "white </> slash");
+        assert_eq!(px(128, 44), [0x1e, 0x21, 0x28, 255], "dark slate tile");
+        assert_eq!(px(102, 165), [0xf5, 0xa5, 0x24, 255], "amber radar P stem");
+        assert_eq!(px(130, 117), [0x1e, 0x21, 0x28, 255], "radar P center hole");
+        assert_eq!(px(158, 90), [255, 255, 255, 255], "white </> slash");
 
         for side in [16u32, 32, 64] {
             let rgba = AppIcon::render_rgba(AppIcon::DEV_SVG, side).expect("render dev icon");
@@ -344,4 +344,19 @@ mod developer {
             }
         }
     }
+}
+
+fn assert_outer_margin_transparent(svg: &str, name: &str) {
+    let rgba = AppIcon::render_rgba(svg, 256).expect("render icon");
+    for (x, y) in [(128usize, 12usize), (128, 244), (12, 128), (244, 128)] {
+        assert_eq!(rgba[(y * 256 + x) * 4 + 3], 0, "{name} margin ({x},{y})");
+    }
+}
+
+#[test]
+fn app_icons_keep_the_macos_dock_outer_margin() {
+    assert_outer_margin_transparent(AppIcon::SVG, "standard");
+    assert_outer_margin_transparent(AppIcon::PLUS_SVG, "plus");
+    #[cfg(feature = "dev")]
+    assert_outer_margin_transparent(AppIcon::DEV_SVG, "dev");
 }

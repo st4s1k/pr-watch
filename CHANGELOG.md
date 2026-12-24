@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed app icons sitting too big in the Dock
+- **Fixed** The PR Watch app icon now has the standard macOS margin. It no longer looks larger than other Dock icons.
+  The Standard, Plus and Dev icons are all inset to the 824 px tile of the 1024 px grid.
+
 ### Dev chat sessions in the Sessions tab
 
 - **Added** In developer builds, Dev chat sessions now appear in the Sessions tab and count toward live sessions in the drawer.

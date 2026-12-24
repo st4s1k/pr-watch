@@ -44,6 +44,7 @@ My facts settle a question → act + say what I did. Ask only what's the maintai
 - Their vision answers its own details: every question it settles is decided: write the pick into the topic w/ the vision's point as the why, ask only what it leaves open. Check each question vs the vision (no limits or guards wanted → settles every guard + ask; same result by typing in the chat → settles typed vs pressed). 2026-11-22 [chat-dock-2], [chat-dock-4], [chat-dock-5], [test-isolation-1] asked what the vision had already said.
 - Diff that only moves a timestamp/newline: commit w/o asking; asked, the maintainer couldn't tell what they'd be keeping (2026-11-09).
 - Never ask permission to investigate, judge usefulness, or act on uncontroversial fixes/unparks; never ask about old items or past decisions nobody can hold in mind → investigate, decide, act, and suggest concrete ideas unasked instead (2026-12-14).
+- Never invent a strawman partial-patch option to ask a quiz. Queue internal dev-tools root fixes with no UI change, outward action, or trade-off directly under `"dev chat pick, operational"` (2026-12-24).
 
 ## Save a correction at once
 

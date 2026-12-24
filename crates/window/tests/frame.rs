@@ -1380,12 +1380,15 @@ fn a_side_tint_is_as_wide_as_the_side_panel_opens() {
     use eframe::egui::{pos2, Rect};
     let area = Rect::from_min_max(pos2(0.0, 0.0), pos2(1190.0, 600.0));
     let wide = PanelSizes {
-        left: 700.0,
+        left: 950.0,
         right: 5.0,
         ..PanelSizes::default()
     };
     let shown = |_: Slot| false;
-    assert_eq!(wide.zone(Slot::LeftTop, area, shown).width(), 1190.0 * 0.45);
+    assert_eq!(
+        wide.zone(Slot::LeftTop, area, shown).width(),
+        1190.0 - theme::CENTER_MIN
+    );
     assert_eq!(
         wide.zone(Slot::RightTop, area, shown).width(),
         theme::SIDE_MIN
@@ -1406,6 +1409,67 @@ fn a_side_tint_is_as_wide_as_the_side_panel_opens() {
             .width(),
         1190.0 - 300.0 - theme::CENTER_MIN
     );
+}
+
+#[test]
+fn left_sidebar_can_expand_past_45_percent_when_right_is_closed() {
+    use eframe::egui::{pos2, Rect};
+    let area = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 600.0));
+    assert_eq!(PanelSizes::side_limit(1000.0), 1000.0 - theme::CENTER_MIN);
+    assert_eq!(PanelSizes::side_limit(200.0), 0.0);
+
+    let wide = PanelSizes {
+        left: 750.0,
+        ..PanelSizes::default()
+    };
+    let left = wide.zone(Slot::LeftTop, area, |slot| slot == Slot::LeftTop);
+    assert_eq!(left.width(), 1000.0 - theme::CENTER_MIN);
+    assert!(left.width() > area.width() * 0.45);
+}
+
+#[test]
+fn bottom_panel_can_expand_up_to_75_percent_of_height() {
+    use eframe::egui::{pos2, Rect};
+    let area = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 800.0));
+    assert_eq!(PanelSizes::bottom_limit(800.0), 800.0 * 0.75);
+    assert_eq!(PanelSizes::bottom_limit(100.0), theme::BOTTOM_MIN);
+
+    let tall = PanelSizes {
+        bottom: 700.0,
+        ..PanelSizes::default()
+    };
+    let bottom = tall.zone(Slot::LeftBottom, area, |slot| slot == Slot::LeftBottom);
+    assert_eq!(bottom.height(), 800.0 * 0.75);
+    assert!(bottom.height() > area.height() * 0.5);
+}
+
+#[test]
+fn both_sidebars_open_keep_center_at_least_center_min() {
+    use eframe::egui::{pos2, Rect};
+    let area = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 600.0));
+    let wide = PanelSizes {
+        left: 700.0,
+        right: 500.0,
+        ..PanelSizes::default()
+    };
+    let both = |slot: Slot| matches!(slot, Slot::LeftTop | Slot::RightTop);
+    let left = wide.zone(Slot::LeftTop, area, both);
+    let right = wide.zone(Slot::RightTop, area, both);
+    assert!(area.width() - left.width() - right.width() >= theme::CENTER_MIN);
+
+    let mut frame = FrameLayout::default();
+    frame.open_tool(Tool::Repos);
+    frame.open_tool(Tool::Chat);
+    frame.sizes.left = 700.0;
+    frame.sizes.right = 500.0;
+    let max_left =
+        PanelSizes::side_limit(1000.0).min((1000.0 - theme::CENTER_MIN - theme::SIDE_MIN).max(0.0));
+    let left_w = frame
+        .sizes
+        .left
+        .clamp(theme::SIDE_MIN.min(max_left), max_left);
+    let right_w = frame.sizes.right_fit(1000.0, left_w);
+    assert!(1000.0 - left_w - right_w >= theme::CENTER_MIN);
 }
 
 #[test]

@@ -24,7 +24,7 @@ impl Default for PanelSizes {
 
 impl PanelSizes {
     pub fn bottom_limit(height: f32) -> f32 {
-        (height * 0.5).max(theme::BOTTOM_MIN)
+        (height * 0.75).max(theme::BOTTOM_MIN)
     }
 
     pub fn bottom_fit(self, height: f32) -> f32 {
@@ -42,7 +42,7 @@ impl PanelSizes {
     }
 
     pub fn side_limit(width: f32) -> f32 {
-        (width * 0.45).min((width - theme::CENTER_MIN).max(0.0))
+        (width - theme::CENTER_MIN).max(0.0)
     }
 
     pub fn right_limit(width: f32, left_width: f32) -> f32 {

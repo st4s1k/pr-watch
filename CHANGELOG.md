@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Left sidebar and bottom panel can be resized wider and taller
+
+- **Changed** The left sidebar can now be dragged past 45% of the window width, up to the 320 px center floor.
+- **Changed** The bottom panel can now be dragged up to 75% of the window height instead of 50%.
+
 ### UI kit stripe buttons, surface swatches, table row bars and state notes fit cleanly
 
 - **Fixed** Labelled stripe buttons in the UI kit now size to their text so `Dev chat` no longer touches the right edge.

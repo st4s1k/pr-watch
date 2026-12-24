@@ -412,7 +412,7 @@ pub(crate) const READ_ROWS: &[Row] = &[
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Clusters,
         require_flag: None,
-        cwd_access: CwdAccess::MustRead,
+        cwd_access: CwdAccess::Any,
         usage: None,
     },
     Row {
@@ -422,7 +422,7 @@ pub(crate) const READ_ROWS: &[Row] = &[
         operands: Operands::ReadPaths,
         short_mode: ShortMode::ClustersAndDigits,
         require_flag: None,
-        cwd_access: CwdAccess::MustRead,
+        cwd_access: CwdAccess::Any,
         usage: None,
     },
     Row {
@@ -432,7 +432,7 @@ pub(crate) const READ_ROWS: &[Row] = &[
         operands: Operands::ReadPaths,
         short_mode: ShortMode::ClustersAndDigits,
         require_flag: None,
-        cwd_access: CwdAccess::MustRead,
+        cwd_access: CwdAccess::Any,
         usage: None,
     },
     Row {
@@ -442,7 +442,7 @@ pub(crate) const READ_ROWS: &[Row] = &[
         operands: Operands::ReadPaths,
         short_mode: ShortMode::Clusters,
         require_flag: None,
-        cwd_access: CwdAccess::MustRead,
+        cwd_access: CwdAccess::Any,
         usage: None,
     },
     Row {

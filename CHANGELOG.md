@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Guard allows pipe filters from any folder
+- **Fixed** Piped commands like `ticket-workflow read pr acme 12 | head -n 10` are no longer refused
+  when the session's folder is outside its read folders. `cat`, `head`, `tail`, `wc`, `cut`, `sort`,
+  `nl` and `uniq` now pass with no file operand. Explicit outside paths stay refused.
+
 ### Antigravity subagent hooks no longer overwrite the parent session
 
 - **Fixed** An Antigravity session that starts a subagent no longer loses its own

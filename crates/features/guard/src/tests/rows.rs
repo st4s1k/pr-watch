@@ -625,7 +625,7 @@ fn sed_allow_list_permits_read_commands_and_refuses_w_r_e() {
         "sed -i 's/a/b/' /etc/passwd",
     ] {
         let out = bash(&s, &review, &folder, bad);
-        assert!(refused(&out), "{bad}: {}", out.err);
+        assert!(refused(&out), "{bad}: {} {}", out.code, out.err);
     }
 }
 
@@ -698,7 +698,7 @@ fn sed_regex_brackets_stay_in_sync_and_refuse_hidden_writes() {
         r"sed -n 's/[\]]/x/' a.txt",
     ] {
         let out = bash(&s, &review, &folder, bad);
-        assert!(refused(&out), "{bad}: {}", out.err);
+        assert!(refused(&out), "{bad}: {} {}", out.code, out.err);
     }
 }
 
@@ -781,5 +781,46 @@ fn git_read_operands_optional_flags_ls_stat_tag_and_reflog_are_tightened() {
                 run.code
             );
         }
+    }
+}
+
+#[test]
+fn stdin_filters_pass_from_an_outside_folder_but_paths_and_scanners_stay_refused() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let outside = "/etc".to_string();
+    for ok in [
+        "head -n 10",
+        "tail -n 5",
+        "wc -l",
+        "cut -d' ' -f1",
+        "sort -u",
+        "uniq -c",
+        "nl",
+        "cat",
+        "sed -n '1,5p'",
+        "ticket-workflow read pr acme 12 | head -n 10",
+    ] {
+        let out = bash(&s, &review, &outside, ok);
+        assert!(
+            !out.err.contains("runs only in your own folders"),
+            "{ok}: {}",
+            out.err
+        );
+    }
+    for bad in [
+        "head -n 10 hosts",
+        "head -n 10 missing.txt",
+        "head -n 10 /etc/hosts",
+        "sort -o secret.txt",
+        "sed -i 's/a/b/' secret.txt",
+        "ls",
+        "grep foo",
+        "rg foo",
+        "find",
+        "tree",
+    ] {
+        let out = bash(&s, &review, &outside, bad);
+        assert!(refused(&out), "{bad}: {} {}", out.code, out.err);
     }
 }

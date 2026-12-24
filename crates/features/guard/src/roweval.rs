@@ -537,7 +537,8 @@ impl Row {
         let look = limits.spec.builds
             && self.cwd_access == CwdAccess::MustReadLookOnly
             && LOOK_ONLY.iter().any(|path| expand(path) == expand(arg));
-        if (far || on_disk)
+        let cwd_outside = !limits.may_read(".", cwd);
+        if (far || on_disk || cwd_outside)
             && !look
             && !limits.may_read(arg, cwd)
             && !limits.is_own_tool_output(arg, cwd, session.as_ref())

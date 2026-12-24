@@ -2,7 +2,7 @@ use super::clock::Clock;
 use super::git::Git;
 use super::leftwork::LeftWork;
 use super::partsubject::PartSubject;
-use super::queue::{LandQueue, PartWords};
+use super::queue::LandQueue;
 use super::rebase::LandRebase;
 use super::run::LandRun;
 use super::unkept::Unkept;
@@ -11,8 +11,8 @@ use crate::control;
 use crate::control::worker::standing_tools;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
+use crate::queue::partfiles::PartFiles;
 use crate::queue::ran::Ran;
-use crate::queue::text::slug_of;
 use crate::reader::parts::Parts;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
@@ -32,10 +32,9 @@ use crate::ship::release::ShipRelease as _;
 use crate::ship::taken::Taken;
 use crate::ship::train::{MergeTrain, TrainCar, TrainResult};
 use crate::ship::trainworld::TrainReal;
+use crate::ship::world::Real as Ship;
 use crate::ship::world::CLEAN_IGNORED;
-use crate::ship::world::{Real as Ship, RefusedPart};
-use crate::ship::{ShipJoins as _, MAIN};
-use crate::Error;
+use crate::ship::{ShipJoins as _, ShipQueue as _, MAIN};
 use std::cell::RefCell;
 use std::fs;
 use std::io::Write;
@@ -346,6 +345,15 @@ impl Git for Real {
     }
 }
 
+impl Real {
+    fn item_text(&self, item: &str) -> String {
+        let ship = self.ship.borrow_mut();
+        let name = ship.q.exact("tools", item).into_iter().next();
+        name.and_then(|name| ship.words("tools", &name))
+            .unwrap_or_default()
+    }
+}
+
 impl LandQueue for Real {
     fn item_path(&self, item: &str) -> String {
         let ship = self.ship.borrow();
@@ -362,59 +370,21 @@ impl LandQueue for Real {
     }
 
     fn part_path(&self, item: &str) -> String {
-        let items = self.ship.borrow().state("items");
-        let _ = fs::create_dir_all(&items);
-        items
-            .join(format!("tools-{}.item", slug_of(item)))
-            .display()
-            .to_string()
+        let n = Parts::hand(&self.item_text(item));
+        let ship = self.ship.borrow();
+        PartFiles::new(&ship.q.tools, "tools", item)
+            .of(n)
+            .map_or(String::new(), |path| path.display().to_string())
     }
 
     fn drop_part(&self, item: &str) {
-        let _ = fs::remove_file(self.part_path(item));
-    }
-
-    fn item_text(&self, item: &str) -> String {
-        let ship = self.ship.borrow_mut();
-        let name = ship.q.exact("tools", item).into_iter().next();
-        name.and_then(|name| ship.words("tools", &name))
-            .unwrap_or_default()
-    }
-
-    fn queue_done(&self, item: &str, sha: &str) -> bool {
-        self.leaves_queue("done", item, sha)
-    }
-
-    fn queue_part(&self, item: &str, file: &str, sha: &str) -> PartWords {
-        let Some(name) = self.queued_name(item) else {
-            return PartWords::NotTaken;
-        };
         let n = Parts::hand(&self.item_text(item));
         let ship = self.ship.borrow();
-        let words = ["replace", "tools", &name, file, sha].map(String::from);
-        QueueBy::as_runner(|| {
-            let Err(refused) = queuedir::run_on(&ship.q, &words) else {
-                return PartWords::In;
-            };
-            ship.say(&format!("  {refused}"));
-            let Error::Refused(why) = &refused else {
-                return PartWords::In;
-            };
-            let parked = ship.park_refused_part(&RefusedPart {
-                folder: "tools",
-                name: &name,
-                title: item,
-                file: Path::new(file),
-                n,
-                why,
-                sha,
-            });
-            if parked {
-                PartWords::Parked
-            } else {
-                PartWords::NotTaken
-            }
-        })
+        PartFiles::new(&ship.q.tools, "tools", item).remove(n);
+    }
+
+    fn queue_done(&self, item: &str, sha: &str) -> String {
+        self.ship.borrow().queue_done("tools", item, sha)
     }
 
     fn joined(&self, item: &str) -> Option<String> {

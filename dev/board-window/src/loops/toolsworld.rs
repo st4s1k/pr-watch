@@ -9,6 +9,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::groom;
 use crate::control::worker::LaneWorker;
 use crate::queue::joined::Joined;
+use crate::queue::partfiles::PartFiles;
 use crate::reader::Kept;
 use crate::session::waits::LOOK;
 use crate::session::End;
@@ -16,7 +17,6 @@ use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::queueby::QueueBy;
 use crate::ship::world::Real as Ship;
 use crate::toolsland::git::Git as _;
-use crate::toolsland::queue::LandQueue as _;
 use crate::toolsland::run::LandRun as _;
 use crate::toolsland::unfinished::Unfinished;
 use crate::toolsland::world::Real as Land;
@@ -105,12 +105,16 @@ impl ToolsWorld for Real {
         self.land.head(dir)
     }
 
-    fn part_path(&mut self, item: &str) -> String {
-        self.land.part_path(item)
+    fn part_path(&mut self, item: &str, n: u32) -> String {
+        let path = PartFiles::new(&self.tools(), LANE, item).path(n);
+        if let Some(dir) = path.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        path.display().to_string()
     }
 
-    fn drop_part(&mut self, item: &str) {
-        self.land.drop_part(item);
+    fn drop_part(&mut self, item: &str, n: u32) {
+        PartFiles::new(&self.tools(), LANE, item).drop(n);
     }
 
     fn leave_build(&mut self, branch: &str, how: Unfinished) {

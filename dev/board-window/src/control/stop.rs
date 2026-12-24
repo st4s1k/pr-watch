@@ -39,7 +39,7 @@ const LOCKS: [(&str, &str); 2] = [
     (".ship.lock", "a push or release"),
     (".tools-land.lock", "a tools merge"),
 ];
-const BUILDS: [&str; 8] = [
+const BUILDS: [&str; 9] = [
     "dev",
     "bugs",
     "testfix",
@@ -48,6 +48,7 @@ const BUILDS: [&str; 8] = [
     "bugfix",
     "testfix-fix",
     "refactor-fix",
+    "tools-fix",
 ];
 
 pub(crate) struct StopAll<'a> {

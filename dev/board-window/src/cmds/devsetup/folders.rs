@@ -5,7 +5,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const FOLDERS: [&str; 14] = [
+pub const FOLDERS: [&str; 15] = [
     "dev",
     "bugs",
     "testfix",
@@ -14,6 +14,7 @@ pub const FOLDERS: [&str; 14] = [
     "bugfix",
     "testfix-fix",
     "refactor-fix",
+    "tools-fix",
     "park",
     "park-bugs",
     "park-testfix",

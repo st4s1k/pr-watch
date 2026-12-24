@@ -25,8 +25,6 @@ use crate::cmds::lanemark::LaneMark;
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::program::Program;
-use crate::toolsland::world::Real as ToolsReal;
-use crate::toolsland::ToolsLand;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::fs;
@@ -234,7 +232,7 @@ impl<'a> TrainReal<'a> {
 
     fn update_lane_marks(&self, stacked: &[StackedCar], tip: &str) {
         for item in stacked {
-            if item.car.lane == "tools" || Lane::hand_pid(&item.car.folder).is_some() {
+            if Lane::hand_pid(&item.car.folder).is_some() {
                 continue;
             }
             let marks = if item.car.marks.is_empty() {
@@ -540,15 +538,13 @@ impl TrainWorld for TrainReal<'_> {
             }
             self.real.say(&format!("  pushed {} to main", short(&tip)));
             for item in &cars {
-                if item.car.lane != "tools" {
-                    Flight::note_pushed_for(
-                        self.real,
-                        self.real,
-                        &item.car.folder,
-                        &item.car.sha,
-                        &tip,
-                    );
-                }
+                Flight::note_pushed_for(
+                    self.real,
+                    self.real,
+                    &item.car.folder,
+                    &item.car.sha,
+                    &tip,
+                );
             }
             let mut kind = self.real.kind_left();
             for item in &cars {
@@ -571,29 +567,16 @@ impl TrainWorld for TrainReal<'_> {
     }
 
     fn mark_shipped(&self, stacked: &[StackedCar], sha: &str) {
-        let mut tools_land = ToolsReal::at(&self.real.q.tools);
-        tools_land.train = false;
-        let land = ToolsLand::new(
-            &tools_land,
-            &tools_land,
-            &tools_land,
-            &tools_land,
-            &tools_land,
-        );
         for item in stacked {
-            if item.car.lane == "tools" {
-                land.queue_after(&item.car.title, &short(sha));
-            } else {
-                Flight::note_pushed_for(self.real, self.real, &item.car.folder, &item.car.sha, sha);
-                Flight::mark_shipped(
-                    self.real,
-                    self.real,
-                    self.real,
-                    &item.car.folder,
-                    &item.car.titles,
-                    sha,
-                );
-            }
+            Flight::note_pushed_for(self.real, self.real, &item.car.folder, &item.car.sha, sha);
+            Flight::mark_shipped(
+                self.real,
+                self.real,
+                self.real,
+                &item.car.folder,
+                &item.car.titles,
+                sha,
+            );
         }
     }
 

@@ -7,7 +7,7 @@ use prw_dev::ship::train::TrainResult;
 use prw_dev::toolsland::checkfailed::CheckFailed;
 use prw_dev::toolsland::clock::Clock;
 use prw_dev::toolsland::git::Git;
-use prw_dev::toolsland::queue::{LandQueue, PartWords};
+use prw_dev::toolsland::queue::LandQueue;
 use prw_dev::toolsland::rebase::LandRebase;
 use prw_dev::toolsland::run::LandRun;
 use prw_dev::toolsland::unkept::Unkept;
@@ -296,21 +296,13 @@ impl LandQueue for Roles {
     fn open_joins(&self, _item: &str) {
         self.borrow_mut().step("open joins".into());
     }
-    fn item_text(&self, _item: &str) -> String {
-        self.borrow().text.clone()
-    }
-    fn queue_done(&self, item: &str, sha: &str) -> bool {
+    fn queue_done(&self, item: &str, sha: &str) -> String {
         let mut w = self.borrow_mut();
         w.step(format!("queue done {item} {sha}"));
-        w.queue.saves
-    }
-    fn queue_part(&self, item: &str, file: &str, sha: &str) -> PartWords {
-        let mut w = self.borrow_mut();
-        w.step(format!("queue part {item} {file} {sha}"));
         if w.queue.saves {
-            PartWords::In
+            String::new()
         } else {
-            PartWords::NotTaken
+            "the queue folder did not take it (see queue.log)".into()
         }
     }
     fn queue_parked(&self, item: &str, why: &str) -> bool {
@@ -971,56 +963,6 @@ fn queue_done_or_part() {
     land(&mut done, ITEM, BRANCH);
     assert!(done.has(&format!("queue done {ITEM} wthead0")));
 
-    let mut part = kit();
-    part.part = format!("**{ITEM}** *(S · bug)* Part 1 built.");
-    land(&mut part, ITEM, BRANCH);
-    assert!(part.has(&format!(
-        "queue part {ITEM} /t/state/items/tools-x.item wthead0"
-    )));
-    assert!(!part.steps.iter().any(|s| s.starts_with("queue done")));
-    assert_eq!(part.part, "", "the part file is gone once used");
-
-    let mut full = kit();
-    full.part =
-        "**New name** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n".into();
-    land(&mut full, ITEM, BRANCH);
-    let at = |s: String| full.steps.iter().position(|x| *x == s);
-    let replaced = at(format!(
-        "queue part {ITEM} /t/state/items/tools-x.item wthead0"
-    ));
-    let done = at("queue done New name wthead0".into());
-    assert!(replaced.is_some() && replaced < done, "{:?}", full.steps);
-
-    let mut open = kit();
-    open.part = format!("**{ITEM}** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\n");
-    land(&mut open, ITEM, BRANCH);
-    assert!(open.has(&format!(
-        "queue part {ITEM} /t/state/items/tools-x.item wthead0"
-    )));
-    assert!(!open.steps.iter().any(|s| s.starts_with("queue done")));
-
-    let mut stay = kit();
-    stay.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\n".into();
-    land(&mut stay, ITEM, BRANCH);
-    assert!(!stay.steps.iter().any(|s| s.starts_with("queue ")));
-    assert!(stay.says(&format!(
-        "  \"{ITEM}\" has parts left and its build wrote no part text: it stays queued"
-    )));
-    assert!(stay.has("take main"));
-
-    let mut closes = kit();
-    closes.text =
-        "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\nPart 2 built: b.\n"
-            .into();
-    land(&mut closes, ITEM, BRANCH);
-    assert!(closes.has(&format!("queue done {ITEM} wthead0")));
-    assert!(!closes.said.iter().any(|line| line.contains("stays queued")));
-
-    let mut last = kit();
-    last.text = "**X** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n".into();
-    land(&mut last, ITEM, BRANCH);
-    assert!(last.has(&format!("queue done {ITEM} wthead0")));
-
     let mut on_main = kit();
     on_main.ahead_count = Some(0);
     on_main.text = "**X** *(M · bug)* Built in 2 parts.\n".into();
@@ -1031,7 +973,6 @@ fn queue_done_or_part() {
         on_main.steps,
         [
             "hold".to_string(),
-            format!("queue part {ITEM} /t/state/items/tools-x.item wthead0"),
             format!("queue done {ITEM} wthead0"),
             format!("drop tree {BRANCH}"),
             "let go".to_string(),
@@ -1053,7 +994,7 @@ fn queue_done_or_part() {
     refused.queue.saves = false;
     land(&mut refused, ITEM, BRANCH);
     assert!(refused.says(&format!(
-        "  the queue folder did not take \"{ITEM}\" (see queue.log): it stays queued"
+        "  could not mark {ITEM} done: the queue folder did not take it (see queue.log)"
     )));
     assert!(refused.has("take main") && refused.has("let go"));
 }

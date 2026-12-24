@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::SystemTime;
 
-const RUNNER_NAMES: [&str; 19] = [
+const RUNNER_NAMES: [&str; 20] = [
     "dev",
     "bugs",
     "testfix",
@@ -27,6 +27,7 @@ const RUNNER_NAMES: [&str; 19] = [
     "test",
     "train",
     "tools",
+    "tools-fix",
     "tools-notes",
     "queue",
 ];

@@ -332,10 +332,10 @@ impl ToolsWorld for Kit {
         }
         .into()
     }
-    fn part_path(&mut self, _item: &str) -> String {
+    fn part_path(&mut self, _item: &str, _n: u32) -> String {
         PART.into()
     }
-    fn drop_part(&mut self, _item: &str) {
+    fn drop_part(&mut self, _item: &str, _n: u32) {
         self.part.clear();
     }
     fn leave_build(&mut self, branch: &str, how: Unfinished) {

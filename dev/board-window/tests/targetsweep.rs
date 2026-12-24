@@ -1404,3 +1404,50 @@ fn deleting_a_clone_that_frees_nothing_reports_zero_gb_freed() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn tools_fix_is_held_while_tools_is_in_flight_and_freed_after() {
+    let dir = temp("tools-fix-hold");
+    let tools = dir.join("clone/dev");
+    let (builds, work) = on_the_volume(&dir);
+    let state = tools.join("state");
+    let tools_fix = folder(&work.join("tools-fix"));
+    put(
+        &state.join("standing-tools.json"),
+        r#"{"version":1,"lane":"tools","worker":"tools","item":"Tools one.","stage":"build","since":1,"pid":0,"at":1}"#,
+    );
+    TargetSweep::net_at(
+        &Fake {
+            free: 20.0,
+            builds: builds.clone(),
+            builds_free: Some(50.0),
+            ..idle(0)
+        },
+        &tools,
+        std::slice::from_ref(&work),
+    );
+    assert!(
+        tools_fix.join("target").exists(),
+        "standing-tools.json protects tools-fix"
+    );
+
+    put(
+        &state.join("standing-tools.json"),
+        r#"{"version":1,"lane":"tools","worker":"tools","item":"","stage":"idle","since":2,"pid":0,"at":2}"#,
+    );
+    TargetSweep::net_at(
+        &Fake {
+            free: 20.0,
+            builds,
+            builds_free: Some(50.0),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert!(
+        !tools_fix.join("target").exists(),
+        "idle standing-tools.json frees tools-fix"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

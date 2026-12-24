@@ -3,6 +3,7 @@ use crate::shipmark::{a_queued_part_item, parked_why, REFUSED_PART};
 use prw_dev::cmds::queuedir;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real as Ship;
+use prw_dev::toolsland::queue::LandQueue as _;
 use prw_dev::toolsland::world::Real;
 use prw_dev::toolsland::ToolsLand;
 use prw_dev::Error;
@@ -42,7 +43,7 @@ impl Marked {
     }
 
     fn part(&self, text: &str) -> PathBuf {
-        let part = self.items().join("tools-big-item.item");
+        let part = self.items().join("tools-big-item.part-1.item");
         fs::write(&part, text).unwrap();
         part
     }
@@ -104,7 +105,7 @@ fn a_part_whose_words_the_queue_refuses_parks_its_item_and_keeps_the_words() {
     let part = m.part(REFUSED_PART);
     let why = m.refusal(&["replace", "tools", "big", part.to_str().unwrap()]);
 
-    m.land().queue_after(ITEM, LANDED);
+    assert_eq!(m.real.queue_done(ITEM, LANDED), "");
 
     m.is_parked_with_its_words(REFUSED_PART, &why);
 }
@@ -116,7 +117,7 @@ fn refused_words_of_two_parts_built_in_one_go_are_kept_too() {
     let part = m.part(&text);
     let why = m.refusal(&["replace", "tools", "big", part.to_str().unwrap()]);
 
-    m.land().queue_after(ITEM, LANDED);
+    assert_eq!(m.real.queue_done(ITEM, LANDED), "");
 
     m.is_parked_with_its_words(&text, &why);
 }
@@ -127,7 +128,7 @@ fn a_last_part_marked_here_but_not_pushed_is_done() {
     let part = m.part(ALL_BUILT);
     m.offline();
 
-    m.land().queue_after(ITEM, LANDED);
+    assert_eq!(m.real.queue_done(ITEM, LANDED), "");
 
     assert_eq!(m.files("tools"), Vec::<String>::new());
     assert_eq!(m.files("done/tools"), ["big.json"]);
@@ -143,7 +144,7 @@ fn an_item_without_parts_marked_here_but_not_pushed_is_done() {
     queueworld::put(q, "queued", "tools", "big", "Big item.", json!({}), true);
     m.offline();
 
-    m.land().queue_after(ITEM, LANDED);
+    assert_eq!(m.real.queue_done(ITEM, LANDED), "");
 
     assert_eq!(m.files("tools"), Vec::<String>::new());
     assert_eq!(m.files("done/tools"), ["big.json"]);
@@ -177,18 +178,14 @@ fn words_and_park_both_refused_leave_the_item_queued_with_its_words_file() {
     queueworld::put(&q, "parked", "tools", "big", "Big item.", json!({}), false);
     let not = m.refusal(&["park", "tools", "big", "a try"]);
 
-    m.land().queue_after(ITEM, LANDED);
+    assert_eq!(
+        m.real.queue_done(ITEM, LANDED),
+        "the queue folder refused the part's new words (see queue.log)"
+    );
 
     assert_eq!(m.files("tools"), ["big.json"]);
     assert_eq!(fs::read_to_string(&part).unwrap(), REFUSED_PART);
     assert!(!m.kept().exists());
-    assert_eq!(
-        m.said(),
-        [
-            format!("  {why}"),
-            format!("  {not}"),
-            format!("  the queue folder did not take \"{ITEM}\" (see queue.log): it stays queued"),
-        ]
-    );
+    assert_eq!(m.said(), [format!("  {why}"), format!("  {not}")]);
     assert_ne!(m.parked_ref(), "", "its parked build is still of use");
 }

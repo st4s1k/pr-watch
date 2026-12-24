@@ -13,7 +13,6 @@ pub mod world;
 use crate::cmds::devhome::DevHome;
 use crate::diskfull::DiskFull;
 use crate::program::Program;
-use crate::queue::text::title_of_text;
 use crate::reader::parts::Parts;
 use crate::session::End;
 use crate::ship::push::Push;
@@ -24,7 +23,7 @@ use crate::ship::train::TrainResult;
 use checkfailed::CheckFailed;
 use clock::Clock;
 use git::Git;
-use queue::{LandQueue, PartWords};
+use queue::LandQueue;
 use rebase::LandRebase;
 use regex::Regex;
 use run::LandRun;
@@ -331,45 +330,15 @@ impl ToolsLand<'_> {
         self.run.say(&format!(
             "  \"{item}\": every part is already on main: it leaves the queue"
         ));
-        self.queue_after(item, &sha);
+        let err = self.queue.queue_done(item, &sha);
+        if !err.is_empty() {
+            self.run
+                .say(&format!("  could not mark {item} done: {err}"));
+        }
         self.queue.drop_parked(item);
         self.git.drop_tree(branch);
         self.run.let_go();
         true
-    }
-
-    pub fn queue_after(&self, item: &str, sha: &str) {
-        let part = self.queue.part_path(item);
-        let new = self.run.read(&part);
-        let replaced = !new.is_empty();
-        if !replaced && Parts::not_last(&self.queue.item_text(item)) {
-            self.run.say(&format!(
-                "  \"{item}\" has parts left and its build wrote no part text: it stays queued"
-            ));
-            return self.queue.drop_part(item);
-        }
-        let took = if replaced {
-            match self.queue.queue_part(item, &part, sha) {
-                PartWords::Parked => return,
-                PartWords::NotTaken => false,
-                PartWords::In => {
-                    self.queue.drop_part(item);
-                    let title = title_of_text(&new);
-                    let title = if title.is_empty() { item } else { &title };
-                    !Parts::all_built(&new) || self.queue.queue_done(title, sha)
-                }
-            }
-        } else {
-            self.queue.drop_part(item);
-            self.queue.queue_done(item, sha)
-        };
-        if took {
-            self.queue.drop_parked(item);
-        } else {
-            self.run.say(&format!(
-                "  the queue folder did not take \"{item}\" (see queue.log): it stays queued"
-            ));
-        }
     }
 
     fn after_live(&self, flight: &[&str]) {
@@ -644,7 +613,11 @@ impl ToolsLand<'_> {
                     continue;
                 }
                 self.run.say(&format!("  pushed {sha} to main"));
-                self.queue_after(item, &sha);
+                let err = self.queue.queue_done(item, &sha);
+                if !err.is_empty() {
+                    self.run
+                        .say(&format!("  could not mark {item} done: {err}"));
+                }
                 self.queue.open_joins(item);
                 self.git.drop_tree(branch);
                 self.goes_live();

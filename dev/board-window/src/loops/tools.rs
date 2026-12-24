@@ -7,6 +7,7 @@ use super::plan::{Ask, Build, PlanBuild, Plans};
 use super::prompts::On;
 use crate::cmds::devhome::DevHome;
 use crate::queue::text::{free_name, slug_of};
+use crate::reader::parts::Parts;
 use crate::session::End;
 use crate::ship::short;
 use crate::standing::{Stage, Stop, WaitWhy};
@@ -28,8 +29,8 @@ pub trait ToolsWorld: PassWorld {
     fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End;
     fn read(&mut self, path: &str) -> String;
     fn head(&mut self, dir: &str) -> String;
-    fn part_path(&mut self, item: &str) -> String;
-    fn drop_part(&mut self, item: &str);
+    fn part_path(&mut self, item: &str, n: u32) -> String;
+    fn drop_part(&mut self, item: &str, n: u32);
     fn leave_build(&mut self, branch: &str, how: Unfinished);
     fn land(&mut self, item: &str, branch: &str);
     fn park_item(&mut self, item: &str, branch: &str, why: &str);
@@ -214,7 +215,7 @@ impl Plans for OneItem<'_> {
 impl Build for OneItem<'_> {
     fn build_task(&mut self, plan: &str) -> String {
         let (prompt, item) = (self.w.prompt(), self.pick.title.clone());
-        let part = self.w.part_path(&item);
+        let part = self.w.part_path(&item, Parts::hand(&self.pick.text));
         let task = self.task(&part, |tree, note| tree.build_prompt(&prompt, &item, note));
         if plan.is_empty() {
             task
@@ -405,7 +406,7 @@ impl ToolsLoop {
     pub fn build_item(w: &mut dyn ToolsWorld, pick: &Pick) -> Built {
         let item = pick.title.as_str();
         let branch = OneItem::free_branch(w, pick);
-        w.drop_part(item);
+        w.drop_part(item, Parts::hand(&pick.text));
         if Self::resume_parked(w, item, &branch) {
             return Built::Built;
         }

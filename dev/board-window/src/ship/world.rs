@@ -1125,6 +1125,7 @@ impl ShipQueue for Real {
             PartFiles::new(&self.q.tools, folder, title),
             Parts::hand(&words),
         );
+        let mut done_title = title.to_string();
         if let Some(part) = files.of(n) {
             let text = fs::read_to_string(&part).unwrap_or_default();
             if let Err(refused) = QueueBy::as_runner(|| {
@@ -1153,6 +1154,10 @@ impl ShipQueue for Real {
                 self.drop_parked_ref(title);
                 return String::new();
             }
+            let renamed = crate::queue::text::title_of_text(&text);
+            if !renamed.is_empty() {
+                done_title = renamed;
+            }
         } else if Parts::not_last(&words)
             && !parts::parts_of(&words)
                 .and_then(|p| p.total)
@@ -1165,7 +1170,7 @@ impl ShipQueue for Real {
             return String::new();
         }
         let went = self.queuedir(&["done", folder, name, &short(sha)]);
-        if self.left_queue(folder, title, &went) {
+        if self.left_queue(folder, &done_title, &went) {
             self.drop_parked_ref(title);
             String::new()
         } else {

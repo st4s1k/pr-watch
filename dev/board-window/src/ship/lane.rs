@@ -21,17 +21,18 @@ impl Lane {
         let state = Self::state_of(lane);
         let n = worker.parse::<u32>().unwrap_or(1).max(1);
         let own = match state {
-            "queue" | "tools" => "",
+            "queue" => "",
             own => own,
         };
         let (dev, fix) = match state {
-            "queue" | "tools" => ("dev", "fix"),
+            "queue" => ("dev", "fix"),
+            "tools" => ("tools", "tools-fix"),
             "bugs" => ("bugs", "bugfix"),
             "testfix" => ("testfix", "testfix-fix"),
             _ => ("refactor", "refactor-fix"),
         };
         let (dev, fix) = if n >= 2 {
-            LaneWorker::folders(if state == "tools" { state } else { dev }, n)
+            LaneWorker::folders(dev, n)
         } else {
             (dev.to_string(), fix.to_string())
         };
@@ -116,9 +117,5 @@ pub fn tree_of(key: &str) -> String {
     let worker = LaneWorker::of_key(key);
     let state = worker.map_or(key, |w| w.row.1);
     let n = worker.map_or(1, |w| w.n);
-    if state == "tools" && n < 2 {
-        "tools".to_string()
-    } else {
-        Lane::of(state, &n.to_string(), "", "").dev
-    }
+    Lane::of(state, &n.to_string(), "", "").dev
 }

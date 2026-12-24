@@ -902,3 +902,66 @@ fn a_finished_item_marked_here_but_not_pushed_is_done() {
         ""
     );
 }
+
+#[test]
+fn a_session_that_built_two_parts_of_three_updates_the_queue_from_part_file() {
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone: _clone,
+        q,
+    } = queueworld::ready("mark-two-of-three");
+    queueworld::put(&q, "queued", "tools", "big", "Big item.", json!({}), false);
+    fs::write(
+        q.pairs.root.join("items/big.md"),
+        "Words.\nBuilt in 3 parts.\n",
+    )
+    .unwrap();
+    assert!(q.branch.save("added"));
+    let part = q.tools.join("state/items/tools-big-item.part-1.item");
+    fs::create_dir_all(part.parent().unwrap()).unwrap();
+    fs::write(
+        &part,
+        "**Big item.** *(S · bug)* Words.\nBuilt in 3 parts.\nPart 1 built.\nPart 2 built.\n",
+    )
+    .unwrap();
+    let w = Real::on(q, Lane::of("tools", "", "", ""));
+
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
+    let words = fs::read_to_string(w.q.pairs.root.join("items/big.md")).unwrap();
+    assert_eq!(Parts::hand(&words), 3);
+    assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
+    assert!(!part.exists());
+}
+
+#[test]
+fn a_part_file_with_all_parts_built_and_a_new_title_marks_the_item_done() {
+    let queueworld::World {
+        tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = a_queued_part_item("mark-part-renamed");
+    queueworld::git(&clone, &["update-ref", "refs/parked/big-item", "HEAD"]);
+    let part = q.tools.join("state/items/tools-big-item.part-1.item");
+    fs::create_dir_all(part.parent().unwrap()).unwrap();
+    fs::write(
+        &part,
+        "**Renamed item.** *(S · bug)* Words.\nBuilt in 2 parts.\nPart 1 built.\nPart 2 built.\n",
+    )
+    .unwrap();
+    let nowhere = tmp.join("nowhere.git");
+    queueworld::git(
+        &clone,
+        &["remote", "set-url", "origin", nowhere.to_str().unwrap()],
+    );
+    let w = Real::on(q, Lane::of("tools", "", "", ""));
+
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
+    assert_eq!(queueworld::files(&w.q, "tools"), Vec::<String>::new());
+    assert_eq!(queueworld::files(&w.q, "done/tools"), ["big.json"]);
+    assert_eq!(
+        queueworld::git(&clone, &["for-each-ref", "refs/parked"]),
+        ""
+    );
+}

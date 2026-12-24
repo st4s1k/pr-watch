@@ -744,14 +744,45 @@ fn a_tools_worker_two_claims_as_two_and_builds_in_its_own_folder() {
 fn a_tools_lane_worker_two_gets_its_own_tools_folders() {
     let lane = Lane::of("tools", "2", "", "");
     assert_eq!(
-        (lane.worker, lane.dev.as_str(), lane.fix.as_str()),
-        (2, "tools-2", "tools-2-fix")
+        (
+            lane.worker,
+            lane.dev.as_str(),
+            lane.fix.as_str(),
+            lane.marks.as_str()
+        ),
+        (2, "tools-2", "tools-2-fix", "tools2")
     );
     let first = Lane::of("tools", "1", "", "");
     assert_eq!(
-        (first.worker, first.dev.as_str(), first.fix.as_str()),
-        (1, "dev", "fix")
+        (
+            first.worker,
+            first.dev.as_str(),
+            first.fix.as_str(),
+            first.marks.as_str()
+        ),
+        (1, "tools", "tools-fix", "tools")
     );
+}
+
+#[test]
+fn a_tools_lane_shipped_mark_leaves_the_app_lanes_marks_alone() {
+    use prw_dev::ship::release::ShipRelease as _;
+    use prw_dev::ship::world::Real as ShipReal;
+
+    let w = ready("tools-marks-own");
+    let app_mark = DevHome::of(&w.q.tools).join("state/lane-app.json");
+    let tools_mark = DevHome::of(&w.q.tools).join("state/lane-tools.json");
+    fs::create_dir_all(app_mark.parent().unwrap()).unwrap();
+    fs::write(&app_mark, "{\"shipped\":\"oldapp0\"}\n").unwrap();
+
+    let ship = ShipReal::on(w.q, Lane::of("tools", "1", "", ""));
+    ship.shipped("tools01");
+
+    assert_eq!(
+        fs::read_to_string(&app_mark).unwrap(),
+        "{\"shipped\":\"oldapp0\"}\n"
+    );
+    assert!(fs::read_to_string(&tools_mark).unwrap().contains("tools01"));
 }
 
 #[test]

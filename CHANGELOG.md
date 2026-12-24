@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Failed resume on a parked ticket keeps its park state
+
+- **Fixed** Resuming a parked ticket no longer clears its park state when the session fails to start. The ticket stays parked with its reason and keeps the Resume button.
+
 ### Split PR state links into named tables
 
 - **Changed** Nothing changes for you. The PR state transition list in `prw-pr` is now split into

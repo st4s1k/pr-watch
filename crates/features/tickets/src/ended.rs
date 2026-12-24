@@ -153,20 +153,29 @@ impl Ended<'_> {
                 ))),
             }
         })??;
-        if was_parked {
+        let (reply, clear_restarted) = match session {
+            EndedSession::Unread => (run.fresh_plan_in(lane, key)?, None),
+            EndedSession::GoesOn(session) => {
+                let id = run.pick_up_in(lane, key, &session)?;
+                (
+                    format!("{key}: resumed, session {id} goes on"),
+                    Some(session.id),
+                )
+            }
+        };
+        if was_parked || clear_restarted.is_some() {
             let own = key.to_string();
             lane.write(move |conn| {
-                door::Kept::unpark(conn, crate::flow::TABLE, &own, "resumed by you")
+                if was_parked {
+                    door::Kept::unpark(conn, crate::flow::TABLE, &own, "resumed by you")?;
+                }
+                if let Some(id) = clear_restarted {
+                    Record::set_restarted(conn, &id, false)?;
+                }
+                Ok::<_, Error>(())
             })??;
         }
-        let EndedSession::GoesOn(session) = session else {
-            return run.fresh_plan_in(lane, key);
-        };
-        let id = session.id.clone();
-        lane.write(move |conn| Record::set_restarted(conn, &id, false))?
-            .map_err(Error::from)?;
-        let id = run.pick_up_in(lane, key, &session)?;
-        Ok(format!("{key}: resumed, session {id} goes on"))
+        Ok(reply)
     }
 
     #[cfg(test)]

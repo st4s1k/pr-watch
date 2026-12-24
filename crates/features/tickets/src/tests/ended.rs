@@ -954,3 +954,98 @@ fn pressing_resume_on_parked_plan_or_build_unparks_and_resumes_while_follow_does
         });
     }
 }
+
+#[test]
+fn failed_resume_on_parked_fresh_plan_keeps_park_state() {
+    use prw_store::door::ParkedLine;
+
+    let data = default_rows();
+    let mut env = Env::new("parked-resume-fail-fresh", true, &data);
+    for event in ["read", "plan"] {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by: if event == "read" { "you" } else { "session:p" },
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut env.conn, &env.reg, T0)
+        .unwrap();
+    }
+    Work {
+        repo: "orders".into(),
+        folder: env.folder.display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut env.conn, KEY)
+    .unwrap();
+    let park_why = "the watch closed a stuck session";
+    ParkedLine {
+        tbl: TABLE,
+        key: KEY,
+        line: park_why,
+    }
+    .park(&mut env.conn)
+    .unwrap();
+
+    let parts = parts_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
+    let branches = branches_named(1, &[]);
+    let ticket_run = TicketRun {
+        branches: Some(&branches),
+        ..parts.run(&env.dir, None)
+    };
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+
+    let err = ended
+        .resume_in(&Direct::on(&mut env.conn), &ticket_run, KEY)
+        .unwrap_err();
+    assert!(err.to_string().contains("exit 1"), "{err}");
+
+    let ticket = Ticket::of(&env.conn, KEY);
+    assert!(ticket.is_parked());
+    assert_eq!(ticket.why(), Some(park_why));
+    assert!(ended
+        .parked_resumable(&env.conn, &TicketPrs::read(&env.conn), KEY)
+        .is_some());
+}
+
+#[test]
+fn failed_resume_on_parked_goes_on_keeps_park_state_and_restarted() {
+    use prw_store::door::ParkedLine;
+
+    let data = default_rows();
+    let mut env = Env::new("parked-resume-fail-goes-on", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plant_conversation(CLAUDE);
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
+    Record::set_restarted(&mut env.conn, &sid, true).unwrap();
+    let park_why = "the watch closed a stuck session";
+    ParkedLine {
+        tbl: TABLE,
+        key: KEY,
+        line: park_why,
+    }
+    .park(&mut env.conn)
+    .unwrap();
+
+    let parts = parts_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
+    let ticket_run = parts.run(&env.dir, None);
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+
+    let err = ended
+        .resume_in(&Direct::on(&mut env.conn), &ticket_run, KEY)
+        .unwrap_err();
+    assert!(err.to_string().contains("exit 1"), "{err}");
+
+    let ticket = Ticket::of(&env.conn, KEY);
+    assert!(ticket.is_parked());
+    assert_eq!(ticket.why(), Some(park_why));
+    let kept = ticket.last_session(&env.conn).unwrap().unwrap();
+    assert!(kept.restarted);
+}

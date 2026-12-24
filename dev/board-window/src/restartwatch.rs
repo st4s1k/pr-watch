@@ -1,5 +1,4 @@
 use eframe::egui;
-use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, OnceLock};
 
@@ -41,12 +40,5 @@ impl Newer {
             0 => None,
             n => Some(n == 2),
         }
-    }
-}
-
-pub fn let_go(pid_file: &Path, own: u32) {
-    let holds = std::fs::read_to_string(pid_file).is_ok_and(|p| p.trim() == own.to_string());
-    if holds {
-        let _ = std::fs::remove_file(pid_file);
     }
 }

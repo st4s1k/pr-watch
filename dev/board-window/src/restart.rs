@@ -1,10 +1,10 @@
 use crate::controls;
-pub use crate::restartwatch::{let_go, Newer};
+pub use crate::restartwatch::Newer;
 use crate::run::{cmd, Then};
 use crate::tips::Tips;
 use crate::widths::Widths;
 use crate::Board;
-use eframe::egui::{self, pos2, vec2, Align, Layout, Pos2, RichText, Ui, Vec2};
+use eframe::egui::{self, Align, Layout, RichText, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, BODY, ICON_BOX, SMALL};
 use std::sync::Arc;
@@ -157,14 +157,6 @@ pub fn width(ctx: &egui::Context, _b: &Board) -> f32 {
         + s.icon_spacing
         + 2.0 * s.button_padding.x
         + 8.0
-}
-
-pub fn handed(word: Option<&str>) -> Option<(Pos2, Vec2)> {
-    let n: Vec<f32> = word?
-        .split(',')
-        .map(|p| p.trim().parse().ok())
-        .collect::<Option<_>>()?;
-    (n.len() == 4).then(|| (pos2(n[0], n[1]), vec2(n[2], n[3])))
 }
 
 pub fn answered(b: &mut Board, ok: bool) {

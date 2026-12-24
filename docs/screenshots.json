@@ -174,6 +174,11 @@
     "scene": "app",
     "sha256": "64073ab83b3d968c07494176b05ce4cc22b1daa2b11e8c2c6406266043f8859e"
   },
+  "docs/using/pr-watch-standard.png": {
+    "version": "v1.461.0",
+    "scene": "standard",
+    "sha256": "3046a127dd12696ce71a6d1d25057e8cd36d1e86fefe9110ea1ba59e4ad03f5f"
+  },
   "docs/using/recent/recent.png": {
     "version": "v1.462.0",
     "scene": "app",

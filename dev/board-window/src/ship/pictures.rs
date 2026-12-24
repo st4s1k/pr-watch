@@ -15,6 +15,7 @@ use std::process::Command;
 use std::time::Instant;
 
 const APP_SCENES: &str = "test(=docs::docs_pictures)";
+const STANDARD_SCENES: &str = "test(=docs::standard::standard_pictures)";
 const DEV_SCENES: &str = "test(=docs::developer::dev_pictures)";
 const DRAWN: &str = "target/docs-pictures";
 pub const MANIFEST: &str = "docs/screenshots.json";
@@ -118,6 +119,26 @@ impl WindowTests {
         let app = app.status()?;
         if !app.success() {
             return Err(Error::Failed(format!("the app scenes failed ({app})")));
+        }
+        let mut standard = Command::new(cargo_bin);
+        standard
+            .args([
+                "nextest",
+                "run",
+                "-p",
+                "prw-window",
+                "--no-default-features",
+                "-E",
+                STANDARD_SCENES,
+            ])
+            .current_dir(repo)
+            .env("PRW_PICTURES", into);
+        Process::own_env(&mut standard);
+        let standard = standard.status()?;
+        if !standard.success() {
+            return Err(Error::Failed(format!(
+                "the standard scenes failed ({standard})"
+            )));
         }
         let mut dev = Command::new(cargo_bin);
         dev.args([
@@ -344,8 +365,11 @@ impl DocsPictures {
         if path == "docs/development/devboard.png" {
             return "dev".to_string();
         }
+        if path == "docs/using/pr-watch-standard.png" {
+            return "standard".to_string();
+        }
         if let Some(entry) = existing {
-            if matches!(entry.scene.as_str(), "app" | "dev" | "hand") {
+            if matches!(entry.scene.as_str(), "app" | "standard" | "dev" | "hand") {
                 return entry.scene.clone();
             }
         }

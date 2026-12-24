@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Editions section with icons and previews in README
+
+- **Added** `README.md` now has an **Editions** section with each edition's icon, macOS archive name, included
+  features, and app preview.
+- **Added** `docs/using/pr-watch-standard.png` shows the reviews-only PR Watch edition without `My PRs` or
+  `My tickets`. Every full release redraws it alongside the Plus and Dev screenshots.
+- **Changed** The **Install** section links to **Editions** instead of repeating the edition table and screenshots.
+
 ### Menu-bar panel over full-screen apps on Mac
 
 - **Fixed** Clicking the PR Watch menu-bar icon over a full-screen app on Mac now opens the panel on that Space without switching Spaces.

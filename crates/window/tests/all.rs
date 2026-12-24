@@ -56,7 +56,6 @@ mod dialogfoot;
 mod dialogframe;
 #[cfg(target_os = "macos")]
 mod dock;
-#[cfg(feature = "plus")]
 mod docs;
 mod draftbody;
 mod draftfold;

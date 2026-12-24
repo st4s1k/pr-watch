@@ -6,8 +6,6 @@
 
 **PR Watch** is a native Rust desktop app for macOS, Linux, and Windows. It watches GitHub and GitHub Enterprise pull requests and sorts them by whose turn is next. With Claude Code or Antigravity, it also runs reviews, fixes, and optional Jira tickets.
 
-![PR Watch in the Spring Night theme showing My PRs on the left and PR details on the right](docs/using/dashboard-all.png)
-
 ## Why PR Watch
 
 GitHub notifications treat every push and comment alike, while cloud review bots need org approval and post public style nitpicks. PR Watch runs on your own machine with your GitHub token and your existing AI CLI login.
@@ -29,6 +27,28 @@ GitHub notifications treat every push and comment alike, while cloud review bots
 
 **Tickets, chat, and safety.** If you connect Jira, **My tickets** loads your sprint right away and refreshes in the background. **Start** plans one test per acceptance criterion, builds, and opens a draft PR, pausing when you must decide. Built-in chat quotes findings and drafts follow-up Jira tickets inline. Command guards block pushes to `main` and unapproved Jira edits. When both Claude Code and Antigravity are signed in, PR Watch switches automatically if one hits a usage cap.
 
+## Editions
+
+All three editions share `~/.pr-watch`, so switching between them keeps your settings and history.
+
+### <img src="crates/window/assets/icon.svg" width="24" align="absmiddle" alt="PR Watch icon, a white radar P with an amber ping on a blue tile"> PR Watch
+
+Watch and review teammates' pull requests with queue, repos, detail, chat, sessions, logs, errors, and usage. Download `PR-Watch-vX.Y.Z.dmg` on macOS.
+
+![PR Watch in Spring Night showing PR reviews on the left and PR details on the right](docs/using/pr-watch-standard.png)
+
+### <img src="crates/window/assets/icon-plus.svg" width="24" align="absmiddle" alt="PR Watch Plus icon, a white radar P with an amber plus on a purple tile"> PR Watch Plus
+
+Everything in PR Watch, plus **My PRs**, **My tickets**, Jira, `Auto-fix`, and `Auto-push`. Download `PR-Watch-Plus-vX.Y.Z.dmg` on macOS.
+
+![PR Watch Plus in Spring Night showing My PRs on the left and PR details on the right](docs/using/dashboard-all.png)
+
+### <img src="crates/window/assets/icon-dev.svg" width="24" align="absmiddle" alt="PR Watch Dev icon, an amber radar P with white code brackets on a dark tile"> PR Watch (Dev)
+
+Everything in PR Watch Plus, plus maintainer dev tools, runner lanes, and usage pace charts. Download `PR-Watch-Dev-vX.Y.Z.dmg` on macOS.
+
+![PR Watch Developer edition in Spring Night showing runner lanes, violet dev rails, and usage pace charts](docs/development/devboard.png)
+
 ## Install
 
 PR Watch requires `git` and a GitHub personal access token with `repo`, `read:org`, and `workflow` scopes. Without Claude Code or Antigravity, it still tracks PR turns and CI checks. Jira credentials and Docker are optional.
@@ -36,18 +56,11 @@ PR Watch requires `git` and a GitHub personal access token with `repo`, `read:or
 Download your platform archive and verify it with `shasum -a 256` against its `.sha256` file from the **Latest** release.
 
 **macOS**
-1. Pick your edition from the release page:
-
-   | Edition | Archive | Includes |
-   |---|---|---|
-   | **PR Watch** | `PR-Watch-vX.Y.Z.dmg` | PR reviews, queue, repos, detail, chat, sessions, logs, errors, usage |
-   | **PR Watch Plus** | `PR-Watch-Plus-vX.Y.Z.dmg` | Everything in PR Watch, plus My PRs, My tickets, Jira, Auto-fix, and Auto-push |
-   | **PR Watch (Dev)** | `PR-Watch-Dev-vX.Y.Z.dmg` | Everything in PR Watch Plus, plus maintainer dev tools |
-
+1. Pick your edition from [Editions](#editions) and download its `.dmg` from the **Latest** release.
 2. Open the `.dmg` and drag the app into **Applications**.
-3. Open the app once, click **Done** on the Gatekeeper warning, then open **System Settings → Privacy & Security** and click **Open Anyway**.
+3. Open the app once, click **Done** on the Gatekeeper warning, then open **System Settings**, choose **Privacy & Security**, and click **Open Anyway**.
 
-All editions share `~/.pr-watch`, so switching between them keeps your settings and history. You can also run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`, or build from source with `bin/build-app.sh` (`--reviews-only`, `--plus`, or `--dev`) using Rust.
+You can also run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`, or build from source with `bin/build-app.sh` (`--reviews-only`, `--plus`, or `--dev`) using Rust.
 
 **Linux and Windows**
 1. Extract `PR-Watch-vX.Y.Z-linux-x86_64.tar.gz` or `PR-Watch-vX.Y.Z-windows-x86_64.zip`.
@@ -59,16 +72,7 @@ The first launch opens **Welcome**, checks what is missing, and guides you throu
 
 ## Developer edition
 
-Contributors working on PR Watch itself can build `PR Watch (Dev)` from source against their own clone or fork. It docks build queues, runner lanes, and quota pace charts inside the window. Report bugs or suggest features in [GitHub Issues](https://github.com/st4s1k/pr-watch/issues), and send code changes through pull requests ([CONTRIBUTING.md](CONTRIBUTING.md)).
-
-<details>
-<summary>Preview the Developer edition workspace</summary>
-
-![PR Watch Developer edition in Spring Night showing runner lanes, violet dev rails, and usage pace charts](docs/development/devboard.png)
-
-Read [Development](docs/development/README.md) and [Dev tools](docs/development/dev-tools.md) to build and run it.
-
-</details>
+Contributors working on PR Watch itself can build `PR Watch (Dev)` from source against their own clone or fork. It docks build queues, runner lanes, and quota pace charts inside the window. Report bugs or suggest features in [GitHub Issues](https://github.com/st4s1k/pr-watch/issues), and send code changes through pull requests ([CONTRIBUTING.md](CONTRIBUTING.md)). Read [Development](docs/development/README.md) and [Dev tools](docs/development/dev-tools.md) to build and run it.
 
 ## Docs and license
 

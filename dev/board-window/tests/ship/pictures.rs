@@ -8,6 +8,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const PICTURE: &str = "docs/using/picture.png";
+const STANDARD_PICTURE: &str = "docs/using/pr-watch-standard.png";
 const DEV_PICTURE: &str = "docs/development/devboard.png";
 const HAND_PICTURE: &str = "docs/how-it-works/ticket-states/states.svg";
 
@@ -112,6 +113,7 @@ impl Scenes for Draws {
 
 struct CountingDraws {
     red: u8,
+    standard_red: Option<u8>,
     dev_red: Option<u8>,
     calls: AtomicUsize,
 }
@@ -120,9 +122,15 @@ impl CountingDraws {
     fn new(red: u8) -> Self {
         Self {
             red,
+            standard_red: None,
             dev_red: None,
             calls: AtomicUsize::new(0),
         }
+    }
+
+    fn with_standard(mut self, standard_red: u8) -> Self {
+        self.standard_red = Some(standard_red);
+        self
     }
 
     fn with_dev(mut self, dev_red: u8) -> Self {
@@ -140,6 +148,12 @@ impl Scenes for CountingDraws {
         self.calls.fetch_add(1, Ordering::SeqCst);
         fs::create_dir_all(into.join(PICTURE).parent().unwrap())?;
         shade(self.red).save(into.join(PICTURE)).unwrap();
+        if let Some(standard_red) = self.standard_red {
+            fs::create_dir_all(into.join(STANDARD_PICTURE).parent().unwrap())?;
+            shade(standard_red)
+                .save(into.join(STANDARD_PICTURE))
+                .unwrap();
+        }
         if let Some(dev_red) = self.dev_red {
             fs::create_dir_all(into.join(DEV_PICTURE).parent().unwrap())?;
             shade(dev_red).save(into.join(DEV_PICTURE)).unwrap();
@@ -431,7 +445,7 @@ fn window_tests_takes_cargo_slot_only_during_draw_when_unheld() {
     )
     .unwrap();
     assert!(!slot.exists());
-    assert_eq!(fs::read_to_string(&log).unwrap(), "yes:1\nyes:1\n");
+    assert_eq!(fs::read_to_string(&log).unwrap(), "yes:1\nyes:1\nyes:1\n");
 
     fs::write(&log, "").unwrap();
     WindowTests::draw_in(
@@ -443,5 +457,26 @@ fn window_tests_takes_cargo_slot_only_during_draw_when_unheld() {
     )
     .unwrap();
     assert!(!slot.exists());
-    assert_eq!(fs::read_to_string(&log).unwrap(), "no:1\nno:1\n");
+    assert_eq!(fs::read_to_string(&log).unwrap(), "no:1\nno:1\nno:1\n");
+}
+
+#[test]
+fn standard_picture_is_recorded_with_standard_scene() {
+    let folders = Folders::new("standard-scene");
+    shade(10).save(folders.repo.join(PICTURE)).unwrap();
+    shade(25).save(folders.repo.join(STANDARD_PICTURE)).unwrap();
+    folders.init_git();
+    folders.git(&["add", STANDARD_PICTURE]);
+
+    let scenes = CountingDraws::new(200).with_standard(180);
+    let rows = folders.step_with(Some("v1.462.0"), false, &scenes);
+
+    assert!(rows.is_empty(), "{rows:?}");
+    let manifest = DocsPictures::read_manifest(&folders.repo).unwrap().unwrap();
+    assert_eq!(manifest[STANDARD_PICTURE].scene, "standard");
+    assert_eq!(manifest[STANDARD_PICTURE].version, "v1.462.0");
+    assert_eq!(
+        manifest[STANDARD_PICTURE].sha256,
+        DocsPictures::sha256_file(&folders.repo.join(STANDARD_PICTURE)).unwrap()
+    );
 }

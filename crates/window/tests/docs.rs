@@ -1,57 +1,79 @@
 use crate::common;
+use crate::look;
+#[cfg(feature = "plus")]
 use crate::traypictures::{self, PanelShot};
-use crate::{appearance, chatpictures, look, topbar};
+#[cfg(feature = "plus")]
+use crate::{appearance, chatpictures, topbar};
 
+use common::fixed::{Fixed, REVIEWS_CARDS_WORLD, TICKETS_WORLD};
+#[cfg(feature = "plus")]
 use common::fixed::{
-    Fixed, ASKS_WORLD, NEEDED_WORLD, REVIEWS_CARDS_WORLD, REVIEWS_WORLD, STAGES_TICKETS_WORLD,
-    STARTED_WORLD, TICKETS_WORLD, WORLD,
+    ASKS_WORLD, NEEDED_WORLD, REVIEWS_WORLD, STAGES_TICKETS_WORLD, STARTED_WORLD, WORLD,
 };
 use common::watching::fix_clock;
-use common::windowed::{
-    drawn_window, dress, first_card, save_image, save_window, served, unversioned, window_served,
-};
+#[cfg(feature = "plus")]
+use common::windowed::{drawn_window, first_card, save_image, window_served};
+use common::windowed::{dress, save_window, served, unversioned};
 use eframe::egui::{vec2, Role, Vec2};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use prw_ui::themes::{Mode, Scheme};
+use prw_ui::themes::Mode;
+#[cfg(feature = "plus")]
+use prw_ui::themes::Scheme;
 use prw_window::app::App;
+#[cfg(feature = "plus")]
 use prw_window::appearance::Appearance;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
+#[cfg(feature = "plus")]
 use prw_window::panelstate::PanelGo;
+#[cfg(feature = "plus")]
 use prw_window::rowactions::Show;
+#[cfg(feature = "plus")]
 use prw_window::settings::Section;
+#[cfg(feature = "plus")]
 use prw_window::tool::Tool;
+#[cfg(feature = "plus")]
 use prw_window::updateline::Show as UpdateShow;
+#[cfg(feature = "plus")]
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 const WINDOW: Vec2 = vec2(1600.0, 900.0);
+const STANDARD_PICTURE: &str = "docs/using/pr-watch-standard.png";
+#[cfg(feature = "plus")]
 const PANEL: &str = include_str!("worlds/panel.json");
+#[cfg(feature = "plus")]
 const PANEL_OFF: &str = include_str!("worlds/panel-off.json");
 
+#[cfg(feature = "plus")]
 struct Row {
     path: &'static str,
     source: Source,
 }
 
+#[cfg(feature = "plus")]
 enum Source {
     Scene(fn(Option<&Path>)),
+    Standard,
     Dev,
     Hand,
 }
 
+#[cfg(feature = "plus")]
 impl Source {
     fn scene_kind(&self) -> &'static str {
         match self {
             Source::Scene(_) => "app",
+            Source::Standard => "standard",
             Source::Dev => "dev",
             Source::Hand => "hand",
         }
     }
 }
 
-const ROWS: [Row; 41] = [
+#[cfg(feature = "plus")]
+const ROWS: [Row; 42] = [
     Row {
         path: "docs/configuration/advanced/settings-advanced.png",
         source: Source::Scene(settings_advanced),
@@ -193,6 +215,10 @@ const ROWS: [Row; 41] = [
         source: Source::Scene(new_ticket),
     },
     Row {
+        path: STANDARD_PICTURE,
+        source: Source::Standard,
+    },
+    Row {
         path: "docs/using/recent/recent.png",
         source: Source::Scene(recent),
     },
@@ -218,10 +244,12 @@ const ROWS: [Row; 41] = [
     },
 ];
 
+#[cfg(feature = "plus")]
 fn world() -> MyPrs {
     serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture")
 }
 
+#[cfg(feature = "plus")]
 fn unversioned_panel(world: &str) -> serde_json::Value {
     let mut world: serde_json::Value = serde_json::from_str(world).expect("a panel world");
     world["version"] = "".into();
@@ -233,16 +261,19 @@ fn spring_night(harness: &mut Harness<'static, App>) {
     dress(harness, Mode::Dark, "springnight");
 }
 
+#[cfg(feature = "plus")]
 fn feed(tickets: &'static str, reviews: &'static str) -> Fixed {
     let mut data = world();
     data.jira_signed_in = true;
     unversioned(served(data, tickets, reviews))
 }
 
+#[cfg(feature = "plus")]
 fn plain() -> Fixed {
     feed(TICKETS_WORLD, REVIEWS_WORLD)
 }
 
+#[cfg(feature = "plus")]
 fn settings_feed() -> Fixed {
     let mut feed = plain();
     feed.look = Some(Appearance {
@@ -271,6 +302,7 @@ fn keep(harness: &mut Harness<'static, App>, target: Option<&Path>) {
     }
 }
 
+#[cfg(feature = "plus")]
 fn keep_top(harness: &mut Harness<'static, App>, target: Option<&Path>) {
     harness.run_steps(6);
     if let Some(target) = target {
@@ -279,369 +311,383 @@ fn keep_top(harness: &mut Harness<'static, App>, target: Option<&Path>) {
     }
 }
 
-fn pane(target: Option<&Path>, pane: Pane, size: Vec2, set_up: impl FnOnce(&mut App) + 'static) {
-    keep(&mut opened(pane, size, plain(), set_up), target);
-}
+#[cfg(feature = "plus")]
+use plus_scenes::*;
 
-fn dashboard_all(target: Option<&Path>) {
-    let mut harness = drawn_window(plain(), first_card());
-    spring_night(&mut harness);
-    keep(&mut harness, target);
-}
+#[cfg(feature = "plus")]
+mod plus_scenes {
+    use super::*;
 
-fn first_card_open() -> Harness<'static, App> {
-    let first = first_card();
-    opened(Pane::List, WINDOW, plain(), move |app| {
-        app.frame.open_tool(Tool::Detail);
-        app.state.selected = first;
-    })
-}
-
-fn finding_open() -> Harness<'static, App> {
-    let mut harness = first_card_open();
-    harness
-        .get_by_label_contains("Retry cap is never enforced")
-        .click();
-    harness.run_steps(4);
-    harness
-}
-
-fn my_prs(target: Option<&Path>) {
-    keep(&mut finding_open(), target);
-}
-
-fn my_prs_chat(target: Option<&Path>) {
-    let mut harness = finding_open();
-    harness.get_by_label_contains("Ask \u{203a}").click();
-    keep(&mut harness, target);
-}
-
-fn live_line_open() -> Harness<'static, App> {
-    let mut data = world();
-    data.band.cards[0].steps[1] = prw_window::myprs::CardStep {
-        name: "Fix".into(),
-        state: "run".into(),
-        word: "running".into(),
-        fact: "on it · 6 min".into(),
-        lead: "on it · ".into(),
-        clock: "6 min".into(),
-        since: "2026-11-23T14:40:00Z".into(),
-        life: "active".into(),
-        doing: "Running the upload tests".into(),
-        doing_since: "2026-11-23T14:45:20Z".into(),
-        doing_clock: "40 s".into(),
-        said: "The retry cap holds on 504 now; next I check that the…".into(),
-        session: "API-12-api-221-fix".into(),
-        session_name: "Fixing".into(),
-        url: String::new(),
-        label: String::new(),
-    };
-    let first = data.band.cards.first().map(|card| card.key.clone());
-    let feed = unversioned(window_served(data));
-    let mut harness = drawn_window(feed, first);
-    spring_night(&mut harness);
-    harness
-}
-
-fn my_prs_live_line(target: Option<&Path>) {
-    keep(&mut live_line_open(), target);
-}
-
-fn my_prs_live_line_hover(target: Option<&Path>) {
-    let mut harness = live_line_open();
-    harness
-        .get_by_role_and_label(Role::Link, "Running the upload tests")
-        .hover();
-    harness.run_steps(4);
-    keep(&mut harness, target);
-}
-
-fn my_prs_map(target: Option<&Path>) {
-    let mut harness = first_card_open();
-    harness
-        .query_all_by_label("Stages")
-        .next()
-        .expect("the opened PR has Stages")
-        .click();
-    keep(&mut harness, target);
-}
-
-fn new_rule(target: Option<&Path>) {
-    let mut harness = opened(Pane::Settings, WINDOW, settings_feed(), |app| {
-        app.state.settings.section = Section::ReposRules;
-    });
-    common::scrolled_click(&mut harness, "Rules");
-    harness.run_steps(3);
-    common::scrolled_click(&mut harness, "+ Add rule");
-    keep(&mut harness, target);
-}
-
-fn usage(target: Option<&Path>) {
-    pane(target, Pane::Usage, WINDOW, |_| {});
-}
-
-fn cards(target: Option<&Path>) {
-    let feed = feed(TICKETS_WORLD, REVIEWS_CARDS_WORLD);
-    keep(
-        &mut opened(Pane::Reviews, WINDOW, feed, look::middle_closed),
-        target,
-    );
-}
-
-fn repos(target: Option<&Path>) {
-    pane(target, Pane::List, WINDOW, |app| {
-        app.toggle_tool(Tool::Repos);
-    });
-}
-
-fn one_repo(target: Option<&Path>) {
-    pane(target, Pane::List, WINDOW, |app| {
-        app.toggle_tool(Tool::Repos);
-        app.state.repo_filter = Some("api".into());
-    });
-}
-
-fn header(target: Option<&Path>) {
-    let mut harness = opened(Pane::List, WINDOW, plain(), |_| {});
-    harness.run_steps(6);
-    if let Some(target) = target {
-        let full = harness.render().expect("draw the window");
-        let bar = image::imageops::crop_imm(&full, 0, 0, full.width(), 34).to_image();
-        save_image(&bar, target);
+    pub(super) fn pane(
+        target: Option<&Path>,
+        pane: Pane,
+        size: Vec2,
+        set_up: impl FnOnce(&mut App) + 'static,
+    ) {
+        keep(&mut opened(pane, size, plain(), set_up), target);
     }
-}
 
-fn ticket_in_progress(target: Option<&Path>) {
-    let feed = feed(STARTED_WORLD, REVIEWS_WORLD);
-    let mut harness = opened(Pane::Tickets, WINDOW, feed, |app| {
-        look::open_tickets(app, &["API-191", "API-180", "API-182"]);
-    });
-    keep(&mut harness, target);
-}
+    pub(super) fn dashboard_all(target: Option<&Path>) {
+        let mut harness = drawn_window(plain(), first_card());
+        spring_night(&mut harness);
+        keep(&mut harness, target);
+    }
 
-fn ticket_needed(target: Option<&Path>) {
-    let mut feed = feed(ASKS_WORLD, REVIEWS_WORLD);
-    feed.needed = Some(NEEDED_WORLD);
-    let size = vec2(1600.0, 1500.0);
-    keep(
-        &mut opened(Pane::Tickets, size, feed, look::asks_open),
-        target,
-    );
-}
+    fn first_card_open() -> Harness<'static, App> {
+        let first = first_card();
+        opened(Pane::List, WINDOW, plain(), move |app| {
+            app.frame.open_tool(Tool::Detail);
+            app.state.selected = first;
+        })
+    }
 
-fn panel_state(
-    base: &str,
-    change: impl FnOnce(&mut serde_json::Value),
-    go: Option<PanelGo>,
-) -> PanelShot {
-    let mut world = unversioned_panel(base);
-    change(&mut world);
-    PanelShot::new(&world.to_string(), go)
-}
+    fn finding_open() -> Harness<'static, App> {
+        let mut harness = first_card_open();
+        harness
+            .get_by_label_contains("Retry cap is never enforced")
+            .click();
+        harness.run_steps(4);
+        harness
+    }
 
-fn menu_bar_panel_states(target: Option<&Path>) {
-    let picked = |tile: &str| Some(PanelGo::Pick(tile.into()));
-    let nothing_waits = |world: &mut serde_json::Value| {
-        for tile in world["tiles"].as_array_mut().into_iter().flatten() {
-            tile["count"] = 0.into();
-            tile["rows"] = serde_json::json!([]);
+    pub(super) fn my_prs(target: Option<&Path>) {
+        keep(&mut finding_open(), target);
+    }
+
+    pub(super) fn my_prs_chat(target: Option<&Path>) {
+        let mut harness = finding_open();
+        harness.get_by_label_contains("Ask \u{203a}").click();
+        keep(&mut harness, target);
+    }
+
+    fn live_line_open() -> Harness<'static, App> {
+        let mut data = world();
+        data.band.cards[0].steps[1] = prw_window::myprs::CardStep {
+            name: "Fix".into(),
+            state: "run".into(),
+            word: "running".into(),
+            fact: "on it · 6 min".into(),
+            lead: "on it · ".into(),
+            clock: "6 min".into(),
+            since: "2026-11-23T14:40:00Z".into(),
+            life: "active".into(),
+            doing: "Running the upload tests".into(),
+            doing_since: "2026-11-23T14:45:20Z".into(),
+            doing_clock: "40 s".into(),
+            said: "The retry cap holds on 504 now; next I check that the…".into(),
+            session: "API-12-api-221-fix".into(),
+            session_name: "Fixing".into(),
+            url: String::new(),
+            label: String::new(),
+        };
+        let first = data.band.cards.first().map(|card| card.key.clone());
+        let feed = unversioned(window_served(data));
+        let mut harness = drawn_window(feed, first);
+        spring_night(&mut harness);
+        harness
+    }
+
+    pub(super) fn my_prs_live_line(target: Option<&Path>) {
+        keep(&mut live_line_open(), target);
+    }
+
+    pub(super) fn my_prs_live_line_hover(target: Option<&Path>) {
+        let mut harness = live_line_open();
+        harness
+            .get_by_role_and_label(Role::Link, "Running the upload tests")
+            .hover();
+        harness.run_steps(4);
+        keep(&mut harness, target);
+    }
+
+    pub(super) fn my_prs_map(target: Option<&Path>) {
+        let mut harness = first_card_open();
+        harness
+            .query_all_by_label("Stages")
+            .next()
+            .expect("the opened PR has Stages")
+            .click();
+        keep(&mut harness, target);
+    }
+
+    pub(super) fn new_rule(target: Option<&Path>) {
+        let mut harness = opened(Pane::Settings, WINDOW, settings_feed(), |app| {
+            app.state.settings.section = Section::ReposRules;
+        });
+        common::scrolled_click(&mut harness, "Rules");
+        harness.run_steps(3);
+        common::scrolled_click(&mut harness, "+ Add rule");
+        keep(&mut harness, target);
+    }
+
+    pub(super) fn usage(target: Option<&Path>) {
+        pane(target, Pane::Usage, WINDOW, |_| {});
+    }
+
+    pub(super) fn cards(target: Option<&Path>) {
+        let feed = feed(TICKETS_WORLD, REVIEWS_CARDS_WORLD);
+        keep(
+            &mut opened(Pane::Reviews, WINDOW, feed, look::middle_closed),
+            target,
+        );
+    }
+
+    pub(super) fn repos(target: Option<&Path>) {
+        pane(target, Pane::List, WINDOW, |app| {
+            app.toggle_tool(Tool::Repos);
+        });
+    }
+
+    pub(super) fn one_repo(target: Option<&Path>) {
+        pane(target, Pane::List, WINDOW, |app| {
+            app.toggle_tool(Tool::Repos);
+            app.state.repo_filter = Some("api".into());
+        });
+    }
+
+    pub(super) fn header(target: Option<&Path>) {
+        let mut harness = opened(Pane::List, WINDOW, plain(), |_| {});
+        harness.run_steps(6);
+        if let Some(target) = target {
+            let full = harness.render().expect("draw the window");
+            let bar = image::imageops::crop_imm(&full, 0, 0, full.width(), 34).to_image();
+            save_image(&bar, target);
         }
-        world["needsYou"] = 0.into();
-        world["line"] = "Nothing waits for you".into();
-        world["panelLine"] = "Nothing waits for you".into();
-    };
-    let manual = |world: &mut serde_json::Value| {
-        world["manual"] = true.into();
-        world["interval"] = 0.into();
-    };
-    let mut states = [
-        panel_state(PANEL, nothing_waits, None),
-        panel_state(PANEL, |_| {}, picked("me")),
-        panel_state(PANEL, |_| {}, picked("reviewing")),
-        panel_state(PANEL, |_| {}, picked("queued")),
-        panel_state(PANEL, |_| {}, picked("mine")),
-        panel_state(PANEL, |_| {}, Some(PanelGo::Power)),
-        panel_state(PANEL, manual, None),
-        panel_state(PANEL_OFF, |_| {}, None),
-    ];
-    if let Some(target) = target {
-        let pictures: Vec<_> = states.iter_mut().map(PanelShot::picture).collect();
-        save_image(&traypictures::side_by_side(&pictures), target);
     }
-}
 
-fn settings_github_scene() -> Harness<'static, App> {
-    let mut harness = opened(Pane::Settings, WINDOW, settings_feed(), |app| {
-        app.state.settings.section = Section::Accounts;
-        look::access_checked(app);
-    });
-    harness.run_steps(6);
-    harness
-}
+    pub(super) fn ticket_in_progress(target: Option<&Path>) {
+        let feed = feed(STARTED_WORLD, REVIEWS_WORLD);
+        let mut harness = opened(Pane::Tickets, WINDOW, feed, |app| {
+            look::open_tickets(app, &["API-191", "API-180", "API-182"]);
+        });
+        keep(&mut harness, target);
+    }
 
-fn settings_github(target: Option<&Path>) {
-    keep(&mut settings_github_scene(), target);
-}
+    pub(super) fn ticket_needed(target: Option<&Path>) {
+        let mut feed = feed(ASKS_WORLD, REVIEWS_WORLD);
+        feed.needed = Some(NEEDED_WORLD);
+        let size = vec2(1600.0, 1500.0);
+        keep(
+            &mut opened(Pane::Tickets, size, feed, look::asks_open),
+            target,
+        );
+    }
 
-fn settings_advanced_scene() -> Harness<'static, App> {
-    let mut harness = settings_at_scene(Section::General);
-    harness
-        .get_all_by_label("Advanced")
-        .last()
-        .expect("the Advanced fold")
-        .scroll_to_me();
-    harness.run_steps(3);
-    harness
-        .get_all_by_label("Advanced")
-        .last()
-        .expect("the Advanced fold")
-        .click();
-    harness.run_steps(4);
-    harness.get_by_label("Update from branch").scroll_to_me();
-    harness.run_steps(3);
-    harness
-}
+    fn panel_state(
+        base: &str,
+        change: impl FnOnce(&mut serde_json::Value),
+        go: Option<PanelGo>,
+    ) -> PanelShot {
+        let mut world = unversioned_panel(base);
+        change(&mut world);
+        PanelShot::new(&world.to_string(), go)
+    }
 
-fn settings_advanced(target: Option<&Path>) {
-    keep(&mut settings_advanced_scene(), target);
-}
-
-fn settings_at_scene(section: Section) -> Harness<'static, App> {
-    let mut harness = opened(Pane::Settings, WINDOW, settings_feed(), move |app| {
-        app.state.settings.section = section;
-    });
-    harness.run_steps(6);
-    harness
-}
-
-fn settings_at(target: Option<&Path>, section: Section) {
-    keep(&mut settings_at_scene(section), target);
-}
-
-fn update_dialog(target: Option<&Path>) {
-    pane(target, Pane::List, vec2(1600.0, 760.0), |app| {
-        look::update_open(app);
-        if let Some(line) = app.state.update.answer.as_mut() {
-            line.show = UpdateShow::None;
-            line.dialog.sub = line.dialog.sub.replace("st4s1k/", "acme/");
+    pub(super) fn menu_bar_panel_states(target: Option<&Path>) {
+        let picked = |tile: &str| Some(PanelGo::Pick(tile.into()));
+        let nothing_waits = |world: &mut serde_json::Value| {
+            for tile in world["tiles"].as_array_mut().into_iter().flatten() {
+                tile["count"] = 0.into();
+                tile["rows"] = serde_json::json!([]);
+            }
+            world["needsYou"] = 0.into();
+            world["line"] = "Nothing waits for you".into();
+            world["panelLine"] = "Nothing waits for you".into();
+        };
+        let manual = |world: &mut serde_json::Value| {
+            world["manual"] = true.into();
+            world["interval"] = 0.into();
+        };
+        let mut states = [
+            panel_state(PANEL, nothing_waits, None),
+            panel_state(PANEL, |_| {}, picked("me")),
+            panel_state(PANEL, |_| {}, picked("reviewing")),
+            panel_state(PANEL, |_| {}, picked("queued")),
+            panel_state(PANEL, |_| {}, picked("mine")),
+            panel_state(PANEL, |_| {}, Some(PanelGo::Power)),
+            panel_state(PANEL, manual, None),
+            panel_state(PANEL_OFF, |_| {}, None),
+        ];
+        if let Some(target) = target {
+            let pictures: Vec<_> = states.iter_mut().map(PanelShot::picture).collect();
+            save_image(&traypictures::side_by_side(&pictures), target);
         }
-    });
-}
+    }
 
-fn whats_new(target: Option<&Path>) {
-    pane(target, Pane::List, WINDOW, |app| {
-        app.open_whats_new("v1.261.16");
-    });
-}
+    pub(super) fn settings_github_scene() -> Harness<'static, App> {
+        let mut harness = opened(Pane::Settings, WINDOW, settings_feed(), |app| {
+            app.state.settings.section = Section::Accounts;
+            look::access_checked(app);
+        });
+        harness.run_steps(6);
+        harness
+    }
 
-fn tall(target: Option<&Path>, shown: Pane, set_up: impl FnOnce(&mut App) + 'static) {
-    pane(target, shown, look::TALL_SIZE, look::tall_bottom(set_up));
-}
+    pub(super) fn settings_github(target: Option<&Path>) {
+        keep(&mut settings_github_scene(), target);
+    }
 
-fn activity(target: Option<&Path>) {
-    tall(target, Pane::Activity, look::middle_closed);
-}
+    pub(super) fn settings_advanced_scene() -> Harness<'static, App> {
+        let mut harness = settings_at_scene(Section::General);
+        harness
+            .get_all_by_label("Advanced")
+            .last()
+            .expect("the Advanced fold")
+            .scroll_to_me();
+        harness.run_steps(3);
+        harness
+            .get_all_by_label("Advanced")
+            .last()
+            .expect("the Advanced fold")
+            .click();
+        harness.run_steps(4);
+        harness.get_by_label("Update from branch").scroll_to_me();
+        harness.run_steps(3);
+        harness
+    }
 
-fn errors(target: Option<&Path>) {
-    tall(target, Pane::Errors, look::errors_set_up);
-}
+    pub(super) fn settings_advanced(target: Option<&Path>) {
+        keep(&mut settings_advanced_scene(), target);
+    }
 
-fn logs(target: Option<&Path>) {
-    tall(target, Pane::Logs, look::middle_closed);
-}
+    pub(super) fn settings_at_scene(section: Section) -> Harness<'static, App> {
+        let mut harness = opened(Pane::Settings, WINDOW, settings_feed(), move |app| {
+            app.state.settings.section = section;
+        });
+        harness.run_steps(6);
+        harness
+    }
 
-fn recent(target: Option<&Path>) {
-    pane(
-        target,
-        Pane::Recent,
-        vec2(1400.0, 560.0),
-        look::recent_alone,
-    );
-}
+    pub(super) fn settings_at(target: Option<&Path>, section: Section) {
+        keep(&mut settings_at_scene(section), target);
+    }
 
-fn review_queue(target: Option<&Path>) {
-    pane(
-        target,
-        Pane::Queue,
-        vec2(1600.0, 640.0),
-        look::middle_closed,
-    );
-}
+    pub(super) fn update_dialog(target: Option<&Path>) {
+        pane(target, Pane::List, vec2(1600.0, 760.0), |app| {
+            look::update_open(app);
+            if let Some(line) = app.state.update.answer.as_mut() {
+                line.show = UpdateShow::None;
+                line.dialog.sub = line.dialog.sub.replace("st4s1k/", "acme/");
+            }
+        });
+    }
 
-fn cards_map(target: Option<&Path>) {
-    let feed = feed(TICKETS_WORLD, REVIEWS_CARDS_WORLD);
-    let mut harness = opened(Pane::Reviews, WINDOW, feed, look::middle_closed);
-    harness
-        .get_by_role_and_label(Role::Button, "Open Detail for api#209")
-        .click();
-    harness.run_steps(4);
-    harness
-        .query_all_by_label("Stages")
-        .next()
-        .expect("detail has Stages")
-        .click();
-    keep(&mut harness, target);
-}
+    pub(super) fn whats_new(target: Option<&Path>) {
+        pane(target, Pane::List, WINDOW, |app| {
+            app.open_whats_new("v1.261.16");
+        });
+    }
 
-fn header_check_menu(target: Option<&Path>) {
-    let mut harness = opened(Pane::List, WINDOW, plain(), |_| {});
-    harness
-        .get_by_role_and_label(Role::ComboBox, "Every")
-        .click();
-    keep_top(&mut harness, target);
-}
+    fn tall(target: Option<&Path>, shown: Pane, set_up: impl FnOnce(&mut App) + 'static) {
+        pane(target, shown, look::TALL_SIZE, look::tall_bottom(set_up));
+    }
 
-fn header_check_steps(target: Option<&Path>) {
-    let mut harness = opened(Pane::List, WINDOW, plain(), |_| {});
-    harness.get_by_label_contains(" ago").click();
-    keep_top(&mut harness, target);
-}
+    pub(super) fn activity(target: Option<&Path>) {
+        tall(target, Pane::Activity, look::middle_closed);
+    }
 
-fn my_tickets(target: Option<&Path>) {
-    pane(target, Pane::Tickets, WINDOW, |app| {
-        look::open_tickets(app, &["API-31", "API-32"]);
-    });
-}
+    pub(super) fn errors(target: Option<&Path>) {
+        tall(target, Pane::Errors, look::errors_set_up);
+    }
 
-fn my_tickets_map(target: Option<&Path>) {
-    let feed = feed(STAGES_TICKETS_WORLD, REVIEWS_WORLD);
-    let mut harness = opened(Pane::Tickets, WINDOW, feed, |app| {
-        look::open_tickets(app, &["API-212"]);
-        app.state.show = Some(Show::Stages("API-214".into()));
-    });
-    keep(&mut harness, target);
-}
+    pub(super) fn logs(target: Option<&Path>) {
+        tall(target, Pane::Logs, look::middle_closed);
+    }
 
-fn new_ticket(target: Option<&Path>) {
-    let mut harness = opened(Pane::List, vec2(1400.0, 900.0), plain(), |_| {});
-    chatpictures::show_chat(&mut harness, true);
-    keep(&mut harness, target);
-}
+    pub(super) fn recent(target: Option<&Path>) {
+        pane(
+            target,
+            Pane::Recent,
+            vec2(1400.0, 560.0),
+            look::recent_alone,
+        );
+    }
 
-fn menu_bar_panel(target: Option<&Path>) {
-    let mut panel = panel_state(PANEL, |_| {}, None);
-    if let Some(target) = target {
-        save_image(&panel.picture(), target);
+    pub(super) fn review_queue(target: Option<&Path>) {
+        pane(
+            target,
+            Pane::Queue,
+            vec2(1600.0, 640.0),
+            look::middle_closed,
+        );
+    }
+
+    pub(super) fn cards_map(target: Option<&Path>) {
+        let feed = feed(TICKETS_WORLD, REVIEWS_CARDS_WORLD);
+        let mut harness = opened(Pane::Reviews, WINDOW, feed, look::middle_closed);
+        harness
+            .get_by_role_and_label(Role::Button, "Open Detail for api#209")
+            .click();
+        harness.run_steps(4);
+        harness
+            .query_all_by_label("Stages")
+            .next()
+            .expect("detail has Stages")
+            .click();
+        keep(&mut harness, target);
+    }
+
+    pub(super) fn header_check_menu(target: Option<&Path>) {
+        let mut harness = opened(Pane::List, WINDOW, plain(), |_| {});
+        harness
+            .get_by_role_and_label(Role::ComboBox, "Every")
+            .click();
+        keep_top(&mut harness, target);
+    }
+
+    pub(super) fn header_check_steps(target: Option<&Path>) {
+        let mut harness = opened(Pane::List, WINDOW, plain(), |_| {});
+        harness.get_by_label_contains(" ago").click();
+        keep_top(&mut harness, target);
+    }
+
+    pub(super) fn my_tickets(target: Option<&Path>) {
+        pane(target, Pane::Tickets, WINDOW, |app| {
+            look::open_tickets(app, &["API-31", "API-32"]);
+        });
+    }
+
+    pub(super) fn my_tickets_map(target: Option<&Path>) {
+        let feed = feed(STAGES_TICKETS_WORLD, REVIEWS_WORLD);
+        let mut harness = opened(Pane::Tickets, WINDOW, feed, |app| {
+            look::open_tickets(app, &["API-212"]);
+            app.state.show = Some(Show::Stages("API-214".into()));
+        });
+        keep(&mut harness, target);
+    }
+
+    pub(super) fn new_ticket(target: Option<&Path>) {
+        let mut harness = opened(Pane::List, vec2(1400.0, 900.0), plain(), |_| {});
+        chatpictures::show_chat(&mut harness, true);
+        keep(&mut harness, target);
+    }
+
+    pub(super) fn menu_bar_panel(target: Option<&Path>) {
+        let mut panel = panel_state(PANEL, |_| {}, None);
+        if let Some(target) = target {
+            save_image(&panel.picture(), target);
+        }
+    }
+
+    fn themed(scheme: &Scheme) -> Harness<'static, App> {
+        let mut harness = drawn_window(unversioned(window_served(world())), first_card());
+        let mode = if scheme.dark { Mode::Dark } else { Mode::Light };
+        dress(&mut harness, mode, scheme.id);
+        harness
+    }
+
+    pub(super) fn themes(target: Option<&Path>) {
+        let Some(target) = target else {
+            drop(themed(&Scheme::ALL[0]));
+            return;
+        };
+        let sheet =
+            appearance::sheet_of_themes(|scheme| themed(scheme).render().expect("draw the window"));
+        save_image(&sheet, target);
     }
 }
 
-fn themed(scheme: &Scheme) -> Harness<'static, App> {
-    let mut harness = drawn_window(unversioned(window_served(world())), first_card());
-    let mode = if scheme.dark { Mode::Dark } else { Mode::Light };
-    dress(&mut harness, mode, scheme.id);
-    harness
-}
-
-fn themes(target: Option<&Path>) {
-    let Some(target) = target else {
-        drop(themed(&Scheme::ALL[0]));
-        return;
-    };
-    let sheet =
-        appearance::sheet_of_themes(|scheme| themed(scheme).render().expect("draw the window"));
-    save_image(&sheet, target);
-}
-
+#[cfg(feature = "plus")]
 #[test]
 fn docs_pictures() {
     fix_clock();
@@ -664,6 +710,7 @@ fn docs_pictures() {
     }
 }
 
+#[cfg(feature = "plus")]
 fn pictures_under(folder: &Path, root: &Path, found: &mut BTreeSet<String>) {
     for entry in std::fs::read_dir(folder).expect("a docs folder").flatten() {
         let path = entry.path();
@@ -679,6 +726,7 @@ fn pictures_under(folder: &Path, root: &Path, found: &mut BTreeSet<String>) {
     }
 }
 
+#[cfg(feature = "plus")]
 #[derive(serde::Deserialize)]
 struct ManifestEntry {
     version: String,
@@ -686,6 +734,7 @@ struct ManifestEntry {
     sha256: String,
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn every_docs_picture_has_a_row() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -714,7 +763,7 @@ fn every_docs_picture_has_a_row() {
     for row in &ROWS {
         let entry = &manifest[row.path];
         assert!(
-            matches!(entry.scene.as_str(), "app" | "dev" | "hand"),
+            matches!(entry.scene.as_str(), "app" | "standard" | "dev" | "hand"),
             "{}: invalid scene {:?}",
             row.path,
             entry.scene
@@ -738,18 +787,21 @@ fn every_docs_picture_has_a_row() {
     }
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn settings_github_shows_accounts() {
     let harness = settings_github_scene();
     harness.get_by_label("GitHub access is fine. 2 repos read.");
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn settings_advanced_shows_open_fold() {
     let harness = settings_advanced_scene();
     harness.get_by_label("Update from branch");
 }
 
+#[cfg(feature = "plus")]
 fn assert_no_appearance_error(name: &str, harness: &Harness<'static, App>) {
     assert!(
         harness
@@ -759,6 +811,7 @@ fn assert_no_appearance_error(name: &str, harness: &Harness<'static, App>) {
     );
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn settings_scenes_have_no_appearance_error() {
     assert_no_appearance_error("github", &settings_github_scene());
@@ -766,6 +819,7 @@ fn settings_scenes_have_no_appearance_error() {
     assert_no_appearance_error("general", &settings_at_scene(Section::General));
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn every_row_has_a_scene() {
     let drawn_by_hand = [
@@ -819,6 +873,41 @@ pub(crate) mod developer {
             if let Some(target) = target {
                 assert!(target.is_file(), "{} was not drawn", row.path);
             }
+        }
+    }
+}
+
+#[cfg(not(feature = "plus"))]
+pub(crate) mod standard {
+    use super::*;
+
+    fn standard_scene(target: Option<&Path>) -> Harness<'static, App> {
+        let feed = unversioned(served(MyPrs::default(), TICKETS_WORLD, REVIEWS_CARDS_WORLD));
+        let mut harness = opened(Pane::Reviews, WINDOW, feed, look::middle_closed);
+        harness
+            .get_by_role_and_label(Role::Button, "Open Detail for api#209")
+            .click();
+        harness.run_steps(4);
+        keep(&mut harness, target);
+        harness
+    }
+
+    #[test]
+    fn standard_pictures() {
+        fix_clock();
+        let folder = std::env::var_os("PRW_PICTURES").map(PathBuf::from);
+        let target = folder.as_ref().map(|folder| folder.join(STANDARD_PICTURE));
+        let harness = standard_scene(target.as_deref());
+        assert!(harness
+            .query_all_by_label_contains("My PRs")
+            .next()
+            .is_none());
+        assert!(harness
+            .query_all_by_label_contains("My tickets")
+            .next()
+            .is_none());
+        if let Some(target) = target {
+            assert!(target.is_file(), "{STANDARD_PICTURE} was not drawn");
         }
     }
 }

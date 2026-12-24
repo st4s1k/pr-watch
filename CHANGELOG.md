@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated Repos and rules docs for Auto review
+
+- **Changed** Updated `docs/configuration/repos-and-rules/README.md` to say that turning Auto review off applies only
+  to others' PRs. Your own PRs still get automatic private reviews.
+
 ### Split crates/adapters/src/github.rs
 
 - **Changed** Nothing changes for you. `GithubApi` now delegates host, actions, batch, branch, and release calls to helper types under `crates/adapters/src/github/`, cutting `github.rs` from 1412 to 777 lines.

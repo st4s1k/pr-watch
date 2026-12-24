@@ -12,8 +12,9 @@ Open Settings with the gear in the top bar and pick **Repos & rules**.
 The repos whose PRs you review. Add one by searching yours or typing `owner/name`; PR Watch checks that your token can read
 it. A search that finds nothing says so. Type `owner/name` in full and press **Add**. Each row has:
 
-- **Auto review**: Claude reviews its PRs by itself. Off: that repo only notifies, also with automatic review on,
+- **Auto review**: Claude reviews others' PRs in that repo by itself. Off: others' PRs only notify, also with automatic review on,
   but for the authors a more specific rule gives a review level (see [Rules](#rules): the checkbox is a built-in rule).
+  Your own PRs still get automatic private reviews.
   Unticking it takes the PRs it decides out of the queue at once; a running pass finishes.
 - **Details**, a link on the row, opens its details:
   - **Short name**: on cards, tabs and notifications. Empty: the repo's name. A new name is written in its rules too.
@@ -34,7 +35,7 @@ it. A search that finds nothing says so. Type `owner/name` in full and press **A
     list at once.
 
 Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?, environments?}`; `"auto_review": false` keeps
-it notify-only; `"environments": [{"name": "dev", "repo": "team-rocket/deploys", "file": "launch-api/dev.yaml", "pattern": "tag: *\"?([\\w.-]+)"}]` names where its merged PRs are deployed (a GitOps repo on the same host); `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one checkbox in
+others' PRs notify-only while your own PRs still get automatic private reviews; `"environments": [{"name": "dev", "repo": "team-rocket/deploys", "file": "launch-api/dev.yaml", "pattern": "tag: *\"?([\\w.-]+)"}]` names where its merged PRs are deployed (a GitOps repo on the same host); `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one checkbox in
 Settings › **My PRs**; an `"on"` there from an earlier version is ignored and dropped at the next save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
 guard pr-watch had before) is ignored and dropped at the next save. At least one repo is required.
 

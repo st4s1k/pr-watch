@@ -929,13 +929,12 @@ pub const TREE_CORNER: f32 = 5.0;
 pub const SPINNER_SMALL: f32 = 12.0;
 pub const CODE_SIZE: f32 = 12.0;
 pub const INLINE_CODE_SIZE: f32 = 11.0;
-pub const INLINE_CODE_LINE_EXTRA: f32 = 2.0;
+pub const INLINE_CODE_LINE_EXTRA: f32 = 3.0;
 pub const CODE_PAD_X: f32 = 3.5;
 pub const CODE_GAP_X: f32 = 1.5;
-pub const CODE_INSET_Y: f32 = 1.0;
-pub const CODE_WASH: f32 = 0.07;
-pub const CODE_EDGE: f32 = 0.22;
-pub const CODE_EDGE_WIDTH: f32 = 1.0;
+pub const CODE_INSET_Y: f32 = 1.5;
+pub const CODE_WASH_DARK: f32 = 0.11;
+pub const CODE_WASH_LIGHT: f32 = 0.08;
 pub const CODE_HANG: i8 = 4;
 pub const CODE_CORNER: u8 = 3;
 pub const INLINE_LINE_GAP: f32 = 3.0;
@@ -1209,6 +1208,15 @@ pub fn dialog_frame(style: &Style) -> Frame {
 
 pub fn is_dark(palette: &Palette) -> bool {
     luma(palette.bg) < 128_000
+}
+
+pub fn code_wash(p: &Palette) -> Color32 {
+    let wash = if is_dark(p) {
+        CODE_WASH_DARK
+    } else {
+        CODE_WASH_LIGHT
+    };
+    p.text.gamma_multiply(wash)
 }
 
 pub fn install(ctx: &Context, palette: &'static Palette) {

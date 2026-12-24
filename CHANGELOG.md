@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Consistent spacing and calmer chat layout
+
+- **Changed** Panes across the window now share 12 px outer padding.
+  Chat bubbles, cards, and code blocks now use 12 by 10 px inner padding.
+  Tables also indent their cells by 8 px so text stays clear of the row accent bar.
+- **Changed** Inline code spans now show a soft tinted fill with no border and 3 px of space between stacked lines.
+- **Changed** Links in chat messages now stay plain blue text at rest and underline only when you hover over them.
+- **Changed** Chat lists and adjacent paragraphs now use 8 px vertical spacing so multi-point replies are easier to scan.
+- **Changed** Chat widget cards now use a single raised frame instead of nested borders, with a thin divider above the action footer.
+  `Chat about this` and `Dismiss` now sit as quiet muted links on the right of that footer row.
+
 ### Brighter chart colours and softer edges in light themes
 
 - **Changed** Charts, legends, and status dots in light themes now use bright mark colours instead of dark text inks.

@@ -284,7 +284,8 @@ fn an_open_round_shows_its_time_and_that_it_waits_clear_of_its_buttons() {
                 );
             }
             let edge = bubble.right() - time.right();
-            assert!((edge - 7.0).abs() < 1.0, "{width} {press}: {edge}");
+            let expected = f32::from(theme::CARD_PAD_X) + theme::KIT_STROKE;
+            assert!((edge - expected).abs() < 1.0, "{width} {press}: {edge}");
             assert_eq!(count(&chat.harness, "14:33"), 1);
             assert_eq!(count(&chat.harness, "Waits for you"), 1);
         }

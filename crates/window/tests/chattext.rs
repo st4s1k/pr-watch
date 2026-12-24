@@ -906,6 +906,28 @@ fn heading_has_more_top_breathing_room_than_a_paragraph_and_blocks_keep_clean_ga
 
 #[test]
 fn chat_bubble_uses_card_pad_within_bubble_share() {
+    fn walk(
+        shape: &egui::Shape,
+        fill: egui::Color32,
+        bubble: &mut Option<egui::Rect>,
+        text_rect: &mut Option<egui::Rect>,
+    ) {
+        match shape {
+            egui::Shape::Rect(r) if r.fill == fill && r.rect.width() > 40.0 => {
+                *bubble = Some(r.rect);
+            }
+            egui::Shape::Text(t) if t.galley.text().contains("Hello from the session.") => {
+                *text_rect = Some(egui::Rect::from_min_size(t.pos, t.galley.size()));
+            }
+            egui::Shape::Vec(v) => {
+                for s in v {
+                    walk(s, fill, bubble, text_rect);
+                }
+            }
+            _ => {}
+        }
+    }
+
     let message = Message {
         n: 1,
         who: "session".into(),
@@ -929,52 +951,9 @@ fn chat_bubble_uses_card_pad_within_bubble_share() {
             view.show(ui);
         });
     harness.run();
-    let out = harness.ctx.run_ui(egui::RawInput::default(), |ui| {
-        egui::CentralPanel::default().show(ui, |ui| {
-            let message = Message {
-                n: 1,
-                who: "session".into(),
-                kind: "say".into(),
-                text: "Hello from the session.".into(),
-                blocks: ChatText::blocks("Hello from the session."),
-                time: "14:00".into(),
-                ..Message::default()
-            };
-            MessageView {
-                message: &message,
-                last: true,
-                run: false,
-                widget: None,
-                trace_open: false,
-                round: RoundState::Ready,
-            }
-            .show(ui);
-        });
-    });
     let mut bubble = None;
     let mut text_rect = None;
-    fn walk(
-        shape: &egui::Shape,
-        fill: egui::Color32,
-        bubble: &mut Option<egui::Rect>,
-        text_rect: &mut Option<egui::Rect>,
-    ) {
-        match shape {
-            egui::Shape::Rect(r) if r.fill == fill && r.rect.width() > 40.0 => {
-                *bubble = Some(r.rect);
-            }
-            egui::Shape::Text(t) if t.galley.text().contains("Hello from the session.") => {
-                *text_rect = Some(egui::Rect::from_min_size(t.pos, t.galley.size()));
-            }
-            egui::Shape::Vec(v) => {
-                for s in v {
-                    walk(s, fill, bubble, text_rect);
-                }
-            }
-            _ => {}
-        }
-    }
-    for clipped in &out.shapes {
+    for clipped in &harness.output().shapes {
         walk(
             &clipped.shape,
             SPRING_NIGHT.raised,
@@ -1002,8 +981,149 @@ fn chat_bubble_uses_card_pad_within_bubble_share() {
 }
 
 #[test]
+fn inline_link_underlines_only_on_hover() {
+    fn inspect_rest(
+        shape: &egui::Shape,
+        blue: egui::Color32,
+        underlines: &mut usize,
+        first_x: &mut Option<(f32, f32)>,
+        second_x: &mut Option<(f32, f32)>,
+        text_pos: &mut egui::Pos2,
+    ) {
+        match shape {
+            egui::Shape::Text(t) if t.galley.text().contains("See first and second now") => {
+                *text_pos = t.pos;
+                for section in &t.galley.job.sections {
+                    assert_eq!(
+                        section.format.underline,
+                        egui::Stroke::NONE,
+                        "inline chat link must not carry a permanent underline at rest"
+                    );
+                }
+                let row = &t.galley.rows[0];
+                let first_start = row.row.glyphs[4].pos.x;
+                let first_end = row.row.glyphs[8].pos.x + row.row.glyphs[8].advance_width;
+                let second_start = row.row.glyphs[14].pos.x;
+                let second_end = row.row.glyphs[19].pos.x + row.row.glyphs[19].advance_width;
+                *first_x = Some((t.pos.x + first_start, t.pos.x + first_end));
+                *second_x = Some((t.pos.x + second_start, t.pos.x + second_end));
+            }
+            egui::Shape::LineSegment { points, stroke }
+                if stroke.color == blue && (points[0].y - points[1].y).abs() < 0.5 =>
+            {
+                *underlines += 1;
+            }
+            egui::Shape::Vec(all) => {
+                for s in all {
+                    inspect_rest(s, blue, underlines, first_x, second_x, text_pos);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn collect_blue_lines(shape: &egui::Shape, blue: egui::Color32, lines: &mut Vec<(f32, f32)>) {
+        match shape {
+            egui::Shape::LineSegment { points, stroke }
+                if stroke.color == blue && (points[0].y - points[1].y).abs() < 0.5 =>
+            {
+                lines.push((points[0].x.min(points[1].x), points[0].x.max(points[1].x)));
+            }
+            egui::Shape::Vec(all) => {
+                for s in all {
+                    collect_blue_lines(s, blue, lines);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let blocks = ChatText::blocks("See [first](https://a.test) and [second](https://b.test) now");
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
+        .with_size(egui::vec2(520.0, 120.0))
+        .build_ui(move |ui| {
+            let _ = ChatView { blocks: &blocks }.show(ui);
+        });
+    harness.run();
+    let mut rest_underlines = 0usize;
+    let mut first_link_x = None;
+    let mut second_link_x = None;
+    let mut text_pos = egui::Pos2::ZERO;
+    for clipped in &harness.output().shapes {
+        inspect_rest(
+            &clipped.shape,
+            SPRING_NIGHT.blue,
+            &mut rest_underlines,
+            &mut first_link_x,
+            &mut second_link_x,
+            &mut text_pos,
+        );
+    }
+    assert_eq!(
+        rest_underlines, 0,
+        "inline link must paint no underline at rest"
+    );
+    let (fx0, fx1) = first_link_x.expect("first link span");
+    let (sx0, _sx1) = second_link_x.expect("second link span");
+    let hover_pos = egui::pos2(f32::midpoint(fx0, fx1), text_pos.y + 8.0);
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(hover_pos));
+    harness.run();
+    let mut hover_lines: Vec<(f32, f32)> = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_blue_lines(&clipped.shape, SPRING_NIGHT.blue, &mut hover_lines);
+    }
+    assert_eq!(
+        hover_lines.len(),
+        1,
+        "hovering first link must paint exactly one underline, got {hover_lines:?}"
+    );
+    let (lx0, lx1) = hover_lines[0];
+    assert!(
+        (lx0 - fx0).abs() <= 2.0 && (lx1 - fx1).abs() <= 2.0 && lx1 < sx0,
+        "hover underline ({lx0}..{lx1}) must cover only first link ({fx0}..{fx1}), not second ({sx0})"
+    );
+}
+
+#[test]
+fn list_items_and_blocks_use_section_gap() {
+    let blocks =
+        ChatText::blocks("Intro line\n\n- Bullet one\n- Bullet two\n\n1. Num one\n2. Num two");
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
+        .with_size(egui::vec2(520.0, 260.0))
+        .build_ui(move |ui| {
+            let _ = ChatView { blocks: &blocks }.show(ui);
+        });
+    harness.run();
+    let intro = harness.get_by_label("Intro line").rect();
+    let b1 = harness.get_by_label("Bullet one").rect();
+    let b2 = harness.get_by_label("Bullet two").rect();
+    let n1 = harness.get_by_label("Num one").rect();
+    let n2 = harness.get_by_label("Num two").rect();
+    let block_gap = b1.top() - intro.bottom();
+    let bullet_gap = b2.top() - b1.bottom();
+    let num_gap = n2.top() - n1.bottom();
+    assert!(
+        block_gap >= theme::SECTION_GAP - 0.5,
+        "block gap ({block_gap}) should be at least SECTION_GAP ({})",
+        theme::SECTION_GAP
+    );
+    assert!(
+        bullet_gap >= theme::SECTION_GAP - 0.5,
+        "bullet gap ({bullet_gap}) should be at least SECTION_GAP ({})",
+        theme::SECTION_GAP
+    );
+    assert!(
+        num_gap >= theme::SECTION_GAP - 0.5,
+        "numbered list gap ({num_gap}) should be at least SECTION_GAP ({})",
+        theme::SECTION_GAP
+    );
+}
+
+#[test]
 #[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
-fn inline_code_is_a_wash_with_an_edge_and_entities_decode_as_plain_text() {
+fn inline_code_is_a_borderless_wash_and_entities_decode_as_plain_text() {
     let spans = ChatText::spans("a &#42;b&#42; c and [x &#42;y&#42;](https://example.com)");
     assert_eq!(
         spans,
@@ -1041,7 +1161,7 @@ fn inline_code_is_a_wash_with_an_edge_and_entities_decode_as_plain_text() {
     };
     let near = |a: [u8; 4], b: [u8; 4]| a.iter().zip(b).take(3).all(|(x, y)| x.abs_diff(y) <= 2);
     let ground = SPRING_NIGHT.raised;
-    let wash = theme::over(SPRING_NIGHT.text.gamma_multiply(theme::CODE_WASH), ground);
+    let wash = theme::over(theme::code_wash(&SPRING_NIGHT), ground);
     assert!(
         near(at(12.0), wash.to_array()),
         "the inside of an inline code piece is the wash over the bubble"
@@ -1055,8 +1175,8 @@ fn inline_code_is_a_wash_with_an_edge_and_entities_decode_as_plain_text() {
             .sum()
     };
     assert!(
-        (0..9u8).any(|dx| away(at(f32::from(dx))) > away(wash.to_array()) + 3),
-        "the piece has an edge stronger than its wash"
+        (0..9u8).all(|dx| away(at(f32::from(dx))) <= away(wash.to_array()) + 3),
+        "borderless inline code must not draw an edge stronger than its wash"
     );
     assert_ne!(
         at(12.0),

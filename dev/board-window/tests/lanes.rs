@@ -283,13 +283,22 @@ fn the_pinned_header_folds_its_lane() {
 #[test]
 fn places_run_one_to_n() {
     let h = board(world(true), 2200.0);
-    let left = card(&h, "REFACTOR QUEUE").frame.min.x;
+    let queue = card(&h, "REFACTOR QUEUE").frame;
+    let title_left = words(&h, "Title of rust-serve")[0].rect.left();
+    let hash_bottom = texts_and_dots(&h)
+        .0
+        .into_iter()
+        .find(|t| t.words == "#" && queue.contains(t.rect.center()))
+        .expect("# header")
+        .rect
+        .bottom();
     let mut cells: Vec<(f32, String)> = texts_and_dots(&h)
         .0
         .into_iter()
         .filter(|t| {
-            t.rect.center().x < left + 60.0
-                && t.rect.top() > card(&h, "REFACTOR QUEUE").frame.min.y
+            t.rect.right() <= title_left
+                && t.rect.top() > hash_bottom
+                && t.rect.bottom() <= queue.max.y
                 && t.words
                     .parse::<usize>()
                     .is_ok_and(|n| (1..=19).contains(&n))

@@ -301,3 +301,145 @@ fn a_first_time_tab_set_opens_on_the_first_tab() {
         .collect();
     assert_eq!(shown, vec!["Summary body"]);
 }
+
+#[test]
+fn root_card_unwraps_and_splits_trailing_actions_into_divided_quiet_footer() {
+    use egui_kittest::kittest::NodeT;
+
+    fn walk(
+        shape: &egui::Shape,
+        close_rect: egui::Rect,
+        nested_cards: &mut usize,
+        dividers: &mut Vec<f32>,
+        close_boxes: &mut usize,
+    ) {
+        match shape {
+            egui::Shape::Rect(r) => {
+                if r.fill == SPRING_NIGHT.raised && r.stroke.color == SPRING_NIGHT.raised_edge {
+                    *nested_cards += 1;
+                }
+                if r.stroke != egui::Stroke::NONE && r.rect.contains(close_rect.center()) {
+                    *close_boxes += 1;
+                }
+            }
+            egui::Shape::LineSegment { points, stroke }
+                if stroke.color == SPRING_NIGHT.hair
+                    && (points[0].y - points[1].y).abs() < 0.5
+                    && (points[1].x - points[0].x).abs() > 40.0 =>
+            {
+                dividers.push(points[0].y);
+            }
+            egui::Shape::Vec(all) => {
+                for s in all {
+                    walk(s, close_rect, nested_cards, dividers, close_boxes);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let root = Node::Card(Box::new(column(vec![
+        text("Comment body"),
+        Node::Row {
+            children: vec![button("post", "Post it", true, true)],
+            place: Place::End,
+        },
+    ])));
+    let mut harness = showing(root.clone(), &[]);
+    let body_rect = harness.get_by_label("Comment body").rect();
+    let post_rect = harness.get_by_label("Post it").rect();
+    let close_node = harness.get_by_label("Chat about this");
+    let close_rect = close_node.rect();
+    assert_eq!(
+        close_node.accesskit_node().role(),
+        Role::Link,
+        "Chat about this should render as a quiet link"
+    );
+    assert!(
+        (post_rect.center().y - close_rect.center().y).abs() <= 2.0
+            && post_rect.right() < close_rect.left(),
+        "Post it ({post_rect:?}) should sit left of Chat about this ({close_rect:?}) on the same footer row"
+    );
+    let mut nested_cards = 0usize;
+    let mut dividers: Vec<f32> = Vec::new();
+    let mut close_boxes = 0usize;
+    for clipped in &harness.output().shapes {
+        walk(
+            &clipped.shape,
+            close_rect,
+            &mut nested_cards,
+            &mut dividers,
+            &mut close_boxes,
+        );
+    }
+    assert_eq!(
+        nested_cards, 0,
+        "root Node::Card must unwrap instead of drawing an inner raised card frame"
+    );
+    assert_eq!(
+        close_boxes, 0,
+        "Chat about this must render borderless without a box button stroke"
+    );
+    let divider_y = dividers
+        .into_iter()
+        .find(|&y| y > body_rect.bottom() && y < close_rect.top())
+        .expect("1 px t.hair horizontal divider between body and footer");
+    let above = divider_y - body_rect.bottom();
+    let below = close_rect.top() - divider_y;
+    assert!(
+        above >= theme::BAR_GAP - 1.0,
+        "gap above divider ({above}) should be at least BAR_GAP ({})",
+        theme::BAR_GAP
+    );
+    assert!(
+        below >= theme::SECTION_GAP - 1.0,
+        "gap below divider ({below}) should be at least SECTION_GAP ({})",
+        theme::SECTION_GAP
+    );
+    harness.get_by_label("Chat about this").click();
+    harness.run();
+    assert_eq!(harness.state().gone, vec![SurfaceGo::Close]);
+}
+
+#[test]
+fn action_only_column_omits_top_divider_and_blank_gap() {
+    fn count_dividers(shape: &egui::Shape, dividers: &mut usize) {
+        match shape {
+            egui::Shape::LineSegment { points, stroke }
+                if stroke.color == SPRING_NIGHT.hair
+                    && (points[0].y - points[1].y).abs() < 0.5
+                    && (points[1].x - points[0].x).abs() > 40.0 =>
+            {
+                *dividers += 1;
+            }
+            egui::Shape::Vec(all) => {
+                for s in all {
+                    count_dividers(s, dividers);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let root = column(vec![button("make", "Create it", true, true)]);
+    let harness = showing(root, &[]);
+    let mut dividers = 0usize;
+    for clipped in &harness.output().shapes {
+        count_dividers(&clipped.shape, &mut dividers);
+    }
+    assert_eq!(
+        dividers, 0,
+        "action-only column with no body or fault must not draw a top divider"
+    );
+    let create = harness.get_by_label("Create it").rect();
+    let close = harness.get_by_label("Chat about this").rect();
+    assert!(
+        (create.center().y - close.center().y).abs() <= 2.0 && create.right() < close.left(),
+        "Create it ({create:?}) should sit left of Chat about this ({close:?}) on the footer row"
+    );
+    assert!(
+        create.top() <= 12.0,
+        "action-only footer top ({}) should sit at the top of the panel without blank divider space",
+        create.top()
+    );
+}

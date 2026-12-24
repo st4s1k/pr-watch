@@ -464,9 +464,7 @@ fn wash_boxes(h: &H, frame: Rect) -> usize {
             _ => {}
         }
     }
-    let wash = prw_ui::theme::tokens(&h.ctx)
-        .text
-        .gamma_multiply(prw_ui::theme::CODE_WASH);
+    let wash = prw_ui::theme::code_wash(prw_ui::theme::tokens(&h.ctx));
     let mut count = 0;
     for clipped in &h.output().shapes {
         walk(&clipped.shape, wash, frame, &mut count);
@@ -532,7 +530,7 @@ fn a_press_on_a_link_opens_it_and_a_press_beside_it_opens_nothing() {
 
 #[test]
 fn a_code_piece_in_a_narrow_cell_stays_whole() {
-    let (h, frame) = open_queue_row(NARROW_CODE_MD, 380.0);
+    let (h, frame) = open_queue_row(NARROW_CODE_MD, 400.0);
     let cell = painted_texts(&h)
         .into_iter()
         .find(|t| frame.contains(t.rect.center()) && t.text.starts_with("the an_unbreakable"))

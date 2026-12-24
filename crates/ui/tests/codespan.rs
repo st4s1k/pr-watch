@@ -76,7 +76,7 @@ fn code_in_a_line_adds_line_room_and_keeps_baseline_and_plain_text() {
 }
 
 #[test]
-fn inline_code_descenders_stay_inside_box_and_stacked_boxes_keep_two_px_gap() {
+fn inline_code_descenders_stay_inside_box_and_stacked_boxes_keep_three_px_gap() {
     let (glyph_bottom, box_bottom, gap) = in_a_ui(150.0, |ui| {
         let l = laid(ui, "Use `retry_limit` then `empty_query` now", 150.0);
         assert!(l.galley.rows.len() >= 2);
@@ -98,9 +98,56 @@ fn inline_code_descenders_stay_inside_box_and_stacked_boxes_keep_two_px_gap() {
         "descender bottom {glyph_bottom} must stay inside box bottom {box_bottom}"
     );
     assert!(
-        gap >= 2.0 - 0.01,
-        "stacked boxes must be at least 2 px apart, got {gap}"
+        gap >= 3.0 - 0.01,
+        "stacked boxes must be at least 3 px apart, got {gap}"
     );
+}
+
+#[test]
+fn paint_boxes_emits_filled_rects_without_strokes_or_paths() {
+    fn walk(shape: &egui::Shape, filled: &mut usize, stroked: &mut usize, paths: &mut usize) {
+        match shape {
+            egui::Shape::Rect(r) if r.rect.height() < 40.0 => {
+                if r.fill != Color32::TRANSPARENT {
+                    *filled += 1;
+                }
+                if r.stroke != egui::Stroke::NONE {
+                    *stroked += 1;
+                }
+            }
+            egui::Shape::Path(_) => *paths += 1,
+            egui::Shape::Vec(all) => {
+                for s in all {
+                    walk(s, filled, stroked, paths);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut h = Harness::builder()
+        .with_size(vec2(150.0, 200.0))
+        .build_ui(|ui| {
+            let l = laid(
+                ui,
+                "go `one` and `alpha beta gamma delta epsilon` now",
+                150.0,
+            );
+            let boxes = all_boxes(ui, &l);
+            assert!(boxes.len() >= 3);
+        });
+    h.run();
+    let mut filled = 0usize;
+    let mut stroked = 0usize;
+    let mut paths = 0usize;
+    for clipped in &h.output().shapes {
+        walk(&clipped.shape, &mut filled, &mut stroked, &mut paths);
+    }
+    assert!(
+        filled >= 3,
+        "expected at least 3 filled code boxes, got {filled}"
+    );
+    assert_eq!(stroked, 0, "inline code boxes must have no border stroke");
+    assert_eq!(paths, 0, "inline code boxes must emit no outline paths");
 }
 
 #[test]

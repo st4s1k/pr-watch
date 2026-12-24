@@ -246,7 +246,8 @@ impl MessageView<'_> {
         let edge = |colour: Color32| Stroke::new(theme::KIT_STROKE, colour);
         match self.message.form() {
             Form::Asks => (t.raised, edge(t.amber)),
-            Form::Card | Form::Surface => (t.bg, edge(t.edge)),
+            Form::Card => (t.bg, edge(t.edge)),
+            Form::Surface => (t.raised, edge(t.hair)),
             Form::Says if self.message.is_yours() => (t.blue_wash, edge(t.blue_edge)),
             Form::Says | Form::Status | Form::Changed | Form::Compacted | Form::Working => {
                 (t.raised, edge(t.raised))

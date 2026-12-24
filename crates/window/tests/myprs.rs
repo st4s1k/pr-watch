@@ -1406,7 +1406,7 @@ fn code_wash_bounds_y(width: f32, pieces: Vec<UiPiece>) -> Option<(u32, u32)> {
     }
     let (common, _) = count.into_iter().max_by_key(|(_, n)| *n).unwrap();
     let ground = egui::Color32::from_rgb(common[0], common[1], common[2]);
-    let wash = SPRING_NIGHT.text.gamma_multiply(prw_ui::theme::CODE_WASH);
+    let wash = prw_ui::theme::code_wash(&SPRING_NIGHT);
     let pill = prw_ui::theme::over(wash, ground).to_array();
     let (mut min_y, mut max_y) = (u32::MAX, 0u32);
     for y in 0..img.height() {

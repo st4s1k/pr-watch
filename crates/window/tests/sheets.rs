@@ -419,7 +419,6 @@ mod style_sheets {
             "question",
             "widget-buttons",
             "widget-dialog",
-            "widget-switch",
             "widget-jira-comment",
             "widget-draft-row",
         ] {

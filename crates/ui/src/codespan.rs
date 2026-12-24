@@ -1,15 +1,12 @@
 use crate::theme::{self, Palette};
-use egui::epaint::{CornerRadius, PathShape, PathStroke, RectShape, TextShape};
+use egui::epaint::{CornerRadius, RectShape, TextShape};
 use egui::text::{LayoutJob, TextFormat};
 use egui::text_selection::LabelSelectionState;
 use egui::{
-    pos2, Align, Color32, FontId, Galley, Label, Painter, Pos2, Rect, Response, Shape, Stroke,
-    StrokeKind, TextWrapMode, Ui,
+    pos2, Align, Color32, FontId, Galley, Label, Painter, Pos2, Rect, Response, Stroke,
+    TextWrapMode, Ui,
 };
-use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
-
-const CORNER_STEPS: u8 = 5;
 
 pub struct CodeJob {
     job: LayoutJob,
@@ -280,47 +277,6 @@ fn runs(galley: &Galley, code: &[bool], from: f32, to: f32) -> Vec<Run> {
     out
 }
 
-fn arc(out: &mut Vec<Pos2>, centre: Pos2, r: f32, from: f32) {
-    for i in 0..=CORNER_STEPS {
-        let a = from + FRAC_PI_2 * f32::from(i) / f32::from(CORNER_STEPS);
-        out.push(pos2(centre.x + r * a.cos(), centre.y + r * a.sin()));
-    }
-}
-
-fn outline(rect: Rect, r: f32, left: bool, right: bool) -> Vec<Vec<Pos2>> {
-    let (min, max) = (rect.min, rect.max);
-    let corner = |centre: Pos2, from: f32| {
-        let mut v = Vec::new();
-        arc(&mut v, centre, r, from);
-        v
-    };
-    let nw = corner(pos2(min.x + r, min.y + r), PI);
-    let ne = corner(pos2(max.x - r, min.y + r), -FRAC_PI_2);
-    let se = corner(pos2(max.x - r, max.y - r), 0.0);
-    let sw = corner(pos2(min.x + r, max.y - r), FRAC_PI_2);
-    match (left, right) {
-        (true, true) => vec![[nw, ne, se, sw].concat()],
-        (true, false) => {
-            let mut v = vec![pos2(max.x, max.y)];
-            v.extend(sw);
-            v.extend(nw);
-            v.push(pos2(max.x, min.y));
-            vec![v]
-        }
-        (false, true) => {
-            let mut v = vec![pos2(min.x, min.y)];
-            v.extend(ne);
-            v.extend(se);
-            v.push(pos2(min.x, max.y));
-            vec![v]
-        }
-        (false, false) => vec![
-            vec![pos2(min.x, min.y), pos2(max.x, min.y)],
-            vec![pos2(min.x, max.y), pos2(max.x, max.y)],
-        ],
-    }
-}
-
 pub fn paint_boxes(
     painter: &Painter,
     pos: Pos2,
@@ -328,13 +284,10 @@ pub fn paint_boxes(
     code: &[bool],
     p: &Palette,
 ) -> Vec<CodeBox> {
-    let fill = p.text.gamma_multiply(theme::CODE_WASH);
-    let edge = p.text.gamma_multiply(theme::CODE_EDGE);
+    let fill = theme::code_wash(p);
     let clip = painter.clip_rect();
     let all = runs(galley, code, clip.min.y - pos.y, clip.max.y - pos.y);
     let mut boxes = Vec::with_capacity(all.len());
-    let radius = f32::from(theme::CODE_CORNER);
-    let stroke = Stroke::new(theme::CODE_EDGE_WIDTH, edge);
     for run in all {
         let placed = &galley.rows[run.row];
         let top = pos.y + placed.pos.y + theme::CODE_INSET_Y;
@@ -370,29 +323,6 @@ pub fn paint_boxes(
             },
             fill,
         ));
-        if closed_l && closed_r {
-            painter.add(RectShape::stroke(
-                rect,
-                CornerRadius::same(theme::CODE_CORNER),
-                stroke,
-                StrokeKind::Inside,
-            ));
-        } else {
-            let inner = rect.shrink(theme::CODE_EDGE_WIDTH / 2.0);
-            for points in outline(
-                inner,
-                radius - theme::CODE_EDGE_WIDTH / 2.0,
-                closed_l,
-                closed_r,
-            ) {
-                painter.add(Shape::Path(PathShape {
-                    points,
-                    closed: false,
-                    fill: Color32::TRANSPARENT,
-                    stroke: PathStroke::from(stroke),
-                }));
-            }
-        }
     }
     boxes
 }

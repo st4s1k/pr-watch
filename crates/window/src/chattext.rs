@@ -390,9 +390,15 @@ fn combine(acc: Option<Response>, next: Option<Response>) -> Option<Response> {
     }
 }
 
+struct LinkSpan<'a> {
+    from: usize,
+    to: usize,
+    address: &'a str,
+}
+
 struct BuiltJob<'a> {
     coded: Coded,
-    links: Vec<(usize, usize, &'a str)>,
+    links: Vec<LinkSpan<'a>>,
     spans: Vec<RecordedSpan>,
 }
 
@@ -405,7 +411,7 @@ impl ChatView<'_> {
             .scope(|ui| {
                 ui.style_mut().interaction.selectable_labels = true;
                 let t = theme::tokens(ui.ctx());
-                ui.spacing_mut().item_spacing.y = theme::SMALL_GAP;
+                ui.spacing_mut().item_spacing.y = theme::SECTION_GAP;
                 let mut merged = None;
                 for (at, block) in self.blocks.iter().enumerate() {
                     let response = match block {
@@ -486,7 +492,6 @@ impl ChatView<'_> {
                 let mut format = TextFormat::simple(font, ink.text);
                 if span.link.is_some() {
                     format.color = t.blue;
-                    format.underline = Stroke::new(1.0, t.blue);
                 }
                 let byte_start = job.text_len();
                 if span.code {
@@ -503,7 +508,11 @@ impl ChatView<'_> {
                     link: span.link.clone(),
                 });
                 if let Some(address) = &span.link {
-                    links.push((chars, chars + length, address.as_str()));
+                    links.push(LinkSpan {
+                        from: chars,
+                        to: chars + length,
+                        address: address.as_str(),
+                    });
                 }
                 chars += length;
             }
@@ -549,8 +558,7 @@ impl ChatView<'_> {
             let index = galley.cursor_from_pos(pos - rect.min).index.0;
             links
                 .iter()
-                .find(|(from, to, _)| (*from..*to).contains(&index))
-                .map(|(_, _, address)| *address)
+                .find(|link| (link.from..link.to).contains(&index))
         };
         LabelSelectionState::label_text_selection(
             ui,
@@ -561,18 +569,50 @@ impl ChatView<'_> {
             Stroke::NONE,
         );
         if let Some(pos) = response.hover_pos() {
-            if at_link(pos).is_some() {
+            if let Some(link) = at_link(pos) {
                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                Self::paint_link_underline(ui.painter(), rect.min, &galley, link, t.blue);
             }
         }
         if response.clicked() && !response.dragged() {
-            if let Some(address) = response.interact_pointer_pos().and_then(at_link) {
-                if let Some(path) = ChatAddress(address).click(ui.ctx()) {
+            if let Some(link) = response.interact_pointer_pos().and_then(at_link) {
+                if let Some(path) = ChatAddress(link.address).click(ui.ctx()) {
                     *file = Some(path);
                 }
             }
         }
         response
+    }
+
+    fn paint_link_underline(
+        painter: &eframe::egui::Painter,
+        origin: Pos2,
+        galley: &eframe::egui::Galley,
+        link: &LinkSpan<'_>,
+        colour: Color32,
+    ) {
+        let mut ci = 0usize;
+        let stroke = Stroke::new(theme::KIT_STROKE, colour);
+        for placed in &galley.rows {
+            let mut x0: Option<f32> = None;
+            let mut x1 = 0.0_f32;
+            let mut y = placed.pos.y + placed.row.size.y;
+            for glyph in &placed.row.glyphs {
+                let inside = (link.from..link.to).contains(&ci);
+                ci += 1;
+                if inside {
+                    x0.get_or_insert(glyph.pos.x);
+                    x1 = glyph.pos.x + glyph.advance_width;
+                    y = placed.pos.y + glyph.logical_rect().bottom();
+                }
+            }
+            if let Some(left) = x0 {
+                painter.hline((origin.x + left)..=(origin.x + x1), origin.y + y, stroke);
+            }
+            if placed.ends_with_newline {
+                ci += 1;
+            }
+        }
     }
 
     fn items(
@@ -587,7 +627,7 @@ impl ChatView<'_> {
             .map(|at| SplitRow::label_w(ui, marker(at)).ceil())
             .fold(theme::LIST_MARK, f32::max);
         ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+            ui.spacing_mut().item_spacing.y = theme::SECTION_GAP;
             let mut merged = None;
             for (at, item) in items.iter().enumerate() {
                 let response = ui

@@ -5,7 +5,9 @@ use crate::surface::{FieldKind, Held, Look, Node, Place};
 use crate::theme;
 use crate::widgets;
 use egui::accesskit::Role;
-use egui::{Align, Frame, Layout, RichText, Separator, Slider, Stroke, TextEdit, Ui, WidgetInfo};
+use egui::{
+    Align, Frame, Layout, RichText, Sense, Separator, Slider, Stroke, TextEdit, Ui, WidgetInfo,
+};
 
 const CHAT_ABOUT: &str = "Chat about this";
 
@@ -19,6 +21,11 @@ impl<F: Fn(&mut Ui, &str)> BodyText for F {
     }
 }
 const DISMISS: &str = "Dismiss";
+
+enum SurfaceBody<'a> {
+    Node(&'a Node),
+    Column { children: &'a [Node], place: Place },
+}
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum SurfaceGo {
@@ -38,20 +45,100 @@ pub struct SurfaceView<'a> {
 impl SurfaceView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<SurfaceGo> {
         let mut go = None;
+        let unwrapped = match self.root {
+            Node::Card(child) => child.as_ref(),
+            other => other,
+        };
+        let (body, trailing) = Self::split_trailing_action(unwrapped);
         ui.vertical(|ui| {
-            self.node(ui, self.root, &mut go);
+            let mut has_body = false;
+            match body {
+                SurfaceBody::Node(node) => {
+                    self.node(ui, node, &mut go);
+                    has_body = true;
+                }
+                SurfaceBody::Column { children, place } if !children.is_empty() => {
+                    ui.with_layout(Layout::top_down(Self::align(place)), |ui| {
+                        self.each(ui, children, &mut go);
+                    });
+                    has_body = true;
+                }
+                SurfaceBody::Column { .. } => {}
+            }
             if !self.fault.is_empty() {
                 widgets::refused(ui, self.fault);
+                has_body = true;
+            }
+            if has_body {
+                let t = theme::tokens(ui.ctx());
+                let item_gap = ui.spacing().item_spacing.y;
+                ui.add_space((theme::BAR_GAP - item_gap).max(theme::NO_GAP));
+                let (line_rect, _) = ui.allocate_exact_size(
+                    egui::vec2(ui.available_width().max(theme::NO_GAP), theme::KIT_STROKE),
+                    Sense::hover(),
+                );
+                ui.painter().hline(
+                    line_rect.x_range(),
+                    line_rect.center().y,
+                    Stroke::new(theme::KIT_STROKE, t.hair),
+                );
+                ui.add_space((theme::SECTION_GAP - item_gap).max(theme::NO_GAP));
             }
             ui.horizontal(|ui| {
+                if let Some(action) = trailing {
+                    match action {
+                        Node::Row { children, .. } => self.each(ui, children, &mut go),
+                        other => self.node(ui, other, &mut go),
+                    }
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if controls::box_button(ui, self.closing_words()).clicked() {
+                    if widgets::muted_link(ui, self.closing_words()).clicked() {
                         go = Some(SurfaceGo::Close);
                     }
                 });
             });
         });
         go
+    }
+
+    fn is_trailing_action(node: &Node) -> bool {
+        match node {
+            Node::Button { .. } => true,
+            Node::Row { children, .. } => {
+                !children.is_empty()
+                    && children
+                        .iter()
+                        .all(|child| matches!(child, Node::Button { .. }))
+            }
+            Node::Text { .. }
+            | Node::Column { .. }
+            | Node::List { .. }
+            | Node::Card(_)
+            | Node::Divider { .. }
+            | Node::TextField { .. }
+            | Node::CheckBox { .. }
+            | Node::Choice { .. }
+            | Node::Slider { .. }
+            | Node::Modal { .. }
+            | Node::Tabs { .. } => false,
+        }
+    }
+
+    fn split_trailing_action(node: &Node) -> (SurfaceBody<'_>, Option<&Node>) {
+        if let Node::Column { children, place } = node {
+            if let Some((last, rest)) = children.split_last() {
+                if Self::is_trailing_action(last) {
+                    return (
+                        SurfaceBody::Column {
+                            children: rest,
+                            place: *place,
+                        },
+                        Some(last),
+                    );
+                }
+            }
+        }
+        (SurfaceBody::Node(node), None)
     }
 
     fn closing_words(&self) -> &'static str {
@@ -241,7 +328,7 @@ impl SurfaceView<'_> {
             .fill(t.raised)
             .stroke(Stroke::new(theme::KIT_STROKE, t.raised_edge))
             .corner_radius(theme::CARD_CORNER)
-            .inner_margin(theme::SMALL_MARGIN)
+            .inner_margin(theme::CARD_PAD)
             .show(ui, |ui| self.node(ui, child, go));
     }
 

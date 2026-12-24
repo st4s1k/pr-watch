@@ -254,3 +254,52 @@ fn every_component_of_drawn_gives_its_own_node() {
         })
     );
 }
+
+#[test]
+fn surface_card_draws_single_raised_frame_with_split_footer() {
+    let (harness, _) = widgets("chat-widget-single-frame.json", vec![]);
+    let t = prw_ui::theme::tokens(&harness.ctx);
+    let ask = harness.get_by_label("Rename orders #186?").rect();
+    let post = harness.get_by_label("Post the note").rect();
+    let close = harness.get_by_label("Chat about this");
+    let close_rect = close.rect();
+    assert_eq!(close.accesskit_node().role(), Role::Link);
+    assert!(
+        (post.center().y - close_rect.center().y).abs() <= 2.0 && post.right() < close_rect.left(),
+        "Post the note ({post:?}) must sit left of Chat about this ({close_rect:?}) on the same footer row"
+    );
+    let frames: Vec<_> = common::painted::shapes(&harness.output().shapes)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            eframe::egui::Shape::Rect(r)
+                if r.rect.contains_rect(ask)
+                    && r.stroke != eframe::egui::Stroke::NONE
+                    && r.rect.height() < 320.0 =>
+            {
+                Some(r)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        frames.len(),
+        1,
+        "surface with root Node::Card must draw one outer frame, got {frames:?}"
+    );
+    let card = frames[0];
+    assert_eq!(card.fill, t.raised, "surface card fill must be t.raised");
+    assert_eq!(
+        card.stroke.color, t.hair,
+        "surface card border must be 1 px t.hair"
+    );
+    let left_pad = ask.left() - card.rect.left();
+    let top_pad = ask.top() - card.rect.top();
+    assert!(
+        (left_pad - f32::from(prw_ui::theme::CARD_PAD_X)).abs() <= 1.5,
+        "surface card left pad ({left_pad}) should match CARD_PAD_X"
+    );
+    assert!(
+        (top_pad - f32::from(prw_ui::theme::CARD_PAD_Y)).abs() <= 1.5,
+        "surface card top pad ({top_pad}) should match CARD_PAD_Y"
+    );
+}

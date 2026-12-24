@@ -97,7 +97,6 @@ const BOX_BUTTON_COMPONENTS: &[&str] = &[
     "question",
     "widget-buttons",
     "widget-dialog",
-    "widget-switch",
     "widget-jira-comment",
     "widget-draft-row",
 ];

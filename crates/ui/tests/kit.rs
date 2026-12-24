@@ -128,6 +128,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::chrome_icon_button", "icon-button"),
     ("widgets.rs::chip", "chip"),
     ("widgets.rs::link", "link"),
+    ("widgets.rs::muted_link", "link"),
     ("widgets.rs::back_link", "link"),
     ("widgets.rs::stop_link", "link"),
     ("widgets.rs::main_button", "main-button"),

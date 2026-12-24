@@ -663,8 +663,12 @@ fn owner_words_show_only_on_a_mixed_ticket() {
         window_answering("td-mixed.json", vec![Ok(with_steps(mixed_steps()))]);
     pick(&mut harness, PICKED);
     let rect = detail(&harness);
-    assert!(in_rect(&harness, "Agent", rect));
-    assert!(in_rect(&harness, "You", rect));
+    for label in ["Agent", "You"] {
+        let node = harness.get_by_role_and_label(egui::Role::ComboBox, label);
+        assert!(rect.contains_rect(node.rect()), "{label} inside Detail");
+        assert_eq!(node.value().as_deref(), Some(label));
+        assert_eq!(buttons(&harness, label), [], "{label} is not a button");
+    }
 
     let yours = prw_window::tickets::StepsView {
         list: vec![step("you", "Check the cap on staging", StepState::Open)],
@@ -701,7 +705,19 @@ fn a_tick_and_an_owner_word_send_their_step() {
         .click();
     harness.run_steps(4);
     harness
+        .get_by_role_and_label(egui::Role::ComboBox, "Agent")
+        .click();
+    harness.run_steps(2);
+    harness
         .get_by_role_and_label(egui::Role::Button, "Agent")
+        .click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(egui::Role::ComboBox, "Agent")
+        .click();
+    harness.run_steps(2);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "You")
         .click();
     harness.run_steps(4);
     let sent: Vec<_> = handles
@@ -723,6 +739,54 @@ fn a_tick_and_an_owner_word_send_their_step() {
             ("tick".to_string(), "Check the cap on staging".to_string()),
             ("give".to_string(), "Build the cap".to_string())
         ]
+    );
+}
+
+#[test]
+fn mixed_steps_align_step_text_vertically() {
+    let (mut harness, _, _) =
+        window_answering("td-align.json", vec![Ok(with_steps(mixed_steps()))]);
+    pick(&mut harness, PICKED);
+    let agent_step = harness
+        .get_by_role_and_label(egui::Role::Label, "Build the cap")
+        .rect();
+    let your_step = harness
+        .get_by_role_and_label(egui::Role::Label, "Check the cap on staging")
+        .rect();
+    assert!(
+        (agent_step.left() - your_step.left()).abs() < 0.5,
+        "agent step left {} vs your step left {}",
+        agent_step.left(),
+        your_step.left()
+    );
+}
+
+#[test]
+fn step_text_formats_inline_code_and_wraps() {
+    let raw =
+        "Run `cargo nextest` across `crates/window` before pushing the final branch to origin";
+    let expected =
+        "Run cargo nextest across crates/window before pushing the final branch to origin";
+    let steps = prw_window::tickets::StepsView {
+        list: vec![step("agent", raw, StepState::Open)],
+        mixed: true,
+        ..Default::default()
+    };
+    let (mut harness, _, _) = window_answering("td-code.json", vec![Ok(with_steps(steps))]);
+    pick(&mut harness, PICKED);
+    let rect = detail(&harness);
+    assert!(
+        harness
+            .query_by_role_and_label(egui::Role::Label, raw)
+            .is_none(),
+        "raw backticks should not appear"
+    );
+    let got = harness
+        .get_by_role_and_label(egui::Role::Label, expected)
+        .rect();
+    assert!(
+        got.right() <= rect.right(),
+        "coded step ran past pane right edge: {got:?} vs {rect:?}"
     );
 }
 

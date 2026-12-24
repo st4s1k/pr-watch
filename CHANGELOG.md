@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Detail Steps uses a compact owner dropdown and formats inline code
+
+- **Changed** Each step owner in a ticket's Detail now uses a compact dropdown with uniform width across rows.
+- **Fixed** Backticked code in step text now renders as inline code instead of showing raw backticks.
+
 ### Smaller compressed pages when reading a repo's review comments
 - **Fixed** Reading a repo's review comments now asks GitHub for 30 comments per page instead of 100 and enables gzip compression on HTTP requests.
   This keeps comment reads under the 10 s slow budget.

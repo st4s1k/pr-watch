@@ -129,7 +129,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Stages of a ticket, in the picked ticket's Detail (link) · `GET /api/map` · rust-serve · test: serve · window: My tickets › Stages · sends GET /api/stages
 - Open terminal of your session on a ticket (button) · `GET /api/sessions/screen` · rust-sessions · test: session_page · window: My tickets › Open terminal · sends GET /api/sessions/screen
 - Tick a step, in the picked ticket's Detail (switch) · `POST /api/tickets/steps` · rust-tickets · test: steps · window: My tickets › Tick a step
-- Give a step to the other owner, its Agent or You word in the picked ticket's Detail (button) · `POST /api/tickets/steps` · rust-tickets · test: steps · window: My tickets › Give a step
+- Give a step to the other owner, its Agent or You word in the picked ticket's Detail (menu) · `POST /api/tickets/steps` · rust-tickets · test: steps · window: My tickets › Give a step
 - Done, on once every step of yours is ticked, in the picked ticket's Detail (button) · `POST /api/tickets/steps` · rust-tickets · test: steps · window: My tickets › Done
 - Row Detail icon button, opens Detail for that ticket (button) · no request · rust-tickets · test: ticketdetail · window: My tickets › Open Detail for API-212
 - page only: the sprint folds, the sort, Copy.

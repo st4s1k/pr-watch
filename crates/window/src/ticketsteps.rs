@@ -1,9 +1,10 @@
 use crate::prw::TicketPress;
-use crate::rowactions::RowAction;
 use crate::tickets::{StepState, StepView, StepsView};
 use eframe::egui::{
-    containers::Sides, vec2, Align, Label, Layout, RichText, Role, Sense, Ui, WidgetInfo,
+    containers::Sides, vec2, Align, IdSalt, Layout, RichText, Role, Sense, TextWrapMode, Ui,
+    WidgetInfo,
 };
+use prw_ui::codespan;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
@@ -29,20 +30,15 @@ struct Owner {
     hover: &'static str,
 }
 
-impl Owner {
-    fn widest(ui: &Ui) -> f32 {
-        OWNERS
-            .iter()
-            .map(|owner| RowAction::chip_width(ui, owner.label))
-            .fold(0.0, f32::max)
-    }
-}
-
 pub struct TicketSteps<'a> {
     pub steps: &'a StepsView,
 }
 
 impl TicketSteps<'_> {
+    fn owner_salt(index: usize) -> IdSalt {
+        IdSalt::new(("ticket-step-owner", index))
+    }
+
     fn press(does: &str, step: &StepView) -> TicketPress {
         TicketPress::Steps {
             does: does.into(),
@@ -52,12 +48,26 @@ impl TicketSteps<'_> {
 
     pub fn ui(&self, ui: &mut Ui) -> Option<TicketPress> {
         ui.label(RichText::new("Steps").font(theme::semibold(theme::BODY)));
+        let wide = if self.steps.mixed {
+            controls::widest_face(
+                ui.ctx(),
+                self.steps
+                    .list
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, step)| OWNERS.iter().any(|owner| owner.by == step.by))
+                    .map(|(i, _)| Self::owner_salt(i)),
+            )
+            .unwrap_or(0.0)
+        } else {
+            0.0
+        };
         let mut pressed = None;
-        for step in &self.steps.list {
+        for (index, step) in self.steps.list.iter().enumerate() {
             ui.separator();
             let (left, right) = Sides::new().shrink_left().show(
                 ui,
-                |ui| self.start(ui, step),
+                |ui| self.start(ui, index, step, wide),
                 |ui| Self::end(ui, step),
             );
             pressed = pressed.or(left).or(right);
@@ -85,21 +95,33 @@ impl TicketSteps<'_> {
         .inner
     }
 
-    fn start(&self, ui: &mut Ui, step: &StepView) -> Option<TicketPress> {
+    fn start(&self, ui: &mut Ui, index: usize, step: &StepView, wide: f32) -> Option<TicketPress> {
         let t = theme::tokens(ui.ctx());
         let owner = OWNERS.iter().find(|owner| owner.by == step.by);
         let given = owner.filter(|_| self.steps.mixed).and_then(|owner| {
-            RowAction::chip_in(ui, owner.label, Owner::widest(ui))
-                .on_hover_text(owner.hover)
-                .clicked()
-                .then(|| Self::press("give", step))
+            let labels = OWNERS.map(|o| o.label);
+            let (picked, response) = controls::sized(ui, wide, |ui| {
+                controls::pick_response(
+                    ui,
+                    Self::owner_salt(index),
+                    owner.label,
+                    owner.label,
+                    &labels,
+                )
+            });
+            response.on_hover_text(owner.hover);
+            picked
+                .filter(|chosen| chosen != owner.label)
+                .map(|_| Self::press("give", step))
         });
         let ink = if matches!(step.state, StepState::Done | StepState::Ticked) {
             t.muted
         } else {
             t.text
         };
-        ui.add(Label::new(RichText::new(&step.words).color(ink)).wrap());
+        let coded =
+            codespan::Coded::from_backticks(ui, &step.words, theme::regular(theme::BODY), ink);
+        codespan::label(ui, coded, TextWrapMode::Wrap, false);
         given
     }
 

@@ -248,8 +248,8 @@ impl TicketScenes {
             Scene::of("My tickets › Give a step", Pane::Tickets, || {
                 Worlds::tickets(STEPS_TICKETS_WORLD)
             })
-            .after(&[STEPS_DETAIL])
-            .pressing(Target::role(Role::Button, "Agent"))
+            .after(&[STEPS_DETAIL, Target::role(Role::ComboBox, "Agent")])
+            .pressing(Target::role(Role::Button, "You"))
             .sends("POST /api/tickets/steps"),
             Scene::of("My tickets › Done", Pane::Tickets, || {
                 Worlds::tickets(STEPS_TICKETS_WORLD)

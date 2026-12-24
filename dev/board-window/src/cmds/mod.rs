@@ -38,6 +38,7 @@ pub mod queuepropose;
 pub mod realtickets;
 pub mod refactorfind;
 pub mod releasebuild;
+pub mod releasecut;
 pub mod replycheck;
 pub mod say;
 pub mod screenguard;

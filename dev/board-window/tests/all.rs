@@ -185,6 +185,8 @@ mod rebase;
 mod refactorfind;
 mod release;
 mod releasebuild;
+mod releasecut;
+mod releasecut_parity;
 mod released;
 mod replycheck;
 mod reviewstep;

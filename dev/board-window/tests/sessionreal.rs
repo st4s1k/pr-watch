@@ -512,11 +512,15 @@ fn on_the_key(h: &Home) {
     order_of(h, &["antigravity-gemini-api", "subscription"]);
 }
 
-fn refused_on_antigravity(
-    name: &str,
-    steps: &[&str],
-    more: &[(&str, &str)],
-) -> (Home, PathBuf, Output) {
+struct RefusedRun {
+    home: Home,
+    end: PathBuf,
+    ran: Output,
+    before: i64,
+    after: i64,
+}
+
+fn refused_on_antigravity(name: &str, steps: &[&str], more: &[(&str, &str)]) -> RefusedRun {
     let h = home(name);
     let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json"));
     fs::write(
@@ -533,6 +537,7 @@ fn refused_on_antigravity(
         ("GEMINI_KEYCHAIN", "gem-made-up"),
     ];
     env.extend_from_slice(more);
+    let before = jiff::Timestamp::now().as_second();
     let ran = h.run_with(
         &[
             "session",
@@ -543,13 +548,20 @@ fn refused_on_antigravity(
         ],
         &env,
     );
+    let after = jiff::Timestamp::now().as_second();
     assert!(
         ran.status.success(),
         "{}{}",
         String::from_utf8_lossy(&ran.stderr),
         h.log()
     );
-    (h, end, ran)
+    RefusedRun {
+        home: h,
+        end,
+        ran,
+        before,
+        after,
+    }
 }
 
 const ON_THE_KEY: [&str; 2] = ["antigravity-gemini-api", "subscription"];
@@ -560,6 +572,18 @@ fn rest_file(h: &Home, source: &str, ending: &str) -> String {
         .join(format!("state/antigravity-{source}-{ending}"))
         .display()
         .to_string()
+}
+
+fn assert_rests_around(run: &RefusedRun, source: &str, expected: i64, label: &str) {
+    let until: i64 = text(&rest_file(&run.home, source, "until"))
+        .trim()
+        .parse()
+        .unwrap();
+    let range = (run.before + expected - 2)..=(run.after + expected + 2);
+    assert!(
+        range.contains(&until),
+        "{label}: until {until} outside {range:?}"
+    );
 }
 
 fn rests_for(h: &Home, source: &str) -> i64 {
@@ -574,21 +598,24 @@ fn a_refusal_from_the_key_rests_it_an_hour_and_keeps_why() {
         ("agy-rate", "agy-refused-rate-stderr.txt", "rate limit\n"),
     ] {
         let fixture = format!("{}/fixtures/{fixture}", env!("CARGO_MANIFEST_DIR"));
-        let (h, ..) = refused_on_antigravity(name, &ON_THE_KEY, &[("REFUSAL", &fixture)]);
-        assert!((rests_for(&h, "gemini-api") - 3600).abs() < 120, "{name}");
-        assert_eq!(text(&rest_file(&h, "gemini-api", "why")), why);
+        let run = refused_on_antigravity(name, &ON_THE_KEY, &[("REFUSAL", &fixture)]);
+        assert_rests_around(&run, "gemini-api", 3600, name);
+        assert_eq!(text(&rest_file(&run.home, "gemini-api", "why")), why);
         assert!(
-            h.log()
+            run.home
+                .log()
                 .contains("it goes on at once as a Claude Code session"),
             "{}",
-            h.log()
+            run.home.log()
         );
     }
 }
 
 #[test]
 fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_claude() {
-    let (h, end, ran) = refused_on_antigravity("agy", &ON_THE_KEY, &[]);
+    let RefusedRun {
+        home: h, end, ran, ..
+    } = refused_on_antigravity("agy", &ON_THE_KEY, &[]);
     let settings = r#"settings={"modelProvider":"gemini"}"#;
     assert_eq!(
         h.out("agy"),
@@ -829,7 +856,7 @@ fn a_run_on_the_google_sign_in_leaves_antigravity_on_when_the_sign_in_is_the_way
 
 #[test]
 fn on_the_sign_in_agy_starts_with_no_key_and_no_settings_and_a_refusal_rests_until_it_names() {
-    let (h, ..) = refused_on_antigravity("agy-signin", &ON_THE_SIGN_IN, &[]);
+    let RefusedRun { home: h, .. } = refused_on_antigravity("agy-signin", &ON_THE_SIGN_IN, &[]);
     assert_eq!(
         h.out("agy"),
         "gemini-4-neon medium key=none api=none settings=none\n"
@@ -865,7 +892,7 @@ fn a_refusal_on_the_gemini_subscription_rests_its_own_file_and_the_claude_subscr
         "antigravity-claude-subscription",
         "subscription",
     ];
-    let (h, ..) = refused_on_antigravity("agy-two-sources", &steps, &[]);
+    let RefusedRun { home: h, .. } = refused_on_antigravity("agy-two-sources", &steps, &[]);
     let ran = h.out("agy");
     let calls: Vec<&str> = ran.lines().collect();
     assert_eq!(calls.len(), 2, "{ran}");

@@ -1725,7 +1725,7 @@ fn the_release_build_makes_the_windows_and_linux_files_when_asked() {
         let body = job(&text, name);
         for expected in [
             "if: inputs.others\n".to_string(),
-            "bin/build-app.sh --list".to_string(),
+            "prw-bundle --list".to_string(),
             format!("sha256sum \"PR-Watch-$VERSION-{archive}\""),
             format!("name: release-files-{name}\n"),
         ] {

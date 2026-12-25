@@ -86,7 +86,7 @@ To change the code, or to run PR watch from its source:
 git clone <this repo> ~/pr-watch
 ```
 
-Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` (it needs Rust) and open it.
+Then build the app from it with `cargo run --release -p prw-bundle -- --link ~/Desktop/PR\ Watch.app` (it needs Rust) and open it.
 
 ### Setting it up
 
@@ -106,7 +106,7 @@ You can change every setting in the window, in Settings.
 
 A git checkout gets the same window and menu bar, built on your Mac.
 
-- `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` puts it on the Desktop, running the checkout's own files and `config.json`.
+- `cargo run --release -p prw-bundle -- --link ~/Desktop/PR\ Watch.app` puts it on the Desktop, running the checkout's own files and `config.json`.
 - Only the PR Watch app posts notifications.
 - It opens at login only once you tick **Open at Login**.
 

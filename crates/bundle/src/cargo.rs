@@ -12,6 +12,7 @@ pub struct BuildEnv {
     pub cflags: Option<String>,
     pub cargo_encoded_rustflags: Option<String>,
     pub pr_watch_config: Option<PathBuf>,
+    pub pr_watch_upstream: Option<String>,
 }
 
 impl BuildEnv {
@@ -29,6 +30,7 @@ impl BuildEnv {
             cflags: Self::non_empty_var("CFLAGS"),
             cargo_encoded_rustflags: Self::non_empty_var("CARGO_ENCODED_RUSTFLAGS"),
             pr_watch_config: Self::non_empty_var("PR_WATCH_CONFIG").map(PathBuf::from),
+            pr_watch_upstream: Self::non_empty_var("PR_WATCH_UPSTREAM"),
         }
     }
 

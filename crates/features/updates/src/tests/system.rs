@@ -3,21 +3,12 @@ use std::path::Path;
 
 use super::{System, UpdateSystem};
 
-#[allow(clippy::disallowed_methods)]
 fn release_top_names() -> BTreeSet<String> {
-    let listed = std::process::Command::new("bash")
-        .args(["bin/build-app.sh", "--list"])
-        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
-        .output()
-        .expect("build-app.sh runs");
-    assert!(
-        listed.status.success(),
-        "{}",
-        String::from_utf8_lossy(&listed.stderr)
-    );
-    String::from_utf8(listed.stdout)
-        .expect("a list of names")
-        .lines()
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let listed = prw_bundle::ReleaseFiles::in_repo(&repo).expect("ReleaseFiles::in_repo");
+    listed
+        .paths()
+        .iter()
         .filter_map(|file| file.split('/').next())
         .map(String::from)
         .collect()

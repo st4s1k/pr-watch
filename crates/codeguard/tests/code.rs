@@ -4056,7 +4056,7 @@ mod python_gone {
 
     const KEPT_PYTHON: &[&str] = &[];
 
-    const KEPT_BIN: &[&str] = &["bin/build-app.sh", "bin/release.sh"];
+    const KEPT_BIN: &[&str] = &["bin/release.sh"];
 
     pub(super) fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -4143,7 +4143,13 @@ mod python_gone {
                     .extension()
                     .is_some_and(|e| e == "py")
                     && !word.starts_with("dev/"))
-                    || ["tests/run.sh", "install.sh", "uninstall.sh"].contains(word)
+                    || [
+                        "tests/run.sh",
+                        "install.sh",
+                        "uninstall.sh",
+                        "bin/build-app.sh",
+                    ]
+                    .contains(word)
             })
             .map(String::from)
             .collect()
@@ -4156,7 +4162,6 @@ mod python_gone {
             let in_scope = path == "README.md"
                 || path.starts_with("docs/")
                 || path.starts_with(".github/")
-                || path == "bin/build-app.sh"
                 || path == "bin/release.sh";
             if !in_scope
                 || !std::path::Path::new(&path)
@@ -4212,17 +4217,17 @@ mod swift_gone {
 
     #[test]
     fn no_script_builds_swift() {
-        for script in ["bin/build-app.sh", "bin/release.sh"] {
-            let text = std::fs::read_to_string(root().join(script)).unwrap();
-            assert!(!text.contains("swiftc"), "{script} still names swiftc");
-        }
+        let script = "bin/release.sh";
+        let text = std::fs::read_to_string(root().join(script)).unwrap();
+        assert!(!text.contains("swiftc"), "{script} still names swiftc");
     }
 
     #[test]
     fn the_bundle_starts_prw_as_the_window() {
-        let build = std::fs::read_to_string(root().join("bin/build-app.sh")).unwrap();
+        let runner = std::fs::read_to_string(root().join("crates/bundle/src/runner.rs")).unwrap();
         assert!(
-            build.contains(r#"cp "$WORK/pr-watch-app" "$APP/Contents/MacOS/$EXECUTABLE""#),
+            runner.contains(r#"work.path().join("pr-watch-app")"#)
+                && runner.contains(r#"app.join("Contents/MacOS").join(request.executable())"#),
             "the app's program is not pr-watch-app"
         );
     }

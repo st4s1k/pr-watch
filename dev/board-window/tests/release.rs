@@ -797,22 +797,6 @@ fn release_sh_exits_3_on_scan_stop_and_1_on_build_failure() {
         fs::Permissions::from_mode(0o755),
     )
     .unwrap();
-    let build_app = "#!/bin/sh\n\
-        [ \"${FAIL_BUILD:-0}\" = 1 ] && { echo \"build failed\" >&2; exit 1; }\n\
-        v=\"\" out=\"\"\n\
-        while [ $# -gt 0 ]; do case \"$1\" in --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
-        for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 \
-                 PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256 \
-                 pr-watch-$v pr-watch-$v.sha256 ticket-workflow-$v ticket-workflow-$v.sha256 \
-                 PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do\n\
-          echo built > \"$out/$f\"\n\
-        done\n";
-    fs::write(clone.join("bin/build-app.sh"), build_app).unwrap();
-    fs::set_permissions(
-        clone.join("bin/build-app.sh"),
-        fs::Permissions::from_mode(0o755),
-    )
-    .unwrap();
     fs::write(
         clone.join("CHANGELOG.md"),
         "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** A thing.\n",
@@ -826,6 +810,19 @@ fn release_sh_exits_3_on_scan_stop_and_1_on_build_failure() {
 
     let stub = tmp.join("stub");
     fs::create_dir_all(&stub).unwrap();
+    let prw_bundle = stub.join("prw-bundle");
+    let build_app = "#!/bin/sh\n\
+        [ \"${FAIL_BUILD:-0}\" = 1 ] && { echo \"build failed\" >&2; exit 1; }\n\
+        v=\"\" out=\"\"\n\
+        while [ $# -gt 0 ]; do case \"$1\" in --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
+        for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 \
+                 PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256 \
+                 pr-watch-$v pr-watch-$v.sha256 ticket-workflow-$v ticket-workflow-$v.sha256 \
+                 PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do\n\
+          echo built > \"$out/$f\"\n\
+        done\n";
+    fs::write(&prw_bundle, build_app).unwrap();
+    fs::set_permissions(&prw_bundle, fs::Permissions::from_mode(0o755)).unwrap();
     let prw_dev = stub.join("prw-dev");
     fs::write(
         &prw_dev,
@@ -846,6 +843,7 @@ fn release_sh_exits_3_on_scan_stop_and_1_on_build_failure() {
             .arg("v1.0.1")
             .current_dir(&clone)
             .env("PRW_DEV", &prw_dev)
+            .env("PRW_BUNDLE", &prw_bundle)
             .env("CARGO", &cargo)
             .env("RELEASE_TESTS", "true")
             .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
@@ -907,12 +905,6 @@ fn release_sh_ignores_unpushed_local_tag_and_cleans_up_when_killed_during_build(
                  PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do\n\
           echo built > \"$out/$f\"\n\
         done\n";
-    fs::write(clone.join("bin/build-app.sh"), build_app).unwrap();
-    fs::set_permissions(
-        clone.join("bin/build-app.sh"),
-        fs::Permissions::from_mode(0o755),
-    )
-    .unwrap();
     fs::write(
         clone.join("CHANGELOG.md"),
         "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** A thing.\n",
@@ -926,6 +918,9 @@ fn release_sh_ignores_unpushed_local_tag_and_cleans_up_when_killed_during_build(
 
     let stub = tmp.join("stub");
     fs::create_dir_all(&stub).unwrap();
+    let prw_bundle = stub.join("prw-bundle");
+    fs::write(&prw_bundle, build_app).unwrap();
+    fs::set_permissions(&prw_bundle, fs::Permissions::from_mode(0o755)).unwrap();
     let prw_dev = stub.join("prw-dev");
     fs::write(
         &prw_dev,
@@ -943,6 +938,7 @@ fn release_sh_ignores_unpushed_local_tag_and_cleans_up_when_killed_during_build(
         .arg("v1.0.1")
         .current_dir(&clone)
         .env("PRW_DEV", &prw_dev)
+        .env("PRW_BUNDLE", &prw_bundle)
         .env("CARGO", &cargo)
         .env("RELEASE_TESTS", "true")
         .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
@@ -990,6 +986,7 @@ fn release_sh_ignores_unpushed_local_tag_and_cleans_up_when_killed_during_build(
         .arg("v1.0.1")
         .current_dir(&clone)
         .env("PRW_DEV", &prw_dev)
+        .env("PRW_BUNDLE", &prw_bundle)
         .env("CARGO", &cargo)
         .env("RELEASE_TESTS", "true")
         .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
@@ -1090,12 +1087,6 @@ fn release_sh_resume_uploads_and_publishes_existing_draft_without_retagging() {
                  PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do\n\
           echo built > \"$out/$f\"\n\
         done\n";
-    fs::write(clone.join("bin/build-app.sh"), build_app).unwrap();
-    fs::set_permissions(
-        clone.join("bin/build-app.sh"),
-        fs::Permissions::from_mode(0o755),
-    )
-    .unwrap();
     fs::create_dir_all(clone.join("changelog")).unwrap();
     fs::write(
         clone.join("changelog/v1.0.0.md"),
@@ -1115,6 +1106,9 @@ fn release_sh_resume_uploads_and_publishes_existing_draft_without_retagging() {
 
     let stub = tmp.join("stub");
     fs::create_dir_all(&stub).unwrap();
+    let prw_bundle = stub.join("prw-bundle");
+    fs::write(&prw_bundle, build_app).unwrap();
+    fs::set_permissions(&prw_bundle, fs::Permissions::from_mode(0o755)).unwrap();
     let api_log = tmp.join("api.log");
     let prw_dev = stub.join("prw-dev");
     fs::write(
@@ -1142,6 +1136,7 @@ fn release_sh_resume_uploads_and_publishes_existing_draft_without_retagging() {
         .args(["v1.0.0", "--resume"])
         .current_dir(&clone)
         .env("PRW_DEV", &prw_dev)
+        .env("PRW_BUNDLE", &prw_bundle)
         .env("CARGO", &cargo)
         .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
         .env("RELEASE_SCAN", tmp.join("no-scan"))
@@ -1217,12 +1212,6 @@ fn release_sh_resume_does_not_create_on_view_error_creates_on_not_found_and_resp
                  PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do\n\
           echo built > \"$out/$f\"\n\
         done\n";
-    fs::write(clone.join("bin/build-app.sh"), build_app).unwrap();
-    fs::set_permissions(
-        clone.join("bin/build-app.sh"),
-        fs::Permissions::from_mode(0o755),
-    )
-    .unwrap();
     fs::create_dir_all(clone.join("changelog")).unwrap();
     fs::write(
         clone.join("changelog/v1.0.0.md"),
@@ -1241,6 +1230,9 @@ fn release_sh_resume_does_not_create_on_view_error_creates_on_not_found_and_resp
 
     let stub = tmp.join("stub");
     fs::create_dir_all(&stub).unwrap();
+    let prw_bundle = stub.join("prw-bundle");
+    fs::write(&prw_bundle, build_app).unwrap();
+    fs::set_permissions(&prw_bundle, fs::Permissions::from_mode(0o755)).unwrap();
     let api_log = tmp.join("api.log");
     let prw_dev = stub.join("prw-dev");
     fs::write(
@@ -1279,6 +1271,7 @@ fn release_sh_resume_does_not_create_on_view_error_creates_on_not_found_and_resp
             .args(args)
             .current_dir(&clone)
             .env("PRW_DEV", &prw_dev)
+            .env("PRW_BUNDLE", &prw_bundle)
             .env("CARGO", &cargo)
             .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
             .env("RELEASE_WAIT", "0")

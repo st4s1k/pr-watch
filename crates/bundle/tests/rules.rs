@@ -1,6 +1,6 @@
 use prw_bundle::{
-    Action, Arch, BuildEnv, BuildRequest, BuildVersion, BundleError, Edition, InfoPlist, LeakCheck,
-    Outputs, ReleaseFiles,
+    Action, Arch, BuildEnv, BuildRequest, BuildVersion, BundleError, BundleTools, Bundler,
+    CargoCall, CargoPlan, Edition, InfoPlist, LeakCheck, Outputs, ReleaseFiles, Upstream,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -353,7 +353,7 @@ fn release_files_filter_keeps_prw_tests_and_drops_other_tests_and_sh() {
 }
 
 #[test]
-fn cli_binary_help_and_not_built_yet() {
+fn cli_binary_help_and_unknown_flag() {
     let bin = env!("CARGO_BIN_EXE_prw-bundle");
 
     let help = Command::new(bin).arg("--help").output().unwrap();
@@ -362,15 +362,597 @@ fn cli_binary_help_and_not_built_yet() {
     assert!(stdout.contains("--list"));
     assert!(stdout.contains("--help"));
 
-    let unbuilt = Command::new(bin).arg("--dev").output().unwrap();
-    assert_eq!(unbuilt.status.code(), Some(2));
-    let stderr = String::from_utf8_lossy(&unbuilt.stderr);
-    assert!(
-        stderr.contains("not built yet: use bin/build-app.sh"),
-        "got: {stderr}"
-    );
-
     let unknown = Command::new(bin).arg("--wat").output().unwrap();
     assert_eq!(unknown.status.code(), Some(2));
     let _ = BundleError::Usage(String::new());
+}
+
+#[test]
+fn cargo_plan_remaps_and_edition_feature_flags() {
+    let repo = PathBuf::from("/work/pr-watch");
+    let env = BuildEnv {
+        home: PathBuf::from("/Users/alice"),
+        cargo_home: Some(PathBuf::from("/opt/cargo")),
+        rustup_home: Some(PathBuf::from("/opt/rustup")),
+        cargo_target_dir: Some(PathBuf::from("/tmp/target")),
+        rustflags: Some("-D warnings".into()),
+        cflags: Some("-O2".into()),
+        cargo_encoded_rustflags: Some("-C\x1fdebuginfo=1".into()),
+        pr_watch_config: None,
+        pr_watch_upstream: None,
+    };
+
+    for (args, expected_flag, forbidden_flag) in [
+        (vec![], Some("--no-default-features"), Some("--features")),
+        (
+            vec!["--reviews-only".into()],
+            Some("--no-default-features"),
+            Some("--features"),
+        ),
+        (vec!["--plus".into()], None, Some("--no-default-features")),
+        (
+            vec!["--dev".into()],
+            Some("--features"),
+            Some("--no-default-features"),
+        ),
+        (
+            vec!["--link".into(), "/Apps/PR Watch.app".into()],
+            None,
+            Some("--no-default-features"),
+        ),
+    ] {
+        let req = BuildRequest::parse(args.clone()).unwrap();
+        let plan = CargoPlan::for_request(&req, &repo, &env, "v1.2.3").unwrap();
+        let expected_calls = if req.link.is_some() { 1 } else { 2 };
+        assert_eq!(plan.calls.len(), expected_calls);
+        for call in &plan.calls {
+            assert_eq!(
+                call.rustflags,
+                "-D warnings --remap-path-prefix=/work/pr-watch=/pr-watch --remap-path-prefix=/opt/cargo=/cargo --remap-path-prefix=/opt/rustup=/rustup"
+            );
+            assert_eq!(
+                call.cflags,
+                "-O2 -ffile-prefix-map=/work/pr-watch=/pr-watch -ffile-prefix-map=/opt/cargo=/cargo"
+            );
+            assert_eq!(
+                call.cargo_encoded_rustflags.as_deref(),
+                Some(
+                    "-C\x1fdebuginfo=1\x1f--remap-path-prefix=/work/pr-watch=/pr-watch\x1f--remap-path-prefix=/opt/cargo=/cargo\x1f--remap-path-prefix=/opt/rustup=/rustup"
+                )
+            );
+            assert_eq!(call.prw_built_for, "v1.2.3");
+            assert_eq!(call.cargo_target_dir, PathBuf::from("/tmp/target"));
+            if let Some(flag) = expected_flag {
+                assert!(
+                    call.args.iter().any(|a| a == flag),
+                    "{args:?} missing {flag}: {:?}",
+                    call.args
+                );
+            }
+            if let Some(flag) = forbidden_flag {
+                assert!(
+                    !call.args.iter().any(|a| a == flag),
+                    "{args:?} unexpectedly has {flag}: {:?}",
+                    call.args
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn upstream_parses_ssh_https_and_rejects_local_paths() {
+    assert_eq!(
+        Upstream::parse_remote("git@github.com:st4s1k/pr-watch.git"),
+        Some("github.com/st4s1k/pr-watch".into())
+    );
+    assert_eq!(
+        Upstream::parse_remote("ssh://git@github.com/st4s1k/pr-watch.git"),
+        Some("github.com/st4s1k/pr-watch".into())
+    );
+    assert_eq!(
+        Upstream::parse_remote("https://github.com/st4s1k/pr-watch.git"),
+        Some("github.com/st4s1k/pr-watch".into())
+    );
+    assert_eq!(
+        Upstream::parse_remote("https://github.com/st4s1k/pr-watch"),
+        Some("github.com/st4s1k/pr-watch".into())
+    );
+    assert_eq!(Upstream::parse_remote("/local/repo"), None);
+    assert_eq!(Upstream::parse_remote("file:///local/repo"), None);
+    assert_eq!(Upstream::parse_remote(""), None);
+}
+
+fn copy_tree(src: &Path, dst: &Path) {
+    if src.is_dir() {
+        fs::create_dir_all(dst).unwrap();
+        for entry in fs::read_dir(src).unwrap() {
+            let entry = entry.unwrap();
+            copy_tree(&entry.path(), &dst.join(entry.file_name()));
+        }
+    } else {
+        if let Some(parent) = dst.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::copy(src, dst).unwrap();
+    }
+}
+
+struct MockTools {
+    cargo_calls: Vec<CargoCall>,
+    events: Vec<String>,
+    said: Vec<String>,
+    release_files: Vec<String>,
+    origin_url: Option<String>,
+    leak_check: LeakCheck,
+    fail_verify_dmg: bool,
+    leak_into_binary: Option<String>,
+    create_dsym: bool,
+}
+
+impl Default for MockTools {
+    fn default() -> Self {
+        Self {
+            cargo_calls: Vec::new(),
+            events: Vec::new(),
+            said: Vec::new(),
+            release_files: vec![
+                "CHANGELOG.md".into(),
+                "skills-prw/prw-tests/SKILL.md".into(),
+            ],
+            origin_url: Some("git@github.com:example/pr-watch.git".into()),
+            leak_check: LeakCheck::with_user_and_home(
+                Some("alice".into()),
+                Some("/Users/alice".into()),
+            ),
+            fail_verify_dmg: false,
+            leak_into_binary: None,
+            create_dsym: true,
+        }
+    }
+}
+
+impl BundleTools for MockTools {
+    fn find_cargo(&self, _env: &BuildEnv) -> Result<PathBuf, BundleError> {
+        Ok(PathBuf::from("/fake/cargo"))
+    }
+
+    fn run_cargo(&mut self, _cargo: &Path, call: &CargoCall) -> Result<(), BundleError> {
+        self.cargo_calls.push(call.clone());
+        self.events.push(format!("cargo:{}", call.arch.name()));
+        let rel = call
+            .cargo_target_dir
+            .join(call.arch.triple())
+            .join("release");
+        fs::create_dir_all(&rel).unwrap();
+        for name in [
+            "pr-watch-app",
+            "pr-watch",
+            "ticket-workflow",
+            "pr-watch-session",
+        ] {
+            let mut body = format!("bin:{name}:{}", call.arch.name());
+            if name == "ticket-workflow" {
+                if let Some(leak) = &self.leak_into_binary {
+                    body.push_str(leak);
+                }
+            }
+            fs::write(rel.join(name), body.as_bytes()).unwrap();
+            if self.create_dsym && (name == "pr-watch" || name == "ticket-workflow") {
+                let dwarf = rel.join(format!("{name}.dSYM/Contents/Resources/DWARF"));
+                fs::create_dir_all(&dwarf).unwrap();
+                fs::write(dwarf.join(name), b"clean-dwarf").unwrap();
+                let reloc = rel.join(format!(
+                    "{name}.dSYM/Contents/Resources/Relocations/aarch64"
+                ));
+                fs::create_dir_all(&reloc).unwrap();
+                fs::write(reloc.join(format!("{name}.yml")), b"/Users/alice/target").unwrap();
+            }
+        }
+        Ok(())
+    }
+
+    fn ensure_macos(&self) -> Result<(), BundleError> {
+        Ok(())
+    }
+
+    fn resolve_version(&self, explicit: Option<&str>, _repo_dir: &Path) -> BuildVersion {
+        BuildVersion::from_raw(explicit.unwrap_or("v2.0.0"))
+    }
+
+    fn built_for(&self, _repo_dir: &Path, linked: bool) -> String {
+        if linked {
+            "v2.0.0".into()
+        } else {
+            String::new()
+        }
+    }
+
+    fn release_files(&self, repo_dir: &Path) -> Result<ReleaseFiles, BundleError> {
+        Ok(ReleaseFiles::filter(repo_dir, self.release_files.clone()))
+    }
+
+    fn origin_url(&self, _repo_dir: &Path) -> Option<String> {
+        self.origin_url.clone()
+    }
+
+    fn leak_check(&self) -> LeakCheck {
+        self.leak_check.clone()
+    }
+
+    fn lipo(&mut self, inputs: &[PathBuf], output: &Path) -> Result<(), BundleError> {
+        self.events.push(format!(
+            "lipo:{}",
+            output.file_name().unwrap().to_string_lossy()
+        ));
+        let mut combined = Vec::new();
+        for input in inputs {
+            combined.extend_from_slice(&fs::read(input).unwrap());
+        }
+        fs::write(output, combined).unwrap();
+        Ok(())
+    }
+
+    fn ditto(&mut self, src: &Path, dst: &Path) -> Result<(), BundleError> {
+        self.events.push(format!(
+            "ditto:{}",
+            dst.file_name().unwrap().to_string_lossy()
+        ));
+        copy_tree(src, dst);
+        Ok(())
+    }
+
+    fn ditto_zip(&mut self, src: &Path, dst: &Path, keep_parent: bool) -> Result<(), BundleError> {
+        self.events.push(format!(
+            "ditto_zip:{}:{keep_parent}",
+            dst.file_name().unwrap().to_string_lossy()
+        ));
+        let tag = format!("zip:{}:{keep_parent}", src.display());
+        fs::write(dst, tag.as_bytes()).unwrap();
+        Ok(())
+    }
+
+    fn plutil_lint(&mut self, _plist: &Path) -> Result<(), BundleError> {
+        self.events.push("plutil_lint".into());
+        Ok(())
+    }
+
+    fn draw_icon(&mut self, _app_bin: &Path, icns: &Path) -> Result<(), BundleError> {
+        self.events.push("draw_icon".into());
+        fs::write(icns, b"icns").unwrap();
+        Ok(())
+    }
+
+    fn codesign_adhoc(&mut self, targets: &[PathBuf]) -> Result<(), BundleError> {
+        self.events.push(format!("codesign:{}", targets.len()));
+        Ok(())
+    }
+
+    fn codesign_verify(&mut self, _app: &Path) -> Result<(), BundleError> {
+        self.events.push("codesign_verify".into());
+        Ok(())
+    }
+
+    fn hdiutil_create(
+        &mut self,
+        volname: &str,
+        _src_folder: &Path,
+        dmg: &Path,
+    ) -> Result<(), BundleError> {
+        self.events.push(format!("hdiutil_create:{volname}"));
+        fs::write(dmg, format!("dmg:{volname}").as_bytes()).unwrap();
+        Ok(())
+    }
+
+    fn hdiutil_verify(&mut self, _dmg: &Path) -> Result<(), BundleError> {
+        self.events.push("hdiutil_verify".into());
+        if self.fail_verify_dmg {
+            Err(BundleError::Failed("corrupt".into()))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn symlink(&mut self, target: &Path, link: &Path) -> Result<(), BundleError> {
+        self.events.push(format!(
+            "symlink:{}->{}",
+            link.file_name().unwrap().to_string_lossy(),
+            target.display()
+        ));
+        Ok(())
+    }
+
+    fn set_executable(&mut self, _path: &Path) -> Result<(), BundleError> {
+        Ok(())
+    }
+
+    fn say(&mut self, message: &str) {
+        self.said.push(message.to_string());
+    }
+}
+
+fn setup_fake_repo(tag: &str) -> (TempDir, BuildEnv) {
+    let dir = TempDir::new(tag);
+    dir.write(
+        "crates/window/assets/Info.plist.template",
+        include_bytes!("../../window/assets/Info.plist.template"),
+    );
+    dir.write("CHANGELOG.md", b"# Changelog\n");
+    dir.write("skills-prw/prw-tests/SKILL.md", b"# Tests\n");
+    let env = BuildEnv {
+        home: PathBuf::from("/Users/alice"),
+        cargo_target_dir: Some(dir.path().join("target")),
+        ..BuildEnv::default()
+    };
+    (dir, env)
+}
+
+#[test]
+fn bundler_compile_only_stops_after_cargo_calls() {
+    let (repo, env) = setup_fake_repo("compile");
+    let req = BuildRequest::parse([
+        "--compile".into(),
+        "--plus".into(),
+        "--arch".into(),
+        "arm64 x86_64".into(),
+    ])
+    .unwrap();
+    let mut bundler = Bundler::new(MockTools::default());
+    let sha = bundler.run(&req, repo.path(), &env).unwrap();
+    assert_eq!(sha, None);
+    let tools = bundler.into_tools();
+    assert_eq!(tools.events, vec!["cargo:arm64", "cargo:x86_64"]);
+    assert!(!repo.path().join("dist").exists());
+}
+
+#[test]
+fn bundler_plain_full_build_packs_app_tools_symbols_zip_and_dmg() {
+    let (repo, env) = setup_fake_repo("plain-full");
+    let out = repo.path().join("out");
+    let req = BuildRequest::parse([
+        "--version".into(),
+        "v1.2.3".into(),
+        "--out".into(),
+        out.display().to_string(),
+    ])
+    .unwrap();
+    let mut bundler = Bundler::new(MockTools::default());
+    let sha = bundler
+        .run(&req, repo.path(), &env)
+        .unwrap()
+        .expect("dmg sha");
+    assert_eq!(sha.len(), 64);
+    let tools = bundler.into_tools();
+
+    assert!(tools.events.contains(&"lipo:pr-watch-app".to_string()));
+    assert!(tools.events.contains(&"plutil_lint".to_string()));
+    assert!(tools.events.contains(&"draw_icon".to_string()));
+    assert!(tools
+        .events
+        .contains(&"symlink:prw->ticket-workflow".to_string()));
+    assert!(tools.events.contains(&"codesign:3".to_string()));
+    assert!(tools.events.contains(&"codesign:1".to_string()));
+    assert!(tools.events.contains(&"codesign_verify".to_string()));
+    assert!(tools
+        .events
+        .contains(&"hdiutil_create:PR Watch".to_string()));
+    assert!(tools.events.contains(&"hdiutil_verify".to_string()));
+
+    assert!(out.join("PR Watch.app/Contents/Info.plist").is_file());
+    assert_eq!(
+        fs::read_to_string(out.join("PR Watch.app/Contents/Resources/pr-watch/VERSION")).unwrap(),
+        "v1.2.3\n"
+    );
+    assert_eq!(
+        fs::read_to_string(out.join("PR Watch.app/Contents/Resources/pr-watch/UPSTREAM")).unwrap(),
+        "github.com/example/pr-watch\n"
+    );
+    assert!(out.join("pr-watch-v1.2.3").is_file());
+    assert!(out.join("pr-watch-v1.2.3.sha256").is_file());
+    assert!(out.join("pr-watch-v1.2.3.dSYM.zip").is_file());
+    assert!(out.join("ticket-workflow-v1.2.3").is_file());
+    assert!(out.join("ticket-workflow-v1.2.3.dSYM.zip").is_file());
+    assert!(out.join("PR-Watch-v1.2.3.zip").is_file());
+    assert!(out.join("PR-Watch-v1.2.3.zip.sha256").is_file());
+    assert!(out.join("PR-Watch-v1.2.3.dmg").is_file());
+    let dmg_sha_file = fs::read_to_string(out.join("PR-Watch-v1.2.3.dmg.sha256")).unwrap();
+    assert_eq!(dmg_sha_file, format!("{sha}  PR-Watch-v1.2.3.dmg\n"));
+}
+
+#[test]
+fn bundler_dev_skips_standalone_tools_and_symbols() {
+    let (repo, env) = setup_fake_repo("dev-no-dmg");
+    let out = repo.path().join("out");
+    let req = BuildRequest::parse([
+        "--dev".into(),
+        "--arch".into(),
+        "arm64".into(),
+        "--no-dmg".into(),
+        "--version".into(),
+        "v3.0.0".into(),
+        "--out".into(),
+        out.display().to_string(),
+    ])
+    .unwrap();
+    let mut bundler = Bundler::new(MockTools::default());
+    let sha = bundler.run(&req, repo.path(), &env).unwrap();
+    assert_eq!(sha, None);
+    let tools = bundler.into_tools();
+    assert!(!tools.events.iter().any(|e| e.starts_with("lipo:")));
+    assert!(out.join("PR Watch (Dev).app").is_dir());
+    assert!(out.join("PR-Watch-Dev-v3.0.0.zip").is_file());
+    assert!(!out.join("pr-watch-v3.0.0").exists());
+    assert!(!out.join("PR-Watch-Dev-v3.0.0.dmg").exists());
+}
+
+#[test]
+fn bundler_leak_check_aborts_before_codesign_and_output() {
+    let (repo, env) = setup_fake_repo("leak-abort");
+    let out = repo.path().join("out");
+    let req = BuildRequest::parse([
+        "--arch".into(),
+        "arm64".into(),
+        "--no-dmg".into(),
+        "--out".into(),
+        out.display().to_string(),
+    ])
+    .unwrap();
+    let mock = MockTools {
+        leak_into_binary: Some("/Users/alice/secret".into()),
+        ..MockTools::default()
+    };
+    let mut bundler = Bundler::new(mock);
+    let err = bundler.run(&req, repo.path(), &env).unwrap_err();
+    assert_eq!(err.exit_code(), 1);
+    assert!(
+        err.to_string().contains("holds a home folder path"),
+        "{err}"
+    );
+    let tools = bundler.into_tools();
+    assert!(!tools.events.iter().any(|e| e.starts_with("codesign")));
+    assert!(!out.exists());
+}
+
+#[test]
+fn bundler_hdiutil_verify_failure_removes_dmg() {
+    let (repo, env) = setup_fake_repo("dmg-verify-fail");
+    let out = repo.path().join("out");
+    let req = BuildRequest::parse([
+        "--arch".into(),
+        "arm64".into(),
+        "--version".into(),
+        "v1.0.0".into(),
+        "--out".into(),
+        out.display().to_string(),
+    ])
+    .unwrap();
+    let mock = MockTools {
+        fail_verify_dmg: true,
+        ..MockTools::default()
+    };
+    let mut bundler = Bundler::new(mock);
+    let err = bundler.run(&req, repo.path(), &env).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "the DMG is broken (hdiutil verify, the lines above): no app could open it"
+    );
+    assert!(!out.join("PR-Watch-v1.0.0.dmg").exists());
+    assert!(!out.join("PR-Watch-v1.0.0.dmg.sha256").exists());
+}
+
+#[test]
+fn bundler_link_swaps_app_and_installs_repo_bins() {
+    let (repo, env) = setup_fake_repo("link-swap");
+    let apps = repo.path().join("Apps");
+    let link = apps.join("Checkout App.app");
+    fs::create_dir_all(&link).unwrap();
+    fs::write(link.join("stale.txt"), b"old").unwrap();
+
+    let req = BuildRequest::parse(["--link".into(), link.display().to_string()]).unwrap();
+    let mut bundler = Bundler::new(MockTools::default());
+    let sha = bundler.run(&req, repo.path(), &env).unwrap();
+    assert_eq!(sha, None);
+
+    assert!(repo.path().join("bin/pr-watch").is_file());
+    assert!(repo.path().join("bin/ticket-workflow").is_file());
+    assert!(repo.path().join("bin/pr-watch-session").is_file());
+    assert!(link.join("Contents/Info.plist").is_file());
+    assert!(!link.join("stale.txt").exists());
+    assert!(!apps.join(".Checkout App.old.app").exists());
+    assert!(!apps.join(".Checkout App.new.app").exists());
+    let tools = bundler.into_tools();
+    assert!(tools
+        .said
+        .iter()
+        .any(|line| line == &format!("app: {}", link.display())));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_smoke_builds_synthetic_repo_with_real_tools() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let repo = TempDir::new("macos-smoke");
+    git(repo.path(), &["init", "-q", "-b", "main"]);
+    repo.write(
+        "crates/window/assets/Info.plist.template",
+        include_bytes!("../../window/assets/Info.plist.template"),
+    );
+    repo.write("CHANGELOG.md", b"# Changelog\n");
+    repo.write("LICENSE-MIT", b"MIT\n");
+    repo.write("LICENSE-APACHE", b"Apache\n");
+    repo.write("config.example.json", b"{}\n");
+    repo.write("skills-prw/prw-tests/SKILL.md", b"# Tests\n");
+    git(repo.path(), &["add", "."]);
+    git(repo.path(), &["commit", "-q", "-m", "init"]);
+
+    let src = repo.write("stub.rs", b"fn main() {}");
+    let stub_bin = repo.path().join("stub-bin");
+    let compiled = Command::new(Path::new(env!("CARGO")).with_file_name("rustc"))
+        .arg(&src)
+        .args(["-C", "strip=symbols"])
+        .arg("-o")
+        .arg(&stub_bin)
+        .status()
+        .unwrap();
+    assert!(compiled.success());
+
+    let fake_cargo = repo.path().join("fake-cargo");
+    fs::write(
+        &fake_cargo,
+        r#"#!/bin/bash
+set -euo pipefail
+while [ $# -gt 0 ]; do [ "$1" = --target ] && triple=$2; shift; done
+release="$CARGO_TARGET_DIR/$triple/release"
+mkdir -p "$release"
+for name in pr-watch-app pr-watch ticket-workflow pr-watch-session; do
+  cp "$STUB_BIN" "$release/$name"
+  mkdir -p "$release/$name.dSYM/Contents/Resources/DWARF"
+  echo "clean symbols" > "$release/$name.dSYM/Contents/Resources/DWARF/$name"
+  mkdir -p "$release/$name.dSYM/Contents/Resources/Relocations/aarch64"
+  echo "binary-path: '$HOME/target/$name'" > "$release/$name.dSYM/Contents/Resources/Relocations/aarch64/$name.yml"
+done
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&fake_cargo, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out_dir = repo.path().join("out");
+    let run = Command::new(env!("CARGO_BIN_EXE_prw-bundle"))
+        .args([
+            "--version",
+            "v9.9.9",
+            "--no-dmg",
+            "--arch",
+            "arm64",
+            "--out",
+        ])
+        .arg(&out_dir)
+        .current_dir(repo.path())
+        .env("CARGO", &fake_cargo)
+        .env("CARGO_TARGET_DIR", repo.path().join("target"))
+        .env("STUB_BIN", &stub_bin)
+        .env("PR_WATCH_UPSTREAM", "github.com/example/pr-watch")
+        .output()
+        .unwrap();
+    assert!(
+        run.status.success(),
+        "stdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+
+    assert!(out_dir.join("PR Watch.app/Contents/Info.plist").is_file());
+    assert!(out_dir.join("PR-Watch-v9.9.9.zip").is_file());
+    assert!(out_dir.join("pr-watch-v9.9.9.dSYM.zip").is_file());
+
+    let listed = Command::new("unzip")
+        .args(["-l"])
+        .arg(out_dir.join("pr-watch-v9.9.9.dSYM.zip"))
+        .output()
+        .unwrap();
+    assert!(listed.status.success());
+    let listing = String::from_utf8_lossy(&listed.stdout);
+    assert!(listing.contains("Resources/DWARF/pr-watch"), "{listing}");
+    assert!(!listing.contains("Relocations"), "{listing}");
 }

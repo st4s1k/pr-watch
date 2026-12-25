@@ -60,7 +60,7 @@ Download your platform archive and verify it with `shasum -a 256` against its `.
 2. Open the `.dmg` and drag the app into **Applications**.
 3. Open the app once, click **Done** on the Gatekeeper warning, then open **System Settings**, choose **Privacy & Security**, and click **Open Anyway**.
 
-You can also run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`, or build from source with `bin/build-app.sh` (`--reviews-only`, `--plus`, or `--dev`) using Rust.
+You can also run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`, or build from source with `cargo run --release -p prw-bundle --` (`--reviews-only`, `--plus`, or `--dev`) using Rust.
 
 **Linux and Windows**
 1. Extract `PR-Watch-vX.Y.Z-linux-x86_64.tar.gz` or `PR-Watch-vX.Y.Z-windows-x86_64.zip`.

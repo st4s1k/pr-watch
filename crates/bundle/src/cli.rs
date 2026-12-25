@@ -1,4 +1,4 @@
-use crate::{Action, BuildRequest, BundleError, ReleaseFiles};
+use crate::{Action, BuildEnv, BuildRequest, BundleError, Bundler, RealTools, ReleaseFiles};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
@@ -28,13 +28,18 @@ impl Cli {
         Ok(PathBuf::from(raw))
     }
 
+    fn report_error(err: &BundleError) -> ExitCode {
+        match err {
+            BundleError::Usage(msg) => eprintln!("{msg}"),
+            BundleError::Failed(msg) => eprintln!("✗ {msg}"),
+        }
+        ExitCode::from(err.exit_code())
+    }
+
     pub fn run() -> ExitCode {
         let request = match BuildRequest::parse(std::env::args().skip(1)) {
             Ok(req) => req,
-            Err(err) => {
-                eprintln!("{err}");
-                return ExitCode::from(err.exit_code());
-            }
+            Err(err) => return Self::report_error(&err),
         };
 
         match request.action {
@@ -49,14 +54,23 @@ impl Cli {
                     }
                     ExitCode::SUCCESS
                 }
-                Err(err) => {
-                    eprintln!("{err}");
-                    ExitCode::from(err.exit_code())
-                }
+                Err(err) => Self::report_error(&err),
             },
             Action::Build => {
-                eprintln!("not built yet: use bin/build-app.sh");
-                ExitCode::from(2)
+                let repo = match Self::repo_root() {
+                    Ok(repo) => repo,
+                    Err(err) => return Self::report_error(&err),
+                };
+                let env = BuildEnv::from_process();
+                let mut bundler = Bundler::new(RealTools);
+                match bundler.run(&request, &repo, &env) {
+                    Ok(Some(dmg_sha)) => {
+                        println!("{dmg_sha}");
+                        ExitCode::SUCCESS
+                    }
+                    Ok(None) => ExitCode::SUCCESS,
+                    Err(err) => Self::report_error(&err),
+                }
             }
         }
     }

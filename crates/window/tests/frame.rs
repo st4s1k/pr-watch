@@ -793,33 +793,28 @@ fn no_release_build_has_puffin() {
         "the crates a release builds hold puffin: {found:?}"
     );
 
-    for script in [
-        "bin/build-app.sh",
-        "bin/release.sh",
-        ".github/workflows/release-build.yml",
-    ] {
+    for script in ["bin/release.sh", ".github/workflows/release-build.yml"] {
         let text = std::fs::read_to_string(root.join(script)).expect("a build script");
-        if script == "bin/build-app.sh" {
-            assert!(
-                text.lines().any(|line| line.trim() == "DEV=0"),
-                "{script} does not default DEV=0"
-            );
-        }
-        let mut in_dev_branch = false;
         for line in text.lines() {
-            let trimmed = line.trim();
-            if script == "bin/build-app.sh" && trimmed == "if [ $DEV = 1 ]; then" {
-                in_dev_branch = true;
-                continue;
-            }
             let flag = line.contains("--features") || line.contains(" -F");
-            let dev_only = in_dev_branch && trimmed == "feature_flags=(--features dev)";
-            in_dev_branch = false;
             assert!(
-                !line.contains("all-features") && (!flag || !line.contains("dev") || dev_only),
+                !line.contains("all-features") && (!flag || !line.contains("dev")),
                 "{script} turns the dev feature on: {line}"
             );
         }
+    }
+    for (edition, linked, allows_dev) in [
+        (prw_bundle::Edition::Plain, false, false),
+        (prw_bundle::Edition::Plain, true, false),
+        (prw_bundle::Edition::Plus, false, false),
+        (prw_bundle::Edition::Dev, false, true),
+    ] {
+        let flags = edition.feature_args(linked);
+        assert_eq!(
+            flags.contains(&"dev"),
+            allows_dev,
+            "{edition:?} (linked={linked}) unexpected dev feature: {flags:?}"
+        );
     }
 }
 

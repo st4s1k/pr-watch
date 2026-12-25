@@ -64,7 +64,7 @@ With automatic review on, PR Watch starts one background session per PR in its o
 - **Prerequisites.** Background reviews require your selected AI provider and `prw-pr-review`, with **Review in the background** enabled.
 - **Sign-in and startup.** If `claude auth login` is missing, queued PRs wait and show one notice. After 30 seconds for Claude Code or 20 for Antigravity, PR Watch reports that the CLI did not answer without asking to sign in again.
 - **Folder trust and failures.** If a new folder asks for trust, PR Watch answers it once per session start and restarts the session once if the prompt stays. Repo or PR start errors record once in **Errors** and recover automatically once a pass works.
-- **Network pauses.** If GitHub or the AI provider drops, running passes pause (`paused: no network`) with their lock kept. PR Watch resumes them with `continue` once reachable.
+- **Network pauses.** If GitHub or the AI provider drops, running passes pause with their lock kept. The card shows **Paused · goes on first**, logs say `waits for the network`, and the panel shows `paused: can't reach GitHub or the AI provider since <time>`. PR Watch resumes them with `continue` once reachable.
 - **Plan limits.** When your plan hits its limit, running passes stop, remove their lock, wait until reset (or 1 hour), and log one **Errors** entry per reset. A session that plans, builds, fixes, solves a conflict or mends a failing check stays open instead and goes on by itself after the reset; its PR waits with it. When the limit names no reset, such as a spend limit, PR Watch tries twice, an hour apart.
 - **Sandbox and permissions.** Background sessions run non-interactively with web search disabled and write only inside `tickets_dir`, their own job folder, or their scratchpad. They read code at `origin/main` in PR Watch's clone, require a reason per command, and log any refused step as info in **Errors**.
 - **Export.** Press **Export** in **Sessions** to save a session's log to `<state_dir>/exports/` as Markdown without using tokens.
@@ -102,12 +102,12 @@ Control how much PR Watch reviews automatically from Settings and the Repos head
 | Setting | Effect |
 |---|---|
 | **Auto review** on Repos heading | Off, PR Watch only notifies you, with zero token cost. A [rule you wrote](../configuration/repos-and-rules/README.md#rules) or a PR's own **Auto review** switch still starts reviews. |
-| **Auto review** per repo | The same for that single repo. |
+| **Auto review** per repo | Turns automatic review on or off for teammates' PRs in that repo. Turning it off still lets your own PRs get automatic private reviews. |
 | Working hours (Settings › General) | Outside these hours, new passes wait until the window opens. |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Larger PRs skip automatic review and reject **Review now**. |
 | Auto reviews per day (`auto_review.max_per_day`) | Extra passes wait until midnight and reject **Review now**. |
 
-Every event records `review: auto` or `notify only` with the reason, such as `off`, `outside 08:00-19:00`, `over 400 lines`, or `daily limit 5 reached`. A repo's first check marks open PRs `notify only (first look)` without counting toward daily limits. Active passes show nine-step progress on the card.
+Events record plain PR event lines without a `review: auto` or `notify only` tag. On a repo's first check, open teammate PRs are held as `from the next push (repo just added)` without counting toward daily limits. Active passes show nine-step progress on the card.
 
 <details>
 <summary>Working hours, manual sessions, and review lock rules</summary>
@@ -130,7 +130,7 @@ Set per-repo and per-author review permissions in Settings › **Repos & rules**
 | **Comments only** (default) | Holds the reviewing lock while running, leaves comments and a summary, and never approves or requests changes. |
 | **Only when you ask** | Skips automatic passes; **Review now** runs a full review. |
 | **Not reviewed** | Skips automatic passes and notifications, folds under **Not reviewed**, and limits **Review now** to comments only. |
-| **Auto approve** / **manual approve** | Manual (default) marks clean PRs **Ready to approve** with **Approve**. Auto approves clean PRs directly. |
+| **Approve when clear** / **Approval** (`auto` / `manual`) | Set globally with **Approve when clear** in Settings › **Reviews**, or per rule in the **Approval** column of Settings › **Repos & rules**. Manual (default) marks clean PRs **Ready to approve** with **Approve**. Auto approves clean PRs directly. |
 
 <details>
 <summary>Rule priority, groups, presets, Approve again, and Already there</summary>

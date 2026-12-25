@@ -133,8 +133,7 @@ decided it and why it won. It follows your edits.
 Key `rules`, default `[]`. Each rule is `{repo?, author? or group?, review_level?, auto_approve?, suggest_conflicts?,
 investigate_checks?}`; `repo` is its short name (an `owner/name` written by hand stays as written). Of two rules of
 the same kind, the later in `config.json` wins: the list shows it higher. An approval on a Comments only or Not
-reviewed rule is dropped at the next save. A rule keeps its repo when you rename the repo; a rule on a repo you no longer watch
-reads, for example, "web (no longer watched)" in red and applies to no PR until you pick another repo or remove it.
+reviewed rule is dropped at the next save. A rule keeps its repo when you rename the repo. A rule on a repo you no longer watch shows the repo name with an amber **never applies** tag (hover says "Never applies: `<repo>` is not watched.") and applies to no PR until you pick another repo or remove it.
 Each rule is checked as you type: one that names nobody or sets nothing, or a login GitHub would not take, says so
 under its own row, with the word to fix in red; a rule left blank is dropped at the next save.
 

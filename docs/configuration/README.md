@@ -39,7 +39,7 @@ Usage is not a section: it is a window of its own, **View › Show Usage** ([Usa
 - **Esc** in a field that saves by itself shows its saved value again. A second **Esc** closes Settings.
 - A field that is saving says "Saving…". A value PR Watch refuses turns red with its rule under it.
 - **Check GitHub access**, in **Accounts**, says what it read ("GitHub access is fine. 3 repos read.") or each problem.
-- **An empty field means its default.** A key missing from `config.json` shows its default, and a field you empty goes back to it. Only the repos are required, because your login comes from the GitHub token in Keychain.
+- **An empty field means its default.** A key missing from `config.json` shows its default, and a field you empty goes back to it. Only the repos are required, because your login comes from the GitHub token in your system's password store (Keychain on macOS, Credential Manager on Windows, or `~/.pr-watch/tokens/`).
 - **Undo last save**, at the end of each section, lists only what the last save changed and asks before putting `config.json.bak` back.
 - Manual changes take effect directly on the next check, with no separate watcher reload.
 

@@ -35,7 +35,7 @@ Most of these are built today: the reminder (Settings › Tickets › Remind aft
 | Ticket's step | PR open | app | waits: its PRs decide |
 | Ticket's step | Finishing | build session · delivery | 2 h |
 | Ticket's step | Local work | local work session · a part by hand | 1 h |
-| Ticket's step | Moving in Jira | app | waits: a sibling, main's run or a failed call |
+| Ticket's step | Moving in Jira | app | waits: a sibling, main's run, your answer or a failed call |
 | Ticket's step | Your call | you · reminds after 4 h | none |
 | Ticket's step | Done | session ends after 30 min | none |
 | Ticket's step | Waits for a subtask | app | waits: its subtask ends first |
@@ -66,7 +66,7 @@ Most of these are built today: the reminder (Settings › Tickets › Remind aft
 
 With the PR's Auto-fix off, its Fixing waits on you: the card says "Fixing · you", there is no limit, and it reminds after 4 hours like every wait on you. The same holds while your own session holds the ticket: the card says "Fixing · <your session>", with no limit and no alarm, until the fix session takes the PR after 10 minutes of silence; its 70 minutes count from the take. While no fix session can start for a fault of the whole Mac, the PR stays in Fixing, and its 70 minutes count from the last start that failed for it. Its card says why, on a Heads-up line. Such a fault is a list of instructions that cannot be read, a database that cannot be read, or a missing Claude Code or Antigravity. A PR past its time limit goes to Your call, and a fix session still at work on it can hand in its fix from there: the PR goes back to Fixing, and its 70 minutes start again. Each new Fixing stay tells your session again what is open. A session at a prompt is not told until it is free, and its 10 minutes start from the telling. Under a claim on the ticket or the PR (`ticket-workflow claim`) your running session is told the open items too, and reminded once after 10 minutes, and the fix session never takes the PR. A claim by `ticket-workflow claim` lasts in every stage. In Fixing, Behind main, Conflicts with main and Check failing, the PR is held and its card names who holds it. A held PR Behind main is not read again at its limit and never goes to Your call. Your running session is told once in each Behind main stay: rebase and push. Not while it waits at a prompt.
 
-A ticket goes to Not yours when two Jira reads in a row show it is not yours. An open PR of yours with the ticket's key moves it to PR open from Planning, Plan ready, Building, Testing or Not yours. When it comes back from Not yours this way, its running session is told once to go on. A story with an open subtask assigned to a teammate waits on that person and shows the subtask and its status. It moves on when the subtask closes.
+A ticket goes to Not yours when two Jira reads in a row show it is not yours. An open PR of yours with the ticket's key moves it to PR open from Planning, Plan ready, Building, Testing, Over or Not yours. When it comes back from Not yours this way, its running session is told once to go on. A story with an open subtask assigned to a teammate waits on that person and shows the subtask and its status. It moves on when the subtask closes.
 
 When a waiting subtask's turn comes, or a ticket comes back from Not yours, PR Watch starts its plan. If the plan cannot start, the row says "Planning · PR Watch", and PR Watch tries again every 10 minutes.
 

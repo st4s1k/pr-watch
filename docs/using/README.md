@@ -44,7 +44,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 
 - **Steps.** Plans list **Agent** and **You** steps. Pick **Agent** or **You** from the step's owner dropdown. When only **You** steps remain and all are ticked, **Done** moves the ticket in Jira.
 - **Comments.** **Comments** shows the full Jira thread with clickable timestamps. A picture in a comment or in the description shows as a small preview, and a click opens it large. A new comment from a teammate turns the owner line amber (*"<Name> commented"*, *"<Name> asks you"*, or *"Someone ..."*) until answered or opened in **Chat**. On active or Testing tickets of yours, a new teammate comment starts a read-only triage in **Chat**. It posts clear choices without writing to Jira, GitHub, or your code until you confirm. Closed tickets stay amber until you open **Chat**, which wakes the session with the comment. A teammate's ask for a change is done only inside the ticket's scope; asks outside it become a question on the card.
-- **Questions.** Blocking questions appear at the top of **My tickets** (**Blocks &lt;what&gt;** in amber) and pause only the named criterion. **Note** rows do not block work. Answer in **Chat**, or use **Accept recommended** and **Accept all recommended** on question cards in **My tickets** and **Detail**. In **Chat**, question rounds with a draft fold also show **Accept** and **Accept all**.
+- **Questions.** Blocking questions appear at the top of **My tickets** (**Blocks &lt;what&gt;** in amber) and pause only the named criterion. **Note** rows do not block work. Answer in **Chat**, or use **Accept recommended** and **Accept all recommended** on question cards in **My tickets** and **Detail**. In **Chat**, question rounds show **Accept recommended** for a single question, or **Accept** and **Accept all (N)** for multiple questions.
 - **Decisions.** Answers save under **Decisions** with date and link, and private reviews read them alongside the ticket. Your own session can record one with `ticket-workflow decision <KEY> "<decision>"`. Newer entries win when the ticket, architecture, and a decision disagree.
 
 </details>
@@ -115,12 +115,12 @@ When a session finds work outside its ticket criteria or in an unwatched repo, i
 | **Times** | Times format uniformly as `14:41`, `yesterday 14:41`, `Sat 14:41`, or `26 Sept 14:41`, and spans as `42 s`, `25 min`, `3 h`, `2 d`, or `18 w`. |
 
 <details>
-<summary>Activity, Logs, Sessions panels, and second window</summary>
+<summary>Activity, Logs, Sessions panels, and one window</summary>
 
 - **Activity and Logs.** **Activity** filters actions by **Kind** and **Repo** and shows **Models this week**. **Logs** follows Events and Errors with **Show older** and **Show the file**.
 - **Sessions.** Lists live, ended, and rogue sessions (red count on the button). Click a session row for a view-only screen dialog, or use **Stop**, **End session**, **Export**, and **End it**.
 - **Terminal.** Opens local shell tabs. **+** opens a tab in the selected PR's folder. **New in folder** lists each PR checkout first, then repos configured in Settings, and **Home**. **Clear the screen** clears the output.
-- **Second window.** Run `ticket-workflow window` in a terminal to open another window without a menu-bar icon, login item, or **Quit**.
+- **One window.** PR Watch runs one window per state folder inside `pr-watch-app`. Running `ticket-workflow window` is refused.
 
 </details>
 

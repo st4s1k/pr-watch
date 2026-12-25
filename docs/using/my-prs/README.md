@@ -22,7 +22,7 @@ PRs group under the first Jira ticket key found in their branch or title. Groups
 
 ## A card
 
-Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for test** with a hollow ring. Open a card in **Detail** to see its four steps and open **Not ready** items first; **Reviewers**, **Plan**, **Review**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
+Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for test** with a hollow ring. Open a card in **Detail** to see its four steps and open **Not ready** items first. **Review** starts open when it has findings and folded when empty, while **Reviewers**, **Plan**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
 
 | Mark and color | Meaning |
 |---|---|
@@ -170,7 +170,7 @@ When your session fixes items in your local worktree, the review inspects that l
 <summary>Stacked PRs, squash-merged parents, and rebase skips</summary>
 
 - **Stacked PRs follow.** PR Watch rebases your PRs stacked on a PR in order after a rebase, fix, or conflict push, or at a later check. It leaves a stacked PR that your own Claude session holds to that session, and tells it that the base moved. It also leaves a stacked PR alone until its own work there ends, such as a session that fixes findings or solves a conflict, or its private review. After **Rebase now** on the parent, that stacked PR moves once its work ends, also with **Auto-rebase** off. A stacked PR in **Your call** waits there for your answer. When you rebase the middle one of three stacked PRs yourself, the top one moves without the old commits of the lowest. When a parent PR merges, PR Watch updates the stacked PR's base to main and moves only its own commits onto main.
-- **Leftover files or skips.** Rebase skips if your local checkout has unpushed commits or unsaved edits, or if someone else pushed commits. It also skips if **Auto-rebase check** fails or conflicts stop it, and **Keep** or **Set aside** clears leftover files.
+- **Leftover files or skips.** Rebase skips if your local checkout has unpushed commits or unsaved edits, or if someone else pushed commits. It also skips if **Auto-rebase check** fails or conflicts stop it, and **Keep in a fix session** or **Set aside** clears leftover files.
 - **Clean handoff.** PR Watch drops any broken rebase in its own clone automatically and notifies your active session after a rebase push so it knows to pull.
 
 </details>

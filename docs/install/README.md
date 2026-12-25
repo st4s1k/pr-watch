@@ -139,10 +139,8 @@ runs at a time, with no local server or port.
 
 - The token needs the `repo`, `read:org` and `workflow` scopes. Settings › Accounts names a missing one when you save.
 - For its own clones, fetches and pushes, git signs in through PR Watch (`ticket-workflow git-credential`) with that token. Your `~/.gitconfig` stays unchanged.
-- `ticket-workflow install --check` tests all of this in one go: it lists git, sign-in, config, Claude Code, Docker and
-  skills as `OK`, `MISSING` or optional.
-- It prints the fix with each. Config values still copied from the example are reported as such; no fix
-  points at a made-up host.
+- `ticket-workflow install --check` tests all of this in one go. It checks that `config.json` exists and lists git, sign-in, configured AI providers (Claude Code and Antigravity), Docker, and skills as `OK`, `MISSING`, or optional.
+- It prints the fix with each missing item.
 
 ### Jira credentials
 
@@ -176,9 +174,7 @@ release yet is never installed.
    lists the releases), so two releases behind shows both. Then **Update now** (or **Cancel**).
 3. A checkout fast-forwards to that release, then merges the skills only (`ticket-workflow update skills`, merged with your edits); there is no background job or app
    step.
-4. The app instead takes the release's `.zip` and `.zip.sha256`, checks the SHA-256, swaps itself in Applications and
-   restarts by itself within seconds, in the background (its window comes back only if it was open). While it installs, the dialog says
-   "Installing the new version…". The watcher's next check runs the new version.
+4. The app instead downloads the release's platform archive (`.zip` on macOS, `.tar.gz` on Linux, or `-windows-x86_64.zip` on Windows) and its `.sha256` file, checks the SHA-256, swaps itself in Applications or its app folder, and restarts within seconds in the background. Its window comes back only if it was open. While it installs, the dialog says "Installing the new version…". The watcher's next check runs the new version.
 5. **What's new** opens after each update by default (**Show What's new** in Settings › General), and when you click the version in the status bar.
 
 ![The update dialog: what changed, then Update now](dashboard-update.png)
@@ -192,14 +188,13 @@ release yet is never installed.
   dialog say why and when it tries again, and actions.log has one line. A release whose download is not attached
   yet is no update until it is.
 - When it is not safe (see below), it leaves the **Update** button and tells you why, once.
-- A fetch or a download that fails, or an app's `.zip` that fails its checks, is tried again 30 minutes later, without a
-  notification.
+- A fetch or a download that fails, or a release archive that fails its checks, is tried again 30 minutes later without a notification.
 
 **The version you run** is in the status bar at the bottom of the window: `v1.2.0` on a release, `v1.2.0+3` three commits past it (a checkout of
 `main`), the short commit before the first release. Click it to see **What's new** in it. **Check for updates**, in
 Settings › **General**, looks right away.
 
-**For the app:** a release is offered only once its `.zip` and `.zip.sha256` are attached. On an Enterprise host the release is read and downloaded with the host's token.
+**For the app:** a release is offered only once its platform archive (`.zip` on macOS, `.tar.gz` on Linux, or `-windows-x86_64.zip` on Windows) and `.sha256` file are attached. On an Enterprise host the release is read and downloaded with the host's token.
 
 **A checkout only ever fast-forwards.** It refuses, and tells you why, when:
 

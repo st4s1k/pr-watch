@@ -55,7 +55,7 @@ One row per session. Its job reads review, fix session, conflict pass, check ses
 Each row says its PR and its job, then what it is now: **running**,
 **idle, open for questions until 18:27** (**idle, open until it answers your session** while it owes your session an
 answer), or **ended**, which shows the time only. Head, model, actions and units are empty. The buttons that
-apply: **Stop** or **End session**, **Export** (on the Mac itself).
+apply: **Stop** or **End session**, **Export**.
 
 Clicking a session row opens its view-only screen in a big dialog over the dimmed window. No key is sent unless you
 turn on **Allow input**; to type in your own terminal, run `ticket-workflow attach`. The screen reads again every 2 s while it

@@ -11,6 +11,21 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated docs and skills to match the app
+
+- **Changed** Nothing changes in the app, only the docs and bundled skills. The docs sweep of 2026-12-25 updated 15
+  documentation pages and 2 skill reference files.
+- **Fixed** Updated `docs/using/` pages for one-window mode, Chat question buttons, the **Review** fold, and **Keep in
+  a fix session**. Also removed Mac-only notes on cross-platform actions and fixed the `docs/reviews/README.md` link
+  anchor.
+- **Fixed** Updated `docs/configuration/` and `docs/install/README.md` for password stores, `logs/` paths, unwatched
+  repo tags, platform archives, and `install --check`. Updated `docs/reviews/README.md` and
+  `docs/how-it-works/ticket-states/README.md` for per-repo auto review, plain events, network pauses, approval
+  settings, and ticket states.
+- **Fixed** Updated `skills-prw/prw-pr-implement/references/parts-and-gotchas.md` for `waits-for` and `step pr`.
+  Updated `skills-prw/prw-pr-review/references/pass.md` for `pr-watch merge-after` and the full `pr-watch read`
+  allowlist.
+
 ### Failed resume on a parked ticket keeps its park state
 
 - **Fixed** Resuming a parked ticket no longer clears its park state when the session fails to start. The ticket stays parked with its reason and keeps the Resume button.

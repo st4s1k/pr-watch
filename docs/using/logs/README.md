@@ -25,8 +25,8 @@ Events and Errors:
   keeps its filters while you view the other.
 - New lines appear on top as they are written. While you have scrolled down, the view holds still and a **3 new**
   line at the top takes you up. **Show older**, at the list's bottom, loads the lines before the last 1000, back through the days kept ([Keep logs for](../../configuration/general/README.md#keep-logs-for-days)).
-- **Show the file**: shows the file itself in Finder (`events.log` in the state folder; the Errors log's file is
-  `pr-watch.db`), to copy it or open it in another app. Only on the Mac itself.
+- **Show the file**: opens the file in your system file manager (`events.log` in the state folder; the Errors log's file is
+  `pr-watch.db`), to copy it or open it in another app.
 
 The Support bundle is one zip of `config.json`, `logs/*.log` and `errors.json`. It holds the logs, the errors and the settings, with tokens and known names masked. Read it before you share it: names it cannot know may be left.
 
@@ -41,5 +41,5 @@ In a terminal: `ticket-workflow events --follow`, `ticket-workflow logs open eve
 - Lines stand newest first, under **Today**, **Yesterday** or the day in full. An event reads *"api #215: new PR by Lena Kim"*, then its time, how long ago and its details, and a click opens its PR. An error reads its message, then its time, how long ago, severity, source and repo, with a **Details** fold.
 - **Repo** and a filter field (a PR number, a person, a word) filter Events. **Severity** and **Source** filter Errors. Each log keeps its own rows, so a switch back finds them where they were.
 - New lines come on top. While you have scrolled down, the view holds still, and **3 new** over the list takes you up. **Show older** loads the lines before the last 1000.
-- The foot names the file and counts its lines. **Show the file** shows it in Finder, on the Mac itself.
+- The foot names the file and counts its lines. **Show the file** opens it in your system file manager.
 - The **Errors** panel opens from the icon bar only. Activity has a panel of its own, see [Activity](../activity/README.md).

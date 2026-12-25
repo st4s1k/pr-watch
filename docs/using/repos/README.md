@@ -14,7 +14,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   unless [a rule you wrote](../../configuration/repos-and-rules/README.md#rules) or the PR's own switch says so. Each
   repo's switch below is greyed and disabled, keeping its own position; on again, they are as they were. Settings →
   Repos & rules greys them the same way. More:
-  [Reviews → On, off, or limited](../../reviews/README.md#automatic-review-on-off-or-limited).
+  [Reviews → On, off, or limited](../../reviews/README.md#auto-review-on-off-or-limited).
 - **Auto review** on a repo's line: automatic review for others' PRs in this repo alone (your own PRs still get automatic private reviews). Off, others' PRs in this repo leave the review queue at once
   (a running pass goes on); **Review now** on a card still works.
 - **Auto-rebase** has no switch here: the one in Settings › **My PRs** is for every repo, as it rebases only

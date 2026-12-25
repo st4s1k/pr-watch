@@ -101,7 +101,7 @@ for 30 days at most. A fix session splits its time over the tickets of the PRs i
 
 Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`, `hand`; how `auto` or `ask`). A ticket whose plan has a You step not ticked takes the
 `hand` row (default Pending) at its merge in place of `merge` or `story`, then shows as your own task. Once the
-ticket is at that status, `actions.log` says `<KEY>: left in Pending, a part by hand is left: <what>`. A session that
+ticket is at that status, `logs/actions.log` says `<KEY>: left in Pending, a part by hand is left: <what>`. A session that
 hands a ticket back with `ticket-workflow yield` makes the same move. Once you press **Done** on
 its steps, the ticket takes its `merge` row (a subtask) or its `story` row (a lone ticket) in place of `hand`.
 
@@ -180,7 +180,7 @@ began stays yours. **Start in my session** does not show while a session is on t
 shows on any OS whenever Claude Code is an active provider.
 
 **None** turns it off. A pick counts at once: no **Save** needed. Kept in
-`<state folder>/instructions/mine.json`, and each change is a line in `settings.log`.
+`<state folder>/instructions/mine.json`, and each change is a line in `logs/settings.log`.
 
 ### Tickets folder
 

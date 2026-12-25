@@ -84,7 +84,7 @@ hand"* or *"check by hand"*. A step that the ticket's Local work step did is lef
 Each line ends in ×; pointing at it (or tabbing to it) shows Delete branch too:
 
 - **×** takes it off this page at once and for good, also after a restart. Nothing changes on GitHub.
-- **Delete branch**, red, on the Mac only: asks first, *"Delete
+- **Delete branch**, red: asks first, *"Delete
   feature/export on GitHub?"*, Cancel focused. It deletes the branch on GitHub only; your local branch and the PR
   stay. Commits pushed to the branch after the merge are named in the question, and the button says so (*"Delete
   branch · 2 new commits"*). Done, its buttons say **branch deleted** instead; so does
@@ -99,7 +99,7 @@ The list's heading:
 
 - **Clear all** takes every line off this page at once, also after a restart; nothing changes on GitHub. Only a new
   merge shows in the list again.
-- **Delete merged branches…**, on the Mac only, when a line's branch can go: one question first, *"Delete 4 merged
+- **Delete merged branches…**, when a line's branch can go: one question first, *"Delete 4 merged
   branches on GitHub?"*, Cancel focused. It lists each branch it deletes (and commits pushed after the merge) and
   each it keeps and why: *"Kept: feature/retry, an open PR is on it."*, or a fork's. Then it deletes them one after
   another, each as Delete branch does, and says how many went (and why one did not).
@@ -156,7 +156,7 @@ on the session's row in the **Sessions** panel.
 - A card of your own PR lists every found finding in the **Review** part of the **Detail** pane. Each row has the
   severity mark, the title, and the file and line. The header and the Review step count them all. The Fix step counts
   only the ones that hold.
-- **Open terminal**, while its review runs in the background (on the Mac only): shows that Claude session's screen in
+- **Open terminal**, while its review runs in the background: shows that Claude session's screen in
   the window. It opens **View only**; press **Allow input** to type into it and answer its questions.
 - **Export**, on the session's row in **Sessions**: saves the session's whole history as one Markdown file in
   `<state_dir>/exports/` and shows it in Finder.

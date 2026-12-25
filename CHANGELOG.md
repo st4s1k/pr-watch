@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ignore intentional getrandom4 dependency in prw-adapters
+
+- **Changed** Nothing changes for you, only a Cargo metadata tweak. `crates/adapters/Cargo.toml`
+  now ignores `getrandom4` in `cargo-machete` metadata so unused-dependency checks pass with 0 findings.
+
 ### Updated docs and skills to match the app
 
 - **Changed** Nothing changes in the app, only the docs and bundled skills. The docs sweep of 2026-12-25 updated 15

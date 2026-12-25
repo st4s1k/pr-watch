@@ -698,7 +698,7 @@ async fn opening_chat_with_untriaged_comment_wakes_session_with_triage() {
     sessions.expect_start().returning(move |_, _, _, argv| {
         captured.lock().unwrap().push(argv.join(" "));
         notify.notify_one();
-        Err(StartError::EndedAtOnce("mocked".into()))
+        Ok(())
     });
     let mut board = mock_board();
     board.expect_site().returning(String::new);
@@ -762,6 +762,12 @@ async fn opening_chat_with_untriaged_comment_wakes_session_with_triage() {
     tokio::time::timeout(Duration::from_secs(5), done.notified())
         .await
         .expect("session start was not triggered on manual chat open");
+    let drained = Arc::new(tokio::sync::Notify::new());
+    let flush = Arc::clone(&drained);
+    lean.runtime.typer.push(move || flush.notify_one());
+    tokio::time::timeout(Duration::from_secs(5), drained.notified())
+        .await
+        .expect("wake_triage did not finish");
 
     let starts = sent_prompt.lock().unwrap().clone();
     assert_eq!(starts.len(), 1);
@@ -780,5 +786,93 @@ async fn opening_chat_with_untriaged_comment_wakes_session_with_triage() {
         .await
         .unwrap();
     assert_eq!(triaged.as_deref(), Some("99"));
+    lean.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn opening_chat_leaves_comment_untriaged_when_triage_launch_fails() {
+    let mut sessions = mock_sessions();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("usage limit".into())));
+    let mut board = mock_board();
+    board.expect_site().returning(String::new);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    board
+        .expect_check_login()
+        .returning(|| Err(Fail::NoLogin("no login".into())));
+    let mut parts = TestParts::new();
+    parts.sessions = sessions;
+    parts.programs = pruning();
+    parts.board = board;
+    let lean = Lean::start("chat-open-triage-fail", parts).await;
+    claude_installed();
+
+    let reg = Arc::clone(&lean.runtime.registry);
+    lean.runtime
+        .job(move |db| {
+            let now = prw_types::clock::now();
+            let machine = prw_store::door::Machine::<prw_tickets::NewComment>::of("API-42", None);
+            machine
+                .advance(
+                    prw_tickets::CommentEvent::Comment,
+                    prw_core::table::Who::Check,
+                )
+                .why("a comment on its ticket")
+                .send(db, &reg, now)
+                .unwrap();
+            prw_store::keep::Keep::on(db)
+                .note_put(
+                    "ticket-comment",
+                    "API-42",
+                    &json!({
+                        "id": "99",
+                        "who": "Ana Lopes",
+                        "at": now - 60,
+                        "asks": false,
+                        "text": "Regression on empty cart",
+                        "url": "https://j.test/browse/API-42?focusedCommentId=99"
+                    })
+                    .to_string(),
+                )
+                .unwrap();
+        })
+        .await
+        .unwrap();
+
+    let rt = Arc::clone(&lean.runtime);
+    let opened = tokio::task::spawn_blocking(move || {
+        ChatRoutes::press_typed(
+            &rt,
+            &ChatPress::Open {
+                args: json!({"key": "API-42"}),
+            },
+        )
+    })
+    .await
+    .unwrap();
+    assert!(opened.is_ok(), "{opened:?}");
+    let drained = Arc::new(tokio::sync::Notify::new());
+    let notify = Arc::clone(&drained);
+    lean.runtime.typer.push(move || notify.notify_one());
+    tokio::time::timeout(Duration::from_secs(5), drained.notified())
+        .await
+        .expect("wake_triage did not finish");
+
+    let triaged = lean
+        .runtime
+        .job(|db| prw_tickets::NewComment::triaged_id(db, "API-42"))
+        .await
+        .unwrap();
+    assert!(
+        triaged.is_none(),
+        "failed launch marked triaged: {triaged:?}"
+    );
     lean.end().await;
 }

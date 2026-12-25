@@ -1910,3 +1910,54 @@ fn a_message_that_came_while_the_start_ran_is_typed_once_after_it() {
     swept(&mut w, &sessions, NOW + 120);
     swept(&mut w, &sessions, NOW + 180);
 }
+
+#[test]
+fn wake_with_queues_untold_and_returns_ok_when_live_deliver_fails() {
+    let mut w = World::new("wake-live-err");
+    w.live("chat", "idle");
+    let n = Chat::add(
+        &mut w.conn,
+        &w.chat.id,
+        "session",
+        "say",
+        "Jira bubble",
+        &json!({"from": "Jira", "comment": "12"}),
+        NOW,
+    )
+    .unwrap();
+    let sessions = refuses(MINE);
+
+    let out = on_chat(&mut w, &sessions, |session, conn| {
+        session.wake_with(&Direct::on(conn), n, "Triage this comment", NOW)
+    });
+
+    assert!(out.is_ok(), "{out:?}");
+    assert_eq!(mark_of(&w, n, "untold"), "Triage this comment");
+}
+
+#[test]
+fn wake_with_returns_err_without_untold_when_cold_launch_fails() {
+    let mut w = World::new("wake-cold-err");
+    let n = Chat::add(
+        &mut w.conn,
+        &w.chat.id,
+        "session",
+        "say",
+        "Jira bubble",
+        &json!({"from": "Jira", "comment": "12"}),
+        NOW,
+    )
+    .unwrap();
+    let mut sessions = none_running(&w);
+    sessions
+        .expect_start()
+        .once()
+        .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("no host".into())));
+
+    let out = on_chat(&mut w, &sessions, |session, conn| {
+        session.wake_with(&Direct::on(conn), n, "Triage this comment", NOW)
+    });
+
+    assert!(out.is_err());
+    assert_eq!(mark_of(&w, n, "untold"), Value::Null);
+}

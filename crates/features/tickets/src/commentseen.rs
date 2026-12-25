@@ -4,7 +4,6 @@ use crate::rules::newcomments::CommentTriage;
 use crate::Error;
 use prw_core::log::OrLog;
 use prw_core::table::Who;
-use prw_store::chat::Chat;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use serde_json::json;
@@ -59,15 +58,14 @@ impl CommentSeen<'_> {
             self.press(conn).or_log("comment seen");
             return None;
         }
-        let text = triage.bubble(now);
-        let fields = json!({"from": "Jira", "comment": comment["id"]});
-        let Ok(n) = Chat::add(conn, chat_id, "session", "say", &text, &fields, now) else {
-            return None;
+        let n = match NewComment::put_bubble(conn, chat_id, &triage, now) {
+            Ok(n) => n,
+            Err(why) => {
+                Err::<(), _>(why).or_log("comment into chat");
+                return None;
+            }
         };
         self.press(conn).or_log("comment seen");
-        if !triage.comment_id.is_empty() {
-            NewComment::mark_triaged(conn, key, &triage.comment_id);
-        }
         Some(TriagedMessage { n, triage })
     }
 }

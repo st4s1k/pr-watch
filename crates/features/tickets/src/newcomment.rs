@@ -8,6 +8,7 @@ use prw_core::log::OrLog;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Mover, StateDef, TableDef, Who};
+use prw_store::chat::Chat;
 use prw_store::door::{self, Advance, Machine};
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -102,6 +103,33 @@ impl NewComment {
 
     pub fn mark_triaged(conn: &Db, key: &str, comment_id: &str) {
         Self::put(conn, TRIAGED, key, &json!({"id": comment_id}));
+    }
+
+    pub fn put_bubble(
+        conn: &mut Db,
+        chat_id: &str,
+        triage: &CommentTriage,
+        now: i64,
+    ) -> Result<i64, prw_store::ChatError> {
+        if !triage.comment_id.is_empty() {
+            if let Some(n) = Chat::messages(conn, chat_id, 0)
+                .into_iter()
+                .find(|one| one["fields"]["comment"].as_str() == Some(triage.comment_id.as_str()))
+                .and_then(|one| one["n"].as_i64())
+            {
+                return Ok(n);
+            }
+        }
+        let fields = json!({"from": "Jira", "comment": triage.comment_id});
+        Chat::add(
+            conn,
+            chat_id,
+            "session",
+            "say",
+            &triage.bubble(now),
+            &fields,
+            now,
+        )
     }
 
     pub fn due_triages(conn: &Db, state_dir: &StateDir) -> Vec<CommentTriage> {

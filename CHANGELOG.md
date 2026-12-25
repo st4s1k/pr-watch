@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Keep failed Jira comment triage retryable and log chat database errors
+
+- **Fixed** Failed Jira comment triage now retries on the next check instead of dropping the comment.
+  PR Watch marks a comment triaged only after the chat session starts or queues the prompt.
+  Retries reuse the existing Jira bubble instead of posting a duplicate.
+- **Fixed** PR Watch now logs chat database errors during Jira comment triage instead of dropping them.
+
 ### Cut crates/core/src/cli/agy.rs::parse_log into smaller functions
 - **Changed** Nothing changes for you. `Agy::parse_log` now delegates each entry kind to its own helper, cutting its size from 130 to 22 lines (biggest helper 36 lines).
 

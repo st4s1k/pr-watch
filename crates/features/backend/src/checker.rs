@@ -124,23 +124,20 @@ impl Checker {
     fn triage_new_comments(round: &mut Round, parts: &dyn BackendParts) {
         let due = NewComment::due_triages(round.conn, round.state_dir);
         for triage in due {
-            let Ok(chat) = Chat::open_record(round.conn, &json!({"key": triage.key}), round.now)
-            else {
-                continue;
+            let chat = match Chat::open_record(round.conn, &json!({"key": triage.key}), round.now) {
+                Ok(chat) => chat,
+                Err(why) => {
+                    Err::<(), _>(why).or_log("new comment triage chat");
+                    continue;
+                }
             };
-            let fields = json!({"from": "Jira", "comment": triage.comment_id});
-            let Ok(n) = Chat::add(
-                round.conn,
-                &chat.id,
-                "session",
-                "say",
-                &triage.bubble(round.now),
-                &fields,
-                round.now,
-            ) else {
-                continue;
+            let n = match NewComment::put_bubble(round.conn, &chat.id, &triage, round.now) {
+                Ok(n) => n,
+                Err(why) => {
+                    Err::<(), _>(why).or_log("new comment triage bubble");
+                    continue;
+                }
             };
-            NewComment::mark_triaged(round.conn, &triage.key, &triage.comment_id);
             let card = if ChatSession::live(round.conn, &chat).is_none() {
                 chat.card()
                     .and_then(|target| {
@@ -163,9 +160,10 @@ impl Checker {
                 &chat,
             )
             .with_card(&card);
-            session
-                .wake_with(&Direct::on(round.conn), n, &triage.prompt(), round.now)
-                .or_log("new comment triage");
+            match session.wake_with(&Direct::on(round.conn), n, &triage.prompt(), round.now) {
+                Ok(()) => NewComment::mark_triaged(round.conn, &triage.key, &triage.comment_id),
+                Err(why) => Err::<(), _>(why).or_log("new comment triage"),
+            }
         }
     }
 

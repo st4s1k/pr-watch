@@ -316,3 +316,58 @@ fn manual_chat_open_does_not_retrigger_already_triaged_comment() {
     );
     assert!(Chat::newest(&conn, &chat.id, "say").is_none());
 }
+
+#[test]
+fn into_chat_does_not_mark_triaged_before_wake() {
+    let (mut conn, reg) = db();
+    let machine = NewComment::of(&conn, "API-42");
+    NewComment::send(
+        machine.advance(CommentEvent::Comment, Who::Check),
+        &reg,
+        &mut conn,
+        T0,
+    )
+    .unwrap();
+    NewComment::put(
+        &conn,
+        KEPT,
+        "API-42",
+        &json!({"id": "12", "who": "Ana Lopes", "at": T0 + 100, "text": "Please check",
+            "url": "https://j.test/browse/API-42?focusedCommentId=12"}),
+    );
+    let chat = Chat::open_record(&mut conn, &json!({"key": "API-42"}), T1).unwrap();
+    let triaged = CommentSeen {
+        reg: &reg,
+        key: "API-42",
+        now: T1,
+    }
+    .into_chat(&mut conn, &chat.id);
+    assert!(triaged.is_some());
+    assert!(NewComment::triaged_id(&conn, "API-42").is_none());
+}
+
+#[test]
+fn put_bubble_deduplicates_by_comment_id() {
+    let (mut conn, _) = db();
+    let chat = Chat::open_record(&mut conn, &json!({"key": "API-42"}), T1).unwrap();
+    let first = CommentTriage::from_kept(
+        "API-42",
+        "In Progress",
+        &json!({"id": "12", "who": "Ana Lopes", "at": T0 + 100, "text": "Please check",
+            "url": "https://j.test/browse/API-42?focusedCommentId=12"}),
+    );
+    let n1 = NewComment::put_bubble(&mut conn, &chat.id, &first, T1).unwrap();
+    let n2 = NewComment::put_bubble(&mut conn, &chat.id, &first, T2).unwrap();
+    assert_eq!(n1, n2);
+    assert_eq!(Chat::messages(&conn, &chat.id, 0).len(), 1);
+
+    let second = CommentTriage::from_kept(
+        "API-42",
+        "In Progress",
+        &json!({"id": "13", "who": "Ana Lopes", "at": T0 + 200, "text": "Follow-up",
+            "url": "https://j.test/browse/API-42?focusedCommentId=13"}),
+    );
+    let n3 = NewComment::put_bubble(&mut conn, &chat.id, &second, T2).unwrap();
+    assert_ne!(n3, n1);
+    assert_eq!(Chat::messages(&conn, &chat.id, 0).len(), 2);
+}

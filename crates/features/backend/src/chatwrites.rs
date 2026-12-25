@@ -15,6 +15,8 @@ use serde_json::Value;
 
 pub(crate) struct OpenedTriage {
     pub chat_id: String,
+    pub key: String,
+    pub comment_id: String,
     pub n: i64,
     pub prompt: String,
 }
@@ -49,10 +51,15 @@ impl DbChange for ChatOpened {
                     now,
                 }
                 .into_chat(db, id)
-                .map(|triaged| OpenedTriage {
-                    chat_id: id.clone(),
-                    n: triaged.n,
-                    prompt: triaged.triage.prompt(),
+                .map(|triaged| {
+                    let prompt = triaged.triage.prompt();
+                    OpenedTriage {
+                        chat_id: id.clone(),
+                        key: triaged.triage.key,
+                        comment_id: triaged.triage.comment_id,
+                        n: triaged.n,
+                        prompt,
+                    }
                 })
             });
         let need_chips = if triage.is_some() {

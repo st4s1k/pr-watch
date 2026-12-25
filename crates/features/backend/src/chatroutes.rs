@@ -23,7 +23,7 @@ use prw_sessions::sender::Sender;
 use prw_store::chat::Chat;
 use prw_store::store::{self, Store};
 use prw_tickets::question::Question;
-use prw_tickets::Others;
+use prw_tickets::{NewComment, Others};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -147,8 +147,13 @@ impl ChatRoutes {
         let card = Self::card_text(rt, id);
         let lane = RuntimeLane(rt);
         let now = clock::now();
-        let Some(chat) = lane.read(|conn| Chat::get(conn, id)).ok().flatten() else {
-            return;
+        let chat = match lane.read(|conn| Chat::get(conn, id)) {
+            Ok(Some(chat)) => chat,
+            Ok(None) => return,
+            Err(why) => {
+                Err::<(), _>(why).or_log("chat triage read");
+                return;
+            }
         };
         let parts = &*rt.parts;
         let session = ChatSession::of(
@@ -160,8 +165,16 @@ impl ChatRoutes {
             &chat,
         )
         .with_card(&card);
-        if let Err(why) = session.wake_with(&lane, triage.n, &triage.prompt, now) {
-            log::action(&format!("chat {id}: {why}"));
+        match session.wake_with(&lane, triage.n, &triage.prompt, now) {
+            Ok(()) => {
+                if !triage.comment_id.is_empty() {
+                    let key = triage.key.clone();
+                    let comment_id = triage.comment_id.clone();
+                    lane.write(move |conn| NewComment::mark_triaged(conn, &key, &comment_id))
+                        .or_log("chat triage mark");
+                }
+            }
+            Err(why) => log::action(&format!("chat {id}: {why}")),
         }
         rt.nudge();
     }

@@ -1142,7 +1142,7 @@ async fn a_late_start_merges_the_first_pr_and_keeps_the_second_for_the_next_chec
 #[test]
 fn auto_triage_runs_once_per_comment_id_on_active_and_testing_and_skips_closed() {
     use prw_core::config::Settings;
-    use prw_core::session::{ClientError, StartError};
+    use prw_core::session::ClientError;
     use prw_core::table::Who;
     use prw_pr::engine::Ctx;
     use prw_store::door::Machine;
@@ -1161,6 +1161,8 @@ fn auto_triage_runs_once_per_comment_id_on_active_and_testing_and_skips_closed()
 
     let started_args = Arc::new(Mutex::new(Vec::<String>::new()));
     let captured = Arc::clone(&started_args);
+    let sent_prompts = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sent = Arc::clone(&sent_prompts);
     let mut stub = StubParts::empty(0);
     stub.board.expect_site().returning(String::new);
     stub.board
@@ -1174,8 +1176,12 @@ fn auto_triage_runs_once_per_comment_id_on_active_and_testing_and_skips_closed()
         .expect_start()
         .returning(move |_, _, _, argv| {
             captured.lock().unwrap().push(argv.join(" "));
-            Err(StartError::EndedAtOnce("mocked".into()))
+            Ok(())
         });
+    stub.sessions.expect_send().returning(move |_, line| {
+        sent.lock().unwrap().push(line.to_string());
+        Ok(())
+    });
     let parts: Arc<dyn crate::parts::BackendParts> = Arc::new(stub);
     let reg = Checker::default_registry();
     let settings = Settings::of(&sb.state_dir);
@@ -1267,11 +1273,127 @@ fn auto_triage_runs_once_per_comment_id_on_active_and_testing_and_skips_closed()
         let mut round = ctx.round(&[], &[], &mut found);
         Checker::triage_new_comments(&mut round, parts.as_ref());
     }
-    assert_eq!(started_args.lock().unwrap().len(), 3);
+    assert_eq!(started_args.lock().unwrap().len(), 2);
+    assert_eq!(sent_prompts.lock().unwrap().len(), 1);
     assert_eq!(
         NewComment::triaged_id(&sb.conn, "API-42").as_deref(),
         Some("13")
     );
+
+    match prev_home {
+        Some(v) => std::env::set_var("HOME", v),
+        None => std::env::remove_var("HOME"),
+    }
+    match prev_rel {
+        Some(v) => std::env::set_var("PRW_RELEASE_DIR", v),
+        None => std::env::remove_var("PRW_RELEASE_DIR"),
+    }
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn auto_triage_retries_after_failed_launch_without_duplicating_bubble() {
+    use prw_core::config::Settings;
+    use prw_core::session::{ClientError, StartError};
+    use prw_core::table::Who;
+    use prw_pr::engine::Ctx;
+    use prw_store::chat::Chat;
+    use prw_store::door::Machine;
+    use prw_tickets::{CommentEvent, NewComment};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let mut sb = CheckerSandbox::new("comment-triage-retry");
+    let home = sb.path.join("home");
+    std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+    std::fs::write(home.join(".local/bin/claude"), "").unwrap();
+    std::fs::create_dir_all(home.join("release/skills")).unwrap();
+    let prev_home = std::env::var_os("HOME");
+    let prev_rel = std::env::var_os("PRW_RELEASE_DIR");
+    std::env::set_var("HOME", &home);
+    std::env::set_var("PRW_RELEASE_DIR", home.join("release"));
+    std::env::remove_var("CLAUDE_CONFIG_DIR");
+
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&attempts);
+    let mut stub = StubParts::empty(0);
+    stub.board.expect_site().returning(String::new);
+    stub.board
+        .expect_check_login()
+        .returning(|| Err(prw_core::jira::Fail::NoLogin("no login".into())));
+    stub.sessions.expect_list().returning(Vec::new);
+    stub.sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    stub.sessions.expect_start().returning(move |_, _, _, _| {
+        if count.fetch_add(1, Ordering::SeqCst) == 0 {
+            Err(StartError::EndedAtOnce("usage limit".into()))
+        } else {
+            Ok(())
+        }
+    });
+    let parts: Arc<dyn crate::parts::BackendParts> = Arc::new(stub);
+    let reg = Checker::default_registry();
+    let settings = Settings::of(&sb.state_dir);
+
+    let now = 1_762_074_600;
+    let kept_tickets = serde_json::json!({
+        "meId": "me-id",
+        "rows": [
+            {"key": "API-42", "mine": true, "status": "In Progress", "category": "indeterminate"}
+        ]
+    });
+    prw_store::claimed::Claims(&sb.conn)
+        .keep_read(Arc::new(kept_tickets))
+        .unwrap();
+    Machine::<NewComment>::of("API-42", None)
+        .advance(CommentEvent::Comment, Who::Check)
+        .why("a comment on its ticket")
+        .send(&mut sb.conn, &reg, now)
+        .unwrap();
+    Keep::on(&sb.conn)
+        .note_put(
+            "ticket-comment",
+            "API-42",
+            &serde_json::json!({
+                "id": "12",
+                "who": "Ana Lopes",
+                "at": now - 60,
+                "asks": false,
+                "text": "Please verify edge case",
+                "url": "https://j.test/browse/API-42?focusedCommentId=12"
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+    let mut found = Vec::new();
+    {
+        let mut ctx = Ctx::new(&mut sb.conn, &reg, &sb.state_dir, &settings);
+        let mut round = ctx.round(&[], &[], &mut found);
+        Checker::triage_new_comments(&mut round, parts.as_ref());
+    }
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    assert!(NewComment::triaged_id(&sb.conn, "API-42").is_none());
+
+    {
+        let mut ctx = Ctx::new(&mut sb.conn, &reg, &sb.state_dir, &settings);
+        let mut round = ctx.round(&[], &[], &mut found);
+        Checker::triage_new_comments(&mut round, parts.as_ref());
+        Checker::triage_new_comments(&mut round, parts.as_ref());
+    }
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        NewComment::triaged_id(&sb.conn, "API-42").as_deref(),
+        Some("12")
+    );
+    let chat = Chat::find_open(&sb.conn, &serde_json::json!({"key": "API-42"}))
+        .unwrap()
+        .unwrap();
+    let jira_bubbles = Chat::messages(&sb.conn, &chat.id, 0)
+        .into_iter()
+        .filter(|one| one["fields"]["comment"].as_str() == Some("12"))
+        .count();
+    assert_eq!(jira_bubbles, 1);
 
     match prev_home {
         Some(v) => std::env::set_var("HOME", v),

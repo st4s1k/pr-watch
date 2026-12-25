@@ -260,7 +260,8 @@ impl<'a> ChatSession<'a> {
             match self.deliver(&record, &line) {
                 Ok(Sent::Typed) => {
                     let session_id = record.id;
-                    lane.write(move |conn| Self::mark_working(conn, &session_id, now))?;
+                    lane.write(move |conn| Self::mark_working(conn, &session_id, now))
+                        .or_log("chat working");
                     Ok(())
                 }
                 Ok(Sent::NotNow(wait)) => {
@@ -269,9 +270,10 @@ impl<'a> ChatSession<'a> {
                     Ok(())
                 }
                 Err(why) => {
+                    log::action(&format!("chat {}: {why}", self.chat.id));
                     self.mark(lane, n, UNTOLD, json!(line));
                     Self::not_taken(lane, &self.chat.id, &why, now);
-                    Err(why.into())
+                    Ok(())
                 }
             }
         } else {

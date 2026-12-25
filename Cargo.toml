@@ -123,6 +123,7 @@ prw-action = { path = "crates/action" }
 prw-answers = { path = "crates/answers" }
 prw-adapters = { path = "crates/adapters" }
 prw-activity = { path = "crates/features/activity" }
+prw-bundle = { path = "crates/bundle" }
 prw-cards = { path = "crates/features/cards" }
 prw-chat = { path = "crates/features/chat" }
 prw-cli = { path = "crates/cli" }

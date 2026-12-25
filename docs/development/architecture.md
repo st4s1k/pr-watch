@@ -70,7 +70,7 @@ crates/
                  from assets/icon.svg, assets/icon-plus.svg, assets/icon-dev.svg and assets/icon-template.svg; its tests (tests/all.rs) are one program
 skills-prw/      the skills PR Watch ships, in `pr-watch` and `ticket-workflow` words
 plugins/         a local Claude Code plugin; never shipped
-bin/             build-app.sh (the app and its DMG) and release.sh (the release cut)
+bin/             release.sh (the release cut; `crates/bundle` builds the app and its DMG)
 dev/             the development tools (the queue runner, the devboard, specs); never shipped
 ```
 

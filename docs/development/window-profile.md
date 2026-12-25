@@ -742,7 +742,7 @@ in `App::show`.
 
 No release build has puffin. The test `no_release_build_has_puffin` asks cargo for the crates a release builds
 (`cargo tree --workspace -e no-dev`). It fails when puffin is among them, however `dev` came on. A default feature, a feature
-of a dependency or another crate each count. It also fails when `bin/build-app.sh`, `bin/release.sh` or the release
+of a dependency or another crate each count. It also fails when `prw-bundle`, `bin/release.sh` or the release
 workflow passes `--features dev`, `-F dev` or `--all-features`.
 
 `puffin_egui` is not used. Its latest release (0.30.0) needs egui 0.33, and PR Watch uses egui 0.37. The window draws its own small

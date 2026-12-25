@@ -9,7 +9,7 @@
 # The Dev job for arm64 also leaves `app-symbols`, the window app's symbol table for reading profiles; no release carries it.
 # pack: one Mac makes the apps, archives and DMGs out of what those four compiled, and compiles nothing.
 # windows, linux: only with `others`.
-# An edition is called by its word of bin/build-app.sh: reviews-only is the plain app.
+# An edition is called by its word of prw-bundle: reviews-only is the plain app.
 name: release-build
 
 on:
@@ -82,8 +82,12 @@ jobs:
       - name: Compile
         run: |
           mkdir compiled
+          cargo build --release --locked -p prw-bundle
+          if [ "$EDITIONS" = "dev" ] && [ "$CPU" = "arm64" ]; then
+            tar -C target/release -chf compiled/prw-bundle.tar prw-bundle
+          fi
           for edition in $EDITIONS; do
-            bin/build-app.sh "--$edition" --compile --arch "$CPU" --version "$VERSION"
+            target/release/prw-bundle "--$edition" --compile --arch "$CPU" --version "$VERSION"
             tar -C target -chf "compiled/$edition-$CPU.tar" \
               "$TRIPLE"/release/{pr-watch-app,pr-watch,ticket-workflow,pr-watch-session,pr-watch.dSYM,ticket-workflow.dSYM}
           done
@@ -135,13 +139,14 @@ jobs:
       # release carries those of Plus. With `true` as its cargo the script packs what the folder holds.
       - name: Pack
         run: |
+          tar -C compiled -xf compiled/prw-bundle.tar
           for edition in reviews-only plus dev; do
             mkdir "compiled/$edition"
             for cpu in arm64 x86_64; do
               tar -C "compiled/$edition" -xf "compiled/$edition-$cpu.tar"
             done
             CARGO=/usr/bin/true CARGO_TARGET_DIR="$PWD/compiled/$edition" \
-              bin/build-app.sh "--$edition" --version "$VERSION" --out dist
+              compiled/prw-bundle "--$edition" --version "$VERSION" --out dist
           done
 
       # The files the updater looks for, as bin/release.sh checks them, and the symbols
@@ -184,7 +189,7 @@ jobs:
 
       - &build
         name: Build
-        run: cargo build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host
+        run: cargo build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host -p prw-bundle
 
       - name: Bundle
         run: |
@@ -194,7 +199,7 @@ jobs:
           cp "target/release/pr-watch.exe" "$STAGE/bin/pr-watch.exe"
           cp "target/release/ticket-workflow.exe" "$STAGE/bin/ticket-workflow.exe"
           cp "target/release/pr-watch-session.exe" "$STAGE/bin/pr-watch-session.exe"
-          bin/build-app.sh --list > stage/files.txt
+          target/release/prw-bundle --list > stage/files.txt
           tar -T stage/files.txt -cf stage/files.tar
           tar -C "$STAGE" -xf stage/files.tar
           printf '%s\n' "$VERSION" > "$STAGE/VERSION"
@@ -244,7 +249,7 @@ jobs:
           install -m 755 "target/release/pr-watch" "$STAGE/bin/pr-watch"
           install -m 755 "target/release/ticket-workflow" "$STAGE/bin/ticket-workflow"
           install -m 755 "target/release/pr-watch-session" "$STAGE/bin/pr-watch-session"
-          bin/build-app.sh --list > stage/files.txt
+          target/release/prw-bundle --list > stage/files.txt
           tar -T stage/files.txt -cf stage/files.tar
           tar -C "$STAGE" -xf stage/files.tar
           printf '%s\n' "$VERSION" > "$STAGE/VERSION"

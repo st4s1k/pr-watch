@@ -15,7 +15,7 @@
 # starts with a "## Unreleased" section that says something; the Keychain has a working GitHub token for the remote's
 # host; the tests pass (cargo nextest at the root, or the command in RELEASE_TESTS); the upstream branch did not move
 # meanwhile. Then that heading becomes "## vX.Y.Z · <today>" (its ### changes stay), those changelog files are
-# committed as "Release vX.Y.Z", the desktop app is built from that commit (bin/build-app.sh: the DMG and its .sha256),
+# committed as "Release vX.Y.Z", the desktop app is built from that commit (prw-bundle: the DMG and its .sha256),
 # the commit is tagged vX.Y.Z, the commit and the tag are pushed together, `prw-dev run github-release create` makes the release with
 # that section as its notes, a draft until `prw-dev run github-release upload` has attached the DMG and its .sha256 (no
 # app sees a release without them), and then publishes it. So a release always has its DMG, also where GitHub Actions
@@ -207,20 +207,28 @@ setup_github_and_dist() {
   fi
   DIST=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-dist.XXXXXX")
 }
+run_bundle() {
+  if [ -n "${PRW_BUNDLE:-}" ]; then
+    "$PRW_BUNDLE" "$@"
+  else
+    local cargo=${CARGO:-$HOME/.cargo/bin/cargo}
+    "$cargo" run --release --locked -p prw-bundle -- "$@"
+  fi
+}
 build_here() {   # all three editions of this copy as it is now, into $DIST
-  bin/build-app.sh --version "$VERSION" --out "$DIST" > "$DIST/build.log" 2>&1 || {
+  run_bundle --version "$VERSION" --out "$DIST" > "$DIST/build.log" 2>&1 || {
     tail -5 "$DIST/build.log" >&2
     report "the desktop app did not build" "Nothing is released. Fix what the build says (its log is the detail), \
 then run bin/release.sh again; or release with --no-dmg." "$DIST/build.log"
     return 1
   }
-  bin/build-app.sh --plus --version "$VERSION" --out "$DIST" > "$DIST/build-plus.log" 2>&1 || {
+  run_bundle --plus --version "$VERSION" --out "$DIST" > "$DIST/build-plus.log" 2>&1 || {
     tail -5 "$DIST/build-plus.log" >&2
     report "the Plus edition did not build" "Nothing is released. Fix what the build says (its log is the detail), \
 then run bin/release.sh again; or release with --no-dmg." "$DIST/build-plus.log"
     return 1
   }
-  bin/build-app.sh --dev --version "$VERSION" --out "$DIST" > "$DIST/build-dev.log" 2>&1 || {
+  run_bundle --dev --version "$VERSION" --out "$DIST" > "$DIST/build-dev.log" 2>&1 || {
     tail -5 "$DIST/build-dev.log" >&2
     report "the developer edition did not build" "Nothing is released. Fix what the build says (its log is the detail), \
 then run bin/release.sh again; or release with --no-dmg." "$DIST/build-dev.log"
@@ -340,7 +348,7 @@ upload_and_publish() {
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
 bin/release.sh printed."
     fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:
-  bin/build-app.sh --version $VERSION && bin/build-app.sh --plus --version $VERSION && bin/build-app.sh --dev --version $VERSION && $PRW_DEV_BIN run github-release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/PR-Watch-$VERSION.zip dist/PR-Watch-$VERSION.zip.sha256 dist/$(basename "$plus_dmg") dist/$(basename "$plus_dmg").sha256 dist/PR-Watch-Plus-$VERSION.zip dist/PR-Watch-Plus-$VERSION.zip.sha256 dist/pr-watch-$VERSION dist/pr-watch-$VERSION.sha256 dist/ticket-workflow-$VERSION dist/ticket-workflow-$VERSION.sha256 dist/$(basename "$dev_dmg") dist/$(basename "$dev_dmg").sha256 dist/PR-Watch-Dev-$VERSION.zip dist/PR-Watch-Dev-$VERSION.zip.sha256
+  cargo run --release --locked -p prw-bundle -- --version $VERSION && cargo run --release --locked -p prw-bundle -- --plus --version $VERSION && cargo run --release --locked -p prw-bundle -- --dev --version $VERSION && $PRW_DEV_BIN run github-release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/PR-Watch-$VERSION.zip dist/PR-Watch-$VERSION.zip.sha256 dist/$(basename "$plus_dmg") dist/$(basename "$plus_dmg").sha256 dist/PR-Watch-Plus-$VERSION.zip dist/PR-Watch-Plus-$VERSION.zip.sha256 dist/pr-watch-$VERSION dist/pr-watch-$VERSION.sha256 dist/ticket-workflow-$VERSION dist/ticket-workflow-$VERSION.sha256 dist/$(basename "$dev_dmg") dist/$(basename "$dev_dmg").sha256 dist/PR-Watch-Dev-$VERSION.zip dist/PR-Watch-Dev-$VERSION.zip.sha256
   $PRW_DEV_BIN run github-release edit $VERSION --draft=false"
   }
   say "attached $(basename "$dmg"), $(basename "${dmg%.dmg}.zip"), $(basename "$plus_dmg"), $(basename "${plus_dmg%.dmg}.zip"), $(basename "$pr_watch"), $(basename "$ticket_wf"), $(basename "$dev_dmg"), $(basename "${dev_dmg%.dmg}.zip") and their .sha256"

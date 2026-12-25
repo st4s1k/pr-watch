@@ -5086,6 +5086,7 @@ name = "prw-bundle"
 version = "0.1.0"
 dependencies = [
  "prw-types",
+ "sha2",
 ]
 
 [[package]]
@@ -5630,6 +5631,7 @@ dependencies = [
  "flate2",
  "mockall",
  "prw-answers",
+ "prw-bundle",
  "prw-core",
  "prw-errors",
  "prw-install",
@@ -5680,6 +5682,7 @@ dependencies = [
  "proptest",
  "prw-action",
  "prw-answers",
+ "prw-bundle",
  "prw-core",
  "prw-dev",
  "prw-types",
@@ -7071,6 +7074,7 @@ dependencies = [
  "prw-adapters",
  "prw-answers",
  "prw-backend",
+ "prw-bundle",
  "prw-cards",
  "prw-chat",
  "prw-cli",

@@ -43,7 +43,7 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md); [Architecture](architectu
 
 ## Building the app
 
-`bin/build-app.sh` builds the app and the DMG into `dist/` and prints the SHA-256. The app's program is `pr-watch-app`,
+`prw-bundle` (`cargo run --release -p prw-bundle --`) builds the app and the DMG into `dist/` and prints the SHA-256. The app's program is `pr-watch-app`,
 the egui window and in-process backend; it is built with cargo, with the session host: no cargo
 stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app carries `pr-watch-app`, `pr-watch`, `ticket-workflow`, the session host,
 `skills-prw/` and a few data files; no script and no Python and no web page.

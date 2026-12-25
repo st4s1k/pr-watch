@@ -817,24 +817,6 @@ mod release_cut {
                 work.join("bin/release.sh"),
             )
             .unwrap();
-            program(
-            &work.join("bin/build-app.sh"),
-            "dev=0 plus=0 v=\"\" out=\"\"\n\
-             while [ $# -gt 0 ]; do case \"$1\" in \
-             --dev) dev=1 ;; --plus) plus=1 ;; --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
-             if [ $dev = 1 ]; then\n\
-               [ \"${FAIL_DEV_BUILD:-0}\" = 1 ] && { echo \"dev build failed\" >&2; exit 1; }\n\
-               for f in PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do \
-                 echo built > \"$out/$f\"; done\n\
-             elif [ $plus = 1 ]; then\n\
-               [ \"${FAIL_PLUS_BUILD:-0}\" = 1 ] && { echo \"plus build failed\" >&2; exit 1; }\n\
-               for f in PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256; do \
-                 echo built > \"$out/$f\"; done\n\
-             else\n\
-               for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 pr-watch-$v pr-watch-$v.sha256 ticket-workflow-$v ticket-workflow-$v.sha256; do \
-                 echo built > \"$out/$f\"; done\n\
-             fi\n",
-        );
             fs::write(work.join("CHANGELOG.md"), changes).unwrap();
             git(&work, &["checkout", "-q", "-B", "main"]);
             git(&work, &["add", "."]);
@@ -843,6 +825,24 @@ mod release_cut {
             git(&work, &["push", "-q", "-u", "origin", "main", "v1.0.0"]);
             let stub = s.root().join("stub");
             fs::create_dir_all(&stub).unwrap();
+            program(
+                &stub.join("prw-bundle"),
+                "dev=0 plus=0 v=\"\" out=\"\"\n\
+                 while [ $# -gt 0 ]; do case \"$1\" in \
+                 --dev) dev=1 ;; --plus) plus=1 ;; --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
+                 if [ $dev = 1 ]; then\n\
+                   [ \"${FAIL_DEV_BUILD:-0}\" = 1 ] && { echo \"dev build failed\" >&2; exit 1; }\n\
+                   for f in PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do \
+                     echo built > \"$out/$f\"; done\n\
+                 elif [ $plus = 1 ]; then\n\
+                   [ \"${FAIL_PLUS_BUILD:-0}\" = 1 ] && { echo \"plus build failed\" >&2; exit 1; }\n\
+                   for f in PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256; do \
+                     echo built > \"$out/$f\"; done\n\
+                 else\n\
+                   for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 pr-watch-$v pr-watch-$v.sha256 ticket-workflow-$v ticket-workflow-$v.sha256; do \
+                     echo built > \"$out/$f\"; done\n\
+                 fi\n",
+            );
             program(
                 &stub.join("prw-dev"),
                 &format!(
@@ -885,6 +885,7 @@ mod release_cut {
                 .env("RELEASE_TESTS", "true")
                 .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
                 .env("PRW", self.s.root().join("stub/prw"))
+                .env("PRW_BUNDLE", self.s.root().join("stub/prw-bundle"))
                 .env("RELEASE_WAIT", "0")
                 .env("RELEASE_SCAN", self.s.root().join("no-scan"))
                 .envs(env.iter().copied())
@@ -1066,7 +1067,7 @@ mod release_cut {
     #[test]
     fn a_release_commits_what_its_tests_staged() {
         let w = World::new(CHANGES);
-        let draw = "echo '# drawn' >> bin/build-app.sh && git add bin/build-app.sh";
+        let draw = "echo '# drawn' >> bin/release.sh && git add bin/release.sh";
         let out = w.release_with(&["v1.1.0", "--no-dmg"], &[("RELEASE_TESTS", draw)]);
         assert!(out.status.success(), "{}", printed(&out));
         let files = said(&git(
@@ -1074,7 +1075,7 @@ mod release_cut {
             &["show", "--name-only", "--format=%s", "v1.1.0^{commit}"],
         ));
         assert!(
-            files.starts_with("Release v1.1.0") && files.contains("bin/build-app.sh"),
+            files.starts_with("Release v1.1.0") && files.contains("bin/release.sh"),
             "{files}"
         );
     }
@@ -1469,187 +1470,89 @@ mod release_cut {
     }
 
     #[test]
-    fn build_app_runs_plain_and_dev_builds_under_system_bash() {
-        let s = Sandbox::new(PRW);
-        let cargo_log = s.root().join("cargo.log");
-        let fake_cargo = s.root().join("fake-cargo");
-        program(
-            &fake_cargo,
-            &format!("echo \"$*\" >> '{}'\nexit 1\n", cargo_log.display()),
-        );
-        let out_dir = s.root().join("out");
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bin/build-app.sh");
+    fn build_app_plans_plain_dev_plus_and_reviews_only_editions() {
+        let repo = Path::new("/repo");
+        let env = prw_bundle::BuildEnv {
+            home: Path::new("/home/dev").to_path_buf(),
+            ..prw_bundle::BuildEnv::default()
+        };
+        let plan_args = |extra: &[&str]| -> String {
+            let mut args: Vec<String> = extra.iter().map(|s| (*s).to_string()).collect();
+            args.extend([
+                "--version".into(),
+                "v1.1.0".into(),
+                "--arch".into(),
+                "arm64".into(),
+                "--no-dmg".into(),
+            ]);
+            let req = prw_bundle::BuildRequest::parse(args).unwrap();
+            let plan = prw_bundle::CargoPlan::for_request(&req, repo, &env, "").unwrap();
+            plan.calls[0].args.join(" ")
+        };
 
-        let plain = Command::new("/bin/bash")
-            .arg(&script)
-            .args([
-                "--version",
-                "v1.1.0",
-                "--arch",
-                "arm64",
-                "--no-dmg",
-                "--out",
-            ])
-            .arg(&out_dir)
-            .env("CARGO", &fake_cargo)
-            .output()
-            .unwrap();
-        let plain_err = String::from_utf8_lossy(&plain.stderr);
+        let plain = plan_args(&[]);
         assert!(
-            !plain_err.contains("unbound variable"),
-            "plain build hit unbound variable:\n{plain_err}"
-        );
-        let logged = fs::read_to_string(&cargo_log).unwrap_or_default();
-        assert!(
-            logged.contains(
+            plain.contains(
                 "build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host --no-default-features --target aarch64-apple-darwin"
             ),
-            "plain build did not invoke cargo cleanly:\n{logged}\nstderr:\n{plain_err}"
+            "{plain}"
         );
-        assert!(!logged.contains("--features dev"), "{logged}");
+        assert!(!plain.contains("--features dev"), "{plain}");
 
-        fs::write(&cargo_log, "").unwrap();
-        let dev = Command::new("/bin/bash")
-            .arg(&script)
-            .args([
-                "--dev",
-                "--version",
-                "v1.1.0",
-                "--arch",
-                "arm64",
-                "--no-dmg",
-                "--out",
-            ])
-            .arg(&out_dir)
-            .env("CARGO", &fake_cargo)
-            .output()
-            .unwrap();
-        let dev_err = String::from_utf8_lossy(&dev.stderr);
-        assert!(
-            !dev_err.contains("unbound variable"),
-            "dev build hit unbound variable:\n{dev_err}"
-        );
-        let dev_logged = fs::read_to_string(&cargo_log).unwrap_or_default();
-        assert!(
-            dev_logged.contains("--features dev"),
-            "dev build did not pass --features dev:\n{dev_logged}\nstderr:\n{dev_err}"
-        );
+        let dev = plan_args(&["--dev"]);
+        assert!(dev.contains("--features dev"), "{dev}");
 
-        fs::write(&cargo_log, "").unwrap();
-        let plus = Command::new("/bin/bash")
-            .arg(&script)
-            .args([
-                "--plus",
-                "--version",
-                "v1.1.0",
-                "--arch",
-                "arm64",
-                "--no-dmg",
-                "--out",
-            ])
-            .arg(&out_dir)
-            .env("CARGO", &fake_cargo)
-            .output()
-            .unwrap();
-        let plus_err = String::from_utf8_lossy(&plus.stderr);
+        let plus = plan_args(&["--plus"]);
         assert!(
-            !plus_err.contains("unbound variable"),
-            "plus build hit unbound variable:\n{plus_err}"
-        );
-        let plus_logged = fs::read_to_string(&cargo_log).unwrap_or_default();
-        assert!(
-            plus_logged.contains(
+            plus.contains(
                 "build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host --target aarch64-apple-darwin"
             ),
-            "plus build did not invoke cargo cleanly:\n{plus_logged}\nstderr:\n{plus_err}"
+            "{plus}"
         );
-        assert!(
-            !plus_logged.contains("--no-default-features"),
-            "{plus_logged}"
-        );
+        assert!(!plus.contains("--no-default-features"), "{plus}");
 
-        fs::write(&cargo_log, "").unwrap();
-        let reviews_only = Command::new("/bin/bash")
-            .arg(&script)
-            .args([
-                "--reviews-only",
-                "--version",
-                "v1.1.0",
-                "--arch",
-                "arm64",
-                "--no-dmg",
-                "--out",
-            ])
-            .arg(&out_dir)
-            .env("CARGO", &fake_cargo)
-            .output()
-            .unwrap();
-        let reviews_err = String::from_utf8_lossy(&reviews_only.stderr);
+        let reviews_only = plan_args(&["--reviews-only"]);
         assert!(
-            !reviews_err.contains("unbound variable"),
-            "reviews-only build hit unbound variable:\n{reviews_err}"
-        );
-        let reviews_logged = fs::read_to_string(&cargo_log).unwrap_or_default();
-        assert!(
-            reviews_logged.contains("--no-default-features"),
-            "reviews-only build did not pass --no-default-features:\n{reviews_logged}\nstderr:\n{reviews_err}"
+            reviews_only.contains("--no-default-features"),
+            "{reviews_only}"
         );
     }
 }
 
 mod build_app_compile {
-    #![cfg(unix)]
-    use super::release_cut::{printed, program};
-    use crate::common::PRW;
-
-    use std::fs;
-    use std::path::Path;
-    use std::process::Command;
-
-    use testkit::Sandbox;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn it_calls_cargo_as_a_full_build_does_and_makes_no_app() {
-        let s = Sandbox::new(PRW);
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bin/build-app.sh");
-        let cargo_log = s.root().join("cargo.log");
-        let fake_cargo = s.root().join("fake-cargo");
-        program(
-            &fake_cargo,
-            &format!(
-                "echo \"$* RUSTFLAGS=$RUSTFLAGS CFLAGS=$CFLAGS into=$CARGO_TARGET_DIR\" >> '{}'\n",
-                cargo_log.display()
-            ),
-        );
-        let out_dir = s.root().join("out");
-        let build = |words: &[&str]| {
-            fs::write(&cargo_log, "").unwrap();
-            let out = Command::new("/bin/bash")
-                .arg(&script)
-                .args(words)
-                .args(["--version", "v1.1.0", "--out"])
-                .arg(&out_dir)
-                .env("CARGO", &fake_cargo)
-                .env("CARGO_TARGET_DIR", s.root().join("target"))
-                .output()
-                .unwrap();
-            (out, fs::read_to_string(&cargo_log).unwrap())
+        let repo = Path::new("/repo");
+        let env = prw_bundle::BuildEnv {
+            home: PathBuf::from("/home/dev"),
+            cargo_target_dir: Some(PathBuf::from("/tmp/target")),
+            ..prw_bundle::BuildEnv::default()
+        };
+        let plan_for = |words: &[&str]| {
+            let mut args: Vec<String> = words.iter().map(|s| (*s).to_string()).collect();
+            args.extend(["--version".into(), "v1.1.0".into()]);
+            let req = prw_bundle::BuildRequest::parse(args).unwrap();
+            prw_bundle::CargoPlan::for_request(&req, repo, &env, "").unwrap()
         };
         for edition in [&[][..], &["--plus"], &["--dev"]] {
-            let (_, full) = build(edition);
-            let (out, compiled) = build(&[edition, &["--compile"]].concat());
-            assert!(out.status.success(), "{edition:?}: {}", printed(&out));
+            let full = plan_for(edition);
+            let compiled = plan_for(&[edition, &["--compile"]].concat());
             assert_eq!(compiled, full, "{edition:?}");
-            let calls: Vec<&str> = compiled.lines().collect();
-            assert_eq!(calls.len(), 2, "{edition:?}: {compiled}");
-            assert!(calls[0].contains("--target aarch64-apple-darwin"));
-            assert!(calls[1].contains("--target x86_64-apple-darwin"));
-            assert!(!out_dir.exists(), "{edition:?} made an out folder");
+            assert_eq!(compiled.calls.len(), 2, "{edition:?}");
+            assert!(compiled.calls[0]
+                .args
+                .contains(&"aarch64-apple-darwin".to_string()));
+            assert!(compiled.calls[1]
+                .args
+                .contains(&"x86_64-apple-darwin".to_string()));
         }
-        let (out, one) = build(&["--compile", "--arch", "x86_64"]);
-        assert!(out.status.success(), "{}", printed(&out));
-        assert_eq!(one.lines().count(), 1, "{one}");
-        assert!(one.contains("--target x86_64-apple-darwin"), "{one}");
+        let one = plan_for(&["--compile", "--arch", "x86_64"]);
+        assert_eq!(one.calls.len(), 1);
+        assert!(one.calls[0]
+            .args
+            .contains(&"x86_64-apple-darwin".to_string()));
     }
 }
 

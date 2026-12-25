@@ -19,60 +19,31 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use prw_ui::theme::{self, regular, semibold, Palette, SMALL};
+use prw_ui::usagepanel::{
+    hover_grid, week_interactive, week_legend, DayHit, HoverRow, UsageChartView, WeekLegendLabels,
+};
 use prw_ui::weekchart::{RunOut, SpendBand, WeekChart as SharedWeekChart, WeekPlot};
 use serde_json::Value;
 
-const DAY_X: f64 = 100.0 / 7.0;
 const MINUTE_MS: f64 = 60_000.0;
 
 pub struct WeekChart;
 
 impl WeekChart {
+    fn legend_labels(u: &Usage) -> WeekLegendLabels {
+        WeekLegendLabels {
+            week_line: "Pace to reset",
+            staircase: "Builds stop",
+            staircase_always: true,
+            ahead: "Estimated usage",
+            ring: "Builds go on",
+            extra: Self::extra_name(u),
+        }
+    }
+
     pub fn legend(u: &Usage, t: &Palette) -> Vec<Swatch> {
-        let week_colour = t.mark(UsageCard::week_tone(u).colour(t));
-        let mut all = vec![Swatch::line("Week used", week_colour)];
-        for (name, key, colour) in [
-            ("Builds", "builds", t.mark(t.builds)),
-            ("PR Watch", "prwatch", t.prwatch_mark),
-        ] {
-            if !Self::series(u, key).is_empty() {
-                all.push(Swatch::line(name, colour));
-            }
-        }
-        all.push(Swatch::line("Calendar", t.guide));
-        all.push(Swatch::stepped("Daily budget", t.amber_mark));
-        if !Snapshot::points(&Self::chart(u)["week_line"]).is_empty() {
-            all.push(Swatch::dashed("Pace to reset", t.mark(t.builds)));
-        }
-        all.push(Swatch::dashed("Builds stop", t.red_mark));
-        if !Snapshot::points(&Self::chart(u)["zig"]).is_empty() {
-            all.push(Swatch::dotted("Estimated usage", week_colour));
-        }
-        for (key, name, colour) in [
-            ("pause", "Pause", t.violet_mark),
-            ("go_on", "Go on", t.green_mark),
-        ] {
-            if !Self::chart(u)["limits"][key].is_null() {
-                all.push(Swatch::dashed(name, colour));
-            }
-        }
-        if !Self::chart(u)["limits"]["spend"].is_null() {
-            all.push(Swatch::band("Spend now", t.amber_mark));
-        }
-        if !Self::chart(u)["limits"]["ring"].is_null() {
-            all.push(Swatch::ring("Builds go on", t.green_mark));
-        }
-        let tz = Self::zone(u);
-        if FiveHour::of(u, &tz)
-            .and_then(|fh| fh.week_limit(u, &tz))
-            .is_some()
-        {
-            all.push(Swatch::line("5h limit", t.violet_mark));
-        }
-        if !Self::series(u, "extra").is_empty() {
-            all.push(Swatch::line(Self::extra_name(u), t.violet_mark));
-        }
-        all
+        let plot = Self::build_plot(u, t, None);
+        week_legend(&plot, &Self::legend_labels(u), t)
     }
 
     fn weekday_short(day: Weekday) -> &'static str {
@@ -198,17 +169,6 @@ impl WeekChart {
         })
     }
 
-    pub fn daily_ladder() -> Vec<[f64; 2]> {
-        let mut pts = Vec::with_capacity(14);
-        for d in 0..7u8 {
-            let x0 = f64::from(d) * DAY_X;
-            let x1 = (f64::from(d + 1) * DAY_X).min(100.0);
-            pts.push([x0, x1]);
-            pts.push([x1, x1]);
-        }
-        pts
-    }
-
     pub fn staircase(u: &Usage) -> Vec<[f64; 2]> {
         Snapshot::list(&Self::chart(u)["steps"])
             .iter()
@@ -235,34 +195,23 @@ impl WeekChart {
         Self::said(u, start, "%a %-d %b")
     }
 
-    pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
-        let t = theme::tokens(ui.ctx());
-        ui.add(Label::new(RichText::new(Self::caption(u)).color(t.faint)).truncate());
+    fn build_plot(u: &Usage, t: &Palette, lit_line: Option<String>) -> WeekPlot {
         let chart = Self::chart(u);
         let limits = &chart["limits"];
-        let lit = ui
-            .ctx()
-            .data(|d| d.get_temp::<f64>(Self::lit_id()))
-            .and_then(|x| Self::day_at(u, x).cloned());
         let extra = Self::series(u, "extra");
         let extra_label = (!extra.is_empty()).then(|| {
             Self::cap(u).map_or_else(|| Self::when(u, 100.0), |c| format!("{} cap", money(c)))
         });
         let tz = Self::zone(u);
         let five_h_limit = FiveHour::of(u, &tz).and_then(|fh| fh.week_limit(u, &tz));
-        let plot = WeekPlot {
+        WeekPlot {
             id: "week",
             top: Limits::top(u),
             week_colour: t.mark(UsageCard::week_tone(u).colour(t)),
             day_marks: Self::marks(u),
-            lit_day: lit.as_ref().map(|d| {
-                [
-                    Snapshot::num(d, "from").max(0.0),
-                    Snapshot::num(d, "to").min(100.0),
-                ]
-            }),
+            lit_day: None,
             staircase: Self::staircase(u),
-            daily_ladder: Self::daily_ladder(),
+            daily_ladder: SharedWeekChart::daily_ladder(),
             week_line: Snapshot::points(&chart["week_line"]),
             quiet_from: limits["quiet"].as_f64(),
             pause_line: Snapshot::points(&limits["pause"]),
@@ -281,41 +230,38 @@ impl WeekChart {
                 label: Self::when(u, x),
             }),
             five_h_limit,
-            lit_line: Limits::lit(ui.ctx()),
+            lit_line,
             tags: LimitMarks::tags(u, t),
-        };
-        let outcome = SharedWeekChart::show(ui, &plot);
-        let rect = outcome.response.rect;
-        record(ui, "WEEK CHART", rect, rect);
-        let at = outcome.hover;
-        let hovered = at.and_then(|at| Self::day_at(u, at.x).map(|_| at.x));
-        let was = ui
-            .ctx()
-            .data(|d| d.get_temp::<f64>(Self::lit_id()))
-            .and_then(|x| Self::day_at(u, x).map(|d| Snapshot::num(d, "start")));
-        let is = hovered.and_then(|x| Self::day_at(u, x).map(|d| Snapshot::num(d, "start")));
-        ui.ctx().data_mut(|d| match hovered {
-            Some(x) => {
-                d.insert_temp(Self::lit_id(), x);
-            }
-            None => {
-                d.remove::<f64>(Self::lit_id());
-            }
-        });
-        if was != is {
-            ui.ctx().request_repaint();
         }
-        if let Some(at) = at {
-            let day = Self::day_at(u, at.x).cloned();
-            if outcome.response.clicked() {
-                if let Some(d) = &day {
-                    b.day = Some(DayView::start(d));
-                    b.picks.insert("chart".into(), "Day".into());
-                }
-            }
-            outcome
-                .response
-                .on_hover_ui_at_pointer(|ui| Self::hover(ui, u, at.x, day.as_ref()));
+    }
+
+    pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
+        let t = theme::tokens(ui.ctx());
+        ui.add(Label::new(RichText::new(Self::caption(u)).color(t.faint)).truncate());
+        let mut plot = Self::build_plot(u, t, Limits::lit(ui.ctx()));
+        let interaction = week_interactive(
+            ui,
+            Self::lit_id(),
+            &mut plot,
+            |x| {
+                Self::day_at(u, x).map(|d| DayHit {
+                    start: DayView::start(d),
+                    from: Snapshot::num(d, "from").max(0.0),
+                    to: Snapshot::num(d, "to").min(100.0),
+                    allowed: None,
+                })
+            },
+            |ui, x, hit| {
+                let day = hit.and_then(|_| Self::day_at(u, x));
+                Self::hover(ui, u, x, day);
+            },
+        );
+        let rect = interaction.response.rect;
+        record(ui, "WEEK CHART", rect, rect);
+        if let Some(start) = interaction.clicked_day {
+            b.day = Some(start);
+            b.picks
+                .insert("chart".into(), UsageChartView::Day.word().into());
         }
     }
 
@@ -354,32 +300,53 @@ impl WeekChart {
             )
             .extend(),
         );
-        egui::Grid::new("chart point")
-            .num_columns(2)
-            .spacing([12.0, 2.0])
-            .show(ui, |ui| {
-                let yours = (p[1] - y("builds") - y("prwatch")).max(0.0);
-                let mut rows = vec![(
-                    "Week used",
-                    format!("{:.1} %", p[1]),
-                    UsageCard::tone(u).colour(tok),
-                )];
-                if !Self::series(u, "builds").is_empty() {
-                    rows.extend([
-                        ("Builds", format!("{:.1} %", y("builds")), tok.builds),
-                        ("Your sessions", format!("{yours:.1} %"), tok.sessions),
-                        ("PR Watch", format!("{:.1} %", y("prwatch")), tok.prwatch),
-                    ]);
-                }
-                rows.extend(Self::extra_row(u, x, tok));
-                rows.extend(Self::reset_row(u, x).map(|levels| ("Reset", levels, tok.muted)));
-                rows.extend(Self::limit_rows(u, x, tok));
-                for (name, value, colour) in rows {
-                    ui.label(RichText::new(name).font(regular(SMALL)).color(colour));
-                    ui.label(RichText::new(value).font(semibold(SMALL)).color(tok.text));
-                    ui.end_row();
-                }
+        let yours = (p[1] - y("builds") - y("prwatch")).max(0.0);
+        let mut rows = vec![HoverRow {
+            name: "Week used".into(),
+            value: format!("{:.1} %", p[1]),
+            colour: UsageCard::tone(u).colour(tok),
+        }];
+        if !Self::series(u, "builds").is_empty() {
+            rows.extend([
+                HoverRow {
+                    name: "Builds".into(),
+                    value: format!("{:.1} %", y("builds")),
+                    colour: tok.builds,
+                },
+                HoverRow {
+                    name: "Your sessions".into(),
+                    value: format!("{yours:.1} %"),
+                    colour: tok.sessions,
+                },
+                HoverRow {
+                    name: "PR Watch".into(),
+                    value: format!("{:.1} %", y("prwatch")),
+                    colour: tok.prwatch,
+                },
+            ]);
+        }
+        if let Some((name, value, colour)) = Self::extra_row(u, x, tok) {
+            rows.push(HoverRow {
+                name: name.into(),
+                value,
+                colour,
             });
+        }
+        if let Some(levels) = Self::reset_row(u, x) {
+            rows.push(HoverRow {
+                name: "Reset".into(),
+                value: levels,
+                colour: tok.muted,
+            });
+        }
+        for (name, value, colour) in Self::limit_rows(u, x, tok) {
+            rows.push(HoverRow {
+                name: name.into(),
+                value,
+                colour,
+            });
+        }
+        hover_grid(ui, "chart point", &rows);
         if day.is_some() {
             ui.label(
                 RichText::new("Click to open this day")

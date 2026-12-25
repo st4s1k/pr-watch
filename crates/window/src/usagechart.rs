@@ -8,11 +8,23 @@ use num_traits::ToPrimitive;
 use prw_ui::daychart::{DayChart, DayClip, DayHour, DayPlot, DayTotals};
 use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
 use prw_ui::theme::{self, regular, semibold, Palette, SMALL};
-use prw_ui::usage::{legend, Swatch};
+use prw_ui::usage::Swatch;
+use prw_ui::usagepanel::{
+    hover_grid, week_interactive, week_legend, DayHit, HoverRow, WeekLegendLabels,
+};
 use prw_ui::weekchart::{AxisTag, RunOut, SpendBand, WeekChart, WeekPlot};
 use std::cell::RefCell;
 
 const DAY_SECS: i64 = 86_400;
+
+const APP_WEEK_LABELS: WeekLegendLabels = WeekLegendLabels {
+    week_line: "The week's line",
+    staircase: "Workdays",
+    staircase_always: false,
+    ahead: "At this pace",
+    ring: "PR Watch goes on",
+    extra: "Extra usage",
+};
 
 pub struct SourceChartView<'a> {
     pub source: &'a UsageSource,
@@ -55,10 +67,8 @@ impl SourceChartView<'_> {
         }
     }
 
-    fn day_at(days: &[DaySeries], x: f64) -> Option<(usize, &DaySeries)> {
-        days.iter()
-            .enumerate()
-            .find(|(_, d)| x >= d.from && x <= d.to)
+    fn day_at(days: &[DaySeries], x: f64) -> Option<&DaySeries> {
+        days.iter().find(|d| x >= d.from && x <= d.to)
     }
 
     fn nearest_y(path: &[[f64; 2]], x: f64) -> Option<f64> {
@@ -87,62 +97,14 @@ impl SourceChartView<'_> {
         }
     }
 
-    pub fn week_legend(ui: &mut Ui, week: &WeekSeries) -> Vec<Swatch> {
-        let t = theme::tokens(ui.ctx());
-        let week_colour = Self::tone_colour(&week.week_tone, t);
-        let mut marks = vec![
-            Swatch::line("Week used", week_colour),
-            Swatch::line("Calendar", t.guide),
-        ];
-        if !week.pause.is_empty() {
-            marks.push(Swatch::dashed("Pause", t.violet_mark));
-        }
-        if !week.go_on.is_empty() {
-            marks.push(Swatch::dashed("Go on", t.green_mark));
-        }
-        if !week.steps.is_empty() {
-            marks.push(Swatch::dashed("Workdays", t.red_mark));
-        }
-        if !week.prwatch.is_empty() {
-            marks.push(Swatch::line("PR Watch", t.prwatch_mark));
-        }
-        if !week.week_line.is_empty() {
-            marks.push(Swatch::dashed("The week's line", t.mark(t.builds)));
-        }
-        if !week.zig.is_empty() {
-            marks.push(Swatch::dotted("At this pace", week_colour));
-        }
-        marks
-    }
-
-    pub fn show_week_legend(ui: &mut Ui, cache: &RefCell<UsageDrawCache>, source: &UsageSource) {
-        let bg = theme::tokens(ui.ctx()).bg;
-        let mut guard = cache.borrow_mut();
-        let hit = guard.legend.as_ref().is_some_and(|c| {
-            c.source_id == source.id && c.read_at == source.read_at && c.theme_bg == bg
-        });
-        if !hit {
-            guard.legend = Some(CachedLegend {
-                source_id: source.id.clone(),
-                read_at: source.read_at,
-                theme_bg: bg,
-                swatches: Self::week_legend(ui, &source.week),
-            });
-        }
-        if let Some(cached) = &guard.legend {
-            legend(ui, &cached.swatches);
-        }
-    }
-
-    fn build_week_plot(
-        &self,
+    fn plot_of(
+        id: &'static str,
         week: &WeekSeries,
-        t: &theme::Palette,
-        lit_day: Option<[f64; 2]>,
-        allowed: Option<[[f64; 2]; 2]>,
+        t: &Palette,
+        lit_line: Option<&str>,
     ) -> WeekPlot {
         WeekPlot {
-            id: Self::week_id(&self.source.id),
+            id,
             top: week.top.max(104.0),
             week_colour: Self::tone_colour(&week.week_tone, t),
             day_marks: week
@@ -151,9 +113,9 @@ impl SourceChartView<'_> {
                 .map(|(x, label)| (*x, Self::weekday_static(label)))
                 .filter(|(_, label)| !label.is_empty())
                 .collect(),
-            lit_day,
+            lit_day: None,
             staircase: week.steps.clone(),
-            daily_ladder: Vec::new(),
+            daily_ladder: WeekChart::daily_ladder(),
             week_line: week.week_line.clone(),
             quiet_from: Some(week.quiet_from),
             pause_line: week.pause.clone(),
@@ -170,7 +132,7 @@ impl SourceChartView<'_> {
             ring: None,
             extra: Vec::new(),
             extra_label: None,
-            allowed,
+            allowed: None,
             prwatch: week.prwatch.clone(),
             builds: Vec::new(),
             used: week.total.clone(),
@@ -180,7 +142,7 @@ impl SourceChartView<'_> {
                 label: r.label.clone(),
             }),
             five_h_limit: None,
-            lit_line: self.lit_line.map(str::to_string),
+            lit_line: lit_line.map(str::to_string),
             tags: week
                 .tags
                 .iter()
@@ -193,69 +155,78 @@ impl SourceChartView<'_> {
         }
     }
 
-    fn show_week(&self, ui: &mut Ui, week: &WeekSeries) -> Option<UsageGo> {
+    pub fn week_legend(ui: &mut Ui, week: &WeekSeries) -> Vec<Swatch> {
         let t = theme::tokens(ui.ctx());
-        let cached_x = ui.ctx().data(|d| d.get_temp::<f64>(Self::lit_id()));
-        let hovered_day = cached_x.and_then(|x| Self::day_at(&self.source.days, x));
-        let lit_day = hovered_day.map(|(_, d)| [d.from, d.to]);
-        let allowed = hovered_day
-            .filter(|(_, d)| d.allowed.len() >= 2)
-            .map(|(_, d)| [d.allowed[0], d.allowed[1]]);
-        let outcome = {
-            let mut guard = self.cache.borrow_mut();
-            let entry = match guard.week.take() {
-                Some(cached)
-                    if cached.source_id == self.source.id
-                        && cached.week_start == week.week_start
-                        && cached.read_at == self.source.read_at
-                        && cached.theme_bg == t.bg =>
-                {
-                    cached
-                }
-                _ => CachedWeek {
-                    source_id: self.source.id.clone(),
-                    week_start: week.week_start,
-                    read_at: self.source.read_at,
-                    theme_bg: t.bg,
-                    plot: self.build_week_plot(week, t, lit_day, allowed),
-                },
-            };
-            let cached = guard.week.insert(entry);
-            cached.plot.lit_day = lit_day;
-            cached.plot.allowed = allowed;
-            if cached.plot.lit_line.as_deref() != self.lit_line {
-                cached.plot.lit_line = self.lit_line.map(str::to_string);
-            }
-            WeekChart::show(ui, &cached.plot)
-        };
-        let at = outcome.hover;
-        let next_day = at.and_then(|pt| Self::day_at(&self.source.days, pt.x));
-        let was_start = hovered_day.map(|(_, d)| d.start);
-        let is_start = next_day.map(|(_, d)| d.start);
-        ui.ctx().data_mut(|d| match at {
-            Some(pt) if next_day.is_some() => {
-                d.insert_temp(Self::lit_id(), pt.x);
-            }
-            _ => {
-                d.remove::<f64>(Self::lit_id());
-            }
+        let plot = Self::plot_of("usage-week-legend", week, t, None);
+        week_legend(&plot, &APP_WEEK_LABELS, t)
+    }
+
+    pub fn cached_week_legend(
+        ui: &mut Ui,
+        cache: &RefCell<UsageDrawCache>,
+        source: &UsageSource,
+    ) -> Vec<Swatch> {
+        let bg = theme::tokens(ui.ctx()).bg;
+        let mut guard = cache.borrow_mut();
+        let hit = guard.legend.as_ref().is_some_and(|c| {
+            c.source_id == source.id && c.read_at == source.read_at && c.theme_bg == bg
         });
-        if was_start != is_start {
-            ui.ctx().request_repaint();
-        }
-        let mut clicked = None;
-        if let Some(pt) = at {
-            let day = next_day.map(|(_, d)| d);
-            if outcome.response.clicked() {
-                if let Some(d) = day {
-                    clicked = Some(UsageGo::Day(d.start));
-                }
-            }
-            outcome.response.on_hover_ui_at_pointer(|ui| {
-                Self::week_hover(ui, week, pt.x, day);
+        if !hit {
+            guard.legend = Some(CachedLegend {
+                source_id: source.id.clone(),
+                read_at: source.read_at,
+                theme_bg: bg,
+                swatches: Self::week_legend(ui, &source.week),
             });
         }
-        clicked
+        guard
+            .legend
+            .as_ref()
+            .map_or_else(Vec::new, |cached| cached.swatches.clone())
+    }
+
+    fn show_week(&self, ui: &mut Ui, week: &WeekSeries) -> Option<UsageGo> {
+        let t = theme::tokens(ui.ctx());
+        let mut guard = self.cache.borrow_mut();
+        let entry = match guard.week.take() {
+            Some(cached)
+                if cached.source_id == self.source.id
+                    && cached.week_start == week.week_start
+                    && cached.read_at == self.source.read_at
+                    && cached.theme_bg == t.bg =>
+            {
+                cached
+            }
+            _ => CachedWeek {
+                source_id: self.source.id.clone(),
+                week_start: week.week_start,
+                read_at: self.source.read_at,
+                theme_bg: t.bg,
+                plot: Self::plot_of(Self::week_id(&self.source.id), week, t, self.lit_line),
+            },
+        };
+        let cached = guard.week.insert(entry);
+        if cached.plot.lit_line.as_deref() != self.lit_line {
+            cached.plot.lit_line = self.lit_line.map(str::to_string);
+        }
+        let interaction = week_interactive(
+            ui,
+            Self::lit_id(),
+            &mut cached.plot,
+            |x| {
+                Self::day_at(&self.source.days, x).map(|d| DayHit {
+                    start: d.start,
+                    from: d.from,
+                    to: d.to,
+                    allowed: (d.allowed.len() >= 2).then(|| [d.allowed[0], d.allowed[1]]),
+                })
+            },
+            |ui, x, hit| {
+                let day = hit.and_then(|h| self.source.days.iter().find(|d| d.start == h.start));
+                Self::week_hover(ui, week, x, day);
+            },
+        );
+        interaction.clicked_day.map(UsageGo::Day)
     }
 
     fn week_hover(ui: &mut Ui, week: &WeekSeries, x: f64, day: Option<&DaySeries>) {
@@ -272,58 +243,39 @@ impl SourceChartView<'_> {
             );
             ui.separator();
         }
-        egui::Grid::new(("usage week hover", &week.week_start))
-            .num_columns(2)
-            .spacing(theme::GAP)
-            .show(ui, |ui| {
-                if let Some(u) = Self::nearest_y(&week.total, x) {
-                    ui.label(RichText::new("Used").font(regular(SMALL)).color(t.muted));
-                    ui.label(
-                        RichText::new(format!("{u:.1} %"))
-                            .font(semibold(SMALL))
-                            .color(t.text),
-                    );
-                    ui.end_row();
-                }
-                if let Some(p) = Self::nearest_y(&week.prwatch, x) {
-                    ui.label(
-                        RichText::new("PR Watch")
-                            .font(regular(SMALL))
-                            .color(t.prwatch),
-                    );
-                    ui.label(
-                        RichText::new(format!("{p:.1} %"))
-                            .font(semibold(SMALL))
-                            .color(t.text),
-                    );
-                    ui.end_row();
-                }
-                if let Some(s) = Self::nearest_y(&week.sessions, x) {
-                    ui.label(
-                        RichText::new("Your sessions")
-                            .font(regular(SMALL))
-                            .color(t.sessions),
-                    );
-                    ui.label(
-                        RichText::new(format!("{s:.1} %"))
-                            .font(semibold(SMALL))
-                            .color(t.text),
-                    );
-                    ui.end_row();
-                }
-                if let Some(pause) = Self::nearest_y(&week.pause, x) {
-                    ui.label(RichText::new("Pause").font(regular(SMALL)).color(t.violet));
-                    ui.label(
-                        RichText::new(format!("{pause:.1} %"))
-                            .font(semibold(SMALL))
-                            .color(t.text),
-                    );
-                    ui.end_row();
-                }
+        let mut rows = Vec::new();
+        if let Some(u) = Self::nearest_y(&week.total, x) {
+            rows.push(HoverRow {
+                name: "Used".into(),
+                value: format!("{u:.1} %"),
+                colour: t.muted,
             });
+        }
+        if let Some(p) = Self::nearest_y(&week.prwatch, x) {
+            rows.push(HoverRow {
+                name: "PR Watch".into(),
+                value: format!("{p:.1} %"),
+                colour: t.prwatch,
+            });
+        }
+        if let Some(s) = Self::nearest_y(&week.sessions, x) {
+            rows.push(HoverRow {
+                name: "Your sessions".into(),
+                value: format!("{s:.1} %"),
+                colour: t.sessions,
+            });
+        }
+        if let Some(pause) = Self::nearest_y(&week.pause, x) {
+            rows.push(HoverRow {
+                name: "Pause".into(),
+                value: format!("{pause:.1} %"),
+                colour: t.violet,
+            });
+        }
+        hover_grid(ui, ("usage week hover", &week.week_start), &rows);
     }
 
-    fn active_5h_clip(&self, day: &crate::usage::DaySeries) -> Option<DayClip> {
+    fn active_5h_clip(&self, day: &DaySeries) -> Option<DayClip> {
         let fh = self.source.five_hour.as_ref()?;
         let day_end = if day.end > day.start {
             day.end

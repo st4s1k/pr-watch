@@ -117,6 +117,18 @@ impl WeekChart {
         format!("{v:.0} %")
     }
 
+    pub fn daily_ladder() -> Vec<[f64; 2]> {
+        const DAY_X: f64 = 100.0 / 7.0;
+        let mut pts = Vec::with_capacity(14);
+        for d in 0..7u8 {
+            let x0 = f64::from(d) * DAY_X;
+            let x1 = (f64::from(d + 1) * DAY_X).min(100.0);
+            pts.push([x0, x1]);
+            pts.push([x1, x1]);
+        }
+        pts
+    }
+
     pub fn inset_floor(ui: &Ui, floor: f64, top: f64, high: f32) -> f64 {
         let row = ui.text_style_height(&egui::TextStyle::Body);
         let half = row / 2.0 + 1.0;

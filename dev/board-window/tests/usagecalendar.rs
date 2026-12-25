@@ -2,7 +2,6 @@ use prw_dev::days::calendar_up;
 use prw_dev::dayscale::DayScale;
 use prw_dev::dayview::DayView;
 use prw_dev::reader::usage::{PaceLine, Usage};
-use prw_dev::weekchart::WeekChart;
 use serde_json::{json, Value};
 
 #[test]
@@ -39,7 +38,7 @@ fn no_line_when_the_calendar_starts_above() {
 
 #[test]
 fn daily_ladder_steps_across_seven_days_to_100() {
-    let ladder = WeekChart::daily_ladder();
+    let ladder = prw_ui::weekchart::WeekChart::daily_ladder();
     assert_eq!(ladder.len(), 14);
     assert!((ladder[0][0] - 0.0).abs() < 1e-9);
     assert!((ladder[0][1] - 100.0 / 7.0).abs() < 1e-6);

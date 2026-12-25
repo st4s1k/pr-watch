@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Usage now docks on the right rail with a daily budget line
+
+- **Changed** Usage now opens as a docked panel on the right rail across all three editions.
+  Click **Usage** on the right rail, use **View › Show Usage**, or click the status bar usage line to open it.
+- **Added** The Usage **Week** chart now draws the **Daily budget** staircase line beside the calendar line.
+- **Changed** PR Watch's Usage panel and the developer Build usage panel now share one reusable usage panel in `prw-ui`.
+  The standard edition README preview now shows **PR reviews** on the left and docked **Usage** on the right.
+
 ### Keep failed Jira comment triage retryable and log chat database errors
 
 - **Fixed** Failed Jira comment triage now retries on the next check instead of dropping the comment.

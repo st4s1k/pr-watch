@@ -10,6 +10,10 @@ use crate::parts::{self, Fact};
 use crate::tables::TableParts;
 use crate::theme::{self, Tone};
 use crate::usage::{self, Figure, FigurePill, Swatch};
+use crate::usagepanel::{
+    week_legend, FollowControl, FollowToggle, ModePicker, OtherSourceRow, UsageChartView,
+    UsagePanel, WeekLegendLabels,
+};
 use crate::weekchart::{AxisTag, RunOut, WeekChart, WeekPlot};
 use egui::{RichText, Ui};
 use egui_extras::Column;
@@ -28,6 +32,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(DayChartPart),
         Box::new(FiveHourChartPart),
         Box::new(GateControlsPart),
+        Box::new(UsagePanelPart),
         Box::new(LegendPart),
         Box::new(SwatchMarkPart),
         Box::new(AreaUnderPart),
@@ -960,5 +965,198 @@ impl Part for GateControlsPart {
                 SettingValue::Number(change.value.to_string().parse().unwrap_or_default()),
             );
         }
+    }
+}
+
+pub struct UsagePanelPart;
+
+impl UsagePanelPart {
+    fn state_ids(state: PartState) -> (&'static str, &'static str, &'static str) {
+        match state {
+            PartState::Normal => (
+                "kit-usage-panel-normal",
+                "kit-usage-panel-mode-normal",
+                "kit-usage-panel-other-normal",
+            ),
+            PartState::Hover => (
+                "kit-usage-panel-hover",
+                "kit-usage-panel-mode-hover",
+                "kit-usage-panel-other-hover",
+            ),
+            PartState::Disabled => (
+                "kit-usage-panel-disabled",
+                "kit-usage-panel-mode-disabled",
+                "kit-usage-panel-other-disabled",
+            ),
+            PartState::Busy => (
+                "kit-usage-panel-busy",
+                "kit-usage-panel-mode-busy",
+                "kit-usage-panel-other-busy",
+            ),
+            PartState::Error => (
+                "kit-usage-panel-error",
+                "kit-usage-panel-mode-error",
+                "kit-usage-panel-other-error",
+            ),
+        }
+    }
+
+    fn sample_plot(id: &'static str, used: f64, error: bool, t: &theme::Palette) -> WeekPlot {
+        WeekPlot {
+            id,
+            top: 104.0,
+            week_colour: if error { t.red_mark } else { t.green_mark },
+            day_marks: vec![(0.0, "Mon"), (50.0, "Thu"), (100.0, "Mon")],
+            lit_day: None,
+            staircase: vec![],
+            daily_ladder: WeekChart::daily_ladder(),
+            week_line: vec![],
+            quiet_from: Some(92.0),
+            pause_line: vec![[0.0, 10.0], [100.0, 100.0]],
+            go_on_line: vec![],
+            spend: None,
+            ring: None,
+            extra: vec![],
+            extra_label: None,
+            allowed: None,
+            prwatch: vec![[0.0, 0.0], [50.0, used * 0.4]],
+            builds: vec![],
+            used: vec![[0.0, 0.0], [50.0, used]],
+            ahead: vec![],
+            run_out: None,
+            five_h_limit: None,
+            lit_line: None,
+            tags: vec![],
+        }
+    }
+}
+
+impl Part for UsagePanelPart {
+    fn id(&self) -> &'static str {
+        "usage-panel"
+    }
+
+    fn places(&self) -> &'static [&'static str] {
+        &["Usage", "Build usage"]
+    }
+
+    fn title(&self) -> &'static str {
+        "Usage panel"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "Shared usage pace panel with adaptive KPIs, view switcher, mode picker, chart, legend, other sources, and gate controls."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &[
+            "figures",
+            "chart-pick",
+            "week-chart",
+            "legend",
+            "gate-controls",
+        ]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::number(
+            "used",
+            48.0,
+            "Current weekly usage percentage.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks(
+                "None. The usage panel tracks hover inside its chart and controls.",
+            ),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. The usage panel renders completed snapshots only."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let used = f64::from(fixture.number("used").clamp(0.0, 100.0));
+        let (plot_id, mode_id, other_id) = Self::state_ids(state);
+        let figs = [
+            Figure {
+                name: "5-hour window".into(),
+                value: "24 %".into(),
+                tone: Tone::Plain,
+                pills: vec![],
+                note: "Resets 15:00".into(),
+            },
+            Figure {
+                name: "This week".into(),
+                value: format!("{used:.0} %"),
+                tone: if state == PartState::Error {
+                    Tone::Red
+                } else {
+                    Tone::Plain
+                },
+                pills: vec![],
+                note: "Resets Mon 07:00".into(),
+            },
+        ];
+        let plot = Self::sample_plot(plot_id, used, state == PartState::Error, t);
+        let labels = WeekLegendLabels {
+            week_line: "The week's line",
+            staircase: "Workdays",
+            staircase_always: false,
+            ahead: "At this pace",
+            ring: "PR Watch goes on",
+            extra: "Extra usage",
+        };
+        let swatches = week_legend(&plot, &labels, t);
+        let options = ["Whole week", "Workdays", "Calendar"];
+        let other = [OtherSourceRow {
+            name: "Antigravity Gemini".into(),
+            words: "12 % week used".into(),
+            colour: t.muted,
+        }];
+        let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);
+        ui.set_max_width(width);
+        let panel = UsagePanel {
+            figures: &figs,
+            error: (state == PartState::Error).then_some(("Usage read failed.", t.red)),
+            view: UsageChartView::Week,
+            has_5h: true,
+            mode: Some(ModePicker {
+                label: "PR Watch may use",
+                id: mode_id,
+                selected: "Calendar",
+                options: &options,
+                notes: &[],
+                enabled: state != PartState::Disabled,
+                follow: Some(FollowToggle {
+                    label: "Follow the week's line",
+                    hover: "",
+                    on: false,
+                    enabled: state != PartState::Disabled,
+                    control: FollowControl::CheckBox,
+                }),
+            }),
+            week_legend: Some(&swatches),
+            other_sources_title: None,
+            other_sources_id: other_id,
+            other_sources: &other,
+            separate_sections: false,
+        };
+        let _ = panel.show(
+            ui,
+            &mut (),
+            |ui, _, ()| {
+                let _ = WeekChart::show(ui, &plot);
+            },
+            |_, ()| {},
+        );
     }
 }

@@ -999,7 +999,6 @@ pub const SCROLL_HANDLE_ACTIVE: f32 = 0.72;
 pub const SCROLL_HANDLE_DRAG: f32 = 0.85;
 pub const SETTINGS_MODAL: egui::Vec2 = egui::vec2(980.0, 680.0);
 pub const WELCOME_MODAL: egui::Vec2 = egui::vec2(640.0, 520.0);
-pub const USAGE_MODAL: egui::Vec2 = egui::vec2(860.0, 740.0);
 pub const UI_KIT_WINDOW: egui::Vec2 = egui::vec2(1040.0, 760.0);
 pub const STANDALONE_MIN: egui::Vec2 = egui::vec2(480.0, 360.0);
 

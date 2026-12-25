@@ -119,11 +119,22 @@ fn welcome_skips_jira_without_plus() {
 
 #[test]
 fn usage_pane_active_without_plus() {
+    use prw_window::slot::Slot;
+    use prw_window::tool::Tool;
+
+    assert!(Tool::ALL.contains(&Tool::Usage));
+    assert!(!Tool::Usage.is_dev());
+    assert_eq!(Tool::Usage.default_slot(), Slot::RightTop);
+    assert_eq!(Tool::Usage.pane(), Pane::Usage);
+    assert_eq!(Pane::Usage.tool(), Some(Tool::Usage));
+    assert_eq!(Pane::Usage.modal_size(), None);
+
     let (prw, _) = Watching::new();
     let mut harness = window("editions-usage.json", prw);
     harness.state_mut().focus_pane(Pane::Usage);
     harness.run_steps(6);
 
+    assert_eq!(harness.state().frame.modal, None);
     assert!(harness
         .query_all_by_label_contains("PR Watch may use")
         .next()
@@ -133,6 +144,8 @@ fn usage_pane_active_without_plus() {
         .next()
         .is_some());
     assert!(harness.query_all_by_label("Week").next().is_some());
+    assert!(harness.query_all_by_label("Daily budget").next().is_some());
+    assert!(harness.query_by_label("Builds").is_none());
 }
 
 #[test]

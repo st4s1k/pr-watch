@@ -219,6 +219,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - End session when the job is done or it is a watch (button) · `POST /api/action session-end` · rust-sessions · test: page · window: Sessions › End session · at once: Ending… · sends POST /api/action session-end
 
 ### Usage
+- Usage button (button) · no request · rust-window · test: usage · window: Icon bar › Usage
 - Usage numbers and chart (read) · `GET /api/usage` · rust-settings · test: usage, usage_chart · window: Usage › Refresh Usage
 - Usage mode (select) · `POST /api/settings/set` · rust-usage · test: usage · window: Usage › PR Watch may use · sends POST /api/settings/set usage.mode
 - Usage follow line (switch) · `POST /api/settings/set` · rust-usage · test: usage · window: Usage › Follow the week's line · sends POST /api/settings/set usage.follow_line

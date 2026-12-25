@@ -52,6 +52,7 @@ impl Look<'_> {
             Tool::Repos
             | Tool::Detail
             | Tool::ReviewQueue
+            | Tool::Usage
             | Tool::Sessions
             | Tool::Logs
             | Tool::Activity
@@ -112,6 +113,14 @@ impl Look<'_> {
                 })
                 .controls(ui);
                 self.asked.terminal_go.extend(go);
+            }
+            Tool::Usage => {
+                let go = (UsagePane {
+                    state: &self.state.usage,
+                    folds: &mut self.state.folds,
+                })
+                .controls(ui);
+                self.asked.usage_go = go.or(self.asked.usage_go.take());
             }
             Tool::Repos | Tool::Detail | Tool::Logs | Tool::Errors | Tool::Recent => {}
             #[cfg(feature = "dev")]
@@ -338,7 +347,7 @@ impl Look<'_> {
         })
         .ui(ui)
         {
-            self.asked.usage_go = Some(go);
+            self.asked.usage_go = self.asked.usage_go.take().or(Some(go));
         }
     }
 

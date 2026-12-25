@@ -527,6 +527,7 @@ impl IconRails<'_> {
             | Tool::Detail
             | Tool::ReviewQueue
             | Tool::Chat
+            | Tool::Usage
             | Tool::Logs
             | Tool::Activity
             | Tool::Recent

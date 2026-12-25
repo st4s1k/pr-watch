@@ -3,7 +3,6 @@ use crate::curve::{pause_cal, shape_in};
 use crate::gate::{calendar_of, now_ms, points_of};
 use crate::gatewords::GateWords;
 use crate::limits::Limits;
-use crate::parts::fill;
 use crate::pause::PauseLine;
 use crate::reader::gaterule::{Mode, SPEND_LANES};
 use crate::reader::usage::Usage;
@@ -12,11 +11,11 @@ use crate::spend::{end_ms, lane_eta_snap, read_key, sloping, spend_now, when_hm,
 use crate::status::plural;
 use crate::whole::Whole;
 use crate::Board;
-use eframe::egui::{vec2, Align, Id, Label, Layout, RichText, Sense, Ui};
+use eframe::egui::{Id, Label, RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
-use prw_ui::theme::{self, Tone, CONTROL_HIGH};
+use prw_ui::theme::{self, Tone};
 use prw_ui::usage::keep_beside_list;
 use serde_json::{json, Map, Value};
 use std::borrow::Cow;
@@ -435,49 +434,26 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
     let mut pointed = None;
     crate::parts::grid(ui, "gate rows", 2, |ui| {
         for s in specs {
-            let label = ui
-                .with_layout(Layout::top_down(Align::Min), |ui| {
-                    ui.allocate_ui_with_layout(
-                        vec2(ui.spacing().interact_size.x, CONTROL_HIGH),
-                        Layout::left_to_right(Align::Center),
-                        |ui| {
+            if let Some(line) =
+                GateControls::custom_row(ui, s.label, s.hover, Limits::line_of(s.key), |ui| {
+                    if s.key == "spend" {
+                        spend_row(ui, b, u, tz, &s);
+                    } else {
+                        s.control(ui, b);
+                        ui.add(Label::new(RichText::new(&s.note).color(t.faint)).wrap());
+                        if let Some(then) = &s.then {
                             ui.add(
-                                Label::new(RichText::new(s.label).color(t.muted))
-                                    .sense(Sense::hover()),
-                            )
-                        },
-                    )
-                    .inner
-                })
-                .inner
-                .on_hover_text(s.hover);
-            let row = ui
-                .vertical(|ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        fill(ui);
-                        if s.key == "spend" {
-                            spend_row(ui, b, u, tz, &s);
-                        } else {
-                            s.control(ui, b);
-                            ui.add(Label::new(RichText::new(&s.note).color(t.faint)).wrap());
-                            if let Some(then) = &s.then {
-                                ui.add(
-                                    Label::new(RichText::new(then).color(Tone::Green.colour(t)))
-                                        .wrap(),
-                                );
-                            }
-                            if let Some(why) = &s.bad {
-                                ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
-                            }
+                                Label::new(RichText::new(then).color(Tone::Green.colour(t))).wrap(),
+                            );
                         }
-                    });
+                        if let Some(why) = &s.bad {
+                            ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
+                        }
+                    }
                 })
-                .response
-                .on_hover_text(s.hover);
-            if label.hovered() || row.hovered() {
-                pointed = Limits::line_of(s.key);
+            {
+                pointed = Some(line);
             }
-            ui.end_row();
         }
     });
     Limits::light(ui.ctx(), pointed);

@@ -198,11 +198,7 @@ fn search_and_add_repo_keep_the_window_edge_at_480_with_their_frame() {
 #[test]
 fn a_pane_in_a_dialog_has_one_ground_to_the_edge_and_its_close_mark_a_ground() {
     let window = vec2(1280.0, 800.0);
-    for (name, pane) in [
-        ("settings", Pane::Settings),
-        ("welcome", Pane::Welcome),
-        ("usage", Pane::Usage),
-    ] {
+    for (name, pane) in [("settings", Pane::Settings), ("welcome", Pane::Welcome)] {
         let file = format!("dialogframe-pane-{name}.json");
         let mut harness = window_sized(&file, Watching::new().0, window);
         harness.state_mut().focus_pane(pane);

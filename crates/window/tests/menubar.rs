@@ -471,7 +471,9 @@ fn offered(bars: &Bars, pane: Pane) -> bool {
 #[test]
 fn a_pane_opened_from_the_keyboard_is_in_the_app_menu_one_frame_later_set_once() {
     let (mut harness, bars) = open_with_icon("key-app-menu.json");
-    #[cfg(not(feature = "dev"))]
+    #[cfg(all(feature = "plus", not(feature = "dev")))]
+    let pane = Pane::Sessions;
+    #[cfg(not(feature = "plus"))]
     let pane = Pane::Logs;
     #[cfg(feature = "dev")]
     let pane = Pane::Chat;

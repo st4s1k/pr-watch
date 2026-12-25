@@ -366,7 +366,7 @@ fn cmd_8_and_the_next_tool_keys_show(eighth: Pane, next: Pane) {
 #[cfg(all(feature = "plus", not(feature = "dev")))]
 #[test]
 fn keys_show_the_nth_pane_and_the_next_one() {
-    cmd_8_and_the_next_tool_keys_show(Pane::Logs, Pane::Activity);
+    cmd_8_and_the_next_tool_keys_show(Pane::Sessions, Pane::Logs);
 }
 
 #[test]
@@ -388,13 +388,13 @@ fn ctrl_tab_steps_from_the_tool_clicked_with_the_mouse() {
     assert!(shown(harness.state(), Pane::Activity));
 }
 
-fn ctrl_tab_steps_from_the_detail_through(panes: [Pane; 4]) {
+fn ctrl_tab_steps_from_the_detail_through(panes: &[Pane]) {
     let (app, _) = app_at(&fresh("tab-group.json"));
     let mut harness = harness(app);
     harness.run();
     harness.state_mut().focus_pane(Pane::Detail);
     let mut seen = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..panes.len() {
         harness.key_press_modifiers(next_tool_keys(), Key::Tab);
         settle(&mut harness);
         seen.push(
@@ -408,13 +408,20 @@ fn ctrl_tab_steps_from_the_detail_through(panes: [Pane; 4]) {
                 .find(|pane| shown(harness.state(), *pane)),
         );
     }
-    assert_eq!(seen, panes.map(Some));
+    let expected: Vec<Option<Pane>> = panes.iter().copied().map(Some).collect();
+    assert_eq!(seen, expected);
 }
 
 #[cfg(not(feature = "dev"))]
 #[test]
 fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
-    ctrl_tab_steps_from_the_detail_through([Pane::Queue, Pane::Chat, Pane::Sidebar, Pane::Detail]);
+    ctrl_tab_steps_from_the_detail_through(&[
+        Pane::Queue,
+        Pane::Chat,
+        Pane::Usage,
+        Pane::Sidebar,
+        Pane::Detail,
+    ]);
 }
 
 #[test]
@@ -910,7 +917,7 @@ fn esc_closes_each_modal() {
     let mut harness = harness(app);
     harness.run();
 
-    for pane in [Pane::Settings, Pane::Welcome, Pane::Usage] {
+    for pane in [Pane::Settings, Pane::Welcome] {
         harness.state_mut().focus_pane(pane);
         settle(&mut harness);
         assert!(harness.state().on_screen(pane), "{pane:?} opened");
@@ -1079,7 +1086,7 @@ fn top_bar_drops_view_and_help_and_native_menu_carries_their_entries() {
         .find(|item| item.action == MenuAction::Show(Pane::Usage))
         .unwrap();
     assert!(settings.enabled);
-    assert!(usage.enabled);
+    assert!(!usage.enabled);
 
     let signed_in = AppMenu::build(&frame, true, true);
     let tickets = signed_in
@@ -1169,11 +1176,11 @@ fn viewport_info<'a>(harness: &'a mut Harness<'static, App>) -> &'a mut eframe::
 fn closing_the_main_window_closes_the_modal() {
     let (mut app, _) = app_at(&fresh("close-main.json"));
     app.focus_pane(Pane::Settings);
-    app.focus_pane(Pane::Usage);
+    app.focus_pane(Pane::Welcome);
     let mut harness = harness(app);
     settle(&mut harness);
     assert!(!harness.state().on_screen(Pane::Settings));
-    assert!(harness.state().on_screen(Pane::Usage));
+    assert!(harness.state().on_screen(Pane::Welcome));
 
     viewport_info(&mut harness)
         .events
@@ -1181,7 +1188,7 @@ fn closing_the_main_window_closes_the_modal() {
     settle(&mut harness);
     assert!(harness.state().is_hidden());
     assert!(!harness.state().on_screen(Pane::Settings));
-    assert!(!harness.state().on_screen(Pane::Usage));
+    assert!(!harness.state().on_screen(Pane::Welcome));
 }
 
 #[test]
@@ -1216,14 +1223,16 @@ fn reset_layout_closes_the_modal_and_gives_the_keyboard_to_the_main_window() {
     let mut harness = harness(app);
     harness.run();
     harness.state_mut().focus_pane(Pane::Settings);
-    harness.state_mut().focus_pane(Pane::Usage);
+    harness.state_mut().focus_pane(Pane::Welcome);
     settle(&mut harness);
-    assert!(harness.state().on_screen(Pane::Usage));
+    assert_eq!(harness.state().frame.modal, Some(Pane::Welcome));
+    assert!(harness.state().on_screen(Pane::Welcome));
 
     harness.state_mut().reset_layout();
     settle(&mut harness);
+    assert_eq!(harness.state().frame.modal, None);
     assert!(!harness.state().on_screen(Pane::Settings));
-    assert!(!harness.state().on_screen(Pane::Usage));
+    assert!(!harness.state().on_screen(Pane::Welcome));
     harness.state_mut().act(Act::Find);
     assert_eq!(
         harness.state().state.search.as_ref().map(|s| s.scope),
@@ -1977,16 +1986,16 @@ mod developer {
 
     #[test]
     fn keys_show_the_nth_pane_and_the_next_one() {
-        cmd_8_and_the_next_tool_keys_show(Pane::Chat, Pane::BuildUsage);
+        cmd_8_and_the_next_tool_keys_show(Pane::Chat, Pane::Usage);
     }
 
     #[test]
     fn ctrl_tab_steps_through_the_tools_of_a_slot() {
-        ctrl_tab_steps_from_the_detail_through([
+        ctrl_tab_steps_from_the_detail_through(&[
             Pane::Queue,
             Pane::Chat,
+            Pane::Usage,
             Pane::BuildUsage,
-            Pane::BuildActivity,
         ]);
     }
 }

@@ -115,6 +115,7 @@ impl Pane {
             Pane::Detail => Some(Tool::Detail),
             Pane::Queue => Some(Tool::ReviewQueue),
             Pane::Chat => Some(Tool::Chat),
+            Pane::Usage => Some(Tool::Usage),
             Pane::Sessions => Some(Tool::Sessions),
             Pane::Logs => Some(Tool::Logs),
             Pane::Activity => Some(Tool::Activity),
@@ -136,7 +137,6 @@ impl Pane {
             | Pane::Tickets
             | Pane::Settings
             | Pane::Welcome
-            | Pane::Usage
             | Pane::Draft => None,
             #[cfg(feature = "dev")]
             Pane::UiKit | Pane::Lanes => None,
@@ -148,63 +148,18 @@ impl Pane {
     }
 
     pub fn modal_size(self) -> Option<Vec2> {
-        match self {
-            Pane::Settings => Some(theme::SETTINGS_MODAL),
-            Pane::Welcome => Some(theme::WELCOME_MODAL),
-            Pane::Usage => Some(theme::USAGE_MODAL),
-            Pane::Sidebar
-            | Pane::List
-            | Pane::Reviews
-            | Pane::Queue
-            | Pane::Detail
-            | Pane::Recent
-            | Pane::Terminal
-            | Pane::Logs
-            | Pane::Sessions
-            | Pane::Tickets
-            | Pane::Errors
-            | Pane::Activity
-            | Pane::Chat
-            | Pane::Draft => None,
-            #[cfg(feature = "dev")]
-            Pane::UiKit
-            | Pane::BuildUsage
-            | Pane::BuildActivity
-            | Pane::BuildAlerts
-            | Pane::Lanes
-            | Pane::Topics
-            | Pane::BuildSettings => None,
+        if self == Pane::Settings {
+            Some(theme::SETTINGS_MODAL)
+        } else if self == Pane::Welcome {
+            Some(theme::WELCOME_MODAL)
+        } else {
+            None
         }
     }
 
     #[cfg(feature = "dev")]
     pub fn standalone(self) -> Option<Standalone> {
-        match self {
-            Pane::UiKit => Some(Standalone::UiKit),
-            Pane::Sidebar
-            | Pane::List
-            | Pane::Reviews
-            | Pane::Queue
-            | Pane::Detail
-            | Pane::Recent
-            | Pane::Terminal
-            | Pane::Logs
-            | Pane::Sessions
-            | Pane::Settings
-            | Pane::Welcome
-            | Pane::Tickets
-            | Pane::Errors
-            | Pane::Activity
-            | Pane::Usage
-            | Pane::Chat
-            | Pane::Draft
-            | Pane::BuildUsage
-            | Pane::BuildActivity
-            | Pane::BuildAlerts
-            | Pane::Lanes
-            | Pane::Topics
-            | Pane::BuildSettings => None,
-        }
+        (self == Pane::UiKit).then_some(Standalone::UiKit)
     }
 
     #[cfg(feature = "dev")]

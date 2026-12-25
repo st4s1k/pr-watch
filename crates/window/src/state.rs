@@ -283,6 +283,7 @@ impl State {
             self.sessions
                 .next_wait(now, frame.on_screen(Pane::Sessions)),
             self.reviews.next_wait(now, frame.on_screen(Pane::Reviews)),
+            self.usage.next_wait(now, frame.on_screen(Pane::Usage)),
             self.chats.next_wait(
                 now,
                 frame.on_screen(Pane::Chat),

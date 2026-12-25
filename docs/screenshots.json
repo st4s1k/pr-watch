@@ -47,7 +47,7 @@
   "docs/configuration/usage/settings-usage.png": {
     "version": "v1.464.0",
     "scene": "app",
-    "sha256": "af269a3232f7924fd929d700773b3a0e6b473aad51494fb644951508b6aaa9eb"
+    "sha256": "1250eaab22bde69259e6fb4e16396c9efa21ffa0c4079bfc76249462e4648eb3"
   },
   "docs/development/architecture.png": {
     "version": "v1.457.0",
@@ -177,7 +177,7 @@
   "docs/using/pr-watch-standard.png": {
     "version": "v1.464.0",
     "scene": "standard",
-    "sha256": "3046a127dd12696ce71a6d1d25057e8cd36d1e86fefe9110ea1ba59e4ad03f5f"
+    "sha256": "4db58bcddbcbf8045d2cf1cf5b143aa34f19cab778b942cb69b4d8759f875ee9"
   },
   "docs/using/recent/recent.png": {
     "version": "v1.464.0",

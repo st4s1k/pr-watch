@@ -156,6 +156,10 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("loadmeter.rs::draw", "load-meter"),
     ("loadmeter.rs::draw_with", "load-meter"),
     ("loadpanel.rs::show", "load-panel"),
+    ("gatecontrols.rs::custom_row", "gate-controls"),
+    ("usagepanel.rs::hover_grid", "usage-panel"),
+    ("usagepanel.rs::week_interactive", "usage-panel"),
+    ("usagepanel.rs::show", "usage-panel"),
 ];
 
 const NON_VISUAL_HELPERS: &[&str] = &[
@@ -229,6 +233,10 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "weekchart.rs::inset_floor",
     "weekchart.rs::axis_width",
     "weekchart.rs::week_line_width",
+    "weekchart.rs::daily_ladder",
+    "usagepanel.rs::word",
+    "usagepanel.rs::from_word",
+    "usagepanel.rs::week_legend",
     "dayscale.rs::runs",
     "dayscale.rs::hundred",
     "dayscale.rs::plain",

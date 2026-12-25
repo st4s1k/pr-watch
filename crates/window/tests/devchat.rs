@@ -13,6 +13,13 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
+fn chip_count(harness: &Harness<'static, App>, label: &str) -> usize {
+    harness
+        .query_all_by_label(label)
+        .filter(|node| node.accesskit_node().toggled().is_none())
+        .count()
+}
+
 fn dev_thread(id: &str, busy: bool) -> Value {
     let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
     body["chat"]["id"] = json!(id);
@@ -486,11 +493,7 @@ fn dev_chat_keeps_persistent_quick_chips_across_active_turns_and_clear() {
         "Usage",
         "Parked items",
     ] {
-        assert_eq!(
-            harness.query_all_by_label(label).count(),
-            1,
-            "{label} appears once"
-        );
+        assert_eq!(chip_count(&harness, label), 1, "{label} appears once");
     }
     for general_only in [
         "What waits on whom",
@@ -515,13 +518,15 @@ fn dev_chat_keeps_persistent_quick_chips_across_active_turns_and_clear() {
             "files": []
         })]
     );
-    assert!(
-        harness.query_by_label("Parked items").is_none(),
+    assert_eq!(
+        chip_count(&harness, "Parked items"),
+        0,
         "session-only chip hides once the chat has messages"
     );
     for label in ["Stand-up", "Lanes status", "Open topics", "Usage"] {
-        assert!(
-            harness.query_by_label(label).is_some(),
+        assert_eq!(
+            chip_count(&harness, label),
+            1,
             "{label} stays in active dev chat"
         );
     }
@@ -545,10 +550,7 @@ fn dev_chat_keeps_persistent_quick_chips_across_active_turns_and_clear() {
         .click();
     harness.run_steps(10);
     for label in ["Stand-up", "Lanes status", "Open topics", "Usage"] {
-        assert!(
-            harness.query_by_label(label).is_some(),
-            "{label} stays after Clear"
-        );
+        assert_eq!(chip_count(&harness, label), 1, "{label} stays after Clear");
     }
 }
 

@@ -1,6 +1,5 @@
 use crate::cards::split;
 use crate::cmds::usage::gate::GateRun;
-use crate::controls::Controls;
 use crate::fivehour::FiveHour;
 use crate::gatewords::GateWords;
 use crate::reader::gaterule::{Mode, MODES};
@@ -12,23 +11,19 @@ use crate::reader::when::When;
 use crate::run::cmd;
 use crate::session::masters::Masters;
 use crate::sources::Sources;
+use crate::tips::Tips;
 use crate::weekchart::WeekChart;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_ui::theme::{self, Palette, Tone};
-use prw_ui::usage::{keep_beside, Figure, FigurePill};
 pub use prw_ui::usage::{legend, swatch, Mark, Swatch};
-use prw_ui::widgets::SWITCH_WIDTH;
+use prw_ui::usage::{Figure, FigurePill};
+pub use prw_ui::usagepanel::OtherSourceRow as SourceRow;
+use prw_ui::usagepanel::{FollowControl, FollowToggle, ModePicker, UsageChartView, UsagePanel};
 
 pub struct UsageCard;
-
-pub struct SourceRow {
-    pub name: String,
-    pub words: String,
-    pub colour: eframe::egui::Color32,
-}
 
 impl UsageCard {
     pub fn active_pool(s: &Settings) -> Option<Pool> {
@@ -195,33 +190,56 @@ impl UsageCard {
             Self::sources(ui, &rows);
             return;
         }
-        Self::figures(ui, u);
-        split(ui);
+        Self::pace_body(ui, b, &snap, step, pool);
+    }
+
+    fn pace_body(
+        ui: &mut Ui,
+        b: &mut Board,
+        snap: &std::sync::Arc<crate::snapshot::Snapshot>,
+        step: Step,
+        pool: Option<Pool>,
+    ) {
+        let tok = theme::tokens(ui.ctx());
+        let claude = &snap.usage;
+        let u = snap.pace_usage();
+        let s = &snap.settings;
+        let q = snap.quota.as_ref().as_ref();
+        let (figs, line_err) = match Self::figures_list(u) {
+            Ok(all) => (all, None),
+            Err(why) => (Vec::new(), why),
+        };
+        let error = line_err
+            .or_else(|| u.series.as_ref().err().map(String::as_str))
+            .map(|why| (why, tok.red));
         let five = FiveHour::of(u, &WeekChart::zone(u));
         let has_5h = five.is_some();
-        if !has_5h && b.picks.get("chart").is_some_and(|p| p == "5h") {
-            b.picks.insert("chart".into(), "Week".into());
-        }
-        let view = b
+        let raw_view = b
             .picks
             .get("chart")
-            .cloned()
-            .unwrap_or_else(|| "Week".into());
-        if let Err(why) = &u.series {
-            ui.label(RichText::new(why).color(tok.red));
-        }
-        ui.horizontal_wrapped(|ui| Self::chart_pick(ui, b, has_5h));
-        ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, u));
-        if view == "5h" {
-            if let Some(fh) = &five {
-                fh.show(ui);
-            }
-        } else if view == "Day" {
-            crate::dayview::DayView::day(ui, b, u);
+            .and_then(|p| UsageChartView::from_word(p))
+            .unwrap_or(UsageChartView::Week);
+        let view = if !has_5h && raw_view == UsageChartView::FiveHour {
+            b.picks.insert("chart".into(), "Week".into());
+            UsageChartView::Week
         } else {
-            ui.horizontal_wrapped(|ui| legend(ui, &WeekChart::legend(u, tok)));
-            WeekChart::week(ui, b, u);
-        }
+            raw_view
+        };
+        let tz = TimeZone::system();
+        let mode_labels: Vec<&str> = MODES.iter().map(|m| GateWords::label(*m)).collect();
+        let mode_notes: Vec<String> = MODES.iter().map(|m| GateWords::note(*m, u, &tz)).collect();
+        let mode_shown = b
+            .picks
+            .get("builds may use")
+            .cloned()
+            .unwrap_or_else(|| GateWords::label(u.gate.mode).to_string());
+        let follow_name = "Follow pace to reset";
+        let follow_on = b
+            .switches
+            .get(follow_name)
+            .copied()
+            .unwrap_or(u.gate.follow_line);
+        let swatches = WeekChart::legend(u, tok);
         let mut rows = Vec::new();
         if step != Step::Subscription && s.on.is_on(Step::Subscription) {
             rows.push(Self::claude_row(claude, tok));
@@ -233,9 +251,85 @@ impl UsageCard {
             step != Step::Api && s.on.is_on(Step::Api),
             tok,
         ));
-        Self::sources(ui, &rows);
-        split(ui);
-        Self::gate(ui, b, u);
+        let panel = UsagePanel {
+            figures: &figs,
+            error,
+            view,
+            has_5h,
+            mode: Some(ModePicker {
+                label: "Builds may use",
+                id: "builds may use",
+                selected: &mode_shown,
+                options: &mode_labels,
+                notes: &mode_notes,
+                enabled: true,
+                follow: (u.gate.mode == Mode::Calendar).then(|| FollowToggle {
+                    label: follow_name,
+                    hover: Tips::switch_tip(follow_name),
+                    on: follow_on,
+                    enabled: true,
+                    control: FollowControl::Switch,
+                }),
+            }),
+            week_legend: Some(&swatches),
+            other_sources_title: Some("Other active sources"),
+            other_sources_id: "source rows",
+            other_sources: &rows,
+            separate_sections: true,
+        };
+        let outcome = panel.show(
+            ui,
+            b,
+            |ui, active, b| match active {
+                UsageChartView::FiveHour => {
+                    if let Some(fh) = &five {
+                        fh.show(ui);
+                    }
+                }
+                UsageChartView::Day => crate::dayview::DayView::day(ui, b, u),
+                UsageChartView::Week => WeekChart::week(ui, b, u),
+            },
+            |ui, b| Self::gate(ui, b, u),
+        );
+        Self::apply_panel_outcome(b, u, outcome, follow_name, follow_on);
+    }
+
+    fn apply_panel_outcome(
+        b: &mut Board,
+        u: &Usage,
+        outcome: prw_ui::usagepanel::UsagePanelOutcome,
+        follow_name: &str,
+        follow_on: bool,
+    ) {
+        if let Some(next) = outcome.view_picked {
+            b.press(format!("chart: {}", next.word()), vec![]);
+            b.picks.insert("chart".into(), next.word().into());
+            if next == UsageChartView::Week {
+                b.day = None;
+            }
+        }
+        if let Some(picked) = outcome.mode_picked {
+            let key = MODES
+                .iter()
+                .find(|m| GateWords::label(**m) == picked)
+                .map_or(Mode::default(), |m| *m)
+                .key();
+            b.press(
+                format!("builds may use: {picked}"),
+                cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")]),
+            );
+            b.picks.insert("builds may use".into(), picked);
+        }
+        if u.gate.mode == Mode::Calendar {
+            let next_on = outcome.follow_toggled.unwrap_or(follow_on);
+            if outcome.follow_toggled.is_some() {
+                b.press(
+                    format!("{follow_name}: {}", if next_on { "on" } else { "off" }),
+                    cmd(&["gate-set", &format!("{{\"follow_line\":{next_on}}}")]),
+                );
+            }
+            b.switches.insert(follow_name.to_string(), next_on);
+        }
     }
 
     fn used_words(week: Option<f64>, window: Option<f64>, then: [Option<String>; 2]) -> String {
@@ -437,21 +531,6 @@ impl UsageCard {
         });
     }
 
-    pub fn chart_pick(ui: &mut Ui, b: &mut Board, has_5h: bool) {
-        let active = b
-            .picks
-            .get("chart")
-            .map_or("Week", String::as_str)
-            .to_string();
-        if let Some(opt) = prw_ui::usage::chart_pick(ui, &active, has_5h) {
-            b.press(format!("chart: {opt}"), vec![]);
-            b.picks.insert("chart".into(), opt.to_string());
-            if opt == "Week" {
-                b.day = None;
-            }
-        }
-    }
-
     pub fn tone(u: &Usage) -> Tone {
         let Some(ahead) = u
             .used()
@@ -526,13 +605,9 @@ impl UsageCard {
         }
     }
 
-    pub fn figures(ui: &mut Ui, u: &Usage) {
-        let t = theme::tokens(ui.ctx());
+    fn figures_list(u: &Usage) -> Result<Vec<Figure>, Option<&str>> {
         let Some(line) = u.line() else {
-            if let Err(why) = &u.line {
-                ui.label(RichText::new(why).color(t.red));
-            }
-            return;
+            return Err(u.line.as_ref().err().map(String::as_str));
         };
         let reset = line.reset();
         let (runs, runs_tone) = Self::runs_words(u, &reset);
@@ -563,7 +638,7 @@ impl UsageCard {
             pills: vec![],
             note: Self::resets("window", &line.window_resets),
         });
-        let all: Vec<Figure> = window
+        Ok(window
             .into_iter()
             .chain([
                 Figure {
@@ -590,8 +665,18 @@ impl UsageCard {
                     note: runs_note,
                 },
             ])
-            .collect();
-        prw_ui::usage::figures(ui, &all);
+            .collect())
+    }
+
+    pub fn figures(ui: &mut Ui, u: &Usage) {
+        let t = theme::tokens(ui.ctx());
+        match Self::figures_list(u) {
+            Ok(all) => prw_ui::usage::figures(ui, &all),
+            Err(Some(why)) => {
+                ui.label(RichText::new(why).color(t.red));
+            }
+            Err(None) => {}
+        }
     }
 
     fn who(u: &Usage) -> Option<(f64, f64)> {
@@ -609,38 +694,6 @@ impl UsageCard {
         Some(format!(
             "Your sessions {s}\u{a0}%, PR Watch {p}\u{a0}%: the gate never stops these."
         ))
-    }
-
-    pub fn mode_pick(ui: &mut Ui, b: &mut Board, u: &Usage) {
-        let t = theme::tokens(ui.ctx());
-        let tz = TimeZone::system();
-        let labels: Vec<&str> = MODES.iter().map(|m| GateWords::label(*m)).collect();
-        let notes: Vec<String> = MODES.iter().map(|m| GateWords::note(*m, u, &tz)).collect();
-        ui.label(RichText::new("Builds may use").color(t.muted));
-        Controls::pick_noted(
-            ui,
-            b,
-            "builds may use",
-            GateWords::label(u.gate.mode),
-            &labels,
-            &notes,
-            |picked| {
-                let key = MODES
-                    .iter()
-                    .find(|m| GateWords::label(**m) == picked)
-                    .map_or(Mode::default(), |m| *m)
-                    .key();
-                cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
-            },
-        );
-        if u.gate.mode == Mode::Calendar {
-            let name = "Follow pace to reset";
-            keep_beside(ui, name, SWITCH_WIDTH);
-            ui.label(RichText::new(name).color(t.muted));
-            Controls::flip(ui, b, name, u.gate.follow_line, |on| {
-                cmd(&["gate-set", &format!("{{\"follow_line\":{on}}}")])
-            });
-        }
     }
 
     fn gate(ui: &mut Ui, b: &mut Board, u: &Usage) {

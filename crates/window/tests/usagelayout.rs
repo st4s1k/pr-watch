@@ -121,7 +121,7 @@ fn the_source_in_use_is_named_once_and_the_others_stay_inside_the_pane() {
 #[test]
 fn usage_pane_uses_pane_pad_outer_margin() {
     let harness = usage_at("usage-pane-margin.json", 900.0, usage_world());
-    let usage_title = harness.get_by_label("Usage").rect();
+    let usage_title = harness.get_by_role_and_label(Role::Label, "Usage").rect();
     let intro = harness
         .get_by_label("How much of your plan PR Watch uses. Your own sessions are never held.")
         .rect();
@@ -147,7 +147,6 @@ fn usage_pane_uses_pane_pad_outer_margin() {
             .ui(ui);
         });
     pane.run_steps(2);
-    let standalone = pane.get_by_label("Usage").rect();
     let standalone_intro = pane
         .get_by_label("How much of your plan PR Watch uses. Your own sessions are never held.")
         .rect();
@@ -174,22 +173,54 @@ fn usage_pane_uses_pane_pad_outer_margin() {
         .expect("sessions count label")
         .rect()
         .left();
-    let usage_pad = standalone.left() - usage_origin.get();
     let intro_pad = standalone_intro.left() - usage_origin.get();
     let sessions_pad = sessions_left - sessions_origin.get();
-    assert!(
-        (usage_pad - f32::from(prw_ui::theme::PANE_PAD)).abs() <= 1.0,
-        "UsagePane left pad ({usage_pad}) should equal PANE_PAD ({})",
-        prw_ui::theme::PANE_PAD
-    );
     assert!(
         (intro_pad - f32::from(prw_ui::theme::PANE_PAD)).abs() <= 1.0,
         "UsagePane body left pad ({intro_pad}) should equal PANE_PAD ({})",
         prw_ui::theme::PANE_PAD
     );
     assert!(
-        (usage_pad - sessions_pad).abs() <= 1.0,
-        "UsagePane left pad ({usage_pad}) should match SessionsPane left pad ({sessions_pad})"
+        (intro_pad - sessions_pad).abs() <= 1.0,
+        "UsagePane left pad ({intro_pad}) should match SessionsPane left pad ({sessions_pad})"
+    );
+}
+
+#[test]
+fn docked_usage_panel_at_440_px_shows_daily_budget_and_no_builds_without_overflow() {
+    let (prw, _) = Watching::new();
+    let mut harness = common::watching::window_sized(
+        "usage-docked-440.json",
+        prw.usage_answers(vec![Ok(usage_world())]),
+        eframe::egui::vec2(1280.0, 960.0),
+    );
+    harness.state_mut().frame.sizes.right = 440.0;
+    harness.state_mut().focus_pane(Pane::Usage);
+    harness.run_steps(6);
+
+    assert_eq!(harness.state().frame.modal, None);
+    let rect = harness
+        .state()
+        .pane_rect(Pane::Usage)
+        .expect("docked Usage pane rect");
+    assert!(
+        (rect.width() - 440.0).abs() <= 16.0,
+        "docked Usage width {rect:?}"
+    );
+    harness.get_by_label("Daily budget");
+    harness.get_by_role_and_label(Role::ComboBox, "PR Watch may use");
+    harness.get_by_label("Stop PR Watch when I'm at");
+    assert!(
+        harness.query_by_label("Builds").is_none(),
+        "app Usage must not show Builds"
+    );
+    prw_ui::collision::assert_no_collisions(
+        &harness.ctx,
+        &harness.output().shapes,
+        eframe::egui::Rect::from_min_size(
+            eframe::egui::Pos2::ZERO,
+            eframe::egui::vec2(1280.0, 960.0),
+        ),
     );
 }
 

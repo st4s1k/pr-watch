@@ -290,6 +290,52 @@ impl GateControls {
         }
     }
 
+    pub fn custom_row(
+        ui: &mut Ui,
+        label: &str,
+        hover: &str,
+        line_key: Option<&'static str>,
+        body: impl FnOnce(&mut Ui),
+    ) -> Option<&'static str> {
+        let t = theme::tokens(ui.ctx());
+        let label_resp = ui
+            .with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.allocate_ui_with_layout(
+                    vec2(ui.spacing().interact_size.x, CONTROL_HIGH),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        ui.add(
+                            Label::new(RichText::new(label).color(t.muted)).sense(Sense::hover()),
+                        )
+                    },
+                )
+                .inner
+            })
+            .inner;
+        let label_resp = if hover.is_empty() {
+            label_resp
+        } else {
+            label_resp.on_hover_text(hover)
+        };
+        let row_resp = ui
+            .vertical(|ui| {
+                ui.horizontal_wrapped(|ui| {
+                    fill(ui);
+                    body(ui);
+                });
+            })
+            .response;
+        let row_resp = if hover.is_empty() {
+            row_resp
+        } else {
+            row_resp.on_hover_text(hover)
+        };
+        ui.end_row();
+        (label_resp.hovered() || row_resp.hovered())
+            .then_some(line_key)
+            .flatten()
+    }
+
     pub fn grid(ui: &mut Ui, id: &str, specs: &[GateSpec]) -> GateEvent {
         if specs.is_empty() {
             return GateEvent::default();
@@ -301,36 +347,28 @@ impl GateControls {
         let t = theme::tokens(ui.ctx());
         let mut event = GateEvent::default();
         for spec in specs {
-            let label = ui
-                .add(Label::new(RichText::new(spec.label).color(t.muted)).sense(Sense::hover()))
-                .on_hover_text(spec.hover);
-            let row = ui
-                .horizontal_wrapped(|ui| {
-                    fill(ui);
-                    if let Some(next) = Self::row_control(ui, spec) {
-                        if (next - spec.value).abs() >= f64::EPSILON {
-                            event.changed = Some(GateChange {
-                                key: spec.key,
-                                value: next,
-                            });
-                        }
+            let hovered = Self::custom_row(ui, spec.label, spec.hover, spec.line_key, |ui| {
+                if let Some(next) = Self::row_control(ui, spec) {
+                    if (next - spec.value).abs() >= f64::EPSILON {
+                        event.changed = Some(GateChange {
+                            key: spec.key,
+                            value: next,
+                        });
                     }
-                    if !spec.note.is_empty() {
-                        ui.label(RichText::new(spec.note.as_ref()).color(t.faint));
-                    }
-                    if let Some(then) = &spec.then {
-                        ui.label(RichText::new(then).color(Tone::Green.colour(t)));
-                    }
-                    if let Some(why) = &spec.bad {
-                        ui.label(RichText::new(why).color(t.red));
-                    }
-                })
-                .response
-                .on_hover_text(spec.hover);
-            if label.hovered() || row.hovered() {
-                event.hovered_line = spec.line_key;
+                }
+                if !spec.note.is_empty() {
+                    ui.add(Label::new(RichText::new(spec.note.as_ref()).color(t.faint)).wrap());
+                }
+                if let Some(then) = &spec.then {
+                    ui.add(Label::new(RichText::new(then).color(Tone::Green.colour(t))).wrap());
+                }
+                if let Some(why) = &spec.bad {
+                    ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
+                }
+            });
+            if hovered.is_some() {
+                event.hovered_line = hovered;
             }
-            ui.end_row();
         }
         event
     }

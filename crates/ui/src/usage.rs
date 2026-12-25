@@ -68,7 +68,7 @@ fn stacked(ui: &mut Ui, f: &Figure, above: bool, gap: f32) {
         } else {
             f.tone.colour(t)
         };
-        ui.label(RichText::new(&f.value).font(semibold(BODY)).color(colour));
+        ui.add(Label::new(RichText::new(&f.value).font(semibold(BODY)).color(colour)).wrap());
         if !f.pills.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 for p in &f.pills {
@@ -82,7 +82,7 @@ fn stacked(ui: &mut Ui, f: &Figure, above: bool, gap: f32) {
                 }
             });
         }
-        ui.label(RichText::new(&f.note).color(t.faint));
+        ui.add(Label::new(RichText::new(&f.note).color(t.faint)).wrap());
     };
     if above {
         ui.vertical(|ui| {
@@ -135,13 +135,14 @@ fn row(ui: &Ui, all: &[Figure]) -> f32 {
     n * cell(ui, all) + (n - 1.0) * CELL_GAP
 }
 
+#[derive(Clone)]
 pub struct Swatch {
     pub name: String,
     pub colour: Color32,
     pub kind: Mark,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mark {
     Line,
     Dashed,

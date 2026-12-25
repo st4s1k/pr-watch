@@ -427,7 +427,11 @@ fn follow_off_keeps_staircase_allowed_and_legend_entries() {
     let line = points(&read["usage"]["chart"]["week_line"]);
     assert!(!line.is_empty(), "week_line present");
     assert!(!WeekChart::staircase(&u).is_empty(), "staircase present");
-    assert_eq!(WeekChart::daily_ladder().len(), 14, "daily_ladder present");
+    assert_eq!(
+        prw_ui::weekchart::WeekChart::daily_ladder().len(),
+        14,
+        "daily_ladder present"
+    );
     let names: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
         .into_iter()
         .map(|s| s.name)

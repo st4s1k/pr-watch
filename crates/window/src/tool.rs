@@ -9,6 +9,7 @@ pub enum Tool {
     Detail,
     ReviewQueue,
     Chat,
+    Usage,
     Sessions,
     Logs,
     Activity,
@@ -38,11 +39,12 @@ pub enum Tool {
 
 impl Tool {
     #[cfg(not(feature = "dev"))]
-    pub const ALL: [Tool; 10] = [
+    pub const ALL: [Tool; 11] = [
         Tool::Repos,
         Tool::Detail,
         Tool::ReviewQueue,
         Tool::Chat,
+        Tool::Usage,
         Tool::Sessions,
         Tool::Logs,
         Tool::Activity,
@@ -52,11 +54,12 @@ impl Tool {
     ];
 
     #[cfg(feature = "dev")]
-    pub const ALL: [Tool; 15] = [
+    pub const ALL: [Tool; 16] = [
         Tool::Repos,
         Tool::Detail,
         Tool::ReviewQueue,
         Tool::Chat,
+        Tool::Usage,
         Tool::Sessions,
         Tool::Logs,
         Tool::Activity,
@@ -71,10 +74,10 @@ impl Tool {
     ];
 
     #[cfg(not(feature = "dev"))]
-    pub const DEFAULT_ORDER: [Tool; 10] = Self::ALL;
+    pub const DEFAULT_ORDER: [Tool; 11] = Self::ALL;
 
     #[cfg(feature = "dev")]
-    pub const DEFAULT_ORDER: [Tool; 15] = Self::ALL;
+    pub const DEFAULT_ORDER: [Tool; 16] = Self::ALL;
 
     pub fn is_dev(self) -> bool {
         match self {
@@ -82,6 +85,7 @@ impl Tool {
             | Tool::Detail
             | Tool::ReviewQueue
             | Tool::Chat
+            | Tool::Usage
             | Tool::Sessions
             | Tool::Logs
             | Tool::Activity
@@ -103,6 +107,7 @@ impl Tool {
             Tool::Detail => Pane::Detail,
             Tool::ReviewQueue => Pane::Queue,
             Tool::Chat => Pane::Chat,
+            Tool::Usage => Pane::Usage,
             Tool::Sessions => Pane::Sessions,
             Tool::Logs => Pane::Logs,
             Tool::Activity => Pane::Activity,
@@ -128,6 +133,7 @@ impl Tool {
             Tool::Detail => Icon::Detail,
             Tool::ReviewQueue => Icon::Queue,
             Tool::Chat => Icon::Comment,
+            Tool::Usage => Icon::Gauge,
             Tool::Sessions => Icon::Sessions,
             Tool::Logs => Icon::Logs,
             Tool::Activity => Icon::Activity,
@@ -152,20 +158,18 @@ impl Tool {
     }
 
     pub fn default_slot(self) -> Slot {
-        match self {
-            Tool::Repos | Tool::Detail | Tool::ReviewQueue | Tool::Chat => Slot::RightTop,
+        if matches!(
+            self,
             Tool::Sessions
-            | Tool::Logs
-            | Tool::Activity
-            | Tool::Errors
-            | Tool::Recent
-            | Tool::Terminal => Slot::LeftBottom,
-            #[cfg(feature = "dev")]
-            Tool::BuildUsage
-            | Tool::BuildActivity
-            | Tool::BuildAlerts
-            | Tool::Topics
-            | Tool::BuildSettings => Slot::RightTop,
+                | Tool::Logs
+                | Tool::Activity
+                | Tool::Errors
+                | Tool::Recent
+                | Tool::Terminal
+        ) {
+            Slot::LeftBottom
+        } else {
+            Slot::RightTop
         }
     }
 }

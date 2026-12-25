@@ -605,8 +605,8 @@ fn the_week_legend_shows_each_line_as_it_is_drawn() {
     week.week_line = vec![[40.0, 37.0], [100.0, 100.0]];
     let swatches = legend_of(&week);
     let kind = |name: &str| swatches.iter().find(|s| s.name == name).map(|s| s.kind);
-    assert!(kind("PR Watch") == Some(Mark::Line));
-    assert!(kind("The week's line") == Some(Mark::Dashed));
+    assert_eq!(kind("PR Watch"), Some(Mark::Line));
+    assert_eq!(kind("The week's line"), Some(Mark::Dashed));
     assert!(kind("Your sessions").is_none());
 }
 
@@ -840,4 +840,125 @@ fn light_week_legend_and_plot_use_mark_and_guide_colours() {
         assert_eq!(colour("PR Watch"), LIGHT.prwatch_mark);
         assert_eq!(colour("The week's line"), LIGHT.blue_mark);
     }
+}
+
+#[test]
+fn usage_pane_is_a_docked_non_dev_tool_with_daily_budget_and_no_builds() {
+    assert_eq!(Pane::Usage.modal_size(), None);
+    let tool = Pane::Usage.tool().expect("Pane::Usage has a docked tool");
+    assert!(!tool.is_dev());
+    assert_eq!(tool.default_slot(), prw_window::slot::Slot::RightTop);
+    assert_eq!(tool.pane(), Pane::Usage);
+
+    let swatches = legend_of(&usage_world().sources[0].week);
+    let daily = swatches
+        .iter()
+        .find(|s| s.name == "Daily budget")
+        .expect("Daily budget swatch on app Week legend");
+    assert_eq!(daily.kind, Mark::Stepped);
+    assert_eq!(daily.colour, prw_ui::theme::SPRING_NIGHT.amber_mark);
+    assert!(
+        swatches.iter().all(|s| s.name != "Builds"),
+        "app Usage must not show Builds series"
+    );
+
+    let (prw, _) = Watching::new();
+    let mut harness = window("usage-rail-open.json", prw);
+    assert!(!harness.state().on_screen(Pane::Usage));
+    harness
+        .query_all_by_label("Usage")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("Usage button on right rail")
+        .click();
+    harness.run_steps(6);
+    assert!(harness.state().on_screen(Pane::Usage));
+    assert_eq!(harness.state().frame.modal, None);
+    assert_eq!(harness.state().frame.right_top.open, Some(tool));
+    harness.get_by_label("Daily budget");
+    assert!(harness.query_by_label("Builds").is_none());
+
+    harness.state_mut().close_pane(Pane::Usage);
+    harness.run_steps(4);
+    assert!(!harness.state().on_screen(Pane::Usage));
+    harness
+        .state_mut()
+        .menu_action(prw_window::menuaction::MenuAction::Show(Pane::Usage));
+    harness.run_steps(4);
+    assert!(harness.state().on_screen(Pane::Usage));
+    assert_eq!(harness.state().frame.modal, None);
+}
+
+#[test]
+fn refresh_usage_still_fires_when_a_gate_line_was_lit() {
+    let (prw, seen) = Watching::new();
+    let mut harness = usage_window("usage-refresh-while-lit.json", prw);
+    let pos = harness.get_by_label("Refresh Usage").rect().center();
+    let before = reads(&seen);
+    harness.hover_at(pos);
+    harness.step();
+    harness.event(eframe::egui::Event::PointerButton {
+        pos,
+        button: eframe::egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: eframe::egui::Modifiers::NONE,
+    });
+    harness.step();
+    harness.state_mut().state.usage.lit_line = Some("pause".into());
+    harness.event(eframe::egui::Event::PointerButton {
+        pos,
+        button: eframe::egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: eframe::egui::Modifiers::NONE,
+    });
+    harness.run_steps(4);
+    assert_eq!(
+        reads(&seen),
+        before + 1,
+        "Refresh Usage must not be overwritten by HoverLine(None)"
+    );
+}
+
+#[test]
+fn docked_usage_rereads_periodically_while_open_and_stops_when_closed() {
+    let first = usage_world();
+    let mut second = usage_world();
+    second.sources[0].kpis.week.value = "44.0 %".into();
+    let (prw, seen) = Watching::new();
+    let mut harness = usage_window(
+        "usage-periodic-reread.json",
+        prw.usage_answers(vec![Ok(first), Ok(second)]),
+    );
+    assert_eq!(reads(&seen), 1);
+    harness.get_by_label("37.0 %");
+
+    let start = harness.ctx.input(|i| i.time);
+    assert!(
+        harness
+            .state()
+            .state
+            .usage
+            .next_wait(start, true)
+            .is_some_and(|w| w > 0.0 && w <= prw_window::usage::USAGE_EVERY),
+        "open Usage schedules the next timed repaint"
+    );
+    assert_eq!(harness.state().state.usage.next_wait(start, false), None);
+
+    harness.input_mut().time = Some(start + 30.0);
+    harness.step();
+    assert_eq!(reads(&seen), 1, "not due again yet");
+
+    harness.input_mut().time = Some(start + 61.0);
+    harness.step();
+    harness.input_mut().time = Some(start + 62.0);
+    harness.step();
+    assert_eq!(reads(&seen), 2, "docked Usage re-reads once due");
+    harness.get_by_label("44.0 %");
+
+    harness.state_mut().close_pane(Pane::Usage);
+    harness.run_steps(2);
+    harness.input_mut().time = Some(start + 200.0);
+    harness.step();
+    harness.input_mut().time = Some(start + 265.0);
+    harness.step();
+    assert_eq!(reads(&seen), 2, "closed Usage stops periodic re-reads");
 }

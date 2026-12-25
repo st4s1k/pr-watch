@@ -3,9 +3,10 @@ use crate::usagepane::UsageGo;
 use eframe::egui::{RichText, Ui};
 use prw_ui::controls::{self, Barred};
 use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
-use prw_ui::parts::{fill, grid};
+use prw_ui::parts::grid;
 use prw_ui::theme;
 use prw_ui::usage::{keep_beside, keep_beside_list};
+use prw_ui::usagepanel::{FollowControl, FollowToggle, ModePicker};
 use prw_ui::widgets;
 use std::borrow::Cow;
 
@@ -14,6 +15,7 @@ const MODES: [(&str, &str); 3] = [
     ("workdays", "Workdays"),
     ("calendar", "Calendar"),
 ];
+const MODE_LABELS: [&str; 3] = [MODES[0].1, MODES[1].1, MODES[2].1];
 
 const SPEND_UNTIL: &str = "Spend until";
 const SPEND_UNTIL_LABELS: [&str; 5] = ["reset", "+2 h", "+6 h", "+12 h", "+24 h"];
@@ -82,6 +84,36 @@ impl UsageGate {
         let t = theme::tokens(ui.ctx());
         if let Some(rule) = state.refusals.get(&key) {
             ui.label(RichText::new(rule).color(t.red));
+        }
+    }
+
+    pub fn mode_key_of(label: &str) -> Option<&'static str> {
+        MODES
+            .iter()
+            .find(|(_, name)| *name == label)
+            .map(|(key, _)| *key)
+    }
+
+    pub fn mode_picker<'a>(
+        state: &'a UsageState,
+        limits: &'a UsageLimits,
+        enabled: bool,
+    ) -> ModePicker<'a> {
+        let mode = Self::mode_key(state, limits);
+        ModePicker {
+            label: "PR Watch may use",
+            id: "PR Watch may use",
+            selected: Self::mode_label(mode),
+            options: &MODE_LABELS,
+            notes: &[],
+            enabled,
+            follow: (mode == "calendar").then(|| FollowToggle {
+                label: "Follow the week's line",
+                hover: "",
+                on: Self::flag(state, UsageKey::FollowLine, limits.follow_line),
+                enabled,
+                control: FollowControl::CheckBox,
+            }),
         }
     }
 
@@ -161,70 +193,7 @@ impl UsageGate {
                     let ev = GateControls::grid(ui, "usage pace workdays", &specs);
                     Self::handle_grid_event(state, ev.changed, ev.hovered_line, go);
                 }
-                "calendar" => grid(ui, "usage pace calendar", 2, |ui| {
-                    if !follow {
-                        let specs = [
-                            GateSpec {
-                                key: "points",
-                                line_key: Some("pause"),
-                                value: Self::number(state, UsageKey::Points, limits.points),
-                                lo: -100.0,
-                                hi: 50.0,
-                                step: 1.0,
-                                unit: GateUnit::Pct,
-                                label: "Ahead at most",
-                                hover: "How far ahead of the calendar PR Watch may go.",
-                                note: "ahead of calendar".into(),
-                                then: None,
-                                bad: Self::refusal_text(state, UsageKey::Points),
-                                read_only: false,
-                                amber: false,
-                            },
-                            GateSpec {
-                                key: "pause_start",
-                                line_key: Some("pause"),
-                                value: Self::number(
-                                    state,
-                                    UsageKey::PauseStart,
-                                    limits.pause_start,
-                                ),
-                                lo: 0.0,
-                                hi: 10.0,
-                                step: 0.5,
-                                unit: GateUnit::None,
-                                label: "Pause from",
-                                hover:
-                                    "How many times the calendar's pace PR Watch may go at first.",
-                                note: "times the calendar's pace".into(),
-                                then: None,
-                                bad: Self::refusal_text(state, UsageKey::PauseStart),
-                                read_only: false,
-                                amber: false,
-                            },
-                            GateSpec {
-                                key: "corner",
-                                line_key: Some("pause"),
-                                value: Self::number(state, UsageKey::Corner, limits.corner),
-                                lo: 0.0,
-                                hi: 10.0,
-                                step: 0.1,
-                                unit: GateUnit::None,
-                                label: "Corner",
-                                hover: "How the curve turns where it meets the calendar.",
-                                note: "".into(),
-                                then: None,
-                                bad: Self::refusal_text(state, UsageKey::Corner),
-                                read_only: false,
-                                amber: false,
-                            },
-                        ];
-                        let ev = GateControls::rows(ui, &specs);
-                        Self::handle_grid_event(state, ev.changed, ev.hovered_line, go);
-                    } else if go.is_none() && state.lit_line.is_some() {
-                        *go = Some(UsageGo::HoverLine(None));
-                    }
-                    Self::extra_rows(ui, state, limits, follow, go);
-                }),
+                "calendar" => Self::calendar_rows(ui, state, limits, follow, go),
                 _ => {
                     ui.label(
                         RichText::new("No pace limit; only the safety stops below apply.")
@@ -234,6 +203,82 @@ impl UsageGate {
             }
             ui.add_space(theme::SECTION_BREAK);
             Self::stops(ui, state, limits, go);
+        });
+    }
+
+    fn calendar_rows(
+        ui: &mut Ui,
+        state: &UsageState,
+        limits: &UsageLimits,
+        follow: bool,
+        go: &mut Option<UsageGo>,
+    ) {
+        grid(ui, "usage pace calendar", 2, |ui| {
+            let mut hovered = None;
+            if !follow {
+                let specs = [
+                    GateSpec {
+                        key: "points",
+                        line_key: Some("pause"),
+                        value: Self::number(state, UsageKey::Points, limits.points),
+                        lo: -100.0,
+                        hi: 50.0,
+                        step: 1.0,
+                        unit: GateUnit::Pct,
+                        label: "Ahead at most",
+                        hover: "How far ahead of the calendar PR Watch may go.",
+                        note: "ahead of calendar".into(),
+                        then: None,
+                        bad: Self::refusal_text(state, UsageKey::Points),
+                        read_only: false,
+                        amber: false,
+                    },
+                    GateSpec {
+                        key: "pause_start",
+                        line_key: Some("pause"),
+                        value: Self::number(state, UsageKey::PauseStart, limits.pause_start),
+                        lo: 0.0,
+                        hi: 10.0,
+                        step: 0.5,
+                        unit: GateUnit::None,
+                        label: "Pause from",
+                        hover: "How many times the calendar's pace PR Watch may go at first.",
+                        note: "times the calendar's pace".into(),
+                        then: None,
+                        bad: Self::refusal_text(state, UsageKey::PauseStart),
+                        read_only: false,
+                        amber: false,
+                    },
+                    GateSpec {
+                        key: "corner",
+                        line_key: Some("pause"),
+                        value: Self::number(state, UsageKey::Corner, limits.corner),
+                        lo: 0.0,
+                        hi: 10.0,
+                        step: 0.1,
+                        unit: GateUnit::None,
+                        label: "Corner",
+                        hover: "How the curve turns where it meets the calendar.",
+                        note: "".into(),
+                        then: None,
+                        bad: Self::refusal_text(state, UsageKey::Corner),
+                        read_only: false,
+                        amber: false,
+                    },
+                ];
+                let ev = GateControls::rows(ui, &specs);
+                hovered = ev.hovered_line;
+                if let Some(change) = ev.changed {
+                    if let Some(key) = Self::key_of(change.key) {
+                        *go = Some(UsageGo::Save(key, GateControls::tenth(change.value)));
+                    }
+                }
+            }
+            let extra_hover = Self::extra_rows(ui, state, limits, follow, go);
+            let next = hovered.or(extra_hover).map(str::to_string);
+            if go.is_none() && next.as_deref() != state.lit_line.as_deref() {
+                *go = Some(UsageGo::HoverLine(next));
+            }
         });
     }
 
@@ -261,7 +306,7 @@ impl UsageGate {
         limits: &UsageLimits,
         follow: bool,
         go: &mut Option<UsageGo>,
-    ) {
+    ) -> Option<&'static str> {
         let t = theme::tokens(ui.ctx());
         let spend_val = Self::number(state, UsageKey::Spend, limits.spend);
         let spend_spec = GateSpec {
@@ -286,60 +331,67 @@ impl UsageGate {
             None => Cow::Borrowed("reset"),
         };
         let mut resume_on = Self::flag(state, UsageKey::Resume, limits.resume);
+        let mut hovered = None;
         if !follow {
-            ui.label(RichText::new("Spend now").color(t.muted));
-            ui.horizontal_wrapped(|ui| {
-                fill(ui);
-                if let Some(next) = GateControls::numeric(ui, &spend_spec) {
-                    *go = Some(UsageGo::Save(UsageKey::Spend, GateControls::tenth(next)));
-                }
-                keep_beside_list(ui, "until", SPEND_UNTIL);
-                ui.label(RichText::new("until").color(t.faint));
-                if let Some(picked) = controls::dropdown_with(
-                    ui,
-                    SPEND_UNTIL,
-                    &until_shown,
-                    &SPEND_UNTIL_LABELS,
-                    &[],
-                    None,
-                    &Barred::default(),
-                ) {
-                    if let Some((_, secs)) =
-                        SPEND_UNTIL_SECS.iter().find(|(label, _)| *label == picked)
-                    {
-                        let value = if *secs == 0 {
-                            String::new()
-                        } else {
-                            (prw_types::clock::now() + secs).to_string()
-                        };
-                        *go = Some(UsageGo::Save(UsageKey::SpendAt, value));
+            hovered = GateControls::custom_row(
+                ui,
+                "Spend now",
+                spend_spec.hover,
+                spend_spec.line_key,
+                |ui| {
+                    if let Some(next) = GateControls::numeric(ui, &spend_spec) {
+                        *go = Some(UsageGo::Save(UsageKey::Spend, GateControls::tenth(next)));
                     }
+                    keep_beside_list(ui, "until", SPEND_UNTIL);
+                    ui.label(RichText::new("until").color(t.faint));
+                    if let Some(picked) = controls::dropdown_with(
+                        ui,
+                        SPEND_UNTIL,
+                        &until_shown,
+                        &SPEND_UNTIL_LABELS,
+                        &[],
+                        None,
+                        &Barred::default(),
+                    ) {
+                        if let Some((_, secs)) =
+                            SPEND_UNTIL_SECS.iter().find(|(label, _)| *label == picked)
+                        {
+                            let value = if *secs == 0 {
+                                String::new()
+                            } else {
+                                (prw_types::clock::now() + secs).to_string()
+                            };
+                            *go = Some(UsageGo::Save(UsageKey::SpendAt, value));
+                        }
+                    }
+                    if let Some(why) = state.refusals.get(&UsageKey::Spend) {
+                        ui.label(RichText::new(why).color(t.red));
+                    }
+                },
+            )
+            .or(hovered);
+        }
+        hovered = GateControls::custom_row(
+            ui,
+            "Resume",
+            "Resume PR Watch after usage drops by the gap below the pause line.",
+            Some("go_on"),
+            |ui| {
+                if widgets::switch(ui, &mut resume_on, "Resume").changed() {
+                    *go = Some(UsageGo::Save(UsageKey::Resume, resume_on.to_string()));
                 }
-                if let Some(why) = state.refusals.get(&UsageKey::Spend) {
+                ui.add_enabled_ui(resume_on, |ui| {
+                    ui.label(RichText::new("Gap").color(t.muted));
+                    Self::gap_field(ui, state, limits, go);
+                    ui.label(RichText::new("% of your week").color(t.muted));
+                });
+                if let Some(why) = state.refusals.get(&UsageKey::Gap) {
                     ui.label(RichText::new(why).color(t.red));
                 }
-            });
-            ui.end_row();
-        }
-        let resume_label = ui.label(RichText::new("Resume").color(t.muted));
-        ui.horizontal_wrapped(|ui| {
-            fill(ui);
-            if widgets::switch(ui, &mut resume_on, "Resume")
-                .labelled_by(resume_label.id)
-                .changed()
-            {
-                *go = Some(UsageGo::Save(UsageKey::Resume, resume_on.to_string()));
-            }
-            ui.add_enabled_ui(resume_on, |ui| {
-                ui.label(RichText::new("Gap").color(t.muted));
-                Self::gap_field(ui, state, limits, go);
-                ui.label(RichText::new("% of your week").color(t.muted));
-            });
-            if let Some(why) = state.refusals.get(&UsageKey::Gap) {
-                ui.label(RichText::new(why).color(t.red));
-            }
-        });
-        ui.end_row();
+            },
+        )
+        .or(hovered);
+        hovered
     }
 
     fn gap_field(ui: &mut Ui, state: &UsageState, limits: &UsageLimits, go: &mut Option<UsageGo>) {

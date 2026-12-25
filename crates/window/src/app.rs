@@ -314,7 +314,7 @@ impl App {
         self.timed("poll_usage", |app| {
             app.state
                 .usage
-                .poll_pane(&*app.prw, app.on_screen(Pane::Usage));
+                .poll_pane(&*app.prw, now, app.on_screen(Pane::Usage));
         });
         self.timed("poll_merged", |app| {
             let shown = app.on_screen(Pane::List) || app.on_screen(Pane::Reviews);

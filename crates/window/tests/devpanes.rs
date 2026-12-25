@@ -469,14 +469,20 @@ fn dev_tools_default_to_right_top_after_standard_tools_and_omit_lanes() {
     for tool in DEV_TOOLS {
         assert_eq!(tool.default_slot(), Slot::RightTop, "{tool:?}");
     }
-    assert_eq!(Tool::ALL.len(), 15);
+    assert_eq!(Tool::ALL.len(), 16);
     assert!(Tool::ALL.iter().all(|t| t.pane() != Pane::Lanes));
 
     let frame = FrameLayout::default();
-    let expected_right_top: Vec<Tool> = [Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat]
-        .into_iter()
-        .chain(DEV_TOOLS)
-        .collect();
+    let expected_right_top: Vec<Tool> = [
+        Tool::Repos,
+        Tool::Detail,
+        Tool::ReviewQueue,
+        Tool::Chat,
+        Tool::Usage,
+    ]
+    .into_iter()
+    .chain(DEV_TOOLS)
+    .collect();
     assert_eq!(frame.right_top.tools, expected_right_top);
     assert_eq!(frame.right_bottom.tools, Vec::new());
 }
@@ -537,10 +543,16 @@ fn dev_layout_migration_moves_right_bottom_dev_tools_after_app_tools_and_drops_l
 
     let (prw, _) = Watching::new();
     let app = App::new(file, Box::new(prw));
-    let expected: Vec<Tool> = [Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat]
-        .into_iter()
-        .chain(DEV_TOOLS)
-        .collect();
+    let expected: Vec<Tool> = [
+        Tool::Repos,
+        Tool::Detail,
+        Tool::ReviewQueue,
+        Tool::Chat,
+        Tool::Usage,
+    ]
+    .into_iter()
+    .chain(DEV_TOOLS)
+    .collect();
     assert_eq!(app.frame.right_top.tools, expected);
     assert_eq!(app.frame.right_bottom.tools, Vec::new());
     assert!(Slot::ALL.into_iter().all(|s| app
@@ -578,10 +590,16 @@ fn dev_layout_v2_migrates_to_v3_with_app_tools_before_dev_tools() {
 
     let (prw, _) = Watching::new();
     let app = App::new(file, Box::new(prw));
-    let expected: Vec<Tool> = [Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat]
-        .into_iter()
-        .chain(DEV_TOOLS)
-        .collect();
+    let expected: Vec<Tool> = [
+        Tool::Repos,
+        Tool::Detail,
+        Tool::ReviewQueue,
+        Tool::Chat,
+        Tool::Usage,
+    ]
+    .into_iter()
+    .chain(DEV_TOOLS)
+    .collect();
     assert_eq!(app.frame.right_top.tools, expected);
     assert_eq!(app.frame.version, FrameLayout::VERSION);
 }
@@ -645,10 +663,16 @@ fn dev_layout_v3_migrates_to_v4_with_aliases_dedup_canonical_order_and_open() {
 
         let (prw, _) = Watching::new();
         let app = App::new(file, Box::new(prw));
-        let expected: Vec<Tool> = [Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat]
-            .into_iter()
-            .chain(DEV_TOOLS)
-            .collect();
+        let expected: Vec<Tool> = [
+            Tool::Repos,
+            Tool::Detail,
+            Tool::ReviewQueue,
+            Tool::Chat,
+            Tool::Usage,
+        ]
+        .into_iter()
+        .chain(DEV_TOOLS)
+        .collect();
         assert_eq!(app.frame.right_top.tools, expected);
         assert_eq!(app.frame.right_top.open, Some(want_open));
         assert_eq!(app.frame.version, FrameLayout::VERSION);
@@ -685,6 +709,7 @@ fn dev_layout_v3_migrates_to_v4_with_aliases_dedup_canonical_order_and_open() {
             Tool::Detail,
             Tool::ReviewQueue,
             Tool::Chat,
+            Tool::Usage,
             Tool::BuildUsage,
             Tool::BuildActivity,
             Tool::BuildAlerts,
@@ -863,25 +888,38 @@ fn dev_drag_while_dev_tools_off_reorders_visible_tabs_without_interleaving_dev_t
     frame.set_dev_tools(false);
 
     frame.move_tool(Tool::Repos, Slot::RightTop, 1);
-    let expected_1: Vec<Tool> = [Tool::Detail, Tool::Repos, Tool::ReviewQueue, Tool::Chat]
-        .into_iter()
-        .chain(DEV_TOOLS)
-        .collect();
+    let expected_1: Vec<Tool> = [
+        Tool::Detail,
+        Tool::Repos,
+        Tool::ReviewQueue,
+        Tool::Chat,
+        Tool::Usage,
+    ]
+    .into_iter()
+    .chain(DEV_TOOLS)
+    .collect();
     assert_eq!(frame.right_top.tools, expected_1);
 
     frame.move_tool(Tool::Chat, Slot::RightTop, 0);
-    let expected_2: Vec<Tool> = [Tool::Chat, Tool::Detail, Tool::Repos, Tool::ReviewQueue]
-        .into_iter()
-        .chain(DEV_TOOLS)
-        .collect();
+    let expected_2: Vec<Tool> = [
+        Tool::Chat,
+        Tool::Detail,
+        Tool::Repos,
+        Tool::ReviewQueue,
+        Tool::Usage,
+    ]
+    .into_iter()
+    .chain(DEV_TOOLS)
+    .collect();
     assert_eq!(frame.right_top.tools, expected_2);
 
-    frame.move_tool(Tool::Sessions, Slot::RightTop, 4);
+    frame.move_tool(Tool::Sessions, Slot::RightTop, 5);
     let expected_3: Vec<Tool> = [
         Tool::Chat,
         Tool::Detail,
         Tool::Repos,
         Tool::ReviewQueue,
+        Tool::Usage,
         Tool::Sessions,
     ]
     .into_iter()
@@ -922,9 +960,9 @@ fn dev_drag_while_dev_tools_off_reorders_visible_tabs_without_interleaving_dev_t
     harness.state_mut().frame.set_dev_tools(true);
     harness.run_steps(4);
     let last_app_rect = harness
-        .query_all_by_label("Chat")
+        .query_all_by_label("Usage")
         .find(|n| n.accesskit_node().toggled().is_some())
-        .expect("Chat button in right stripe")
+        .expect("Usage button in right stripe")
         .rect();
     let dev_chat_rect = harness
         .query_all_by_label("Dev chat")

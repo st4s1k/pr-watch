@@ -45,6 +45,7 @@ pub mod tabs;
 pub mod theme;
 pub mod themes;
 pub mod usage;
+pub mod usagepanel;
 pub mod weekchart;
 pub mod whole;
 pub mod wholefacts;

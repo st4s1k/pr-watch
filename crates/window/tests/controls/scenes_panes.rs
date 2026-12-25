@@ -66,6 +66,7 @@ impl PaneScenes {
                 Worlds::activity_learned,
             )
             .sends("POST /api/activity/learned/promote"),
+            Scene::of("Icon bar › Usage", Pane::List, Worlds::prs).shows("PR Watch may use"),
             Scene::of("Usage › Read my plan's usage", Pane::Usage, Worlds::prs)
                 .sends("POST /api/settings/set usage.read"),
             Scene::of("Usage › Refresh Usage", Pane::Usage, Worlds::prs).sends("GET /api/usage"),
@@ -79,6 +80,7 @@ impl PaneScenes {
             Scene::of("Usage › Follow the week's line", Pane::Usage, Worlds::prs)
                 .sends("POST /api/settings/set usage.follow_line"),
             Scene::of("Usage › Resume", Pane::Usage, Worlds::prs)
+                .pressing(Target::role(eframe::egui::Role::CheckBox, "Resume"))
                 .sends("POST /api/settings/set usage.resume"),
             Scene::of("Usage › Stop PR Watch at, week", Pane::Usage, Worlds::prs)
                 .after(&[Target::role(

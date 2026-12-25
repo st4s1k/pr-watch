@@ -2,7 +2,7 @@
 
 See how much of your plan PR Watch uses, across every edition and active provider. Back to [Configuration](../README.md) or the [README](../../../README.md).
 
-Open Usage with **View › Show Usage**.
+Open Usage from the **Usage** button on the right rail, or with **View › Show Usage**.
 
 ![Settings, Usage](settings-usage.png)
 
@@ -25,7 +25,7 @@ Use the **Week | Day | 5h** switcher above the chart. Click any day on **Week** 
 
 | View | Shows |
 | --- | --- |
-| **Week** | Weekly total, PR Watch vs Your sessions split, pace gate lines, and hover readout. |
+| **Week** | Weekly total, PR Watch vs Your sessions split, **Daily budget** staircase, pace gate lines, and hover readout. |
 | **Day** | Hourly usage bars under an **Each hour** line, daily pace lines scaled to the full day, the **Active 5h** span above the plot, the day's real start and end clock in the heading, and a breakdown table. |
 | **5h** | Current 5-hour window curve, 5h pace line, caller split, and reset time. |
 

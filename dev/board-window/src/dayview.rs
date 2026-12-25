@@ -219,7 +219,10 @@ impl DayView {
             }
         }
         if out.back_clicked {
-            b.picks.insert("chart".into(), "Week".into());
+            b.picks.insert(
+                "chart".into(),
+                prw_ui::usagepanel::UsageChartView::Week.word().into(),
+            );
             b.day = None;
         }
         if let Some(words) = Self::calendar_under(u, d) {

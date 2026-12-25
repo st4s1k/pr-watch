@@ -180,6 +180,7 @@ Charts
 - `day-chart`: one day's hourly bars and cumulative usage chart.
 - `five-hour-chart`: the 5-hour window usage chart.
 - `gate-controls`: the pace-gate numeric inputs and corner slider.
+- `usage-panel`: the shared usage pace panel with figures, view switcher, mode picker, chart, legend, other sources, and gate controls.
 - `legend`: a chart's legend.
 - `swatch`: a legend's mark.
 - `area-under`: the area under a line.

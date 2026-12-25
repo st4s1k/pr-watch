@@ -199,7 +199,7 @@ fn danger_press_wears_power_fill() {
 
 #[test]
 fn modal_close_mark_closes() {
-    for pane in [Pane::Settings, Pane::Usage, Pane::Welcome] {
+    for pane in [Pane::Settings, Pane::Welcome] {
         let mut harness = window(&format!("close-{pane:?}.json"), Watching::new().0);
         harness.state_mut().focus_pane(pane);
         harness.run_steps(8);

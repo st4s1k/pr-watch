@@ -14,6 +14,8 @@ use prw_ui::weekchart::WeekPlot;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
+pub const USAGE_EVERY: f64 = 60.0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum UsageKey {
     Read,
@@ -55,34 +57,7 @@ impl UsageKey {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ChartView {
-    #[default]
-    Week,
-    Day,
-    FiveHour,
-}
-
-impl ChartView {
-    pub const ALL: [ChartView; 3] = [ChartView::Week, ChartView::Day, ChartView::FiveHour];
-
-    pub fn word(self) -> &'static str {
-        match self {
-            ChartView::Week => "Week",
-            ChartView::Day => "Day",
-            ChartView::FiveHour => "5h",
-        }
-    }
-
-    pub fn from_word(word: &str) -> Option<ChartView> {
-        match word {
-            "Week" => Some(ChartView::Week),
-            "Day" => Some(ChartView::Day),
-            "5h" => Some(ChartView::FiveHour),
-            _ => None,
-        }
-    }
-}
+pub use prw_ui::usagepanel::UsageChartView as ChartView;
 
 pub(crate) struct CachedWeek {
     pub(crate) source_id: String,
@@ -132,6 +107,7 @@ pub struct UsageState {
     saving: SaveQueue<UsageKey>,
     reading: Reading<UsageAnswer>,
     was_shown: bool,
+    next: f64,
 }
 
 impl UsageState {
@@ -204,9 +180,26 @@ impl UsageState {
         false
     }
 
-    pub fn poll_pane(&mut self, prw: &dyn Prw, shown: bool) {
+    pub fn poll_pane(&mut self, prw: &dyn Prw, now: f64, shown: bool) {
         self.opened(prw, shown);
+        let was_reading = self.reading.is_reading();
         self.poll(prw);
+        if was_reading && !self.reading.is_reading() {
+            self.next = now + USAGE_EVERY;
+        }
+        if shown && !self.reading.is_reading() && now >= self.next {
+            self.ask(prw);
+        }
+    }
+
+    pub fn next_wait(&self, now: f64, shown: bool) -> Option<f64> {
+        shown.then(|| {
+            if self.reading.is_reading() {
+                USAGE_EVERY
+            } else {
+                (self.next - now).max(0.0)
+            }
+        })
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {

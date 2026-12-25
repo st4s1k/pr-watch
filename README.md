@@ -35,7 +35,7 @@ All three editions share `~/.pr-watch`, so switching between them keeps your set
 
 Watch and review teammates' pull requests with queue, repos, detail, chat, sessions, logs, errors, and usage. Download `PR-Watch-vX.Y.Z.dmg` on macOS.
 
-![PR Watch in Spring Night showing PR reviews on the left and PR details on the right](docs/using/pr-watch-standard.png)
+![PR Watch in Spring Night showing PR reviews on the left and the docked Usage pace chart on the right](docs/using/pr-watch-standard.png)
 
 ### <img src="crates/window/assets/icon-plus.svg" width="64" align="absmiddle" alt="PR Watch Plus icon, a white radar P with an amber plus on a purple tile"> PR Watch Plus
 

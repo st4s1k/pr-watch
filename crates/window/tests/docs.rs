@@ -14,7 +14,9 @@ use common::watching::fix_clock;
 #[cfg(feature = "plus")]
 use common::windowed::{drawn_window, first_card, save_image, window_served};
 use common::windowed::{dress, save_window, served, unversioned};
-use eframe::egui::{vec2, Role, Vec2};
+#[cfg(feature = "plus")]
+use eframe::egui::Role;
+use eframe::egui::{vec2, Vec2};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::themes::Mode;
@@ -31,7 +33,6 @@ use prw_window::panelstate::PanelGo;
 use prw_window::rowactions::Show;
 #[cfg(feature = "plus")]
 use prw_window::settings::Section;
-#[cfg(feature = "plus")]
 use prw_window::tool::Tool;
 #[cfg(feature = "plus")]
 use prw_window::updateline::Show as UpdateShow;
@@ -883,10 +884,10 @@ pub(crate) mod standard {
 
     fn standard_scene(target: Option<&Path>) -> Harness<'static, App> {
         let feed = unversioned(served(MyPrs::default(), TICKETS_WORLD, REVIEWS_CARDS_WORLD));
-        let mut harness = opened(Pane::Reviews, WINDOW, feed, look::middle_closed);
-        harness
-            .get_by_role_and_label(Role::Button, "Open Detail for api#209")
-            .click();
+        let mut harness = opened(Pane::Reviews, WINDOW, feed, |app| {
+            look::middle_closed(app);
+            app.frame.open_tool(Tool::Usage);
+        });
         harness.run_steps(4);
         keep(&mut harness, target);
         harness
@@ -906,6 +907,8 @@ pub(crate) mod standard {
             .query_all_by_label_contains("My tickets")
             .next()
             .is_none());
+        assert!(harness.query_by_label("Daily budget").is_some());
+        assert!(harness.query_by_label("Builds").is_none());
         if let Some(target) = target {
             assert!(target.is_file(), "{STANDARD_PICTURE} was not drawn");
         }

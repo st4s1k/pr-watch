@@ -1760,3 +1760,209 @@ fn light_charts_and_stripe_button_use_mark_and_guide_colours() {
         "StripeButton Unread dot uses blue_mark, got {dot_fills:?}"
     );
 }
+
+#[test]
+fn figures_wrap_long_values_and_notes_within_docked_width() {
+    let docked = 440.0_f32;
+    let long_note = "at this week's pace with extra detail that must wrap inside a docked right rail without overflowing";
+    let figs = vec![
+        Figure {
+            name: "5-hour window".into(),
+            value: "45 %".into(),
+            tone: Tone::Plain,
+            pills: vec![],
+            note: "Resets 15:00".into(),
+        },
+        Figure {
+            name: "Runs out".into(),
+            value: "Not before Mon 07:00".into(),
+            tone: Tone::Green,
+            pills: vec![],
+            note: long_note.into(),
+        },
+    ];
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(docked, 400.0))
+        .build_ui(move |ui| figures(ui, &figs));
+    h.run_steps(2);
+    let note_rect = h.get_by_label(long_note).rect();
+    assert!(
+        note_rect.right() <= docked + 1.0,
+        "KPI note {note_rect:?} overflows docked width {docked}"
+    );
+}
+
+#[test]
+fn shared_daily_ladder_steps_monotonically_from_zero_to_hundred() {
+    let ladder = WeekChart::daily_ladder();
+    assert_eq!(ladder.len(), 14);
+    assert!((ladder[0][0] - 0.0).abs() < 1e-9);
+    assert!((ladder[0][1] - 100.0 / 7.0).abs() < 1e-6);
+    assert_eq!(ladder[13], [100.0, 100.0]);
+    for d in 0..7usize {
+        let a = ladder[d * 2];
+        let b = ladder[d * 2 + 1];
+        assert!(
+            (a[1] - b[1]).abs() < 1e-9,
+            "day {d} flat shelf: {a:?} {b:?}"
+        );
+        assert!(a[0] < b[0], "day {d} x advances");
+        if d > 0 {
+            let prev = ladder[d * 2 - 1];
+            assert!((a[0] - prev[0]).abs() < 1e-9, "day {d} vertical riser");
+            assert!(a[1] > prev[1], "day {d} rises");
+        }
+    }
+}
+
+#[test]
+fn shared_usage_panel_renders_at_docked_width_with_daily_budget_optional_builds_and_day_drill_down()
+{
+    use prw_ui::collision::{assert_no_collisions, watch};
+    use prw_ui::usage::Mark;
+    use prw_ui::usagepanel::{
+        week_interactive, week_legend, DayHit, FollowControl, FollowToggle, ModePicker,
+        OtherSourceRow, UsageChartView, UsagePanel, WeekLegendLabels,
+    };
+
+    let labels = WeekLegendLabels {
+        week_line: "The week's line",
+        staircase: "Workdays",
+        staircase_always: false,
+        ahead: "At this pace",
+        ring: "PR Watch goes on",
+        extra: "Extra usage",
+    };
+
+    let mut no_builds = blank_week("panel-no-builds");
+    no_builds.daily_ladder = WeekChart::daily_ladder();
+    no_builds.prwatch = vec![[0.0, 0.0], [40.0, 12.0]];
+    no_builds.used = vec![[0.0, 0.0], [40.0, 36.0]];
+    let app_swatches = week_legend(&no_builds, &labels, &SPRING_NIGHT);
+    assert!(app_swatches.iter().any(|s| s.name == "Daily budget"
+        && s.kind == Mark::Stepped
+        && s.colour == SPRING_NIGHT.amber_mark));
+    assert!(app_swatches.iter().all(|s| s.name != "Builds"));
+
+    let mut with_builds = blank_week("panel-with-builds");
+    with_builds.daily_ladder = WeekChart::daily_ladder();
+    with_builds.builds = vec![[0.0, 0.0], [40.0, 18.0]];
+    with_builds.used = vec![[0.0, 0.0], [40.0, 36.0]];
+    let dev_swatches = week_legend(&with_builds, &labels, &SPRING_NIGHT);
+    assert!(dev_swatches.iter().any(|s| s.name == "Builds"));
+
+    let docked = 440.0_f32;
+    let picked_view = Rc::new(Cell::new(None::<UsageChartView>));
+    let picked_view_in = Rc::clone(&picked_view);
+    let clicked_day = Rc::new(Cell::new(None::<i64>));
+    let clicked_day_in = Rc::clone(&clicked_day);
+    let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+    let plot_rect_in = Rc::clone(&plot_rect);
+
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(docked, 760.0))
+        .build_ui(move |ui| {
+            watch(ui.ctx());
+            let figs = sample_figures();
+            let options = ["Whole week", "Workdays", "Calendar"];
+            let other = [OtherSourceRow {
+                name: "Antigravity Gemini".into(),
+                words: "12 % week used".into(),
+                colour: SPRING_NIGHT.muted,
+            }];
+            let mut plot = blank_week("panel-docked-440");
+            plot.daily_ladder = WeekChart::daily_ladder();
+            plot.used = vec![[0.0, 0.0], [50.0, 42.0]];
+            plot.prwatch = vec![[0.0, 0.0], [50.0, 14.0]];
+            let swatches = week_legend(&plot, &labels, &SPRING_NIGHT);
+            let panel = UsagePanel {
+                figures: &figs,
+                error: None,
+                view: UsageChartView::Week,
+                has_5h: true,
+                mode: Some(ModePicker {
+                    label: "PR Watch may use",
+                    id: "panel-docked-mode",
+                    selected: "Calendar",
+                    options: &options,
+                    notes: &[],
+                    enabled: true,
+                    follow: Some(FollowToggle {
+                        label: "Follow the week's line",
+                        hover: "",
+                        on: false,
+                        enabled: true,
+                        control: FollowControl::CheckBox,
+                    }),
+                }),
+                week_legend: Some(&swatches),
+                other_sources_title: None,
+                other_sources_id: "panel-docked-other",
+                other_sources: &other,
+                separate_sections: false,
+            };
+            let out = panel.show(
+                ui,
+                &mut (),
+                |ui, _, ()| {
+                    let hit = week_interactive(
+                        ui,
+                        egui::Id::unique("panel-docked-lit"),
+                        &mut plot,
+                        |x| {
+                            (0.0..=100.0).contains(&x).then_some(DayHit {
+                                start: 1_700_000_000,
+                                from: 0.0,
+                                to: 100.0,
+                                allowed: None,
+                            })
+                        },
+                        |_, _, _| {},
+                    );
+                    plot_rect_in.set(hit.response.rect);
+                    if let Some(day) = hit.clicked_day {
+                        clicked_day_in.set(Some(day));
+                    }
+                },
+                |_, ()| {},
+            );
+            if let Some(v) = out.view_picked {
+                picked_view_in.set(Some(v));
+            }
+        });
+    h.run_steps(2);
+    assert_no_collisions(
+        &h.ctx,
+        &h.output().shapes,
+        Rect::from_min_size(egui::Pos2::ZERO, vec2(docked, 760.0)),
+    );
+    assert!(h.query_by_label("Daily budget").is_some());
+    assert!(h.query_by_label("Builds").is_none());
+    assert!(
+        !points_in(&h.output().shapes, SPRING_NIGHT.amber_mark).is_empty(),
+        "daily_ladder amber staircase painted"
+    );
+
+    let center = plot_rect.get().center();
+    h.hover_at(center);
+    h.run_steps(2);
+    h.event(egui::Event::PointerButton {
+        pos: center,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.step();
+    h.event(egui::Event::PointerButton {
+        pos: center,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_steps(2);
+    assert_eq!(clicked_day.get(), Some(1_700_000_000));
+
+    h.get_by_label("Day").click();
+    h.run_steps(2);
+    assert_eq!(picked_view.get(), Some(UsageChartView::Day));
+}

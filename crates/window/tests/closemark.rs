@@ -98,8 +98,6 @@ fn nothing_you_can_press_scrolls_under_the_close_mark() {
     nothing_scrolls_under_the_mark("Claude Code", Pane::Settings, claude);
     let narrow = settings("closemark-narrow.json", Section::Claude, 480.0);
     nothing_scrolls_under_the_mark("narrow Claude Code", Pane::Settings, narrow);
-    let usage = usage("closemark-usage.json", Watching::new().0);
-    nothing_scrolls_under_the_mark("Usage", Pane::Usage, usage);
     let welcome = welcome("closemark-welcome.json");
     nothing_scrolls_under_the_mark("Welcome", Pane::Welcome, welcome);
 }
@@ -170,7 +168,10 @@ fn refresh_usage_stays_after_a_scroll_and_reads_once() {
     let (prw, seen) = Watching::new();
     let mut harness = usage("closemark-refresh.json", prw);
     let start = harness.get_by_label("Refresh Usage").rect();
-    to_the_end(&mut harness, Pane::Usage);
+    let pane = harness.state().pane_rect(Pane::Usage).expect("Usage pane");
+    for _ in 0..30 {
+        common::wheel(&mut harness, pane.center(), -STEP);
+    }
     assert_eq!(harness.get_by_label("Refresh Usage").rect(), start);
 
     let before = seen.lock().unwrap().usage;

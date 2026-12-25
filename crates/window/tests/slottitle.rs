@@ -60,6 +60,7 @@ fn an_open_chat_has_its_title_once_and_its_clear_button_in_the_same_row() {
 fn the_refresh_icons_of_the_panes_sit_in_the_title_row() {
     for (tool, refresh) in [
         (Tool::ReviewQueue, "Refresh Review queue"),
+        (Tool::Usage, "Refresh Usage"),
         (Tool::Sessions, "Refresh Sessions"),
         (Tool::Activity, "Refresh Activity"),
     ] {

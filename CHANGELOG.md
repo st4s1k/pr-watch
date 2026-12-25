@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Count undismissed finished teammate review locks as blocking merge
+
+- **Fixed** A teammate's review lock marked finished but not yet dismissed now keeps your PR from showing as ready to
+  merge. The card shows their review as stopped until GitHub dismisses the lock.
+
 ### Cut `Steer::of` into smaller functions
 
 - **Changed** Nothing changes for you. Split `crates/action/src/action/steer.rs::of` from 124 lines into four smaller helper functions, the largest at 42 lines.

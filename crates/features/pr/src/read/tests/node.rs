@@ -373,6 +373,21 @@ mod changes_requested {
     }
 
     #[test]
+    fn a_teammates_undismissed_finished_lock_blocks_merge_until_dismissed() {
+        let (url, waits) = asked(vec![review("cy", &Heading::finished("h301"), 1)]);
+        assert_eq!(url, "");
+        assert_eq!(
+            waits,
+            ["cy's review stopped · blocks merge until finished or dismissed"]
+        );
+        let mut dismissed = review("cy", &Heading::finished("h301"), 2);
+        dismissed["state"] = json!("DISMISSED");
+        let (url, waits) = asked(vec![dismissed]);
+        assert_eq!(url, "");
+        assert_eq!(waits, Vec::<String>::new());
+    }
+
+    #[test]
     fn a_teammates_plain_change_request_still_counts_beside_another_teammates_lock() {
         let running = format!("{} · step 2 of 6", Heading::running());
         let (url, waits) = asked(vec![

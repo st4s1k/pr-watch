@@ -207,17 +207,9 @@ impl<'a> Team<'a> {
     }
 
     fn changes_asked(&self) -> Vec<String> {
-        let mut last: Vec<&Review> = Vec::new();
-        for review in
-            self.card.pic.reviews.iter().filter(|r| {
-                ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].contains(&r.state.as_str())
-            })
-        {
-            last.retain(|prev| !prev.by.eq_ignore_ascii_case(&review.by));
-            last.push(review);
-        }
         let head = self.card.pic.head_str();
-        last.into_iter()
+        Review::standing(&self.card.pic.reviews)
+            .into_iter()
             .filter(|review| review.state == "CHANGES_REQUESTED" && review.lock.is_none())
             .filter(|review| !self.stale_changes_asked(review, head))
             .map(|review| review.by.clone())

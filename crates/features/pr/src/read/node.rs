@@ -370,11 +370,7 @@ impl<'a> Node<'a> {
 }
 
 fn verdicts(reviews: &[Review]) -> (u32, Option<&str>, Vec<String>) {
-    let mut last: Vec<&Review> = Vec::new();
-    for review in reviews.iter().filter(|r| r.is_verdict()) {
-        last.retain(|kept| !kept.by.eq_ignore_ascii_case(&review.by));
-        last.push(review);
-    }
+    let last = Review::standing(reviews);
     let approvals = last.iter().filter(|r| r.state == "APPROVED").count();
     let changes_url = last
         .iter()
@@ -384,7 +380,7 @@ fn verdicts(reviews: &[Review]) -> (u32, Option<&str>, Vec<String>) {
     if changes_url.is_some() {
         waits.push("changes requested".into());
     }
-    for lock in TeammateLock::in_reviews(reviews) {
+    for lock in TeammateLock::in_standing(&last) {
         waits.push(lock.wait_text());
     }
     (u32::try_from(approvals).unwrap_or(0), changes_url, waits)

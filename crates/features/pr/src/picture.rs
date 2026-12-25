@@ -61,10 +61,11 @@ pub struct Review {
 
 impl Review {
     pub fn is_verdict(&self) -> bool {
-        matches!(
-            self.state.as_str(),
-            "APPROVED" | "CHANGES_REQUESTED" | "DISMISSED"
-        )
+        Self::is_verdict_state(&self.state)
+    }
+
+    pub fn is_verdict_state(state: &str) -> bool {
+        matches!(state, "APPROVED" | "CHANGES_REQUESTED" | "DISMISSED")
     }
 
     pub fn is_given(&self) -> bool {
@@ -72,6 +73,24 @@ impl Review {
             self.state.as_str(),
             "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED"
         )
+    }
+
+    pub fn standing(reviews: &[Self]) -> Vec<&Self> {
+        Self::standing_by(reviews, Self::is_verdict, |review| review.by.as_str())
+    }
+
+    pub fn standing_by<T>(
+        reviews: &[T],
+        is_verdict: impl Fn(&T) -> bool,
+        by: impl Fn(&T) -> &str,
+    ) -> Vec<&T> {
+        let mut last: Vec<&T> = Vec::new();
+        for review in reviews.iter().filter(|review| is_verdict(review)) {
+            let reviewer = by(review);
+            last.retain(|kept| !by(kept).eq_ignore_ascii_case(reviewer));
+            last.push(review);
+        }
+        last
     }
 }
 
@@ -83,23 +102,25 @@ pub struct TeammateLock {
 
 impl TeammateLock {
     pub fn in_reviews(reviews: &[Review]) -> Vec<Self> {
-        let mut last: Vec<&Review> = Vec::new();
-        for review in reviews.iter().filter(|r| r.is_verdict()) {
-            last.retain(|kept| !kept.by.eq_ignore_ascii_case(&review.by));
-            last.push(review);
-        }
-        last.into_iter()
+        Self::in_standing(&Review::standing(reviews))
+    }
+
+    pub fn in_standing(standing: &[&Review]) -> Vec<Self> {
+        standing
+            .iter()
+            .copied()
             .filter(|r| !r.mine && r.state == "CHANGES_REQUESTED")
             .filter_map(|r| match r.lock.as_ref()?.heading {
                 crate::lockline::Heading::Running => Some(Self {
                     by: r.by.clone(),
                     stopped: false,
                 }),
-                crate::lockline::Heading::Stopped => Some(Self {
-                    by: r.by.clone(),
-                    stopped: true,
-                }),
-                crate::lockline::Heading::Finished => None,
+                crate::lockline::Heading::Stopped | crate::lockline::Heading::Finished => {
+                    Some(Self {
+                        by: r.by.clone(),
+                        stopped: true,
+                    })
+                }
             })
             .collect()
     }

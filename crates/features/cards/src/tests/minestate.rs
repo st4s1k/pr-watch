@@ -1589,4 +1589,45 @@ fn a_teammates_running_and_stopped_review_locks_show_approved_card_words_and_own
     );
     assert_eq!(stop_fold.rows[0].owner.name, "cy");
     assert_eq!(stop_fold.rows[0].mark, RowMark::Act);
+
+    let (owner, finished) = build("cy", &Heading::finished("a1b2c3d4"));
+    assert_eq!(owner, "cy");
+    assert_eq!(finished.owner, "cy");
+    assert_eq!(
+        finished.from_reviewers.changes_requested,
+        Vec::<String>::new()
+    );
+    let fin_state = finished.mine_state.as_ref().unwrap().json();
+    assert_eq!(
+        (
+            &fin_state["kind"],
+            &fin_state["word"],
+            &fin_state["colour"],
+            &fin_state["needs"]
+        ),
+        (
+            &json!("clean"),
+            &json!("cy's review stopped"),
+            &json!("amber"),
+            &json!(false)
+        )
+    );
+    let fin_merge = finished
+        .mine_steps
+        .iter()
+        .find(|step| step.name == "Merge")
+        .unwrap();
+    assert_eq!(
+        (fin_merge.state.as_str(), fin_merge.fact.as_str()),
+        ("waits", "cy's review stopped")
+    );
+    let fin_fold = finished.mine_fold.as_ref().unwrap();
+    assert_eq!(fin_fold.line.state, "not");
+    assert_eq!(fin_fold.line.left, Some(2));
+    assert_eq!(
+        fin_fold.rows[0].title,
+        "cy's review stopped · blocks merge until finished or dismissed"
+    );
+    assert_eq!(fin_fold.rows[0].owner.name, "cy");
+    assert_eq!(fin_fold.rows[0].mark, RowMark::Act);
 }

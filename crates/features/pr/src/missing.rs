@@ -102,11 +102,7 @@ impl Missing {
     }
 
     pub fn approvals(pic: &Picture) -> Vec<&Review> {
-        let mut last: Vec<&Review> = Vec::new();
-        for review in pic.reviews.iter().filter(|review| review.is_verdict()) {
-            last.retain(|one| !one.by.eq_ignore_ascii_case(&review.by));
-            last.push(review);
-        }
+        let mut last = Review::standing(&pic.reviews);
         last.retain(|review| review.state == "APPROVED" && review.by_a_person);
         last
     }

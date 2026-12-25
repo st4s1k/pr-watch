@@ -239,3 +239,29 @@ fn a_teammates_review_lock_holds_merge_as_reviewing_or_stopped_not_changes_reque
     assert_eq!(stopped, [Missing::TeammateStopped("cy".into())]);
     assert_eq!(stopped[0].fact(), Fact::WaitsForApproval);
 }
+
+#[test]
+fn an_undismissed_finished_teammate_lock_still_holds_merge() {
+    use crate::lockline::Heading;
+
+    let undismissed = after(|p| {
+        p.reviews.push(Review {
+            by: "cy".into(),
+            state: "CHANGES_REQUESTED".into(),
+            lock: crate::lockline::of(&Heading::finished("a1b2c3d")),
+            ..Review::default()
+        });
+    });
+    assert_eq!(undismissed, [Missing::TeammateStopped("cy".into())]);
+    assert_eq!(undismissed[0].fact(), Fact::WaitsForApproval);
+
+    let dismissed = after(|p| {
+        p.reviews.push(Review {
+            by: "cy".into(),
+            state: "DISMISSED".into(),
+            lock: crate::lockline::of(&Heading::finished("a1b2c3d")),
+            ..Review::default()
+        });
+    });
+    assert_eq!(dismissed, Vec::<Missing>::new());
+}

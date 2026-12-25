@@ -12,7 +12,7 @@ use prw_pr::engine::{PrivateHead, PASS, PASS_ENDED_AT};
 use prw_pr::items::{mark_of, DETAIL};
 use prw_pr::lockline::Heading;
 use prw_pr::mustupdate::MustUpdate;
-use prw_pr::picture::{MainDiff, StaleMain};
+use prw_pr::picture::{MainDiff, Review, StaleMain};
 use prw_pr::pr::Pr;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
@@ -53,10 +53,7 @@ struct NarrowReview {
 
 impl NarrowReview {
     fn is_verdict(&self) -> bool {
-        matches!(
-            self.state.as_str(),
-            "APPROVED" | "CHANGES_REQUESTED" | "DISMISSED"
-        )
+        Review::is_verdict_state(&self.state)
     }
 
     fn is_given(&self) -> bool {
@@ -148,13 +145,9 @@ impl NarrowPic {
     }
 
     fn has_changes_requested(&self) -> bool {
-        let mut last: Vec<&NarrowReview> = Vec::new();
-        for review in self.reviews.iter().filter(|r| r.is_verdict()) {
-            last.retain(|prev| !prev.by.eq_ignore_ascii_case(&review.by));
-            last.push(review);
-        }
         let head = self.head_str();
-        last.into_iter()
+        Review::standing_by(&self.reviews, NarrowReview::is_verdict, |r| r.by.as_str())
+            .into_iter()
             .filter(|review| review.state == "CHANGES_REQUESTED" && review.lock.is_none())
             .any(|review| {
                 let old_head = !head.is_empty()

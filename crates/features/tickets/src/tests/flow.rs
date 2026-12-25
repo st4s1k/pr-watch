@@ -828,11 +828,13 @@ mod reads {
         go(&mut conn, &reg, "API-12", &["wait"]);
         go(&mut conn, &reg, "API-13", &["wait"]);
 
+        let parts = crate::runparts::RunParts::new();
+        let run = parts.run(&state_dir, None);
         crate::words::Words {
             session: "API-11-plan",
             key: "API-11",
         }
-        .waits_for(&reg, &mut conn, &["API-12", "API-13"], 1_000_010)
+        .waits_for(&reg, &mut conn, &run, &["API-12", "API-13"], 1_000_010)
         .unwrap();
 
         let rows = crate::read::all(&data);

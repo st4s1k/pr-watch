@@ -252,7 +252,7 @@ impl TicketWords<'_> {
                 words.step(registry, &mut conn, &run, said, ready, now)
             }
             Ticket::WaitsFor { key, siblings } => prw_tickets::Words { session: &me, key }
-                .waits_for(registry, &mut conn, siblings, now),
+                .waits_for(registry, &mut conn, &run, siblings, now),
             Ticket::PrStaged(key) => {
                 return Ok(format!(
                     "{}\n",

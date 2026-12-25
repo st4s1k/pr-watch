@@ -600,7 +600,7 @@ impl Keep<'_, Db> {
         self.write(|tx| {
             tx.exec(
                 "INSERT INTO dones (key, job, outcome, at, taken) VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (key, job) DO UPDATE SET taken = excluded.taken",
+                 ON CONFLICT (key, job) DO UPDATE SET outcome = excluded.outcome, at = MAX(dones.at, excluded.at), taken = excluded.taken",
                 params![key, job, outcome, now, taken],
             )
             .map_err(broken)?;

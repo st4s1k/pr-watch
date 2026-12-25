@@ -3,6 +3,7 @@ use prw_core::config::Settings;
 use prw_core::table::Who;
 use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
+use prw_sessions::end::End;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -93,6 +94,7 @@ impl Words<'_> {
         &self,
         reg: &Registry,
         conn: &mut Db,
+        run: &TicketRun<'_>,
         siblings: &[&str],
         now: i64,
     ) -> Result<String, Error> {
@@ -155,7 +157,20 @@ impl Words<'_> {
                 _ => why,
             })?;
         Triage::add_after(conn, key, siblings, now);
-        ticket.end_sessions(conn, &why)?;
+        let end = End::of(run.state_dir, run.sessions, run.programs);
+        for record in ticket.sessions(conn)? {
+            if record.id.as_str() == self.session {
+                keep::Keep::on(conn).put_done(
+                    key,
+                    record.id.as_str(),
+                    "deferred",
+                    true,
+                    now.max(record.began),
+                )?;
+            } else {
+                end.close(conn, &record).map_err(Error::Sessions)?;
+            }
+        }
         Ok(format!("{key}: waits for {}", siblings.join(", ")))
     }
 

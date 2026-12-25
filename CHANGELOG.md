@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Deferring a subtask now closes its session cleanly
+
+- **Fixed** Deferring a subtask with `waits-for` no longer leaves its session running as rogue.
+  Other live sessions on that subtask close right away, and the calling session closes when its turn stops.
+
 ### Ignore intentional getrandom4 dependency in prw-adapters
 
 - **Changed** Nothing changes for you, only a Cargo metadata tweak. `crates/adapters/Cargo.toml`

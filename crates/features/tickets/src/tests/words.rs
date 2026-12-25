@@ -834,28 +834,30 @@ fn step_waits_for_defers_from_read_plan_and_plan_ready_ends_session_and_rejects_
         };
         Record::claim(&mut conn, &live, false).unwrap();
 
+        let parts = crate::runparts::RunParts::new();
+        let run = parts.run(&state_dir, None);
         let words = Words {
             session: "API-11-plan",
             key: "API-11",
         };
         assert!(words
-            .waits_for(&reg, &mut conn, &["API-11"], 1_000_010)
+            .waits_for(&reg, &mut conn, &run, &["API-11"], 1_000_010)
             .is_err());
         assert!(words
-            .waits_for(&reg, &mut conn, &["API-14"], 1_000_010)
+            .waits_for(&reg, &mut conn, &run, &["API-14"], 1_000_010)
             .is_err());
         assert!(words
-            .waits_for(&reg, &mut conn, &["API-21"], 1_000_010)
+            .waits_for(&reg, &mut conn, &run, &["API-21"], 1_000_010)
             .is_err());
         assert!(words
-            .waits_for(&reg, &mut conn, &["API-99"], 1_000_010)
+            .waits_for(&reg, &mut conn, &run, &["API-99"], 1_000_010)
             .is_err());
         assert!(words
-            .waits_for(&reg, &mut conn, &["API-12", "API-12"], 1_000_010)
+            .waits_for(&reg, &mut conn, &run, &["API-12", "API-12"], 1_000_010)
             .is_err());
 
         let said = words
-            .waits_for(&reg, &mut conn, &["API-12", "API-13"], 1_000_020)
+            .waits_for(&reg, &mut conn, &run, &["API-12", "API-13"], 1_000_020)
             .unwrap_or_else(|why| panic!("{name}: {why}"));
         assert_eq!(said, "API-11: waits for API-12, API-13", "{name}");
         assert_eq!(
@@ -868,17 +870,14 @@ fn step_waits_for_defers_from_read_plan_and_plan_ready_ends_session_and_rejects_
             ["API-12", "API-13"],
             "{name}"
         );
-        assert!(
-            Ticket::of(&conn, "API-11")
-                .sessions(&conn)
-                .unwrap()
-                .is_empty(),
-            "{name}: live session must be ended"
+        let kept = Record::get(&conn, &sid).unwrap().unwrap();
+        assert_ne!(
+            kept.state, "ended",
+            "{name}: calling session stays live until stop"
         );
-        assert_eq!(
-            Record::get(&conn, &sid).unwrap().unwrap().state,
-            "ended",
-            "{name}"
+        assert!(
+            kept.done_since(&conn).unwrap(),
+            "{name}: calling session must be marked done"
         );
 
         prw_store::door::Call {
@@ -896,7 +895,7 @@ fn step_waits_for_defers_from_read_plan_and_plan_ready_ends_session_and_rejects_
             session: "API-12-plan",
             key: "API-12",
         }
-        .waits_for(&reg, &mut conn, &["API-11"], 1_000_040)
+        .waits_for(&reg, &mut conn, &run, &["API-11"], 1_000_040)
         .unwrap_err();
         assert!(
             cycle.to_string().contains("cycle"),
@@ -911,4 +910,229 @@ fn step_waits_for_defers_from_read_plan_and_plan_ready_ends_session_and_rejects_
         drop(conn);
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+#[test]
+fn deferring_a_subtask_closes_hosts_and_never_leaves_a_rogue() {
+    use prw_core::session::ClientError;
+    use prw_sessions::event::{Event, ASKING};
+    use prw_sessions::record::Record;
+    use prw_sessions::view::View;
+    use prw_sessions::Standing;
+    use std::collections::HashSet;
+    use std::sync::Mutex;
+
+    let dir = fresh_dir("prw-words-waits-for-rogue");
+    let state_dir = prw_types::statedir::StateDir::new(dir.clone());
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(prw_core::state::table_of::<crate::step::Step>());
+    let rows = json!({
+        "site": "https://j.test",
+        "meId": "me-id",
+        "rows": [
+            {"key": "API-10", "title": "Story", "status": "In Progress", "category": "indeterminate", "subtask": false, "mine": true},
+            {"key": "API-11", "title": "Sub 1", "status": "To Do", "category": "new", "subtask": true, "mine": true, "parent": {"key": "API-10"}},
+            {"key": "API-12", "title": "Sub 2", "status": "To Do", "category": "new", "subtask": true, "mine": true, "parent": {"key": "API-10"}}
+        ],
+        "family": []
+    });
+    crate::read::Read::keep(&mut conn, Arc::new(rows));
+    prw_store::door::Call {
+        tbl: crate::flow::TABLE,
+        key: "API-11",
+        event: "read",
+        by: "you",
+        version: None,
+        why: Some("read"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, 1_000_000)
+    .unwrap();
+    prw_store::door::Call {
+        tbl: crate::flow::TABLE,
+        key: "API-11",
+        event: "plan",
+        by: "session:API-11-plan",
+        version: None,
+        why: Some("plan"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, 1_000_001)
+    .unwrap();
+
+    let caller: prw_types::SessionId = "API-11-plan".parse().unwrap();
+    let other: prw_types::SessionId = "API-11-local".parse().unwrap();
+    let caller_rec = Record {
+        kind: prw_core::session::Kind::Plan,
+        key: prw_sessions::SessionKey::parse("API-11"),
+        host: Some(caller.clone()),
+        since: 1_000_001,
+        began: 1_000_001,
+        ..Record::new(caller.clone())
+    };
+    let other_rec = Record {
+        kind: prw_core::session::Kind::Local,
+        key: prw_sessions::SessionKey::parse("API-11"),
+        host: Some(other.clone()),
+        since: 1_000_002,
+        began: 1_000_002,
+        ..Record::new(other.clone())
+    };
+    assert!(matches!(
+        Record::claim(&mut conn, &caller_rec, false).unwrap(),
+        prw_sessions::record::Claim::Placed(_)
+    ));
+    assert!(matches!(
+        Record::claim(&mut conn, &other_rec, false).unwrap(),
+        prw_sessions::record::Claim::Placed(_)
+    ));
+    keep::Keep::on(&conn)
+        .note_put(ASKING, caller.as_str(), r#"{"id":"a1"}"#)
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(ASKING, other.as_str(), r#"{"id":"a2"}"#)
+        .unwrap();
+
+    let running = Arc::new(Mutex::new(HashSet::from([
+        caller.to_string(),
+        other.to_string(),
+    ])));
+    let mut parts = crate::runparts::RunParts::new();
+    let r_list = Arc::clone(&running);
+    parts.sessions.expect_list().returning(move || {
+        r_list
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|id| json!({"id": id}))
+            .collect()
+    });
+    let r_info = Arc::clone(&running);
+    parts.sessions.expect_info().returning(move |id| {
+        if r_info.lock().unwrap().contains(id.as_str()) {
+            Ok(json!({"id": id.as_str()}))
+        } else {
+            Err(ClientError::NotRunning(id.to_string()))
+        }
+    });
+    let r_end = Arc::clone(&running);
+    parts.sessions.expect_end().returning(move |id| {
+        r_end.lock().unwrap().remove(id.as_str());
+        Ok(())
+    });
+    parts.programs.expect_find().returning(|_| None);
+    parts
+        .programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let run = parts.run(&state_dir, None);
+
+    Words {
+        session: caller.as_str(),
+        key: "API-11",
+    }
+    .waits_for(&reg, &mut conn, &run, &["API-12"], 1_000_020)
+    .unwrap();
+
+    assert_eq!(
+        View::of(&parts.sessions, &conn)
+            .standing(other.as_str())
+            .unwrap(),
+        Standing::NotRunning,
+        "non-calling session host must be closed immediately"
+    );
+    assert_eq!(
+        keep::Keep::on(&conn)
+            .note_get(ASKING, other.as_str())
+            .unwrap(),
+        None,
+        "non-calling session asking note must be cleared"
+    );
+    assert_eq!(
+        View::of(&parts.sessions, &conn)
+            .standing(caller.as_str())
+            .unwrap(),
+        Standing::Ours,
+        "calling session must stay owned until its turn stops, never rogue"
+    );
+
+    Event::of(
+        &state_dir,
+        &parts.sessions,
+        &parts.programs,
+        caller.as_str(),
+    )
+    .apply("stop", "{}")
+    .unwrap();
+
+    assert!(
+        !running.lock().unwrap().contains(caller.as_str()),
+        "calling session host must close on stop"
+    );
+    assert_eq!(
+        View::of(&parts.sessions, &conn)
+            .standing(caller.as_str())
+            .unwrap(),
+        Standing::NotRunning,
+        "calling session must never appear as rogue after stop"
+    );
+    assert_eq!(Record::get(&conn, &caller).unwrap().unwrap().state, "ended");
+    assert_eq!(
+        keep::Keep::on(&conn)
+            .note_get(ASKING, caller.as_str())
+            .unwrap(),
+        None,
+        "calling session asking note must be cleared on stop"
+    );
+
+    let resumed = Record {
+        kind: prw_core::session::Kind::Plan,
+        key: prw_sessions::SessionKey::parse("API-11"),
+        host: Some(caller.clone()),
+        since: 1_000_100,
+        began: 1_000_100,
+        ..Record::new(caller.clone())
+    };
+    Record::claim(&mut conn, &resumed, true).unwrap();
+    running.lock().unwrap().insert(caller.to_string());
+    prw_store::door::Call {
+        tbl: crate::flow::TABLE,
+        key: "API-11",
+        event: "sibling_done",
+        by: "check",
+        version: None,
+        why: Some("sibling done"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, 1_000_100)
+    .unwrap();
+
+    Words {
+        session: caller.as_str(),
+        key: "API-11",
+    }
+    .waits_for(&reg, &mut conn, &run, &["API-12"], 1_000_110)
+    .unwrap();
+    Event::of(
+        &state_dir,
+        &parts.sessions,
+        &parts.programs,
+        caller.as_str(),
+    )
+    .apply("stop", "{}")
+    .unwrap();
+    assert!(
+        !running.lock().unwrap().contains(caller.as_str()),
+        "re-deferred calling session host must also close on stop"
+    );
+    assert_eq!(
+        View::of(&parts.sessions, &conn)
+            .standing(caller.as_str())
+            .unwrap(),
+        Standing::NotRunning
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
 }

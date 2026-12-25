@@ -613,9 +613,8 @@ fn a_refusal_from_the_key_rests_it_an_hour_and_keeps_why() {
 
 #[test]
 fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_claude() {
-    let RefusedRun {
-        home: h, end, ran, ..
-    } = refused_on_antigravity("agy", &ON_THE_KEY, &[]);
+    let run = refused_on_antigravity("agy", &ON_THE_KEY, &[]);
+    let (h, end, ran) = (&run.home, &run.end, &run.ran);
     let settings = r#"settings={"modelProvider":"gemini"}"#;
     assert_eq!(
         h.out("agy"),
@@ -632,11 +631,11 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
         h.out("agy-task")
     );
     assert!(h.out("args").starts_with("-p\nA first session stopped partway: look at the folder's state, then go on.\n\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\n") && !h.out("args").contains("--resume"), "{}", h.out("args"));
-    let ended: Value = serde_json::from_str(&fs::read_to_string(&end).unwrap()).unwrap();
+    let ended: Value = serde_json::from_str(&fs::read_to_string(end).unwrap()).unwrap();
     assert_eq!(ended["result"], "READY - build");
-    assert!((rests_for(&h, "gemini-api") - (2 * 3600 + 49 * 60 + 28)).abs() < 120);
-    assert_eq!(text(&rest_file(&h, "gemini-api", "why")), "rate limit\n");
-    let until: i64 = text(&rest_file(&h, "gemini-api", "until"))
+    assert_rests_around(&run, "gemini-api", 2 * 3600 + 49 * 60 + 28, "agy");
+    assert_eq!(text(&rest_file(h, "gemini-api", "why")), "rate limit\n");
+    let until: i64 = text(&rest_file(h, "gemini-api", "until"))
         .trim()
         .parse()
         .unwrap();
@@ -856,7 +855,8 @@ fn a_run_on_the_google_sign_in_leaves_antigravity_on_when_the_sign_in_is_the_way
 
 #[test]
 fn on_the_sign_in_agy_starts_with_no_key_and_no_settings_and_a_refusal_rests_until_it_names() {
-    let RefusedRun { home: h, .. } = refused_on_antigravity("agy-signin", &ON_THE_SIGN_IN, &[]);
+    let run = refused_on_antigravity("agy-signin", &ON_THE_SIGN_IN, &[]);
+    let h = &run.home;
     assert_eq!(
         h.out("agy"),
         "gemini-4-neon medium key=none api=none settings=none\n"
@@ -871,7 +871,12 @@ fn on_the_sign_in_agy_starts_with_no_key_and_no_settings_and_a_refusal_rests_unt
         "the key is never read: {}",
         h.out("security")
     );
-    assert!((rests_for(&h, "gemini-subscription") - (2 * 3600 + 49 * 60 + 28)).abs() < 120);
+    assert_rests_around(
+        &run,
+        "gemini-subscription",
+        2 * 3600 + 49 * 60 + 28,
+        "agy-signin",
+    );
     for other in [
         "gemini-api-until",
         "claude-subscription-until",

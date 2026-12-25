@@ -9,51 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Cut crates/core/src/cli/agy.rs::parse_log into smaller functions
-- **Changed** Nothing changes for you. `Agy::parse_log` now delegates each entry kind to its own helper, cutting its size from 130 to 22 lines (biggest helper 36 lines).
-
-### Deferring a subtask now closes its session cleanly
-
-- **Fixed** Deferring a subtask with `waits-for` no longer leaves its session running as rogue.
-  Other live sessions on that subtask close right away, and the calling session closes when its turn stops.
-
-### Ignore intentional getrandom4 dependency in prw-adapters
-
-- **Changed** Nothing changes for you, only a Cargo metadata tweak. `crates/adapters/Cargo.toml`
-  now ignores `getrandom4` in `cargo-machete` metadata so unused-dependency checks pass with 0 findings.
-
-### Updated docs and skills to match the app
-
-- **Changed** Nothing changes in the app, only the docs and bundled skills. The docs sweep of 2026-12-25 updated 15
-  documentation pages and 2 skill reference files.
-- **Fixed** Updated `docs/using/` pages for one-window mode, Chat question buttons, the **Review** fold, and **Keep in
-  a fix session**. Also removed Mac-only notes on cross-platform actions and fixed the `docs/reviews/README.md` link
-  anchor.
-- **Fixed** Updated `docs/configuration/` and `docs/install/README.md` for password stores, `logs/` paths, unwatched
-  repo tags, platform archives, and `install --check`. Updated `docs/reviews/README.md` and
-  `docs/how-it-works/ticket-states/README.md` for per-repo auto review, plain events, network pauses, approval
-  settings, and ticket states.
-- **Fixed** Updated `skills-prw/prw-pr-implement/references/parts-and-gotchas.md` for `waits-for` and `step pr`.
-  Updated `skills-prw/prw-pr-review/references/pass.md` for `pr-watch merge-after` and the full `pr-watch read`
-  allowlist.
-
-### Failed resume on a parked ticket keeps its park state
-
-- **Fixed** Resuming a parked ticket no longer clears its park state when the session fails to start. The ticket stays parked with its reason and keeps the Resume button.
-
-### Split PR state links into named tables
-
-- **Changed** Nothing changes for you. The PR state transition list in `prw-pr` is now split into
-  per-state constant tables, cutting `links` from 138 lines to 21.
-
-### Docs sweep: `docs/using/README.md`
-
-- **Changed** Nothing changes in the app, only the docs. `docs/using/README.md` now says to pick **Agent** or **You** from a step's owner dropdown instead of clicking the owner label.
-
 ## 2026-12
 
+- [v1.464.0](changelog/v1.464.0.md) · 2026-12-25 · Cut crates/core/src/cli/agy.rs::parse_log into smaller functions; Deferring a subtask now closes its session cleanly; Ignore intentional getrandom4 dependency in prw-adapters; Updated docs and skills to match the app; Failed resume on a parked ticket keeps its park state; Split PR state links into named tables; Docs sweep: `docs/using/README.md`
 - [v1.463.0](changelog/v1.463.0.md) · 2026-12-25 · Editions section with icons and previews in README; Menu-bar panel over full-screen apps on Mac; A teammate's review lock shows their review running instead of Changes requested; Fewer GitHub probe timeouts on busy repositories; Settled PR wait states in the state-machine proof
 - [v1.462.0](changelog/v1.462.0.md) · 2026-12-24 · Parked tickets show why they parked and offer Resume directly; Detail Steps uses a compact owner dropdown and formats inline code; Smaller compressed pages when reading a repo's review comments; Fresh Antigravity conversation when moving a ticket to another repo; An unfinished subtask handed back moves to Pending, never Closed; Consistent spacing and calmer chat layout; Brighter chart colours and softer edges in light themes; Updated docs for Chat tabs and question cards; Resizable vertical chat tabs; New teammate Jira comments start a read-only triage in Chat; Accept recommended on Question cards
 - [v1.461.0](changelog/v1.461.0.md) · 2026-12-24 · Left sidebar and bottom panel can be resized wider and taller; UI kit stripe buttons, surface swatches, table row bars and state notes fit cleanly; Subtasks under a started story sort before start, and a session can defer behind siblings; Jira ticket pictures in a framed thumbnail grid; Subtask question Chat button opens the story chat; Fixed app icons sitting too big in the Dock

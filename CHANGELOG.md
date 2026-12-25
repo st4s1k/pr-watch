@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut `Steer::of` into smaller functions
+
+- **Changed** Nothing changes for you. Split `crates/action/src/action/steer.rs::of` from 124 lines into four smaller helper functions, the largest at 42 lines.
+
 ### Usage now docks on the right rail with a daily budget line
 
 - **Changed** Usage now opens as a docked panel on the right rail across all three editions.

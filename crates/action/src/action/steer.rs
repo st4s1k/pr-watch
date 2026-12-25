@@ -14,129 +14,158 @@ impl Steer {
     }
 
     pub fn of(button: ButtonWord) -> Result<Steer, &'static str> {
+        if let Some(steer) = Self::fix_button(button)
+            .or_else(|| Self::pr_button(button))
+            .or_else(|| Self::review_button(button))
+        {
+            return Ok(steer);
+        }
+        Err(Self::not_card_button(button))
+    }
+
+    fn fix_button(button: ButtonWord) -> Option<Steer> {
         match button {
-            ButtonWord::RebaseNow => Ok(Steer::new(
+            ButtonWord::RebaseNow => Some(Steer::new(
                 "`ticket-workflow press rebase-now <repo#n>... [--ask]`",
                 "Rebase now on each PR named. With `--ask` it only says what it would do.",
-            ),),
-            ButtonWord::ConflictSolve => Ok(Steer::new(
+            )),
+            ButtonWord::ConflictSolve => Some(Steer::new(
                 "`ticket-workflow press conflict-solve <repo> <pr>`",
                 "Solve on a conflict's row: the conflict session starts.",
-            ),),
-            ButtonWord::CheckRerun => Ok(Steer::new(
+            )),
+            ButtonWord::CheckRerun => Some(Steer::new(
                 "`ticket-workflow press check-rerun <repo> <pr> <check>`",
                 "Re-run on a failing check's row.",
-            ),),
-            ButtonWord::CheckAgain => Ok(Steer::new(
+            )),
+            ButtonWord::CheckAgain => Some(Steer::new(
                 "`ticket-workflow press check-again <repo> <pr>`",
                 "Try the fix again on a check session's call.",
-            ),),
-            ButtonWord::MergeAgain => Ok(Steer::new(
+            )),
+            ButtonWord::MergeAgain => Some(Steer::new(
                 "`ticket-workflow press merge-again <repo> <pr>`",
                 "Try the merge again on a merge that failed twice.",
-            ),),
-            ButtonWord::ThreadSend => Ok(Steer::new(
+            )),
+            ButtonWord::ThreadSend => Some(Steer::new(
                 "`ticket-workflow press thread-send <repo> <pr> [<id>...]`",
                 "Send to my session: the ids named, or all the open work when none is.",
-            ),),
-            ButtonWord::ThreadAutofix => Ok(Steer::new(
+            )),
+            ButtonWord::ThreadAutofix => Some(Steer::new(
                 "`ticket-workflow press thread-autofix <repo> <pr> on|off`",
                 "The card's own Auto-fix switch.",
-            ),),
-            ButtonWord::ThreadAutopush => Ok(Steer::new(
+            )),
+            ButtonWord::ThreadAutopush => Some(Steer::new(
                 "`ticket-workflow press thread-autopush <repo> <pr> on|off`",
                 "The card's own Auto-push switch, which needs its Auto-fix on.",
-            ),),
-            ButtonWord::ThreadTell => Ok(Steer::new(
+            )),
+            ButtonWord::ThreadTell => Some(Steer::new(
                 "`ticket-workflow press thread-tell <repo> <pr> start | stop <session> | again <session> | keep | throw`",
                 "The telling row: start the fix session now, stop telling the session told, tell it again, keep the checkout's unsaved changes or throw them away. `<session>` is the id of the session that holds the PR.",
-            ),),
-            ButtonWord::PrPush => Ok(Steer::new(
+            )),
+            _ => None,
+        }
+    }
+
+    fn pr_button(button: ButtonWord) -> Option<Steer> {
+        match button {
+            ButtonWord::PrPush => Some(Steer::new(
                 "`ticket-workflow press pr-push <repo> <pr>`",
                 "Push the staged fixes on GitHub now.",
-            ),),
-            ButtonWord::PrReady => Ok(Steer::new(
+            )),
+            ButtonWord::PrReady => Some(Steer::new(
                 "`ticket-workflow press pr-ready <repo> <pr>`",
                 "Mark a draft PR ready for review on GitHub.",
-            ),),
-            ButtonWord::PrStop => Ok(Steer::new(
+            )),
+            ButtonWord::PrStop => Some(Steer::new(
                 "`ticket-workflow press pr-stop <repo> <pr>`",
                 "Stop a PR's running fix, conflict, check or rework session and hold the PR in Stopped.",
-            ),),
-            ButtonWord::PrResume => Ok(Steer::new(
+            )),
+            ButtonWord::PrResume => Some(Steer::new(
                 "`ticket-workflow press pr-resume <repo> <pr>`",
                 "Resume a Stopped PR back to the state it left and restart its session.",
-            ),),
-            ButtonWord::ReviewNow => Ok(Steer::new(
-                "`ticket-workflow review-now <repo> <pr> [--auto]`",
-                "Review now on a teammate's PR: it is queued first, at any hour. With `--auto` the PR's Auto review switch turns on too.",
-            ),),
-            ButtonWord::PrAutoReview => Ok(Steer::new(
+            )),
+            ButtonWord::PrAutoReview => Some(Steer::new(
                 "`ticket-workflow press pr-auto-review <repo> <pr> on|off`",
                 "The PR's own Auto review switch in Detail.",
-            ),),
-            ButtonWord::ReviewMine => Ok(Steer::new(
-                "`ticket-workflow review-mine <repo> <pr>`",
-                "Review now on your own PR: a private review.",
-            ),),
-            ButtonWord::QuietMove => Ok(Steer::new(
+            )),
+            ButtonWord::QuietMove => Some(Steer::new(
                 "`ticket-workflow press quiet-move <repo> <pr>`",
                 "Move to Not reviewed: a teammate's PR held by hand until GitHub asks you again.",
-            ),),
-            ButtonWord::MarkFinding => Ok(Steer::new(
+            )),
+            _ => None,
+        }
+    }
+
+    fn review_button(button: ButtonWord) -> Option<Steer> {
+        match button {
+            ButtonWord::ReviewNow => Some(Steer::new(
+                "`ticket-workflow review-now <repo> <pr> [--auto]`",
+                "Review now on a teammate's PR: it is queued first, at any hour. With `--auto` the PR's Auto review switch turns on too.",
+            )),
+            ButtonWord::ReviewMine => Some(Steer::new(
+                "`ticket-workflow review-mine <repo> <pr>`",
+                "Review now on your own PR: a private review.",
+            )),
+            ButtonWord::MarkFinding => Some(Steer::new(
                 "`ticket-workflow press mark-finding <repo> <pr> <id> <mark> [<why>]`",
                 "Your mark on a review's finding, and why you say so. The marks are \"done\", \"not relevant\", \"left as is\", \"pick:review\", \"pick:session\", and \"\" to open it again.",
-            ),),
-            ButtonWord::ReviewStop => Ok(Steer::new(
+            )),
+            ButtonWord::ReviewStop => Some(Steer::new(
                 "`ticket-workflow review-stop <repo> <pr>`",
                 "Stop on a running pass: it ends now and does not start again by itself for this head.",
-            ),),
-            ButtonWord::ReviewClose => Ok(Steer::new(
+            )),
+            ButtonWord::ReviewClose => Some(Steer::new(
                 "`ticket-workflow press review-close <repo> <pr>`",
                 "Close a finished pass's window.",
-            ),),
-            ButtonWord::ReviewPause => Ok(Steer::new(
+            )),
+            ButtonWord::ReviewPause => Some(Steer::new(
                 "`ticket-workflow press review-pause <repo> <pr>`",
                 "Pause on a running pass.",
-            ),),
-            ButtonWord::ReviewResume => Ok(Steer::new(
+            )),
+            ButtonWord::ReviewResume => Some(Steer::new(
                 "`ticket-workflow press review-resume <repo> <pr>`",
                 "Resume on a paused pass.",
-            ),),
-            ButtonWord::ReviewBusy => Ok(Steer::new(
+            )),
+            ButtonWord::ReviewBusy => Some(Steer::new(
                 "`ticket-workflow press review-busy <repo> <pr> <how> [--always]`",
                 "The busy question's answer: `pause`, `add` or `wait`. With `--always` it is kept for next time.",
-            ),),
-            ButtonWord::QueueOrder => Ok(Steer::new(
+            )),
+            ButtonWord::QueueOrder => Some(Steer::new(
                 "`ticket-workflow queue-order [<repo>#<pr> ... | --auto]`",
                 "Your own order of the review queue. With `--auto` the order PR Watch picks.",
-            ),),
+            )),
+            _ => None,
+        }
+    }
+
+    fn not_card_button(button: ButtonWord) -> &'static str {
+        match button {
             ButtonWord::Run
             | ButtonWord::Status
             | ButtonWord::Shutdown
             | ButtonWord::PowerOn
             | ButtonWord::Reopen
-            | ButtonWord::Quit => Err("a button of the app's header, with its own word of prw"),
+            | ButtonWord::Quit => "a button of the app's header, with its own word of prw",
             ButtonWord::RevealLog | ButtonWord::RevealLogs | ButtonWord::SupportBundle => {
-                Err("it shows a file on your user's screen")
+                "it shows a file on your user's screen"
             }
-            ButtonWord::TakeWatcher | ButtonWord::PauseNoteSeen => Err("it does nothing any more"),
+            ButtonWord::TakeWatcher | ButtonWord::PauseNoteSeen => "it does nothing any more",
             ButtonWord::ProviderNoteSeen | ButtonWord::MigrationPlusDismiss => {
-                Err("a notice, not a card's move")
+                "a notice, not a card's move"
             }
             ButtonWord::PrReviewers => {
-                Err("`ticket-workflow pr-edit` adds and takes off reviewers from a session")
+                "`ticket-workflow pr-edit` adds and takes off reviewers from a session"
             }
-            ButtonWord::EndRogue => Err(
-                "it ends a session's window, and Stop and Resume wait for the topic session-no-end",
-            ),
+            ButtonWord::EndRogue => {
+                "it ends a session's window, and Stop and Resume wait for the topic session-no-end"
+            }
             ButtonWord::SessionEnd => {
-                Err("it closes an already finished or standalone session from the Sessions sheet")
+                "it closes an already finished or standalone session from the Sessions sheet"
             }
             ButtonWord::AtOnce
             | ButtonWord::Interval
             | ButtonWord::Hours
-            | ButtonWord::WhatsNew => Err("a setting, not a card's move"),
+            | ButtonWord::WhatsNew => "a setting, not a card's move",
+            _ => unreachable!("handled by button tables"),
         }
     }
 

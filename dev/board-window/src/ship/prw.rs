@@ -71,6 +71,7 @@ impl Prw {
         match std::env::var_os(APP_BIN_ENV) {
             Some(value) if value.is_empty() => None,
             Some(value) => Some(PathBuf::from(value)),
+            None if crate::cmds::devhome::DevHome::in_test() => None,
             None => Some(PathBuf::from(APP_BIN)),
         }
     }

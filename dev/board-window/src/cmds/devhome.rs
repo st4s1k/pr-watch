@@ -63,7 +63,7 @@ impl DevHome {
         None
     }
 
-    fn in_test() -> bool {
+    pub(crate) fn in_test() -> bool {
         let set = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
         cfg!(test) || set("NEXTEST_RUN_ID") || set(crate::testhome::TestHome::MARKER)
     }

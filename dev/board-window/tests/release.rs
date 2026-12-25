@@ -633,6 +633,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     std::env::set_var("LANE", "bugs");
     std::env::set_var("PR_WATCH_TOOLS", &tools);
     std::env::set_var("HOME", tmp.join("home"));
+    std::env::set_var("CARGO_HOME", tmp.join("cargo"));
     let mut w = Real::on(q, Lane::of("bugs", "", "", ""));
     w.work = tmp.join("work");
     w.cargo = tmp.join("cargo");

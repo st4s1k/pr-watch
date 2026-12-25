@@ -933,7 +933,10 @@ impl Facts {
     }
 
     pub(crate) fn read(w: &World) -> Facts {
-        let board = crate::progress::Progress::data(w.tools);
+        Self::read_with(w, crate::progress::Progress::data(w.tools))
+    }
+
+    pub fn read_with(w: &World, board: Value) -> Facts {
         let sessions = w.read("sessions.json");
         let table = Lane::table(&sessions);
         let up = [WATCHDOG, HEALTH]

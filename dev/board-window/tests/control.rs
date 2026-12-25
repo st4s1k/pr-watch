@@ -164,7 +164,7 @@ impl Lab {
     fn calls(&self) -> Vec<String> {
         self.host.calls.borrow().clone()
     }
-    fn run_at(&self, now: Zoned, by: Who, words: &[&str]) -> Told {
+    fn with_world<R>(&self, now: Zoned, by: Who, f: impl FnOnce(&World) -> R) -> R {
         let end = |pid: i32| {
             self.ended.borrow_mut().push(pid);
             self.living.borrow_mut().remove(&pid);
@@ -189,12 +189,11 @@ impl Lab {
             now,
             by,
         };
-        w.run(
-            &words
-                .iter()
-                .map(std::string::ToString::to_string)
-                .collect::<Vec<_>>(),
-        )
+        f(&w)
+    }
+    fn run_at(&self, now: Zoned, by: Who, words: &[&str]) -> Told {
+        let words: Vec<String> = words.iter().map(std::string::ToString::to_string).collect();
+        self.with_world(now, by, |w| w.run(&words))
     }
     fn remove(&self, name: &str) {
         let _ = fs::remove_file(self.t.join(name));
@@ -211,6 +210,16 @@ impl Lab {
     }
     fn run(&self, words: &[&str]) -> Told {
         self.run_at(at(18, 2), Who::Claude, words)
+    }
+    fn health(&self) -> Told {
+        let (text, code) = self.with_world(at(18, 2), Who::Claude, |w| {
+            prw_dev::control::health::Facts::read_with(w, json!({})).answer(false)
+        });
+        Told {
+            code,
+            out: format!("{text}\n"),
+            err: String::new(),
+        }
     }
     fn session(&self, name: &str, pid: i32, runner: &str) {
         fs::write(
@@ -2206,7 +2215,7 @@ fn health_with_the_compact_marks_the_image_left_shows_no_compact_line() {
     ] {
         lab.put(mark, text);
     }
-    let told = lab.run(&["health"]);
+    let told = lab.health();
     assert!(
         !told.out.contains("compact") && !told.out.contains("wastes"),
         "{}",

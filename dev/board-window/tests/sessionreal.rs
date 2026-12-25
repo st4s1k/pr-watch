@@ -1,3 +1,4 @@
+use jiff::ToSpan as _;
 use prw_dev::errors::world::Real as ErrorsWorld;
 use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::masters::Masters;
@@ -102,7 +103,11 @@ fn home(name: &str) -> Home {
     fs::create_dir_all(h.top.join(".pr-watch")).unwrap();
     let company = serde_json::json!({"repos": [{"name": "orders", "repo": "acme/acme-orders"}], "github_host": "git.acme.test", "jira_site": "https://acme.atlassian.test", "jira_team": "KEY-team", "tickets_dir": "~/tickets"});
     fs::write(h.top.join(".pr-watch/config.json"), company.to_string()).unwrap();
-    let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
+    let now = jiff::Zoned::now()
+        .checked_add(24.hours())
+        .unwrap()
+        .strftime("%Y-%m-%dT%H:%M:%S")
+        .to_string();
     fs::write(
         h.tools.join("state/health.json"),
         format!(r#"{{"green":true,"at":"{now}","failing":[],"red_since":null}}"#),

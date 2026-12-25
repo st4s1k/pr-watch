@@ -23,7 +23,7 @@ impl SwiftTool {
             .join("pr-watch-pictures");
         let built = cache.join(format!("{name}-{:08x}", crc32fast::hash(&text)));
         if !built.is_file() {
-            let _ = std::fs::create_dir_all(&cache);
+            std::fs::create_dir_all(&cache).at(cache.display().to_string())?;
             let part = cache.join(format!(
                 "{name}-{:08x}.{}",
                 crc32fast::hash(&text),
@@ -61,10 +61,14 @@ impl SwiftTool {
             .ok_or_else(|| Error::Failed(format!("{name}: no input")))?;
         let given = given.to_string();
         let feeder = std::thread::spawn(move || {
-            let _ = input.write_all(given.as_bytes());
+            if let Err(err) = input.write_all(given.as_bytes()) {
+                eprintln!("swifttool: failed to write stdin: {err}");
+            }
         });
         let done = child.wait_with_output().at(name)?;
-        let _ = feeder.join();
+        if feeder.join().is_err() {
+            eprintln!("swifttool: stdin feeder thread panicked");
+        }
         if done.status.success() {
             return Ok(String::from_utf8_lossy(&done.stdout).into_owned());
         }

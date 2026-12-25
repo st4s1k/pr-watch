@@ -21,7 +21,9 @@ pub fn main() -> i32 {
         return 1;
     };
     let state = DevHome::of(&tools).join("state");
-    let _ = std::fs::create_dir_all(&state);
+    if let Err(err) = std::fs::create_dir_all(&state) {
+        eprintln!("prw-dev tray: could not create {}: {err}", state.display());
+    }
     prw_core::trace::start(&state.join("trace.log"));
     let Ok(lock) = File::create(state.join("prw-dev-tray.lock")) else {
         eprintln!("prw-dev tray: the lock file could not be made.");

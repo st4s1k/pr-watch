@@ -572,7 +572,8 @@ fn the_tool_writes_the_section_only_or_refuses_with_exit_1() {
         tool.args(["run", "ship-docs"])
             .args(args)
             .env("HOME", &bin)
-            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .env("PR_WATCH_APP_BIN", "");
         let out = tool.env("PR_WATCH_TOOLS", "/t").output().unwrap();
         (
             out.status.code(),

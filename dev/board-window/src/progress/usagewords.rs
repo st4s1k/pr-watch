@@ -3,7 +3,6 @@ use super::lines::{Lines, LINE};
 use crate::cmds::usage::figures::Figures as Line;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
-use std::fmt::Write as _;
 
 pub struct UsageWords<'a> {
     u: &'a Usage,
@@ -98,7 +97,8 @@ impl UsageWords<'_> {
         format!(
             "builds pause past {ahead}{}",
             parts.iter().skip(1).fold(String::new(), |mut out, p| {
-                let _ = write!(out, ", {p}");
+                out.push_str(", ");
+                out.push_str(p);
                 out
             })
         )

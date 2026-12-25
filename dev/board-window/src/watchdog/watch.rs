@@ -20,7 +20,6 @@ use crate::control::HostSessions;
 use crate::loops::cmd::{LoopCmd, UntilStop};
 use crate::standing::Standing;
 use std::cell::Cell;
-use std::fmt::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::time::Duration;
@@ -193,13 +192,7 @@ impl<'a> Watch<'a> {
                 up.push(l.tmux.to_string());
                 Doctor::back_again(self.state, &l);
             }
-            self.state.write(
-                UP,
-                &up.iter().fold(String::new(), |mut out, name| {
-                    let _ = writeln!(out, "{name}");
-                    out
-                }),
-            );
+            self.state.write(UP, &Self::lines_text(&up));
             let acted = (l.runner
                 && l.key != "tools"
                 && Trouble::release(self.clock, self.state, self.sessions, self.releases, &l, &k))
@@ -271,6 +264,14 @@ impl<'a> Watch<'a> {
         let sessions = self.state.read("sessions.json");
         all.extend(Lane::workers(&sessions, panes));
         all
+    }
+
+    fn lines_text(items: &[String]) -> String {
+        items.iter().fold(String::new(), |mut out, name| {
+            out.push_str(name);
+            out.push('\n');
+            out
+        })
     }
 
     fn guarded(&self, what: &str, look: impl FnOnce()) {

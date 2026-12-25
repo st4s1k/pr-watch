@@ -10,7 +10,6 @@ use crate::reader::procs::{self, Proc};
 use crate::reader::sessions::work_of;
 use crate::snapshot::Snapshot;
 use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::path::Path;
 use std::time::SystemTime;
 
@@ -188,7 +187,10 @@ fn cap(state: &dyn WatchState, world: &dyn PressureWorld) {
 fn keep(state: &dyn WatchState, lanes: &[(LaneInfo, u32)]) {
     let mut kept = String::new();
     for (lane, workers) in lanes {
-        let _ = writeln!(kept, "{}={workers}", lane.id);
+        kept.push_str(lane.id);
+        kept.push('=');
+        kept.push_str(&workers.to_string());
+        kept.push('\n');
     }
     state.write(KEPT, &kept);
 }
@@ -353,6 +355,8 @@ impl PressureWorld for RealPressure<'_> {
 
     fn sweep(&self) {
         let test = work_of(self.tools).join("test").display().to_string();
-        let _ = TestSweep::run(self.tools, &[test]);
+        if let Err(err) = TestSweep::run(self.tools, &[test]) {
+            eprintln!("pressure: test sweep failed: {err}");
+        }
     }
 }

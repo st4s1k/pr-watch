@@ -12,7 +12,9 @@ fn main() {
         prw_dev::cmds::trace_to(&tools);
     }
     let mut input = String::new();
-    let _ = std::io::stdin().read_to_string(&mut input);
+    if let Err(err) = std::io::stdin().read_to_string(&mut input) {
+        eprintln!("dev-guard: failed to read stdin: {err}");
+    }
     let hook: Option<serde_json::Value> = serde_json::from_str(&input).ok();
     let reason = hook.as_ref().and_then(prw_dev::guard::Guard::checked);
     if hook.as_ref().is_some_and(prw_dev::devchat::DevChat::is_agy) {

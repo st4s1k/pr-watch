@@ -635,6 +635,8 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     std::env::set_var("HOME", tmp.join("home"));
     let mut w = Real::on(q, Lane::of("bugs", "", "", ""));
     w.work = tmp.join("work");
+    w.cargo = tmp.join("cargo");
+    w.release_on_github = |_| false;
     fs::create_dir_all(&w.work).unwrap();
 
     assert_eq!(w.cut("v1.3.0", &sha, false), CutEnd::Released);

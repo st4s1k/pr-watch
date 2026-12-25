@@ -17,7 +17,6 @@ use crate::reader::procs::labels;
 use crate::ship::short;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
-use std::fmt::Write as _;
 use std::path::Path;
 
 const SEEN_STUCK: &str = ".watchdog-stuck";
@@ -257,13 +256,7 @@ impl Trouble {
             .filter(|line| !line.is_empty())
             .map(String::from)
             .collect();
-        let kept = had[had.len().saturating_sub(20)..]
-            .iter()
-            .chain([&key])
-            .fold(String::new(), |mut out, line| {
-                let _ = writeln!(out, "{line}");
-                out
-            });
+        let kept = Self::join_lines(&had[had.len().saturating_sub(20)..], &key);
         state.write(SEEN_STUCK, &kept);
         let ran = |at: &Look| hours_minutes(awake(s.since, at.now, at.asleep));
         let what = format!("{} stuck {} ({})", s.stage, ran(k), usually(s.usual));
@@ -320,5 +313,16 @@ impl Trouble {
             Trouble::after(&words, &then)
         ));
         true
+    }
+
+    fn join_lines(lines: &[String], last: &String) -> String {
+        lines
+            .iter()
+            .chain([last])
+            .fold(String::new(), |mut out, line| {
+                out.push_str(line);
+                out.push('\n');
+                out
+            })
     }
 }

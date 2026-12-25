@@ -705,8 +705,12 @@ impl AlertsWorld for RealAlerts {
     }
 
     fn write_state(&mut self, text: &str) {
-        let _ = fs::create_dir_all(&self.state);
-        let _ = fs::write(self.state.join(FILE), text);
+        if let Err(err) = fs::create_dir_all(&self.state) {
+            eprintln!("alerts: could not create {}: {err}", self.state.display());
+        }
+        if let Err(err) = fs::write(self.state.join(FILE), text) {
+            eprintln!("alerts: could not write {FILE}: {err}");
+        }
     }
 
     fn fetch(&mut self, path: &str) -> FetchResult {

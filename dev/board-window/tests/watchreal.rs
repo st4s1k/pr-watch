@@ -151,6 +151,7 @@ fn at_home(name: &str) -> (PathBuf, Real) {
     fs::create_dir_all(dir.join("dev/state")).unwrap();
     std::env::set_var("HOME", &dir);
     std::env::set_var("PATH", "/usr/bin:/bin");
+    std::env::set_var("PR_WATCH_APP_BIN", "");
     let w = Real::with(&dir.join("dev"), Box::new(AllUp(Rc::default())));
     (dir, w)
 }

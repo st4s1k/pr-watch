@@ -328,7 +328,11 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
         [stamped.as_str(); 3],
         "each whole run stamps the test folder's own target"
     );
-    let live = BuildsDisk::here().mount().display().to_string();
+    let live = BuildsDisk::here()
+        .work_root()
+        .join("test/target")
+        .display()
+        .to_string();
     assert!(
         !swept.contains(&live),
         "the live builds disk is swept: {swept}"

@@ -3,7 +3,6 @@ use super::dark::{Dark, DARK_FILE};
 use super::health::Health;
 use super::state::WatchState;
 use crate::reader::hang::{notes, Note};
-use std::fmt::Write as _;
 
 pub const SLEEP_FILE: &str = ".mac-sleep";
 const KEEP: i64 = 24 * 3600;
@@ -33,7 +32,10 @@ impl Sleep {
 
     pub fn text(list: &[Note]) -> String {
         list.iter().fold(String::new(), |mut out, n| {
-            let _ = writeln!(out, "{} {}", n.at, n.slept);
+            out.push_str(&n.at.to_string());
+            out.push(' ');
+            out.push_str(&n.slept.to_string());
+            out.push('\n');
             out
         })
     }

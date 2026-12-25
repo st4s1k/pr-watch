@@ -36,13 +36,17 @@ impl Chrome {
     }
 
     pub fn shoot(html: &Path, png: &Path, width: u32, height: u32) -> Result<(), Error> {
-        let _ = std::fs::remove_file(png);
+        if let Err(err) = std::fs::remove_file(png) {
+            if err.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("chrome: could not remove {}: {err}", png.display());
+            }
+        }
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos());
         let profile =
             std::env::temp_dir().join(format!("mock-chrome-{}-{nanos}", std::process::id()));
-        let _ = std::fs::create_dir_all(&profile);
+        std::fs::create_dir_all(&profile).at(profile.display().to_string())?;
         let child = Command::new(Self::program())
             .args([
                 "--headless=new",
@@ -67,14 +71,27 @@ impl Chrome {
                 std::thread::sleep(Duration::from_millis(500));
             }
             std::thread::sleep(Duration::from_secs(1));
-            let _ = child.kill();
-            let _ = child.wait();
+            if let Err(err) = child.kill() {
+                if err.kind() != std::io::ErrorKind::InvalidInput {
+                    eprintln!("chrome: could not kill browser: {err}");
+                }
+            }
+            if let Err(err) = child.wait() {
+                eprintln!("chrome: could not wait for browser: {err}");
+            }
         }
-        let _ = Command::new("pkill")
+        if let Err(err) = Command::new("pkill")
             .arg("-f")
             .arg(format!("user-data-dir={}", profile.display()))
-            .status();
-        let _ = std::fs::remove_dir_all(&profile);
+            .status()
+        {
+            eprintln!("chrome: pkill failed: {err}");
+        }
+        if let Err(err) = std::fs::remove_dir_all(&profile) {
+            if err.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("chrome: could not remove {}: {err}", profile.display());
+            }
+        }
         let data = std::fs::read(png).map_err(|_| Error::Failed("no screenshot written".into()))?;
         std::fs::write(png, PngDpi::with_dpi(&data, 144)).at(png.display().to_string())
     }

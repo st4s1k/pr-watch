@@ -6,6 +6,8 @@ use std::process::Command;
 use std::time::Duration;
 
 const VERSION: i64 = 1;
+const APP_BIN: &str = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow";
+const APP_BIN_ENV: &str = "PR_WATCH_APP_BIN";
 
 pub struct Prw;
 
@@ -20,10 +22,7 @@ impl Prw {
         if let Some(built) = Self::built(tools) {
             return Self::prefer_built(built, &link);
         }
-        let app = PathBuf::from(
-            "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow",
-        );
-        if app.exists() {
+        if let Some(app) = Self::app_bin().filter(|p| p.exists()) {
             return app;
         }
         if link.exists() {
@@ -54,10 +53,7 @@ impl Prw {
                 None => built,
             };
         }
-        let app = PathBuf::from(
-            "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow",
-        );
-        if app.is_file() {
+        if let Some(app) = Self::app_bin().filter(|p| p.is_file()) {
             return app;
         }
         if let Some(link) = link.filter(|p| p.is_file()) {
@@ -69,6 +65,14 @@ impl Prw {
                 .find(|cmd| Command::new(cmd).arg("--help").output().is_ok())
                 .unwrap_or("prw"),
         )
+    }
+
+    fn app_bin() -> Option<PathBuf> {
+        match std::env::var_os(APP_BIN_ENV) {
+            Some(value) if value.is_empty() => None,
+            Some(value) => Some(PathBuf::from(value)),
+            None => Some(PathBuf::from(APP_BIN)),
+        }
     }
 
     fn prefer_built(built: PathBuf, link: &Path) -> PathBuf {

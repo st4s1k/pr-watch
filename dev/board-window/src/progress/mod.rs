@@ -52,7 +52,9 @@ impl Progress {
         let state = DevHome::of(&tools).join("state");
         let at = Moment::now(&tools);
         if !opts.json {
-            let _ = std::fs::create_dir_all(&state);
+            if let Err(err) = std::fs::create_dir_all(&state) {
+                eprintln!("progress: could not create {}: {err}", state.display());
+            }
             if let Err(why) = slow::ran(&Calls::of(&tools).fetch, &tools, slow::FETCH_LIMIT) {
                 eprintln!("git fetch failed: {why}");
             }
@@ -73,13 +75,19 @@ impl Progress {
         } else {
             seen.text().join("\n")
         };
-        let _ = writeln!(std::io::stdout(), "{said}");
+        if let Err(err) = writeln!(std::io::stdout(), "{said}") {
+            eprintln!("progress: failed to write output: {err}");
+        }
         if !opts.peek {
-            let _ = std::fs::create_dir_all(&state);
-            let _ = std::fs::write(
+            if let Err(err) = std::fs::create_dir_all(&state) {
+                eprintln!("progress: could not create {}: {err}", state.display());
+            }
+            if let Err(err) = std::fs::write(
                 state.join(".progress-seen"),
                 seen.at.zoned.strftime("%Y-%m-%dT%H:%M").to_string(),
-            );
+            ) {
+                eprintln!("progress: could not write .progress-seen: {err}");
+            }
         }
         0
     }

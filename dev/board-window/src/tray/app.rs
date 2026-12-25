@@ -29,7 +29,9 @@ pub fn run(tools: PathBuf) -> i32 {
     let proxy = event_loop.create_proxy();
     MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
         if let Some(press) = Press::from_id(e.id.as_ref()) {
-            let _ = proxy.send_event(press);
+            if let Err(err) = proxy.send_event(press) {
+                eprintln!("prw-dev tray: could not send menu event: {err}");
+            }
         }
     })));
     let mut app = App {
@@ -41,7 +43,9 @@ pub fn run(tools: PathBuf) -> i32 {
         looked: None,
         code: 0,
     };
-    let _ = event_loop.run_app(&mut app);
+    if let Err(err) = event_loop.run_app(&mut app) {
+        eprintln!("prw-dev tray: event loop failed: {err}");
+    }
     app.code
 }
 
@@ -63,11 +67,13 @@ impl App {
         self.looked = Some(Instant::now());
         let tools = self.tools.clone();
         std::thread::spawn(move || {
-            let _ = crate::control::World::press(
+            if let Err(err) = crate::control::World::press(
                 &tools,
                 &["revive-watchdog".into()],
                 crate::cmds::files::Who::Claude,
-            );
+            ) {
+                eprintln!("prw-dev tray: revive-watchdog failed: {err}");
+            }
         });
     }
 
@@ -82,7 +88,9 @@ impl App {
         }
         if let Some(tray) = &self.tray {
             tray.set_menu(Some(Box::new(Self::menu(&now))));
-            tray.set_icon_templated(icon::MenuIcon::of(now.look)).ok();
+            if let Err(err) = tray.set_icon_templated(icon::MenuIcon::of(now.look)) {
+                eprintln!("prw-dev tray: could not set icon: {err}");
+            }
         }
         self.shown = Some(now);
     }
@@ -94,7 +102,7 @@ impl App {
     fn menu(s: &Shown) -> Menu {
         let menu = Menu::new();
         for entry in s.entries() {
-            let _ = match entry {
+            let appended = match entry {
                 Entry::Row(row) => menu.append(&MenuItem::new(row, false, None)),
                 Entry::Separator => menu.append(&PredefinedMenuItem::separator()),
                 Entry::Item(press, words, on) => menu.append(&Self::item(press, words, on)),
@@ -109,6 +117,9 @@ impl App {
                     }
                 }
             };
+            if let Err(err) = appended {
+                eprintln!("prw-dev tray: could not append menu entry: {err}");
+            }
         }
         menu
     }

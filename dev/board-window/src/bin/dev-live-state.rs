@@ -2,7 +2,9 @@ use std::io::Read;
 
 fn main() {
     let mut input = String::new();
-    let _ = std::io::stdin().read_to_string(&mut input);
+    if let Err(err) = std::io::stdin().read_to_string(&mut input) {
+        eprintln!("dev-live-state: failed to read stdin: {err}");
+    }
     let Ok(hook) = serde_json::from_str::<serde_json::Value>(&input) else {
         return;
     };

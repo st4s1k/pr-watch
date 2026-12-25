@@ -126,11 +126,17 @@ impl WatchWorld for Real {
 
     fn save_told(&mut self, told: &Told) {
         let path = self.ship.state(".errors-told.json");
-        let _ = path.parent().map(fs::create_dir_all);
-        let _ = files::put_unique(
+        if let Some(parent) = path.parent() {
+            if let Err(err) = fs::create_dir_all(parent) {
+                eprintln!("errors: could not create {}: {err}", parent.display());
+            }
+        }
+        if let Err(err) = files::put_unique(
             &path,
             &py_json(&json!({"told": told.told, "sent": told.sent})),
-        );
+        ) {
+            eprintln!("errors: could not write {}: {err}", path.display());
+        }
     }
 
     fn store(&mut self) -> Vec<Entry> {
@@ -139,7 +145,11 @@ impl WatchWorld for Real {
 
     fn save_store(&mut self, entries: &[Entry]) {
         let path = self.ship.state("errors.json");
-        let _ = path.parent().map(fs::create_dir_all);
+        if let Some(parent) = path.parent() {
+            if let Err(err) = fs::create_dir_all(parent) {
+                eprintln!("errors: could not create {}: {err}", parent.display());
+            }
+        }
         let list = Value::Array(
             Store::kept(entries)
                 .iter()
@@ -147,7 +157,9 @@ impl WatchWorld for Real {
                 .map(Value::Object)
                 .collect(),
         );
-        let _ = files::put_unique(&path, &files::pretty(&list));
+        if let Err(err) = files::put_unique(&path, &files::pretty(&list)) {
+            eprintln!("errors: could not write {}: {err}", path.display());
+        }
     }
 
     fn health(&mut self) -> Option<Value> {
@@ -186,8 +198,14 @@ impl WatchWorld for Real {
 
     fn request_check(&mut self) {
         let path = self.ship.state(CHECK_NOW);
-        let _ = path.parent().map(fs::create_dir_all);
-        let _ = files::put_unique(&path, &Store::at(&self.now()));
+        if let Some(parent) = path.parent() {
+            if let Err(err) = fs::create_dir_all(parent) {
+                eprintln!("errors: could not create {}: {err}", parent.display());
+            }
+        }
+        if let Err(err) = files::put_unique(&path, &Store::at(&self.now())) {
+            eprintln!("errors: could not write {}: {err}", path.display());
+        }
     }
 
     fn print(&mut self, line: &str) {
@@ -242,19 +260,33 @@ impl ErrorsWorld for Real {
             self.now().timestamp().duration_since(at).as_secs_f64() < CHECK_FRESH
         });
         if !fresh {
-            let _ = fs::remove_file(&path);
+            if let Err(err) = fs::remove_file(&path) {
+                if err.kind() != std::io::ErrorKind::NotFound {
+                    eprintln!("errors: could not remove {}: {err}", path.display());
+                }
+            }
         }
         fresh
     }
 
     fn finish_check(&mut self, count: usize) {
-        let _ = fs::remove_file(self.ship.state(CHECK_NOW));
+        if let Err(err) = fs::remove_file(self.ship.state(CHECK_NOW)) {
+            if err.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("errors: could not remove {CHECK_NOW}: {err}");
+            }
+        }
         let path = self.ship.state(CHECKED);
-        let _ = path.parent().map(fs::create_dir_all);
-        let _ = files::put_unique(
+        if let Some(parent) = path.parent() {
+            if let Err(err) = fs::create_dir_all(parent) {
+                eprintln!("errors: could not create {}: {err}", parent.display());
+            }
+        }
+        if let Err(err) = files::put_unique(
             &path,
             &py_json(&json!({"at": Store::at(&self.now()), "new": count})),
-        );
+        ) {
+            eprintln!("errors: could not write {}: {err}", path.display());
+        }
     }
 
     fn take(&mut self, check_now: bool) -> Vec<Value> {

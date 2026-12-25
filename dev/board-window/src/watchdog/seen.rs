@@ -11,7 +11,6 @@ use crate::reader::procs::Proc;
 use crate::standing::Standing;
 use jiff::Timestamp;
 use std::collections::{BTreeMap, HashMap};
-use std::fmt::Write as _;
 
 const HELD_FILE: &str = ".watchdog-held";
 const PIDS_FILE: &str = ".watchdog-pids";
@@ -166,7 +165,10 @@ impl Seen {
         state.write(
             PIDS_FILE,
             &now.iter().fold(String::new(), |mut out, (pid, at)| {
-                let _ = writeln!(out, "{pid} {at}");
+                out.push_str(pid);
+                out.push(' ');
+                out.push_str(&at.to_string());
+                out.push('\n');
                 out
             }),
         );

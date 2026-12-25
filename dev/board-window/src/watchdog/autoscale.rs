@@ -428,11 +428,17 @@ impl ScaleWorld for RealAutoScale<'_> {
     }
 
     fn start_lane(&self, lane: LaneInfo) {
-        let _ = ControlWorld::main(
+        let told = ControlWorld::main(
             &self.tools,
             &[format!("start-{}", lane.state)],
             Who::Autoscale,
         );
+        if told.code != 0 {
+            self.say(&format!(
+                "autoscale: start-{} ended with {}",
+                lane.state, told.code
+            ));
+        }
     }
 
     fn say(&self, line: &str) {

@@ -1084,7 +1084,9 @@ fn silent_drop_counter_scans_app_and_dev_src_ignoring_tests_and_literals() {
     let mut w = made(0, Some(scan.measures));
     finder_pass(&mut w);
     assert_eq!(w.added.len(), 3);
-    assert_eq!(w.added[0].2, "refactor");
+    assert_eq!(w.added[0].2, "tools");
+    assert_eq!(w.added[1].2, "tools");
+    assert_eq!(w.added[2].2, "refactor");
     assert!(
         w.added[0]
             .1
@@ -1098,6 +1100,66 @@ fn silent_drop_counter_scans_app_and_dev_src_ignoring_tests_and_literals() {
         "{}",
         w.added[0].1
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn dev_measures_route_to_tools_and_app_measures_route_to_refactor() {
+    let measures = vec![
+        measure(Kind::SilentDrop, "prw-dev", 5),
+        measure(Kind::File, "dev/board-window/src/cmds/refactorfind.rs", 900),
+        measure(Kind::File, "crates/core/src/big.rs", 800),
+    ];
+    let mut w = made(0, Some(measures));
+    finder_pass(&mut w);
+    let routed: Vec<(&str, &str)> = w
+        .added
+        .iter()
+        .map(|a| (a.0.as_str(), a.2.as_str()))
+        .collect();
+    assert_eq!(
+        routed,
+        [
+            ("refactor-find-silent-drop-prw-dev", "tools"),
+            (
+                "refactor-find-file-dev-board-window-src-cmds-refactorfind-r",
+                "tools"
+            ),
+            ("refactor-find-file-crates-core-src-big-rs", "refactor"),
+        ]
+    );
+
+    let more = vec![
+        measure(
+            Kind::Function,
+            "dev/board-window/src/cmds/refactorfind.rs::finder_pass_now",
+            120,
+        ),
+        measure(Kind::Unused, "cargo-slot", 2),
+        measure(Kind::SilentDrop, "ticketboard", 3),
+    ];
+    let mut w = made(0, Some(more));
+    finder_pass(&mut w);
+    assert_eq!(
+        w.added.iter().map(|a| a.2.as_str()).collect::<Vec<_>>(),
+        ["tools", "tools", "tools"]
+    );
+}
+
+#[test]
+fn silent_drop_counter_keeps_scanning_after_mid_file_cfg_test() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("refactorfind-mid-cfg-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    write_file(
+        &dir,
+        "crates/core/src/mid.rs",
+        "#[cfg(test)]\nuse std::cell::RefCell;\n\n#[cfg(test)]\nstatic FLAG: bool = false;\n\nfn shipped_one() {\n    let _ = first();\n    second().ok();\n}\n\n#[cfg(test)]\n#[allow(dead_code)]\nfn test_helper() {\n    let _ = ignored_helper();\n    ignored_helper().ok();\n}\n\nfn shipped_two() {\n    let _ = third();\n}\n\n#[cfg(test)]\nmod tests {\n    fn t() {\n        let _ = ignored_mod();\n        ignored_mod().ok();\n    }\n}\n",
+    );
+
+    let scan = SilentDrops::scan(&dir);
+    assert_eq!(scan.let_underscores, 2);
+    assert_eq!(scan.measures, vec![measure(Kind::SilentDrop, "core", 3)]);
     let _ = fs::remove_dir_all(&dir);
 }
 

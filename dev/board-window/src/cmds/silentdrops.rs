@@ -247,9 +247,53 @@ fn is_bound_or_returned(stmt: &str) -> bool {
     false
 }
 
+fn cfg_test_item_end(b: &[u8], start: usize) -> usize {
+    let (mut paren, mut bracket, mut brace) = (0usize, 0usize, 0usize);
+    let mut i = start;
+    while i < b.len() {
+        match b[i] {
+            b'(' => paren += 1,
+            b')' => paren = paren.saturating_sub(1),
+            b'[' => bracket += 1,
+            b']' => bracket = bracket.saturating_sub(1),
+            b'{' => brace += 1,
+            b'}' => {
+                brace = brace.saturating_sub(1);
+                if paren == 0 && bracket == 0 && brace == 0 {
+                    return i + 1;
+                }
+            }
+            b';' if paren == 0 && bracket == 0 && brace == 0 => return i + 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    b.len()
+}
+
+fn blank_cfg_test(blanked: &str) -> String {
+    const ATTR: &[u8] = b"#[cfg(test)]";
+    let mut bytes = blanked.as_bytes().to_vec();
+    let mut i = 0;
+    while i + ATTR.len() <= bytes.len() {
+        if &bytes[i..i + ATTR.len()] == ATTR {
+            let end = cfg_test_item_end(&bytes, i + ATTR.len());
+            for byte in &mut bytes[i..end] {
+                if *byte != b'\n' {
+                    *byte = b' ';
+                }
+            }
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    String::from_utf8(bytes).unwrap_or_default()
+}
+
 fn count_in(text: &str) -> Counts {
     let blanked = blank_literals(text);
-    let shipped = blanked.split("#[cfg(test)]").next().unwrap_or_default();
+    let shipped = blank_cfg_test(&blanked);
     let b = shipped.as_bytes();
     let mut counts = Counts::default();
 

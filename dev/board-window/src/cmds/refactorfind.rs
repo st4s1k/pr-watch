@@ -127,6 +127,21 @@ pub fn find_item(m: &Measure, at: &str) -> Option<(String, String, String)> {
     ))
 }
 
+pub fn lane_of(m: &Measure) -> &'static str {
+    let is_dev = match m.kind {
+        Kind::File | Kind::Function | Kind::Complex | Kind::Repaired => m.what.starts_with("dev/"),
+        Kind::SilentDrop | Kind::Unused => {
+            matches!(m.what.as_str(), "prw-dev" | "ticketboard" | "cargo-slot")
+        }
+        Kind::Lint => false,
+    };
+    if is_dev {
+        "tools"
+    } else {
+        LANE
+    }
+}
+
 pub fn finder_pass(w: &mut dyn FinderWorld) {
     finder_pass_now(w, false);
 }
@@ -137,7 +152,10 @@ pub fn finder_pass_now(w: &mut dyn FinderWorld, now: bool) {
     let room = MOST_ITEMS.saturating_sub(held);
     if room > 0 {
         let measures = w.measures();
-        let items: Vec<_> = measures.iter().filter_map(|m| find_item(m, &at)).collect();
+        let items: Vec<_> = measures
+            .iter()
+            .filter_map(|m| find_item(m, &at).map(|item| (item, lane_of(m))))
+            .collect();
         let unread = w.unread();
         if !unread.is_empty() {
             w.say(&format!(
@@ -151,8 +169,8 @@ pub fn finder_pass_now(w: &mut dyn FinderWorld, now: bool) {
             }
         } else {
             let mut went = 0;
-            for (name, title, text) in items {
-                let (ok, said) = w.add(&name, &text, LANE);
+            for ((name, title, text), lane) in items {
+                let (ok, said) = w.add(&name, &text, lane);
                 w.say(&format!("finder: {title} {said}"));
                 went += usize::from(ok);
                 if went == room {

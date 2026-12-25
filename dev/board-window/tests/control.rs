@@ -122,6 +122,11 @@ fn at(h: i8, m: i8) -> Zoned {
 
 impl Lab {
     fn new(name: &str, alive: &[&str]) -> Lab {
+        static CEILING: std::sync::Once = std::sync::Once::new();
+        CEILING.call_once(|| {
+            let above = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap();
+            std::env::set_var("GIT_CEILING_DIRECTORIES", above);
+        });
         let t = Path::new(env!("CARGO_TARGET_TMPDIR"))
             .join(format!("control-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&t);

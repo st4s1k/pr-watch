@@ -412,3 +412,61 @@ fn guard_runs_under_one_second_on_two_hundred_commits() {
         "undoes guard took {elapsed:?} on 220 commits"
     );
 }
+
+#[test]
+fn intentional_delete_of_recently_added_file_passes_check_and_ship() {
+    let f = Fixture::new("undoes-intentional-delete");
+    git(
+        &f.w.clone,
+        &["checkout", "-q", "-B", "delete-c", &f.main_tip],
+    );
+    fs::remove_file(f.w.clone.join("c.txt")).unwrap();
+    let sha = commit(&f.w.clone, "Delete c intentionally");
+    git(&f.w.clone, &["checkout", "-q", "main"]);
+
+    let hit = UndoesMain::check_repo(&|args| git_out(&f.w.clone, args), "origin/main", &sha);
+    assert!(hit.is_empty(), "expected 0 hits, got: {}", hit.report());
+    assert_eq!(f.ship(&sha, "Delete c intentionally."), 0);
+    assert_eq!(git(&f.w.origin, &["rev-parse", "main"]), sha);
+}
+
+#[test]
+fn dropping_file_added_on_main_after_branch_base_is_caught() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("undoes-stale-drop");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    git(&dir, &["config", "user.email", "t@t"]);
+    git(&dir, &["config", "user.name", "t"]);
+
+    fs::write(dir.join("c.txt"), "c v0\n").unwrap();
+    let base = commit(&dir, "Base with c");
+    fs::remove_file(dir.join("c.txt")).unwrap();
+    commit(&dir, "Main deletes c");
+    fs::write(dir.join("c.txt"), "c v1\n").unwrap();
+    let sha_readd = commit(&dir, "Main re-adds c");
+
+    git(&dir, &["checkout", "-q", "-B", "stale", &base]);
+    fs::remove_file(dir.join("c.txt")).unwrap();
+    let stale = commit(&dir, "Branch drops c");
+
+    let hit = UndoesMain::check_repo(&|args| git_out(&dir, args), "main", &stale);
+    assert_eq!(hit.files(), vec!["c.txt"]);
+    assert_eq!(hit.hits[0].main_sha, sha_readd);
+}
+
+#[test]
+fn reverting_edited_file_to_older_nonzero_blob_is_caught() {
+    let f = Fixture::new("undoes-revert-edited");
+    git(
+        &f.w.clone,
+        &["checkout", "-q", "-B", "revert-a", &f.main_tip],
+    );
+    fs::write(f.w.clone.join("a.txt"), "a v1\n").unwrap();
+    let sha = commit(&f.w.clone, "Put a back without git revert");
+    git(&f.w.clone, &["checkout", "-q", "main"]);
+
+    let hit = UndoesMain::check_repo(&|args| git_out(&f.w.clone, args), "origin/main", &sha);
+    assert_eq!(hit.files(), vec!["a.txt"]);
+    assert_eq!(hit.hits[0].main_sha, f.sha_a);
+}

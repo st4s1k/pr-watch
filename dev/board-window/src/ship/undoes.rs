@@ -138,7 +138,25 @@ impl UndoesMain {
         ];
         log_args.extend(paths.iter().copied());
         let log_raw = run(&log_args);
-        Self::from_history(&diff_raw, &log_raw, &excluded)
+        let after_base = Self::commits_after_base(run, main_ref, sha);
+        Self::from_history_with_after_base(&diff_raw, &log_raw, &excluded, &after_base)
+    }
+
+    fn commits_after_base(
+        run: &dyn Fn(&[&str]) -> String,
+        main_ref: &str,
+        sha: &str,
+    ) -> HashSet<String> {
+        let base = run(&["merge-base", main_ref, sha]);
+        if base.is_empty() {
+            return HashSet::new();
+        }
+        let range = format!("{base}..{main_ref}");
+        run(&["rev-list", &range])
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(str::to_string)
+            .collect()
     }
 
     pub fn reverted_shas(messages: &str) -> Vec<String> {
@@ -158,11 +176,20 @@ impl UndoesMain {
     }
 
     pub fn from_history(diff_raw: &str, log_raw: &str, excluded: &HashSet<String>) -> Self {
+        Self::from_history_with_after_base(diff_raw, log_raw, excluded, &HashSet::new())
+    }
+
+    fn from_history_with_after_base(
+        diff_raw: &str,
+        log_raw: &str,
+        excluded: &HashSet<String>,
+        after_base: &HashSet<String>,
+    ) -> Self {
         let pending = Self::parse_diff_raw(diff_raw, excluded);
         if pending.is_empty() {
             return Self::default();
         }
-        let mut found: HashMap<String, String> = HashMap::new();
+        let mut found: HashMap<String, (String, bool)> = HashMap::new();
         let mut current_sha = "";
         for line in log_raw.lines() {
             let trimmed = line.trim();
@@ -175,7 +202,8 @@ impl UndoesMain {
                 }
                 if let Some(pair) = pending.get(entry.path) {
                     if pair.change_blob == entry.old_blob && pair.change_blob != pair.main_blob {
-                        found.insert(entry.path.to_string(), current_sha.to_string());
+                        let is_delete = Self::is_null_oid(&pair.change_blob);
+                        found.insert(entry.path.to_string(), (current_sha.to_string(), is_delete));
                     }
                 }
             } else if (7..=40).contains(&trimmed.len())
@@ -184,12 +212,20 @@ impl UndoesMain {
                 current_sha = trimmed;
             }
         }
+        let has_nonzero_undo = found.values().any(|(_, is_delete)| !is_delete);
         let mut hits: Vec<UndoneFile> = found
             .into_iter()
-            .map(|(path, main_sha)| UndoneFile { path, main_sha })
+            .filter(|(_, (main_sha, is_delete))| {
+                !*is_delete || has_nonzero_undo || after_base.contains(main_sha)
+            })
+            .map(|(path, (main_sha, _))| UndoneFile { path, main_sha })
             .collect();
         hits.sort_by(|a, b| a.path.cmp(&b.path));
         Self { hits }
+    }
+
+    fn is_null_oid(blob: &str) -> bool {
+        !blob.is_empty() && blob.bytes().all(|b| b == b'0')
     }
 
     fn parse_diff_raw(diff_raw: &str, excluded: &HashSet<String>) -> HashMap<String, BlobPair> {

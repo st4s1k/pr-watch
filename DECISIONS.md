@@ -271,6 +271,7 @@ It also fails when a line's section, its **(Retired …)** mark and its file's `
 - **[PR waiting states split by owner into checks running, waits for approval, and ready to merge (2026-12-15).](decisions/split-waits-for-github-into-checks-running-waits.md)** — 2026-12-15
 - **[Panes, cards, and prose use one four-role spacing grammar and calm inline text (2026-12-24).](decisions/panes-cards-and-prose-use-one-four-role-spacing.md)** — 2026-12-24
 - **[Light themes use mark colours on charts and dots, and soft edges on tabs and controls (2026-12-24).](decisions/light-themes-use-mark-colours-and-soft-edges.md)** — 2026-12-24
+- **[Waiting for gate is a state in the ticket and PR state machines (2026-12-25).](decisions/waiting-for-gate-is-a-state-in-the-ticket-and-pr.md)** — 2026-12-25
 
 ## How we build
 

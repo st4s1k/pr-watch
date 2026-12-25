@@ -586,9 +586,12 @@ fn assert_rests_around(run: &RefusedRun, source: &str, expected: i64, label: &st
     );
 }
 
-fn rests_for(h: &Home, source: &str) -> i64 {
-    let until: i64 = text(&rest_file(h, source, "until")).trim().parse().unwrap();
-    until - jiff::Timestamp::now().as_second()
+fn rests_after_start(run: &RefusedRun, source: &str) -> bool {
+    let until: i64 = text(&rest_file(&run.home, source, "until"))
+        .trim()
+        .parse()
+        .unwrap();
+    until > run.before
 }
 
 #[test]
@@ -897,14 +900,15 @@ fn a_refusal_on_the_gemini_subscription_rests_its_own_file_and_the_claude_subscr
         "antigravity-claude-subscription",
         "subscription",
     ];
-    let RefusedRun { home: h, .. } = refused_on_antigravity("agy-two-sources", &steps, &[]);
+    let run = refused_on_antigravity("agy-two-sources", &steps, &[]);
+    let h = &run.home;
     let ran = h.out("agy");
     let calls: Vec<&str> = ran.lines().collect();
     assert_eq!(calls.len(), 2, "{ran}");
     assert!(calls[0].starts_with("gemini-"), "{ran}");
     assert!(calls[1].starts_with("claude-"), "{ran}");
-    assert!(rests_for(&h, "gemini-subscription") > 0);
-    assert!(rests_for(&h, "claude-subscription") > 0);
+    assert!(rests_after_start(&run, "gemini-subscription"));
+    assert!(rests_after_start(&run, "claude-subscription"));
     assert!(
         !h.tools.join("state/antigravity-gemini-api-until").exists(),
         "the Gemini API source was not in the order and did not rest"

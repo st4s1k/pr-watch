@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut crates/core/src/cli/agy.rs::parse_log into smaller functions
+- **Changed** Nothing changes for you. `Agy::parse_log` now delegates each entry kind to its own helper, cutting its size from 130 to 22 lines (biggest helper 36 lines).
+
 ### Deferring a subtask now closes its session cleanly
 
 - **Fixed** Deferring a subtask with `waits-for` no longer leaves its session running as rogue.

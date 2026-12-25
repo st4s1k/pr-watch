@@ -9,6 +9,24 @@ use crate::workinghours::WorkingHours;
 
 pub struct Preset<'a>(pub &'a Value);
 
+struct RepoChanges {
+    added: Vec<Value>,
+    changed: Vec<Value>,
+    same: Vec<String>,
+    kept: Vec<String>,
+}
+
+struct AddedRepo {
+    entry: Value,
+    shown: Value,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct RepoPlace {
+    host: String,
+    repo: String,
+}
+
 impl Preset<'_> {
     pub(crate) const REPO_KEYS: [&'static str; 4] = ["repo", "name", "auto_review", "evidence"];
 
@@ -187,11 +205,39 @@ impl Preset<'_> {
     }
 
     pub fn apply(&self, config: &Value) -> (Value, Value) {
-        let preset = self.0;
         let mut merged = config.clone();
         if !merged.is_object() {
             merged = json!({});
         }
+        let repos = self.apply_repos(&mut merged);
+        let mut settings: Vec<Value> = Vec::new();
+        settings.extend(self.apply_hours(&mut merged));
+        settings.extend(self.apply_check_interval(&mut merged));
+        settings.extend(self.apply_jira_team(&mut merged));
+        settings.extend(Self::rules(&mut merged, self.0));
+        (
+            merged,
+            json!({
+                "added": repos.added,
+                "changed": repos.changed,
+                "same": repos.same,
+                "kept": repos.kept,
+                "settings": settings,
+            }),
+        )
+    }
+
+    fn repo_place(entry: &Value, host: &str) -> RepoPlace {
+        RepoPlace {
+            host: Some(Preset::text(&entry["host"]))
+                .filter(|h| !h.is_empty())
+                .unwrap_or_else(|| host.to_string())
+                .to_lowercase(),
+            repo: Preset::text(&entry["repo"]).to_lowercase(),
+        }
+    }
+
+    fn apply_repos(&self, merged: &mut Value) -> RepoChanges {
         let mut repos: Vec<Value> = merged["repos"]
             .as_array()
             .into_iter()
@@ -202,117 +248,149 @@ impl Preset<'_> {
         let host = Some(Preset::text(&merged["github_host"]))
             .filter(|h| !h.is_empty())
             .unwrap_or_else(|| "github.com".into());
-        let mut settings: Vec<Value> = Vec::new();
-        let preset_host = Preset::text(&preset["host"]);
-        let place = |entry: &Value, host: &str| {
-            (
-                Some(Preset::text(&entry["host"]))
-                    .filter(|h| !h.is_empty())
-                    .unwrap_or_else(|| host.to_string())
-                    .to_lowercase(),
-                Preset::text(&entry["repo"]).to_lowercase(),
-            )
-        };
+        let preset_host = Preset::text(&self.0["host"]);
         let mut taken: Vec<String> = repos.iter().map(Self::short_name).collect();
-        let (mut listed, mut added, mut changed, mut same) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::<String>::new());
-        for item in preset["repos"].as_array().into_iter().flatten() {
+        let mut listed = Vec::new();
+        let mut added = Vec::new();
+        let mut changed = Vec::new();
+        let mut same = Vec::new();
+        for item in self.0["repos"].as_array().into_iter().flatten() {
             let home = Some(Preset::text(&item["host"]))
                 .filter(|h| !h.is_empty())
                 .unwrap_or_else(|| preset_host.clone());
-            let key = (
-                home.to_lowercase(),
-                Preset::text(&item["repo"]).to_lowercase(),
-            );
-            listed.push(key.clone());
-            let at = repos.iter().position(|entry| place(entry, &host) == key);
-            let Some(at) = at else {
-                let (base, mut name, mut count) =
-                    (Preset::text(&item["name"]), Preset::text(&item["name"]), 2);
-                while taken.contains(&name) {
-                    name = format!("{base}-{count}");
-                    count += 1;
-                }
-                taken.push(name.clone());
-                let mut entry = json!({"repo": item["repo"], "name": name});
-                if item["auto_review"] != json!(true) {
-                    entry["auto_review"] = json!(false);
-                }
-                if home.to_lowercase() != host.to_lowercase() {
-                    entry["host"] = json!(home);
-                }
-                let mut shown = item.clone();
-                shown["name"] = json!(name);
-                shown["host"] = entry["host"].clone();
-                added.push(shown);
-                repos.push(entry);
-                continue;
+            let key = RepoPlace {
+                host: home.to_lowercase(),
+                repo: Preset::text(&item["repo"]).to_lowercase(),
             };
-            let entry = &mut repos[at];
-            let wants = item["auto_review"] == json!(true);
-            if (entry["auto_review"] != json!(false)) == wants {
-                same.push(Self::short_name(entry));
-            } else {
-                let what = format!(
-                    "automatic review {}",
-                    if wants { "off → on" } else { "on → off" }
-                );
-                if wants {
-                    entry.as_object_mut().map(|map| map.remove("auto_review"));
-                } else {
-                    entry["auto_review"] = json!(false);
+            listed.push(key.clone());
+            match repos
+                .iter()
+                .position(|entry| Self::repo_place(entry, &host) == key)
+            {
+                None => {
+                    let item = Self::add_repo(item, &home, &host, &mut taken);
+                    added.push(item.shown);
+                    repos.push(item.entry);
                 }
-                changed.push(json!({"repo": item["repo"], "name": Self::short_name(entry), "what": [what], "evidence": item["evidence"]}));
+                Some(at) => Self::update_repo(&mut repos[at], item, &mut same, &mut changed),
             }
         }
-        let kept: Vec<String> = repos
+        let kept = repos
             .iter()
-            .filter(|entry| !listed.contains(&place(entry, &host)))
+            .filter(|entry| !listed.contains(&Self::repo_place(entry, &host)))
             .map(Self::short_name)
             .collect();
         merged["repos"] = json!(repos);
-        if let Some(hours) = preset["hours"].as_object().filter(|h| !h.is_empty()) {
-            let saved = WorkingHours::of(&merged);
-            let before = json!({"on": saved.on, "from": saved.from, "to": saved.to});
-            let end = |key: &str| {
-                hours
-                    .get(key)
-                    .and_then(Value::as_str)
-                    .and_then(pattern::hhmm)
-                    .unwrap_or_default()
-            };
-            let after = json!({"on": true, "from": end("from"), "to": end("to")});
-            if before != after {
-                settings.push(json!({"what": "Working hours", "from": Self::window_text(&before), "to": Self::window_text(&after)}));
-                merged["working_hours"] = after;
-                if let Some(review) = merged["auto_review"].as_object_mut() {
-                    review.remove("hours");
-                }
-            }
+        RepoChanges {
+            added,
+            changed,
+            same,
+            kept,
         }
-        if let Some(every) = preset["check_interval"].as_i64() {
-            let before = merged["check_interval"].clone();
-            let before = if Defaults::empty(&before) {
-                json!(60)
+    }
+
+    fn add_repo(item: &Value, home: &str, host: &str, taken: &mut Vec<String>) -> AddedRepo {
+        let base = Preset::text(&item["name"]);
+        let mut name = base.clone();
+        let mut count = 2;
+        while taken.contains(&name) {
+            name = format!("{base}-{count}");
+            count += 1;
+        }
+        taken.push(name.clone());
+        let mut entry = json!({"repo": item["repo"], "name": name});
+        if item["auto_review"] != json!(true) {
+            entry["auto_review"] = json!(false);
+        }
+        if home.to_lowercase() != host.to_lowercase() {
+            entry["host"] = json!(home);
+        }
+        let mut shown = item.clone();
+        shown["name"] = json!(name);
+        shown["host"] = entry["host"].clone();
+        AddedRepo { entry, shown }
+    }
+
+    fn update_repo(
+        entry: &mut Value,
+        item: &Value,
+        same: &mut Vec<String>,
+        changed: &mut Vec<Value>,
+    ) {
+        let wants = item["auto_review"] == json!(true);
+        if (entry["auto_review"] != json!(false)) == wants {
+            same.push(Self::short_name(entry));
+        } else {
+            let what = format!(
+                "automatic review {}",
+                if wants { "off → on" } else { "on → off" }
+            );
+            if wants {
+                entry.as_object_mut().map(|map| map.remove("auto_review"));
             } else {
-                before
-            };
-            if before != json!(every) {
-                settings.push(json!({"what": "Check PRs every", "from": Self::interval_text(&before), "to": Self::interval_text(&json!(every))}));
-                merged["check_interval"] = json!(every);
+                entry["auto_review"] = json!(false);
             }
+            changed.push(json!({
+                "repo": item["repo"],
+                "name": Self::short_name(entry),
+                "what": [what],
+                "evidence": item["evidence"],
+            }));
         }
-        if let Some(team) = preset["jira_team"].as_str().filter(|t| !t.is_empty()) {
-            if Preset::text(&merged["jira_team"]).is_empty() {
-                settings.push(json!({"what": "Jira team", "from": "none", "to": team}));
-                merged["jira_team"] = json!(team);
-            }
+    }
+
+    fn apply_hours(&self, merged: &mut Value) -> Option<Value> {
+        let hours = self.0["hours"].as_object().filter(|h| !h.is_empty())?;
+        let saved = WorkingHours::of(merged);
+        let before = json!({"on": saved.on, "from": saved.from, "to": saved.to});
+        let end = |key: &str| {
+            hours
+                .get(key)
+                .and_then(Value::as_str)
+                .and_then(pattern::hhmm)
+                .unwrap_or_default()
+        };
+        let after = json!({"on": true, "from": end("from"), "to": end("to")});
+        if before == after {
+            return None;
         }
-        settings.extend(Self::rules(&mut merged, preset));
-        (
-            merged,
-            json!({"added": added, "changed": changed, "same": same, "kept": kept, "settings": settings}),
-        )
+        merged["working_hours"] = after.clone();
+        if let Some(review) = merged["auto_review"].as_object_mut() {
+            review.remove("hours");
+        }
+        Some(json!({
+            "what": "Working hours",
+            "from": Self::window_text(&before),
+            "to": Self::window_text(&after),
+        }))
+    }
+
+    fn apply_check_interval(&self, merged: &mut Value) -> Option<Value> {
+        let every = self.0["check_interval"].as_i64()?;
+        let before = merged["check_interval"].clone();
+        let before = if Defaults::empty(&before) {
+            json!(60)
+        } else {
+            before
+        };
+        if before == json!(every) {
+            return None;
+        }
+        merged["check_interval"] = json!(every);
+        Some(json!({
+            "what": "Check PRs every",
+            "from": Self::interval_text(&before),
+            "to": Self::interval_text(&json!(every)),
+        }))
+    }
+
+    fn apply_jira_team(&self, merged: &mut Value) -> Option<Value> {
+        let team = self.0["jira_team"].as_str().filter(|t| !t.is_empty())?;
+        if !Preset::text(&merged["jira_team"]).is_empty() {
+            return None;
+        }
+        merged["jira_team"] = json!(team);
+        Some(json!({"what": "Jira team", "from": "none", "to": team}))
     }
 
     fn rules(merged: &mut Value, preset: &Value) -> Vec<Value> {

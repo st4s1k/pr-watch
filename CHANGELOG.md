@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut `Preset::apply` into smaller functions
+
+- **Changed** Nothing changes for you, only internal code. `Preset::apply` in `crates/features/settings/src/preset.rs` dropped from 126 lines to 22 lines, with its work split into smaller helpers.
+
 ### Count undismissed finished teammate review locks as blocking merge
 
 - **Fixed** A teammate's review lock marked finished but not yet dismissed now keeps your PR from showing as ready to

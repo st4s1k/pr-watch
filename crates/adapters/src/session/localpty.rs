@@ -76,7 +76,9 @@ impl LiveTab {
             return false;
         }
         ProcessGroup::stop(child_pid, tree, || {
-            let _ = killer.kill();
+            if let Err(why) = killer.kill() {
+                tracing::debug!(%why, "could not kill local pty child");
+            }
         });
         true
     }
@@ -258,7 +260,7 @@ impl LocalPty {
     pub fn close(&self, id: u64) {
         let tab = self.lock().tabs.remove(&id);
         if let Some(tab) = tab {
-            let _ = tab.kill_and_detach();
+            drop(tab.kill_and_detach());
         }
     }
 

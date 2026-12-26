@@ -290,12 +290,18 @@ impl<S: SecretStore> TokenStore<S> {
             if name == ACCOUNT_JIRA || entry.account == ACCOUNT_JIRA {
                 if let Ok(data) = serde_json::from_str::<JiraLoginData>(&entry.value) {
                     if !data.email.is_empty() && !data.token.is_empty() {
-                        let _ = self.put_jira(&data.email, &data.token);
+                        if let Err(why) = self.put_jira(&data.email, &data.token) {
+                            tracing::warn!(%why, "could not promote Jira login from private file");
+                        }
                     }
                 }
                 continue;
             }
-            let _ = self.put_item(SERVICE_GITHUB, &entry.account, &entry.account, &entry.value);
+            if let Err(why) =
+                self.put_item(SERVICE_GITHUB, &entry.account, &entry.account, &entry.value)
+            {
+                tracing::warn!(account = %entry.account, %why, "could not promote token from private file");
+            }
         }
     }
 
@@ -359,7 +365,9 @@ impl<S: SecretStore> TokenStore<S> {
         };
         if let Some(existing) = saved {
             if existing.login == old {
-                let _ = jira::remove_old_file(old_file);
+                if let Err(why) = jira::remove_old_file(old_file) {
+                    tracing::warn!(path = %old_file.display(), %why, "could not remove old Jira credentials file");
+                }
             } else {
                 tracing::warn!(
                     "old Jira credentials file differs from saved login; leaving file untouched"
@@ -375,7 +383,9 @@ impl<S: SecretStore> TokenStore<S> {
             .get_jira_owner_only()
             .is_ok_and(|kept| kept.is_some_and(|kept| kept.login == old))
         {
-            let _ = jira::remove_old_file(old_file);
+            if let Err(why) = jira::remove_old_file(old_file) {
+                tracing::warn!(path = %old_file.display(), %why, "could not remove old Jira credentials file");
+            }
         }
     }
 }

@@ -279,8 +279,12 @@ fn security_item(command: &str, limit: Duration) -> Option<String> {
             Ok(Some(status)) => break status,
             Ok(None) if started.elapsed() < limit => std::thread::sleep(Duration::from_millis(20)),
             _ => {
-                child.kill().ok();
-                child.wait().ok();
+                if let Err(why) = child.kill() {
+                    tracing::debug!(%why, "could not kill security command");
+                }
+                if let Err(why) = child.wait() {
+                    tracing::debug!(%why, "could not wait for security command");
+                }
                 return None;
             }
         }

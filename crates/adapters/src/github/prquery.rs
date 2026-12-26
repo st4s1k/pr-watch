@@ -1,5 +1,3 @@
-use std::fmt::Write as _;
-
 use prw_core::githost::HeadRef;
 use prw_types::commitsha::CommitSha;
 use prw_types::ticketkey::TicketKey;
@@ -43,11 +41,15 @@ impl<'a> PrQuery<'a> {
         let mut declared = String::new();
         let mut branch_fields = String::new();
         for at in 0..ticket_keys.len() {
-            let _ = write!(declared, ", $k{at}: String!");
-            let _ = write!(
-                branch_fields,
-                "k{at}: refs(refPrefix: \"refs/heads/\", query: $k{at}, first: 100) {{ nodes {{ name }} }} "
-            );
+            let index = at.to_string();
+            declared.push_str(", $k");
+            declared.push_str(&index);
+            declared.push_str(": String!");
+            branch_fields.push('k');
+            branch_fields.push_str(&index);
+            branch_fields.push_str(": refs(refPrefix: \"refs/heads/\", query: $k");
+            branch_fields.push_str(&index);
+            branch_fields.push_str(", first: 100) { nodes { name } } ");
         }
         let parts: String = numbers
             .iter()

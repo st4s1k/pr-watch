@@ -95,8 +95,16 @@ impl<'a> Endpoint<'a> {
     }
 
     pub fn forget(&self, id: &str) {
-        let _ = std::fs::remove_file(self.marker(id));
-        let _ = std::fs::remove_file(self.meta(id));
+        Self::remove_if_present(&self.marker(id));
+        Self::remove_if_present(&self.meta(id));
+    }
+
+    pub(crate) fn remove_if_present(path: &std::path::Path) {
+        if let Err(why) = std::fs::remove_file(path) {
+            if why.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!(path = %path.display(), %why, "could not remove session file");
+            }
+        }
     }
 }
 

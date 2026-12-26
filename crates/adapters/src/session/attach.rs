@@ -25,7 +25,9 @@ impl Raw {
 
 impl Drop for Raw {
     fn drop(&mut self) {
-        let _ = disable_raw_mode();
+        if let Err(why) = disable_raw_mode() {
+            tracing::warn!(%why, "could not disable terminal raw mode");
+        }
     }
 }
 
@@ -92,7 +94,9 @@ impl<'a> Attach<'a> {
                     break;
                 }
                 if n == 0 || detach {
-                    let _ = keys.blocking_send(Frame::new(Kind::Detach, Vec::new()));
+                    if let Err(why) = keys.blocking_send(Frame::new(Kind::Detach, Vec::new())) {
+                        tracing::debug!(%why, "detach frame not sent");
+                    }
                     break;
                 }
             }
@@ -122,8 +126,9 @@ impl<'a> Attach<'a> {
         while let Ok(Some(frame)) = Frame::read_async(&mut from).await {
             match frame.kind {
                 Kind::Replay | Kind::Output => {
-                    let _ = stdout.write_all(&frame.body);
-                    let _ = stdout.flush();
+                    if let Err(why) = stdout.write_all(&frame.body).and_then(|()| stdout.flush()) {
+                        tracing::debug!(%why, "could not write session output to stdout");
+                    }
                 }
                 Kind::Exit => {
                     code = String::from_utf8_lossy(&frame.body).parse().ok();

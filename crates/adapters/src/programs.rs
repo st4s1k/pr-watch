@@ -251,7 +251,9 @@ impl Programs for HostPrograms {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             ProcessGroup::stop(child_pid, tree_kill.as_deref(), || {
-                let _ = child_killer.kill();
+                if let Err(why) = child_killer.kill() {
+                    tracing::debug!(%why, "could not kill program child");
+                }
             });
         });
         let child_try = Arc::new(Mutex::new(child));

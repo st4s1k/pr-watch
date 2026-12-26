@@ -91,13 +91,14 @@ impl<'a> PrivateFiles<'a> {
         let temp = self
             .dir
             .join(format!(".tmp-{clean}-{}-{seq}", std::process::id()));
-        let write_result = Self::write_temp(&temp, &encoded);
-        if let Err(why) = write_result {
-            let _ = fs::remove_file(&temp);
-            return Err(why);
-        }
-        if let Err(why) = fs::rename(&temp, &target) {
-            let _ = fs::remove_file(&temp);
+        if let Err(why) =
+            Self::write_temp(&temp, &encoded).and_then(|()| fs::rename(&temp, &target))
+        {
+            if let Err(rm) = fs::remove_file(&temp) {
+                if rm.kind() != io::ErrorKind::NotFound {
+                    tracing::warn!(path = %temp.display(), why = %rm, "could not remove temp token file");
+                }
+            }
             return Err(why);
         }
         Ok(())

@@ -69,7 +69,9 @@ impl<'a> Client<'a> {
             let answer = Client::within(&state, limit)
                 .in_time(&asked, &request)
                 .await;
-            let _ = said.send(answer);
+            if said.send(answer).is_err() {
+                tracing::debug!(id = %asked, "session client dropped before receiving answer");
+            }
         });
         heard.recv().unwrap_or_else(|_| {
             Err(broken(io::Error::other(

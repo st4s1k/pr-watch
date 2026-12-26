@@ -893,7 +893,9 @@ impl Git for GitCli {
     }
 
     fn prune_worktrees(&self, dir: &Path) {
-        let _ = self.run(dir, &["worktree", "prune"]);
+        if let Err(why) = self.run(dir, &["worktree", "prune"]) {
+            tracing::warn!(dir = %dir.display(), %why, "git worktree prune failed");
+        }
     }
 
     fn repair_worktrees(&self, dir: &Path) -> Result<(), Failed> {

@@ -90,7 +90,7 @@ impl Listener {
     }
 
     pub fn close(&self) {
-        let _ = std::fs::remove_file(&self.marker);
+        Endpoint::remove_if_present(&self.marker);
     }
 }
 

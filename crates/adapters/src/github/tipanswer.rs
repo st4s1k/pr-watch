@@ -1,5 +1,3 @@
-use std::fmt::Write as _;
-
 use prw_core::githost::Keyed;
 use prw_core::HostError;
 use prw_types::commitsha::CommitSha;
@@ -33,11 +31,15 @@ impl TipAnswer {
     pub fn query(names: &[String]) -> String {
         let (mut asked, mut refs) = (String::new(), String::new());
         for at in 0..names.len() {
-            let _ = write!(asked, ", $b{at}: String!");
-            let _ = write!(
-                refs,
-                "b{at}: ref(qualifiedName: $b{at}) {{ target {{ oid }} }} "
-            );
+            let index = at.to_string();
+            asked.push_str(", $b");
+            asked.push_str(&index);
+            asked.push_str(": String!");
+            refs.push('b');
+            refs.push_str(&index);
+            refs.push_str(": ref(qualifiedName: $b");
+            refs.push_str(&index);
+            refs.push_str(") { target { oid } } ");
         }
         format!("query($owner: String!, $name: String!{asked}) {{ repository(owner: $owner, name: $name) {{ {refs}}} }}")
     }

@@ -35,7 +35,9 @@ impl Program {
         if let Some(pid) = self.pid {
             ProcessGroup::term(pid);
         }
-        let _ = self.killer.kill();
+        if let Err(why) = self.killer.kill() {
+            tracing::debug!(pid = self.pid, %why, "could not kill session program");
+        }
         Asked::Now
     }
 
@@ -51,7 +53,9 @@ impl Program {
         if child.process_id().is_some_and(ended_and_not_reaped) {
             return;
         }
-        let _ = child.wait();
+        if let Err(why) = child.wait() {
+            tracing::debug!(pid = child.process_id(), %why, "could not wait for session program");
+        }
     }
 }
 

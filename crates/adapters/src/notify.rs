@@ -50,7 +50,9 @@ fn send_with(title: &str, message: &str, card: &str, extra: &Extra) {
     let line = line(title, message, card, extra);
     if let Some(log) = std::env::var_os("PRW_NOTIFY_LOG") {
         if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
-            let _ = file.write_all(format!("{line}\n").as_bytes());
+            if let Err(why) = file.write_all(format!("{line}\n").as_bytes()) {
+                tracing::warn!(%why, "could not write notification log");
+            }
         }
         return;
     }
@@ -76,7 +78,9 @@ use std::time::Duration;
 fn run_system(program: &Path, line: &Value, limit: Duration) {
     let mut command = std::process::Command::new(program);
     command.args(["window", "notify", &line.to_string()]);
-    let _ = prw_core::process::run_quiet(command, "notify", limit);
+    if let Err(why) = prw_core::process::run_quiet(command, "notify", limit) {
+        tracing::warn!(%why, "notification command failed");
+    }
 }
 
 #[cfg(target_os = "macos")]

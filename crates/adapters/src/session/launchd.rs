@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -89,7 +88,9 @@ impl Launchctl for RealLaunchctl {
         let target = format!("{}/{label}", Self::domain());
         let mut command = Command::new("/bin/launchctl");
         command.args(["bootout", &target]);
-        let _ = process::run_quiet(command, "launchctl bootout", LIMIT);
+        if let Err(why) = process::run_quiet(command, "launchctl bootout", LIMIT) {
+            tracing::debug!(label, %why, "launchctl bootout failed");
+        }
     }
 
     fn state(&self, label: &str) -> JobState {
@@ -179,19 +180,19 @@ impl<'a> Launchd<'a> {
         let plist = self.folder.join(format!("{}.plist", spec.label));
         let handoff = self.folder.join(format!("{}.env", spec.label));
         if let Err(why) = self.write(spec, &plist, &handoff) {
-            let _ = std::fs::remove_file(&handoff);
-            let _ = std::fs::remove_file(&plist);
+            super::endpoint::Endpoint::remove_if_present(&handoff);
+            super::endpoint::Endpoint::remove_if_present(&plist);
             return Outcome::Refused(why.to_string());
         }
         self.ctl.bootout(spec.label);
         let loaded = self.ctl.bootstrap(&plist);
-        let _ = std::fs::remove_file(&plist);
+        super::endpoint::Endpoint::remove_if_present(&plist);
         if let Err(why) = loaded {
-            let _ = std::fs::remove_file(&handoff);
+            super::endpoint::Endpoint::remove_if_present(&handoff);
             return Outcome::Refused(why.to_string());
         }
         let outcome = self.wait(spec.label, limit, &mut ready);
-        let _ = std::fs::remove_file(&handoff);
+        super::endpoint::Endpoint::remove_if_present(&handoff);
         outcome
     }
 
@@ -240,7 +241,7 @@ impl<'a> Launchd<'a> {
     fn private(path: &Path, body: &str) -> std::io::Result<()> {
         use std::io::Write;
         use std::os::unix::fs::OpenOptionsExt;
-        let _ = std::fs::remove_file(path);
+        super::endpoint::Endpoint::remove_if_present(path);
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -268,23 +269,25 @@ impl<'a> Launchd<'a> {
         plain.push((ENV_FILE.to_string(), handoff.display().to_string()));
         plain.push((LABEL.to_string(), spec.label.to_string()));
         let strings = |items: Vec<String>| {
-            items.iter().fold(String::new(), |mut xml, item| {
-                let _ = writeln!(xml, "    <string>{}</string>", Self::escape(item));
-                xml
-            })
+            let mut xml = String::new();
+            for item in items {
+                xml.push_str("    <string>");
+                xml.push_str(&Self::escape(&item));
+                xml.push_str("</string>\n");
+            }
+            xml
         };
         let program = std::iter::once(spec.program.display().to_string())
             .chain(spec.args.iter().cloned())
             .collect();
-        let env_xml = plain.iter().fold(String::new(), |mut xml, (name, value)| {
-            let _ = writeln!(
-                xml,
-                "    <key>{}</key>\n    <string>{}</string>",
-                Self::escape(name),
-                Self::escape(value)
-            );
-            xml
-        });
+        let mut env_xml = String::new();
+        for (name, value) in &plain {
+            env_xml.push_str("    <key>");
+            env_xml.push_str(&Self::escape(name));
+            env_xml.push_str("</key>\n    <string>");
+            env_xml.push_str(&Self::escape(value));
+            env_xml.push_str("</string>\n");
+        }
         format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
@@ -333,7 +336,7 @@ impl Handoff {
             return Self::default();
         };
         let text = std::fs::read_to_string(&path);
-        let _ = std::fs::remove_file(&path);
+        super::endpoint::Endpoint::remove_if_present(&path);
         let Ok(text) = text else {
             return Self::default();
         };

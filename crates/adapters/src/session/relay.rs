@@ -64,11 +64,15 @@ impl Relay {
     }
 
     pub fn resize(&self, cols: u16, rows: u16) {
-        let _ = self.up.try_send(Frame::size(Kind::Resize, cols, rows));
+        if let Err(why) = self.up.try_send(Frame::size(Kind::Resize, cols, rows)) {
+            tracing::debug!(%why, cols, rows, "could not send resize frame");
+        }
     }
 
     pub fn close(&self) {
-        let _ = self.up.try_send(Frame::new(Kind::Detach, Vec::new()));
+        if let Err(why) = self.up.try_send(Frame::new(Kind::Detach, Vec::new())) {
+            tracing::debug!(%why, "could not send detach frame");
+        }
     }
 }
 

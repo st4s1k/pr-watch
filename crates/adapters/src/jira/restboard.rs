@@ -1,5 +1,4 @@
 use std::collections::{HashMap, HashSet};
-use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
@@ -693,7 +692,7 @@ impl TicketBoard for RestBoard {
             quoted.join(", ")
         );
         if !issue_type.is_empty() {
-            let _ = write!(jql, " AND issuetype = \"{issue_type}\"");
+            jql = format!("{jql} AND issuetype = \"{issue_type}\"");
         }
         let mut page = self.jira()?.search(
             &json!({

@@ -75,7 +75,9 @@ impl Terminal {
             pixel_height: 0,
         };
         if let Some(master) = &self.master {
-            let _ = master.resize(size);
+            if let Err(why) = master.resize(size) {
+                tracing::debug!(%why, cols, rows, "could not resize pty");
+            }
         }
         self.screen.set_size(cols, rows);
         was
@@ -279,14 +281,20 @@ impl<'a> Host<'a> {
                 }
                 if cfg!(windows) {
                     for _ in 0..cursor.feed(&chunk[..n]) {
-                        let _ = keys.try_send(Input::Keys(super::cursorreply::ANSWER.to_vec()));
+                        if let Err(why) =
+                            keys.try_send(Input::Keys(super::cursorreply::ANSWER.to_vec()))
+                        {
+                            tracing::debug!(%why, "could not send cursor reply");
+                        }
                     }
                 }
                 let mut terminal = lock(&drawn);
                 terminal.screen.process(&chunk[..n]);
                 terminal.tell(&Frame::new(Kind::Output, &chunk[..n]));
             }
-            let _ = ended.blocking_send(());
+            if let Err(why) = ended.blocking_send(()) {
+                tracing::debug!(%why, "host reader end signal not sent");
+            }
         });
     }
 
@@ -301,9 +309,13 @@ impl<'a> Host<'a> {
             let master = lock(&terminal).end_what_is_left();
             drop(master);
             let status = child.wait().ok();
-            let _ = status_tx.send(status);
+            if status_tx.send(status).is_err() {
+                tracing::debug!("host exit status receiver already dropped");
+            }
             std::thread::sleep(HostEnd::OUTPUT_DRAIN);
-            let _ = ended.try_send(());
+            if let Err(why) = ended.try_send(()) {
+                tracing::debug!(%why, "host waiter end signal not sent");
+            }
         });
         status_rx
     }
@@ -321,7 +333,7 @@ impl<'a> Host<'a> {
     }
 
     fn remove_meta(&self, id: &str) {
-        let _ = std::fs::remove_file(self.meta_path(id));
+        Endpoint::remove_if_present(&self.meta_path(id));
     }
 }
 
@@ -449,7 +461,9 @@ async fn attach(
     let id = {
         let mut terminal = lock(terminal);
         terminal.resize(cols, rows);
-        let _ = live.try_send(Frame::new(Kind::Replay, terminal.screen.replay()));
+        if let Err(why) = live.try_send(Frame::new(Kind::Replay, terminal.screen.replay())) {
+            tracing::debug!(%why, "could not enqueue replay frame");
+        }
         terminal.count += 1;
         let id = terminal.count;
         terminal.watchers.push((id, live));
@@ -461,7 +475,9 @@ async fn attach(
                 break;
             }
         }
-        let _ = to.shutdown().await;
+        if let Err(why) = to.shutdown().await {
+            tracing::debug!(%why, "watcher stream shutdown failed");
+        }
     });
     let mut full = false;
     while let Ok(Some(frame)) = Frame::read_async(&mut from).await {

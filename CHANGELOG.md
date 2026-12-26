@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in adapters
+
+- **Changed** Nothing changes for you, only internal code. `crates/adapters` now logs or avoids all 58 silent error drops instead of discarding them.
+
 ### Test late fix lines in process
 
 - **Changed** Nothing changes for you, only internal tests. `prw-health` now exposes `Health::late`, `Problem`, and

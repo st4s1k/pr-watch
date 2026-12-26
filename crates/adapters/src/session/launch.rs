@@ -204,9 +204,13 @@ impl<'a> Launch<'a> {
             std::thread::sleep(Duration::from_millis(25));
         }
         let host_pid = child.id();
-        let _ = child.kill();
+        if let Err(why) = child.kill() {
+            tracing::debug!(host_pid, %why, "could not kill timed-out host");
+        }
         ProcessGroup::force(host_pid);
-        let _ = child.wait();
+        if let Err(why) = child.wait() {
+            tracing::debug!(host_pid, %why, "could not wait for timed-out host");
+        }
         self.clean_timed_out(id, host_pid);
         Err(StartError::HostSilent(self.ready))
     }
@@ -220,7 +224,7 @@ impl<'a> Launch<'a> {
                     if let Some(pid) = meta["pid"].as_u64().and_then(|p| u32::try_from(p).ok()) {
                         ProcessGroup::force(pid);
                     }
-                    let _ = std::fs::remove_file(&meta_path);
+                    Endpoint::remove_if_present(&meta_path);
                 }
             }
         }
@@ -323,7 +327,7 @@ impl Launch<'_> {
         let own = folder.join(Self::copy_folder_name(&found));
         for path in Self::inside(&own).map(|entry| entry.path()) {
             if path.extension().is_some_and(|ext| ext == "part") {
-                let _ = std::fs::remove_file(path);
+                Endpoint::remove_if_present(&path);
             }
         }
         Self::inside(folder)
@@ -367,7 +371,7 @@ impl Launch<'_> {
             .map_or(0, |since| since.as_nanos());
         let part = own.join(format!("{name}.{}-{stamp}.part", std::process::id()));
         let written = std::fs::copy(source, &part).and_then(|_| std::fs::rename(&part, &copy));
-        let _ = std::fs::remove_file(&part);
+        Endpoint::remove_if_present(&part);
         match written {
             Ok(()) => Ok(copy),
             Err(_) if whole() => Ok(copy),

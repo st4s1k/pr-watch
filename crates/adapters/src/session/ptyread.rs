@@ -24,7 +24,9 @@ impl Read for PtyRead {
         let n = self.inner.read(buf)?;
         if cfg!(windows) && n > 0 {
             for _ in 0..self.reply.feed(&buf[..n]) {
-                let _ = self.writer.try_send(super::cursorreply::ANSWER.to_vec());
+                if let Err(why) = self.writer.try_send(super::cursorreply::ANSWER.to_vec()) {
+                    tracing::debug!(%why, "could not send cursor reply");
+                }
             }
         }
         Ok(n)

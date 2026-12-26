@@ -1,4 +1,3 @@
-use std::fmt::Write;
 use std::time::Duration;
 
 use prw_core::process::Failed;
@@ -68,10 +67,12 @@ fn security_item(program: &str, service: &str, account: &str) -> Result<Option<S
 }
 
 fn security_store(program: &str, service: &str, account: &str, value: &str) -> Result<(), Failed> {
-    let hex = value.bytes().fold(String::new(), |mut hex, byte| {
-        let _ = write!(hex, "{byte:02x}");
-        hex
-    });
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut hex = String::with_capacity(value.len() * 2);
+    for byte in value.bytes() {
+        hex.push(HEX[usize::from(byte >> 4)] as char);
+        hex.push(HEX[usize::from(byte & 0x0f)] as char);
+    }
     let line = format!("add-generic-password -U -s {service} -a {account} -X {hex}\n");
     let mut write = std::process::Command::new(program);
     write.arg("-i");

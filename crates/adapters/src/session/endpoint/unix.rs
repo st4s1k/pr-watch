@@ -51,7 +51,7 @@ impl Listener {
             ));
         }
         let fresh = path.with_extension("new");
-        let _ = std::fs::remove_file(&fresh);
+        Endpoint::remove_if_present(&fresh);
         let socket = tokio::net::UnixListener::bind(&fresh)?;
         std::fs::set_permissions(&fresh, Permissions::from_mode(0o600))?;
         std::fs::rename(&fresh, &path)?;
@@ -63,7 +63,7 @@ impl Listener {
     }
 
     pub fn close(&self) {
-        let _ = std::fs::remove_file(&self.path);
+        Endpoint::remove_if_present(&self.path);
     }
 }
 

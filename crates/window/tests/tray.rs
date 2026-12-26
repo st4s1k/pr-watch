@@ -1477,13 +1477,52 @@ mod panel_place {
 
 #[cfg(target_os = "macos")]
 mod mac_panel {
-    use objc2::{sel, ClassType};
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol};
+    use objc2::{define_class, msg_send, sel, ClassType};
     use objc2_app_kit::{
         NSFloatingWindowLevel, NSPanel, NSPopUpMenuWindowLevel, NSWindow,
         NSWindowCollectionBehavior, NSWindowStyleMask,
     };
-    use prw_window::macpanel::{panel_class, MacPanel, MacPanelConfig};
+    use objc2_foundation::{ns_string, NSString};
+    use prw_window::macpanel::{panel_class, reclass_preserving_kvo, MacPanel, MacPanelConfig};
     use prw_window::panelwindow::PanelWindow;
+    use std::ffi::c_void;
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[name = "PrwTestKvoBase"]
+        struct PrwTestKvoBase;
+    );
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[name = "PrwTestKvoTarget"]
+        struct PrwTestKvoTarget;
+    );
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[name = "PrwTestKvoObserver"]
+        struct PrwTestKvoObserver;
+    );
+
+    extern "C" fn remove_observer_nounwind(
+        obj: &NSObject,
+        observer: &NSObject,
+        key_path: &NSString,
+    ) {
+        let () = unsafe { msg_send![obj, removeObserver: observer, forKeyPath: key_path] };
+    }
+
+    fn raw_isa(obj: &NSObject) -> &'static AnyClass {
+        let ptr = std::ptr::from_ref::<NSObject>(obj).cast::<AnyObject>();
+        unsafe { (*ptr).class() }
+    }
+
+    fn observation_info(obj: &NSObject) -> *mut c_void {
+        unsafe { msg_send![obj, observationInfo] }
+    }
 
     #[test]
     fn mac_panel_config_uses_nonactivating_fullscreen_auxiliary_overlay() {
@@ -1518,6 +1557,85 @@ mod mac_panel {
         assert!(class.responds_to(sel!(canBecomeKeyWindow)));
         assert!(class.responds_to(sel!(canBecomeMainWindow)));
         assert_eq!(class.instance_size(), NSWindow::class().instance_size());
+    }
+
+    #[test]
+    fn reclass_preserving_kvo_keeps_observer_removable_across_extern_c_teardown() {
+        let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
+        let observer: Retained<PrwTestKvoObserver> =
+            unsafe { msg_send![PrwTestKvoObserver::class(), new] };
+        let key = ns_string!("self");
+        let context: *mut c_void = std::ptr::null_mut();
+        let () = unsafe {
+            msg_send![
+                &*obj,
+                addObserver: &*observer,
+                forKeyPath: key,
+                options: 0x03usize,
+                context: context
+            ]
+        };
+
+        assert!(reclass_preserving_kvo(
+            &obj,
+            PrwTestKvoTarget::class(),
+            Some((&observer, key, 0x03)),
+        ));
+        assert!(reclass_preserving_kvo(
+            &obj,
+            PrwTestKvoTarget::class(),
+            Some((&observer, key, 0x03)),
+        ));
+        assert!(obj.isKindOfClass(PrwTestKvoTarget::class()));
+        assert_eq!(raw_isa(&obj).name(), c"NSKVONotifying_PrwTestKvoTarget");
+
+        remove_observer_nounwind(&obj, &observer, key);
+
+        assert_eq!(raw_isa(&obj), PrwTestKvoTarget::class());
+        assert!(observation_info(&obj).is_null());
+    }
+
+    #[test]
+    fn reclass_preserving_kvo_skips_swap_when_other_kvo_observer_remains() {
+        let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
+        let first: Retained<PrwTestKvoObserver> =
+            unsafe { msg_send![PrwTestKvoObserver::class(), new] };
+        let second: Retained<PrwTestKvoObserver> =
+            unsafe { msg_send![PrwTestKvoObserver::class(), new] };
+        let self_key = ns_string!("self");
+        let desc_key = ns_string!("description");
+        let context: *mut c_void = std::ptr::null_mut();
+        let () = unsafe {
+            msg_send![
+                &*obj,
+                addObserver: &*first,
+                forKeyPath: self_key,
+                options: 0x03usize,
+                context: context
+            ]
+        };
+        let () = unsafe {
+            msg_send![
+                &*obj,
+                addObserver: &*second,
+                forKeyPath: desc_key,
+                options: 0x03usize,
+                context: context
+            ]
+        };
+
+        assert!(!reclass_preserving_kvo(
+            &obj,
+            PrwTestKvoTarget::class(),
+            Some((&first, self_key, 0x03)),
+        ));
+        assert!(!obj.isKindOfClass(PrwTestKvoTarget::class()));
+
+        remove_observer_nounwind(&obj, &first, self_key);
+        remove_observer_nounwind(&obj, &second, desc_key);
+
+        assert_eq!(raw_isa(&obj), PrwTestKvoBase::class());
+        assert!(observation_info(&obj).is_null());
     }
 }
 

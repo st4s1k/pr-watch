@@ -2,12 +2,14 @@ use block2::RcBlock;
 use eframe::egui::{Context, ViewportId};
 use objc2::ffi::object_setClass;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyClass, AnyObject};
-use objc2::{define_class, ClassType, MainThreadMarker, MainThreadOnly};
+use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol};
+use objc2::{define_class, msg_send, ClassType, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSApplication, NSEvent, NSEventMask, NSPanel, NSPopUpMenuWindowLevel, NSWindow,
     NSWindowCollectionBehavior, NSWindowLevel, NSWindowStyleMask,
 };
+use objc2_foundation::{ns_string, NSString};
+use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -59,6 +61,51 @@ impl MacPanelConfig {
 
 pub fn panel_class() -> &'static AnyClass {
     PrwMenuPanel::class()
+}
+
+pub fn reclass_preserving_kvo(
+    obj: &NSObject,
+    target: &AnyClass,
+    kvo: Option<(&NSObject, &NSString, usize)>,
+) -> bool {
+    if obj.isKindOfClass(target) {
+        return true;
+    }
+    let removed = if observation_info(obj).is_null() {
+        None
+    } else {
+        kvo.map(|(observer, key_path, options)| {
+            let () = unsafe { msg_send![obj, removeObserver: observer, forKeyPath: key_path] };
+            (observer, key_path, options)
+        })
+    };
+    let obj_ptr = std::ptr::from_ref::<NSObject>(obj)
+        .cast::<AnyObject>()
+        .cast_mut();
+    let raw_isa = unsafe { (*obj_ptr).class() };
+    if observation_info(obj).is_null()
+        && !raw_isa.name().to_bytes().starts_with(b"NSKVONotifying_")
+        && target.instance_size() == raw_isa.instance_size()
+    {
+        unsafe { object_setClass(obj_ptr, target) };
+    }
+    if let Some((observer, key_path, options)) = removed {
+        let context: *mut c_void = std::ptr::null_mut();
+        let () = unsafe {
+            msg_send![
+                obj,
+                addObserver: observer,
+                forKeyPath: key_path,
+                options: options,
+                context: context
+            ]
+        };
+    }
+    obj.isKindOfClass(target)
+}
+
+fn observation_info(obj: &NSObject) -> *mut c_void {
+    unsafe { msg_send![obj, observationInfo] }
 }
 
 pub struct MacPanel {
@@ -200,15 +247,14 @@ fn shared_app(mtm: MainThreadMarker) -> Option<Retained<NSApplication>> {
 }
 
 fn apply_config(window: &NSWindow, config: MacPanelConfig) {
-    let target = panel_class();
-    let obj_ptr = std::ptr::from_ref::<NSWindow>(window)
-        .cast::<AnyObject>()
-        .cast_mut();
-    let current = unsafe { (*obj_ptr).class() };
-    if current != target && target.instance_size() == current.instance_size() {
-        unsafe { object_setClass(obj_ptr, target) };
-    }
-    if unsafe { (*obj_ptr).class() } == target {
+    let delegate = window.delegate();
+    let kvo = delegate
+        .as_deref()
+        .map(AsRef::<AnyObject>::as_ref)
+        .filter(|delegate| delegate.class().name() == c"WinitWindowDelegate")
+        .and_then(AnyObject::downcast_ref::<NSObject>)
+        .map(|observer| (observer, ns_string!("effectiveAppearance"), 0x03usize));
+    if reclass_preserving_kvo(window, panel_class(), kvo) {
         window.setStyleMask(config.style_mask);
         let panel = unsafe { &*std::ptr::from_ref::<NSWindow>(window).cast::<NSPanel>() };
         panel.setFloatingPanel(config.floating_panel);

@@ -10,6 +10,7 @@ pub struct Headless {
     pub add_dir: String,
     pub disallowed_tools: String,
     pub mcp_config: String,
+    pub sandbox: bool,
 }
 
 impl Headless {
@@ -70,6 +71,9 @@ impl Headless {
             ]
             .map(String::from),
         );
+        if self.sandbox {
+            args.push("--sandbox".to_string());
+        }
         if !self.add_dir.is_empty() {
             args.extend(["--add-dir".to_string(), self.add_dir.clone()]);
         }

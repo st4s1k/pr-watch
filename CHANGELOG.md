@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Run Antigravity review sessions in a sandbox
+
+- **Changed** Antigravity pull request reviews now run with `--sandbox` enabled.
+  This restricts terminal access to local secrets such as `~/.ssh` without adding prompts or clicks.
+  Build, fix, conflict, check, plan, local, and chat sessions stay unsandboxed.
+
 ### Block global shortcuts and double Shift in modals and text fields
 
 - **Fixed** Global shortcuts and double Shift no longer fire while Settings, Welcome, a confirmation dialog, or a

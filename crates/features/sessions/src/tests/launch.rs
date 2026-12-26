@@ -749,6 +749,53 @@ fn agy_launch_uses_trusted_workspaces() {
 }
 
 #[test]
+fn agy_review_launches_with_sandbox_and_other_kinds_and_claude_do_not() {
+    let state = StateDir::new("/no/such/state");
+    let commandline = CommandLine::of(&state);
+
+    let build_for = |kind: Kind, cli: Cli| {
+        let job = job_of(kind, "", "201");
+        let pick = Pick {
+            cli,
+            model: match cli {
+                Cli::Agy => "gemini-4-neon".into(),
+                Cli::Claude => "opus".into(),
+            },
+            effort: "high".into(),
+            why: String::new(),
+        };
+        let session = Record {
+            kind,
+            pr: "orders#201".into(),
+            cli,
+            ..Record::new(job.name().parse().unwrap())
+        };
+        let options = Options::of(&job, &state, session.id.as_str(), &pick);
+        let program = match cli {
+            Cli::Agy => Path::new("/bin/agy"),
+            Cli::Claude => Path::new("/bin/claude"),
+        };
+        let args = RunArgs {
+            job: &job,
+            session: &session,
+            program,
+            resume: false,
+            pick: &pick,
+        };
+        commandline.build(&args, &options, Path::new("/bin/prw"))
+    };
+
+    assert!(build_for(Kind::Review, Cli::Agy).contains(&"--sandbox".into()));
+    for kind in [Kind::Build, Kind::Fix, Kind::Chat] {
+        assert!(
+            !build_for(kind, Cli::Agy).contains(&"--sandbox".into()),
+            "{kind:?} on agy must not emit --sandbox"
+        );
+    }
+    assert!(!build_for(Kind::Review, Cli::Claude).contains(&"--sandbox".into()));
+}
+
+#[test]
 fn orchestrator_row_passes_orchestrator_settings_without_effort() {
     let state = StateDir::new("/no/such/state");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());

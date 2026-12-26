@@ -340,6 +340,69 @@ fn headless_agy_args_pass_opening_line_never_the_prompt() {
 }
 
 #[test]
+fn headless_sandbox_flag_emits_only_for_agy_when_enabled() {
+    let agy_sandboxed = Cli::Agy
+        .provider()
+        .command(&crate::cli::runcommand::RunCommand::Headless(
+            &crate::cli::headless::Headless {
+                model: "gemini-4-neon".into(),
+                sandbox: true,
+                ..crate::cli::headless::Headless::default()
+            },
+        ));
+    assert!(agy_sandboxed.contains(&"--sandbox".into()));
+
+    let agy_default = Cli::Agy
+        .provider()
+        .command(&crate::cli::runcommand::RunCommand::Headless(
+            &crate::cli::headless::Headless {
+                model: "gemini-4-neon".into(),
+                ..crate::cli::headless::Headless::default()
+            },
+        ));
+    assert!(!agy_default.contains(&"--sandbox".into()));
+
+    let claude_sandboxed =
+        Cli::Claude
+            .provider()
+            .command(&crate::cli::runcommand::RunCommand::Headless(
+                &crate::cli::headless::Headless {
+                    prompt: "task".into(),
+                    model: "opus".into(),
+                    sandbox: true,
+                    ..crate::cli::headless::Headless::default()
+                },
+            ));
+    assert!(!claude_sandboxed.contains(&"--sandbox".into()));
+}
+
+#[test]
+fn launch_sandbox_flag_emits_only_for_agy_when_enabled() {
+    let agy_sandboxed = Cli::Agy.command(&Launch {
+        program: "/bin/agy".into(),
+        model: "gemini-4-neon".into(),
+        sandbox: true,
+        ..Launch::default()
+    });
+    assert!(agy_sandboxed.contains(&"--sandbox".into()));
+
+    let agy_default = Cli::Agy.command(&Launch {
+        program: "/bin/agy".into(),
+        model: "gemini-4-neon".into(),
+        ..Launch::default()
+    });
+    assert!(!agy_default.contains(&"--sandbox".into()));
+
+    let claude_sandboxed = Cli::Claude.command(&Launch {
+        program: "/bin/claude".into(),
+        model: "opus".into(),
+        sandbox: true,
+        ..Launch::default()
+    });
+    assert!(!claude_sandboxed.contains(&"--sandbox".into()));
+}
+
+#[test]
 fn an_agy_transcript_gives_its_turns_calls_and_results() {
     use super::log::SessionLog;
     use super::logwho::LogWho;

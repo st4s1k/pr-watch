@@ -3553,6 +3553,7 @@ fn claude_stage_args_match_trait() {
             add_dir: String::new(),
             disallowed_tools: NO_WAKEUPS.into(),
             mcp_config: MCP.into(),
+            ..prw_core::cli::headless::Headless::default()
         }),
     );
     assert_eq!(got, from_trait);
@@ -3608,6 +3609,7 @@ fn agy_stage_args_match_trait() {
             add_dir: "/tmp/agy-stage-9".into(),
             disallowed_tools: String::new(),
             mcp_config: String::new(),
+            ..prw_core::cli::headless::Headless::default()
         }),
     );
     assert_eq!(got, from_trait);

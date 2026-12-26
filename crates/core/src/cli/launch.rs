@@ -12,6 +12,7 @@ pub struct Launch {
     pub conversation: Option<ConversationId>,
     pub name: String,
     pub free: bool,
+    pub sandbox: bool,
     pub model: String,
     pub effort: String,
     pub system: Option<PathBuf>,
@@ -107,6 +108,9 @@ impl Launch {
             "--mode".into(),
             "auto".into(),
         ]);
+        if self.sandbox {
+            command.push("--sandbox".into());
+        }
         if self.settings.as_object().is_some_and(|map| !map.is_empty()) {
             command.extend(["--settings".into(), self.settings.to_string()]);
         }

@@ -9,6 +9,19 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Block shell glob traversal, find-exec writes, and symlink escapes in the command guard
+
+- **Fixed** Background sessions can no longer escape their allowed folders with wildcard path segments like `.[.]` or
+  `.?`, or by following symlinks.
+- **Fixed** `find -exec`, `-execdir`, `-ok`, and `-okdir` now allow only read-only commands and check sensitive
+  subfolders such as `.git` and `.claude`.
+- **Fixed** The guard now refuses `rg -L`, `rg --follow`, `grep -R`, `find -L`, `cp -L`, `file -L`, and `tree -l`.
+  Recursive `diff` and `cp` now require `--no-dereference`, `-P`, or `-a`.
+- **Fixed** Review sessions can no longer run `kustomize build` or `kubectl kustomize`, so an untrusted pull request
+  cannot fetch remote URLs.
+
 ## 2026-12
 
 - [v1.465.0](changelog/v1.465.0.md) · 2026-12-26 · Move terminal parsing out of feature crates and share one test clock; Menu-bar panel tile width and wrapped status time; Run Antigravity review sessions in a sandbox; Block global shortcuts and double Shift in modals and text fields; Record mid-week quota refills in the usage series; Handle silent error drops in adapters; Test late fix lines in process; Keep Jira comment triage retryable when opening Chat fails to start a session; Remove network, async, and terminal crates from the core; Update vulnerable and yanked app crates; Delete the dead build-slot match and duplicate date helper; Resuming an ended ticket on handover now keeps its retry; Cut `Preset::apply` into smaller functions; Count undismissed finished teammate review locks as blocking merge; Cut `Steer::of` into smaller functions; Usage now docks on the right rail with a daily budget line; Keep failed Jira comment triage retryable and log chat database errors

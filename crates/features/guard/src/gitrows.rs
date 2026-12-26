@@ -1,5 +1,5 @@
 use crate::roweval::{CwdAccess, EvalSummary, Operands, Opt, OptKind, Row, ShortMode};
-use crate::shell::{glob_dir, ShellWord};
+use crate::shell::{glob_dir, has_parent_or_glob_traversal, ShellWord};
 use crate::tools::ToolCall;
 use crate::valuerule::ValueRule;
 use crate::Error;
@@ -693,10 +693,15 @@ fn check_git_operands(
             }
         }
         let target = match &word.glob_prefix {
-            Some(prefix) => match glob_dir(prefix) {
-                Some(dir) => dir,
-                None => return Err(call.limits.outside_read(arg, &call.cwd)),
-            },
+            Some(prefix) => {
+                if has_parent_or_glob_traversal(arg) {
+                    return Err(call.limits.outside_read(arg, &call.cwd));
+                }
+                match glob_dir(prefix) {
+                    Some(dir) => dir,
+                    None => return Err(call.limits.outside_read(arg, &call.cwd)),
+                }
+            }
             None => arg,
         };
         let far = word.glob_prefix.is_some()

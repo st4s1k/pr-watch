@@ -1,9 +1,11 @@
 use std::path::Path;
 
+use prw_core::session::Kind;
+
 use crate::limits::{expand, resolve};
 use crate::printformat::PrintFormat;
 use crate::sed::SedScript;
-use crate::shell::{glob_dir, ShellWord};
+use crate::shell::{glob_dir, has_parent_or_glob_traversal, ShellWord};
 use crate::tools::ToolCall;
 use crate::valuerule::ValueRule;
 use crate::Error;
@@ -146,6 +148,7 @@ struct ParsedArgs<'a> {
     script_mode: ScriptMode,
     has_explicit_pattern: bool,
     is_recursive: bool,
+    no_dereference: bool,
 }
 
 impl Row {
@@ -198,6 +201,16 @@ impl Row {
                 return Err(self.usage_error(&format!("{} requires {flag}", self.program)));
             }
         }
+        if self.program == "diff" && parsed.is_recursive && !parsed.no_dereference {
+            return Err(Error::Refused(
+                "recursive diff follows symlinks; add --no-dereference".into(),
+            ));
+        }
+        if self.program == "cp" && parsed.is_recursive && !parsed.no_dereference {
+            return Err(Error::Refused(
+                "recursive cp follows symlinks; use cp -RP or cp -a".into(),
+            ));
+        }
         for file in &parsed.read_files {
             self.check_read_word(call, file)?;
         }
@@ -231,6 +244,7 @@ impl Row {
             script_mode: ScriptMode::Default,
             has_explicit_pattern: false,
             is_recursive: false,
+            no_dereference: false,
         };
         let mut after_dashes = false;
         let mut iter = args.iter().peekable();
@@ -346,10 +360,22 @@ impl Row {
                 if attached.is_some() {
                     return Err(self.unknown_option(flag));
                 }
-                if self.program == "cp"
-                    && matches!(flag, "-r" | "-R" | "-a" | "--recursive" | "--archive")
-                {
-                    parsed.is_recursive = true;
+                if self.program == "cp" {
+                    match flag {
+                        "-R" | "--recursive" => parsed.is_recursive = true,
+                        "-a" | "--archive" => {
+                            parsed.is_recursive = true;
+                            parsed.no_dereference = true;
+                        }
+                        "-P" => parsed.no_dereference = true,
+                        _ => {}
+                    }
+                } else if self.program == "diff" {
+                    match flag {
+                        "-r" | "--recursive" => parsed.is_recursive = true,
+                        "--no-dereference" => parsed.no_dereference = true,
+                        _ => {}
+                    }
                 }
                 Ok(())
             }
@@ -452,6 +478,9 @@ impl Row {
             OptKind::Pattern => {
                 if let Some((val, glob)) = attached {
                     if glob {
+                        if has_parent_or_glob_traversal(val) {
+                            return Err(call.limits.outside_read(val, &call.cwd));
+                        }
                         self.check_read_path(call, val)?;
                     }
                 } else {
@@ -511,7 +540,7 @@ impl Row {
         word: &ShellWord,
     ) -> Result<(), Error> {
         if let Some(prefix) = &word.glob_prefix {
-            if word.text.split(['/', '\\']).any(|part| part == "..") {
+            if has_parent_or_glob_traversal(&word.text) {
                 return Err(call.limits.outside_read(&word.text, &call.cwd));
             }
             let Some(target) = glob_dir(prefix) else {
@@ -809,6 +838,11 @@ impl Row {
         call: &ToolCall<'_>,
         parsed: &ParsedArgs<'_>,
     ) -> Result<(), Error> {
+        if call.limits.kind == Kind::Review {
+            return Err(Error::KeptOff(
+                "kustomize is kept off in review sessions because kustomization.yaml can fetch remote URLs".into(),
+            ));
+        }
         let dir = match parsed.positionals.as_slice() {
             [] => ".",
             [pos] => {

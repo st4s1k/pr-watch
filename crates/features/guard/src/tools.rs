@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::bash::BashCall;
 use crate::limits::Limits;
 use crate::pass::Pass;
-use crate::shell::{glob_dir, CommandLine, ShellWord};
+use crate::shell::{glob_dir, has_parent_or_glob_traversal, CommandLine, ShellWord};
 use crate::Error;
 
 const GITHUB_WRITES: [&str; 6] = [
@@ -39,6 +39,7 @@ pub(crate) struct ToolCall<'a> {
     pub(crate) session: Option<ConversationId>,
     pub(crate) limits: &'a Limits,
     pub(crate) state_dir: Option<&'a StateDir>,
+    pub(crate) read_only: bool,
 }
 
 impl<'a> ToolCall<'a> {
@@ -56,6 +57,7 @@ impl<'a> ToolCall<'a> {
             session,
             limits,
             state_dir,
+            read_only: false,
         }
     }
 
@@ -67,6 +69,18 @@ impl<'a> ToolCall<'a> {
             session: self.session.clone(),
             limits: self.limits,
             state_dir: self.state_dir,
+            read_only: self.read_only,
+        }
+    }
+
+    pub(crate) fn read_only(&self) -> ToolCall<'a> {
+        ToolCall {
+            parsed: self.parsed.clone(),
+            cwd: self.cwd.clone(),
+            session: self.session.clone(),
+            limits: self.limits,
+            state_dir: self.state_dir,
+            read_only: true,
         }
     }
 
@@ -146,7 +160,15 @@ impl<'a> ToolCall<'a> {
     }
 
     pub(crate) fn delete(&self, path: &str, glob_prefix: Option<&str>) -> Result<(), Error> {
-        if path.is_empty() || path.split(['/', '\\']).any(|part| part == "..") {
+        if self.read_only {
+            return Err(Error::Refused(
+                "find -exec runs only read-only commands".into(),
+            ));
+        }
+        if path.is_empty()
+            || path.split(['/', '\\']).any(|part| part == "..")
+            || (glob_prefix.is_some() && has_parent_or_glob_traversal(path))
+        {
             return Err(Error::Refused(format!(
                 "{path} cannot be deleted by this session"
             )));
@@ -263,6 +285,11 @@ impl<'a> ToolCall<'a> {
     }
 
     pub(crate) fn write(&self, path: &str) -> Result<(), Error> {
+        if self.read_only {
+            return Err(Error::Refused(
+                "find -exec runs only read-only commands".into(),
+            ));
+        }
         let (limits, cwd) = (self.limits, &self.cwd);
         if path.is_empty() {
             return Err(Error::Refused(format!(

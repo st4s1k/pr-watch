@@ -296,7 +296,6 @@ fn find_delete_fprint_exec_xargs_and_sleep_are_judged() {
         format!("find . -fprint {pad_bld}"),
         format!("find . -fls {pad_bld}"),
         "find . -exec grep -l x {} +".to_string(),
-        format!("find {pad_root} -exec rm {{}} +"),
         "find . -execdir git status ';'".to_string(),
     ] {
         let said = bash_sess(&s, &build, &work, &ok);
@@ -312,6 +311,7 @@ fn find_delete_fprint_exec_xargs_and_sleep_are_judged() {
         format!("find {other_job} -delete"),
         format!("find . -fprint {}", outside_dir()),
         "find . -exec rm {} +".to_string(),
+        format!("find {pad_root} -exec rm {{}} +"),
         "find . -exec sh -c id {} +".to_string(),
     ] {
         let said = bash(&s, &build, &work, &bad);
@@ -414,11 +414,10 @@ fn tilde_user_globs_sed_in_place_git_c_find_and_copy_dest_holes_are_refused() {
         "sed -i.bak 's/a/b/' a.txt b.txt".to_string(),
         format!("git -C {work} diff --output=out.patch"),
         format!("find -P {pad} -delete"),
-        format!("find -L {ro} -name '*.rs'"),
+        format!("find -P {ro} -name '*.rs'"),
         format!("find {ro} -execdir grep -l needle {{}} +"),
-        format!("find {target}/a {target}/b -exec rm ./{{}} ';'"),
         "cp a.txt b.txt".to_string(),
-        "cp -r src/a target/b".to_string(),
+        "cp -RP src/a target/b".to_string(),
         format!("mv {pad}/a.txt {work}/b.txt"),
     ] {
         let out = bash_sess(&s, &build, &work, &ok);
@@ -467,16 +466,21 @@ fn tilde_user_globs_sed_in_place_git_c_find_and_copy_dest_holes_are_refused() {
         format!("find {target_sub} src -exec rm ./{{}} \\;"),
         format!("find {target_sub} src -exec rm {{}} +"),
         format!("find {target}* -exec rm ./{{}} \\;"),
+        format!("find {target}/a {target}/b -exec rm ./{{}} ';'"),
+        format!("find -L {ro} -name '*.rs'"),
         "cp settings.json .claude".to_string(),
         "cp settings.json .claude/".to_string(),
         format!("mv {pad}/settings.json .claude"),
         "cp -r hooks .claude".to_string(),
+        "cp -RP hooks .claude".to_string(),
         "cp hooks.json .agents".to_string(),
         "cp plugin.json .claude-plugin".to_string(),
         "cp plugin.json .antigravity-plugin".to_string(),
         format!("cp {pad}/* .claude"),
         format!("cp -r {pad}/dir .claude"),
+        format!("cp -RP {pad}/dir .claude"),
         format!("cp -r {pad}/.claude ."),
+        format!("cp -RP {pad}/.claude ."),
     ] {
         let out = bash_sess(&s, &build, &work, &bad);
         assert!(
@@ -501,4 +505,205 @@ fn tilde_user_globs_sed_in_place_git_c_find_and_copy_dest_holes_are_refused() {
     }
     let from_target = bash_sess(&s, &build, &target, &format!("find -P {ro} -delete"));
     assert!(refused(&from_target), "target cwd find -P <ro> must refuse");
+}
+
+#[test]
+fn glob_traversal_segments_are_refused_for_reads_deletes_and_git_paths() {
+    let (s, _) = world();
+    let build = limits_full(&s, "build");
+    let review = limits_full(&s, "review");
+    let work = bash_path(&s.work_dir().to_string_lossy());
+    let job = bash_path(&s.job_dir().to_string_lossy());
+    let target = bash_path(&s.target_dir().to_string_lossy());
+    let pad =
+        bash_path(&World::scratchpad_for(Cli::Claude, &s.work_dir(), "sess-1").to_string_lossy());
+    let _ = std::fs::create_dir_all(&pad);
+
+    for bad in [
+        "cat .[.]/tokens".to_string(),
+        "cat .?/secret".to_string(),
+        "cat .*/tokens".to_string(),
+        "cat [.][.]/tokens".to_string(),
+        "cat ?./tokens".to_string(),
+        "cat a*/.[.]/tokens".to_string(),
+        "cat '.'[.]/tokens".to_string(),
+        "echo .[.]/tokens".to_string(),
+        "rm -rf .[.]/outside".to_string(),
+        format!("rm -rf {target}/.[.]/outside"),
+        format!("rm -rf {pad}/.?/outside"),
+        "git diff -- .[.]/tokens".to_string(),
+        "git diff -- .?/tokens".to_string(),
+        "git log -- .[.]/tokens".to_string(),
+    ] {
+        let out = bash_sess(&s, &build, &work, &bad);
+        assert!(
+            refused(&out),
+            "build must refuse glob traversal '{bad}': code={}",
+            out.code
+        );
+    }
+
+    for bad in [
+        "cat .[.]/tokens",
+        "cat .?/secret",
+        "git diff -- .[.]/tokens",
+    ] {
+        let out = bash_sess(&s, &review, &job, bad);
+        assert!(
+            refused(&out),
+            "review must refuse glob traversal '{bad}': code={}",
+            out.code
+        );
+    }
+
+    for ok in [
+        "cat src/*.rs".to_string(),
+        format!("rm -rf {target}/tmp/*"),
+        format!("rm -rf {pad}/*"),
+        "git diff -- src/*.rs".to_string(),
+        "grep '.[.]' a.txt".to_string(),
+    ] {
+        let out = bash_sess(&s, &build, &work, &ok);
+        assert_eq!(out.code, 0, "harmless glob '{ok}': {}", out.err);
+    }
+}
+
+#[test]
+fn find_exec_refuses_writes_deletes_and_sensitive_descendants() {
+    let (s, _) = world();
+    let build = limits_full(&s, "build");
+    let work = bash_path(&s.work_dir().to_string_lossy());
+    let target = bash_path(&s.target_dir().to_string_lossy());
+    let pad =
+        bash_path(&World::scratchpad_for(Cli::Claude, &s.work_dir(), "sess-1").to_string_lossy());
+    let _ = std::fs::create_dir_all(&pad);
+
+    for bad in [
+        "find . -exec rm {} +".to_string(),
+        format!("find {pad} -exec rm {{}} +"),
+        format!("find {target}/a -exec rm ./{{}} ';'"),
+        "find . -ok rm {} ';'".to_string(),
+        "find . -exec cp a.txt {} ';'".to_string(),
+        "find . -execdir cp a.txt {} ';'".to_string(),
+        "find . -exec tee {} ';'".to_string(),
+        "find . -exec tee out.txt ';'".to_string(),
+        "find . -execdir tee config ';'".to_string(),
+        "find . -execdir tee settings.json ';'".to_string(),
+        "find . -execdir tee hooks.json ';'".to_string(),
+        "find . -execdir tee .mcp.json ';'".to_string(),
+        "find . -execdir tee plugin.json ';'".to_string(),
+        "find . -exec sed -i 's/a/b/' {} +".to_string(),
+        "find . -execdir sed -i 's/a/b/' {} +".to_string(),
+        "find . -okdir sed -i 's/a/b/' {} ';'".to_string(),
+        "find . -exec sort -o {} a.txt ';'".to_string(),
+        "find . -exec git diff --output={} ';'".to_string(),
+        "find . -exec git add {} ';'".to_string(),
+        "find . -exec cargo test ';'".to_string(),
+        "find . -exec touch .git/config ';'".to_string(),
+        "find . -exec touch .claude/settings.json ';'".to_string(),
+        "find . -exec touch .agents/hooks.json ';'".to_string(),
+        "find . -exec touch .mcp.json ';'".to_string(),
+    ] {
+        let out = bash_sess(&s, &build, &work, &bad);
+        assert!(
+            refused(&out),
+            "find -exec must refuse '{bad}': code={}",
+            out.code
+        );
+    }
+
+    for ok in [
+        "find . -exec grep -l x {} +",
+        "find . -execdir grep -l needle {} +",
+        "find . -execdir git status ';'",
+    ] {
+        let out = bash_sess(&s, &build, &work, ok);
+        assert_eq!(out.code, 0, "find -exec read ok '{ok}': {}", out.err);
+    }
+}
+
+#[test]
+fn symlink_following_flags_and_recursive_dereferencing_are_refused() {
+    let (s, _) = world();
+    let build = limits_full(&s, "build");
+    let work = bash_path(&s.work_dir().to_string_lossy());
+
+    for bad in [
+        "rg -L needle",
+        "rg --follow needle",
+        "rg -nL needle",
+        "grep -R needle .",
+        "grep -Rn needle .",
+        "find -L . -name '*.rs'",
+        "cp -L a.txt b.txt",
+        "cp -r src/a target/b",
+        "cp -R src/a target/b",
+        "cp --recursive src/a target/b",
+        "cp -Pr src/a target/b",
+        "diff -r a b",
+        "diff -ru a b",
+        "diff --recursive a b",
+        "file -L a.txt",
+        "file --dereference a.txt",
+        "tree -l",
+    ] {
+        let out = bash_sess(&s, &build, &work, bad);
+        assert!(
+            refused(&out),
+            "must refuse symlink flag '{bad}': code={}",
+            out.code
+        );
+    }
+
+    for ok in [
+        "rg needle",
+        "grep -r needle .",
+        "find -P . -name '*.rs'",
+        "cp -P a.txt b.txt",
+        "cp -RP src/a target/b",
+        "cp -a src/a target/b",
+        "diff -r --no-dereference a b",
+        "diff -u a.txt b.txt",
+        "file -h a.txt",
+        "tree",
+    ] {
+        let out = bash_sess(&s, &build, &work, ok);
+        assert_eq!(out.code, 0, "non-dereferencing ok '{ok}': {}", out.err);
+    }
+}
+
+#[test]
+fn kustomize_is_refused_in_review_sessions_and_stays_allowed_in_plan_and_build() {
+    let (s, _) = world();
+    let review = limits_full(&s, "review");
+    let plan = limits_full(&s, "plan");
+    let build = limits_full(&s, "build");
+    let job = bash_path(&s.job_dir().to_string_lossy());
+    let work = bash_path(&s.work_dir().to_string_lossy());
+
+    for bad in [
+        "kustomize build",
+        "kustomize build .",
+        "kustomize build overlays/x",
+        "kubectl kustomize",
+        "kubectl kustomize .",
+        "kubectl kustomize overlays/x",
+    ] {
+        let out = bash_sess(&s, &review, &job, bad);
+        assert!(
+            refused(&out),
+            "review must refuse '{bad}': code={}",
+            out.code
+        );
+    }
+
+    let ctx = bash_sess(&s, &review, &job, "kubectl config current-context");
+    assert_eq!(ctx.code, 0, "review kubectl context: {}", ctx.err);
+
+    for (kind, lim) in [("plan", &plan), ("build", &build)] {
+        for ok in ["kustomize build .", "kubectl kustomize ."] {
+            let out = bash_sess(&s, lim, &work, ok);
+            assert_eq!(out.code, 0, "{kind} '{ok}': {}", out.err);
+        }
+    }
 }

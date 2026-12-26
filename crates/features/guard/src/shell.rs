@@ -296,7 +296,120 @@ fn extract_file_redirect(
     }
 }
 
+pub(crate) fn has_traversal_glob(path: &str) -> bool {
+    path.split(['/', '\\']).any(is_traversal_glob_segment)
+}
+
+pub(crate) fn has_parent_or_glob_traversal(path: &str) -> bool {
+    path.split(['/', '\\'])
+        .any(|part| part == ".." || is_traversal_glob_segment(part))
+}
+
+fn is_traversal_glob_segment(part: &str) -> bool {
+    if !part.contains(['*', '?', '[']) {
+        return false;
+    }
+    if !(part.starts_with('.') || part.ends_with('.') || part.contains('[')) {
+        return false;
+    }
+    glob_segment_matches(part, ".") || glob_segment_matches(part, "..")
+}
+
+fn glob_segment_matches(pattern: &str, target: &str) -> bool {
+    glob_bytes_match(pattern.as_bytes(), target.as_bytes())
+}
+
+fn glob_bytes_match(pat: &[u8], target: &[u8]) -> bool {
+    match pat {
+        [] => target.is_empty(),
+        [b'*', rest @ ..] => {
+            glob_bytes_match(rest, target)
+                || (!target.is_empty() && glob_bytes_match(pat, &target[1..]))
+        }
+        [b'?', rest @ ..] => !target.is_empty() && glob_bytes_match(rest, &target[1..]),
+        [b'[', rest @ ..] => {
+            let Some((&ch, tail)) = target.split_first() else {
+                return false;
+            };
+            match bracket_matches(rest, ch) {
+                Some((matched, after)) => matched && glob_bytes_match(after, tail),
+                None => ch == b'[' && glob_bytes_match(rest, tail),
+            }
+        }
+        [b, rest @ ..] => {
+            matches!(target.split_first(), Some((ch, tail)) if ch == b && glob_bytes_match(rest, tail))
+        }
+    }
+}
+
+fn bracket_matches(bytes: &[u8], ch: u8) -> Option<(bool, &[u8])> {
+    let (negated, mut i) = match bytes.first() {
+        Some(b'!' | b'^') => (true, 1),
+        _ => (false, 0),
+    };
+    let start = i;
+    let mut hit = false;
+    while i < bytes.len() {
+        if bytes[i] == b']' && i > start {
+            let matched = if negated { !hit } else { hit };
+            return Some((matched, &bytes[i + 1..]));
+        }
+        if bytes[i] == b'[' && bytes.get(i + 1) == Some(&b':') {
+            if let Some(rel) = find_posix_class_end(&bytes[i + 2..]) {
+                let class = &bytes[i + 2..i + 2 + rel];
+                if posix_class_matches_dot(class, ch) {
+                    hit = true;
+                }
+                i += 2 + rel + 2;
+                continue;
+            }
+        }
+        if i + 2 < bytes.len() && bytes[i + 1] == b'-' && bytes[i + 2] != b']' {
+            if (bytes[i]..=bytes[i + 2]).contains(&ch) {
+                hit = true;
+            }
+            i += 3;
+        } else {
+            if bytes[i] == ch {
+                hit = true;
+            }
+            i += 1;
+        }
+    }
+    None
+}
+
+fn find_posix_class_end(bytes: &[u8]) -> Option<usize> {
+    bytes.windows(2).position(|pair| pair == b":]")
+}
+
+fn posix_class_matches_dot(class: &[u8], ch: u8) -> bool {
+    if ch != b'.' {
+        return true;
+    }
+    !matches!(
+        class,
+        b"alnum"
+            | b"alpha"
+            | b"blank"
+            | b"cntrl"
+            | b"digit"
+            | b"lower"
+            | b"space"
+            | b"upper"
+            | b"xdigit"
+            | b"word"
+    )
+}
+
 pub(crate) fn glob_dir(prefix: &str) -> Option<&str> {
+    let tail = match prefix.rfind(['/', '\\']) {
+        Some(pos) => &prefix[pos + 1..],
+        None => prefix,
+    };
+    if tail == "." || tail == ".." {
+        return None;
+    }
     if let Some(pos) = prefix.rfind(['/', '\\']) {
         if pos == 0 {
             Some(&prefix[..1])
@@ -335,6 +448,12 @@ fn build_word(raw: &str, opts: &ParserOptions, os: System) -> Result<ShellWord, 
         append_piece(piece.piece, os, &mut text, &mut glob_at)?;
     }
     let glob_prefix = glob_at.map(|pos| text[..pos].to_string());
+    if glob_prefix.is_some() && has_traversal_glob(&text) {
+        return Err(Error::Shell(
+            "a wildcard path segment starting with `.` or matching `.` or `..` is not allowed"
+                .into(),
+        ));
+    }
     Ok(ShellWord { text, glob_prefix })
 }
 

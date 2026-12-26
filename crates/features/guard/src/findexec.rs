@@ -2,11 +2,57 @@ use std::path::Path;
 
 use crate::bash::BashCall;
 use crate::roweval::Row;
-use crate::shell::{glob_dir, ShellWord, SimpleCommand};
+use crate::shell::{glob_dir, has_parent_or_glob_traversal, ShellWord, SimpleCommand};
 use crate::tools::ToolCall;
 use crate::Error;
 
-const EXEC_SUBDIRS: [&str; 4] = [".git/hooks", ".claude", ".agents", ".gemini"];
+struct ExecTarget {
+    dir: &'static str,
+    file: &'static str,
+}
+
+const EXEC_SENSITIVE_TARGETS: [ExecTarget; 10] = [
+    ExecTarget {
+        dir: ".",
+        file: ".git",
+    },
+    ExecTarget {
+        dir: ".git",
+        file: "config",
+    },
+    ExecTarget {
+        dir: ".git/hooks",
+        file: "pre-push",
+    },
+    ExecTarget {
+        dir: ".claude",
+        file: "settings.json",
+    },
+    ExecTarget {
+        dir: ".claude/hooks",
+        file: "pre-tool",
+    },
+    ExecTarget {
+        dir: ".agents",
+        file: "hooks.json",
+    },
+    ExecTarget {
+        dir: ".gemini",
+        file: "settings.json",
+    },
+    ExecTarget {
+        dir: ".",
+        file: ".mcp.json",
+    },
+    ExecTarget {
+        dir: ".claude-plugin",
+        file: "plugin.json",
+    },
+    ExecTarget {
+        dir: ".antigravity-plugin",
+        file: "plugin.json",
+    },
+];
 
 pub(crate) struct FindCall;
 
@@ -64,19 +110,37 @@ impl FindCall {
         start: &ShellWord,
         depth: usize,
     ) -> Result<(), Error> {
+        let start_dir = match &start.glob_prefix {
+            Some(prefix) => {
+                if has_parent_or_glob_traversal(&start.text) {
+                    return Err(Error::Refused("find start folder cannot be proved".into()));
+                }
+                glob_dir(prefix)
+                    .ok_or_else(|| Error::Refused("find start folder cannot be proved".into()))?
+            }
+            None => start.text.as_str(),
+        };
+        let ro = call.read_only();
         if !exec.change_dir {
-            let cmd = SimpleCommand {
+            let cmd_start = SimpleCommand {
                 words: substitute_start(&exec.words, start),
                 redirects: Vec::new(),
             };
-            return BashCall::check_nested(call, &cmd, depth + 1);
+            BashCall::check_nested(&ro, &cmd_start, depth + 1)?;
+            for target in &EXEC_SENSITIVE_TARGETS {
+                let probe = ShellWord {
+                    text: join_exec_target(start_dir, target),
+                    glob_prefix: None,
+                };
+                let cmd_probe = SimpleCommand {
+                    words: substitute_start(&exec.words, &probe),
+                    redirects: Vec::new(),
+                };
+                BashCall::check_nested(&ro, &cmd_probe, depth + 1)?;
+            }
+            return Ok(());
         }
-        let start_dir = match &start.glob_prefix {
-            Some(prefix) => glob_dir(prefix)
-                .ok_or_else(|| Error::Refused("find start folder cannot be proved".into()))?,
-            None => start.text.as_str(),
-        };
-        let base = call.in_dir(Path::new(start_dir));
+        let base = ro.in_dir(Path::new(start_dir));
         let entry = ShellWord {
             text: "./entry".into(),
             glob_prefix: None,
@@ -91,16 +155,39 @@ impl FindCall {
         };
         BashCall::check_nested(&base, &cmd_start, depth + 1)?;
         BashCall::check_nested(&base, &cmd_entry, depth + 1)?;
-        for rel in EXEC_SUBDIRS {
-            let sub = base.in_dir(Path::new(rel));
+        for target in &EXEC_SENSITIVE_TARGETS {
+            let sub = base.in_dir(Path::new(target.dir));
+            let file_word = ShellWord {
+                text: format!("./{}", target.file),
+                glob_prefix: None,
+            };
+            let cmd_file = SimpleCommand {
+                words: substitute_start(&exec.words, &file_word),
+                redirects: Vec::new(),
+            };
             BashCall::check_nested(&sub, &cmd_entry, depth + 1)?;
+            BashCall::check_nested(&sub, &cmd_file, depth + 1)?;
         }
         Ok(())
     }
 }
 
+fn join_exec_target(start_dir: &str, target: &ExecTarget) -> String {
+    let rel = if target.dir == "." {
+        target.file.to_string()
+    } else {
+        format!("{}/{}", target.dir, target.file)
+    };
+    let trimmed = start_dir.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() || trimmed == "." {
+        rel
+    } else {
+        format!("{trimmed}/{rel}")
+    }
+}
+
 fn is_pre_flag(word: &str) -> bool {
-    matches!(word, "-H" | "-L" | "-P" | "-E" | "-d")
+    matches!(word, "-H" | "-P" | "-E" | "-d")
 }
 
 fn is_expr_start(word: &str) -> bool {

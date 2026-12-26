@@ -150,7 +150,6 @@ const GREP_OPTS: &[Opt] = &[
             "-o",
             "-P",
             "-q",
-            "-R",
             "-r",
             "-s",
             "-U",
@@ -215,7 +214,6 @@ const RG_OPTS: &[Opt] = &[
             "-F",
             "-H",
             "-I",
-            "-L",
             "-N",
             "-P",
             "-S",
@@ -251,7 +249,6 @@ const RG_OPTS: &[Opt] = &[
             "--vimgrep",
             "--heading",
             "--no-heading",
-            "--follow",
         ],
         kind: OptKind::Flag,
     },
@@ -334,8 +331,8 @@ const DIFF_OPTS: &[Opt] = &[
 const FIND_OPTS: &[Opt] = &[
     Opt {
         names: &[
-            "-H", "-L", "-P", "-E", "-d", "-depth", "-delete", "-not", "-o", "-a", "-print",
-            "-print0", "-prune", "-empty",
+            "-H", "-P", "-E", "-d", "-depth", "-delete", "-not", "-o", "-a", "-print", "-print0",
+            "-prune", "-empty",
         ],
         kind: OptKind::Flag,
     },

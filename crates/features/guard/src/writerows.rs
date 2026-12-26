@@ -8,14 +8,12 @@ use crate::Error;
 
 const CP_OPTS: &[Opt] = &[Opt {
     names: &[
-        "-r",
         "-R",
         "-a",
         "-f",
         "-p",
         "-v",
         "-n",
-        "-L",
         "-P",
         "--recursive",
         "--archive",

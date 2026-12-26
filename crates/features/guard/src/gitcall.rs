@@ -104,6 +104,11 @@ impl<'a> GitCall<'a> {
         if sub == "push" {
             return Err(Error::Refused(self.push_line()));
         }
+        if call.read_only && !GitRows::is_read(sub) {
+            return Err(Error::Refused(
+                "find -exec runs only read-only commands".into(),
+            ));
+        }
         if self.is_lent() {
             return Ok(Pass::Lent);
         }

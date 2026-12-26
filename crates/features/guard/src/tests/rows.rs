@@ -534,11 +534,10 @@ fn w3_read_rows_pass_across_review_plan_and_build_and_dangerous_options_stay_ref
         };
         let cwd_s = cwd.to_string_lossy().into_owned();
         let file = crate::world::bash_path(&s.work_dir().join("a.txt").to_string_lossy());
-        for cmd in [
+        let mut cmds = vec![
             "docker ps".to_string(),
             "docker info".to_string(),
             "javap -p -cp ~/.m2/repository/a/1/a-1.jar com.example.Foo".to_string(),
-            "kubectl kustomize".to_string(),
             "date -u +%Y-%m-%d".to_string(),
             "ps -o etime= -p 1".to_string(),
             "pgrep -fl x".to_string(),
@@ -547,7 +546,11 @@ fn w3_read_rows_pass_across_review_plan_and_build_and_dangerous_options_stay_ref
             format!("file {file}"),
             format!("shellcheck {file}"),
             "git grep -n text".to_string(),
-        ] {
+        ];
+        if kind != "review" {
+            cmds.push("kubectl kustomize".to_string());
+        }
+        for cmd in cmds {
             let out = check_for(
                 Cli::Claude,
                 &s,

@@ -122,6 +122,11 @@ impl BashCall<'_> {
         let texts = part.texts();
         let arg_texts = &texts[1..];
         if base == limits.kind.binary() {
+            if call.read_only {
+                return Err(Error::Refused(
+                    "find -exec runs only read-only commands".into(),
+                ));
+            }
             return PrwCall {
                 program,
                 args: arg_texts,
@@ -169,6 +174,11 @@ impl BashCall<'_> {
             return Err(Error::KeptOff(line.into()));
         }
         if scripts.runs(&texts) {
+            if call.read_only {
+                return Err(Error::Refused(
+                    "find -exec runs only read-only commands".into(),
+                ));
+            }
             return Ok(Pass::Plain);
         }
         if name == "git" {
@@ -187,6 +197,11 @@ impl BashCall<'_> {
         let limits = call.limits;
         let build = BuildCall { call, words: texts };
         if name == "python3" && !(limits.spec.builds && builds::starts_build(name, &texts[1..])) {
+            if call.read_only {
+                return Err(Error::Refused(
+                    "find -exec runs only read-only commands".into(),
+                ));
+            }
             if limits.spec.builds || limits.kind == Kind::Plan {
                 return build.cloudbeaver().map(|()| Pass::Plain);
             }
@@ -196,9 +211,19 @@ impl BashCall<'_> {
             return Err(Error::KeptOff(self.not_yours(name)));
         }
         if name == "rm" {
+            if call.read_only {
+                return Err(Error::Refused(
+                    "find -exec runs only read-only commands".into(),
+                ));
+            }
             return crate::writerows::WriteRows::eval_rm(call, args).map(|()| Pass::Plain);
         }
         if name == "mv" {
+            if call.read_only {
+                return Err(Error::Refused(
+                    "find -exec runs only read-only commands".into(),
+                ));
+            }
             return crate::writerows::WriteRows::eval_mv(call, args, &self.not_yours(name))
                 .map(|()| Pass::Plain);
         }
@@ -209,9 +234,19 @@ impl BashCall<'_> {
             return result.map(|()| Pass::Plain);
         }
         if let Some(result) = crate::writerows::WriteRows::eval(call, name, args) {
+            if call.read_only {
+                return Err(Error::Refused(
+                    "find -exec runs only read-only commands".into(),
+                ));
+            }
             return result.map(|()| Pass::Plain);
         }
         if limits.spec.builds {
+            if call.read_only {
+                return Err(Error::Refused(
+                    "find -exec runs only read-only commands".into(),
+                ));
+            }
             return build
                 .check()
                 .map_err(|why| {

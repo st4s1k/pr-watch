@@ -2,6 +2,8 @@ use crate::panelstate::{PanelGo, PanelState};
 use crate::panelview::PanelView;
 use eframe::egui::{self, Key, Ui, ViewportCommand, ViewportId};
 use prw_ui::theme;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct PanelSaid {
@@ -21,6 +23,7 @@ pub struct PanelHandover {
     checking: bool,
     height: f32,
     seen_focus: bool,
+    status_pressing: Arc<AtomicBool>,
     said: PanelSaid,
 }
 
@@ -31,12 +34,16 @@ impl Default for PanelHandover {
             checking: false,
             height: theme::PANEL_WIDTH,
             seen_focus: false,
+            status_pressing: Arc::new(AtomicBool::new(false)),
             said: PanelSaid::default(),
         }
     }
 }
 
 impl PanelHandover {
+    pub fn set_status_pressing(&mut self, status_pressing: Arc<AtomicBool>) {
+        self.status_pressing = status_pressing;
+    }
     pub fn hand(&mut self, state: &PanelState, checking: bool) -> Handed {
         if !state.open {
             self.shown = None;
@@ -84,7 +91,12 @@ impl PanelHandover {
         });
         match focused {
             Some(true) => self.seen_focus = true,
-            Some(false) if self.seen_focus => self.said.close = true,
+            Some(false) if self.seen_focus => {
+                self.seen_focus = false;
+                if !self.status_pressing.load(Ordering::Acquire) {
+                    self.said.close = true;
+                }
+            }
             _ => {}
         }
         self.said.close |= escape || asked;

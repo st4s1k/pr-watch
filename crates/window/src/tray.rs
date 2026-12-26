@@ -66,6 +66,9 @@ pub trait Item {
     fn set_menu(&self, entries: &[Entry]);
     fn set_app_menu(&self, menu: &AppMenu);
     fn set_highlighted(&self, highlighted: bool);
+    fn window_number(&self) -> Option<isize> {
+        None
+    }
 }
 
 pub struct Listen {
@@ -201,6 +204,10 @@ impl Tray {
             item.set_highlighted(highlighted);
             self.highlighted = Some(highlighted);
         }
+    }
+
+    pub fn window_number(&self) -> Option<isize> {
+        self.item.as_deref().and_then(Item::window_number)
     }
 
     pub fn clicked(&self) -> Option<Click> {

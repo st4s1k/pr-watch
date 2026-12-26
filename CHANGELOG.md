@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fix Mac menu-bar panel quit crash and status-item click reopen
+
+- **Fixed** Quitting PR Watch or swapping in an update on macOS no longer crashes the app.
+  The panel now preserves KVO observers when it updates its window class.
+- **Fixed** Clicking the menu-bar icon while the panel is open now closes it, even on a click held past 0.3 s.
+  The panel also checks its live window settings again if the viewport recreates.
+
 ### Disabled buttons now look inactive
 
 - **Fixed** Disabled buttons, chips, switches, and links now render flat with a soft border and dim text in every theme.

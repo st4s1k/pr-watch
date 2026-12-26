@@ -8,11 +8,8 @@ use eframe::egui::{Context, Pos2, Vec2, ViewportBuilder, ViewportCommand, Viewpo
 use prw_ui::theme;
 use std::sync::Arc;
 
-const REOPEN_AFTER: f64 = 0.3;
-
 pub struct PanelWindow {
     spot: Pos2,
-    closed_at: f64,
     handover: Arc<Mutex<PanelHandover>>,
     #[cfg(target_os = "macos")]
     mac: MacPanel,
@@ -20,12 +17,16 @@ pub struct PanelWindow {
 
 impl Default for PanelWindow {
     fn default() -> Self {
-        PanelWindow {
-            spot: Pos2::ZERO,
-            closed_at: f64::NEG_INFINITY,
-            handover: Arc::default(),
-            #[cfg(target_os = "macos")]
-            mac: MacPanel::new(Self::TITLE),
+        #[cfg(target_os = "macos")]
+        {
+            Self::with_mac_panel(MacPanel::new(Self::TITLE))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            PanelWindow {
+                spot: Pos2::ZERO,
+                handover: Arc::default(),
+            }
         }
     }
 }
@@ -33,16 +34,27 @@ impl Default for PanelWindow {
 impl PanelWindow {
     pub const TITLE: &'static str = "PR Watch Panel";
 
+    #[cfg(target_os = "macos")]
+    pub fn with_mac_panel(mac: MacPanel) -> Self {
+        let handover = Arc::new(Mutex::new(PanelHandover::default()));
+        handover.lock().set_status_pressing(mac.status_pressing());
+        PanelWindow {
+            spot: Pos2::ZERO,
+            handover,
+            mac,
+        }
+    }
+
     fn id() -> ViewportId {
         ViewportId::from_hash_of("prw menu-bar panel")
     }
 
-    pub fn just_closed(&self, now: f64) -> bool {
-        now - self.closed_at < REOPEN_AFTER
+    #[cfg(target_os = "macos")]
+    pub fn set_status_window(&mut self, window: Option<isize>) {
+        self.mac.set_status_window(window);
     }
 
-    pub fn closed(&mut self, now: f64) {
-        self.closed_at = now;
+    pub fn closed(&mut self) {
         #[cfg(target_os = "macos")]
         self.mac.close();
     }
@@ -110,10 +122,9 @@ impl PanelWindow {
                     self.mac.open(ctx);
                     ctx.request_repaint_of(ViewportId::ROOT);
                 } else {
-                    self.mac.order_front_if_needed(ctx);
+                    self.mac.sync_open(ctx);
                 }
-            } else {
-                let _ = self.mac.ensure_configured();
+            } else if self.mac.is_active() {
                 self.mac.close();
             }
         }

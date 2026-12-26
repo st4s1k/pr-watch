@@ -1477,17 +1477,118 @@ mod panel_place {
 
 #[cfg(target_os = "macos")]
 mod mac_panel {
+    use super::panelled::Panelled;
+    use eframe::egui::{Context, RawInput, ViewportId, ViewportInfo};
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol};
     use objc2::{define_class, msg_send, sel, ClassType};
     use objc2_app_kit::{
-        NSFloatingWindowLevel, NSPanel, NSPopUpMenuWindowLevel, NSWindow,
-        NSWindowCollectionBehavior, NSWindowStyleMask,
+        NSEventModifierFlags, NSEventType, NSFloatingWindowLevel, NSPanel, NSPopUpMenuWindowLevel,
+        NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask,
     };
     use objc2_foundation::{ns_string, NSString};
-    use prw_window::macpanel::{panel_class, reclass_preserving_kvo, MacPanel, MacPanelConfig};
+    use prw_window::macpanel::{
+        classify_local_mouse, panel_class, reclass_preserving_kvo, LivePanelWindow,
+        LocalMouseAction, MacPanel, MacPanelConfig, MonitoredWindows, PanelHost,
+    };
+    use prw_window::panelstate::PanelState;
     use prw_window::panelwindow::PanelWindow;
+    use prw_window::shell::ShellHost;
+    use prw_window::tray::Click;
     use std::ffi::c_void;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    const WORLD: &str = include_str!("worlds/panel.json");
+
+    struct FakeHostState {
+        window: Option<LivePanelWindow>,
+        reclass_succeeds: bool,
+        window_queries: usize,
+        configured_numbers: Vec<isize>,
+        ordered_front_numbers: Vec<isize>,
+        installed_targets: Vec<MonitoredWindows>,
+        remove_count: usize,
+        dismissed: Option<Arc<AtomicBool>>,
+        status_pressing: Option<Arc<AtomicBool>>,
+    }
+
+    struct FakePanelHost {
+        state: Arc<Mutex<FakeHostState>>,
+    }
+
+    impl FakePanelHost {
+        fn new(window: Option<LivePanelWindow>) -> (Self, Arc<Mutex<FakeHostState>>) {
+            let state = Arc::new(Mutex::new(FakeHostState {
+                window,
+                reclass_succeeds: true,
+                window_queries: 0,
+                configured_numbers: Vec::new(),
+                ordered_front_numbers: Vec::new(),
+                installed_targets: Vec::new(),
+                remove_count: 0,
+                dismissed: None,
+                status_pressing: None,
+            }));
+            (
+                Self {
+                    state: Arc::clone(&state),
+                },
+                state,
+            )
+        }
+    }
+
+    impl PanelHost for FakePanelHost {
+        fn window(&self, _title: &str, _config: MacPanelConfig) -> Option<LivePanelWindow> {
+            let mut state = self.state.lock().unwrap();
+            state.window_queries += 1;
+            state.window
+        }
+
+        fn configure(&mut self, _title: &str, _config: MacPanelConfig) -> bool {
+            let mut state = self.state.lock().unwrap();
+            let reclass_succeeds = state.reclass_succeeds;
+            let Some(window) = &mut state.window else {
+                return false;
+            };
+            let number = window.number;
+            if reclass_succeeds {
+                window.configured = true;
+            }
+            state.configured_numbers.push(number);
+            reclass_succeeds
+        }
+
+        fn order_front(&mut self, _title: &str) -> bool {
+            let mut state = self.state.lock().unwrap();
+            let Some(window) = state.window else {
+                return false;
+            };
+            state.ordered_front_numbers.push(window.number);
+            true
+        }
+
+        fn install_monitors(
+            &mut self,
+            _ctx: &Context,
+            targets: MonitoredWindows,
+            dismissed: &Arc<AtomicBool>,
+            status_pressing: &Arc<AtomicBool>,
+        ) {
+            let mut state = self.state.lock().unwrap();
+            state.installed_targets.push(targets);
+            state.dismissed = Some(Arc::clone(dismissed));
+            state.status_pressing = Some(Arc::clone(status_pressing));
+        }
+
+        fn remove_monitors(&mut self) {
+            let mut state = self.state.lock().unwrap();
+            state.remove_count += 1;
+            state.dismissed = None;
+            state.status_pressing = None;
+        }
+    }
 
     define_class!(
         #[unsafe(super(NSObject))]
@@ -1566,15 +1667,15 @@ mod mac_panel {
             unsafe { msg_send![PrwTestKvoObserver::class(), new] };
         let key = ns_string!("self");
         let context: *mut c_void = std::ptr::null_mut();
-        let () = unsafe {
-            msg_send![
+        unsafe {
+            let () = msg_send![
                 &*obj,
                 addObserver: &*observer,
                 forKeyPath: key,
                 options: 0x03usize,
                 context: context
-            ]
-        };
+            ];
+        }
 
         assert!(reclass_preserving_kvo(
             &obj,
@@ -1605,24 +1706,22 @@ mod mac_panel {
         let self_key = ns_string!("self");
         let desc_key = ns_string!("description");
         let context: *mut c_void = std::ptr::null_mut();
-        let () = unsafe {
-            msg_send![
+        unsafe {
+            let () = msg_send![
                 &*obj,
                 addObserver: &*first,
                 forKeyPath: self_key,
                 options: 0x03usize,
                 context: context
-            ]
-        };
-        let () = unsafe {
-            msg_send![
+            ];
+            let () = msg_send![
                 &*obj,
                 addObserver: &*second,
                 forKeyPath: desc_key,
                 options: 0x03usize,
                 context: context
-            ]
-        };
+            ];
+        }
 
         assert!(!reclass_preserving_kvo(
             &obj,
@@ -1636,6 +1735,513 @@ mod mac_panel {
 
         assert_eq!(raw_isa(&obj), PrwTestKvoBase::class());
         assert!(observation_info(&obj).is_null());
+    }
+
+    #[test]
+    fn status_item_press_over_300ms_closes_open_panel_without_reopening() {
+        assert_eq!(
+            classify_local_mouse(
+                101,
+                101,
+                Some(77),
+                NSEventType::LeftMouseDown,
+                NSEventModifierFlags::empty(),
+            ),
+            LocalMouseAction::Keep,
+        );
+        assert_eq!(
+            classify_local_mouse(
+                77,
+                101,
+                Some(77),
+                NSEventType::LeftMouseDown,
+                NSEventModifierFlags::empty(),
+            ),
+            LocalMouseAction::StatusPressBegin,
+        );
+        assert_eq!(
+            classify_local_mouse(
+                77,
+                101,
+                Some(77),
+                NSEventType::RightMouseDown,
+                NSEventModifierFlags::empty(),
+            ),
+            LocalMouseAction::Dismiss,
+        );
+        assert_eq!(
+            classify_local_mouse(
+                77,
+                101,
+                Some(77),
+                NSEventType::LeftMouseDown,
+                NSEventModifierFlags::Control,
+            ),
+            LocalMouseAction::Dismiss,
+        );
+        assert_eq!(
+            classify_local_mouse(
+                55,
+                101,
+                Some(77),
+                NSEventType::LeftMouseDown,
+                NSEventModifierFlags::empty(),
+            ),
+            LocalMouseAction::Dismiss,
+        );
+        assert_eq!(
+            classify_local_mouse(
+                77,
+                101,
+                Some(77),
+                NSEventType::LeftMouseUp,
+                NSEventModifierFlags::empty(),
+            ),
+            LocalMouseAction::StatusPressEnd,
+        );
+        assert_eq!(
+            classify_local_mouse(
+                55,
+                101,
+                Some(77),
+                NSEventType::LeftMouseUp,
+                NSEventModifierFlags::empty(),
+            ),
+            LocalMouseAction::StatusPressEnd,
+        );
+
+        let (prw, _) = Panelled::new(&[WORLD]);
+        let mut state = PanelState::default();
+        state.poll(&prw, 0.0);
+        state.poll(&prw, 0.0);
+
+        let bars = crate::common::bars::Bars::default();
+        *bars.status_window.lock().unwrap() = Some(77);
+        let mut tray = bars.tray();
+        let ctx = Context::default();
+        tray.prepare(&ctx);
+
+        let (fake_host, fake_state) = FakePanelHost::new(Some(LivePanelWindow {
+            number: 101,
+            configured: false,
+        }));
+        let panel_window = PanelWindow::with_mac_panel(MacPanel::with_host(
+            PanelWindow::TITLE,
+            Box::new(fake_host),
+        ));
+
+        let mut host = ShellHost::default();
+        host.set_tray(tray);
+        host.set_panel_window(panel_window);
+
+        let click = Click {
+            x: 800.0,
+            y: 0.0,
+            width: 24.0,
+            height: 24.0,
+            display: None,
+        };
+        let frame_input = |time: f64, focused: Option<bool>| {
+            let mut raw = RawInput {
+                time: Some(time),
+                ..RawInput::default()
+            };
+            raw.viewports.insert(
+                ViewportId::ROOT,
+                ViewportInfo {
+                    focused,
+                    ..ViewportInfo::default()
+                },
+            );
+            raw
+        };
+
+        ctx.run_ui(frame_input(1.0, Some(false)), |ui| {
+            assert!(host
+                .poll_panel_window(ui.ctx(), &mut state, false, &prw, None)
+                .is_none());
+        })
+        .textures_delta
+        .clear();
+        assert!(!state.open);
+
+        ctx.run_ui(frame_input(1.5, Some(true)), |ui| {
+            assert!(host
+                .poll_panel_window(ui.ctx(), &mut state, false, &prw, Some(click))
+                .is_none());
+        })
+        .textures_delta
+        .clear();
+        assert!(state.open);
+
+        ctx.run_ui(frame_input(1.6, Some(true)), |ui| {
+            assert!(host
+                .poll_panel_window(ui.ctx(), &mut state, false, &prw, None)
+                .is_none());
+        })
+        .textures_delta
+        .clear();
+        assert!(state.open);
+        assert_eq!(
+            fake_state.lock().unwrap().installed_targets,
+            [MonitoredWindows {
+                panel: 101,
+                status: Some(77),
+            }],
+        );
+
+        let status_pressing = Arc::clone(
+            fake_state
+                .lock()
+                .unwrap()
+                .status_pressing
+                .as_ref()
+                .expect("local monitor installed"),
+        );
+        assert_eq!(
+            classify_local_mouse(
+                77,
+                101,
+                Some(77),
+                NSEventType::LeftMouseDown,
+                NSEventModifierFlags::empty(),
+            ),
+            LocalMouseAction::StatusPressBegin,
+        );
+        status_pressing.store(true, Ordering::Release);
+
+        ctx.run_ui(frame_input(2.1, Some(false)), |ui| {
+            assert!(host
+                .poll_panel_window(ui.ctx(), &mut state, false, &prw, None)
+                .is_none());
+        })
+        .textures_delta
+        .clear();
+        ctx.run_ui(frame_input(2.2, Some(false)), |ui| {
+            assert!(host
+                .poll_panel_window(ui.ctx(), &mut state, false, &prw, None)
+                .is_none());
+        })
+        .textures_delta
+        .clear();
+        assert!(state.open);
+
+        assert_eq!(
+            classify_local_mouse(
+                77,
+                101,
+                Some(77),
+                NSEventType::LeftMouseUp,
+                NSEventModifierFlags::empty(),
+            ),
+            LocalMouseAction::StatusPressEnd,
+        );
+        status_pressing.store(false, Ordering::Release);
+
+        ctx.run_ui(frame_input(2.65, Some(false)), |ui| {
+            assert!(host
+                .poll_panel_window(ui.ctx(), &mut state, false, &prw, Some(click))
+                .is_none());
+        })
+        .textures_delta
+        .clear();
+        assert!(!state.open);
+
+        ctx.run_ui(frame_input(2.70, Some(false)), |ui| {
+            assert!(host
+                .poll_panel_window(ui.ctx(), &mut state, false, &prw, Some(click))
+                .is_none());
+        })
+        .textures_delta
+        .clear();
+        assert!(state.open);
+    }
+
+    #[test]
+    fn mac_panel_reconfigures_and_rebinds_monitors_when_viewport_recreates() {
+        let (fake_host, fake_state) = FakePanelHost::new(Some(LivePanelWindow {
+            number: 101,
+            configured: false,
+        }));
+        let mut window = PanelWindow::with_mac_panel(MacPanel::with_host(
+            PanelWindow::TITLE,
+            Box::new(fake_host),
+        ));
+        window.set_status_window(Some(77));
+
+        let ctx = Context::default();
+        ctx.set_embed_viewports(false);
+        let mut state = PanelState::default();
+
+        for _ in 0..3 {
+            ctx.run_ui(RawInput::default(), |ui| {
+                window.show(ui.ctx(), &state, false);
+            })
+            .textures_delta
+            .clear();
+        }
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.window_queries, 0);
+            assert_eq!(host.configured_numbers, [] as [isize; 0]);
+            assert_eq!(host.ordered_front_numbers, [] as [isize; 0]);
+            assert_eq!(host.installed_targets, [] as [MonitoredWindows; 0]);
+            assert_eq!(host.remove_count, 0);
+        }
+
+        state.open();
+        ctx.run_ui(RawInput::default(), |ui| {
+            window.show(ui.ctx(), &state, false);
+        })
+        .textures_delta
+        .clear();
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.configured_numbers, [101]);
+            assert_eq!(host.ordered_front_numbers, [] as [isize; 0]);
+            assert_eq!(
+                host.installed_targets,
+                [MonitoredWindows {
+                    panel: 101,
+                    status: Some(77),
+                }],
+            );
+        }
+
+        ctx.run_ui(RawInput::default(), |ui| {
+            window.show(ui.ctx(), &state, false);
+        })
+        .textures_delta
+        .clear();
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.configured_numbers, [101]);
+            assert_eq!(host.ordered_front_numbers, [101]);
+            assert_eq!(
+                host.installed_targets,
+                [MonitoredWindows {
+                    panel: 101,
+                    status: Some(77),
+                }],
+            );
+        }
+
+        for _ in 0..2 {
+            ctx.run_ui(RawInput::default(), |ui| {
+                window.show(ui.ctx(), &state, false);
+            })
+            .textures_delta
+            .clear();
+        }
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.configured_numbers, [101]);
+            assert_eq!(host.ordered_front_numbers, [101]);
+            assert_eq!(
+                host.installed_targets,
+                [MonitoredWindows {
+                    panel: 101,
+                    status: Some(77),
+                }],
+            );
+        }
+
+        fake_state.lock().unwrap().window = Some(LivePanelWindow {
+            number: 202,
+            configured: false,
+        });
+        for _ in 0..2 {
+            ctx.run_ui(RawInput::default(), |ui| {
+                window.show(ui.ctx(), &state, false);
+            })
+            .textures_delta
+            .clear();
+        }
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.configured_numbers, [101, 202]);
+            assert_eq!(host.ordered_front_numbers, [101, 202]);
+            assert_eq!(
+                host.installed_targets,
+                [
+                    MonitoredWindows {
+                        panel: 101,
+                        status: Some(77),
+                    },
+                    MonitoredWindows {
+                        panel: 202,
+                        status: Some(77),
+                    },
+                ],
+            );
+        }
+
+        state.close();
+        window.closed();
+        let queries_after_close = fake_state.lock().unwrap().window_queries;
+        for _ in 0..2 {
+            ctx.run_ui(RawInput::default(), |ui| {
+                window.show(ui.ctx(), &state, false);
+            })
+            .textures_delta
+            .clear();
+        }
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.remove_count, 1);
+            assert_eq!(host.window_queries, queries_after_close);
+        }
+
+        fake_state.lock().unwrap().window = Some(LivePanelWindow {
+            number: 303,
+            configured: false,
+        });
+        state.open();
+        ctx.run_ui(RawInput::default(), |ui| {
+            window.show(ui.ctx(), &state, false);
+        })
+        .textures_delta
+        .clear();
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.configured_numbers, [101, 202, 303]);
+            assert_eq!(host.ordered_front_numbers, [101, 202]);
+            assert_eq!(
+                host.installed_targets,
+                [
+                    MonitoredWindows {
+                        panel: 101,
+                        status: Some(77),
+                    },
+                    MonitoredWindows {
+                        panel: 202,
+                        status: Some(77),
+                    },
+                    MonitoredWindows {
+                        panel: 303,
+                        status: Some(77),
+                    },
+                ],
+            );
+        }
+
+        ctx.run_ui(RawInput::default(), |ui| {
+            window.show(ui.ctx(), &state, false);
+        })
+        .textures_delta
+        .clear();
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.configured_numbers, [101, 202, 303]);
+            assert_eq!(host.ordered_front_numbers, [101, 202, 303]);
+            assert_eq!(
+                host.installed_targets,
+                [
+                    MonitoredWindows {
+                        panel: 101,
+                        status: Some(77),
+                    },
+                    MonitoredWindows {
+                        panel: 202,
+                        status: Some(77),
+                    },
+                    MonitoredWindows {
+                        panel: 303,
+                        status: Some(77),
+                    },
+                ],
+            );
+        }
+    }
+
+    #[test]
+    fn mac_panel_does_not_reconfigure_or_order_front_in_a_loop_when_reclass_fails() {
+        let (fake_host, fake_state) = FakePanelHost::new(Some(LivePanelWindow {
+            number: 404,
+            configured: false,
+        }));
+        fake_state.lock().unwrap().reclass_succeeds = false;
+        let mut window = PanelWindow::with_mac_panel(MacPanel::with_host(
+            PanelWindow::TITLE,
+            Box::new(fake_host),
+        ));
+        window.set_status_window(Some(77));
+
+        let ctx = Context::default();
+        ctx.set_embed_viewports(false);
+        let mut state = PanelState::default();
+
+        ctx.run_ui(RawInput::default(), |ui| {
+            window.show(ui.ctx(), &state, false);
+        })
+        .textures_delta
+        .clear();
+
+        state.open();
+        ctx.run_ui(RawInput::default(), |ui| {
+            window.show(ui.ctx(), &state, false);
+        })
+        .textures_delta
+        .clear();
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.configured_numbers, [404]);
+            assert_eq!(host.ordered_front_numbers, [] as [isize; 0]);
+        }
+
+        for _ in 0..4 {
+            ctx.run_ui(RawInput::default(), |ui| {
+                window.show(ui.ctx(), &state, false);
+            })
+            .textures_delta
+            .clear();
+        }
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.configured_numbers, [404]);
+            assert_eq!(host.ordered_front_numbers, [404]);
+            assert_eq!(
+                host.installed_targets,
+                [MonitoredWindows {
+                    panel: 404,
+                    status: Some(77),
+                }],
+            );
+        }
+
+        {
+            let mut host = fake_state.lock().unwrap();
+            host.reclass_succeeds = true;
+            host.window = Some(LivePanelWindow {
+                number: 505,
+                configured: false,
+            });
+        }
+        for _ in 0..2 {
+            ctx.run_ui(RawInput::default(), |ui| {
+                window.show(ui.ctx(), &state, false);
+            })
+            .textures_delta
+            .clear();
+        }
+        {
+            let host = fake_state.lock().unwrap();
+            assert_eq!(host.configured_numbers, [404, 505]);
+            assert_eq!(host.ordered_front_numbers, [404, 505]);
+            assert_eq!(
+                host.installed_targets,
+                [
+                    MonitoredWindows {
+                        panel: 404,
+                        status: Some(77),
+                    },
+                    MonitoredWindows {
+                        panel: 505,
+                        status: Some(77),
+                    },
+                ],
+            );
+        }
     }
 }
 
@@ -1720,9 +2326,9 @@ mod panel_handover {
             display: None,
         };
         state.close();
-        let _ = host.poll_panel_window(&ctx, 1.0, &mut state, false, &prw, Some(click));
+        let _ = host.poll_panel_window(&ctx, &mut state, false, &prw, Some(click));
         assert!(state.open);
-        let _ = host.poll_panel_window(&ctx, 1.1, &mut state, false, &prw, Some(click));
+        let _ = host.poll_panel_window(&ctx, &mut state, false, &prw, Some(click));
         assert!(!state.open);
     }
 
@@ -1752,14 +2358,14 @@ mod panel_handover {
         };
 
         ctx.run_ui(egui::RawInput::default(), |ui| {
-            let _ = host.poll_panel_window(ui.ctx(), 1.0, &mut state, false, &prw, None);
+            let _ = host.poll_panel_window(ui.ctx(), &mut state, false, &prw, None);
         })
         .textures_delta
         .clear();
         assert_eq!(*bars.highlighted.lock().unwrap(), [false]);
 
         ctx.run_ui(egui::RawInput::default(), |ui| {
-            let _ = host.poll_panel_window(ui.ctx(), 2.0, &mut state, false, &prw, Some(click));
+            let _ = host.poll_panel_window(ui.ctx(), &mut state, false, &prw, Some(click));
         })
         .textures_delta
         .clear();
@@ -1767,7 +2373,7 @@ mod panel_handover {
         assert_eq!(*bars.highlighted.lock().unwrap(), [false, true]);
 
         ctx.run_ui(egui::RawInput::default(), |ui| {
-            let _ = host.poll_panel_window(ui.ctx(), 2.1, &mut state, false, &prw, Some(click));
+            let _ = host.poll_panel_window(ui.ctx(), &mut state, false, &prw, Some(click));
         })
         .textures_delta
         .clear();
@@ -1775,7 +2381,7 @@ mod panel_handover {
         assert_eq!(*bars.highlighted.lock().unwrap(), [false, true, false]);
 
         ctx.run_ui(egui::RawInput::default(), |ui| {
-            let _ = host.poll_panel_window(ui.ctx(), 3.0, &mut state, false, &prw, Some(click));
+            let _ = host.poll_panel_window(ui.ctx(), &mut state, false, &prw, Some(click));
         })
         .textures_delta
         .clear();
@@ -1794,12 +2400,12 @@ mod panel_handover {
             modifiers: egui::Modifiers::NONE,
         });
         ctx.run_ui(esc, |ui| {
-            let _ = host.poll_panel_window(ui.ctx(), 3.1, &mut state, false, &prw, None);
+            let _ = host.poll_panel_window(ui.ctx(), &mut state, false, &prw, None);
         })
         .textures_delta
         .clear();
         ctx.run_ui(egui::RawInput::default(), |ui| {
-            let _ = host.poll_panel_window(ui.ctx(), 3.2, &mut state, false, &prw, None);
+            let _ = host.poll_panel_window(ui.ctx(), &mut state, false, &prw, None);
         })
         .textures_delta
         .clear();
@@ -1810,7 +2416,7 @@ mod panel_handover {
         );
 
         ctx.run_ui(egui::RawInput::default(), |ui| {
-            let _ = host.poll_panel_window(ui.ctx(), 4.0, &mut state, false, &prw, Some(click));
+            let _ = host.poll_panel_window(ui.ctx(), &mut state, false, &prw, Some(click));
         })
         .textures_delta
         .clear();

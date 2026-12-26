@@ -619,7 +619,6 @@ impl App {
         let outside = self.timed("panel_window", |app| {
             app.shell.poll_panel_window(
                 ctx,
-                now,
                 &mut app.state.panel,
                 app.my_prs.is_checking(),
                 &*app.prw,

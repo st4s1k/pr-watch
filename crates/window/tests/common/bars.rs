@@ -24,6 +24,7 @@ pub struct Bars {
     pub menus: Arc<Mutex<Vec<Vec<Entry>>>>,
     pub app_menus: Arc<Mutex<Vec<AppMenu>>>,
     pub highlighted: Arc<Mutex<Vec<bool>>>,
+    pub status_window: Arc<Mutex<Option<isize>>>,
     pub removed: Arc<Mutex<usize>>,
     pub slow: Arc<Mutex<Option<SlowCall>>>,
     pub elapsed: Arc<Mutex<Duration>>,
@@ -78,6 +79,9 @@ impl Item for FakeItem {
     }
     fn set_highlighted(&self, highlighted: bool) {
         self.0.highlighted.lock().unwrap().push(highlighted);
+    }
+    fn window_number(&self) -> Option<isize> {
+        *self.0.status_window.lock().unwrap()
     }
 }
 

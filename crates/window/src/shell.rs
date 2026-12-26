@@ -224,6 +224,10 @@ impl ShellHost {
         self.shell = Some(shell);
     }
 
+    pub fn set_panel_window(&mut self, panel_window: PanelWindow) {
+        self.panel_window = panel_window;
+    }
+
     pub fn heard_to(&self) -> Option<SyncSender<Heard>> {
         self.shell.as_ref().map(Shell::heard_to)
     }
@@ -392,9 +396,9 @@ impl ShellHost {
         }
     }
 
-    pub fn close_panel(&mut self, panel: &mut PanelState, now: f64) {
+    pub fn close_panel(&mut self, panel: &mut PanelState) {
         panel.close();
-        self.panel_window.closed(now);
+        self.panel_window.closed();
         if let Some(tray) = &mut self.tray {
             tray.set_highlighted(false);
         }
@@ -403,21 +407,26 @@ impl ShellHost {
     pub fn poll_panel_window(
         &mut self,
         ctx: &Context,
-        now: f64,
         panel: &mut PanelState,
         checking: bool,
         prw: &dyn Prw,
         clicked: Option<Click>,
     ) -> Option<Outside> {
+        #[cfg(target_os = "macos")]
+        self.panel_window
+            .set_status_window(self.tray.as_ref().and_then(Tray::window_number));
+        let was_open = panel.open;
         let said = self.panel_window.said();
         if said.close && panel.open {
-            self.close_panel(panel, now);
+            self.close_panel(panel);
         }
         let outside = said.go.and_then(|go| panel.go(go, prw));
         if let Some(click) = clicked {
-            if panel.open {
-                self.close_panel(panel, now);
-            } else if !self.panel_window.just_closed(now) {
+            if was_open {
+                if panel.open {
+                    self.close_panel(panel);
+                }
+            } else {
                 self.panel_window.place(click, ctx);
                 panel.open();
             }
@@ -445,23 +454,23 @@ impl ShellHost {
             }
             Outside::Pane(pane) => {
                 presence.show(ctx);
-                self.close_panel(panel, now);
+                self.close_panel(panel);
                 Some(PanelEffect::Focus(pane))
             }
             Outside::Settings(section) => {
                 presence.show(ctx);
-                self.close_panel(panel, now);
+                self.close_panel(panel);
                 Some(PanelEffect::Setting(section))
             }
             Outside::Update => {
                 presence.show(ctx);
-                self.close_panel(panel, now);
+                self.close_panel(panel);
                 Some(PanelEffect::OpenUpdate)
             }
             Outside::Quit => {
                 let reason = self.take_quit_reason();
                 if self.quit(now, reason) {
-                    self.finish_leaving(ctx, now, panel, presence);
+                    self.finish_leaving(ctx, panel, presence);
                 } else {
                     presence.quit(ctx);
                 }
@@ -479,18 +488,12 @@ impl ShellHost {
     ) {
         let shown = !presence.is_hidden();
         if self.switch_to(bundle, shown, "switch to PR Watch Plus") {
-            self.finish_leaving(ctx, ctx.input(|i| i.time), panel, presence);
+            self.finish_leaving(ctx, panel, presence);
         }
     }
 
-    fn finish_leaving(
-        &mut self,
-        ctx: &Context,
-        now: f64,
-        panel: &mut PanelState,
-        presence: &mut Presence,
-    ) {
-        self.close_panel(panel, now);
+    fn finish_leaving(&mut self, ctx: &Context, panel: &mut PanelState, presence: &mut Presence) {
+        self.close_panel(panel);
         presence.hide(ctx);
         ctx.request_repaint();
     }

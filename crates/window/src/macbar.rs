@@ -3,8 +3,9 @@ use crate::menuaction::MenuAction;
 use crate::menuicon::{IconLook, Ink, MenuIcon};
 use crate::tray::{Bar, Click, DisplayFrame, Item, Listen};
 use crate::traymenu::{Choice, Entry};
+use objc2::rc::Retained;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSApplication, NSEvent, NSScreen};
+use objc2_app_kit::{NSApplication, NSEvent, NSScreen, NSStatusBarButton};
 use objc2_foundation::NSString;
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
@@ -21,13 +22,15 @@ struct MacItem {
 }
 
 impl MacItem {
+    fn status_button(&self, main: MainThreadMarker) -> Option<Retained<NSStatusBarButton>> {
+        self.icon
+            .ns_status_item()
+            .and_then(|status_item| status_item.button(main))
+    }
+
     fn apply_highlight(&self, highlighted: bool) {
         if let Some(main) = MainThreadMarker::new() {
-            if let Some(button) = self
-                .icon
-                .ns_status_item()
-                .and_then(|status_item| status_item.button(main))
-            {
+            if let Some(button) = self.status_button(main) {
                 button.highlight(highlighted);
             }
         }
@@ -232,6 +235,12 @@ impl Item for MacItem {
     fn set_highlighted(&self, highlighted: bool) {
         self.highlighted.set(highlighted);
         self.apply_highlight(highlighted);
+    }
+
+    fn window_number(&self) -> Option<isize> {
+        let main = MainThreadMarker::new()?;
+        let button = self.status_button(main)?;
+        button.window().map(|window| window.windowNumber())
     }
 }
 

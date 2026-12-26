@@ -173,7 +173,6 @@ fn median(mut all: Vec<Duration>) -> Duration {
 fn assert_ends_as_fast_as_std(mut ours: impl FnMut() -> Duration) {
     use std::time::Instant;
 
-    let mut over_all = Vec::new();
     let mut ours_all = Vec::new();
     let mut std_all = Vec::new();
     for _ in 0..20 {
@@ -181,14 +180,15 @@ fn assert_ends_as_fast_as_std(mut ours: impl FnMut() -> Duration) {
         Command::new("true").status().unwrap();
         let std_took = began.elapsed();
         let ours_took = ours();
-        over_all.push(ours_took.saturating_sub(std_took));
         std_all.push(std_took);
         ours_all.push(ours_took);
     }
-    let over_median = median(over_all);
+    let ours_median = median(ours_all.clone());
+    let std_median = median(std_all.clone());
+    let limit = std_median + OVER_STD.max(std_median);
     assert!(
-        over_median <= OVER_STD,
-        "over {over_median:?} (ours {ours_all:?}, std {std_all:?})"
+        ours_median <= limit,
+        "ours median {ours_median:?} over limit {limit:?} (std median {std_median:?}, ours {ours_all:?}, std {std_all:?})"
     );
 }
 

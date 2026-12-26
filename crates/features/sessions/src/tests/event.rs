@@ -1253,6 +1253,42 @@ fn a_fix_session_whose_last_word_failed_on_the_database_waits_after_its_stop_hoo
 }
 
 #[test]
+fn non_fix_sessions_are_not_marked_ownstop_on_database_error() {
+    let dir = Dir::new("non-fix-ownstop");
+    let state_dir = StateDir::new(&dir.0);
+    let at = "2026-12-09T10:00:00Z";
+    let transcript = dir.0.join("transcript.jsonl");
+    let lines = [
+        json!({"type": "assistant", "timestamp": at, "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Bash",
+             "input": {"command": "ticket-workflow settled orders 167 f1 fixed"}}]}}),
+        json!({"type": "user", "timestamp": at, "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "t1", "is_error": true,
+             "content": "ticket-workflow: pr-watch.db: database is locked"}]}}),
+    ];
+    let text: Vec<String> = lines.iter().map(Value::to_string).collect();
+    std::fs::write(&transcript, text.join("\n")).unwrap();
+    let payload = json!({"transcript_path": transcript.to_str().unwrap()});
+
+    for (kind, id) in [
+        (Kind::Review, "rev-own"),
+        (Kind::Chat, "chat-own"),
+        (Kind::Plan, "plan-own"),
+    ] {
+        insert_provider_session(&state_dir, id, Cli::Claude, kind, "orders#167", "working");
+        for word in ["idle", "stop"] {
+            heard(&state_dir, id, word, &payload);
+            let conn = store::open(&state_dir.db()).unwrap();
+            assert_eq!(
+                crate::ownstop::OwnStop::of(&conn, id).get(),
+                None,
+                "{kind:?} on {word}"
+            );
+        }
+    }
+}
+
+#[test]
 fn agy_subagent_hooks_do_not_overwrite_parent_conversation_or_state() {
     let dir = Dir::new("agy-subagent");
     let state_dir = StateDir::new(&dir.0);

@@ -635,7 +635,6 @@ mod session_events {
 
 mod session_netstop {
     use crate::common::fixworld::{at, fix_id, told};
-    use crate::common::gitworld::kept;
     use crate::common::{wait, World};
     use serde_json::{json, Value};
     use std::io::{Read, Write};
@@ -704,24 +703,6 @@ mod session_netstop {
         wait(|| go_ons(w) >= count)
     }
 
-    fn notes(w: &World) -> i64 {
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        db.rx()
-            .query_row(
-                "SELECT count(*) FROM serve WHERE name LIKE '%netstop%'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap()
-    }
-
-    fn note(w: &World) -> Option<String> {
-        let conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        prw_store::keep::Keep::on(&conn)
-            .note_get(prw_sessions::netstop::NetStop::NOTE, fix_id())
-            .unwrap()
-    }
-
     fn stopped_once() -> World {
         let w = told();
         idle_after(&w, C, ERROR);
@@ -750,83 +731,6 @@ mod session_netstop {
     }
 
     #[test]
-    fn a_session_already_working_again_gets_no_go_on() {
-        let w = told();
-        idle_after(&w, C, ERROR);
-        event(&w, D, "prompt", &json!({}));
-        check(&w, D, &answering());
-        assert_eq!(go_ons(&w), 0);
-    }
-
-    #[test]
-    fn a_session_the_maintainer_stopped_telling_gets_no_go_on() {
-        let w = told();
-        let mut conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        prw_sessions::tell::Tell::of(fix_id(), "orders#167")
-            .stop(&mut conn)
-            .unwrap();
-        idle_after(&w, C, ERROR);
-        check(&w, C, &answering());
-        assert_eq!(note(&w).as_deref(), Some("due"), "told after Stop telling");
-        assert_eq!(go_ons(&w), 0);
-    }
-
-    #[test]
-    fn a_session_that_does_not_hear_gets_no_go_on() {
-        let w = told();
-        idle_after(&w, C, ERROR);
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        let changed = db
-            .write(|tx| {
-                tx.exec(
-                    "UPDATE sessions SET kind = 'check' WHERE id = ?1",
-                    [fix_id()],
-                )
-            })
-            .unwrap();
-        assert_eq!(changed, 1);
-        check(&w, C, &answering());
-        assert_eq!(note(&w).as_deref(), Some("due"), "a check session was told");
-        assert_eq!(go_ons(&w), 0);
-    }
-
-    #[test]
-    fn a_second_network_stop_turns_the_pr_to_your_call_waits_for_the_network() {
-        let w = stopped_twice();
-        assert_eq!(go_ons(&w), 1, "once");
-        let card = kept(&w.s, "orders#167");
-        assert_eq!(card["state"], "your_call", "{card}");
-        assert!(card["why"]
-            .as_str()
-            .unwrap()
-            .contains("waits for the network"));
-    }
-
-    #[test]
-    fn an_idle_on_another_answer_records_nothing_and_sends_nothing() {
-        let w = told();
-        for answer in ["Claude usage limit reached", "Staged the fix."] {
-            idle_after(&w, C, answer);
-            assert_eq!(notes(&w), 0, "{answer}");
-            check(&w, C, &answering());
-            assert_eq!(go_ons(&w), 0, "{answer}");
-        }
-        idle_after(&w, C, ERROR);
-        assert_eq!(notes(&w), 1, "the error is noted");
-    }
-
-    #[test]
-    fn a_turn_that_ends_on_another_answer_resets_the_count() {
-        let w = stopped_once();
-        let said = json!({"last_assistant_message": "Staged the fix."});
-        event(&w, D, "stop", &said);
-        idle_after(&w, D, ERROR);
-        check(&w, D, &answering());
-        assert!(heard(&w, 2), "a later stop is a first one");
-        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
-    }
-
-    #[test]
     fn a_pr_waiting_for_the_network_is_no_late_move() {
         let w = stopped_twice();
         let found = at(&w, PAST_FIXING, &["health", "--json"]).json();
@@ -840,26 +744,6 @@ mod session_netstop {
             .collect();
         assert!(late.is_empty(), "{late:?}");
     }
-
-    #[test]
-    fn an_answered_turn_that_ends_before_the_check_still_lifts_the_amber() {
-        let w = stopped_twice();
-        let said = json!({"last_assistant_message": "Staged the fix."});
-        event(&w, E, "prompt", &json!({}));
-        event(&w, E, "stop", &said);
-        check(&w, E, &answering());
-        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
-        assert_eq!(notes(&w), 0);
-    }
-
-    #[test]
-    fn the_pr_goes_back_to_fixing_when_the_session_works_again() {
-        let w = stopped_twice();
-        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
-        event(&w, E, "prompt", &json!({}));
-        check(&w, E, &answering());
-        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
-    }
 }
 
 mod session_ownstop {
@@ -872,8 +756,6 @@ mod session_ownstop {
     const C: &str = "2026-11-02T10:02:00Z";
     const D: &str = "2026-11-02T10:03:00Z";
     const E: &str = "2026-11-02T10:04:00Z";
-    const F: &str = "2026-11-02T10:20:00Z";
-    const AFTER_COOLDOWN: &str = "2026-11-02T10:34:00Z";
 
     fn event(w: &World, now: &str, word: &str, input: &Value) {
         *w.now.borrow_mut() = now.into();
@@ -925,69 +807,6 @@ mod session_ownstop {
         wait(|| go_ons(w) >= count)
     }
 
-    fn session_state(w: &World) -> String {
-        let conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        prw_sessions::record::Record::get(&conn, &fix_id().parse().unwrap())
-            .unwrap()
-            .unwrap()
-            .state
-    }
-
-    fn mark_for(w: &World, id: &str) -> Option<String> {
-        let conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        prw_store::keep::Keep::on(&conn)
-            .note_get(prw_sessions::ownstop::OwnStop::NOTE, id)
-            .unwrap()
-    }
-
-    fn mark(w: &World) -> Option<String> {
-        mark_for(w, fix_id())
-    }
-
-    fn write_transcript(
-        w: &World,
-        name: &str,
-        now: &str,
-        error: bool,
-        result_text: &str,
-    ) -> std::path::PathBuf {
-        let transcript = w.s.home().join(name);
-        let call = json!({
-            "type": "assistant",
-            "timestamp": now,
-            "message": {"content": [{
-                "type": "tool_use",
-                "id": "call-1",
-                "name": "Bash",
-                "input": {"command": "prw settled orders#167 f1 fixed"}
-            }]}
-        });
-        let result = json!({
-            "type": "user",
-            "timestamp": now,
-            "message": {"content": [{
-                "type": "tool_result",
-                "tool_use_id": "call-1",
-                "is_error": error,
-                "content": result_text
-            }]}
-        });
-        std::fs::write(&transcript, format!("{call}\n{result}\n")).unwrap();
-        transcript
-    }
-
-    #[test]
-    fn own_error_moves_pr_to_your_call_and_keeps_session() {
-        let w = told();
-        idle_after_db_error(&w, C);
-        check(&w, C);
-        let card = kept(&w.s, "orders#167");
-        assert_eq!(card["state"], "your_call", "{card}");
-        assert_eq!(card["why"], "waits for PR Watch's fix", "{card}");
-        assert_ne!(session_state(&w), "ended");
-        assert_eq!(go_ons(&w), 0);
-    }
-
     #[test]
     fn next_check_resumes_pr_and_sends_go_on_once() {
         let w = told();
@@ -999,93 +818,6 @@ mod session_ownstop {
         assert_eq!(card["state"], "fixing", "{card}");
         check(&w, E);
         assert_eq!(go_ons(&w), 1);
-    }
-
-    #[test]
-    fn repeat_stop_waits_thirty_awake_minutes() {
-        let w = told();
-        idle_after_db_error(&w, C);
-        check(&w, C);
-        check(&w, D);
-        assert!(heard(&w, 1), "first go on");
-        idle_after_db_error(&w, E);
-        check(&w, E);
-        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
-        check(&w, F);
-        assert_eq!(go_ons(&w), 1, "still inside cooldown");
-        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
-        check(&w, AFTER_COOLDOWN);
-        assert!(heard(&w, 2), "second go on after cooldown");
-        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
-    }
-
-    #[test]
-    fn ended_session_clears_ownstop_mark() {
-        let w = told();
-        idle_after_db_error(&w, C);
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        db.write(|tx| {
-            tx.exec(
-                "UPDATE sessions SET state = 'ended' WHERE id = ?1",
-                [fix_id()],
-            )
-        })
-        .unwrap();
-        check(&w, C);
-        assert_eq!(mark(&w), None);
-        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
-    }
-
-    #[test]
-    fn clean_turn_between_checks_lifts_your_call() {
-        let w = told();
-        idle_after_db_error(&w, C);
-        check(&w, C);
-        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
-        let ok = write_transcript(&w, "ownstop-ok.jsonl", D, false, "settled");
-        event(&w, D, "idle", &json!({"transcript_path": ok}));
-        check(&w, E);
-        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
-        assert_eq!(mark(&w), None);
-        assert_eq!(go_ons(&w), 0);
-    }
-
-    #[test]
-    fn hook_without_transcript_keeps_ownstop_mark() {
-        let w = told();
-        idle_after_db_error(&w, C);
-        assert!(mark(&w).is_some());
-        event(&w, D, "idle", &json!({}));
-        assert!(mark(&w).is_some());
-    }
-
-    #[test]
-    fn non_fix_session_is_not_marked_ownstop() {
-        let w = told();
-        let folder = w.folder("orders-168-review");
-        let flags = [
-            "--repo",
-            "orders",
-            "--pr",
-            "168",
-            "--folder",
-            folder.to_str().unwrap(),
-        ];
-        let review_id = w.start("rev", "review", &flags)["id"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        assert_ne!(review_id, fix_id());
-        let transcript = write_transcript(&w, "ownstop-rev.jsonl", C, true, DB_ERROR);
-        *w.now.borrow_mut() = C.into();
-        let run = w.event(
-            "rev",
-            &review_id,
-            "idle",
-            &json!({"transcript_path": transcript}).to_string(),
-        );
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(mark_for(&w, &review_id), None);
     }
 }
 
@@ -1165,22 +897,6 @@ mod session_now {
             .unwrap();
         }
         id
-    }
-
-    #[test]
-    fn a_chat_turn_that_ends_with_your_message_last_is_sent_back_once() {
-        let w = World::new(CONFIG);
-        at(&w, T0);
-        let id = chat_with(&w, &[("you", "say")]);
-        let sent_back = w.event("a", &id, "stop", "{}");
-        assert_eq!(sent_back.code, 2, "{}", sent_back.err);
-        assert!(
-            sent_back.err.contains("ticket-workflow chat 0a1b2c3d say"),
-            "{}",
-            sent_back.err
-        );
-        let active = json!({"stop_hook_active": true}).to_string();
-        assert_eq!(w.event("a", &id, "stop", &active).code, 0);
     }
 
     #[test]

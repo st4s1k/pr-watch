@@ -1,10 +1,12 @@
+use std::borrow::Cow;
+
 pub struct Redact<'a>(pub &'a str);
 
 impl Redact<'_> {
     pub const BLANK: &str = "<secret>";
 
     const TOKENS: &str =
-        "ghp_:16 gho_:16 ghu_:16 ghs_:16 ghr_:16 github_pat_:20 xox:10 ATATT:16 sk-ant-:16 AIza:20";
+        "ghp_:16 gho_:16 ghu_:16 ghs_:16 ghr_:16 github_pat_:20 xox:10 ATATT:16 ATCTT:16 sk-ant-:16 AIza:20";
 
     fn tokens() -> impl Iterator<Item = (&'static str, usize)> {
         Self::TOKENS.split(' ').filter_map(|entry| {
@@ -13,8 +15,24 @@ impl Redact<'_> {
         })
     }
 
-    const SECRET_KEYS: [&str; 6] = [
-        "password", "passwd", "secret", "token", "api_key", "api-key",
+    const SECRET_KEYS: [&str; 17] = [
+        "password",
+        "passwd",
+        "secret",
+        "token",
+        "api_key",
+        "api-key",
+        "apikey",
+        "x-api-key",
+        "private_key",
+        "private-key",
+        "client_secret",
+        "client-secret",
+        "access_key",
+        "access-key",
+        "authorization",
+        "cookie",
+        "credential",
     ];
 
     const SECRET_PARAMS: [&str; 7] = [
@@ -27,10 +45,85 @@ impl Redact<'_> {
         "sig",
     ];
 
+    fn blank_pem(raw: &str) -> Cow<'_, str> {
+        if !raw.contains("-----BEGIN ") {
+            return Cow::Borrowed(raw);
+        }
+        let mut out = String::with_capacity(raw.len());
+        let mut cursor = 0;
+        let mut changed = false;
+        while let Some(rel) = raw[cursor..].find("-----BEGIN ") {
+            let start = cursor + rel;
+            let label_start = start + "-----BEGIN ".len();
+            let Some(rel_end) = raw[label_start..].find("-----") else {
+                break;
+            };
+            let label = &raw[label_start..label_start + rel_end];
+            let valid = label.len() <= 64
+                && label.contains("PRIVATE KEY")
+                && label
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == ' ' || c == '-');
+            if !valid {
+                out.push_str(&raw[cursor..label_start]);
+                cursor = label_start;
+                continue;
+            }
+            out.push_str(&raw[cursor..start]);
+            out.push_str(Self::BLANK);
+            changed = true;
+            let after_header = label_start + rel_end + 5;
+            let end_marker = format!("-----END {label}-----");
+            cursor = match raw[after_header..].find(&end_marker) {
+                Some(rel_close) => after_header + rel_close + end_marker.len(),
+                None => raw[after_header..]
+                    .find(['"', '\'', '}'])
+                    .map_or(raw.len(), |n| after_header + n),
+            };
+        }
+        if !changed {
+            return Cow::Borrowed(raw);
+        }
+        out.push_str(&raw[cursor..]);
+        Cow::Owned(out)
+    }
+
+    fn key_before(prev: &str, key: &str) -> bool {
+        let bare = prev.replace(['"', '\''], "");
+        let name = bare.trim_matches(|c: char| {
+            !c.is_alphanumeric() && c != '_' && c != '-' && c != ':' && c != '='
+        });
+        name.strip_suffix([':', '='])
+            .is_some_and(|n| n.ends_with(key))
+    }
+
+    fn is_open_scheme(raw: &str) -> bool {
+        let s = raw.trim_start_matches(['"', '\'']);
+        !s.contains(['"', '\'', '}', ']', ')', ',', ';'])
+            && matches!(
+                s.to_ascii_lowercase().as_str(),
+                "bearer" | "basic" | "token"
+            )
+    }
+
+    fn inner_value(raw: &str) -> &str {
+        raw.trim_start_matches(['"', '\''])
+            .trim_end_matches(['"', '\'', '}', ']', ')', ',', ';'])
+    }
+
+    fn is_basic_b64(s: &str) -> bool {
+        s.len() >= 8
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
+            && !s.chars().all(|c| c.is_ascii_lowercase())
+            && !s.chars().all(|c| c.is_ascii_uppercase())
+    }
+
     pub fn text(&self) -> String {
+        let text = Self::blank_pem(self.0);
         let mut out = String::new();
         let (mut before, mut before_that) = (String::new(), String::new());
-        let mut rest = self.0;
+        let mut rest = text.as_ref();
         while !rest.is_empty() {
             let space = rest.starts_with(char::is_whitespace);
             let end = rest
@@ -43,18 +136,21 @@ impl Redact<'_> {
                 continue;
             }
             let lower = piece.to_lowercase();
-            let value_of_key = Self::SECRET_KEYS.iter().any(|key| {
-                let bare = before.replace('"', "");
-                let name = bare.trim_matches(|c: char| {
-                    !c.is_alphanumeric() && c != '_' && c != '-' && c != ':' && c != '='
-                });
-                name.strip_suffix([':', '='])
-                    .is_some_and(|name| name.ends_with(key))
-            });
-            let after_scheme = matches!(before.as_str(), "bearer" | "token" | "basic")
-                && before_that == "authorization:"
-                || before == "bearer" && piece.len() >= 12;
-            if value_of_key || after_scheme {
+            let value_of_key = Self::SECRET_KEYS
+                .iter()
+                .any(|key| Self::key_before(&before, key));
+            let compact_before = before.replace(['"', '\''], "");
+            let open_before = before.trim_start_matches(['"', '\'']);
+            let after_scheme = (Self::is_open_scheme(&before)
+                && Self::key_before(&before_that, "authorization"))
+                || compact_before.ends_with("authorization:bearer")
+                || compact_before.ends_with("authorization:basic")
+                || compact_before.ends_with("authorization:token")
+                || (open_before == "bearer" && Self::inner_value(piece).len() >= 12)
+                || (open_before == "basic" && Self::is_basic_b64(Self::inner_value(piece)));
+            if value_of_key && Self::is_open_scheme(piece) {
+                out.push_str(piece);
+            } else if value_of_key || after_scheme {
                 out.push_str(&Self::blank_value(piece));
             } else {
                 out.push_str(&Self::blank_inside(piece));
@@ -66,6 +162,14 @@ impl Redact<'_> {
 
     fn token_char(c: char) -> bool {
         c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '=')
+    }
+
+    fn jwt_seg_char(c: char) -> bool {
+        c.is_ascii_alphanumeric() || matches!(c, '_' | '-')
+    }
+
+    fn jwt_sig_char(c: char) -> bool {
+        c.is_ascii_alphanumeric() || matches!(c, '_' | '+' | '/' | '=' | '-')
     }
 
     fn wrap_with_blank(raw: &str, trailing: &[char]) -> Option<String> {
@@ -93,6 +197,7 @@ impl Redact<'_> {
     fn blank_inside(word: &str) -> String {
         let mut word = word.to_string();
         Self::blank_tokens(&mut word);
+        Self::blank_jwts(&mut word);
         Self::blank_userinfo(&mut word);
         Self::blank_params(&mut word);
         Self::blank_pairs(&word)
@@ -117,6 +222,44 @@ impl Redact<'_> {
         }
     }
 
+    fn blank_jwts(word: &mut String) {
+        let mut from = 0;
+        while let Some(rel) = word[from..].find("eyJ") {
+            let at = from + rel;
+            let after_h_prefix = at + 3;
+            let h_tail = &word[after_h_prefix..];
+            let h_run = h_tail
+                .find(|c: char| !Self::jwt_seg_char(c))
+                .unwrap_or(h_tail.len());
+            let dot1 = after_h_prefix + h_run;
+            if h_run < 5 || !word[dot1..].starts_with(".eyJ") {
+                from = after_h_prefix;
+                continue;
+            }
+            let after_p_prefix = dot1 + 4;
+            let p_tail = &word[after_p_prefix..];
+            let p_run = p_tail
+                .find(|c: char| !Self::jwt_seg_char(c))
+                .unwrap_or(p_tail.len());
+            let dot2 = after_p_prefix + p_run;
+            if p_run < 5 || !word[dot2..].starts_with('.') {
+                from = after_h_prefix;
+                continue;
+            }
+            let sig_start = dot2 + 1;
+            let sig_tail = &word[sig_start..];
+            let sig_run = sig_tail
+                .find(|c: char| !Self::jwt_sig_char(c))
+                .unwrap_or(sig_tail.len());
+            if sig_run < 6 {
+                from = after_h_prefix;
+                continue;
+            }
+            word.replace_range(at..sig_start + sig_run, Self::BLANK);
+            from = at + Self::BLANK.len();
+        }
+    }
+
     fn blank_userinfo(word: &mut String) {
         let mut from = 0;
         while let Some(rel) = word[from..].find("://") {
@@ -135,18 +278,28 @@ impl Redact<'_> {
     }
 
     fn blank_params(word: &mut String) {
-        for param in Self::SECRET_PARAMS {
-            for lead in ['?', '&'] {
-                let wanted = format!("{lead}{param}=");
-                let mut from = 0;
-                while let Some(rel) = word[from..].find(&wanted) {
-                    let start = from + rel + wanted.len();
-                    let run = word[start..]
-                        .find(['&', '#', '"', '\'', ')', ']', '}'])
-                        .unwrap_or(word.len() - start);
-                    word.replace_range(start..start + run, Self::BLANK);
-                    from = start + Self::BLANK.len();
-                }
+        let mut from = 0;
+        while let Some(rel) = word[from..].find(['?', '&']) {
+            let name_start = from + rel + 1;
+            let tail = &word[name_start..];
+            let stop = tail
+                .find(['=', '&', '#', '?', '"', '\'', ')', ']', '}'])
+                .unwrap_or(tail.len());
+            if tail.as_bytes().get(stop) != Some(&b'=') {
+                from = name_start;
+                continue;
+            }
+            let p = tail[..stop].to_lowercase();
+            let val_start = name_start + stop + 1;
+            let val_tail = &word[val_start..];
+            let run = val_tail
+                .find(['&', '#', '"', '\'', ')', ']', '}'])
+                .unwrap_or(val_tail.len());
+            if run > 0 && (Self::SECRET_PARAMS.contains(&p.as_str()) || Self::is_secret_key(&p)) {
+                word.replace_range(val_start..val_start + run, Self::BLANK);
+                from = val_start + Self::BLANK.len();
+            } else {
+                from = val_start;
             }
         }
     }
@@ -172,19 +325,24 @@ impl Redact<'_> {
             return seg.to_string();
         };
         let sep = &seg[raw_name.len()..=raw_name.len()];
-        if let Some(inner) = raw_val.strip_prefix('{') {
-            return format!("{raw_name}{sep}{{{}", Self::blank_pair(inner));
+        if Self::is_open_scheme(raw_val) && Self::is_secret_key(raw_name) {
+            return seg.to_string();
         }
-        if raw_val.is_empty()
-            || raw_val.starts_with("//")
-            || raw_val.contains(Self::BLANK)
+        let nested = raw_val.trim_start_matches(['{', '[']);
+        let prefix = &raw_val[..raw_val.len() - nested.len()];
+        if !prefix.is_empty() && nested.contains(['=', ':']) {
+            return format!("{raw_name}{sep}{prefix}{}", Self::blank_pair(nested));
+        }
+        if nested.is_empty()
+            || nested.starts_with("//")
+            || nested.contains(Self::BLANK)
             || !Self::is_secret_key(raw_name)
         {
             return seg.to_string();
         }
-        Self::wrap_with_blank(raw_val, &['"', '\'', '}', ']', ')', ';']).map_or_else(
+        Self::wrap_with_blank(nested, &['"', '\'', '}', ']', ')', ';']).map_or_else(
             || seg.to_string(),
-            |masked| format!("{raw_name}{sep}{masked}"),
+            |masked| format!("{raw_name}{sep}{prefix}{masked}"),
         )
     }
 }

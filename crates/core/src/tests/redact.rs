@@ -103,7 +103,7 @@ fn a_token_after_a_token_start_that_is_too_short_is_still_blanked() {
 }
 
 #[test]
-fn the_token_table_keeps_its_ten_prefixes_and_lengths() {
+fn the_token_table_keeps_its_eleven_prefixes_and_lengths() {
     let table: Vec<(&str, usize)> = Redact::tokens().collect();
     assert_eq!(
         table,
@@ -116,9 +116,130 @@ fn the_token_table_keeps_its_ten_prefixes_and_lengths() {
             ("github_pat_", 20),
             ("xox", 10),
             ("ATATT", 16),
+            ("ATCTT", 16),
             ("sk-ant-", 16),
             ("AIza", 20),
         ]
+    );
+}
+
+#[test]
+fn missed_auth_query_jwt_pem_and_array_patterns_are_blanked() {
+    let atctt = concat!("ATCTT", "3xFfGF0aBcDeFgHiJkLmNoPqR==");
+    let jwt = concat!(
+        "eyJ",
+        "hbGciOiJIUzI1NiJ9.",
+        "eyJ",
+        "zdWIiOiIxMjM0NTY3ODkwIn0.",
+        "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    );
+    let basic_b64 = "dXNlcjpwYXNz";
+    let bearer_tok = "tokValue1234567890";
+    let pem_multi = concat!(
+        "-----BEGIN RSA PRIVATE KEY-----\n",
+        "MIIEowIBAAKCAQEA0123456789abcdef\n",
+        "-----END RSA PRIVATE KEY-----"
+    );
+    let pem_inline = concat!(
+        "{\"private_key\":\"-----BEGIN PRIVATE KEY-----\\n",
+        "MIIEvQIBADANBg\\n",
+        "-----END PRIVATE KEY-----\"}"
+    );
+    let pem_trunc = concat!(
+        "{\"key\":\"-----BEGIN EC PRIVATE KEY-----\\n",
+        "MHcCAQEEtruncatedbody\"}"
+    );
+    let pem_pub = concat!(
+        "-----BEGIN PUBLIC KEY-----\n",
+        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n",
+        "-----END PUBLIC KEY-----"
+    );
+
+    assert_eq!(
+        Redact(&format!(r#"{{"Authorization": "Bearer {bearer_tok}"}}"#)).text(),
+        r#"{"Authorization": "Bearer <secret>"}"#
+    );
+    assert_eq!(
+        Redact(&format!(r#"{{"Authorization": "Basic {basic_b64}"}}"#)).text(),
+        r#"{"Authorization": "Basic <secret>"}"#
+    );
+    assert_eq!(
+        Redact(&format!(r#"{{"Authorization":"Basic {basic_b64}"}}"#)).text(),
+        r#"{"Authorization":"Basic <secret>"}"#
+    );
+    assert_eq!(
+        Redact(&format!(r#"{{"Authorization":"Bearer {bearer_tok}"}}"#)).text(),
+        r#"{"Authorization":"Bearer <secret>"}"#
+    );
+    assert_eq!(
+        Redact(&format!("Authorization:Bearer {bearer_tok}")).text(),
+        "Authorization:Bearer <secret>"
+    );
+    assert_eq!(
+        Redact(&format!("Authorization:Bearer{bearer_tok}")).text(),
+        "Authorization:<secret>"
+    );
+    assert_eq!(
+        Redact(&format!("Authorization:Basic{basic_b64}")).text(),
+        "Authorization:<secret>"
+    );
+    assert_eq!(
+        Redact(&format!("Basic {basic_b64}")).text(),
+        "Basic <secret>"
+    );
+    assert_eq!(
+        Redact("Basic authentication failed").text(),
+        "Basic authentication failed"
+    );
+    assert_eq!(Redact("Basic HTTP checks").text(), "Basic HTTP checks");
+
+    assert_eq!(
+        Redact("GET /v1?api_key=k1&Token=t2&Access_Token=a3&Client_Secret=c4&page=2").text(),
+        "GET /v1?api_key=<secret>&Token=<secret>&Access_Token=<secret>&Client_Secret=<secret>&page=2"
+    );
+    assert_eq!(
+        Redact(&format!("jwt={jwt} done")).text(),
+        "jwt=<secret> done"
+    );
+    assert_eq!(
+        Redact(&format!("scoped {atctt} refused")).text(),
+        "scoped <secret> refused"
+    );
+    assert_eq!(
+        Redact(&format!("before\n{pem_multi}\nafter")).text(),
+        "before\n<secret>\nafter"
+    );
+    assert_eq!(Redact(pem_inline).text(), r#"{"private_key":"<secret>"}"#);
+    assert_eq!(Redact(pem_trunc).text(), r#"{"key":"<secret>"}"#);
+    assert_eq!(Redact(pem_pub).text(), pem_pub);
+
+    for (raw, want) in [
+        ("apikey=abc123", "apikey=<secret>"),
+        ("X-Api-Key: abc123", "X-Api-Key: <secret>"),
+        ("private_key=abc123", "private_key=<secret>"),
+        ("private-key: abc123", "private-key: <secret>"),
+        ("client_secret=abc123", "client_secret=<secret>"),
+        ("client-secret: abc123", "client-secret: <secret>"),
+        ("access_key=abc123", "access_key=<secret>"),
+        ("access-key: abc123", "access-key: <secret>"),
+        ("Authorization: rawval123", "Authorization: <secret>"),
+        ("Cookie: sid=xyz789", "Cookie: <secret>"),
+        ("credential=abc123", "credential=<secret>"),
+    ] {
+        assert_eq!(Redact(raw).text(), want, "{raw}");
+    }
+
+    assert_eq!(
+        Redact(r#"[{"token":"aaaa"}]"#).text(),
+        r#"[{"token":"<secret>"}]"#
+    );
+    assert_eq!(
+        Redact(r#"{"items":[{"token":"aaaa"}]}"#).text(),
+        r#"{"items":[{"token":"<secret>"}]}"#
+    );
+    assert_eq!(
+        Redact(r#"{"token":["aaaa"]}"#).text(),
+        r#"{"token":["<secret>"]}"#
     );
 }
 

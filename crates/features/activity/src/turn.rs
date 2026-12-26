@@ -3,6 +3,7 @@ use prw_core::cli::logcall::LogCall;
 use prw_core::cli::logentry::LogEntry;
 use prw_core::cli::logwho::LogWho;
 use prw_core::cli::Cli;
+use prw_core::redact::Redact;
 
 const RESULT_LINES: usize = 6;
 
@@ -89,7 +90,8 @@ fn tool_line(call: &LogCall) -> String {
             .iter()
             .map(|key| field(key).trim())
             .find(|value| !value.is_empty())
-            .unwrap_or("");
+            .map(|value| Redact(value).text())
+            .unwrap_or_default();
         let note = if said.is_empty() {
             String::new()
         } else {
@@ -99,8 +101,9 @@ fn tool_line(call: &LogCall) -> String {
             .iter()
             .map(|key| field(key))
             .find(|value| !value.is_empty())
-            .unwrap_or("");
-        return format!("**Command**{note}\n\n{}", fenced(command, "sh"));
+            .map(|value| Redact(value).text())
+            .unwrap_or_default();
+        return format!("**Command**{note}\n\n{}", fenced(&command, "sh"));
     }
     let what = [
         "file_path",
@@ -119,7 +122,8 @@ fn tool_line(call: &LogCall) -> String {
     .iter()
     .map(|key| field(key))
     .find(|value| !value.is_empty())
-    .unwrap_or("");
+    .map(|value| Redact(value).text())
+    .unwrap_or_default();
     if what.is_empty() {
         format!("**{name}**")
     } else {
@@ -131,7 +135,7 @@ fn parts_of(entry: &LogEntry) -> Vec<String> {
     let mut parts = Vec::new();
     let text = entry.text.trim();
     if !text.is_empty() {
-        parts.push(text.to_string());
+        parts.push(Redact(text).text());
     }
     for call in &entry.calls {
         parts.push(tool_line(call));
@@ -142,7 +146,8 @@ fn parts_of(entry: &LogEntry) -> Vec<String> {
         } else {
             "**Result**"
         };
-        parts.push(format!("{head}\n\n{}", folded(&result.text)));
+        let clean = Redact(&result.text).text();
+        parts.push(format!("{head}\n\n{}", folded(&clean)));
     }
     parts
 }

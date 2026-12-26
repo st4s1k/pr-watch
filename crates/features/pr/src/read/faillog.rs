@@ -30,6 +30,7 @@ impl<'a> Faillog<'a> {
         network: bool,
         now: i64,
     ) -> Option<(String, bool)> {
+        let why = prw_core::redact::Redact(why).text();
         let repo = self.repo;
         keep::Keep::on(conn)
             .note_put(keep::READ_TRIED, repo, &now.to_string())
@@ -43,7 +44,7 @@ impl<'a> Faillog<'a> {
             since,
             logged: if still { now } else { logged },
             network,
-            why: why.to_string(),
+            why: why.clone(),
         };
         keep::Keep::on(conn)
             .put_read_failing(repo, &failing)
@@ -53,7 +54,7 @@ impl<'a> Faillog<'a> {
             let line = format!("{repo} still failing since {start} UTC: {why}");
             return Some((line, true));
         }
-        is_new_text.then(|| (why.to_string(), false))
+        is_new_text.then_some((why, false))
     }
 
     pub fn slow(&self, conn: &mut Db, why: &str, now: i64) -> Option<(String, bool)> {

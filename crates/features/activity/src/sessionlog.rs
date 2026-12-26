@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::cli::Cli;
+use prw_core::redact::Redact;
 use prw_types::clock::{self, when};
 use prw_types::statedir::StateDir;
 
@@ -17,13 +18,20 @@ pub struct SessionLog<'a> {
 
 impl SessionLog<'_> {
     fn markdown(&self, log: &str, now: i64) -> String {
-        let (title, facts) = (self.title, self.facts);
+        let title = Redact(self.title).text();
         let mut lines = vec![format!("# {title}"), String::new()];
         lines.extend(
-            facts
+            self.facts
                 .iter()
                 .filter(|(_, value)| !value.is_empty())
-                .map(|(label, value)| format!("- **{label}:** {value}")),
+                .map(|(label, value)| {
+                    let clean = if Redact::is_secret_key(label) {
+                        Redact::BLANK.to_string()
+                    } else {
+                        Redact(value).text()
+                    };
+                    format!("- **{label}:** {clean}")
+                }),
         );
         lines.push(String::new());
         for turn in Turn::all_for(self.cli, log) {
@@ -64,3 +72,7 @@ impl SessionLog<'_> {
         Ok(file)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/sessionlog.rs"]
+mod tests;

@@ -73,9 +73,17 @@ impl Fields {
     }
 
     fn text(&mut self, field: &Field, value: &str) {
+        let clean = if !value.is_empty()
+            && value != "\"\""
+            && crate::redact::Redact::is_secret_key(field.name())
+        {
+            crate::redact::Redact::BLANK.to_string()
+        } else {
+            crate::redact::Redact(value).text()
+        };
         self.put(
             field,
-            value.chars().take(LONGEST).collect::<String>().into(),
+            clean.chars().take(LONGEST).collect::<String>().into(),
         );
     }
 }

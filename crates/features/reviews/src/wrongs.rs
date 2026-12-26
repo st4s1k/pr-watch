@@ -73,7 +73,9 @@ impl Wrongs<'_, '_> {
         for notes in Self::work_files(&tickets, SEED_DEPTH) {
             for note in fs::read_to_string(&notes).unwrap_or_default().lines() {
                 if note.contains(NOTE_LINE) {
-                    let line = json!({"at": "", "pr": Self::pr_named(note), "head": "", "finding": note.trim().trim_start_matches("- "), "how": "seed"});
+                    let finding =
+                        prw_core::redact::Redact(note.trim().trim_start_matches("- ")).text();
+                    let line = json!({"at": "", "pr": Self::pr_named(note), "head": "", "finding": finding, "how": "seed"});
                     lines.push(line.to_string());
                 }
             }
@@ -130,7 +132,8 @@ impl Wrong<'_> {
         if !file.exists() {
             Wrongs::seed(&file);
         }
-        let line = json!({"at": clock::stamp(now), "pr": self.pr, "head": self.head, "finding": self.finding, "how": self.how});
+        let finding = prw_core::redact::Redact(self.finding).text();
+        let line = json!({"at": clock::stamp(now), "pr": self.pr, "head": self.head, "finding": finding, "how": self.how});
         Wrongs::append(&file, &[line.to_string()]);
     }
 }

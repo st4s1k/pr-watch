@@ -50,6 +50,29 @@ fn a_span_writes_one_line_with_its_fields_and_time() {
 }
 
 #[test]
+fn span_fields_redact_embedded_secrets_and_secret_keys() {
+    let path = file("redact");
+    let gh_tok = concat!("ghp_", "abcdefghijklmnopqrstuvwx");
+    with_default(subscriber(&path), || {
+        let span = tracing::info_span!(
+            "call",
+            note = format!("failed with {gh_tok}").as_str(),
+            token = "plain-secret-val",
+            api_key = "another-secret",
+            empty_token = ""
+        );
+        let _guard = span.enter();
+    });
+    let all = lines(&path);
+    assert_eq!(all.len(), 1);
+    let fields = &all[0].fields;
+    assert_eq!(fields["note"], "failed with <secret>");
+    assert_eq!(fields["token"], "<secret>");
+    assert_eq!(fields["api_key"], "<secret>");
+    assert_eq!(fields["empty_token"], "");
+}
+
+#[test]
 fn a_child_names_its_parent_and_takes_its_item() {
     let path = file("child");
     with_default(subscriber(&path), || {

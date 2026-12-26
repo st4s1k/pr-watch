@@ -152,3 +152,33 @@ fn worked_stamps_read_well_even_with_no_prior_failure_and_errors_keep_it() {
         Some((NOON + 240).to_string().as_str())
     );
 }
+
+#[test]
+fn failed_and_slow_redact_secrets_before_storing_and_returning() {
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let log = Faillog::of("docs");
+    let gh_tok = concat!("ghp_", "abcdefghijklmnopqrstuvwx");
+    let why = format!("HTTP 401 with {gh_tok} and Authorization: Bearer tokValue1234567890");
+
+    let (line, still) = log.failed(&mut conn, &why, false, NOON).unwrap();
+    assert!(!still);
+    assert!(!line.contains(gh_tok), "{line}");
+    assert!(!line.contains("tokValue1234567890"), "{line}");
+    assert!(line.contains("<secret>"), "{line}");
+
+    let stored = kept(&conn);
+    assert!(!stored.why.contains(gh_tok), "{}", stored.why);
+    assert!(!stored.why.contains("tokValue1234567890"), "{}", stored.why);
+    assert!(stored.why.contains("<secret>"), "{}", stored.why);
+
+    let slow_log = Faillog::of("api");
+    let slow_why = format!("slow with https://me:hunter2@host.test?token=tok987");
+    assert!(slow_log.slow(&mut conn, &slow_why, NOON).is_none());
+    let (slow_line, _) = slow_log.slow(&mut conn, &slow_why, NOON + 60).unwrap();
+    assert!(!slow_line.contains("hunter2"), "{slow_line}");
+    assert!(!slow_line.contains("tok987"), "{slow_line}");
+    assert!(slow_line.contains("<secret>"), "{slow_line}");
+    let slow_stored = keep::Keep::on(&conn).read_failing("api").unwrap().unwrap();
+    assert!(!slow_stored.why.contains("hunter2"), "{}", slow_stored.why);
+    assert!(!slow_stored.why.contains("tok987"), "{}", slow_stored.why);
+}

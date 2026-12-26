@@ -45,3 +45,48 @@ fn the_seed_takes_each_withdrawn_note_with_its_pr() {
     );
     assert_eq!(Wrongs::pr_named("- Finding 1 withdrawn by the author"), "");
 }
+
+#[test]
+fn wrong_add_and_seed_redact_secrets_in_persisted_findings() {
+    let dir = prw_types::fresh_dir("prw-wrongs-redact");
+    let state_dir = StateDir::new(&dir);
+    let tickets_dir = dir.join("tickets").join("T-1");
+    fs::create_dir_all(&tickets_dir).unwrap();
+
+    let atctt = concat!("ATCTT", "3xFfGF0aBcDeFgHiJkLmNoPqR==");
+    let gh_tok = concat!("ghp_", "abcdefghijklmnopqrstuvwx");
+    fs::write(
+        tickets_dir.join("WORK.md"),
+        format!("- Finding 1 of PR 42 saw {atctt}, withdrawn by the author\n"),
+    )
+    .unwrap();
+    fs::write(
+        state_dir.config(),
+        json!({"tickets_dir": dir.join("tickets").to_string_lossy()}).to_string(),
+    )
+    .unwrap();
+
+    let conn = prw_store::store::open(&state_dir.join("state.db")).unwrap();
+    Wrong {
+        pr: "42",
+        head: "aaaa001",
+        finding: &format!("token {gh_tok} in header"),
+        how: "not relevant",
+    }
+    .add(&conn, 1_800_000_000);
+
+    let saved = fs::read_to_string(state_dir.join(FILE)).unwrap();
+    assert!(!saved.contains(atctt), "{saved}");
+    assert!(!saved.contains(gh_tok), "{saved}");
+    let rows: Vec<serde_json::Value> = saved
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 2, "{saved}");
+    assert!(
+        rows[0]["finding"].as_str().unwrap().contains("<secret>"),
+        "{}",
+        rows[0]
+    );
+    assert_eq!(rows[1]["finding"], "token <secret> in header");
+}

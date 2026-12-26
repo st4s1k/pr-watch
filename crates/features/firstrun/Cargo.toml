@@ -11,11 +11,10 @@ workspace = true
 
 [dependencies]
 prw-core.workspace = true
-prw-types.workspace = true
 prw-install.workspace = true
+prw-types.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-vt100.workspace = true
 
 [dev-dependencies]
 mockall.workspace = true

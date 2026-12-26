@@ -2,8 +2,9 @@ use serde_json::Value;
 
 use super::client::Client;
 use super::launch::Launch;
+use super::localterm::LocalTerm;
 use prw_core::session::start::{Job, Setup};
-use prw_core::session::{ClientError, StartError};
+use prw_core::session::{ClientError, StartError, TermRun, TermSize};
 use prw_core::sessions::Sessions;
 use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
@@ -45,6 +46,10 @@ impl Sessions for SessionHost {
 
     fn screen_since(&self, id: &SessionId, since: &str) -> Result<Value, ClientError> {
         Client::new(&self.state).screen_with_history(id, since)
+    }
+
+    fn paint_screen(&self, ansi: &str, size: TermSize) -> Vec<Vec<TermRun>> {
+        LocalTerm::paint_rows(ansi, size)
     }
 
     fn info(&self, id: &SessionId) -> Result<Value, ClientError> {

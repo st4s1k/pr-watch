@@ -7,8 +7,10 @@ pub mod jobs;
 pub mod kind;
 pub mod last;
 mod life;
+mod screenlines;
 pub mod start;
 mod starterror;
+mod term;
 
 pub use attached::Attached;
 pub use clienterror::ClientError;
@@ -16,4 +18,6 @@ pub use enverror::EnvError;
 pub use hostend::HostEnd;
 pub use kind::{Kind, Tool};
 pub use life::Life;
+pub use screenlines::ScreenLines;
 pub use starterror::StartError;
+pub use term::{TermCursor, TermHue, TermRun, TermSize, TermSnapshot, TermStyle};

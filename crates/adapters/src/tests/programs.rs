@@ -120,7 +120,7 @@ fn a_piped_caller_of_programs_prw_ends_while_the_child_runs_on() {
 
 #[test]
 fn spawn_pty_runs_sign_in_program_and_ends() {
-    use std::io::{Read, Write};
+    use std::io::Write;
     use std::sync::{Arc, Mutex};
     use std::time::Instant;
 
@@ -134,23 +134,19 @@ fn spawn_pty_runs_sign_in_program_and_ends() {
             24,
         )
         .expect("spawn_pty starts fake-agy");
-    let mut reader = pty.reader.take().unwrap();
+    let mut screen_reader = pty.screen.take().unwrap();
     let mut writer = pty.writer.take().unwrap();
-    let screen = Arc::new(Mutex::new(crate::session::TermScreen::new(120, 24)));
-    let screen_bg = Arc::clone(&screen);
+    let latest = Arc::new(Mutex::new(Vec::<String>::new()));
+    let latest_bg = Arc::clone(&latest);
     let reader_handle = std::thread::spawn(move || {
-        let mut chunk = [0u8; 4096];
-        while let Ok(n) = reader.read(&mut chunk) {
-            if n == 0 {
-                break;
-            }
-            screen_bg.lock().unwrap().process(&chunk[..n]);
+        while let Ok(Some(lines)) = screen_reader.next_lines() {
+            *latest_bg.lock().unwrap() = lines;
         }
     });
 
     let deadline = Instant::now() + Duration::from_secs(15);
     loop {
-        let lines = screen.lock().unwrap().lines().join("\n");
+        let lines = latest.lock().unwrap().join("\n");
         if lines.contains("Paste verification code:") {
             break;
         }
@@ -172,7 +168,7 @@ fn spawn_pty_runs_sign_in_program_and_ends() {
         let _ = eof_tx.send(reader_handle.join().is_ok());
     });
     assert_eq!(eof_rx.recv_timeout(Duration::from_secs(5)), Ok(true));
-    let lines = screen.lock().unwrap().lines().join("\n");
+    let lines = latest.lock().unwrap().join("\n");
     assert!(lines.contains("Signed in"), "lines={lines}");
 }
 
@@ -197,7 +193,7 @@ impl DeafPids {
 struct DeafSignIn {
     pty: SpawnedPty,
     pids: DeafPids,
-    _output: io::BufReader<Box<dyn io::Read + Send>>,
+    _screen: Box<dyn prw_core::session::ScreenLines>,
 }
 
 #[cfg(unix)]
@@ -207,27 +203,34 @@ impl DeafSignIn {
     const LIMIT: Duration = Duration::from_secs(5);
 
     fn start() -> Self {
-        use std::io::BufRead;
-
         let args = ["-c".to_string(), Self::SCRIPT.to_string()];
         let mut pty = HostPrograms.spawn_pty("/bin/sh", &args, 120, 24).unwrap();
-        let mut output = io::BufReader::new(pty.reader.take().unwrap());
-        let mut line = String::new();
-        output.read_line(&mut line).unwrap();
-        let pids: Vec<u32> = line
-            .trim()
-            .strip_prefix("ready ")
-            .unwrap_or_else(|| panic!("the program is not ready: {line:?}"))
-            .split(' ')
-            .map(|pid| pid.parse().unwrap())
-            .collect();
+        let mut screen = pty.screen.take().unwrap();
+        let pids = loop {
+            let lines = screen
+                .next_lines()
+                .unwrap()
+                .expect("the program is not ready");
+            if let Some(ready) = lines
+                .iter()
+                .find_map(|line| line.trim().strip_prefix("ready "))
+            {
+                let pids: Vec<u32> = ready
+                    .split_whitespace()
+                    .filter_map(|pid| pid.parse().ok())
+                    .collect();
+                if pids.len() >= 2 {
+                    break pids;
+                }
+            }
+        };
         Self {
             pty,
             pids: DeafPids {
                 program: pids[0],
                 helper: pids[1],
             },
-            _output: output,
+            _screen: screen,
         }
     }
 }
@@ -238,7 +241,7 @@ fn the_killer_ends_a_sign_in_that_ignores_soft_signals() {
     let DeafSignIn {
         mut pty,
         pids,
-        _output,
+        _screen,
     } = DeafSignIn::start();
     let (ended_tx, ended_rx) = std::sync::mpsc::sync_channel(1);
 

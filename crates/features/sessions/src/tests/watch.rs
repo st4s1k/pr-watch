@@ -1,11 +1,33 @@
 use super::*;
 use mockall::predicate::eq;
 use prw_core::session::last::LastScreens;
-use prw_core::session::ClientError;
+use prw_core::session::{ClientError, TermHue, TermRun, TermSize, TermStyle};
 use prw_core::sessions::MockSessions;
 
-fn gone() -> MockSessions {
+fn plain_rows(ansi: &str, size: TermSize) -> Vec<Vec<TermRun>> {
+    let mut rows: Vec<Vec<TermRun>> = ansi
+        .split('\n')
+        .map(|line| {
+            let text = line.trim_end_matches('\r').trim_end();
+            if text.is_empty() {
+                Vec::new()
+            } else {
+                vec![TermRun::plain(text.to_string())]
+            }
+        })
+        .collect();
+    rows.resize_with(usize::from(size.rows), Vec::new);
+    rows
+}
+
+fn painter() -> MockSessions {
     let mut sessions = MockSessions::new();
+    sessions.expect_paint_screen().returning(plain_rows);
+    sessions
+}
+
+fn gone() -> MockSessions {
+    let mut sessions = painter();
     sessions
         .expect_screen_since()
         .returning(|id, _| Err(ClientError::NotRunning(id.to_string())));
@@ -25,7 +47,34 @@ fn folder(name: &str) -> StateDir {
 fn the_answer_gives_each_run_its_hues_and_marks() {
     let screen =
         json!({"cols": 20, "rows": 2, "ansi": "\x1b[1;32mok\x1b[0m plain\x1b[38;2;1;2;3m\x1b[4mx"});
-    let watched = Watched::from(&screen, true, 0);
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_paint_screen()
+        .with(
+            eq("\x1b[1;32mok\x1b[0m plain\x1b[38;2;1;2;3m\x1b[4mx"),
+            eq(TermSize::new(20, 2)),
+        )
+        .returning(|_, _| {
+            vec![
+                vec![
+                    TermRun {
+                        text: "ok".into(),
+                        fg: TermHue::Ansi(2),
+                        bg: TermHue::Ground,
+                        style: TermStyle::from_bits(TermStyle::BOLD),
+                    },
+                    TermRun::plain(" plain".into()),
+                    TermRun {
+                        text: "x".into(),
+                        fg: TermHue::Rgb { r: 1, g: 2, b: 3 },
+                        bg: TermHue::Ground,
+                        style: TermStyle::from_bits(TermStyle::UNDER),
+                    },
+                ],
+                Vec::new(),
+            ]
+        });
+    let watched = Watched::from(&sessions, &screen, true, 0);
     let answer = watched.answer();
     assert_eq!(
         (&answer["ok"], &answer["live"]),
@@ -68,7 +117,7 @@ fn an_unfit_id_has_no_screen() {
         json!({"cols": 10, "rows": 1, "ansi": "secret"}).to_string(),
     )
     .unwrap();
-    let sessions = MockSessions::new();
+    let sessions = painter();
     assert!(Watched::read(&dir, &sessions, "../outside", "").is_none());
     assert!(Watched::read(&dir, &sessions, "a..b", "").is_none());
     assert!(Watched::read(&dir, &sessions, "", "").is_none());
@@ -87,7 +136,8 @@ fn history_rows_come_before_the_screen_in_order() {
         "cols": 20, "rows": 10, "ansi": shown.join("\r\n"),
         "history": [page(0), page(10), page(20)],
     });
-    let answer = Watched::from(&screen, true, 0).answer();
+    let sessions = painter();
+    let answer = Watched::from(&sessions, &screen, true, 0).answer();
     assert_eq!(answer["rows"].as_array().unwrap().len(), 40, "{answer}");
     for (row, text) in [(0, "h0"), (29, "h29"), (30, "s0"), (39, "s9")] {
         assert_eq!(answer["rows"][row][0]["text"], text, "row {row}");
@@ -95,7 +145,7 @@ fn history_rows_come_before_the_screen_in_order() {
     assert_eq!(answer["history"], 30);
 
     screen.as_object_mut().unwrap().remove("history");
-    let answer = Watched::from(&screen, false, 0).answer();
+    let answer = Watched::from(&sessions, &screen, false, 0).answer();
     assert_eq!(answer["rows"].as_array().unwrap().len(), 10, "{answer}");
     assert_eq!(answer["rows"][0][0]["text"], "s0");
     assert_eq!(answer["history"], 0);
@@ -104,7 +154,7 @@ fn history_rows_come_before_the_screen_in_order() {
 #[test]
 fn a_live_sessions_screen_is_read_from_its_host_since_the_line_asked() {
     let dir = folder("live");
-    let mut sessions = MockSessions::new();
+    let mut sessions = painter();
     let t1: prw_types::SessionId = "t1".parse().unwrap();
     sessions
         .expect_screen_since()

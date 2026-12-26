@@ -1,5 +1,4 @@
 use std::io::{Read, Write};
-use std::num::NonZeroU16;
 use std::process::Child;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -9,6 +8,7 @@ use crate::Error;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::programs::Programs;
+use prw_core::session::ScreenLines;
 use serde_json::{json, Value};
 
 const TIMEOUT: Duration = Duration::from_secs(300);
@@ -196,37 +196,11 @@ fn observe_fragment(fragment: &str, now: &mut Inner) {
     }
 }
 
-fn screen_lines(parser: &vt100::Parser) -> Vec<String> {
-    let mut lines: Vec<String> = parser
-        .screen()
-        .rows(0, PTY_COLS)
-        .map(|row| row.trim_end().to_string())
-        .collect();
-    while lines.last().is_some_and(String::is_empty) {
-        lines.pop();
-    }
-    lines
-}
-
-fn read_pty(
-    mut from: impl Read + Send + 'static,
-    inner: Arc<Mutex<Inner>>,
-) -> thread::JoinHandle<()> {
+fn read_pty(mut screen: Box<dyn ScreenLines>, inner: Arc<Mutex<Inner>>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
-        let rows = NonZeroU16::new(PTY_ROWS).unwrap_or(NonZeroU16::MIN);
-        let cols = NonZeroU16::new(PTY_COLS).unwrap_or(NonZeroU16::MIN);
-        let mut parser = vt100::Parser::new(rows, cols, 0);
-        let mut buf = [0u8; 4096];
-        loop {
-            match from.read(&mut buf) {
-                Ok(0) | Err(_) => break,
-                Ok(n) => {
-                    parser.process(&buf[..n]);
-                    let lines = screen_lines(&parser);
-                    let mut now = held(&inner);
-                    observe_screen(&lines, &mut now);
-                }
-            }
+        while let Ok(Some(lines)) = screen.next_lines() {
+            let mut now = held(&inner);
+            observe_screen(&lines, &mut now);
         }
     })
 }
@@ -378,10 +352,10 @@ fn start_pty(programs: &dyn Programs, cli: Cli) -> Result<CliLogin, Error> {
             cli: program.into(),
             why: why.to_string(),
         })?;
-    let Some(reader) = pty.reader.take() else {
+    let Some(screen) = pty.screen.take() else {
         return Err(Error::CannotRun {
             cli: program.into(),
-            why: "pty reader missing".into(),
+            why: "pty screen missing".into(),
         });
     };
     let Some(writer_box) = pty.writer.take() else {
@@ -393,7 +367,7 @@ fn start_pty(programs: &dyn Programs, cli: Cli) -> Result<CliLogin, Error> {
     let pty_killer = Arc::clone(&pty.killer);
     let inner = Arc::new(Mutex::new(Inner::default()));
     let writer: SharedWriter = Arc::new(Mutex::new(Some(writer_box)));
-    let reader_handle = read_pty(reader, Arc::clone(&inner));
+    let reader_handle = read_pty(screen, Arc::clone(&inner));
     let killer: SharedKiller = Arc::new(Mutex::new(Some(Box::new(move || {
         pty_killer();
     }))));

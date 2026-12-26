@@ -5249,7 +5249,6 @@ dependencies = [
  "serde_json",
  "testkit",
  "thiserror 2.0.21",
- "vt100",
 ]
 
 [[package]]
@@ -5528,7 +5527,6 @@ dependencies = [
  "testkit",
  "thiserror 2.0.21",
  "tracing",
- "vt100",
 ]
 
 [[package]]

@@ -18,6 +18,7 @@ pub(crate) mod ptywrite;
 pub mod relay;
 pub mod sessionhost;
 pub mod termscreen;
+mod termscreenreader;
 
 pub use attacherror::AttachError;
 pub use frame::PROTOCOL;
@@ -26,6 +27,7 @@ pub use localterm::{
     LocalCursor, LocalHue, LocalRun, LocalSize, LocalSnapshot, LocalStyle, LocalTerm,
 };
 pub use termscreen::TermScreen;
+pub use termscreenreader::TermScreenReader;
 
 #[cfg(test)]
 #[path = "tests/served.rs"]

@@ -1,8 +1,10 @@
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::sync::Arc;
 
+use crate::session::ScreenLines;
+
 pub struct SpawnedPty {
-    pub reader: Option<Box<dyn Read + Send>>,
+    pub screen: Option<Box<dyn ScreenLines>>,
     pub writer: Option<Box<dyn Write + Send>>,
     pub killer: Arc<dyn Fn() + Send + Sync>,
     try_wait: Box<dyn FnMut() -> io::Result<Option<bool>> + Send>,
@@ -12,7 +14,7 @@ pub struct SpawnedPty {
 
 impl SpawnedPty {
     pub fn new(
-        reader: Box<dyn Read + Send>,
+        screen: Box<dyn ScreenLines>,
         writer: Box<dyn Write + Send>,
         killer: Arc<dyn Fn() + Send + Sync>,
         try_wait: Box<dyn FnMut() -> io::Result<Option<bool>> + Send>,
@@ -20,7 +22,7 @@ impl SpawnedPty {
         close: Box<dyn FnOnce() + Send>,
     ) -> Self {
         Self {
-            reader: Some(reader),
+            screen: Some(screen),
             writer: Some(writer),
             killer,
             try_wait,

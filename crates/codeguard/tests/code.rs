@@ -3574,6 +3574,42 @@ mod layers {
     }
 
     #[test]
+    fn no_feature_crate_names_a_terminal_or_http_crate() {
+        let meta = metadata();
+        let top = dunce::canonicalize(super::python_gone::root()).unwrap();
+        let banned = ["vt100", "portable-pty", "crossterm", "reqwest"];
+        let mut features = 0usize;
+        let mut wrong = Vec::new();
+        for package in meta["packages"].as_array().into_iter().flatten() {
+            let Some(manifest) = package["manifest_path"].as_str() else {
+                continue;
+            };
+            let folder = dunce::canonicalize(std::path::Path::new(manifest).parent().unwrap())
+                .unwrap()
+                .strip_prefix(&top)
+                .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_default();
+            if !folder.starts_with("crates/features/") {
+                continue;
+            }
+            features += 1;
+            let name = package["name"].as_str().unwrap_or(&folder);
+            for dep in package["dependencies"].as_array().into_iter().flatten() {
+                if let Some(dep_name) = dep["name"].as_str() {
+                    if banned.contains(&dep_name) {
+                        wrong.push(format!("{name} -> {dep_name}"));
+                    }
+                }
+            }
+        }
+        assert!(features > 0, "no crate under crates/features/");
+        assert!(
+            wrong.is_empty(),
+            "feature crates name banned crates: {wrong:?}"
+        );
+    }
+
+    #[test]
     fn ticket_workflow_dev_dependencies_name_neither_window_nor_mocks() {
         let meta = metadata();
         let pkg = meta["packages"]

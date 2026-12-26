@@ -817,6 +817,14 @@ impl prw_core::sessions::Sessions for FakeSessions {
         Ok(value.clone())
     }
 
+    fn paint_screen(
+        &self,
+        ansi: &str,
+        size: prw_core::session::TermSize,
+    ) -> Vec<Vec<prw_core::session::TermRun>> {
+        prw_adapters::session::LocalTerm::paint_rows(ansi, size)
+    }
+
     fn info(
         &self,
         id: &prw_types::sessionid::SessionId,

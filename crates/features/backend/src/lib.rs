@@ -62,6 +62,9 @@ pub mod slices;
 pub mod slow;
 mod statecache;
 mod stopwaits;
+#[cfg(test)]
+#[path = "tests/systemclock.rs"]
+pub(crate) mod systemclock;
 mod tasks;
 pub mod tickets;
 pub mod toolspress;

@@ -1,4 +1,4 @@
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 #[cfg(unix)]
@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use mockall::predicate::eq;
 use prw_core::programs::{MockPrograms, SpawnedPty};
+use prw_core::session::ScreenLines;
 use serde_json::Value;
 
 use super::CliLogin;
@@ -147,23 +148,26 @@ fn claude_recipe_reads_link_and_sends_pasted_code() {
 #[test]
 #[allow(clippy::disallowed_methods)]
 fn agy_pty_recipe_reads_url_and_sends_code() {
-    struct FakePtyReader {
+    struct FakePtyScreen {
         rx: mpsc::Receiver<Vec<u8>>,
-        pending: Vec<u8>,
+        buffer: String,
     }
 
-    impl Read for FakePtyReader {
-        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-            if self.pending.is_empty() {
-                match self.rx.recv() {
-                    Ok(bytes) => self.pending = bytes,
-                    Err(_) => return Ok(0),
-                }
+    impl ScreenLines for FakePtyScreen {
+        fn next_lines(&mut self) -> io::Result<Option<Vec<String>>> {
+            let Ok(bytes) = self.rx.recv() else {
+                return Ok(None);
+            };
+            self.buffer.push_str(&String::from_utf8_lossy(&bytes));
+            let mut lines: Vec<String> = self
+                .buffer
+                .split('\n')
+                .map(|line| line.trim_end_matches('\r').trim_end().to_string())
+                .collect();
+            while lines.last().is_some_and(String::is_empty) {
+                lines.pop();
             }
-            let take = buf.len().min(self.pending.len());
-            buf[..take].copy_from_slice(&self.pending[..take]);
-            self.pending.drain(..take);
-            Ok(take)
+            Ok(Some(lines))
         }
     }
 
@@ -228,9 +232,9 @@ fn agy_pty_recipe_reads_url_and_sends_code() {
         })
         .times(1)
         .return_once(move |_, _, _, _| {
-            let reader = Box::new(FakePtyReader {
+            let screen = Box::new(FakePtyScreen {
                 rx: out_rx,
-                pending: Vec::new(),
+                buffer: String::new(),
             });
             let writer = Box::new(FakePtyWriter { tx: in_tx });
             let killer: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
@@ -254,7 +258,7 @@ fn agy_pty_recipe_reads_url_and_sends_code() {
                 let _ = close_tx.send(());
             });
             Ok(SpawnedPty::new(
-                reader, writer, killer, try_wait, wait, close,
+                screen, writer, killer, try_wait, wait, close,
             ))
         });
 

@@ -1,116 +1,39 @@
 use std::num::NonZeroU16;
 
+pub use prw_core::session::{
+    TermCursor as LocalCursor, TermHue as LocalHue, TermRun as LocalRun, TermSize as LocalSize,
+    TermSnapshot as LocalSnapshot, TermStyle as LocalStyle,
+};
+
 const SCROLLBACK: usize = 2000;
-const XTERM_LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LocalSize {
-    pub cols: u16,
-    pub rows: u16,
+fn nonzero(n: u16) -> NonZeroU16 {
+    NonZeroU16::new(n).unwrap_or(NonZeroU16::MIN)
 }
 
-impl LocalSize {
-    pub fn new(cols: u16, rows: u16) -> Self {
-        Self {
-            cols: cols.max(1),
-            rows: rows.max(1),
-        }
-    }
-
-    fn nonzero_cols(self) -> NonZeroU16 {
-        NonZeroU16::new(self.cols).unwrap_or(NonZeroU16::MIN)
-    }
-
-    fn nonzero_rows(self) -> NonZeroU16 {
-        NonZeroU16::new(self.rows).unwrap_or(NonZeroU16::MIN)
+fn hue_of(color: vt100::Color, default: LocalHue) -> LocalHue {
+    match color {
+        vt100::Color::Default => default,
+        vt100::Color::Idx(n) => LocalHue::xterm(n),
+        vt100::Color::Rgb(r, g, b) => LocalHue::Rgb { r, g, b },
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LocalCursor {
-    pub row: usize,
-    pub col: u16,
-    pub visible: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LocalHue {
-    Text,
-    Ground,
-    Ansi(u8),
-    Rgb { r: u8, g: u8, b: u8 },
-}
-
-impl LocalHue {
-    pub fn of(color: vt100::Color, default: Self) -> Self {
-        match color {
-            vt100::Color::Default => default,
-            vt100::Color::Idx(n) if n < 16 => Self::Ansi(n),
-            vt100::Color::Idx(n) => Self::xterm(n),
-            vt100::Color::Rgb(r, g, b) => Self::Rgb { r, g, b },
-        }
+fn style_of(cell: &vt100::Cell) -> LocalStyle {
+    let mut bits = 0;
+    if cell.bold() {
+        bits |= LocalStyle::BOLD;
     }
-
-    fn xterm(n: u8) -> Self {
-        if n >= 232 {
-            let grey = 8 + 10 * (n - 232);
-            return Self::Rgb {
-                r: grey,
-                g: grey,
-                b: grey,
-            };
-        }
-        let cube = n - 16;
-        let level = |part: u8| XTERM_LEVELS[usize::from(part % 6)];
-        Self::Rgb {
-            r: level(cube / 36),
-            g: level(cube / 6),
-            b: level(cube),
-        }
+    if cell.dim() {
+        bits |= LocalStyle::DIM;
     }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct LocalStyle(u8);
-
-impl LocalStyle {
-    const BOLD: u8 = 1;
-    const DIM: u8 = 2;
-    const ITALIC: u8 = 4;
-    const UNDER: u8 = 8;
-
-    pub(crate) fn of(cell: &vt100::Cell) -> Self {
-        let mut bits = 0;
-        if cell.bold() {
-            bits |= Self::BOLD;
-        }
-        if cell.dim() {
-            bits |= Self::DIM;
-        }
-        if cell.italic() {
-            bits |= Self::ITALIC;
-        }
-        if cell.underline() {
-            bits |= Self::UNDER;
-        }
-        Self(bits)
+    if cell.italic() {
+        bits |= LocalStyle::ITALIC;
     }
-
-    pub fn bold(self) -> bool {
-        self.0 & Self::BOLD != 0
+    if cell.underline() {
+        bits |= LocalStyle::UNDER;
     }
-
-    pub fn dim(self) -> bool {
-        self.0 & Self::DIM != 0
-    }
-
-    pub fn italic(self) -> bool {
-        self.0 & Self::ITALIC != 0
-    }
-
-    pub fn under(self) -> bool {
-        self.0 & Self::UNDER != 0
-    }
+    LocalStyle::from_bits(bits)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,44 +41,6 @@ struct CellLook {
     fg: LocalHue,
     bg: LocalHue,
     style: LocalStyle,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LocalRun {
-    pub text: String,
-    pub fg: LocalHue,
-    pub bg: LocalHue,
-    pub style: LocalStyle,
-}
-
-impl LocalRun {
-    fn same_look(&self, fg: LocalHue, bg: LocalHue, style: LocalStyle) -> bool {
-        self.fg == fg && self.bg == bg && self.style == style
-    }
-
-    fn is_plain(&self) -> bool {
-        self.fg == LocalHue::Text
-            && self.bg == LocalHue::Ground
-            && self.style == LocalStyle::default()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LocalSnapshot {
-    pub rows: Vec<Vec<LocalRun>>,
-    pub cursor: LocalCursor,
-    pub size: LocalSize,
-    pub version: u64,
-    pub bracketed_paste: bool,
-}
-
-impl LocalSnapshot {
-    pub fn plain_lines(&self) -> Vec<String> {
-        self.rows
-            .iter()
-            .map(|row| row.iter().map(|run| run.text.as_str()).collect::<String>())
-            .collect()
-    }
 }
 
 pub struct LocalTerm {
@@ -168,10 +53,17 @@ impl LocalTerm {
     pub fn new(size: LocalSize) -> Self {
         let size = LocalSize::new(size.cols, size.rows);
         Self {
-            parser: vt100::Parser::new(size.nonzero_rows(), size.nonzero_cols(), SCROLLBACK),
+            parser: vt100::Parser::new(nonzero(size.rows), nonzero(size.cols), SCROLLBACK),
             size,
             version: 0,
         }
+    }
+
+    pub fn paint_rows(ansi: &str, size: LocalSize) -> Vec<Vec<LocalRun>> {
+        let size = LocalSize::new(size.cols, size.rows);
+        let mut parser = vt100::Parser::new(nonzero(size.rows), nonzero(size.cols), 0);
+        parser.process(ansi.as_bytes());
+        Self::extract_rows(parser.screen(), size.cols, size.rows)
     }
 
     pub fn process(&mut self, bytes: &[u8]) {
@@ -184,18 +76,15 @@ impl LocalTerm {
         if next != self.size {
             self.parser
                 .screen_mut()
-                .set_size(next.nonzero_rows(), next.nonzero_cols());
+                .set_size(nonzero(next.rows), nonzero(next.cols));
             self.size = next;
             self.version = self.version.saturating_add(1);
         }
     }
 
     pub fn clear(&mut self) {
-        self.parser = vt100::Parser::new(
-            self.size.nonzero_rows(),
-            self.size.nonzero_cols(),
-            SCROLLBACK,
-        );
+        self.parser =
+            vt100::Parser::new(nonzero(self.size.rows), nonzero(self.size.cols), SCROLLBACK);
         self.version = self.version.saturating_add(1);
     }
 
@@ -296,12 +185,12 @@ impl LocalTerm {
     }
 
     fn cell_look(cell: &vt100::Cell) -> CellLook {
-        let mut fg = LocalHue::of(cell.fgcolor(), LocalHue::Text);
-        let mut bg = LocalHue::of(cell.bgcolor(), LocalHue::Ground);
+        let mut fg = hue_of(cell.fgcolor(), LocalHue::Text);
+        let mut bg = hue_of(cell.bgcolor(), LocalHue::Ground);
         if cell.inverse() {
             std::mem::swap(&mut fg, &mut bg);
         }
-        let style = LocalStyle::of(cell);
+        let style = style_of(cell);
         CellLook { fg, bg, style }
     }
 

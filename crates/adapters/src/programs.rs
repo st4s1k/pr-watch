@@ -17,6 +17,7 @@ use prw_types::statedir::StateDir;
 use crate::session::ptycommand::PtyCommand;
 use crate::session::ptyread::PtyRead;
 use crate::session::ptywrite::PtyWrite;
+use crate::session::TermScreenReader;
 use prw_core::processgroup::ProcessGroup;
 use prw_core::processlist::ProcessList;
 use prw_core::processtree::ProcessTree;
@@ -242,7 +243,11 @@ impl Programs for HostPrograms {
                 }
             }
         });
-        let pty_reader = Box::new(PtyRead::new(reader, tx.clone()));
+        let pty_screen = Box::new(TermScreenReader::new(
+            PtyRead::new(reader, tx.clone()),
+            cols,
+            rows,
+        ));
         let pty_writer = Box::new(PtyWrite::new(tx));
         let child_killer = Arc::new(Mutex::new(child.clone_killer()));
         let tree_kill = tree.as_ref().map(Arc::clone);
@@ -278,7 +283,7 @@ impl Programs for HostPrograms {
             ProcessTree::terminate(tree.as_deref());
         });
         Ok(SpawnedPty::new(
-            pty_reader, pty_writer, killer, try_wait, wait, close,
+            pty_screen, pty_writer, killer, try_wait, wait, close,
         ))
     }
 

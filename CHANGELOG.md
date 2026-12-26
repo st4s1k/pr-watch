@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Move terminal parsing out of feature crates and share one test clock
+
+- **Changed** Nothing changes for you, only internal code. `prw-firstrun` and `prw-sessions` no longer depend on `vt100`,
+  and `prw-adapters` now owns all terminal screen parsing through ports in `prw-core`.
+- **Changed** `HttpProbe` now reuses one `reqwest::blocking::Client`, `prw-backend` tests share one `SystemClock` helper,
+  and `codeguard` blocks terminal and HTTP crates in `crates/features/*`.
+
 ### Menu-bar panel tile width and wrapped status time
 
 - **Fixed** The three count tiles in the Standard menu-bar panel now span the full width with no empty gap on the right.

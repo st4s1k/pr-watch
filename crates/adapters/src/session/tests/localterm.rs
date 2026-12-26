@@ -88,3 +88,30 @@ fn clear_empties_buffer_and_scrollback() {
     assert_eq!(snap.cursor.row, 0);
     assert_eq!(snap.cursor.col, 0);
 }
+
+#[test]
+fn paint_rows_gives_each_run_its_hues_and_marks() {
+    let rows = LocalTerm::paint_rows(
+        "\x1b[1;32mok\x1b[0m plain\x1b[38;2;1;2;3m\x1b[4mx",
+        LocalSize::new(20, 2),
+    );
+    assert_eq!(
+        rows[0],
+        vec![
+            LocalRun {
+                text: "ok".into(),
+                fg: LocalHue::Ansi(2),
+                bg: LocalHue::Ground,
+                style: LocalStyle::from_bits(LocalStyle::BOLD),
+            },
+            LocalRun::plain(" plain".into()),
+            LocalRun {
+                text: "x".into(),
+                fg: LocalHue::Rgb { r: 1, g: 2, b: 3 },
+                bg: LocalHue::Ground,
+                style: LocalStyle::from_bits(LocalStyle::UNDER),
+            },
+        ]
+    );
+    assert_eq!(rows[1], Vec::new());
+}

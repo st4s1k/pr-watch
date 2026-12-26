@@ -60,6 +60,14 @@ impl Sessions for Untouched {
         unreachable!("uninstall never reads a screen")
     }
 
+    fn paint_screen(
+        &self,
+        _ansi: &str,
+        _size: prw_core::session::TermSize,
+    ) -> Vec<Vec<prw_core::session::TermRun>> {
+        unreachable!("uninstall never paints a screen")
+    }
+
     fn info(&self, _id: &SessionId) -> Result<serde_json::Value, ClientError> {
         unreachable!("uninstall never reads session info")
     }

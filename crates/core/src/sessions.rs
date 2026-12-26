@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use crate::session::start::{Job, Setup};
-use crate::session::{ClientError, Life, StartError};
+use crate::session::{ClientError, Life, StartError, TermRun, TermSize};
 use prw_types::sessionid::SessionId;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
@@ -17,6 +17,7 @@ pub trait Sessions: Send + Sync {
     fn press(&self, id: &SessionId, keys: &[u8]) -> Result<(), ClientError>;
     fn screen(&self, id: &SessionId) -> Result<Value, ClientError>;
     fn screen_since(&self, id: &SessionId, since: &str) -> Result<Value, ClientError>;
+    fn paint_screen(&self, ansi: &str, size: TermSize) -> Vec<Vec<TermRun>>;
     fn info(&self, id: &SessionId) -> Result<Value, ClientError>;
     fn end(&self, id: &SessionId) -> Result<(), ClientError>;
     fn list(&self) -> Vec<Value>;

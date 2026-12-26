@@ -18,9 +18,9 @@ pub struct UndoesMain {
     pub hits: Vec<UndoneFile>,
 }
 
-struct BlobPair {
-    main_blob: String,
-    change_blob: String,
+struct Candidate {
+    main_sha: String,
+    is_delete: bool,
 }
 
 struct RawEntry<'a> {
@@ -71,11 +71,85 @@ impl UndoesMain {
 
     pub fn check_repo(run: &dyn Fn(&[&str]) -> String, main_ref: &str, sha: &str) -> Self {
         let range = format!("{main_ref}...{sha}");
-        let changed_out = run(&["-c", "core.quotePath=false", "diff", "--name-only", &range]);
-        let changed: Vec<&str> = changed_out.lines().filter(|l| !l.is_empty()).collect();
+        let diff_raw = run(&[
+            "-c",
+            "core.quotePath=false",
+            "diff",
+            "--raw",
+            "--no-abbrev",
+            "--no-renames",
+            &range,
+        ]);
+        let changed = Self::parse_change_blobs(&diff_raw);
         if changed.is_empty() {
             return Self::default();
         }
+        let mut paths: Vec<&str> = changed.keys().map(String::as_str).collect();
+        paths.sort_unstable();
+        let (log_raw, bounded) = Self::recent_log(run, main_ref, &paths);
+        if log_raw.is_empty() {
+            return Self::default();
+        }
+        let mut found = Self::match_changes(&changed, &log_raw);
+        if found.is_empty() {
+            return Self::default();
+        }
+        let excluded = Self::excluded_paths(run, main_ref, sha);
+        found.retain(|path, _| !excluded.contains(path));
+        if found.is_empty() {
+            return Self::default();
+        }
+        let has_nonzero_undo = found.values().any(|hit| !hit.is_delete);
+        let after_base = if has_nonzero_undo {
+            HashSet::new()
+        } else {
+            Self::commits_after_base(run, main_ref, sha, bounded)
+        };
+        Self::finish(found, has_nonzero_undo, &after_base)
+    }
+
+    fn recent_log(
+        run: &dyn Fn(&[&str]) -> String,
+        main_ref: &str,
+        paths: &[&str],
+    ) -> (String, bool) {
+        let older = format!("{main_ref}~{RECENT_COMMITS}");
+        let bounded_range = format!("{older}..{main_ref}");
+        let log_raw = Self::run_log(run, &bounded_range, paths);
+        if !log_raw.is_empty() {
+            return (log_raw, true);
+        }
+        if !run(&["rev-parse", "--verify", "--quiet", &older]).is_empty() {
+            return (String::new(), true);
+        }
+        (Self::run_log(run, main_ref, paths), false)
+    }
+
+    fn run_log(run: &dyn Fn(&[&str]) -> String, range: &str, paths: &[&str]) -> String {
+        let mut args = vec![
+            "-c",
+            "core.quotePath=false",
+            "log",
+            "--raw",
+            "--no-abbrev",
+            "--no-renames",
+            "--format=%H",
+            "-m",
+            "--first-parent",
+            "-n",
+            RECENT_COMMITS,
+            range,
+            "--",
+        ];
+        args.extend(paths.iter().copied());
+        run(&args)
+    }
+
+    fn excluded_paths(
+        run: &dyn Fn(&[&str]) -> String,
+        main_ref: &str,
+        sha: &str,
+    ) -> HashSet<String> {
         let log_range = format!("{main_ref}..{sha}");
         let messages = run(&["log", "--format=%B", &log_range]);
         let mut excluded = HashSet::new();
@@ -94,66 +168,24 @@ impl UndoesMain {
                 excluded.insert(path.to_string());
             }
         }
-        let paths: Vec<&str> = changed
-            .into_iter()
-            .filter(|path| !excluded.contains(*path))
-            .collect();
-        if paths.is_empty() {
-            return Self::default();
-        }
-        let mut diff_args = vec![
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--raw",
-            "--no-abbrev",
-            "--no-renames",
-            main_ref,
-            sha,
-            "--",
-        ];
-        diff_args.extend(paths.iter().copied());
-        let diff_raw = run(&diff_args);
-        if diff_raw.is_empty() {
-            return Self::default();
-        }
-        let older = format!("{main_ref}~{RECENT_COMMITS}");
-        let window = if run(&["rev-parse", "--verify", "--quiet", &older]).is_empty() {
-            main_ref.to_string()
-        } else {
-            format!("{older}..{main_ref}")
-        };
-        let mut log_args = vec![
-            "-c",
-            "core.quotePath=false",
-            "log",
-            "--raw",
-            "--no-abbrev",
-            "--no-renames",
-            "--format=%H",
-            "-n",
-            RECENT_COMMITS,
-            &window,
-            "--",
-        ];
-        log_args.extend(paths.iter().copied());
-        let log_raw = run(&log_args);
-        let after_base = Self::commits_after_base(run, main_ref, sha);
-        Self::from_history_with_after_base(&diff_raw, &log_raw, &excluded, &after_base)
+        excluded
     }
 
     fn commits_after_base(
         run: &dyn Fn(&[&str]) -> String,
         main_ref: &str,
         sha: &str,
+        bounded: bool,
     ) -> HashSet<String> {
-        let base = run(&["merge-base", main_ref, sha]);
-        if base.is_empty() {
-            return HashSet::new();
-        }
-        let range = format!("{base}..{main_ref}");
-        run(&["rev-list", &range])
-            .lines()
+        let out = if bounded {
+            let range = format!("{main_ref}~{RECENT_COMMITS}..{main_ref}");
+            let exclude = format!("^{sha}");
+            run(&["rev-list", &range, &exclude])
+        } else {
+            let range = format!("{sha}..{main_ref}");
+            run(&["rev-list", &range])
+        };
+        out.lines()
             .filter(|l| !l.is_empty())
             .map(str::to_string)
             .collect()
@@ -176,20 +208,22 @@ impl UndoesMain {
     }
 
     pub fn from_history(diff_raw: &str, log_raw: &str, excluded: &HashSet<String>) -> Self {
-        Self::from_history_with_after_base(diff_raw, log_raw, excluded, &HashSet::new())
-    }
-
-    fn from_history_with_after_base(
-        diff_raw: &str,
-        log_raw: &str,
-        excluded: &HashSet<String>,
-        after_base: &HashSet<String>,
-    ) -> Self {
-        let pending = Self::parse_diff_raw(diff_raw, excluded);
-        if pending.is_empty() {
+        let changed = Self::parse_change_blobs(diff_raw);
+        if changed.is_empty() {
             return Self::default();
         }
-        let mut found: HashMap<String, (String, bool)> = HashMap::new();
+        let mut found = Self::match_changes(&changed, log_raw);
+        found.retain(|path, _| !excluded.contains(path));
+        let has_nonzero_undo = found.values().any(|hit| !hit.is_delete);
+        Self::finish(found, has_nonzero_undo, &HashSet::new())
+    }
+
+    fn match_changes(
+        changed: &HashMap<String, String>,
+        log_raw: &str,
+    ) -> HashMap<String, Candidate> {
+        let mut main_blobs: HashMap<&str, &str> = HashMap::new();
+        let mut found: HashMap<String, Candidate> = HashMap::new();
         let mut current_sha = "";
         for line in log_raw.lines() {
             let trimmed = line.trim();
@@ -197,13 +231,23 @@ impl UndoesMain {
                 continue;
             }
             if let Some(entry) = Self::parse_raw_line(line) {
-                if current_sha.is_empty() || found.contains_key(entry.path) {
+                if current_sha.is_empty() {
                     continue;
                 }
-                if let Some(pair) = pending.get(entry.path) {
-                    if pair.change_blob == entry.old_blob && pair.change_blob != pair.main_blob {
-                        let is_delete = Self::is_null_oid(&pair.change_blob);
-                        found.insert(entry.path.to_string(), (current_sha.to_string(), is_delete));
+                let main_blob = *main_blobs.entry(entry.path).or_insert(entry.new_blob);
+                if found.contains_key(entry.path) {
+                    continue;
+                }
+                if let Some(change_blob) = changed.get(entry.path) {
+                    if change_blob == entry.old_blob && change_blob != main_blob {
+                        let is_delete = Self::is_null_oid(change_blob);
+                        found.insert(
+                            entry.path.to_string(),
+                            Candidate {
+                                main_sha: current_sha.to_string(),
+                                is_delete,
+                            },
+                        );
                     }
                 }
             } else if (7..=40).contains(&trimmed.len())
@@ -212,13 +256,23 @@ impl UndoesMain {
                 current_sha = trimmed;
             }
         }
-        let has_nonzero_undo = found.values().any(|(_, is_delete)| !is_delete);
+        found
+    }
+
+    fn finish(
+        found: HashMap<String, Candidate>,
+        has_nonzero_undo: bool,
+        after_base: &HashSet<String>,
+    ) -> Self {
         let mut hits: Vec<UndoneFile> = found
             .into_iter()
-            .filter(|(_, (main_sha, is_delete))| {
-                !*is_delete || has_nonzero_undo || after_base.contains(main_sha)
+            .filter(|(_, hit)| {
+                !hit.is_delete || has_nonzero_undo || after_base.contains(&hit.main_sha)
             })
-            .map(|(path, (main_sha, _))| UndoneFile { path, main_sha })
+            .map(|(path, hit)| UndoneFile {
+                path,
+                main_sha: hit.main_sha,
+            })
             .collect();
         hits.sort_by(|a, b| a.path.cmp(&b.path));
         Self { hits }
@@ -228,22 +282,13 @@ impl UndoesMain {
         !blob.is_empty() && blob.bytes().all(|b| b == b'0')
     }
 
-    fn parse_diff_raw(diff_raw: &str, excluded: &HashSet<String>) -> HashMap<String, BlobPair> {
+    fn parse_change_blobs(diff_raw: &str) -> HashMap<String, String> {
         let mut map = HashMap::new();
         for line in diff_raw.lines() {
             let Some(entry) = Self::parse_raw_line(line) else {
                 continue;
             };
-            if excluded.contains(entry.path) || entry.old_blob == entry.new_blob {
-                continue;
-            }
-            map.insert(
-                entry.path.to_string(),
-                BlobPair {
-                    main_blob: entry.old_blob.to_string(),
-                    change_blob: entry.new_blob.to_string(),
-                },
-            );
+            map.insert(entry.path.to_string(), entry.new_blob.to_string());
         }
         map
     }

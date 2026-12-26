@@ -1550,7 +1550,7 @@ fn agy_split_ignores_downward_jitter_without_cliff() {
     use prw_dev::reader::series::{agy_split, AgyRow, Caller};
     let start = 0;
     let end = 7 * 24 * 3600;
-    let raw = vec![(300, 23.0), (600, 21.0), (900, 22.0), (1200, 24.0)];
+    let raw = vec![(300, 23.0), (600, 22.5), (900, 22.8), (1200, 24.0)];
     let rows = vec![
         AgyRow {
             at: 100,
@@ -1582,6 +1582,203 @@ fn agy_split_ignores_downward_jitter_without_cliff() {
     assert_eq!(split.points.last().unwrap()[1], 24.0);
     assert_eq!(split.builds.last().unwrap()[1], 18.25);
     assert_eq!(split.prwatch.last().unwrap()[1], 5.75);
+    assert!(split.falls.is_empty(), "falls={:?}", split.falls);
+}
+
+#[test]
+fn agy_split_records_mid_week_refill_vertical_drop_and_scales_callers() {
+    use prw_dev::reader::series::{agy_split, AgyRow, Caller, Fall};
+    let start = 0;
+    let end = 7 * 24 * 3600;
+    let week = f64::from(7 * 24 * 3600);
+    let x_of = |t: i32| f64::from(t) / week * 100.0;
+
+    let raw = vec![(1000, 67.0), (2000, 67.0), (5000, 0.0), (6000, 5.3)];
+    let rows = vec![
+        AgyRow {
+            at: 500,
+            units: 300.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+        AgyRow {
+            at: 700,
+            units: 200.0,
+            pool: Pool::Gemini,
+            caller: Caller::PrWatch,
+        },
+        AgyRow {
+            at: 5500,
+            units: 300.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+        AgyRow {
+            at: 5700,
+            units: 200.0,
+            pool: Pool::Gemini,
+            caller: Caller::PrWatch,
+        },
+    ];
+    let split = agy_split(&raw, &rows, start, end).unwrap();
+    let drop_x = x_of(5000);
+    let drop_idx = split
+        .points
+        .windows(2)
+        .position(|w| {
+            (w[0][0] - drop_x).abs() < 1e-9
+                && (w[1][0] - drop_x).abs() < 1e-9
+                && (w[0][1] - 67.0).abs() < 1e-9
+                && w[1][1].abs() < 1e-9
+        })
+        .expect("vertical drop [x, 67.0] -> [x, 0.0]");
+    assert_eq!(split.builds[drop_idx][1], 40.2);
+    assert_eq!(split.builds[drop_idx + 1][1], 0.0);
+    assert_eq!(split.prwatch[drop_idx][1], 26.8);
+    assert_eq!(split.prwatch[drop_idx + 1][1], 0.0);
+    assert_eq!(split.points.last().unwrap()[1], 5.3);
+    assert_eq!(split.builds.last().unwrap()[1], 3.18);
+    assert_eq!(split.prwatch.last().unwrap()[1], 2.12);
+    assert_eq!(
+        split.falls,
+        vec![Fall {
+            x: drop_x,
+            before: 67.0,
+            after: 0.0,
+            estimate: false,
+        }]
+    );
+
+    let partial_raw = vec![(1000, 60.0), (3000, 30.0), (4000, 40.0)];
+    let partial_rows = vec![
+        AgyRow {
+            at: 400,
+            units: 200.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+        AgyRow {
+            at: 500,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::PrWatch,
+        },
+        AgyRow {
+            at: 600,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::Sessions,
+        },
+        AgyRow {
+            at: 3500,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+    ];
+    let partial = agy_split(&partial_raw, &partial_rows, start, end).unwrap();
+    let p_drop_x = x_of(3000);
+    let p_idx = partial
+        .points
+        .windows(2)
+        .position(|w| {
+            (w[0][0] - p_drop_x).abs() < 1e-9
+                && (w[1][0] - p_drop_x).abs() < 1e-9
+                && (w[0][1] - 60.0).abs() < 1e-9
+                && (w[1][1] - 30.0).abs() < 1e-9
+        })
+        .expect("partial vertical drop [x, 60.0] -> [x, 30.0]");
+    assert_eq!(partial.builds[p_idx][1], 30.0);
+    assert_eq!(partial.builds[p_idx + 1][1], 15.0);
+    assert_eq!(partial.prwatch[p_idx][1], 15.0);
+    assert_eq!(partial.prwatch[p_idx + 1][1], 7.5);
+    assert_eq!(partial.points.last().unwrap()[1], 40.0);
+    assert_eq!(partial.builds.last().unwrap()[1], 25.0);
+    assert_eq!(partial.prwatch.last().unwrap()[1], 7.5);
+    assert_eq!(
+        partial.falls,
+        vec![Fall {
+            x: p_drop_x,
+            before: 60.0,
+            after: 30.0,
+            estimate: false,
+        }]
+    );
+}
+
+#[test]
+fn pace_view_pool_with_split_forwards_falls_and_post_refill_day_bars() {
+    use prw_dev::reader::series::{agy_split, AgyRow, Caller};
+    use prw_types::usagesums::UsageSums;
+
+    let tz = TimeZone::UTC;
+    let start = 1_700_000_000_i64;
+    let end = start + 7 * 24 * 3600;
+    let day = start + 5 * 24 * 3600;
+    let refill_at = day + 2 * 3600;
+    let now_ts = day + 4 * 3600;
+    let raw = vec![(day + 1800, 67.0), (refill_at, 0.0), (now_ts, 5.3)];
+    let rows = vec![
+        AgyRow {
+            at: day + 900,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+        AgyRow {
+            at: day + 3 * 3600 + 1800,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+    ];
+    let split = agy_split(&raw, &rows, start, end).unwrap();
+    let refill = Timestamp::from_second(end).unwrap().to_string();
+    let quota = Quota {
+        at: now_ts,
+        limits: vec![prw_dev::reader::quota::Limit {
+            family: "Gemini".into(),
+            span: Span::Week,
+            left: Some(94.7),
+            refill,
+        }],
+        error: None,
+    };
+    let now_z = Timestamp::from_second(now_ts).unwrap().to_zoned(tz.clone());
+    let u = PaceView::pool_with_split(
+        &Usage::default(),
+        Pool::Gemini,
+        Some(&quota),
+        &[],
+        Some(split),
+        &now_z,
+    );
+    let line = u.line().unwrap();
+    assert!((line.week - 5.3).abs() < 1e-9, "week={}", line.week);
+    assert_eq!(line.week_used, Some(5.3));
+
+    let series = u.series().unwrap();
+    assert_eq!(series.falls.len(), 1, "falls={:?}", series.falls);
+    assert_eq!(series.falls[0].before, 67.0);
+    assert_eq!(series.falls[0].after, 0.0);
+    assert!(!series.falls[0].estimate);
+    assert!((UsageSums::gave_back(&series.points, 0.0, 100.0) - 67.0).abs() < 1e-6);
+    assert!((UsageSums::climb(&series.points, series.falls[0].x, 100.0) - 5.3).abs() < 1e-6);
+
+    let chart = Chart::of(&serde_json::json!({}), &u, &tz);
+    let today = chart["days"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["today"].as_bool() == Some(true))
+        .unwrap();
+    let who = &today["who"];
+    assert!(
+        (who["gave_back"].as_f64().unwrap() - 67.0).abs() < 1e-6,
+        "{who}"
+    );
+    let post_hour = who["hours"][3]["all"].as_f64().unwrap();
+    assert!((post_hour - 5.3).abs() < 1e-6, "hours={}", who["hours"]);
 }
 
 #[test]

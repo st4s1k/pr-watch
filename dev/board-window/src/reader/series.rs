@@ -1,6 +1,7 @@
 use super::sources::Pool;
 use super::{kept, transcripts, Kept};
 use crate::cmds::devhome::DevHome;
+use crate::cmds::usage::falls::Falls;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -118,6 +119,8 @@ pub struct AgySplit {
     pub points: Vec<[f64; 2]>,
     pub builds: Vec<[f64; 2]>,
     pub prwatch: Vec<[f64; 2]>,
+    #[serde(default)]
+    pub falls: Vec<Fall>,
 }
 
 #[derive(Default)]
@@ -145,6 +148,12 @@ struct QuotaSpan {
     to: i64,
     from_u: f64,
     to_u: f64,
+}
+
+#[derive(Clone, Copy)]
+enum QuotaStep {
+    Span(QuotaSpan),
+    Fall { at: i64, before: f64, after: f64 },
 }
 
 pub(crate) fn agy_cache(kept: &mut Kept, file: &Path) -> Arc<BTreeMap<String, CachedLog>> {
@@ -341,8 +350,8 @@ fn push_split_point(out: &mut AgySplit, x: f64, all: f64, builds: f64, prwatch: 
     out.prwatch.push([x, prwatch_r]);
 }
 
-fn quota_spans(quota: &[(i64, f64)], start: i64) -> Vec<QuotaSpan> {
-    let mut spans = Vec::new();
+fn quota_spans(quota: &[(i64, f64)], start: i64) -> Vec<QuotaStep> {
+    let mut steps = Vec::new();
     let (mut anchor_t, mut anchor_u) = if quota[0].0 > start {
         (start, 0.0)
     } else {
@@ -353,11 +362,25 @@ fn quota_spans(quota: &[(i64, f64)], start: i64) -> Vec<QuotaSpan> {
             continue;
         }
         if u > anchor_u {
-            spans.push(QuotaSpan {
+            steps.push(QuotaStep::Span(QuotaSpan {
                 from: anchor_t,
                 to: t,
                 from_u: anchor_u,
                 to_u: u,
+            }));
+            anchor_t = t;
+            anchor_u = u;
+        } else if Falls::fell(anchor_u, u) {
+            steps.push(QuotaStep::Span(QuotaSpan {
+                from: anchor_t,
+                to: t,
+                from_u: anchor_u,
+                to_u: anchor_u,
+            }));
+            steps.push(QuotaStep::Fall {
+                at: t,
+                before: anchor_u,
+                after: u,
             });
             anchor_t = t;
             anchor_u = u;
@@ -365,45 +388,50 @@ fn quota_spans(quota: &[(i64, f64)], start: i64) -> Vec<QuotaSpan> {
     }
     if let Some(&(last_t, _)) = quota.last() {
         if last_t > anchor_t {
-            spans.push(QuotaSpan {
+            steps.push(QuotaStep::Span(QuotaSpan {
                 from: anchor_t,
                 to: last_t,
                 from_u: anchor_u,
                 to_u: anchor_u,
-            });
+            }));
         }
     }
-    spans
+    steps
 }
 
-pub fn agy_split(
-    raw_quota: &[(i64, f64)],
-    rows: &[AgyRow],
+struct SplitState<'a> {
+    out: &'a mut AgySplit,
     start: i64,
-    end: i64,
-) -> Option<AgySplit> {
-    if raw_quota.is_empty() || end <= start {
-        return None;
+    week: f64,
+    level_builds: f64,
+    level_prwatch: f64,
+}
+
+impl SplitState<'_> {
+    fn x_of(&self, t: i64) -> f64 {
+        ((t - self.start).to_f64().unwrap_or(0.0) / self.week * 100.0).clamp(0.0, 100.0)
     }
-    let mut quota = raw_quota.to_vec();
-    quota.sort_by_key(|(at, _)| *at);
-    let mut sorted_rows = rows.to_vec();
-    sorted_rows.sort_by_key(|r| r.at);
-    let spans = quota_spans(&quota, start);
-    if spans.is_empty() {
-        return None;
+
+    fn push_fall(&mut self, at: i64, before: f64, after: f64) {
+        let keep = if before > 0.0 { after / before } else { 0.0 };
+        self.level_builds *= keep;
+        self.level_prwatch *= keep;
+        let x = self.x_of(at);
+        self.out.falls.push(Fall {
+            x,
+            before,
+            after,
+            estimate: false,
+        });
+        push_split_point(self.out, x, after, self.level_builds, self.level_prwatch);
     }
-    let week = (end - start).to_f64().unwrap_or(1.0);
-    let x_of = |t: i64| ((t - start).to_f64().unwrap_or(0.0) / week * 100.0).clamp(0.0, 100.0);
-    let mut out = AgySplit::default();
-    let mut level_builds = 0.0_f64;
-    let mut level_prwatch = 0.0_f64;
-    for (idx, span) in spans.iter().enumerate() {
+
+    fn push_span(&mut self, span: QuotaSpan, sorted_rows: &[AgyRow], include_start: bool) {
         let delta = span.to_u - span.from_u;
         let in_span: Vec<&AgyRow> = sorted_rows
             .iter()
             .filter(|r| {
-                if idx == 0 {
+                if include_start {
                     r.at >= span.from && r.at <= span.to
                 } else {
                     r.at > span.from && r.at <= span.to
@@ -441,22 +469,64 @@ pub fn agy_split(
             let (y_all, y_builds, y_prwatch) = if total_u > 0.0 {
                 (
                     span.from_u + delta * (cum_all / total_u),
-                    level_builds + delta * (cum_builds / total_u),
-                    level_prwatch + delta * (cum_prwatch / total_u),
+                    self.level_builds + delta * (cum_builds / total_u),
+                    self.level_prwatch + delta * (cum_prwatch / total_u),
                 )
             } else {
                 let frac = (at - span.from).to_f64().unwrap_or(0.0) / span_secs;
-                (span.from_u + delta * frac, level_builds, level_prwatch)
+                (
+                    span.from_u + delta * frac,
+                    self.level_builds,
+                    self.level_prwatch,
+                )
             };
-            push_split_point(&mut out, x_of(at), y_all, y_builds, y_prwatch);
+            let x = self.x_of(at);
+            push_split_point(self.out, x, y_all, y_builds, y_prwatch);
             if at >= span.to {
                 break;
             }
             at = (at + GRID_STEP).min(span.to);
         }
         if total_u > 0.0 {
-            level_builds += delta * (builds_u / total_u);
-            level_prwatch += delta * (prwatch_u / total_u);
+            self.level_builds += delta * (builds_u / total_u);
+            self.level_prwatch += delta * (prwatch_u / total_u);
+        }
+    }
+}
+
+pub fn agy_split(
+    raw_quota: &[(i64, f64)],
+    rows: &[AgyRow],
+    start: i64,
+    end: i64,
+) -> Option<AgySplit> {
+    if raw_quota.is_empty() || end <= start {
+        return None;
+    }
+    let mut quota = raw_quota.to_vec();
+    quota.sort_by_key(|(at, _)| *at);
+    let mut sorted_rows = rows.to_vec();
+    sorted_rows.sort_by_key(|r| r.at);
+    let steps = quota_spans(&quota, start);
+    if steps.is_empty() {
+        return None;
+    }
+    let mut out = AgySplit::default();
+    let mut state = SplitState {
+        out: &mut out,
+        start,
+        week: (end - start).to_f64().unwrap_or(1.0),
+        level_builds: 0.0,
+        level_prwatch: 0.0,
+    };
+    let mut first_span = true;
+    for step in steps {
+        match step {
+            QuotaStep::Fall { at, before, after } => state.push_fall(at, before, after),
+            QuotaStep::Span(span) => {
+                state.push_span(span, &sorted_rows, first_span);
+                first_span = false;
+            }
         }
     }
     (!out.points.is_empty()).then_some(out)

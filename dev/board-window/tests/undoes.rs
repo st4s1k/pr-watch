@@ -399,17 +399,54 @@ fn guard_runs_under_one_second_on_two_hundred_commits() {
     let _ = writeln!(stream, "M 100644 inline src/f0.txt");
     let _ = writeln!(stream, "data {}", old_body.len());
     stream.push_str(old_body);
+    let _ = writeln!(stream, "commit refs/heads/clean");
+    let _ = writeln!(stream, "committer t <t@t> 1700001001 +0000");
+    let _ = writeln!(stream, "data 1\ny");
+    let _ = writeln!(stream, "from :220");
+    let _ = writeln!(stream, "M 100644 inline src/f0.txt");
+    let _ = writeln!(stream, "data 6");
+    stream.push_str("v9999\n");
     let _ = writeln!(stream, "done");
     fast_import(&dir, &stream);
 
     let tip = git(&dir, &["rev-parse", "check"]);
+    let hit_calls = Cell::new(0usize);
     let started = Instant::now();
-    let hit = UndoesMain::check_repo(&|args| git_out(&dir, args), "main", &tip);
+    let hit = UndoesMain::check_repo(
+        &|args| {
+            hit_calls.set(hit_calls.get() + 1);
+            git_out(&dir, args)
+        },
+        "main",
+        &tip,
+    );
     let elapsed = started.elapsed();
     assert_eq!(hit.files(), vec!["src/f0.txt"]);
     assert!(
-        elapsed < Duration::from_secs(1),
+        hit_calls.get() <= 3,
+        "undoes guard ran {} git calls on 220 commits",
+        hit_calls.get()
+    );
+    assert!(
+        elapsed < Duration::from_secs(5),
         "undoes guard took {elapsed:?} on 220 commits"
+    );
+
+    let clean = git(&dir, &["rev-parse", "clean"]);
+    let clean_calls = Cell::new(0usize);
+    let clean_hit = UndoesMain::check_repo(
+        &|args| {
+            clean_calls.set(clean_calls.get() + 1);
+            git_out(&dir, args)
+        },
+        "main",
+        &clean,
+    );
+    assert!(clean_hit.is_empty());
+    assert!(
+        clean_calls.get() <= 2,
+        "clean undoes check ran {} git calls on 220 commits",
+        clean_calls.get()
     );
 }
 

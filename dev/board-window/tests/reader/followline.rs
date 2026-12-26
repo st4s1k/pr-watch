@@ -42,3 +42,26 @@ fn the_anchor_is_the_same_all_day_and_new_at_the_next_day_start() {
     );
     assert!((next[1] - next[0] * 0.4).abs() < 0.5);
 }
+
+#[test]
+fn a_same_day_refill_moves_the_anchor_to_the_post_refill_point() {
+    let tz = TimeZone::UTC;
+    let to = FROM + WEEK;
+    let day_x = (3.0 / 7.0) * 100.0;
+    let fall_x = day_x + 2.0;
+    let pts = vec![
+        [0.0, 0.0],
+        [day_x, 67.0],
+        [fall_x, 67.0],
+        [fall_x, 0.0],
+        [fall_x + 1.0, 5.3],
+    ];
+    let anchor = FollowLine {
+        from: FROM,
+        to,
+        now: FROM + 3 * 24 * 3600 + 8 * 3600,
+    }
+    .anchor(&tz, &pts)
+    .unwrap();
+    assert_eq!(anchor, [fall_x, 0.0]);
+}

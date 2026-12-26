@@ -993,3 +993,66 @@ fn gate_set_over_unparseable_gate_json_refuses_and_writes_nothing() {
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "{");
 }
+
+#[test]
+fn pool_mid_week_drop_clears_pre_refill_pause_and_reanchors_follow_line() {
+    let c = Case::new("gate-pool-midweek-drop");
+    let reset = now() + 7 * DAY / 2;
+    let reading = |at_ms: i64, used: u8| {
+        json!({
+            "at": at_ms / 1000,
+            "limits": [week("Gemini 4 Neon", used, reset)],
+        })
+    };
+
+    c.write(
+        "state",
+        "gate.json",
+        &json!({"points": 10, "gap": 5, "resume": true}),
+    );
+    c.write(
+        "state",
+        "agy-quota-reads.json",
+        &json!([reading(now() - 2 * HOUR, 70), reading(now() - HOUR, 57),]),
+    );
+    quota(&c, &[week("Gemini 4 Neon", 57, reset)]);
+    assert_eq!(
+        c.gate(&["--pool", GEMINI_POOL]),
+        (0, GEMINI_POOL.to_string()),
+        "mid-week refill below pause line clears pre-refill pause"
+    );
+
+    c.write(
+        "state",
+        "gate.json",
+        &json!({"follow_line": true, "gap": 5, "resume": true}),
+    );
+    let day = now() - 12 * HOUR;
+    c.write(
+        "state",
+        "agy-quota-reads.json",
+        &json!([
+            reading(day, 67),
+            reading(day + HOUR, 75),
+            reading(now() - 2 * HOUR, 30),
+        ]),
+    );
+    quota(&c, &[week("Gemini 4 Neon", 30, reset)]);
+    assert_eq!(
+        c.gate(&["--pool", GEMINI_POOL]),
+        (0, GEMINI_POOL.to_string()),
+        "same-day refill clears pre-refill follow_line pause"
+    );
+
+    c.write(
+        "state",
+        "agy-quota-reads.json",
+        &json!([reading(day, 67), reading(now() - 2 * HOUR, 0),]),
+    );
+    quota(&c, &[week("Gemini 4 Neon", 40, reset)]);
+    let (code, words) = c.gate(&["--pool", GEMINI_POOL]);
+    assert_eq!(
+        code, 2,
+        "same-day refill re-anchors follow_line at post-refill usage instead of pre-refill 67%: {words}"
+    );
+}

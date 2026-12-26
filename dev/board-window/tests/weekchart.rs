@@ -44,6 +44,7 @@ fn split() -> AgySplit {
         points: path(60.0),
         builds: path(20.0),
         prwatch: path(10.0),
+        falls: vec![],
     }
 }
 
@@ -428,5 +429,64 @@ fn a_narrow_caption_stays_on_one_line() {
     assert!(
         caption.1.right() <= 300.0 && caption.1.height() < 20.0,
         "{caption:?}"
+    );
+}
+
+#[test]
+fn antigravity_mid_week_refill_shows_post_refill_used_and_day_reset_total() {
+    use prw_dev::reader::series::{AgyRow, Caller};
+    let from = moment("2026-12-20T00:00");
+    let start = from.timestamp().as_second();
+    let end = start + 7 * DAY;
+    let day = start + 3 * DAY;
+    let now = Timestamp::from_second(day + 4 * 3600)
+        .unwrap()
+        .to_zoned(TimeZone::system());
+    let raw = vec![
+        (day + 1800, 67.0),
+        (day + 2 * 3600, 0.0),
+        (day + 4 * 3600, 5.3),
+    ];
+    let rows = vec![
+        AgyRow {
+            at: day + 900,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+        AgyRow {
+            at: day + 3 * 3600,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+    ];
+    let sp = agy_split(&raw, &rows, start, end).unwrap();
+    let refill = Timestamp::from_second(end).unwrap().to_string();
+    let q = quota(Pool::Gemini, now.timestamp().as_second(), 94.7, &refill);
+    let owner = Usage {
+        gate: gate(),
+        ..Usage::default()
+    };
+    let u = charted(PaceView::pool_with_split(
+        &owner,
+        Pool::Gemini,
+        Some(&q),
+        &[],
+        Some(sp),
+        &now,
+    ));
+    assert_eq!(u.series().unwrap().falls.len(), 1);
+    let h = card(&u, "Week", 660.0);
+    assert!(
+        words(&h).iter().any(|(text, _)| text.contains("5.3")),
+        "This week must show post-refill 5.3%: {:?}",
+        words(&h)
+    );
+    let day_h = card(&u, "Day", 660.0);
+    assert!(
+        words(&day_h).iter().any(|(text, _)| text.contains("67")),
+        "Day view must show mid-week reset total: {:?}",
+        words(&day_h)
     );
 }

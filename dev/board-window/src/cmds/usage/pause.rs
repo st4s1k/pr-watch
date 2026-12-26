@@ -58,8 +58,30 @@ impl Pause {
         Series::week_walk(&all, &Falls::week_spans(w, used, week_reset, now))
     }
 
+    fn latest_fall(walk: &[(i64, f64)], from: i64, to: i64) -> Option<(i64, f64)> {
+        let mut peak = 0.0_f64;
+        let mut found = None;
+        for &(t, y) in walk {
+            if t > to {
+                break;
+            }
+            if Falls::fell(peak, y) {
+                peak = y;
+                if t >= from {
+                    found = Some((t, y));
+                }
+            } else if y > peak {
+                peak = y;
+            }
+        }
+        found
+    }
+
     fn anchor_at(w: &World, walk: &[(i64, f64)], week_reset: i64, at: i64) -> [f64; 2] {
         let day = Line::day_start(at, week_reset, &w.tz);
+        if let Some((t, y)) = Pause::latest_fall(walk, day, at) {
+            return [Track::calendar(week_reset - WEEK, week_reset, t), y];
+        }
         let y0 = walk
             .iter()
             .rev()
@@ -94,10 +116,17 @@ impl Pause {
         );
         let drop = Pause::drop_of(g, points);
         let mut since = None;
-        for &(at, y) in walk {
+        let mut peak = 0.0_f64;
+        for (i, &(at, y)) in walk.iter().enumerate() {
+            if Falls::fell(peak, y) {
+                peak = y;
+                since = None;
+            } else if y > peak {
+                peak = y;
+            }
             let follow = g
                 .follow_line
-                .then(|| Pause::anchor_at(w, walk, week_reset, at));
+                .then(|| Pause::anchor_at(w, &walk[..=i], week_reset, at));
             let sh = Pause::shape(g, points, follow, at);
             let cal = (at - start).to_f64()? / span * 100.0;
             if at >= opens {

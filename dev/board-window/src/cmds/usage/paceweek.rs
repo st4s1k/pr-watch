@@ -7,6 +7,7 @@ use crate::reader::quota::{self, Limit, Span};
 use crate::reader::sources::Pool;
 use crate::session::quota::PoolQuota;
 use jiff::Timestamp;
+use std::collections::BTreeMap;
 
 pub struct PaceWeek {
     pub used: f64,
@@ -36,17 +37,25 @@ impl PaceWeek {
         if reset <= now {
             return None;
         }
-        let mut walk: Vec<(i64, f64)> = quota::read_history(&state)
-            .iter()
-            .filter_map(|r| {
-                let (used, at) = Self::week_limit(&r.limits, pool)?;
-                Reading::same_reset(Some(at), Some(reset)).then_some((r.at * 1000, used))
-            })
-            .collect();
-        walk.push((quota.at * 1000, used));
-        walk.sort_by_key(|p| p.0);
-        walk.dedup_by_key(|p| p.0);
-        if walk.last().is_some_and(|p| p.0 < now) {
+        let start = reset - WEEK;
+        let mut points = BTreeMap::new();
+        for r in quota::read_history(&state) {
+            let t = r.at * 1000;
+            if t < start || t > now {
+                continue;
+            }
+            if let Some((u, at)) = Self::week_limit(&r.limits, pool) {
+                if Reading::same_reset(Some(at), Some(reset)) {
+                    points.insert(t, u);
+                }
+            }
+        }
+        let qt = quota.at * 1000;
+        if qt >= start && qt <= now {
+            points.insert(qt, used);
+        }
+        let mut walk: Vec<(i64, f64)> = points.into_iter().collect();
+        if walk.last().is_none_or(|p| p.0 < now) {
             walk.push((now, used));
         }
         let at = Timestamp::from_millisecond(now).ok()?;

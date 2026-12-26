@@ -118,6 +118,18 @@ fn said(at: i64, pattern: &str, tz: &TimeZone) -> String {
     )
 }
 
+fn unread(pool: Pool, q: Option<&Quota>) -> String {
+    match q {
+        Some(Quota {
+            error: Some(why), ..
+        }) => why.clone(),
+        Some(q) if week_of(&q.limits, pool).is_some_and(unstarted) => {
+            "No week runs yet: it starts with the first use.".into()
+        }
+        _ => "not read yet".into(),
+    }
+}
+
 impl PaceView {
     pub fn fill(read: &mut Value, tz: &TimeZone) {
         let mut snap = Snapshot::of(read);
@@ -170,29 +182,22 @@ impl PaceView {
             pool: Some(pool),
             ..Usage::default()
         };
-        let unread = || match q {
-            Some(Quota {
-                error: Some(why), ..
-            }) => why.clone(),
-            Some(q) if week_of(&q.limits, pool).is_some_and(unstarted) => {
-                "No week runs yet: it starts with the first use.".into()
-            }
-            _ => "not read yet".into(),
-        };
         let Some(end) = week_end(pool, q, history) else {
             return Usage {
-                line: Err(unread()),
+                line: Err(unread(pool, q)),
                 ..base
             };
         };
         let start = end - WEEK;
-        let (points, builds, prwatch) = match split {
-            Some(sp) if !sp.points.is_empty() => (sp.points, sp.builds, sp.prwatch),
-            _ => (week_points(pool, q, history, start, end), vec![], vec![]),
-        };
-        let Some(used) = points.last().map(|p| p[1]) else {
+        let split = split
+            .filter(|sp| !sp.points.is_empty())
+            .unwrap_or_else(|| AgySplit {
+                points: week_points(pool, q, history, start, end),
+                ..AgySplit::default()
+            });
+        let Some(used) = split.points.last().map(|p| p[1]) else {
             return Usage {
-                line: Err(unread()),
+                line: Err(unread(pool, q)),
                 ..base
             }
             .paced(Some((start, end)), now);
@@ -237,9 +242,10 @@ impl PaceView {
             ..Figures::default()
         };
         let series = WeekSeries {
-            points,
-            builds,
-            prwatch,
+            points: split.points,
+            builds: split.builds,
+            prwatch: split.prwatch,
+            falls: split.falls,
             opens: (WEEK - free).to_f64().unwrap_or(0.0) / WEEK.to_f64().unwrap_or(1.0) * 100.0,
             start: World::iso(start * 1000),
             ..WeekSeries::default()

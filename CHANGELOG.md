@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Update vulnerable and yanked app crates
+
+- **Fixed** PR Watch now uses `serde_json` `1.0.157` and `url` `2.5.9` to fix four security advisories. This closes
+  `RUSTSEC-2026-0650`, `RUSTSEC-2026-0649`, `RUSTSEC-2026-0659`, and `RUSTSEC-2026-0592`.
+- **Changed** Replaced six yanked Rust dependencies in `Cargo.lock` with current versions. The updated crates are
+  `serde`, `serde_core`, `serde_derive`, `pin-project-lite`, `async-executor`, and `owned_ttf_parser`.
+
 ### Delete the dead build-slot match and duplicate date helper
 
 - **Changed** Nothing changes for you, only internal code. PR Watch drops the dead `buildwait.py` match and parses

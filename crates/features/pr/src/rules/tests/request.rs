@@ -278,3 +278,55 @@ fn a_change_asked_while_the_owner_works_is_kept_and_waits_for_its_done() {
         ]
     );
 }
+
+#[test]
+fn move_to_quiet_refuses_your_own_pr_and_holds_a_teammates_pr() {
+    let table = table();
+    let own = mine();
+    let refused = RequestRule::move_to_quiet(&QuietSnap {
+        key: "o#1",
+        state: Pr::InReview,
+        version: 2,
+        picture: &own,
+        table: &table,
+    })
+    .unwrap_err();
+    assert_eq!(
+        refused.line,
+        "your own PR does not move to Not reviewed by hand"
+    );
+
+    let mut teammate = Picture {
+        key: "o#1".into(),
+        ..Picture::default()
+    };
+    teammate.flags.review_requested = true;
+    let (to, decision) = RequestRule::move_to_quiet(&QuietSnap {
+        key: "o#1",
+        state: Pr::InReview,
+        version: 4,
+        picture: &teammate,
+        table: &table,
+    })
+    .unwrap();
+    assert_eq!(to, Some(Pr::Held));
+    assert_eq!(decision.actions, vec![RequestAction::Entered(Pr::Held)]);
+    assert!(matches!(
+        decision.changes.as_slice(),
+        [
+            Change::NoteText { kind: HELD_ASKED, value, .. },
+            Change::Move(m)
+        ] if value == "1" && m.by == Who::You && m.read == 4
+    ));
+
+    let (again, idle) = RequestRule::move_to_quiet(&QuietSnap {
+        key: "o#1",
+        state: Pr::Held,
+        version: 5,
+        picture: &teammate,
+        table: &table,
+    })
+    .unwrap();
+    assert_eq!(again, None);
+    assert_eq!(idle, Decision::default());
+}

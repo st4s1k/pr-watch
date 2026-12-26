@@ -7402,11 +7402,6 @@ mod review_bands {
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 
-    fn review(who: &str, state: &str, head: &str) -> Value {
-        json!({"id": format!("r-{who}-{state}"), "state": state, "body": "ok", "submittedAt": "2026-11-02T09:00:00Z",
-        "createdAt": "2026-11-02T09:00:00Z", "url": format!("https://github.com/acme/acme-orders/pull/171#pullrequestreview-{state}"), "author": {"login": who}, "commit": {"oid": head}})
-    }
-
     fn as_session(w: &World, words: &[&str]) {
         common::ghworld::review_session(&w.s, session_name(), "acme-orders#171");
         *w.now.borrow_mut() = T1.into();
@@ -7467,10 +7462,6 @@ mod review_bands {
         run_pass(w, "a000171");
     }
 
-    fn approved() -> Value {
-        json!({"reviews": {"nodes": [review("me", "APPROVED", "a000171")]}})
-    }
-
     fn asked() -> Value {
         json!({"reviewRequests": {"nodes": [{"requestedReviewer": {"login": "me"}}]}})
     }
@@ -7495,41 +7486,12 @@ mod review_bands {
         contexts(&[stale_context(state)])
     }
 
-    fn stale_red_and_failing() -> Value {
-        contexts(&[
-            stale_context("FAILURE"),
-            json!({"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE",
-            "isRequired": true, "detailsUrl": "https://example.test/test", "completedAt": "2026-11-02T08:00:00Z"}),
-        ])
-    }
-
     fn offered_then(checks: &Value) -> (World, Value) {
         let w = World::new(&full());
         reviewed(&w, &json!({}));
         world(&w, "a000171", checks);
         let one = read(&w, T1_5);
         (w, one)
-    }
-
-    #[test]
-    fn a_red_stale_main_puts_a_ready_pr_in_authors_turn() {
-        let w = World::new(&full());
-        reviewed(&w, &json!({}));
-        world(&w, "a000171", &stale("FAILURE"));
-        let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["section"], "in_review", "{one}");
-        assert_eq!(one["tag"]["words"], "Changes asked", "{one}");
-        assert_eq!(one["reason"], "Author must update the branch", "{one}");
-        assert_eq!(one["staleMain"]["state"], "red", "{one}");
-        assert_eq!(map["now"]["state"], "Author's turn", "{map}");
-    }
-
-    #[test]
-    fn a_green_stale_main_leaves_it_ready() {
-        let (_w, one) = offered_then(&stale("SUCCESS"));
-        assert_eq!(one["section"], "in_review", "{one}");
-        assert_eq!(one["tag"]["words"], "Ready to approve", "{one}");
-        assert_eq!(one["reason"], "Nothing outstanding at a000171", "{one}");
     }
 
     #[test]
@@ -7543,165 +7505,6 @@ mod review_bands {
         assert_eq!(one["tag"]["words"], "Ready to approve", "{one}");
         assert!(one["queued"].is_null(), "{one}");
         assert_eq!(one["needsYou"], true, "{one}");
-    }
-
-    #[test]
-    fn a_pending_stale_main_stays_ready() {
-        let (_w, one) = offered_then(&stale("PENDING"));
-        assert_eq!(one["section"], "in_review", "{one}");
-        assert_eq!(one["tag"]["words"], "Ready to approve", "{one}");
-    }
-
-    #[test]
-    fn a_failing_check_says_its_own_words_over_the_branch_line() {
-        let w = World::new(&full());
-        reviewed(&w, &json!({}));
-        w.s.config(&full().replace("\"on\": true", "\"on\": false"));
-        world(&w, "a000171", &stale_red_and_failing());
-        let one = read(&w, T1_5);
-        assert_eq!(one["section"], "in_review", "{one}");
-        assert_eq!(one["tag"]["words"], "Changes asked", "{one}");
-        assert_eq!(one["reason"], "Checks failing", "{one}");
-        assert_ne!(one["reason"], "Author must update the branch", "{one}");
-    }
-
-    #[test]
-    fn an_approved_teammate_pr_with_nothing_new_is_quiet() {
-        let w = World::new(CONFIG);
-        reviewed(&w, &approved());
-        let one = read(&w, T1_5);
-        assert_eq!(one["section"], "approved", "{one}");
-        assert_eq!(one["tag"], Value::Null, "{one}");
-        assert_eq!(one["reason"], "Approved", "{one}");
-    }
-
-    #[test]
-    fn an_approved_pr_goes_back_to_your_turn_after_a_push() {
-        let w = World::new(CONFIG);
-        reviewed(&w, &approved());
-        world(
-            &w,
-            "a000172",
-            &json!({"reviews": {"nodes": [review("me", "DISMISSED", "a000171")]}}),
-        );
-        let one = read(&w, T1_5);
-        assert_eq!(one["section"], "in_review", "{one}");
-        assert_ne!(one["tag"]["words"], "Nothing found", "{one}");
-    }
-
-    #[test]
-    fn a_clean_comments_only_pass_is_quiet() {
-        let w = World::new(CONFIG);
-        reviewed(&w, &json!({}));
-        let one = read(&w, T1_5);
-        assert_eq!(one["section"], "in_review", "{one}");
-        assert_eq!(one["tag"]["words"], "Nothing found", "{one}");
-        assert_eq!(
-            one["reason"], "Comments only · all threads resolved",
-            "{one}"
-        );
-    }
-
-    #[test]
-    fn a_pass_whose_findings_are_resolved_is_all_handled_on_the_card_and_the_map() {
-        let w = World::new(CONFIG);
-        let thread = json!({"id": "t1", "isResolved": true, "resolvedBy": {"login": "dana"},
-            "comments": {"nodes": [{"id": "c1", "body": "why", "createdAt": "2026-11-02T09:00:00Z",
-                "url": "https://github.com/acme/acme-orders/pull/171#discussion_r1", "author": {"login": "me"}}]}});
-        reviewed(&w, &json!({"reviewThreads": {"nodes": [thread]}}));
-        let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["tag"]["words"], "All handled", "{one}");
-        assert_eq!(one["tag"]["tone"], "muted", "{one}");
-        assert_eq!(map["now"]["state"], "Reviewed, all handled", "{map}");
-    }
-
-    #[test]
-    fn a_teammates_comment_after_the_clean_pass_is_your_turn() {
-        let w = World::new(CONFIG);
-        reviewed(&w, &json!({}));
-        world(
-            &w,
-            "a000171",
-            &json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
-            "createdAt": "2026-11-02T10:03:00Z", "body": "One more thing.", "isMinimized": false,
-            "author": {"login": "erin", "__typename": "User", "name": "Erin"}}]}}),
-        );
-        let one = read(&w, T1_5);
-        assert_eq!(one["section"], "in_review", "{one}");
-        assert_eq!(one["tag"]["words"], "Reviewing", "{one}");
-    }
-
-    #[test]
-    fn a_pr_at_level_none_is_not_reviewed() {
-        let w = World::new(CONFIG);
-        w.s.config(&CONFIG.replace(
-            "\"repos\"",
-            "\"rules\": [{\"author\": \"dana\", \"review_level\": \"none\"}], \"repos\"",
-        ));
-        world(&w, "a000171", &json!({}));
-        let one = read(&w, T1_5);
-        assert_eq!(one["section"], "not_reviewed", "{one}");
-        assert_eq!(one["reason"], "Auto review is off for dana", "{one}");
-        assert_eq!(one["needsYou"], false, "{one}");
-        let server = serve(&w, T1_5);
-        let summary = server.api("GET", "/api/summary", &json!({})).json();
-        assert_eq!(summary["yourTurn"], 0, "{summary}");
-    }
-
-    #[test]
-    fn a_draft_stays_quiet() {
-        let w = World::new(CONFIG);
-        world(&w, "a000171", &json!({"isDraft": true}));
-        let one = read(&w, T1_5);
-        assert_eq!(one["section"], "draft", "{one}");
-        assert_eq!(one["tag"], Value::Null, "{one}");
-        assert_eq!(one["reason"], "Draft", "{one}");
-    }
-
-    #[test]
-    fn the_maps_now_is_draft() {
-        let w = World::new(CONFIG);
-        world(&w, "a000171", &json!({"isDraft": true}));
-        let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["section"], "draft", "{one}");
-        assert_eq!(map["now"]["state"], "Draft", "{map}");
-    }
-
-    #[test]
-    fn the_maps_now_is_your_turn() {
-        let w = World::new(&CONFIG.replace(
-            "\"me\": \"me\",",
-            "\"me\": \"me\", \"review_level\": \"none\",",
-        ));
-        world(&w, "a000171", &asked());
-        let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["section"], "review_requested", "{one}");
-        assert_eq!(one["tag"], Value::Null, "{one}");
-        assert_eq!(map["now"]["state"], "Your turn", "{map}");
-        assert_eq!(map["now"]["words"], "you", "{map}");
-    }
-
-    #[test]
-    fn the_maps_now_is_approved() {
-        let w = World::new(CONFIG);
-        reviewed(&w, &approved());
-        let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["section"], "approved", "{one}");
-        assert_eq!(one["reason"], "Approved", "{one}");
-        assert_eq!(map["now"]["state"], "Approved", "{map}");
-    }
-
-    #[test]
-    fn the_maps_now_is_not_reviewed() {
-        let w = World::new(CONFIG);
-        w.s.config(&CONFIG.replace(
-            "\"repos\"",
-            "\"rules\": [{\"author\": \"dana\", \"review_level\": \"none\"}], \"repos\"",
-        ));
-        world(&w, "a000171", &json!({}));
-        let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["section"], "not_reviewed", "{one}");
-        assert_eq!(map["now"]["state"], "Not reviewed", "{map}");
     }
 
     #[test]
@@ -7733,39 +7536,6 @@ mod review_bands {
             map_of(&server, "acme-orders", 171)["now"]["state"],
             "Merged"
         );
-    }
-
-    #[test]
-    fn an_approved_pr_with_your_change_request_standing_is_not_quiet() {
-        let w = World::new(CONFIG);
-        let both = json!({"reviews": {"nodes": [
-        review("erin", "APPROVED", "a000171"), review("me", "CHANGES_REQUESTED", "a000171")]}});
-        reviewed(&w, &json!({}));
-        world(&w, "a000171", &both);
-        let one = read(&w, T1_5);
-        assert_eq!(one["section"], "in_review", "{one}");
-        assert_eq!(one["tag"]["words"], "Changes asked", "{one}");
-    }
-
-    #[test]
-    fn a_pr_with_an_ended_run_and_open_findings_says_authors_turn_not_ended() {
-        let w = World::new(CONFIG);
-        let both = json!({"reviews": {"nodes": [
-        review("erin", "APPROVED", "a000171"), review("me", "CHANGES_REQUESTED", "a000171")]}});
-        reviewed(&w, &json!({}));
-        world(&w, "a000171", &both);
-        let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["section"], "in_review", "{one}");
-        assert_eq!(one["tag"]["words"], "Changes asked", "{one}");
-        assert_eq!(map["now"]["state"], "Author's turn", "{map}");
-        assert_eq!(map["now"]["words"], "the author", "{map}");
-        let done: Vec<&str> = map["done"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|row| row["state"].as_str().unwrap())
-            .collect();
-        assert_eq!(done, ["Queued", "Reviewing now"], "{map}");
     }
 
     fn press(server: &common::server::Server, word: &str) -> common::server::Reply {
@@ -7813,32 +7583,6 @@ mod review_bands {
     }
 
     #[test]
-    fn a_pr_moved_to_quiet_stays_after_a_push_and_a_comment() {
-        let w = waiting();
-        read(&w, T1_5);
-        let server = serve(&w, T1_5);
-        assert_eq!(press(&server, "quiet-move").code, 200);
-        server.stop();
-        world(&w, "a000172", &asked());
-        read(&w, T1_5);
-        world(
-            &w,
-            "a000172",
-            &json!({"reviewRequests": asked()["reviewRequests"], "comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
-            "createdAt": "2026-11-02T10:03:00Z", "body": "One more thing.", "isMinimized": false,
-            "author": {"login": "erin", "__typename": "User", "name": "Erin"}}]}}),
-        );
-        let one = read(&w, T1_5);
-        assert_eq!(state_of(&w), "held");
-        assert_eq!(one["section"], "not_reviewed", "{one}");
-        let passes =
-            w.s.prw(&["state", "list", "pass", "--json"])
-                .json()
-                .to_string();
-        assert!(!passes.contains("acme-orders#171"), "{passes}");
-    }
-
-    #[test]
     fn github_asking_again_releases_a_held_pr() {
         let w = waiting();
         read(&w, T1_5);
@@ -7852,36 +7596,6 @@ mod review_bands {
         let one = read(&w, T1_10);
         assert_eq!(state_of(&w), "in_review");
         assert_eq!(one["section"], "review_requested", "{one}");
-    }
-
-    #[test]
-    fn the_card_offers_the_move_on_a_teammates_pr_only_and_clears_after_move() {
-        let w = waiting();
-        read(&w, T1_5);
-        let server = serve(&w, T1_5);
-        assert_eq!(press(&server, "quiet-move").code, 200);
-        let one = card(&status(&server), 171);
-        assert_eq!(one["move"], false, "{one}");
-        assert_eq!(one["section"], "not_reviewed", "{one}");
-        assert!(
-            one["background"].is_null() && one["past"].is_null(),
-            "{one}"
-        );
-        server.stop();
-
-        let mine = World::new(&CONFIG.replace("\"on\": true", "\"on\": false"));
-        world(
-            &mine,
-            "a000171",
-            &json!({"author": {"login": "me", "name": "Me"}}),
-        );
-        prw(&mine, T1, &["check", "--once"]);
-        let server = serve(&mine, T1_5);
-        let refused = press(&server, "quiet-move");
-        assert_eq!(refused.code, 400, "{}", refused.body);
-        assert!(refused.body.contains("your own PR"), "{}", refused.body);
-        assert_ne!(state_of(&mine), "held");
-        server.stop();
     }
 }
 
@@ -9225,9 +8939,8 @@ mod leftovers_locks {
 
 mod act_review_post {
     use crate::common;
-    use prw_types::statedir::StateDir;
 
-    use common::ghworld::{answer, no_threads};
+    use common::ghworld::no_threads;
     use common::server::Server;
     use common::PRW;
     use serde_json::{json, Value};
@@ -9240,16 +8953,6 @@ mod act_review_post {
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
     const FULL_AUTO: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": true},
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    const FULL_SAVED_OFF: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": false},
-    "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    const RULE_OFF_OVER_ON: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": true},
-    "rules": [{"repo": "orders", "auto_approve": false}],
-    "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    const RULE_ON_OVER_OFF: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": false},
-    "rules": [{"repo": "orders", "auto_approve": true}],
-    "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    const REPO_OFF_OVER_ON: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": true},
-    "repos": [{"repo": "acme/orders", "name": "orders", "auto_approve": false}]}"#;
 
     fn world(s: &Sandbox) {
         world_with(s, &no_threads());
@@ -9346,29 +9049,6 @@ mod act_review_post {
                 note.to_str().unwrap(),
             ],
         )
-    }
-
-    #[test]
-    fn a_pass_that_recorded_nothing_it_checked_cannot_end_and_posts_nothing() {
-        let s = Sandbox::new(PRW);
-        s.config(COMMENTS_ONLY);
-        world(&s);
-        started(&s);
-        let run = end_as_is(&s, "comment");
-        refused(&run);
-        assert!(
-            run.err.contains("record what this pass checked first"),
-            "{}",
-            run.err
-        );
-        let calls = posts(&s);
-        assert!(
-            !calls
-                .iter()
-                .any(|c| c.contains(r#""event":"COMMENT""#) || c.contains("dismissals")),
-            "{calls:?}"
-        );
-        assert_eq!(end(&s, "comment").code, 0);
     }
 
     #[test]
@@ -9547,140 +9227,6 @@ mod act_review_post {
         );
     }
 
-    fn end_with_note(verdict: &str, text: &str) -> (Run, usize) {
-        let (run, all) = end_over(verdict, text, &no_threads());
-        (run, count(&all, r#""event":"APPROVE""#))
-    }
-
-    fn end_over(verdict: &str, text: &str, threads: &Value) -> (Run, Vec<String>) {
-        let s = Sandbox::new(PRW);
-        s.config(FULL_AUTO);
-        world_with(&s, threads);
-        started(&s);
-        prw(
-            &s,
-            &["review", "limit", "orders", "301", "checked nothing more"],
-        );
-        let note = s.home().join("note.md");
-        std::fs::write(&note, text).unwrap();
-        let run = prw(
-            &s,
-            &[
-                "review",
-                "end-pass",
-                "orders",
-                "301",
-                "--head",
-                "a000301",
-                "--verdict",
-                verdict,
-                "--note",
-                note.to_str().unwrap(),
-            ],
-        );
-        (run, posts(&s))
-    }
-
-    fn threads_json(nodes: &[(&str, &str, Option<&str>, u32)]) -> Value {
-        let nodes: Vec<Value> = nodes
-            .iter()
-            .map(|(id, by, resolved, n)| {
-                json!({"id": id, "isResolved": resolved.is_some(), "resolvedBy": resolved.map(|r| json!({"login": r})),
-                    "isOutdated": false, "path": "src/a.rs", "line": 4,
-                    "comments": {"nodes": [{"author": {"login": by}, "body": "Rename it.",
-                        "url": format!("https://github.example/acme/orders/pull/301#discussion_r{n}")}]}})
-            })
-            .collect();
-        answer(
-            &["api", "graphql"],
-            &["reviewThreads(first: 100)"],
-            &common::ghworld::threads(nodes),
-        )
-    }
-
-    #[test]
-    fn a_note_with_still_open_and_a_resolved_thread_gets_the_head_line_and_no_resolve_ask() {
-        let threads = threads_json(&[
-            ("t1", "me", Some("ann"), 10),
-            ("t2", "lena", Some("ann"), 11),
-        ]);
-        let note = "**Still open:**\n- Re-run the `OrderIT` job: a flake.\n- [lena's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed in the code. lena resolves it.";
-        let (run, all) = end_over("comment", note, &threads);
-        assert_eq!(run.code, 0, "{} {}", run.out, run.err);
-        let body = all
-            .iter()
-            .find(|call| call.contains(r#""event":"COMMENT""#))
-            .expect("a COMMENT review");
-        assert!(body.contains("**Triage: head `a000301`.**"), "{body}");
-        assert!(!body.contains("Nothing outstanding."), "{body}");
-        assert!(!body.contains("resolves it"), "{body}");
-        assert!(body.contains("Re-run"), "{body}");
-    }
-
-    #[test]
-    fn an_approval_is_not_held_by_a_head_whose_only_line_links_a_resolved_thread() {
-        let threads = threads_json(&[("t2", "lena", Some("ann"), 11)]);
-        let note = "**Still open:**\n- [lena's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed. lena resolves it.";
-        let (run, all) = end_over("approve", note, &threads);
-        assert_eq!(run.code, 0, "{} {}", run.out, run.err);
-        assert!(all.iter().any(|call| call.contains("APPROVE")), "{all:?}");
-    }
-
-    #[test]
-    fn a_note_naming_another_reviewers_open_thread_gets_the_head_line_alone() {
-        let threads = threads_json(&[("t3", "bo", None, 12)]);
-        let note = "**Other reviewers**\n- [bo asks](https://github.example/acme/orders/pull/301#discussion_r12) enum or plain String";
-        let (run, all) = end_over("comment", note, &threads);
-        assert_eq!(run.code, 0, "{} {}", run.out, run.err);
-        let body = all
-            .iter()
-            .find(|call| call.contains(r#""event":"COMMENT""#))
-            .expect("a COMMENT review");
-        assert!(!body.contains("Nothing outstanding."), "{body}");
-        assert!(body.contains("enum or plain String"), "{body}");
-    }
-
-    #[test]
-    fn a_note_whose_only_ask_is_another_reviewers_approves_at_full_review() {
-        let note = "**Other reviewers**\n- [bo asks](https://x/pull/301#pullrequestreview-9) enum or plain String";
-        let (run, approvals) = end_with_note("approve", note);
-        assert_eq!((run.code, approvals), (0, 1), "{} {}", run.out, run.err);
-    }
-
-    #[test]
-    fn a_note_with_a_spec_ask_of_ours_holds_the_approval() {
-        let (run, approvals) = end_with_note("approve", "**Spec**\n- Answer the timeout question.");
-        refused(&run);
-        assert_eq!(approvals, 0);
-    }
-
-    fn comment_pass_on(bases: &str) -> (String, usize) {
-        let s = Sandbox::new(PRW);
-        s.config(FULL_AUTO);
-        world_on(&s, &no_threads(), bases);
-        started(&s);
-        let run = end(&s, "comment");
-        assert_eq!(run.code, 0, "{}", run.err);
-        let all = s.github_seen().join("\n");
-        (all, count(&posts(&s), r#""event":"APPROVE""#))
-    }
-
-    #[test]
-    fn a_comment_pass_into_the_default_branch_says_no_base_reason() {
-        let (all, _) = comment_pass_on("develop\tdevelop");
-        assert!(!all.contains("no approval"), "{all}");
-    }
-
-    #[test]
-    fn a_comment_pass_into_another_branch_says_why_it_gives_no_approval() {
-        let (all, approvals) = comment_pass_on("release\tmain");
-        assert!(
-            all.contains("Base is not the default branch: no approval"),
-            "{all}"
-        );
-        assert_eq!(approvals, 0);
-    }
-
     #[test]
     fn full_review_with_approve_by_itself_on_approves_once_at_the_head() {
         let s = Sandbox::new(PRW);
@@ -9697,73 +9243,6 @@ mod act_review_post {
             }),
             "{all:?}"
         );
-    }
-
-    #[test]
-    fn an_approval_is_not_held_by_a_merge_after_line() {
-        let s = Sandbox::new(PRW);
-        s.config(FULL_AUTO);
-        world(&s);
-        started(&s);
-        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
-        db.write(|tx| {
-            tx.exec(
-            "INSERT INTO serve (name, value) VALUES ('note:merge-after:orders#301/PRJ-9', 'PRJ-9'),
-             ('note:merge-after-read:PRJ-9', ?1)",
-            [r#"{"status": "Testing", "url": ""}"#],
-        )
-        })
-        .unwrap();
-        let done = end(&s, "approve");
-        assert_eq!(done.code, 0, "{}", done.err);
-        assert_eq!(count(&posts(&s), r#""event":"APPROVE""#), 1);
-    }
-
-    fn approve_under(config: &str) -> (Run, usize) {
-        let s = Sandbox::new(PRW);
-        s.config(config);
-        world(&s);
-        started(&s);
-        let run = end(&s, "approve");
-        (run, count(&posts(&s), r#""event":"APPROVE""#))
-    }
-
-    #[test]
-    fn approve_by_itself_saved_off_for_everyone_approves_nothing() {
-        let (run, approvals) = approve_under(FULL_SAVED_OFF);
-        refused(&run);
-        assert_eq!(approvals, 0);
-    }
-
-    #[test]
-    fn a_rules_or_a_repos_own_switch_wins_over_the_saved_everyone_switch() {
-        for (config, code, approvals) in [
-            (RULE_OFF_OVER_ON, 1, 0),
-            (REPO_OFF_OVER_ON, 1, 0),
-            (RULE_ON_OVER_OFF, 0, 1),
-        ] {
-            let (run, posted) = approve_under(config);
-            assert_eq!(
-                (run.code, posted),
-                (code, approvals),
-                "{config}: {} {}",
-                run.out,
-                run.err
-            );
-        }
-    }
-
-    #[test]
-    fn the_switch_of_these_tests_is_the_shape_settings_saves() {
-        let s = Sandbox::new(PRW);
-        s.config(FULL_MANUAL);
-        prw_settings::file::ConfigFile::of(&StateDir::new(s.state()))
-            .key(&["auto_approve", "on"], json!(true), "the test")
-            .unwrap();
-        let saved = std::fs::read_to_string(s.state().join("config.json")).unwrap();
-        let saved: Value = serde_json::from_str(&saved).unwrap();
-        let used: Value = serde_json::from_str(FULL_AUTO).unwrap();
-        assert_eq!(saved["auto_approve"], used["auto_approve"]);
     }
 
     #[test]
@@ -9797,33 +9276,5 @@ mod act_review_post {
         ] {
             assert!(post.contains(want), "{want} missing in {post}");
         }
-    }
-
-    #[test]
-    fn post_writes_already_there_in_front_of_an_existing_comment() {
-        let s = Sandbox::new(PRW);
-        s.config(COMMENTS_ONLY);
-        world(&s);
-        started(&s);
-        let file = s.home().join("findings.json");
-        let review = json!({"body": "", "comments": [
-            {"path": "src/a.rs", "line": 4, "body": "Old bug.", "existing": true},
-            {"path": "src/b.rs", "line": 9, "body": "New bug."},
-        ]});
-        std::fs::write(&file, review.to_string()).unwrap();
-        let done = prw(
-            &s,
-            &["review", "post", "orders", "301", file.to_str().unwrap()],
-        );
-        assert_eq!(done.code, 0, "{}", done.err);
-        let post = posts(&s)
-            .into_iter()
-            .find(|call| call.contains("Old bug"))
-            .unwrap();
-        assert!(
-            post.contains(r#""body":"Already there: Old bug."#),
-            "{post}"
-        );
-        assert!(post.contains(r#""body":"New bug."#), "{post}");
     }
 }

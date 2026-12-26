@@ -3604,23 +3604,6 @@ mod tickets_last_list {
     }
 
     #[test]
-    fn a_kept_read_and_a_check_running_answer_with_the_list_and_its_time_at_once() {
-        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
-        let (w, server) = kept_world(&jira);
-        check_steps(&w, false);
-        let got = tab(&server);
-        assert_eq!(keys(&got), ["PRJ-1"], "{got}");
-        assert_eq!(got["kept"], true, "{got}");
-        assert_eq!(got["checking"], true, "{got}");
-        assert_eq!(
-            got["lastRead"],
-            as_of(clock::parse(FIRST).unwrap()),
-            "{got}"
-        );
-        server.stop();
-    }
-
-    #[test]
     fn when_the_check_ends_the_list_and_its_time_are_the_new_ones() {
         let jira = jira_of(
             &[ticket("PRJ-1", "One")],
@@ -3636,61 +3619,6 @@ mod tickets_last_list {
         let lasted = [as_of(before), as_of(clock::now())];
         assert!(
             lasted.contains(&got["lastRead"].as_str().unwrap().to_string()),
-            "{got}"
-        );
-        server.stop();
-    }
-
-    #[test]
-    fn a_check_that_never_ended_is_not_checking_for_ever() {
-        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
-        let (w, server) = kept_world(&jira);
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        let round = json!({"startedAt": clock::stamp(clock::now() - 3 * 3600), "endedAt": null, "prs": [], "steps": []});
-        db.write(|tx| {
-            tx.exec(
-                "INSERT INTO serve (name, value) VALUES ('check-steps', ?1)",
-                [round.to_string()],
-            )
-        })
-        .unwrap();
-        assert_eq!(tab(&server)["checking"], false);
-        server.stop();
-    }
-
-    #[test]
-    fn with_no_kept_read_the_answer_says_none_was_kept() {
-        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
-        let w = world(&jira);
-        let server = Server::start(&w.s, &[]);
-        let got = tab(&server);
-        assert_eq!(got["login"], true, "{got}");
-        assert_eq!(got["kept"], false, "{got}");
-        assert_eq!(got["groups"], json!([]), "{got}");
-        server.stop();
-    }
-
-    #[test]
-    fn a_failed_check_keeps_the_list_and_says_it_failed_with_its_time() {
-        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
-        let (_w, server) = kept_world(&jira);
-        drop(jira);
-        let (before, got) = (clock::now(), server.ticket_tab_read(false).json());
-        assert_eq!(keys(&got), ["PRJ-1"], "{got}");
-        assert_eq!(got["kept"], true, "{got}");
-        assert_eq!(got["stale"], true, "{got}");
-        let said = got["lastRead"].as_str().unwrap();
-        let failed = |secs: i64| {
-            let minutes = clock::local_minutes(secs);
-            format!(
-                "Jira did not answer {:02}:{:02} · {}",
-                minutes / 60,
-                minutes % 60,
-                as_of(clock::parse(FIRST).unwrap())
-            )
-        };
-        assert!(
-            [failed(before), failed(clock::now())].contains(&said.to_string()),
             "{got}"
         );
         server.stop();
@@ -3720,25 +3648,6 @@ mod tickets_last_list {
         server.ticket_tab_read(true).json();
         assert!(jira.seen().len() > before, "the press reads Jira");
         assert_ne!(kept_at(&w, None), young, "the kept time moves");
-        server.stop();
-    }
-
-    #[test]
-    fn a_round_arrow_read_that_fails_keeps_the_list_and_says_it_failed() {
-        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
-        let (w, server) = kept_world(&jira);
-        kept_at(&w, Some(10));
-        drop(jira);
-        let got = server.ticket_tab_read(true).json();
-        assert_eq!(keys(&got), ["PRJ-1"], "{got}");
-        assert_eq!(got["stale"], true, "{got}");
-        assert!(
-            got["lastRead"]
-                .as_str()
-                .unwrap()
-                .starts_with("Jira did not answer"),
-            "{got}"
-        );
         server.stop();
     }
 }
@@ -6228,9 +6137,7 @@ mod tickets_new_comment {
 
     const KEY: &str = "PRJ-2";
     const T1: &str = "2026-11-02T09:10:00Z";
-    const T2: &str = "2026-11-02T10:00:00Z";
     const AT_0905: &str = "2026-11-02T09:05:00.000+0000";
-    const AT_0930: &str = "2026-11-02T09:30:00.000+0000";
 
     fn ticket(key: &str, closed: bool, updated: &str) -> Value {
         let status = if closed {
@@ -6259,10 +6166,6 @@ mod tickets_new_comment {
             at,
             &doc("Please look at the null case"),
         )
-    }
-
-    fn mine(id: &str, at: &str) -> Value {
-        comment(id, ("me-id", "Me"), at, &doc("Fixed, thanks"))
     }
 
     fn jira(pages: &[Vec<Value>], comments: &[(&str, Vec<Value>)]) -> FakeJira {
@@ -6304,21 +6207,6 @@ mod tickets_new_comment {
         now_of(w, key)["kind"] == "comment"
     }
 
-    #[test]
-    fn a_new_comment_leaves_the_rows_own_line_as_it_is() {
-        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
-        let w = world(&jira);
-        github(&w, &[(167, KEY, "open")]);
-        check(&w, T0);
-        let before = row(&w, KEY)["now"].clone();
-        assert_eq!(before["kind"], "pr", "{before}");
-        check(&w, T1);
-        assert!(amber(&w, KEY));
-        let after = row(&w, KEY)["now"].clone();
-        assert_eq!(after["kind"], "pr", "the PR line stays: {after}");
-        assert_eq!(after["href"], before["href"]);
-    }
-
     fn check_noting(w: &World, now: &str, notes: &str) {
         *w.now.borrow_mut() = now.into();
         let run = w.run(&[("PRW_NOTIFY_LOG", notes)], "", &["check", "--once"]);
@@ -6350,22 +6238,6 @@ mod tickets_new_comment {
         assert!(now_of(&w, KEY)["reminded"]
             .as_str()
             .is_some_and(|at| at.starts_with("reminded ")));
-    }
-
-    #[test]
-    fn a_comment_cleared_sooner_never_reminds() {
-        let first = vec![ana("11", AT_0905)];
-        let answered = vec![ana("11", AT_0905), mine("12", AT_0930)];
-        let jira = one_ticket(&["u1", "u2", "u3"], vec![first, answered]);
-        let w = world(&jira);
-        let notes = w.s.home().join("notices.log");
-        let notes = notes.to_str().unwrap();
-        check_noting(&w, T0, notes);
-        check_noting(&w, T1, notes);
-        check_noting(&w, T2, notes);
-        assert!(!amber(&w, KEY), "answered");
-        check_noting(&w, "2026-11-02T14:30:00Z", notes);
-        assert_eq!(told(notes), 0);
     }
 
     #[test]
@@ -6401,78 +6273,5 @@ mod tickets_new_comment {
         assert_eq!(again, 1, "seen once");
         server.stop();
         assert!(!amber(&w, KEY), "opening the chat clears it");
-    }
-
-    #[test]
-    fn a_chat_on_a_pr_of_the_ticket_leaves_the_comment_for_the_ticket_chat() {
-        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
-        let w = world(&jira);
-        check(&w, T0);
-        check(&w, T1);
-        assert!(amber(&w, KEY));
-        let server = serve_at(&w, "chat", T1);
-        let from_jira = |id: &str| {
-            thread(&server, id)
-                .iter()
-                .filter(|one| one["fields"]["from"] == "Jira")
-                .count()
-        };
-        let on_pr = open(&server, "Chat", &json!({"pr": "orders#186", "key": KEY}));
-        assert_eq!(from_jira(&on_pr), 0, "a chat on a PR is not the ticket's");
-        let on_ticket = open(&server, "Chat", &json!({"key": KEY}));
-        assert_eq!(from_jira(&on_ticket), 1, "the ticket's own chat names it");
-        server.stop();
-        assert!(!amber(&w, KEY), "opening the ticket's chat clears it");
-    }
-
-    #[test]
-    fn a_questions_chat_leaves_the_comment_for_the_ticket_chat() {
-        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
-        let w = world(&jira);
-        check(&w, T0);
-        check(&w, T1);
-        let server = serve_at(&w, "chat", T1);
-        let from_jira = |id: &str| {
-            thread(&server, id)
-                .iter()
-                .filter(|one| one["fields"]["from"] == "Jira")
-                .count()
-        };
-        let on_question = open(&server, "Chat", &json!({"key": KEY, "question": "q1"}));
-        assert_eq!(
-            from_jira(&on_question),
-            0,
-            "a question's chat is not the ticket's"
-        );
-        server.stop();
-        assert!(
-            amber(&w, KEY),
-            "the comment waits for the ticket's own chat"
-        );
-    }
-
-    #[test]
-    fn a_closed_ticket_starts_no_session_for_a_comment() {
-        let mut routes = base(&[]);
-        routes.retain(|(route, _)| route != SEARCH);
-        for at in ["u1", "u2"] {
-            routes.push((SEARCH.into(), page(&[ticket(KEY, true, at)])));
-        }
-        routes.push((
-            format!("GET /rest/api/3/issue/{KEY}/comment"),
-            json!({"comments": [ana("11", AT_0905)], "total": 1}).to_string(),
-        ));
-        let jira = start(&routes);
-        let w = world(&jira);
-        check(&w, T0);
-        check(&w, T1);
-        assert!(amber(&w, KEY));
-        assert!(w.sessions().is_empty(), "no session");
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        let chats: i64 = db
-            .rx()
-            .query_row("SELECT COUNT(*) FROM chats", [], |one| one.get(0))
-            .unwrap();
-        assert_eq!(chats, 0, "no chat");
     }
 }

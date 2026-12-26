@@ -1,5 +1,7 @@
 use super::artifact::Artifact;
 use super::branchrun::{watched, BranchCalls, BranchCloud, BranchRun, BranchWorld, Start, Watched};
+use super::devhome::DevHome;
+use super::files::alive;
 use super::githubrelease::expected_assets;
 use crate::actionsapi::{EndedRun, HOST};
 use crate::error::IoAt;
@@ -21,8 +23,39 @@ pub const WORKFLOW: &str = "release-build.yml";
 const FILES: &str = "release-files";
 const APP_SYMBOLS: &str = "app-symbols";
 pub const SWITCH: &str = "RELEASE_BUILDS";
+pub const CLOUD_MARKER: &str = ".release-cloud";
 const PART: &str = ".release-files.part";
 const LIMIT_MINUTES: u64 = 90;
+
+pub struct CloudMark {
+    path: PathBuf,
+}
+
+impl CloudMark {
+    pub fn hold(state: &Path) -> Option<Self> {
+        if fs::create_dir_all(state).is_err() {
+            return None;
+        }
+        let path = state.join(CLOUD_MARKER);
+        fs::write(&path, std::process::id().to_string())
+            .ok()
+            .map(|()| Self { path })
+    }
+
+    pub fn active(state: &Path) -> bool {
+        let path = state.join(CLOUD_MARKER);
+        fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| text.trim().parse::<i32>().ok())
+            .is_some_and(|pid| pid > 0 && alive(pid))
+    }
+}
+
+impl Drop for CloudMark {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Purpose {
@@ -97,14 +130,20 @@ impl Outcome {
 pub trait ReleaseWorld: BranchWorld {
     fn switch(&mut self) -> Result<Option<String>, Error>;
     fn fetch(&mut self, run: &str, artifact: &str, folder: &Path) -> Result<(), Error>;
+    fn mark_cloud(&mut self) -> Option<CloudMark> {
+        None
+    }
 }
 
 pub fn release_build(w: &mut dyn ReleaseWorld, order: &Order) -> Outcome {
-    if order.purpose == Purpose::Cut {
+    let _mark = if order.purpose == Purpose::Cut {
         if let Some(why) = switched_off(w) {
             return Outcome::Unsent(why);
         }
-    }
+        w.mark_cloud()
+    } else {
+        None
+    };
     match built(w, order) {
         Ok(line) => Outcome::Fetched(line),
         Err(why) => Outcome::Failed(why.to_string()),
@@ -246,6 +285,7 @@ fn moved(from: &Path, to: &Path) -> Result<usize, Error> {
 
 struct Real {
     cloud: BranchCloud,
+    state: PathBuf,
 }
 
 impl BranchWorld for Real {
@@ -268,6 +308,10 @@ impl ReleaseWorld for Real {
             .run(&Github::new())
             .map(|_| ())
     }
+
+    fn mark_cloud(&mut self) -> Option<CloudMark> {
+        CloudMark::hold(&self.state)
+    }
 }
 
 pub fn main(tools: &Path, args: &[String]) -> i32 {
@@ -280,7 +324,8 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     };
     Signals::trap();
     let cloud = BranchCloud::of(tools, &order.checkout);
-    let outcome = release_build(&mut Real { cloud }, &order);
+    let state = DevHome::of(tools).join("state");
+    let outcome = release_build(&mut Real { cloud, state }, &order);
     let _ = writeln!(std::io::stdout(), "{}", outcome.line());
     match Signals::seen() {
         0 => outcome.exit_code(),

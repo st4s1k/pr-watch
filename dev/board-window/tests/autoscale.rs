@@ -6,11 +6,12 @@ use prw_dev::reader::items::Listed;
 use prw_dev::reader::settings;
 use prw_dev::reader::Kept;
 use prw_dev::watchdog::autoscale::{
-    AutoScale, DownReason, LaneHolds, LaneInfo, LaneSnapshot, RealAutoScale, ScaleAction,
-    ScaleWorld, Snapshot, PRIORITY_LANES,
+    AutoScale, DownReason, LaneHolds, LaneInfo, LaneSnapshot, RealAutoScale, ReleaseState,
+    ScaleAction, ScaleWorld, Snapshot, PRIORITY_LANES,
 };
 use prw_dev::watchdog::pressure::{PressureWorld, RealPressure};
 use prw_dev::watchdog::sessions::Sessions;
+use prw_dev::watchdog::trouble::CUT;
 use prw_dev::Recorder;
 use serde_json::json;
 use std::cell::{Cell, RefCell};
@@ -155,11 +156,44 @@ fn the_snapshot_says_which_lane_has_a_queue_folder_it_could_not_list() {
 }
 
 #[test]
-fn scale_up_borrows_from_idle_lanes_up_to_cap_of_four() {
+fn scale_up_borrows_from_idle_lanes_up_to_cap_of_eight() {
     let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
     let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
-    tools.buildable_waiting = 5;
+    tools.buildable_waiting = 10;
     tools.in_flight = 1;
+
+    for expected in 2..=8 {
+        let decision = AutoScale::decide(&base_snapshot(lanes.clone()), 0);
+        assert_eq!(
+            decision.actions,
+            vec![ScaleAction::Up {
+                lane: lane_info("tools"),
+                workers: expected,
+            }]
+        );
+        lanes
+            .iter_mut()
+            .find(|l| l.info.id == "tools")
+            .unwrap()
+            .workers = expected;
+    }
+
+    let capped = AutoScale::decide(&base_snapshot(lanes), 0);
+    assert_eq!(capped.actions, []);
+}
+
+#[test]
+fn five_active_lanes_scale_busy_lane_up_to_cap_of_eight() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES
+        .iter()
+        .map(|l| LaneSnapshot {
+            buildable_waiting: 1,
+            in_flight: 1,
+            ..idle_lane(l.id)
+        })
+        .collect();
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.buildable_waiting = 12;
 
     for expected in [2, 3, 4] {
         let decision = AutoScale::decide(&base_snapshot(lanes.clone()), 0);
@@ -207,10 +241,10 @@ fn scale_up_stops_at_buildable_waiting_count() {
 }
 
 #[test]
-fn four_worker_cap_across_multiple_active_lanes() {
+fn eight_worker_cap_across_multiple_active_lanes() {
     let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
     for (id, workers, waiting, in_flight) in
-        [("bugs", 1, 1, 1), ("app", 1, 1, 1), ("tools", 2, 4, 2)]
+        [("bugs", 2, 2, 2), ("app", 2, 2, 2), ("tools", 4, 6, 4)]
     {
         let l = lanes.iter_mut().find(|l| l.info.id == id).unwrap();
         l.workers = workers;
@@ -231,7 +265,7 @@ fn load_disk_release_and_gate_guards_block_scale_up() {
         .buildable_waiting = 4;
 
     let mut high_load = base_snapshot(lanes.clone());
-    high_load.load_1m = 8.0;
+    high_load.load_1m = 20.0;
     assert_eq!(AutoScale::decide(&high_load, 0).actions, []);
 
     let mut low_disk = base_snapshot(lanes.clone());
@@ -245,6 +279,43 @@ fn load_disk_release_and_gate_guards_block_scale_up() {
     let mut gated = base_snapshot(lanes);
     gated.source_gated = true;
     assert_eq!(AutoScale::decide(&gated, 0).actions, []);
+}
+
+#[test]
+fn normal_cargo_load_allows_scale_up_and_does_not_thrash_down() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.buildable_waiting = 4;
+
+    let mut normal = base_snapshot(lanes.clone());
+    normal.cores = 10;
+    normal.load_1m = 18.0;
+    let up = AutoScale::decide(&normal, 1);
+    assert_eq!(
+        up.actions,
+        vec![ScaleAction::Up {
+            lane: lane_info("tools"),
+            workers: 2,
+        }]
+    );
+    assert_eq!(up.high_load_ticks, 0);
+
+    let mut at_limit = normal.clone();
+    at_limit.load_1m = 25.0;
+    let blocked = AutoScale::decide(&at_limit, 0);
+    assert_eq!(blocked.actions, []);
+    assert_eq!(blocked.high_load_ticks, 0);
+
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.workers = 3;
+    tools.buildable_waiting = 3;
+    tools.in_flight = 3;
+    let mut steady = base_snapshot(lanes);
+    steady.cores = 10;
+    steady.load_1m = 18.0;
+    let kept = AutoScale::decide(&steady, 2);
+    assert_eq!(kept.actions, []);
+    assert_eq!(kept.high_load_ticks, 0);
 }
 
 #[test]
@@ -274,9 +345,9 @@ fn scale_down_when_queue_drops_below_workers() {
 fn scale_down_when_higher_priority_lane_wakes_under_cap() {
     let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
     let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
-    tools.workers = 4;
-    tools.buildable_waiting = 4;
-    tools.in_flight = 4;
+    tools.workers = 8;
+    tools.buildable_waiting = 8;
+    tools.in_flight = 8;
     let bugs = lanes.iter_mut().find(|l| l.info.id == "bugs").unwrap();
     bugs.workers = 1;
     bugs.buildable_waiting = 1;
@@ -286,14 +357,14 @@ fn scale_down_when_higher_priority_lane_wakes_under_cap() {
         decision.actions,
         vec![ScaleAction::Down {
             lane: lane_info("tools"),
-            workers: 3,
+            workers: 7,
             reason: DownReason::HigherPriorityNeedsSlot,
         }]
     );
 }
 
 #[test]
-fn scale_down_high_load_hysteresis_requires_two_consecutive_ticks() {
+fn scale_down_high_load_hysteresis_requires_three_consecutive_ticks() {
     let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
     let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
     tools.workers = 3;
@@ -301,28 +372,37 @@ fn scale_down_high_load_hysteresis_requires_two_consecutive_ticks() {
     tools.in_flight = 3;
 
     let mut hot = base_snapshot(lanes.clone());
-    hot.load_1m = 12.1;
+    hot.cores = 10;
+    hot.load_1m = 35.1;
 
     let tick1 = AutoScale::decide(&hot, 0);
     assert_eq!(tick1.actions, []);
     assert_eq!(tick1.high_load_ticks, 1);
 
+    let tick2 = AutoScale::decide(&hot, tick1.high_load_ticks);
+    assert_eq!(tick2.actions, []);
+    assert_eq!(tick2.high_load_ticks, 2);
+
     let cool = base_snapshot(lanes);
-    let reset = AutoScale::decide(&cool, tick1.high_load_ticks);
+    let reset = AutoScale::decide(&cool, tick2.high_load_ticks);
     assert_eq!(reset.high_load_ticks, 0);
 
-    let tick2_a = AutoScale::decide(&hot, 0);
-    assert_eq!(tick2_a.high_load_ticks, 1);
-    let tick2_b = AutoScale::decide(&hot, tick2_a.high_load_ticks);
+    let t1 = AutoScale::decide(&hot, 0);
+    assert_eq!(t1.actions, []);
+    assert_eq!(t1.high_load_ticks, 1);
+    let t2 = AutoScale::decide(&hot, t1.high_load_ticks);
+    assert_eq!(t2.actions, []);
+    assert_eq!(t2.high_load_ticks, 2);
+    let t3 = AutoScale::decide(&hot, t2.high_load_ticks);
     assert_eq!(
-        tick2_b.actions,
+        t3.actions,
         vec![ScaleAction::Down {
             lane: lane_info("tools"),
             workers: 2,
             reason: DownReason::HighLoad,
         }]
     );
-    assert_eq!(tick2_b.high_load_ticks, 0);
+    assert_eq!(t3.high_load_ticks, 0);
 }
 
 struct FakeScaleWorld {
@@ -630,4 +710,101 @@ fn the_snapshot_marks_only_the_stopped_lane_from_holds() {
             ("refactor", false),
         ]
     );
+}
+
+struct WithCutSessions;
+
+impl Sessions for WithCutSessions {
+    fn session(&self, _: &str, _: &str) -> prw_dev::session::End {
+        unreachable!()
+    }
+    fn has(&self, name: &str) -> bool {
+        name == CUT
+    }
+    fn start(&self, _: &str, _: &str) {}
+    fn kill(&self, _: &str) {}
+    fn start_runner(&self, _: &str, _: &str) {}
+    fn start_loop(&self, _: &str) {}
+    fn running(&self, _: &str) -> bool {
+        false
+    }
+    fn end(&self, _: &str) {}
+    fn panes(&self) -> Vec<(String, String)> {
+        vec![]
+    }
+}
+
+#[test]
+fn cloud_release_marker_keeps_release_busy_false_while_local_release_blocks() {
+    let t = Tools::new("autoscale-release-cloud");
+    let no_sessions = NoSessions;
+    let cut_sessions = WithCutSessions;
+
+    assert!(
+        !RealAutoScale::at(t.path(), &no_sessions)
+            .snapshot()
+            .unwrap()
+            .release_busy
+    );
+
+    t.file("state/.ship.lock", "");
+    assert!(
+        RealAutoScale::at(t.path(), &no_sessions)
+            .snapshot()
+            .unwrap()
+            .release_busy
+    );
+    assert!(
+        RealAutoScale::at(t.path(), &cut_sessions)
+            .snapshot()
+            .unwrap()
+            .release_busy
+    );
+
+    t.file("state/.release-cloud", &std::process::id().to_string());
+    assert!(
+        !RealAutoScale::at(t.path(), &no_sessions)
+            .snapshot()
+            .unwrap()
+            .release_busy
+    );
+    assert!(
+        !RealAutoScale::at(t.path(), &cut_sessions)
+            .snapshot()
+            .unwrap()
+            .release_busy
+    );
+
+    let mut exited = std::process::Command::new("/usr/bin/true").spawn().unwrap();
+    let dead_pid = exited.id();
+    let _ = exited.wait();
+    t.file("state/.release-cloud", &dead_pid.to_string());
+    assert!(
+        RealAutoScale::at(t.path(), &no_sessions)
+            .snapshot()
+            .unwrap()
+            .release_busy
+    );
+    assert!(
+        RealAutoScale::at(t.path(), &cut_sessions)
+            .snapshot()
+            .unwrap()
+            .release_busy
+    );
+}
+
+#[test]
+fn local_release_suite_blocks_scale_up_even_with_cloud_release_marker() {
+    assert!(ReleaseState {
+        release_cut: true,
+        release_suite: true,
+        cloud_release: true,
+    }
+    .busy());
+    assert!(!ReleaseState {
+        release_cut: true,
+        release_suite: false,
+        cloud_release: true,
+    }
+    .busy());
 }

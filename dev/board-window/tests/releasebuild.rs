@@ -2,7 +2,7 @@ use crate::systemtest::no_push_trigger_hits;
 use prw_dev::actionsapi::{EndedRun, Job};
 use prw_dev::cmds::branchrun::{BranchCalls, BranchWorld};
 use prw_dev::cmds::releasebuild::{
-    release_build, Order, Outcome, Purpose, ReleaseWorld, BRANCH_PREFIX,
+    release_build, CloudMark, Order, Outcome, Purpose, ReleaseWorld, BRANCH_PREFIX, CLOUD_MARKER,
 };
 use prw_dev::ship::pictures::DocsPictures;
 use prw_dev::ship::symbols::BUILT;
@@ -113,6 +113,8 @@ struct Made {
     symbols: Table,
     checkout: PathBuf,
     out: PathBuf,
+    state: Option<PathBuf>,
+    marker_active_during_wait: bool,
     calls: Vec<String>,
     said: Vec<String>,
     clock: u64,
@@ -134,6 +136,8 @@ fn made(name: &str) -> Made {
         symbols: Table::Whole,
         checkout: temp_dir(&format!("{name}-checkout")),
         out: temp_dir(name),
+        state: None,
+        marker_active_during_wait: false,
         calls: vec![],
         said: vec![],
         clock: 5_000,
@@ -249,6 +253,11 @@ impl BranchCalls for Made {
     }
     fn ended(&mut self, _run: &str) -> Result<Option<EndedRun>, Error> {
         self.looks += 1;
+        if let Some(state) = &self.state {
+            if CloudMark::active(state) {
+                self.marker_active_during_wait = true;
+            }
+        }
         if self.looks <= self.unread_looks {
             return Err(Error::Failed("HTTP 502".to_string()));
         }
@@ -296,6 +305,9 @@ impl ReleaseWorld for Made {
             fs::write(folder.join(name), text).unwrap();
         }
         Ok(())
+    }
+    fn mark_cloud(&mut self) -> Option<CloudMark> {
+        self.state.as_deref().and_then(CloudMark::hold)
     }
 }
 
@@ -663,4 +675,37 @@ fn the_command_asks_github_for_the_workflow_and_unpacks_its_artifact() {
         sent,
         json!({"ref": "release-build/cut", "inputs": {"version": VERSION}})
     );
+}
+
+#[test]
+fn cloud_release_cut_holds_and_drops_marker_while_trial_and_switched_off_skip_it() {
+    let mut w = made("cloud-mark-ok");
+    let state = temp_dir("cloud-mark-ok-state");
+    w.state = Some(state.clone());
+    assert_eq!(w.run(Purpose::Cut).exit_code(), 0);
+    assert!(w.marker_active_during_wait);
+    assert!(!state.join(CLOUD_MARKER).exists());
+
+    let mut w = made("cloud-mark-fail");
+    let state = temp_dir("cloud-mark-fail-state");
+    w.state = Some(state.clone());
+    w.conclusion = Some("failure");
+    w.fails();
+    assert!(w.marker_active_during_wait);
+    assert!(!state.join(CLOUD_MARKER).exists());
+
+    let mut w = made("cloud-mark-off");
+    let state = temp_dir("cloud-mark-off-state");
+    w.state = Some(state.clone());
+    w.switch = Ok(Some("off"));
+    assert_eq!(w.run(Purpose::Cut).exit_code(), 3);
+    assert!(!w.marker_active_during_wait);
+    assert!(!state.join(CLOUD_MARKER).exists());
+
+    let mut w = made("cloud-mark-trial");
+    let state = temp_dir("cloud-mark-trial-state");
+    w.state = Some(state.clone());
+    assert_eq!(w.run(Purpose::Trial).exit_code(), 0);
+    assert!(!w.marker_active_during_wait);
+    assert!(!state.join(CLOUD_MARKER).exists());
 }

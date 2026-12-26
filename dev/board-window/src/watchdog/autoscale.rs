@@ -2,6 +2,7 @@ use super::sessions::Sessions;
 use super::trouble::CUT;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{object, Who};
+use crate::cmds::releasebuild::CloudMark;
 use crate::cmds::setsetting::SetSetting;
 use crate::control::World as ControlWorld;
 use crate::diskfull::DiskFull;
@@ -17,10 +18,24 @@ use serde_json::Value;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
-pub const MAX_WORKERS: u32 = 4;
+pub const MAX_WORKERS: u32 = 8;
 pub const MIN_DISK_GB: f64 = 15.0;
-pub const HIGH_LOAD_FACTOR: f64 = 1.5;
-pub const HIGH_LOAD_TICKS: u32 = 2;
+pub const SCALE_UP_LOAD_FACTOR: f64 = 2.5;
+pub const HIGH_LOAD_FACTOR: f64 = 3.5;
+pub const HIGH_LOAD_TICKS: u32 = 3;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReleaseState {
+    pub release_cut: bool,
+    pub release_suite: bool,
+    pub cloud_release: bool,
+}
+
+impl ReleaseState {
+    pub fn busy(self) -> bool {
+        self.release_suite || (self.release_cut && !self.cloud_release)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LaneInfo {
@@ -256,7 +271,7 @@ impl AutoScale {
         let can_scale_up = actions.is_empty()
             && Self::total_active(&lanes) < MAX_WORKERS
             && snap.cores > 0
-            && snap.load_1m < cores
+            && snap.load_1m < SCALE_UP_LOAD_FACTOR * cores
             && snap.free_disk_gb >= MIN_DISK_GB
             && !snap.release_busy
             && !snap.source_gated;
@@ -407,11 +422,14 @@ impl ScaleWorld for RealAutoScale<'_> {
             .collect();
         let (load_1m, cores) = AutoScale::read_load();
         let free_disk_gb = DiskFull::main_free_gb();
-        let release_busy = self.state.join(".ship.lock").exists()
-            || self.sessions.has(CUT)
-            || board_lanes
+        let release_busy = ReleaseState {
+            release_cut: self.state.join(".ship.lock").exists() || self.sessions.has(CUT),
+            release_suite: board_lanes
                 .iter()
-                .any(|l| l.runner.as_ref().is_ok_and(|r| r.release_suite));
+                .any(|l| l.runner.as_ref().is_ok_and(|r| r.release_suite)),
+            cloud_release: CloudMark::active(&self.state),
+        }
+        .busy();
         let source_gated = AutoScale::is_source_gated(&board, &settings);
         Some(Snapshot {
             lanes,

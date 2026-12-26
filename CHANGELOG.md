@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut settings validation into smaller functions
+
+- **Changed** Nothing changes for you. `shape` in `crates/features/settings/src/check.rs` drops from 123 lines to 16 by moving each section into a helper method on `Form`.
+
 ### Move terminal parsing out of feature crates and share one test clock
 
 - **Changed** Nothing changes for you, only internal code. `prw-firstrun` and `prw-sessions` no longer depend on `vt100`,

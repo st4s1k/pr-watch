@@ -587,7 +587,9 @@ impl PrwCall<'_> {
         let rest = self.args.get(1..)?.get(1..)?;
         if form == "grep" {
             let words: Vec<&str> = rest.iter().map(String::as_str).collect();
-            let split = GrepWords::of(&words);
+            let Ok(split) = GrepWords::of(&words) else {
+                return None;
+            };
             return match split.repos[..] {
                 [repo] if !split.patterns.is_empty() => Some(repo),
                 _ => None,

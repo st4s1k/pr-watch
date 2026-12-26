@@ -94,18 +94,20 @@ impl<'a> Export<'a> {
 
     fn service_of(&self, named: Option<&str>, root: &str, key: &str) -> Result<String, Failure> {
         if let Some(named) = named {
-            return Ok(named.to_string());
+            return Ok(Filing::safe_segment(named)?.to_string());
         }
         let here = std::env::current_dir().unwrap_or_default();
         let top = self
             .git
             .and_then(|git| git.top_level(&here))
             .and_then(|top| top.file_name().map(|n| n.to_string_lossy().into_owned()));
-        top.filter(|name| !name.is_empty()).ok_or_else(|| {
+        let found = top.filter(|name| !name.is_empty()).ok_or_else(|| {
             usage(format!(
                 "cannot tell which service {root} belongs to: run it inside the service's repo, or name the repo: {} jira sync {key} <service-repo-name>", Binary::name()
             ))
-        })
+        })?;
+        Filing::safe_segment(&found)?;
+        Ok(found)
     }
 
     pub fn sync(&self, filing: &Filing, key: &str, service: Option<&str>) -> Reply {
@@ -148,7 +150,7 @@ impl<'a> Export<'a> {
         let dir = if let Some(found) = filing.existing(&root) {
             found
         } else {
-            let base = filing.fresh(&service, ours);
+            let base = filing.fresh(&service, ours)?;
             if epic.is_empty() {
                 base.join(&root)
             } else {

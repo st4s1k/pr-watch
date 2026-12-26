@@ -265,8 +265,12 @@ impl Carry<'_> {
         }
         let main = format!("refs/remotes/origin/{base}");
         if git.resolve(folder, &main).is_none() {
-            git.fetch(folder, &[base.to_string()])
-                .or_log("fetch base commit");
+            let base_ref = if base.starts_with("refs/") {
+                base.to_string()
+            } else {
+                format!("refs/heads/{base}")
+            };
+            git.fetch(folder, &[base_ref]).or_log("fetch base commit");
         }
         let bases = |head: &str| {
             git.merge_base(folder, head, &main)

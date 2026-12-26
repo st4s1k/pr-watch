@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Hardened git calls, reference searches, and local paths
+
+- **Fixed** PR Watch now guards git commands, reference searches, and local file writes against injected flags and paths outside their folders.
+- **Fixed** `ticket-workflow read refs grep` allows only safe grep flags, checks target paths stay inside the folder, and passes `--end-of-options` and `--` to git.
+- **Fixed** Git commands disable repo hooks, fsmonitor, and external diff or textconv drivers, and pass `--end-of-options` or `refs/heads/<branch>` for untrusted branch names.
+- **Fixed** Jira sync, Confluence page cache, Jira attachments, and ticket work folders reject or contain paths that try to escape their base folder.
+
 ### Cut settings validation into smaller functions
 
 - **Changed** Nothing changes for you. `shape` in `crates/features/settings/src/check.rs` drops from 123 lines to 16 by moving each section into a helper method on `Form`.

@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use prw_core::config::Settings;
 use prw_types::computer::Computer;
@@ -103,12 +103,36 @@ impl Filing {
             .is_ok_and(|rel| rel.starts_with(EXTERNAL))
     }
 
-    pub fn fresh(&self, service: &str, ours: bool) -> PathBuf {
-        if ours {
-            self.dir.join(service)
-        } else {
-            self.dir.join(EXTERNAL).join(service)
+    pub fn safe_segment(service: &str) -> Result<&str, Failure> {
+        if service.is_empty()
+            || service.contains(['/', '\\', '\0'])
+            || matches!(service, "." | "..")
+            || Path::new(service).is_absolute()
+        {
+            return Err(usage(format!("invalid service name: {service}")));
         }
+        let mut parts = Path::new(service).components();
+        if !matches!(
+            (parts.next(), parts.next()),
+            (Some(Component::Normal(_)), None)
+        ) {
+            return Err(usage(format!("invalid service name: {service}")));
+        }
+        Ok(service)
+    }
+
+    pub fn fresh(&self, service: &str, ours: bool) -> Result<PathBuf, Failure> {
+        let segment = Self::safe_segment(service)?;
+        let base = if ours {
+            self.dir.clone()
+        } else {
+            self.dir.join(EXTERNAL)
+        };
+        let joined = base.join(segment);
+        if joined.parent() != Some(base.as_path()) {
+            return Err(usage(format!("invalid service name: {service}")));
+        }
+        Ok(joined)
     }
 }
 

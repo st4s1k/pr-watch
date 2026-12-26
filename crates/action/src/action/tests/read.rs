@@ -349,3 +349,34 @@ fn read_card_takes_a_ticket_key_or_a_pr_key() {
     assert_eq!(parse(&["card"], &none), None);
     assert_eq!(parse(&["card", "API-8120", "more"], &none), None);
 }
+
+#[test]
+fn grep_words_allows_safe_flags_and_refuses_disallowed_options() {
+    let ok = GrepWords::of(&["-i", "-l", "-c", "-C", "2", "hit", "arch", "--", "docs"]).unwrap();
+    assert_eq!(ok.options, ["-i", "-l", "-c", "-C", "2"]);
+    assert_eq!(ok.patterns, ["-e", "hit"]);
+    assert_eq!(ok.repos, ["arch"]);
+    assert_eq!(ok.paths, ["docs"]);
+
+    let bundled = GrepWords::of(&["-il", "--context=3", "-e", "-dash", "arch"]).unwrap();
+    assert_eq!(bundled.options, ["-il", "--context=3"]);
+    assert_eq!(bundled.patterns, ["-e", "-dash"]);
+
+    for bad in [
+        &["--open-files-in-pager=sh", "hit"][..],
+        &["--open-files-in-pager", "sh", "hit"],
+        &["--ext-diff", "hit"],
+        &["--textconv", "hit"],
+        &["-O", "sh", "hit"],
+        &["-Osh", "hit"],
+        &["-f", "/etc/passwd", "hit"],
+        &["--file=/etc/passwd", "hit"],
+        &["--no-index", "hit"],
+        &["--recurse-submodules", "hit"],
+        &["-C", "abc", "hit"],
+        &["-C"],
+        &["-e"],
+    ] {
+        assert!(GrepWords::of(bad).is_err(), "{bad:?}");
+    }
+}

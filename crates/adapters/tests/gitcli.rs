@@ -1261,6 +1261,17 @@ fn short_sha_reset_hard_to_and_cherry_ahead_report_and_rewind() {
     assert!(!git.cherry_ahead(&work, "origin/main").expect("clean"));
 }
 
+#[test]
+fn tree_of_returns_only_the_tree_sha_and_rejects_flag_names() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let head = git.head(&work).expect("head");
+    let expected = git.write_tree(&work).expect("write-tree");
+    assert_eq!(git.tree_of(&work, head.as_str()).expect("tree"), expected);
+    assert!(git.tree_of(&work, "--all").is_err());
+    assert!(git.tree_of(&work, "--git-dir").is_err());
+}
+
 #[cfg(unix)]
 #[test]
 fn a_push_and_a_fetch_are_signed() {
@@ -1321,10 +1332,16 @@ fn a_push_and_a_fetch_are_signed() {
         "push",
     ]) {
         assert_eq!(call[0], "-c", "{call:?}");
-        assert_eq!(call[1], "credential.helper=", "{call:?}");
+        assert_eq!(call[1], "core.hooksPath=/dev/null", "{call:?}");
         assert_eq!(call[2], "-c", "{call:?}");
-        assert_eq!(call[3], expected_helper, "{call:?}");
-        assert_eq!(call[4], verb, "{call:?}");
+        assert_eq!(call[3], "core.fsmonitor=false", "{call:?}");
+        assert_eq!(call[4], "-c", "{call:?}");
+        assert_eq!(call[5], "diff.external=", "{call:?}");
+        assert_eq!(call[6], "-c", "{call:?}");
+        assert_eq!(call[7], "credential.helper=", "{call:?}");
+        assert_eq!(call[8], "-c", "{call:?}");
+        assert_eq!(call[9], expected_helper, "{call:?}");
+        assert_eq!(call[10], verb, "{call:?}");
     }
 }
 

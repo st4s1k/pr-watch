@@ -267,6 +267,26 @@ impl StateDir {
         self.tickets().join(key.as_str())
     }
 
+    pub fn ticket_work_for(&self, key: &str) -> PathBuf {
+        if let Ok((ticket, _)) = TicketKey::parse_unit(key) {
+            return self.ticket_work(&ticket);
+        }
+        let mut safe: String = key
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '#') {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        if safe.is_empty() {
+            safe.push('_');
+        }
+        self.tickets().join(safe)
+    }
+
     pub fn chat_folder(&self, id: &str) -> PathBuf {
         self.join("chats").join(id)
     }

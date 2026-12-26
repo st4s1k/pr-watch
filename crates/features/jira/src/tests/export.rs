@@ -221,3 +221,16 @@ fn text_prints_the_description_and_comments_and_what_each_replies_to() {
         assert!(out.contains(part), "{part}: {out}");
     }
 }
+
+#[test]
+fn sync_rejects_traversal_service_names() {
+    let w = World::new("bad-service");
+    let filing = Filing::of(&w.state_dir).unwrap();
+    for bad in ["../../etc/passwd", "..", ".", "/abs", "a/b", "a\\b", "a\0b"] {
+        let board = jira("Mine", "Other");
+        let err = Export::new(&board, None, &w.state_dir)
+            .sync(&filing, "PRJ-1", Some(bad))
+            .unwrap_err();
+        assert!(!err.line.is_empty(), "{bad}");
+    }
+}

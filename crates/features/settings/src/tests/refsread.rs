@@ -720,3 +720,68 @@ fn docs_and_confluence_reads_never_fetch() {
         "hello page\n"
     );
 }
+
+#[test]
+fn grep_refuses_disallowed_flags_and_traversal_paths_and_allows_safe_flags() {
+    let world = RefWorld::new("read-grep-harden");
+    let folder = world.folder("team-notes");
+    let notes = world.root.join("team-notes");
+    fs::create_dir_all(notes.join("guides")).unwrap();
+    fs::write(notes.join("guides/a.md"), "hit\n").unwrap();
+    world.configure(&[&folder]);
+
+    let git = non_git();
+    let read = RefRead::of(&world.state_dir, Some(&git));
+    for bad in [
+        &["--open-files-in-pager=sh", "hit", "team-notes"][..],
+        &["--ext-diff", "hit", "team-notes"],
+        &["--textconv", "hit", "team-notes"],
+        &["-O", "sh", "hit", "team-notes"],
+        &["-f", "/etc/passwd", "hit", "team-notes"],
+        &["hit", "team-notes", "--", "../outside"],
+        &["hit", "team-notes", "--", "/etc/passwd"],
+        &["hit", "team-notes", "--", "guides/../../outside"],
+    ] {
+        assert!(read.run(false, &Refs::Grep(bad)).is_err(), "{bad:?}");
+    }
+
+    let mut ok_git = non_git();
+    ok_git
+        .expect_grep_at()
+        .with(
+            eq(Path::new(&folder).to_path_buf()),
+            eq(vec![
+                "-i".to_string(),
+                "-l".to_string(),
+                "-c".to_string(),
+                "-C".to_string(),
+                "2".to_string(),
+                "-e".to_string(),
+                "hit".to_string(),
+            ]),
+            eq(None),
+            eq(vec![
+                "guides/a.md".to_string(),
+                ":(exclude,glob)**/.*".to_string(),
+                ":(exclude,glob)**/.*/**".to_string(),
+            ]),
+        )
+        .returning(|_, _, _, _| Ok((true, "guides/a.md\n".into())));
+    let out = RefRead::of(&world.state_dir, Some(&ok_git))
+        .run(
+            false,
+            &Refs::Grep(&[
+                "-i",
+                "-l",
+                "-c",
+                "-C",
+                "2",
+                "hit",
+                "team-notes",
+                "--",
+                "guides/a.md",
+            ]),
+        )
+        .unwrap();
+    assert_eq!(out, "team-notes:guides/a.md\n");
+}

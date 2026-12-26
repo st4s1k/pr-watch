@@ -52,7 +52,7 @@ impl<'a> RefDocs<'a> {
         found
     }
 
-    fn inside(&self, path: &str) -> Option<std::path::PathBuf> {
+    pub(crate) fn inside(&self, path: &str) -> Option<std::path::PathBuf> {
         let mut at = Path::new(self.folder).to_path_buf();
         for part in Path::new(path.trim_matches('/')).components() {
             let Component::Normal(name) = part else {

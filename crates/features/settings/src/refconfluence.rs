@@ -49,18 +49,30 @@ impl<'a> RefConfluence<'a> {
             .map_err(|fail| explain(&fail))
     }
 
-    pub fn page_dir(&self, page_id: &str) -> PathBuf {
-        self.state_dir.join("refs").join("confluence").join(page_id)
+    pub fn page_dir(&self, page_id: &str) -> Result<PathBuf, Error> {
+        if !confluence::is_safe_page_id(page_id) {
+            return Err(Error::Refused(format!(
+                "invalid Confluence page id: {page_id}"
+            )));
+        }
+        let root = self.state_dir.join("refs").join("confluence");
+        let dir = root.join(page_id);
+        if dir.parent() != Some(root.as_path()) {
+            return Err(Error::Refused(format!(
+                "invalid Confluence page id: {page_id}"
+            )));
+        }
+        Ok(dir)
     }
 
     pub fn save_text(&self, page_id: &str, text: &str) -> Result<(), Error> {
-        let target = self.page_dir(page_id).join(PAGE_FILE);
+        let target = self.page_dir(page_id)?.join(PAGE_FILE);
         prw_core::safefile::SafeFile::write(&target, text.as_bytes())
             .map_err(|why| Error::Refused(format!("cannot save page: {why}")))
     }
 
     pub fn read_text(&self, page_id: &str) -> Result<String, Error> {
-        let target = self.page_dir(page_id).join(PAGE_FILE);
+        let target = self.page_dir(page_id)?.join(PAGE_FILE);
         fs::read_to_string(&target).map_err(|_| {
             Error::Refused("page text not fetched yet; run ticket-workflow read refs sync".into())
         })

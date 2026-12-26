@@ -283,7 +283,19 @@ fn a_commit_stopped_at_its_limit_leaves_no_index_lock() {
     std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     std::fs::write(dir.join("f"), "y").unwrap();
-    let stopped = git.read(&dir, &["commit", "-a", "--quiet", "-m", "Second"], &[]);
+    let stopped = git.read(
+        &dir,
+        &[
+            "-c",
+            "core.hooksPath=.git/hooks",
+            "commit",
+            "-a",
+            "--quiet",
+            "-m",
+            "Second",
+        ],
+        &[],
+    );
     let held = dir.join(".git/lock-was-held").exists();
     let left = dir.join(".git/index.lock").exists();
     let next = git.run(&dir, &["add", "f"]);
@@ -608,4 +620,74 @@ fn a_fetch_that_fails_for_another_reason_is_not_tried_again() {
     );
     assert!(matches!(&fetched, Err(Failed::Said(_))), "{fetched:?}");
     assert_eq!(calls, 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn gitcli_command_disables_hooks_fsmonitor_and_external_diff_and_guards_fetch_and_grep() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+    use std::time::Duration;
+
+    let dir = fresh_dir("prw-gitcli-harden");
+    let log = dir.join("args.log");
+    let script = dir.join("git");
+    prw_types::program_file(
+        &script,
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"{}\"\nexit 0\n",
+            log.display()
+        ),
+    );
+    let git = GitCli::with_program(script, Duration::from_secs(10));
+    git.fetch(&dir, &["--upload-pack=sh".into(), "-f".into()])
+        .unwrap();
+    let _ = git.grep_at(
+        &dir,
+        &[
+            "-i".into(),
+            "-C".into(),
+            "2".into(),
+            "-e".into(),
+            "hit".into(),
+        ],
+        Some("abc1234".into()),
+        &["docs/a.md".into()],
+    );
+    let _ = git.diff_paths(&dir, "old", "new", &["a.rs".into()]);
+    let _ = git.show(&dir, "HEAD", "a.rs");
+
+    let recorded = std::fs::read_to_string(&log).unwrap();
+    let lines: Vec<&str> = recorded.lines().collect();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(lines.len(), 4, "{recorded}");
+    for line in &lines {
+        assert!(
+            line.contains("-c core.hooksPath=/dev/null -c core.fsmonitor=false -c diff.external="),
+            "{line}"
+        );
+    }
+    assert!(
+        lines[0].contains("fetch --quiet --end-of-options origin --upload-pack=sh -f"),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        lines[1].contains(
+            "grep -n -I -E --no-textconv -i -C 2 -e hit --end-of-options abc1234 -- docs/a.md"
+        ),
+        "{}",
+        lines[1]
+    );
+    assert!(
+        lines[2].contains("diff --no-ext-diff --no-textconv --end-of-options old new -- a.rs"),
+        "{}",
+        lines[2]
+    );
+    assert!(
+        lines[3].contains("show --no-ext-diff --no-textconv --end-of-options HEAD:a.rs"),
+        "{}",
+        lines[3]
+    );
 }

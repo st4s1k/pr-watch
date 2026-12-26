@@ -171,13 +171,16 @@ fn median(mut all: Vec<Duration>) -> Duration {
 #[cfg(unix)]
 #[allow(clippy::disallowed_methods)]
 fn assert_ends_as_fast_as_std(mut ours: impl FnMut() -> Duration) {
+    use std::os::unix::process::CommandExt;
     use std::time::Instant;
 
     let mut ours_all = Vec::new();
     let mut std_all = Vec::new();
     for _ in 0..20 {
         let began = Instant::now();
-        Command::new("true").status().unwrap();
+        let mut cmd = Command::new("true");
+        cmd.process_group(0);
+        cmd.status().unwrap();
         let std_took = began.elapsed();
         let ours_took = ours();
         std_all.push(std_took);

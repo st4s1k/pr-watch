@@ -573,6 +573,7 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
         std::thread::sleep(Duration::from_millis(20));
         settle(&mut h);
     }
+    settle(&mut h);
     assert!(
         rec.calls().is_empty(),
         "the window reads the log itself: {:?}",

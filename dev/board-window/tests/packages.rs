@@ -61,6 +61,16 @@ fn app_tests_run_only_for_the_changed_crates_and_what_uses_them() {
         narrow.contains(&"--no-tests=pass".to_string()),
         "{narrow:?}"
     );
+    let e_pos = narrow.iter().position(|arg| arg == "-E").unwrap();
+    let p_flags: Vec<&str> = narrow[..e_pos]
+        .windows(2)
+        .filter(|pair| pair[0] == "-p")
+        .map(|pair| pair[1].as_str())
+        .collect();
+    assert_eq!(
+        p_flags.iter().copied().collect::<BTreeSet<_>>(),
+        BTreeSet::from(["prw-ui", "prw-chat"])
+    );
     assert!(
         narrow
             .last()
@@ -74,8 +84,101 @@ fn app_tests_run_only_for_the_changed_crates_and_what_uses_them() {
         &["rust/a.rs"][..],
     ] {
         let args = found.app_test(&touched(wide));
+        assert!(!args.iter().any(|arg| arg == "-p"), "{args:?}");
         assert!(args.last().unwrap().starts_with("not "), "{args:?}");
     }
+}
+
+#[test]
+fn app_test_narrows_compilation_to_transitive_reverse_deps_excluding_codeguard() {
+    let package = |name: &str, dir: &str, deps: Value| {
+        json!({
+            "name": name,
+            "manifest_path": format!("/r/{dir}/Cargo.toml"),
+            "features": {"dev": ["dep:prw-dev"]},
+            "dependencies": deps,
+        })
+    };
+    let metadata = json!({
+        "workspace_root": "/r",
+        "packages": [
+            package("prw-core", "crates/core", json!([
+                {"name": "prw-ui", "kind": "dev", "source": null},
+            ])),
+            package("prw-ui", "crates/ui", json!([
+                {"name": "prw-core", "kind": null, "source": null},
+            ])),
+            package("prw-window", "crates/window", json!([
+                {"name": "prw-ui", "kind": "dev", "source": null},
+                {"name": "prw-dev", "kind": null, "source": null, "path": "/r/dev/board-window"},
+            ])),
+            package("prw-cli", "crates/cli", json!([
+                {"name": "prw-ui", "kind": "build", "source": null},
+            ])),
+            package("prw-app", "crates/app", json!([
+                {"name": "prw-window", "kind": null, "source": null},
+            ])),
+            package("codeguard", "crates/codeguard", json!([
+                {"name": "prw-core", "kind": null, "source": null},
+            ])),
+            package("prw-after-guard", "crates/after-guard", json!([
+                {"name": "codeguard", "kind": null, "source": null},
+            ])),
+            package("prw-unrelated", "crates/unrelated", json!([
+                {"name": "prw-core", "kind": null, "source": "registry+https://github.com/rust-lang/crates.io-index"},
+            ])),
+        ]
+    });
+    let found = Packages::of(&metadata.to_string()).unwrap();
+
+    let args = found.app_test(&touched(&["crates/core/src/lib.rs"]));
+    let e_pos = args.iter().position(|arg| arg == "-E").unwrap();
+    let p_flags: Vec<&str> = args[..e_pos]
+        .windows(2)
+        .filter(|pair| pair[0] == "-p")
+        .map(|pair| pair[1].as_str())
+        .collect();
+    assert_eq!(
+        p_flags,
+        vec![
+            "prw-after-guard",
+            "prw-app",
+            "prw-cli",
+            "prw-core",
+            "prw-ui",
+            "prw-window",
+        ]
+    );
+    assert_eq!(
+        args[e_pos + 1],
+        "(rdeps(=prw-core)) & not package(=codeguard)"
+    );
+
+    let leaf = found.app_test(&touched(&["crates/unrelated/src/lib.rs"]));
+    assert_eq!(
+        leaf,
+        [
+            "nextest",
+            "run",
+            "--no-fail-fast",
+            "--no-tests=pass",
+            "-p",
+            "prw-unrelated",
+            "-E",
+            "(rdeps(=prw-unrelated)) & not package(=codeguard)",
+        ]
+    );
+
+    assert_eq!(
+        found.app_test(&[]),
+        [
+            "nextest",
+            "run",
+            "--no-fail-fast",
+            "-E",
+            "not package(=codeguard)",
+        ]
+    );
 }
 
 #[test]
@@ -255,6 +358,10 @@ fn touched_test_maps_changed_crates_and_skills_and_skips_wide_and_codeguard() {
             "run",
             "--no-fail-fast",
             "--no-tests=pass",
+            "-p",
+            "prw-pr",
+            "-p",
+            "prw-ui",
             "-E",
             "package(=prw-pr) | package(=prw-ui)",
         ]
@@ -272,6 +379,8 @@ fn touched_test_maps_changed_crates_and_skills_and_skips_wide_and_codeguard() {
             "run".into(),
             "--no-fail-fast".into(),
             "--no-tests=pass".into(),
+            "-p".into(),
+            "prw-guard".into(),
             "-E".into(),
             "package(=prw-guard)".into(),
         ])
@@ -282,15 +391,20 @@ fn touched_test_maps_changed_crates_and_skills_and_skips_wide_and_codeguard() {
         "skills-prw/pr-review/SKILL.md",
     ]);
     assert_eq!(
-        found
-            .touched_test(
-                &both_guard_and_skills.touched,
-                both_guard_and_skills.skills.is_changed(),
-            )
-            .unwrap()
-            .last()
-            .map(String::as_str),
-        Some("package(=prw-guard)")
+        found.touched_test(
+            &both_guard_and_skills.touched,
+            both_guard_and_skills.skills.is_changed(),
+        ),
+        Some(vec![
+            "nextest".into(),
+            "run".into(),
+            "--no-fail-fast".into(),
+            "--no-tests=pass".into(),
+            "-p".into(),
+            "prw-guard".into(),
+            "-E".into(),
+            "package(=prw-guard)".into(),
+        ])
     );
 
     assert_eq!(found.touched_test(&[], false), None);

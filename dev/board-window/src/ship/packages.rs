@@ -1,5 +1,6 @@
 use crate::program::Program;
 use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -18,6 +19,12 @@ pub const SKILL_GUARD_PACKAGE: &str = "prw-guard";
 pub struct Packages {
     pub dev: Vec<String>,
     pub crates: Vec<(String, String)>,
+    reverse_deps: BTreeMap<String, BTreeSet<String>>,
+}
+
+struct Narrowed {
+    packages: Vec<String>,
+    filter: String,
 }
 
 impl Default for Packages {
@@ -25,6 +32,7 @@ impl Default for Packages {
         Packages {
             dev: vec!["prw-app".to_string(), "prw-window".to_string()],
             crates: vec![],
+            reverse_deps: BTreeMap::new(),
         }
     }
 }
@@ -55,7 +63,43 @@ impl Packages {
                 Some((dir.to_str()?.to_string(), named(p)?))
             })
             .collect();
-        Some(Packages { dev, crates })
+        let reverse_deps = Self::reverse_deps(packages);
+        Some(Packages {
+            dev,
+            crates,
+            reverse_deps,
+        })
+    }
+
+    fn reverse_deps(packages: &[Value]) -> BTreeMap<String, BTreeSet<String>> {
+        let workspace: BTreeSet<&str> = packages
+            .iter()
+            .filter_map(|package| package["name"].as_str())
+            .collect();
+        let mut reverse: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for package in packages {
+            let Some(dependent) = package["name"].as_str() else {
+                continue;
+            };
+            let Some(deps) = package["dependencies"].as_array() else {
+                continue;
+            };
+            for dep in deps {
+                if !dep["source"].is_null() {
+                    continue;
+                }
+                let Some(name) = dep["name"].as_str() else {
+                    continue;
+                };
+                if workspace.contains(name) {
+                    reverse
+                        .entry(name.to_string())
+                        .or_default()
+                        .insert(dependent.to_string());
+                }
+            }
+        }
+        reverse
     }
 
     pub fn read(folder: &Path) -> Packages {
@@ -124,14 +168,14 @@ impl Packages {
             .map(|pkg| format!("package(={pkg})"))
             .collect::<Vec<_>>()
             .join(" | ");
-        Some(vec![
-            "nextest".to_string(),
-            "run".to_string(),
-            "--no-fail-fast".to_string(),
-            "--no-tests=pass".to_string(),
-            "-E".to_string(),
-            filter,
-        ])
+        let mut args: Vec<String> = ["nextest", "run", "--no-fail-fast", "--no-tests=pass"]
+            .map(String::from)
+            .to_vec();
+        for name in &names {
+            args.extend(["-p".to_string(), name.clone()]);
+        }
+        args.extend(["-E".to_string(), filter]);
+        Some(args)
     }
 
     pub fn app_test(&self, touched: &[String]) -> Vec<String> {
@@ -139,26 +183,55 @@ impl Packages {
             .map(String::from)
             .to_vec();
         let mut filter = format!("not package(={GUARD_PACKAGE})");
-        if let Some(reached) = self.reached(touched) {
+        if let Some(narrowed) = self.reached(touched) {
             args.push("--no-tests=pass".to_string());
-            filter = format!("({reached}) & {filter}");
+            for name in narrowed.packages {
+                args.extend(["-p".to_string(), name]);
+            }
+            filter = format!("({}) & {filter}", narrowed.filter);
         }
         args.extend(["-E".to_string(), filter]);
         args
     }
 
-    fn reached(&self, touched: &[String]) -> Option<String> {
-        let names: Option<Vec<String>> = touched
+    fn reached(&self, touched: &[String]) -> Option<Narrowed> {
+        let direct: Vec<String> = touched
             .iter()
             .map(|dir| {
                 self.crates
                     .iter()
                     .find(|known| &known.0 == dir)
-                    .map(|known| format!("rdeps(={})", known.1))
+                    .map(|known| known.1.clone())
             })
+            .collect::<Option<Vec<_>>>()?;
+        if direct.is_empty() {
+            return None;
+        }
+        let filter = direct
+            .iter()
+            .map(|pkg| format!("rdeps(={pkg})"))
+            .collect::<Vec<_>>()
+            .join(" | ");
+        let packages = self
+            .rdeps_closure(&direct)
+            .into_iter()
+            .filter(|pkg| pkg != GUARD_PACKAGE)
             .collect();
-        names
-            .filter(|names| !names.is_empty())
-            .map(|names| names.join(" | "))
+        Some(Narrowed { packages, filter })
+    }
+
+    fn rdeps_closure(&self, seeds: &[String]) -> BTreeSet<String> {
+        let mut seen: BTreeSet<String> = seeds.iter().cloned().collect();
+        let mut queue: VecDeque<String> = seen.iter().cloned().collect();
+        while let Some(pkg) = queue.pop_front() {
+            if let Some(dependents) = self.reverse_deps.get(&pkg) {
+                for dependent in dependents {
+                    if seen.insert(dependent.clone()) {
+                        queue.push_back(dependent.clone());
+                    }
+                }
+            }
+        }
+        seen
     }
 }

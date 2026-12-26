@@ -2852,7 +2852,7 @@ fn quick_steps_run_touched_crates_skills_and_dev_crates_disjoint_from_rest() {
     let all = run_steps(Steps::All, pr_and_ui);
     assert!(
         quick.iter().any(|c| c
-            == "nextest run --no-fail-fast --no-tests=pass -E package(=prw-pr) | package(=prw-ui)"),
+            == "nextest run --no-fail-fast --no-tests=pass -p prw-pr -p prw-ui -E package(=prw-pr) | package(=prw-ui)"),
         "{quick:?}"
     );
     assert!(
@@ -2877,9 +2877,8 @@ fn quick_steps_run_touched_crates_skills_and_dev_crates_disjoint_from_rest() {
     let skills_quick = run_steps(Steps::Quick, &["skills-prw/pr-review/SKILL.md"]);
     let skills_rest = run_steps(Steps::Rest, &["skills-prw/pr-review/SKILL.md"]);
     assert!(
-        skills_quick
-            .iter()
-            .any(|c| c == "nextest run --no-fail-fast --no-tests=pass -E package(=prw-guard)"),
+        skills_quick.iter().any(|c| c
+            == "nextest run --no-fail-fast --no-tests=pass -p prw-guard -E package(=prw-guard)"),
         "{skills_quick:?}"
     );
     assert!(skills_rest.is_empty(), "{skills_rest:?}");

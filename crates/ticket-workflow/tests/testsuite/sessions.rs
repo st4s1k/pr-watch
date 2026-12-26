@@ -2319,11 +2319,6 @@ mod session_tool_words {
         let cases = [
             (
                 "Bash",
-                json!({"command": "python3 bin/buildwait.py --limit 600"}),
-                "waits for a build slot",
-            ),
-            (
-                "Bash",
                 json!({"command": "git push origin HEAD"}),
                 "pushing",
             ),

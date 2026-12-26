@@ -12,12 +12,7 @@ pub(crate) struct Call<'a> {
 
 type Holds = fn(&Call) -> bool;
 
-const ROWS: [(&[&str], Option<Holds>, &str); 7] = [
-    (
-        &["Bash", "run_command"],
-        Some(|call: &Call| call.waits_for_a_slot()),
-        "waits for a build slot",
-    ),
+const ROWS: [(&[&str], Option<Holds>, &str); 6] = [
     (
         &["Bash", "run_command"],
         Some(|call: &Call| call.pushes()),
@@ -102,10 +97,6 @@ impl Call<'_> {
 
     fn any_part(&self, holds: impl Fn(&[&str]) -> bool) -> bool {
         Self::parts(self.command).any(|words| holds(&words))
-    }
-
-    fn waits_for_a_slot(&self) -> bool {
-        self.any_part(|words| words.iter().any(|word| word.contains("buildwait.py")))
     }
 
     fn pushes(&self) -> bool {

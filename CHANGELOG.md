@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Delete the dead build-slot match and duplicate date helper
+
+- **Changed** Nothing changes for you, only internal code. PR Watch drops the dead `buildwait.py` match and parses
+  usage line timestamps through `prw_types::clock::parse_naive` instead of a duplicate helper.
+
 ### Resuming an ended ticket on handover now keeps its retry
 
 - **Fixed** Resuming an ended ticket when its CLI is at a usage hold now reports the new handover

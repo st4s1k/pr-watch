@@ -2,6 +2,7 @@ use eframe::egui::text::LayoutJob;
 use eframe::egui::{self, CursorIcon, Pos2, Response, Role, Sense, TextFormat, Ui};
 use prw_dev::reader::usage::Usage;
 use prw_dev::usage::UsageCard;
+use prw_types::clock;
 use prw_ui::theme::{self, Tone};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -179,39 +180,16 @@ fn remaining_time(usage: &Usage) -> String {
     let Some(pace) = &usage.pace_line else {
         return String::new();
     };
-    let (Some(now), Some(to)) = (parse_local_secs(&pace.now), parse_local_secs(&pace.to)) else {
+    let (Some(now), Some(to)) = (clock::parse_naive(&pace.now), clock::parse_naive(&pace.to))
+    else {
         return String::new();
     };
     let secs = (to - now).max(0);
-    let days = secs / 86_400;
-    let hours = (secs % 86_400) / 3_600;
+    let days = secs / clock::DAY;
+    let hours = (secs % clock::DAY) / 3_600;
     if days > 0 {
         format!("{days}d {hours}h")
     } else {
         format!("{hours}h")
     }
-}
-
-fn parse_local_secs(stamp: &str) -> Option<i64> {
-    let (date, time) = stamp.split_once('T')?;
-    let mut date_parts = date.split('-');
-    let year: i64 = date_parts.next()?.parse().ok()?;
-    let month: i64 = date_parts.next()?.parse().ok()?;
-    let day: i64 = date_parts.next()?.parse().ok()?;
-    let mut time_parts = time.split(':');
-    let hour: i64 = time_parts.next()?.parse().ok()?;
-    let min: i64 = time_parts.next()?.parse().ok()?;
-    let sec: i64 = time_parts.next()?.get(..2)?.parse().ok()?;
-    let days = days_from_civil(year, month, day);
-    Some(days * 86_400 + hour * 3_600 + min * 60 + sec)
-}
-
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let mp = if month > 2 { month - 3 } else { month + 9 };
-    let doy = (153 * mp + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }

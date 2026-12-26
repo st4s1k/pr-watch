@@ -247,3 +247,25 @@ fn a_shown_time_says_utc_first_and_the_zone_after() {
         "UTC alone when the zone is UTC"
     );
 }
+
+#[test]
+fn parse_naive_reads_the_first_19_chars_and_rejects_bad_stamps() {
+    let expected = at("2026-12-09T08:00:00Z");
+    assert_eq!(parse_naive("2026-12-09T08:00:00"), Some(expected));
+    assert_eq!(parse_naive("2026-12-09T08:00:00.123456"), Some(expected));
+    assert_eq!(parse_naive("2026-12-09T08:00:00+02:00"), Some(expected));
+    assert_eq!(parse_naive("2026-12-09T08:00:00Z"), Some(expected));
+
+    assert_eq!(
+        parse_naive("2028-02-29T23:59:59"),
+        Some(at("2028-02-29T23:59:59Z"))
+    );
+    assert_eq!(parse_naive("2026-02-29T00:00:00"), None);
+
+    assert_eq!(parse_naive(""), None);
+    assert_eq!(parse_naive("2026-12-09"), None);
+    assert_eq!(parse_naive("2026-12-09 08:00:00"), None);
+    assert_eq!(parse_naive("2026-13-01T00:00:00"), None);
+    assert_eq!(parse_naive("2026-12-09T25:00:00"), None);
+    assert_eq!(parse_naive("2026-12-17T10:20:3\u{e9}"), None);
+}

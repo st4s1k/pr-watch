@@ -197,6 +197,13 @@ pub fn parse(text: &str) -> Option<i64> {
     }
 }
 
+pub fn parse_naive(text: &str) -> Option<i64> {
+    let prefix = text.get(..19)?;
+    NaiveDateTime::parse_from_str(prefix, "%Y-%m-%dT%H:%M:%S")
+        .ok()
+        .map(|at| at.and_utc().timestamp())
+}
+
 pub fn ymd(day: i64) -> (i32, u32, u32) {
     let date = DateTime::from_timestamp(day * DAY, 0)
         .unwrap_or_default()

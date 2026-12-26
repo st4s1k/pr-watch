@@ -172,9 +172,9 @@ fn failed_and_slow_redact_secrets_before_storing_and_returning() {
     assert!(stored.why.contains("<secret>"), "{}", stored.why);
 
     let slow_log = Faillog::of("api");
-    let slow_why = format!("slow with https://me:hunter2@host.test?token=tok987");
-    assert!(slow_log.slow(&mut conn, &slow_why, NOON).is_none());
-    let (slow_line, _) = slow_log.slow(&mut conn, &slow_why, NOON + 60).unwrap();
+    let slow_why = "slow with https://me:hunter2@host.test?token=tok987";
+    assert!(slow_log.slow(&mut conn, slow_why, NOON).is_none());
+    let (slow_line, _) = slow_log.slow(&mut conn, slow_why, NOON + 60).unwrap();
     assert!(!slow_line.contains("hunter2"), "{slow_line}");
     assert!(!slow_line.contains("tok987"), "{slow_line}");
     assert!(slow_line.contains("<secret>"), "{slow_line}");

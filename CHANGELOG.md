@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Blanked secrets in command output, trace logs, and session exports
+
+- **Fixed** Command output, trace logs, exported session logs, failure notes, and wrong-finding logs now blank
+  secrets before writing them.
+- **Fixed** Secret blanking now catches quoted and compact `Authorization` headers, standalone `Basic` credentials,
+  and mixed-case query parameters. It also blanks JWT tokens, `ATCTT` tokens, PEM private keys, and secrets inside
+  JSON arrays.
+- **Fixed** `prw config` now blanks secret-named settings instead of printing their raw values.
+
 ### Guard process-group kills and bound HTTP clients in the app
 
 - **Fixed** PR Watch now guards process group signals so it never signals PID `1` or its own process group.

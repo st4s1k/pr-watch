@@ -5,6 +5,10 @@ pub struct Redact<'a>(pub &'a str);
 impl Redact<'_> {
     pub const BLANK: &str = "<secret>";
 
+    pub fn redact(text: &str) -> String {
+        Redact(text).text()
+    }
+
     const TOKENS: &str =
         "ghp_:16 gho_:16 ghu_:16 ghs_:16 ghr_:16 github_pat_:20 xox:10 ATATT:16 ATCTT:16 sk-ant-:16 AIza:20";
 
@@ -107,7 +111,8 @@ impl Redact<'_> {
     }
 
     fn inner_value(raw: &str) -> &str {
-        raw.trim_start_matches(['"', '\''])
+        let head = raw.split_once(',').map_or(raw, |(head, _)| head);
+        head.trim_start_matches(['"', '\''])
             .trim_end_matches(['"', '\'', '}', ']', ')', ',', ';'])
     }
 
@@ -115,8 +120,28 @@ impl Redact<'_> {
         s.len() >= 8
             && s.chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
-            && !s.chars().all(|c| c.is_ascii_lowercase())
             && !s.chars().all(|c| c.is_ascii_uppercase())
+            && s.chars().any(|c| c.is_ascii_alphabetic())
+            && s.chars().skip(1).any(|c| {
+                c.is_ascii_uppercase() || c.is_ascii_digit() || matches!(c, '+' | '/' | '=')
+            })
+    }
+
+    fn any_secret_key_before(prev: &str) -> bool {
+        Self::SECRET_KEYS
+            .iter()
+            .any(|key| Self::key_before(prev, key))
+    }
+
+    fn compact_secret_scheme(prev: &str) -> bool {
+        let Some((left, raw_val)) = prev.rsplit_once([':', '=']) else {
+            return false;
+        };
+        if !Self::is_open_scheme(raw_val) {
+            return false;
+        }
+        let name = left.rsplit(['{', '[', ',']).next().unwrap_or(left);
+        Self::is_secret_key(name)
     }
 
     pub fn text(&self) -> String {
@@ -136,16 +161,11 @@ impl Redact<'_> {
                 continue;
             }
             let lower = piece.to_lowercase();
-            let value_of_key = Self::SECRET_KEYS
-                .iter()
-                .any(|key| Self::key_before(&before, key));
-            let compact_before = before.replace(['"', '\''], "");
+            let value_of_key = Self::any_secret_key_before(&before);
             let open_before = before.trim_start_matches(['"', '\'']);
             let after_scheme = (Self::is_open_scheme(&before)
-                && Self::key_before(&before_that, "authorization"))
-                || compact_before.ends_with("authorization:bearer")
-                || compact_before.ends_with("authorization:basic")
-                || compact_before.ends_with("authorization:token")
+                && Self::any_secret_key_before(&before_that))
+                || Self::compact_secret_scheme(&before)
                 || (open_before == "bearer" && Self::inner_value(piece).len() >= 12)
                 || (open_before == "basic" && Self::is_basic_b64(Self::inner_value(piece)));
             if value_of_key && Self::is_open_scheme(piece) {
@@ -187,11 +207,20 @@ impl Redact<'_> {
     }
 
     fn blank_value(word: &str) -> String {
-        if word.contains(Self::BLANK) {
-            return word.to_string();
+        let (head, tail) = match word.split_once(',') {
+            Some((head, tail)) => (head, Some(tail)),
+            None => (word, None),
+        };
+        let clean_head = if head.contains(Self::BLANK) {
+            head.to_string()
+        } else {
+            Self::wrap_with_blank(head, &['"', '\'', '}', ']', ')', ',', ';'])
+                .unwrap_or_else(|| head.to_string())
+        };
+        match tail {
+            Some(rest) => format!("{clean_head},{}", Self::blank_inside(rest)),
+            None => clean_head,
         }
-        Self::wrap_with_blank(word, &['"', '\'', '}', ']', ')', ',', ';'])
-            .unwrap_or_else(|| word.to_string())
     }
 
     fn blank_inside(word: &str) -> String {
@@ -295,7 +324,9 @@ impl Redact<'_> {
             let run = val_tail
                 .find(['&', '#', '"', '\'', ')', ']', '}'])
                 .unwrap_or(val_tail.len());
-            if run > 0 && (Self::SECRET_PARAMS.contains(&p.as_str()) || Self::is_secret_key(&p)) {
+            if run > 0
+                && (Self::SECRET_PARAMS.iter().any(|&param| param == p) || Self::is_secret_key(&p))
+            {
                 word.replace_range(val_start..val_start + run, Self::BLANK);
                 from = val_start + Self::BLANK.len();
             } else {

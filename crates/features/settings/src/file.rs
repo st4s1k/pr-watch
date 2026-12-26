@@ -419,6 +419,11 @@ impl<'a> ConfigFile<'a> {
                     let _ = writeln!(out, "{item}");
                     out
                 }),
+            Value::String(text)
+                if !text.is_empty() && prw_core::redact::Redact::is_secret_key(key) =>
+            {
+                format!("{}\n", prw_core::redact::Redact::BLANK)
+            }
             Value::String(text) => format!("{text}\n"),
             other => format!("{other}\n"),
         })

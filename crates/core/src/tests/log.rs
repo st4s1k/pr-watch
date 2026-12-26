@@ -30,10 +30,10 @@ fn log_lines_redact_secrets_and_keep_plain_lines_under_limit() {
         StateDir::new(std::env::temp_dir().join(format!("prw-log-redact-{}", std::process::id())));
     let _ = std::fs::remove_dir_all(state.join(""));
     std::fs::create_dir_all(state.join("")).unwrap();
-    let atlassian = "ATATT3xFfGF0aBcDeFgHiJkLmNoPqR==";
+    let atlassian = concat!("ATATT", "3xFfGF0aBcDeFgHiJkLmNoPqR==");
     let url_tok = "tok987654321";
-    let anthropic = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz";
-    let google = "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz0123456";
+    let anthropic = concat!("sk-ant-", "api03-abcdefghijklmnopqrstuvwxyz");
+    let google = concat!("AIza", "SyAbCdEfGhIjKlMnOpQrStUvWxYz0123456");
     let long_plain = "a".repeat(1200);
 
     let subscriber = tracing_subscriber::registry().with(Logs::new(&state).layer());

@@ -155,9 +155,11 @@ impl<'a> Word<'a> {
 
     fn credential(&self) -> Reply {
         let cred = self.board.credential().map_err(failure)?;
-        Ok(format!(
+        let out = format!(
             "JIRA_SITE={}\nJIRA_EMAIL={}\nJIRA_TOKEN={}\n",
             cred.site, cred.email, cred.token
-        ))
+        );
+        Args::write_ipc(out.as_bytes());
+        Ok(String::new())
     }
 }

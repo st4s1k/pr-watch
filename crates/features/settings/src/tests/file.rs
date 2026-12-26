@@ -74,6 +74,18 @@ fn me_keeps_legacy_config_me_when_present() {
 }
 
 #[test]
+fn get_blanks_secret_named_config_keys() {
+    let state_dir = world(
+        "secret-key",
+        &json!({"api_key": "raw-api-key-val", "me": "octo"}),
+    );
+    let got = ConfigFile::of(&state_dir).get("api_key", None).unwrap();
+    assert_eq!(got, "<secret>\n");
+    let plain = ConfigFile::of(&state_dir).get("me", None).unwrap();
+    assert_eq!(plain, "octo\n");
+}
+
+#[test]
 fn a_config_that_does_not_parse_is_a_problem_with_or_without_its_backup() {
     let state_dir = world("problem", &json!({"repos": []}));
     assert!(ConfigFile::of(&state_dir).problem().is_none());

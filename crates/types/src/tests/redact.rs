@@ -2,13 +2,13 @@ use super::*;
 
 #[test]
 fn secrets_are_blanked_wherever_they_sit() {
-    let github = "ghp_abcdefghijklmnopqrstuvwx";
-    let github_oauth = "gho_abcdefghijklmnopqrstuvwx";
-    let github_pat = "github_pat_abcdefghijklmnopqrstuvwx";
-    let slack = "xoxb-abcdefghijkl";
-    let atlassian = "ATATT3xFfGF0aBcDeFgHiJkLmNoPqR==";
-    let anthropic = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz";
-    let google = "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz0123456";
+    let github = concat!("ghp_", "abcdefghijklmnopqrstuvwx");
+    let github_oauth = concat!("gho_", "abcdefghijklmnopqrstuvwx");
+    let github_pat = concat!("github_pat_", "abcdefghijklmnopqrstuvwx");
+    let slack = concat!("xox", "b-abcdefghijkl");
+    let atlassian = concat!("ATATT", "3xFfGF0aBcDeFgHiJkLmNoPqR==");
+    let anthropic = concat!("sk-ant-", "api03-abcdefghijklmnopqrstuvwxyz");
+    let google = concat!("AIza", "SyAbCdEfGhIjKlMnOpQrStUvWxYz0123456");
     let url_token = "tok987654321";
 
     for (text, hidden) in [
@@ -68,7 +68,12 @@ fn secrets_are_blanked_wherever_they_sit() {
         r#"{"ok":true,"token":"<secret>","password":"<secret>"}"#
     );
     assert_eq!(
-        Redact("jira said ATATT3xFfGF0aBcDeFgHiJkLmNoPqR== failed").text(),
+        Redact(concat!(
+            "jira said ",
+            "ATATT",
+            "3xFfGF0aBcDeFgHiJkLmNoPqR== failed"
+        ))
+        .text(),
         "jira said <secret> failed"
     );
     assert_eq!(
@@ -97,7 +102,7 @@ fn a_secret_that_ends_in_a_letter_of_more_than_one_byte_is_blanked() {
 #[test]
 fn a_token_after_a_token_start_that_is_too_short_is_still_blanked() {
     assert_eq!(
-        Redact("ghp_**ghp_abcdefghijklmnopqrstuvwx").text(),
+        Redact(concat!("ghp_**", "ghp_", "abcdefghijklmnopqrstuvwx")).text(),
         "ghp_**<secret>"
     );
 }
@@ -136,17 +141,22 @@ fn missed_auth_query_jwt_pem_and_array_patterns_are_blanked() {
     let basic_b64 = "dXNlcjpwYXNz";
     let bearer_tok = "tokValue1234567890";
     let pem_multi = concat!(
-        "-----BEGIN RSA PRIVATE KEY-----\n",
+        "-----BEGIN ",
+        "RSA PRIVATE KEY-----\n",
         "MIIEowIBAAKCAQEA0123456789abcdef\n",
-        "-----END RSA PRIVATE KEY-----"
+        "-----END ",
+        "RSA PRIVATE KEY-----"
     );
     let pem_inline = concat!(
-        "{\"private_key\":\"-----BEGIN PRIVATE KEY-----\\n",
+        "{\"private_key\":\"-----BEGIN ",
+        "PRIVATE KEY-----\\n",
         "MIIEvQIBADANBg\\n",
-        "-----END PRIVATE KEY-----\"}"
+        "-----END ",
+        "PRIVATE KEY-----\"}"
     );
     let pem_trunc = concat!(
-        "{\"key\":\"-----BEGIN EC PRIVATE KEY-----\\n",
+        "{\"key\":\"-----BEGIN ",
+        "EC PRIVATE KEY-----\\n",
         "MHcCAQEEtruncatedbody\"}"
     );
     let pem_pub = concat!(
@@ -240,6 +250,75 @@ fn missed_auth_query_jwt_pem_and_array_patterns_are_blanked() {
     assert_eq!(
         Redact(r#"{"token":["aaaa"]}"#).text(),
         r#"{"token":["<secret>"]}"#
+    );
+}
+
+#[test]
+fn compact_json_and_basic_prose_stay_valid_and_redacted() {
+    let basic_b64 = "dXNlcjpwYXNz";
+    let bearer_tok = "tokValue1234567890";
+
+    assert_eq!(
+        Redact(r#"{"Authorization":"Bearer tok123","ok":true}"#).text(),
+        r#"{"Authorization":"Bearer <secret>","ok":true}"#
+    );
+    assert_eq!(
+        Redact(r#"{"msg":"token: val","id":1}"#).text(),
+        r#"{"msg":"token: <secret>","id":1}"#
+    );
+    assert_eq!(
+        Redact(&format!(r#"{{"msg":"see Basic {basic_b64}","ok":true}}"#)).text(),
+        r#"{"msg":"see Basic <secret>","ok":true}"#
+    );
+    assert_eq!(
+        Redact(&format!(
+            r#"{{"msg":"see Bearer {bearer_tok}","token":"aaaa","ok":true}}"#
+        ))
+        .text(),
+        r#"{"msg":"see Bearer <secret>","token":"<secret>","ok":true}"#
+    );
+    assert_eq!(Redact("Basic YWJjOmRlZg==").text(), "Basic <secret>");
+
+    for prose in [
+        "Basic Settings",
+        "Basic Authentication",
+        "Basic Overview",
+        "Basic 20261226",
+        "Basic SETTINGS",
+    ] {
+        assert_eq!(Redact(prose).text(), prose, "{prose}");
+    }
+}
+
+#[test]
+fn open_scheme_after_any_secret_key_and_equals_is_redacted() {
+    assert_eq!(
+        Redact("Authorization=Bearer tok123").text(),
+        "Authorization=Bearer <secret>"
+    );
+    assert_eq!(
+        Redact("Authorization=Basic dXNlcjpwYXNz").text(),
+        "Authorization=Basic <secret>"
+    );
+    assert_eq!(
+        Redact(r#"{"credential":"token secret123"}"#).text(),
+        r#"{"credential":"token <secret>"}"#
+    );
+    assert_eq!(
+        Redact("password: token secret123").text(),
+        "password: token <secret>"
+    );
+    assert_eq!(
+        Redact(r#"{"token":"Bearer short1"}"#).text(),
+        r#"{"token":"Bearer <secret>"}"#
+    );
+    assert_eq!(
+        Redact(r#"{"items":[{"token":"Bearer short1"}]}"#).text(),
+        r#"{"items":[{"token":"Bearer <secret>"}]}"#
+    );
+    assert_eq!(
+        Redact(r#"{"ok":true,"password": "token secret123"}"#).text(),
+        r#"{"ok":true,"password": "token <secret>"}"#
     );
 }
 

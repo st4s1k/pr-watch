@@ -47,7 +47,9 @@ impl SharedSettings<'_> {
     }
 
     pub fn git_credential(&self, verb: prw_action::action::GitCredential) -> String {
-        prw_settings::gitcredential::GitCredential::new(self.adapters.host())
-            .run(verb, std::io::stdin().lock())
+        let out = prw_settings::gitcredential::GitCredential::new(self.adapters.host())
+            .run(verb, std::io::stdin().lock());
+        Args::write_ipc(out.as_bytes());
+        String::new()
     }
 }

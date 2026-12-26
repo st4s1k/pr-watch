@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::process::ExitCode;
 
 use serde_json::{Map, Value};
@@ -119,19 +120,11 @@ const PLAIN: [&str; 36] = [
 ];
 
 pub fn finish(reply: Reply) -> ExitCode {
-    match reply {
-        Ok(text) => {
-            use std::io::Write;
-            let mut out = std::io::stdout().lock();
-            let _ = out.write_all(text.as_bytes());
-            let _ = out.flush();
-            ExitCode::SUCCESS
-        }
-        Err(failure) => {
-            eprintln!("{}: {}", Binary::name(), failure.line);
-            ExitCode::from(failure.code)
-        }
-    }
+    Args::finish_to(
+        reply,
+        &mut std::io::stdout().lock(),
+        &mut std::io::stderr().lock(),
+    )
 }
 
 pub fn json(fields: Value) -> String {
@@ -148,7 +141,7 @@ pub fn json_versioned(version: u32, fields: Value) -> String {
 }
 
 pub fn split_command(raw: &[String]) -> (&[String], &[String]) {
-    match raw.iter().position(|token| token == "--") {
+    match raw.iter().position(|arg| arg == "--") {
         Some(at) => (&raw[..at], &raw[at + 1..]),
         None => (raw, &[]),
     }
@@ -161,24 +154,66 @@ pub struct Args {
 }
 
 impl Args {
+    pub fn finish_to(
+        reply: Reply,
+        out: &mut impl std::io::Write,
+        err: &mut impl std::io::Write,
+    ) -> ExitCode {
+        match reply {
+            Ok(text) => {
+                let clean = prw_types::redact::Redact::redact(&text);
+                let _ = out.write_all(clean.as_bytes());
+                let _ = out.flush();
+                ExitCode::SUCCESS
+            }
+            Err(failure) => {
+                let clean = prw_types::redact::Redact::redact(&failure.line);
+                let _ = writeln!(err, "{}: {clean}", Binary::name());
+                let _ = err.flush();
+                ExitCode::from(failure.code)
+            }
+        }
+    }
+
+    pub fn write_ipc(bytes: &[u8]) {
+        if bytes.is_empty() {
+            return;
+        }
+        #[cfg(unix)]
+        let cloned = {
+            use std::os::fd::AsFd;
+            std::io::stdout().as_fd().try_clone_to_owned().ok()
+        };
+        #[cfg(windows)]
+        let cloned = {
+            use std::os::windows::io::AsHandle;
+            std::io::stdout().as_handle().try_clone_to_owned().ok()
+        };
+        if let Some(handle) = cloned {
+            let mut out = std::fs::File::from(handle);
+            let _ = out.write_all(bytes);
+            let _ = out.flush();
+        }
+    }
+
     pub fn parse(raw: &[String]) -> Result<Args, Failure> {
         let mut words = Vec::new();
         let (mut flags, mut after) = (Vec::new(), Vec::new());
-        let mut tokens = raw.iter();
-        while let Some(token) = tokens.next() {
-            if token == "--" {
-                words.push(token.clone());
-                words.extend(tokens.by_ref().cloned());
-            } else if VALUED.contains(&token.as_str()) {
-                flags.push((token.clone(), tokens.next().cloned()));
+        let mut args = raw.iter();
+        while let Some(arg) = args.next() {
+            if arg == "--" {
+                words.push(arg.clone());
+                words.extend(args.by_ref().cloned());
+            } else if VALUED.contains(&arg.as_str()) {
+                flags.push((arg.clone(), args.next().cloned()));
                 after.push(words.len());
-            } else if PLAIN.contains(&token.as_str()) {
-                flags.push((token.clone(), None));
+            } else if PLAIN.contains(&arg.as_str()) {
+                flags.push((arg.clone(), None));
                 after.push(words.len());
-            } else if token.starts_with("--") {
-                return Err(usage(format!("{token} is not a flag of any word")));
+            } else if arg.starts_with("--") {
+                return Err(usage(format!("{arg} is not a flag of any word")));
             } else {
-                words.push(token.clone());
+                words.push(arg.clone());
             }
         }
         Ok(Args {

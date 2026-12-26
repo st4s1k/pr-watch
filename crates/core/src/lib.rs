@@ -44,7 +44,7 @@ pub mod processtree;
 pub mod programs;
 mod programserror;
 pub mod reach;
-pub mod redact;
+pub use prw_types::redact;
 pub mod release;
 mod releaseerror;
 pub mod releasefeed;

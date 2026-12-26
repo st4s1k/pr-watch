@@ -97,14 +97,14 @@ impl Limits {
                     .filter(|dir| !dir.is_empty() && matches!(kind, Kind::Review)),
             )
             .map(|folder| resolve(&expand(folder), &anchor))
-            .chain(
-                matches!(kind, Kind::Review)
-                    .then(|| resolve(&skills.join("prw-pr-review"), &anchor)),
-            )
             .collect();
         let readable = folders
             .iter()
             .cloned()
+            .chain(
+                matches!(kind, Kind::Review)
+                    .then(|| resolve(&skills.join("prw-pr-review"), &anchor)),
+            )
             .chain(
                 matches!(kind, Kind::Review)
                     .then(|| resolve(&skills.join("ticket-workflow/TEAM.md"), &anchor)),

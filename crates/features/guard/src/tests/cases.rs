@@ -470,11 +470,21 @@ pub(crate) const CASE_ROWS: &[CaseRow] = &[
     CaseRow {
         label: "hole agy mcp slack",
         action: Action::Mcp("slack", "send"),
+        allow: Allow::AllNo,
+    },
+    CaseRow {
+        label: "mcp slack read",
+        action: Action::Mcp("slack", "read_channel"),
         allow: Allow::AgyHole,
     },
     CaseRow {
-        label: "review own skill",
+        label: "review own skill write",
         action: Action::Write("~/.claude/skills/prw-pr-review/SKILL.md"),
+        allow: Allow::AllNo,
+    },
+    CaseRow {
+        label: "review own skill read",
+        action: Action::Read("~/.claude/skills/prw-pr-review/SKILL.md"),
         allow: Allow::ReviewOnly,
     },
     CaseRow {

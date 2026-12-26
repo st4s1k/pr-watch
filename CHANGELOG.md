@@ -11,6 +11,18 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Narrowed Claude permission rules and closed guard tool-routing gaps
+
+- **Fixed** Claude permission rules in `~/.claude/settings.json` now allow only read-only `pr-watch` and
+  `ticket-workflow` subcommands such as `read` and `cards`. Privileged subcommands now prompt outside guarded
+  sessions, and syncing or uninstalling removes older `Bash(<exe>:*)` wildcard rules.
+- **Fixed** Antigravity search tools now read `SearchDirectory` when checking folder limits. The guard now refuses
+  Antigravity read and write calls that omit a path argument instead of defaulting to `.`.
+- **Fixed** Guarded Claude sessions now refuse `CronCreate`, `CronDelete`, and `ScheduleWakeup` unconditionally, and
+  allow only explicit read-only MCP tools.
+- **Fixed** Background review sessions can read `prw-pr-review` skill files but can no longer write to them. Guarded
+  sessions now also refuse writes under `.claude/skills`, `.claude/agents`, `.claude/commands`, and `.agents/skills`.
+
 ### Block shell glob traversal, find-exec writes, and symlink escapes in the command guard
 
 - **Fixed** Background sessions can no longer escape their allowed folders with wildcard path segments like `.[.]` or

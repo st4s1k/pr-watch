@@ -30,13 +30,14 @@ const AGY_HELPERS: [&str; 5] = [
     "send_message",
     "enter_plan_mode",
 ];
-const AGY_PATH_KEYS: [&str; 6] = [
+const AGY_PATH_KEYS: [&str; 7] = [
     "Path",
     "AbsolutePath",
     "TargetFile",
     "File",
     "DirectoryPath",
     "SearchPath",
+    "SearchDirectory",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,7 +104,7 @@ impl Tools {
                 Call::Shell(args["CommandLine"].as_str().unwrap_or_default().to_string())
             }
             t if AGY_READS.contains(&t) => {
-                Call::Read(Self::agy_path(args).unwrap_or(".").to_string())
+                Call::Read(Self::agy_path(args).unwrap_or_default().to_string())
             }
             t if AGY_WRITES.contains(&t) => {
                 Call::Write(Self::agy_path(args).unwrap_or_default().to_string())

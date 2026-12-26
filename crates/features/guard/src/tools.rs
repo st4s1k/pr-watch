@@ -14,23 +14,36 @@ use crate::pass::Pass;
 use crate::shell::{glob_dir, has_parent_or_glob_traversal, CommandLine, ShellWord};
 use crate::Error;
 
-const GITHUB_WRITES: [&str; 6] = [
-    "merge",
-    "push_files",
-    "create_or_update_file",
-    "delete_file",
-    "create_branch",
-    "delete_branch",
+const MCP_READ_VERBS: [&str; 9] = [
+    "get", "list", "search", "read", "fetch", "find", "lookup", "view", "show",
 ];
-const JIRA_WRITES: [&str; 8] = [
+const MCP_WRITE_WORDS: [&str; 26] = [
     "create",
-    "edit",
     "update",
     "delete",
-    "transition",
+    "edit",
+    "merge",
+    "push",
+    "write",
+    "post",
+    "send",
     "add",
     "assign",
-    "link",
+    "transition",
+    "approve",
+    "dismiss",
+    "close",
+    "reopen",
+    "remove",
+    "set",
+    "put",
+    "patch",
+    "execute",
+    "run",
+    "drop",
+    "modify",
+    "fork",
+    "submit",
 ];
 
 pub(crate) struct ToolCall<'a> {
@@ -116,16 +129,18 @@ impl<'a> ToolCall<'a> {
                     )))
                 }
             }
-            Call::KeptOff | Call::Other(_) => {
+            Call::KeptOff => Err(Error::KeptOff(format!(
+                "PR Watch's sessions do not use {}",
+                self.parsed.name
+            ))),
+            Call::Other(_) => {
                 if self.limits.cli.provider().info().guard_allows_other() {
                     Ok(Pass::Plain)
                 } else {
-                    let message = format!("PR Watch's sessions do not use {}", self.parsed.name);
-                    if matches!(self.parsed.call, Call::KeptOff) {
-                        Err(Error::KeptOff(message))
-                    } else {
-                        Err(Error::Refused(message))
-                    }
+                    Err(Error::Refused(format!(
+                        "PR Watch's sessions do not use {}",
+                        self.parsed.name
+                    )))
                 }
             }
         }
@@ -146,6 +161,11 @@ impl<'a> ToolCall<'a> {
 
     pub(crate) fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
+        if path.is_empty() {
+            return Err(Error::Refused(
+                "missing path; read only inside your folders".into(),
+            ));
+        }
         if Limits::is_tokens_path(path, cwd, self.state_dir) {
             return Err(limits.outside_read(path, cwd));
         }
@@ -416,6 +436,9 @@ impl<'a> ToolCall<'a> {
             (".gemini", _) => Some(".gemini"),
             (".mcp.json", _) => Some(".mcp.json"),
             (".claude", Some("hooks")) => Some(".claude/hooks"),
+            (".claude", Some("skills")) => Some(".claude/skills"),
+            (".claude", Some("agents")) => Some(".claude/agents"),
+            (".claude", Some("commands")) => Some(".claude/commands"),
             (".claude", Some(n))
                 if n.strip_suffix(".json")
                     .is_some_and(|prefix| prefix.starts_with("settings")) =>
@@ -429,6 +452,7 @@ impl<'a> ToolCall<'a> {
             (".agents", Some("rules.json")) => Some(".agents/rules.json"),
             (".agents", Some("agents")) => Some(".agents/agents"),
             (".agents", Some("plugins")) => Some(".agents/plugins"),
+            (".agents", Some("skills")) => Some(".agents/skills"),
             (".agents", Some(n))
                 if n.strip_suffix(".json")
                     .is_some_and(|prefix| prefix.starts_with("mcp")) =>
@@ -446,18 +470,53 @@ impl<'a> ToolCall<'a> {
                 "PR Watch's sessions do not use MCP tools".into(),
             ));
         }
-        let name = raw.to_lowercase();
-        let verb = if name.contains("__") {
-            name.rsplit("__").next().unwrap_or_default()
+        if Self::is_read_only_mcp(raw) {
+            Ok(())
         } else {
-            name.as_str()
-        };
-        let github =
-            name.contains("github") && GITHUB_WRITES.iter().any(|word| verb.contains(word));
-        let jira = name.contains("jira") && JIRA_WRITES.iter().any(|word| verb.contains(word));
-        if github || jira {
-            return Err("that tool changes GitHub or Jira; PR Watch does that".into());
+            Err(Error::KeptOff(format!(
+                "PR Watch's sessions allow only read-only MCP tools; {raw} is not allowed"
+            )))
         }
-        Ok(())
+    }
+
+    fn is_read_only_mcp(raw: &str) -> bool {
+        let Some(tool) = raw
+            .split_once("__")
+            .and_then(|(_, rest)| rest.rsplit_once("__"))
+            .map(|(_, tool)| tool)
+        else {
+            return false;
+        };
+        let words = Self::mcp_words(tool);
+        let Some((first, rest)) = words.split_first() else {
+            return false;
+        };
+        MCP_READ_VERBS.iter().any(|verb| verb == first)
+            && !rest
+                .iter()
+                .any(|word| MCP_WRITE_WORDS.iter().any(|bad| bad == word))
+    }
+
+    fn mcp_words(tool: &str) -> Vec<String> {
+        let mut words = Vec::new();
+        let mut current = String::new();
+        for ch in tool.chars() {
+            if matches!(ch, '_' | '-') {
+                if !current.is_empty() {
+                    words.push(std::mem::take(&mut current));
+                }
+            } else if ch.is_ascii_uppercase() {
+                if !current.is_empty() {
+                    words.push(std::mem::take(&mut current));
+                }
+                current.push(ch.to_ascii_lowercase());
+            } else {
+                current.push(ch.to_ascii_lowercase());
+            }
+        }
+        if !current.is_empty() {
+            words.push(current);
+        }
+        words
     }
 }

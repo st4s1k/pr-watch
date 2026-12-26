@@ -21,7 +21,11 @@ impl<'a> Rules<'a> {
             return Ok(0);
         };
         let before = allow.len();
-        allow.retain(|rule| !ours.iter().any(|own| rule == own));
+        allow.retain(|rule| {
+            !rule.as_str().is_some_and(|text| {
+                Permissions::is_legacy_wildcard(text) || ours.iter().any(|own| own == text)
+            })
+        });
         let taken = before - allow.len();
         if taken > 0 && !dry {
             ClaudeSettings::new(self.state_dir).write(&path, &settings)?;

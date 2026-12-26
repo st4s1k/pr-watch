@@ -424,13 +424,16 @@ fn tilde_user_globs_sed_in_place_git_c_find_and_copy_dest_holes_are_refused() {
         assert_eq!(out.code, 0, "ok '{ok}': {}", out.err);
     }
 
-    for ok_rev in [
-        format!("find -P {job} -delete"),
-        format!("cp {job}/f1 ~/.claude/skills/prw-pr-review"),
-    ] {
-        let out = bash_sess(&s, &review, &job, &ok_rev);
-        assert_eq!(out.code, 0, "review ok '{ok_rev}': {}", out.err);
-    }
+    let ok_rev = format!("find -P {job} -delete");
+    let out = bash_sess(&s, &review, &job, &ok_rev);
+    assert_eq!(out.code, 0, "review ok '{ok_rev}': {}", out.err);
+    let bad_rev_skill = bash_sess(
+        &s,
+        &review,
+        &job,
+        &format!("cp {job}/f1 ~/.claude/skills/prw-pr-review"),
+    );
+    assert!(refused(&bad_rev_skill), "{}", bad_rev_skill.err);
 
     for bad in [
         "cp a.txt ~root/.zshrc".to_string(),

@@ -114,11 +114,8 @@ When a PR of yours merges or settles a fixed reviewer comment, PR Watch checks i
 
 ### Permission rules
 
-In the **Skills & hooks** fold (alongside review skills, ticket-workflow skill, and waiting PRs). Only for Claude in auto mode (it acts without asking you). Two rules name PR Watch's `pr-watch`
-and `ticket-workflow` by their full paths. A command that starts with either path runs without a question, so Claude can install PR Watch or
-change its switches for you. The PR Watch window and the reviews do not need them.
-**Add them for me** puts both rules in `permissions.allow` in `~/.claude/settings.json`, after a backup of the file in
-PR Watch's state folder. The rules' lines are shown, so you can select and copy them. A second press adds nothing.
+In the **Skills & hooks** fold, alongside review skills, the ticket-workflow skill, and waiting PRs. Only for Claude in auto mode, where Claude acts without asking you. The rules allow read-only `pr-watch` and `ticket-workflow` subcommands by their full paths, such as `read` and `cards`. Privileged subcommands still ask you outside guarded sessions. The PR Watch window and background reviews do not need them.
+Press **Add them for me** to save these rules to `permissions.allow` in `~/.claude/settings.json`. It backs up the file in PR Watch's state folder first and removes older wildcard rules. You can also select and copy the rule lines. A second press adds nothing.
 
 Not in `config.json`: they go to Claude Code's own settings.
 

@@ -994,3 +994,33 @@ fn a_config_no_copy_of_which_can_be_read_says_a_token_may_stay() {
     assert!(says_so(&PURGE));
     let _ = fs::remove_dir_all(home);
 }
+
+#[test]
+fn rules_remove_strips_both_narrow_rules_and_legacy_wildcards() {
+    let (home, state) = home("uninstall-rules-legacy");
+    let file = home.join(".claude").join("settings.json");
+    let pr_watch = prw_core::session::start::tool(prw_core::session::Tool::PrWatch)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let ticket_workflow = prw_core::session::start::tool(prw_core::session::Tool::TicketWorkflow)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let mut allow = Permissions::rules();
+    allow.push("Bash(ls:*)".into());
+    allow.push(format!("Bash({pr_watch}:*)"));
+    allow.push(format!("Bash({ticket_workflow}:*)"));
+    allow.push("Bash(pr-watch:*)".into());
+    allow.push("Bash(ticket-workflow:*)".into());
+    allow.push("Bash(/Applications/PR Watch.app/Contents/MacOS/pr-watch:*)".into());
+    fs::write(&file, json!({"permissions": {"allow": allow}}).to_string()).unwrap();
+
+    let removed = crate::rules::Rules::new(&state).remove(false).unwrap();
+    assert_eq!(removed, Permissions::rules().len() + 5);
+
+    let saved: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(saved["permissions"]["allow"], json!(["Bash(ls:*)"]));
+    let _ = fs::remove_dir_all(home);
+}

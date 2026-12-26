@@ -328,27 +328,35 @@ fn a_review_may_write_in_the_tickets_folder_and_no_other_kind_may() {
 }
 
 #[test]
-fn a_review_may_edit_its_own_skill_and_no_other_skill_or_kind() {
+fn a_review_reads_its_own_skill_and_may_not_edit_any_skill() {
     let (s, folder) = world();
     let skills = s.home().join(".claude/skills");
     fs::create_dir_all(skills.join("prw-pr-review/references")).expect("the review skill");
     fs::create_dir_all(skills.join("prw-pr-fix")).expect("another skill");
-    let write = |kind: &str, path: &Path| {
+    let run = |kind: &str, tool: &str, path: &Path| {
         let limits = json!({"kind": kind, "folders": [folder]}).to_string();
-        let call = json!({"tool_name": "Edit", "tool_input": {"file_path": path}, "cwd": folder});
+        let call = json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder});
         prw_apart(&s, &call.to_string(), &["guard", &limits])
     };
     let read_md = skills.join("prw-pr-review/references/read.md");
-    assert_eq!(write("review", &read_md).code, 0);
+    assert_eq!(run("review", "Read", &read_md).code, 0);
     assert_eq!(
-        write("review", &skills.join("prw-pr-review/SKILL.md")).code,
+        run("review", "Read", &skills.join("prw-pr-review/SKILL.md")).code,
         0
     );
-    assert!(refused(&write(
+    assert!(refused(&run("review", "Edit", &read_md)));
+    assert!(refused(&run(
         "review",
+        "Edit",
+        &skills.join("prw-pr-review/SKILL.md")
+    )));
+    assert!(refused(&run(
+        "review",
+        "Edit",
         &skills.join("prw-pr-fix/SKILL.md")
     )));
-    assert!(refused(&write("fix", &read_md)));
+    assert!(refused(&run("fix", "Read", &read_md)));
+    assert!(refused(&run("fix", "Edit", &read_md)));
 }
 
 #[test]

@@ -26,11 +26,29 @@ impl Permissions {
         Value::from(rule).to_string()
     }
 
+    fn read_subcommands(tool: Tool) -> &'static [&'static str] {
+        match tool {
+            Tool::PrWatch => &["read", "config", "writing"],
+            Tool::TicketWorkflow => &["read", "cards", "status", "tickets", "config", "writing"],
+        }
+    }
+
+    pub fn is_legacy_wildcard(rule: &str) -> bool {
+        rule.strip_prefix("Bash(")
+            .and_then(|rest| rest.strip_suffix(":*)"))
+            .is_some_and(Tool::is_own_program)
+    }
+
     pub fn rules() -> Vec<String> {
         [Tool::PrWatch, Tool::TicketWorkflow]
             .into_iter()
-            .filter_map(|tool| start::tool(tool).ok())
-            .map(|program| format!("Bash({}:*)", program.to_string_lossy()))
+            .filter_map(|tool| start::tool(tool).ok().map(|program| (tool, program)))
+            .flat_map(|(tool, program)| {
+                let exe = program.to_string_lossy().into_owned();
+                Self::read_subcommands(tool)
+                    .iter()
+                    .map(move |sub| format!("Bash({exe} {sub}:*)"))
+            })
             .collect()
     }
 
@@ -86,6 +104,11 @@ impl Permissions {
         if !allow.is_array() {
             *allow = json!([]);
         }
+        let before_len = allow.as_array().map_or(0, Vec::len);
+        if let Some(list) = allow.as_array_mut() {
+            list.retain(|rule| !rule.as_str().is_some_and(Self::is_legacy_wildcard));
+        }
+        let stripped = before_len - allow.as_array().map_or(0, Vec::len);
         let have: Vec<String> = allow
             .as_array()
             .into_iter()
@@ -97,7 +120,7 @@ impl Permissions {
             .filter(|rule| !have.contains(rule))
             .cloned()
             .collect();
-        if added.is_empty() {
+        if added.is_empty() && stripped == 0 {
             return AddResult {
                 ok: true,
                 status: "present".into(),

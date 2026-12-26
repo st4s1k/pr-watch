@@ -184,7 +184,12 @@ fn claude_guard_emits_allow_for_shell_read_and_write_and_silent_for_other_tools(
         agy_tool("read_file", &format!("{folder}/a.txt"), &folder, ""),
         agy_tool("ask_question", "{}", &folder, ""),
         agy_tool("manage_task", "{}", &folder, ""),
-        agy_tool("grep_search", "{}", &folder, ""),
+        agy_tool(
+            "grep_search",
+            &json!({"SearchDirectory": folder}).to_string(),
+            &folder,
+            "",
+        ),
     ] {
         let mut body = std::io::Cursor::new(agy_ok.to_string().into_bytes());
         let reply = raw_hook(Cli::Agy, &s, &review, &mut body);
@@ -197,6 +202,7 @@ fn claude_guard_emits_allow_for_shell_read_and_write_and_silent_for_other_tools(
 
     for agy_bad in [
         mcp_call(Cli::Agy, "slack", "send", &folder, ""),
+        agy_tool("grep_search", "{}", &folder, ""),
         agy_tool("OtherTool", "{}", &folder, ""),
     ] {
         let mut body = std::io::Cursor::new(agy_bad.to_string().into_bytes());

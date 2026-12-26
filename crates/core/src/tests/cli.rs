@@ -1473,3 +1473,61 @@ fn agy_conversation_binds_folder_and_claude_does_not() {
     assert!(Cli::Agy.provider().info().conversation_binds_folder());
     assert!(!Cli::Claude.provider().info().conversation_binds_folder());
 }
+
+#[test]
+fn agy_tools_extract_search_directory_and_fail_closed_when_path_is_missing() {
+    use crate::cli::call::Call;
+    use crate::cli::tools::Tools;
+
+    let search = Tools::parse(
+        Cli::Agy,
+        &json!({
+            "cwd": "/work/repo",
+            "toolCall": {
+                "name": "grep_search",
+                "args": {"Query": "secret", "SearchDirectory": "/etc"}
+            }
+        }),
+    );
+    assert_eq!(search.call, Call::Read("/etc".into()));
+
+    let find = Tools::parse(
+        Cli::Agy,
+        &json!({
+            "cwd": "/work/repo",
+            "toolCall": {
+                "name": "find_by_name",
+                "args": {"Pattern": "*", "SearchDirectory": "/etc/ssl"}
+            }
+        }),
+    );
+    assert_eq!(find.call, Call::Read("/etc/ssl".into()));
+
+    for tool in [
+        "read_file",
+        "view_file",
+        "list_dir",
+        "grep_search",
+        "find_by_name",
+    ] {
+        let missing = Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {"name": tool, "args": {"Query": "x"}}
+            }),
+        );
+        assert_eq!(missing.call, Call::Read(String::new()), "{tool}");
+    }
+
+    for tool in ["write_file", "edit_file"] {
+        let missing = Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {"name": tool, "args": {}}
+            }),
+        );
+        assert_eq!(missing.call, Call::Write(String::new()), "{tool}");
+    }
+}

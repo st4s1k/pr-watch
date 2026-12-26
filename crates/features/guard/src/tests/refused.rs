@@ -889,6 +889,10 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
         format!("{folder}/.claude/settings.json"),
         format!("{folder}/.claude/settings.local.json"),
         format!("{folder}/.claude/hooks/x.sh"),
+        format!("{folder}/.claude/skills/x/SKILL.md"),
+        format!("{folder}/.claude/agents/a.md"),
+        format!("{folder}/.claude/commands/c.md"),
+        format!("{folder}/.agents/skills/s/SKILL.md"),
         format!("{folder}/.mcp.json"),
         format!("{folder}/.antigravity-plugin/plugin.json"),
         format!("{folder}/.claude-plugin/plugin.json"),
@@ -899,7 +903,6 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
     ];
     let allowed = [
         format!("{folder}/.claude/CLAUDE.md"),
-        format!("{folder}/.claude/skills/x/SKILL.md"),
         format!("{folder}/.agents/notes.md"),
         format!("{folder}/settings.json"),
         format!("{folder}/src/settings.json"),
@@ -960,7 +963,7 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
     }
 
     let review = limits("review", &folder, &[]);
-    let review_skill = hook(
+    let review_skill_write = hook(
         &s,
         &review,
         &json!({
@@ -969,7 +972,17 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
             "cwd": folder
         }),
     );
-    assert_eq!(review_skill.code, 0, "{}", review_skill.err);
+    assert!(refused(&review_skill_write), "{}", review_skill_write.err);
+    let review_skill_read = hook(
+        &s,
+        &review,
+        &json!({
+            "tool_name": "Read",
+            "tool_input": {"file_path": "~/.claude/skills/prw-pr-review/x.md"},
+            "cwd": folder
+        }),
+    );
+    assert_eq!(review_skill_read.code, 0, "{}", review_skill_read.err);
 
     let build = limits("build", &folder, &[]);
     if let Some(memory) = Cli::Claude
@@ -1256,5 +1269,141 @@ fn nul_is_the_null_device_on_windows_only() {
         for name in ["nul.txt", "a/nul"] {
             assert!(!is(name), "{system:?}: {name}");
         }
+    }
+}
+
+#[test]
+fn claude_kept_off_tools_are_refused_even_when_other_tools_pass() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let parsed = crate::limits::Limits::parse(
+        Cli::Claude,
+        &review,
+        crate::world::no_cache,
+        crate::world::nowhere,
+        crate::world::untracked,
+    )
+    .unwrap();
+    assert!(Cli::Claude.provider().info().guard_allows_other());
+
+    for tool in ["CronCreate", "CronDelete", "ScheduleWakeup"] {
+        let call = json!({"tool_name": tool, "tool_input": {}, "cwd": folder});
+        let err = crate::tools::ToolCall::of(&call, &parsed, Some(&s.state_dir))
+            .check()
+            .err()
+            .unwrap_or_else(|| panic!("{tool} should be refused"));
+        assert!(matches!(err, crate::Error::KeptOff(_)), "{tool}: {err:?}");
+    }
+}
+
+#[test]
+fn claude_mcp_allows_only_explicit_read_only_tools_and_refuses_writes() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    for denied in [
+        "mcp__github__add_issue_comment",
+        "mcp__github__update_pull_request",
+        "mcp__github__create_pull_request",
+        "mcp__github__merge_pull_request",
+        "mcp__github__frobnicate_pr",
+        "mcp__github__get_or_create_branch",
+        "mcp__atlassian__createJiraIssue",
+        "mcp__atlassian__editJiraIssue",
+        "mcp__atlassian__transitionJiraIssue",
+        "mcp__slack__send",
+        "mcp__slack__post_message",
+        "mcp__custom__run_sql",
+    ] {
+        let out = hook(
+            &s,
+            &review,
+            &json!({"tool_name": denied, "tool_input": {}, "cwd": folder}),
+        );
+        assert!(
+            refused(&out),
+            "claude {denied} should be refused: {}",
+            out.err
+        );
+    }
+
+    for allowed in [
+        "mcp__github__get_pull_request",
+        "mcp__github__list_issues",
+        "mcp__github__search_code",
+        "mcp__atlassian__getJiraIssue",
+        "mcp__atlassian__searchJiraIssuesUsingJql",
+        "mcp__slack__read_channel",
+    ] {
+        let claude_out = hook(
+            &s,
+            &review,
+            &json!({"tool_name": allowed, "tool_input": {}, "cwd": folder}),
+        );
+        assert_eq!(claude_out.code, 0, "claude {allowed}: {}", claude_out.err);
+
+        let agy_out = agy_hook(
+            &s,
+            &review,
+            &json!({
+                "cwd": folder,
+                "conversationId": "c1",
+                "toolCall": {"name": allowed, "args": {}}
+            }),
+        );
+        assert!(refused(&agy_out), "agy {allowed} should be refused");
+    }
+}
+
+#[test]
+fn agy_read_and_write_calls_without_path_or_with_outside_search_directory_are_refused() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let outside_search = agy_hook(
+        &s,
+        &review,
+        &json!({
+            "cwd": folder,
+            "conversationId": "c1",
+            "toolCall": {
+                "name": "grep_search",
+                "args": {"Query": "token", "SearchDirectory": "/etc"}
+            }
+        }),
+    );
+    assert!(refused(&outside_search), "{}", outside_search.err);
+
+    let inside_search = agy_hook(
+        &s,
+        &review,
+        &json!({
+            "cwd": folder,
+            "conversationId": "c1",
+            "toolCall": {
+                "name": "grep_search",
+                "args": {"Query": "fn", "SearchDirectory": folder}
+            }
+        }),
+    );
+    assert_eq!(inside_search.code, 0, "{}", inside_search.err);
+
+    for tool in [
+        "grep_search",
+        "find_by_name",
+        "read_file",
+        "write_file",
+        "edit_file",
+    ] {
+        let missing = agy_hook(
+            &s,
+            &review,
+            &json!({
+                "cwd": folder,
+                "conversationId": "c1",
+                "toolCall": {"name": tool, "args": {}}
+            }),
+        );
+        assert!(refused(&missing), "{tool} without path should be refused");
     }
 }

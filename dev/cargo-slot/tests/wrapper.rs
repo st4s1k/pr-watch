@@ -23,6 +23,7 @@ impl Yard {
             .env("PRW_RUSTC_SLOT_DIR", self.dir.join("slots"))
             .env("PRW_RUSTC_SLOTS", slots.to_string())
             .env("PRW_TASKPOLICY", self.dir.join("no-taskpolicy"))
+            .env_remove("PRW_FIRST")
             .arg(program)
             .args(args);
         command
@@ -340,6 +341,7 @@ fn the_real_taskpolicy_keeps_the_library_path_of_the_compiler() {
             .env("PRW_RUSTC_SLOTS", "1")
             .env("PRW_PRINT_LIBRARY_PATH_TO", &seen)
             .env("DYLD_FALLBACK_LIBRARY_PATH", "/lib/here")
+            .env_remove("PRW_FIRST")
             .arg(std::env::current_exe().unwrap())
             .args([
                 "--exact",

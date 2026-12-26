@@ -33,7 +33,7 @@
 - [Claude plan ends](claude-plan-ends.md) — build for both CLIs (Claude Code + agy), no switch; plan facts = private plans.md (below)
 - [agy fallback hand-over](agy-fallback-handover.md) — agy takes over by itself when the Claude week ends; topics' State lines = the hand-over, keep current; handover-agy.md = rules
 - [acli analytics on](acli-analytics-on.md) — acli has no analytics switch; left on by choice (2026-12-05), don't raise again
-- [Dev speed goal](dev-speed-goal.md) — since 2026-12-08 goal = dev 100x faster; cloud check = step 1; week = cap → step 2 cuts tokens per item, never a weaker model
+- [Dev speed goal](dev-speed-goal.md) — since 2026-12-08 goal = dev 100x faster; cloud check = step 1; week = cap → step 2 cuts tokens per item, never a weaker model; every perf-improving item goes urgent at once (2026-12-26)
 - Private, not in git: `~/.pr-watch-dev/private/auto-mode-refusals.md` — what auto mode refuses/allows here, each w/ its way out
 - Private, not in git: `~/.pr-watch-dev/private/plans.md` — plans, period ends, what to ask when, credits, resets, source order history; read before a word on limits or cost
 - [Models 5.6](models-5-6.md) — since 12-22 all work on Opus 5.6 (claude-opus-5-6); aliases pinned by ANTHROPIC_DEFAULT_* env; cloud launcher medium effort

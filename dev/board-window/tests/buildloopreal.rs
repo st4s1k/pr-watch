@@ -816,6 +816,9 @@ fn the_bug_runners_loop_waits_for_a_bug_and_ends_on_its_stop() {
     let w = ready("loop-bugs");
     let state = w.q.tools.join("state");
     fs::write(state.join("gate.json"), "{\"mode\":\"whole\",\"on\":false}").unwrap();
+    let bin = w.tmp.join("home/.pr-watch-dev/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join(prw_core::session::start::host_exe_name()), "").unwrap();
     let mut run = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
     run.args(["run", "loop"])
         .env("PR_WATCH_TOOLS", &w.q.tools)
@@ -824,6 +827,7 @@ fn the_bug_runners_loop_waits_for_a_bug_and_ends_on_its_stop() {
         .env("LANE", "bugs");
     for name in [
         "PR_WATCH_REPO",
+        "PR_WATCH_DEV_HOME",
         "WORKER",
         "FIRST",
         "HELD",

@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Block global shortcuts and double Shift in modals and text fields
+
+- **Fixed** Global shortcuts and double Shift no longer fire while Settings, Welcome, a confirmation dialog, or a
+  session screen is open.
+- **Fixed** Interactive session screens now receive keys without global shortcuts taking them first.
+- **Fixed** Double Shift no longer opens Search while you type in a text field. Earlier Shift taps reset when you
+  close a modal or leave a text field.
+
 ### Record mid-week quota refills in the usage series
 
 - **Fixed** Usage charts now record mid-week quota refills instead of freezing at the earlier peak for the rest of the

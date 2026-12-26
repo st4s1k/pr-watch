@@ -366,19 +366,26 @@ impl App {
     fn handle_keys(&mut self, ctx: &Context) {
         let terminal_focused =
             self.on_screen(Pane::Terminal) && self.state.terminal.is_focused(ctx);
-        let doubled = Keys::double_shift(ctx, &mut self.double_shift);
+        let modal_open = self.frame.modal.is_some()
+            || self.state.sessions.screen.is_some()
+            || ctx.memory(|memory| memory.top_modal_layer().is_some());
         if !terminal_focused
             && !self.state.settings.keys.is_recording()
             && self.state.search.is_none()
+            && !modal_open
         {
             #[cfg(feature = "dev")]
             self.profiler.press(ctx);
-            if doubled {
+            if ctx.egui_wants_keyboard_input() {
+                self.double_shift = DoubleShift::default();
+            } else if Keys::double_shift(ctx, &mut self.double_shift) {
                 self.open_search(Scope::All);
             }
             for act in Keys::pressed(ctx, &self.state.settings.keys.table) {
                 self.act(act);
             }
+        } else {
+            self.double_shift = DoubleShift::default();
         }
         if let Some(chat) = self.state.chats.current_mut() {
             ChatBox::copied(ctx, chat.box_id(), &mut chat.input, &*self.desk);

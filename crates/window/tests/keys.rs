@@ -81,6 +81,11 @@ impl Opened {
         self.harness.get_by_label(label).click();
         self.harness.run_steps(3);
     }
+
+    fn close_settings(&mut self) {
+        self.harness.state_mut().close_pane(Pane::Settings);
+        self.harness.run_steps(3);
+    }
 }
 
 fn open(name: &str, kept_now: &[(&str, &str)], reply: Result<String, String>) -> Opened {
@@ -444,6 +449,7 @@ fn a_recorded_key_is_kept_once_and_runs_its_action() {
     );
     assert_eq!(world.checks(), 0, "recording runs nothing");
 
+    world.close_settings();
     world
         .harness
         .key_press_modifiers(Modifiers::COMMAND, Key::K);
@@ -591,6 +597,11 @@ fn a_key_without_cmd_ctrl_or_alt_says_so_and_goes_on_recording() {
     );
 
     world.record("Check now", Modifiers::NONE, Key::Escape);
+    assert!(
+        !world.harness.state().state.settings.keys.is_recording(),
+        "Escape stopped recording"
+    );
+    world.close_settings();
     world
         .harness
         .key_press_modifiers(Modifiers::COMMAND, Key::K);
@@ -616,6 +627,7 @@ fn a_refusal_shows_under_the_title_and_the_table_stays() {
         KeyTable::defaults(),
         "the table stays as last read"
     );
+    world.close_settings();
     world
         .harness
         .key_press_modifiers(Modifiers::COMMAND, Key::R);
@@ -633,6 +645,11 @@ fn a_click_elsewhere_stops_recording() {
         .get_by_role_and_label(egui::Role::Button, "Accounts")
         .click();
     world.harness.run_steps(3);
+    assert!(
+        !world.harness.state().state.settings.keys.is_recording(),
+        "leaving the section stopped recording"
+    );
+    world.close_settings();
     world
         .harness
         .key_press_modifiers(Modifiers::COMMAND, Key::R);
@@ -651,6 +668,11 @@ fn a_recording_of_a_section_that_is_left_is_dropped() {
     world.harness.run_steps(2);
     world.harness.state_mut().state.settings.section = Section::Accounts;
     world.harness.run_steps(3);
+    assert!(
+        !world.harness.state().state.settings.keys.is_recording(),
+        "leaving the section dropped recording"
+    );
+    world.close_settings();
     world
         .harness
         .key_press_modifiers(Modifiers::COMMAND, Key::R);

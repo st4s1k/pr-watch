@@ -75,6 +75,7 @@ mod history;
 mod holdconditions;
 mod icon;
 mod iconbar;
+mod keygates;
 mod keys;
 mod lastread;
 #[cfg(feature = "plus")]

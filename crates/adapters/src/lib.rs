@@ -1,6 +1,7 @@
 pub mod gitcli;
 pub mod github;
 pub mod handles;
+pub(crate) mod httpbody;
 pub(crate) mod httppool;
 pub mod httpprobe;
 pub mod jira;

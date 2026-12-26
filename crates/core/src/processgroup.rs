@@ -29,13 +29,23 @@ impl ProcessGroup {
     }
 
     #[cfg(unix)]
+    fn target_pgid(pid: u32, own_pgrp: libc::pid_t) -> Option<libc::pid_t> {
+        libc::pid_t::try_from(pid)
+            .ok()
+            .filter(|&pgid| pgid > 1 && pgid != own_pgrp)
+    }
+
+    #[cfg(unix)]
     fn signal(pid: u32, signal: libc::c_int) {
-        if let Ok(pgid) = i32::try_from(pid) {
-            if pgid > 0 {
-                unsafe {
-                    libc::kill(-pgid, signal);
-                }
+        let own_pgrp = unsafe { libc::getpgrp() };
+        if let Some(pgid) = Self::target_pgid(pid, own_pgrp) {
+            unsafe {
+                libc::kill(-pgid, signal);
             }
         }
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "tests/processgroup.rs"]
+mod tests;

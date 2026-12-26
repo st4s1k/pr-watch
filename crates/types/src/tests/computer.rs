@@ -6,6 +6,13 @@ fn alive_is_true_for_the_current_process() {
 }
 
 #[test]
+fn alive_rejects_zero_and_out_of_range_pids() {
+    assert!(!Computer::alive(0));
+    assert!(!Computer::alive(u32::MAX));
+    assert!(!Computer::alive(i32::MAX.cast_unsigned() + 1));
+}
+
+#[test]
 #[allow(clippy::disallowed_methods)]
 fn alive_is_false_for_a_child_that_ended() {
     #[cfg(unix)]

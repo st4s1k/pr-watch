@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use reqwest::blocking::Client;
 use serde_json::{json, Map, Value};
 
+use crate::httpbody::{self, BodyError, HttpBody};
 use crate::testenv::TestEnv;
 use prw_core::cli::provider::{Provider, MESSAGE_LIMIT};
 use prw_core::cli::Cli;
@@ -192,6 +193,8 @@ fn read() -> Result<Plan, PlanError> {
         (ADDRESS.to_string(), token, kind)
     };
     let client = Client::builder()
+        .https_only(!HttpBody::is_loopback_http(&address))
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(
             limit
                 .saturating_sub(started.elapsed())
@@ -221,7 +224,10 @@ fn read() -> Result<Plan, PlanError> {
     if !answer.status().is_success() {
         return Err(PlanError::Http(answer.status().as_u16()));
     }
-    let text = answer.text().map_err(|_| PlanError::NoNetwork)?;
+    let text = HttpBody::read_text(answer, httpbody::OAUTH_LIMIT).map_err(|why| match why {
+        BodyError::TooLarge { .. } => PlanError::AnswerChanged,
+        BodyError::Read(_) => PlanError::NoNetwork,
+    })?;
     let body: Value = serde_json::from_str(&text).map_err(|_| PlanError::AnswerChanged)?;
     parse(&body, kind).ok_or(PlanError::AnswerChanged)
 }

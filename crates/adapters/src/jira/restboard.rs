@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Value};
 
 use super::{Jira, Login, LOGIN_HINT};
+use crate::httpbody::HttpBody;
 use crate::httppool::HttpPool;
 #[cfg(test)]
 use crate::httppool::Stamp;
@@ -36,6 +37,7 @@ const BASE_FIELDS: [&str; 9] = [
 const PRINT_FIELDS: [&str; 5] = ["summary", "description", "comment", "parent", "issuetype"];
 const CHUNK: usize = 100;
 const PAGES: usize = 50;
+const MAX_PAGE_ITEMS: usize = PAGES * 100;
 
 enum Mode {
     State(StateDir),
@@ -51,6 +53,7 @@ struct FieldIds {
 pub struct RestBoard {
     mode: Mode,
     http: Arc<HttpPool>,
+    local: Arc<HttpPool>,
     fields: Mutex<Option<(String, FieldIds)>>,
 }
 
@@ -59,6 +62,7 @@ impl RestBoard {
         Self {
             mode: Mode::State(state_dir.clone()),
             http: Jira::pool(),
+            local: Jira::loopback_pool(),
             fields: Mutex::new(None),
         }
     }
@@ -73,19 +77,32 @@ impl RestBoard {
                 },
             },
             http: Jira::pool(),
+            local: Jira::loopback_pool(),
             fields: Mutex::new(None),
         }
     }
 
     #[cfg(test)]
     pub(crate) fn client_started(&self) -> bool {
-        self.http.is_started()
+        self.http.is_started() || self.local.is_started()
     }
 
     #[cfg(test)]
     pub(crate) fn with_clock(mut self, clock: impl Fn() -> Stamp + Send + Sync + 'static) -> Self {
-        self.http = Arc::new(HttpPool::new(Jira::client).with_clock(clock));
+        let clock = Arc::new(clock);
+        let https_clock = Arc::clone(&clock);
+        self.http =
+            Arc::new(HttpPool::new(|| Jira::client(true)).with_clock(move || https_clock()));
+        self.local = Arc::new(HttpPool::new(|| Jira::client(false)).with_clock(move || clock()));
         self
+    }
+
+    fn pool_for(&self, site: &str) -> Arc<HttpPool> {
+        if HttpBody::is_loopback_http(site) {
+            Arc::clone(&self.local)
+        } else {
+            Arc::clone(&self.http)
+        }
     }
 
     fn credentials(&self) -> Result<(String, Login), Fail> {
@@ -107,7 +124,7 @@ impl RestBoard {
 
     fn jira(&self) -> Result<Jira, Fail> {
         let (site, login) = self.credentials()?;
-        Jira::with_pool(&site, login, Arc::clone(&self.http))
+        Jira::with_pool(&site, login, self.pool_for(&site))
     }
 
     fn field_ids(&self, jira: &Jira) -> Result<FieldIds, Fail> {
@@ -388,7 +405,7 @@ impl TicketBoard for RestBoard {
                 "Write your work email and paste the token first.".into(),
             ));
         }
-        let jira = Jira::with_pool(site, login, Arc::clone(&self.http))?;
+        let jira = Jira::with_pool(site, login, self.pool_for(site))?;
         let body = jira.get("/rest/api/3/myself")?;
         Ok(Person::from_rest(&body))
     }
@@ -726,20 +743,22 @@ impl TicketBoard for RestBoard {
     fn comments(&self, key: &TicketKey) -> Result<Vec<Comment>, Fail> {
         let jira = self.jira()?;
         let (mut start, mut found) = (0usize, Vec::new());
-        loop {
+        for _ in 0..PAGES {
             let got = jira.get(&format!(
                 "/rest/api/3/issue/{key}/comment?startAt={start}&maxResults=100&orderBy=-created"
             ))?;
             let page = got["comments"].as_array().cloned().unwrap_or_default();
+            let remaining = MAX_PAGE_ITEMS.saturating_sub(found.len());
+            found.extend(page.iter().take(remaining).map(Comment::from_rest));
             start += page.len();
-            found.extend(page.iter().map(Comment::from_rest));
             let more = got["total"]
                 .as_u64()
                 .map_or(page.len() >= 100, |total| (start as u64) < total);
-            if page.is_empty() || !more {
-                return Ok(found);
+            if page.is_empty() || !more || found.len() >= MAX_PAGE_ITEMS {
+                break;
             }
         }
+        Ok(found)
     }
 
     fn recent_comments(&self, key: &TicketKey, max_results: usize) -> Result<Vec<Comment>, Fail> {
@@ -764,17 +783,22 @@ impl TicketBoard for RestBoard {
     fn changelog(&self, key: &TicketKey) -> Result<Vec<HistoryEntry>, Fail> {
         let jira = self.jira()?;
         let (mut start, mut all) = (0usize, Vec::new());
-        loop {
+        for _ in 0..PAGES {
             let page = jira.get(&format!(
                 "/rest/api/3/issue/{key}/changelog?startAt={start}&maxResults=100"
             ))?;
             let values = page["values"].as_array().cloned().unwrap_or_default();
-            all.extend(values.iter().map(HistoryEntry::from_rest));
-            if page["isLast"].as_bool().unwrap_or(true) || values.is_empty() {
-                return Ok(all);
+            let remaining = MAX_PAGE_ITEMS.saturating_sub(all.len());
+            all.extend(values.iter().take(remaining).map(HistoryEntry::from_rest));
+            if page["isLast"].as_bool().unwrap_or(true)
+                || values.is_empty()
+                || all.len() >= MAX_PAGE_ITEMS
+            {
+                break;
             }
             start += values.len();
         }
+        Ok(all)
     }
 
     fn find_people(&self, query: &str) -> Result<Vec<Person>, Fail> {

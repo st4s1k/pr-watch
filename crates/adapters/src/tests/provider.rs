@@ -167,3 +167,91 @@ fn a_429_keeps_its_wait_between_five_minutes_and_two_hours() {
     assert_eq!(until(""), None);
     assert_eq!(PlanError::Limited { until: None }.to_string(), "HTTP 429");
 }
+
+#[test]
+fn oauth_usage_does_not_follow_redirects() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let target = TcpListener::bind("127.0.0.1:0").unwrap();
+    let target_addr = target.local_addr().unwrap();
+    let target_hits = Arc::new(AtomicUsize::new(0));
+    let hits_in = Arc::clone(&target_hits);
+    std::thread::spawn(move || {
+        for mut stream in target.incoming().flatten() {
+            hits_in.fetch_add(1, Ordering::SeqCst);
+            let _ = stream.read(&mut [0; 2048]);
+            let body = r#"{"five_hour":{"utilization":10.0,"resets_at":"2026-12-02T15:00:00Z"},"seven_day":{"utilization":20.0,"resets_at":"2026-12-09T10:00:00Z"}}"#;
+            let reply = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+
+    let redirect = TcpListener::bind("127.0.0.1:0").unwrap();
+    let redirect_url = format!("http://{}", redirect.local_addr().unwrap());
+    let location = format!("http://{target_addr}/usage");
+    std::thread::spawn(move || {
+        for mut stream in redirect.incoming().flatten() {
+            let _ = stream.read(&mut [0; 2048]);
+            let reply = format!(
+                "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+
+    std::env::set_var("PRW_PLAN_ADDRESS", redirect_url);
+    std::env::set_var("PRW_PLAN_TOKEN", "secret-bearer");
+    let got = read();
+    std::env::remove_var("PRW_PLAN_ADDRESS");
+    std::env::remove_var("PRW_PLAN_TOKEN");
+    assert!(matches!(got, Err(PlanError::Http(302))), "{got:?}");
+    assert_eq!(target_hits.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn oauth_usage_refuses_non_loopback_http() {
+    std::env::set_var("PRW_PLAN_ADDRESS", "http://192.0.2.1:81/usage");
+    std::env::set_var("PRW_PLAN_LIMIT_MS", "2000");
+    let started = Instant::now();
+    let got = read();
+    let elapsed = started.elapsed();
+    std::env::remove_var("PRW_PLAN_ADDRESS");
+    std::env::remove_var("PRW_PLAN_LIMIT_MS");
+    assert!(matches!(got, Err(PlanError::NoNetwork)), "{got:?}");
+    assert!(elapsed < Duration::from_millis(500), "took {elapsed:?}");
+}
+
+#[test]
+fn oauth_usage_rejects_oversize_response_body() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let handle = std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let json = r#"{"five_hour":{"utilization":10.0,"resets_at":"2026-12-02T15:00:00Z"},"seven_day":{"utilization":20.0,"resets_at":"2026-12-09T10:00:00Z"}}"#;
+            let pad = " ".repeat(1_200_000);
+            let total = pad.len() + json.len();
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {total}\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(pad.as_bytes());
+            let _ = stream.write_all(json.as_bytes());
+        }
+    });
+
+    std::env::set_var("PRW_PLAN_ADDRESS", url);
+    let got = read();
+    std::env::remove_var("PRW_PLAN_ADDRESS");
+    let _ = handle.join();
+    assert!(matches!(got, Err(PlanError::AnswerChanged)), "{got:?}");
+}

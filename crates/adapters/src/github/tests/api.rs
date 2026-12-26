@@ -250,7 +250,7 @@ fn a_slow_answer_times_out() {
 #[test]
 fn an_unreachable_host_fails_fast_as_offline() {
     let _s = testkit::Sandbox::answering(&json!([]));
-    std::env::set_var("PRW_GITHUB_API", "http://192.0.2.1:81");
+    std::env::set_var("PRW_GITHUB_API", "https://192.0.2.1:81");
     let started = std::time::Instant::now();
     let result = Api::with_connect_timeout(Duration::from_millis(50))
         .expect("the client")
@@ -1755,4 +1755,108 @@ fn github_api_opens_fresh_connection_after_sleep() {
     };
     assert_eq!(api.get("github.com", &url, LIMIT).unwrap().status, 200);
     assert_eq!(accepts.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn github_api_refuses_non_loopback_http() {
+    let _s = testkit::Sandbox::answering(&json!([]));
+    let started = std::time::Instant::now();
+    let err = Api::with_connect_timeout(Duration::from_millis(600))
+        .expect("the client")
+        .with_sleep(|_| {})
+        .read("github.com", "http://192.0.2.1:81/user", LIMIT)
+        .unwrap_err();
+    let elapsed = started.elapsed();
+    assert!(!err.is_network(), "{err:?}");
+    assert!(matches!(err, Failed::Said(_)), "{err:?}");
+    assert!(elapsed < Duration::from_millis(400), "took {elapsed:?}");
+}
+
+#[test]
+fn github_api_rejects_oversize_response_body() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let _s = testkit::Sandbox::answering(&json!([]));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/big", listener.local_addr().unwrap());
+    let handle = std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let pad = " ".repeat(17 * 1024 * 1024);
+            let total = pad.len() + 2;
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {total}\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(pad.as_bytes());
+            let _ = stream.write_all(b"{}");
+        }
+    });
+
+    let err = Api::new()
+        .expect("the client")
+        .with_sleep(|_| {})
+        .read("github.com", &url, LIMIT)
+        .unwrap_err();
+    let _ = handle.join();
+    assert!(
+        matches!(err, Failed::Said(ref why) if why.contains("exceeded")),
+        "{err:?}"
+    );
+}
+
+#[test]
+fn github_read_bytes_follows_redirect_and_rejects_oversize_download() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let _s = testkit::Sandbox::answering(&json!([]));
+    let asset = TcpListener::bind("127.0.0.1:0").unwrap();
+    let asset_addr = asset.local_addr().unwrap();
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = asset.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nBIN!",
+            );
+        }
+    });
+
+    let redirect = TcpListener::bind("127.0.0.1:0").unwrap();
+    let redirect_url = format!("http://{}/asset", redirect.local_addr().unwrap());
+    let location = format!("http://{asset_addr}/blob");
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = redirect.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let reply = format!(
+                "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+
+    let api = Api::new().expect("the client").with_sleep(|_| {});
+    let got = api
+        .read_bytes("github.com", &redirect_url, &[], LIMIT)
+        .unwrap();
+    assert_eq!(got, b"BIN!");
+
+    let huge = TcpListener::bind("127.0.0.1:0").unwrap();
+    let huge_url = format!("http://{}/huge", huge.local_addr().unwrap());
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = huge.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 300000000\r\nConnection: close\r\n\r\n",
+            );
+        }
+    });
+    let err = api
+        .read_bytes("github.com", &huge_url, &[], LIMIT)
+        .unwrap_err();
+    assert!(
+        matches!(err, Failed::Said(ref why) if why.contains("exceeded")),
+        "{err:?}"
+    );
 }

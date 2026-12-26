@@ -45,3 +45,14 @@ fn a_tls_certificate_error_still_counts_as_answering() {
     assert!(HttpProbe.answers(&url));
     answer.join().unwrap();
 }
+
+#[test]
+fn a_non_loopback_http_url_is_refused_without_connecting() {
+    let started = std::time::Instant::now();
+    assert!(!HttpProbe.answers("http://192.0.2.1:81/"));
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(500),
+        "took {:?}",
+        started.elapsed()
+    );
+}

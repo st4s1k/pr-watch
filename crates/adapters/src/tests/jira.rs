@@ -27,7 +27,7 @@ fn jira_403_is_failed_with_status_403_and_401_is_refused() {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::pool(),
+        Jira::pool_for(&fake.url),
     )
     .unwrap();
     let err403 = jira.get("/denied").unwrap_err();
@@ -64,7 +64,7 @@ fn jira_call_span_records_status_ok_and_why() {
             email: "a@b.c".into(),
             token: "SECRET-JIRA-TOKEN".into(),
         },
-        Jira::pool(),
+        Jira::pool_for(&fake.url),
     )
     .unwrap();
 
@@ -95,13 +95,14 @@ fn jira_call_span_records_status_ok_and_why() {
     let closed_listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let closed_addr = closed_listener.local_addr().unwrap();
     drop(closed_listener);
+    let closed_url = format!("http://{closed_addr}");
     let closed_jira = Jira::with_pool(
-        &format!("http://{closed_addr}"),
+        &closed_url,
         Login {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::pool(),
+        Jira::pool_for(&closed_url),
     )
     .unwrap();
     let state_conn = StateDir::new(root.join("conn"));
@@ -124,13 +125,14 @@ fn jira_call_span_records_status_ok_and_why() {
             let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
         }
     });
+    let slow_url = format!("http://{slow_addr}");
     let slow_jira = Jira::with_pool(
-        &format!("http://{slow_addr}"),
+        &slow_url,
         Login {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::pool(),
+        Jira::pool_for(&slow_url),
     )
     .unwrap();
     let state_timeout = StateDir::new(root.join("timeout"));
@@ -177,7 +179,7 @@ fn jira_call_span_names_its_call_and_search_page() {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::pool(),
+        Jira::pool_for(&fake.url),
     )
     .unwrap();
 
@@ -217,7 +219,7 @@ fn jira_drop_cut_and_timeout_are_network_failures() {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::pool(),
+        Jira::pool_for(&fake.url),
     )
     .unwrap();
     let cases = [
@@ -452,7 +454,7 @@ fn jira_get_retries_once_on_dropped_socket_and_post_does_not() {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::pool(),
+        Jira::pool_for(&get_url),
     )
     .unwrap();
     let body = get_jira.get("/ok").unwrap();
@@ -466,7 +468,7 @@ fn jira_get_retries_once_on_dropped_socket_and_post_does_not() {
             email: "a@b.c".into(),
             token: "t".into(),
         },
-        Jira::pool(),
+        Jira::pool_for(&post_url),
     )
     .unwrap();
     let err = post_jira
@@ -490,4 +492,109 @@ fn jira_credentials_refuses_non_loopback_http_site() {
         matches!(err, Some(Fail::Failed { status: None, ref line }) if line.contains("https://")),
         "{err:?}"
     );
+}
+
+#[test]
+fn jira_does_not_follow_redirects() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let target = TcpListener::bind("127.0.0.1:0").unwrap();
+    let target_addr = target.local_addr().unwrap();
+    let target_hits = Arc::new(AtomicUsize::new(0));
+    let hits_in = Arc::clone(&target_hits);
+    std::thread::spawn(move || {
+        for mut stream in target.incoming().flatten() {
+            hits_in.fetch_add(1, Ordering::SeqCst);
+            let _ = stream.read(&mut [0; 2048]);
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
+            );
+        }
+    });
+
+    let redirect = TcpListener::bind("127.0.0.1:0").unwrap();
+    let redirect_url = format!("http://{}", redirect.local_addr().unwrap());
+    let location = format!("http://{target_addr}/ok");
+    std::thread::spawn(move || {
+        for mut stream in redirect.incoming().flatten() {
+            let _ = stream.read(&mut [0; 2048]);
+            let reply = format!(
+                "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+
+    let jira = Jira::with_pool(
+        &redirect_url,
+        Login {
+            email: "a@b.c".into(),
+            token: "secret-jira".into(),
+        },
+        Jira::pool_for(&redirect_url),
+    )
+    .unwrap();
+    let err = jira.get("/start").unwrap_err();
+    assert!(
+        matches!(
+            err,
+            Fail::Failed {
+                status: Some(302),
+                ..
+            }
+        ),
+        "{err:?}"
+    );
+    assert_eq!(target_hits.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn jira_rejects_oversize_response_body() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let handle = std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let pad = " ".repeat(17 * 1024 * 1024);
+            let total = pad.len() + 2;
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {total}\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(pad.as_bytes());
+            let _ = stream.write_all(b"{}");
+        }
+    });
+
+    let jira = Jira::with_pool(
+        &url,
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::pool_for(&url),
+    )
+    .unwrap();
+    let err = jira.get("/big").unwrap_err();
+    let _ = handle.join();
+    assert!(
+        matches!(err, Fail::Failed { status: Some(200), ref line } if line.contains("exceeded")),
+        "{err:?}"
+    );
+}
+
+#[test]
+fn jira_https_client_refuses_non_loopback_http() {
+    let client = Jira::client(true).unwrap();
+    let err = client
+        .get("http://192.0.2.1:81/ok")
+        .timeout(Duration::from_secs(2))
+        .send()
+        .unwrap_err();
+    assert!(err.is_builder(), "{err:?}");
 }

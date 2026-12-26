@@ -98,7 +98,10 @@ impl Computer {
     pub fn alive(pid: u32) -> bool {
         #[cfg(unix)]
         {
-            let found = unsafe { libc::kill(pid as libc::pid_t, 0) };
+            let Some(pid) = i32::try_from(pid).ok().filter(|&p| p > 0) else {
+                return false;
+            };
+            let found = unsafe { libc::kill(pid, 0) };
             found == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
         }
         #[cfg(windows)]
@@ -109,6 +112,9 @@ impl Computer {
                 PROCESS_SYNCHRONIZE,
             };
 
+            if pid == 0 {
+                return false;
+            }
             let handle = unsafe {
                 OpenProcess(
                     PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,

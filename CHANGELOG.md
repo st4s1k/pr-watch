@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Guard process-group kills and bound HTTP clients in the app
+
+- **Fixed** PR Watch now guards process group signals so it never signals PID `1` or its own process group.
+- **Fixed** Process checks now reject PID `0` and values above `i32::MAX` before signaling the operating system.
+- **Fixed** App HTTP clients now require HTTPS for remote hosts and block redirects on OAuth and Jira calls.
+- **Fixed** App HTTP reads now cap response body sizes, and Jira comment and changelog loops now stop at 50 pages.
+
 ### Fix Mac menu-bar panel quit crash and status-item click reopen
 
 - **Fixed** Quitting PR Watch or swapping in an update on macOS no longer crashes the app.

@@ -510,3 +510,50 @@ fn rest_board_edit_ticket_sends_parent_and_description_put_bodies() {
         r#"{"fields":{"description":{"content":[],"type":"doc","version":1}}}"#
     );
 }
+
+#[test]
+fn rest_board_comments_and_changelog_stop_at_page_cap() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let serve_capped = |body: &'static str| {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(AtomicUsize::new(0));
+        let seen_in = Arc::clone(&seen);
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut buf = [0u8; 2048];
+                let _ = stream.read(&mut buf);
+                let n = seen_in.fetch_add(1, Ordering::SeqCst) + 1;
+                let (status, payload) = if n <= super::PAGES {
+                    ("200 OK", body)
+                } else {
+                    ("500 Internal Server Error", "{}")
+                };
+                let reply = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
+                    payload.len()
+                );
+                let _ = stream.write_all(reply.as_bytes());
+            }
+        });
+        (url, seen)
+    };
+
+    let (comments_url, comments_seen) = serve_capped(r#"{"comments":[{"id":"1"}],"total":999999}"#);
+    let comments = RestBoard::with(&comments_url, "me@example.test", "secret")
+        .comments(&tk("PRJ-1"))
+        .unwrap();
+    assert_eq!(comments.len(), super::PAGES);
+    assert_eq!(comments_seen.load(Ordering::SeqCst), super::PAGES);
+
+    let (log_url, log_seen) = serve_capped(r#"{"values":[{"id":"1","items":[]}],"isLast":false}"#);
+    let entries = RestBoard::with(&log_url, "me@example.test", "secret")
+        .changelog(&tk("PRJ-1"))
+        .unwrap();
+    assert_eq!(entries.len(), super::PAGES);
+    assert_eq!(log_seen.load(Ordering::SeqCst), super::PAGES);
+}

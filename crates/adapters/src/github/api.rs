@@ -11,6 +11,7 @@ use super::call::Call;
 use super::pagebodies::PageBodies;
 use super::pause::{Pause, Resource};
 use super::senderr::SendErr;
+use crate::httpbody::{self, HttpBody};
 #[cfg(test)]
 use crate::httppool::Stamp;
 pub use crate::httppool::CONNECT_LIMIT;
@@ -34,6 +35,7 @@ const RETRY_WAITS: [Duration; 3] = [
 
 pub(super) struct Api {
     pool: HttpPool,
+    local_pool: HttpPool,
     sleep: Arc<dyn Fn(Duration) + Send + Sync>,
     now: Arc<dyn Fn() -> Instant + Send + Sync>,
     away: Mutex<HashSet<String>>,
@@ -69,17 +71,21 @@ impl Api {
     }
 
     pub(super) fn with_connect_timeout(limit: Duration) -> Result<Api, Failed> {
-        let pool = HttpPool::new(move || {
+        let build = move |https_only: bool| {
             Client::builder()
+                .https_only(https_only)
                 .user_agent("prw")
                 .connect_timeout(limit)
                 .pool_idle_timeout(httppool::IDLE_LIMIT)
                 .build()
-        });
+        };
+        let pool = HttpPool::new(move || build(true));
+        let local_pool = HttpPool::new(move || build(false));
         pool.client()
             .map_err(|why| Failed::Said(format!("the HTTPS client cannot start: {why}")))?;
         Ok(Api {
             pool,
+            local_pool,
             sleep: Arc::new(|wait| std::thread::sleep(prw_types::clock::real(wait.as_secs_f64()))),
             now: Arc::new(Instant::now),
             away: Mutex::default(),
@@ -93,8 +99,12 @@ impl Api {
         mut self,
         clock: impl Fn() -> Stamp + Send + Sync + 'static,
     ) -> Self {
-        self.pool = self.pool.with_clock(clock);
+        let clock = Arc::new(clock);
+        let https_clock = Arc::clone(&clock);
+        self.pool = self.pool.with_clock(move || https_clock());
         self.pool.reset();
+        self.local_pool = self.local_pool.with_clock(move || clock());
+        self.local_pool.reset();
         self
     }
 
@@ -547,6 +557,7 @@ impl Api {
                         return (Err(err), tries);
                     };
                     self.pool.reset();
+                    self.local_pool.reset();
                     (self.sleep)(wait);
                     spent += wait;
                 }
@@ -603,7 +614,12 @@ impl Api {
                 left: None,
                 failed: Failed::Said(format!("not an HTTP method: {why}")),
             })?;
-        let client = self.pool.client().map_err(|why| SendErr {
+        let pool = if HttpBody::is_loopback_http(&url) {
+            &self.local_pool
+        } else {
+            &self.pool
+        };
+        let client = pool.client().map_err(|why| SendErr {
             status: None,
             why: "client",
             left: None,
@@ -646,8 +662,7 @@ impl Api {
             .send()
             .map_err(|why| SendErr::from_reqwest(Self::named(host), &why))?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
-        let body = reply
-            .text()
+        let body = HttpBody::read_text(reply, httpbody::API_LIMIT)
             .map_err(|why| SendErr::body(Self::named(host), status, &why))?;
         if use_pause {
             if let Some(err) = self.record_pause(host, resource, status, &headers, &body) {
@@ -681,8 +696,7 @@ impl Api {
             .map_err(|why| SendErr::from_reqwest(Self::named(host), &why))?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
         if status == 304 || status >= 400 {
-            let bytes = reply
-                .bytes()
+            let bytes = HttpBody::read_bytes(reply, httpbody::API_LIMIT)
                 .map_err(|why| SendErr::body(Self::named(host), status, &why))?;
             let answer = Answer {
                 status,
@@ -706,9 +720,7 @@ impl Api {
                     failed,
                 });
         }
-        let bytes = reply
-            .bytes()
-            .map(|bytes| bytes.to_vec())
+        let bytes = HttpBody::read_bytes(reply, httpbody::DOWNLOAD_LIMIT)
             .map_err(|why| SendErr::body(Self::named(host), status, &why))?;
         Ok((status, bytes))
     }

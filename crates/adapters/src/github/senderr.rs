@@ -1,3 +1,4 @@
+use crate::httpbody::BodyError;
 use prw_core::process::Failed;
 use prw_core::reach::Reach;
 
@@ -18,21 +19,37 @@ impl SendErr {
         }
     }
 
-    pub(super) fn body(host: &str, status: u16, why: &reqwest::Error) -> SendErr {
-        SendErr {
-            status: Some(status),
-            why: if why.is_timeout() {
-                "timeout"
-            } else {
-                "closed"
+    pub(super) fn body(host: &str, status: u16, why: &BodyError) -> SendErr {
+        match why {
+            BodyError::TooLarge { limit } => SendErr {
+                status: Some(status),
+                why: "http",
+                left: None,
+                failed: Failed::Said(format!("the answer from {host} exceeded {limit} bytes")),
             },
-            left: None,
-            failed: Self::failed(host, why),
+            BodyError::Read(err) => {
+                let timeout = why.is_timeout();
+                SendErr {
+                    status: Some(status),
+                    why: if timeout { "timeout" } else { "closed" },
+                    left: None,
+                    failed: if timeout {
+                        Failed::TimedOut
+                    } else {
+                        Failed::Reach {
+                            reach: Reach::Lost,
+                            why: format!("no answer from {host}: {err}"),
+                        }
+                    },
+                }
+            }
         }
     }
 
     fn reqwest_why(why: &reqwest::Error) -> &'static str {
-        if why.is_connect() {
+        if why.is_builder() {
+            "http"
+        } else if why.is_connect() {
             "connect"
         } else if why.is_timeout() {
             "timeout"
@@ -42,7 +59,9 @@ impl SendErr {
     }
 
     fn failed(host: &str, why: &reqwest::Error) -> Failed {
-        if why.is_connect() {
+        if why.is_builder() {
+            Failed::Said(format!("refused request to {host}: {why}"))
+        } else if why.is_connect() {
             let line = if why.is_timeout() {
                 format!("could not reach {host}")
             } else {

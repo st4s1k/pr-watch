@@ -4,6 +4,7 @@ use std::time::Duration;
 use reqwest::blocking::{Client, RequestBuilder};
 use serde_json::Value;
 
+use crate::httpbody::{self, BodyError, HttpBody};
 use crate::httppool::{self, HttpPool};
 use crate::keychain::{jira::KeptJira, Keychain};
 use prw_core::config::Settings;
@@ -69,21 +70,6 @@ impl Jira {
             .to_string()
     }
 
-    fn is_loopback_host(host: Option<&str>) -> bool {
-        let Some(host) = host else {
-            return false;
-        };
-        if host.eq_ignore_ascii_case("localhost") {
-            return true;
-        }
-        let bare = host
-            .strip_prefix('[')
-            .and_then(|s| s.strip_suffix(']'))
-            .unwrap_or(host);
-        bare.parse::<std::net::IpAddr>()
-            .is_ok_and(|ip| ip.is_loopback())
-    }
-
     fn check_site(site: &str) -> Result<String, Fail> {
         let trimmed = site.trim().trim_end_matches('/');
         let parsed = reqwest::Url::parse(trimmed).map_err(|_| Fail::Failed {
@@ -92,7 +78,7 @@ impl Jira {
         })?;
         let allowed = match parsed.scheme() {
             "https" => parsed.host_str().is_some(),
-            "http" => Self::is_loopback_host(parsed.host_str()),
+            "http" => HttpBody::is_loopback_host(parsed.host_str()),
             _ => false,
         };
         if !allowed {
@@ -123,8 +109,10 @@ impl Jira {
         ))
     }
 
-    fn client() -> Result<Client, reqwest::Error> {
+    fn client(https_only: bool) -> Result<Client, reqwest::Error> {
         Client::builder()
+            .https_only(https_only)
+            .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(httppool::CONNECT_LIMIT)
             .pool_idle_timeout(httppool::IDLE_LIMIT)
             .timeout(LONG)
@@ -132,7 +120,20 @@ impl Jira {
     }
 
     fn pool() -> Arc<HttpPool> {
-        Arc::new(HttpPool::new(Self::client))
+        Arc::new(HttpPool::new(|| Self::client(true)))
+    }
+
+    fn loopback_pool() -> Arc<HttpPool> {
+        Arc::new(HttpPool::new(|| Self::client(false)))
+    }
+
+    #[cfg(test)]
+    fn pool_for(site: &str) -> Arc<HttpPool> {
+        if HttpBody::is_loopback_http(site) {
+            Self::loopback_pool()
+        } else {
+            Self::pool()
+        }
     }
 
     fn http_client(&self) -> Result<Client, Fail> {
@@ -158,7 +159,9 @@ impl Jira {
     }
 
     fn reqwest_why(why: &reqwest::Error) -> &'static str {
-        if why.is_connect() {
+        if why.is_builder() {
+            "http"
+        } else if why.is_connect() {
             "connect"
         } else if why.is_timeout() {
             "timeout"
@@ -224,20 +227,21 @@ impl Jira {
         request: RequestBuilder,
         limit: Duration,
     ) -> Result<Vec<u8>, Fail> {
-        Self::finish_bytes(call, self.read_answer(request, limit))
+        Self::finish_bytes(call, self.read_answer(request, limit, httpbody::API_LIMIT))
     }
 
     fn read_get(
         &self,
         build: impl Fn(&Client) -> RequestBuilder,
         limit: Duration,
+        max_bytes: u64,
     ) -> Result<JiraReply, JiraErr> {
         let client = self.http_client().map_err(|fail| JiraErr {
             status: None,
             why: "client",
             fail,
         })?;
-        match self.read_answer(build(&client), limit) {
+        match self.read_answer(build(&client), limit, max_bytes) {
             Ok(reply) => Ok(reply),
             Err(err) if matches!(err.why, "closed" | "timeout") => {
                 self.http.reset();
@@ -246,7 +250,7 @@ impl Jira {
                     why: "client",
                     fail,
                 })?;
-                self.read_answer(build(&fresh), limit)
+                self.read_answer(build(&fresh), limit, max_bytes)
             }
             Err(err) => Err(err),
         }
@@ -257,8 +261,9 @@ impl Jira {
         call: &JiraCall,
         build: impl Fn(&Client) -> RequestBuilder,
         limit: Duration,
+        max_bytes: u64,
     ) -> Result<Vec<u8>, Fail> {
-        Self::finish_bytes(call, self.read_get(build, limit))
+        Self::finish_bytes(call, self.read_get(build, limit, max_bytes))
     }
 
     fn answer_get_json(
@@ -267,7 +272,7 @@ impl Jira {
         build: impl Fn(&Client) -> RequestBuilder,
         limit: Duration,
     ) -> Result<Value, Fail> {
-        Self::finish_json(call, self.read_get(build, limit))
+        Self::finish_json(call, self.read_get(build, limit, httpbody::API_LIMIT))
     }
 
     fn answer_json(
@@ -276,7 +281,7 @@ impl Jira {
         request: RequestBuilder,
         limit: Duration,
     ) -> Result<Value, Fail> {
-        Self::finish_json(call, self.read_answer(request, limit))
+        Self::finish_json(call, self.read_answer(request, limit, httpbody::API_LIMIT))
     }
 
     fn limit(default: Duration) -> Duration {
@@ -286,8 +291,27 @@ impl Jira {
             .map_or(default, Duration::from_millis)
     }
 
-    fn read_answer(&self, request: RequestBuilder, limit: Duration) -> Result<JiraReply, JiraErr> {
+    fn read_answer(
+        &self,
+        request: RequestBuilder,
+        limit: Duration,
+        max_bytes: u64,
+    ) -> Result<JiraReply, JiraErr> {
         let sent = request.timeout(Self::limit(limit)).send().map_err(|why| {
+            if why.is_builder() {
+                return JiraErr {
+                    status: None,
+                    why: "http",
+                    fail: Fail::Failed {
+                        status: None,
+                        line: format!(
+                            "refused request to {}: {}",
+                            self.site,
+                            short(&why.to_string())
+                        ),
+                    },
+                };
+            }
             let reach = if why.is_connect() {
                 Reach::Offline
             } else {
@@ -303,23 +327,32 @@ impl Jira {
             }
         })?;
         let code = sent.status().as_u16();
-        let body = sent.bytes().map_err(|why| JiraErr {
-            status: Some(code),
-            why: if why.is_timeout() {
-                "timeout"
-            } else {
-                "closed"
+        let body = HttpBody::read_bytes(sent, max_bytes).map_err(|why| match why {
+            BodyError::TooLarge { limit } => JiraErr {
+                status: Some(code),
+                why: "http",
+                fail: Fail::Failed {
+                    status: Some(code),
+                    line: format!("the answer from {} exceeded {limit} bytes", self.site),
+                },
             },
-            fail: Fail::Network {
-                reach: Reach::Lost,
-                line: format!(
-                    "the answer from {} was cut off: {}",
-                    self.site,
-                    short(&why.to_string())
-                ),
+            BodyError::Read(ref err) => JiraErr {
+                status: Some(code),
+                why: if why.is_timeout() {
+                    "timeout"
+                } else {
+                    "closed"
+                },
+                fail: Fail::Network {
+                    reach: Reach::Lost,
+                    line: format!(
+                        "the answer from {} was cut off: {}",
+                        self.site,
+                        short(&err.to_string())
+                    ),
+                },
             },
         })?;
-        let body = body.to_vec();
         if (200..300).contains(&code) {
             return Ok(JiraReply { status: code, body });
         }
@@ -368,6 +401,7 @@ impl Jira {
             &JiraCall::of("GET", path),
             |client| self.asking(client.get(&url), accept),
             LONG,
+            httpbody::API_LIMIT,
         )?;
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
@@ -378,6 +412,7 @@ impl Jira {
             &JiraCall::of("GET", path),
             |client| self.asking(client.get(&url), "*/*"),
             LONG,
+            httpbody::DOWNLOAD_LIMIT,
         )
     }
 

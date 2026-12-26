@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Menu-bar panel tile width and wrapped status time
+
+- **Fixed** The three count tiles in the Standard menu-bar panel now span the full width with no empty gap on the right.
+- **Fixed** A wrapped status line in the menu-bar panel now shows its muted `since` time after the message.
+- **Fixed** Narrow count tiles in the menu-bar panel now truncate long labels so they stay inside the tile border.
+- **Fixed** Hovering the `+N more` link in the menu-bar panel now shows the pointer cursor.
+
 ### Run Antigravity review sessions in a sandbox
 
 - **Changed** Antigravity pull request reviews now run with `--sandbox` enabled.

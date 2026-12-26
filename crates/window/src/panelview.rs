@@ -4,8 +4,8 @@ use crate::pane::Pane;
 use crate::panel::{PanelAnswer, PanelRow, PanelTile, PanelToneUi};
 use crate::panelstate::{PanelAsk, PanelGo, PanelState};
 use eframe::egui::{
-    self, Align, Align2, Atoms, Color32, CursorIcon, Frame, Id, Label, Layout, Margin, Popup, Rect,
-    Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
+    self, text::LayoutJob, Align, Align2, Atoms, Color32, CursorIcon, Frame, Id, Label, Layout,
+    Margin, Popup, Rect, Response, RichText, Role, Sense, Stroke, TextFormat, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::buttonpopup::ButtonPopup;
 use prw_ui::controls;
@@ -141,6 +141,15 @@ impl PanelView {
         let t = theme::tokens(ui.ctx());
         let font = theme::semibold(theme::BODY);
         let line = ui.fonts_mut(|fonts| fonts.row_height(&font));
+        let mut job = LayoutJob::default();
+        job.append(&answer.state.text, 0.0, TextFormat::simple(font, t.text));
+        if let Some(at) = &answer.state.since {
+            job.append(
+                &format!(" since {at}"),
+                0.0,
+                TextFormat::simple(theme::regular(theme::BODY), t.muted),
+            );
+        }
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
             ui.allocate_ui_with_layout(
@@ -148,7 +157,7 @@ impl PanelView {
                 Layout::left_to_right(Align::Center),
                 |ui| controls::dot(ui, answer.state.tone.tone().colour(t), true),
             );
-            ui.add(Label::new(RichText::new(&answer.state.text).font(font)).wrap());
+            ui.add(Label::new(job).wrap());
         });
     }
 
@@ -241,6 +250,10 @@ impl PanelView {
     }
 
     fn tiles(ui: &mut Ui, answer: &PanelAnswer, pick: &str) -> Option<PanelGo> {
+        let count = u16::try_from(answer.tiles.len()).unwrap_or(u16::MAX);
+        if count == 0 {
+            return None;
+        }
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         let frame =
@@ -248,7 +261,7 @@ impl PanelView {
         frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             let gap = theme::SMALL_GAP;
-            let width = (ui.available_width() - gap * 3.0) / 4.0;
+            let width = (ui.available_width() - gap * f32::from(count - 1)) / f32::from(count);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
                 for tile in &answer.tiles {
@@ -295,11 +308,19 @@ impl PanelView {
                         theme::semibold(theme::HEADING),
                         count_colour,
                     );
-                    ui.painter().text(
-                        rect.left_bottom() + Vec2::new(pad, -theme::TIGHT_GAP),
-                        Align2::LEFT_BOTTOM,
+                    let label = widgets::truncated(
+                        ui,
                         &tile.name,
                         theme::regular(theme::BADGE_TEXT),
+                        t.muted,
+                        width - 2.0 * pad,
+                    );
+                    ui.painter().galley(
+                        egui::pos2(
+                            rect.left() + pad,
+                            rect.bottom() - theme::TIGHT_GAP - label.size().y,
+                        ),
+                        label,
                         t.muted,
                     );
                     if response.clicked() {
@@ -371,7 +392,7 @@ impl PanelView {
                 theme::regular(theme::BODY),
                 if response.hovered() { t.text } else { t.blue },
             );
-            if response.clicked() {
+            if response.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                 go = Some(PanelGo::Pane(pane));
             }
         }

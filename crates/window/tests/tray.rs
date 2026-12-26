@@ -985,6 +985,138 @@ mod panel {
     }
 
     #[test]
+    fn standard_three_tiles_span_full_inner_width_and_empty_tiles_skip_safely() {
+        let mut panel = shown(|answer| {
+            answer.tiles.retain(|tile| tile.id != "mine");
+        });
+        panel.harness.run();
+        let rects: Vec<egui::Rect> = ["needs you, 4", "reviewing, 1", "queued, 2"]
+            .into_iter()
+            .map(|label| panel.harness.get_by_label(label).rect())
+            .collect();
+        let inner = prw_ui::theme::PANEL_WIDTH - 2.0 * f32::from(prw_ui::theme::PANE_PAD);
+        let expected_w = (inner - 2.0 * prw_ui::theme::SMALL_GAP) / 3.0;
+        for rect in &rects {
+            assert!(
+                (rect.width() - expected_w).abs() < 0.5,
+                "tile width {} != expected {expected_w}",
+                rect.width()
+            );
+        }
+        let span = rects[2].right() - rects[0].left();
+        assert!(
+            (span - inner).abs() < 1.0,
+            "3-tile row span {span} != inner width {inner}"
+        );
+
+        let mut empty = shown(|answer| answer.tiles.clear());
+        empty.harness.run();
+        assert!(empty.harness.query_by_label("needs you, 4").is_none());
+    }
+
+    #[test]
+    fn wrapped_status_on_own_line_renders_since_in_muted_ink() {
+        let message = "Can't reach github.com, git.example.com from this Mac";
+        let mut panel = shown(|answer| {
+            answer.state.at = None;
+            answer.state.text = message.into();
+            answer.state.since = Some("11:40".into());
+        });
+        panel.harness.run();
+        let t = prw_ui::theme::tokens(&panel.harness.ctx);
+        let galley = panel
+            .harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text().contains(message) => {
+                    Some(std::sync::Arc::clone(&text.galley))
+                }
+                _ => None,
+            })
+            .expect("wrapped status is painted");
+        assert!(
+            galley.text().contains("since 11:40"),
+            "wrapped status must include since: {:?}",
+            galley.text()
+        );
+        let since_section = galley
+            .job
+            .sections
+            .iter()
+            .find(|section| {
+                galley.text()[section.byte_range.start.0..section.byte_range.end.0]
+                    .contains("since 11:40")
+            })
+            .expect("since has its own text section");
+        assert_eq!(since_section.format.color, t.muted);
+        let lefts: Vec<f32> = galley.rows.iter().map(|row| row.pos.x).collect();
+        assert!(
+            lefts.len() > 1 && lefts.iter().all(|left| *left == 0.0),
+            "wrapped lines align under first word: {lefts:?}"
+        );
+        panel.harness.get_by_label_contains("since 11:40");
+    }
+
+    #[test]
+    fn narrow_tile_truncates_long_label_inside_padded_bounds() {
+        fn find_text(
+            shapes: &[egui::epaint::ClippedShape],
+            want: &str,
+        ) -> Option<egui::epaint::TextShape> {
+            fn walk(shape: &egui::Shape, want: &str) -> Option<egui::epaint::TextShape> {
+                match shape {
+                    egui::Shape::Vec(items) => items.iter().find_map(|item| walk(item, want)),
+                    egui::Shape::Text(text) if text.galley.text() == want => Some(text.clone()),
+                    _ => None,
+                }
+            }
+            shapes.iter().find_map(|clipped| walk(&clipped.shape, want))
+        }
+        let long = "waiting on someone else";
+        let mut panel = shown(|answer| {
+            answer.tiles[0].name = long.into();
+        });
+        panel.harness.run();
+        let rect = panel.harness.get_by_label(&format!("{long}, 4")).rect();
+        let pad = prw_ui::theme::SMALL_GAP;
+        let max_w = rect.width() - 2.0 * pad;
+        let painted =
+            find_text(&panel.harness.output().shapes, long).expect("tile label is painted");
+        assert!(
+            painted.galley.elided,
+            "long tile label must elide inside {max_w:.1} px (got {:.1} px)",
+            painted.galley.size().x
+        );
+        assert!(
+            painted.galley.size().x <= max_w + 0.5,
+            "tile label width {:.1} exceeds padded width {max_w:.1}",
+            painted.galley.size().x
+        );
+        assert!(
+            painted.pos.x + painted.galley.size().x <= rect.right() - pad + 0.5,
+            "tile label right {:.1} crosses padded right edge {:.1}",
+            painted.pos.x + painted.galley.size().x,
+            rect.right() - pad
+        );
+    }
+
+    #[test]
+    fn more_link_shows_pointing_hand_cursor_on_hover() {
+        let mut panel = shown(|answer| {
+            answer.tiles[0].more = 3;
+        });
+        panel.harness.run();
+        panel.harness.get_by_label("3 more, in the window").hover();
+        panel.harness.run_steps(2);
+        assert_eq!(
+            panel.harness.output().platform_output.cursor_icon,
+            egui::CursorIcon::PointingHand
+        );
+    }
+
+    #[test]
     fn a_long_repo_name_leaves_room_for_the_title_and_the_state() {
         let mut panel = shown(|answer| {
             let row = &mut answer.tiles[0].rows[0];

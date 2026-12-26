@@ -1,9 +1,12 @@
+use crate::cmds::devhome::DevHome;
 use crate::control::start::STOPPED;
 use crate::filechange::FileChange;
-use notify::{Event, RecursiveMode, Watcher};
+use notify::{Config, Event, PollWatcher, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
 use std::time::Duration;
+
+const POLL_EVERY: Duration = Duration::from_millis(50);
 
 pub struct HoldWake {
     heard: Receiver<()>,
@@ -17,19 +20,38 @@ impl HoldWake {
             _watcher: None,
         }
     }
+
     pub fn on(state: &Path) -> HoldWake {
+        Self::watch(state, DevHome::in_test())
+    }
+
+    pub fn watch(state: &Path, poll: bool) -> HoldWake {
         let (tell, heard) = sync_channel(1);
         let on_event = move |event: notify::Result<Event>| {
             if Self::stirs(&event) {
                 let _ = tell.try_send(());
             }
         };
-        let watcher = notify::recommended_watcher(on_event)
-            .ok()
-            .and_then(|mut w| {
+        let watcher: Option<Box<dyn Watcher + Send>> = if poll {
+            let cfg = Config::default()
+                .with_poll_interval(POLL_EVERY)
+                .with_compare_contents(true);
+            PollWatcher::new(on_event, cfg)
+                .ok()
+                .map(|w| Box::new(w) as Box<dyn Watcher + Send>)
+        } else {
+            notify::recommended_watcher(on_event)
+                .ok()
+                .map(|w| Box::new(w) as Box<dyn Watcher + Send>)
+        };
+        let watcher = if state.is_dir() {
+            watcher.and_then(|mut w| {
                 w.watch(state, RecursiveMode::NonRecursive).ok()?;
-                Some(Box::new(w) as Box<dyn Watcher + Send>)
-            });
+                Some(w)
+            })
+        } else {
+            None
+        };
         HoldWake {
             heard,
             _watcher: watcher,

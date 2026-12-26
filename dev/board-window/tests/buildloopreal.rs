@@ -845,8 +845,9 @@ fn the_bug_runners_loop_waits_for_a_bug_and_ends_on_its_stop() {
         .unwrap();
     until("the idle line", || {
         log(&w.q).contains("[bugs] no bugs queued: waiting for one\n")
+            && state.join(".bugs-idle").exists()
     });
-    assert!(state.join(".bugs-idle").exists() && w.tmp.join("work/bugs").is_dir());
+    assert!(w.tmp.join("work/bugs").is_dir());
     let stopped = Instant::now();
     fs::write(
         state.join("holds.json"),

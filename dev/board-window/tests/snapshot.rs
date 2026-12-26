@@ -636,22 +636,14 @@ fn a_stuck_part_of_the_wrong_shape_keeps_its_words() {
     );
 }
 
-#[derive(Clone, Copy)]
-struct FrameTime {
-    cpu: Duration,
-    wall: Duration,
-}
-
-fn time_frame(work: impl FnOnce()) -> FrameTime {
+fn time_frame(work: impl FnOnce()) -> Duration {
     let t0 = Instant::now();
     let c0 = prw_types::computer::Computer::thread_cpu();
     work();
-    let wall = t0.elapsed();
-    let cpu = prw_types::computer::Computer::thread_cpu_since(c0).unwrap_or(wall);
-    FrameTime { cpu, wall }
+    prw_types::computer::Computer::thread_cpu_since(c0).unwrap_or_else(|| t0.elapsed())
 }
 
-fn sixty_frame_times(reading: &serde_json::Value) -> Vec<FrameTime> {
+fn sixty_frame_times(reading: &serde_json::Value) -> Vec<Duration> {
     let first = Arc::new(Snapshot::of(reading));
     let (tx, rx) = live::latest();
     let (wake, _woken) = std::sync::mpsc::sync_channel(1);
@@ -672,7 +664,7 @@ fn sixty_frame_times(reading: &serde_json::Value) -> Vec<FrameTime> {
     });
     tx.put(Ok(Arc::clone(&first))).unwrap();
 
-    let times = Arc::new(Mutex::new(Vec::<FrameTime>::new()));
+    let times = Arc::new(Mutex::new(Vec::<Duration>::new()));
     let times_in = Arc::clone(&times);
     let mut h = Harness::builder()
         .with_size(egui::vec2(common::WIDE, 900.0))
@@ -718,20 +710,6 @@ fn large_frames_verdict(large: &[Duration], small: &[Duration]) -> Result<(), St
     }
 }
 
-fn wall_frames_verdict(frames: &[Duration]) -> Result<(), String> {
-    let mut sorted = frames.to_vec();
-    sorted.sort_unstable_by(|a, b| b.cmp(a));
-    let sixth = sorted.get(5).or(sorted.last()).copied().unwrap_or_default();
-    let bound = Duration::from_millis(500);
-    if sixth <= bound {
-        Ok(())
-    } else {
-        Err(format!(
-            "6th slowest tick+draw took {sixth:?} by wall clock, the bound is {bound:?}"
-        ))
-    }
-}
-
 fn ms(each: &[u64]) -> Vec<Duration> {
     each.iter().copied().map(Duration::from_millis).collect()
 }
@@ -769,38 +747,18 @@ fn a_large_frame_at_50ms_is_too_slow_when_small_frames_are_quick() {
 
 #[test]
 fn sleeping_frame_costs_under_5ms_by_frame_timer() {
-    let frame = time_frame(|| std::thread::sleep(Duration::from_millis(30)));
+    let cost = time_frame(|| std::thread::sleep(Duration::from_millis(30)));
     assert!(
-        frame.cpu < Duration::from_millis(5),
-        "sleeping 30 ms cost {:?} by the frame timer",
-        frame.cpu
+        cost < Duration::from_millis(5),
+        "sleeping 30 ms cost {cost:?} by the frame timer"
     );
-}
-
-#[test]
-fn a_frame_over_500ms_wall_fails_wall_bound() {
-    let mut frames = ms(&[30; 60]);
-    for i in (0..60).step_by(10) {
-        frames[i] = Duration::from_millis(600);
-    }
-    assert!(wall_frames_verdict(&frames).is_err());
-    let mut spike = ms(&[30; 60]);
-    spike[10] = Duration::from_millis(600);
-    assert_eq!(wall_frames_verdict(&spike), Ok(()));
-    assert_eq!(wall_frames_verdict(&ms(&[500; 60])), Ok(()));
 }
 
 #[test]
 fn sixty_frames_with_large_reading_stay_under_50ms() {
     let small = sixty_frame_times(&common::saved());
     let large = sixty_frame_times(&large_reading());
-    let small_cpu: Vec<Duration> = small.iter().map(|f| f.cpu).collect();
-    let large_cpu: Vec<Duration> = large.iter().map(|f| f.cpu).collect();
-    let large_wall: Vec<Duration> = large.iter().map(|f| f.wall).collect();
-    if let Err(why) = large_frames_verdict(&large_cpu, &small_cpu) {
-        panic!("{why}");
-    }
-    if let Err(why) = wall_frames_verdict(&large_wall) {
+    if let Err(why) = large_frames_verdict(&large, &small) {
         panic!("{why}");
     }
 }

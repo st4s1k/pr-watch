@@ -95,9 +95,10 @@ login):
   Every check on GitHub starts from a kept build of the dependencies. Its kinds are `lint`, `windows-lint`, `dev`,
   `linux`, `board`, `windows` and `macos`. `rust.yml` reads `windows` and `macos`, and its Linux job reads `linux`. The action
   `.github/actions/kept-build` owns the toolchain, the compiler's settings, and the name and folders of the kept builds.
-  A name is made of the kind, the toolchain, the optimization level, the text of the action itself (so a change of what
-  it builds makes a new kept build) and the third-party lines of `Cargo.lock` and the dependency, feature, profile and patch
-  lines of every `Cargo.toml` (a package's own `version` is not one, so a release keeps the name). Only `dev` and `board` read the board's. A check takes the exact name, else the newest older one of its kind.
+  A name comes from the kind, the toolchain, and the text of the action itself. It also includes the third-party lines
+  of `Cargo.lock` and the dependency, feature, profile, and patch lines of every `Cargo.toml`. A package version stays
+  out, so a release keeps the name. Only `dev` and `board` read the board's manifest. A check takes the exact name, or
+  else the newest older one of its kind.
 
   On Linux the action installs the system packages while Rust and nextest download, and a failed install fails the step.
   `NEEDRESTART_SUSPEND` turns off Ubuntu's look for services to restart: the machine lives for minutes. A job that only
@@ -113,9 +114,10 @@ login):
   `dev` and `board` builds only the small test programs, a matter of seconds, so none of the app's programs is built for
   them. At most 3 of its jobs run at once, because the merge train comes first. The repo may keep 10 GB in all.
 
-  Dependencies are built with `opt-level = 1`, from a cargo config the action writes, because the tests that draw a
-  window take half the time then. The board's build counts the app's crates as dependencies. The check takes 9 jobs at
-  once, and GitHub runs 20 for the whole account. CodeQL scans one commit of `main` at a time, and only the newest one waits.
+  `Cargo.toml` and `dev/board-window/Cargo.toml` build third-party dependencies at `opt-level = 1` and hot rendering and
+  parsing crates at `opt-level = 2`. Local Mac and CI runs share these manifest settings while workspace crates stay at
+  `opt-level = 0`. The board's build counts the app's crates as dependencies. The check takes 9 jobs at once, and GitHub
+  runs 20 for the whole account. CodeQL scans one commit of `main` at a time, and only the newest one waits.
 
   The tests keep their temp files in memory there (`TMPDIR: /dev/shm`). On 2026-12-17 the app tests ran past the job's
   35 minutes on 4 of GitHub's machines. Only tests that start many `prw` words were slow, 4 to 22 times, so the likely

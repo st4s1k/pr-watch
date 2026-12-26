@@ -2343,6 +2343,105 @@ fn only_the_board_reads_the_dependencies_of_the_board() {
     assert_ne!(before.key("board"), after.key("board"));
 }
 
+const HOT_DEV_OPT2_CRATES: &[&str] = &[
+    "ab_glyph",
+    "ab_glyph_rasterizer",
+    "egui",
+    "emath",
+    "epaint",
+    "flate2",
+    "fontique",
+    "image",
+    "naga",
+    "png",
+    "regex-automata",
+    "resvg",
+    "syn",
+    "tiny-skia",
+    "usvg",
+    "wgpu-core",
+    "zune-jpeg",
+];
+
+fn toml_section<'a>(text: &'a str, header: &str) -> Option<&'a str> {
+    let needle = format!("\n[{header}]\n");
+    let (_, rest) = text.split_once(&needle)?;
+    let end = rest.find("\n[").unwrap_or(rest.len());
+    Some(&rest[..end])
+}
+
+#[test]
+fn dev_manifests_own_dependency_opt_levels_without_action_override() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for rel in ["Cargo.toml", "dev/board-window/Cargo.toml"] {
+        let text = std::fs::read_to_string(root.join(rel)).unwrap();
+        let dev = toml_section(&text, "profile.dev")
+            .unwrap_or_else(|| panic!("{rel} lacks [profile.dev]"));
+        assert!(
+            dev.lines().any(|line| line.trim() == "debug = 0"),
+            "{rel} [profile.dev] must keep debug = 0: {dev}"
+        );
+        let wildcard = toml_section(&text, "profile.dev.package.\"*\"")
+            .unwrap_or_else(|| panic!("{rel} lacks [profile.dev.package.\"*\"]"));
+        assert!(
+            wildcard.lines().any(|line| line.trim() == "opt-level = 1"),
+            "{rel} [profile.dev.package.\"*\"] must set opt-level = 1: {wildcard}"
+        );
+        for dep in HOT_DEV_OPT2_CRATES {
+            let header = format!("profile.dev.package.{dep}");
+            let block =
+                toml_section(&text, &header).unwrap_or_else(|| panic!("{rel} lacks [{header}]"));
+            assert!(
+                block.lines().any(|line| line.trim() == "opt-level = 2"),
+                "{rel} [{header}] must set opt-level = 2: {block}"
+            );
+        }
+    }
+    let kept = workflow(KEPT_BUILD);
+    assert!(
+        !kept.contains("profile.dev.package"),
+        "kept-build action must not write duplicate profile.dev.package override"
+    );
+    assert!(
+        !kept.contains("OPT_LEVEL"),
+        "kept-build action must not keep stale OPT_LEVEL var"
+    );
+    assert!(
+        !kept.contains("config.toml"),
+        "kept-build action must not write $HOME/.cargo/config.toml"
+    );
+}
+
+#[test]
+fn a_change_to_dev_package_profile_changes_the_name_of_the_kept_build() {
+    let base_root = "[profile.dev]\ndebug = 0\n\n[profile.dev.package.\"*\"]\nopt-level = 1\n\n[profile.dev.package.egui]\nopt-level = 2\n";
+    let changed_root = base_root.replace("opt-level = 2", "opt-level = 3");
+    let before = KeptTree::with("prof-root-a", &[("Cargo.toml", base_root)]);
+    let after = KeptTree::with("prof-root-b", &[("Cargo.toml", &changed_root)]);
+    assert_ne!(before.key("lint"), after.key("lint"));
+    assert_ne!(before.key("board"), after.key("board"));
+
+    let base_board = "[profile.dev]\ndebug = 0\n\n[profile.dev.package.\"*\"]\nopt-level = 1\n\n[profile.dev.package.egui]\nopt-level = 2\n";
+    let changed_board = base_board.replace("opt-level = 2", "opt-level = 3");
+    let before_board = KeptTree::with(
+        "prof-board-a",
+        &[
+            ("Cargo.toml", base_root),
+            ("dev/board-window/Cargo.toml", base_board),
+        ],
+    );
+    let after_board = KeptTree::with(
+        "prof-board-b",
+        &[
+            ("Cargo.toml", base_root),
+            ("dev/board-window/Cargo.toml", &changed_board),
+        ],
+    );
+    assert_eq!(before_board.key("lint"), after_board.key("lint"));
+    assert_ne!(before_board.key("board"), after_board.key("board"));
+    assert_ne!(before_board.key("dev"), after_board.key("dev"));
+}
+
 #[derive(Clone, Copy)]
 enum Install {
     EndsAfterTheToolchain,

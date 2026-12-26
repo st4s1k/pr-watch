@@ -40,3 +40,5 @@ maintainer said yes when the dev chat proposed it.
 Then (2026-12-04 23:26): every lane builds on the Mac again, and no new cloud session starts. A cloud session already running ends by itself. Why: the Claude week may run out before a cloud session ends its work, and that would be bad. The maintainer asked for it.
 
 Then (2026-12-08 17:35): the maintainer moved five lanes to cloud builds with the switch on the devboard. They are App features, App bugs, Tests, Tools and Refactor. This replaces the Then of 2026-12-04 23:26 for these lanes. The cloud session writes the code. The item then waits for a cargo slot on the Mac for its checks and its push. The settings lines in queue.log hold the switch, and no words came with it. The dev chat wrote this line the same day (topic dev-speed).
+
+Then (2026-12-26): `prw-dev` may also run Linux Rust checks and `remote-cargo` builds on an on-demand GCP Spot VM for `st4s1k/pr-watch` only. All job data, `~/.pr-watch`, and login tokens stay off the VM. See `decisions/dev-tools-may-run-linux-rust-checks-on-a-gcp-vm.md`.

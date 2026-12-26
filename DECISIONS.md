@@ -574,6 +574,7 @@ It also fails when a line's section, its **(Retired …)** mark and its file's `
 - **[On GitHub only main keeps built dependencies; every other run reads them (2026-12-17).](decisions/on-github-only-main-keeps-built-dependencies.md)** — 2026-12-17
 - **[Origin keeps only main and active CI slot branches (2026-12-26).](decisions/origin-keeps-only-main-and-active-ci-slots.md)** — 2026-12-26
 - **[Dev chat fixes proven compiler false positives in the release scan without asking (2026-12-26).](decisions/dev-chat-fixes-proven-compiler-false-positives-in.md)** — 2026-12-26
+- **[Dev tools may run Linux Rust checks on a GCP VM for pr-watch only (2026-12-26).](decisions/dev-tools-may-run-linux-rust-checks-on-a-gcp-vm.md)** — 2026-12-26
 
 ## Retired
 

@@ -158,6 +158,46 @@ fn stop_ends_the_running_session_once() {
     );
 }
 
+#[test]
+fn stop_ends_a_running_pass_whose_pr_was_merged_or_closed_meanwhile() {
+    for pr_state in ["merged", "closed"] {
+        let mut w = World::new(&format!("stop-{pr_state}"));
+        w.watched();
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET state = ?1 WHERE tbl = 'pr' AND key = ?2",
+                    [pr_state, KEY],
+                )
+            })
+            .unwrap();
+        w.ctx(|_, _, _, ctx| {
+            let row = PullRequest::read(ctx, KEY).unwrap().unwrap();
+            assert!(!row.is_open(), "{pr_state}");
+        });
+        w.gone_on_end();
+        w.ends(ID, 1);
+        let said = pressed(&mut w, "stop");
+        assert!(said.ok, "{pr_state}: {}", said.message);
+        assert!(
+            said.message.ends_with(": stopped"),
+            "{pr_state}: {}",
+            said.message
+        );
+        assert_eq!(state(&mut w).as_deref(), Some("ended"), "{pr_state}");
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended",
+            "{pr_state}"
+        );
+    }
+}
+
 struct CheckMeanwhile {
     checks: Arc<AtomicUsize>,
     starts: Arc<AtomicUsize>,

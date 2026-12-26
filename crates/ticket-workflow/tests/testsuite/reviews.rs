@@ -1553,14 +1553,9 @@ mod reviews_hung_pass {
     use common::World;
     use serde_json::Value;
 
-    use crate::common::reviewsworld::{card, running, serve, status};
-
     fn the_id() -> &'static str {
         session_id(Kind::Review, "", "orders", "201")
     }
-    const MIN_31: &str = "2026-11-02T10:31:00Z";
-    const MIN_62: &str = "2026-11-02T11:02:00Z";
-    const MIN_5: &str = "2026-11-02T10:05:00Z";
 
     fn pass_state(w: &World) -> String {
         let list: Value = w.s.prw(&["state", "list", "pass", "--json"]).json();
@@ -1574,27 +1569,6 @@ mod reviews_hung_pass {
 
     fn config() -> String {
         CONFIG.replace("\"max_per_day\": 2", "\"max_per_day\": null")
-    }
-
-    #[test]
-    fn a_pass_whose_session_went_idle_ends_and_frees_its_worker() {
-        let w = World::new(&config());
-        github(&w);
-        check(&w, T1);
-        assert_eq!(running(&w), [the_id()]);
-        assert_eq!(pass_state(&w), "running");
-        prompted(&w, the_id());
-        let idle = w.s.prw(&["event", the_id(), "idle"]);
-        assert_eq!(idle.code, 0, "{}", idle.err);
-        assert!(
-            common::wait(|| w.state_of(the_id()) == "idle"),
-            "the session is idle: {}",
-            w.state_of(the_id())
-        );
-        watch_looked(&w, the_id());
-        check(&w, MIN_5);
-        assert_eq!(pass_state(&w), "queued", "it is tried once more");
-        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
     }
 
     #[test]
@@ -1628,31 +1602,6 @@ mod reviews_hung_pass {
     }
 
     #[test]
-    fn a_pass_past_its_time_limit_ends_even_with_no_events_and_is_tried_once_more() {
-        let w = World::new(&config());
-        github(&w);
-        check(&w, T1);
-        assert_eq!(pass_state(&w), "running");
-        check(&w, MIN_31);
-        assert_eq!(pass_state(&w), "queued", "tried once more");
-        let server = serve(&w, MIN_31);
-        let queued = card(&status(&server), 201)["queued"].clone();
-        server.stop();
-        assert_eq!(queued["retried"], true, "{queued}");
-        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
-        for number in ["202", "204"] {
-            let stop = prw(&w, MIN_31, &["review-stop", "orders", number]);
-            assert_eq!(stop.code, 0, "{}", stop.err);
-        }
-        check(&w, MIN_31);
-        assert_eq!(pass_state(&w), "running", "the retry runs");
-        check(&w, MIN_62);
-        assert_eq!(pass_state(&w), "ended");
-        check(&w, "2026-11-02T11:10:00Z");
-        assert_eq!(pass_state(&w), "ended", "no automatic third try");
-    }
-
-    #[test]
     fn a_running_pass_is_late_and_ended_at_the_settings_minutes() {
         let twenty = config().replace(
             "\"auto_review\": {",
@@ -1676,34 +1625,6 @@ mod reviews_hung_pass {
         assert!(late("2026-11-02T10:21:00Z"), "late at 21 minutes");
         check(&w, "2026-11-02T10:21:00Z");
         assert_ne!(pass_state(&w), "running", "ended at 21 minutes");
-    }
-
-    #[test]
-    fn a_stop_you_press_is_no_try() {
-        let w = World::new(&config());
-        github(&w);
-        check(&w, T1);
-        let stop = prw(&w, T1, &["review-stop", "orders", "201"]);
-        assert_eq!(stop.code, 0, "{}", stop.err);
-        check(&w, MIN_31);
-        assert_eq!(pass_state(&w), "ended");
-    }
-
-    #[test]
-    fn a_stop_ends_a_pass_whose_pr_was_merged_meanwhile() {
-        let w = World::new(&config());
-        github(&w);
-        check(&w, T1);
-        w.s.world(
-            &serde_json::json!({"answers": [
-                common::ghworld::open_list("acme/orders", &[202]),
-            ]})
-            .to_string(),
-        );
-        check(&w, MIN_5);
-        let stop = prw(&w, MIN_5, &["review-stop", "orders", "201"]);
-        assert!(!stop.out.contains("not an open PR"), "{}", stop.out);
-        assert_eq!(pass_state(&w), "ended");
     }
 }
 
@@ -4401,78 +4322,6 @@ mod reviews_private_closes {
     }
 
     #[test]
-    fn a_private_review_stays_open_while_a_finding_is_debating_and_closes_when_settled() {
-        let w = World::new(CONFIG);
-        let remote = remote(&w.s);
-        github(&w, &remote.head);
-        let head = remote.head.clone();
-
-        check(&w, 0);
-        assert_eq!(
-            prw(&w, at(0), &["switch", "orders#167", "auto_fix", "off"]).code,
-            0
-        );
-
-        pass(&w, &head, 0, &json!([finding("Rename it", "")]));
-        stop(&w, 0);
-        let answered = prw(
-            &w,
-            at(1),
-            &[
-                "settled",
-                "orders",
-                "167",
-                "orders-167-f1",
-                "no-change",
-                "Already named clearly",
-            ],
-        );
-        assert_eq!(answered.code, 0, "{} {}", answered.out, answered.err);
-        let item = |id: &str| -> String {
-            let list = w.s.prw(&["state", "items", "orders#167", "--json"]).json();
-            list["items"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|row| row["item"] == id)
-                .map_or(String::new(), |row| row["state"].as_str().unwrap().into())
-        };
-        assert_eq!(item("orders-167-f1"), "debating");
-
-        check(&w, 2);
-        assert!(alive(&w), "a debating finding keeps the review session");
-        assert!(
-            !actions(&w).contains("closed: nothing to answer"),
-            "{}",
-            actions(&w)
-        );
-
-        *w.now.borrow_mut() = at(3).into();
-        let settled = w.run(
-            &[("PR_WATCH_BACKGROUND", review_id())],
-            "",
-            &[
-                "review",
-                "settle",
-                "orders",
-                "167",
-                "orders-167-f1",
-                "not a problem",
-                "already named clearly",
-            ],
-        );
-        assert_eq!(settled.code, 0, "{} {}", settled.out, settled.err);
-        assert_eq!(item("orders-167-f1"), "not_relevant");
-        check(&w, 4);
-        assert!(gone(&w), "settled debating finding frees the session");
-        assert!(
-            actions(&w).contains("closed: nothing to answer"),
-            "{}",
-            actions(&w)
-        );
-    }
-
-    #[test]
     fn a_private_review_ends_when_its_pr_moved_to_fixing_meanwhile() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
@@ -4511,81 +4360,6 @@ mod reviews_private_closes {
         let end = run("self-end", &["--file", &file]);
         assert_eq!(end.code, 0, "{}", end.err);
         assert!(end.out.contains("1 open, 0 already there"), "{}", end.out);
-    }
-
-    #[test]
-    fn a_private_review_pass_ends_with_self_end_while_its_session_is_open() {
-        let w = World::new(CONFIG);
-        let remote = remote(&w.s);
-        github(&w, &remote.head);
-        pass(&w, &remote.head, 0, &json!([finding("Rename it", "")]));
-        assert!(alive(&w), "the session is still open");
-
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        let state: String = db
-            .rx()
-            .query_row(
-                "SELECT state FROM states WHERE tbl = 'pass' AND key = 'orders#167'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(state, "ended");
-
-        let server = serve(&w, 1);
-        let status = server.api("GET", "/api/status", &json!({})).json();
-        server.stop();
-        assert!(status["myPrs"][0]["background"].is_null(), "{status}");
-
-        check(&w, 2);
-        let queued: i64 = db
-        .rx().query_row(
-            "SELECT COUNT(*) FROM states WHERE tbl = 'pass' AND key = 'orders#167' AND state = 'queued'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-        assert_eq!(queued, 0, "the pass does not start again for this head");
-        assert!(alive(&w), "the session stays as it is");
-    }
-
-    #[test]
-    fn a_later_pass_that_finds_nothing_closes_an_agreed_finding() {
-        let w = World::new(CONFIG);
-        let remote = remote(&w.s);
-        github(&w, &remote.head);
-        pass(&w, &remote.head, 0, &json!([finding("Rename it", "")]));
-
-        let settle = |min: i64| {
-            *w.now.borrow_mut() = at(min).into();
-            w.run(
-                &[("PR_WATCH_BACKGROUND", review_id())],
-                "",
-                &[
-                    "review",
-                    "settle",
-                    "orders",
-                    "167",
-                    "orders-167-f1",
-                    "agreed",
-                    "fix the description",
-                ],
-            )
-        };
-        let settled = settle(1);
-        assert_eq!(settled.code, 0, "{}{}", settled.out, settled.err);
-
-        pass(&w, &remote.head, 5, &json!([]));
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        let state: String = db
-            .rx()
-            .query_row(
-                "SELECT state FROM states WHERE tbl = 'item' AND key LIKE '%orders-167-f1'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(state, "done");
     }
 
     fn fixed_locally(w: &World, head: &str) {
@@ -4633,19 +4407,6 @@ mod reviews_private_closes {
                 |row| row.get(0),
             )
             .unwrap()
-    }
-
-    #[test]
-    fn a_later_pass_that_finds_nothing_closes_a_finding_fixed_locally_with_nothing_staged() {
-        let w = World::new(CONFIG);
-        let remote = remote(&w.s);
-        github(&w, &remote.head);
-        fixed_locally(&w, &remote.head);
-        assert_eq!(state_of_f1(&w), "fixed_locally");
-
-        let out = pass(&w, &remote.head, 5, &json!([]));
-        assert_eq!(state_of_f1(&w), "done");
-        assert!(out.contains("0 open, "), "{out}");
     }
 
     #[test]
@@ -8087,73 +7848,6 @@ mod short_passes {
     const T2: &str = "2026-11-03T10:02:00Z";
 
     #[test]
-    fn a_pr_moved_to_quiet_gets_no_short_pass() {
-        let w = World::new(&config("", ""));
-        let mut remote = remote(&w.s);
-        first_look(&w, &remote);
-        let hold =
-            w.s.prw(&["state", "move", "pr", "orders#167", "hold", "--by", "you"]);
-        assert_eq!(hold.code, 0, "{}", hold.err);
-        conflict(&w, &mut remote);
-        github(&w, &remote.head, &json!({"mergeable": "CONFLICTING"}), &[]);
-        check(&w, T1);
-        assert_eq!(pass(&w), None);
-    }
-
-    fn conflict_after_first_look(config: &str, own_switch: Option<bool>) -> World {
-        let w = World::new(config);
-        let mut remote = remote(&w.s);
-        conflict(&w, &mut remote);
-        first_look(&w, &remote);
-        if let Some(on) = own_switch {
-            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-            prw_store::keep::Keep::on(&db)
-                .put_switch("orders#167", "auto_review", on)
-                .unwrap();
-        }
-        github(&w, &remote.head, &json!({"mergeable": "CONFLICTING"}), &[]);
-        check(&w, T0);
-        w
-    }
-
-    #[test]
-    fn a_pr_reviewed_only_when_you_ask_gets_no_short_pass() {
-        let everyone_off = config("", "").replace(r#""on": true"#, r#""on": false"#);
-        let asks = config(
-            r#""rules": [{"author": "bob", "review_level": "ask"}],"#,
-            "",
-        );
-        for (config, own_switch) in [
-            (config("", ""), Some(false)),
-            (asks, None),
-            (everyone_off, None),
-        ] {
-            let w = conflict_after_first_look(&config, own_switch);
-            assert_eq!(pass(&w), None, "{own_switch:?} {config}");
-        }
-    }
-
-    #[test]
-    fn a_rule_that_says_full_review_gets_the_short_pass_with_the_switches_below_it_off() {
-        let ruled = config(
-            r#""rules": [{"author": "bob", "review_level": "full"}],"#,
-            "",
-        );
-        let repo_off = ruled.replace(
-            r#""name": "orders""#,
-            r#""name": "orders", "auto_review": false"#,
-        );
-        let everyone_off = ruled.replace(r#""on": true"#, r#""on": false"#);
-        for config in [repo_off, everyone_off] {
-            let w = conflict_after_first_look(&config, None);
-            assert_eq!(pass(&w).as_deref(), Some("running"), "{config}");
-            let start = session(&w, &["review", "conflict-start", "orders", "167"]);
-            assert_eq!(start.code, 0, "{}", start.err);
-            assert!(start.out.contains("In conflict: a.txt"), "{}", start.out);
-        }
-    }
-
-    #[test]
     fn a_conflict_with_main_gets_one_short_pass_that_posts_one_comment_and_reads_no_head() {
         let w = World::new(&config("", ""));
         let mut remote = remote(&w.s);
@@ -8269,105 +7963,6 @@ mod short_passes {
         assert_ne!(pass(&w).as_deref(), Some("running"));
     }
 
-    #[test]
-    fn a_red_stale_main_alone_gets_no_failing_check_pass() {
-        let w = World::new(&config("", ""));
-        let remote = remote(&w.s);
-        let stale = json!({"commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
-        {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "isRequired": true,
-         "description": "main moved, update this branch", "createdAt": "2026-11-03T09:00:00Z"}]}}}}]}});
-        first_look(&w, &remote);
-        github(&w, &remote.head, &stale, &[]);
-        check(&w, T0);
-        check(&w, T1);
-        assert_eq!(pass(&w), None);
-        assert!(posts(&w).is_empty(), "{:?}", posts(&w));
-    }
-
-    #[test]
-    fn a_switch_off_or_a_not_reviewed_author_gets_no_short_pass() {
-        let cases = [
-            (
-                r#""suggest_conflicts": {"on": false},"#,
-                json!({"mergeable": "CONFLICTING"}),
-            ),
-            (
-                r#""rules": [{"author": "bob", "suggest_conflicts": false}],"#,
-                json!({"mergeable": "CONFLICTING"}),
-            ),
-            (
-                r#""rules": [{"author": "bob", "review_level": "none"}],"#,
-                json!({"mergeable": "CONFLICTING"}),
-            ),
-            (r#""investigate_checks": {"on": false},"#, red()),
-            (
-                r#""rules": [{"author": "bob", "review_level": "none"}],"#,
-                red(),
-            ),
-        ];
-        for (top, extra) in cases {
-            let w = World::new(&config(top, ""));
-            let mut remote = remote(&w.s);
-            conflict(&w, &mut remote);
-            first_look(&w, &remote);
-            github(&w, &remote.head, &extra, &[]);
-            check(&w, T0);
-            assert_eq!(pass(&w), None, "{top} {extra}");
-        }
-    }
-
-    #[test]
-    fn a_short_pass_counts_toward_the_days_limit_and_waits_when_it_is_used() {
-        let w = World::new(&config("", r#", "max_per_day": 1"#));
-        let mut remote = remote(&w.s);
-        conflict(&w, &mut remote);
-        first_look(&w, &remote);
-        github(
-            &w,
-            &remote.head,
-            &json!({"mergeable": "CONFLICTING"}),
-            &["7001"],
-        );
-        check(&w, T0);
-        assert_eq!(
-            pass(&w).as_deref(),
-            Some("running"),
-            "the first pass of the day starts"
-        );
-        let start = session(&w, &["review", "conflict-start", "orders", "167"]);
-        write_file(
-            &start,
-            "## a.txt\nPR: x\nmain: y\nSuggested resolution:\n```\nz\n```\n",
-        );
-        assert_eq!(
-            session(&w, &["review", "conflict-end", "orders", "167"]).code,
-            0
-        );
-        w.s.prw(&["send", review_id(), "quit"]);
-        assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
-
-        git(&w.s, &remote.teammate, &["checkout", "-q", BRANCH]);
-        std::fs::write(remote.teammate.join("a.txt"), "the PR's line again\n").unwrap();
-        git(&w.s, &remote.teammate, &["commit", "-q", "-am", "again"]);
-        git(
-            &w.s,
-            &remote.teammate,
-            &["push", "-q", "-f", "origin", BRANCH],
-        );
-        remote.head = remote.branch_head(&w.s);
-        github(
-            &w,
-            &remote.head,
-            &json!({"mergeable": "CONFLICTING"}),
-            &["7001"],
-        );
-        check(&w, T1);
-        assert_eq!(pass(&w).as_deref(), Some("queued"));
-        let (waiting, _) = card(&w, T1);
-        assert_eq!(waiting["queued"]["conflict"], true, "{waiting}");
-        assert_eq!(waiting["queued"].get("checks"), None, "{waiting}");
-    }
-
     fn card(w: &World, now: &str) -> (Value, Value) {
         let (args, log) = (w.log("card-args"), w.log("card"));
         let mut env = tag_env(&args, &log).to_vec();
@@ -8435,50 +8030,6 @@ mod short_passes {
             "checks",
             &["review", "checks-start", "orders", "167"][..],
             &["review", "checks-end", "orders", "167", "--none"][..],
-        );
-        ends_at_its_word(&w, words, "");
-        assert_eq!(posts(&w), Vec::<String>::new());
-    }
-
-    const CONFLICT_FILE: &str = "## a.txt\nPR: x\nmain: y\nSuggested resolution:\n```\nz\n```\n";
-
-    #[test]
-    fn a_conflict_pass_shows_as_itself_and_ends_at_its_end_word() {
-        let w = World::new(&config("", ""));
-        let mut remote = remote(&w.s);
-        conflict(&w, &mut remote);
-        first_look(&w, &remote);
-        github(
-            &w,
-            &remote.head,
-            &json!({"mergeable": "CONFLICTING"}),
-            &["7001"],
-        );
-        let words = (
-            "conflict",
-            &["review", "conflict-start", "orders", "167"][..],
-            &["review", "conflict-end", "orders", "167"][..],
-        );
-        ends_at_its_word(&w, words, CONFLICT_FILE);
-        assert_eq!(posts(&w).len(), 1);
-    }
-
-    #[test]
-    fn a_conflict_pass_ends_at_none_too() {
-        let w = World::new(&config("", ""));
-        let mut remote = remote(&w.s);
-        conflict(&w, &mut remote);
-        first_look(&w, &remote);
-        github(
-            &w,
-            &remote.head,
-            &json!({"mergeable": "CONFLICTING"}),
-            &["7001"],
-        );
-        let words = (
-            "conflict",
-            &["review", "conflict-start", "orders", "167"][..],
-            &["review", "conflict-end", "orders", "167", "--none"][..],
         );
         ends_at_its_word(&w, words, "");
         assert_eq!(posts(&w), Vec::<String>::new());

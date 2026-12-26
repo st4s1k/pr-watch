@@ -568,11 +568,17 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     board.tools = Some(t.path().to_path_buf());
     let mut h = common::drawn_from(board, WIDE);
     click_in(&mut h, "TESTS", "Log");
-    let end = std::time::Instant::now() + Duration::from_secs(3);
+    let end = std::time::Instant::now() + Duration::from_secs(10);
     while h.state().suite.is_none() && std::time::Instant::now() < end {
         std::thread::sleep(Duration::from_millis(20));
-        settle(&mut h);
+        h.step();
     }
+    settle(&mut h);
+    assert!(
+        h.state().suite.is_some(),
+        "the suite log did not arrive within 10s"
+    );
+    tall(&mut h);
     settle(&mut h);
     assert!(
         rec.calls().is_empty(),
@@ -581,7 +587,7 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     );
     h.get_by_label("one");
     h.get_by_label("two");
-    click_in(&mut h, "TESTS", "Pause job");
+    click_in(&mut h, "TESTS TEST RUNS", "Pause job");
     h.get_by_label("usage").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);

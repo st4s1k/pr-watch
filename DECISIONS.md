@@ -572,6 +572,7 @@ It also fails when a line's section, its **(Retired …)** mark and its file's `
 - **[User docs stay scannable, under 250 lines visible, with tables instead of bullet walls and no pixel or internal trivia.](decisions/user-docs-stay-scannable-under-250-lines-visible.md)** — 2026-12-15
 - **[Dev tools supervise runners with pr-watch-session instead of tmux.](decisions/dev-tools-supervise-runners-with-pr-watch-session.md)** — 2026-12-15
 - **[On GitHub only main keeps built dependencies; every other run reads them (2026-12-17).](decisions/on-github-only-main-keeps-built-dependencies.md)** — 2026-12-17
+- **[Origin keeps only main and active CI slot branches (2026-12-26).](decisions/origin-keeps-only-main-and-active-ci-slots.md)** — 2026-12-26
 
 ## Retired
 

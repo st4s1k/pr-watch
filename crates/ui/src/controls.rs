@@ -745,7 +745,7 @@ pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
     let colour = if ui.is_enabled() {
         theme::Tone::Blue.colour(t)
     } else {
-        t.faint
+        disabled_look(t).ink
     };
     let mut text = RichText::new(words).font(regular(BODY)).color(colour);
     if theme::forced_hover(ui.ctx()) {

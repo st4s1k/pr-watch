@@ -900,13 +900,13 @@ fn check_now_uses_main_button_in_top_bar_and_steps_popup_across_themes() {
         let disabled_rect = button(&harness, "Check now", false).rect();
         assert_eq!(
             top_fill(&harness, disabled_rect),
-            Some(t.raised),
+            None,
             "{} disabled",
             scheme.name
         );
         assert_eq!(
             crate::common::words_ink_in(&harness, "Check now", disabled_rect),
-            Some(t.faint),
+            Some(t.dim),
             "{} disabled",
             scheme.name
         );

@@ -229,8 +229,8 @@ fn send_is_a_32px_icon_button_faint_when_empty_and_attach_sits_at_the_left() {
     let ppp = harness.ctx.pixels_per_point();
     let empty_image = harness.render().expect("render empty send");
     assert!(
-        has_colour(&empty_image, ppp, send_rect, SPRING_NIGHT.faint),
-        "empty Send icon uses faint colour"
+        has_colour(&empty_image, ppp, send_rect, SPRING_NIGHT.dim),
+        "empty Send icon uses dim disabled colour"
     );
     assert!(
         !has_colour(&empty_image, ppp, send_rect, SPRING_NIGHT.green),

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Disabled buttons now look inactive
+
+- **Fixed** Disabled buttons, chips, switches, and links now render flat with a soft border and dim text in every theme.
+- **Fixed** Hovering a disabled button still shows why it is inactive and keeps the default arrow cursor.
+
 ### Lock down private file modes, keychain inputs, and release env overrides
 
 - **Fixed** PR Watch now creates private files with mode `0600` from the start and tightens wider files on

@@ -1210,3 +1210,37 @@ fn light_themes_use_bright_amber_mark_soft_guide_and_panel_derived_raised_edge()
         assert_eq!(p.mark(p.builds), p.builds, "{}: mark(builds)", scheme.id);
     }
 }
+
+#[test]
+fn disabled_tokens_stay_recessed_under_enabled_in_every_theme() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for (ground_name, ground) in [("bg", p.bg), ("panel", p.panel)] {
+            let edge_c = theme::contrast(p.edge, ground);
+            let raised_edge_c = theme::contrast(p.raised_edge, ground);
+            assert!(
+                edge_c < raised_edge_c,
+                "{}: edge on {ground_name} ({edge_c:.2}) must stay below raised_edge ({raised_edge_c:.2})",
+                scheme.name
+            );
+            let dim_c = theme::contrast(p.dim, ground);
+            let faint_c = theme::contrast(p.faint, ground);
+            let text_c = theme::contrast(p.text, ground);
+            assert!(
+                dim_c > 1.5,
+                "{}: dim on {ground_name} ({dim_c:.2}) stays readable on glance (> 1.5:1)",
+                scheme.name
+            );
+            assert!(
+                dim_c < faint_c,
+                "{}: dim on {ground_name} ({dim_c:.2}) must stay dimmer than faint ({faint_c:.2})",
+                scheme.name
+            );
+            assert!(
+                dim_c < text_c,
+                "{}: dim on {ground_name} ({dim_c:.2}) must stay dimmer than text ({text_c:.2})",
+                scheme.name
+            );
+        }
+    }
+}

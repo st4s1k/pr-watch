@@ -98,10 +98,7 @@ fn a_disabled_link_that_waits_keeps_the_busy_fade() {
             _ => None,
         })
         .expect("the link paints its words");
-    assert_eq!(
-        inked,
-        SPRING_NIGHT.faint.gamma_multiply(theme::BUSY_OPACITY)
-    );
+    assert_eq!(inked, SPRING_NIGHT.dim.gamma_multiply(theme::BUSY_OPACITY));
 }
 
 #[test]
@@ -129,7 +126,7 @@ fn a_link_disabled_twice_over_paints_solid() {
             _ => None,
         })
         .expect("the link paints its words");
-    assert_eq!(inked, SPRING_NIGHT.faint);
+    assert_eq!(inked, SPRING_NIGHT.dim);
 }
 
 #[test]
@@ -947,26 +944,135 @@ const FRAMED: [Face; 4] = [
 
 #[test]
 fn every_framed_button_has_one_disabled_look() {
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    struct Look {
+        fill: Color32,
+        edge: Color32,
+        ink: Color32,
+    }
     for scheme in Scheme::ALL {
         let p = scheme.palette;
+        let mut shared: Option<Look> = None;
         for (name, draw) in FRAMED {
             let shapes = drawn(p, false, draw);
-            let framed = shapes.iter().any(|clipped| {
-                matches!(&clipped.shape, Shape::Rect(rect)
-                    if rect.stroke.color == p.faint)
-            });
-            assert!(framed, "{}: {name} has a faint edge", scheme.name);
-            assert_eq!(words_ink(&shapes), p.faint, "{}: {name}", scheme.name);
+            let frame = shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    Shape::Rect(rect) if rect.brush.is_none() && rect.stroke.width > 0.0 => {
+                        Some((rect.fill, rect.stroke.color))
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{}: {name} has a disabled frame", scheme.name));
+            let (fill, edge) = frame;
+            assert!(
+                !shapes.iter().any(|clipped| matches!(
+                    &clipped.shape,
+                    Shape::Rect(rect) if rect.brush.is_none() && rect.fill == p.raised
+                )),
+                "{}: {name} must not paint an elevated raised fill",
+                scheme.name
+            );
+            assert_eq!(
+                fill,
+                Color32::TRANSPARENT,
+                "{}: {name} disabled fill must be flat transparent",
+                scheme.name
+            );
+            assert_eq!(
+                edge, p.edge,
+                "{}: {name} disabled edge must be subtle edge",
+                scheme.name
+            );
+            for (ground_name, ground) in [("bg", p.bg), ("panel", p.panel)] {
+                assert!(
+                    theme::contrast(edge, ground) < theme::contrast(p.raised_edge, ground),
+                    "{}: {name} disabled edge on {ground_name} must be quieter than raised_edge",
+                    scheme.name
+                );
+            }
+            let ink = words_ink(&shapes);
+            assert_eq!(
+                ink, p.dim,
+                "{}: {name} disabled ink must be dim",
+                scheme.name
+            );
+            for (ground_name, ground) in [("bg", p.bg), ("panel", p.panel)] {
+                assert!(
+                    theme::contrast(ink, ground) < theme::contrast(p.faint, ground),
+                    "{}: {name} disabled ink on {ground_name} must be dimmer than faint",
+                    scheme.name
+                );
+                assert!(
+                    theme::contrast(ink, ground) < theme::contrast(p.text, ground),
+                    "{}: {name} disabled ink on {ground_name} must be dimmer than text",
+                    scheme.name
+                );
+            }
+            if name == "plain button" {
+                assert_eq!(
+                    icon_ink(&shapes),
+                    ink,
+                    "{}: {name} disabled icon matches disabled words",
+                    scheme.name
+                );
+            }
+            let look = Look { fill, edge, ink };
+            if let Some(first) = shared {
+                assert_eq!(
+                    look, first,
+                    "{}: {name} must share one disabled look",
+                    scheme.name
+                );
+            } else {
+                shared = Some(look);
+            }
         }
     }
 }
 
 #[test]
-fn a_disabled_web_link_is_faint_words_that_do_not_fade() {
+fn disabled_buttons_keep_hover_tooltip_with_default_cursor() {
+    let why = "No finished error to clear.";
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, |ctx| {
+        set_up(ctx);
+        prw_ui::kit_harness::semibold_as_regular(ctx);
+    })
+    .with_size(vec2(360.0, 120.0))
+    .build_ui(move |ui| {
+        ui.horizontal(|ui| {
+            ui.add_enabled_ui(false, |ui| {
+                let _ = widgets::main_button(ui, "Start").on_disabled_hover_text(why);
+                let _ = controls::box_button(ui, "Cancel").on_disabled_hover_text(why);
+                let _ = controls::danger_button(ui, None, "Stop").on_disabled_hover_text(why);
+                let icon = Icon::Check.image(theme::ICON);
+                let _ = controls::plain_button(ui, icon, "Clear done", Kind::Plain)
+                    .on_disabled_hover_text(why);
+            });
+        });
+    });
+    harness.run_steps(3);
+    for label in ["Start", "Cancel", "Stop", "Clear done"] {
+        harness.get_by_role_and_label(Role::Button, label).hover();
+        harness.run_steps(6);
+        assert!(
+            harness.query_all_by_label(why).next().is_some(),
+            "{label}: disabled hover tooltip must show"
+        );
+        assert_eq!(
+            harness.output().platform_output.cursor_icon,
+            egui::CursorIcon::Default,
+            "{label}: disabled button keeps default arrow cursor"
+        );
+    }
+}
+
+#[test]
+fn a_disabled_web_link_is_dim_words_that_do_not_fade() {
     let shapes = drawn(&SPRING_NIGHT, false, |ui| {
         controls::web_link(ui, "View docs", "https://example.invalid");
     });
-    assert_eq!(words_ink(&shapes), SPRING_NIGHT.faint);
+    assert_eq!(words_ink(&shapes), SPRING_NIGHT.dim);
 }
 
 #[test]

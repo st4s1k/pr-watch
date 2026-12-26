@@ -59,7 +59,6 @@ struct Allowance {
     component: &'static str,
     state: &'static str,
     kind: &'static str,
-    except: &'static [&'static str],
     reason: &'static str,
 }
 
@@ -68,26 +67,21 @@ const ALLOWED_LOW: &[Allowance] = &[
         component: "*",
         state: "Disabled",
         kind: "*",
-        except: READABLE_WHEN_DISABLED,
         reason: "Disabled controls and labels render dimmed intentionally",
     },
     Allowance {
         component: "*",
         state: "*",
         kind: "danger edge",
-        except: &[],
         reason: "The danger press wears Power's soft red edge; its red words mark it",
     },
     Allowance {
         component: "chat-tab",
         state: "Error",
         kind: "circle-fill",
-        except: &[],
         reason: "Ended chat tab dot renders soft in guide colour intentionally",
     },
 ];
-
-const READABLE_WHEN_DISABLED: &[&str] = &["main-button", "chip", "switch", "board-switch", "link"];
 
 const BOX_BUTTON_COMPONENTS: &[&str] = &[
     "chip",
@@ -122,7 +116,6 @@ fn bg_at(grounds: &[Ground], pos: Pos2) -> Color32 {
 
 fn allowance_match(item: &Allowance, component: &str, state: &str, kind: &str) -> bool {
     (item.component == "*" || item.component == component)
-        && !item.except.contains(&component)
         && (item.state == "*" || item.state == state)
         && (item.kind == "*" || item.kind == kind)
 }
@@ -334,8 +327,7 @@ impl CheckContext<'_> {
 
     fn check_controls(&mut self, nodes: &[AccessNode]) {
         for node in nodes {
-            let waived = !node.enabled && !READABLE_WHEN_DISABLED.contains(&self.component);
-            if waived || !self.scope.contains(node.rect.center()) {
+            if !node.enabled || !self.scope.contains(node.rect.center()) {
                 continue;
             }
             let boxed_button = if node.role == Role::Button {

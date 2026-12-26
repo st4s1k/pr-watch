@@ -895,13 +895,18 @@ mod panel {
                 .rect();
             assert_eq!(
                 panel_button_fill(&disabled, disabled_rect),
-                Some(t.raised),
+                None,
                 "{} disabled",
+                scheme.name
+            );
+            assert!(
+                panel_button_has_frame(&disabled, disabled_rect),
+                "{} disabled keeps hairline outline",
                 scheme.name
             );
             assert_eq!(
                 crate::common::words_ink_in(&disabled, "Check now", disabled_rect),
-                Some(t.faint),
+                Some(t.dim),
                 "{} disabled",
                 scheme.name
             );

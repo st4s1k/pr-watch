@@ -233,9 +233,9 @@ pub(crate) struct DisabledLook {
 
 pub(crate) fn disabled_look(t: &Palette) -> DisabledLook {
     DisabledLook {
-        fill: t.raised,
-        edge: t.faint,
-        ink: t.faint,
+        fill: Color32::TRANSPARENT,
+        edge: t.edge,
+        ink: t.dim,
     }
 }
 
@@ -435,7 +435,7 @@ pub fn icon_button_ready(
     if hovered {
         ui.painter().rect_filled(rect, theme::corner(), t.hover);
     }
-    let colour = if ready { t.text } else { t.faint };
+    let colour = if ready { t.text } else { disabled_look(t).ink };
     icon.paint(
         ui,
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
@@ -526,15 +526,18 @@ fn paint_main_button(ui: &mut Ui, words: &str, height: f32) -> Response {
         (true, true) => t.main_hover,
         (true, false) => t.main_fill,
     };
-    ui.painter().rect_filled(rect, theme::corner(), fill);
-    if !enabled {
-        ui.painter().rect_stroke(
-            rect,
-            theme::corner(),
-            Stroke::new(theme::KIT_STROKE, disabled.edge),
-            egui::StrokeKind::Inside,
-        );
-    }
+    let stroke = if enabled {
+        Stroke::NONE
+    } else {
+        Stroke::new(theme::KIT_STROKE, disabled.edge)
+    };
+    ui.painter().rect(
+        rect,
+        theme::corner(),
+        fill,
+        stroke,
+        egui::StrokeKind::Inside,
+    );
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect,

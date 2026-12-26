@@ -283,7 +283,14 @@ impl Branch<'_> {
             local,
         } = self;
         let (base, origin) = (&picture.base, picture.head_str());
-        let fetched = git.fetch(folder, &[base.clone(), picture.branch.clone()]);
+        let qualify = |name: &str| {
+            if name.starts_with("refs/") {
+                name.to_string()
+            } else {
+                format!("refs/heads/{name}")
+            }
+        };
+        let fetched = git.fetch(folder, &[qualify(base), qualify(&picture.branch)]);
         let ahead = format!("refs/remotes/origin/{base}");
         let merge_base = |one: &str, two: &str| git.merge_base(folder, one, two).ok();
         let (Ok(()), Some(new_base)) = (fetched, merge_base(local, &ahead)) else {

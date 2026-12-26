@@ -244,3 +244,39 @@ fn brief_and_local_brief_wrap_title_and_reopened_points_at_scope_rule() {
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn brief_keeps_traversal_fallback_keys_inside_tickets_dir() {
+    let root = fresh_dir("prw-work-brief-contain");
+    let dir = StateDir::new(&root);
+    let conn = store::open(&dir.db()).unwrap();
+    let work = Work {
+        repo: "orders".into(),
+        folder: "/tmp/orders".into(),
+        branch: String::new(),
+    };
+    let tickets = dir.tickets();
+    for bad in ["..", ".", "../../etc/passwd", "/abs", "a/b"] {
+        let row = json!({"key": bad, "title": "T", "url": "https://jira.example/browse/T"});
+        let text = work.brief(&row, &dir, &conn, false);
+        let prefix = "The ticket's folder ($WORK): ";
+        let shown = text
+            .lines()
+            .find_map(|line| line.strip_prefix(prefix))
+            .unwrap();
+        let shown_path = Path::new(shown);
+        assert_eq!(
+            shown_path.parent(),
+            Some(tickets.as_path()),
+            "{bad}: {shown}"
+        );
+        assert!(
+            !shown_path
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir)),
+            "{bad}: {shown}"
+        );
+    }
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}

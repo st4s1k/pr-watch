@@ -441,3 +441,21 @@ fn the_local_work_starts_with_its_merged_prs_once_the_pull_requests_can_be_read(
     assert_eq!(check(&mut world, &mock), ["started"]);
     assert_eq!(mock.calls.borrow()[0].2, ["orders#9"]);
 }
+
+#[test]
+fn fallback_ticket_keys_stay_inside_tickets_dir() {
+    let dir = StateDir::new(prw_types::fresh_dir("prw-localwork-contain"));
+    let tickets = dir.tickets();
+    for bad in ["..", ".", "../../etc/passwd", "/abs", "a/b", "a\\b", ""] {
+        let file = LocalWork::file(&dir, bad);
+        let parent = file.parent().unwrap();
+        assert_eq!(parent.parent(), Some(tickets.as_path()), "{bad}: {file:?}");
+        assert!(
+            !parent
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir)),
+            "{bad}: {file:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&*dir);
+}

@@ -157,6 +157,7 @@ fn sync_saves_confluence_page_metadata_text_and_detects_version_change() {
         fs::read_to_string(
             RefConfluence::of(&world.state_dir)
                 .page_dir("123456")
+                .unwrap()
                 .join(PAGE_FILE),
         )
         .unwrap(),
@@ -191,7 +192,9 @@ fn read_refs_ls_show_diff_grep_and_permalink_work_on_a_confluence_page() {
         .unwrap();
 
     let mut git = MockGit::new();
-    let expected_dir = RefConfluence::of(&world.state_dir).page_dir("123456");
+    let expected_dir = RefConfluence::of(&world.state_dir)
+        .page_dir("123456")
+        .unwrap();
     git.expect_grep_at()
         .withf(move |dir, words, rev, _| {
             dir == expected_dir && words == ["-e", "simple"] && rev.is_none()
@@ -250,4 +253,14 @@ fn read_refs_ls_show_diff_grep_and_permalink_work_on_a_confluence_page() {
         .unwrap(),
         format!("{URL}\n")
     );
+}
+
+#[test]
+fn confluence_cache_rejects_traversal_page_ids() {
+    let world = RefWorld::new("confluence-bad-id");
+    let cache = RefConfluence::of(&world.state_dir);
+    for bad in ["../../etc/passwd", "..", ".", "/abs", "a/b", "a\\b", ""] {
+        assert!(cache.save_text(bad, "x").is_err(), "save {bad}");
+        assert!(cache.read_text(bad).is_err(), "read {bad}");
+    }
 }

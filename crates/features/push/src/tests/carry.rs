@@ -107,3 +107,41 @@ fn carry_skips_unread_repos_and_carries_moved_head_in_read_repo() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn carry_qualifies_untrusted_base_branch_when_fetching() {
+    let dir = fresh_dir("prw-carry-flag-base");
+    let state_dir = StateDir::new(&dir);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+
+    let old_head = "1111111111111111111111111111111111111111";
+    let new_head = "2222222222222222222222222222222222222222";
+    let mut mocks = crate::pushworld::Mocks::default();
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks.git.expect_is_ancestor().returning(|_, _, _| false);
+    mocks.git.expect_resolve().returning(|_, _| None);
+    mocks
+        .git
+        .expect_fetch()
+        .times(1)
+        .withf(|_, refs| refs == ["refs/heads/--upload-pack=sh"])
+        .returning(|_, _| Ok(()));
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(|_, _, _| Err(prw_core::git::Failed::Said("stop".into())));
+
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_800_000_000);
+    let heads = super::Heads {
+        key: "orders#1",
+        base: "--upload-pack=sh",
+        old: old_head,
+        new: new_head,
+    };
+    let _ = Carry::compare_on(&super::DirectCtx::on(&mut ctx), &mocks.git, &dir, &heads);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -120,3 +120,16 @@ fn a_date_with_a_letter_of_two_bytes_at_its_tenth_byte_is_read() {
     .unwrap();
     assert_eq!(page.updated, "&amp;****\u{e9}");
 }
+
+#[test]
+fn parse_page_json_rejects_traversal_page_ids() {
+    for bad in ["../../etc/passwd", "..", ".", "/abs", "a/b", "a\\b", "1\0x"] {
+        let body = json!({
+            "id": bad,
+            "title": "T",
+            "version": {"number": 1},
+            "body": {"atlas_doc_format": {"value": ""}},
+        });
+        assert!(parse_page_json(&body).is_err(), "{bad}");
+    }
+}

@@ -22,6 +22,12 @@ const HIDDEN: [&str; 2] = [":(exclude,glob)**/.*", ":(exclude,glob)**/.*/**"];
 
 pub type Said = Result<String, (u8, String)>;
 
+struct GrepQuery<'a> {
+    words: &'a [String],
+    options: &'a [&'a str],
+    paths: &'a [&'a str],
+}
+
 pub struct RefRead<'a> {
     state_dir: &'a StateDir,
     git: Option<&'a dyn Git>,
@@ -45,6 +51,9 @@ impl<'a> RefRead<'a> {
 
     fn page_id(record: &Value, path: &str) -> Result<String, (u8, String)> {
         if let Some(id) = record["pageId"].as_str().filter(|id| !id.is_empty()) {
+            if !confluence::is_safe_page_id(id) {
+                return Err(Self::fail(format!("invalid Confluence page id: {id}")));
+            }
             return Ok(id.to_string());
         }
         confluence::parse_address(path)
@@ -293,13 +302,99 @@ impl<'a> RefRead<'a> {
         record["name"].as_str().unwrap_or("")
     }
 
+    fn grep_target(dir: &Path, target: &str) -> Result<String, (u8, String)> {
+        if target.is_empty()
+            || target.starts_with('/')
+            || target.starts_with('\\')
+            || target.starts_with(':')
+            || target.contains('\0')
+            || Path::new(target).is_absolute()
+        {
+            return Err(Self::fail(format!("{target}: not in the folder")));
+        }
+        let dir_str = dir.to_string_lossy();
+        RefDocs::of(&dir_str)
+            .inside(target)
+            .ok_or_else(|| Self::fail(format!("{target}: not in the folder")))?;
+        Ok(target.trim_end_matches('/').to_string())
+    }
+
+    fn grep_one(
+        &self,
+        path: &str,
+        record: &Value,
+        commit: &str,
+        query: &GrepQuery<'_>,
+        out: &mut String,
+    ) -> Result<bool, (u8, String)> {
+        let kind = Kind::of(record);
+        let rev = match kind {
+            Kind::Git => Some(commit.to_string()),
+            Kind::Docs | Kind::Confluence => None,
+        };
+        let page_dir = if kind == Kind::Confluence {
+            Some(
+                RefConfluence::of(self.state_dir)
+                    .page_dir(&Self::page_id(record, path)?)
+                    .map_err(Self::fail)?,
+            )
+        } else {
+            None
+        };
+        let dir = page_dir.as_deref().unwrap_or_else(|| Path::new(path));
+        let mut targets: Vec<String> = query
+            .paths
+            .iter()
+            .map(|one| Self::grep_target(dir, one))
+            .collect::<Result<_, _>>()?;
+        if matches!(kind, Kind::Docs | Kind::Confluence) {
+            if targets.is_empty() {
+                targets.push(".".into());
+            }
+            targets.extend(HIDDEN.iter().map(|one| (*one).to_string()));
+        }
+        let git = self.git()?;
+        let (hit, found) = git
+            .grep_at(dir, query.words, rev, &targets)
+            .map_err(|failed| Self::fail(git::said(failed)))?;
+        let who = Self::who(record);
+        let prefix = match kind {
+            Kind::Git => format!("{commit}:"),
+            Kind::Docs | Kind::Confluence => String::new(),
+        };
+        for row in found.lines() {
+            match row.strip_prefix(prefix.as_str()) {
+                Some(rest) => {
+                    let _ = writeln!(out, "{who}:{rest}");
+                }
+                None => {
+                    let _ = writeln!(out, "{row}");
+                }
+            }
+        }
+        for one in Self::grepped(&found, &prefix, query.options) {
+            let at = match kind {
+                Kind::Git => git
+                    .resolve(dir, &format!("{commit}:{one}"))
+                    .map(|_| commit.to_string())
+                    .unwrap_or_default(),
+                Kind::Docs => RefDocs::of(path).file_hash(&one),
+                Kind::Confluence => commit.to_string(),
+            };
+            if !at.is_empty() {
+                SessionReads::of(self.state_dir).noted(who, &at, &[one]);
+            }
+        }
+        Ok(hit)
+    }
+
     fn grep(&self, args: &[&str]) -> Said {
         let GrepWords {
             options,
             patterns,
             repos: args,
             paths,
-        } = GrepWords::of(args);
+        } = GrepWords::of(args).map_err(|why| (2, why.line))?;
         if patterns.is_empty() || args.len() > 1 {
             return Err((
                 2,
@@ -316,6 +411,16 @@ impl<'a> RefRead<'a> {
         } else {
             args.iter().map(std::string::ToString::to_string).collect()
         };
+        let words: Vec<String> = options
+            .iter()
+            .chain(patterns.iter())
+            .map(|word| (*word).to_string())
+            .collect();
+        let query = GrepQuery {
+            words: &words,
+            options: &options,
+            paths: &paths,
+        };
         let (mut out, mut matched) = (String::new(), false);
         for key in &keys {
             let (path, record, commit) = match self.reading(key) {
@@ -326,62 +431,7 @@ impl<'a> RefRead<'a> {
                 }
                 Err(why) => return Err(why),
             };
-            let kind = Kind::of(&record);
-            let words: Vec<String> = options
-                .iter()
-                .chain(patterns.iter())
-                .map(|word| (*word).to_string())
-                .collect();
-            let rev = match kind {
-                Kind::Git => Some(commit.clone()),
-                Kind::Docs | Kind::Confluence => None,
-            };
-            let mut targets: Vec<String> = paths.iter().map(|one| (*one).to_string()).collect();
-            if matches!(kind, Kind::Docs | Kind::Confluence) {
-                if paths.is_empty() {
-                    targets.push(".".into());
-                }
-                targets.extend(HIDDEN.iter().map(|one| (*one).to_string()));
-            }
-            let git = self.git()?;
-            let page_dir = if kind == Kind::Confluence {
-                Some(RefConfluence::of(self.state_dir).page_dir(&Self::page_id(&record, &path)?))
-            } else {
-                None
-            };
-            let dir = page_dir.as_deref().unwrap_or_else(|| Path::new(&path));
-            let (hit, found) = git
-                .grep_at(dir, &words, rev, &targets)
-                .map_err(|failed| Self::fail(git::said(failed)))?;
-            let who = Self::who(&record);
-            let prefix = match kind {
-                Kind::Git => format!("{commit}:"),
-                Kind::Docs | Kind::Confluence => String::new(),
-            };
-            for row in found.lines() {
-                match row.strip_prefix(prefix.as_str()) {
-                    Some(rest) => {
-                        let _ = writeln!(out, "{who}:{rest}");
-                    }
-                    None => {
-                        let _ = writeln!(out, "{row}");
-                    }
-                }
-            }
-            for one in Self::grepped(&found, &prefix, &options) {
-                let at = match kind {
-                    Kind::Git => git
-                        .resolve(dir, &format!("{commit}:{one}"))
-                        .map(|_| commit.clone())
-                        .unwrap_or_default(),
-                    Kind::Docs => RefDocs::of(&path).file_hash(&one),
-                    Kind::Confluence => commit.clone(),
-                };
-                if !at.is_empty() {
-                    SessionReads::of(self.state_dir).noted(who, &at, &[one]);
-                }
-            }
-            matched |= hit;
+            matched |= self.grep_one(&path, &record, &commit, &query, &mut out)?;
         }
         if matched {
             Ok(out)

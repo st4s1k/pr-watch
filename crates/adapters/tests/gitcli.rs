@@ -1321,10 +1321,16 @@ fn a_push_and_a_fetch_are_signed() {
         "push",
     ]) {
         assert_eq!(call[0], "-c", "{call:?}");
-        assert_eq!(call[1], "credential.helper=", "{call:?}");
+        assert_eq!(call[1], "core.hooksPath=/dev/null", "{call:?}");
         assert_eq!(call[2], "-c", "{call:?}");
-        assert_eq!(call[3], expected_helper, "{call:?}");
-        assert_eq!(call[4], verb, "{call:?}");
+        assert_eq!(call[3], "core.fsmonitor=false", "{call:?}");
+        assert_eq!(call[4], "-c", "{call:?}");
+        assert_eq!(call[5], "diff.external=", "{call:?}");
+        assert_eq!(call[6], "-c", "{call:?}");
+        assert_eq!(call[7], "credential.helper=", "{call:?}");
+        assert_eq!(call[8], "-c", "{call:?}");
+        assert_eq!(call[9], expected_helper, "{call:?}");
+        assert_eq!(call[10], verb, "{call:?}");
     }
 }
 

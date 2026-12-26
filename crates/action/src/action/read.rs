@@ -232,6 +232,39 @@ const GREP_VALUED: [&str; 8] = [
     "--max-count",
 ];
 
+const GREP_LONG_VALUED: [&str; 4] = [
+    "--after-context",
+    "--before-context",
+    "--context",
+    "--max-count",
+];
+
+const GREP_LONG_FLAGS: [&str; 18] = [
+    "--ignore-case",
+    "--invert-match",
+    "--word-regexp",
+    "--fixed-strings",
+    "--extended-regexp",
+    "--basic-regexp",
+    "--perl-regexp",
+    "--files-with-matches",
+    "--name-only",
+    "--files-without-match",
+    "--count",
+    "--line-number",
+    "--only-matching",
+    "--show-function",
+    "--function-context",
+    "--full-name",
+    "--column",
+    "--all-match",
+];
+
+const GREP_SHORT_FLAGS: [char; 17] = [
+    'i', 'v', 'w', 'F', 'E', 'G', 'P', 'l', 'L', 'c', 'n', 'o', 'I', 'p', 'W', 'h', 'H',
+];
+
+#[derive(Debug, PartialEq, Eq)]
 pub struct GrepWords<'a> {
     pub options: Vec<&'a str>,
     pub patterns: Vec<&'a str>,
@@ -240,7 +273,35 @@ pub struct GrepWords<'a> {
 }
 
 impl<'a> GrepWords<'a> {
-    pub fn of(said: &[&'a str]) -> Self {
+    fn is_digits(value: &str) -> bool {
+        !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit())
+    }
+
+    fn is_safe_flag(option: &str) -> bool {
+        if GREP_LONG_FLAGS.contains(&option) {
+            return true;
+        }
+        if let Some(short) = option.strip_prefix('-') {
+            return !short.is_empty()
+                && !short.starts_with('-')
+                && short.chars().all(|c| GREP_SHORT_FLAGS.contains(&c));
+        }
+        false
+    }
+
+    fn is_short_valued(option: &str) -> bool {
+        ["-A", "-B", "-C", "-m"]
+            .into_iter()
+            .any(|prefix| option.strip_prefix(prefix).is_some_and(Self::is_digits))
+    }
+
+    fn is_long_valued(option: &str) -> bool {
+        option
+            .split_once('=')
+            .is_some_and(|(flag, value)| GREP_LONG_VALUED.contains(&flag) && Self::is_digits(value))
+    }
+
+    pub fn of(said: &[&'a str]) -> Parsed<Self> {
         let (mut args, paths) = match said.iter().position(|a| *a == "--") {
             Some(at) => (said[..at].to_vec(), said[at + 1..].to_vec()),
             None => (said.to_vec(), Vec::new()),
@@ -248,26 +309,35 @@ impl<'a> GrepWords<'a> {
         let (mut options, mut patterns) = (Vec::new(), Vec::new());
         while args.first().is_some_and(|a| a.starts_with('-')) {
             let option = args.remove(0);
-            if (option == "-e" || GREP_VALUED.contains(&option)) && !args.is_empty() {
-                let target = if option == "-e" {
-                    &mut patterns
-                } else {
-                    &mut options
+            if option == "-e" {
+                if args.is_empty() {
+                    return Err(usage("missing pattern after -e"));
+                }
+                patterns.extend([option, args.remove(0)]);
+            } else if GREP_VALUED.contains(&option) {
+                let Some(value) = args.first().copied().filter(|v| Self::is_digits(v)) else {
+                    return Err(usage(format!("invalid value for grep option: {option}")));
                 };
-                target.extend([option, args.remove(0)]);
-            } else {
+                args.remove(0);
+                options.extend([option, value]);
+            } else if Self::is_safe_flag(option)
+                || Self::is_short_valued(option)
+                || Self::is_long_valued(option)
+            {
                 options.push(option);
+            } else {
+                return Err(usage(format!("disallowed grep option: {option}")));
             }
         }
         if patterns.is_empty() && !args.is_empty() {
             patterns = vec!["-e", args.remove(0)];
         }
-        Self {
+        Ok(Self {
             options,
             patterns,
             repos: args,
             paths,
-        }
+        })
     }
 }
 

@@ -495,3 +495,22 @@ fn a_stop_that_cannot_be_read_sends_nothing_and_still_stops_after() {
     assert!(unread.is_err());
     assert!(!after.unwrap());
 }
+
+#[test]
+fn story_line_keeps_traversal_fallback_keys_inside_tickets_dir() {
+    let dir = StateDir::new(prw_types::fresh_dir("prw-story-contain"));
+    let tickets = dir.tickets();
+    let story = StoryLine::of(&dir);
+    for bad in ["..", ".", "../../etc/passwd", "/abs", "a/b", "a\\b", ""] {
+        let file = story.file(bad);
+        let parent = file.parent().unwrap();
+        assert_eq!(parent.parent(), Some(tickets.as_path()), "{bad}: {file:?}");
+        assert!(
+            !parent
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir)),
+            "{bad}: {file:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&*dir);
+}

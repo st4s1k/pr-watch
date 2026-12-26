@@ -238,3 +238,33 @@ fn a_branch_rebased_past_two_moves_of_its_base_is_rebased_not_diverged() {
     world.keep_note("rebased-from", "orders#166", "bbbb222");
     assert!(!branch.rebased(&world.ctx(NOW)).unwrap());
 }
+
+#[test]
+fn rebased_qualifies_untrusted_branch_names_when_fetching() {
+    let mut world = World::new("rebased-flag-branch");
+    let origin = Picture {
+        key: KEY.into(),
+        base: "--upload-pack=sh".into(),
+        branch: "-f".into(),
+        ..picture("dddd444")
+    };
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_fetch()
+        .times(1)
+        .withf(|_, refs| refs == ["refs/heads/--upload-pack=sh", "refs/heads/-f"])
+        .returning(|_, _| Err(prw_core::git::Failed::Said("stop".into())));
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(|_, _, _| Err(prw_core::git::Failed::Said("stop".into())));
+    let branch = Branch {
+        git: &mocks.git,
+        folder: Path::new("/w"),
+        picture: &origin,
+        local: "eeee555",
+    };
+
+    assert!(!branch.rebased(&world.ctx(NOW)).unwrap());
+}

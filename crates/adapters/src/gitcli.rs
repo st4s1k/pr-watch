@@ -49,6 +49,27 @@ const FETCH_TRIES: usize = 3;
 
 const CLEAR_ENV: [&str; 3] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 
+const SAFE_CONFIG: [&str; 6] = [
+    "-c",
+    "core.hooksPath=/dev/null",
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "diff.external=",
+];
+
+const GREP_VALUED: [&str; 9] = [
+    "-e",
+    "-A",
+    "-B",
+    "-C",
+    "-m",
+    "--after-context",
+    "--before-context",
+    "--context",
+    "--max-count",
+];
+
 const FETCH: [&str; 6] = [
     "fetch",
     "--quiet",
@@ -156,9 +177,19 @@ impl GitCli {
 
     fn run_clone_https(url: &str, target: &str, limit: Duration) -> Result<(), Failed> {
         let program = Self::locate().map_err(|why| Failed::Said(why.to_string()))?;
-        let args = signed(&["clone", "--quiet", "--no-checkout", url, target]);
+        let args = signed(&[
+            "clone",
+            "--quiet",
+            "--no-checkout",
+            "--end-of-options",
+            url,
+            target,
+        ]);
         let mut command = Command::new(program);
-        command.args(&args).env("GIT_TERMINAL_PROMPT", "0");
+        command
+            .args(SAFE_CONFIG)
+            .args(&args)
+            .env("GIT_TERMINAL_PROMPT", "0");
         let target_path = Path::new(target);
         if let Some(parent) = target_path
             .parent()
@@ -177,6 +208,7 @@ impl GitCli {
     fn command(&self, dir: &Path, args: &[&str]) -> Command {
         let mut command = Command::new(&self.program);
         command
+            .args(SAFE_CONFIG)
             .args(args)
             .current_dir(dir)
             .env("GIT_TERMINAL_PROMPT", "0");
@@ -354,17 +386,35 @@ impl Git for GitCli {
     }
 
     fn resolve(&self, dir: &Path, name: &str) -> Option<CommitSha> {
-        self.ask(dir, &["rev-parse", "--verify", "-q", name])
-            .filter(|sha| !sha.is_empty())
-            .and_then(|sha| sha.parse().ok())
+        self.ask(
+            dir,
+            &["rev-parse", "--verify", "-q", "--end-of-options", name],
+        )
+        .filter(|sha| !sha.is_empty())
+        .and_then(|sha| sha.parse().ok())
     }
 
     fn tree_of(&self, dir: &Path, commit: &str) -> Result<String, Failed> {
-        self.run(dir, &["rev-parse", &format!("{commit}^{{tree}}")])
+        self.run(
+            dir,
+            &[
+                "rev-parse",
+                "--end-of-options",
+                &format!("{commit}^{{tree}}"),
+            ],
+        )
     }
 
     fn has_commit(&self, dir: &Path, sha: &CommitSha) -> bool {
-        self.holds(dir, &["cat-file", "-e", &format!("{sha}^{{commit}}")])
+        self.holds(
+            dir,
+            &[
+                "cat-file",
+                "-e",
+                "--end-of-options",
+                &format!("{sha}^{{commit}}"),
+            ],
+        )
     }
 
     fn missing(&self, dir: &Path, shas: &[CommitSha]) -> Result<Vec<CommitSha>, Failed> {
@@ -392,16 +442,25 @@ impl Git for GitCli {
     }
 
     fn is_ancestor(&self, dir: &Path, old: &str, new: &str) -> bool {
-        self.holds(dir, &["merge-base", "--is-ancestor", old, new])
+        self.holds(
+            dir,
+            &["merge-base", "--is-ancestor", "--end-of-options", old, new],
+        )
     }
 
     fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<CommitSha, Failed> {
-        self.run(dir, &["merge-base", one, two])
+        self.run(dir, &["merge-base", "--end-of-options", one, two])
             .and_then(|sha| parse_sha(&sha))
     }
 
     fn fork_point(&self, dir: &Path, branch: &str) -> Result<Option<CommitSha>, Failed> {
-        let args = ["merge-base", "--fork-point", branch, "HEAD"];
+        let args = [
+            "merge-base",
+            "--fork-point",
+            "--end-of-options",
+            branch,
+            "HEAD",
+        ];
         let (code, out) = self.read(dir, &args, &[1])?;
         if code == 1 {
             return Ok(None);
@@ -410,12 +469,26 @@ impl Git for GitCli {
     }
 
     fn staged(&self, dir: &Path) -> Result<bool, Failed> {
-        let (code, _) = self.read(dir, &["diff", "--cached", "--quiet"], &[1])?;
+        let (code, _) = self.read(
+            dir,
+            &[
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--cached",
+                "--quiet",
+            ],
+            &[1],
+        )?;
         Ok(code == 1)
     }
 
     fn unsaved(&self, dir: &Path) -> Result<bool, Failed> {
-        let (code, _) = self.read(dir, &["diff", "--quiet"], &[1])?;
+        let (code, _) = self.read(
+            dir,
+            &["diff", "--no-ext-diff", "--no-textconv", "--quiet"],
+            &[1],
+        )?;
         Ok(code == 1)
     }
 
@@ -433,23 +506,28 @@ impl Git for GitCli {
     }
 
     fn tracks(&self, dir: &Path, name: &str) -> bool {
-        let args = [
-            "-c",
-            "core.fsmonitor=false",
-            "ls-files",
-            "--error-unmatch",
-            "--",
-            name,
-        ];
+        let args = ["ls-files", "--error-unmatch", "--", name];
         self.run_env(dir, &args, &[("GIT_LITERAL_PATHSPECS", "1")])
             .is_ok()
     }
 
     fn files(&self, dir: &Path, which: Files) -> Result<Vec<String>, Failed> {
         let args: &[&str] = match which {
-            Files::Unmerged => &["diff", "--name-only", "--diff-filter=U"],
-            Files::Unsaved => &["diff", "--name-only"],
-            Files::Staged => &["diff", "--cached", "--name-only"],
+            Files::Unmerged => &[
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--name-only",
+                "--diff-filter=U",
+            ],
+            Files::Unsaved => &["diff", "--no-ext-diff", "--no-textconv", "--name-only"],
+            Files::Staged => &[
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--cached",
+                "--name-only",
+            ],
             Files::Replayed => &[
                 "diff-tree",
                 "-r",
@@ -459,7 +537,17 @@ impl Git for GitCli {
             ],
             Files::Changed => return self.changed_files(dir),
             Files::Deleted => {
-                return self.names(dir, &["diff", "--name-only", "--diff-filter=D", "-z"])
+                return self.names(
+                    dir,
+                    &[
+                        "diff",
+                        "--no-ext-diff",
+                        "--no-textconv",
+                        "--name-only",
+                        "--diff-filter=D",
+                        "-z",
+                    ],
+                )
             }
             Files::Tracked => return self.tracked_files(dir),
         };
@@ -468,14 +556,33 @@ impl Git for GitCli {
 
     fn has_merge(&self, dir: &Path, base: &str, head: &str) -> Result<bool, Failed> {
         let range = format!("{base}..{head}");
-        self.run(dir, &["rev-list", "--merges", "--max-count=1", &range])
-            .map(|listed| !listed.is_empty())
+        self.run(
+            dir,
+            &[
+                "rev-list",
+                "--merges",
+                "--max-count=1",
+                "--end-of-options",
+                &range,
+            ],
+        )
+        .map(|listed| !listed.is_empty())
     }
 
     fn changed(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed> {
         self.names(
             dir,
-            &["diff", "--name-only", "--no-renames", "-z", base, head],
+            &[
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--name-only",
+                "--no-renames",
+                "-z",
+                "--end-of-options",
+                base,
+                head,
+            ],
         )
     }
 
@@ -487,7 +594,7 @@ impl Git for GitCli {
         limit: &str,
     ) -> Result<Vec<String>, Failed> {
         Ok(self
-            .lines(dir, &["cherry", upstream, head, limit])?
+            .lines(dir, &["cherry", "--end-of-options", upstream, head, limit])?
             .iter()
             .filter_map(|line| line.strip_prefix("+ ").map(String::from))
             .collect())
@@ -523,6 +630,8 @@ impl Git for GitCli {
             "-U0",
             "--no-color",
             "--no-ext-diff",
+            "--no-textconv",
+            "--end-of-options",
             old,
             new,
             "--",
@@ -532,16 +641,47 @@ impl Git for GitCli {
     }
 
     fn diff_range(&self, dir: &Path, old: &str, new: &str) -> Result<String, Failed> {
-        self.run(dir, &["diff", &format!("{old}..{new}")])
+        self.run(
+            dir,
+            &[
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--end-of-options",
+                &format!("{old}..{new}"),
+            ],
+        )
     }
 
     fn diff_working(&self, dir: &Path, against: &str) -> Result<String, Failed> {
-        self.run(dir, &["diff", against])
+        self.run(
+            dir,
+            &[
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--end-of-options",
+                against,
+            ],
+        )
     }
 
     fn path_diff(&self, dir: &Path, old: &str, new: &str, path: &str) -> Result<String, Failed> {
         let range = format!("{old}..{new}");
-        let (_, out) = self.read(dir, &["diff", "--no-color", &range, "--", path], &[])?;
+        let (_, out) = self.read(
+            dir,
+            &[
+                "diff",
+                "--no-color",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--end-of-options",
+                &range,
+                "--",
+                path,
+            ],
+            &[],
+        )?;
         Ok(out)
     }
 
@@ -556,6 +696,7 @@ impl Git for GitCli {
             "--write-tree",
             "--name-only",
             "--no-messages",
+            "--end-of-options",
             ours,
             theirs,
         ];
@@ -570,13 +711,32 @@ impl Git for GitCli {
     }
 
     fn show(&self, dir: &Path, rev: &str, path: &str) -> Result<String, Failed> {
-        let (_, out) = self.read(dir, &["show", &format!("{rev}:{path}")], &[])?;
+        let (_, out) = self.read(
+            dir,
+            &[
+                "show",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--end-of-options",
+                &format!("{rev}:{path}"),
+            ],
+            &[],
+        )?;
         Ok(out)
     }
 
     fn save(&self, dir: &Path, rev: &str, path: &str, file: &Path) -> Result<(), Failed> {
         let raw = prw_core::process::run_raw(
-            self.command(dir, &["show", &format!("{rev}:{path}")]),
+            self.command(
+                dir,
+                &[
+                    "show",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--end-of-options",
+                    &format!("{rev}:{path}"),
+                ],
+            ),
             "git",
             self.local_limit,
         )?;
@@ -604,11 +764,12 @@ impl Git for GitCli {
         let count = count.to_string();
         let mut args = vec![
             "log",
-            rev,
             "-n",
             &count,
             "--date=short",
             "--format=%h %ad %an %s",
+            "--end-of-options",
+            rev,
         ];
         if let Some(path) = &path {
             args.extend(["--", path]);
@@ -623,7 +784,17 @@ impl Git for GitCli {
         pattern: &str,
         path: Option<String>,
     ) -> Result<String, Failed> {
-        let mut args = vec!["grep", "-n", "-I", "-E", "-e", pattern, rev];
+        let mut args = vec![
+            "grep",
+            "-n",
+            "-I",
+            "-E",
+            "--no-textconv",
+            "-e",
+            pattern,
+            "--end-of-options",
+            rev,
+        ];
         if let Some(path) = &path {
             args.extend(["--", path]);
         }
@@ -635,21 +806,30 @@ impl Git for GitCli {
         let range = format!("{base}..{head}");
         self.lines(
             dir,
-            &["log", "--reverse", "--format=%ae%x09%at%x09%s", &range],
+            &[
+                "log",
+                "--reverse",
+                "--format=%ae%x09%at%x09%s",
+                "--end-of-options",
+                &range,
+            ],
         )
     }
 
     fn commits_between(&self, dir: &Path, from: &str, to: &str) -> Result<Vec<CommitSha>, Failed> {
         let range = format!("{from}..{to}");
-        self.lines(dir, &["rev-list", "--topo-order", &range])?
-            .iter()
-            .map(|sha| parse_sha(sha))
-            .collect()
+        self.lines(
+            dir,
+            &["rev-list", "--topo-order", "--end-of-options", &range],
+        )?
+        .iter()
+        .map(|sha| parse_sha(sha))
+        .collect()
     }
 
     fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed> {
         let range = format!("{from}..{to}");
-        let said = self.run(dir, &["rev-list", "--count", &range])?;
+        let said = self.run(dir, &["rev-list", "--count", "--end-of-options", &range])?;
         said.parse()
             .map_err(|_| Failed::Said(format!("git counted {said:?}")))
     }
@@ -725,6 +905,7 @@ impl Git for GitCli {
                     "--write-tree",
                     "--name-only",
                     "--no-messages",
+                    "--end-of-options",
                     base,
                     head,
                 ],
@@ -770,23 +951,33 @@ impl Git for GitCli {
     }
 
     fn message(&self, dir: &Path, rev: &str) -> Result<String, Failed> {
-        self.run(dir, &["log", "-1", "--format=%B", rev])
+        self.run(dir, &["log", "-1", "--format=%B", "--end-of-options", rev])
     }
 
     fn push_leased(&self, dir: &Path, branch: &str, read: &CommitSha) -> Result<(), Failed> {
         let target = format!("HEAD:refs/heads/{branch}");
         let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
-        self.done_signed(dir, &["push", "--quiet", &lease, "origin", &target])
+        self.done_signed(
+            dir,
+            &[
+                "push",
+                "--quiet",
+                &lease,
+                "--end-of-options",
+                "origin",
+                &target,
+            ],
+        )
     }
 
     fn remote_head(&self, dir: &Path, branch: &str) -> Result<Option<CommitSha>, Failed> {
         let remote = format!("refs/heads/{branch}");
-        let listed = self.run_signed(dir, &["ls-remote", "origin", &remote])?;
+        let listed = self.run_signed(dir, &["ls-remote", "--end-of-options", "origin", &remote])?;
         listed.split_whitespace().next().map(parse_sha).transpose()
     }
 
     fn fetch(&self, dir: &Path, refs: &[String]) -> Result<(), Failed> {
-        let args: Vec<&str> = ["fetch", "--quiet", "origin"]
+        let args: Vec<&str> = ["fetch", "--quiet", "--end-of-options", "origin"]
             .into_iter()
             .chain(refs.iter().map(String::as_str))
             .collect();
@@ -795,7 +986,17 @@ impl Git for GitCli {
 
     fn fetch_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
         let remote = format!("refs/heads/{branch}");
-        self.fetched(dir, &["fetch", "--quiet", "--no-tags", "origin", &remote])
+        self.fetched(
+            dir,
+            &[
+                "fetch",
+                "--quiet",
+                "--no-tags",
+                "--end-of-options",
+                "origin",
+                &remote,
+            ],
+        )
     }
 
     fn reset_keep(&self, dir: &Path, sha: &CommitSha) -> bool {
@@ -847,18 +1048,45 @@ impl Git for GitCli {
     }
 
     fn detach(&self, dir: &Path, target: &str) -> Result<(), Failed> {
-        self.done(dir, &["checkout", "--quiet", "--detach", target])
+        self.done(
+            dir,
+            &[
+                "checkout",
+                "--quiet",
+                "--detach",
+                "--end-of-options",
+                target,
+            ],
+        )
     }
 
     fn force_detach(&self, dir: &Path, target: &str) -> Result<(), Failed> {
-        self.done(dir, &["checkout", "--quiet", "--force", "--detach", target])
+        self.done(
+            dir,
+            &[
+                "checkout",
+                "--quiet",
+                "--force",
+                "--detach",
+                "--end-of-options",
+                target,
+            ],
+        )
     }
 
     fn add_worktree(&self, dir: &Path, at: &Path, target: &str) -> Result<(), Failed> {
         let at = at.to_string_lossy();
         self.done(
             dir,
-            &["worktree", "add", "--quiet", "--detach", &at, target],
+            &[
+                "worktree",
+                "add",
+                "--quiet",
+                "--detach",
+                "--end-of-options",
+                &at,
+                target,
+            ],
         )
     }
 
@@ -1030,7 +1258,7 @@ impl Git for GitCli {
     }
 
     fn fetch_from(&self, dir: &Path, remote: &str, refs: &[String]) -> Result<(), Failed> {
-        let args: Vec<&str> = ["fetch", "--quiet", "--no-tags", remote]
+        let args: Vec<&str> = ["fetch", "--quiet", "--no-tags", "--end-of-options", remote]
             .into_iter()
             .chain(refs.iter().map(String::as_str))
             .collect();
@@ -1047,7 +1275,16 @@ impl Git for GitCli {
         let most = format!("--max-count={most}");
         let range = format!("{from}..{to}");
         Ok(self
-            .lines(dir, &["log", &most, "--format=%h%x09%s", &range])?
+            .lines(
+                dir,
+                &[
+                    "log",
+                    &most,
+                    "--format=%h%x09%s",
+                    "--end-of-options",
+                    &range,
+                ],
+            )?
             .iter()
             .filter_map(|line| line.split_once('\t'))
             .map(|(sha, title)| (sha.to_string(), title.to_string()))
@@ -1055,7 +1292,10 @@ impl Git for GitCli {
     }
 
     fn merge_ff(&self, dir: &Path, target: &str) -> Result<(), Failed> {
-        self.done(dir, &["merge", "--ff-only", "--quiet", target])
+        self.done(
+            dir,
+            &["merge", "--ff-only", "--quiet", "--end-of-options", target],
+        )
     }
 
     fn restore(&self, dir: &Path, paths: &[String]) -> Result<(), Failed> {
@@ -1088,12 +1328,12 @@ impl Git for GitCli {
     fn fetch_ref(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
         let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
         let mut args = FETCH.to_vec();
-        args.extend(["origin", &spec]);
+        args.extend(["--end-of-options", "origin", &spec]);
         self.fetched(dir, &args)
     }
 
     fn ls_tree(&self, dir: &Path, tree: &str) -> Result<Vec<(String, bool)>, Failed> {
-        let (_, out) = self.read(dir, &["ls-tree", "-z", tree], &[])?;
+        let (_, out) = self.read(dir, &["ls-tree", "-z", "--end-of-options", tree], &[])?;
         Ok(out
             .split('\0')
             .filter(|entry| !entry.is_empty())
@@ -1112,7 +1352,15 @@ impl Git for GitCli {
         new: &str,
         paths: &[String],
     ) -> Result<String, Failed> {
-        let mut args = vec!["diff", old, new, "--"];
+        let mut args = vec![
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--end-of-options",
+            old,
+            new,
+            "--",
+        ];
         args.extend(paths.iter().map(String::as_str));
         self.read(dir, &args, &[]).map(|(_, out)| out)
     }
@@ -1124,11 +1372,33 @@ impl Git for GitCli {
         rev: Option<String>,
         paths: &[String],
     ) -> Result<(bool, String), Failed> {
-        let mut args = vec!["grep", "-n", "-I", "-E"];
+        let mut args = vec!["grep", "-n", "-I", "-E", "--no-textconv"];
         if rev.is_none() {
             args.push("--no-index");
         }
-        args.extend(words.iter().map(String::as_str));
+        let mut split = words.len();
+        let mut at = 0;
+        while at < words.len() {
+            let word = words[at].as_str();
+            if word == "--" || !word.starts_with('-') {
+                split = at;
+                break;
+            }
+            if GREP_VALUED.contains(&word) && at + 1 < words.len() {
+                at += 2;
+            } else {
+                at += 1;
+            }
+        }
+        args.extend(words[..split].iter().map(String::as_str));
+        args.push("--end-of-options");
+        let tail = words.get(split..).unwrap_or(&[]);
+        let tail = if tail.first().is_some_and(|w| w == "--") {
+            &tail[1..]
+        } else {
+            tail
+        };
+        args.extend(tail.iter().map(String::as_str));
         if let Some(rev) = rev.as_deref() {
             args.push(rev);
         }
@@ -1139,7 +1409,7 @@ impl Git for GitCli {
     }
 
     fn object_kind(&self, dir: &Path, object: &str) -> Result<String, Failed> {
-        let (_, out) = self.read(dir, &["cat-file", "-t", object], &[])?;
+        let (_, out) = self.read(dir, &["cat-file", "-t", "--end-of-options", object], &[])?;
         Ok(out.trim().to_string())
     }
 
@@ -1150,7 +1420,15 @@ impl Git for GitCli {
     fn checkout_branch(&self, dir: &Path, branch: &str, target: &str) -> Result<(), Failed> {
         self.done(
             dir,
-            &["checkout", "--quiet", "--no-track", "-B", branch, target],
+            &[
+                "checkout",
+                "--quiet",
+                "--no-track",
+                "-B",
+                branch,
+                "--end-of-options",
+                target,
+            ],
         )
     }
 
@@ -1161,11 +1439,30 @@ impl Git for GitCli {
 
     fn push_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
         let target = format!("{branch}:{branch}");
-        self.done_signed(dir, &["push", "--quiet", "-u", "origin", &target])
+        self.done_signed(
+            dir,
+            &[
+                "push",
+                "--quiet",
+                "-u",
+                "--end-of-options",
+                "origin",
+                &target,
+            ],
+        )
     }
 
     fn intent_to_add(&self, dir: &Path) -> Result<Vec<String>, Failed> {
-        self.lines(dir, &["diff", "--name-only", "--diff-filter=A"])
+        self.lines(
+            dir,
+            &[
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--name-only",
+                "--diff-filter=A",
+            ],
+        )
     }
 
     fn unstage_paths(&self, dir: &Path, paths: &[String]) -> Result<(), Failed> {
@@ -1187,17 +1484,20 @@ impl Git for GitCli {
     }
 
     fn short_sha(&self, dir: &Path, rev: &str) -> Result<CommitSha, Failed> {
-        self.run(dir, &["rev-parse", "--short", rev])
+        self.run(dir, &["rev-parse", "--short", "--end-of-options", rev])
             .and_then(|sha| parse_sha(&sha))
     }
 
     fn reset_hard_to(&self, dir: &Path, rev: &str) -> Result<(), Failed> {
-        self.done(dir, &["reset", "--quiet", "--hard", rev])
+        self.done(
+            dir,
+            &["reset", "--quiet", "--hard", "--end-of-options", rev],
+        )
     }
 
     fn cherry_ahead(&self, dir: &Path, upstream: &str) -> Result<bool, Failed> {
         Ok(self
-            .lines(dir, &["cherry", upstream, "HEAD"])?
+            .lines(dir, &["cherry", "--end-of-options", upstream, "HEAD"])?
             .iter()
             .any(|line| line.starts_with('+')))
     }

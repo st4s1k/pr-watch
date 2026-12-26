@@ -5,7 +5,6 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
-use prw_types::TicketKey;
 use serde_json::Value;
 
 use crate::prs::Pr;
@@ -37,16 +36,7 @@ pub(crate) trait Launches {
 
 impl LocalWork {
     pub(crate) fn file(state_dir: &StateDir, key: &str) -> std::path::PathBuf {
-        TicketKey::parse_unit(key)
-            .map_or_else(
-                |_| {
-                    state_dir
-                        .join("tickets")
-                        .join(key.replace(['/', '\\'], "_"))
-                },
-                |(ticket, _)| state_dir.ticket_work(&ticket),
-            )
-            .join(FILE)
+        state_dir.ticket_work_for(key).join(FILE)
     }
 
     pub(crate) fn read(state_dir: &StateDir, key: &str) -> Result<Self, LocalWorkError> {

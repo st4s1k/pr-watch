@@ -108,6 +108,13 @@ pub fn fallback_name(raw: &str) -> String {
     format!("page-{}", addr.id)
 }
 
+pub fn is_safe_page_id(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
 pub fn parse_page_json(body: &Value) -> Result<ConfluencePage, Fail> {
     let id = body["id"]
         .as_str()
@@ -119,6 +126,12 @@ pub fn parse_page_json(body: &Value) -> Result<ConfluencePage, Fail> {
             status: None,
             line: "Confluence page answer is missing its id".into(),
         })?;
+    if !is_safe_page_id(&id) {
+        return Err(Fail::Failed {
+            status: None,
+            line: format!("Confluence page answer has an invalid id: {id}"),
+        });
+    }
     let title = body["title"]
         .as_str()
         .map(str::trim)

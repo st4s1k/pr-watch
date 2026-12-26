@@ -459,15 +459,21 @@ fn an_empty_qa_note_asks_for_the_note_on_the_story_move_only() {
     let mut known = read_columns();
     known.wait = Fact::Read(None);
     known.qa = Some(Ok(Qa::Empty(link.into())));
-    let turned = owing(&story, &story_rows, None, &at)
-        .decide(&known)
-        .unwrap();
-    let Turn::Holds(asked) = &turned.turn else {
-        panic!("{turned:?}");
-    };
-    assert_eq!(asked["note"], json!(true));
-    assert_eq!(asked["url"], json!(link));
-    assert_eq!(turned.line.as_deref(), Some("PRJ-1: asks for its QA note"));
+    for full in [false, true] {
+        let mut slot = owing(&story, &story_rows, None, &at);
+        slot.full = full;
+        let turned = slot.decide(&known).unwrap();
+        let Turn::Holds(asked) = &turned.turn else {
+            panic!("{full}: {turned:?}");
+        };
+        assert_eq!(asked["note"], json!(true), "{full}");
+        assert_eq!(asked["url"], json!(link), "{full}");
+        assert_eq!(
+            turned.line.as_deref(),
+            Some("PRJ-1: asks for its QA note"),
+            "{full}"
+        );
+    }
 
     let merge = owed("merge");
     let merge_rows = vec![("merge", (Some("Ready to Test".into()), "auto".into()))];
@@ -567,6 +573,55 @@ fn a_slot_stuck_at_another_status_than_where_the_ticket_stands_is_moved_again() 
     );
 }
 
+#[test]
+fn a_stuck_flag_clears_when_done_or_past_its_target_with_columns_and_stays_without() {
+    let columns = || -> Columns {
+        [
+            vec!["Pending".into()],
+            vec!["Ready to Test".into()],
+            vec!["Verified on Dev".into()],
+            vec!["Closed".into()],
+        ]
+        .into_iter()
+        .collect()
+    };
+    let story = owed("story");
+    let rows = vec![("story", (Some("Ready to Test".into()), "ask".into()))];
+    for (status, category, has_board, stays) in [
+        ("Closed", "done", true, false),
+        ("Verified on Dev", "indeterminate", true, false),
+        ("Pending", "indeterminate", true, true),
+        ("Verified on Dev", "indeterminate", false, true),
+    ] {
+        let at = Standing {
+            status: status.into(),
+            category: category.into(),
+        };
+        let stuck = json!({
+            "issue": KEY,
+            "point": "story",
+            "state": "stuck",
+            "from": status,
+            "target": "Ready to Test",
+        });
+        let known = Known {
+            columns: Fact::Read(has_board.then(columns)),
+            wait: Fact::Read(None),
+            qa: Some(Ok(Qa::Can)),
+            ..Known::default()
+        };
+        let turned = owing(&story, &rows, Some(&stuck), &at)
+            .decide(&known)
+            .unwrap();
+        let expected = if stays {
+            Turn::Holds(stuck)
+        } else {
+            Turn::Passed
+        };
+        assert_eq!(turned.turn, expected, "{status}, board {has_board}");
+    }
+}
+
 fn story_waiting_on(at: &Standing, known: &Known, before: Option<&Value>) -> Turned {
     let story = owed("story");
     let rows = vec![("story", (Some("Ready to Test".into()), "auto".into()))];
@@ -612,6 +667,39 @@ fn a_story_already_past_its_move_is_passed_whatever_it_waits_on() {
         category: "indeterminate".into(),
     };
     assert_eq!(story_waiting_on(&at, &known, None).turn, Turn::Passed);
+}
+
+#[test]
+fn a_story_at_its_target_that_qa_cannot_test_still_waits_for_main() {
+    let columns: Columns = [
+        vec!["In Progress".into()],
+        vec!["Ready to Test".into()],
+        vec!["Closed".into()],
+    ]
+    .into_iter()
+    .collect();
+    let story = owed("story");
+    let rows = vec![("story", (Some("Ready to Test".into()), "ask".into()))];
+    let at = Standing {
+        status: "Ready to Test".into(),
+        category: "indeterminate".into(),
+    };
+    let mut known = Known {
+        columns: Fact::Read(Some(columns)),
+        wait: Fact::Read(Some(Wait::Finishing("PRJ-2".into()))),
+        ..Known::default()
+    };
+    assert_eq!(
+        owing(&story, &rows, None, &at).decide(&known).err(),
+        Some(Need::Qa)
+    );
+    known.qa = Some(Ok(Qa::Cannot));
+    let turned = owing(&story, &rows, None, &at).decide(&known).unwrap();
+    let Turn::Holds(flag) = &turned.turn else {
+        panic!("{turned:?}");
+    };
+    assert_eq!(flag["state"], json!("waits"));
+    assert_eq!(flag["said"], json!("Waits for PRJ-2 to finish."));
 }
 
 #[test]

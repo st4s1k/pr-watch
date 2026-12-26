@@ -30,7 +30,7 @@ fn monotonic_snaps_clamp_downward_jitter_within_week_and_isolate_sources() {
     let mut conn = store::open(&state_dir.db()).unwrap();
 
     Series::keep_source(&mut conn, SourceId::AgyClaude, 1000, 2000, 25.0, 10.0).unwrap();
-    Series::keep_source(&mut conn, SourceId::AgyClaude, 1000, 2900, 23.5, 9.0).unwrap();
+    Series::keep_source(&mut conn, SourceId::AgyClaude, 1000, 2900, 24.2, 9.0).unwrap();
     Series::keep_source(&mut conn, SourceId::AgyGemini, 1000, 2000, 12.0, 4.0).unwrap();
 
     let claude_snaps = Series::read_snaps(&conn, SourceId::AgyClaude).unwrap();
@@ -182,4 +182,35 @@ fn agy_from_groups_never_treats_single_5h_bucket_as_weekly_pool() {
     let parsed = AgyPoolReading::from_groups(&[untagged], now);
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].week, 30.0);
+}
+
+#[test]
+fn mid_week_refill_records_full_and_partial_drops_and_subsequent_climb() {
+    let start = 1000;
+    let first = Series::append_snap(&[], start, 2000, 67.0, 20.0).unwrap();
+    let refilled = Series::append_snap(&first, start, 2900, 0.0, 20.0).unwrap();
+    assert_eq!(refilled.last().unwrap().total, 0.0);
+    assert_eq!(refilled.last().unwrap().prwatch, 0.0);
+
+    let climbed = Series::append_snap(&refilled, start, 3800, 5.3, 0.0).unwrap();
+    assert_eq!(climbed.last().unwrap().total, 5.3);
+    assert_eq!(climbed.last().unwrap().prwatch, 0.0);
+
+    let partial_start = Series::append_snap(&[], start, 2000, 60.0, 20.0).unwrap();
+    let partial = Series::append_snap(&partial_start, start, 2900, 15.0, 20.0).unwrap();
+    assert_eq!(partial.last().unwrap().total, 15.0);
+    assert_eq!(partial.last().unwrap().prwatch, 5.0);
+
+    let edge_jitter = Series::append_snap(&partial, start, 3800, 14.0, 4.0).unwrap();
+    assert_eq!(edge_jitter.last().unwrap().total, 15.0);
+    assert_eq!(edge_jitter.last().unwrap().prwatch, 5.0);
+
+    let over_share = [Snap {
+        at: 2000,
+        total: 40.0,
+        prwatch: 50.0,
+    }];
+    let capped = Series::append_snap(&over_share, start, 2900, 10.0, 50.0).unwrap();
+    assert_eq!(capped.last().unwrap().total, 10.0);
+    assert!(capped.last().unwrap().prwatch <= 10.0);
 }

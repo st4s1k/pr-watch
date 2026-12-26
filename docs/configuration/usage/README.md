@@ -29,7 +29,7 @@ Use the **Week | Day | 5h** switcher above the chart. Click any day on **Week** 
 | **Day** | Hourly usage bars under an **Each hour** line, daily pace lines scaled to the full day, the **Active 5h** span above the plot, the day's real start and end clock in the heading, and a breakdown table. |
 | **5h** | Current 5-hour window curve, 5h pace line, caller split, and reset time. |
 
-PR Watch keeps a monotonic 15-minute snapshot per active subscription source in `pr-watch.db`. This filters downward API jitter inside a week.
+PR Watch keeps 15-minute snapshots per active subscription source in `pr-watch.db`. It filters small downward jitter up to 1 % and records mid-week quota refills.
 
 ## Read my plan's usage
 

@@ -16,6 +16,7 @@ const WEEK: Note = Note {
     key: "week",
 };
 const EVERY: i64 = 15 * 60;
+const REFILL_DROP: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Snap {
@@ -102,8 +103,20 @@ impl Series {
         }
         let prev_total = kept.last().map_or(0.0, |snap| snap.total);
         let prev_prwatch = kept.last().map_or(0.0, |snap| snap.prwatch);
-        let clamped_total = round3(total.max(prev_total).clamp(0.0, 100.0));
-        let clamped_prwatch = round3(prwatch.max(prev_prwatch).clamp(0.0, clamped_total));
+        let bounded = total.clamp(0.0, 100.0);
+        let (clamped_total, clamped_prwatch) = if bounded < prev_total - REFILL_DROP {
+            let next_total = round3(bounded);
+            let scaled = if prev_total > 0.0 {
+                prev_prwatch * (next_total / prev_total)
+            } else {
+                0.0
+            };
+            (next_total, round3(scaled.clamp(0.0, next_total)))
+        } else {
+            let next_total = round3(bounded.max(prev_total).clamp(0.0, 100.0));
+            let next_prwatch = round3(prwatch.max(prev_prwatch).clamp(0.0, next_total));
+            (next_total, next_prwatch)
+        };
         kept.push(Snap {
             at: now,
             total: clamped_total,

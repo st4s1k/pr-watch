@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Record mid-week quota refills in the usage series
+
+- **Fixed** Usage charts now record mid-week quota refills instead of freezing at the earlier peak for the rest of the
+  week. Drops over 1 % update the recorded total and scale the PR Watch share. Smaller drops still filter rounding
+  jitter.
+- **Fixed** Hourly bars in the Day view now keep usage spent after a refill in the same hour.
+
 ### Handle silent error drops in adapters
 
 - **Changed** Nothing changes for you, only internal code. `crates/adapters` now logs or avoids all 58 silent error drops instead of discarding them.

@@ -123,10 +123,8 @@ impl DayBuilder {
             let t1 = (t0 + 3600).min(span.end);
             let x0 = Self::x_of(week_start, t0);
             let x1 = Self::x_of(week_start, t1);
-            let dt = (Self::interp(total_series, x1) - Self::interp(total_series, x0)).max(0.0);
-            let dp = (Self::interp(prw_series, x1) - Self::interp(prw_series, x0))
-                .max(0.0)
-                .min(dt);
+            let dt = UsageSums::climb(total_series, x0, x1);
+            let dp = UsageSums::climb(prw_series, x0, x1).min(dt);
             let ds = (dt - dp).max(0.0);
             sum_t += dt;
             sum_p += dp;

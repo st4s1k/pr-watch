@@ -526,6 +526,95 @@ fn partial_day_bounds_start_hour_and_floor_round_down_to_tens() {
 }
 
 #[test]
+fn day_hours_preserve_post_refill_climb_and_valid_bounds() {
+    use crate::agy::SourceId;
+    use crate::day::DayBuilder;
+    use crate::limits::{Limits, Mode};
+    use crate::series::Snap;
+    use crate::sourcechart::{SourceInput, SourceView};
+
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let week_start = 1_793_836_800;
+    let week_reset = week_start + 7 * 86_400;
+    let now = week_start + 7200;
+    let snaps = [
+        Snap {
+            at: week_start,
+            total: 60.0,
+            prwatch: 20.0,
+        },
+        Snap {
+            at: week_start + 3600,
+            total: 67.0,
+            prwatch: 22.0,
+        },
+        Snap {
+            at: week_start + 3600 + 900,
+            total: 0.0,
+            prwatch: 0.0,
+        },
+        Snap {
+            at: week_start + 3600 + 1800,
+            total: 5.3,
+            prwatch: 1.3,
+        },
+        Snap {
+            at: week_start + 3600 + 2700,
+            total: 8.0,
+            prwatch: 2.0,
+        },
+    ];
+    let limits = Limits {
+        mode: Mode::Calendar,
+        follow_line: true,
+        ..Limits::default()
+    };
+    let days = DayBuilder::build_typed(week_start, now, &snaps, 8.0, 2.0, &limits, None);
+    let day = &days[0];
+    assert_eq!(day.hours[0].total, 7.0);
+    assert_eq!(day.hours[0].prwatch, 2.0);
+    assert_eq!(day.hours[0].sessions, 5.0);
+    assert_eq!(day.hours[1].total, 8.0);
+    assert_eq!(day.hours[1].prwatch, 2.0);
+    assert_eq!(day.hours[1].sessions, 6.0);
+    assert!(day
+        .hours
+        .iter()
+        .all(|h| h.total >= 0.0 && h.prwatch >= 0.0 && h.sessions >= 0.0 && h.prwatch <= h.total));
+    assert_eq!(day.totals.total, 15.0);
+    assert_eq!(day.totals.prwatch, 4.0);
+    assert_eq!(day.totals.sessions, 11.0);
+    assert_eq!(day.floor, 0.0);
+    assert!(day.high >= 67.0);
+    assert!(day
+        .used
+        .iter()
+        .all(|p| p[1] >= day.floor && p[1] <= day.high));
+
+    let view = SourceView::typed(&SourceInput {
+        id: SourceId::AgyGemini,
+        plan: "",
+        week_used: 8.0,
+        week_reset,
+        window_used: Some(25.0),
+        window_reset: Some(now + 3 * 3600),
+        read_at: now,
+        prwatch_used: 2.0,
+        snaps: &snaps,
+        limits: &limits,
+        held_line: "",
+        held_week: false,
+        now,
+    });
+    assert!(view.week.sessions.iter().all(|p| p[1] >= 0.0));
+    assert!(view.week.total.iter().any(|p| p[1] == 0.0));
+    assert_eq!(view.week.total.last().unwrap()[1], 8.0);
+    let fh = view.five_hour.expect("5h series");
+    assert!(fh.used_pts.iter().all(|p| p[1] >= 0.0 && p[1] <= 100.0));
+    assert!(fh.prwatch_pts.iter().all(|p| p[1] >= 0.0 && p[1] <= 100.0));
+}
+
+#[test]
 fn dual_provider_source_hold_pill_matches_held_source_only() {
     use crate::agy::SourceId;
     use crate::held::Held;

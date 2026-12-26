@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Resuming an ended ticket on handover now keeps its retry
+
+- **Fixed** Resuming an ended ticket when its CLI is at a usage hold now reports the new handover
+  session ID instead of the old one.
+- **Fixed** The handover session now starts with a fresh automatic retry if it stops once.
+
 ### Cut `Preset::apply` into smaller functions
 
 - **Changed** Nothing changes for you, only internal code. `Preset::apply` in `crates/features/settings/src/preset.rs` dropped from 126 lines to 22 lines, with its work split into smaller helpers.

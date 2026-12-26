@@ -1049,3 +1049,75 @@ fn failed_resume_on_parked_goes_on_keeps_park_state_and_restarted() {
     let kept = ticket.last_session(&env.conn).unwrap().unwrap();
     assert!(kept.restarted);
 }
+
+#[cfg(unix)]
+#[test]
+fn handover_resume_clears_restarted_on_both_sessions_and_reports_new_id() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let data = default_rows();
+    let mut env = Env::new("handover-resume-clears-restarted", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plant_conversation(CLAUDE);
+    let prior_sid: prw_types::SessionId = SESSION.parse().unwrap();
+    Record::set_restarted(&mut env.conn, &prior_sid, true).unwrap();
+
+    let bin = env.path.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for (name, body) in [
+        ("claude", "#!/bin/sh\necho ok\n"),
+        ("agy", "#!/bin/sh\necho 'Gemini 4 Neon'\n"),
+    ] {
+        let path = bin.join(name);
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    prw_core::config::Settings::put(&env.dir, &["sessions", "usage_fallback"], json!(true))
+        .unwrap();
+    prw_store::keep::Keep::on(&env.conn)
+        .note_put("plan-until", "claude", "9999999999")
+        .unwrap();
+
+    let parts = parts_starting(1, || Ok(()));
+    let ticket_run = parts.run(&env.dir, None);
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+
+    let reply = ended.resume_in(&Direct::on(&mut env.conn), &ticket_run, KEY);
+
+    match prev_path {
+        Some(value) => std::env::set_var("PATH", value),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(value) => std::env::set_var("PRW_PLACES", value),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+
+    let reply = reply.unwrap();
+    let live = Ticket::of(&env.conn, KEY)
+        .last_session(&env.conn)
+        .unwrap()
+        .unwrap();
+    assert_ne!(live.id, prior_sid);
+    assert_eq!(live.continued_from.as_ref(), Some(&prior_sid));
+    assert!(!live.restarted);
+    assert!(
+        !Record::get(&env.conn, &prior_sid)
+            .unwrap()
+            .unwrap()
+            .restarted
+    );
+    assert_eq!(
+        reply,
+        format!("{KEY}: resumed, session {} goes on", live.id)
+    );
+}

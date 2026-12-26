@@ -245,6 +245,21 @@ impl Work {
         at_plan: bool,
     ) -> Result<String, WorkError> {
         let key = row["key"].as_str().unwrap_or("");
+        Ok(started(
+            self.launch_plan_started(launcher, state_dir, conn, row, at_plan)?,
+            key,
+        ))
+    }
+
+    pub(crate) fn launch_plan_started(
+        &self,
+        launcher: &Launcher<'_>,
+        state_dir: &StateDir,
+        conn: &Db,
+        row: &Value,
+        at_plan: bool,
+    ) -> Result<launch::Started, WorkError> {
+        let key = row["key"].as_str().unwrap_or("");
         let (ticket, _) =
             TicketKey::parse_unit(key).map_err(|err| WorkError::Stored(err.to_string()))?;
         let folder = state_dir.ticket_work(&ticket);
@@ -266,7 +281,29 @@ impl Work {
             pass: Pass::Full,
             model: None,
         };
-        Ok(started(launcher.start(&job)?, key))
+        Ok(launcher.start(&job)?)
+    }
+
+    pub(crate) fn launch_build(
+        &self,
+        launcher: &Launcher<'_>,
+        key: &str,
+        input: &str,
+    ) -> Result<launch::Started, WorkError> {
+        let job = Job {
+            kind: Kind::Build,
+            repo: &self.repo,
+            pr: "",
+            ticket: key,
+            folder: Some(self.folder.clone())
+                .filter(|folder| !folder.is_empty())
+                .map(Into::into),
+            input,
+            short: false,
+            pass: Pass::Full,
+            model: None,
+        };
+        Ok(launcher.start(&job)?)
     }
 
     pub fn launch_local(
@@ -352,7 +389,7 @@ impl Work {
     }
 }
 
-fn started(started: launch::Started, key: &str) -> String {
+pub(crate) fn started(started: launch::Started, key: &str) -> String {
     match started {
         launch::Started::Started(id) => format!("{key}: started, session {id}"),
         launch::Started::Has(id) => format!("{key}: session {id} already runs"),

@@ -159,7 +159,7 @@ impl Ended<'_> {
                 let id = run.pick_up_in(lane, key, &session)?;
                 (
                     format!("{key}: resumed, session {id} goes on"),
-                    Some(session.id),
+                    Some((session.id, id)),
                 )
             }
         };
@@ -169,8 +169,11 @@ impl Ended<'_> {
                 if was_parked {
                     door::Kept::unpark(conn, crate::flow::TABLE, &own, "resumed by you")?;
                 }
-                if let Some(id) = clear_restarted {
-                    Record::set_restarted(conn, &id, false)?;
+                if let Some((prior, active)) = clear_restarted {
+                    Record::set_restarted(conn, &prior, false)?;
+                    if active != prior {
+                        Record::set_restarted(conn, &active, false)?;
+                    }
                 }
                 Ok::<_, Error>(())
             })??;

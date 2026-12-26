@@ -22,7 +22,7 @@ use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_store::{keep, registry::Registry, store::Db};
-use prw_types::{prkey::PrKey, statedir::StateDir};
+use prw_types::{prkey::PrKey, statedir::StateDir, SessionId};
 use serde_json::Value;
 
 use crate::rules::owedword::OwedWord;
@@ -283,8 +283,8 @@ impl TicketRun<'_> {
                 }
             }
             (BeginPlanOutcome::GoOnLast, Some(session)) => {
-                self.go_on_in(lane, key, &session, YOURS_AGAIN)?;
-                Ok(format!("{key}: session {} goes on", session.id))
+                let id = self.go_on_in(lane, key, &session, YOURS_AGAIN)?;
+                Ok(format!("{key}: session {id} goes on"))
             }
             _ => {
                 let work = self.work_for_in(lane, key, row)?;
@@ -319,6 +319,13 @@ impl TicketRun<'_> {
     }
 
     pub(crate) fn fresh_plan_in(&self, lane: &impl Lane, key: &str) -> Result<String, Error> {
+        Ok(crate::work::started(
+            self.fresh_plan_started_in(lane, key)?,
+            key,
+        ))
+    }
+
+    fn fresh_plan_started_in(&self, lane: &impl Lane, key: &str) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let row = lane
             .read(|conn| {
@@ -332,43 +339,27 @@ impl TicketRun<'_> {
         let work = self.work_for_in(lane, key, &row)?;
         let step = lane.read(|conn| Ticket::of(conn, key).step())?;
         if PickUp::fresh_kind(step) == Kind::Build {
-            return self.fresh_build_in(lane, key, &work);
+            let cli = prw_core::cli::pick::Pick::for_state(
+                state_dir,
+                &prw_core::config::Settings::of(state_dir),
+                Kind::Build,
+            )
+            .cli;
+            let input = self.build_ask_in(lane, key, cli)?;
+            return Ok(work.launch_build(&self.launcher(), key, &input)?);
         }
         let launcher = self.launcher();
         Ok(lane.read(|conn| {
-            work.launch_plan(&launcher, state_dir, conn, &row, step == Some(Step::Plan))
+            work.launch_plan_started(&launcher, state_dir, conn, &row, step == Some(Step::Plan))
         })??)
     }
 
-    fn fresh_build_in(&self, lane: &impl Lane, key: &str, work: &Work) -> Result<String, Error> {
-        let state_dir = self.state_dir;
-        let build_cli = prw_core::cli::pick::Pick::for_state(
-            state_dir,
-            &prw_core::config::Settings::of(state_dir),
-            Kind::Build,
-        )
-        .cli;
-        let input = self.build_ask_in(lane, key, build_cli)?;
-        let job = Job {
-            kind: Kind::Build,
-            repo: &work.repo,
-            pr: "",
-            ticket: key,
-            folder: Some(work.folder.clone())
-                .filter(|folder| !folder.is_empty())
-                .map(PathBuf::from),
-            input: &input,
-            short: false,
-            pass: Pass::Full,
-            model: None,
-        };
-        Ok(match self.launcher().start(&job)? {
-            Started::Started(id) => format!("{key}: started, session {id}"),
-            Started::Has(id) => format!("{key}: session {id} already runs"),
-        })
-    }
-
-    pub(crate) fn pick_up(&self, conn: &mut Db, key: &str, last: &Record) -> Result<String, Error> {
+    pub(crate) fn pick_up(
+        &self,
+        conn: &mut Db,
+        key: &str,
+        last: &Record,
+    ) -> Result<SessionId, Error> {
         self.pick_up_in(&Direct::on(conn), key, last)
     }
 
@@ -377,14 +368,13 @@ impl TicketRun<'_> {
         lane: &impl Lane,
         key: &str,
         last: &Record,
-    ) -> Result<String, Error> {
+    ) -> Result<SessionId, Error> {
         let step = lane.read(|conn| Ticket::of(conn, key).step())?;
         if PickUp::should_build_from_plan(last.kind, step) {
             let input = self.build_input_in(lane, key, last)?;
             return self.build_from(last, &input);
         }
-        self.go_on_in(lane, key, last, last.go_on_words())?;
-        Ok(last.id.to_string())
+        self.go_on_in(lane, key, last, last.go_on_words())
     }
 
     pub(crate) fn go_on_in(
@@ -393,11 +383,13 @@ impl TicketRun<'_> {
         key: &str,
         session: &Record,
         text: &str,
-    ) -> Result<(), Error> {
+    ) -> Result<SessionId, Error> {
         let state_dir = self.state_dir;
         let git = self.git.ok_or(&GitError::NoGit);
         if !session.has_conversation(Path::new(&session.folder)) {
-            return self.fresh_plan_in(lane, key).map(drop);
+            let (Started::Started(id) | Started::Has(id)) =
+                self.fresh_plan_started_in(lane, key)?;
+            return Ok(id);
         }
         let working =
             session.kind == Kind::Build && lane.read(|conn| Ticket::of(conn, key).is_working())?;
@@ -415,7 +407,8 @@ impl TicketRun<'_> {
             text
         };
         match session.go_on(state_dir, self.sessions, self.programs, git, body) {
-            Ok(_) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(()),
+            Ok(id) => Ok(id),
+            Err(prw_sessions::Error::RunsAlready(_)) => Ok(session.id.clone()),
             Err(why) => Err(why.into()),
         }
     }
@@ -691,7 +684,7 @@ impl TicketRun<'_> {
         self.build_ask_in(lane, key, build_cli)
     }
 
-    pub(crate) fn build_from(&self, plan: &Record, input: &str) -> Result<String, Error> {
+    pub(crate) fn build_from(&self, plan: &Record, input: &str) -> Result<SessionId, Error> {
         let key = plan.key.to_string();
         let job = Job {
             kind: Kind::Build,
@@ -709,7 +702,7 @@ impl TicketRun<'_> {
         let (Started::Started(id) | Started::Has(id)) = self
             .launcher()
             .start_from(&job, plan.conversation.as_ref())?;
-        Ok(id.to_string())
+        Ok(id)
     }
 
     pub fn tell(&self, conn: &Db, key: &str, text: &str) -> Result<Heard, Error> {
@@ -728,7 +721,8 @@ impl TicketRun<'_> {
             Hearer::Build(build) => self.tell_session(conn, &build, text),
             Hearer::Plan(plan) => {
                 let text = prw_sessions::story::StoryLine::of(self.state_dir).added(&plan, text);
-                self.build_from(&plan, &text).map(Heard::Typed)
+                self.build_from(&plan, &text)
+                    .map(|id| Heard::Typed(id.to_string()))
             }
         }
     }

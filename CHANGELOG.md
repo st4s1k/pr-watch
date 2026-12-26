@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut settings validation into smaller functions
+
+- **Changed** Nothing changes for you. `shape` in `crates/features/settings/src/check.rs` drops from 123 lines to 16 by moving each section into a helper method on `Form`.
+
 ### Narrowed Claude permission rules and closed guard tool-routing gaps
 
 - **Fixed** Claude permission rules in `~/.claude/settings.json` now allow only read-only `pr-watch` and

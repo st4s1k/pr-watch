@@ -25,6 +25,23 @@ pub(crate) struct Form {
 }
 
 impl Form {
+    fn of(raw: &Value) -> Self {
+        let raw = ConfigFile::moved(raw);
+        let clean = raw
+            .as_object()
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(key, _)| !key.starts_with('_'))
+            .collect();
+        Self {
+            raw,
+            clean,
+            errors: Map::new(),
+            top: Value::Object(Defaults::top()),
+        }
+    }
+
     pub(crate) fn check(&mut self, key: &str, value: &Value) -> bool {
         let problem = field(key).and_then(|rule| broken(rule, value));
         if let Some(text) = problem {
@@ -287,6 +304,137 @@ impl Form {
         }
         found
     }
+
+    fn top_number(&mut self, key: &str, top: &Value) {
+        let raw = self.raw.clone();
+        let value = self.number(key, &raw, top);
+        self.clean.insert(key.into(), value);
+    }
+
+    fn general(&mut self, top: &Value) {
+        let label = self.text("label");
+        self.check("label", &json!(label));
+        self.top_number("check_interval", top);
+        for key in [
+            "auto_update",
+            "update_beta",
+            "update_show_whats_new",
+            "session_list",
+            "phone_access",
+        ] {
+            let on = Defaults::truthy(&Defaults::given(key, &self.raw, top));
+            self.clean.insert(key.into(), json!(on));
+        }
+        if !creatable(&self.text("tickets_dir")) {
+            self.errors
+                .insert("tickets_dir".into(), json!("cannot be created here"));
+        }
+    }
+
+    fn jira_and_refs(&mut self, git: Option<&dyn Git>, board: Option<&dyn TicketBoard>) {
+        let site = self.text("jira_site").trim_end_matches('/').to_string();
+        self.clean.insert("jira_site".into(), json!(site));
+        self.check("jira_site", &json!(site));
+        self.text("jira_team");
+        let group = self.raw["default_reviewer_group"]
+            .as_str()
+            .filter(|group| !group.is_empty())
+            .map(|group| json!(group));
+        if let Some(group) = group {
+            self.clean.insert("default_reviewer_group".into(), group);
+        } else {
+            self.clean.remove("default_reviewer_group");
+        }
+        let refs = self.list("reference_repos");
+        if let Some(text) = reference_problem(&refs, git, &site, board) {
+            self.errors.insert("reference_repos".into(), json!(text));
+        }
+        self.clean.insert("reference_repos".into(), json!(refs));
+    }
+
+    fn approval_skip_checks(&mut self) {
+        let skips = self.list("approval_skip_checks");
+        let all_text = self.raw["approval_skip_checks"]
+            .as_array()
+            .is_none_or(|items| {
+                items
+                    .iter()
+                    .all(|i| i.as_str().is_some_and(|t| !t.trim().is_empty()))
+            });
+        if all_text {
+            self.clean.insert(
+                "approval_skip_checks".into(),
+                json!(skips.iter().map(|s| s.trim()).collect::<Vec<_>>()),
+            );
+        } else {
+            self.errors.insert(
+                "approval_skip_checks".into(),
+                json!("check names, one per line"),
+            );
+        }
+    }
+
+    fn review_settings(&mut self, top: &Value) {
+        let review = self.review();
+        self.clean.insert("auto_review".into(), review);
+        let level = Defaults::given("review_level", &self.raw, top)
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        self.check("review_level", &json!(level));
+        self.clean.insert("review_level".into(), json!(level));
+    }
+
+    fn switches(&mut self, top: &Value) {
+        for key in Defaults::SWITCH_KEYS {
+            let switch = if self.raw[key].is_object() {
+                self.raw[key].clone()
+            } else {
+                json!({})
+            };
+            let parts: Map<String, Value> = top[key]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(part, _)| {
+                    (
+                        part.clone(),
+                        json!(Defaults::given(part, &switch, &top[key]) == json!(true)),
+                    )
+                })
+                .collect();
+            self.clean.insert(key.into(), Value::Object(parts));
+        }
+    }
+
+    fn review_rules(&mut self) {
+        let (groups, rules, problem) = Rows::review_rules(&self.raw);
+        self.clean.insert("groups".into(), groups);
+        self.clean.insert("rules".into(), rules);
+        if let Some(problem) = problem {
+            self.errors.insert(problem.field, json!(problem.text));
+        }
+    }
+
+    fn maintenance(&mut self, top: &Value) {
+        for key in ["update_check_interval", "merged_keep", "keep_logs_days"] {
+            self.top_number(key, top);
+        }
+        let branch = self.text("update_branch");
+        self.check("update_branch", &json!(branch));
+    }
+
+    fn finish_repos(&mut self) {
+        let repos = self.repos();
+        self.clean.remove("github_host");
+        self.clean.remove("me");
+        if repos.is_empty() {
+            self.errors
+                .insert("repos".into(), json!("add at least one repo"));
+        }
+        self.clean.insert("repos".into(), json!(repos));
+    }
 }
 
 pub(crate) fn creatable(path: &str) -> bool {
@@ -396,127 +544,18 @@ pub fn asked_with_board(
 }
 
 fn shape(raw: &Value, git: Option<&dyn Git>, board: Option<&dyn TicketBoard>) -> (Errors, Value) {
-    let raw = ConfigFile::moved(raw);
-    let clean = raw
-        .as_object()
-        .cloned()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|(key, _)| !key.starts_with('_'))
-        .collect();
-    let mut form = Form {
-        raw,
-        clean,
-        errors: Map::new(),
-        top: Value::Object(Defaults::top()),
-    };
+    let mut form = Form::of(raw);
     let top = form.top.clone();
-    let label = form.text("label");
-    form.check("label", &json!(label));
-    let interval = form.number("check_interval", &form.raw.clone(), &top);
-    form.clean.insert("check_interval".into(), interval);
-    for key in [
-        "auto_update",
-        "update_beta",
-        "update_show_whats_new",
-        "session_list",
-        "phone_access",
-    ] {
-        let on = Defaults::truthy(&Defaults::given(key, &form.raw, &top));
-        form.clean.insert(key.into(), json!(on));
-    }
-    if !creatable(&form.text("tickets_dir")) {
-        form.errors
-            .insert("tickets_dir".into(), json!("cannot be created here"));
-    }
-    let site = form.text("jira_site").trim_end_matches('/').to_string();
-    form.clean.insert("jira_site".into(), json!(site));
-    form.check("jira_site", &json!(site));
-    form.text("jira_team");
-    let group = form.raw["default_reviewer_group"]
-        .as_str()
-        .filter(|group| !group.is_empty())
-        .map(|group| json!(group));
-    if let Some(group) = group {
-        form.clean.insert("default_reviewer_group".into(), group);
-    } else {
-        form.clean.remove("default_reviewer_group");
-    }
-    let refs = form.list("reference_repos");
-    if let Some(text) = reference_problem(&refs, git, &site, board) {
-        form.errors.insert("reference_repos".into(), json!(text));
-    }
-    form.clean.insert("reference_repos".into(), json!(refs));
-    let skips = form.list("approval_skip_checks");
-    let all_text = form.raw["approval_skip_checks"]
-        .as_array()
-        .is_none_or(|items| {
-            items
-                .iter()
-                .all(|i| i.as_str().is_some_and(|t| !t.trim().is_empty()))
-        });
-    if all_text {
-        form.clean.insert(
-            "approval_skip_checks".into(),
-            json!(skips.iter().map(|s| s.trim()).collect::<Vec<_>>()),
-        );
-    } else {
-        form.errors.insert(
-            "approval_skip_checks".into(),
-            json!("check names, one per line"),
-        );
-    }
-    let review = form.review();
-    form.clean.insert("auto_review".into(), review);
-    let level = Defaults::given("review_level", &form.raw, &top)
-        .as_str()
-        .unwrap_or("")
-        .trim()
-        .to_string();
-    form.check("review_level", &json!(level));
-    form.clean.insert("review_level".into(), json!(level));
-    for key in Defaults::SWITCH_KEYS {
-        let switch = if form.raw[key].is_object() {
-            form.raw[key].clone()
-        } else {
-            json!({})
-        };
-        let parts: Map<String, Value> = top[key]
-            .as_object()
-            .into_iter()
-            .flatten()
-            .map(|(part, _)| {
-                (
-                    part.clone(),
-                    json!(Defaults::given(part, &switch, &top[key]) == json!(true)),
-                )
-            })
-            .collect();
-        form.clean.insert(key.into(), Value::Object(parts));
-    }
-    let (groups, rules, problem) = Rows::review_rules(&form.raw);
-    form.clean.insert("groups".into(), groups);
-    form.clean.insert("rules".into(), rules);
-    if let Some(problem) = problem {
-        form.errors.insert(problem.field, json!(problem.text));
-    }
+    form.general(&top);
+    form.jira_and_refs(git, board);
+    form.approval_skip_checks();
+    form.review_settings(&top);
+    form.switches(&top);
+    form.review_rules();
     form.hours(&top);
-    let after = form.number("after_hours_interval", &form.raw.clone(), &top);
-    form.clean.insert("after_hours_interval".into(), after);
+    form.top_number("after_hours_interval", &top);
     form.blocks();
-    for key in ["update_check_interval", "merged_keep", "keep_logs_days"] {
-        let value = form.number(key, &form.raw.clone(), &top);
-        form.clean.insert(key.into(), value);
-    }
-    let branch = form.text("update_branch");
-    form.check("update_branch", &json!(branch));
-    let repos = form.repos();
-    form.clean.remove("github_host");
-    form.clean.remove("me");
-    if repos.is_empty() {
-        form.errors
-            .insert("repos".into(), json!("add at least one repo"));
-    }
-    form.clean.insert("repos".into(), json!(repos));
+    form.maintenance(&top);
+    form.finish_repos();
     (form.errors, Value::Object(form.clean))
 }

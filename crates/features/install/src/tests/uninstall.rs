@@ -75,10 +75,6 @@ impl Sessions for Untouched {
     fn resize(&self, _id: &SessionId, _cols: u16, _rows: u16) -> Result<(u16, u16), ClientError> {
         unreachable!("uninstall never resizes a session")
     }
-
-    fn attach(&self, _id: &str, _cols: u16, _rows: u16) -> prw_core::sessions::Attaching {
-        unreachable!("uninstall never attaches to a session")
-    }
 }
 
 #[derive(Default)]

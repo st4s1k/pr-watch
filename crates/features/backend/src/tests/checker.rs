@@ -1058,6 +1058,26 @@ impl prw_pr::check::Check for MergeAndReread {
 }
 
 #[cfg(feature = "plus")]
+struct TestSystemClock;
+
+impl prw_types::clocks::Clock for TestSystemClock {
+    fn now(&self) -> i64 {
+        prw_types::clock::now()
+    }
+
+    fn begin(&self) -> std::time::Instant {
+        prw_types::clock::begin()
+    }
+
+    fn elapsed(&self, since: std::time::Instant) -> f64 {
+        prw_types::clock::elapsed(since)
+    }
+
+    fn sleep(&self, secs: f64) -> prw_types::clocks::Sleeping {
+        Box::pin(tokio::time::sleep(prw_types::clock::real(secs)))
+    }
+}
+
 #[tokio::test]
 async fn a_late_start_merges_the_first_pr_and_keeps_the_second_for_the_next_check() {
     use prw_core::githost::Wrote;
@@ -1111,7 +1131,7 @@ async fn a_late_start_merges_the_first_pr_and_keeps_the_second_for_the_next_chec
             registry,
             found,
         }),
-        Arc::new(prw_core::systemclock::SystemClock),
+        Arc::new(TestSystemClock),
         Arc::new(SilentNotifier),
         Arc::new(|| None),
         Arc::new(|| {}),

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Remove network, async, and terminal crates from the core
+
+- **Changed** Nothing changes for you, only how the app builds. `prw-core` no longer depends on `reqwest`, `tokio`, or `vt100`.
+- **Changed** The network probe, system clock, and terminal parsers now live in `prw-adapters` and `prw-firstrun`.
+
 ### Update vulnerable and yanked app crates
 
 - **Fixed** PR Watch now uses `serde_json` `1.0.157` and `url` `2.5.9` to fix four security advisories. This closes

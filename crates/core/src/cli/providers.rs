@@ -1,6 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use crate::cli::login::Login;
 use crate::cli::loginentry::LoginEntry;
@@ -12,12 +11,15 @@ use crate::programs::Programs;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
-const PROBE: Duration = Duration::from_secs(10);
-
 static BOOK: Mutex<Vec<LoginEntry>> = Mutex::new(Vec::new());
 static DONE: Condvar = Condvar::new();
 static LOOKS: AtomicU64 = AtomicU64::new(1);
 static WAITING: AtomicBool = AtomicBool::new(false);
+static SERVER_PROBE: Mutex<Option<Arc<dyn ServerProbe>>> = Mutex::new(None);
+
+pub trait ServerProbe: Send + Sync {
+    fn answers(&self, url: &str) -> bool;
+}
 
 struct Look {
     cli: Cli,
@@ -219,29 +221,19 @@ impl<'a> Providers<'a> {
         })
     }
 
+    pub fn probe_through(probe: Arc<dyn ServerProbe>) {
+        *SERVER_PROBE.lock().unwrap_or_else(PoisonError::into_inner) = Some(probe);
+    }
+
     pub fn servers_answer() -> bool {
         let Some(url) = Self::probe_url() else {
             return true;
         };
-        let Ok(client) = reqwest::blocking::Client::builder().timeout(PROBE).build() else {
-            return true;
-        };
-        match client.get(url).send() {
-            Ok(_) => true,
-            Err(failure) => {
-                let mut chain = failure.to_string();
-                let mut source = std::error::Error::source(&failure);
-                while let Some(inner) = source {
-                    chain = format!("{chain} {inner}");
-                    source = inner.source();
-                }
-                let chain = chain.to_lowercase();
-                !failure.is_timeout()
-                    && ["certificate", "tls", "ssl"]
-                        .iter()
-                        .any(|w| chain.contains(w))
-            }
-        }
+        let probe = SERVER_PROBE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        probe.is_none_or(|probe| probe.answers(&url))
     }
 
     pub fn gone(&self) -> bool {

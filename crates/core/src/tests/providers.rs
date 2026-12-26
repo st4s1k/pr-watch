@@ -1,11 +1,14 @@
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use serde_json::json;
 
 use crate::cli::agy::Agy;
 use crate::cli::claude::Claude;
 use crate::cli::loginstatus::LoginStatus;
-use crate::cli::providers::Providers;
+use crate::cli::providers::{Providers, ServerProbe};
 use crate::cli::standing::Standing;
 use crate::cli::Cli;
 use crate::config::Settings;
@@ -19,6 +22,26 @@ const CLAUDE_OUT: &str = "echo '{\n  \"loggedIn\": false,\n  \"authMethod\": \"n
 const AGY_IN: &str = "echo 'model-a  Model A'";
 const AGY_NO_HOST: &str =
     "echo 'cannot fetch oauth token: dial tcp: lookup auth.example.test: no such host' >&2; exit 1";
+
+struct TcpProbe;
+
+impl ServerProbe for TcpProbe {
+    fn answers(&self, url: &str) -> bool {
+        let Some(addr) = url
+            .strip_prefix("http://")
+            .and_then(|s| s.split('/').next())
+        else {
+            return true;
+        };
+        let Ok(mut stream) = TcpStream::connect(addr) else {
+            return false;
+        };
+        let _ = stream.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        let mut buf = [0u8; 16];
+        let _ = stream.read(&mut buf);
+        true
+    }
+}
 
 struct Fakes {
     dir: PathBuf,
@@ -39,6 +62,7 @@ impl Fakes {
         };
         std::fs::write(fakes.state.config(), "{}").unwrap();
         clock::fix("2026-12-17T11:39:00Z");
+        Providers::probe_through(Arc::new(TcpProbe));
         Providers::clear_cache();
         fakes
     }

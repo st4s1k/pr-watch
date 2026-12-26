@@ -342,7 +342,6 @@ fn oauth_url_and_exit_code_do_not_trigger_code_prompt() {
 
 mod random_texts {
     use proptest::prelude::*;
-    use prw_core::session::TermScreen;
     use testkit::Texts;
 
     use super::super::{
@@ -382,17 +381,6 @@ mod random_texts {
             let mut now = Inner::default();
             observe_screen(&lines, &mut now);
             observe_fragment(&text, &mut now);
-        }
-
-        #[test]
-        fn a_terminal_screen_takes_any_bytes_and_any_cursor(text in screens(), since in screens()) {
-            let mut screen = TermScreen::new(40, 6);
-            screen.process(text.as_bytes());
-            let _ = screen.lines();
-            let _ = screen.replay();
-            let _ = screen.answer(Some(&since));
-            screen.process(&text.as_bytes()[text.len() / 2..]);
-            let _ = screen.answer(None);
         }
     }
 }

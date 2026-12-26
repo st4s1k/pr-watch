@@ -3566,7 +3566,9 @@ mod layers {
         let deps = dependencies_of(&metadata(), "prw-core").expect("prw-core is in the workspace");
         let wrong: Vec<&String> = deps
             .iter()
-            .filter(|dep| ["portable-pty", "crossterm"].contains(&dep.as_str()))
+            .filter(|dep| {
+                ["portable-pty", "crossterm", "reqwest", "tokio", "vt100"].contains(&dep.as_str())
+            })
             .collect();
         assert!(wrong.is_empty(), "prw-core names {wrong:?}");
     }

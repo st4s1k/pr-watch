@@ -2,12 +2,14 @@ pub mod gitcli;
 pub mod github;
 pub mod handles;
 pub(crate) mod httppool;
+pub mod httpprobe;
 pub mod jira;
 pub mod keychain;
 pub mod notify;
 pub mod programs;
 pub mod provider;
 pub mod session;
+pub mod systemclock;
 pub mod tokens;
 
 #[cfg(test)]

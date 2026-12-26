@@ -3,9 +3,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use prw_adapters::session::localpty::{LocalPty, LocalPtySnapshot};
+use prw_adapters::session::{LocalHue, LocalRun, LocalSize};
 use prw_core::config::Settings;
 use prw_core::log::OrLog;
-use prw_core::session::{LocalHue, LocalRun, LocalSize};
 use prw_types::computer::Computer;
 use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;

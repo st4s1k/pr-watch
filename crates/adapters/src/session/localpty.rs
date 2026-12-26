@@ -7,10 +7,11 @@ use std::time::{Duration, Instant};
 
 use portable_pty::{native_pty_system, Child, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use prw_core::processtree::ProcessTree;
-use prw_core::session::{env, LocalSize, LocalSnapshot, LocalTerm};
+use prw_core::session::env;
 use prw_types::statedir::StateDir;
 use thiserror::Error;
 
+use super::localterm::{LocalSize, LocalSnapshot, LocalTerm};
 use super::ptyread::PtyRead;
 use prw_core::processgroup::ProcessGroup;
 

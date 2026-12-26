@@ -1,6 +1,8 @@
 use super::*;
+use proptest::prelude::*;
 use serde_json::Value;
 use std::fmt::Write;
+use testkit::Texts;
 
 #[test]
 fn the_answer_keeps_the_newest_5000_lines_above_the_screen() {
@@ -91,4 +93,40 @@ fn a_full_history_still_carries_only_its_new_lines() {
     print(&mut screen, 6000..6002);
     let more = screen.answer(since.as_str());
     assert_eq!((paged(&more), &more["kept"]), (2, &json!(5000)));
+}
+
+fn screens() -> BoxedStrategy<String> {
+    let long = format!("Open https://login.test/oauth?code={}", "a".repeat(120));
+    Texts::new()
+        .pieces(&[
+            "https://",
+            "http://",
+            "\u{1b}[31m",
+            "\u{1b}]8;;x\u{7}",
+            "\u{1b}\\",
+            "Paste code here:",
+            "Press Enter",
+            "Choose",
+            "\u{276f} ",
+            "code >",
+        ])
+        .samples(&[
+            "Visit https://login.test/a?b=1. then\nPaste code here: ",
+            "\u{1b}[1mSelect\u{1b}[0m a method\n\u{276f} Subscription\n\u{2014} \u{e9}",
+            long.as_str(),
+        ])
+        .strategy()
+}
+
+proptest! {
+    #[test]
+    fn a_terminal_screen_takes_any_bytes_and_any_cursor(text in screens(), since in screens()) {
+        let mut screen = TermScreen::new(40, 6);
+        screen.process(text.as_bytes());
+        let _ = screen.lines();
+        let _ = screen.replay();
+        let _ = screen.answer(Some(&since));
+        screen.process(&text.as_bytes()[text.len() / 2..]);
+        let _ = screen.answer(None);
+    }
 }

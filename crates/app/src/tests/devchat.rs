@@ -848,10 +848,6 @@ impl prw_core::sessions::Sessions for FakeSessions {
             .push((id.to_string(), cols, rows));
         Ok((cols, rows))
     }
-
-    fn attach(&self, _id: &str, _cols: u16, _rows: u16) -> prw_core::sessions::Attaching {
-        unreachable!("fake sessions never attach")
-    }
 }
 
 fn insert_session(conn: &mut prw_store::store::Db, id: &str, kind: &str, state: &str, began: i64) {

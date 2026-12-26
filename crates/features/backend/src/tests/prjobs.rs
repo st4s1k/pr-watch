@@ -13,7 +13,25 @@ use prw_core::notifier::{MockNotifier, Notifier};
 use prw_core::programs::{MockPrograms, Programs};
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::{MockSessions, Sessions};
-use prw_core::systemclock::SystemClock;
+struct SystemClock;
+
+impl prw_types::clocks::Clock for SystemClock {
+    fn now(&self) -> i64 {
+        prw_types::clock::now()
+    }
+
+    fn begin(&self) -> std::time::Instant {
+        prw_types::clock::begin()
+    }
+
+    fn elapsed(&self, since: std::time::Instant) -> f64 {
+        prw_types::clock::elapsed(since)
+    }
+
+    fn sleep(&self, secs: f64) -> prw_types::clocks::Sleeping {
+        Box::pin(tokio::time::sleep(prw_types::clock::real(secs)))
+    }
+}
 use prw_core::table::Who;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_core::tokens::Tokens;

@@ -1,0 +1,30 @@
+use std::io::{BufRead, Write};
+use std::net::TcpListener;
+
+use prw_core::cli::providers::ServerProbe;
+
+use super::HttpProbe;
+
+#[test]
+fn an_unreachable_port_does_not_answer() {
+    assert!(!HttpProbe.answers("http://127.0.0.1:1/"));
+}
+
+#[test]
+fn a_responding_http_server_answers() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/", server.local_addr().unwrap());
+    let answer = std::thread::spawn(move || {
+        let (mut stream, _) = server.accept().unwrap();
+        let mut request = std::io::BufReader::new(stream.try_clone().unwrap());
+        let mut line = String::new();
+        while request.read_line(&mut line).unwrap() > 2 {
+            line.clear();
+        }
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n")
+            .unwrap();
+    });
+    assert!(HttpProbe.answers(&url));
+    answer.join().unwrap();
+}

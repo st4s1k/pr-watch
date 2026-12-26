@@ -1,16 +1,8 @@
-use std::future::Future;
-use std::pin::Pin;
-
 use serde_json::Value;
-use tokio::sync::mpsc::Receiver;
 
 use crate::session::start::{Job, Setup};
-use crate::session::{Attached, ClientError, Life, StartError};
+use crate::session::{ClientError, Life, StartError};
 use prw_types::sessionid::SessionId;
-
-pub type Attaching = Pin<
-    Box<dyn Future<Output = Result<(Box<dyn Attached>, Receiver<Vec<u8>>), ClientError>> + Send>,
->;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Sessions: Send + Sync {
@@ -29,7 +21,6 @@ pub trait Sessions: Send + Sync {
     fn end(&self, id: &SessionId) -> Result<(), ClientError>;
     fn list(&self) -> Vec<Value>;
     fn resize(&self, id: &SessionId, cols: u16, rows: u16) -> Result<(u16, u16), ClientError>;
-    fn attach(&self, id: &str, cols: u16, rows: u16) -> Attaching;
 }
 
 impl dyn Sessions + '_ {

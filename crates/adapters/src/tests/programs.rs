@@ -136,7 +136,7 @@ fn spawn_pty_runs_sign_in_program_and_ends() {
         .expect("spawn_pty starts fake-agy");
     let mut reader = pty.reader.take().unwrap();
     let mut writer = pty.writer.take().unwrap();
-    let screen = Arc::new(Mutex::new(prw_core::session::TermScreen::new(120, 24)));
+    let screen = Arc::new(Mutex::new(crate::session::TermScreen::new(120, 24)));
     let screen_bg = Arc::clone(&screen);
     let reader_handle = std::thread::spawn(move || {
         let mut chunk = [0u8; 4096];

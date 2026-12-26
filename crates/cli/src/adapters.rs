@@ -2,13 +2,16 @@ use std::sync::{Arc, OnceLock};
 
 use prw_adapters::gitcli::GitCli;
 use prw_adapters::github::GithubApi;
+use prw_adapters::httpprobe::HttpProbe;
 use prw_adapters::jira::RestBoard;
 use prw_adapters::notify::HostNotifier;
 use prw_adapters::programs::HostPrograms;
 use prw_adapters::provider::HostProvider;
 use prw_adapters::session::sessionhost::SessionHost;
+use prw_adapters::systemclock::SystemClock;
 use prw_adapters::tokens::HostTokens;
 use prw_core::cli::provider::Provider;
+use prw_core::cli::providers::Providers;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::here::Here;
@@ -16,7 +19,6 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
-use prw_core::systemclock::SystemClock;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::tokens::Tokens;
 use prw_core::GitError;
@@ -47,9 +49,11 @@ impl Adapters {
 
     pub fn init_notices() {
         prw_errors::Report::notices_through(Arc::new(HostNotifier));
+        Providers::probe_through(Arc::new(HttpProbe));
     }
 
     fn with_finders(state_dir: &StateDir, find_git: GitFinder) -> Adapters {
+        Providers::probe_through(Arc::new(HttpProbe));
         Adapters {
             state_dir: state_dir.clone(),
             github: Arc::new(GithubApi::in_dir(state_dir)),

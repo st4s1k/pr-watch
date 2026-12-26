@@ -10,16 +10,22 @@ pub mod hoststart;
 pub mod launch;
 pub mod launchd;
 pub mod localpty;
+pub mod localterm;
 mod program;
 pub(crate) mod ptycommand;
 pub(crate) mod ptyread;
 pub(crate) mod ptywrite;
 pub mod relay;
 pub mod sessionhost;
+pub mod termscreen;
 
 pub use attacherror::AttachError;
 pub use frame::PROTOCOL;
 pub use hosterror::HostError;
+pub use localterm::{
+    LocalCursor, LocalHue, LocalRun, LocalSize, LocalSnapshot, LocalStyle, LocalTerm,
+};
+pub use termscreen::TermScreen;
 
 #[cfg(test)]
 #[path = "tests/served.rs"]

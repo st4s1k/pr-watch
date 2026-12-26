@@ -1,4 +1,5 @@
 use std::io::{Read, Write};
+use std::num::NonZeroU16;
 use std::process::Child;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -8,7 +9,6 @@ use crate::Error;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::programs::Programs;
-use prw_core::session::TermScreen;
 use serde_json::{json, Value};
 
 const TIMEOUT: Duration = Duration::from_secs(300);
@@ -196,19 +196,33 @@ fn observe_fragment(fragment: &str, now: &mut Inner) {
     }
 }
 
+fn screen_lines(parser: &vt100::Parser) -> Vec<String> {
+    let mut lines: Vec<String> = parser
+        .screen()
+        .rows(0, PTY_COLS)
+        .map(|row| row.trim_end().to_string())
+        .collect();
+    while lines.last().is_some_and(String::is_empty) {
+        lines.pop();
+    }
+    lines
+}
+
 fn read_pty(
     mut from: impl Read + Send + 'static,
     inner: Arc<Mutex<Inner>>,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
-        let mut screen = TermScreen::new(PTY_COLS, PTY_ROWS);
+        let rows = NonZeroU16::new(PTY_ROWS).unwrap_or(NonZeroU16::MIN);
+        let cols = NonZeroU16::new(PTY_COLS).unwrap_or(NonZeroU16::MIN);
+        let mut parser = vt100::Parser::new(rows, cols, 0);
         let mut buf = [0u8; 4096];
         loop {
             match from.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    screen.process(&buf[..n]);
-                    let lines = screen.lines();
+                    parser.process(&buf[..n]);
+                    let lines = screen_lines(&parser);
                     let mut now = held(&inner);
                     observe_screen(&lines, &mut now);
                 }

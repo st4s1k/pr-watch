@@ -23,7 +23,7 @@ use prw_sessions::sender::Sender;
 use prw_store::chat::Chat;
 use prw_store::store::{self, Store};
 use prw_tickets::question::Question;
-use prw_tickets::{NewComment, Others};
+use prw_tickets::{CommentSeen, NewComment, Others};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -167,12 +167,22 @@ impl ChatRoutes {
         .with_card(&card);
         match session.wake_with(&lane, triage.n, &triage.prompt, now) {
             Ok(()) => {
-                if !triage.comment_id.is_empty() {
-                    let key = triage.key.clone();
-                    let comment_id = triage.comment_id.clone();
-                    lane.write(move |conn| NewComment::mark_triaged(conn, &key, &comment_id))
-                        .or_log("chat triage mark");
-                }
+                let reg = Arc::clone(&rt.registry);
+                let key = triage.key.clone();
+                let comment_id = triage.comment_id.clone();
+                lane.write(move |conn| {
+                    if !comment_id.is_empty() {
+                        NewComment::mark_triaged(conn, &key, &comment_id);
+                    }
+                    CommentSeen {
+                        reg: &reg,
+                        key: &key,
+                        now,
+                    }
+                    .press(conn)
+                    .or_log("comment seen");
+                })
+                .or_log("chat triage mark");
             }
             Err(why) => log::action(&format!("chat {id}: {why}")),
         }

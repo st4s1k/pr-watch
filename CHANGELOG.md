@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Keep Jira comment triage retryable when opening Chat fails to start a session
+
+- **Fixed** Opening a ticket's Chat no longer marks a new Jira comment as seen before the triage session starts.
+  If the session fails to start, the comment stays ready to retry on the next check or chat open.
+
 ### Remove network, async, and terminal crates from the core
 
 - **Changed** Nothing changes for you, only how the app builds. `prw-core` no longer depends on `reqwest`, `tokio`, or `vt100`.

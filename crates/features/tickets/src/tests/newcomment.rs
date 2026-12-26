@@ -344,6 +344,10 @@ fn into_chat_does_not_mark_triaged_before_wake() {
     .into_chat(&mut conn, &chat.id);
     assert!(triaged.is_some());
     assert!(NewComment::triaged_id(&conn, "API-42").is_none());
+    assert_eq!(
+        NewComment::of(&conn, "API-42").state(),
+        Some(NewComment::New)
+    );
 }
 
 #[test]

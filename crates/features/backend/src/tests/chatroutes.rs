@@ -791,14 +791,20 @@ async fn opening_chat_with_untriaged_comment_wakes_session_with_triage() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn opening_chat_leaves_comment_untriaged_when_triage_launch_fails() {
+    let attempts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen_attempts = Arc::clone(&attempts);
     let mut sessions = mock_sessions();
     sessions.expect_list().returning(Vec::new);
     sessions
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions
-        .expect_start()
-        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("usage limit".into())));
+    sessions.expect_start().returning(move |_, _, _, _| {
+        if seen_attempts.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+            Err(StartError::EndedAtOnce("usage limit".into()))
+        } else {
+            Ok(())
+        }
+    });
     let mut board = mock_board();
     board.expect_site().returning(String::new);
     board
@@ -874,5 +880,42 @@ async fn opening_chat_leaves_comment_untriaged_when_triage_launch_fails() {
         triaged.is_none(),
         "failed launch marked triaged: {triaged:?}"
     );
+
+    let rt = Arc::clone(&lean.runtime);
+    let reopened = tokio::task::spawn_blocking(move || {
+        ChatRoutes::press_typed(
+            &rt,
+            &ChatPress::Open {
+                args: json!({"key": "API-42"}),
+            },
+        )
+    })
+    .await
+    .unwrap();
+    let chat_id = reopened
+        .expect("reopen failed")
+        .chat_id
+        .expect("missing chat_id");
+    let drained = Arc::new(tokio::sync::Notify::new());
+    let notify = Arc::clone(&drained);
+    lean.runtime.typer.push(move || notify.notify_one());
+    tokio::time::timeout(Duration::from_secs(5), drained.notified())
+        .await
+        .expect("retry wake_triage did not finish");
+
+    assert_eq!(attempts.load(std::sync::atomic::Ordering::SeqCst), 2);
+    let (triaged, bubbles) = lean
+        .runtime
+        .job(move |db| {
+            let bubbles = prw_store::chat::Chat::messages(db, &chat_id, 0)
+                .into_iter()
+                .filter(|one| one["fields"]["comment"].as_str() == Some("99"))
+                .count();
+            (prw_tickets::NewComment::triaged_id(db, "API-42"), bubbles)
+        })
+        .await
+        .unwrap();
+    assert_eq!(triaged.as_deref(), Some("99"));
+    assert_eq!(bubbles, 1);
     lean.end().await;
 }

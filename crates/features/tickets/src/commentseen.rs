@@ -65,7 +65,6 @@ impl CommentSeen<'_> {
                 return None;
             }
         };
-        self.press(conn).or_log("comment seen");
         Some(TriagedMessage { n, triage })
     }
 }

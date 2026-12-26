@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Test late fix lines in process
+
+- **Changed** Nothing changes for you, only internal tests. `prw-health` now exposes `Health::late`, `Problem`, and
+  `Error` for in-process testing.
+- **Changed** Five pure-logic tests in `late_fix_lines` now call `Health::late` directly instead of spawning
+  `ticket-workflow health --json` subprocesses.
+
 ### Keep Jira comment triage retryable when opening Chat fails to start a session
 
 - **Fixed** Opening a ticket's Chat no longer marks a new Jira comment as seen before the triage session starts.

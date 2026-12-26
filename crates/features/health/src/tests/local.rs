@@ -576,12 +576,7 @@ fn late_after(name: &str, hours: i64, rows: &[LateRow]) -> Vec<Problem> {
     let mut registry = prw_store::registry::Registry::default();
     registry.add(prw_pr::pr::table());
     registry.add(step_table);
-    let found = crate::flow::Flow {
-        state_dir: &state_dir,
-        registry: &registry,
-    }
-    .late()
-    .unwrap();
+    let found = crate::health::Health::late(&state_dir, &registry).unwrap();
     drop(conn);
     let _ = fs::remove_dir_all(&base);
     found
@@ -987,12 +982,7 @@ fn a_pr_waiting_for_the_plans_reset_has_no_health_problem() {
     prw_pr::register(&mut registry);
     clock::fix(&clock::stamp(now));
     uncounted::reset();
-    let problems = crate::flow::Flow {
-        state_dir: &state_dir,
-        registry: &registry,
-    }
-    .late()
-    .unwrap();
+    let problems = crate::health::Health::late(&state_dir, &registry).unwrap();
     drop(conn);
     let _ = fs::remove_dir_all(&base);
 

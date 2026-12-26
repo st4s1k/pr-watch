@@ -2845,10 +2845,13 @@ mod handed_closed {
 }
 
 mod late_fix_lines {
-    use std::collections::HashSet;
+    use std::collections::{HashMap, HashSet};
+    use std::path::PathBuf;
 
     use crate::common::PRW;
+    use prw_health::{Health, Problem};
     use prw_store::registry::Registry;
+    use prw_types::statedir::StateDir;
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
@@ -2856,6 +2859,95 @@ mod late_fix_lines {
     const MANUAL: &str = "Checks are Manual: press Check now in the header.";
     const DEBATING: &str = "The check read it again at its limit, once. The review has not read your session's answer. Open the card.";
     const FIXING: &str = "The check read it again at its limit, once. If your own session holds the ticket, answer on the card, or wait for that session.";
+
+    struct LateFixture {
+        dir: PathBuf,
+        state_dir: StateDir,
+        db: prw_store::store::Db,
+        registry: Registry,
+    }
+
+    impl LateFixture {
+        fn new(name: &str, interval: u32) -> Self {
+            let dir = std::env::temp_dir().join(format!("prw-late-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let state_dir = StateDir::new(&dir);
+            std::fs::write(
+                state_dir.config(),
+                format!(
+                    r#"{{"me": "me", "check_interval": {interval}, "repos": [{{"repo": "acme/orders", "name": "orders"}}]}}"#
+                ),
+            )
+            .unwrap();
+            let db = prw_store::store::open(&state_dir.db()).unwrap();
+            let mut registry = Registry::default();
+            prw_pr::register(&mut registry);
+            prw_tickets::register(&mut registry);
+            prw_sessions::register(&mut registry);
+            prw_reviews::register(&mut registry);
+            Self {
+                dir,
+                state_dir,
+                db,
+                registry,
+            }
+        }
+
+        fn insert_state(
+            &self,
+            tbl: &str,
+            key: &str,
+            state: &str,
+            since: &str,
+            parked_at: Option<&str>,
+        ) {
+            let since = prw_types::clock::parse(since).unwrap();
+            let parked = i64::from(parked_at.is_some());
+            let parked_at = parked_at.map_or(0, |at| prw_types::clock::parse(at).unwrap());
+            self.db
+                .write(|tx| {
+                    tx.exec(
+                        "INSERT INTO states (tbl, key, state, version, since, \"by\", why, parked, parked_at) \
+                         VALUES (?1, ?2, ?3, 1, ?4, 'app', 'x', ?5, ?6)",
+                        prw_store::store::params![tbl, key, state, since, parked, parked_at],
+                    )
+                })
+                .unwrap();
+        }
+
+        fn enable_auto_fix(&self, key: &str) {
+            self.db
+                .write(|tx| {
+                    tx.exec(
+                        "INSERT INTO switches (key, name, value) VALUES (?1, 'auto_fix', 1)",
+                        [key],
+                    )
+                })
+                .unwrap();
+        }
+
+        fn late_all(&self, now: &str) -> Vec<Problem> {
+            std::env::set_var("PRW_NOW", now);
+            prw_types::uncounted::reset();
+            Health::late(&self.state_dir, &self.registry).unwrap()
+        }
+
+        fn late(&self, now: &str, key: &str) -> Problem {
+            let id = format!("late:{key}");
+            self.late_all(now)
+                .into_iter()
+                .find(|one| one.id == id)
+                .unwrap_or_else(|| panic!("no Late row {id}"))
+        }
+    }
+
+    impl Drop for LateFixture {
+        fn drop(&mut self) {
+            std::env::remove_var("PRW_NOW");
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
 
     fn sandbox(interval: u32) -> Sandbox {
         let s = Sandbox::new(PRW);
@@ -2914,10 +3006,16 @@ mod late_fix_lines {
 
     #[test]
     fn while_checks_are_manual_every_late_row_says_so() {
-        let s = sandbox(0);
-        debating(&s, "2026-11-08T09:00:00Z");
-        let row = late(&s, "2026-11-08T09:31:00Z", "item:refunds-146-f1");
-        assert_eq!(row["fix"], MANUAL);
+        let f = LateFixture::new("manual", 0);
+        f.insert_state(
+            "item",
+            "refunds-146-f1",
+            "debating",
+            "2026-11-08T09:00:00Z",
+            None,
+        );
+        let row = f.late("2026-11-08T09:31:00Z", "item:refunds-146-f1");
+        assert_eq!(row.fix.as_deref(), Some(MANUAL));
     }
 
     #[test]
@@ -2932,83 +3030,66 @@ mod late_fix_lines {
 
     #[test]
     fn a_fixing_pr_gets_the_fixing_line_not_the_debating_one() {
-        let s = sandbox(120);
-        fixing_pr(&s, "2026-11-08T09:00:00Z");
-        auto_fix_on(&s, "orders#182");
-        let row = late(&s, "2026-11-08T10:11:00Z", "pr:orders#182");
-        assert_eq!(row["fix"], FIXING);
-    }
-
-    fn your_call(s: &Sandbox, number: u32, at: &str) {
-        let key = format!("orders#{number}");
-        for (event, by) in [
-            ("seen_open", "check"),
-            ("findings", "app"),
-            ("your_call", "app"),
-        ] {
-            mv(s, at, &["pr", &key, event, "--by", by]);
-        }
+        let f = LateFixture::new("fixing", 120);
+        f.insert_state("pr", "orders#182", "fixing", "2026-11-08T09:00:00Z", None);
+        f.enable_auto_fix("orders#182");
+        let row = f.late("2026-11-08T10:11:00Z", "pr:orders#182");
+        assert_eq!(row.fix.as_deref(), Some(FIXING));
     }
 
     #[test]
     fn a_your_call_of_26_hours_gives_a_late_row_owner_you() {
-        let s = sandbox(120);
-        your_call(&s, 301, "2026-11-08T00:00:00Z");
-        let row = late(&s, "2026-11-09T02:00:00Z", "pr:orders#301");
-        let text = row["text"].as_str().unwrap();
-        assert!(text.contains("1 d, owner you"), "{row}");
-        assert_ne!(row["fix"], OLD_LINE);
+        let f = LateFixture::new("your-call", 120);
+        f.insert_state(
+            "pr",
+            "orders#301",
+            "your_call",
+            "2026-11-08T00:00:00Z",
+            None,
+        );
+        let row = f.late("2026-11-09T02:00:00Z", "pr:orders#301");
+        let text = row.line();
+        assert!(text.contains("1 d, owner you"), "{text}");
+        assert_ne!(row.fix.as_deref(), Some(OLD_LINE));
+        assert!(row.fix.is_some());
     }
 
     #[test]
     fn every_state_with_a_limit_has_a_line_of_its_own() {
-        let mut registry = Registry::default();
-        prw_pr::register(&mut registry);
-        prw_tickets::register(&mut registry);
-        prw_sessions::register(&mut registry);
-        prw_reviews::register(&mut registry);
-        let s = sandbox(120);
-        assert_eq!(s.prw(&["db"]).code, 0);
-        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
-        let at = prw_types::clock::parse("2026-11-08T01:00:00Z").unwrap();
+        let f = LateFixture::new("every-limit", 120);
         let mut rows = Vec::new();
-        for table in registry.tables() {
+        for table in f.registry.tables() {
             for state in table
                 .states
                 .iter()
                 .filter(|state| matches!(state.limit, Some(prw_core::table::Limit::After { .. })))
             {
                 let key = format!("{}-{}", table.name, state.id);
-                db.write(|tx| {
-                    tx.exec(
-                        "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
-                 VALUES (?1, ?2, ?3, 1, ?4, 'app', 'x')",
-                        prw_store::store::params![table.name, key, state.id, at],
-                    )
-                })
-                .unwrap();
+                f.insert_state(table.name, &key, state.id, "2026-11-08T01:00:00Z", None);
                 rows.push(format!("{}:{key}", table.name));
             }
         }
         assert!(rows.len() >= 19, "{rows:?}");
-        db.write(|tx| {
-            tx.exec(
-                "INSERT INTO switches (key, name, value) VALUES ('pr-fixing', 'auto_fix', 1)",
-                [],
-            )
-        })
-        .unwrap();
+        f.enable_auto_fix("pr-fixing");
+        let problems: HashMap<String, Problem> = f
+            .late_all("2026-11-08T08:00:00Z")
+            .into_iter()
+            .map(|problem| (problem.id.clone(), problem))
+            .collect();
         let mut seen = HashSet::new();
         for id in rows {
-            let fix = late(&s, "2026-11-08T08:00:00Z", &id)["fix"]
-                .as_str()
-                .unwrap()
-                .to_string();
+            let problem = problems
+                .get(&format!("late:{id}"))
+                .unwrap_or_else(|| panic!("no Late row late:{id}"));
+            let fix = problem
+                .fix
+                .as_deref()
+                .unwrap_or_else(|| panic!("no fix for {id}"));
             assert!(
                 !fix.is_empty() && fix != OLD_LINE && fix != MANUAL,
                 "{id}: {fix}"
             );
-            assert!(seen.insert(fix.clone()), "{id} shares its line: {fix}");
+            assert!(seen.insert(fix.to_string()), "{id} shares its line: {fix}");
         }
     }
 
@@ -3030,21 +3111,27 @@ mod late_fix_lines {
 
     #[test]
     fn a_parked_pr_says_parked_and_when() {
-        let s = sandbox(120);
-        fixing_pr(&s, "2026-11-08T09:00:00Z");
-        auto_fix_on(&s, "orders#182");
-        refused_park(&s, "2026-11-08T10:15:00Z");
-        let row = late(&s, "2026-11-08T10:30:00Z", "pr:orders#182");
-        let text = row["text"].as_str().unwrap();
+        let f = LateFixture::new("parked", 120);
+        f.insert_state(
+            "pr",
+            "orders#182",
+            "fixing",
+            "2026-11-08T09:00:00Z",
+            Some("2026-11-08T10:15:00Z"),
+        );
+        f.enable_auto_fix("orders#182");
+        let row = f.late("2026-11-08T10:30:00Z", "pr:orders#182");
+        let text = row.line();
         assert!(
             text.ends_with("owner fix session, parked 10:15 UTC · app · late"),
             "{text}"
         );
-        let other = sandbox(120);
-        fixing_pr(&other, "2026-11-08T09:00:00Z");
-        auto_fix_on(&other, "orders#182");
-        let row = late(&other, "2026-11-08T10:30:00Z", "pr:orders#182");
-        assert!(!row["text"].as_str().unwrap().contains("parked"), "{row}");
+
+        let other = LateFixture::new("unparked", 120);
+        other.insert_state("pr", "orders#182", "fixing", "2026-11-08T09:00:00Z", None);
+        other.enable_auto_fix("orders#182");
+        let row = other.late("2026-11-08T10:30:00Z", "pr:orders#182");
+        assert!(!row.line().contains("parked"), "{}", row.line());
     }
 
     #[test]

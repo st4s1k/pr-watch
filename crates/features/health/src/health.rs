@@ -205,6 +205,14 @@ impl Health {
             })
     }
 
+    pub fn late(state_dir: &StateDir, registry: &Registry) -> Result<Vec<Problem>, Error> {
+        Flow {
+            state_dir,
+            registry,
+        }
+        .late()
+    }
+
     pub fn check(
         state_dir: &StateDir,
         registry: &Registry,
@@ -245,13 +253,7 @@ impl Health {
             local.extend(read(here.errors()));
             local.extend(here.claude());
             local.extend(here.agy_telemetry());
-            local.extend(read(
-                Flow {
-                    state_dir,
-                    registry,
-                }
-                .late(),
-            ));
+            local.extend(read(Self::late(state_dir, registry)));
             local.extend(read(
                 Missed {
                     state_dir,

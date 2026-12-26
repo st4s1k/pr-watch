@@ -8,7 +8,7 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum Error {
+pub enum Error {
     #[error("{0}")]
     Store(#[from] prw_store::StoreError),
     #[error("{0}")]

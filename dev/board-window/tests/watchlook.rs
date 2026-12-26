@@ -413,7 +413,7 @@ fn a_release_doctors_commit_is_pushed_before_any_new_cut() {
     };
     w.alive(&["pr-watch-tests", "pr-watch-queue"]);
     watchkit::look_once(&mut w);
-    assert_eq!(w.started, ["pr-watch-release-again LANE= /usr/sbin/taskpolicy -c utility caffeinate -i /t/board-window/target/release/prw-dev run push 69faa9160000000000000000000000000000abcd && LANE= /usr/sbin/taskpolicy -c utility caffeinate -i /t/board-window/target/release/prw-dev run release again"]);
+    assert_eq!(w.started, ["pr-watch-release-again LANE= /usr/sbin/taskpolicy -c utility caffeinate -i /t/board-window/target/release/prw-dev run release again --push 69faa9160000000000000000000000000000abcd"]);
     assert!(w.said.contains(&"watchdog: the runner release v1.80.0 failed: picture fixed; the doctor's 69faa91 pushed, cut again".to_string()));
 }
 
@@ -2194,4 +2194,48 @@ fn an_unread_holds_file_starts_no_dead_lane_and_starts_it_when_good_again() {
     assert!(watchkit::look_once(&mut w));
     assert_eq!(w.started, ["pr-watch-bugs FIRST="]);
     assert_eq!(w.said[1], "watchdog: state/holds.json is read again");
+}
+
+#[test]
+fn doctor_result_with_shell_metachars_in_sha_is_rejected() {
+    for bad_sha in [
+        "abc1234;touch",
+        "abc1234$(id)",
+        "abc123",
+        "zzzzzzz",
+        "abc1234; touch pwn",
+    ] {
+        let mut rel = Made {
+            results: [doc(&format!("READY {bad_sha} doctor · fixed"))].into(),
+            log: vec![ago(1, "  release v1.80.0 failed (see x)")],
+            ..world()
+        };
+        rel.alive(&["pr-watch-tests", "pr-watch-queue"]);
+        watchkit::look_once(&mut rel);
+        assert!(
+            rel.started.is_empty(),
+            "release doctor bad sha {bad_sha:?} started: {:?}",
+            rel.started
+        );
+
+        let mut down = Made {
+            results: [doc(&format!("READY {bad_sha} doctor · fixed"))].into(),
+            log: vec![ago(1, "stopping: the build session did not finish")],
+            ..world()
+        };
+        down.alive(&["pr-watch-tests"]);
+        down.set(".watchdog-up", "pr-watch-queue\n");
+        put_standing(
+            &mut down,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
+        watchkit::look_once(&mut down);
+        assert_eq!(down.tasks, ["doctor"], "doctor should run for {bad_sha:?}");
+        assert!(
+            down.started.is_empty(),
+            "down doctor bad sha {bad_sha:?} started: {:?}",
+            down.started
+        );
+    }
 }

@@ -111,3 +111,7 @@ pub fn wait_for_room(clock: &dyn Clock, release: &dyn ShipRelease, sha: &str) {
 pub fn short(sha: &str) -> String {
     sha.chars().take(7).collect()
 }
+
+pub fn valid_sha(sha: &str) -> bool {
+    (7..=40).contains(&sha.len()) && sha.bytes().all(|b| b.is_ascii_hexdigit())
+}

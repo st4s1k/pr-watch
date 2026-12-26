@@ -438,8 +438,19 @@ impl ReleaseCut {
         match args {
             [] => Self::left(&w, &w, &w, &w),
             [again] if again == "again" => Self::again(&w, &w, &w, &w),
+            [again, flag, sha] if again == "again" && flag == "--push" => {
+                if !crate::ship::valid_sha(sha) {
+                    eprintln!("invalid sha: {sha}");
+                    return 2;
+                }
+                let code = Push::main(tools, std::slice::from_ref(sha));
+                if code != 0 {
+                    return code;
+                }
+                Self::again(&w, &w, &w, &w);
+            }
             _ => {
-                eprintln!("usage: prw-dev run release [again]");
+                eprintln!("usage: prw-dev run release [again [--push <sha>]]");
                 return 2;
             }
         }

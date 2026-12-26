@@ -124,3 +124,42 @@ fn start_refuses_socket_path_over_limit_without_creating_files() {
     assert!(!host.has("hs-too-long"), "refused session must not start");
     assert!(!long_root.exists(), "refused start must not create files");
 }
+
+#[test]
+fn start_exec_passes_structured_env_and_argv_without_shell_interpretation() {
+    ensure_host_built();
+    let root = short_sock_root(&std::env::temp_dir(), "hs-exec");
+    let host = HostSessions::direct_at(root.join("h"));
+    let out_file = root.join("exec.out");
+    let marker = root.join("pwned");
+    let helper = root.join("record.sh");
+    fs::write(
+        &helper,
+        format!(
+            "#!/bin/sh\nprintf 'FIRST=%s\\nARG=%s\\n' \"$FIRST\" \"$1\" > '{}'\nsleep 30\n",
+            out_file.display()
+        ),
+    )
+    .unwrap();
+    let mut perms = fs::metadata(&helper).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o755);
+    fs::set_permissions(&helper, perms).unwrap();
+
+    let tricky = format!("abc1234; touch {}", marker.display());
+    host.start_exec(
+        "hs-exec",
+        &prw_dev::control::ExecSpec {
+            env: vec![prw_dev::control::EnvVar::new("FIRST", &tricky)],
+            argv: vec![helper.display().to_string(), tricky.clone()],
+        },
+    );
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !out_file.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let said = fs::read_to_string(&out_file).unwrap();
+    assert!(!marker.exists(), "metachars executed via shell");
+    assert_eq!(said, format!("FIRST={tricky}\nARG={tricky}\n"));
+    host.kill("hs-exec");
+    let _ = fs::remove_dir_all(&root);
+}

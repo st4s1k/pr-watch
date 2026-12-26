@@ -140,15 +140,21 @@ impl Doctor {
             return Cure::Stopped;
         }
         if end.result.starts_with("READY") {
-            let sha = end
+            let raw = end
                 .result
                 .split(' ')
                 .nth(1)
                 .filter(|sha| *sha != "-")
                 .unwrap_or("");
+            if !raw.is_empty() && !crate::ship::valid_sha(raw) {
+                state.say(&format!(
+                    "{trouble}: left for the maintainer (invalid sha from doctor: {raw})"
+                ));
+                return Cure::Left;
+            }
             return Cure::Done {
                 words: Doctor::words_of(&end.result).to_string(),
-                sha: sha.to_string(),
+                sha: raw.to_string(),
             };
         }
         if end.limited {

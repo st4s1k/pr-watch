@@ -304,7 +304,20 @@ pub fn invalid_states(tools: &Path) -> Vec<String> {
     scan(tools).bad
 }
 
+pub fn valid_slug(slug: &str) -> bool {
+    !slug.is_empty()
+        && slug != "."
+        && slug != ".."
+        && !slug.contains("..")
+        && !slug.contains('/')
+        && !slug.contains('\\')
+        && !slug.contains('\0')
+}
+
 pub fn read(tools: &Path, name: &str) -> Option<Topic> {
+    if !valid_slug(name) {
+        return None;
+    }
     let path = DevHome::of(tools).join("topics").join(format!("{name}.md"));
     Some(parse(name, &fs::read_to_string(path).ok()?))
 }

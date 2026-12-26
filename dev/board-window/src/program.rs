@@ -20,6 +20,14 @@ impl Program {
         format!("{UTILITY} {}", Self::run_line(tools))
     }
 
+    pub fn utility_argv(tools: &Path, args: &[&str]) -> Vec<String> {
+        let mut argv: Vec<String> = UTILITY.split_whitespace().map(String::from).collect();
+        argv.push(Self::of(tools).display().to_string());
+        argv.push("run".to_string());
+        argv.extend(args.iter().map(|a| (*a).to_string()));
+        argv
+    }
+
     pub fn part(tools: &Path) -> Command {
         let mut part = Command::new(Self::of(tools));
         part.arg("run").env("PR_WATCH_TOOLS", tools);

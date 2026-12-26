@@ -770,3 +770,26 @@ fn open_topic_owner_guard_accepts_active_dig_or_tracked_item_and_flags_ownerless
     let errors = prw_dev::reader::errors::read(&mut kept, &w.tools(), &[], true, &now).unwrap();
     assert!(errors.bad.iter().any(|b| b.contains("orphan.md")));
 }
+
+#[test]
+fn read_refuses_traversal_separator_and_nul_slugs() {
+    let w = World::new("slug-reject");
+    fs::write(
+        w.tools().join("evil.md"),
+        "# evil\n\nOutside.\n\nState: open.\n",
+    )
+    .unwrap();
+    fs::create_dir_all(w.tools().join("topics/a")).unwrap();
+    fs::write(
+        w.tools().join("topics/a/b.md"),
+        "# nested\n\nNested.\n\nState: open.\n",
+    )
+    .unwrap();
+    for bad in ["../evil", "a/b", "a\\b", "a\0b", "..", ".", ""] {
+        assert!(
+            prw_dev::topics::read(&w.tools(), bad).is_none(),
+            "slug {bad:?} must be refused"
+        );
+    }
+    assert!(prw_dev::topics::read(&w.tools(), "a").is_some());
+}

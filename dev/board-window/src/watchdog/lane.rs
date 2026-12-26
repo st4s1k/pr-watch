@@ -3,6 +3,7 @@ use super::state::WatchState;
 use crate::control::holds::{Holds, ALL};
 use crate::control::id_of;
 use crate::control::runners::LoopSessions;
+use crate::control::sessionhost::EnvVar;
 use crate::control::worker::LaneWorker;
 use crate::reader::doctors::{LANES as ROWS, RUNNERS};
 use crate::reader::lanes::watched;
@@ -139,15 +140,15 @@ impl Lane {
         self.start(state, sessions, first, &holds);
     }
 
-    pub(crate) fn env(&self) -> String {
+    pub(crate) fn env_vars(&self) -> Vec<EnvVar> {
         let Some(LaneWorker { row, n }) = LaneWorker::of_tmux(self.tmux) else {
-            return String::new();
+            return vec![EnvVar::new("LANE", "")];
         };
         let state = if row.0 == "app" { "" } else { row.1 };
+        let mut env = vec![EnvVar::new("LANE", state)];
         if n >= 2 {
-            format!("{state} WORKER={n}")
-        } else {
-            state.to_string()
+            env.push(EnvVar::new("WORKER", n.to_string()));
         }
+        env
     }
 }

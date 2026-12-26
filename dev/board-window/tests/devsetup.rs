@@ -791,3 +791,59 @@ fn every_auto_part_file_exists_in_the_repo() {
         "AUTO_PARTS names missing files: {missing:?}"
     );
 }
+
+#[test]
+fn rust_setup_handles_cargo_dir_with_spaces_and_metachars_without_shell_injection() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (top, repo) = clone("rust-cargo-safe");
+    let marker = top.join("pwned");
+    let cargo_dir = top.join(format!("dir with space; touch {}", marker.display()));
+    let cargo = cargo_dir.join("cargo");
+    write(&cargo, "#!/bin/sh\nexit 0\n");
+    write(&cargo_dir.join("cargo-sweep"), "#!/bin/sh\necho 0.8.0\n");
+    write(&cargo_dir.join("cargo-machete"), "#!/bin/sh\necho 0.10.1\n");
+    write(&cargo_dir.join("rustup"), "#!/bin/sh\nexit 0\n");
+
+    let tools_bin = top.join("tools-bin");
+    let tar_args = top.join("tar.args");
+    let tar_stdin = top.join("tar.stdin");
+    write(
+        &tools_bin.join("curl"),
+        "#!/bin/sh\nprintf 'archive-bytes'\n",
+    );
+    write(
+        &tools_bin.join("tar"),
+        &format!(
+            "#!/bin/sh\ncat > '{}'\nprintf '%s\\n' \"$@\" > '{}'\nexit 0\n",
+            tar_stdin.display(),
+            tar_args.display()
+        ),
+    );
+    for exe in [
+        &cargo,
+        &cargo_dir.join("cargo-sweep"),
+        &cargo_dir.join("cargo-machete"),
+        &cargo_dir.join("rustup"),
+        &tools_bin.join("curl"),
+        &tools_bin.join("tar"),
+    ] {
+        fs::set_permissions(exe, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    let path = format!("{}:/usr/bin:/bin", tools_bin.display());
+    let cargo_str = cargo.to_string_lossy().into_owned();
+    let out = setup(
+        &top,
+        &repo,
+        "rust",
+        &[("CARGO", &cargo_str), ("PATH", &path)],
+    );
+    assert!(!marker.exists(), "CARGO path executed shell injection");
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let recorded = read(&tar_args);
+    let args: Vec<&str> = recorded.lines().collect();
+    assert_eq!(args, ["zxf", "-", "-C", cargo_dir.to_str().unwrap()]);
+    assert_eq!(read(&tar_stdin), "archive-bytes");
+    let _ = fs::remove_dir_all(&top);
+}

@@ -1,5 +1,6 @@
 use super::health::{watchdog_dead, watchdog_look_of};
 use super::holds::{Holds, Kind, OFF_WHY, WATCHDOG_KEY};
+use super::sessionhost::{EnvVar, ExecSpec};
 use super::start::STOPPED;
 use super::worker::{LaneWorker, BUILD_LANES};
 use super::{lines, not_saved, tag_of, World};
@@ -82,24 +83,24 @@ impl LoopSessions<'_> {
             .unwrap_or(WATCHDOG_KEY)
     }
 
-    pub(crate) fn runner_command(t: &str, name: &str, first: &str) -> String {
-        let run = Program::run_line(Path::new(t));
-        let (lane, worker) = match LaneWorker::of_tmux(name) {
-            Some(LaneWorker { row, n }) => (
-                if row.0 == "app" {
-                    String::new()
-                } else {
-                    format!("LANE={} ", row.1)
-                },
-                if n >= 2 {
-                    format!("WORKER={n} ")
-                } else {
-                    String::new()
-                },
-            ),
-            None => (String::new(), String::new()),
-        };
-        format!("{lane}{worker}FIRST={first} {UTILITY} {run} loop")
+    pub(crate) fn runner_spec(tools: &Path, name: &str, first: &str) -> Option<ExecSpec> {
+        if !first.is_empty() && !crate::ship::valid_sha(first) {
+            return None;
+        }
+        let mut env = Vec::new();
+        if let Some(LaneWorker { row, n }) = LaneWorker::of_tmux(name) {
+            if row.0 != "app" {
+                env.push(EnvVar::new("LANE", row.1));
+            }
+            if n >= 2 {
+                env.push(EnvVar::new("WORKER", n.to_string()));
+            }
+        }
+        env.push(EnvVar::new("FIRST", first));
+        Some(ExecSpec {
+            env,
+            argv: Program::utility_argv(tools, &["loop"]),
+        })
     }
 
     pub(crate) fn tests_command(t: &str) -> String {
@@ -187,6 +188,10 @@ impl LoopSessions<'_> {
         if w.host.has(name) {
             return false;
         }
+        let Some(spec) = Self::runner_spec(w.tools, name, first) else {
+            w.say(&format!("runner: refused invalid sha for {name}: {first}"));
+            return false;
+        };
         if LaneWorker::of_tmux(name).is_none_or(|b| b.n < 2) {
             let id = Self::key_of(name);
             if let Err(why) = Holds::set_text(&w.dir(), Kind::Stopped, id, "") {
@@ -196,10 +201,7 @@ impl LoopSessions<'_> {
                 w.say(&format!("holds: {id} wait not saved: {why}"));
             }
         }
-        w.host.start(
-            name,
-            &Self::runner_command(&w.tools.display().to_string(), name, first),
-        );
+        w.host.start_exec(name, &spec);
         w.remove(&format!("{MARK}{name}"));
         true
     }

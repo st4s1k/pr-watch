@@ -10,6 +10,7 @@ use super::sessions::Sessions;
 use super::state::WatchState;
 use crate::control::holds::{Holds, OFF_WHY};
 use crate::control::runners::{LoopSessions, TESTS};
+use crate::control::sessionhost::ExecSpec;
 use crate::program::Program;
 use crate::progress::lines::Lines;
 use crate::reader::hang::{awake, hours_minutes, usually};
@@ -70,22 +71,25 @@ impl Trouble {
         let Cure::Done { words, sha } = cure else {
             return true;
         };
+        if !sha.is_empty() && !crate::ship::valid_sha(&sha) {
+            state.say(&format!(
+                "watchdog: {} {what}: refused invalid sha ({sha})",
+                l.name
+            ));
+            return true;
+        }
         let busy = sessions.has(CUT);
         if !busy {
-            let run = format!(
-                "LANE={} {}",
-                l.env(),
-                Program::utility_line(Path::new(&state.tools()))
-            );
-            let again = format!("{run} release again");
-            sessions.start(
-                CUT,
-                &if sha.is_empty() {
-                    again
-                } else {
-                    format!("{run} push {sha} && {again}")
-                },
-            );
+            let mut args = vec!["release", "again"];
+            if !sha.is_empty() {
+                args.push("--push");
+                args.push(&sha);
+            }
+            let spec = ExecSpec {
+                env: l.env_vars(),
+                argv: Program::utility_argv(Path::new(&state.tools()), &args),
+            };
+            sessions.start_exec(CUT, &spec);
         }
         let then = match (busy, sha.is_empty()) {
             (true, _) => "a cut runs already".to_string(),
@@ -143,6 +147,13 @@ impl Trouble {
             let Cure::Done { words, sha } = cure else {
                 return true;
             };
+            if !sha.is_empty() && !crate::ship::valid_sha(&sha) {
+                state.say(&format!(
+                    "watchdog: {} {what}: refused invalid sha ({sha})",
+                    l.name
+                ));
+                return true;
+            }
             l.start(state, sessions, &sha, holds);
             let first = if sha.is_empty() {
                 String::new()
@@ -208,6 +219,39 @@ impl Trouble {
         true
     }
 
+    fn safe_sha(sha: &str) -> &str {
+        if crate::ship::valid_sha(sha) {
+            sha
+        } else {
+            ""
+        }
+    }
+
+    fn end_stuck_agy(
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        l: &Lane,
+        k: &Look,
+        stage: &str,
+    ) -> bool {
+        if !matches!(stage, "Build" | "triage" | "Fix" | "Check") {
+            return false;
+        }
+        let named = labels(k.table);
+        let agy = lazy_regex::regex!(r"(?:^|/)agy -p ");
+        let Some(session) = k.table.iter().find(|p| {
+            k.tree.contains(&p.pid) && named.contains_key(&p.ppid) && agy.is_match(&p.command)
+        }) else {
+            return false;
+        };
+        sessions.end(&session.pid);
+        state.say(&format!(
+            "watchdog: {} {stage} Antigravity session stuck: ended, it goes on with the next source",
+            l.name
+        ));
+        true
+    }
+
     pub fn stuck(
         clock: &dyn Clock,
         state: &dyn WatchState,
@@ -222,19 +266,7 @@ impl Trouble {
         if state.read(SEEN_STUCK).lines().any(|had| had == key) {
             return false;
         }
-        let named = labels(k.table);
-        let agy = lazy_regex::regex!(r"(?:^|/)agy -p ");
-        let own_agy = k.table.iter().find(|p| {
-            k.tree.contains(&p.pid) && named.contains_key(&p.ppid) && agy.is_match(&p.command)
-        });
-        if let Some(session) =
-            own_agy.filter(|_| matches!(s.stage, "Build" | "triage" | "Fix" | "Check"))
-        {
-            sessions.end(&session.pid);
-            state.say(&format!(
-                "watchdog: {} {} Antigravity session stuck: ended, it goes on with the next source",
-                l.name, s.stage
-            ));
+        if Self::end_stuck_agy(state, sessions, l, k, s.stage) {
             return true;
         }
         let quiet = k
@@ -296,7 +328,8 @@ impl Trouble {
         }
         let still = same && !healthy;
         if still {
-            l.restart(state, sessions, if sha.is_empty() { &s.sha } else { &sha });
+            let first = if sha.is_empty() { &s.sha } else { &sha };
+            l.restart(state, sessions, Self::safe_sha(first));
         } else if !same {
             Trouble::forget(state, &key);
         }

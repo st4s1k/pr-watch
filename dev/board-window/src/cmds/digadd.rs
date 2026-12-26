@@ -37,6 +37,9 @@ impl DigAdd {
     }
 
     pub(crate) fn add(tools: &Path, topic: &str, brief: &str) -> Result<(), Error> {
+        if !crate::topics::valid_slug(topic) {
+            return Err(Error::Failed(format!("invalid topic slug: {topic}")));
+        }
         let topic_file = DevHome::of(tools).join(format!("topics/{topic}.md"));
         if !topic_file.is_file() {
             return Err(Error::Failed(format!(

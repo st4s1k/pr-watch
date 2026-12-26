@@ -27,12 +27,47 @@ pub fn take_refused() -> bool {
     REFUSED.swap(false, Ordering::Relaxed)
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnvVar {
+    pub key: String,
+    pub value: String,
+}
+
+impl EnvVar {
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            value: value.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExecSpec {
+    pub env: Vec<EnvVar>,
+    pub argv: Vec<String>,
+}
+
+impl ExecSpec {
+    pub fn display_line(&self) -> String {
+        self.env
+            .iter()
+            .map(|v| format!("{}={}", v.key, v.value))
+            .chain(self.argv.iter().cloned())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
 pub trait SessionHost {
     fn has(&self, name: &str) -> bool;
     fn check(&self, name: &str) -> Result<bool, crate::Error> {
         Ok(self.has(name))
     }
     fn start(&self, name: &str, command: &str);
+    fn start_exec(&self, name: &str, spec: &ExecSpec) {
+        self.start(name, &spec.display_line());
+    }
     fn kill(&self, name: &str);
     fn list(&self) -> Vec<String>;
     fn listed(&self) -> Result<Vec<String>, crate::Error> {
@@ -188,6 +223,19 @@ impl SessionHost for HostSessions {
     }
 
     fn start(&self, name: &str, command: &str) {
+        self.start_exec(
+            name,
+            &ExecSpec {
+                env: Vec::new(),
+                argv: vec!["/bin/sh".to_string(), "-c".to_string(), command.to_string()],
+            },
+        );
+    }
+
+    fn start_exec(&self, name: &str, spec: &ExecSpec) {
+        if spec.argv.is_empty() {
+            return;
+        }
         let Ok(id) = name.parse::<SessionId>() else {
             return;
         };
@@ -204,8 +252,10 @@ impl SessionHost for HostSessions {
                 return;
             }
         };
-        let setup = Self::build_setup();
-        let cmd = vec!["/bin/sh".to_string(), "-c".to_string(), command.to_string()];
+        let mut setup = Self::build_setup();
+        for var in &spec.env {
+            setup.env.push((var.key.clone(), var.value.clone()));
+        }
         let job = Job {
             job: "dev",
             ticket: "",
@@ -219,7 +269,7 @@ impl SessionHost for HostSessions {
         ) = self
             .launch()
             .with_host(host_exe)
-            .start(&id, &job, &setup, &cmd)
+            .start(&id, &job, &setup, &spec.argv)
         {
             note_refusal(io_err);
         }

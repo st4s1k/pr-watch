@@ -2379,3 +2379,17 @@ fn holds_set_keeps_broken_or_unwritable_file_and_writes_missing_or_empty() {
     .to_string();
     assert!(err.contains("holds.json"), "{err}");
 }
+
+#[test]
+fn start_rejects_invalid_first_sha_with_shell_metachars() {
+    let lab = Lab::new("bad-first-sha", &[]);
+    for bad in ["abc1234; touch pwn", "$(id)", "abc123", "not-hex-sha"] {
+        let Told { code, .. } = lab.run(&["start", bad]);
+        assert_ne!(code, 0, "bad sha {bad:?} must fail");
+        assert!(
+            lab.calls().is_empty(),
+            "bad sha {bad:?} started sessions: {:?}",
+            lab.calls()
+        );
+    }
+}

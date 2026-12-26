@@ -261,6 +261,10 @@ impl Sessions for Real {
         self.host.start(name, command);
     }
 
+    fn start_exec(&self, name: &str, spec: &crate::control::ExecSpec) {
+        self.host.start_exec(name, spec);
+    }
+
     fn kill(&self, name: &str) {
         self.host.kill(name);
     }

@@ -1,3 +1,4 @@
+use crate::control::sessionhost::ExecSpec;
 use crate::session::End;
 use prw_core::cli::Cli;
 
@@ -5,6 +6,9 @@ pub trait Sessions {
     fn session(&self, task: &str, label: &str) -> End;
     fn has(&self, name: &str) -> bool;
     fn start(&self, name: &str, command: &str);
+    fn start_exec(&self, name: &str, spec: &ExecSpec) {
+        self.start(name, &spec.display_line());
+    }
     fn kill(&self, name: &str);
     fn start_runner(&self, name: &str, first: &str);
     fn start_loop(&self, name: &str);

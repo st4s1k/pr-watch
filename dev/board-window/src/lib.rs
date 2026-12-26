@@ -47,6 +47,7 @@ pub mod githooks;
 pub mod github;
 pub mod githubrun;
 pub mod guard;
+mod guardshell;
 pub mod header;
 pub mod held;
 mod hold;

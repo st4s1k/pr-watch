@@ -600,3 +600,109 @@ fn a_long_sleep_poll_is_refused() {
     assert!(Guard::refusal(&bash("until test -f ok; do sleep 60; done"))
         .is_some_and(|why| why.starts_with("wait-loop:")));
 }
+
+#[test]
+fn command_wrappers_paths_and_backslash_prefixes_do_not_bypass_guard() {
+    for cmd in [
+        r"\git stash pop",
+        "/usr/bin/git stash pop",
+        "env git stash pop",
+        "env -i FOO=1 /usr/bin/git stash pop",
+        "command git stash pop",
+        "command -p git stash pop",
+        "exec git stash pop",
+        "exec -a g /usr/bin/git stash pop",
+        "nohup git stash pop",
+        "nohup env command /usr/bin/git worktree remove --force ../x",
+        "FOO=1 git stash pop",
+        r"\pkill -f watchdog",
+        "/usr/bin/pkill -f watchdog",
+        "env pkill -f watchdog",
+        "nohup /bin/sleep 30",
+        "env sleep 45",
+        r"\sleep 30",
+    ] {
+        assert!(Guard::refusal(&bash(cmd)).is_some(), "bypassed: {cmd}");
+    }
+    assert!(Guard::refusal(&bash("command -v git")).is_none());
+}
+
+#[test]
+fn two_token_git_global_flags_do_not_bypass_guard() {
+    for cmd in [
+        "git --git-dir /x/repo stash pop",
+        "git --work-tree /x/repo stash pop",
+        "git --namespace foo stash pop",
+        "git --super-prefix bar/ stash pop",
+        "git --config-env foo=BAR stash pop",
+        "git --git-dir /x/repo worktree remove --force ../y",
+        "git --work-tree /x/repo worktree remove -f ../y",
+        "git --git-dir status push | tail -1 && echo ok",
+        "git --work-tree status commit -m x | head -1 && echo ok",
+        "git --namespace status push | tail -1 && echo ok",
+        "git --super-prefix status push | tail -1 && echo ok",
+        "git --config-env status push | tail -1 && echo ok",
+        "git --git-dir /x/repo push | tail -1 && echo ok",
+        "git --work-tree /x/repo commit -m x | tail -1 && echo ok",
+    ] {
+        assert!(Guard::refusal(&bash(cmd)).is_some(), "bypassed: {cmd}");
+    }
+    assert!(Guard::refusal(&bash("git --git-dir /x/repo status | head -5 && echo ok")).is_none());
+}
+
+#[test]
+fn queue_edit_refuses_all_write_tools_and_shell_redirects() {
+    let queue_path = "/Users/u/.pr-watch-dev/queue/tools/x.json";
+    for (tool, key) in [
+        ("Edit", "file_path"),
+        ("Write", "file_path"),
+        ("MultiEdit", "file_path"),
+        ("NotebookEdit", "notebook_path"),
+        ("edit_file", "Path"),
+        ("write_file", "Path"),
+        ("write_to_file", "TargetFile"),
+        ("replace_file_content", "TargetFile"),
+        ("multi_replace_file_content", "TargetFile"),
+        ("sed_file", "Path"),
+    ] {
+        let claude = json!({"tool_name": tool, "tool_input": {key: queue_path}});
+        assert!(
+            Guard::refusal(&claude).is_some_and(|why| why.starts_with("queue-edit:")),
+            "claude tool {tool} ({key}) bypassed queue-edit"
+        );
+        let agy_call = agy(tool, &json!({key: queue_path}));
+        assert!(
+            Guard::refusal(&agy_call).is_some_and(|why| why.starts_with("queue-edit:")),
+            "agy tool {tool} ({key}) bypassed queue-edit"
+        );
+    }
+    for cmd in [
+        "echo '{}' > ~/.pr-watch-dev/queue/tools/x.json",
+        "echo '{}' >> ~/.pr-watch-dev/queue/items/x.md",
+        "echo '{}' >| ~/.pr-watch-dev/queue/tools/x.json",
+        "cat > dev/queue/tools/x.json <<'EOF'\n{}\nEOF",
+        "echo '{}' | tee ~/.pr-watch-dev/queue/tools/x.json",
+        "sed -i '' 's/a/b/' ~/.pr-watch-dev/queue/items/x.md",
+        "q=~/.pr-watch-dev/queue/tools/x.json; echo '{}' > \"$q\"",
+        "cp /x/a.json ~/.pr-watch-dev/queue/tools/x.json",
+        "mv /x/a.json ~/.pr-watch-dev/queue/tools/x.json",
+        "rm ~/.pr-watch-dev/queue/tools/x.json",
+    ] {
+        assert!(
+            Guard::refusal(&bash(cmd)).is_some_and(|why| why.starts_with("queue-edit:")),
+            "shell write bypassed queue-edit: {cmd}"
+        );
+    }
+    for allowed in [
+        "cat ~/.pr-watch-dev/queue/tools/x.json",
+        "cat ~/.pr-watch-dev/queue/tools/x.json > /x/copy.json",
+        "cp ~/.pr-watch-dev/queue/tools/x.json /x/copy.json",
+        "prw-dev run queuedir replace tools x /x/new.md",
+        "cat > notes.md <<'EOF'\necho hi > ~/.pr-watch-dev/queue/tools/x.json\nEOF",
+    ] {
+        assert!(
+            Guard::refusal(&bash(allowed)).is_none(),
+            "legitimate command refused: {allowed}"
+        );
+    }
+}

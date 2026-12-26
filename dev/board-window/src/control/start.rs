@@ -17,6 +17,9 @@ pub(crate) struct Starts<'a> {
 
 impl Starts<'_> {
     pub(crate) fn start(&self, first: &str) -> Told {
+        if !first.is_empty() && !crate::ship::valid_sha(first) {
+            return Told::failed(2, format!("invalid sha: {first}"));
+        }
         let _ = std::fs::create_dir_all(self.w.dir());
         let note = self.w.there(STOPPED).then(|| self.start_again()).flatten();
         let mut told = self.start_all(first);

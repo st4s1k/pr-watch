@@ -450,3 +450,24 @@ fn a_dig_put_and_drop_wait_for_the_queue_folder_lock() {
     assert_eq!(during, "dig parked: slow");
     assert_eq!(after, "dig dropped: slow");
 }
+
+#[test]
+fn dig_add_refuses_traversal_separator_and_nul_slugs() {
+    let w = ready("dig-add-bad-slug");
+    let evil = w.clone.join("dev/evil.md");
+    fs::write(&evil, TOPIC).unwrap();
+    let nested = w.clone.join("dev/topics/a/b.md");
+    fs::create_dir_all(nested.parent().unwrap()).unwrap();
+    fs::write(&nested, TOPIC).unwrap();
+    for bad in ["../evil", "a/b", "a\\b", "a\0b", "..", ".", ""] {
+        let args = [bad.to_string(), "why".to_string()];
+        assert_eq!(
+            DigAdd::main(&w.q.tools, &args),
+            1,
+            "slug {bad:?} must be refused"
+        );
+    }
+    assert_eq!(fs::read_to_string(&evil).unwrap(), TOPIC);
+    assert_eq!(fs::read_to_string(&nested).unwrap(), TOPIC);
+    assert!(!w.q.pairs.root.join("evil.json").exists());
+}

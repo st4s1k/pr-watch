@@ -9,7 +9,8 @@ use prw_core::cli::Cli;
 use prw_types::statedir::StateDir;
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::process::Command;
+use std::path::Path;
+use std::process::{Command, Stdio};
 
 pub const NEXTEST: &str = "0.9.150";
 const SWEEP: &str = "0.8.0";
@@ -34,22 +35,23 @@ impl Machine {
         s.say("cargo: there");
         let bin = cargo
             .parent()
-            .map(std::path::Path::to_path_buf)
-            .unwrap_or_default();
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
         if Setup::output(Command::new(bin.join("cargo-nextest")).arg("--version"))
             .is_some_and(|v| v.contains(NEXTEST))
         {
             s.say(format!("nextest: {NEXTEST}"));
         } else {
-            let fetch = format!(
-                "curl -LsSf https://get.nexte.st/{NEXTEST}/mac | tar zxf - -C {}",
-                bin.display()
-            );
-            if Setup::quiet(Command::new("bash").args(["-c", &fetch])) {
+            let url = format!("https://get.nexte.st/{NEXTEST}/mac");
+            if Self::install_nextest(&url, &bin) {
                 s.say(format!("nextest: {NEXTEST}, in {}", bin.display()));
             } else {
                 s.say("nextest: not installed");
-                s.need(fetch);
+                s.need(format!(
+                    "curl -LsSf {url} | tar zxf - -C {}",
+                    Self::sh_quote(&bin)
+                ));
             }
         }
         Self::pinned(s, &cargo, &bin, "cargo-sweep", SWEEP);
@@ -68,6 +70,37 @@ impl Machine {
                 bin.display()
             ));
         }
+    }
+
+    fn install_nextest(url: &str, bin: &Path) -> bool {
+        let Ok(mut fetch) = Command::new("curl")
+            .args(["-LsSf", url])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+        else {
+            return false;
+        };
+        let Some(body) = fetch.stdout.take() else {
+            let _ = fetch.kill();
+            let _ = fetch.wait();
+            return false;
+        };
+        let unpack = Command::new("tar")
+            .args(["zxf", "-", "-C"])
+            .arg(bin)
+            .stdin(Stdio::from(body))
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        let fetched = fetch.wait();
+        fetched.is_ok_and(|st| st.success()) && unpack.is_ok_and(|st| st.success())
+    }
+
+    fn sh_quote(path: &Path) -> String {
+        let text = path.display().to_string();
+        format!("'{}'", text.replace('\'', "'\\''"))
     }
 
     fn pinned(

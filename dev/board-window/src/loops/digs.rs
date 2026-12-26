@@ -36,6 +36,12 @@ impl Dig {
     }
 
     pub fn write(&self, queue: &Path) -> io::Result<()> {
+        if !topics::valid_slug(&self.topic) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("invalid topic slug: {}", self.topic),
+            ));
+        }
         let file = Self::file(queue, &self.topic);
         fs::create_dir_all(queue.join("digs"))?;
         let text = serde_json::to_string_pretty(self)?;

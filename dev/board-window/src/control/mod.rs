@@ -22,7 +22,8 @@ use crate::error::Error;
 use crate::reader::doctors::LANES;
 use jiff::Zoned;
 pub use sessionhost::{
-    attach_hint, mux, note_refusal, restart_detached, take_refused, HostSessions, SessionHost,
+    attach_hint, mux, note_refusal, restart_detached, take_refused, EnvVar, ExecSpec, HostSessions,
+    SessionHost,
 };
 use std::fmt::Write as _;
 use std::path::Path;

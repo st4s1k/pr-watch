@@ -1,3 +1,4 @@
+use crate::guardshell::GuardShell;
 use crate::held::World;
 use crate::hookspan::HookSpan;
 use jiff::civil::DateTime;
@@ -24,6 +25,32 @@ pub const RULES: &[(&str, &str)] = &[
     ("sleep-poll", "a bare sleep of 30s or more wastes turns polling: run the slow command with run_in_background: true and end the turn instead of sleeping and tailing /tmp/claude-*"),
     ("session-message", "a message to a PR Watch session is held once when the session's own guard refuses a command or path in it (held.rs)"),
 ];
+
+const WRITE_TOOLS: &[&str] = &[
+    "Edit",
+    "Write",
+    "MultiEdit",
+    "NotebookEdit",
+    "edit_file",
+    "write_file",
+    "write_to_file",
+    "replace_file_content",
+    "multi_replace_file_content",
+    "sed_file",
+];
+
+const WRITE_PATH_KEYS: &[&str] = &[
+    "file_path",
+    "notebook_path",
+    "Path",
+    "AbsolutePath",
+    "TargetFile",
+    "File",
+];
+
+fn queue_edit_message() -> String {
+    "queue-edit: never edit a file under dev/queue/ or ~/.pr-watch-dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one fold part, a bare `Part N` line; an unfolded item: replace) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
+}
 
 pub struct Guard;
 
@@ -65,13 +92,11 @@ impl Guard {
                 text("path").or_else(|| text("SearchDirectory"))?,
                 text("pattern").or_else(|| text("Pattern")).unwrap_or(""),
             ),
-            "Edit" | "Write" | "edit_file" | "write_file" => text("file_path")
-                .or_else(|| text("Path"))
-                .or_else(|| text("TargetFile"))
-                .filter(|p| p.contains("/dev/queue/") || p.contains("/.pr-watch-dev/queue/"))
-                .map(|_| {
-                    "queue-edit: never edit a file under dev/queue/ or ~/.pr-watch-dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one fold part, a bare `Part N` line; an unfolded item: replace) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
-                }),
+            t if WRITE_TOOLS.contains(&t) => WRITE_PATH_KEYS
+                .iter()
+                .find_map(|k| text(k))
+                .filter(|p| GuardShell::is_queue_path(p))
+                .map(|_| queue_edit_message()),
             "Agent" | "invoke_subagent" => agent(&input),
             _ => None,
         }
@@ -100,11 +125,14 @@ fn bash(cmd: &str) -> Option<String> {
     if sleep_poll(cmd) {
         return Some("sleep-poll: do not poll with sleep >= 30s. Run the slow command with run_in_background: true and end the turn instead of sleeping and tailing /tmp/claude-*.".into());
     }
+    if GuardShell::queue_edit_bash(&strip_heredocs(cmd)) {
+        return Some(queue_edit_message());
+    }
     segments(cmd).iter().find_map(|words| {
-        let first = words.iter().find(|w| !w.contains('='))?.as_str();
+        let (first, args) = GuardShell::unwrap_command(words)?;
         match first {
-            "git" => stash(words).or_else(|| worktree_force(words)),
-            "pkill" => pkill_self(words, cmd).or_else(|| pkill_wide(words)),
+            "git" => stash(args).or_else(|| worktree_force(args)),
+            "pkill" => pkill_self(args, cmd).or_else(|| pkill_wide(args)),
             _ => None,
         }
     })
@@ -193,10 +221,10 @@ fn is_read_only_pipe(before: &str) -> bool {
     let Some(words) = segments(outer_stage(first_stage)).into_iter().next() else {
         return false;
     };
-    let mut iter = words.iter().skip_while(|w| w.contains('='));
-    let Some(cmd) = iter.next().map(String::as_str) else {
+    let Some((cmd, args)) = GuardShell::unwrap_command(&words) else {
         return false;
     };
+    let mut iter = args.iter();
     if matches!(
         cmd,
         "grep"
@@ -233,10 +261,7 @@ fn is_read_only_pipe(before: &str) -> bool {
     }
     if cmd == "git" {
         let rest: Vec<&str> = iter.map(String::as_str).collect();
-        let mut i = 0;
-        while i < rest.len() && rest[i].starts_with('-') {
-            i += if matches!(rest[i], "-C" | "-c") { 2 } else { 1 };
-        }
+        let i = GuardShell::git_subcommand_index(&rest);
         return match rest.get(i).copied() {
             Some(
                 "status" | "log" | "grep" | "tag" | "show" | "diff" | "branch" | "ls-tree"
@@ -307,19 +332,12 @@ fn agent(input: &Value) -> Option<String> {
     })
 }
 
-fn stash(words: &[String]) -> Option<String> {
-    let mut i = 1;
-    while i < words.len() && words[i].starts_with('-') {
-        i += if matches!(words[i].as_str(), "-C" | "-c") {
-            2
-        } else {
-            1
-        };
-    }
-    if words.get(i)? != "stash" {
+fn stash(args: &[String]) -> Option<String> {
+    let i = GuardShell::git_subcommand_index(args);
+    if args.get(i)? != "stash" {
         return None;
     }
-    let rest = &words[i + 1..];
+    let rest = &args[i + 1..];
     let has_message = |w: &[String]| {
         w.iter()
             .any(|a| a == "-m" || a == "--message" || a.starts_with("--message="))
@@ -335,32 +353,24 @@ fn stash(words: &[String]) -> Option<String> {
     })
 }
 
-fn worktree_force(words: &[String]) -> Option<String> {
-    let mut i = 1;
-    while i < words.len() && words[i].starts_with('-') {
-        i += if matches!(words[i].as_str(), "-C" | "-c") {
-            2
-        } else {
-            1
-        };
-    }
-    if words.get(i)? != "worktree" || words.get(i + 1)? != "remove" {
+fn worktree_force(args: &[String]) -> Option<String> {
+    let i = GuardShell::git_subcommand_index(args);
+    if args.get(i)? != "worktree" || args.get(i + 1)? != "remove" {
         return None;
     }
-    words[i + 2..].iter().any(|w| w == "--force" || w == "-f").then(|| {
+    args[i + 2..].iter().any(|w| w == "--force" || w == "-f").then(|| {
         "worktree-force: a forced removal can delete work nobody pushed (2026-11-17: both builds of the night used it). Run `dev/board-window/target/release/prw-dev run target-sweep drop <path>` first, which deletes the build folder, then the plain `git worktree remove <path>`. If that still refuses, do not force it: report the files left.".into()
     })
 }
 
-fn pkill_self(words: &[String], cmd: &str) -> Option<String> {
-    let has_f = words
+fn pkill_self(args: &[String], cmd: &str) -> Option<String> {
+    let has_f = args
         .iter()
-        .skip(1)
         .any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('f'));
     if !has_f {
         return None;
     }
-    let pattern = words.iter().skip(1).find(|w| !w.starts_with('-'))?;
+    let pattern = args.iter().find(|w| !w.starts_with('-'))?;
     let hit = match Regex::new(pattern) {
         Ok(re) => re.is_match(cmd),
         Err(_) => cmd.contains(pattern.as_str()),
@@ -370,17 +380,15 @@ fn pkill_self(words: &[String], cmd: &str) -> Option<String> {
     })
 }
 
-fn pkill_wide(words: &[String]) -> Option<String> {
-    let has_f = words
+fn pkill_wide(args: &[String]) -> Option<String> {
+    let has_f = args
         .iter()
-        .skip(1)
         .any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('f'));
     if !has_f {
         return None;
     }
-    let pattern: String = words
+    let pattern: String = args
         .iter()
-        .skip(1)
         .find(|w| !w.starts_with('-'))?
         .chars()
         .filter(|c| !matches!(c, '[' | ']'))
@@ -540,14 +548,13 @@ fn strip_heredocs(cmd: &str) -> String {
 fn sleep_poll(cmd: &str) -> bool {
     let stripped = strip_heredocs(cmd);
     segments(&stripped).iter().any(|words| {
-        let mut rest = words
-            .iter()
-            .map(String::as_str)
-            .skip_while(|w| w.contains('=') || matches!(*w, "do" | "then" | "else" | "elif" | "!"));
-        if rest.next() != Some("sleep") {
+        let Some((name, args)) = GuardShell::unwrap_command(words) else {
+            return false;
+        };
+        if name != "sleep" {
             return false;
         }
-        let total: f64 = rest.filter_map(parse_sleep_secs).sum();
+        let total: f64 = args.iter().filter_map(|a| parse_sleep_secs(a)).sum();
         total >= 30.0
     })
 }

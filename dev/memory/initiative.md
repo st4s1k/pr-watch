@@ -45,6 +45,7 @@ My facts settle a question → act + say what I did. Ask only what's the maintai
 - Diff that only moves a timestamp/newline: commit w/o asking; asked, the maintainer couldn't tell what they'd be keeping (2026-11-09).
 - Never ask permission to investigate, judge usefulness, or act on uncontroversial fixes/unparks; never ask about old items or past decisions nobody can hold in mind → investigate, decide, act, and suggest concrete ideas unasked instead (2026-12-14).
 - Never invent a strawman partial-patch option to ask a quiz. Queue internal dev-tools root fixes with no UI change, outward action, or trade-off directly under `"dev chat pick, operational"` (2026-12-24).
+- Proven compiler/binary false positives in the release file scan (`release.py`): back up, fix, verify real-leak checks still pass, restart the release, and report in 1 plain line — no asking the maintainer to judge parser internals. Stop and ask only on real or uncertain hits (real text, docs, filenames, secrets, emails) (2026-12-26, DECISIONS "Dev chat fixes proven compiler false positives in the release scan without asking (2026-12-26).").
 
 ## Save a correction at once
 

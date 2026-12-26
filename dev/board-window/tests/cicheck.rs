@@ -6,7 +6,7 @@ use prw_dev::ship::cargo::{Cargo, Checks, BOARD_CRATES};
 use prw_dev::ship::cicheck::{
     CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, RunCancelled, FIND_POLL_SECS,
     FIND_SECS, OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, RUNNER_TRIES, RUNNER_WAIT_SECS,
-    SHIP_BRANCH, TRAIN_BRANCH,
+    SHIP_BRANCH, TRAIN_BRANCH, WAIT_SECS,
 };
 use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::underway::NotStarted;
@@ -2678,4 +2678,65 @@ fn a_runner_failure_on_every_try_goes_back_red_naming_the_runner_reason() {
     assert_eq!(bad, ["runner failure, step Rust: Failed to connect"]);
     assert_eq!(w.reruns.borrow().len(), RUNNER_TRIES as usize);
     assert!(w.now.get() >= 1_000 + u64::from(RUNNER_TRIES) * RUNNER_WAIT_SECS);
+}
+
+#[test]
+fn real_ci_counts_awake_time_from_one_process_clock() {
+    let world = Real::at(Path::new("/t/dev"), "");
+    let first = RealCi::from(&world, "aaa1111").now();
+    let second = RealCi::from(&world, "bbb2222").now();
+    assert!(
+        first < 3600,
+        "RealCi::now returned wall-clock epoch time: {first}"
+    );
+    assert!(second >= first && second - first < 10, "{first} {second}");
+}
+
+#[test]
+fn transient_poll_errors_before_awake_deadline_retry_and_reach_green() {
+    let w = FakeCi {
+        now: Cell::new(0),
+        ..FakeCi::new(Some("tree1"))
+    };
+    *w.runs.borrow_mut() = vec![Some(vec![]), None, None, None, Some(vec!["20".into()])];
+    *w.statuses.borrow_mut() = vec![
+        CiRunStatus::Running,
+        CiRunStatus::Running,
+        CiRunStatus::Green,
+    ];
+    assert_eq!(checked(&w, "aaa1111"), green());
+    assert_eq!(w.unavailable_streak(), 0);
+    assert_eq!(
+        *w.slept.borrow(),
+        [
+            FIND_POLL_SECS,
+            FIND_POLL_SECS,
+            FIND_POLL_SECS,
+            POLL_SECS,
+            POLL_SECS,
+        ]
+    );
+
+    let find_late = FakeCi {
+        now: Cell::new(0),
+        ..FakeCi::new(Some("tree1"))
+    };
+    *find_late.runs.borrow_mut() = vec![Some(vec![]), None];
+    assert_eq!(
+        checked(&find_late, "bbb2222"),
+        CiOutcome::Unavailable("linux-check run did not start".into())
+    );
+    assert!(find_late.now.get() >= FIND_SECS);
+
+    let wait_late = FakeCi {
+        now: Cell::new(0),
+        ..FakeCi::new(Some("tree1"))
+    };
+    *wait_late.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
+    *wait_late.statuses.borrow_mut() = vec![CiRunStatus::Running];
+    assert_eq!(
+        checked(&wait_late, "ccc3333"),
+        CiOutcome::Unavailable("linux-check timed out".into())
+    );
+    assert!(wait_late.now.get() >= WAIT_SECS);
 }

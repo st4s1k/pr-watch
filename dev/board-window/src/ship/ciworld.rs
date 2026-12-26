@@ -16,9 +16,12 @@ use crate::githubrun::{error_beside_tests, COPY};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::LazyLock;
+use std::time::{Duration, Instant};
 
 pub const MAX_CHECKED_REFS: usize = 32;
+
+static AWAKE: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 pub struct RealCi<'a> {
     real: &'a Real,
@@ -174,9 +177,7 @@ impl CiWorld for RealCi<'_> {
     }
 
     fn now(&self) -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs())
+        AWAKE.elapsed().as_secs()
     }
 
     fn stopped(&self) -> bool {

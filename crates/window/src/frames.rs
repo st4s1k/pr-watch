@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use prw_core::budget::Budget;
 use prw_core::started::Started;
@@ -24,51 +24,75 @@ struct Spent {
 }
 
 #[derive(Default)]
-pub struct Frames {
-    began: Option<Instant>,
+struct FrameWork {
+    began: Option<Duration>,
     cpu: Option<Duration>,
-    lapped: Option<Instant>,
+    lapped: Option<Duration>,
     logic: Spent,
     slowest: Option<Step>,
     pane: Option<Step>,
 }
 
+pub struct Frames {
+    clock: Box<dyn Fn() -> Duration>,
+    work: FrameWork,
+}
+
+impl Default for Frames {
+    fn default() -> Self {
+        let origin = clock::begin();
+        Self::with_clock(move || origin.elapsed())
+    }
+}
+
 impl Frames {
+    pub fn with_clock(clock: impl Fn() -> Duration + 'static) -> Self {
+        Self {
+            clock: Box::new(clock),
+            work: FrameWork::default(),
+        }
+    }
+
     pub fn begin(&mut self) {
-        *self = Self::default();
+        self.work = FrameWork::default();
         self.resume();
     }
 
     pub fn resume(&mut self) {
-        let now = clock::begin();
-        self.began = Some(now);
-        self.lapped = Some(now);
-        self.cpu = Computer::thread_cpu();
+        let now = (self.clock)();
+        self.work.began = Some(now);
+        self.work.lapped = Some(now);
+        self.work.cpu = Computer::thread_cpu();
     }
 
     pub fn step(&mut self, name: &'static str) {
-        let Some(lapped) = self.lapped.replace(clock::begin()) else {
+        let now = (self.clock)();
+        let Some(lapped) = self.work.lapped.replace(now) else {
             return;
         };
-        let took = lapped.elapsed();
-        if self.slowest.is_none_or(|slowest| took > slowest.took) {
-            self.slowest = Some(Step { name, took });
+        let took = now.saturating_sub(lapped);
+        if self.work.slowest.is_none_or(|slowest| took > slowest.took) {
+            self.work.slowest = Some(Step { name, took });
         }
     }
 
     pub fn pane(&mut self, step: Step) {
-        if self.pane.is_none_or(|slowest| step.took > slowest.took) {
-            self.pane = Some(step);
+        if self
+            .work
+            .pane
+            .is_none_or(|slowest| step.took > slowest.took)
+        {
+            self.work.pane = Some(step);
         }
     }
 
     pub fn pause(&mut self) {
-        self.logic = self.stop();
+        self.work.logic = self.stop();
     }
 
     pub fn end(&mut self) {
         let ui = self.stop();
-        let frame = std::mem::take(self);
+        let frame = std::mem::take(&mut self.work);
         let own = frame.logic.own.zip(ui.own).map(|(logic, ui)| logic + ui);
         Self::after(frame.logic.wall, ui.wall, frame.slowest, frame.pane, || {
             Effort::now(own)
@@ -109,13 +133,15 @@ impl Frames {
     }
 
     fn stop(&mut self) -> Spent {
-        self.lapped = None;
+        self.work.lapped = None;
+        let now = (self.clock)();
         Spent {
             wall: self
+                .work
                 .began
                 .take()
-                .map_or(Duration::ZERO, |began| began.elapsed()),
-            own: Computer::thread_cpu_since(self.cpu.take()),
+                .map_or(Duration::ZERO, |began| now.saturating_sub(began)),
+            own: Computer::thread_cpu_since(self.work.cpu.take()),
         }
     }
 

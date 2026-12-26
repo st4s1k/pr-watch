@@ -113,6 +113,12 @@ impl App {
     }
 
     #[must_use]
+    pub fn with_frame_clock(mut self, clock: impl Fn() -> Duration + 'static) -> Self {
+        self.timing = Frames::with_clock(clock);
+        self
+    }
+
+    #[must_use]
     pub fn with_desk(mut self, desk: Box<dyn Desk>) -> Self {
         self.desk = desk;
         self

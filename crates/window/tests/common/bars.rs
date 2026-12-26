@@ -26,6 +26,7 @@ pub struct Bars {
     pub highlighted: Arc<Mutex<Vec<bool>>>,
     pub removed: Arc<Mutex<usize>>,
     pub slow: Arc<Mutex<Option<SlowCall>>>,
+    pub elapsed: Arc<Mutex<Duration>>,
 }
 
 struct FakeBar(Bars);
@@ -36,6 +37,11 @@ impl Bars {
         Tray::new(Box::new(FakeBar(self.clone())))
     }
 
+    pub fn frame_clock(&self) -> impl Fn() -> Duration + 'static {
+        let elapsed = Arc::clone(&self.elapsed);
+        move || *elapsed.lock().unwrap()
+    }
+
     pub fn choose_in_menu_bar(&self, action: MenuAction) {
         let sender = self.actions.lock().unwrap().clone();
         sender.expect("the icon was made").send(action).unwrap();
@@ -43,7 +49,7 @@ impl Bars {
 
     fn called(&self, call: SlowCall) {
         if *self.slow.lock().unwrap() == Some(call) {
-            std::thread::sleep(SlowCall::TAKES);
+            *self.elapsed.lock().unwrap() += SlowCall::TAKES;
         }
     }
 }

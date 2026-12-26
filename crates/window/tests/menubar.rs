@@ -53,7 +53,8 @@ fn open_hidden(name: &str) -> (Harness<'static, App>, SyncSender<Knock>) {
 fn open_with_icon(name: &str) -> (Harness<'static, App>, Bars) {
     let bars = Bars::default();
     let tray = bars.tray();
-    let mut harness = built(name, |app| app.with_tray(tray));
+    let clock = bars.frame_clock();
+    let mut harness = built(name, |app| app.with_tray(tray).with_frame_clock(clock));
     harness.run_steps(3);
     (harness, bars)
 }

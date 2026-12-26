@@ -233,3 +233,24 @@ fn a_computer_above_its_core_count_is_busy_for_a_frame() {
     assert!(!Effort::at(Some(Duration::from_millis(16)), 10.0, 10).busy);
     assert!(!Effort::at(Some(Duration::from_millis(16)), 4.0, 10).busy);
 }
+
+#[test]
+fn a_frame_with_an_injected_clock_measures_only_that_clock() {
+    let dir = fresh_dir("prw-frames-clock");
+    let now = std::sync::Arc::new(std::sync::Mutex::new(Duration::ZERO));
+    let read = std::sync::Arc::clone(&now);
+    let mut frames = Frames::with_clock(move || *read.lock().unwrap());
+    let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
+        frames.begin();
+        frames.pause();
+        frames.resume();
+        *now.lock().unwrap() += Duration::from_millis(120);
+        frames.step("tray_icon");
+        frames.step("draw_frame");
+        frames.end();
+    });
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["step"], "tray_icon", "{lines:?}");
+    assert_eq!(lines[0]["step_ms"], 120.0, "{lines:?}");
+    assert_eq!(lines[0]["ms"], 120.0, "{lines:?}");
+}

@@ -894,21 +894,24 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
             common::usage(r, |u| u.chart = json!(null));
         }),
     ));
-    for (name, read) in states {
-        let mut h = common::running(read, &prw_dev::Recorder::new(), WIDE);
-        for title in [
-            "Settings",
-            "Jobs settings",
-            "Notifications",
-            "Errors",
-            "Sessions",
-            "Tools",
+    let unfolded = |read| {
+        let mut board = Board::running(read, std::sync::Arc::new(Recorder::new()));
+        for key in [
+            "SETTINGS",
+            "JOBSET",
+            "NOTIFICATIONS",
+            "ERRORS",
+            "SESSIONS",
+            "TOOLS",
         ] {
-            if h.query_by_label(&format!("fold {title}")).is_some() {
-                fold(&mut h, title);
-            }
+            board.folded.remove(key);
         }
-        settle(&mut h);
+        board
+    };
+    let mut h = common::drawn_from(unfolded(json!(null)), WIDE);
+    for (name, read) in states {
+        *h.state_mut() = unfolded(read);
+        h.run_steps(2);
         assert!(h.ctx.content_rect().width() > 0.0, "{name}");
     }
 }

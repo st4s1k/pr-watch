@@ -32,6 +32,18 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 7. `dev/specs/agy-compat.md` for the work that makes PR Watch run on Antigravity too. Start at its section 6.
 8. `~/.pr-watch-dev/topics/handover-agy.md` when the dev chat (Claude Code) is out of usage. It holds the rules and says where the open work is: the topic files.
 
+## When the maintainer says resume
+
+When the maintainer starts a chat or clears it with `/clear` and sends `resume`:
+
+1. Check `~/.pr-watch-dev/state/settle-handover.md`. If it exists and was not already shown by the `SessionStart` hook,
+   read it, act on its carried message and points first, and remove the file once read.
+2. Read `~/.pr-watch-dev/topics/handover-agy.md` and every open topic file in `~/.pr-watch-dev/topics/` (skip
+   `away.md` and `handover-agy.md`).
+3. Check `prw-dev run mode` (if `away`, or back to `normal` with an unread away section, check the newest section of
+   `~/.pr-watch-dev/topics/away.md`), `prw-dev run status`, and `~/.pr-watch-dev/queue/parked/`.
+4. Reply in a few short lines with where things stand, then continue any unblocked open work.
+
 ## When you may take an item
 
 - Only while `prw-dev run status` says every runner is stopped and `~/.pr-watch-dev/state/.ship.lock` does not exist. Check

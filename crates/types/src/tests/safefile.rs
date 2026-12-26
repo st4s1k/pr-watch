@@ -66,3 +66,64 @@ fn failed_write_in_readonly_folder_keeps_old_file_and_leaves_no_temp() {
     assert!(temps_in(&dir).is_empty(), "{:?}", temps_in(&dir));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn write_private_tightens_existing_looser_file_to_0600() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = temp_dir("private-tighten");
+    let file = dir.join("secret.json");
+    fs::write(&file, b"old").unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+
+    SafeFile::write_private(&file, b"new-secret").unwrap();
+
+    assert_eq!(
+        fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), "new-secret");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn write_private_creates_new_file_with_0600() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = temp_dir("private-new");
+    let file = dir.join("secret.json");
+
+    SafeFile::write_private(&file, b"secret").unwrap();
+
+    assert_eq!(
+        fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), "secret");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn create_private_dir_sets_0700_and_tightens_existing_dir() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = temp_dir("private-dir");
+    let private = root.join("nested").join("tokens");
+
+    SafeFile::create_private_dir(&private).unwrap();
+    assert_eq!(
+        fs::metadata(&private).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+
+    fs::set_permissions(&private, fs::Permissions::from_mode(0o755)).unwrap();
+    SafeFile::create_private_dir(&private).unwrap();
+    assert_eq!(
+        fs::metadata(&private).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    let _ = fs::remove_dir_all(&root);
+}

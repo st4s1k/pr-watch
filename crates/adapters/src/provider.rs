@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use reqwest::blocking::Client;
 use serde_json::{json, Map, Value};
 
+use crate::testenv::TestEnv;
 use prw_core::cli::provider::{Provider, MESSAGE_LIMIT};
 use prw_core::cli::Cli;
 use prw_core::plan::{parse, Plan, LONGEST_WAIT, SHORTEST_WAIT};
@@ -180,13 +181,11 @@ fn agy_args(turn: &Turn) -> Vec<String> {
 fn read() -> Result<Plan, PlanError> {
     let started = Instant::now();
     let limit = limit();
-    let (address, token, kind) = if let Ok(address) = std::env::var("PRW_PLAN_ADDRESS") {
+    let (address, token, kind) = if let Some(address) = TestEnv::var("PRW_PLAN_ADDRESS") {
         (
             address,
-            std::env::var("PRW_PLAN_TOKEN").unwrap_or_default(),
-            std::env::var(TYPE_STAND_IN)
-                .ok()
-                .filter(|kind| !kind.is_empty()),
+            TestEnv::var("PRW_PLAN_TOKEN").unwrap_or_default(),
+            TestEnv::var(TYPE_STAND_IN).filter(|kind| !kind.is_empty()),
         )
     } else {
         let (token, kind) = login(limit)?;
@@ -258,8 +257,9 @@ fn login(limit: Duration) -> Result<(String, Option<String>), PlanError> {
 
 #[cfg(target_os = "macos")]
 fn secret_store_item(limit: Duration) -> Option<String> {
-    let command =
-        std::env::var("PRW_SECURITY_COMMAND").unwrap_or_else(|_| "/usr/bin/security".into());
+    let command = TestEnv::var("PRW_SECURITY_COMMAND")
+        .filter(|program| !program.is_empty())
+        .unwrap_or_else(|| "/usr/bin/security".into());
     security_item(&command, limit)
 }
 

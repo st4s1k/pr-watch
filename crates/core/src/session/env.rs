@@ -115,7 +115,10 @@ impl<'a> DockerEnv<'a> {
         };
         let yours = config_in(&source);
         let own = self.state.join("docker");
-        let made = SafeFile::write(
+        if SafeFile::create_private_dir(&own).is_err() {
+            return Vec::new();
+        }
+        let made = SafeFile::write_private(
             &own.join("config.json"),
             config_for(&yours, &source).to_string().as_bytes(),
         );

@@ -10,6 +10,7 @@ pub mod programs;
 pub mod provider;
 pub mod session;
 pub mod systemclock;
+pub(crate) mod testenv;
 pub mod tokens;
 
 #[cfg(test)]

@@ -845,3 +845,99 @@ fn a_computer_with_no_password_store_has_no_token_and_a_locked_store_fails() {
         "{failed}"
     );
 }
+
+#[test]
+fn security_store_rejects_unsafe_account_and_service_without_spawning() {
+    let s = testkit::Sandbox::answering(&json!([]));
+    let program = s.fake("fake-security");
+    let program = program.to_str().unwrap();
+
+    for bad in [
+        "bad\"host",
+        "bad'host",
+        "bad\nhost",
+        "bad\rhost",
+        "bad\0host",
+        "bad host",
+        "bad\\host",
+        "bad#host",
+        "-flag",
+        "",
+    ] {
+        assert!(
+            super::store::security_store(program, "pr-watch-github", bad, "tok").is_err(),
+            "account {bad:?} must be rejected"
+        );
+        assert!(
+            super::store::security_store(program, bad, "github.com", "tok").is_err(),
+            "service {bad:?} must be rejected"
+        );
+    }
+
+    assert!(s.security_calls().is_empty(), "{:?}", s.security_calls());
+}
+
+#[test]
+fn secret_types_redact_values_in_debug() {
+    let entry = super::file::PrivateEntry {
+        account: "github.com".into(),
+        value: "ghp_super_secret_value".into(),
+    };
+    let entry_dbg = format!("{entry:?}");
+    assert!(!entry_dbg.contains("ghp_super_secret_value"), "{entry_dbg}");
+    assert!(entry_dbg.contains("<redacted>"), "{entry_dbg}");
+
+    let jira = super::jira::JiraLoginData {
+        email: "user@example.test".into(),
+        token: "jira_super_secret_token".into(),
+    };
+    let jira_dbg = format!("{jira:?}");
+    assert!(!jira_dbg.contains("jira_super_secret_token"), "{jira_dbg}");
+    assert!(jira_dbg.contains("<redacted>"), "{jira_dbg}");
+
+    let kept_jira = super::jira::KeptJira {
+        login: jira,
+        place: TokenPlace::Store,
+    };
+    let kept_jira_dbg = format!("{kept_jira:?}");
+    assert!(
+        !kept_jira_dbg.contains("jira_super_secret_token"),
+        "{kept_jira_dbg}"
+    );
+    assert!(kept_jira_dbg.contains("<redacted>"), "{kept_jira_dbg}");
+
+    let kept = super::KeptToken {
+        value: "ghp_another_secret".into(),
+        place: TokenPlace::File,
+    };
+    let kept_dbg = format!("{kept:?}");
+    assert!(!kept_dbg.contains("ghp_another_secret"), "{kept_dbg}");
+    assert!(kept_dbg.contains("<redacted>"), "{kept_dbg}");
+}
+
+#[cfg(unix)]
+#[test]
+fn private_files_write_creates_0700_tokens_dir_from_scratch() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = temp_tokens_dir("fresh-tokens-dir");
+    assert!(!dir.exists());
+
+    super::file::PrivateFiles::in_dir(&dir)
+        .write("github.com", "tok-fresh")
+        .unwrap();
+
+    assert_eq!(
+        std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(dir.join("github.com"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}

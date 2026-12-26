@@ -69,6 +69,41 @@ impl Jira {
             .to_string()
     }
 
+    fn is_loopback_host(host: Option<&str>) -> bool {
+        let Some(host) = host else {
+            return false;
+        };
+        if host.eq_ignore_ascii_case("localhost") {
+            return true;
+        }
+        let bare = host
+            .strip_prefix('[')
+            .and_then(|s| s.strip_suffix(']'))
+            .unwrap_or(host);
+        bare.parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+    }
+
+    fn check_site(site: &str) -> Result<String, Fail> {
+        let trimmed = site.trim().trim_end_matches('/');
+        let parsed = reqwest::Url::parse(trimmed).map_err(|_| Fail::Failed {
+            status: None,
+            line: format!("Jira site must use https://: {trimmed}"),
+        })?;
+        let allowed = match parsed.scheme() {
+            "https" => parsed.host_str().is_some(),
+            "http" => Self::is_loopback_host(parsed.host_str()),
+            _ => false,
+        };
+        if !allowed {
+            return Err(Fail::Failed {
+                status: None,
+                line: format!("Jira site must use https://: {trimmed}"),
+            });
+        }
+        Ok(trimmed.to_string())
+    }
+
     fn credentials(state_dir: &StateDir) -> Result<(String, Login), Fail> {
         let site = Self::site_of(state_dir);
         if site.is_empty() {
@@ -76,6 +111,7 @@ impl Jira {
                 "no Jira site: write it in Settings › Accounts, then {LOGIN_HINT}"
             )));
         }
+        let site = Self::check_site(&site)?;
         let kept = Self::saved(state_dir)?
             .ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
         Ok((
@@ -106,9 +142,9 @@ impl Jira {
         })
     }
 
-    fn with_pool(site: &str, login: Login, http: Arc<HttpPool>) -> Self {
-        let site = site.trim().trim_end_matches('/').to_string();
-        Self { site, login, http }
+    fn with_pool(site: &str, login: Login, http: Arc<HttpPool>) -> Result<Self, Fail> {
+        let site = Self::check_site(site)?;
+        Ok(Self { site, login, http })
     }
 
     fn site(&self) -> &str {

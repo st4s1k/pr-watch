@@ -10,11 +10,13 @@ pub(super) use super::answer::Answer;
 use super::call::Call;
 use super::pagebodies::PageBodies;
 use super::pause::{Pause, Resource};
+use super::senderr::SendErr;
 #[cfg(test)]
 use crate::httppool::Stamp;
 pub use crate::httppool::CONNECT_LIMIT;
 use crate::httppool::{self, HttpPool};
 use crate::keychain::Keychain;
+use crate::testenv::TestEnv;
 use prw_core::process::{self, Failed};
 use prw_core::reach::Reach;
 use prw_core::HostError;
@@ -37,13 +39,6 @@ pub(super) struct Api {
     away: Mutex<HashSet<String>>,
     pause: Pause,
     state_dir: Option<StateDir>,
-}
-
-struct SendErr {
-    status: Option<u16>,
-    why: &'static str,
-    left: Option<u64>,
-    failed: Failed,
 }
 
 impl Api {
@@ -116,7 +111,7 @@ impl Api {
     }
 
     pub fn base(host: &str) -> String {
-        if let Ok(base) = std::env::var("PRW_GITHUB_API") {
+        if let Some(base) = TestEnv::var("PRW_GITHUB_API") {
             return base.trim_end_matches('/').to_string();
         }
         if host.is_empty() || host == "github.com" {
@@ -127,7 +122,7 @@ impl Api {
     }
 
     pub fn graphql_url(host: &str) -> String {
-        if let Ok(base) = std::env::var("PRW_GITHUB_API") {
+        if let Some(base) = TestEnv::var("PRW_GITHUB_API") {
             return format!("{}/graphql", base.trim_end_matches('/'));
         }
         if host.is_empty() || host == "github.com" {
@@ -145,7 +140,7 @@ impl Api {
             reqwest::Url::parse(address).is_ok_and(|own| own.origin() == target.origin())
         };
         is_target(&Self::base(host))
-            || (std::env::var_os("PRW_GITHUB_API").is_none()
+            || (!TestEnv::is_set("PRW_GITHUB_API")
                 && (host.is_empty() || host == "github.com")
                 && is_target(UPLOADS))
     }
@@ -649,16 +644,11 @@ impl Api {
         let reply = self
             .build_request(host, token, call, limit)?
             .send()
-            .map_err(|why| SendErr {
-                status: None,
-                why: Self::reqwest_why(&why),
-                left: None,
-                failed: Self::failed(host, &why),
-            })?;
+            .map_err(|why| SendErr::from_reqwest(Self::named(host), &why))?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
         let body = reply
             .text()
-            .map_err(|why| Self::body_err(host, status, &why))?;
+            .map_err(|why| SendErr::body(Self::named(host), status, &why))?;
         if use_pause {
             if let Some(err) = self.record_pause(host, resource, status, &headers, &body) {
                 return Err(err);
@@ -688,17 +678,12 @@ impl Api {
         let reply = self
             .build_request(host, token, call, limit)?
             .send()
-            .map_err(|why| SendErr {
-                status: None,
-                why: Self::reqwest_why(&why),
-                left: None,
-                failed: Self::failed(host, &why),
-            })?;
+            .map_err(|why| SendErr::from_reqwest(Self::named(host), &why))?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
         if status == 304 || status >= 400 {
             let bytes = reply
                 .bytes()
-                .map_err(|why| Self::body_err(host, status, &why))?;
+                .map_err(|why| SendErr::body(Self::named(host), status, &why))?;
             let answer = Answer {
                 status,
                 headers,
@@ -724,53 +709,8 @@ impl Api {
         let bytes = reply
             .bytes()
             .map(|bytes| bytes.to_vec())
-            .map_err(|why| Self::body_err(host, status, &why))?;
+            .map_err(|why| SendErr::body(Self::named(host), status, &why))?;
         Ok((status, bytes))
-    }
-
-    fn body_err(host: &str, status: u16, why: &reqwest::Error) -> SendErr {
-        SendErr {
-            status: Some(status),
-            why: if why.is_timeout() {
-                "timeout"
-            } else {
-                "closed"
-            },
-            left: None,
-            failed: Self::failed(host, why),
-        }
-    }
-
-    fn reqwest_why(why: &reqwest::Error) -> &'static str {
-        if why.is_connect() {
-            "connect"
-        } else if why.is_timeout() {
-            "timeout"
-        } else {
-            "closed"
-        }
-    }
-
-    fn failed(host: &str, why: &reqwest::Error) -> Failed {
-        let host = Self::named(host);
-        if why.is_connect() {
-            let line = if why.is_timeout() {
-                format!("could not reach {host}")
-            } else {
-                format!("error connecting to {host}: {why}")
-            };
-            Failed::Reach {
-                reach: Reach::Offline,
-                why: line,
-            }
-        } else if why.is_timeout() {
-            Failed::TimedOut
-        } else {
-            Failed::Reach {
-                reach: Reach::Lost,
-                why: format!("no answer from {host}: {why}"),
-            }
-        }
     }
 }
 

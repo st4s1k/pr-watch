@@ -9,6 +9,13 @@ static SEQ: AtomicU64 = AtomicU64::new(0);
 
 pub struct SafeFile;
 
+#[derive(Clone, Copy)]
+enum WriteMode {
+    Default,
+    KeepExisting,
+    Private,
+}
+
 pub struct Temp<'a> {
     pub of: &'a str,
     pub pid: u32,
@@ -36,37 +43,54 @@ impl SafeFile {
     }
 
     pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-        Self::write_inner(path, bytes, false, false)
+        Self::write_inner(path, bytes, WriteMode::Default)
     }
 
     pub fn write_keeping_permissions(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-        Self::write_inner(path, bytes, true, false)
+        Self::write_inner(path, bytes, WriteMode::KeepExisting)
     }
 
     pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-        Self::write_inner(path, bytes, true, true)
+        Self::write_inner(path, bytes, WriteMode::Private)
     }
 
-    fn write_inner(
-        path: &Path,
-        bytes: &[u8],
-        keep_permissions: bool,
-        private_if_new: bool,
-    ) -> std::io::Result<()> {
+    pub fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir)?;
+            fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
+        }
+        #[cfg(not(unix))]
+        {
+            fs::create_dir_all(dir)
+        }
+    }
+
+    fn write_inner(path: &Path, bytes: &[u8], mode: WriteMode) -> std::io::Result<()> {
         Self::place(path, |temp| {
-            let mut file = OpenOptions::new().write(true).create_new(true).open(temp)?;
+            let mut options = OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            if matches!(mode, WriteMode::Private) {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            let mut file = options.open(temp)?;
+            #[cfg(unix)]
+            if matches!(mode, WriteMode::Private) {
+                use std::os::unix::fs::PermissionsExt;
+                file.set_permissions(fs::Permissions::from_mode(0o600))?;
+            }
             file.write_all(bytes)?;
             file.sync_all()?;
             drop(file);
-            if keep_permissions {
+            if matches!(mode, WriteMode::KeepExisting) {
                 if let Ok(meta) = fs::metadata(path) {
                     fs::set_permissions(temp, meta.permissions())?;
-                } else if private_if_new {
-                    #[cfg(unix)]
-                    {
-                        use std::os::unix::fs::PermissionsExt;
-                        fs::set_permissions(temp, fs::Permissions::from_mode(0o600))?;
-                    }
                 }
             }
             Ok(())

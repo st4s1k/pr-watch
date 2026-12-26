@@ -46,7 +46,7 @@ fn trust_keeps_private_mode_and_existing_keys() {
 }
 
 #[test]
-fn trust_copies_group_readable_mode_unchanged() {
+fn trust_tightens_group_readable_mode_to_private() {
     let home = scratch_home("trust-group");
     let file = home.join(".claude.json");
     let folder = home.join("repo");
@@ -56,7 +56,7 @@ fn trust_copies_group_readable_mode_unchanged() {
 
     trust(&folder).unwrap();
 
-    assert_eq!(mode_of(&file), 0o640);
+    assert_eq!(mode_of(&file), 0o600);
     let _ = fs::remove_dir_all(&home);
 }
 
@@ -437,4 +437,42 @@ fn a_stand_in_that_cannot_be_made_leaves_the_path_alone() {
     fs::write(logins.folder(), "a file where the folder goes").unwrap();
 
     assert_eq!(logins.stand_in(Some(&logins.helper("bin"))), None);
+}
+
+#[test]
+fn docker_env_creates_private_dir_and_config_file() {
+    let root = fresh_dir("prw-docker-env-perms");
+    let source = root.join("source-docker");
+    fs::create_dir_all(&source).unwrap();
+    fs::write(
+        source.join("config.json"),
+        r#"{"auths":{"ghcr.io":{"auth":"dXNlcjpwYXNz"}}}"#,
+    )
+    .unwrap();
+    let state = StateDir::new(root.join("state"));
+    fs::create_dir_all(&*state).unwrap();
+
+    std::env::set_var("DOCKER_CONFIG", &source);
+    std::env::set_var("DOCKER_HOST", "unix:///unused.sock");
+
+    let vars = super::DockerEnv::new(&state).vars();
+    let own = state.join("docker");
+    let config = own.join("config.json");
+    assert!(vars
+        .iter()
+        .any(|(k, v)| k == "DOCKER_CONFIG" && v == &own.display().to_string()));
+    assert_eq!(mode_of(&own), 0o700);
+    assert_eq!(mode_of(&config), 0o600);
+
+    fs::set_permissions(&own, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&config, fs::Permissions::from_mode(0o644)).unwrap();
+
+    let vars_again = super::DockerEnv::new(&state).vars();
+    assert!(vars_again
+        .iter()
+        .any(|(k, v)| k == "DOCKER_CONFIG" && v == &own.display().to_string()));
+    assert_eq!(mode_of(&own), 0o700);
+    assert_eq!(mode_of(&config), 0o600);
+
+    let _ = fs::remove_dir_all(&root);
 }

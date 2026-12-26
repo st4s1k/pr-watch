@@ -1,3 +1,4 @@
+use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -9,10 +10,19 @@ use serde::{Deserialize, Serialize};
 pub(crate) const SERVICE_JIRA: &str = "pr-watch-jira";
 pub(crate) const ACCOUNT_JIRA: &str = "jira";
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JiraLoginData {
     pub email: String,
     pub token: String,
+}
+
+impl fmt::Debug for JiraLoginData {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("JiraLoginData")
+            .field("email", &self.email)
+            .field("token", &"<redacted>")
+            .finish()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

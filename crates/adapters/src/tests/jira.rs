@@ -28,7 +28,8 @@ fn jira_403_is_failed_with_status_403_and_401_is_refused() {
             token: "t".into(),
         },
         Jira::pool(),
-    );
+    )
+    .unwrap();
     let err403 = jira.get("/denied").unwrap_err();
     match &err403 {
         Fail::Failed {
@@ -64,7 +65,8 @@ fn jira_call_span_records_status_ok_and_why() {
             token: "SECRET-JIRA-TOKEN".into(),
         },
         Jira::pool(),
-    );
+    )
+    .unwrap();
 
     let ((), lines) = Spans::caught(&state, || {
         let _ = jira.get("/err");
@@ -100,7 +102,8 @@ fn jira_call_span_records_status_ok_and_why() {
             token: "t".into(),
         },
         Jira::pool(),
-    );
+    )
+    .unwrap();
     let state_conn = StateDir::new(root.join("conn"));
     fs::create_dir_all(state_conn.logs()).unwrap();
     let ((), conn_lines) = Spans::caught(&state_conn, || {
@@ -128,7 +131,8 @@ fn jira_call_span_records_status_ok_and_why() {
             token: "t".into(),
         },
         Jira::pool(),
-    );
+    )
+    .unwrap();
     let state_timeout = StateDir::new(root.join("timeout"));
     fs::create_dir_all(state_timeout.logs()).unwrap();
     let ((), timeout_lines) = Spans::caught(&state_timeout, || {
@@ -174,7 +178,8 @@ fn jira_call_span_names_its_call_and_search_page() {
             token: "t".into(),
         },
         Jira::pool(),
-    );
+    )
+    .unwrap();
 
     let ((), lines) = Spans::caught(&state, || {
         let _ = jira.get("/rest/api/3/issue/PRJ-7?fields=status,assignee");
@@ -213,7 +218,8 @@ fn jira_drop_cut_and_timeout_are_network_failures() {
             token: "t".into(),
         },
         Jira::pool(),
-    );
+    )
+    .unwrap();
     let cases = [
         ("drop", "/drop", Duration::from_secs(5)),
         ("cut", "/cut", Duration::from_secs(5)),
@@ -447,7 +453,8 @@ fn jira_get_retries_once_on_dropped_socket_and_post_does_not() {
             token: "t".into(),
         },
         Jira::pool(),
-    );
+    )
+    .unwrap();
     let body = get_jira.get("/ok").unwrap();
     assert_eq!(body["ok"], true);
     assert_eq!(get_accepts.load(Ordering::SeqCst), 2);
@@ -460,10 +467,27 @@ fn jira_get_retries_once_on_dropped_socket_and_post_does_not() {
             token: "t".into(),
         },
         Jira::pool(),
-    );
+    )
+    .unwrap();
     let err = post_jira
         .post("/write", &serde_json::json!({"a": 1}))
         .unwrap_err();
     assert!(err.is_network(), "{err:?}");
     assert_eq!(post_accepts.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn jira_credentials_refuses_non_loopback_http_site() {
+    let root = fresh_dir("prw-jira-http-site");
+    fs::write(
+        root.join("config.json"),
+        "{\"jira_site\": \"http://jira.example.com\"}\n",
+    )
+    .unwrap();
+    let err = Jira::credentials(&StateDir::new(root.clone())).err();
+    let _ = fs::remove_dir_all(&root);
+    assert!(
+        matches!(err, Some(Fail::Failed { status: None, ref line }) if line.contains("https://")),
+        "{err:?}"
+    );
 }

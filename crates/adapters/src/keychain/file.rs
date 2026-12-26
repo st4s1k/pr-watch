@@ -1,16 +1,27 @@
+use std::fmt;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use prw_types::safefile::SafeFile;
 use serde::{Deserialize, Serialize};
 
 static TEMP_SEQ: AtomicUsize = AtomicUsize::new(0);
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct PrivateEntry {
     pub(crate) account: String,
     pub(crate) value: String,
+}
+
+impl fmt::Debug for PrivateEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PrivateEntry")
+            .field("account", &self.account)
+            .field("value", &"<redacted>")
+            .finish()
+    }
 }
 
 pub(crate) struct PrivateFiles<'a> {
@@ -79,12 +90,7 @@ impl<'a> PrivateFiles<'a> {
             value: body.to_string(),
         })
         .map_err(io::Error::other)?;
-        fs::create_dir_all(self.dir)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(self.dir, fs::Permissions::from_mode(0o700))?;
-        }
+        SafeFile::create_private_dir(self.dir)?;
         let clean = Self::sanitize_name(key);
         let target = self.dir.join(&clean);
         let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);

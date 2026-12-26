@@ -766,3 +766,42 @@ fn a_create_whose_answer_is_lost_says_so_after_one_post() {
     );
     assert_eq!(jira.writes().len(), 1);
 }
+
+#[test]
+fn jira_rejects_non_loopback_http_and_allows_https_and_loopback() {
+    for refused in [
+        "http://jira.example.com",
+        "http://jira.example.com:8080",
+        "http://127.0.0.1.evil.com",
+        "http://localhost.evil.com",
+        "http://192.168.1.5:8080",
+        "ftp://jira.example.com",
+    ] {
+        let board = RestBoard::with(refused, "me@example.test", "secret");
+        assert!(
+            board.check_login().is_err(),
+            "{refused} must be refused by check_login"
+        );
+        assert!(board.me().is_err(), "{refused} must be refused by me");
+        assert!(
+            board
+                .test_login(refused, "me@example.test", "secret")
+                .is_err(),
+            "{refused} must be refused by test_login"
+        );
+    }
+
+    for allowed in [
+        "https://jira.example.com",
+        "https://jira.example.com:8443",
+        "http://127.0.0.1:8080",
+        "http://localhost:8080",
+        "http://[::1]:8080",
+    ] {
+        let board = RestBoard::with(allowed, "me@example.test", "secret");
+        assert!(
+            board.check_login().is_ok(),
+            "{allowed} must be allowed by check_login"
+        );
+    }
+}

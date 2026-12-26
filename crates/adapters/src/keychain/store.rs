@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use crate::testenv::TestEnv;
 use prw_core::process::Failed;
 
 const LIMIT: Duration = Duration::from_secs(15);
@@ -27,9 +28,21 @@ impl SecretStore for SystemStore {
 }
 
 fn security_override() -> Option<String> {
-    std::env::var("PRW_SECURITY_COMMAND")
-        .ok()
-        .filter(|program| !program.is_empty())
+    TestEnv::var("PRW_SECURITY_COMMAND").filter(|program| !program.is_empty())
+}
+
+fn check_security_arg(label: &str, value: &str) -> Result<(), Failed> {
+    if value.is_empty()
+        || value.starts_with('-')
+        || value.chars().any(|ch| {
+            ch.is_whitespace() || ch.is_control() || matches!(ch, '"' | '\'' | '\\' | '#')
+        })
+    {
+        return Err(Failed::Said(format!(
+            "the keychain {label} contains disallowed characters"
+        )));
+    }
+    Ok(())
 }
 
 fn is_not_found(code: i32, stderr: &[u8]) -> bool {
@@ -66,8 +79,15 @@ fn security_item(program: &str, service: &str, account: &str) -> Result<Option<S
     Err(Failed::Said(first_error_line(&raw.stderr)))
 }
 
-fn security_store(program: &str, service: &str, account: &str, value: &str) -> Result<(), Failed> {
+pub(super) fn security_store(
+    program: &str,
+    service: &str,
+    account: &str,
+    value: &str,
+) -> Result<(), Failed> {
     const HEX: &[u8; 16] = b"0123456789abcdef";
+    check_security_arg("service", service)?;
+    check_security_arg("account", account)?;
     let mut hex = String::with_capacity(value.len() * 2);
     for byte in value.bytes() {
         hex.push(HEX[usize::from(byte >> 4)] as char);

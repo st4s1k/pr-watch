@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Lock down private file modes, keychain inputs, and release env overrides
+
+- **Fixed** PR Watch now creates private files with mode `0600` from the start and tightens wider files on
+  overwrite.
+- **Fixed** Docker session configs and private token folders now use mode `0700` on their folder and `0600` on
+  their files.
+- **Fixed** Keychain writes now reject unsafe characters in service and account names, and token debug output
+  prints `<redacted>` instead of raw secrets.
+- **Fixed** Release builds now ignore `PRW_GITHUB_API`, `PRW_SECURITY_COMMAND`, `PRW_PLAN_ADDRESS`, and
+  `PRW_PLAN_TOKEN`, and Jira refuses remote `http://` sites.
+
 ### Start a fresh Antigravity conversation when a session folder changes
 
 - **Fixed** Antigravity sessions now start a fresh conversation when their checkout folder changes or disappears.

@@ -91,7 +91,7 @@ impl RestBoard {
     fn credentials(&self) -> Result<(String, Login), Fail> {
         match &self.mode {
             Mode::State(state_dir) => Jira::credentials(state_dir),
-            Mode::Direct { site, login } => Ok((site.clone(), login.clone())),
+            Mode::Direct { site, login } => Ok((Jira::check_site(site)?, login.clone())),
         }
     }
 
@@ -107,7 +107,7 @@ impl RestBoard {
 
     fn jira(&self) -> Result<Jira, Fail> {
         let (site, login) = self.credentials()?;
-        Ok(Jira::with_pool(&site, login, Arc::clone(&self.http)))
+        Jira::with_pool(&site, login, Arc::clone(&self.http))
     }
 
     fn field_ids(&self, jira: &Jira) -> Result<FieldIds, Fail> {
@@ -388,7 +388,7 @@ impl TicketBoard for RestBoard {
                 "Write your work email and paste the token first.".into(),
             ));
         }
-        let jira = Jira::with_pool(site, login, Arc::clone(&self.http));
+        let jira = Jira::with_pool(site, login, Arc::clone(&self.http))?;
         let body = jira.get("/rest/api/3/myself")?;
         Ok(Person::from_rest(&body))
     }

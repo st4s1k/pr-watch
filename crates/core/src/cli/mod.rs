@@ -1,4 +1,5 @@
 pub mod agy;
+mod agyworkspace;
 pub mod call;
 pub mod claude;
 pub mod cliprovider;

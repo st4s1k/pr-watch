@@ -1100,3 +1100,81 @@ fn all_but_lost_leaves_out_a_damaged_row_only_when_it_is_known_to_have_ended() {
     set(&conn, "lost", "state", "'working'");
     assert!(Record::all_but_lost(&conn).is_err(), "it runs");
 }
+
+#[test]
+fn claim_resuming_ended_agy_row_in_different_folder_clears_conversation_while_claude_keeps_it() {
+    let mut conn = memory();
+    let agy_conv: ConversationId = "conv-agy-folder".parse().unwrap();
+    let agy_wanted = Record {
+        kind: Kind::Build,
+        key: SessionKey::parse("PRJ-51"),
+        cli: Cli::Agy,
+        folder: "/work/ops-PRJ-51".into(),
+        conversation: Some(agy_conv.clone()),
+        ..Record::new(sid("PRJ-51-ops-build"))
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &agy_wanted, true).unwrap(),
+        Claim::Placed(agy_wanted.id.clone())
+    );
+    Record::set_state(&mut conn, &agy_wanted.id, Session::Ended).unwrap();
+
+    let agy_same = Record {
+        folder: "/work/ops-PRJ-51".into(),
+        conversation: None,
+        ..agy_wanted.clone()
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &agy_same, true).unwrap(),
+        Claim::Resumed(agy_wanted.id.clone())
+    );
+    assert_eq!(
+        Record::get(&conn, &agy_wanted.id)
+            .unwrap()
+            .unwrap()
+            .conversation,
+        Some(agy_conv)
+    );
+    Record::set_state(&mut conn, &agy_wanted.id, Session::Ended).unwrap();
+
+    let agy_moved = Record {
+        folder: "/work/gitops-PRJ-51".into(),
+        conversation: None,
+        ..agy_wanted.clone()
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &agy_moved, true).unwrap(),
+        Claim::Resumed(agy_wanted.id.clone())
+    );
+    let kept_agy = Record::get(&conn, &agy_wanted.id).unwrap().unwrap();
+    assert_eq!(kept_agy.folder, "/work/gitops-PRJ-51");
+    assert_eq!(kept_agy.conversation, None);
+
+    let claude_conv: ConversationId = "uuid-claude-folder".parse().unwrap();
+    let claude_wanted = Record {
+        kind: Kind::Build,
+        key: SessionKey::parse("PRJ-52"),
+        cli: Cli::Claude,
+        folder: "/work/ops-PRJ-52".into(),
+        conversation: Some(claude_conv.clone()),
+        ..Record::new(sid("PRJ-52-ops-build"))
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &claude_wanted, true).unwrap(),
+        Claim::Placed(claude_wanted.id.clone())
+    );
+    Record::set_state(&mut conn, &claude_wanted.id, Session::Ended).unwrap();
+
+    let claude_moved = Record {
+        folder: "/work/gitops-PRJ-52".into(),
+        conversation: "uuid-claude-new".parse().ok(),
+        ..claude_wanted.clone()
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &claude_moved, true).unwrap(),
+        Claim::Resumed(claude_wanted.id.clone())
+    );
+    let kept_claude = Record::get(&conn, &claude_wanted.id).unwrap().unwrap();
+    assert_eq!(kept_claude.folder, "/work/gitops-PRJ-52");
+    assert_eq!(kept_claude.conversation, Some(claude_conv));
+}

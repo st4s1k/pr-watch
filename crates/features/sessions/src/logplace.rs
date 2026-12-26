@@ -27,7 +27,13 @@ impl LogPlace {
             let Some(conv) = session.conversation.as_ref() else {
                 continue;
             };
-            let own = session.cli.folder_log(Path::new(&session.folder), conv);
+            let own = if SessionLog::may_be_elsewhere(session.cli) {
+                session.cli.folder_log(Path::new(&session.folder), conv)
+            } else {
+                session
+                    .cli
+                    .conversation_log(Path::new(&session.folder), conv)
+            };
             match own {
                 Some(path) => {
                     paths.insert(session.id.to_string(), path);

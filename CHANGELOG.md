@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Start a fresh Antigravity conversation when a session folder changes
+
+- **Fixed** Antigravity sessions now start a fresh conversation when their checkout folder changes or disappears.
+  Before this fix, PR Watch resumed the old conversation and Antigravity commands failed on the missing folder.
+- **Fixed** Resuming an Antigravity session in the same folder and resuming any Claude Code session keep working as
+  before.
+
 ### Hardened git calls, reference searches, and local paths
 
 - **Fixed** PR Watch now guards git commands, reference searches, and local file writes against injected flags and paths outside their folders.

@@ -212,10 +212,7 @@ impl<'a> Launcher<'a> {
             pick
         };
         let from_same = match mode.from {
-            Some(conv) => match Record::of_conversation(&conn, conv)? {
-                Some(existing) if existing.cli != pick.cli => None,
-                _ => Some(conv),
-            },
+            Some(conv) => Record::reusable_from(&conn, conv, job.folder.as_deref(), pick.cli)?,
             None => None,
         };
         let wanted = Self::wanted_record(job, from_same, mode.named, &pick)?;
@@ -595,11 +592,16 @@ impl<'a> Launcher<'a> {
                 }
             }
         }
-        let resume = args.resume && session.has_conversation(&options.folder);
+        let mut session = args.session.clone();
+        let resume = session.prepare_resume(conn, &options.folder, args.resume)?;
         let first = CommandLine::first_words(resume, job, &options);
         Record::set_first(conn, &session.id, first)?;
-        Keys { state_dir, conn }.at_launch(session);
-        let next = RunArgs { resume, ..*args };
+        Keys { state_dir, conn }.at_launch(&session);
+        let next = RunArgs {
+            session: &session,
+            resume,
+            ..*args
+        };
         if let Err(why) = self.run(&next, &options) {
             Record::set_state(conn, &session.id, Session::Ended)?;
             return Err(why);

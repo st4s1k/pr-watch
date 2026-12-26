@@ -11,6 +11,7 @@ use prw_core::sessions::Sessions;
 use prw_core::GitError;
 use prw_store::pass::Pass;
 use prw_store::store::{params, AsRx, Db, Row, Rx, SqlError, SqlResult, SqlType};
+use prw_types::hostpath::HostPath;
 use prw_types::loads::{Load, Loads};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -196,9 +197,108 @@ impl Record {
     }
 
     pub fn has_conversation(&self, folder: &Path) -> bool {
-        self.conversation
-            .as_ref()
-            .is_some_and(|id| self.cli.provider().conversation_log(folder, id).is_some())
+        let Some(id) = self.conversation.as_ref() else {
+            return false;
+        };
+        if self.cli.provider().info().conversation_binds_folder() {
+            if self.folder.is_empty()
+                || folder.as_os_str().is_empty()
+                || !HostPath::same(Path::new(&self.folder), folder)
+                || !Path::new(&self.folder).is_dir()
+            {
+                return false;
+            }
+            return self.cli.folder_log(folder, id).is_some();
+        }
+        self.cli.conversation_log(folder, id).is_some()
+    }
+
+    fn same_folder(left: &str, right: &str) -> bool {
+        match (left.is_empty(), right.is_empty()) {
+            (true, true) => true,
+            (false, false) => HostPath::same(Path::new(left), Path::new(right)),
+            _ => false,
+        }
+    }
+
+    pub fn conversation_origin_folder(
+        conn: &impl AsRx,
+        id: &ConversationId,
+    ) -> Result<Option<String>, Error> {
+        conn.as_rx()
+            .query_opt(
+                "SELECT folder FROM sessions WHERE claude = ?1 AND folder != '' ORDER BY since ASC, began ASC, rowid ASC LIMIT 1",
+                [id],
+                |row| row.get(0),
+            )
+            .map_err(Error::Db)
+    }
+
+    pub(crate) fn reusable_from<'a>(
+        conn: &impl AsRx,
+        conv: &'a ConversationId,
+        target: Option<&Path>,
+        cli: Cli,
+    ) -> Result<Option<&'a ConversationId>, Error> {
+        let existing = Self::of_conversation(conn, conv)?;
+        if existing.as_ref().is_some_and(|one| one.cli != cli) {
+            return Ok(None);
+        }
+        if !cli.provider().info().conversation_binds_folder() {
+            return Ok(Some(conv));
+        }
+        let Some(target) = target.filter(|dir| !dir.as_os_str().is_empty()) else {
+            return Ok(None);
+        };
+        let Some(prior) = existing.filter(|one| !one.folder.is_empty()) else {
+            return Ok(None);
+        };
+        if !HostPath::same(Path::new(&prior.folder), target) || !target.is_dir() {
+            return Ok(None);
+        }
+        if let Some(origin) = Self::conversation_origin_folder(conn, conv)? {
+            if !HostPath::same(Path::new(&origin), target) {
+                return Ok(None);
+            }
+        }
+        Ok(cli.folder_log(target, conv).map(|_| conv))
+    }
+
+    pub(crate) fn resumable_in(&self, conn: &impl AsRx, folder: &Path) -> Result<bool, Error> {
+        if !self.has_conversation(folder) {
+            return Ok(false);
+        }
+        if !self.cli.provider().info().conversation_binds_folder() {
+            return Ok(true);
+        }
+        let Some(conv) = self.conversation.as_ref() else {
+            return Ok(false);
+        };
+        match Self::conversation_origin_folder(conn, conv)? {
+            Some(origin) => {
+                let origin = Path::new(&origin);
+                Ok(HostPath::same(origin, folder) && origin.is_dir())
+            }
+            None => Ok(true),
+        }
+    }
+
+    pub(crate) fn prepare_resume(
+        &mut self,
+        conn: &mut Db,
+        folder: &Path,
+        requested: bool,
+    ) -> Result<bool, Error> {
+        let resume = requested && self.resumable_in(conn, folder)?;
+        if !resume
+            && self.cli.provider().info().conversation_binds_folder()
+            && self.conversation.is_some()
+        {
+            let fresh = self.cli.provider().new_session_id()?;
+            Self::replace_conversation(conn, &self.id, fresh.as_ref())?;
+            self.conversation = fresh;
+        }
+        Ok(resume)
     }
 
     pub fn of_conversation(conn: &impl AsRx, id: &ConversationId) -> Result<Option<Record>, Error> {
@@ -382,24 +482,37 @@ impl Record {
             }
             let before = match resume {
                 None => None,
-                Some(Ended::OfCard) => {
-                    Self::resumable(tx, &wanted.pr, &wanted.key, wanted.kind)?.map(|one| one.id)
-                }
+                Some(Ended::OfCard) => Self::resumable(tx, &wanted.pr, &wanted.key, wanted.kind)?,
                 Some(Ended::Own(id)) => tx.query_opt(
-                    "SELECT id FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1",
+                    &format!(
+                        "SELECT {COLUMNS} FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1"
+                    ),
                     [id],
-                    |row| row.get::<_, SessionId>(0),
+                    Self::read,
                 )?,
             };
-            if let Some(id) = before {
+            if let Some(prior) = before {
+                let drop_conv = prior.cli.provider().info().conversation_binds_folder()
+                    && !Self::same_folder(&prior.folder, &wanted.folder);
+                let conversation = if drop_conv {
+                    prior.cli.provider().new_session_id()?
+                } else {
+                    prior.conversation
+                };
                 tx.exec(
                     &format!(
                         "UPDATE sessions SET state = 'starting', host = id, began = ?2, {FRESH_RUN},
-                             restarted = 0, folder = ?3, pass = ?4 WHERE id = ?1"
+                             restarted = 0, folder = ?3, pass = ?4, claude = ?5 WHERE id = ?1"
                     ),
-                    params![&id, wanted.began, wanted.folder, wanted.pass],
+                    params![
+                        &prior.id,
+                        wanted.began,
+                        wanted.folder,
+                        wanted.pass,
+                        conversation.as_ref().map_or("", ConversationId::as_str),
+                    ],
                 )?;
-                return Ok(Claim::Resumed(id));
+                return Ok(Claim::Resumed(prior.id));
             }
             let id = Self::free_id(tx, &wanted.id)?;
             tx.exec(
@@ -469,10 +582,19 @@ impl Record {
         id: &SessionId,
         conversation: &ConversationId,
     ) -> Result<(), Error> {
+        Self::replace_conversation(conn, id, Some(conversation))
+    }
+
+    pub fn replace_conversation(
+        conn: &mut Db,
+        id: &SessionId,
+        conversation: Option<&ConversationId>,
+    ) -> Result<(), Error> {
+        let claude = conversation.map_or("", ConversationId::as_str);
         conn.write(|tx| {
             tx.exec(
                 "UPDATE sessions SET claude = ?2 WHERE id = ?1",
-                params![id, conversation],
+                params![id, claude],
             )?;
             Ok(())
         })

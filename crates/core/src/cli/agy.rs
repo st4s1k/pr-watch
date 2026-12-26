@@ -14,6 +14,7 @@ use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
 use prw_types::statedir::StateDir;
 
+use super::agyworkspace::AgyWorkspace;
 use super::cliprovider::CliProvider;
 use super::guardreply::GuardReply;
 use super::guardverdict::GuardVerdict;
@@ -619,6 +620,16 @@ impl CliProvider for Agy {
             .join("logs")
             .join("transcript_full.jsonl");
         log.is_file().then_some(log)
+    }
+
+    fn folder_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf> {
+        if folder.as_os_str().is_empty() {
+            return None;
+        }
+        let log = self.conversation_log(folder, id)?;
+        AgyWorkspace::lookup(Self::dir(), id)
+            .matches(folder)
+            .then_some(log)
     }
 
     fn parse_log(&self, text: &str) -> Vec<LogEntry> {

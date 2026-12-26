@@ -1531,3 +1531,90 @@ fn agy_tools_extract_search_directory_and_fail_closed_when_path_is_missing() {
         assert_eq!(missing.call, Call::Write(String::new()), "{tool}");
     }
 }
+
+#[test]
+fn agy_folder_log_requires_matching_existing_workspace_while_conversation_log_still_reads() {
+    let dir = fresh_dir("prw-agy-folder-log");
+    let home = dir.join("home");
+    let folder_a = dir.join("work-a");
+    let folder_b = dir.join("work-b");
+    let spaced = dir.join("my folder");
+    std::fs::create_dir_all(&folder_a).unwrap();
+    std::fs::create_dir_all(&folder_b).unwrap();
+    std::fs::create_dir_all(&spaced).unwrap();
+
+    let agy_dir = home.join(".gemini/antigravity-cli");
+    for conv in ["conv-a", "conv-spaced", "conv-empty"] {
+        let logs = agy_dir
+            .join("brain")
+            .join(conv)
+            .join(".system_generated/logs");
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::write(logs.join("transcript_full.jsonl"), "{}\n").unwrap();
+    }
+
+    let db_path = agy_dir.join("conversation_summaries.db");
+    let conn = rusqlite::Connection::open(&db_path).unwrap();
+    conn.prepare(
+        "CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, workspace_uris TEXT NOT NULL)",
+    )
+    .unwrap()
+    .execute([])
+    .unwrap();
+    let uri_a = prw_types::hostpath::HostPath::to_file_uri(
+        prw_types::System::current(),
+        &folder_a.to_string_lossy(),
+    );
+    let uri_spaced = prw_types::hostpath::HostPath::to_file_uri(
+        prw_types::System::current(),
+        &spaced.to_string_lossy(),
+    )
+    .replace(' ', "%20");
+    let mut insert = conn
+        .prepare(
+            "INSERT INTO conversation_summaries (conversation_id, workspace_uris) VALUES (?1, ?2)",
+        )
+        .unwrap();
+    insert
+        .execute(["conv-a", &json!([uri_a, "file:///extra/dir"]).to_string()])
+        .unwrap();
+    insert
+        .execute(["conv-spaced", &json!([uri_spaced]).to_string()])
+        .unwrap();
+    insert.execute(["conv-empty", "[]"]).unwrap();
+    drop(insert);
+    drop(conn);
+
+    let prev_home = std::env::var_os("HOME");
+    std::env::set_var("HOME", &home);
+
+    let id_a: prw_types::conversationid::ConversationId = "conv-a".parse().unwrap();
+    let id_spaced: prw_types::conversationid::ConversationId = "conv-spaced".parse().unwrap();
+    let id_empty: prw_types::conversationid::ConversationId = "conv-empty".parse().unwrap();
+    let expected_a = agy_dir.join("brain/conv-a/.system_generated/logs/transcript_full.jsonl");
+
+    assert_eq!(
+        Cli::Agy.folder_log(&folder_a, &id_a),
+        Some(expected_a.clone())
+    );
+    assert_eq!(Cli::Agy.folder_log(&folder_b, &id_a), None);
+    assert_eq!(
+        Cli::Agy.conversation_log(&folder_b, &id_a),
+        Some(expected_a.clone())
+    );
+    assert!(Cli::Agy.folder_log(&spaced, &id_spaced).is_some());
+    assert_eq!(Cli::Agy.folder_log(&folder_a, &id_empty), None);
+
+    std::fs::remove_dir_all(&folder_a).unwrap();
+    assert_eq!(Cli::Agy.folder_log(&folder_a, &id_a), None);
+    assert_eq!(
+        Cli::Agy.conversation_log(&folder_a, &id_a),
+        Some(expected_a)
+    );
+
+    match prev_home {
+        Some(v) => std::env::set_var("HOME", v),
+        None => std::env::remove_var("HOME"),
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -2254,3 +2254,288 @@ fn retargeted_agy_session_without_conversation_starts_fresh_in_new_folder_via_re
     let kept = Record::get(&conn, &sid).unwrap().unwrap();
     assert!(kept.first.contains(handover), "{}", kept.first);
 }
+
+#[cfg(unix)]
+fn write_agy_conversation(home: &Path, conv: &str, bound_folder: &Path) {
+    let agy_dir = home.join(".gemini/antigravity-cli");
+    let logs = agy_dir
+        .join("brain")
+        .join(conv)
+        .join(".system_generated/logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    std::fs::write(logs.join("transcript_full.jsonl"), "{}\n").unwrap();
+    let db = agy_dir.join("conversation_summaries.db");
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.prepare(
+        "CREATE TABLE IF NOT EXISTS conversation_summaries (conversation_id TEXT PRIMARY KEY, workspace_uris TEXT NOT NULL)",
+    )
+    .unwrap()
+    .execute([])
+    .unwrap();
+    let uri = prw_types::hostpath::HostPath::to_file_uri(
+        prw_types::System::current(),
+        &bound_folder.to_string_lossy(),
+    );
+    conn.prepare(
+        "INSERT OR REPLACE INTO conversation_summaries (conversation_id, workspace_uris) VALUES (?1, ?2)",
+    )
+    .unwrap()
+    .execute([conv, &json!([uri]).to_string()])
+    .unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn agy_conversation_resumes_in_same_folder_and_starts_fresh_on_folder_mismatch_or_missing() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let world = SessionWorld::new("agy-folder-resume");
+    let home = world.dir.join("home");
+    let folder_a = world.dir.join("ops-PRJ-81");
+    let folder_b = world.dir.join("gitops-PRJ-81");
+    std::fs::create_dir_all(&folder_a).unwrap();
+    std::fs::create_dir_all(&folder_b).unwrap();
+    let bin = world.dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake_agy = bin.join("agy");
+    std::fs::write(&fake_agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let skill = world.state.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    write_agy_conversation(&home, "conv-agy-81", &folder_a);
+
+    let mut conn = store::open(&world.state.db()).unwrap();
+    let same_id: SessionId = "PRJ-81-ops-plan".parse().unwrap();
+    let same_rec = Record {
+        kind: Kind::Plan,
+        key: crate::sessionkey::SessionKey::parse("PRJ-81"),
+        host: Some(same_id.clone()),
+        folder: folder_a.display().to_string(),
+        conversation: "conv-agy-81".parse().ok(),
+        cli: Cli::Agy,
+        since: 100,
+        began: 100,
+        ..Record::new(same_id.clone())
+    };
+    Record::claim(&mut conn, &same_rec, false).unwrap();
+    Record::set_state(&mut conn, &same_id, Session::Ended).unwrap();
+
+    let stale_id: SessionId = "PRJ-81-gitops-plan".parse().unwrap();
+    let stale_rec = Record {
+        kind: Kind::Plan,
+        key: crate::sessionkey::SessionKey::parse("PRJ-81"),
+        host: Some(stale_id.clone()),
+        folder: folder_b.display().to_string(),
+        conversation: "conv-agy-81".parse().ok(),
+        cli: Cli::Agy,
+        since: 200,
+        began: 200,
+        ..Record::new(stale_id.clone())
+    };
+    Record::claim(&mut conn, &stale_rec, false).unwrap();
+    Record::set_state(&mut conn, &stale_id, Session::Ended).unwrap();
+    drop(conn);
+
+    assert!(same_rec.has_conversation(&folder_a));
+    assert!(!same_rec.has_conversation(&folder_b));
+    assert!(!stale_rec.has_conversation(&folder_b));
+
+    let captured: std::sync::Arc<std::sync::Mutex<Vec<Vec<String>>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let cap_clone = std::sync::Arc::clone(&captured);
+    let (mut sessions, programs) = mock_pair();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(3)
+        .returning(move |_, _, _, cmd| {
+            cap_clone.lock().unwrap().push(cmd.to_vec());
+            Ok(())
+        });
+
+    Launcher::resume_only(&world.state, &sessions, &programs, &same_id, "go on").unwrap();
+    Launcher::resume_only(&world.state, &sessions, &programs, &stale_id, "go on").unwrap();
+
+    let mut conn = store::open(&world.state.db()).unwrap();
+    assert_eq!(
+        Record::get(&conn, &stale_id).unwrap().unwrap().conversation,
+        None
+    );
+    Record::set_state(&mut conn, &same_id, Session::Ended).unwrap();
+    drop(conn);
+
+    std::fs::remove_dir_all(&folder_a).unwrap();
+    assert!(!same_rec.has_conversation(&folder_a));
+    Launcher::resume_only(&world.state, &sessions, &programs, &same_id, "go on").unwrap();
+
+    let conn = store::open(&world.state.db()).unwrap();
+    assert_eq!(
+        Record::get(&conn, &same_id).unwrap().unwrap().conversation,
+        None
+    );
+
+    let cmds = captured.lock().unwrap();
+    assert!(
+        cmds[0]
+            .windows(2)
+            .any(|w| w == ["--conversation", "conv-agy-81"]),
+        "same folder must resume: {:?}",
+        cmds[0]
+    );
+    assert!(
+        !cmds[1].iter().any(|arg| arg == "--conversation"),
+        "mismatched folder must start fresh: {:?}",
+        cmds[1]
+    );
+    assert!(
+        !cmds[2].iter().any(|arg| arg == "--conversation"),
+        "missing folder must start fresh: {:?}",
+        cmds[2]
+    );
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+}
+
+#[cfg(unix)]
+#[test]
+fn start_from_for_agy_drops_conversation_across_folders_and_keeps_it_in_same_folder() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let world = SessionWorld::new("agy-start-from-folder");
+    let home = world.dir.join("home");
+    let folder_a = world.dir.join("ops-PRJ-82");
+    let folder_b = world.dir.join("gitops-PRJ-82");
+    std::fs::create_dir_all(&folder_a).unwrap();
+    std::fs::create_dir_all(&folder_b).unwrap();
+    let bin = world.dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake_agy = bin.join("agy");
+    std::fs::write(&fake_agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let skill = world.state.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    std::fs::write(world.state.config(), r#"{"sessions":{"cli":"agy"}}"#).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    write_agy_conversation(&home, "conv-plan-82", &folder_a);
+
+    let mut conn = store::open(&world.state.db()).unwrap();
+    let plan = Record {
+        kind: Kind::Plan,
+        key: crate::sessionkey::SessionKey::parse("PRJ-82"),
+        job: "plan".into(),
+        conversation: "conv-plan-82".parse().ok(),
+        state: "ended".into(),
+        cli: Cli::Agy,
+        folder: folder_a.display().to_string(),
+        ..Record::new("PRJ-82-ops-plan".parse().unwrap())
+    };
+    Record::claim(&mut conn, &plan, false).unwrap();
+    Record::set_state(&mut conn, &plan.id, Session::Ended).unwrap();
+
+    let captured: std::sync::Arc<std::sync::Mutex<Vec<Vec<String>>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let cap_clone = std::sync::Arc::clone(&captured);
+    let (mut sessions, _) = mock_pair();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(2)
+        .returning(move |_, _, _, cmd| {
+            cap_clone.lock().unwrap().push(cmd.to_vec());
+            Ok(())
+        });
+
+    let job_other = Job {
+        kind: Kind::Build,
+        repo: "gitops",
+        pr: "",
+        ticket: "PRJ-82",
+        folder: Some(folder_b),
+        input: "build in gitops",
+        short: false,
+        pass: Pass::Full,
+        model: None,
+    };
+    let Started::Started(other_id) = with_launcher_on(&world.state, &sessions, |launcher| {
+        launcher.start_from(&job_other, plan.conversation.as_ref())
+    })
+    .unwrap() else {
+        panic!("expected started");
+    };
+    let other_rec = Record::get(&conn, &other_id).unwrap().unwrap();
+    assert_eq!(other_rec.conversation, None);
+    Record::set_state(&mut conn, &other_id, Session::Ended).unwrap();
+
+    let job_same = Job {
+        kind: Kind::Build,
+        repo: "ops",
+        pr: "",
+        ticket: "PRJ-82",
+        folder: Some(folder_a),
+        input: "build in ops",
+        short: false,
+        pass: Pass::Full,
+        model: None,
+    };
+    let Started::Started(same_id) = with_launcher_on(&world.state, &sessions, |launcher| {
+        launcher.start_from(&job_same, plan.conversation.as_ref())
+    })
+    .unwrap() else {
+        panic!("expected started");
+    };
+    let same_rec = Record::get(&conn, &same_id).unwrap().unwrap();
+    assert_eq!(same_rec.conversation, plan.conversation);
+
+    let cmds = captured.lock().unwrap();
+    assert!(
+        !cmds[0].iter().any(|arg| arg == "--conversation"),
+        "cross-folder start_from must not pass --conversation: {:?}",
+        cmds[0]
+    );
+    assert!(
+        cmds[1]
+            .windows(2)
+            .any(|w| w == ["--conversation", "conv-plan-82"]),
+        "same-folder start_from must pass --conversation: {:?}",
+        cmds[1]
+    );
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+}

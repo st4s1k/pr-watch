@@ -86,14 +86,8 @@ impl<'a> Skill<'a> {
         SessionSkills::symlink(to, at)
     }
 
-    #[cfg(unix)]
     pub fn unlink(at: &Path) -> std::io::Result<()> {
-        fs::remove_file(at)
-    }
-
-    #[cfg(windows)]
-    pub fn unlink(at: &Path) -> std::io::Result<()> {
-        fs::remove_dir(at)
+        SessionSkills::unlink(at)
     }
 
     pub fn move_aside(&self, at: &Path) -> Result<PathBuf, SkillsError> {
@@ -145,6 +139,11 @@ impl<'a> Skill<'a> {
             Skill::copy_tree(&source, &self.base_dir()).map_err(&fail)?;
         }
         self.link_copy()?;
+        if !paths::SESSION_ONLY.contains(&name) {
+            let plugin_at = self.state_dir.session_skills().join("skills").join(name);
+            SessionSkills::new(self.state_dir)
+                .unlink_if_ours(&plugin_at, Some(&Release::skills_in(release)));
+        }
         self.write_small(release).map_err(&fail)?;
         Ok(format!("{said}skill {name} installed"))
     }

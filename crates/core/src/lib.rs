@@ -54,6 +54,7 @@ pub mod rotation;
 pub mod session;
 pub mod sessions;
 pub mod sessionskills;
+pub mod skillfolder;
 pub mod spanday;
 pub mod spans;
 pub mod standin;

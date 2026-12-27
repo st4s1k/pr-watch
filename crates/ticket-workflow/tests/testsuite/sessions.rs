@@ -1580,9 +1580,28 @@ mod session_skills {
             &["--repo", "orders", "--pr", "123", "--folder", at],
         );
         assert_eq!(
-            plugin_dir(&w, "review"),
+            plugin_dir(&w, "review").as_deref(),
+            Some(plugin.to_str().unwrap()),
+            "a fresh review gets bundled skills through the plugin folder"
+        );
+        for skill in prw_guard::spec(prw_core::session::Kind::Review).skills {
+            let folder = w.s.home().join(".claude/skills").join(skill);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(
+                folder.join("SKILL.md"),
+                format!("---\nname: {skill}\n---\n"),
+            )
+            .unwrap();
+        }
+        w.start(
+            "review-installed",
+            "review",
+            &["--repo", "orders", "--pr", "124", "--folder", at],
+        );
+        assert_eq!(
+            plugin_dir(&w, "review-installed"),
             None,
-            "a review uses none of the four"
+            "once claude holds the review skills, a review drops the plugin folder"
         );
     }
 }

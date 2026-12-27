@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use crate::claude;
 use crate::release::Release;
 use prw_types::hostpath::HostPath;
 use prw_types::paths;
@@ -15,30 +16,56 @@ impl<'a> SessionSkills<'a> {
         Self { state_dir }
     }
 
-    pub fn link(&self, release: &Path) -> std::io::Result<usize> {
+    pub fn link(&self, release: &Path, names: &[&str]) -> std::io::Result<usize> {
         let skills_in = Release::skills_in(release);
         let mut linked = 0;
-        for name in paths::SESSION_ONLY {
+        for name in names {
+            let at = self.state_dir.session_skills().join("skills").join(name);
+            if Self::claude_holds(name) {
+                self.unlink_if_ours(&at, Some(&skills_in));
+                continue;
+            }
             let source = skills_in.join(name);
             if !source.join("SKILL.md").is_file() {
                 continue;
             }
-            let at = self.state_dir.session_skills().join("skills").join(name);
-            if fs::symlink_metadata(&at).is_ok() {
+            let target = if paths::SESSION_ONLY.contains(name) {
+                let copy = self.state_dir.join("skills").join(name);
+                let base = self.state_dir.join("skills-base").join(name);
+                if !copy.is_dir() {
+                    Self::copy_tree(&source, &copy)?;
+                    Self::copy_tree(&source, &base)?;
+                }
+                copy
+            } else {
+                source
+            };
+            if Self::link_to(&at, &target) {
                 continue;
             }
-            let copy = self.state_dir.join("skills").join(name);
-            let base = self.state_dir.join("skills-base").join(name);
-            if !copy.is_dir() {
-                Self::copy_tree(&source, &copy)?;
-                Self::copy_tree(&source, &base)?;
+            if fs::symlink_metadata(&at).is_ok() && !self.unlink_if_ours(&at, Some(&skills_in)) {
+                continue;
             }
             fs::create_dir_all(at.parent().unwrap_or(&at))?;
-            Self::symlink(&copy, &at)?;
+            Self::symlink(&target, &at)?;
             self.write_plugin()?;
             linked += 1;
         }
         Ok(linked)
+    }
+
+    pub fn unlink_if_ours(&self, at: &Path, skills_in: Option<&Path>) -> bool {
+        let copies = self.state_dir.join("skills");
+        let ours = Self::link_under(at, &copies).is_some()
+            || skills_in.is_some_and(|dir| Self::link_under(at, dir).is_some())
+            || (Self::is_link(at) && !at.exists());
+        ours && Self::unlink(at).is_ok()
+    }
+
+    pub fn claude_holds(name: &str) -> bool {
+        !paths::SESSION_ONLY.contains(&name)
+            && claude::skills_folder()
+                .is_some_and(|folder| fs::symlink_metadata(folder.join(name)).is_ok())
     }
 
     pub fn write_plugin(&self) -> std::io::Result<()> {
@@ -87,6 +114,16 @@ impl<'a> SessionSkills<'a> {
             ));
         }
         junction::create(&target, at)
+    }
+
+    #[cfg(unix)]
+    pub fn unlink(at: &Path) -> std::io::Result<()> {
+        fs::remove_file(at)
+    }
+
+    #[cfg(windows)]
+    pub fn unlink(at: &Path) -> std::io::Result<()> {
+        fs::remove_dir(at)
     }
 
     pub fn is_link(path: &Path) -> bool {

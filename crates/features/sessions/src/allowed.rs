@@ -2,7 +2,6 @@ use prw_core::claude;
 use prw_core::config::Settings;
 use prw_core::session::Kind;
 use prw_types::hostpath::HostPath;
-use prw_types::paths;
 use prw_types::statedir::StateDir;
 
 pub(crate) struct Allowed<'a> {
@@ -44,14 +43,11 @@ impl<'a> Allowed<'a> {
             .skills
             .iter()
             .flat_map(|skill| {
-                let mut own = vec![
+                vec![
                     Self::skill_path(Some(skill)),
                     copies.join(skill).display().to_string(),
-                ];
-                if paths::SESSION_ONLY.contains(skill) {
-                    own.push(plugin.join("skills").join(skill).display().to_string());
-                }
-                own
+                    plugin.join("skills").join(skill).display().to_string(),
+                ]
             })
             .collect();
         if matches!(kind, Kind::Fix) {

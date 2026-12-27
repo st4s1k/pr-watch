@@ -24,8 +24,11 @@ impl KindWords {
 
     fn names(skill: &str) -> Vec<String> {
         let mut names = vec![Self::skill_name(skill, Cli::Claude)];
-        if let Some(plain) = skill.strip_prefix("prw-") {
-            if !paths::SESSION_ONLY.contains(&skill) {
+        if !paths::SESSION_ONLY.contains(&skill) {
+            if let Some(prefix) = Cli::Claude.provider().info().session_skill_prefix {
+                names.push(format!("{prefix}{skill}"));
+            }
+            if let Some(plain) = skill.strip_prefix("prw-") {
                 names.push(plain.to_string());
             }
         }

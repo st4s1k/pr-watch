@@ -19,7 +19,6 @@ mod rows;
 mod scripts;
 mod sed;
 mod shell;
-mod skillfolder;
 mod step;
 mod tools;
 mod valuerule;
@@ -34,7 +33,7 @@ pub use frame::Frame;
 pub use kinds::{has_word, parse as parse_kind, says, spec, Spec};
 pub use limits::{CacheUsage, Locate, Place, Tracked};
 pub use pass::{hook_for, mac_waits};
-pub use skillfolder::SkillFolder;
+pub use prw_core::skillfolder::SkillFolder;
 pub use step::StepKind;
 pub use words::KindWords;
 

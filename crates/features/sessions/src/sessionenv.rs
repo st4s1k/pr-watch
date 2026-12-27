@@ -22,10 +22,10 @@ impl<'a> SessionEnv<'a> {
 
     pub(crate) fn session_skills(&self, kind: Kind) -> Option<PathBuf> {
         let folder = self.state_dir.session_skills();
-        let wanted = prw_guard::spec(kind)
-            .skills
-            .iter()
-            .any(|skill| paths::SESSION_ONLY.contains(skill));
+        let wanted = prw_guard::spec(kind).skills.iter().any(|skill| {
+            paths::SESSION_ONLY.contains(skill)
+                || folder.join("skills").join(skill).join("SKILL.md").is_file()
+        });
         (wanted && folder.is_dir()).then_some(folder)
     }
 

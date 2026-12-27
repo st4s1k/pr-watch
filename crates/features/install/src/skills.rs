@@ -145,10 +145,15 @@ impl<'a> Skills<'a> {
             }
         }
         let plugin = self.state_dir.session_skills().join("skills");
+        let release_skills = Release::folder().ok().map(|dir| Release::skills_in(&dir));
         for entry in fs::read_dir(&plugin).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let ours = SessionSkills::link_under(&entry.path(), &copies).is_some();
-            if ours && !paths::SESSION_ONLY.iter().any(|only| *only == name) {
+            let ours = SessionSkills::link_under(&entry.path(), &copies).is_some()
+                || release_skills
+                    .as_ref()
+                    .is_some_and(|dir| SessionSkills::link_under(&entry.path(), dir).is_some());
+            let bundled = name.starts_with("prw-") && !SessionSkills::claude_holds(&name);
+            if ours && !bundled && !paths::SESSION_ONLY.iter().any(|only| *only == name) {
                 found.push((
                     format!("skill {name}: plugin link removed (not a session-only skill)"),
                     entry.path(),

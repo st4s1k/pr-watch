@@ -162,17 +162,15 @@ fn read_folders_follow_claude_config_dir_and_keep_tilde_without_it() {
 }
 
 #[test]
-fn a_session_reads_the_plugin_folder_of_the_session_only_skills_it_lists() {
+fn a_session_reads_the_plugin_folder_of_every_skill_it_lists() {
     let state = StateDir::new("/s");
     let plugin = state.session_skills().display().to_string();
     let review = with_launcher(&state, |launcher| {
         launcher.read_folders(Kind::Review, false)
     });
     for skill in prw_guard::spec(Kind::Review).skills {
-        let own = format!("{plugin}/skills/{skill}");
-        assert_eq!(
-            review.contains(&own),
-            paths::SESSION_ONLY.contains(skill),
+        assert!(
+            review.contains(&format!("{plugin}/skills/{skill}")),
             "{skill}"
         );
     }
@@ -323,6 +321,88 @@ fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_sessio
         assert!(launcher.first_skill_loads(Kind::Fix, &session).is_ok());
         assert!(launcher.first_skill_loads(Kind::Review, &session).is_ok());
     });
+}
+
+fn bundle_review_skill(world: &SessionWorld) {
+    let skill = world.dir.join("release/skills/prw-pr-review");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: prw-pr-review\n---\nbody\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_review_launch_links_its_bundled_skills_and_leaves_claude_skills_alone() {
+    let world = SessionWorld::new("review-bundled");
+    bundle_review_skill(&world);
+    let session = Record::new("review-1".parse().unwrap());
+    with_launcher(&world.state, |launcher| {
+        assert_eq!(launcher.session_skills(Kind::Review), None);
+        launcher.first_skill_loads(Kind::Review, &session).unwrap();
+        let plugin = world.state.session_skills();
+        assert!(plugin.join("skills/prw-pr-review/SKILL.md").is_file());
+        assert_eq!(launcher.session_skills(Kind::Review), Some(plugin));
+    });
+    assert!(!world.dir.join("home/.claude/skills").exists());
+    assert!(!world.state.join("skills/prw-pr-review").exists());
+
+    let yours = world.dir.join("home/.claude/skills/prw-pr-review");
+    std::fs::create_dir_all(&yours).unwrap();
+    std::fs::write(yours.join("SKILL.md"), "mine\n").unwrap();
+    assert_eq!(
+        prw_core::skillfolder::SkillFolder::of(&world.state, "prw-pr-review"),
+        Some(yours)
+    );
+    with_launcher(&world.state, |launcher| {
+        launcher.first_skill_loads(Kind::Review, &session).unwrap();
+        assert_eq!(launcher.session_skills(Kind::Review), None);
+    });
+    assert!(!world
+        .state
+        .session_skills()
+        .join("skills/prw-pr-review")
+        .exists());
+}
+
+#[test]
+fn an_antigravity_launch_does_not_link_claude_plugin_skills() {
+    let world = SessionWorld::new("review-agy-no-plugin");
+    bundle_review_skill(&world);
+    let mut session = Record::new("review-agy".parse().unwrap());
+    session.cli = Cli::Agy;
+    with_launcher(&world.state, |launcher| {
+        launcher.first_skill_loads(Kind::Review, &session).unwrap();
+    });
+    assert!(!world
+        .state
+        .session_skills()
+        .join("skills/prw-pr-review")
+        .exists());
+}
+
+#[test]
+fn a_review_launch_links_no_skill_claude_already_holds() {
+    let world = SessionWorld::new("review-claude-holds");
+    bundle_review_skill(&world);
+    let yours = world.dir.join("home/.claude/skills/prw-pr-review");
+    std::fs::create_dir_all(&yours).unwrap();
+    std::fs::write(yours.join("SKILL.md"), "mine\n").unwrap();
+    let session = Record::new("review-2".parse().unwrap());
+    with_launcher(&world.state, |launcher| {
+        launcher.first_skill_loads(Kind::Review, &session).unwrap();
+        assert_eq!(launcher.session_skills(Kind::Review), None);
+    });
+    assert!(!world
+        .state
+        .session_skills()
+        .join("skills/prw-pr-review")
+        .exists());
+    assert_eq!(
+        std::fs::read_to_string(yours.join("SKILL.md")).unwrap(),
+        "mine\n"
+    );
 }
 
 #[test]
@@ -498,6 +578,7 @@ struct SessionWorld {
     state: StateDir,
     prev_home: Option<std::ffi::OsString>,
     prev_release: Option<std::ffi::OsString>,
+    prev_claude: Option<std::ffi::OsString>,
     _lock: std::sync::MutexGuard<'static, ()>,
 }
 
@@ -516,13 +597,16 @@ impl SessionWorld {
         std::fs::create_dir_all(&state).unwrap();
         let prev_home = std::env::var_os("HOME");
         let prev_release = std::env::var_os("PRW_RELEASE_DIR");
+        let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
         std::env::set_var("HOME", dir.join("home"));
         std::env::set_var("PRW_RELEASE_DIR", dir.join("release"));
+        std::env::remove_var("CLAUDE_CONFIG_DIR");
         Self {
             dir,
             state,
             prev_home,
             prev_release,
+            prev_claude,
             _lock: lock,
         }
     }
@@ -537,6 +621,10 @@ impl Drop for SessionWorld {
         match &self.prev_release {
             Some(v) => std::env::set_var("PRW_RELEASE_DIR", v),
             None => std::env::remove_var("PRW_RELEASE_DIR"),
+        }
+        match &self.prev_claude {
+            Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+            None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
         }
         let _ = std::fs::remove_dir_all(&self.dir);
     }

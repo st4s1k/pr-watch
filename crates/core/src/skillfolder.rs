@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use prw_core::cli::Cli;
+use crate::cli::Cli;
+use crate::release::Release;
 use prw_types::paths;
 use prw_types::statedir::StateDir;
 
@@ -18,8 +19,17 @@ impl SkillFolder {
                 candidates.push(claude.join("skills").join(skill));
             }
         }
+        candidates.extend(
+            Release::folder()
+                .ok()
+                .map(|release| Release::skills_in(&release).join(skill)),
+        );
         candidates
             .into_iter()
             .find(|path| path.join("SKILL.md").is_file())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/skillfolder.rs"]
+mod tests;

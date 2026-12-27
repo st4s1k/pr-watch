@@ -1,4 +1,3 @@
-use prw_core::claude;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::githost::{Facts, Inline, Thread};
@@ -374,16 +373,16 @@ impl<'a> SessionWords<'a> {
         Runs::moved(ctx, &key, lock.step as usize).or_log("move review run");
         let step = lock.step.clamp(1, 6);
         let checklist = if step == 6 {
-            Self::checklist()
+            Self::checklist(self.parts.state_dir)
         } else {
             String::new()
         };
         Ok(format!("{key}: lock at step {step} of 6\n{checklist}"))
     }
 
-    fn checklist() -> String {
-        claude::skills_folder()
-            .map(|folder| folder.join("prw-pr-review/references/checklist.md"))
+    fn checklist(state_dir: &StateDir) -> String {
+        prw_core::skillfolder::SkillFolder::of(state_dir, "prw-pr-review")
+            .map(|folder| folder.join("references/checklist.md"))
             .and_then(|path| std::fs::read_to_string(path).ok())
             .unwrap_or_default()
     }

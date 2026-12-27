@@ -1558,3 +1558,36 @@ fn started_without_head_still_persists_mark_clears_resume_and_updates_by_hand() 
         Some("1".into())
     );
 }
+
+#[test]
+fn the_checklist_comes_from_the_bundled_skill_when_no_copy_holds_it() {
+    let root = std::env::temp_dir().join(format!("prw-rv-checklist-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let references = root.join("release/skills-prw/prw-pr-review/references");
+    std::fs::create_dir_all(&references).unwrap();
+    std::fs::write(references.join("checklist.md"), "- check it\n").unwrap();
+    std::fs::write(
+        references.join("../SKILL.md"),
+        "---\nname: prw-pr-review\n---\n",
+    )
+    .unwrap();
+    let was_release = std::env::var_os("PRW_RELEASE_DIR");
+    let was_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+    std::env::set_var("PRW_RELEASE_DIR", root.join("release"));
+    std::env::set_var("CLAUDE_CONFIG_DIR", root.join("claude"));
+
+    let state = StateDir::new(root.join("state"));
+    let said = SessionWords::checklist(&state);
+
+    for (name, was) in [
+        ("PRW_RELEASE_DIR", was_release),
+        ("CLAUDE_CONFIG_DIR", was_claude),
+    ] {
+        match was {
+            Some(value) => std::env::set_var(name, value),
+            None => std::env::remove_var(name),
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(said, "- check it\n");
+}

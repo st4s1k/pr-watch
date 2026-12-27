@@ -130,6 +130,74 @@ fn the_plugin_folder_keeps_only_session_only_links() {
 }
 
 #[test]
+fn a_plugin_link_to_a_skill_claude_lacks_stays() {
+    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+    let (home, state, _one) = home("plugin_bundled");
+    let plugin = state.session_skills().join("skills");
+    fs::create_dir_all(&plugin).unwrap();
+    for name in ["prw-pr-review", "prw-tests"] {
+        fs::create_dir_all(state.join("skills").join(name)).unwrap();
+        Skill::link(&state.join("skills").join(name), &plugin.join(name)).unwrap();
+    }
+    fs::create_dir_all(home.join(".claude/skills/prw-tests")).unwrap();
+    std::env::remove_var("CLAUDE_CONFIG_DIR");
+    Skills::new(&state).retire(false).unwrap();
+    match prev_claude {
+        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+    }
+    assert!(fs::symlink_metadata(plugin.join("prw-pr-review")).is_ok());
+    assert!(
+        fs::symlink_metadata(plugin.join("prw-tests")).is_err(),
+        "claude holds its own copy now"
+    );
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn installing_skills_unlinks_a_bundled_plugin_link() {
+    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+    let prev_release = std::env::var_os("PRW_RELEASE_DIR");
+    let (home, state, _one) = home("install_unlinks_bundled");
+    let release = home.join("release");
+    let bundled = release.join("skills-prw/prw-pr-review");
+    fs::create_dir_all(&bundled).unwrap();
+    fs::write(bundled.join("SKILL.md"), "---\nname: prw-pr-review\n---\n").unwrap();
+    std::env::remove_var("CLAUDE_CONFIG_DIR");
+    std::env::set_var("PRW_RELEASE_DIR", &release);
+
+    SessionSkills::new(&state)
+        .link(&release, &["prw-pr-review"])
+        .unwrap();
+    let plugin_link = state.session_skills().join("skills/prw-pr-review");
+    assert!(fs::symlink_metadata(&plugin_link).is_ok());
+
+    let result = Skills::new(&state).install(&Ask {
+        force: false,
+        dry: false,
+        review: true,
+        extras: &[],
+    });
+
+    for (name, prev) in [
+        ("CLAUDE_CONFIG_DIR", prev_claude),
+        ("PRW_RELEASE_DIR", prev_release),
+    ] {
+        match prev {
+            Some(v) => std::env::set_var(name, v),
+            None => std::env::remove_var(name),
+        }
+    }
+    result.unwrap();
+    assert!(fs::symlink_metadata(home.join(".claude/skills/prw-pr-review")).is_ok());
+    assert!(
+        fs::symlink_metadata(&plugin_link).is_err(),
+        "plugin link goes once installed into ~/.claude/skills"
+    );
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
 fn duplicate_plain_symlink_is_unlinked_while_own_folder_stays() {
     let (home, state, _one) = home("duplicate_plain");
     let current = state.join("skills/prw-diagnose");
@@ -312,7 +380,7 @@ fn a_small_skill_you_deleted_stays_gone() {
 fn session_skills_link_only_the_missing_session_only_skills_present_in_release() {
     let (home, state, _one) = installed("link-session-only");
     let linked = SessionSkills::new(&state)
-        .link(&home.join("release"))
+        .link(&home.join("release"), &paths::SESSION_ONLY)
         .unwrap();
     assert_eq!(linked, 1);
     assert!(SessionSkills::link_to(
@@ -329,7 +397,7 @@ fn session_skills_link_only_the_missing_session_only_skills_present_in_release()
     );
     assert_eq!(
         SessionSkills::new(&state)
-            .link(&home.join("release"))
+            .link(&home.join("release"), &paths::SESSION_ONLY)
             .unwrap(),
         0
     );

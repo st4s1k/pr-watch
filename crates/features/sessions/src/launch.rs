@@ -16,8 +16,6 @@ use prw_core::session::{env, start, Life};
 use prw_core::sessions::Sessions;
 use prw_store::fable::Fable;
 use prw_store::store;
-#[cfg(test)]
-use prw_types::paths;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 #[cfg(test)]
@@ -700,15 +698,23 @@ impl<'a> Launcher<'a> {
     }
 
     fn first_skill_loads(&self, kind: Kind, session: &Record) -> Result<(), Error> {
+        let needs_folder = session.cli.provider().info().needs_session_folder();
+        if let Ok(release) = prw_core::release::Release::folder() {
+            let skills: Vec<&str> = prw_guard::spec(kind)
+                .skills
+                .iter()
+                .copied()
+                .filter(|skill| !needs_folder || prw_types::paths::SESSION_ONLY.contains(skill))
+                .collect();
+            if !skills.is_empty() {
+                let _ = prw_core::sessionskills::SessionSkills::new(self.state_dir)
+                    .link(&release, &skills);
+            }
+        }
         let Some(skill) = skillcheck::first_of(kind) else {
             return Ok(());
         };
-        if !skillcheck::Plugin::of(self.state_dir).has(skill) {
-            if let Ok(release) = prw_core::release::Release::folder() {
-                let _ = prw_core::sessionskills::SessionSkills::new(self.state_dir).link(&release);
-            }
-        }
-        if session.cli.provider().info().needs_session_folder() {
+        if needs_folder {
             return Ok(());
         }
         if skillcheck::Plugin::of(self.state_dir).has(skill) {

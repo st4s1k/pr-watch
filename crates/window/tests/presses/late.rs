@@ -9,6 +9,7 @@ use prw_answers::newticket::{
 };
 use prw_answers::queue::QueueOutcome;
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
+use prw_answers::settings::{AutoPickResult, ModelsSnapshot};
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
@@ -243,6 +244,8 @@ hold_every_answer! {
     fields() -> Fields;
     fields_found(find: String) -> Fields;
     set_setting(key: String, value: String) -> String = String::new();
+    auto_pick_models() -> AutoPickResult;
+    restore_models(snapshot: ModelsSnapshot) -> String;
     sign_in_target(target: String) -> String = String::new();
     save_github_token(host: String, token: String) -> String = String::new();
     send_sign_in_code(target: String, code: String) -> String = String::new();

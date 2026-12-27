@@ -1056,3 +1056,161 @@ fn model_per_kind_shows_executor_beside_effort_only_on_orchestrator_rows_and_sav
         )]
     );
 }
+
+#[test]
+fn auto_pick_renders_in_model_per_kind_header_and_disables_when_signed_out() {
+    let mut signed_out = common::watching::accounts_world();
+    signed_out.provider.claude.signed_in = false;
+    signed_out.provider.claude.why = "Not signed in".into();
+    signed_out.provider.agy = None;
+
+    let (prw, _) = Watching::new();
+    let harness = settings_window(
+        "fields-autopick-disabled.json",
+        Section::Claude,
+        prw.with_accounts(signed_out),
+    );
+    let btn = harness.get_by_role_and_label(Role::Button, "Auto-pick");
+    assert!(
+        btn.accesskit_node().is_disabled(),
+        "Auto-pick is disabled when no AI provider is signed in"
+    );
+
+    let (prw, _) = Watching::new();
+    let harness = settings_window(
+        "fields-autopick-enabled.json",
+        Section::Claude,
+        prw.with_accounts(common::watching::accounts_world()),
+    );
+    let fold_rect = harness.get_by_label("Model per kind").rect();
+    let btn = harness.get_by_role_and_label(Role::Button, "Auto-pick");
+    assert!(!btn.accesskit_node().is_disabled());
+    assert!(
+        btn.rect().left() >= fold_rect.right(),
+        "Auto-pick ({:?}) sits beside Model per kind ({:?}) without overlap",
+        btn.rect(),
+        fold_rect
+    );
+}
+
+#[test]
+fn auto_pick_runs_async_shows_summary_and_undo_restores_snapshot() {
+    let snapshot = prw_answers::settings::ModelsSnapshot {
+        cli: "claude".into(),
+        slots: std::collections::BTreeMap::from([(
+            "full".into(),
+            Some(serde_json::json!({"model": "sonnet", "effort": "high"})),
+        )]),
+    };
+    let updated_fields = fields_with("auto_review.models.full.model", "opus");
+    let restored_fields = fields_with("auto_review.models.full.model", "sonnet");
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window(
+        "fields-autopick-flow.json",
+        Section::Claude,
+        prw.with_accounts(common::watching::accounts_world())
+            .holding_auto_pick()
+            .field_answers(vec![
+                Ok(fields_world()),
+                Ok(updated_fields),
+                Ok(restored_fields),
+            ]),
+    );
+
+    harness
+        .get_by_role_and_label(Role::Button, "Auto-pick")
+        .click();
+    harness.run_steps(3);
+    assert_eq!(seen.lock().unwrap().auto_pick_calls, 1);
+
+    let picking = harness.get_by_role_and_label(Role::Button, "Picking\u{2026}");
+    assert!(
+        picking.accesskit_node().is_disabled(),
+        "Picking button is disabled while pending"
+    );
+
+    harness.get_by_label("Model per kind").click();
+    harness.run_steps(3);
+    assert!(
+        has(&harness, "Full review of others' PRs"),
+        "rest of Settings stays interactive while Auto-pick runs"
+    );
+
+    let tx = seen
+        .lock()
+        .unwrap()
+        .held_auto_pick
+        .pop()
+        .expect("pending auto-pick sender");
+    tx.send(Ok(prw_answers::settings::AutoPickResult {
+        cli: "claude".into(),
+        cli_name: "Claude Code".into(),
+        updated: 3,
+        summary: "Updated 3 model slots for Claude Code.".into(),
+        snapshot: snapshot.clone(),
+    }))
+    .unwrap();
+    harness.run_steps(5);
+
+    harness.get_by_label("Updated 3 model slots for Claude Code.");
+    assert_eq!(
+        shown(&harness, "Full review of others' PRs, Model"),
+        "Opus",
+        "fields refresh in place after Auto-pick succeeds"
+    );
+
+    harness.get_by_role_and_label(Role::Button, "Undo").click();
+    harness.run_steps(5);
+
+    assert_eq!(seen.lock().unwrap().restored, vec![snapshot]);
+    assert!(
+        harness
+            .query_by_label("Updated 3 model slots for Claude Code.")
+            .is_none(),
+        "inline summary clears after Undo"
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Undo")
+            .is_none(),
+        "Undo button clears after restore"
+    );
+    assert_eq!(
+        shown(&harness, "Full review of others' PRs, Model"),
+        "Sonnet",
+        "fields refresh to restored values after Undo"
+    );
+}
+
+#[test]
+fn auto_pick_error_shows_red_message_and_keeps_prior_values() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window(
+        "fields-autopick-error.json",
+        Section::Claude,
+        prw.with_accounts(common::watching::accounts_world())
+            .auto_pick_answers(vec![Err("Unknown model for full: ghost".into())]),
+    );
+    harness.get_by_label("Model per kind").click();
+    harness.run_steps(3);
+    assert_eq!(
+        shown(&harness, "Full review of others' PRs, Model"),
+        "Sonnet"
+    );
+
+    harness
+        .get_by_role_and_label(Role::Button, "Auto-pick")
+        .click();
+    harness.run_steps(4);
+
+    assert_eq!(seen.lock().unwrap().auto_pick_calls, 1);
+    harness.get_by_label("Unknown model for full: ghost");
+    assert!(harness
+        .query_by_role_and_label(Role::Button, "Undo")
+        .is_none());
+    assert_eq!(
+        shown(&harness, "Full review of others' PRs, Model"),
+        "Sonnet",
+        "prior value stays intact after Auto-pick error"
+    );
+}

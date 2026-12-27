@@ -122,3 +122,26 @@ pub struct RefsAnswer {
     #[serde(deserialize_with = "NullDefault::read")]
     pub repos: Vec<Value>,
 }
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ModelsSnapshot {
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub cli: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub slots: BTreeMap<String, Option<Value>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AutoPickResult {
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub cli: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub cli_name: String,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub updated: usize,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub summary: String,
+    pub snapshot: ModelsSnapshot,
+}

@@ -239,6 +239,41 @@ impl<'a> ConfigFile<'a> {
         *at = value;
     }
 
+    fn parent_map_mut<'b>(
+        raw: &'b mut Value,
+        parents: &[&str],
+    ) -> Option<&'b mut serde_json::Map<String, Value>> {
+        let mut at = raw;
+        for name in parents {
+            at = at.get_mut(*name)?;
+        }
+        at.as_object_mut()
+    }
+
+    pub fn remove(raw: &mut Value, path: &[&str]) {
+        let Some((last, parents)) = path.split_last() else {
+            return;
+        };
+        if let Some(map) = Self::parent_map_mut(raw, parents) {
+            map.remove(*last);
+        }
+    }
+
+    pub fn prune_empty(raw: &mut Value, path: &[&str]) {
+        let Some((last, parents)) = path.split_last() else {
+            return;
+        };
+        if let Some(map) = Self::parent_map_mut(raw, parents) {
+            if map
+                .get(*last)
+                .and_then(Value::as_object)
+                .is_some_and(serde_json::Map::is_empty)
+            {
+                map.remove(*last);
+            }
+        }
+    }
+
     fn read_direct(&self) -> Result<Option<Value>, Error> {
         Self::parsed(self.bytes().map_err(ConfigReadError::Io)?)
     }

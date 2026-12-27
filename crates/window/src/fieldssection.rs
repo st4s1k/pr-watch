@@ -92,7 +92,14 @@ impl FieldsSection<'_> {
         if advanced.is_empty() {
             return;
         }
-        self.fold(ui, &Folds::advanced(self.key), "Advanced", &advanced, asks);
+        self.fold(
+            ui,
+            &Folds::advanced(self.key),
+            "Advanced",
+            &advanced,
+            false,
+            asks,
+        );
     }
 
     fn repos_tab_strip(&mut self, ui: &mut Ui) {
@@ -171,7 +178,15 @@ impl FieldsSection<'_> {
         } else {
             fold_name.to_string()
         };
-        self.fold(ui, &Folds::named(self.key, fold_name), &title, items, asks);
+        let auto_pick = self.key == "claude" && fold_name == "Model per kind";
+        self.fold(
+            ui,
+            &Folds::named(self.key, fold_name),
+            &title,
+            items,
+            auto_pick,
+            asks,
+        );
     }
 
     fn fold(
@@ -180,13 +195,24 @@ impl FieldsSection<'_> {
         fold: &Fold<'_>,
         title: &str,
         items: &[&FieldSetting],
+        auto_pick: bool,
         asks: &mut Vec<SettingsAsk>,
     ) {
         ui.add_space(theme::SECTION_BREAK);
         let finding = self.is_finding();
         let was = self.folds.open(fold, false) || finding;
         let mut open = was;
-        widgets::setting_fold(ui, title, &mut open);
+        if auto_pick {
+            let signed_in = self.settings.accounts.as_ref().is_none_or(|acc| {
+                acc.provider.claude.signed_in
+                    || acc.provider.agy.as_ref().is_some_and(|a| a.signed_in)
+            });
+            self.settings
+                .auto_pick
+                .header_row(ui, signed_in, title, &mut open, asks);
+        } else {
+            widgets::setting_fold(ui, title, &mut open);
+        }
         if open != was && !finding {
             self.folds.keep(fold, open);
         }

@@ -1,6 +1,7 @@
 pub mod accounts;
 pub mod actions;
 pub mod apply;
+pub mod autopick;
 pub mod changes;
 mod check;
 pub mod defaults;

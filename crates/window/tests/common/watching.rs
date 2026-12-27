@@ -12,6 +12,7 @@ use prw_answers::newticket::{
 };
 use prw_answers::queue::QueueOutcome;
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
+use prw_answers::settings::{AutoPickResult, ModelsSnapshot};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
 use prw_answers::uninstall::{Removed, UninstallAsk};
@@ -245,6 +246,9 @@ pub struct Seen {
     pub news_asks: usize,
     pub news_marks: usize,
     pub held_welcome: Option<Sender<Answer<Welcome>>>,
+    pub auto_pick_calls: usize,
+    pub held_auto_pick: Vec<Sender<Answer<AutoPickResult>>>,
+    pub restored: Vec<ModelsSnapshot>,
 }
 
 pub fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<serde_json::Value> {
@@ -305,6 +309,7 @@ enum Hold {
     ReviewNow,
     MergedPresses,
     Updates,
+    AutoPick,
 }
 
 pub struct Watching {
@@ -345,6 +350,8 @@ pub struct Watching {
     news: Vec<Note>,
     news_after_update: Option<WhatsNew>,
     holding_welcome: bool,
+    auto_pick: Mutex<Queue<AutoPickResult>>,
+    restore_models: Mutex<Queue<String>>,
     pub seen: Arc<Mutex<Seen>>,
 }
 
@@ -392,6 +399,23 @@ impl Watching {
             news: Vec::new(),
             news_after_update: None,
             holding_welcome: false,
+            auto_pick: Mutex::new(Queue::new(
+                vec![],
+                Ok(AutoPickResult {
+                    cli: "claude".into(),
+                    cli_name: "Claude Code".into(),
+                    updated: 3,
+                    summary: "Updated 3 model slots for Claude Code.".into(),
+                    snapshot: ModelsSnapshot {
+                        cli: "claude".into(),
+                        slots: BTreeMap::new(),
+                    },
+                }),
+            )),
+            restore_models: Mutex::new(Queue::new(
+                vec![],
+                Ok("Restored prior models for Claude Code.".into()),
+            )),
             seen: Arc::clone(&seen),
         };
         (fake, seen)
@@ -478,6 +502,21 @@ impl Watching {
 
     pub fn holding_welcome(mut self) -> Self {
         self.holding_welcome = true;
+        self
+    }
+
+    pub fn auto_pick_answers(self, answers: Vec<Answer<AutoPickResult>>) -> Self {
+        *self.auto_pick.lock().unwrap() = Queue::new(answers, Ok(AutoPickResult::default()));
+        self
+    }
+
+    pub fn holding_auto_pick(mut self) -> Self {
+        self.holds.push(Hold::AutoPick);
+        self
+    }
+
+    pub fn restore_models_answers(self, answers: Vec<Answer<String>>) -> Self {
+        *self.restore_models.lock().unwrap() = Queue::new(answers, Ok("Restored.".into()));
         self
     }
 
@@ -1234,6 +1273,23 @@ impl Prw for Watching {
         self.seen.lock().unwrap().settings.push((key, value));
         let answer = self.settings.lock().unwrap().take();
         Self::answered(answer)
+    }
+
+    fn auto_pick_models(&self) -> Receiver<Answer<AutoPickResult>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.auto_pick_calls += 1;
+        if self.holds.contains(&Hold::AutoPick) {
+            let (send, receive) = mpsc::channel();
+            seen.held_auto_pick.push(send);
+            return receive;
+        }
+        drop(seen);
+        Self::answered(self.auto_pick.lock().unwrap().take())
+    }
+
+    fn restore_models(&self, snapshot: ModelsSnapshot) -> Receiver<Answer<String>> {
+        self.seen.lock().unwrap().restored.push(snapshot);
+        Self::answered(self.restore_models.lock().unwrap().take())
     }
 
     fn accounts(&self) -> Receiver<Answer<Accounts>> {

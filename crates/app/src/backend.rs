@@ -17,6 +17,7 @@ use prw_answers::newticket::{
 };
 use prw_answers::queue::{QueueOutcome, QueuePress};
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
+use prw_answers::settings::{AutoPickResult, ModelsSnapshot};
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
@@ -339,6 +340,16 @@ impl Prw for BackendPrw {
             AccountRoutes::set_typed(rt, &key, &json!(value))
                 .map(|saved| saved.message)
                 .map_err(|refused| refused.message)
+        })
+    }
+
+    fn auto_pick_models(&self) -> Receiver<Result<AutoPickResult, String>> {
+        self.on_thread(|rt| AccountRoutes::auto_pick_models_typed(rt).map_err(|r| r.words))
+    }
+
+    fn restore_models(&self, snapshot: ModelsSnapshot) -> Receiver<Result<String, String>> {
+        self.on_thread(move |rt| {
+            AccountRoutes::restore_models_typed(rt, &snapshot).map_err(|r| r.words)
         })
     }
 

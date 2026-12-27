@@ -447,19 +447,7 @@ impl<'a> Apply<'a> {
     }
 
     fn remove(raw: &mut Value, path: &[&str]) {
-        let Some((last, parents)) = path.split_last() else {
-            return;
-        };
-        let mut at = raw;
-        for name in parents {
-            let Some(next) = at.get_mut(*name) else {
-                return;
-            };
-            at = next;
-        }
-        if let Some(map) = at.as_object_mut() {
-            map.remove(*last);
-        }
+        ConfigFile::remove(raw, path);
     }
 
     fn fill(form: &mut Map<String, Value>, saved: &Value, keys: &[&str]) {

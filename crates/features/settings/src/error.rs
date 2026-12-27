@@ -32,12 +32,14 @@ pub enum Error {
     CoreGit(#[from] prw_core::GitError),
     #[error(transparent)]
     Store(#[from] prw_store::StoreError),
+    #[error(transparent)]
+    Turn(#[from] prw_core::TurnError),
     #[error("{0}")]
     Refused(String),
 }
 
 impl Error {
-    pub(crate) fn refusal(&self) -> String {
+    pub fn refusal(&self) -> String {
         match self {
             Self::Config(_) => {
                 format!("{self}: Undo last save, or fix it by hand first")
@@ -51,6 +53,7 @@ impl Error {
             | Self::Git(_)
             | Self::CoreGit(_)
             | Self::Store(_)
+            | Self::Turn(_)
             | Self::Refused(_) => self.to_string(),
         }
     }

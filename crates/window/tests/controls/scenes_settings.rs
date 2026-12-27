@@ -109,6 +109,9 @@ impl SettingsScenes {
             ])
             .pressing(Target::label("Review"))
             .sends("POST /api/settings/set sessions.provider_rules"),
+            Scene::of("Settings › Auto-pick", Pane::Settings, Worlds::prs)
+                .after(&[Target::label("AI provider")])
+                .sends("POST /api/settings/models/auto-pick"),
             Scene::of(
                 "Settings › Sign in, Claude Code",
                 Pane::Settings,

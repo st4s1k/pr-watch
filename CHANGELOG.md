@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Auto-pick models and effort in Settings
+
+- **Added** an **Auto-pick** button in **Settings** under **AI provider**, in the **Model per kind** header. It runs one short tool-less session on your active signed-in provider and picks suitable models and efforts from the live list.
+- **Added** an inline **Undo** button beside the result summary. One click restores your exact prior `auto_review.models` values.
+
 ### Fix Linux and Windows close, login item, updates, and uninstall flow
 
 - **Fixed** Closing the window now quits the app cleanly on Linux and Windows when no tray exists.

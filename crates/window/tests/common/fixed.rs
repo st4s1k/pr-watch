@@ -1226,6 +1226,40 @@ impl Prw for Fixed {
         mpsc::channel().1
     }
 
+    fn auto_pick_models(&self) -> Receiver<Result<prw_answers::settings::AutoPickResult, String>> {
+        self.log("POST /api/settings/models/auto-pick");
+        let (send, receive) = mpsc::channel();
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let _ = send.send(Ok(prw_answers::settings::AutoPickResult {
+                cli: "claude".into(),
+                cli_name: "Claude Code".into(),
+                updated: 3,
+                summary: "Updated 3 model slots for Claude Code.".into(),
+                snapshot: prw_answers::settings::ModelsSnapshot {
+                    cli: "claude".into(),
+                    slots: BTreeMap::new(),
+                },
+            }));
+        }
+        receive
+    }
+
+    fn restore_models(
+        &self,
+        _snapshot: prw_answers::settings::ModelsSnapshot,
+    ) -> Receiver<Result<String, String>> {
+        self.log("POST /api/settings/models/restore");
+        let (send, receive) = mpsc::channel();
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let _ = send.send(Ok("Restored prior models for Claude Code.".into()));
+        }
+        receive
+    }
+
     fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
         let _ = target;
         self.log("POST /api/settings/sign-in");

@@ -140,6 +140,13 @@ impl Models {
         }
     }
 
+    pub fn live(cli: Cli, state_dir: &StateDir) -> Models {
+        match cli {
+            Cli::Claude => Self::claude(),
+            Cli::Agy => Self::refresh(state_dir).unwrap_or_else(|_| Self::of(Cli::Agy, state_dir)),
+        }
+    }
+
     pub fn claude() -> Models {
         let efforts: Vec<String> = CLAUDE_EFFORTS
             .iter()

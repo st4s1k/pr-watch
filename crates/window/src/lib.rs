@@ -11,6 +11,7 @@ pub mod appstart;
 pub mod around;
 pub mod ask;
 pub mod asked;
+pub mod autopick;
 pub mod autoreview;
 pub mod awake;
 pub mod banner;

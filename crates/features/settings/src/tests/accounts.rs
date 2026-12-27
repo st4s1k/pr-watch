@@ -19,19 +19,10 @@ use serde_json::{json, Value};
 use super::Accounts;
 use prw_types::fresh_dir;
 
+use crate::standins::programs_signing_in;
+
 fn programs() -> MockPrograms {
     programs_signing_in(|cli, state| cli.provider().login_status(state))
-}
-
-fn programs_signing_in(
-    sign_in: impl FnMut(Cli, &StateDir) -> LoginStatus + Send + 'static,
-) -> MockPrograms {
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_mac_name()
-        .returning(|| "Ann's Mac".to_string());
-    programs.expect_sign_in().returning(sign_in);
-    programs
 }
 
 fn git_host(
@@ -58,7 +49,6 @@ fn ticket_board(
 fn empty_board() -> MockTicketBoard {
     ticket_board(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved))
 }
-
 fn hosts_answered(
     folder: &str,
     repos: &Value,

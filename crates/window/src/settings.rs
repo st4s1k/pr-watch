@@ -1,6 +1,7 @@
 use crate::accounts::{Access, Accounts, HostLogin};
 use crate::appearance::{Appearance, AppearanceSection, AppearanceState, LookRow};
 use crate::ask::Ask;
+use crate::autopick::AutoPickState;
 use crate::fields::{FieldPart, FieldsState};
 use crate::fieldssection::FieldsSection;
 use crate::folds::Folds;
@@ -20,6 +21,7 @@ use crate::undodialog::UndoDialog;
 use crate::uninstalldialog::UninstallDialog;
 use crate::updatecheck::UpdateCheck;
 use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, Ui};
+use prw_answers::settings::ModelsSnapshot;
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
@@ -209,6 +211,8 @@ pub enum SettingsAsk {
     Show(Section),
     CheckUpdates,
     Find(String),
+    AutoPickModels,
+    UndoAutoPick(ModelsSnapshot),
 }
 
 #[derive(Default)]
@@ -242,6 +246,7 @@ pub struct SettingsState {
     pub update_check: UpdateCheck,
     pub fields: FieldsState,
     pub tools: Tools,
+    pub auto_pick: AutoPickState,
     pub find: String,
     turning_on: Option<Ask<SelfActing>>,
     ensured: BTreeSet<Section>,
@@ -351,6 +356,8 @@ impl SettingsState {
                 self.find = find;
                 self.fields.read_found(self.find.clone(), prw);
             }
+            SettingsAsk::AutoPickModels => self.auto_pick.start(prw),
+            SettingsAsk::UndoAutoPick(snapshot) => self.auto_pick.undo(snapshot, prw),
         }
     }
 
@@ -508,24 +515,7 @@ impl SettingsState {
             }
         }
 
-        if self.jira.poll(self.accounts.as_mut()) {
-            reread = true;
-        }
-        if self.github_tokens.poll() {
-            reread = true;
-        }
-        self.keys.poll();
-        self.appearance.poll();
-        self.update_check.poll();
-        self.fields.poll(prw);
-        let polled = self.tools.poll(prw);
-        if polled.fields {
-            self.fields.read(prw);
-        }
-        if polled.undone {
-            reread = true;
-        }
-        self.repos_changed |= polled.repos;
+        reread |= self.poll_substates(prw);
 
         if reread {
             self.fields.read(prw);
@@ -559,6 +549,32 @@ impl SettingsState {
             self.read(prw);
         }
         false
+    }
+
+    fn poll_substates(&mut self, prw: &dyn Prw) -> bool {
+        let mut reread = false;
+        if self.jira.poll(self.accounts.as_mut()) {
+            reread = true;
+        }
+        if self.github_tokens.poll() {
+            reread = true;
+        }
+        if self.auto_pick.poll() {
+            reread = true;
+        }
+        self.keys.poll();
+        self.appearance.poll();
+        self.update_check.poll();
+        self.fields.poll(prw);
+        let polled = self.tools.poll(prw);
+        if polled.fields {
+            self.fields.read(prw);
+        }
+        if polled.undone {
+            reread = true;
+        }
+        self.repos_changed |= polled.repos;
+        reread
     }
 
     pub fn sign_in_running(&self) -> bool {

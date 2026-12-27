@@ -1,5 +1,8 @@
+use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
+use prw_core::programs::MockPrograms;
+use prw_types::statedir::StateDir;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -97,6 +100,17 @@ impl StandIns {
             None => std::env::remove_var(key),
         }
     }
+}
+
+pub(crate) fn programs_signing_in(
+    sign_in: impl FnMut(Cli, &StateDir) -> LoginStatus + Send + 'static,
+) -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_mac_name()
+        .returning(|| "Ann's Mac".to_string());
+    programs.expect_sign_in().returning(sign_in);
+    programs
 }
 
 impl Drop for StandIns {

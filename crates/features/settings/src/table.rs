@@ -1028,3 +1028,28 @@ pub fn editable(key: &str) -> Option<&'static Part> {
         .flat_map(|setting| setting.parts)
         .find(|part| part.key == key && part.kind.is_plain())
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ModelKindRow {
+    pub kind: &'static str,
+    pub label: &'static str,
+}
+
+pub fn model_kind_rows(plus: bool) -> Vec<ModelKindRow> {
+    SETTINGS
+        .iter()
+        .filter(|setting| setting.fold == "Model per kind" && (plus || !setting.is_plus()))
+        .filter_map(|setting| {
+            let kind = setting
+                .parts
+                .first()?
+                .key
+                .strip_prefix("auto_review.models.")?
+                .strip_suffix(".model")?;
+            Some(ModelKindRow {
+                kind,
+                label: setting.name,
+            })
+        })
+        .collect()
+}

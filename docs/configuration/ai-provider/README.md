@@ -123,6 +123,8 @@ Not in `config.json`: they go to Claude Code's own settings.
 
 Folded under **AI provider**, with one row for each of the 13 session kinds. Each provider keeps its own model and effort for every kind, and each row lists only the models and efforts that its provider can run. Antigravity rows set to an Orchestrator model also show an **Executor** pick beside **Effort**. It lists non-orchestrator Antigravity models and defaults to Gemini Hydrogen.
 
+Press **Auto-pick** in the **Model per kind** header to fill suitable models and efforts for your active signed-in provider. PR Watch runs one short tool-less session against the provider's live model list and checks every pick before saving. It never changes your sign-ins, tokens, default provider, or fallback switch. After it updates your slots, a summary line shows an **Undo** button that puts your previous choices back in one click.
+
 When you switch a kind to another provider, its saved values for the first provider stay and return when you switch back.
 
 <details>

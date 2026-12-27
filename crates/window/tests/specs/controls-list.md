@@ -268,6 +268,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Sessions run on (menu), in Settings › AI provider · `POST /api/settings/set` · rust-settings · test: settings · window: Settings › Sessions run on · sends POST /api/settings/set sessions.cli
 - When usage runs out, go on with the other provider (switch), in Settings › AI provider · `POST /api/settings/set` · rust-settings · test: settings · window: Settings › When usage runs out, go on with the other provider · sends POST /api/settings/set sessions.usage_fallback
 - Provider rules, + Add rule (menu), in Settings › AI provider · `POST /api/settings/set` · rust-settings · test: settings · window: Settings › + Add rule, AI provider · sends POST /api/settings/set sessions.provider_rules
+- Auto-pick models (button), in Settings › AI provider · `POST /api/settings/models/auto-pick` · rust-settings · test: fields · window: Settings › Auto-pick · at once: Picking…
 - Claude Code sign in (button), in Settings › AI provider · `POST /api/settings/sign-in` · rust-firstrun · test: settings · window: Settings › Sign in, Claude Code · sends POST /api/settings/sign-in
 - Antigravity sign in (button), in Settings › AI provider · `POST /api/settings/sign-in` · rust-firstrun · test: settings · window: Settings › Sign in, Antigravity · sends POST /api/settings/sign-in
 - Sign-in send code (button), in Settings › AI provider · `POST /api/settings/sign-in/code` · rust-firstrun · test: settings · window: Settings › Send code · sends POST /api/settings/sign-in/code

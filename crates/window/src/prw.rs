@@ -42,6 +42,7 @@ pub use prw_answers::newticket::AskPress;
 use prw_answers::newticket::{DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened};
 use prw_answers::queue::QueueOutcome;
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
+use prw_answers::settings::{AutoPickResult, ModelsSnapshot};
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::StatusesAnswer;
 pub use prw_answers::tickets::TicketPress;
@@ -380,6 +381,14 @@ pub trait Prw {
     }
 
     fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn auto_pick_models(&self) -> Receiver<Result<AutoPickResult, String>> {
+        never()
+    }
+
+    fn restore_models(&self, _snapshot: ModelsSnapshot) -> Receiver<Result<String, String>> {
         never()
     }
 

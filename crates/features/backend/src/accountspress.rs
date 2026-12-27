@@ -4,12 +4,13 @@ use std::sync::Mutex;
 use prw_answers::accounts::{Access, Accounts, SignInAnswer, SignInSend};
 use prw_answers::fields::Fields;
 use prw_answers::refusal::Refusal;
-use prw_answers::settings::{SettingRefused, SettingSaved};
+use prw_answers::settings::{AutoPickResult, ModelsSnapshot, SettingRefused, SettingSaved};
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_firstrun::login::CliLogin;
 use prw_settings::accounts::Accounts as RawAccounts;
 use prw_settings::apply::Apply;
+use prw_settings::autopick::AutoPick;
 use prw_settings::file::ConfigFile;
 use prw_settings::githubtoken::GithubToken;
 use prw_settings::jiralogin::JiraLogin;
@@ -261,5 +262,26 @@ impl AccountRoutes {
         } else {
             Err(Refusal::bad_input(message))
         }
+    }
+
+    pub fn auto_pick_models_typed(runtime: &AppRuntime) -> Result<AutoPickResult, Refusal> {
+        let result = AutoPick::run(
+            &runtime.state_dir,
+            runtime.parts.programs(),
+            runtime.parts.claude(),
+        )
+        .map_err(|err| Refusal::upstream(err.refusal()))?;
+        runtime.nudge();
+        Ok(result)
+    }
+
+    pub fn restore_models_typed(
+        runtime: &AppRuntime,
+        snapshot: &ModelsSnapshot,
+    ) -> Result<String, Refusal> {
+        let message = AutoPick::restore(&runtime.state_dir, snapshot)
+            .map_err(|err| Refusal::bad_input(err.refusal()))?;
+        runtime.nudge();
+        Ok(message)
     }
 }

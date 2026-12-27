@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut review rules validation into smaller functions
+
+- **Changed** Nothing changes for you. `review_rules` in `crates/features/settings/src/rows.rs` drops from 123 lines to 15 by moving each step into a helper method on `Rows`.
+
 ### Kept automatic Jira triage and background prompts guarded
 
 - **Fixed** Automatic Jira comment triage no longer opens or wakes an unguarded Chat session. It now runs

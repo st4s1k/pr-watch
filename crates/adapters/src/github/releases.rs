@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use super::asseturl::AssetUrl;
 use super::releaselist::ReleaseList;
 use super::{GithubApi, LIMIT};
 use prw_core::HostError as Error;
@@ -59,6 +60,7 @@ impl GithubReleases<'_> {
             .map(str::trim)
             .filter(|url| !url.is_empty())
             .ok_or_else(|| Error::Said(format!("release {tag} has no asset {name}")))?;
+        AssetUrl::check(self.host, url)?;
         let bytes = self
             .github
             .api

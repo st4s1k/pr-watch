@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::here::{self, Here};
+use prw_core::here::Here;
 use prw_core::programs::{Programs, SignatureFault};
 use prw_core::releasefeed::ReleaseFeed;
 use prw_types::clock;
@@ -11,11 +11,13 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
+use crate::archive::Archive;
 use crate::between::Between;
 use crate::releases::Release;
 use crate::saved::Saved;
 use crate::swapops::{Exchange, SwapOps, WinSwap, OLD_PREFIX};
 use crate::system::{System, UpdateSystem};
+use crate::unpackdir::UnpackDir;
 
 pub struct Refusal {
     pub step: &'static str,
@@ -73,27 +75,23 @@ pub fn download_verified(
     asset: &str,
     sha: &str,
     folder: &Path,
-) -> Result<PathBuf, Refusal> {
-    let download = |name: &str| -> Result<PathBuf, Refusal> {
+) -> Result<Vec<u8>, Refusal> {
+    let download = |name: &str| -> Result<Vec<u8>, Refusal> {
         let slug: RepoSlug = repo
             .parse()
             .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
         feed.download(host, &slug, tag, name, folder)
             .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
-        let file = folder.join(name);
-        file.is_file()
-            .then_some(file)
-            .ok_or_else(|| Refusal::new("download", format!("could not download {name}")))
+        fs::read(folder.join(name))
+            .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))
     };
     let archive = download(asset)?;
-    let sha_file = download(sha)?;
-    let wanted = fs::read_to_string(sha_file)
-        .unwrap_or_default()
+    let wanted = String::from_utf8_lossy(&download(sha)?)
         .split_whitespace()
         .next()
         .unwrap_or("")
         .to_lowercase();
-    if AppSwap::digest(&archive)? != wanted {
+    if AppSwap::sha256_hex(&archive) != wanted {
         return Err(Refusal::new(
             "check",
             format!("the archive of {tag} does not match its SHA-256; nothing was changed"),
@@ -122,12 +120,6 @@ impl AppSwap<'_> {
 
     pub fn sweep_old(app: &Path) {
         WinSwap::sweep_old(app);
-    }
-
-    fn digest(file: &Path) -> Result<String, Refusal> {
-        let bytes = fs::read(file)
-            .map_err(|why| Refusal::new("check", format!("the download cannot be read: {why}")))?;
-        Ok(Self::sha256_hex(bytes))
     }
 
     pub(crate) fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
@@ -177,21 +169,27 @@ impl AppSwap<'_> {
         Ok(())
     }
 
+    fn signing_problem(&self, app: &Path, fresh: &Path) -> Option<String> {
+        if let Err(fault) = self.programs.verify_signature(fresh) {
+            return Some(match fault {
+                SignatureFault::Unverified(said) => format!(
+                    "its signature does not verify ({})",
+                    said.as_deref().unwrap_or("no reason")
+                ),
+                SignatureFault::NotRun(why) => format!("codesign cannot run: {why}"),
+            });
+        }
+        let Some(mine) = self.programs.team_of(app) else {
+            return Some("this app's team cannot be read".into());
+        };
+        (self.programs.team_of(fresh).as_deref() != Some(mine.as_str()))
+            .then(|| format!("it is not signed by this app's team ({mine})"))
+    }
+
     fn problem(&self, app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<String> {
         if self.system == System::Mac {
-            if let Err(fault) = self.programs.verify_signature(fresh) {
-                return Some(match fault {
-                    SignatureFault::Unverified(said) => format!(
-                        "its signature does not verify ({})",
-                        said.as_deref().unwrap_or("no reason")
-                    ),
-                    SignatureFault::NotRun(why) => format!("codesign cannot run: {why}"),
-                });
-            }
-            if let Some(mine) = self.programs.team_of(app) {
-                if self.programs.team_of(fresh).as_deref() != Some(mine.as_str()) {
-                    return Some(format!("it is not signed by this app's team ({mine})"));
-                }
+            if let Some(why) = self.signing_problem(app, fresh) {
+                return Some(why);
             }
         }
         let inner = fs::read_to_string(fresh.join(inside).join("VERSION")).unwrap_or_default();
@@ -207,25 +205,32 @@ impl AppSwap<'_> {
         })
     }
 
-    fn unpack(archive: &Path, unpack: &Path, version: &str) -> Result<(), Refusal> {
-        let unpacked = |why: &dyn std::fmt::Display| {
+    fn unpack(archive: &Archive, unpack: &Path, version: &str) -> Result<(), Refusal> {
+        archive.unpack(unpack).map_err(|why| {
             Refusal::new(
                 "copy",
                 format!("the archive of {version} will not unpack ({why}); nothing was changed"),
             )
-        };
-        let file = fs::File::open(archive).map_err(|why| unpacked(&why))?;
-        if archive.to_string_lossy().ends_with(".tar.gz") {
-            let gz = flate2::read::GzDecoder::new(file);
-            tar::Archive::new(gz)
-                .unpack(unpack)
-                .map_err(|why| unpacked(&why))?;
-        } else {
-            zip::ZipArchive::new(file)
-                .and_then(|mut zip| zip.extract(unpack))
-                .map_err(|why| unpacked(&why))?;
+        })
+    }
+
+    fn verify(
+        &self,
+        app: &Path,
+        fresh: &Path,
+        release: &Release,
+        inside: &Path,
+    ) -> Result<(), Refusal> {
+        match self.problem(app, fresh, &release.version, inside) {
+            None => Ok(()),
+            Some(why) => Err(Refusal::new(
+                "check",
+                format!(
+                    "the app in the archive of {}: {why}; nothing was changed",
+                    release.version
+                ),
+            )),
         }
-        Ok(())
     }
 
     fn find_fresh(system: System, unpack: &Path, version: &str) -> Result<PathBuf, Refusal> {
@@ -245,14 +250,12 @@ impl AppSwap<'_> {
         &self,
         app: &Path,
         release: &Release,
-        inside: &Path,
         check_app_dir: bool,
     ) -> Result<(PathBuf, Sweep), Refusal> {
         self.check_ready(app, check_app_dir)?;
         let state_dir = self.state_dir;
         let work = state_dir.join(format!("{WORK}{}", clock::now()));
-        let unpack = here::beside(app, "unpack");
-        let sweep = Sweep(vec![work.clone(), unpack.clone()]);
+        let mut sweep = Sweep(vec![work.clone()]);
         fs::create_dir_all(&work).map_err(|why| {
             Refusal::new("copy", format!("{} is not made: {why}", work.display()))
         })?;
@@ -266,18 +269,19 @@ impl AppSwap<'_> {
             &release.sha,
             &work,
         )?;
-        let _ = fs::remove_dir_all(&unpack);
+        let unpack = UnpackDir::create(app).map_err(|why| {
+            Refusal::new(
+                "copy",
+                format!("the folder to unpack into is not made: {why}"),
+            )
+        })?;
+        sweep.0.push(unpack.clone());
+        let archive = Archive {
+            bytes: &archive,
+            name: &release.archive,
+        };
         Self::unpack(&archive, &unpack, &release.version)?;
         let fresh = Self::find_fresh(self.system, &unpack, &release.version)?;
-        if let Some(why) = self.problem(app, &fresh, &release.version, inside) {
-            return Err(Refusal::new(
-                "check",
-                format!(
-                    "the app in the archive of {}: {why}; nothing was changed",
-                    release.version
-                ),
-            ));
-        }
         Ok((fresh, sweep))
     }
 
@@ -291,13 +295,14 @@ impl AppSwap<'_> {
             .dir
             .strip_prefix(app)
             .map_err(|_| Refusal::new("swap", "this copy is not inside its app"))?;
-        let (fresh, _sweep) = self.prepare(app, release, inside, true)?;
+        let (fresh, _sweep) = self.prepare(app, release, true)?;
         if !(Between { state_dir }).wait() {
             return Err(Refusal::new(
                 "swap",
                 "a PR check still ran after 5 min; nothing was changed",
             ));
         }
+        self.verify(app, &fresh, release, inside)?;
         Saved(state_dir).remember(
             json!({"installing": {"version": release.version, "app": true, "at": clock::stamp(clock::now())}}),
         );
@@ -342,7 +347,8 @@ impl AppSwap<'_> {
             .dir
             .strip_prefix(app)
             .map_err(|_| Refusal::new("swap", "this copy is not inside its app"))?;
-        let (fresh, _sweep) = self.prepare(app, release, inside, false)?;
+        let (fresh, _sweep) = self.prepare(app, release, false)?;
+        self.verify(app, &fresh, release, inside)?;
         let target = app.with_file_name(target_name);
         let old = self.system.old_dir(&target);
         Self::swap_in(&target, &fresh, &old, self.ops)?;

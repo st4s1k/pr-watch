@@ -10,6 +10,7 @@ pub(super) use super::answer::Answer;
 use super::call::Call;
 use super::pagebodies::PageBodies;
 use super::pause::{Pause, Resource};
+use super::redirects::Redirects;
 use super::senderr::SendErr;
 use crate::httpbody::{self, HttpBody};
 #[cfg(test)]
@@ -74,6 +75,7 @@ impl Api {
         let build = move |https_only: bool| {
             Client::builder()
                 .https_only(https_only)
+                .redirect(Redirects::policy())
                 .user_agent("prw")
                 .connect_timeout(limit)
                 .pool_idle_timeout(httppool::IDLE_LIMIT)

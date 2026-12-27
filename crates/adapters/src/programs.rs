@@ -18,6 +18,7 @@ use crate::session::ptycommand::PtyCommand;
 use crate::session::ptyread::PtyRead;
 use crate::session::ptywrite::PtyWrite;
 use crate::session::TermScreenReader;
+use crate::testenv::TestEnv;
 use prw_core::processgroup::ProcessGroup;
 use prw_core::processlist::ProcessList;
 use prw_core::processtree::ProcessTree;
@@ -26,8 +27,13 @@ const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_mins(15);
 const EXIT: &str = "prw-exit:";
 const DOCKER_LIMIT: Duration = Duration::from_secs(20);
+const CODESIGN: &str = "/usr/bin/codesign";
 const CODESIGN_LIMIT: Duration = Duration::from_secs(10);
 const SCUTIL_LIMIT: Duration = Duration::from_secs(10);
+
+fn codesign_override() -> Option<String> {
+    TestEnv::var("PRW_CODESIGN_COMMAND").filter(|program| !program.is_empty())
+}
 
 fn verify_signature_with(program: &str, app: &Path, limit: Duration) -> Result<(), SignatureFault> {
     let mut command = Command::new(program);
@@ -99,17 +105,23 @@ impl Programs for HostPrograms {
     }
 
     fn verify_signature(&self, app: &Path) -> Result<(), SignatureFault> {
+        if let Some(program) = codesign_override() {
+            return verify_signature_with(&program, app, CODESIGN_LIMIT);
+        }
         if !cfg!(target_os = "macos") {
             return Ok(());
         }
-        verify_signature_with("codesign", app, CODESIGN_LIMIT)
+        verify_signature_with(CODESIGN, app, CODESIGN_LIMIT)
     }
 
     fn team_of(&self, app: &Path) -> Option<String> {
+        if let Some(program) = codesign_override() {
+            return team_of_with(&program, app, CODESIGN_LIMIT);
+        }
         if !cfg!(target_os = "macos") {
             return None;
         }
-        team_of_with("codesign", app, CODESIGN_LIMIT)
+        team_of_with(CODESIGN, app, CODESIGN_LIMIT)
     }
 
     fn run_check(

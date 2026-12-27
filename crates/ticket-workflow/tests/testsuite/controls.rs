@@ -35,8 +35,8 @@ fn repo() -> PathBuf {
 }
 
 fn list() -> String {
-    fs::read_to_string(repo().join("dev/specs/controls-list.md"))
-        .expect("dev/specs/controls-list.md")
+    fs::read_to_string(repo().join("crates/window/tests/specs/controls-list.md"))
+        .expect("crates/window/tests/specs/controls-list.md")
 }
 
 fn section(text: &str, name: &str) -> String {

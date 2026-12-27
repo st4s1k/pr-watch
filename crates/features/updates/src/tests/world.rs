@@ -191,7 +191,9 @@ impl World {
         self.programs
             .expect_verify_signature()
             .returning(|_| Ok(()));
-        self.programs.expect_team_of().returning(|_| None);
+        self.programs
+            .expect_team_of()
+            .returning(|_| Some("T".into()));
     }
 
     pub fn serves(&mut self, archive_of: fn(&str) -> Vec<u8>) {

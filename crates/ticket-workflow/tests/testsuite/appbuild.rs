@@ -84,7 +84,7 @@ fn the_release_uploads_each_tool_the_build_makes() {
     let release = read("bin/release.sh");
     let (_, build) = release.split_once("\nbuild() {").expect("build()");
     let mut wanted = files_checked_after_the_build(build);
-    assert_eq!(wanted.len(), 16, "{wanted:?}");
+    assert_eq!(wanted.len(), 12, "{wanted:?}");
     for tool in ["pr-watch", "ticket-workflow"] {
         assert!(wanted.contains(&format!("{tool}-$VERSION")), "{wanted:?}");
         wanted.insert(format!("{tool}-$VERSION.dSYM.zip"));

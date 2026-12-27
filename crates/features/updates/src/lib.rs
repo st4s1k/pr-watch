@@ -1,5 +1,6 @@
 mod apply;
 mod appswap;
+mod archive;
 mod auto;
 mod between;
 mod cause;
@@ -17,6 +18,7 @@ mod saved;
 mod swapops;
 mod system;
 mod time;
+mod unpackdir;
 mod updates;
 mod whatsnew;
 

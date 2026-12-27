@@ -73,7 +73,10 @@ fn signed(world: &mut World) {
         .programs
         .expect_verify_signature()
         .returning(|_| Ok(()));
-    world.programs.expect_team_of().returning(|_| None);
+    world
+        .programs
+        .expect_team_of()
+        .returning(|_| Some("T".into()));
 }
 
 #[test]
@@ -158,6 +161,42 @@ fn a_codesign_that_cannot_run_refuses_the_swap_with_its_reason() {
         said,
         "check: the app in the archive of v1.1.0: codesign cannot run: gone; nothing was changed"
     );
+}
+
+#[test]
+fn an_installed_app_whose_team_cannot_be_read_refuses_the_swap() {
+    let mut world = World::new("noteam");
+    let here = world.app("github.com/acme/pr-watch");
+    world.publishes("v1.1.0", None);
+    world
+        .programs
+        .expect_verify_signature()
+        .returning(|_| Ok(()));
+    world.programs.expect_team_of().returning(|_| None);
+
+    let said = refusal(&world, &here);
+    assert!(said.starts_with("check: "), "{said}");
+    assert!(said.contains("team cannot be read"), "{said}");
+    assert_eq!(version(&here), "v1.0.0");
+}
+
+#[test]
+fn a_fresh_app_whose_team_cannot_be_read_refuses_the_swap() {
+    let mut world = World::new("freshnoteam");
+    let here = world.app("github.com/acme/pr-watch");
+    world.publishes("v1.1.0", None);
+    world
+        .programs
+        .expect_verify_signature()
+        .returning(|_| Ok(()));
+    let installed = here.app.clone().expect("an app");
+    world
+        .programs
+        .expect_team_of()
+        .returning(move |app| (app == installed).then(|| "A".into()));
+
+    assert_eq!(install(&world, &here).map(drop), Err("check"));
+    assert_eq!(version(&here), "v1.0.0");
 }
 
 #[test]

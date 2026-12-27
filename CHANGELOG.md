@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Hardened the self-update download, signature check, and unpack
+
+- **Fixed** An update now downloads only from an HTTPS address on GitHub. Redirects go only to GitHub hosts or your enterprise host.
+- **Fixed** The update unpacks into a new private folder beside the app. It checks the signature and team right before the swap, after the wait for running checks.
+- **Fixed** On macOS an update is refused when the app's team cannot be read. `codesign` now runs from `/usr/bin/codesign`.
+- **Fixed** A `.tar.gz` update with a link, or a path that leaves its folder, is refused.
+
 ### Blanked secrets in command output, trace logs, and session exports
 
 - **Fixed** Command output, trace logs, exported session logs, failure notes, and wrong-finding logs now blank

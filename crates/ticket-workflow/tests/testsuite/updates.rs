@@ -184,20 +184,30 @@ struct Setup {
     w: World,
     app: PathBuf,
     release: String,
+    codesign: String,
 }
 
 impl Setup {
     fn new(config: &str) -> Setup {
         let w = World::new(config);
         fs::remove_dir_all(w.s.state().join("session-skills")).unwrap();
-        w.s.install("fake-installer", "codesign");
+        let codesign = w.s.fake("fake-installer").to_string_lossy().into_owned();
         let app = put_app(&w.s.root().join("Apps"), "v1.0.0");
         let release = app.join(INSIDE).to_string_lossy().into_owned();
-        Setup { w, app, release }
+        Setup {
+            w,
+            app,
+            release,
+            codesign,
+        }
     }
 
     fn env(&self) -> Vec<(&str, &str)> {
-        vec![("PRW_RELEASE_DIR", self.release.as_str())]
+        vec![
+            ("PRW_RELEASE_DIR", self.release.as_str()),
+            ("PRW_CODESIGN_COMMAND", self.codesign.as_str()),
+            ("FAKE_CODESIGN_TEAM", "TESTTEAM"),
+        ]
     }
 
     fn prw(&self, words: &[&str]) -> testkit::Run {

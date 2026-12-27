@@ -42,7 +42,7 @@ impl RaiseDialog {
 
     fn body(ui: &mut Ui, ask: &Raise) -> Answer {
         let t = theme::tokens(ui.ctx());
-        ui.set_max_width(theme::DIALOG_WIDTH);
+        ui.set_max_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         ui.label(RichText::new(&ask.title).font(semibold(theme::HEADING)));
         ui.add_space(theme::ROW_GAP);
         ui.label(RichText::new(&ask.sub).color(t.muted));

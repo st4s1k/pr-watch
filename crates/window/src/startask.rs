@@ -71,7 +71,7 @@ impl StartAsk {
 
     fn body(&mut self, ui: &mut Ui) -> Answer {
         let t = theme::tokens(ui.ctx());
-        ui.set_max_width(theme::DIALOG_WIDTH);
+        ui.set_max_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(format!("Start {}", self.key)).font(semibold(theme::HEADING)));
             ui.label(RichText::new(format!("· {}", self.title)).color(t.muted));

@@ -1244,3 +1244,142 @@ fn disabled_tokens_stay_recessed_under_enabled_in_every_theme() {
         }
     }
 }
+
+#[test]
+fn main_button_focus_ring_and_chrome_contrast_hold_in_every_theme() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        assert!(
+            theme::contrast(p.main_ink, p.main_fill) >= 3.0,
+            "{}: main_ink on main_fill",
+            scheme.name
+        );
+        assert!(
+            theme::contrast(p.main_ink, p.main_hover) >= 3.0,
+            "{}: main_ink on main_hover",
+            scheme.name
+        );
+        let fill_ok = theme::contrast(p.main_fill, p.chrome) >= 3.0;
+        let edge_ok = theme::contrast(p.on_chrome, p.chrome) >= 3.0;
+        assert!(
+            fill_ok || edge_ok,
+            "{}: main_button needs >= 3:1 contrast on chrome",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn light_power_edge_holds_three_to_one_against_surfaces() {
+    for scheme in Scheme::of_side(false) {
+        let p = scheme.palette;
+        for (name, ground) in [("panel", p.panel), ("bg", p.bg)] {
+            let got = theme::contrast(p.power_edge, ground);
+            assert!(
+                got >= 3.0,
+                "{}: power_edge on {name} is {got:.2}:1 (< 3.0)",
+                scheme.name
+            );
+        }
+        let chrome_ok = if p.on_chrome == p.text {
+            theme::contrast(p.power_edge, p.chrome) >= 3.0
+        } else {
+            theme::contrast(p.power_fill, p.chrome) >= 3.0
+        };
+        assert!(
+            chrome_ok,
+            "{}: power control needs >= 3:1 contrast on chrome",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn hovered_pill_words_read_in_every_theme() {
+    let mut short = vec![];
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for tone in [
+            Tone::Plain,
+            Tone::Muted,
+            Tone::Blue,
+            Tone::Amber,
+            Tone::Green,
+            Tone::Red,
+            Tone::Violet,
+            Tone::Teal,
+        ] {
+            let ink = tone.colour(p);
+            let got = theme::contrast(ink, p.pill_ground(ink, theme::PILL_HOVER_WASH));
+            if got < 4.5 {
+                short.push(format!(
+                    "{}: hovered {tone:?} is {got:.2}:1 (< 4.5)",
+                    scheme.name
+                ));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}
+
+#[test]
+fn selection_stroke_reads_on_selection_fill_in_every_theme() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let ctx = egui::Context::default();
+        theme::install(&ctx, p);
+        let sel = ctx.global_style().visuals.selection;
+        assert_eq!(
+            sel.stroke.color, p.text,
+            "{}: selection stroke",
+            scheme.name
+        );
+        for (name, ground) in [("bg", p.bg), ("panel", p.panel)] {
+            let got = theme::contrast(sel.stroke.color, theme::over(sel.bg_fill, ground));
+            assert!(
+                got >= 4.5,
+                "{}: selection ink on {name} is {got:.2}:1 (< 4.5)",
+                scheme.name
+            );
+        }
+    }
+}
+
+#[test]
+fn amber_badge_and_chart_washes_hold_contrast_in_every_theme() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let fill = p.pill_ground(p.amber, theme::PILL_WASH);
+        assert_eq!(fill.a(), 255, "{}: amber badge fill is opaque", scheme.name);
+        let got = theme::contrast(p.amber, theme::over(fill, p.side));
+        assert!(
+            got >= 4.5,
+            "{}: amber badge on side is {got:.2}:1 (< 4.5)",
+            scheme.name
+        );
+        assert_ne!(
+            theme::over(theme::day_hover(p), p.bg),
+            p.bg,
+            "{}: day_hover differs from bg",
+            scheme.name
+        );
+        assert_ne!(
+            theme::over(theme::quiet_band(p), p.bg),
+            p.bg,
+            "{}: quiet_band differs from bg",
+            scheme.name
+        );
+        for (name, ground) in [("panel", p.panel), ("bg", p.bg)] {
+            assert!(
+                theme::contrast(p.raised_edge, ground) >= 3.0,
+                "{}: pill_face border on {name}",
+                scheme.name
+            );
+            assert!(
+                theme::contrast(p.brand_edge, ground) >= 3.0,
+                "{}: green_face border on {name}",
+                scheme.name
+            );
+        }
+    }
+}

@@ -282,3 +282,90 @@ fn a_refused_merged_row_keeps_its_pitch_and_leaves_the_gap_under_the_refusal() {
         "to_refusal {to_refusal} must be smaller than to_next {to_next}"
     );
 }
+
+#[test]
+fn merged_heading_hovers_folds_on_empty_space_and_keeps_links_clickable() {
+    use prw_window::merged::MergedPress;
+
+    let click_pos = |harness: &mut Harness<'static, App>, pos: egui::Pos2| {
+        harness.hover_at(pos);
+        harness.drag_at(pos);
+        harness.drop_at(pos);
+        harness.run_steps(4);
+    };
+
+    for width in [1100.0, 400.0] {
+        let (prw, seen) = Watching::new();
+        let mut harness = window_sized(
+            &format!("merged-band-hover-{width}.json"),
+            prw.merged_answers(vec![Ok(merged_world())]),
+            egui::vec2(width, 900.0),
+        );
+        harness.state_mut().close_pane(Pane::List);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(Pane::Reviews);
+        harness.run_steps(8);
+
+        let band = harness
+            .get_by_role_and_label(egui::Role::Button, "Merged today")
+            .rect();
+        let empty = if width < theme::ROW_BREAK {
+            egui::pos2(band.right() - 24.0, band.top() + theme::HEAD_ROW / 2.0)
+        } else {
+            band.center()
+        };
+        harness.hover_at(empty);
+        harness.run_steps(3);
+        let t = theme::tokens(&harness.ctx);
+        let has_hover_fill = harness.output().shapes.iter().any(|clipped| {
+            matches!(&clipped.shape, egui::Shape::Rect(rect)
+                if rect.fill == t.band_hover && rect.rect.width() >= band.width() - 1.0)
+        });
+        assert!(
+            has_hover_fill,
+            "{width}: hovering empty space on Merged today must paint band_hover"
+        );
+        assert_eq!(
+            harness.output().platform_output.cursor_icon,
+            egui::CursorIcon::PointingHand,
+            "{width}: Merged today band shows pointing hand on hover"
+        );
+
+        harness
+            .get_by_label("Delete merged branches\u{2026}")
+            .click();
+        harness.run_steps(4);
+        assert!(
+            harness.query_by_label(PRICE).is_some(),
+            "{width}: clicking Delete merged branches must not collapse the band"
+        );
+        harness.key_press(egui::Key::Escape);
+        harness.run_steps(4);
+
+        click_pos(&mut harness, empty);
+        assert!(
+            harness.query_by_label(PRICE).is_none(),
+            "{width}: clicking empty space on the band collapses it"
+        );
+
+        let folded_band = harness
+            .get_by_role_and_label(egui::Role::Button, "Merged today")
+            .rect();
+        click_pos(&mut harness, folded_band.center());
+        assert!(
+            harness.query_by_label(PRICE).is_some(),
+            "{width}: clicking again expands the band"
+        );
+
+        harness.get_by_label("Clear all").click();
+        harness.run_steps(4);
+        assert!(
+            seen.lock()
+                .unwrap()
+                .merged_presses
+                .iter()
+                .any(|press| matches!(press, MergedPress::Clear(_))),
+            "{width}: clicking Clear all still triggers Clear action"
+        );
+    }
+}

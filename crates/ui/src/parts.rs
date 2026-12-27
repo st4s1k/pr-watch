@@ -124,13 +124,24 @@ pub fn pill_within(
     );
     let (rect, res) = ui.allocate_exact_size(size, sense);
     res.widget_info(|| WidgetInfo::labeled(Role::Label, true, words));
-    let wash = if sense.senses_click() && res.hovered() {
+    let hovered = sense.senses_click() && (res.hovered() || theme::forced_hover(ui.ctx()));
+    let wash = if hovered {
         theme::PILL_HOVER_WASH
     } else {
         theme::PILL_WASH
     };
-    ui.painter()
-        .rect_filled(rect, PILL_CORNER, t.pill_ground(colour, wash));
+    let stroke = if hovered {
+        Stroke::new(theme::KIT_STROKE, t.mark(colour))
+    } else {
+        Stroke::NONE
+    };
+    ui.painter().rect(
+        rect,
+        PILL_CORNER,
+        t.pill_ground(colour, wash),
+        stroke,
+        egui::StrokeKind::Inside,
+    );
     if busy {
         let at = Rect::from_center_size(
             pos2(rect.left() + 6.0 + SPINNER / 2.0, rect.center().y),

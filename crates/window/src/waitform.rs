@@ -80,7 +80,7 @@ impl WaitForm {
 
     fn body(&mut self, ui: &mut Ui) -> Answer {
         let t = theme::tokens(ui.ctx());
-        ui.set_max_width(theme::DIALOG_WIDTH);
+        ui.set_max_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         ui.label(RichText::new("Waits for someone").font(semibold(theme::HEADING)));
         ui.add_space(theme::ROW_GAP);
         ui.label(
@@ -107,16 +107,22 @@ impl WaitForm {
             false,
         );
         ui.add_space(theme::ROW_GAP);
-        ui.radio_value(
-            &mut self.story,
-            false,
-            RichText::new("This PR and the ones on it"),
-        );
-        ui.radio_value(
-            &mut self.story,
-            true,
-            RichText::new(format!("The whole story {}", self.ticket)),
-        );
+        ui.scope(|ui| {
+            prw_ui::widgets::radio_ink(ui, !self.story);
+            ui.radio_value(
+                &mut self.story,
+                false,
+                RichText::new("This PR and the ones on it"),
+            );
+        });
+        ui.scope(|ui| {
+            prw_ui::widgets::radio_ink(ui, self.story);
+            ui.radio_value(
+                &mut self.story,
+                true,
+                RichText::new(format!("The whole story {}", self.ticket)),
+            );
+        });
         ui.add_space(theme::SECTION_GAP);
         let foot = Foot {
             cancel: Some(Press::boxed("Cancel")),

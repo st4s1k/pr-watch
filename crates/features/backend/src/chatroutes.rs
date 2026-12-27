@@ -23,7 +23,7 @@ use prw_sessions::sender::Sender;
 use prw_store::chat::Chat;
 use prw_store::store::{self, Store};
 use prw_tickets::question::Question;
-use prw_tickets::{CommentSeen, NewComment, Others};
+use prw_tickets::{NewComment, Others};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -130,6 +130,7 @@ impl ChatRoutes {
             .write_blocking(ChatOpened {
                 args: args.clone(),
                 registry: Arc::clone(&runtime.registry),
+                state_dir: runtime.state_dir.clone(),
             })
             .map_err(|why| Refusal::failed(why.to_string()))?;
         if let Some(triage) = triage {
@@ -167,20 +168,12 @@ impl ChatRoutes {
         .with_card(&card);
         match session.wake_with(&lane, triage.n, &triage.prompt, now) {
             Ok(()) => {
-                let reg = Arc::clone(&rt.registry);
                 let key = triage.key.clone();
                 let comment_id = triage.comment_id.clone();
                 lane.write(move |conn| {
                     if !comment_id.is_empty() {
                         NewComment::mark_triaged(conn, &key, &comment_id);
                     }
-                    CommentSeen {
-                        reg: &reg,
-                        key: &key,
-                        now,
-                    }
-                    .press(conn)
-                    .or_log("comment seen");
                 })
                 .or_log("chat triage mark");
             }

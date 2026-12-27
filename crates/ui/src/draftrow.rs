@@ -1,6 +1,6 @@
 use crate::factdot::FactDot;
 use crate::{controls, theme, widgets};
-use egui::{CornerRadius, Frame, Label, Margin, RichText, Ui};
+use egui::{CornerRadius, Frame, Label, RichText, Stroke, Ui};
 
 pub const NO_TITLE: &str = "(no title yet)";
 
@@ -48,8 +48,9 @@ impl DraftRow<'_> {
                 let t = theme::tokens(ui.ctx());
                 Frame::new()
                     .fill(t.raised)
+                    .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
                     .corner_radius(CornerRadius::same(theme::CARD_CORNER))
-                    .inner_margin(Margin::same(theme::SMALL_MARGIN))
+                    .inner_margin(theme::CARD_PAD)
                     .show(ui, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing.x = theme::ROW_GAP;

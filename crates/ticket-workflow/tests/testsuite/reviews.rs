@@ -2006,8 +2006,21 @@ mod reviews_lock_note {
     #[test]
     fn with_no_installed_checklist_the_verdict_heartbeat_says_only_its_step() {
         let s = sandbox();
+        let no_release = s.home().join("no-release");
+        std::fs::create_dir_all(&no_release).unwrap();
+        let no_release = no_release.to_string_lossy().into_owned();
         ok(&prw(&s, &["start-pass", "orders", "301"]));
-        let verdict = ok(&prw(&s, &["heartbeat", "orders", "301", "--step", "6"]));
+        let env = [
+            ("PR_WATCH_BACKGROUND", "s1"),
+            ("PRW_NOW", "2026-10-29T15:09:00Z"),
+            ("PRW_ZONE_OFFSET_MINUTES", "120"),
+            ("PRW_RELEASE_DIR", no_release.as_str()),
+        ];
+        let verdict = ok(&s.prw_with(
+            &env,
+            "",
+            &["review", "heartbeat", "orders", "301", "--step", "6"],
+        ));
         assert!(verdict.ends_with("lock at step 6 of 6"), "{verdict}");
         assert_eq!(verdict.lines().count(), 1, "{verdict}");
     }

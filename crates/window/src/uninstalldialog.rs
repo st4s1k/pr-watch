@@ -75,7 +75,7 @@ impl UninstallDialog {
         }
         let words = Words::of(state.app);
         let modal = Dialog::modal(ctx, Id::unique("prw-uninstall")).show(ctx, |ui| {
-            ui.set_max_width(theme::DIALOG_WIDTH);
+            ui.set_max_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
             match &mut state.question {
                 Question::Asking { keep } => Self::asking(ui, words, keep),
                 Question::Running => {

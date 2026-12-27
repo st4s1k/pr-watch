@@ -42,10 +42,11 @@ impl ChatTabView<'_> {
         }
         let mut go = None;
         self.dropped(ui);
+        let pane_height = ui.available_height();
         Panel::bottom("chat_foot")
             .frame(Frame::new())
             .show_separator_line(false)
-            .show(ui, |ui| self.foot(ui, &mut go));
+            .show(ui, |ui| self.foot(ui, pane_height, &mut go));
         self.thread(ui, &mut go);
         PictureDialog::show(ui.ctx(), &mut self.state.picture);
         go
@@ -106,7 +107,8 @@ impl ChatTabView<'_> {
             .inner
     }
 
-    fn foot(&mut self, ui: &mut Ui, go: &mut Option<ChatGo>) {
+    fn foot(&mut self, ui: &mut Ui, pane_height: f32, go: &mut Option<ChatGo>) {
+        let foot_top = ui.cursor().top();
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         if self.state.away {
             let to_end = Self::over_box(ui, |ui| widgets::link(ui, "\u{2193} new", false));
@@ -135,6 +137,8 @@ impl ChatTabView<'_> {
         }
         let picking = self.state.is_picking();
         let box_id = self.state.box_id();
+        let used_above = (ui.cursor().top() - foot_top).max(0.0);
+        let box_room = (pane_height - used_above).max(0.0);
         let boxed = ChatBox {
             id: box_id,
             picking,
@@ -143,6 +147,7 @@ impl ChatTabView<'_> {
             busy,
             model: thread.as_deref().map(|thread| &thread.model),
             working: thread.as_deref().is_some_and(|thread| thread.busy),
+            pane_height: box_room,
         }
         .show(ui);
         if std::mem::take(&mut self.state.focus) {
@@ -182,7 +187,7 @@ impl ChatTabView<'_> {
         let divider = self.state.divider();
         let down = std::mem::take(&mut self.state.scroll.down);
         let shown = LongList::area()
-            .id_salt("chat_thread")
+            .id_salt(("chat_thread", &self.state.id))
             .auto_shrink([false, false])
             .stick_to_bottom(true)
             .show(ui, |ui| {

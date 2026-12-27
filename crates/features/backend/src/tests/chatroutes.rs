@@ -871,14 +871,23 @@ async fn opening_chat_leaves_comment_untriaged_when_triage_launch_fails() {
         .await
         .expect("wake_triage did not finish");
 
-    let triaged = lean
+    let (triaged, line_after_fail) = lean
         .runtime
-        .job(|db| prw_tickets::NewComment::triaged_id(db, "API-42"))
+        .job(|db| {
+            (
+                prw_tickets::NewComment::triaged_id(db, "API-42"),
+                prw_tickets::NewComment::line(db, "API-42"),
+            )
+        })
         .await
         .unwrap();
     assert!(
         triaged.is_none(),
         "failed launch marked triaged: {triaged:?}"
+    );
+    assert!(
+        line_after_fail.is_none(),
+        "opening chat must clear the amber comment line immediately: {line_after_fail:?}"
     );
 
     let rt = Arc::clone(&lean.runtime);
@@ -917,5 +926,257 @@ async fn opening_chat_leaves_comment_untriaged_when_triage_launch_fails() {
         .unwrap();
     assert_eq!(triaged.as_deref(), Some("99"));
     assert_eq!(bubbles, 1);
+    lean.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn wake_triage_does_not_drop_a_newer_comment_that_arrives_mid_wake() {
+    let (gate, hold) = holding();
+    let mut sessions = mock_sessions();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions.expect_start().returning(move |_, _, _, _| {
+        hold();
+        Ok(())
+    });
+    let mut board = mock_board();
+    board.expect_site().returning(String::new);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    board
+        .expect_check_login()
+        .returning(|| Err(Fail::NoLogin("no login".into())));
+    let mut parts = TestParts::new();
+    parts.sessions = sessions;
+    parts.programs = pruning();
+    parts.board = board;
+    let lean = Lean::start("chat-open-triage-race", parts).await;
+    claude_installed();
+
+    let now = prw_types::clock::now();
+    let first_at = now - 120;
+    let second_at = now - 30;
+    let reg = Arc::clone(&lean.runtime.registry);
+    lean.runtime
+        .job(move |db| {
+            let machine = prw_store::door::Machine::<prw_tickets::NewComment>::of("API-42", None);
+            machine
+                .advance(
+                    prw_tickets::CommentEvent::Comment,
+                    prw_core::table::Who::Check,
+                )
+                .why("a comment on its ticket")
+                .send(db, &reg, now)
+                .unwrap();
+            prw_store::keep::Keep::on(db)
+                .note_put(
+                    "ticket-comment-print",
+                    "API-42",
+                    &json!({"updated": "u1", "since": first_at - 60}).to_string(),
+                )
+                .unwrap();
+            prw_store::keep::Keep::on(db)
+                .note_put(
+                    "ticket-comment",
+                    "API-42",
+                    &json!({
+                        "id": "99",
+                        "who": "Ana Lopes",
+                        "at": first_at,
+                        "asks": false,
+                        "text": "First comment",
+                        "url": "https://j.test/browse/API-42?focusedCommentId=99"
+                    })
+                    .to_string(),
+                )
+                .unwrap();
+        })
+        .await
+        .unwrap();
+
+    let rt = Arc::clone(&lean.runtime);
+    let opened = tokio::task::spawn_blocking(move || {
+        ChatRoutes::press_typed(
+            &rt,
+            &ChatPress::Open {
+                args: json!({"key": "API-42"}),
+            },
+        )
+    })
+    .await
+    .unwrap();
+    assert!(opened.is_ok(), "{opened:?}");
+
+    gate.wait_inside();
+
+    let reg = Arc::clone(&lean.runtime.registry);
+    lean.runtime
+        .job(move |db| {
+            let kept = prw_store::door::Kept::read(db, "comment", "API-42").unwrap();
+            let machine = prw_store::door::Machine::<prw_tickets::NewComment>::of("API-42", kept);
+            machine
+                .advance(
+                    prw_tickets::CommentEvent::Comment,
+                    prw_core::table::Who::Check,
+                )
+                .why("a comment on its ticket")
+                .send(db, &reg, now + 10)
+                .unwrap();
+            prw_store::keep::Keep::on(db)
+                .note_put(
+                    "ticket-comment",
+                    "API-42",
+                    &json!({
+                        "id": "100",
+                        "who": "Ana Lopes",
+                        "at": second_at,
+                        "asks": true,
+                        "text": "Newer comment",
+                        "url": "https://j.test/browse/API-42?focusedCommentId=100"
+                    })
+                    .to_string(),
+                )
+                .unwrap();
+            prw_store::keep::Keep::on(db)
+                .note_put(
+                    "ticket-comment-pending",
+                    "API-42",
+                    &json!({"id": "100"}).to_string(),
+                )
+                .unwrap();
+        })
+        .await
+        .unwrap();
+
+    gate.let_go();
+    let drained = Arc::new(tokio::sync::Notify::new());
+    let flush = Arc::clone(&drained);
+    lean.runtime.typer.push(move || flush.notify_one());
+    tokio::time::timeout(Duration::from_secs(5), drained.notified())
+        .await
+        .expect("wake_triage did not finish");
+
+    let (line, print_since, pending_id) = lean
+        .runtime
+        .job(|db| {
+            let line = prw_tickets::NewComment::line(db, "API-42");
+            let print_since = prw_store::keep::Keep::on(db)
+                .note_get("ticket-comment-print", "API-42")
+                .unwrap()
+                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                .and_then(|value| value["since"].as_i64());
+            let pending_id = prw_tickets::NewComment::pending_triage_id(db, "API-42");
+            (line, print_since, pending_id)
+        })
+        .await
+        .unwrap();
+    assert!(line.is_some(), "newer comment must remain unread");
+    assert_eq!(print_since, Some(first_at));
+    assert_eq!(pending_id.as_deref(), Some("100"));
+    lean.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn opening_chat_on_closed_non_testing_ticket_clears_comment_without_triage() {
+    let mut sessions = mock_sessions();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions.expect_start().times(0);
+    let mut board = mock_board();
+    board.expect_site().returning(String::new);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    board
+        .expect_check_login()
+        .returning(|| Err(Fail::NoLogin("no login".into())));
+    let mut parts = TestParts::new();
+    parts.sessions = sessions;
+    parts.programs = pruning();
+    parts.board = board;
+    let lean = Lean::start("chat-open-closed-no-triage", parts).await;
+    claude_installed();
+
+    let reg = Arc::clone(&lean.runtime.registry);
+    lean.runtime
+        .job(move |db| {
+            let now = prw_types::clock::now();
+            prw_store::claimed::Claims(db)
+                .keep_read(Arc::new(json!({
+                    "meId": "me-id",
+                    "rows": [
+                        {"key": "API-44", "mine": true, "status": "Closed", "category": "done"}
+                    ]
+                })))
+                .unwrap();
+            let machine = prw_store::door::Machine::<prw_tickets::NewComment>::of("API-44", None);
+            machine
+                .advance(
+                    prw_tickets::CommentEvent::Comment,
+                    prw_core::table::Who::Check,
+                )
+                .why("a comment on its ticket")
+                .send(db, &reg, now)
+                .unwrap();
+            prw_store::keep::Keep::on(db)
+                .note_put(
+                    "ticket-comment",
+                    "API-44",
+                    &json!({
+                        "id": "99",
+                        "who": "Ana Lopes",
+                        "at": now - 60,
+                        "asks": false,
+                        "text": "Closed ticket note",
+                        "url": "https://j.test/browse/API-44?focusedCommentId=99"
+                    })
+                    .to_string(),
+                )
+                .unwrap();
+        })
+        .await
+        .unwrap();
+
+    let rt = Arc::clone(&lean.runtime);
+    let opened = tokio::task::spawn_blocking(move || {
+        ChatRoutes::press_typed(
+            &rt,
+            &ChatPress::Open {
+                args: json!({"key": "API-44"}),
+            },
+        )
+    })
+    .await
+    .unwrap();
+    let chat_id = opened
+        .expect("open failed")
+        .chat_id
+        .expect("missing chat_id");
+    let drained = Arc::new(tokio::sync::Notify::new());
+    let flush = Arc::clone(&drained);
+    lean.runtime.typer.push(move || flush.notify_one());
+    tokio::time::timeout(Duration::from_secs(5), drained.notified())
+        .await
+        .expect("typer did not drain");
+
+    let (line, bubbles, pending) = lean
+        .runtime
+        .job(move |db| {
+            (
+                prw_tickets::NewComment::line(db, "API-44"),
+                prw_store::chat::Chat::messages(db, &chat_id, 0).len(),
+                prw_tickets::NewComment::pending_triage_id(db, "API-44"),
+            )
+        })
+        .await
+        .unwrap();
+    assert!(line.is_none());
+    assert_eq!(bubbles, 0);
+    assert!(pending.is_none());
     lean.end().await;
 }

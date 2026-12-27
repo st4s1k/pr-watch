@@ -81,13 +81,10 @@ impl Tag {
             return None;
         }
         card.pic
-            .reviews
-            .iter()
-            .rfind(|review| {
-                review.mine && review.state == "CHANGES_REQUESTED" && review.lock.is_some()
-            })
+            .my_verdict()
+            .filter(|review| review.state == "CHANGES_REQUESTED")
             .and_then(|review| review.lock.as_ref())
-            .filter(|lock| lock.heading != Heading::Stopped)
+            .filter(|lock| lock.heading == Heading::Running)
     }
 
     pub fn of(card: &Card, section: Section) -> Option<Tag> {

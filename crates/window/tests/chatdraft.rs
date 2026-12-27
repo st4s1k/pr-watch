@@ -1511,3 +1511,37 @@ fn the_drafts_box_over_the_message_box_is_as_round_as_a_bubble() {
         egui::CornerRadius::same(theme::CARD_CORNER)
     );
 }
+
+#[test]
+fn draft_footer_close_button_paints_raised_edge_frame() {
+    let (prw, _) = Watching::new();
+    let harness = opened("draft-close-box.json", prw);
+    let close = harness
+        .get_by_role_and_label(Role::Button, "Close")
+        .rect()
+        .expand(1.0);
+    let t = theme::tokens(&harness.ctx);
+    let has_box = harness.output().shapes.iter().any(|clipped| {
+        fn has_rect(
+            shape: &Shape,
+            area: egui::Rect,
+            fill: egui::Color32,
+            edge: egui::Color32,
+        ) -> bool {
+            match shape {
+                Shape::Vec(items) => items.iter().any(|item| has_rect(item, area, fill, edge)),
+                Shape::Rect(rect) => {
+                    rect.fill == fill
+                        && rect.stroke == egui::Stroke::new(theme::KIT_STROKE, edge)
+                        && area.contains_rect(rect.rect)
+                }
+                _ => false,
+            }
+        }
+        has_rect(&clipped.shape, close, t.face, t.raised_edge)
+    });
+    assert!(
+        has_box,
+        "draft footer Close button must paint box_button face and raised_edge stroke"
+    );
+}

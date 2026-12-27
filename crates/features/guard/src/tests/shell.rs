@@ -197,3 +197,63 @@ fn only_bare_tilde_and_tilde_slash_pass_tilde_check() {
         assert!(CommandLine::parse(ok).is_ok(), "{ok}");
     }
 }
+
+#[test]
+fn escaped_and_quoted_bracket_traversal_globs_are_refused() {
+    for bad in [
+        r"cat s*c/.[\].]/.[\].]/.[\].]/secret",
+        r"cat s*c/.[\!-.]/.[\!-.]/.[\!-.]/secret",
+        r"cat .[\].]/secret",
+        r"cat .[a\].]/secret",
+        r"cat .[]\].]/secret",
+        r"cat .[\!-.]/secret",
+        r"cat .[\^.]/secret",
+        r"cat .[!a\]x]/secret",
+        r"cat .[!!\-/]/secret",
+        r"cat .[\.]/secret",
+        "cat .[']'.]/secret",
+        r#"cat .["]".]/secret"#,
+        "cat .['!'-'.']/secret",
+        r#"cat .["!"-.]/secret"#,
+        "cat '.'*/foo",
+        "cat '.'?/foo",
+    ] {
+        let err = CommandLine::parse_for(bad, System::Mac).unwrap_err();
+        assert!(matches!(err, Error::Shell(_)), "{bad}: {err}");
+    }
+}
+
+#[test]
+fn quoted_or_escaped_literal_segments_before_wildcards_are_allowed() {
+    let single = CommandLine::parse("cat '.*'/foo*").unwrap();
+    assert_eq!(single.parts[0].words[1].text, ".*/foo*");
+    assert_eq!(
+        single.parts[0].words[1].glob_prefix.as_deref(),
+        Some(".*/foo")
+    );
+    assert!(!single.parts[0].words[1].has_parent_or_glob_traversal());
+
+    for ok in [
+        r#"cat ".*"/foo*"#,
+        "cat '.?'/foo*",
+        "cat '.[.]'/foo*",
+        "cat a/'.*'/foo*",
+    ] {
+        assert!(CommandLine::parse(ok).is_ok(), "{ok}");
+    }
+
+    for unix_ok in [
+        r"cat \.\*/foo*",
+        r"cat .[\]]/foo*",
+        r"cat .[\!a]/foo*",
+        r"cat .[!a\].]/foo*",
+    ] {
+        assert!(
+            CommandLine::parse_for(unix_ok, System::Mac).is_ok(),
+            "{unix_ok}"
+        );
+    }
+
+    let parent = CommandLine::parse("cat '..'/foo*").unwrap();
+    assert!(parent.parts[0].words[1].has_parent_or_glob_traversal());
+}

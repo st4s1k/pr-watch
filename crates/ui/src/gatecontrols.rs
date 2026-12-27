@@ -163,7 +163,7 @@ impl GateControls {
                     rect,
                     round,
                     t.raised,
-                    Stroke::new(1.0, t.edge),
+                    Stroke::new(theme::KIT_STROKE, t.raised_edge),
                     StrokeKind::Inside,
                 )),
             );
@@ -201,10 +201,10 @@ impl GateControls {
         let kept = Self::typed(ui, &res);
         let focus = ui.memory(|m| m.has_focus(res.id));
         let (fill, edge) = match (focus, spec.amber, res.hovered() || forced) {
-            (true, _, _) => (t.bg, t.blue),
+            (true, _, _) => (t.bg, t.focus),
             (_, true, _) => (t.raised, t.amber),
-            (_, _, true) => (t.hover, t.raised_edge),
-            _ => (t.raised, t.edge),
+            (_, _, true) => (t.hover, t.muted),
+            _ => (t.raised, t.raised_edge),
         };
         ui.painter().set(
             frame,
@@ -212,11 +212,11 @@ impl GateControls {
                 rect,
                 round,
                 fill,
-                Stroke::new(1.0, edge),
+                Stroke::new(theme::KIT_STROKE, edge),
                 StrokeKind::Inside,
             )),
         );
-        let divide = Stroke::new(1.0, edge.gamma_multiply(0.6));
+        let divide = Stroke::new(theme::KIT_STROKE, t.edge);
         ui.painter().vline(
             rect.right() - ARROWS,
             rect.y_range().shrink(theme::INLINE_LINE_GAP),

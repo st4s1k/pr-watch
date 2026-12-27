@@ -91,3 +91,40 @@ fn finish_to_redacts_secrets_on_stdout_and_stderr() {
     }
     assert!(stderr.contains("<secret>"), "{stderr}");
 }
+
+#[test]
+fn finish_to_keeps_json_valid_and_redacts_multiline_and_escaped_fields() {
+    let github = concat!("ghp_", "abcdefghijklmnopqrstuvwx");
+    let payload = json(serde_json::json!({
+        "output": "FOO=1\nAPI_KEY=supersecret123\nBAR=2",
+        "spaced": "password: hunter2\nnext=ok",
+        "line": "password: \"hunter2\"",
+        "has_token": true,
+        "token": serde_json::Value::Null,
+        "api_token": github,
+        "Authorization": "Bearer tokValue1234567890"
+    }));
+
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let code = Args::finish_to(Ok(payload), &mut out, &mut err);
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(err, b"");
+
+    let stdout = String::from_utf8(out).unwrap();
+    assert!(stdout.ends_with('\n'), "{stdout:?}");
+    for secret in ["supersecret123", "hunter2", github, "tokValue1234567890"] {
+        assert!(!stdout.contains(secret), "stdout leaked {secret}: {stdout}");
+    }
+
+    let parsed: Value = serde_json::from_str(&stdout)
+        .unwrap_or_else(|why| panic!("corrupted json ({why}): {stdout}"));
+    assert_eq!(parsed["version"], VERSION);
+    assert_eq!(parsed["output"], "FOO=1\nAPI_KEY=<secret>\nBAR=2");
+    assert_eq!(parsed["spaced"], "password: <secret>\nnext=ok");
+    assert_eq!(parsed["line"], "password: \"<secret>\"");
+    assert_eq!(parsed["has_token"], true);
+    assert!(parsed["token"].is_null());
+    assert_eq!(parsed["api_token"], "<secret>");
+    assert_eq!(parsed["Authorization"], "Bearer <secret>");
+}

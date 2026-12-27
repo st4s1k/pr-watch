@@ -157,13 +157,24 @@ impl Words<'_> {
                 _ => why,
             })?;
         Triage::add_after(conn, key, siblings, now);
+        self.finish_sessions(conn, run, "deferred", now)?;
+        Ok(format!("{key}: waits for {}", siblings.join(", ")))
+    }
+
+    fn finish_sessions(
+        &self,
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        outcome: &str,
+        now: i64,
+    ) -> Result<(), Error> {
         let end = End::of(run.state_dir, run.sessions, run.programs);
-        for record in ticket.sessions(conn)? {
+        for record in Ticket::of(conn, self.key).sessions(conn)? {
             if record.id.as_str() == self.session {
                 keep::Keep::on(conn).put_done(
-                    key,
+                    self.key,
                     record.id.as_str(),
-                    "deferred",
+                    outcome,
                     true,
                     now.max(record.began),
                 )?;
@@ -171,7 +182,7 @@ impl Words<'_> {
                 end.close(conn, &record).map_err(Error::Sessions)?;
             }
         }
-        Ok(format!("{key}: waits for {}", siblings.join(", ")))
+        Ok(())
     }
 
     fn step_to(
@@ -201,12 +212,17 @@ impl Words<'_> {
             && Steps::of(run.state_dir, conn, key).hand().is_some();
         if !by_hand {
             let line = self.reached(reg, conn, word, now)?;
+            if word == "done" {
+                self.finish_sessions(conn, run, "done", now)?;
+                return Ok(line);
+            }
             if word != "planned" {
                 return Ok(line);
             }
             return self.planned(reg, conn, run, line, now);
         }
         self.reached(reg, conn, "local", now)?;
+        self.finish_sessions(conn, run, "done", now)?;
         Ok(format!(
             "{key}: step done; a part by hand is left, so a Local work session does it next"
         ))
@@ -246,6 +262,7 @@ impl Words<'_> {
             return Ok(format!("{key}: stays at Local work: {} failed", part.what));
         }
         let line = self.reached(reg, conn, "worked", now)?;
+        self.finish_sessions(conn, run, "worked", now)?;
         let Some(yours) = local.yours() else {
             return Ok(line);
         };

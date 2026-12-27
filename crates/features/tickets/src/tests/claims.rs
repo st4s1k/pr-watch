@@ -907,3 +907,200 @@ fn unclaim_that_cannot_read_the_database_answers_an_error() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn yield_and_session_claim_mark_caller_done_without_self_killing_and_close_other_sessions() {
+    use prw_sessions::event::Event;
+    use prw_sessions::view::View;
+    use prw_sessions::Standing;
+    use std::collections::HashSet;
+    use std::sync::Mutex;
+
+    let rows = json!({"rows": [
+        {"key": "PRJ-5", "mine": true, "components": []},
+        {"key": "PRJ-6", "mine": true, "components": []},
+    ]});
+    let (path, dir, mut conn, reg) = env("caller-clean-close", &rows);
+    go(&mut conn, &reg, "PRJ-5", &["plan", "by_hand"]);
+    go(&mut conn, &reg, "PRJ-6", &["read", "plan"]);
+
+    let yield_caller: prw_types::SessionId = "PRJ-5-local".parse().unwrap();
+    let yield_other: prw_types::SessionId = "PRJ-5-build".parse().unwrap();
+    let claim_caller: prw_types::SessionId = "PRJ-6-plan".parse().unwrap();
+    let claim_other: prw_types::SessionId = "PRJ-6-local".parse().unwrap();
+    for (id, kind, key) in [
+        (&yield_caller, Kind::Local, "PRJ-5"),
+        (&yield_other, Kind::Build, "PRJ-5"),
+        (&claim_caller, Kind::Plan, "PRJ-6"),
+        (&claim_other, Kind::Local, "PRJ-6"),
+    ] {
+        let rec = Record {
+            kind,
+            key: prw_sessions::SessionKey::parse(key),
+            host: Some(id.clone()),
+            since: 1_000_001,
+            began: 1_000_001,
+            ..Record::new(id.clone())
+        };
+        assert!(matches!(
+            Record::claim(&mut conn, &rec, false).unwrap(),
+            prw_sessions::record::Claim::Placed(_)
+        ));
+    }
+
+    let running = Arc::new(Mutex::new(HashSet::from([
+        yield_caller.to_string(),
+        yield_other.to_string(),
+        claim_caller.to_string(),
+        claim_other.to_string(),
+    ])));
+    let mut parts = RunParts::new();
+    let r_list = Arc::clone(&running);
+    parts.sessions.expect_list().returning(move || {
+        r_list
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|id| json!({"id": id}))
+            .collect()
+    });
+    let r_info = Arc::clone(&running);
+    parts.sessions.expect_info().returning(move |id| {
+        if r_info.lock().unwrap().contains(id.as_str()) {
+            Ok(json!({"id": id.as_str()}))
+        } else {
+            Err(ClientError::NotRunning(id.to_string()))
+        }
+    });
+    let r_end = Arc::clone(&running);
+    parts.sessions.expect_end().returning(move |id| {
+        r_end.lock().unwrap().remove(id.as_str());
+        Ok(())
+    });
+    parts.programs.expect_find().returning(|_| None);
+    parts
+        .programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let run = parts.run(&dir, None);
+    let claims = Claims { run: &run };
+
+    claims
+        .own(
+            &reg,
+            &mut conn,
+            "PRJ-5",
+            yield_caller.as_str(),
+            "Needs DBA approval",
+            1_000_020,
+        )
+        .unwrap();
+    claims
+        .claim(
+            &reg,
+            &mut conn,
+            "PRJ-6",
+            Holder::Session(claim_caller.to_string()),
+            1_000_020,
+        )
+        .unwrap();
+
+    for other in [&yield_other, &claim_other] {
+        assert_eq!(
+            View::of(&parts.sessions, &conn)
+                .standing(other.as_str())
+                .unwrap(),
+            Standing::NotRunning,
+            "{other} must be closed immediately"
+        );
+        assert_eq!(Record::get(&conn, other).unwrap().unwrap().state, "ended");
+    }
+    for caller in [&yield_caller, &claim_caller] {
+        assert_eq!(
+            View::of(&parts.sessions, &conn)
+                .standing(caller.as_str())
+                .unwrap(),
+            Standing::Ours,
+            "{caller} must stay owned until its turn stops"
+        );
+        let kept = Record::get(&conn, caller).unwrap().unwrap();
+        assert_ne!(kept.state, "ended");
+        assert!(kept.done_since(&conn).unwrap());
+
+        Event::of(&dir, &parts.sessions, &parts.programs, caller.as_str())
+            .apply("stop", "{}")
+            .unwrap();
+        assert_eq!(
+            View::of(&parts.sessions, &conn)
+                .standing(caller.as_str())
+                .unwrap(),
+            Standing::NotRunning
+        );
+        assert_eq!(Record::get(&conn, caller).unwrap().unwrap().state, "ended");
+    }
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn claiming_or_yielding_local_and_finishing_tickets_closes_their_live_sessions() {
+    let rows = json!({"rows": [
+        {"key": "PRJ-7", "mine": true, "components": []},
+        {"key": "PRJ-8", "mine": true, "components": []},
+    ]});
+    let (path, dir, mut conn, reg) = env("local-finishing-close", &rows);
+    go(&mut conn, &reg, "PRJ-7", &["plan", "by_hand"]);
+    go(
+        &mut conn,
+        &reg,
+        "PRJ-8",
+        &["plan", "written", "build_it", "test", "pr_opened", "merged"],
+    );
+    assert_eq!(Ticket::of(&conn, "PRJ-7").kept_state(), Some("local"));
+    assert_eq!(Ticket::of(&conn, "PRJ-8").kept_state(), Some("finishing"));
+
+    let local_sid: prw_types::SessionId = "PRJ-7-local".parse().unwrap();
+    let finishing_sid: prw_types::SessionId = "PRJ-8-build".parse().unwrap();
+    for (id, kind, key) in [
+        (&local_sid, Kind::Local, "PRJ-7"),
+        (&finishing_sid, Kind::Build, "PRJ-8"),
+    ] {
+        let rec = Record {
+            kind,
+            key: prw_sessions::SessionKey::parse(key),
+            host: Some(id.clone()),
+            since: 1_000_001,
+            began: 1_000_001,
+            ..Record::new(id.clone())
+        };
+        Record::claim(&mut conn, &rec, false).unwrap();
+    }
+
+    with_claims(&dir, 2, 0, |claims| {
+        claims
+            .own(
+                &reg,
+                &mut conn,
+                "PRJ-7",
+                "a terminal",
+                "Sign by hand",
+                1_000_020,
+            )
+            .unwrap();
+        claims
+            .claim(&reg, &mut conn, "PRJ-8", Holder::Terminal, 1_000_020)
+            .unwrap();
+    });
+
+    assert_eq!(
+        Record::get(&conn, &local_sid).unwrap().unwrap().state,
+        "ended"
+    );
+    assert_eq!(
+        Record::get(&conn, &finishing_sid).unwrap().unwrap().state,
+        "ended"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

@@ -102,11 +102,8 @@ impl WriteRows {
 
     pub(crate) fn eval_rm(call: &ToolCall<'_>, args: &[ShellWord]) -> Result<(), Error> {
         let (flags_ok, targets) = split_flags(args, &['r', 'R', 'f', 'd'], "rm")?;
-        let all_deletable = flags_ok
-            && !targets.is_empty()
-            && targets
-                .iter()
-                .all(|word| call.delete(&word.text, word.glob_prefix.as_deref()).is_ok());
+        let all_deletable =
+            flags_ok && !targets.is_empty() && targets.iter().all(|word| call.delete(word).is_ok());
         if all_deletable {
             return Ok(());
         }
@@ -119,14 +116,13 @@ impl WriteRows {
             return Err(rm_hint(call));
         }
         for word in &targets {
-            call.delete(&word.text, word.glob_prefix.as_deref())
-                .map_err(|err| {
-                    if call.limits.spec.git_writes.contains(&"rm") {
-                        rm_hint(call)
-                    } else {
-                        err
-                    }
-                })?;
+            call.delete(word).map_err(|err| {
+                if call.limits.spec.git_writes.contains(&"rm") {
+                    rm_hint(call)
+                } else {
+                    err
+                }
+            })?;
         }
         Ok(())
     }
@@ -150,7 +146,7 @@ impl WriteRows {
             return Err(Error::Refused("mv destination cannot use wildcards".into()));
         }
         for src in sources {
-            call.delete(&src.text, src.glob_prefix.as_deref())
+            call.delete(src)
                 .map_err(|err| mv_err(call, err, not_yours))?;
             call.write_from(&dest.text, src, true)
                 .map_err(|err| mv_err(call, err, not_yours))?;

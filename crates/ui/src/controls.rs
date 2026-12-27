@@ -81,7 +81,7 @@ pub fn plain_button(ui: &mut Ui, icon: Image<'_>, words: &str, kind: Kind) -> Re
 pub fn green_face<'a>(atoms: impl egui::IntoAtoms<'a>, t: &Palette) -> egui::Button<'a> {
     button(atoms)
         .fill(t.green_wash)
-        .stroke(Stroke::new(theme::KIT_STROKE, t.green_edge))
+        .stroke(Stroke::new(theme::KIT_STROKE, t.brand_edge))
 }
 
 pub fn hand_button<'a>(ui: &mut Ui, words: impl egui::IntoAtoms<'a>) -> Response {
@@ -95,16 +95,16 @@ pub fn danger_button(ui: &mut Ui, icon: Option<Image<'_>>, words: &str) -> Respo
     let rest = if theme::forced_hover(ui.ctx()) {
         t.red
     } else {
-        t.red_edge
+        t.power_edge
     };
     let widgets = &mut ui.visuals_mut().widgets;
     for (state, edge) in [
         (&mut widgets.inactive, rest),
-        (&mut widgets.noninteractive, t.red_edge),
+        (&mut widgets.noninteractive, t.power_edge),
         (&mut widgets.hovered, t.red),
         (&mut widgets.active, t.red),
     ] {
-        state.weak_bg_fill = t.red_wash;
+        state.weak_bg_fill = t.power_fill;
         state.bg_stroke = Stroke::new(theme::KIT_STROKE, edge);
     }
     let response = framed_button(ui, t.red, |ui, ink| match icon {
@@ -165,7 +165,7 @@ pub fn toggle_face_around(ui: &Ui) -> f32 {
 pub fn pill_face<'a>(atoms: impl egui::IntoAtoms<'a>, open: bool, t: &Palette) -> egui::Button<'a> {
     button(atoms)
         .fill(if open { t.active_fill } else { t.panel })
-        .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
+        .stroke(Stroke::new(theme::KIT_STROKE, t.raised_edge))
         .image_tint_follows_text_color(true)
 }
 

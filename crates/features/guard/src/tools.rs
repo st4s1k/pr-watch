@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::bash::BashCall;
 use crate::limits::Limits;
 use crate::pass::Pass;
-use crate::shell::{glob_dir, has_parent_or_glob_traversal, CommandLine, ShellWord};
+use crate::shell::{glob_dir, CommandLine, ShellWord};
 use crate::Error;
 
 const MCP_READ_VERBS: [&str; 9] = [
@@ -179,7 +179,9 @@ impl<'a> ToolCall<'a> {
         }
     }
 
-    pub(crate) fn delete(&self, path: &str, glob_prefix: Option<&str>) -> Result<(), Error> {
+    pub(crate) fn delete(&self, word: &ShellWord) -> Result<(), Error> {
+        let path = word.text.as_str();
+        let glob_prefix = word.glob_prefix.as_deref();
         if self.read_only {
             return Err(Error::Refused(
                 "find -exec runs only read-only commands".into(),
@@ -187,7 +189,7 @@ impl<'a> ToolCall<'a> {
         }
         if path.is_empty()
             || path.split(['/', '\\']).any(|part| part == "..")
-            || (glob_prefix.is_some() && has_parent_or_glob_traversal(path))
+            || (glob_prefix.is_some() && word.has_parent_or_glob_traversal())
         {
             return Err(Error::Refused(format!(
                 "{path} cannot be deleted by this session"

@@ -199,7 +199,7 @@ impl LoginFailed {
         let (title, text) = self.words();
         let modal = Dialog::modal(ctx, Id::unique("prw-login-failed")).show(ctx, |ui| {
             let t = theme::tokens(ui.ctx());
-            ui.set_max_width(theme::ASK_WIDTH);
+            ui.set_max_width(Dialog::max_width(ui, theme::ASK_WIDTH));
             ui.label(RichText::new(title).font(semibold(theme::HEADING)));
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(text).color(t.muted));

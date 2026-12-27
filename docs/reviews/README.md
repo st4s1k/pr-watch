@@ -2,7 +2,7 @@
 
 PR Watch can review PRs in the background using Claude Code or Antigravity. Pick your provider in Settings › **AI provider**. Back to the [README](../../README.md).
 
-Run `ticket-workflow install` to set up your config, skills, and waiting-PRs hook with no background job.
+Open **Welcome** or Settings › **AI provider** to enable review skills, the waiting-PRs hook, and permission rules.
 
 ## The skills
 
@@ -15,22 +15,22 @@ Bundled `prw-*` skills read your `config.json`, so nothing personal lives in the
 | `prw-tests` | Holds the test rules, such as red first, small edits, and mocked parts. |
 | `prw-verify-changes` | Runs the smallest build and test check once and reads the log instead of the exit code. |
 | `prw-diagnose` | Guides root-cause checks with failing commands, ranked hypotheses, and regression tests. |
-| `prw-writing-std` | Holds the plain-English rules and `ticket-workflow writing check` for messages and docs. |
+| `prw-writing-std` | Holds the plain-English rules and the writing checker for messages and docs. |
 | `prw-write-ticket` | Drafts a Jira ticket in a standard layout and creates or updates it on your word. |
 | `prw-check-reference` | Answers questions from reference repos at latest main with commit links. |
 | `prw-pr-fix` | Runs Auto-fix sessions that fix findings with tests and stage one commit for push. |
 | `prw-pr-implement` | Plans ticket criteria, asks when unsure, builds the change, and opens a PR. |
 
-```bash
-ticket-workflow install --skills        # installs editable skills for your AI session
-ticket-workflow install --session-list  # lists waiting PRs when a session starts in a watched repo
-ticket-workflow rules                   # prints permission rules with this install's paths
-```
+Set up skills, hooks, and rules in Settings › **AI provider**.
+
+- **Review skills** installs editable skills for your AI session.
+- **Show waiting PRs when you start Claude** lists waiting PRs when a session starts in a watched repo.
+- **Permission rules** › **Add them for me** writes Claude Code permission rules with this install's paths.
 
 <details>
 <summary>Local skill copies, merges, and guard hook limits</summary>
 
-- **Local skill folder.** `--skills` puts a copy of each skill in `<state_dir>/skills/`, linked from `~/.claude/skills/`. Plain-name folders (`pr-review`, `write-ticket`, `ticket-workflow`) are never touched, even with `--force`.
+- **Local skill folder.** Turning on **Review skills** puts a copy of each skill in `<state_dir>/skills/`, linked from `~/.claude/skills/`. Plain-name folders (`pr-review`, `write-ticket`, `ticket-workflow`) are never touched.
 - **Session-only skills.** PR Watch links `prw-chat-widgets`, `prw-local-work`, `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix`, `prw-pr-implement`, and `prw-session-watch` into `<state>/session-skills/skills/` for its own sessions. PR Watch also links any bundled skill missing from `~/.claude/skills/` into `<state>/session-skills/skills/` when a review starts.
 - **Merging edits.** On each update, PR Watch merges your skill edits against `<state_dir>/skills-base/`. Unedited files take the release copy, and clean merges write automatically.
 - **Clashes and backups.** If both changed the same lines, your copy stays active and the release copy saves as `<file>.new` with an **Errors** notice. Settings › AI provider › **How it works** notes edited skills.
@@ -40,13 +40,13 @@ ticket-workflow rules                   # prints permission rules with this inst
 
 ### The list of waiting PRs in your sessions
 
-Turn on `--session-list` or **Show waiting PRs when you start Claude** in Settings › **AI provider** to add the hook to `~/.claude/settings.json`. It backs up the old file to `<state_dir>/backups/` first.
+Turn on **Show waiting PRs when you start Claude** in Settings › **AI provider** to add the hook to `~/.claude/settings.json`. It backs up the old file to `<state_dir>/backups/` first.
 
 The hook runs when your session starts and on each prompt, only inside a clone or worktree of a watched repo. On your own PR branch with **Auto-fix** on, it lists open findings once per review and links that session as the PR's owner. It never writes files into your repo. See [My PRs](../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr) and [Stages](../using/cards/README.md#stages).
 
 ## Background review sessions
 
-With automatic review on, PR Watch starts one background session per PR in its own host process. Sessions survive dashboard restarts, and you can watch them with **Open terminal** or `ticket-workflow attach <id>`.
+With automatic review on, PR Watch starts one background session per PR in its own host process. Sessions survive dashboard restarts, and you can watch them in **Sessions** with **Open terminal**.
 
 | Area | How it works |
 |---|---|
@@ -146,4 +146,4 @@ Set per-repo and per-author review permissions in Settings › **Repos & rules**
 
 Permission rules live in `permissions.allow` inside `~/.claude/settings.json` for `pr-watch` and `ticket-workflow`.
 
-Press **Add them for me** in Settings › **AI provider** › **Permission rules** to add each rule once after backing up to `<state_dir>/backups/`. Invalid JSON files are left untouched and logged in **Errors**, or you can copy rules from `ticket-workflow rules`.
+Press **Add them for me** in Settings › **AI provider** › **Permission rules** to add each rule once after backing up to `<state_dir>/backups/`. Invalid JSON files stay untouched and log in **Errors**. You can also select and copy the rule lines there.

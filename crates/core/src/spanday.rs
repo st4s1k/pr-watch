@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::budget::Budget;
+use crate::budget::{Budget, BUDGETS};
 use crate::spans::Spans;
 use crate::weight::Weight;
 
@@ -93,18 +93,15 @@ impl SpanDay {
     }
 
     fn rows(lines: &[&Map<String, Value>]) -> Vec<SpanRow> {
-        let mut by_span: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+        let mut by_span: BTreeMap<String, Vec<&Map<String, Value>>> = BTreeMap::new();
         for line in lines {
             if let Some(span) = line.get("span").and_then(Value::as_str) {
-                by_span
-                    .entry(span.to_string())
-                    .or_default()
-                    .push(Self::ms(line));
+                by_span.entry(span.to_string()).or_default().push(line);
             }
         }
         by_span
             .into_iter()
-            .map(|(span, times)| Self::row(span, times))
+            .map(|(span, entries)| Self::row(span, &entries))
             .collect()
     }
 
@@ -117,16 +114,28 @@ impl SpanDay {
         sorted.get(rank - 1).copied().unwrap_or_default()
     }
 
-    fn row(span: String, mut times: Vec<f64>) -> SpanRow {
+    fn row(span: String, entries: &[&Map<String, Value>]) -> SpanRow {
+        let mut times: Vec<f64> = entries.iter().copied().map(Self::ms).collect();
         times.sort_by(f64::total_cmp);
-        let budget_ms = Budget::ms_of(&span);
+        let budget = Budget::of(BUDGETS, &span);
+        let over = budget.map_or(0, |budget| {
+            entries
+                .iter()
+                .filter(|line| {
+                    let ms = Self::ms(line);
+                    let own_ms = line.get("own_ms").and_then(Value::as_f64);
+                    let busy = line.get("busy").and_then(Value::as_bool) == Some(true);
+                    budget.is_over(ms, own_ms, busy)
+                })
+                .count()
+        });
         SpanRow {
             count: times.len(),
             p50_ms: Self::nearest_rank(&times, 50),
             p95_ms: Self::nearest_rank(&times, 95),
             max_ms: times.last().copied().unwrap_or_default(),
-            over: budget_ms.map_or(0, |budget| times.iter().filter(|ms| **ms > budget).count()),
-            budget_ms,
+            over,
+            budget_ms: budget.map(|budget| budget.ms),
             span,
         }
     }

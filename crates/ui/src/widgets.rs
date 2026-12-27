@@ -156,7 +156,7 @@ struct BadgeColours {
 
 fn amber_badge_colours(t: &Palette) -> BadgeColours {
     BadgeColours {
-        fill: t.amber_mark.gamma_multiply(0.14),
+        fill: t.pill_ground(t.amber, theme::PILL_WASH),
         ink: t.amber,
         edge: if theme::is_dark(t) {
             t.amber.gamma_multiply(0.65)
@@ -526,10 +526,12 @@ fn paint_main_button(ui: &mut Ui, words: &str, height: f32) -> Response {
         (true, true) => t.main_hover,
         (true, false) => t.main_fill,
     };
-    let stroke = if enabled {
-        Stroke::NONE
-    } else {
+    let stroke = if !enabled {
         Stroke::new(theme::KIT_STROKE, disabled.edge)
+    } else if theme::contrast(fill, t.chrome) < 3.0 {
+        Stroke::new(theme::KIT_STROKE, t.on_chrome)
+    } else {
+        Stroke::NONE
     };
     ui.painter().rect(
         rect,
@@ -538,11 +540,11 @@ fn paint_main_button(ui: &mut Ui, words: &str, height: f32) -> Response {
         stroke,
         egui::StrokeKind::Inside,
     );
-    if response.has_focus() {
+    if enabled && response.has_focus() {
         ui.painter().rect_stroke(
-            rect,
+            rect.shrink(theme::TIGHT_GAP),
             theme::corner(),
-            Stroke::new(theme::KIT_STROKE, t.text),
+            Stroke::new(theme::KIT_STROKE, t.main_ink),
             egui::StrokeKind::Inside,
         );
     }

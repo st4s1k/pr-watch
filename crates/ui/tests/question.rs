@@ -158,3 +158,48 @@ fn a_calm_question_uses_the_main_button_and_keeps_cancel_focused() {
     harness.run();
     assert_eq!(harness.state().answer, Answer::Yes);
 }
+
+#[test]
+fn question_keeps_off_the_edges_at_narrow_window_widths() {
+    for width in [480.0, 340.0] {
+        let lines = vec![
+            "Its session closes and every local step stops at once without pushing anything."
+                .to_string(),
+        ];
+        let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+            .with_size(vec2(width, 320.0))
+            .build_ui(move |ui| {
+                let ctx = ui.ctx().clone();
+                let question = Question {
+                    title: "Stop the review of api #230?",
+                    lines: &lines,
+                    yes: Press::danger("Stop"),
+                };
+                let _ = question::show(&ctx, question, true);
+            });
+        harness.run_steps(4);
+        let title = harness.get_by_label("Stop the review of api #230?").rect();
+        let style = harness.ctx.global_style();
+        let outer = harness
+            .output()
+            .shapes
+            .iter()
+            .rev()
+            .find_map(|clipped| match &clipped.shape {
+                Shape::Rect(rect)
+                    if rect.fill == style.visuals.window_fill
+                        && rect.stroke == style.visuals.window_stroke
+                        && rect.rect.contains_rect(title.expand(4.0)) =>
+                {
+                    Some(rect.rect)
+                }
+                _ => None,
+            })
+            .expect("painted question frame");
+        let edge = theme::MODAL_EDGE - 1.0;
+        assert!(
+            outer.left() >= edge && outer.right() <= width - edge,
+            "at {width}: {outer:?} is too close to the window edge"
+        );
+    }
+}

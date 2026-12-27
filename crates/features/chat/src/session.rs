@@ -204,6 +204,34 @@ impl<'a> ChatSession<'a> {
             .or_log("chat mark");
     }
 
+    fn try_mark(
+        &self,
+        lane: &impl Lane,
+        n: i64,
+        name: &'static str,
+        value: Value,
+    ) -> Result<(), Error> {
+        let id = self.chat.id.clone();
+        lane.write(move |conn| {
+            conn.write(|tx| {
+                let fields: Option<String> = tx.query_opt(
+                    "SELECT fields FROM chat_messages WHERE chat = ?1 AND n = ?2",
+                    store::params![id, n],
+                    |row| row.get(0),
+                )?;
+                let mut fields: Value = fields
+                    .and_then(|text| serde_json::from_str(&text).ok())
+                    .unwrap_or_else(|| json!({}));
+                fields[name] = value;
+                tx.exec(
+                    "UPDATE chat_messages SET fields = ?3 WHERE chat = ?1 AND n = ?2",
+                    store::params![id, n, fields.to_string()],
+                )
+            })
+        })??;
+        Ok(())
+    }
+
     pub(crate) fn hear_again_in(&self, lane: &impl Lane) -> Result<(), Error> {
         let id = &self.chat.id;
         let Some(record) = self.live_in(lane)? else {
@@ -265,13 +293,13 @@ impl<'a> ChatSession<'a> {
                     Ok(())
                 }
                 Ok(Sent::NotNow(wait)) => {
-                    self.mark(lane, n, UNTOLD, json!(line));
+                    self.try_mark(lane, n, UNTOLD, json!(line))?;
                     self.say(lane, Self::waits(wait), now);
                     Ok(())
                 }
                 Err(why) => {
                     log::action(&format!("chat {}: {why}", self.chat.id));
-                    self.mark(lane, n, UNTOLD, json!(line));
+                    self.try_mark(lane, n, UNTOLD, json!(line))?;
                     Self::not_taken(lane, &self.chat.id, &why, now);
                     Ok(())
                 }

@@ -3,6 +3,7 @@ use prw_core::parkedexit::ParkedExit;
 use prw_pr::engine::TicketQuestions;
 use prw_sessions::end::End;
 use prw_sessions::lane::Lane;
+use prw_sessions::launch::Started;
 use prw_sessions::record::Record;
 use prw_store::door;
 use prw_store::keep;
@@ -154,26 +155,30 @@ impl Ended<'_> {
             }
         })??;
         let (reply, clear_restarted) = match session {
-            EndedSession::Unread => (run.fresh_plan_in(lane, key)?, None),
+            EndedSession::Unread => {
+                let started = run.fresh_plan_started_in(lane, key)?;
+                let id = match &started {
+                    Started::Started(id) | Started::Has(id) => id.clone(),
+                };
+                (crate::work::started(started, key), vec![id])
+            }
             EndedSession::GoesOn(session) => {
                 let id = run.pick_up_in(lane, key, &session)?;
-                (
-                    format!("{key}: resumed, session {id} goes on"),
-                    Some((session.id, id)),
-                )
+                let mut ids = vec![session.id];
+                if id != ids[0] {
+                    ids.push(id.clone());
+                }
+                (format!("{key}: resumed, session {id} goes on"), ids)
             }
         };
-        if was_parked || clear_restarted.is_some() {
+        if was_parked || !clear_restarted.is_empty() {
             let own = key.to_string();
             lane.write(move |conn| {
                 if was_parked {
                     door::Kept::unpark(conn, crate::flow::TABLE, &own, "resumed by you")?;
                 }
-                if let Some((prior, active)) = clear_restarted {
-                    Record::set_restarted(conn, &prior, false)?;
-                    if active != prior {
-                        Record::set_restarted(conn, &active, false)?;
-                    }
+                for id in &clear_restarted {
+                    Record::set_restarted(conn, id, false)?;
                 }
                 Ok::<_, Error>(())
             })??;

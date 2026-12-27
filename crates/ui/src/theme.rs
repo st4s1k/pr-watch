@@ -226,8 +226,8 @@ pub const SPRING_NIGHT: Palette = Palette {
     shapes: Shapes::DEFAULT,
 };
 
-pub const DAY_HOVER: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
-pub const QUIET_BAND: Color32 = Color32::from_rgba_premultiplied(10, 10, 10, 10);
+pub const DAY_HOVER_WASH: f32 = 0.08;
+pub const QUIET_BAND_WASH: f32 = 0.04;
 
 pub const INHERITED: Color32 = Color32::PLACEHOLDER;
 
@@ -457,6 +457,27 @@ const fn derive_light_raised_edge(
     text
 }
 
+const fn derive_light_red_edge(
+    panel: Color32,
+    bg: Color32,
+    chrome: Color32,
+    red: Color32,
+) -> Color32 {
+    let light_chrome = luma(chrome) >= 128_000;
+    let mut pct = 50;
+    while pct <= 100 {
+        let cand = mix(panel, red, pct);
+        if contrast_at_least(cand, panel, 305)
+            && contrast_at_least(cand, bg, 305)
+            && (!light_chrome || contrast_at_least(cand, chrome, 305))
+        {
+            return cand;
+        }
+        pct += 1;
+    }
+    red
+}
+
 pub fn contrast(a: Color32, b: Color32) -> f32 {
     let la = lum_millionths(a).to_f64().unwrap_or(1_000_000.0) / 1_000_000.0;
     let lb = lum_millionths(b).to_f64().unwrap_or(1_000_000.0) / 1_000_000.0;
@@ -652,7 +673,7 @@ impl Palette {
         p.red_wash = mix(r.panel, m.red, 12);
         p.green_edge = mix(r.panel, m.green, 55);
         p.blue_edge = mix(r.panel, m.blue, 45);
-        p.red_edge = mix(r.panel, m.red, 50);
+        p.red_edge = derive_light_red_edge(r.panel, r.bg, r.chrome, r.red);
         p.raised_edge = derive_light_raised_edge(r.line, r.text, r.bg, r.panel, r.side);
         p.guide = mix(r.line, r.faint, 30);
         p.blue_mark = m.blue;
@@ -851,7 +872,7 @@ pub const MARK_FULL_R: f32 = 5.0;
 pub const MARK_HOLLOW_R: f32 = 4.4;
 pub const HEAD_ROW: f32 = 24.0;
 pub const PILL_WASH: f32 = 0.14;
-pub const PILL_HOVER_WASH: f32 = 0.28;
+pub const PILL_HOVER_WASH: f32 = PILL_WASH;
 pub const STORY_HEAD: f32 = 28.0;
 pub const GROUP_ROW: f32 = 22.0;
 pub const GROUP_TEXT: f32 = 12.0;
@@ -1028,6 +1049,9 @@ pub const COMPOSER_BUTTON: egui::Vec2 = egui::vec2(32.0, 32.0);
 pub const COMPOSER_PAD: i8 = 14;
 pub const COMPOSER_ROWS: usize = 3;
 pub const COMPOSER_MAX_ROWS: f32 = 10.0;
+pub const ATTACHED_TEXT_MIN_ROWS: f32 = 2.0;
+pub const ATTACHED_TEXT_MAX_ROWS: f32 = 8.0;
+pub const ATTACHED_TEXT_MAX_SHARE: f32 = 0.25;
 pub const KIT_MARK_SIZE: egui::Vec2 = egui::vec2(24.0, 22.0);
 pub const KIT_SPINNER: f32 = 14.0;
 pub const KIT_TABLE_COL: f32 = 110.0;
@@ -1218,6 +1242,14 @@ pub fn code_wash(p: &Palette) -> Color32 {
     p.text.gamma_multiply(wash)
 }
 
+pub fn day_hover(p: &Palette) -> Color32 {
+    p.text.gamma_multiply(DAY_HOVER_WASH)
+}
+
+pub fn quiet_band(p: &Palette) -> Color32 {
+    p.text.gamma_multiply(QUIET_BAND_WASH)
+}
+
 pub fn install(ctx: &Context, palette: &'static Palette) {
     let p = palette;
     let dark = is_dark(p);
@@ -1282,13 +1314,12 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         v.hyperlink_color = p.blue;
         v.override_text_color = Some(p.text);
         v.weak_text_color = Some(p.muted);
-        v.selection.bg_fill =
-            Color32::from_rgba_unmultiplied(p.green.r(), p.green.g(), p.green.b(), 60);
-        v.selection.stroke = Stroke::new(1.0, p.green);
-        if !dark {
-            v.selection.bg_fill = p.selected;
-            v.selection.stroke = Stroke::new(1.0, p.focus);
-        }
+        v.selection.bg_fill = if dark {
+            Color32::from_rgba_unmultiplied(p.green.r(), p.green.g(), p.green.b(), 60)
+        } else {
+            p.selected
+        };
+        v.selection.stroke = Stroke::new(1.0, p.text);
         v.indent_has_left_vline = false;
 
         let state = |bg: Color32, edge: Color32| egui::style::WidgetVisuals {

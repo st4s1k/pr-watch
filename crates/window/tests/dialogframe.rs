@@ -234,3 +234,46 @@ fn a_pane_in_a_dialog_has_one_ground_to_the_edge_and_its_close_mark_a_ground() {
         assert!(under_the_mark, "{name}: the mark has no ground of its own");
     }
 }
+
+#[test]
+fn wait_form_and_start_ask_keep_off_the_edges_at_narrow_widths() {
+    use prw_window::myprs::Card;
+    use prw_window::waitform::WaitForm;
+
+    for width in [480.0, 360.0] {
+        let window = vec2(width, 600.0);
+        let form = WaitForm::new(&Card {
+            key: "api#221".into(),
+            repo: "api".into(),
+            number: prw_types::PrNumber::new(221),
+            wait_ticket: "API-12".into(),
+            ..Card::default()
+        });
+        let mut wait_harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(window)
+                .build_ui_state(
+                    |ui, slot: &mut Option<WaitForm>| {
+                        let _ = WaitForm::show(ui.ctx(), slot);
+                    },
+                    Some(form),
+                );
+        wait_harness.run_steps(4);
+        let title = wait_harness.get_by_label("Waits for someone").rect();
+        keeps_off_the_edges(Dialog::of(&wait_harness, title).outer, window);
+
+        let start = StartAsk::new("API-201", "Audit log for price changes", None, false);
+        let mut start_harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(window)
+                .build_ui_state(
+                    |ui, asking: &mut Option<StartAsk>| {
+                        let _ = StartAsk::show(ui.ctx(), asking);
+                    },
+                    Some(start),
+                );
+        start_harness.run_steps(4);
+        let title = start_harness.get_by_label("Start API-201").rect();
+        keeps_off_the_edges(Dialog::of(&start_harness, title).outer, window);
+    }
+}

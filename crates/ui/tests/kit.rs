@@ -275,6 +275,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "nameandnote.rs::fit",
     "dialog.rs::list",
     "dialog.rs::list_viewport",
+    "dialog.rs::max_width",
     "dialog.rs::room",
     "procs.rs::parse",
     "procs.rs::cpu",

@@ -151,7 +151,7 @@ impl DraftPane<'_> {
                 ui.label(RichText::new(words).color(t.muted));
             },
             |ui| {
-                if controls::hand_button(ui, "Close").clicked() {
+                if controls::box_button(ui, "Close").clicked() {
                     *go = Some(DraftGo::Close);
                 }
                 if ui

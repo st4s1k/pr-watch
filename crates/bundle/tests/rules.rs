@@ -2,8 +2,8 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use prw_bundle::{
     Action, Arch, BuildEnv, BuildRequest, BuildVersion, BundleError, BundleTools, Bundler,
-    CargoCall, CargoPlan, ChecksumSigner, Edition, InfoPlist, LeakCheck, Outputs, ReleaseFiles,
-    Upstream, SIGN_KEY_ENV,
+    CargoCall, CargoPlan, ChecksumSigner, Edition, InfoPlist, LeakCheck, Outputs, RealTools,
+    ReleaseFiles, Upstream, SIGN_KEY_ENV,
 };
 use ring::signature::{self, UnparsedPublicKey};
 use std::fmt::Write as _;
@@ -466,6 +466,8 @@ fn copy_tree(src: &Path, dst: &Path) {
 }
 
 struct MockTools {
+    temp_dir: Option<PathBuf>,
+    linted_plists: Vec<PathBuf>,
     cargo_calls: Vec<CargoCall>,
     events: Vec<String>,
     said: Vec<String>,
@@ -480,6 +482,8 @@ struct MockTools {
 impl Default for MockTools {
     fn default() -> Self {
         Self {
+            temp_dir: None,
+            linted_plists: Vec::new(),
             cargo_calls: Vec::new(),
             events: Vec::new(),
             said: Vec::new(),
@@ -500,6 +504,10 @@ impl Default for MockTools {
 }
 
 impl BundleTools for MockTools {
+    fn temp_dir(&self) -> PathBuf {
+        self.temp_dir.clone().unwrap_or_else(std::env::temp_dir)
+    }
+
     fn find_cargo(&self, _env: &BuildEnv) -> Result<PathBuf, BundleError> {
         Ok(PathBuf::from("/fake/cargo"))
     }
@@ -599,7 +607,8 @@ impl BundleTools for MockTools {
         Ok(())
     }
 
-    fn plutil_lint(&mut self, _plist: &Path) -> Result<(), BundleError> {
+    fn plutil_lint(&mut self, plist: &Path) -> Result<(), BundleError> {
+        self.linted_plists.push(plist.to_path_buf());
         self.events.push("plutil_lint".into());
         Ok(())
     }
@@ -852,6 +861,45 @@ fn bundler_link_swaps_app_and_installs_repo_bins() {
         .said
         .iter()
         .any(|line| line == &format!("app: {}", link.display())));
+}
+
+#[test]
+fn bundler_stages_work_dir_in_tools_temp_dir() {
+    assert_eq!(RealTools.temp_dir(), std::env::temp_dir());
+
+    let (repo, env) = setup_fake_repo("custom-temp");
+    let custom_temp = repo.path().join("custom-temp-root");
+    fs::create_dir_all(&custom_temp).unwrap();
+    let out = repo.path().join("out");
+    let req = BuildRequest::parse([
+        "--plus".into(),
+        "--arch".into(),
+        "arm64".into(),
+        "--no-dmg".into(),
+        "--version".into(),
+        "v3.0.0".into(),
+        "--out".into(),
+        out.display().to_string(),
+    ])
+    .unwrap();
+    let mock = MockTools {
+        temp_dir: Some(custom_temp.clone()),
+        ..MockTools::default()
+    };
+    let mut bundler = Bundler::new(mock);
+    assert_eq!(bundler.run(&req, repo.path(), &env).unwrap(), None);
+    let tools = bundler.into_tools();
+    assert_eq!(tools.linted_plists.len(), 1);
+    assert!(
+        tools.linted_plists[0].starts_with(&custom_temp),
+        "work dir staged outside tools.temp_dir(): {}",
+        tools.linted_plists[0].display()
+    );
+    assert!(
+        fs::read_dir(&custom_temp).unwrap().next().is_none(),
+        "staging folder left behind in {}",
+        custom_temp.display()
+    );
 }
 
 #[cfg(target_os = "macos")]

@@ -93,7 +93,7 @@ impl WhatsNewDialog {
 
     fn body(ui: &mut Ui, state: &mut WhatsNewState) -> NewsGo {
         let t = theme::tokens(ui.ctx());
-        ui.set_max_width(theme::DIALOG_WIDTH);
+        ui.set_max_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         ui.label(RichText::new("What's new").font(semibold(theme::HEADING)));
         ui.add_space(theme::SECTION_GAP);
         let mut file = None;

@@ -821,7 +821,7 @@ fn chat_dock_fits_narrow_window_and_after_drag_with_my_prs_open() {
     let mut harness = window_sized(
         "chat-dock-narrow.json",
         prw.tool_read_answers("/api/chat", vec![long]),
-        egui::vec2(640.0, 700.0),
+        egui::vec2(640.0, 740.0),
     );
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().open_chat(ChatUse::clean());

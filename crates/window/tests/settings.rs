@@ -2108,3 +2108,60 @@ fn every_settings_section_uses_checkboxes_with_no_switches_or_typed_info() {
         }
     }
 }
+
+#[test]
+fn switching_settings_sections_and_repos_tabs_keeps_scroll_separate() {
+    use prw_window::settings::ReposTab;
+
+    let mut h = harness_wide("settings-scroll-separate.json", Fake::new(world()), 1200.0);
+    h.set_size(egui::vec2(1200.0, 380.0));
+    h.get_by_label("Settings").click();
+    h.run_steps(6);
+
+    h.state_mut().state.open_setting(Section::Accounts);
+    h.run_steps(4);
+    let heading_y = |h: &Harness<'static, App>, label: &str| {
+        h.get_by_role_and_label(egui::Role::Label, label)
+            .rect()
+            .top()
+    };
+    let accounts_top = heading_y(&h, Section::Accounts.label());
+    let pane = h
+        .state()
+        .pane_rect(Pane::Settings)
+        .expect("Settings pane rect");
+    let page_point = egui::pos2(pane.right() - 120.0, pane.center().y);
+    crate::common::wheel(&mut h, page_point, -300.0);
+    let accounts_scrolled = heading_y(&h, Section::Accounts.label());
+    assert!(
+        accounts_scrolled < accounts_top - 40.0,
+        "Accounts section should scroll down: before={accounts_top}, after={accounts_scrolled}"
+    );
+
+    h.state_mut().state.open_setting(Section::General);
+    h.run_steps(4);
+    let general_top = heading_y(&h, Section::General.label());
+    assert!(
+        (general_top - accounts_top).abs() <= 1.0,
+        "General section must start at top: general={general_top}, top={accounts_top}"
+    );
+
+    h.state_mut().state.open_setting(Section::ReposRules);
+    h.state_mut().state.settings.repos_tab = ReposTab::Repos;
+    h.run_steps(6);
+    let repos_top = heading_y(&h, Section::ReposRules.label());
+    crate::common::wheel(&mut h, page_point, -300.0);
+    let repos_scrolled = heading_y(&h, Section::ReposRules.label());
+    assert!(
+        repos_scrolled < repos_top - 40.0,
+        "Repos sub-tab should scroll down: before={repos_top}, after={repos_scrolled}"
+    );
+
+    h.state_mut().state.settings.repos_tab = ReposTab::Rules;
+    h.run_steps(4);
+    let rules_top = heading_y(&h, Section::ReposRules.label());
+    assert!(
+        (rules_top - repos_top).abs() <= 1.0,
+        "Rules sub-tab must start at top: rules={rules_top}, top={repos_top}"
+    );
+}

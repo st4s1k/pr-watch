@@ -68,7 +68,7 @@ impl BusyAsk {
 
     fn body(&mut self, ui: &mut Ui) -> Answer {
         let t = theme::tokens(ui.ctx());
-        ui.set_max_width(theme::DIALOG_WIDTH);
+        ui.set_max_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         ui.label(RichText::new(&self.question.title).font(semibold(theme::HEADING)));
         ui.label(RichText::new(&self.question.sub).color(t.muted));
         ui.add_space(theme::SECTION_GAP);

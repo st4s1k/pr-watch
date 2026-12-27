@@ -95,7 +95,7 @@ impl TicketDetail<'_> {
             pressed: self.pressed,
         };
         ScrollArea::vertical()
-            .id_salt("ticket-detail-scroll")
+            .id_salt(("ticket_detail_scroll", &row.key))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 Frame::new()

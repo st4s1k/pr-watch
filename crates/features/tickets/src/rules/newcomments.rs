@@ -7,7 +7,7 @@ use prw_types::AccountId;
 use serde_json::{json, Value};
 
 use crate::decision::{Action, Change, Decision, Move};
-use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
+use crate::newcomment::{CommentEvent, NewComment, KEPT, PENDING_TRIAGE, PRINT};
 
 const DONE: &str = "done";
 
@@ -86,20 +86,19 @@ pub struct TriageDue<'a> {
     pub in_testing: bool,
     pub state: Option<NewComment>,
     pub comment: Option<&'a Value>,
+    pub pending_id: Option<&'a str>,
     pub triaged_id: Option<&'a str>,
 }
 
 impl TriageDue<'_> {
     pub fn decide(&self) -> Option<CommentTriage> {
-        if self.state != Some(NewComment::New) {
-            return None;
-        }
         if self.category == DONE && !self.in_testing {
             return None;
         }
         let comment = self.comment?;
         let id = comment["id"].as_str().filter(|s| !s.is_empty())?;
-        if self.triaged_id == Some(id) {
+        let pending = self.state == Some(NewComment::New) || self.pending_id == Some(id);
+        if !pending || self.triaged_id == Some(id) {
             return None;
         }
         Some(CommentTriage::from_kept(self.key, self.status, comment))
@@ -248,10 +247,19 @@ impl Seen<'_> {
                         "{key}: your answer cleared the new comment"
                     )));
                 }
+                decision.changes.push(Change::Clear {
+                    kind: PENDING_TRIAGE,
+                    key: key.to_string(),
+                });
                 moved_to = created(mine);
             }
             (_, Some(theirs)) => {
                 decision.changes.push(self.note(KEPT, self.kept(theirs)));
+                if !theirs.id.is_empty() {
+                    decision
+                        .changes
+                        .push(self.note(PENDING_TRIAGE, json!({"id": theirs.id})));
+                }
                 if self.state != Some(NewComment::New) {
                     decision.changes.push(self.moved(CommentEvent::Comment));
                     let who = if theirs.author.display_name.is_empty() {

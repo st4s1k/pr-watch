@@ -284,6 +284,15 @@ impl TicketRun<'_> {
             }
             (BeginPlanOutcome::GoOnLast, Some(session)) => {
                 let id = self.go_on_in(lane, key, &session, YOURS_AGAIN)?;
+                let prior = session.id;
+                let active = id.clone();
+                lane.write(move |conn| {
+                    Record::set_restarted(conn, &prior, false)?;
+                    if active != prior {
+                        Record::set_restarted(conn, &active, false)?;
+                    }
+                    Ok::<_, Error>(())
+                })??;
                 Ok(format!("{key}: session {id} goes on"))
             }
             _ => {
@@ -325,7 +334,11 @@ impl TicketRun<'_> {
         ))
     }
 
-    fn fresh_plan_started_in(&self, lane: &impl Lane, key: &str) -> Result<Started, Error> {
+    pub(crate) fn fresh_plan_started_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+    ) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let row = lane
             .read(|conn| {

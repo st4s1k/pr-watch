@@ -55,13 +55,6 @@ impl NarrowReview {
     fn is_verdict(&self) -> bool {
         Review::is_verdict_state(&self.state)
     }
-
-    fn is_given(&self) -> bool {
-        matches!(
-            self.state.as_str(),
-            "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED"
-        )
-    }
 }
 
 #[derive(Default, Deserialize)]
@@ -128,20 +121,17 @@ impl NarrowPic {
     fn my_last_review(&self) -> Option<&NarrowReview> {
         self.reviews
             .iter()
-            .rfind(|review| review.mine && review.is_given())
+            .rfind(|review| review.mine && review.lock.is_none())
     }
 
     fn live_lock(&self, ended_after: bool) -> bool {
         if ended_after {
             return false;
         }
-        self.reviews
-            .iter()
-            .rfind(|review| {
-                review.mine && review.state == "CHANGES_REQUESTED" && review.lock.is_some()
-            })
+        self.my_verdict()
+            .filter(|review| review.state == "CHANGES_REQUESTED")
             .and_then(|review| review.lock.as_ref())
-            .is_some_and(|lock| lock.heading != Heading::Stopped)
+            .is_some_and(|lock| lock.heading == Heading::Running)
     }
 
     fn has_changes_requested(&self) -> bool {

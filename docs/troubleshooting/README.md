@@ -3,7 +3,7 @@
 The usual problems and their fix. Back to the [README](../../README.md).
 
 **Welcome or Health says you are not signed in.**
-Open Settings › Accounts (or press the row's button), paste a token in the **Token** field and press **Save**. For Jira, open Settings › Accounts or run `ticket-workflow jira login`.
+Open Settings › **Accounts**, paste a token in the **Token** field, and press **Save**. For Jira, enter your work email and API token in Settings › **Accounts**, then press **Save**.
 
 **"GitHub is signed in as X, not Y".**
 A repo in `config.json` sets `me` to another login. Update that repo's `me` or save a token for that account in Settings › Accounts.
@@ -25,15 +25,15 @@ the name, your access, and your token in Settings › Accounts. The cards are no
 and when they were last read.
 
 **No notifications appear.**
-Check the bell in the header (a slash: notifications are off), and allow notifications for *PR Watch* (only the app posts them) in System Settings → Notifications. `ticket-workflow notify-test` sends one.
+Check the bell in the header because a slash means notifications are off. Allow notifications for *PR Watch* in System Settings › Notifications because only the app posts them. To send a test notification from a terminal, run `"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow" notify-test`.
 
 **"Update" never shows up, or Updates in Health says the last look failed.**
 
 - It shows only for a release newer than yours: new commits on `main` without a release tag are no update.
-- `ticket-workflow update check` runs the same fetch and prints a plain status line (`<version> is available` or `up to date`), or the error. Pass `--json` to print `newVersion`.
+- Press **Check for updates** in Settings › **General** to run the fetch now and show any error.
 - The app reads releases over GitHub's API: on an Enterprise host it must be signed in there (save a token in Settings › Accounts).
 - The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt
-  (`ssh -o BatchMode=yes -T git@<host>`). An https remote uses PR Watch (`ticket-workflow git-credential`) as its credential helper.
+  (`ssh -o BatchMode=yes -T git@<host>`). An HTTPS remote uses PR Watch's bundled git credential helper.
 
 **The update was refused.**
 The dialog says why: local changes (`git status`) or local commits the new release does not have. Fix that, then

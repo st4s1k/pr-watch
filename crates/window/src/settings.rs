@@ -31,7 +31,7 @@ use std::sync::mpsc::Receiver;
 
 pub const SIGN_IN_EVERY: f64 = 1.0;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ReposTab {
     #[default]
     Repos,
@@ -55,7 +55,7 @@ impl ReposTab {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Section {
     #[default]
     General,
@@ -1038,7 +1038,12 @@ impl Settings<'_> {
         }
         self.find_field(ui, asks);
         LongList::area()
-            .id_salt(("settings_page_scroll", self.state.fields.found()))
+            .id_salt((
+                "settings_page_scroll",
+                self.state.section,
+                self.state.repos_tab,
+                self.state.fields.found(),
+            ))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 if self.state.ensured.insert(self.state.section) {

@@ -1121,3 +1121,179 @@ fn handover_resume_clears_restarted_on_both_sessions_and_reports_new_id() {
         format!("{KEY}: resumed, session {} goes on", live.id)
     );
 }
+
+#[test]
+fn follow_marks_restarted_on_active_session_when_pick_up_starts_a_new_session() {
+    let data = default_rows();
+    for (name, kind, has_conversation) in [
+        ("build-from-plan", Kind::Plan, true),
+        ("build-from-plan-without-conversation", Kind::Plan, false),
+    ] {
+        let mut env = Env::new(&format!("again-active-{name}"), true, &data);
+        let prior_id = if kind == Kind::Plan {
+            SESSION
+        } else {
+            "PRJ-1849-orders-build-old"
+        };
+        env.plan_step(KEY, prior_id, CLAUDE);
+        if kind == Kind::Build {
+            env.conn
+                .write(|tx| {
+                    tx.exec(
+                        "UPDATE sessions SET kind = 'build', job = 'build' WHERE id = ?1",
+                        [prior_id],
+                    )
+                })
+                .unwrap();
+        }
+        if has_conversation {
+            env.plant_conversation(CLAUDE);
+        }
+        for (event, by) in [("written", "session:p"), ("build_it", "you")] {
+            Call {
+                tbl: TABLE,
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut env.conn, &env.reg, T0)
+            .unwrap();
+        }
+
+        let prior_sid: prw_types::SessionId = prior_id.parse().unwrap();
+        let (dir, reg, conn) = (&env.dir, &env.reg, &mut env.conn);
+        with_run(dir, 1, |run, ended| {
+            let lines = ended.follow(reg, conn, run, &data, T0 + 60);
+            assert_eq!(lines.len(), 1, "{name}: {lines:?}");
+            assert!(lines[0].contains("started again"), "{name}: {lines:?}");
+
+            let active = Ticket::of(conn, KEY).last_session(conn).unwrap().unwrap();
+            assert_ne!(active.id, prior_sid, "{name}");
+            assert!(active.restarted, "{name}: active must be marked restarted");
+            assert!(
+                Record::get(conn, &prior_sid).unwrap().unwrap().restarted,
+                "{name}: prior must be marked restarted"
+            );
+
+            Record::set_state(conn, &active.id, prw_sessions::Session::Ended).unwrap();
+            let second = ended.follow(reg, conn, run, &data, T0 + 360);
+            assert_eq!(second.len(), 1, "{name}: {second:?}");
+            assert!(
+                second[0].contains("ended a second time"),
+                "{name}: {second:?}"
+            );
+        });
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn unread_handover_resume_clears_restarted_on_started_session() {
+    use prw_store::door::ParkedLine;
+    use std::os::unix::fs::PermissionsExt;
+
+    let data = default_rows();
+    let mut env = Env::new("unread-handover-clears-restarted", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plant_conversation(CLAUDE);
+    let prior_sid: prw_types::SessionId = SESSION.parse().unwrap();
+    Record::set_restarted(&mut env.conn, &prior_sid, true).unwrap();
+    for (event, by, at) in [
+        ("all_merged", "check", T0 + 5),
+        ("reopened", "you", T0 + 10),
+    ] {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut env.conn, &env.reg, at)
+        .unwrap();
+    }
+    ParkedLine {
+        tbl: TABLE,
+        key: KEY,
+        line: "the watch closed a stuck session",
+    }
+    .park(&mut env.conn)
+    .unwrap();
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+    assert_eq!(
+        ended.parked_resumable(&env.conn, &TicketPrs::read(&env.conn), KEY),
+        Some(EndedSession::Unread)
+    );
+
+    let bin = env.path.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for (name, body) in [
+        ("claude", "#!/bin/sh\necho ok\n"),
+        ("agy", "#!/bin/sh\necho 'Gemini 4 Neon'\n"),
+    ] {
+        let path = bin.join(name);
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    prw_core::config::Settings::put(&env.dir, &["sessions", "usage_fallback"], json!(true))
+        .unwrap();
+    prw_store::keep::Keep::on(&env.conn)
+        .note_put("plan-until", "claude", "9999999999")
+        .unwrap();
+
+    let parts = parts_starting(1, || Ok(()));
+    let ticket_run = parts.run(&env.dir, None);
+
+    let reply = ended.resume_in(&Direct::on(&mut env.conn), &ticket_run, KEY);
+
+    match prev_path {
+        Some(value) => std::env::set_var("PATH", value),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(value) => std::env::set_var("PRW_PLACES", value),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+
+    reply.unwrap();
+    let live = Ticket::of(&env.conn, KEY)
+        .last_session(&env.conn)
+        .unwrap()
+        .unwrap();
+    assert_ne!(live.id, prior_sid);
+    assert_eq!(live.continued_from.as_ref(), Some(&prior_sid));
+    assert!(!live.restarted);
+    assert!(!Ticket::of(&env.conn, KEY).is_parked());
+}
+
+#[test]
+fn begin_plan_go_on_last_clears_restarted_on_session() {
+    let data = default_rows();
+    let mut env = Env::new("begin-plan-clears-restarted", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plant_conversation(CLAUDE);
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
+    Record::set_restarted(&mut env.conn, &sid, true).unwrap();
+
+    let parts = parts_starting(1, || Ok(()));
+    let ticket_run = parts.run(&env.dir, None);
+    let said = ticket_run
+        .begin_plan_in(&Direct::on(&mut env.conn), KEY, &data["rows"][0])
+        .unwrap();
+    assert!(said.contains("goes on"), "{said}");
+    assert!(!Record::get(&env.conn, &sid).unwrap().unwrap().restarted);
+}

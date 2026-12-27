@@ -186,3 +186,60 @@ fn each_version_of_a_day_has_its_own_numbers_and_the_newest_is_last() {
     assert_eq!(totals.count, 3);
     assert_eq!(day.weight.unwrap().round_cpu_p95_ms, Some(300.0));
 }
+
+#[test]
+fn busy_mac_frames_stay_in_totals_without_incrementing_over() {
+    let text = concat!(
+        "2026-12-25T09:00:00Z ",
+        "{\"ms\":526.6,\"own_ms\":4.0,\"busy\":true,\"span\":\"window.frame\",\"v\":\"v1.463.0\"}\n"
+    );
+    let day = SpanDay::read("2026-12-25", text);
+    let row = day
+        .spans
+        .iter()
+        .find(|row| row.span == "window.frame")
+        .unwrap();
+    assert_eq!(row.count, 1);
+    assert_eq!(row.p50_ms, 526.6);
+    assert_eq!(row.p95_ms, 526.6);
+    assert_eq!(row.max_ms, 526.6);
+    assert_eq!(row.over, 0);
+    assert_eq!(row.budget_ms, Some(100.0));
+    assert_eq!(day.versions[0].spans[0].over, 0);
+    let json = serde_json::to_value(row).unwrap();
+    let keys: Vec<&str> = json
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "budget_ms",
+            "count",
+            "max_ms",
+            "over",
+            "p50_ms",
+            "p95_ms",
+            "span"
+        ]
+    );
+}
+
+#[test]
+fn calm_and_own_over_budget_frames_increment_over() {
+    let text = [
+        "2026-12-25T09:00:00Z {\"ms\":150.0,\"own_ms\":4.0,\"busy\":false,\"span\":\"window.frame\"}\n",
+        "2026-12-25T09:00:01Z {\"ms\":180.0,\"own_ms\":122.0,\"busy\":true,\"span\":\"window.frame\"}\n",
+    ]
+    .concat();
+    let day = SpanDay::read("2026-12-25", &text);
+    let row = day
+        .spans
+        .iter()
+        .find(|row| row.span == "window.frame")
+        .unwrap();
+    assert_eq!(row.count, 2);
+    assert_eq!(row.over, 2);
+}

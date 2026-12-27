@@ -4410,3 +4410,84 @@ fn the_reviewers_fold_says_its_name_once() {
     let said = harness.query_all_by_label("Reviewers").count();
     assert_eq!(said, 1, "the head says it, the body does not");
 }
+
+#[test]
+fn switching_prs_keeps_detail_scroll_position_separate() {
+    let tall_card = |key: &str, number: u64, title: &str| {
+        let mut card = calm_card(title);
+        card.key = key.into();
+        card.number = prw_types::PrNumber::new(number);
+        card.fold = Some(CardFold {
+            line: FoldLine {
+                state: "not".into(),
+                left: Some(25),
+                checks: false,
+                ..Default::default()
+            },
+            rows: (0..25)
+                .map(|i| {
+                    pressable_row(
+                        &format!("row-{i}"),
+                        &format!("{key} check item {i}"),
+                        "pr-push",
+                        "Push",
+                    )
+                })
+                .collect(),
+            green: String::new(),
+            heads: Vec::new(),
+            soft: None,
+        });
+        card
+    };
+    let mut data = MyPrs::default();
+    data.band.count = 2;
+    data.band
+        .cards
+        .push(tall_card("org/repo#101", 101, "First PR title"));
+    data.band
+        .cards
+        .push(tall_card("org/repo#102", 102, "Second PR title"));
+
+    let mut state = State::new();
+    state.my_prs = Some(data);
+    state.selected = Some("org/repo#101".into());
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(460.0, 220.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Detail {
+                        state,
+                        view: MainView::MyPrs,
+                    }
+                    .ui(ui);
+                },
+                state,
+            );
+    harness.run_steps(3);
+    let top_y = harness.get_by_label("First PR title").rect().top();
+
+    harness.hover_at(egui::pos2(230.0, 110.0));
+    harness.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -300.0),
+        modifiers: egui::Modifiers::NONE,
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+    });
+    harness.run_steps(4);
+    let scrolled_y = harness.get_by_label("First PR title").rect().top();
+    assert!(
+        scrolled_y < top_y - 40.0,
+        "PR A should scroll down: before={top_y}, after={scrolled_y}"
+    );
+
+    harness.state_mut().selected = Some("org/repo#102".into());
+    harness.run_steps(4);
+    let second_y = harness.get_by_label("Second PR title").rect().top();
+    assert!(
+        (second_y - top_y).abs() <= 1.0,
+        "PR B must start at top without inheriting PR A scroll: second={second_y}, top={top_y}"
+    );
+}

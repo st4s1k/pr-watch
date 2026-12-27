@@ -33,6 +33,7 @@ pub struct ChatBox<'a> {
     pub model: Option<&'a ChatModel>,
     pub working: bool,
     pub picking: bool,
+    pub pane_height: f32,
 }
 
 impl ChatBox<'_> {
@@ -205,8 +206,34 @@ impl ChatBox<'_> {
         go
     }
 
+    fn expanded_text_slots(&self) -> usize {
+        let rows = self
+            .input
+            .rows
+            .iter()
+            .filter(|row| matches!(row, Row::Text { shown: true, .. }))
+            .count();
+        rows + usize::from(self.input.adding.is_some())
+    }
+
+    fn attached_max_height(&self, row_height: f32, shares: usize) -> f32 {
+        let count = f32::from(u16::try_from(shares.max(1)).unwrap_or(u16::MAX));
+        let rows_cap = row_height * theme::ATTACHED_TEXT_MAX_ROWS;
+        let composer_rows = f32::from(u16::try_from(theme::COMPOSER_ROWS).unwrap_or(1));
+        let composer_chrome = row_height * composer_rows + theme::ROW * 2.5;
+        let spare = (self.pane_height - composer_chrome).max(0.0);
+        let share_cap = spare * theme::ATTACHED_TEXT_MAX_SHARE / count;
+        rows_cap
+            .min(share_cap)
+            .max(row_height * theme::ATTACHED_TEXT_MIN_ROWS)
+    }
+
     fn rows(&mut self, ui: &mut Ui) -> Option<BoxGo> {
         let t = theme::tokens(ui.ctx());
+        let max_height = self.attached_max_height(
+            ui.text_style_height(&TextStyle::Monospace),
+            self.expanded_text_slots(),
+        );
         let (mut remove, mut keep, mut open) = (None, None, None);
         for (at, row) in self.input.rows.iter_mut().enumerate() {
             match Self::row_line(ui, row) {
@@ -234,11 +261,17 @@ impl ChatBox<'_> {
                     .fill(t.raised)
                     .inner_margin(Margin::same(theme::TIGHT_MARGIN))
                     .show(ui, |ui| {
-                        ui.label(
-                            RichText::new(text.as_str())
-                                .monospace()
-                                .size(theme::CODE_SIZE),
-                        );
+                        ScrollArea::vertical()
+                            .id_salt((self.id, "row_text", at))
+                            .auto_shrink([false, true])
+                            .max_height(max_height)
+                            .show(ui, |ui| {
+                                ui.label(
+                                    RichText::new(text.as_str())
+                                        .monospace()
+                                        .size(theme::CODE_SIZE),
+                                );
+                            });
                     });
             }
         }
@@ -328,6 +361,10 @@ impl ChatBox<'_> {
         let t = theme::tokens(ui.ctx());
         let (mut attach, mut cancel) = (false, false);
         let text_id = self.added_text_id();
+        let max_height = self.attached_max_height(
+            ui.text_style_height(&TextStyle::Body),
+            self.expanded_text_slots(),
+        );
         let Some(add) = self.input.adding.as_mut() else {
             return;
         };
@@ -359,14 +396,20 @@ impl ChatBox<'_> {
                     )
                     .labelled_by(label.id);
                 });
-                let said = ui.add(
-                    TextEdit::multiline(&mut add.text)
-                        .id(text_id)
-                        .hint_text("Paste or write the text")
-                        .desired_rows(4)
-                        .desired_width(f32::INFINITY),
-                );
-                said.accessible_name("The text");
+                ScrollArea::vertical()
+                    .id_salt((text_id, "scroll"))
+                    .auto_shrink([false, true])
+                    .max_height(max_height)
+                    .show(ui, |ui| {
+                        let said = ui.add(
+                            TextEdit::multiline(&mut add.text)
+                                .id(text_id)
+                                .hint_text("Paste or write the text")
+                                .desired_rows(4)
+                                .desired_width(f32::INFINITY),
+                        );
+                        said.accessible_name("The text");
+                    });
                 let count = Row::count(&add.text);
                 let right_w = SplitRow::sum_w(
                     ui,

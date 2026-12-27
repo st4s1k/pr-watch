@@ -430,8 +430,7 @@ impl Search {
         steps: Steps,
     ) -> Option<Found> {
         let t = theme::tokens(ui.ctx());
-        let max_w = Dialog::room(ui.ctx()).x.max(theme::MIN_DIALOG_WIDTH);
-        ui.set_width(theme::SEARCH_WIDTH.min(max_w));
+        ui.set_width(Dialog::max_width(ui, theme::SEARCH_WIDTH));
         let field = ui.add(
             prw_ui::controls::field(&mut self.query)
                 .hint_text(self.scope.hint(sources.jira_signed_in))

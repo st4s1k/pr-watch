@@ -233,7 +233,7 @@ impl UpdateDialog {
         notes: &mut ParsedNotes,
     ) -> Answer {
         let t = theme::tokens(ui.ctx());
-        ui.set_max_width(theme::DIALOG_WIDTH);
+        ui.set_max_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         ui.label(RichText::new("Update available").font(semibold(theme::HEADING)));
         ui.label(RichText::new(&text.sub).color(t.muted));
         ui.add_space(theme::SECTION_GAP);

@@ -257,3 +257,52 @@ fn a_standing_stopped_lock_is_neither_reviewing_nor_changes_asked() {
         "{tag:?}"
     );
 }
+
+#[test]
+fn a_standing_finished_own_lock_is_not_live_and_does_not_stay_reviewing() {
+    let lock = prw_pr::lockline::of("**Reviewed** aaaaaaa · finished 11:00 UTC");
+    let pic = Picture {
+        head: Some(sha("a")),
+        reviews: vec![review(true, "CHANGES_REQUESTED", lock)],
+        ..Picture::default()
+    };
+    let mut c = card(Pr::InReview, "", pic);
+    c.review.offered = Some(sha("a").to_string());
+    assert_eq!(Tag::live_lock(&c), None);
+    assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::ReadyToApprove));
+}
+
+#[test]
+fn a_running_own_lock_superseded_by_a_newer_verdict_is_not_live() {
+    let running = prw_pr::lockline::of("**Reviewing** · step 2 of 6, Code");
+    let plain = Picture {
+        head: Some(sha("a")),
+        reviews: vec![
+            review(true, "CHANGES_REQUESTED", running.clone()),
+            review(true, "CHANGES_REQUESTED", None),
+        ],
+        ..Picture::default()
+    };
+    let plain_card = card(Pr::InReview, "", plain);
+    assert_eq!(Tag::live_lock(&plain_card), None);
+    assert_eq!(
+        Tag::of(&plain_card, Section::InReview),
+        Some(Tag::ChangesAsked)
+    );
+
+    let dismissed = Picture {
+        head: Some(sha("a")),
+        reviews: vec![
+            review(true, "CHANGES_REQUESTED", running),
+            review(true, "DISMISSED", None),
+        ],
+        ..Picture::default()
+    };
+    let mut dismissed_card = card(Pr::InReview, "", dismissed);
+    dismissed_card.review.offered = Some(sha("a").to_string());
+    assert_eq!(Tag::live_lock(&dismissed_card), None);
+    assert_eq!(
+        Tag::of(&dismissed_card, Section::InReview),
+        Some(Tag::ReadyToApprove)
+    );
+}

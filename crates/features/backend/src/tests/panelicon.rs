@@ -347,3 +347,104 @@ async fn an_offered_pr_that_must_be_updated_first_is_not_your_turn() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn own_lock_and_my_last_review_match_between_full_and_narrow_panel() {
+    let (dir, state_dir) = seed_world(
+        "own-lock-parity",
+        &json!({"repos": [{"repo": "acme/harbor", "name": "harbor"}]}),
+    );
+    let conn = store::open(&state_dir.db()).unwrap();
+    let ready = Picture::kept(&conn, "harbor#1").unwrap();
+    let running = prw_pr::lockline::of("**Reviewing** · step 2 of 6, Code");
+    let finished = prw_pr::lockline::of("**Reviewed** aaaaaaa · finished 11:00 UTC");
+    let mine_review = |state: &str, lock| Review {
+        by: "me".into(),
+        state: state.into(),
+        mine: true,
+        lock,
+        ..Review::default()
+    };
+
+    for (label, reviews, your_turn) in [
+        (
+            "running own lock",
+            vec![mine_review("CHANGES_REQUESTED", running.clone())],
+            0,
+        ),
+        (
+            "finished own lock",
+            vec![mine_review("CHANGES_REQUESTED", finished.clone())],
+            1,
+        ),
+        (
+            "running lock superseded by dismissed",
+            vec![
+                mine_review("CHANGES_REQUESTED", running.clone()),
+                mine_review("DISMISSED", None),
+            ],
+            1,
+        ),
+        (
+            "running lock superseded by plain changes requested",
+            vec![
+                mine_review("CHANGES_REQUESTED", running),
+                mine_review("CHANGES_REQUESTED", None),
+            ],
+            1,
+        ),
+    ] {
+        let picture = Picture {
+            reviews,
+            ..ready.clone()
+        };
+        Keep::on(&conn)
+            .put_picture(
+                PR,
+                "harbor#1",
+                NOW,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+        let (full, narrow) = both_panels(&state_dir).await;
+        assert_eq!(narrow.your_turn, your_turn, "{label}: narrow");
+        assert_icon_matches(&full, &narrow, label);
+    }
+
+    Keep::on(&conn)
+        .put_picture(PR, "harbor#1", NOW, &serde_json::to_string(&ready).unwrap())
+        .unwrap();
+    Keep::on(&conn)
+        .note_put("review-offered", "harbor#2", HEAD)
+        .unwrap();
+    let quiet = Picture::kept(&conn, "harbor#2").unwrap();
+    for (label, reviews, your_turn) in [
+        (
+            "dismissed plain review enters in review",
+            vec![mine_review("DISMISSED", None)],
+            2,
+        ),
+        (
+            "finished lock without pass does not enter in review",
+            vec![mine_review("CHANGES_REQUESTED", finished)],
+            1,
+        ),
+    ] {
+        let picture = Picture {
+            reviews,
+            ..quiet.clone()
+        };
+        Keep::on(&conn)
+            .put_picture(
+                PR,
+                "harbor#2",
+                NOW,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+        let (full, narrow) = both_panels(&state_dir).await;
+        assert_eq!(narrow.your_turn, your_turn, "{label}: narrow");
+        assert_icon_matches(&full, &narrow, label);
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

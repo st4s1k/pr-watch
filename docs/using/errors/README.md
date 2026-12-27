@@ -17,15 +17,9 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 - An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo, an update
   check or a background review that worked in between; any other error after an hour without it.
 - **Logs folder** opens the folder in Finder; **Support bundle** makes one zip. It holds the logs, the errors and the settings, with tokens and known names masked. Read it before you share it: names it cannot know may be left. **Report a bug** opens GitHub's bug report form with only the app version and OS filled in.
-- In a terminal: `ticket-workflow errors` lists the open ones, newest first (`--all`: every one; `--json`: one
-  list for a script, its fields only added to, never renamed).
-- `ticket-workflow errors-ack <id> ...` (or `--all`) acknowledges them, as **Acknowledge** does, and prints how
-  many.
-- `ticket-workflow report "<what went wrong>"` adds one: a Warning, with no notification. **Details** says
-  *Reported by session <id>*, else *you*; `--pr web 77` names and links that PR, `--detail <text>`
-  adds what it printed. It prints the record's id. The review sessions and the pr-review and jira-ticket skills
-  report a PR Watch problem this way, with no question to anyone. A private review's report also reaches its story's
-  session as one message, and no session above it.
+- From the app's `bin/` folder or a checkout, `bin/ticket-workflow errors` lists open errors newest first, with `--all` for every error and `--json` for scripts.
+- `bin/ticket-workflow errors-ack <id> ...` or `--all` acknowledges them like **Acknowledge** and prints how many changed.
+- `bin/ticket-workflow report "<what went wrong>"` adds a Warning with no notification. **Details** shows *Reported by session <id>* or *you*. Pass `--pr web 77` to link that PR and `--detail <text>` to include output. Review sessions and skills report PR Watch problems this way without asking. A private review's report also reaches its story session as one message.
 
 What goes there: a check that failed, GitHub down, your token signed in as someone else; an update, an update check or a
 reference-repo fetch that failed; a Settings save or a watcher that would not load; a background review that did not

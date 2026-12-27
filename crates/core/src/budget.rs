@@ -84,6 +84,10 @@ impl Budget {
     pub fn slowed_by_the_computer(&self, own_ms: Option<f64>, busy: bool) -> bool {
         busy && own_ms.is_some_and(|own| own <= self.ms)
     }
+
+    pub fn is_over(&self, ms: f64, own_ms: Option<f64>, busy: bool) -> bool {
+        ms > self.ms && !self.slowed_by_the_computer(own_ms, busy)
+    }
 }
 
 #[cfg(test)]

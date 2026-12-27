@@ -483,7 +483,7 @@ fn spring_picked_shape_and_chip_match_d2() {
         );
         assert_eq!(
             badge_rect.fill,
-            p.amber_mark.gamma_multiply(0.14),
+            p.pill_ground(p.amber, theme::PILL_WASH),
             "{}: amber badge fill",
             scheme.name
         );
@@ -1431,4 +1431,237 @@ fn a_text_field_centres_its_text_hint_and_cursor_in_every_theme() {
             cursor_rect.center().y
         );
     }
+}
+
+#[test]
+fn main_button_paints_main_ink_focus_ring_and_dark_chrome_border() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let shapes = render_on_panel(p, |ui| {
+            let res = widgets::main_button(ui, "Check now");
+            res.request_focus();
+        });
+        let has_focus = shapes.iter().any(|shape| match shape {
+            Shape::Rect(rect) => {
+                rect.fill == Color32::TRANSPARENT
+                    && rect.stroke == Stroke::new(theme::KIT_STROKE, p.main_ink)
+            }
+            _ => false,
+        });
+        assert!(
+            has_focus,
+            "{}: focused main_button must paint focus ring in main_ink",
+            scheme.name
+        );
+    }
+    let ocean = Scheme::pick("oceanbreezelight", false).palette;
+    let shapes = render_on_panel(ocean, |ui| {
+        let _ = widgets::main_button(ui, "Check now");
+    });
+    let has_chrome_edge = shapes.iter().any(|shape| match shape {
+        Shape::Rect(rect) => {
+            rect.fill == ocean.main_fill
+                && rect.stroke == Stroke::new(theme::KIT_STROKE, ocean.on_chrome)
+        }
+        _ => false,
+    });
+    assert!(
+        has_chrome_edge,
+        "Ocean Breeze Light main_button must paint on_chrome border"
+    );
+}
+
+#[test]
+fn danger_button_pill_face_and_green_face_use_expected_borders() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let danger = render_on_panel(p, |ui| {
+            let _ = controls::danger_button(ui, None, "Stop");
+        });
+        assert!(
+            danger.iter().any(|shape| match shape {
+                Shape::Rect(rect) => {
+                    rect.fill == p.power_fill
+                        && rect.stroke == Stroke::new(theme::KIT_STROKE, p.power_edge)
+                }
+                _ => false,
+            }),
+            "{}: danger_button must use power_fill and power_edge",
+            scheme.name
+        );
+        let pill = render_on_panel(p, |ui| {
+            let t = theme::tokens(ui.ctx());
+            let _ = ui.add(controls::pill_face("Filter", false, t));
+        });
+        assert!(
+            pill.iter().any(|shape| match shape {
+                Shape::Rect(rect) => {
+                    rect.stroke == Stroke::new(theme::KIT_STROKE, p.raised_edge)
+                }
+                _ => false,
+            }),
+            "{}: pill_face must use raised_edge stroke",
+            scheme.name
+        );
+        let green = render_on_panel(p, |ui| {
+            let t = theme::tokens(ui.ctx());
+            let _ = ui.add(controls::green_face("Power on", t));
+        });
+        assert!(
+            green.iter().any(|shape| match shape {
+                Shape::Rect(rect) => {
+                    rect.fill == p.green_wash
+                        && rect.stroke == Stroke::new(theme::KIT_STROKE, p.brand_edge)
+                }
+                _ => false,
+            }),
+            "{}: green_face must use brand_edge stroke",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn gate_numeric_uses_raised_edge_at_rest_and_focus_when_focused() {
+    use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
+
+    let spec = |read_only: bool| GateSpec {
+        key: "ahead",
+        line_key: None,
+        value: 5.0,
+        lo: 0.0,
+        hi: 20.0,
+        step: 1.0,
+        unit: GateUnit::Pct,
+        label: "Ahead at most",
+        hover: "",
+        note: "".into(),
+        then: None,
+        bad: None,
+        read_only,
+        amber: false,
+    };
+    let p = Scheme::pick("spring", false).palette;
+    for read_only in [false, true] {
+        let shapes = render_on_panel(p, move |ui| {
+            let _ = GateControls::numeric(ui, &spec(read_only));
+        });
+        assert!(
+            shapes.iter().any(|shape| match shape {
+                Shape::Rect(rect) => {
+                    rect.fill == p.raised
+                        && rect.stroke == Stroke::new(theme::KIT_STROKE, p.raised_edge)
+                }
+                _ => false,
+            }),
+            "read_only={read_only}: resting border must use raised_edge"
+        );
+        if !read_only {
+            assert!(
+                shapes.iter().any(|shape| match shape {
+                    Shape::LineSegment { stroke, .. } => {
+                        *stroke == Stroke::new(theme::KIT_STROKE, p.edge)
+                    }
+                    _ => false,
+                }),
+                "stepper divider must use solid edge stroke"
+            );
+        }
+    }
+    let mut harness = prw_ui::kit_harness::builder(p, prw_ui::kit_harness::semibold_as_regular)
+        .with_size(vec2(260.0, 90.0))
+        .build_ui(move |ui| {
+            let _ = GateControls::numeric(ui, &spec(false));
+        });
+    harness.run_steps(2);
+    harness
+        .get_by_role_and_label(Role::SpinButton, "Ahead at most")
+        .focus();
+    harness.run_steps(2);
+    let mut shapes = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_shapes(&clipped.shape, &mut shapes);
+    }
+    assert!(
+        shapes.iter().any(|shape| match shape {
+            Shape::Rect(rect) => {
+                rect.fill == p.bg && rect.stroke == Stroke::new(theme::KIT_STROKE, p.focus)
+            }
+            _ => false,
+        }),
+        "focused GateControls::numeric must use t.focus border"
+    );
+}
+
+#[test]
+fn draft_row_uses_card_pad_and_hair_stroke() {
+    use prw_ui::draftrow::DraftRow;
+
+    let p = Scheme::pick("spring", false).palette;
+    let shapes = render_on_panel(p, |ui| {
+        let _ = DraftRow::Open {
+            heading: "Create in Jira",
+            place: "Task",
+            title: "Retry failed upload",
+            answers: "",
+            needs: "",
+            refusal: "",
+            press: "Create it",
+            busy: false,
+            presses: false,
+        }
+        .show(ui);
+    });
+    let frame = shapes
+        .iter()
+        .find_map(|shape| match shape {
+            Shape::Rect(rect) if rect.fill == p.raised => Some(rect.clone()),
+            _ => None,
+        })
+        .expect("DraftRow frame");
+    assert_eq!(frame.stroke, Stroke::new(theme::KIT_STROKE, p.hair));
+    let heading = shapes
+        .iter()
+        .find_map(|shape| match shape {
+            Shape::Text(text) if text.galley.text() == "Create in Jira" => Some(text.pos),
+            _ => None,
+        })
+        .expect("DraftRow heading");
+    let title = shapes
+        .iter()
+        .find_map(|shape| match shape {
+            Shape::Text(text) if text.galley.text() == "Retry failed upload" => {
+                Some(text.pos.y + text.galley.size().y)
+            }
+            _ => None,
+        })
+        .expect("DraftRow title");
+    assert!(
+        (heading.x - frame.rect.left() - f32::from(theme::CARD_PAD_X)).abs() <= 1.0,
+        "horizontal padding must match CARD_PAD_X"
+    );
+    assert!(
+        (frame.rect.bottom() - title - f32::from(theme::CARD_PAD_Y)).abs() <= 1.5,
+        "vertical padding must match CARD_PAD_Y"
+    );
+}
+
+#[test]
+fn hovered_pill_link_keeps_wash_and_paints_mark_stroke() {
+    let p = Scheme::pick("spring", false).palette;
+    let shapes = render_on_panel(p, |ui| {
+        theme::with_forced_hover(ui, |ui| {
+            let _ = prw_ui::parts::pill_link(ui, "Checks", Tone::Blue, false);
+        });
+    });
+    assert!(
+        shapes.iter().any(|shape| match shape {
+            Shape::Rect(rect) => {
+                rect.fill == p.pill_ground(p.blue, theme::PILL_HOVER_WASH)
+                    && rect.stroke == Stroke::new(theme::KIT_STROKE, p.mark(p.blue))
+            }
+            _ => false,
+        }),
+        "hovered pill_link must keep PILL_HOVER_WASH fill and paint mark stroke"
+    );
 }

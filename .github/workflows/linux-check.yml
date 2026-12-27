@@ -3,9 +3,15 @@ name: linux-check
 on:
   push:
     branches: ["ci/check/**"]
+  pull_request:
+    branches: ["main"]
 
 permissions:
   contents: read
+
+concurrency:
+  group: linux-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -15,7 +21,7 @@ jobs:
     outputs:
       base: ${{ steps.filter.outputs.base }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           filter: blob:none
@@ -34,7 +40,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - &checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - &rust
         name: Rust

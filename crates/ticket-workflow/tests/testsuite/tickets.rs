@@ -1368,6 +1368,7 @@ mod tickets_finish {
             common::wait(|| w.sessions().iter().any(|one| one["kind"] == "local")),
             "a Local work session starts"
         );
+        assert_eq!(heard_local(&w), 1, "one live Local work session");
         let early = say(&w, ("x", "hand"), &["step", "PRJ-2", "worked"]);
         assert_ne!(early.code, 0, "no local.json yet");
         assert_eq!(kept(&w, "PRJ-2")["state"], "local");
@@ -1389,6 +1390,14 @@ mod tickets_finish {
         );
         assert_eq!(
             heard_local(&w),
+            0,
+            "Local work session closes cleanly on worked"
+        );
+        assert_eq!(
+            w.sheet()
+                .iter()
+                .filter(|one| one["kind"] == "local")
+                .count(),
             1,
             "one Local work session, not one per check"
         );

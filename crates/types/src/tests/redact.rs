@@ -331,3 +331,62 @@ fn every_prefix_in_the_table_is_followed_by_a_char_no_token_holds() {
         assert!(!Redact::token_char(next), "{prefix} is followed by {next}");
     }
 }
+
+#[test]
+fn redact_output_handles_json_multiline_non_strings_escaped_quotes_and_ndjson() {
+    let env_json = r#"{"output":"FOO=1\nAPI_KEY=supersecret123\nBAR=2","version":1}"#;
+    let env_clean = Redact::redact_output(env_json);
+    let env_val: Value = serde_json::from_str(&env_clean).expect("valid json");
+    assert_eq!(env_val["output"], "FOO=1\nAPI_KEY=<secret>\nBAR=2");
+    assert_eq!(env_val["version"], 1);
+    assert!(!env_clean.contains("supersecret123"), "{env_clean}");
+
+    let spaced_json = r#"{"output":"password: hunter2\nnext=ok"}"#;
+    let spaced_clean = Redact::redact_output(spaced_json);
+    let spaced_val: Value = serde_json::from_str(&spaced_clean).expect("valid json");
+    assert_eq!(spaced_val["output"], "password: <secret>\nnext=ok");
+
+    let non_string = r#"{"has_token":true,"token":null,"max_token":3,"empty_secret":""}"#;
+    let non_string_clean = Redact::redact_output(non_string);
+    let non_string_val: Value = serde_json::from_str(&non_string_clean).expect("valid json");
+    assert_eq!(non_string_val["has_token"], true);
+    assert!(non_string_val["token"].is_null());
+    assert_eq!(non_string_val["max_token"], 3);
+    assert_eq!(non_string_val["empty_secret"], "");
+
+    let quoted_json = r#"{"line":"password: \"hunter2\"","version":1}"#;
+    let quoted_clean = Redact::redact_output(quoted_json);
+    let quoted_val: Value = serde_json::from_str(&quoted_clean).expect("valid json");
+    assert_eq!(quoted_val["line"], "password: \"<secret>\"");
+    assert_eq!(quoted_val["version"], 1);
+
+    let structured = r#"{"Authorization":"Bearer tokValue1234567890","nested":{"api_key":"k1","token":["s1","s2"]}}"#;
+    let structured_clean = Redact::redact_output(structured);
+    let structured_val: Value = serde_json::from_str(&structured_clean).expect("valid json");
+    assert_eq!(structured_val["Authorization"], "Bearer <secret>");
+    assert_eq!(structured_val["nested"]["api_key"], "<secret>");
+    assert_eq!(structured_val["nested"]["token"][0], "<secret>");
+    assert_eq!(structured_val["nested"]["token"][1], "<secret>");
+
+    let nested_raw = serde_json::json!({
+        "body": r#"{"has_token":true,"output":"FOO=1\nAPI_KEY=nestedsecret123"}"#
+    })
+    .to_string();
+    let nested_clean = Redact::redact_output(&nested_raw);
+    let nested_val: Value = serde_json::from_str(&nested_clean).expect("valid outer json");
+    let inner_val: Value =
+        serde_json::from_str(nested_val["body"].as_str().unwrap()).expect("valid inner json");
+    assert_eq!(inner_val["has_token"], true);
+    assert_eq!(inner_val["output"], "FOO=1\nAPI_KEY=<secret>");
+
+    let ndjson = "{\"output\":\"API_KEY=sec1\"}\n{\"has_token\":true,\"token\":null}\n";
+    let ndjson_clean = Redact::redact_output(ndjson);
+    let lines: Vec<Value> = ndjson_clean
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("valid ndjson line"))
+        .collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0]["output"], "API_KEY=<secret>");
+    assert_eq!(lines[1]["has_token"], true);
+    assert!(lines[1]["token"].is_null());
+}

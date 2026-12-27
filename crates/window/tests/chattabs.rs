@@ -623,3 +623,73 @@ fn settings_general_chat_tabs_dropdown_updates_layout_and_is_searchable() {
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(saved["chat_tabs"], "Right");
 }
+
+#[test]
+fn switching_chat_tabs_keeps_scroll_position_separate() {
+    let long_thread = |id: &str, prefix: &str| {
+        let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+        body["chat"]["id"] = json!(id);
+        let messages: Vec<Value> = (1..=30)
+            .map(|n| {
+                json!({
+                    "n": n,
+                    "at": "2026-11-23T14:40:00Z",
+                    "who": if n % 2 == 0 { "session" } else { "you" },
+                    "kind": "say",
+                    "run": false,
+                    "settled": false,
+                    "buttons": [],
+                    "fields": {},
+                    "text": format!("{prefix} message {n}")
+                })
+            })
+            .collect();
+        body["messages"] = json!(messages);
+        Told { ok: true, body }
+    };
+    let opened_as = |id: &str| Told {
+        ok: true,
+        body: json!({"ok": true, "chat": {"id": id, "state": "stopped"}}),
+    };
+    let (prw, _) = Watching::new();
+    let prw = prw
+        .tool_post_answers(
+            "/api/chat/open",
+            vec![opened_as("ab12cd34"), opened_as("ef56ab78")],
+        )
+        .tool_read_answers(
+            "/api/chat",
+            vec![
+                long_thread("ab12cd34", "Tab A"),
+                long_thread("ef56ab78", "Tab B"),
+                long_thread("ab12cd34", "Tab A"),
+            ],
+        );
+    let mut harness = dock(prw);
+    harness.set_size(eframe::egui::vec2(1000.0, 480.0));
+    opened(&mut harness, ChatUse::ticket("API-11"));
+    assert!(
+        harness.state().state.chats.tabs[0].scroll.at_end,
+        "Tab A starts at the bottom"
+    );
+
+    let thread_point = harness.get_by_label("Tab A message 30").rect().center();
+    common::wheel(&mut harness, thread_point, 400.0);
+    assert!(
+        !harness.state().state.chats.tabs[0].scroll.at_end,
+        "Tab A moved away from bottom after scrolling up"
+    );
+
+    opened(&mut harness, ChatUse::ticket("WEB-42"));
+    assert!(
+        harness.state().state.chats.tabs[1].scroll.at_end,
+        "Tab B must not inherit Tab A scroll offset"
+    );
+
+    harness.state_mut().state.chats.pick(0);
+    harness.run_steps(4);
+    assert!(
+        !harness.state().state.chats.tabs[0].scroll.at_end,
+        "Tab A keeps its own scrolled position when switching back"
+    );
+}

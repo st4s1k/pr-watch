@@ -37,7 +37,7 @@ impl UndoDialog {
 
     fn body(ui: &mut Ui, state: &UndoState) -> Answer {
         let t = theme::tokens(ui.ctx());
-        ui.set_max_width(theme::DIALOG_WIDTH);
+        ui.set_max_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         let Some(list) = state.feed.answer.as_ref() else {
             ui.label(RichText::new("Undo the last save?").font(semibold(theme::HEADING)));
             ui.add_space(theme::SECTION_GAP);

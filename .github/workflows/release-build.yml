@@ -65,8 +65,51 @@ jobs:
       - &rust
         name: Rust
         run: |
-          [ -x "$HOME/.cargo/bin/rustup" ] \
-            || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | RUSTUP_INIT_SKIP_PATH_CHECK=yes sh -s -- -y --profile minimal --no-modify-path
+          verify_sha256() {
+            if command -v sha256sum >/dev/null 2>&1; then
+              printf '%s  %s\n' "$1" "$2" | sha256sum -c -
+            else
+              printf '%s  %s\n' "$1" "$2" | shasum -a 256 -c -
+            fi
+          }
+          if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
+            RUSTUP_VERSION="1.29.4"
+            case "$RUNNER_OS:$RUNNER_ARCH" in
+              Linux:X64)
+                RUSTUP_TRIPLE="x86_64-unknown-linux-gnu"
+                RUSTUP_EXT=""
+                RUSTUP_SHA256="dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13"
+                ;;
+              macOS:ARM64)
+                RUSTUP_TRIPLE="aarch64-apple-darwin"
+                RUSTUP_EXT=""
+                RUSTUP_SHA256="217d1f3386b158fa54c14e234bf59b060abfb955d511e2603e94ace0467796f8"
+                ;;
+              macOS:X64)
+                RUSTUP_TRIPLE="x86_64-apple-darwin"
+                RUSTUP_EXT=""
+                RUSTUP_SHA256="f97e49b1b02ec47930267463c8f1167971e1cef8b664ef98eabb891cdd420d40"
+                ;;
+              Windows:X64)
+                RUSTUP_TRIPLE="x86_64-pc-windows-msvc"
+                RUSTUP_EXT=".exe"
+                RUSTUP_SHA256="0dc87b5146cae6cc2f7dd73ba0c44d5937cdbb50b3937d6a5bb3b9a8f303876b"
+                ;;
+              *)
+                echo "unsupported runner for rustup-init: $RUNNER_OS:$RUNNER_ARCH" >&2
+                exit 1
+                ;;
+            esac
+            TMP_DIR=$(mktemp -d)
+            trap 'rm -rf "$TMP_DIR"' EXIT
+            RUSTUP_BIN="$TMP_DIR/rustup-init$RUSTUP_EXT"
+            curl --proto '=https' --tlsv1.2 -fsSL \
+              "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$RUSTUP_TRIPLE/rustup-init$RUSTUP_EXT" \
+              -o "$RUSTUP_BIN"
+            verify_sha256 "$RUSTUP_SHA256" "$RUSTUP_BIN"
+            chmod +x "$RUSTUP_BIN"
+            RUSTUP_INIT_SKIP_PATH_CHECK=yes "$RUSTUP_BIN" -y --profile minimal --no-modify-path
+          fi
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal
           "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"

@@ -1,5 +1,7 @@
 use std::borrow::Cow;
 
+use serde_json::Value;
+
 pub struct Redact<'a>(pub &'a str);
 
 impl Redact<'_> {
@@ -7,6 +9,103 @@ impl Redact<'_> {
 
     pub fn redact(text: &str) -> String {
         Redact(text).text()
+    }
+
+    pub fn redact_value(value: &mut Value) {
+        Self::redact_json_node(value, None);
+    }
+
+    pub fn redact_output(text: &str) -> String {
+        if let Some(clean) = Self::redact_json_document(text) {
+            return clean;
+        }
+        if let Some(clean) = Self::redact_json_lines(text) {
+            return clean;
+        }
+        Self::redact(text)
+    }
+
+    fn redact_json_document(text: &str) -> Option<String> {
+        let trimmed = text.trim();
+        if !trimmed.starts_with(['{', '[']) {
+            return None;
+        }
+        let mut value = serde_json::from_str::<Value>(trimmed).ok()?;
+        Self::redact_value(&mut value);
+        let serialized = if trimmed.contains('\n') {
+            serde_json::to_string_pretty(&value).ok()?
+        } else {
+            serde_json::to_string(&value).ok()?
+        };
+        let leading = &text[..text.len() - text.trim_start().len()];
+        let trailing = &text[text.trim_end().len()..];
+        Some(format!("{leading}{serialized}{trailing}"))
+    }
+
+    fn redact_json_lines(text: &str) -> Option<String> {
+        if !text.contains('\n') {
+            return None;
+        }
+        let mut out = String::with_capacity(text.len());
+        let mut count = 0usize;
+        for line in text.split_inclusive('\n') {
+            let (body, ending) = if let Some(stripped) = line.strip_suffix("\r\n") {
+                (stripped, "\r\n")
+            } else if let Some(stripped) = line.strip_suffix('\n') {
+                (stripped, "\n")
+            } else {
+                (line, "")
+            };
+            let trimmed = body.trim();
+            if trimmed.is_empty() {
+                out.push_str(line);
+                continue;
+            }
+            if !trimmed.starts_with(['{', '[']) {
+                return None;
+            }
+            let mut value = serde_json::from_str::<Value>(trimmed).ok()?;
+            Self::redact_value(&mut value);
+            out.push_str(&serde_json::to_string(&value).ok()?);
+            out.push_str(ending);
+            count += 1;
+        }
+        (count >= 2).then_some(out)
+    }
+
+    fn redact_json_node(value: &mut Value, field: Option<&str>) {
+        match value {
+            Value::Object(map) => {
+                for (key, child) in map {
+                    Self::redact_json_node(child, Some(key.as_str()));
+                }
+            }
+            Value::Array(items) => {
+                for item in items {
+                    Self::redact_json_node(item, field);
+                }
+            }
+            Value::String(text) => {
+                if field.is_some_and(Self::is_secret_key) {
+                    *text = Self::blank_secret_string(text);
+                } else {
+                    *text = Self::redact_output(text);
+                }
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        }
+    }
+
+    fn blank_secret_string(text: &str) -> String {
+        if text.is_empty() {
+            return String::new();
+        }
+        if let Some((scheme, rest)) = text.split_once(char::is_whitespace) {
+            if Self::is_open_scheme(scheme) && !rest.trim().is_empty() {
+                return format!("{scheme} {}", Self::BLANK);
+            }
+        }
+        Self::BLANK.to_string()
     }
 
     const TOKENS: &str =

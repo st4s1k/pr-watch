@@ -1,6 +1,6 @@
 use crate::area::Area;
-use crate::parts::text_width;
-use crate::theme::{self, semibold, CONTROL_CORNER, DAY_HOVER, QUIET_BAND, SMALL};
+use crate::theme::{self, semibold, CONTROL_CORNER, SMALL};
+use crate::weeklabels::LABEL_INSET;
 pub use crate::windowlimit::WindowLimit;
 use egui::{
     self, pos2, vec2, Color32, CornerRadius, Rect, Response, RichText, Stroke, StrokeKind, Ui,
@@ -18,8 +18,6 @@ pub const Y_LABEL_FULL: f32 = 14.0;
 const LIT: f32 = 2.5;
 const TAG_HIGH: f32 = 18.0;
 const LABEL_CLEARANCE: f32 = 1.0;
-const LABEL_INSET: f32 = 4.0;
-const RUN_OUT_GAP: f64 = 0.6;
 
 #[derive(Clone, Copy)]
 struct StackItem {
@@ -209,8 +207,14 @@ impl WeekChart {
         let tag_rects = Self::axis_stack(ui, &shown.transform, card_left, &plot.tags, pinned);
         Self::y_axis_labels(ui, &shown.transform, t.faint, &tag_rects);
         let spend = Self::spend_label(ui, &shown.transform, plot, t, &tag_rects);
+        let vline_rects = crate::weeklabels::WeekLabels::draw(ui, &shown.transform, plot, t);
         if let Some(lim) = &plot.five_h_limit {
-            let taken: Vec<Rect> = tag_rects.iter().copied().chain(spend).collect();
+            let taken: Vec<Rect> = tag_rects
+                .iter()
+                .copied()
+                .chain(spend)
+                .chain(vline_rects)
+                .collect();
             lim.draw(
                 ui,
                 &shown.transform,
@@ -312,7 +316,7 @@ impl WeekChart {
     fn guides(p: &mut PlotUi<'_>, plot: &WeekPlot, t: &theme::Palette) {
         let lit_line = plot.lit_line.as_deref();
         if let Some([from, to]) = plot.lit_day {
-            p.span(Span::new("", from..=to).fill(DAY_HOVER));
+            p.span(Span::new("", from..=to).fill(theme::day_hover(t)));
         }
         p.line(
             Self::line(vec![[0.0, 0.0], [100.0, 100.0]])
@@ -343,7 +347,7 @@ impl WeekChart {
             );
         }
         if let Some(from) = plot.quiet_from {
-            p.span(Span::new("", from..=100.0).fill(QUIET_BAND));
+            p.span(Span::new("", from..=100.0).fill(theme::quiet_band(t)));
         }
     }
 
@@ -358,23 +362,6 @@ impl WeekChart {
                         .width(1.0)
                         .style(LineStyle::Dashed { length: 4.0 }),
                 );
-                if !end.label.is_empty() {
-                    let (x, anchor) = if end.x > 74.0 {
-                        (end.x - 0.8, egui::Align2::RIGHT_CENTER)
-                    } else {
-                        (end.x + 0.8, egui::Align2::LEFT_CENTER)
-                    };
-                    p.text(
-                        Text::new(
-                            "",
-                            PlotPoint::new(x, 34.0),
-                            RichText::new(&end.label)
-                                .font(semibold(SMALL))
-                                .color(t.amber),
-                        )
-                        .anchor(anchor),
-                    );
-                }
             }
         }
         if !plot.pause_line.is_empty() {
@@ -497,22 +484,6 @@ impl WeekChart {
                 .color(t.red_mark)
                 .width(1.0)
                 .style(LineStyle::Dashed { length: 4.0 }),
-        );
-        let words = format!("Runs out {}", ro.label);
-        let room = (ro.x - RUN_OUT_GAP) * p.transform().dpos_dvalue_x();
-        let wide = f64::from(text_width(p.ctx(), &words, semibold(SMALL)));
-        let (x, anchor) = if room > wide {
-            (ro.x - RUN_OUT_GAP, egui::Align2::RIGHT_BOTTOM)
-        } else {
-            (ro.x + RUN_OUT_GAP, egui::Align2::LEFT_BOTTOM)
-        };
-        p.text(
-            Text::new(
-                "",
-                PlotPoint::new(x, 2.0),
-                RichText::new(words).font(semibold(SMALL)).color(t.red),
-            )
-            .anchor(anchor),
         );
     }
 

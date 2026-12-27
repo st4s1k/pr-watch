@@ -1,5 +1,5 @@
 use crate::decision::Action;
-use crate::newcomment::{CommentEvent, NewComment, PRINT};
+use crate::newcomment::{CommentEvent, NewComment, PENDING_TRIAGE, PRINT};
 use crate::rules::newcomments::{DueAction, DueComment, LeftComments, Seen};
 use crate::shell::{Act, Shell};
 use prw_core::jira::ticket::Comment;
@@ -8,6 +8,7 @@ use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_jira::OwnComments;
 use prw_store::door::KeyState;
+use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::TicketKey;
@@ -125,6 +126,19 @@ impl NewComments<'_> {
                 lines.push(format!(
                     "{key}: no longer yours, its new comment is cleared"
                 ));
+            }
+            NewComment::clear_pending_triage(conn, &key);
+        }
+        let pending = match keep::Keep::on(conn).notes(PENDING_TRIAGE) {
+            Ok(rows) => rows,
+            Err(why) => {
+                prw_core::log::action(&format!("read pending triage notes: {why}"));
+                Vec::new()
+            }
+        };
+        for (key, _) in pending {
+            if !yours.iter().any(|mine| *mine == key) {
+                NewComment::clear_pending_triage(conn, &key);
             }
         }
         lines

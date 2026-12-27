@@ -1684,3 +1684,53 @@ fn detail_shows_parked_reason_and_resume_beside_stop() {
     assert!(in_rect(&harness, "Resume", rect));
     assert!(in_rect(&harness, "Stop", rect));
 }
+
+#[test]
+fn switching_tickets_keeps_detail_scroll_position_separate() {
+    let mut world = stages_world();
+    for key in ["API-212", "API-230"] {
+        let row = ticket_row(&mut world, key).expect("ticket row");
+        row.steps = Some(prw_window::tickets::StepsView {
+            list: (0..25)
+                .map(|i| step("agent", &format!("{key} step {i}"), StepState::Open))
+                .collect(),
+            mixed: false,
+            ..Default::default()
+        });
+    }
+    let (mut harness, _, _) = window_answering("td-scroll-separate.json", vec![Ok(world)]);
+    harness.set_size(egui::vec2(1200.0, 380.0));
+    harness.run_steps(4);
+    pick(&mut harness, STORY);
+    let top_y = harness
+        .query_all_by_label(STORY)
+        .map(|node| node.rect())
+        .find(|rect| detail(&harness).contains(rect.center()))
+        .expect("story title in detail")
+        .top();
+
+    let area = detail(&harness);
+    common::wheel(&mut harness, area.center(), -300.0);
+    let scrolled_y = harness
+        .query_all_by_label(STORY)
+        .map(|node| node.rect())
+        .find(|rect| rect.left() >= area.left())
+        .expect("story title after scroll")
+        .top();
+    assert!(
+        scrolled_y < top_y - 40.0,
+        "ticket A should scroll down: before={top_y}, after={scrolled_y}"
+    );
+
+    pick(&mut harness, PICKED);
+    let second_y = harness
+        .query_all_by_label(PICKED)
+        .map(|node| node.rect())
+        .find(|rect| rect.left() >= area.left())
+        .expect("second ticket title in detail")
+        .top();
+    assert!(
+        (second_y - top_y).abs() <= 1.0,
+        "ticket B must start at top without inheriting ticket A scroll: second={second_y}, top={top_y}"
+    );
+}

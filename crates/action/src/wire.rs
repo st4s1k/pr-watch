@@ -161,7 +161,7 @@ impl Args {
     ) -> ExitCode {
         match reply {
             Ok(text) => {
-                let clean = prw_types::redact::Redact::redact(&text);
+                let clean = prw_types::redact::Redact::redact_output(&text);
                 let _ = out.write_all(clean.as_bytes());
                 let _ = out.flush();
                 ExitCode::SUCCESS

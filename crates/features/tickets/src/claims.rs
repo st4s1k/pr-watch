@@ -19,6 +19,7 @@ use prw_types::claim::{Claim, Holder};
 use prw_types::statedir::StateDir;
 use prw_types::{clock, TicketKey};
 use serde_json::Value;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::event::StepEvent;
@@ -415,6 +416,14 @@ impl Claiming {
         })
     }
 
+    fn caller_session(&self) -> Option<&str> {
+        match &self.claim.holder {
+            Holder::Session(name) => Some(name.as_str()),
+            Holder::Own { by, .. } => Some(by.as_str()),
+            Holder::Tool(_) | Holder::Terminal => None,
+        }
+    }
+
     fn move_reached(&self, conn: &mut Db, reached: &Reached) -> Result<Vec<Record>, Error> {
         let (reg, key) = (&*self.reg, self.ticket.as_str());
         for one in &reached.keys {
@@ -422,28 +431,62 @@ impl Claiming {
         }
         let steps = Ticket::with_steps(conn, &read::all(&reached.kept));
         let why = ClaimMessage::claim_why(key, self.claim.own());
-        let mut closing = Vec::new();
         let at_work = reached
             .keys
             .iter()
             .filter_map(|one| steps.get(one))
             .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
         for ticket in at_work {
-            if let Ok(Moved::Moved { .. }) =
-                ticket.advance(conn, reg, StepEvent::Claimed, &why, BY, self.now)
-            {
-                closing.extend(Ticket::sessions_in(&reached.live, ticket.key()));
+            let _ = ticket.advance(conn, reg, StepEvent::Claimed, &why, BY, self.now);
+        }
+        let mut candidates = Vec::new();
+        for one in &reached.keys {
+            candidates.extend(Ticket::sessions_in(&reached.live, one));
+        }
+        {
+            let mut ctx = Claims::ctx(conn, reg, &self.state_dir, self.now);
+            for ReachedPr { pr, card } in &reached.prs {
+                autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
+                candidates.extend(pr.leave_fixing(
+                    &mut ctx,
+                    card.as_ref(),
+                    &reached.live,
+                    &ClaimMessage::claimed_why(key),
+                ));
             }
         }
-        let mut ctx = Claims::ctx(conn, reg, &self.state_dir, self.now);
-        for ReachedPr { pr, card } in &reached.prs {
-            autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
-            closing.extend(pr.leave_fixing(
-                &mut ctx,
-                card.as_ref(),
-                &reached.live,
-                &ClaimMessage::claimed_why(key),
-            ));
+        self.split_closing(conn, candidates)
+    }
+
+    fn split_closing(&self, conn: &mut Db, candidates: Vec<Record>) -> Result<Vec<Record>, Error> {
+        let caller = self.caller_session();
+        let outcome = if self.claim.own().is_some() {
+            "yielded"
+        } else {
+            "claimed"
+        };
+        let mut seen = HashSet::new();
+        let mut closing = Vec::new();
+        for record in candidates {
+            if !seen.insert(record.id.clone()) {
+                continue;
+            }
+            if caller == Some(record.id.as_str()) {
+                let unit = if record.pr.is_empty() {
+                    record.key.to_string()
+                } else {
+                    record.pr.clone()
+                };
+                keep::Keep::on(conn).put_done(
+                    &unit,
+                    record.id.as_str(),
+                    outcome,
+                    true,
+                    self.now.max(record.began),
+                )?;
+            } else {
+                closing.push(record);
+            }
         }
         Ok(closing)
     }

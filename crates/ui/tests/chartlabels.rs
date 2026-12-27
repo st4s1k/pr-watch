@@ -60,6 +60,18 @@ fn crosses(rect: Rect, a: Pos2, b: Pos2) -> bool {
         .any(|at| rect.contains(at))
 }
 
+fn dashed_through(shapes: &[ClippedShape], rect: Rect) -> usize {
+    shapes
+        .iter()
+        .filter(|clipped| match &clipped.shape {
+            Shape::LineSegment { points, .. } => {
+                points[0].distance(points[1]) < DASH && crosses(rect, points[0], points[1])
+            }
+            _ => false,
+        })
+        .count()
+}
+
 fn lines_through(shapes: &[ClippedShape], rect: Rect) -> usize {
     shapes
         .iter()
@@ -554,4 +566,94 @@ fn the_corner_s_number_and_track_keep_up_with_a_drag() {
         before,
         "the track keeps its width under the pointer"
     );
+}
+
+#[test]
+fn week_chart_day_hover_and_quiet_band_show_on_spring_light() {
+    let spring = &prw_ui::themes::SPRING;
+    let mut h = prw_ui::kit_harness::builder(spring, |ctx| {
+        prw_ui::kit_harness::semibold_as_regular(ctx);
+        egui_extras::install_image_loaders(ctx);
+    })
+    .with_size(vec2(NARROW, HIGH))
+    .build_ui(|ui| {
+        let mut plot = week("week-spring-bands");
+        plot.lit_day = Some([14.3, 28.6]);
+        plot.quiet_from = Some(71.4);
+        let _ = WeekChart::show(ui, &plot);
+    });
+    h.run_steps(2);
+    let hover_fill = prw_ui::theme::day_hover(spring);
+    let quiet_fill = prw_ui::theme::quiet_band(spring);
+    assert_ne!(prw_ui::theme::over(hover_fill, spring.bg), spring.bg);
+    assert_ne!(prw_ui::theme::over(quiet_fill, spring.bg), spring.bg);
+    let has_fill = |want: Color32| {
+        h.output()
+            .shapes
+            .iter()
+            .any(|clipped| match &clipped.shape {
+                Shape::Rect(rect) => rect.fill == want,
+                Shape::Mesh(mesh) => mesh.vertices.iter().any(|v| v.color == want),
+                _ => false,
+            })
+    };
+    assert!(has_fill(hover_fill), "Spring day hover band painted");
+    assert!(has_fill(quiet_fill), "Spring quiet band painted");
+}
+
+#[test]
+fn narrow_week_chart_keeps_run_out_and_spend_end_labels_clear_of_lines() {
+    for x in [15.0, 85.0] {
+        let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+        let seen = Rc::clone(&plot_rect);
+        let h = drawn(210.0, move |ui| {
+            let mut plot = week("week-narrow-runout");
+            plot.used.clear();
+            plot.run_out = Some(RunOut {
+                x,
+                label: "Thu 15:30".into(),
+            });
+            seen.set(WeekChart::show(ui, &plot).response.rect);
+        });
+        let (label, _) = shown(&h, "Runs out Thu 15:30");
+        let frame = plot_rect.get();
+        assert!(
+            label.left() >= frame.left() && label.right() <= frame.right(),
+            "run_out at {x}: {label:?} in {frame:?}"
+        );
+        assert_eq!(
+            dashed_through(&h.output().shapes, label.expand(3.0)),
+            0,
+            "run_out at {x} must keep clearance from dashed line"
+        );
+    }
+    for x in [20.0, 70.0] {
+        let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+        let seen = Rc::clone(&plot_rect);
+        let h = drawn(210.0, move |ui| {
+            let mut plot = week("week-narrow-spend-end");
+            plot.used.clear();
+            plot.spend = Some(SpendBand {
+                base: vec![[x - 5.0, 40.0], [x, 42.0]],
+                top: vec![[x - 5.0, 50.0], [x, 52.0]],
+                label: String::new(),
+                end: Some(RunOut {
+                    x,
+                    label: "Fri 18:00".into(),
+                }),
+            });
+            seen.set(WeekChart::show(ui, &plot).response.rect);
+        });
+        let (label, _) = shown(&h, "Fri 18:00");
+        let frame = plot_rect.get();
+        assert!(
+            label.left() >= frame.left() && label.right() <= frame.right(),
+            "spend.end at {x}: {label:?} in {frame:?}"
+        );
+        assert_eq!(
+            dashed_through(&h.output().shapes, label.expand(3.0)),
+            0,
+            "spend.end at {x} must keep clearance from dashed line"
+        );
+    }
 }

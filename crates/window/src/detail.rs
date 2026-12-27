@@ -96,6 +96,7 @@ impl Detail<'_> {
         let mut action = None;
 
         ScrollArea::vertical()
+            .id_salt(("my_pr_detail", &card.key))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::NO_GAP;
@@ -123,33 +124,8 @@ impl Detail<'_> {
                             let key = &card.key;
                             HandView::plain(key, hand).ui(ui, outs.folds);
                         }
-                        if let Some(reviewers) = &card.reviewers {
-                            ui.add_space(theme::SECTION_GAP);
-                            let key = Folds::part(&card.key, parts::REVIEWERS);
-                            let count = if reviewers.people.is_empty() {
-                                String::new()
-                            } else {
-                                reviewers.people.len().to_string()
-                            };
-                            let approved = reviewers.people.iter().filter(|p| p.approved).count();
-                            let hint = if reviewers.people.is_empty() {
-                                "Nobody asked".to_string()
-                            } else {
-                                format!("{approved} approved")
-                            };
-                            if Self::summary_fold(
-                                ui,
-                                outs.folds,
-                                &key,
-                                false,
-                                "Reviewers",
-                                &count,
-                                &hint,
-                            ) {
-                                let row = ReviewersRow { card, reviewers };
-                                let pressed = SummaryFold::body(ui, |ui| row.show(ui, &mut outs));
-                                action = pressed.or(action.take());
-                            }
+                        if let Some(pressed) = Self::reviewers(ui, card, &mut outs) {
+                            action = Some(pressed);
                         }
                         if !card.plan.is_empty() {
                             ui.add_space(theme::SECTION_GAP);
@@ -181,6 +157,28 @@ impl Detail<'_> {
                     });
             });
         action
+    }
+
+    fn reviewers(ui: &mut Ui, card: &Card, outs: &mut Outs<'_>) -> Option<CardAction> {
+        let reviewers = card.reviewers.as_ref()?;
+        ui.add_space(theme::SECTION_GAP);
+        let key = Folds::part(&card.key, parts::REVIEWERS);
+        let count = if reviewers.people.is_empty() {
+            String::new()
+        } else {
+            reviewers.people.len().to_string()
+        };
+        let approved = reviewers.people.iter().filter(|p| p.approved).count();
+        let hint = if reviewers.people.is_empty() {
+            "Nobody asked".to_string()
+        } else {
+            format!("{approved} approved")
+        };
+        if !Self::summary_fold(ui, outs.folds, &key, false, "Reviewers", &count, &hint) {
+            return None;
+        }
+        let row = ReviewersRow { card, reviewers };
+        SummaryFold::body(ui, |ui| row.show(ui, outs))
     }
 
     pub(crate) fn title(ui: &mut Ui, words: &str) {

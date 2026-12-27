@@ -126,13 +126,15 @@ impl Spans {
         let Some(budget) = Budget::of(self.budgets, name) else {
             return;
         };
+        let own_ms = line["own_ms"].as_f64();
+        let busy = line["busy"] == true;
+        if !budget.is_over(ms, own_ms, busy) {
+            return;
+        }
         let Some(mut over) = budget.passed_by(ms) else {
             return;
         };
-        over.own_ms = line["own_ms"].as_f64();
-        if budget.slowed_by_the_computer(over.own_ms, line["busy"] == true) {
-            return;
-        }
+        over.own_ms = own_ms;
         over.step = Self::part(line, "step", "step_ms");
         over.pane = Self::part(line, "pane", "pane_ms");
         let Some(hook) = self.hook else { return };

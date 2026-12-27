@@ -400,3 +400,79 @@ fn hiding_a_tab_forgets_its_sent_pictures() {
     tabs.forget(&ctx);
     assert_eq!(held(&ctx), 0);
 }
+
+#[test]
+fn expanding_a_long_pasted_text_keeps_the_thread_and_composer_visible() {
+    let (prw, _) = Watching::new();
+    let mut harness = attach_window("attach-long-paste.json", prw, FakeDesk::default());
+    harness.set_size(egui::vec2(1000.0, 680.0));
+    harness.run_steps(4);
+    let long: String = (0..80)
+        .map(|i| format!("log line {i}: request timed out after 30s"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    focus_box(&mut harness);
+    harness.event(egui::Event::Paste(long));
+    harness.run_steps(4);
+    harness.get_by_label("Show").click();
+    harness.run_steps(4);
+
+    let chat_rect = harness.state().pane_rect(Pane::Chat).unwrap();
+    let thread_msg = harness.get_by_label("Changed: type").rect();
+    let message = harness.get_by_label("Message").rect();
+    let attach = harness.get_by_label("Attach").rect();
+    let send = harness.get_by_label("Send").rect();
+    assert!(
+        chat_rect.contains_rect(message)
+            && chat_rect.contains_rect(attach)
+            && chat_rect.contains_rect(send),
+        "composer controls must stay inside Pane::Chat {chat_rect:?}: msg={message:?}, attach={attach:?}, send={send:?}"
+    );
+    assert!(
+        thread_msg.bottom() < message.top() && thread_msg.top() >= chat_rect.top(),
+        "thread message {thread_msg:?} must stay visible above composer {message:?}"
+    );
+}
+
+#[test]
+fn adding_a_long_text_keeps_the_thread_and_composer_visible() {
+    let (prw, _) = Watching::new();
+    let mut harness = attach_window("attach-long-add.json", prw, FakeDesk::default());
+    harness.set_size(egui::vec2(1000.0, 680.0));
+    harness.run_steps(4);
+    let long: String = (0..80)
+        .map(|i| format!("stack frame {i}: handle_order"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let chat = harness.state_mut().state.chats.current_mut().unwrap();
+    chat.input.adding = Some(prw_window::chatinput::AddText {
+        name: "trace.log".into(),
+        text: long,
+    });
+    harness.run_steps(4);
+
+    let chat_rect = harness.state().pane_rect(Pane::Chat).unwrap();
+    let thread_msg = harness.get_by_label("Changed: type").rect();
+    let message = harness.get_by_label("Message").rect();
+    let send = harness.get_by_label("Send").rect();
+    let cancel = harness
+        .get_all_by_label("Cancel")
+        .map(|node| node.rect())
+        .max_by(|a, b| a.bottom().total_cmp(&b.bottom()))
+        .expect("Cancel link");
+    let attaches: Vec<_> = harness
+        .get_all_by_label("Attach")
+        .map(|node| node.rect())
+        .collect();
+    assert_eq!(attaches.len(), 2);
+    for rect in [message, send, cancel].into_iter().chain(attaches) {
+        assert!(
+            chat_rect.contains_rect(rect),
+            "control {rect:?} must stay inside Pane::Chat {chat_rect:?}"
+        );
+    }
+    assert!(
+        thread_msg.bottom() < message.top() && thread_msg.top() >= chat_rect.top(),
+        "thread message {thread_msg:?} must stay visible above composer {message:?}"
+    );
+}

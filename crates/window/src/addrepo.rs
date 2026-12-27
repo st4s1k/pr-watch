@@ -205,8 +205,7 @@ impl AddRepo {
 
     fn body(&mut self, ui: &mut Ui) -> Pressed {
         let t = theme::tokens(ui.ctx());
-        let max_w = Dialog::room(ui.ctx()).x.max(theme::MIN_DIALOG_WIDTH);
-        ui.set_width(theme::DIALOG_WIDTH.min(max_w));
+        ui.set_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         ui.label(RichText::new(self.mode.title()).font(theme::semibold(theme::HEADING)));
         ui.add_space(theme::ROW_GAP);
         ui.label(RichText::new(self.mode.line()).color(t.muted));

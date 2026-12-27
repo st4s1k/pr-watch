@@ -94,8 +94,7 @@ Then build the app from it with `cargo run --release -p prw-bundle -- --link ~/D
 - A row's button opens the right page of Settings, starts a sign-in or adds a repo.
 - The skills, Jira and the [permission rules](../reviews/README.md#permission-rules) are in Settings too.
 
-In a terminal instead (from the app's `Contents/Resources/pr-watch/bin/` or your checkout's `bin/`): `ticket-workflow install`. `ticket-workflow install --check` lists what is missing and the command
-that fixes it.
+From a git checkout terminal, run `bin/ticket-workflow install` to set up. Run `bin/ticket-workflow install --check` to list missing items and fixes.
 
 ### Changing it later
 
@@ -131,14 +130,14 @@ runs at a time, with no local server or port.
 | **macOS, Linux, or Windows** | the app | — |
 | **A GitHub token** for every host you watch | reading PRs, posting reviews, clones, pushes | Settings › Accounts: **Create a token ↗**, paste it, **Save** |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
-| Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | `ticket-workflow jira login` |
+| Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | Settings › Accounts: **Work email**, **API token**, **Save** |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
 | Claude Code *(optional)* | automatic reviews and sessions | `brew install --cask claude-code` |
 | Antigravity (`agy`) *(optional)* | automatic reviews and sessions | install `agy` and sign in |
 
 - The token needs the `repo`, `read:org` and `workflow` scopes. Settings › Accounts names a missing one when you save.
-- For its own clones, fetches and pushes, git signs in through PR Watch (`ticket-workflow git-credential`) with that token. Your `~/.gitconfig` stays unchanged.
-- `ticket-workflow install --check` tests all of this in one go. It checks that `config.json` exists and lists git, sign-in, configured AI providers (Claude Code and Antigravity), Docker, and skills as `OK`, `MISSING`, or optional.
+- For its own clones, fetches, and pushes, git signs in through PR Watch's bundled credential helper with that token. Your `~/.gitconfig` stays unchanged.
+- **Welcome** and **Errors › Health** check all of this in one go. From a git checkout, `bin/ticket-workflow install --check` checks `config.json`, git, sign-in, configured AI providers, Docker, and skills.
 - It prints the fix with each missing item.
 
 ### Jira credentials
@@ -147,7 +146,7 @@ My tickets, Jira moves and worklogs use it too, besides the `jira-ticket` skill.
 **API token**; the site is `jira_site` in the config. PR Watch keeps your email and token in the system's password store, or in a private file under `~/.pr-watch/tokens/` when there is no store.
 
 1. Create a token: <https://id.atlassian.com/manage-profile/security/api-tokens>
-2. `ticket-workflow jira login` asks for your email and the token, and saves them to the store. Settings › Accounts does the same.
+2. Open Settings › **Accounts**, enter your work email and API token, and press **Save**.
 3. Use your **work** email. A personal address gives HTTP 401 even with a valid token.
 
 ## Updating
@@ -171,8 +170,7 @@ release yet is never installed.
    release).
 2. Click it to read what changed: each release's notes from `changelog/vX.Y.Z.md` ([CHANGELOG.md](../../CHANGELOG.md)
    lists the releases), so two releases behind shows both. Then **Update now** (or **Cancel**).
-3. A checkout fast-forwards to that release, then merges the skills only (`ticket-workflow update skills`, merged with your edits); there is no background job or app
-   step.
+3. A checkout fast-forwards to that release and merges skills with your edits using `bin/ticket-workflow update skills`.
 4. The app instead downloads the release's platform archive (`.zip` on macOS, `.tar.gz` on Linux, or `-windows-x86_64.zip` on Windows) and its `.sha256` file, checks the SHA-256, swaps itself in Applications or its app folder, and restarts within seconds in the background. Its window comes back only if it was open. While it installs, the dialog says "Installing the new version…". The watcher's next check runs the new version.
 5. **What's new** opens after each update by default (**Show What's new** in Settings › General), and when you click the version in the status bar.
 
@@ -223,13 +221,13 @@ Claude Code permission rules PR Watch added, and the login item. One dialog says
 It ends with "Nothing of PR Watch is left running.", or with what still runs and why. Unless it was a second copy, the app then moves itself to
 the Trash and quits (a checkout's Desktop app is removed instead). Your own files stay: ticket notes, review records.
 
-Or in a terminal:
+If the app will not open, run the bundled command from a terminal, or run `bin/ticket-workflow` from a git checkout.
 
 ```bash
-ticket-workflow uninstall --keep            # stops and removes all of the above, keeps config.json, the state folder, the logs and saved tokens
-ticket-workflow uninstall --dry-run         # says what it would remove
-ticket-workflow uninstall                   # also deletes config.json, PR Watch's files in the state folder, the app's logs, and saved GitHub and Jira logins
+"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow" uninstall --keep     # keeps config.json, state folder, logs, and saved tokens
+"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow" uninstall --dry-run  # lists what it would remove
+"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow" uninstall            # deletes settings, state files, logs, and saved logins too
 ```
 
-- The app dragged to the Trash without Uninstall: only its login item stays; there is no launchd job.
-- `ticket-workflow uninstall` asks the running app to remove its login item before quitting. When the app is not running, the login item stays until the app is in the Trash or turned off in System Settings → General → Login Items.
+- Dragging the app to the Trash without Uninstall leaves only its login item, with no launchd job.
+- Terminal uninstall asks the running app to remove its login item before quitting. If the app is not running, move it to the Trash or turn it off in System Settings › General › Login Items.

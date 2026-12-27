@@ -53,7 +53,7 @@ impl CheckSteps<'_> {
 
     pub fn ui(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
-        ui.set_width(theme::DIALOG_WIDTH.min(Dialog::room(ui.ctx()).x));
+        ui.set_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         ui.label(RichText::new("Check steps").color(t.muted));
         let head = |at: usize| self.check.head.get(at).map_or("", String::as_str);
         ui.horizontal_wrapped(|ui| {

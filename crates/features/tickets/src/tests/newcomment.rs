@@ -151,13 +151,14 @@ fn a_comment_put_into_the_chat_says_the_clock_time_it_was_written() {
         &json!({"id": "12", "who": "Ana Lopes", "at": written, "text": "Please check",
             "url": "https://j.test/browse/PRJ-2?focusedCommentId=12"}),
     );
+    let state_dir = prw_types::statedir::StateDir::new("/nowhere");
     let chat = Chat::open_record(&mut conn, &json!({"key": KEY}), T1).unwrap();
     let triaged = CommentSeen {
         reg: &reg,
         key: KEY,
         now: T1,
     }
-    .into_chat(&mut conn, &chat.id);
+    .into_chat(&mut conn, &state_dir, &chat.id);
     assert!(triaged.is_some());
     assert_eq!(
         Chat::newest(&conn, &chat.id, "say").unwrap()["text"],
@@ -302,13 +303,14 @@ fn manual_chat_open_does_not_retrigger_already_triaged_comment() {
             "url": "https://j.test/browse/API-42?focusedCommentId=12"}),
     );
     NewComment::mark_triaged(&conn, "API-42", "12");
+    let state_dir = prw_types::statedir::StateDir::new("/nowhere");
     let chat = Chat::open_record(&mut conn, &json!({"key": "API-42"}), T1).unwrap();
     let triaged = CommentSeen {
         reg: &reg,
         key: "API-42",
         now: T1,
     }
-    .into_chat(&mut conn, &chat.id);
+    .into_chat(&mut conn, &state_dir, &chat.id);
     assert!(triaged.is_none());
     assert_eq!(
         NewComment::of(&conn, "API-42").state(),
@@ -318,8 +320,18 @@ fn manual_chat_open_does_not_retrigger_already_triaged_comment() {
 }
 
 #[test]
-fn into_chat_does_not_mark_triaged_before_wake() {
+fn into_chat_clears_seen_immediately_while_keeping_triage_pending_until_triaged() {
     let (mut conn, reg) = db();
+    let state_dir = prw_types::statedir::StateDir::new("/nowhere");
+    crate::read::Read::keep(
+        &mut conn,
+        std::sync::Arc::new(json!({
+            "meId": "me-id",
+            "rows": [
+                {"key": "API-42", "mine": true, "updated": "u1", "status": "In Progress", "category": "indeterminate"}
+            ]
+        })),
+    );
     let machine = NewComment::of(&conn, "API-42");
     NewComment::send(
         machine.advance(CommentEvent::Comment, Who::Check),
@@ -341,13 +353,198 @@ fn into_chat_does_not_mark_triaged_before_wake() {
         key: "API-42",
         now: T1,
     }
-    .into_chat(&mut conn, &chat.id);
+    .into_chat(&mut conn, &state_dir, &chat.id);
     assert!(triaged.is_some());
     assert!(NewComment::triaged_id(&conn, "API-42").is_none());
     assert_eq!(
         NewComment::of(&conn, "API-42").state(),
-        Some(NewComment::New)
+        Some(NewComment::Seen)
     );
+    assert_eq!(
+        NewComment::pending_triage_id(&conn, "API-42").as_deref(),
+        Some("12")
+    );
+    let due = NewComment::due_triages(&conn, &state_dir);
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].key, "API-42");
+    assert_eq!(due[0].comment_id, "12");
+
+    let retried = CommentSeen {
+        reg: &reg,
+        key: "API-42",
+        now: T1 + 5,
+    }
+    .into_chat(&mut conn, &state_dir, &chat.id);
+    assert!(retried.is_some());
+
+    NewComment::mark_triaged(&conn, "API-42", "12");
+    assert!(NewComment::pending_triage_id(&conn, "API-42").is_none());
+    assert_eq!(NewComment::due_triages(&conn, &state_dir), Vec::new());
+}
+
+#[test]
+fn into_chat_clears_seen_when_kept_missing_or_ticket_closed_without_starting_triage() {
+    let (mut conn, reg) = db();
+    let state_dir = prw_types::statedir::StateDir::new("/nowhere");
+    crate::read::Read::keep(
+        &mut conn,
+        std::sync::Arc::new(json!({
+            "meId": "me-id",
+            "rows": [
+                {"key": "API-42", "mine": true, "updated": "u1", "status": "In Progress", "category": "indeterminate"},
+                {"key": "API-44", "mine": true, "updated": "u1", "status": "Closed", "category": "done"},
+                {"key": "API-43", "mine": true, "updated": "u1", "status": "Testing", "category": "done"}
+            ]
+        })),
+    );
+    for key in ["API-42", "API-44", "API-43"] {
+        let machine = NewComment::of(&conn, key);
+        NewComment::send(
+            machine.advance(CommentEvent::Comment, Who::Check),
+            &reg,
+            &mut conn,
+            T0,
+        )
+        .unwrap();
+    }
+    for key in ["API-44", "API-43"] {
+        NewComment::put(
+            &conn,
+            KEPT,
+            key,
+            &json!({"id": "12", "who": "Ana Lopes", "at": T0 + 100, "text": "Please check",
+                "url": format!("https://j.test/browse/{key}?focusedCommentId=12")}),
+        );
+    }
+
+    let missing_chat = Chat::open_record(&mut conn, &json!({"key": "API-42"}), T1).unwrap();
+    assert!(CommentSeen {
+        reg: &reg,
+        key: "API-42",
+        now: T1,
+    }
+    .into_chat(&mut conn, &state_dir, &missing_chat.id)
+    .is_none());
+    assert_eq!(
+        NewComment::of(&conn, "API-42").state(),
+        Some(NewComment::Seen)
+    );
+    assert!(NewComment::pending_triage_id(&conn, "API-42").is_none());
+
+    let closed_chat = Chat::open_record(&mut conn, &json!({"key": "API-44"}), T1).unwrap();
+    assert!(CommentSeen {
+        reg: &reg,
+        key: "API-44",
+        now: T1,
+    }
+    .into_chat(&mut conn, &state_dir, &closed_chat.id)
+    .is_none());
+    assert_eq!(
+        NewComment::of(&conn, "API-44").state(),
+        Some(NewComment::Seen)
+    );
+    assert!(NewComment::pending_triage_id(&conn, "API-44").is_none());
+    assert!(Chat::newest(&conn, &closed_chat.id, "say").is_none());
+
+    let testing_chat = Chat::open_record(&mut conn, &json!({"key": "API-43"}), T1).unwrap();
+    assert!(CommentSeen {
+        reg: &reg,
+        key: "API-43",
+        now: T1,
+    }
+    .into_chat(&mut conn, &state_dir, &testing_chat.id)
+    .is_some());
+    assert_eq!(
+        NewComment::of(&conn, "API-43").state(),
+        Some(NewComment::Seen)
+    );
+    assert_eq!(
+        NewComment::pending_triage_id(&conn, "API-43").as_deref(),
+        Some("12")
+    );
+}
+
+#[test]
+fn answer_or_leaving_ticket_clears_pending_triage_after_seen() {
+    let (mut conn, reg) = db();
+    let state_dir = prw_types::statedir::StateDir::new("/nowhere");
+    let rows_v1 = json!({
+        "meId": "me-id",
+        "rows": [
+            {"key": "API-42", "mine": true, "updated": "u1", "status": "In Progress", "category": "indeterminate"},
+            {"key": "API-43", "mine": true, "updated": "u1", "status": "In Progress", "category": "indeterminate"}
+        ]
+    });
+    crate::read::Read::keep(&mut conn, std::sync::Arc::new(rows_v1.clone()));
+    let mut silent = mock_board();
+    silent.expect_comments_of().times(0);
+    NewComments {
+        board: &silent,
+        data: &rows_v1,
+        now: T0,
+    }
+    .follow(&reg, &mut conn);
+
+    for key in ["API-42", "API-43"] {
+        let machine = NewComment::of(&conn, key);
+        NewComment::send(
+            machine.advance(CommentEvent::Comment, Who::Check),
+            &reg,
+            &mut conn,
+            T0 + 10,
+        )
+        .unwrap();
+        NewComment::put(
+            &conn,
+            KEPT,
+            key,
+            &json!({"id": "12", "who": "Ana Lopes", "at": T0 + 100, "text": "Please check",
+                "url": format!("https://j.test/browse/{key}?focusedCommentId=12")}),
+        );
+        let chat = Chat::open_record(&mut conn, &json!({"key": key}), T1).unwrap();
+        assert!(CommentSeen {
+            reg: &reg,
+            key,
+            now: T1,
+        }
+        .into_chat(&mut conn, &state_dir, &chat.id)
+        .is_some());
+    }
+
+    let rows_v2 = json!({
+        "meId": "me-id",
+        "rows": [
+            {"key": "API-42", "mine": true, "updated": "u2", "status": "In Progress", "category": "indeterminate"}
+        ]
+    });
+    crate::read::Read::keep(&mut conn, std::sync::Arc::new(rows_v2.clone()));
+    let mut board = mock_board();
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_comments_of().times(1).returning(|keys| {
+        each(keys, |_| {
+            vec![
+                Comment::from_rest(&comment(
+                    "12",
+                    ("ana-id", "Ana Lopes"),
+                    T0 + 100,
+                    "Please check",
+                )),
+                Comment::from_rest(&comment("13", ("me-id", "Me"), T0 + 400, "Answered")),
+            ]
+        })
+    });
+    NewComments {
+        board: &board,
+        data: &rows_v2,
+        now: T2,
+    }
+    .follow(&reg, &mut conn);
+
+    assert!(NewComment::pending_triage_id(&conn, "API-42").is_none());
+    assert!(NewComment::pending_triage_id(&conn, "API-43").is_none());
+    assert_eq!(NewComment::due_triages(&conn, &state_dir), Vec::new());
 }
 
 #[test]

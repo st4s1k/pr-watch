@@ -77,6 +77,7 @@ pub fn table() -> TableDef {
 
 pub(crate) const PRINT: &str = "ticket-comment-print";
 pub(crate) const KEPT: &str = "ticket-comment";
+pub(crate) const PENDING_TRIAGE: &str = "ticket-comment-pending";
 pub(crate) const TRIAGED: &str = "ticket-comment-triage";
 
 impl NewComment {
@@ -95,6 +96,24 @@ impl NewComment {
             .or_log("new comment note");
     }
 
+    pub fn pending_triage_id(conn: &Db, key: &str) -> Option<String> {
+        Self::note(conn, PENDING_TRIAGE, key)
+            .and_then(|value| value["id"].as_str().map(String::from))
+            .filter(|id| !id.is_empty())
+    }
+
+    pub(crate) fn set_pending_triage(conn: &Db, key: &str, comment_id: &str) {
+        if !comment_id.is_empty() {
+            Self::put(conn, PENDING_TRIAGE, key, &json!({"id": comment_id}));
+        }
+    }
+
+    pub(crate) fn clear_pending_triage(conn: &Db, key: &str) {
+        keep::Keep::on(conn)
+            .note_del(PENDING_TRIAGE, key)
+            .or_log("clear pending triage");
+    }
+
     pub fn triaged_id(conn: &Db, key: &str) -> Option<String> {
         Self::note(conn, TRIAGED, key)
             .and_then(|value| value["id"].as_str().map(String::from))
@@ -102,7 +121,17 @@ impl NewComment {
     }
 
     pub fn mark_triaged(conn: &Db, key: &str, comment_id: &str) {
-        Self::put(conn, TRIAGED, key, &json!({"id": comment_id}));
+        let current =
+            Self::note(conn, KEPT, key).and_then(|kept| kept["id"].as_str().map(String::from));
+        let already_current = current
+            .as_deref()
+            .is_some_and(|id| Self::triaged_id(conn, key).as_deref() == Some(id));
+        if !already_current || current.as_deref() == Some(comment_id) {
+            Self::put(conn, TRIAGED, key, &json!({"id": comment_id}));
+        }
+        if Self::pending_triage_id(conn, key).as_deref() == Some(comment_id) {
+            Self::clear_pending_triage(conn, key);
+        }
     }
 
     pub fn put_bubble(
@@ -147,6 +176,7 @@ impl NewComment {
             let category = row["category"].as_str().unwrap_or("");
             let machine = Self::of(conn, key);
             let comment = Self::note(conn, KEPT, key);
+            let pending = Self::pending_triage_id(conn, key);
             let triaged = Self::triaged_id(conn, key);
             let due = TriageDue {
                 key,
@@ -155,6 +185,7 @@ impl NewComment {
                 in_testing: testing.named(status),
                 state: machine.state(),
                 comment: comment.as_ref(),
+                pending_id: pending.as_deref(),
                 triaged_id: triaged.as_deref(),
             };
             if let Some(triage) = due.decide() {

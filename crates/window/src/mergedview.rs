@@ -116,9 +116,17 @@ impl MergedView<'_> {
         } else {
             theme::HEAD_ROW
         };
-        let (rect, _) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), high), Sense::hover());
-        widgets::head_ground(ui, rect, t.head);
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), high), Sense::click());
+        let response = response.on_hover_cursor(CursorIcon::PointingHand);
+        if response.clicked() {
+            *open = !*open;
+        }
+        response.widget_info(|| {
+            WidgetInfo::selected(Role::Button, ui.is_enabled(), *open, &self.list.heading)
+        });
+        let hovered = response.hovered() || theme::forced_hover(ui.ctx());
+        widgets::head_ground(ui, rect, if hovered { t.band_hover } else { t.head });
         let inner = rect.shrink2(Vec2::new(theme::PAD, theme::NO_GAP));
         let mut child = ui.new_child(
             UiBuilder::new()
@@ -127,9 +135,9 @@ impl MergedView<'_> {
         );
         child.spacing_mut().item_spacing.y = theme::NO_GAP;
         let go = if narrow {
-            self.heading_over_links(&mut child, count, open, was_open)
+            self.heading_over_links(&mut child, count, *open, was_open)
         } else {
-            self.heading_beside_links(&mut child, count, open, was_open)
+            self.heading_beside_links(&mut child, count, *open, was_open)
         };
         ui.painter().hline(
             rect.x_range(),
@@ -147,7 +155,7 @@ impl MergedView<'_> {
         &self,
         ui: &mut Ui,
         count: usize,
-        open: &mut bool,
+        open: bool,
         links_open: bool,
     ) -> Option<MergedGo> {
         Sides::new()
@@ -171,7 +179,7 @@ impl MergedView<'_> {
         &self,
         ui: &mut Ui,
         count: usize,
-        open: &mut bool,
+        open: bool,
         links_open: bool,
     ) -> Option<MergedGo> {
         ui.horizontal(|ui| {
@@ -191,7 +199,7 @@ impl MergedView<'_> {
         .inner
     }
 
-    fn title_words(&self, ui: &mut Ui, count: usize, open: &mut bool) {
+    fn title_words(&self, ui: &mut Ui, count: usize, open: bool) {
         let t = theme::tokens(ui.ctx());
         let name = RichText::new(&self.list.heading)
             .font(theme::semibold(t.head_size()))
@@ -200,22 +208,14 @@ impl MergedView<'_> {
             .font(theme::regular(theme::BODY))
             .color(t.muted);
         ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
-        let (caret_rect, caret_response) =
-            ui.allocate_exact_size(Vec2::new(theme::CARET, theme::HEAD_ROW), Sense::click());
-        widgets::caret(ui, caret_rect.center(), *open);
-        caret_response.widget_info(|| {
-            WidgetInfo::selected(Role::Button, ui.is_enabled(), *open, &self.list.heading)
-        });
+        let (caret_rect, _) =
+            ui.allocate_exact_size(Vec2::new(theme::CARET, theme::HEAD_ROW), Sense::hover());
+        widgets::caret(ui, caret_rect.center(), open);
         ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
-        let icon = ui.add(
-            Icon::Merge
-                .image(theme::ICON)
-                .tint(t.violet)
-                .sense(Sense::click()),
-        );
+        ui.add(Icon::Merge.image(theme::ICON).tint(t.violet));
         ui.spacing_mut().item_spacing.x = theme::PAD;
-        let heading = ui.add(Label::new(name).truncate().sense(Sense::click()));
-        let number = ui.add(Label::new(number).sense(Sense::click()));
+        let heading = ui.add(Label::new(name).truncate());
+        ui.add(Label::new(number));
         heading.widget_info(|| {
             WidgetInfo::labeled(
                 Role::Heading,
@@ -223,15 +223,6 @@ impl MergedView<'_> {
                 format_args!("{} {count}", self.list.heading),
             )
         });
-        let clicked = caret_response
-            .on_hover_cursor(CursorIcon::PointingHand)
-            .clicked()
-            || icon.on_hover_cursor(CursorIcon::PointingHand).clicked()
-            || heading.on_hover_cursor(CursorIcon::PointingHand).clicked()
-            || number.on_hover_cursor(CursorIcon::PointingHand).clicked();
-        if clicked {
-            *open = !*open;
-        }
     }
 
     fn clear_link(&self, ui: &mut Ui) -> Option<MergedGo> {

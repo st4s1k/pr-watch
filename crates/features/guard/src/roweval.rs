@@ -5,7 +5,7 @@ use prw_core::session::Kind;
 use crate::limits::{expand, resolve};
 use crate::printformat::PrintFormat;
 use crate::sed::SedScript;
-use crate::shell::{glob_dir, has_parent_or_glob_traversal, ShellWord};
+use crate::shell::{glob_dir, ShellWord};
 use crate::tools::ToolCall;
 use crate::valuerule::ValueRule;
 use crate::Error;
@@ -132,6 +132,22 @@ pub(crate) struct EvalSummary<'a> {
     pub positionals: Vec<Positional<'a>>,
     pub has_explicit_pattern: bool,
     pub has_quiet_flag: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Attached<'a> {
+    value: &'a str,
+    word: &'a ShellWord,
+}
+
+impl Attached<'_> {
+    fn offset(self) -> usize {
+        self.word.text.len() - self.value.len()
+    }
+
+    fn has_glob(self) -> bool {
+        self.word.glob_prefix.is_some()
+    }
 }
 
 enum InPlaceSuffix<'a> {
@@ -287,7 +303,7 @@ impl Row {
     ) -> Result<(), Error> {
         let arg = word.text.as_str();
         let (name, attached) = match arg.split_once('=') {
-            Some((k, v)) => (k, Some((v, word.glob_prefix.is_some()))),
+            Some((k, v)) => (k, Some(Attached { value: v, word })),
             None => (arg, None),
         };
         let Some(opt) = self.find_option(name) else {
@@ -310,7 +326,7 @@ impl Row {
             return Ok(());
         }
         let (exact_name, attached) = match arg.split_once('=') {
-            Some((k, v)) => (k, Some((v, word.glob_prefix.is_some()))),
+            Some((k, v)) => (k, Some(Attached { value: v, word })),
             None => (arg, None),
         };
         if let Some(opt) = self.find_option(exact_name) {
@@ -338,7 +354,7 @@ impl Row {
                 | OptKind::Classpath
                 | OptKind::SedScript
                 | OptKind::InPlace => {
-                    let val = (!rest.is_empty()).then_some((rest, word.glob_prefix.is_some()));
+                    let val = (!rest.is_empty()).then_some(Attached { value: rest, word });
                     return self.consume_opt(opt, &short, val, iter, call, parsed);
                 }
             }
@@ -350,7 +366,7 @@ impl Row {
         &self,
         opt: &Opt,
         flag: &str,
-        attached: Option<(&'a str, bool)>,
+        attached: Option<Attached<'a>>,
         iter: &mut std::iter::Peekable<std::slice::Iter<'a, ShellWord>>,
         call: &ToolCall<'_>,
         parsed: &mut ParsedArgs<'a>,
@@ -388,7 +404,8 @@ impl Row {
             }
             OptKind::InPlace => {
                 parsed.script_mode = parsed.script_mode.with_in_place();
-                if let Some((ext, _)) = attached {
+                if let Some(att) = attached {
+                    let ext = att.value;
                     if ext.contains(['/', '\\']) || ext.contains("..") {
                         return Err(self.usage_error("sed backup suffix cannot cross folders"));
                     }
@@ -407,7 +424,7 @@ impl Row {
                 Ok(())
             }
             OptKind::OptionalValue(rule) => match attached {
-                Some((val, _)) if !rule.accepts(val) => Err(self.unknown_option(flag)),
+                Some(att) if !rule.accepts(att.value) => Err(self.unknown_option(flag)),
                 _ => Ok(()),
             },
             OptKind::Value(rule) => {
@@ -439,21 +456,21 @@ impl Row {
         &self,
         kind: OptKind,
         flag: &str,
-        attached: Option<(&'a str, bool)>,
+        attached: Option<Attached<'a>>,
         iter: &mut std::iter::Peekable<std::slice::Iter<'a, ShellWord>>,
         call: &ToolCall<'_>,
         parsed: &mut ParsedArgs<'a>,
     ) -> Result<(), Error> {
         match kind {
             OptKind::ReadPath => {
-                if let Some((val, glob)) = attached {
-                    if glob {
+                if let Some(att) = attached {
+                    if att.has_glob() {
                         return Err(self.usage_error(&format!(
                             "{} option {flag} cannot use a wildcard",
                             self.program
                         )));
                     }
-                    self.check_read_path(call, val)?;
+                    self.check_read_path(call, att.value)?;
                     parsed.has_explicit_pattern = true;
                     return Ok(());
                 }
@@ -476,12 +493,12 @@ impl Row {
                 Ok(())
             }
             OptKind::Pattern => {
-                if let Some((val, glob)) = attached {
-                    if glob {
-                        if has_parent_or_glob_traversal(val) {
-                            return Err(call.limits.outside_read(val, &call.cwd));
+                if let Some(att) = attached {
+                    if att.has_glob() {
+                        if att.word.has_parent_or_glob_traversal_from(att.offset()) {
+                            return Err(call.limits.outside_read(att.value, &call.cwd));
                         }
-                        self.check_read_path(call, val)?;
+                        self.check_read_path(call, att.value)?;
                     }
                 } else {
                     let Some(word) = iter.next() else {
@@ -540,7 +557,7 @@ impl Row {
         word: &ShellWord,
     ) -> Result<(), Error> {
         if let Some(prefix) = &word.glob_prefix {
-            if has_parent_or_glob_traversal(&word.text) {
+            if word.has_parent_or_glob_traversal() {
                 return Err(call.limits.outside_read(&word.text, &call.cwd));
             }
             let Some(target) = glob_dir(prefix) else {
@@ -881,10 +898,10 @@ impl Row {
 }
 
 fn take_text_value<'a>(
-    attached: Option<(&'a str, bool)>,
+    attached: Option<Attached<'a>>,
     iter: &mut std::iter::Peekable<std::slice::Iter<'a, ShellWord>>,
 ) -> Option<(&'a str, bool)> {
-    attached.or_else(|| {
+    attached.map(|att| (att.value, att.has_glob())).or_else(|| {
         iter.next()
             .map(|word| (word.text.as_str(), word.glob_prefix.is_some()))
     })

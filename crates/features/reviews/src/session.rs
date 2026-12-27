@@ -381,10 +381,13 @@ impl<'a> SessionWords<'a> {
     }
 
     fn checklist(state_dir: &StateDir) -> String {
-        prw_core::skillfolder::SkillFolder::of(state_dir, "prw-pr-review")
-            .map(|folder| folder.join("references/checklist.md"))
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .unwrap_or_default()
+        prw_core::skillfolder::SkillFolder::file(
+            state_dir,
+            "prw-pr-review",
+            "references/checklist.md",
+        )
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .unwrap_or_default()
     }
 
     pub fn threads(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) -> Said {

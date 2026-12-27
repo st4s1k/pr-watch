@@ -1961,3 +1961,54 @@ fn wake_with_returns_err_without_untold_when_cold_launch_fails() {
     assert!(out.is_err());
     assert_eq!(mark_of(&w, n, "untold"), Value::Null);
 }
+
+#[test]
+fn wake_with_propagates_untold_write_error_on_deliver_failure_and_not_now() {
+    let mut w = World::new("wake-untold-err");
+    w.live("chat", "idle");
+    let n = Chat::add(
+        &mut w.conn,
+        &w.chat.id,
+        "session",
+        "say",
+        "Jira bubble",
+        &json!({"from": "Jira", "comment": "12"}),
+        NOW,
+    )
+    .unwrap();
+    TestDb::rename_table(&w.state_dir.db(), "chat_messages", "chat_messages_gone").unwrap();
+    let sessions = refuses(MINE);
+    let err = on_chat(&mut w, &sessions, |session, conn| {
+        session.wake_with(&Direct::on(conn), n, "Triage this comment", NOW)
+    });
+    TestDb::rename_table(&w.state_dir.db(), "chat_messages_gone", "chat_messages").unwrap();
+    assert!(err.is_err(), "{err:?}");
+
+    let mut waiting = waiting_chat("wake-not-now-err");
+    let n = Chat::add(
+        &mut waiting.conn,
+        &waiting.chat.id,
+        "session",
+        "say",
+        "Jira bubble",
+        &json!({"from": "Jira", "comment": "12"}),
+        NOW,
+    )
+    .unwrap();
+    TestDb::rename_table(
+        &waiting.state_dir.db(),
+        "chat_messages",
+        "chat_messages_gone",
+    )
+    .unwrap();
+    let err = on_chat(&mut waiting, &sessions, |session, conn| {
+        session.wake_with(&Direct::on(conn), n, "Triage this comment", NOW)
+    });
+    TestDb::rename_table(
+        &waiting.state_dir.db(),
+        "chat_messages_gone",
+        "chat_messages",
+    )
+    .unwrap();
+    assert!(err.is_err(), "{err:?}");
+}

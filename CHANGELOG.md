@@ -11,6 +11,35 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fix theme contrast, dialog widths, scroll separation, and chat attachment height
+
+- **Fixed** Focus rings, danger buttons, hovered pill links, selected text, and amber rail badges now hold readable contrast across all 14 themes.
+- **Fixed** Narrow week charts now place run-out and spend-end labels clear of vertical dashed lines, and light themes now show visible day-hover and quiet bands.
+- **Fixed** The Usage pane now shows the `Other active sources` heading above secondary usage meters.
+- **Fixed** Modal dialogs now stay inside narrow windows. Merged PR fold headers click across the full bar, and the Draft Close button uses a flat frame.
+- **Fixed** Switching between PRs, tickets, settings sections, Repos tabs, or chat tabs now keeps each view's scroll position separate.
+- **Fixed** Expanded text attachments and the `Add a text` editor now scroll inside a bounded height so the chat thread and composer stay visible.
+
+### Fix ticket session restarts, comment triage, session close, and review-lock counts
+
+- **Fixed** Review-lock indicators now count only a standing `CHANGES_REQUESTED` review with a running lock, ignoring locks replaced by later reviews.
+- **Fixed** Automatic ticket session restarts now mark the newly launched session as restarted, so a second stop notifies you instead of looping.
+- **Fixed** Opening a ticket chat now clears the seen Jira comment badge right away and keeps failed triage wakes retryable without losing newer comments.
+- **Fixed** Yielding, finishing, or handing off a ticket step now closes other open ticket sessions cleanly while marking the calling session done.
+
+### Harden glob traversal guard, JSON redaction, frame budgets, and release staging
+
+- **Fixed** The shell command guard now blocks escaped or quoted bracket globs that traverse parent folders while allowing quoted literal prefixes before wildcards.
+- **Fixed** Secret redaction now blanks secrets inside JSON and NDJSON command output without breaking valid JSON syntax.
+- **Fixed** Daily frame-budget summaries now skip frames slowed by a busy Mac when the app's own work stayed within budget.
+- **Fixed** The release bundler now stages temporary files in the operating system's temp directory instead of assuming `/tmp`.
+
+### Replace bare CLI commands in user docs and harden GitHub Actions CI
+
+- **Fixed** User documentation now points to app controls and runnable bundle paths instead of bare `ticket-workflow` terminal commands.
+- **Added** Linux Rust checks now run on pull requests to `main`.
+- **Changed** GitHub Actions workflows now pin external actions to commit SHAs and verify `rustup-init` and `cargo-nextest` downloads with SHA-256 checksums.
+
 ### Signed release checksums and honest update verification status
 
 - **Added** Self-updates can now verify a detached Ed25519 `.sha256.sig` signature before trusting a

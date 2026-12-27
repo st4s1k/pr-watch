@@ -7618,3 +7618,247 @@ mod auto_review_name {
         assert!(found.is_empty(), "\n{}", found.join("\n"));
     }
 }
+
+mod bare_ticket_workflow_docs {
+    use super::code_shape::root;
+    use std::fs;
+    use std::path::Path;
+
+    fn starts_bare(segment: &str) -> bool {
+        let trimmed = segment.trim_start();
+        let trimmed = trimmed.strip_prefix("$ ").unwrap_or(trimmed).trim_start();
+        trimmed.starts_with("ticket-workflow ")
+    }
+
+    fn has_bare_cmd(snippet: &str) -> bool {
+        snippet
+            .split("&&")
+            .flat_map(|part| part.split("||"))
+            .flat_map(|part| part.split(';'))
+            .any(starts_bare)
+    }
+
+    fn inline_spans(line: &str) -> Vec<&str> {
+        let mut spans = Vec::new();
+        let mut rest = line;
+        while let Some(open) = rest.find('`') {
+            let after_open = &rest[open + 1..];
+            let Some(close) = after_open.find('`') else {
+                break;
+            };
+            spans.push(&after_open[..close]);
+            rest = &after_open[close + 1..];
+        }
+        spans
+    }
+
+    fn hits_in(text: &str) -> Vec<(usize, String)> {
+        let mut hits = Vec::new();
+        let mut in_fence = false;
+        for (at, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with("```") {
+                in_fence = !in_fence;
+                continue;
+            }
+            let bad = if in_fence {
+                has_bare_cmd(line)
+            } else {
+                inline_spans(line).into_iter().any(has_bare_cmd)
+            };
+            if bad {
+                hits.push((at + 1, line.trim().to_string()));
+            }
+        }
+        hits
+    }
+
+    fn check_file(base: &Path, path: &Path, found: &mut Vec<String>) {
+        let rel = path
+            .strip_prefix(base)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        if let Ok(text) = fs::read_to_string(path) {
+            for (line, words) in hits_in(&text) {
+                found.push(format!("{rel}:{line}: {words}"));
+            }
+        }
+    }
+
+    fn scan_user_docs(base: &Path, dir: &Path, found: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let rel = path
+                .strip_prefix(base)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if path.is_dir() {
+                if rel != "docs/using/ticket-workflow" {
+                    scan_user_docs(base, &path, found);
+                }
+                continue;
+            }
+            if path.extension().is_some_and(|e| e == "md") {
+                check_file(base, &path, found);
+            }
+        }
+    }
+
+    #[test]
+    fn a_planted_bare_command_fails_and_prefixed_paths_pass() {
+        let bad_fence = "```bash\nticket-workflow uninstall\n```\n";
+        assert_eq!(hits_in(bad_fence).len(), 1);
+
+        let bad_inline = "Run `ticket-workflow uninstall` in a terminal.\n";
+        assert_eq!(hits_in(bad_inline).len(), 1);
+
+        let ok = concat!(
+            "Your `ticket-workflow` skill stays.\n",
+            "Run `bin/ticket-workflow uninstall` from a checkout.\n",
+            "Run `\"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow\" uninstall`.\n",
+            "```bash\n",
+            "bin/ticket-workflow uninstall\n",
+            "\"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow\" uninstall\n",
+            "```\n",
+        );
+        let ok_hits = hits_in(ok);
+        assert!(ok_hits.is_empty(), "{ok_hits:?}");
+    }
+
+    #[test]
+    fn no_bare_ticket_workflow_commands_in_user_docs() {
+        let base = root();
+        let mut found = Vec::new();
+        check_file(&base, &base.join("README.md"), &mut found);
+        check_file(&base, &base.join("docs/README.md"), &mut found);
+        for sub in [
+            "docs/install",
+            "docs/configuration",
+            "docs/reviews",
+            "docs/troubleshooting",
+            "docs/using",
+        ] {
+            scan_user_docs(&base, &base.join(sub), &mut found);
+        }
+        assert!(found.is_empty(), "\n{}", found.join("\n"));
+    }
+}
+
+mod github_workflows {
+    use super::code_shape::root;
+    use std::fs;
+    use std::path::Path;
+
+    fn is_commit_sha(reference: &str) -> bool {
+        let hex = reference
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase());
+        reference.len() == 40 && hex
+    }
+
+    fn unpinned_uses(line: &str) -> Option<&str> {
+        let trimmed = line.trim_start();
+        let after_dash = trimmed.strip_prefix("- ").unwrap_or(trimmed).trim_start();
+        let value = after_dash.strip_prefix("uses:")?.trim();
+        let action = value.split('#').next().unwrap_or("").trim();
+        if action.is_empty() || action.starts_with("./") || action.starts_with("docker://") {
+            return None;
+        }
+        let reference = action.split_once('@').map_or("", |(_, r)| r);
+        if is_commit_sha(reference) {
+            None
+        } else {
+            Some(action)
+        }
+    }
+
+    fn has_unverified_curl(line: &str) -> bool {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with('#') {
+            return false;
+        }
+        (trimmed.contains("curl ") && trimmed.contains('|'))
+            || trimmed.contains("https://sh.rustup.rs")
+            || trimmed.contains("https://get.nexte.st/")
+    }
+
+    fn hits_in(text: &str) -> Vec<(usize, String)> {
+        let mut hits = Vec::new();
+        for (at, line) in text.lines().enumerate() {
+            if let Some(action) = unpinned_uses(line) {
+                hits.push((at + 1, format!("unpinned action: {action}")));
+            }
+            if has_unverified_curl(line) {
+                hits.push((at + 1, format!("unverified curl: {}", line.trim())));
+            }
+        }
+        hits
+    }
+
+    fn scan_yaml(base: &Path, dir: &Path, found: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                scan_yaml(base, &path, found);
+                continue;
+            }
+            if !path.extension().is_some_and(|e| e == "yml" || e == "yaml") {
+                continue;
+            }
+            let rel = path
+                .strip_prefix(base)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if let Ok(text) = fs::read_to_string(&path) {
+                for (line, problem) in hits_in(&text) {
+                    found.push(format!("{rel}:{line}: {problem}"));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn planted_unpinned_action_or_curl_pipe_fails() {
+        let bad = concat!(
+            "steps:\n",
+            "  - uses: actions/checkout@v4\n",
+            "  - run: curl -sSf https://sh.rustup.rs | sh\n",
+            "  - run: curl -LsSf https://get.nexte.st/0.9.150/linux | tar zxf -\n",
+        );
+        let bad_hits = hits_in(bad);
+        assert_eq!(bad_hits.len(), 3, "{bad_hits:?}");
+
+        let ok = concat!(
+            "steps:\n",
+            "  - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n",
+            "  - uses: ./.github/actions/kept-build\n",
+            "  - run: curl -fsSL https://example.com/archive.tar.gz -o archive.tar.gz\n",
+        );
+        let ok_hits = hits_in(ok);
+        assert!(ok_hits.is_empty(), "{ok_hits:?}");
+    }
+
+    #[test]
+    fn github_workflows_pin_actions_and_run_on_pull_request() {
+        let base = root();
+        let mut found = Vec::new();
+        scan_yaml(&base, &base.join(".github/workflows"), &mut found);
+        scan_yaml(&base, &base.join(".github/actions"), &mut found);
+        assert!(found.is_empty(), "\n{}", found.join("\n"));
+
+        let linux_check = fs::read_to_string(base.join(".github/workflows/linux-check.yml"))
+            .expect("linux-check.yml");
+        let has_pr = linux_check
+            .lines()
+            .any(|line| line.trim() == "pull_request:");
+        assert!(has_pr, "linux-check.yml must trigger on pull_request");
+    }
+}

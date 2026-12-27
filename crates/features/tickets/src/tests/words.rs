@@ -1136,3 +1136,203 @@ fn deferring_a_subtask_closes_hosts_and_never_leaves_a_rogue() {
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn step_worked_and_step_done_mark_caller_done_and_close_other_live_sessions() {
+    use prw_core::session::ClientError;
+    use prw_sessions::event::Event;
+    use prw_sessions::record::Record;
+    use prw_sessions::view::View;
+    use prw_sessions::Standing;
+    use std::collections::HashSet;
+    use std::sync::Mutex;
+
+    let dir = fresh_dir("prw-words-worked-done-close");
+    let state_dir = prw_types::statedir::StateDir::new(dir.clone());
+    std::fs::write(
+        state_dir.config(),
+        json!({"tickets": {"finish_in_jira": false}}).to_string(),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(prw_core::state::table_of::<crate::step::Step>());
+
+    let work_dir = state_dir.ticket_work_for("API-11");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(
+        work_dir.join("local.json"),
+        json!({"parts": [{"part": "Smoke check", "result": "pass"}]}).to_string(),
+    )
+    .unwrap();
+
+    for (key, events) in [
+        (
+            "API-11",
+            vec![("plan", "session:API-11-local"), ("by_hand", "check")],
+        ),
+        (
+            "API-12",
+            vec![
+                ("plan", "session:API-12-build"),
+                ("written", "session:API-12-build"),
+                ("build_it", "you"),
+                ("test", "session:API-12-build"),
+                ("pr_opened", "session:API-12-build"),
+                ("merged", "check"),
+            ],
+        ),
+    ] {
+        for (event, by) in events {
+            prw_store::door::Call {
+                tbl: crate::flow::TABLE,
+                key,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, 1_000_000)
+            .unwrap();
+        }
+    }
+
+    let worked_caller: prw_types::SessionId = "API-11-local".parse().unwrap();
+    let worked_other: prw_types::SessionId = "API-11-build".parse().unwrap();
+    let done_caller: prw_types::SessionId = "API-12-build".parse().unwrap();
+    let done_other: prw_types::SessionId = "API-12-local".parse().unwrap();
+    for (id, kind, key) in [
+        (&worked_caller, prw_core::session::Kind::Local, "API-11"),
+        (&worked_other, prw_core::session::Kind::Build, "API-11"),
+        (&done_caller, prw_core::session::Kind::Build, "API-12"),
+        (&done_other, prw_core::session::Kind::Local, "API-12"),
+    ] {
+        let rec = Record {
+            kind,
+            key: prw_sessions::SessionKey::parse(key),
+            host: Some(id.clone()),
+            since: 1_000_001,
+            began: 1_000_001,
+            ..Record::new(id.clone())
+        };
+        Record::claim(&mut conn, &rec, false).unwrap();
+    }
+
+    let running = Arc::new(Mutex::new(HashSet::from([
+        worked_caller.to_string(),
+        worked_other.to_string(),
+        done_caller.to_string(),
+        done_other.to_string(),
+    ])));
+    let mut parts = crate::runparts::RunParts::new();
+    let r_list = Arc::clone(&running);
+    parts.sessions.expect_list().returning(move || {
+        r_list
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|id| json!({"id": id}))
+            .collect()
+    });
+    let r_info = Arc::clone(&running);
+    parts.sessions.expect_info().returning(move |id| {
+        if r_info.lock().unwrap().contains(id.as_str()) {
+            Ok(json!({"id": id.as_str()}))
+        } else {
+            Err(ClientError::NotRunning(id.to_string()))
+        }
+    });
+    let r_end = Arc::clone(&running);
+    parts.sessions.expect_end().returning(move |id| {
+        r_end.lock().unwrap().remove(id.as_str());
+        Ok(())
+    });
+    parts.programs.expect_find().returning(|_| None);
+    parts
+        .programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let run = parts.run(&state_dir, None);
+
+    Words {
+        session: worked_caller.as_str(),
+        key: "API-11",
+    }
+    .step(
+        &reg,
+        &mut conn,
+        &run,
+        StepSaid {
+            word: "worked",
+            words: None,
+        },
+        Err(SignedOut::NothingSaved),
+        1_000_020,
+    )
+    .unwrap();
+    Words {
+        session: done_caller.as_str(),
+        key: "API-12",
+    }
+    .step(
+        &reg,
+        &mut conn,
+        &run,
+        StepSaid {
+            word: "done",
+            words: None,
+        },
+        Err(SignedOut::NothingSaved),
+        1_000_020,
+    )
+    .unwrap();
+
+    assert_eq!(
+        Ticket::of(&conn, "API-11").kept_state(),
+        Some("moving_jira")
+    );
+    assert_eq!(
+        Ticket::of(&conn, "API-12").kept_state(),
+        Some("moving_jira")
+    );
+    for other in [&worked_other, &done_other] {
+        assert_eq!(
+            View::of(&parts.sessions, &conn)
+                .standing(other.as_str())
+                .unwrap(),
+            Standing::NotRunning
+        );
+        assert_eq!(Record::get(&conn, other).unwrap().unwrap().state, "ended");
+    }
+    for caller in [&worked_caller, &done_caller] {
+        assert_eq!(
+            View::of(&parts.sessions, &conn)
+                .standing(caller.as_str())
+                .unwrap(),
+            Standing::Ours
+        );
+        let kept = Record::get(&conn, caller).unwrap().unwrap();
+        assert_ne!(kept.state, "ended");
+        assert!(kept.done_since(&conn).unwrap());
+
+        Event::of(
+            &state_dir,
+            &parts.sessions,
+            &parts.programs,
+            caller.as_str(),
+        )
+        .apply("stop", "{}")
+        .unwrap();
+        assert_eq!(
+            View::of(&parts.sessions, &conn)
+                .standing(caller.as_str())
+                .unwrap(),
+            Standing::NotRunning
+        );
+        assert_eq!(Record::get(&conn, caller).unwrap().unwrap().state, "ended");
+    }
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

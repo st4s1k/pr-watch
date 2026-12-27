@@ -1,3 +1,4 @@
+use crate::dialog::Dialog;
 use crate::dialogfoot::{Foot, Press};
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::question::{self, Question};
@@ -113,7 +114,7 @@ impl Part for DialogFootPart {
         } else {
             Press::main(&words)
         };
-        ui.set_max_width(theme::ASK_WIDTH);
+        ui.set_max_width(Dialog::max_width(ui, theme::ASK_WIDTH));
         let foot = Foot {
             cancel: Some(Press::boxed("Cancel")),
             presses: &[press],

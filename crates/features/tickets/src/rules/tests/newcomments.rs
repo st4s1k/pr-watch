@@ -62,6 +62,21 @@ fn print(since: i64) -> Change {
     }
 }
 
+fn pending(id: &str) -> Change {
+    Change::Note {
+        kind: PENDING_TRIAGE,
+        key: KEY.into(),
+        value: json!({"id": id}),
+    }
+}
+
+fn clear_pending() -> Change {
+    Change::Clear {
+        kind: PENDING_TRIAGE,
+        key: KEY.into(),
+    }
+}
+
 #[test]
 fn someone_elses_comment_is_kept_and_turns_the_row_amber() {
     let decision = decide(&[ana(T0 + 300)], None);
@@ -72,7 +87,10 @@ fn someone_elses_comment_is_kept_and_turns_the_row_amber() {
             "url": "https://j.test/browse/PRJ-2?focusedCommentId=11",
             "at": T0 + 300, "asks": false, "text": "Please look at the null case"}),
     };
-    assert_eq!(decision.changes, vec![kept, moved("comment"), print(T0)]);
+    assert_eq!(
+        decision.changes,
+        vec![kept, pending("11"), moved("comment"), print(T0)]
+    );
     assert_eq!(
         decision.actions,
         vec![Action::Say("PRJ-2: a new comment of Ana Lopes".into())]
@@ -101,13 +119,24 @@ fn a_mention_says_asks_you() {
 fn your_newer_comment_clears_it() {
     let mine = comment("12", ("me-id", "Me"), T0 + 1800, &said("Fixed, thanks"));
     let decision = decide(&[ana(T0 + 300), mine], Some(NewComment::New));
-    assert_eq!(decision.changes, vec![moved("answer"), print(T0 + 1800)]);
+    assert_eq!(
+        decision.changes,
+        vec![moved("answer"), clear_pending(), print(T0 + 1800)]
+    );
     assert_eq!(
         decision.actions,
         vec![Action::Say(
             "PRJ-2: your answer cleared the new comment".into()
         )]
     );
+
+    let mine_after_seen = comment("12", ("me-id", "Me"), T0 + 1800, &said("Fixed, thanks"));
+    let seen_decision = decide(&[ana(T0 + 300), mine_after_seen], Some(NewComment::Seen));
+    assert_eq!(
+        seen_decision.changes,
+        vec![clear_pending(), print(T0 + 1800)]
+    );
+    assert_eq!(seen_decision.actions, Vec::new());
 }
 
 #[test]
@@ -209,6 +238,10 @@ fn link_press_seen_ignores_older_comment_and_reopens_on_newer_comment() {
         decision.changes.as_slice(),
         [
             Change::Note { kind: KEPT, .. },
+            Change::Note {
+                kind: PENDING_TRIAGE,
+                ..
+            },
             Change::Move(Move {
                 event: "comment",
                 read: 4,
@@ -305,6 +338,7 @@ fn triage_due_picks_active_and_testing_skips_closed_and_already_triaged() {
         in_testing: false,
         state: Some(NewComment::New),
         comment: Some(&kept),
+        pending_id: None,
         triaged_id: None,
     }
     .decide();
@@ -313,6 +347,35 @@ fn triage_due_picks_active_and_testing_skips_closed_and_already_triaged() {
         Some("12")
     );
 
+    let seen_but_pending = TriageDue {
+        key: "API-42",
+        category: "indeterminate",
+        status: "In Progress",
+        in_testing: false,
+        state: Some(NewComment::Seen),
+        comment: Some(&kept),
+        pending_id: Some("12"),
+        triaged_id: None,
+    }
+    .decide();
+    assert_eq!(
+        seen_but_pending.as_ref().map(|one| one.comment_id.as_str()),
+        Some("12")
+    );
+
+    let seen_without_pending = TriageDue {
+        key: "API-42",
+        category: "indeterminate",
+        status: "In Progress",
+        in_testing: false,
+        state: Some(NewComment::Seen),
+        comment: Some(&kept),
+        pending_id: None,
+        triaged_id: None,
+    }
+    .decide();
+    assert!(seen_without_pending.is_none());
+
     let testing = TriageDue {
         key: "API-42",
         category: "done",
@@ -320,6 +383,7 @@ fn triage_due_picks_active_and_testing_skips_closed_and_already_triaged() {
         in_testing: true,
         state: Some(NewComment::New),
         comment: Some(&kept),
+        pending_id: None,
         triaged_id: None,
     }
     .decide();
@@ -332,6 +396,7 @@ fn triage_due_picks_active_and_testing_skips_closed_and_already_triaged() {
         in_testing: false,
         state: Some(NewComment::New),
         comment: Some(&kept),
+        pending_id: Some("12"),
         triaged_id: None,
     }
     .decide();
@@ -344,6 +409,7 @@ fn triage_due_picks_active_and_testing_skips_closed_and_already_triaged() {
         in_testing: false,
         state: Some(NewComment::New),
         comment: Some(&kept),
+        pending_id: Some("12"),
         triaged_id: Some("12"),
     }
     .decide();
@@ -364,6 +430,7 @@ fn triage_due_picks_active_and_testing_skips_closed_and_already_triaged() {
         in_testing: false,
         state: Some(NewComment::New),
         comment: Some(&newer_kept),
+        pending_id: Some("13"),
         triaged_id: Some("12"),
     }
     .decide();

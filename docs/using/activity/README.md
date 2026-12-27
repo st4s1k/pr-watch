@@ -12,7 +12,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   started, finished, stopped or closed.
 - **Updates** installed (the app's too, and those installed in Manual).
 - **Settings changes**, with the keys they changed. A card's Auto-fix or Auto-push switch is one, from the card or a chat.
-- **Your presses**: the card and ticket buttons pressed with `ticket-workflow press`. A line ends with who pressed, such as
+- **Your presses**: card and ticket buttons pressed in the window or through chat. A line ends with who pressed, such as
   *"(you via chat)"* or *"(you)"*.
 - **Learned rules**: rules PR Watch saved or updated from teammate PR comments. A row offers **Undo**, and **Move to Every repo** or **Dismiss** when a move is suggested; a reviewer comment on a saved rule shows as an amber **Repeat**.
 - **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
@@ -48,7 +48,7 @@ A session that sits idle with work open is told its open items after 2 minutes, 
 minutes before the watch looked.
 A card past its time limit that the read of the world did not move gets one look too. The watch may close the PR Watch
 session in its folder, give up a stopped rebase, or ask for one more review. Else the card goes to Your call with what
-the read found. `ticket-workflow watch log <session or key>` prints the log, or the key's state, last moves and read. For a session
+the read found. From the app's `bin/` folder or a checkout, `bin/ticket-workflow watch log <session or key>` prints the log or the key's state. For a session
 it lists each call with its time, only the calls since the session's start; with none it says "no call since its start".
 
 One row per session. Its job reads review, fix session, conflict pass, check session, plan session, build session or chat.
@@ -58,7 +58,7 @@ answer), or **ended**, which shows the time only. Head, model, actions and units
 apply: **Stop** or **End session**, **Export**.
 
 Clicking a session row opens its view-only screen in a big dialog over the dimmed window. No key is sent unless you
-turn on **Allow input**; to type in your own terminal, run `ticket-workflow attach`. The screen reads again every 2 s while it
+turn on **Allow input**. To type in your own terminal, run `bin/ticket-workflow attach <id>` from the app's `bin/` folder or a checkout. The screen reads again every 2 s while it
 shows. An ended session shows its last screen, greyed, with when it ended. **×**, **Esc** or a press on the dimmed
 window closes it.
 
@@ -89,10 +89,10 @@ It is read from the records in `pr-watch.db` and the session hosts.
 **Sessions**, a button at the bottom of the left bar, opens the **Sessions** panel. It lists every session as the **Sessions** sheet above does, a row each, live first, read in-process by the app. The panel reads when it comes on screen and every 5 seconds while it shows. While the panel is closed, the window reads the list every 30 seconds, for the **Sessions** button's badge and the top bar's **Status** button count. The button's badge counts the sessions that run now in grey, and the rogue ones instead in red.
 
 - A row has a dot (blue while it works, green while it is open for questions, grey when it ended or is yours, red for a rogue one), its name, how long it ran at the right, and under it what it is now, what it says it does and its watch lines.
-- A click on a session of PR Watch's opens its screen in a big dialog, about 80 % of the window, over the dimmed window. It is view only, and no key is sent until you turn on **Allow input** in its foot. That switch is off each time the dialog opens, and turning it on asks first. While it is on, the keys you type in the dialog go to the session, **Esc** and **Tab** too, and the foot says "Keys are sent". A key can approve a tool or stop the review, so your own terminal (`ticket-workflow attach`) is the safe way. While it is open, the session's terminal is sized to the dialog's columns and rows, so the screen fills the dialog. The session gets its own size back when the dialog closes. A session started by an older PR Watch keeps its own size, and the dialog's foot says "Shown at the session's own size". It reads again every 2 seconds while the session lives. An ended session shows its last screen in grey, with when it ended, and is read once. **×**, **Escape** while input is off, and a press on the dimmed window close it.
+- A click on a session of PR Watch's opens its screen in a big dialog, about 80 % of the window, over the dimmed window. It is view only, and no key is sent until you turn on **Allow input** in its foot. That switch is off each time the dialog opens, and turning it on asks first. While it is on, the keys you type in the dialog go to the session, **Esc** and **Tab** too, and the foot says "Keys are sent". A key can approve a tool or stop the review, so keep **Allow input** off unless you need to answer. While it is open, the session's terminal is sized to the dialog's columns and rows, so the screen fills the dialog. The session gets its own size back when the dialog closes. A session started by an older PR Watch keeps its own size, and the dialog's foot says "Shown at the session's own size". It reads again every 2 seconds while the session lives. An ended session shows its last screen in grey, with when it ended, and is read once. **×**, **Escape** while input is off, and a press on the dimmed window close it.
 - The screen is drawn in the theme's own colours. Bold text is drawn as plain text, as the window's monospace face has no bold cut.
 - **Refresh Sessions**, the round arrow, reads the list again. A read that failed says why in amber and keeps the rows. **Newer**, **Page 2 of 3** and **Older** show only with more than one page.
 - A session you opened yourself has a row, no screen to open and no press.
 - A row's height fits its lines, and its presses stand in fixed slots on its first line, right of the name, as words. In a narrow panel they stand on a line of their own under the row's words, so the name shows whole. **Stop** (red) ends any open job PR Watch started and asks first, also when idle with work open. **End session** ends a session whose job is done, and asks nothing. Watch sessions only have **End session**. **Export** saves the session's history as one Markdown file, shown in Finder. **End it** (red) closes the window or process of a host no session owns, and asks first. A press goes once, and the list reads again when PR Watch answers. A press PR Watch refuses says why in its row and in the status bar. In the row, the reason stands left of the presses, or on a line of its own when it would leave the name too little room.
-- **Open terminal** is on a started ticket's card, on a ticket's row while your own session runs, and on a review that runs. It brings the Sessions panel forward and opens that session's screen, for watching only. A session's row has no **Open terminal**, as a click on its name opens the screen. To type into a session, run `ticket-workflow attach` in your own terminal.
+- **Open terminal** is on a started ticket's card, on a ticket's row while your own session runs, and on a review that runs. It brings the Sessions panel forward and opens that session's screen, for watching only. A session's row has no **Open terminal**, as a click on its name opens the screen. To type into a session, turn on **Allow input** in the dialog, or run `bin/ticket-workflow attach <id>` from the app's `bin/` folder.
 

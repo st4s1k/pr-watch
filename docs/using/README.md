@@ -45,7 +45,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 - **Steps.** Plans list **Agent** and **You** steps. Pick **Agent** or **You** from the step's owner dropdown. When only **You** steps remain and all are ticked, **Done** moves the ticket in Jira.
 - **Comments.** **Comments** shows the full Jira thread with clickable timestamps. A picture in a comment or in the description shows as a small preview, and a click opens it large. A new comment from a teammate turns the owner line amber (*"<Name> commented"*, *"<Name> asks you"*, or *"Someone ..."*) until answered or opened in **Chat**. On active or Testing tickets of yours, a new teammate comment starts a read-only triage in **Chat**. It posts clear choices without writing to Jira, GitHub, or your code until you confirm. Closed tickets stay amber until you open **Chat**, which wakes the session with the comment. A teammate's ask for a change is done only inside the ticket's scope; asks outside it become a question on the card.
 - **Questions.** Blocking questions appear at the top of **My tickets** (**Blocks &lt;what&gt;** in amber) and pause only the named criterion. **Note** rows do not block work. Answer in **Chat**, or use **Accept recommended** and **Accept all recommended** on question cards in **My tickets** and **Detail**. In **Chat**, question rounds show **Accept recommended** for a single question, or **Accept** and **Accept all (N)** for multiple questions.
-- **Decisions.** Answers save under **Decisions** with date and link, and private reviews read them alongside the ticket. Your own session can record one with `ticket-workflow decision <KEY> "<decision>"`. Newer entries win when the ticket, architecture, and a decision disagree.
+- **Decisions.** Answers save under **Decisions** with date and link, and private reviews read them alongside the ticket. Your own session can also record decisions there. Newer entries win when the ticket, architecture, and a decision disagree.
 
 </details>
 
@@ -56,7 +56,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 - **Repo choice and multi-repo.** PR Watch picks the repo from existing PRs, `[Tag]`, component, or matching symbols, and asks if unsure. Plans spanning a second watched repo start a second session there automatically.
 - **Subtasks and sorting.** Unassigned story subtasks sort into yours or teammates' automatically. Your subtasks run one at a time in dependency order and open draft PRs on `main` or a needed PR's branch. Work stops if Jira reassigns or closes the ticket.
 - **Automation switches.** Settings › Tickets offers **Plan by itself**, **Build by itself**, and **Fully automatic** inside working hours, and sets **Sessions at once** (1 to 4). **Your instructions** in Settings › AI provider adds repo rules.
-- **Claims.** Use `ticket-workflow claims`, `claim-ticket <KEY>`, and `unclaim-ticket <KEY>` to coordinate tools and sessions. Claimed tickets pause PR Watch's automation until unclaimed or taken back with **Claim**.
+- **Claims.** Starting a ticket with **Start in my session** claims it and pauses PR Watch's automation until you take it back with **Claim**.
 
 </details>
 
@@ -120,36 +120,38 @@ When a session finds work outside its ticket criteria or in an unwatched repo, i
 - **Activity and Logs.** **Activity** filters actions by **Kind** and **Repo** and shows **Models this week**. **Logs** follows Events and Errors with **Show older** and **Show the file**.
 - **Sessions.** Lists live, ended, and rogue sessions (red count on the button). Click a session row for a view-only screen dialog, or use **Stop**, **End session**, **Export**, and **End it**.
 - **Terminal.** Opens local shell tabs. **+** opens a tab in the selected PR's folder. **New in folder** lists each PR checkout first, then repos configured in Settings, and **Home**. **Clear the screen** clears the output.
-- **One window.** PR Watch runs one window per state folder inside `pr-watch-app`. Running `ticket-workflow window` is refused.
+- **One window.** PR Watch runs one window per state folder inside `pr-watch-app`.
 
 </details>
 
 ## The same in a terminal
 
+PR Watch keeps its CLI tools off `PATH`. For scripts or headless control, run them from `"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/"` or from `bin/` in a git checkout.
+
 | To | Run |
 |---|---|
-| Check now | `ticket-workflow run` |
-| Check status, version, and updates | `ticket-workflow status` |
-| Shut down or power on | `ticket-workflow shutdown` / `power-on` |
-| Quit or reopen the app | `ticket-workflow quit` / `ticket-workflow reopen` |
-| Turn automatic review off | `ticket-workflow auto-review-off [repo]` |
-| Review a PR now | `pr-watch review-now web 77` (`--auto` enables Auto review) |
-| Review your own PR privately | `pr-watch review-mine web 78` |
-| Stop a background review | `pr-watch review-stop web 77` |
-| Follow logs | `ticket-workflow events --follow` or `ticket-workflow logs open events` |
-| List or acknowledge errors | `ticket-workflow errors` or `ticket-workflow errors-ack <id> ...` |
-| Run health check | `ticket-workflow health` (`--json` for scripts) |
+| Check now | `bin/ticket-workflow run` |
+| Check status, version, and updates | `bin/ticket-workflow status` |
+| Shut down or power on | `bin/ticket-workflow shutdown` / `bin/ticket-workflow power-on` |
+| Quit or reopen the app | `bin/ticket-workflow quit` / `bin/ticket-workflow reopen` |
+| Turn automatic review off | `bin/ticket-workflow auto-review-off [repo]` |
+| Review a PR now | `bin/pr-watch review-now web 77` (`--auto` enables Auto review) |
+| Review your own PR privately | `bin/pr-watch review-mine web 78` |
+| Stop a background review | `bin/pr-watch review-stop web 77` |
+| Follow logs | `bin/ticket-workflow events --follow` or `bin/ticket-workflow logs open events` |
+| List or acknowledge errors | `bin/ticket-workflow errors` or `bin/ticket-workflow errors-ack <id> ...` |
+| Run health check | `bin/ticket-workflow health` (`--json` for scripts) |
 
 <details>
 <summary>More terminal commands</summary>
 
 | To | Run |
 |---|---|
-| Show state tables and limits | `ticket-workflow tables [--json]` |
-| Silence or test notifications | `ticket-workflow notify-off` / `ticket-workflow notify-test` |
-| Set working hours | `pr-watch auto-review-hours 08:00 19:00` |
-| Show one PR's switches | `ticket-workflow switches web 78 [--json]` |
-| Set review queue order | `ticket-workflow queue-order <repo>#<pr> ...` (`--auto` resets) |
-| Report a PR Watch problem | `pr-watch report "<what went wrong>" [--pr web 77] [--detail <text>]` |
+| Show state tables and limits | `bin/ticket-workflow tables [--json]` |
+| Silence or test notifications | `bin/ticket-workflow notify-off` / `bin/ticket-workflow notify-test` |
+| Set working hours | `bin/pr-watch auto-review-hours 08:00 19:00` |
+| Show one PR's switches | `bin/ticket-workflow switches web 78 [--json]` |
+| Set review queue order | `bin/ticket-workflow queue-order <repo>#<pr> ...` (`--auto` resets) |
+| Report a PR Watch problem | `bin/pr-watch report "<what went wrong>" [--pr web 77] [--detail <text>]` |
 
 </details>

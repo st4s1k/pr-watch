@@ -206,7 +206,7 @@ impl UsagePane<'_> {
                 controls_on,
             )),
             week_legend: Some(&swatches),
-            other_sources_title: None,
+            other_sources_title: Some("Other active sources"),
             other_sources_id: "usage other sources",
             other_sources: &other_sources,
             separate_sections: false,

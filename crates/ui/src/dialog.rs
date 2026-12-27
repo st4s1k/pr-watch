@@ -37,6 +37,10 @@ impl Dialog {
         ctx.content_rect().size() - Vec2::splat(edge + edge)
     }
 
+    pub fn max_width(ui: &Ui, want: f32) -> f32 {
+        want.min(Self::room(ui.ctx()).x.max(theme::MIN_DIALOG_WIDTH))
+    }
+
     pub fn list<T>(ui: &mut Ui, area: ScrollArea, most: f32, rows: impl FnOnce(&mut Ui) -> T) -> T {
         Self::list_viewport(ui, area, most, |ui, _| rows(ui))
     }

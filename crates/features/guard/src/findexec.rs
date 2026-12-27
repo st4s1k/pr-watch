@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::bash::BashCall;
 use crate::roweval::Row;
-use crate::shell::{glob_dir, has_parent_or_glob_traversal, ShellWord, SimpleCommand};
+use crate::shell::{glob_dir, ShellWord, SimpleCommand};
 use crate::tools::ToolCall;
 use crate::Error;
 
@@ -90,7 +90,7 @@ impl FindCall {
 
         if outer.iter().any(|word| word.text == "-delete") {
             for start in &starts {
-                call.delete(&start.text, start.glob_prefix.as_deref())?;
+                call.delete(start)?;
             }
         }
         for exec in execs {
@@ -112,7 +112,7 @@ impl FindCall {
     ) -> Result<(), Error> {
         let start_dir = match &start.glob_prefix {
             Some(prefix) => {
-                if has_parent_or_glob_traversal(&start.text) {
+                if start.has_parent_or_glob_traversal() {
                     return Err(Error::Refused("find start folder cannot be proved".into()));
                 }
                 glob_dir(prefix)
@@ -128,10 +128,7 @@ impl FindCall {
             };
             BashCall::check_nested(&ro, &cmd_start, depth + 1)?;
             for target in &EXEC_SENSITIVE_TARGETS {
-                let probe = ShellWord {
-                    text: join_exec_target(start_dir, target),
-                    glob_prefix: None,
-                };
+                let probe = ShellWord::literal(join_exec_target(start_dir, target));
                 let cmd_probe = SimpleCommand {
                     words: substitute_start(&exec.words, &probe),
                     redirects: Vec::new(),
@@ -141,10 +138,7 @@ impl FindCall {
             return Ok(());
         }
         let base = ro.in_dir(Path::new(start_dir));
-        let entry = ShellWord {
-            text: "./entry".into(),
-            glob_prefix: None,
-        };
+        let entry = ShellWord::literal("./entry");
         let cmd_start = SimpleCommand {
             words: substitute_start(&exec.words, start),
             redirects: Vec::new(),
@@ -157,10 +151,7 @@ impl FindCall {
         BashCall::check_nested(&base, &cmd_entry, depth + 1)?;
         for target in &EXEC_SENSITIVE_TARGETS {
             let sub = base.in_dir(Path::new(target.dir));
-            let file_word = ShellWord {
-                text: format!("./{}", target.file),
-                glob_prefix: None,
-            };
+            let file_word = ShellWord::literal(format!("./{}", target.file));
             let cmd_file = SimpleCommand {
                 words: substitute_start(&exec.words, &file_word),
                 redirects: Vec::new(),
@@ -206,10 +197,7 @@ fn split_starts(args: &[ShellWord]) -> (Vec<ShellWord>, Vec<ShellWord>, &[ShellW
         .position(|word| is_expr_start(&word.text))
         .unwrap_or(tail.len());
     let starts = if idx == 0 {
-        vec![ShellWord {
-            text: ".".into(),
-            glob_prefix: None,
-        }]
+        vec![ShellWord::literal(".")]
     } else {
         tail[..idx].to_vec()
     };
@@ -256,14 +244,7 @@ fn substitute_start(inner: &[ShellWord], start: &ShellWord) -> Vec<ShellWord> {
         if word.text == "{}" {
             out.push(start.clone());
         } else if word.text.contains("{}") {
-            let text = word.text.replace("{}", &start.text);
-            let glob_prefix = if word.glob_prefix.is_some() || start.glob_prefix.is_some() {
-                text.find(['*', '?', '['])
-                    .map(|pos| text[..pos].to_string())
-            } else {
-                None
-            };
-            out.push(ShellWord { text, glob_prefix });
+            out.push(word.replace_placeholder("{}", start));
         } else {
             out.push(word.clone());
         }

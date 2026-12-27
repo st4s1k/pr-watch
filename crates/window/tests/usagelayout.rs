@@ -236,3 +236,28 @@ fn the_5h_chart_says_the_split_once() {
         1
     );
 }
+
+#[test]
+fn other_active_sources_heading_shows_only_when_other_sources_exist() {
+    let single = usage_at("usage-other-single.json", 640.0, usage_world());
+    assert!(
+        single.query_by_label("Other active sources").is_none(),
+        "single-source Usage pane must not show Other active sources heading"
+    );
+
+    let mut answer = usage_world();
+    answer.providers.agy = true;
+    let mut other = answer.sources[0].clone();
+    other.id = "agy-claude".into();
+    other.name = "Antigravity Claude".into();
+    other.summary = "65.0 % week used".into();
+    answer.sources.push(other);
+
+    let multi = usage_at("usage-other-multi.json", 640.0, answer);
+    let heading = multi.get_by_label("Other active sources").rect();
+    let other_row = multi.get_by_label("Antigravity Claude").rect();
+    assert!(
+        heading.bottom() <= other_row.top() + 1.0,
+        "heading {heading:?} should sit above other source row {other_row:?}"
+    );
+}

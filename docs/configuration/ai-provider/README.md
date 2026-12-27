@@ -46,8 +46,7 @@ The skills Claude reviews, fixes and rebases with, such as `prw-pr-review`. **Ho
 On puts them in `~/.claude/skills` as your copy. Your edits stay, and an update merges them with the release's. Off
 takes them out of `~/.claude/skills` and keeps your copy with its edits.
 
-PR Watch's own sessions load them too, so keep this on while it reviews, fixes or builds for you
-([Reviews](../reviews/README.md)). In a terminal: `ticket-workflow install --skills`.
+PR Watch's own sessions load them too, so keep this on while it reviews, fixes, or builds for you ([Reviews](../../reviews/README.md)).
 
 If `CLAUDE_CONFIG_DIR` is set, PR Watch writes skills, the waiting-PRs hook, and permission rules there instead of `~/.claude`. An app opened from the Dock does not read variables from your shell's start file, so it still uses `~/.claude`.
 

@@ -21,7 +21,7 @@ Key `jira_site`, default `""`, e.g. `https://acme.atlassian.net`. Rule: starts w
 
 Jira takes a token only with the address of the account that made it.
 
-PR Watch keeps it with the token in the system's password store, never in `config.json`. `ticket-workflow jira login` writes to the same store, and Settings shows where the login lives. An older Jira login file moves there once at app start. Press **Save** under the token to keep it.
+PR Watch keeps your email and token in the system's password store, never in `config.json`. Settings shows where the login lives. An older Jira login file moves there once at app start. Press **Save** under the token to keep it.
 
 ### API token
 

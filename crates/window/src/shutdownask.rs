@@ -16,7 +16,7 @@ impl ShutdownAsk {
         let (title, sub) = ask.words(answer);
         let modal = Dialog::modal(ctx, Id::unique("prw-shutdown-ask")).show(ctx, |ui| {
             let t = theme::tokens(ui.ctx());
-            ui.set_max_width(theme::ASK_WIDTH);
+            ui.set_max_width(Dialog::max_width(ui, theme::ASK_WIDTH));
             ui.label(RichText::new(title).font(semibold(theme::HEADING)));
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(sub).color(t.muted));

@@ -18,7 +18,7 @@ pub enum Answer {
 
 pub fn body(ui: &mut Ui, question: Question<'_>, first: bool) -> Answer {
     let t = theme::tokens(ui.ctx());
-    ui.set_max_width(theme::ASK_WIDTH);
+    ui.set_max_width(Dialog::max_width(ui, theme::ASK_WIDTH));
     ui.label(RichText::new(question.title).font(semibold(theme::HEADING)));
     ui.add_space(theme::ROW_GAP);
     for line in question.lines {

@@ -43,8 +43,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   its plan is ready, on its card there. [More](../README.md#what-you-see-first)
 - **Get the findings into your session**: turn on **Auto-fix** in Settings › **My PRs**, then the card's **Auto-fix**.
   [More](../my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)
-- **Ask the review about its findings**: your session runs `ticket-workflow reply <repo> <pr> <id> "<text>"`, and
-  the answer comes back to it. [More](../my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)
+- **Ask the review about its findings**: reply in your coding session so its skill sends your question and brings back the answer. [More](../my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)
 - **Hold the reviews of your own PRs**: turn off **Private review** in Settings › **My PRs**. **Review now** still runs one.
   [More](../my-prs/README.md#the-private-review)
 - **See when your PR's checks fail or still run**: look under **Not ready** in **Detail** for failing checks, and on the PR row or **Merge** for running required checks.
@@ -75,5 +74,4 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   **Activity** is its own button there. [More](../logs/README.md)
 - **See every session it started, and any rogue one**: open **Sessions**, a button at the bottom of the left bar. A rogue one is red, with
   **End it**. [More](../activity/README.md#sessions)
-- **Report a PR Watch problem from any session**: run `ticket-workflow report "<what went wrong>"` (or `pr-watch report "<what went wrong>"` in review sessions). It adds one
-  Warning, with no notification. [More](../errors/README.md)
+- **Report a PR Watch problem**: press **Report a bug** in **Errors**, or run `bin/ticket-workflow report "<what went wrong>"` from the app's `bin/` folder to add a Warning. [More](../errors/README.md)

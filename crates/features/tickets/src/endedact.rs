@@ -26,7 +26,12 @@ impl EndedAct<'_> {
             Record::set_restarted(conn, &session.id, true)
                 .map_err(Error::from)
                 .and_then(|()| match self.run.pick_up(conn, key, session) {
-                    Ok(_) => Ok(()),
+                    Ok(active) => {
+                        if active != session.id {
+                            Record::set_restarted(conn, &active, true)?;
+                        }
+                        Ok(())
+                    }
                     Err(why) => {
                         Record::set_restarted(conn, &session.id, false)
                             .or_log("give back restart retry");
@@ -34,9 +39,13 @@ impl EndedAct<'_> {
                     }
                 })
         } else {
-            self.run
-                .pick_up(conn, key, session)
-                .and_then(|_| Record::set_restarted(conn, &session.id, true).map_err(Error::from))
+            self.run.pick_up(conn, key, session).and_then(|active| {
+                Record::set_restarted(conn, &session.id, true)?;
+                if active != session.id {
+                    Record::set_restarted(conn, &active, true)?;
+                }
+                Ok(())
+            })
         };
         let said = match went {
             Ok(()) => {

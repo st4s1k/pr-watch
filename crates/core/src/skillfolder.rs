@@ -28,6 +28,17 @@ impl SkillFolder {
             .into_iter()
             .find(|path| path.join("SKILL.md").is_file())
     }
+
+    pub fn file(state_dir: &StateDir, skill: &str, rel: &str) -> Option<PathBuf> {
+        let mut paths = vec![state_dir.join("skills").join(skill).join(rel)];
+        if let Some(claude) = Cli::claude_dir() {
+            paths.push(claude.join("skills").join(skill).join(rel));
+        }
+        if let Some(folder) = Self::of(state_dir, skill) {
+            paths.push(folder.join(rel));
+        }
+        paths.into_iter().find(|path| path.is_file())
+    }
 }
 
 #[cfg(test)]

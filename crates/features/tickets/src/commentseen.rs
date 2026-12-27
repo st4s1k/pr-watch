@@ -1,11 +1,13 @@
 use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
 use crate::read::Read;
-use crate::rules::newcomments::CommentTriage;
+use crate::rules::newcomments::{CommentTriage, TriageDue};
+use crate::testing::Testing;
 use crate::Error;
 use prw_core::log::OrLog;
 use prw_core::table::Who;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,27 +39,42 @@ impl CommentSeen<'_> {
         Ok(())
     }
 
-    pub fn into_chat(&self, conn: &mut Db, chat_id: &str) -> Option<TriagedMessage> {
+    pub fn into_chat(
+        &self,
+        conn: &mut Db,
+        state_dir: &StateDir,
+        chat_id: &str,
+    ) -> Option<TriagedMessage> {
         let Self { key, now, .. } = *self;
-        if NewComment::of(conn, key).state() != Some(NewComment::New) {
-            return None;
-        }
-        let comment = NewComment::note(conn, KEPT, key)?;
-        let status = Read::kept(conn)["rows"]
+        let state = NewComment::of(conn, key).state();
+        let comment = NewComment::note(conn, KEPT, key);
+        let pending_id = NewComment::pending_triage_id(conn, key);
+        let triaged_id = NewComment::triaged_id(conn, key);
+        let kept = Read::kept(conn);
+        let row = kept["rows"]
             .as_array()
             .into_iter()
             .flatten()
-            .find(|row| row["key"].as_str() == Some(key))
-            .and_then(|row| row["status"].as_str())
-            .unwrap_or("")
-            .to_string();
-        let triage = CommentTriage::from_kept(key, &status, &comment);
-        let already_triaged = !triage.comment_id.is_empty()
-            && NewComment::triaged_id(conn, key).as_deref() == Some(triage.comment_id.as_str());
-        if already_triaged {
-            self.press(conn).or_log("comment seen");
-            return None;
+            .find(|row| row["key"].as_str() == Some(key));
+        let status = row.and_then(|row| row["status"].as_str()).unwrap_or("");
+        let category = row.and_then(|row| row["category"].as_str()).unwrap_or("");
+        let in_testing = Testing::given(state_dir).named(status);
+        let triage = TriageDue {
+            key,
+            category,
+            status,
+            in_testing,
+            state,
+            comment: comment.as_ref(),
+            pending_id: pending_id.as_deref(),
+            triaged_id: triaged_id.as_deref(),
         }
+        .decide();
+        if let Some(ref triage) = triage {
+            NewComment::set_pending_triage(conn, key, &triage.comment_id);
+        }
+        self.press(conn).or_log("comment seen");
+        let triage = triage?;
         let n = match NewComment::put_bubble(conn, chat_id, &triage, now) {
             Ok(n) => n,
             Err(why) => {

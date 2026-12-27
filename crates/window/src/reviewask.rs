@@ -71,7 +71,7 @@ impl ReviewAsk {
 
     fn body(&self, ui: &mut Ui) -> Answer {
         let t = theme::tokens(ui.ctx());
-        ui.set_max_width(theme::DIALOG_WIDTH);
+        ui.set_max_width(Dialog::max_width(ui, theme::DIALOG_WIDTH));
         ui.horizontal_wrapped(|ui| {
             let heading = format!("Review {} #{}", self.repo, self.number);
             ui.label(RichText::new(heading).font(semibold(theme::HEADING)));

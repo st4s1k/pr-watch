@@ -75,10 +75,7 @@ struct WorkDir {
 }
 
 impl WorkDir {
-    fn create() -> Result<Self, BundleError> {
-        let base = std::env::var_os("TMPDIR")
-            .filter(|val| !val.is_empty())
-            .map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
+    fn create_in(base: &Path) -> Result<Self, BundleError> {
         let pid = std::process::id();
         for _ in 0..64 {
             let n = WORK_COUNTER.fetch_add(1, Ordering::SeqCst);
@@ -111,6 +108,9 @@ impl Drop for WorkDir {
 }
 
 pub trait BundleTools {
+    fn temp_dir(&self) -> PathBuf {
+        std::env::temp_dir()
+    }
     fn find_cargo(&self, env: &BuildEnv) -> Result<PathBuf, BundleError>;
     fn run_cargo(&mut self, cargo: &Path, call: &CargoCall) -> Result<(), BundleError>;
     fn ensure_macos(&self) -> Result<(), BundleError>;
@@ -721,7 +721,7 @@ impl<T: BundleTools> Bundler<T> {
         }
         self.tools.ensure_macos()?;
 
-        let work = WorkDir::create()?;
+        let work = WorkDir::create_in(&self.tools.temp_dir())?;
         let title = request.title();
         let app_dir_name = format!("{title}.app");
         let app = work.path().join(&app_dir_name);

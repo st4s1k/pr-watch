@@ -23,3 +23,14 @@ fn a_span_is_slowed_by_the_computer_only_when_it_is_busy_and_the_own_time_is_wit
     assert!(!budget.slowed_by_the_computer(Some(101.0), true));
     assert!(!budget.slowed_by_the_computer(None, true));
 }
+
+#[test]
+fn is_over_skips_frames_slowed_by_a_busy_computer() {
+    let budget = Budget::of(BUDGETS, "window.frame").unwrap();
+    assert!(!budget.is_over(99.0, Some(99.0), false));
+    assert!(!budget.is_over(526.6, Some(4.0), true));
+    assert!(!budget.is_over(526.6, Some(100.0), true));
+    assert!(budget.is_over(150.0, Some(4.0), false));
+    assert!(budget.is_over(150.0, Some(122.0), true));
+    assert!(budget.is_over(150.0, None, true));
+}

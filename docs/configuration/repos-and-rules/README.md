@@ -181,8 +181,7 @@ there are none until you add one. Each preset names its host; the evidence of a 
 }
 ```
 
-- An update never touches your file (the app's swaps only the app), and `ticket-workflow uninstall --keep` keeps it,
-  as **Uninstall PR Watch…** does with **Keep my settings** ticked.
+- An update never touches your file because it replaces only the app. **Uninstall PR Watch…** keeps it when **Keep my settings** is ticked.
 
 **Use** on a preset in ⚙ Settings › **Repos & rules** › **Groups & presets** adds its repos, sets their switches and fills its hours and
 interval.

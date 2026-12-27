@@ -11,6 +11,7 @@ use prw_store::store::Db;
 use prw_store::DbChange;
 use prw_tickets::CommentSeen;
 use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 pub(crate) struct OpenedTriage {
@@ -24,6 +25,7 @@ pub(crate) struct OpenedTriage {
 pub(crate) struct ChatOpened {
     pub args: Value,
     pub registry: Arc<Registry>,
+    pub state_dir: StateDir,
 }
 
 impl DbChange for ChatOpened {
@@ -50,7 +52,7 @@ impl DbChange for ChatOpened {
                     key,
                     now,
                 }
-                .into_chat(db, id)
+                .into_chat(db, &self.state_dir, id)
                 .map(|triaged| {
                     let prompt = triaged.triage.prompt();
                     OpenedTriage {

@@ -537,6 +537,16 @@ fn glob_traversal_segments_are_refused_for_reads_deletes_and_git_paths() {
         "git diff -- .[.]/tokens".to_string(),
         "git diff -- .?/tokens".to_string(),
         "git log -- .[.]/tokens".to_string(),
+        r"cat s*c/.[\].]/.[\].]/.[\].]/secret".to_string(),
+        r"cat s*c/.[\!-.]/.[\!-.]/.[\!-.]/secret".to_string(),
+        "cat .[']'.]/secret".to_string(),
+        "cat .['!'-'.']/secret".to_string(),
+        "cat '..'/foo*".to_string(),
+        r"rm -rf .[\].]/outside".to_string(),
+        r"git diff -- s*c/.[\!-.]/secret".to_string(),
+        r"find s*c/.[\].] -name x -exec cat {} ';'".to_string(),
+        "grep --regexp='..'/foo* a.txt".to_string(),
+        "grep -e'..'/foo* a.txt".to_string(),
     ] {
         let out = bash_sess(&s, &build, &work, &bad);
         assert!(
@@ -550,6 +560,9 @@ fn glob_traversal_segments_are_refused_for_reads_deletes_and_git_paths() {
         "cat .[.]/tokens",
         "cat .?/secret",
         "git diff -- .[.]/tokens",
+        r"cat s*c/.[\].]/.[\].]/.[\].]/secret",
+        r"cat s*c/.[\!-.]/.[\!-.]/.[\!-.]/secret",
+        "cat .[']'.]/secret",
     ] {
         let out = bash_sess(&s, &review, &job, bad);
         assert!(
@@ -565,6 +578,10 @@ fn glob_traversal_segments_are_refused_for_reads_deletes_and_git_paths() {
         format!("rm -rf {pad}/*"),
         "git diff -- src/*.rs".to_string(),
         "grep '.[.]' a.txt".to_string(),
+        "cat '.*'/foo*".to_string(),
+        r#"cat ".*"/foo*"#.to_string(),
+        "git diff -- '.*'/foo*".to_string(),
+        "grep --regexp='.*'/foo* a.txt".to_string(),
     ] {
         let out = bash_sess(&s, &build, &work, &ok);
         assert_eq!(out.code, 0, "harmless glob '{ok}': {}", out.err);

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Default usage pace gate values
+
+- **Changed** Fresh Calendar pace gate settings in Usage now default to `0` % for **Ahead at most**, **Spend now**, and **Gap**. **Pause from** defaults to `10` and **Corner** defaults to `5`. Your saved values stay unchanged.
+
 ### Cut review rules validation into smaller functions
 
 - **Changed** Nothing changes for you. `review_rules` in `crates/features/settings/src/rows.rs` drops from 123 lines to 15 by moving each step into a helper method on `Rows`.

@@ -755,3 +755,22 @@ fn the_limits_written_as_json_have_no_list_of_modes() {
     assert_eq!(limits["mode"], "whole", "{limits}");
     assert!(limits.get("modes").is_none(), "{limits}");
 }
+
+#[test]
+fn default_limits_view_and_usage_limits_wire_use_pace_gate_defaults() {
+    let view = serde_json::to_value(Answer::view(&Limits::default(), None)).unwrap();
+    assert_eq!(view["points"], json!(0), "{view}");
+    assert_eq!(view["spend"], json!(0), "{view}");
+    assert_eq!(view["pause_start"], json!(10), "{view}");
+    assert_eq!(view["corner"], json!(5), "{view}");
+    assert!(view["gap"].is_null(), "{view}");
+
+    let wire: prw_answers::usage::UsageLimits = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(prw_answers::usage::UsageLimits::DEFAULT_GAP, 0.0);
+    assert_eq!(wire, prw_answers::usage::UsageLimits::default());
+    assert_eq!(wire.points, 0.0);
+    assert_eq!(wire.spend, 0.0);
+    assert_eq!(wire.pause_start, 10.0);
+    assert_eq!(wire.corner, 5.0);
+    assert_eq!(wire.gap, None);
+}

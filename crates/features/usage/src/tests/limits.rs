@@ -133,3 +133,16 @@ fn workdays_kept_counts_weekdays_before_reset_and_until_pause_finds_catchup() {
     let until = cal.until_pause(start, reset, 45.0, start, None, 0.0);
     assert!(until > start && until <= reset - i64::from(LAST_HOURS) * 3600);
 }
+
+#[test]
+fn defaults_use_preferred_pace_gate_values_without_changing_legacy_budget() {
+    for limits in [Limits::default(), Limits::of(&serde_json::json!({}))] {
+        assert_eq!(limits.points, 0.0);
+        assert_eq!(limits.spend, 0.0);
+        assert_eq!(limits.pause_start, 10.0);
+        assert_eq!(limits.corner, 5.0);
+        assert_eq!(limits.pace_gap(), 0.0);
+    }
+    assert_eq!(default_gap(20.0), 1.0);
+    assert!((budget_at(20.0, 0, WEEK, WEEK / 10) - 4.0).abs() < 0.2);
+}

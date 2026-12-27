@@ -57,13 +57,13 @@ Under the session-kind table, **Model per review ›** opens review model settin
 | `usage.follow_line` | Switch | `false` |
 | `usage.points` | Number (`-100` to `50` %) | `0` |
 | `usage.keep_day` | Number (`0` to `100` %) | `8` |
-| `usage.pause_start` | Number (`0` to `100`, start slope) | `2` |
-| `usage.corner` | Number (`0` to `10`) | `1` |
+| `usage.pause_start` | Number (`0` to `100`, start slope) | `10` |
+| `usage.corner` | Number (`0` to `10`) | `5` |
 | `usage.spend` | Number (`0` to `50` %) | `0` |
 | `usage.spend_at` | Epoch seconds or empty | Empty |
 | `usage.spend_end` | Epoch seconds or empty (after it, **Spend now** fades out) | Empty |
 | `usage.resume` | Switch | `false` |
-| `usage.gap` | Number (`0` to `100` %) or empty | Default gap |
+| `usage.gap` | Number (`0` to `100` %) or empty | `0` |
 | `usage.week` | `5`, `10`, `20`, `30`, `50` or empty | Empty |
 | `usage.window` | `5`, `10`, `20`, `30`, `50` or empty | Empty |
 | `usage.stop_week` | `70`, `80`, `90` or empty | Empty |

@@ -759,13 +759,13 @@ fn gap_uses_stepper_with_default_when_unset() {
         prw.usage_answers(vec![Ok(answer)]),
     );
     let gap = reach(&mut harness, Role::SpinButton, "Gap");
-    assert_eq!(gap.accesskit_node().value().as_deref(), Some("5"));
+    assert_eq!(gap.accesskit_node().value().as_deref(), Some("0"));
     harness.get_by_role_and_label(Role::Button, "Gap down");
     harness
         .get_by_role_and_label(Role::Button, "Gap up")
         .click();
     harness.run_steps(3);
-    assert_eq!(saved(&seen), [pair("usage.gap", "5.1")]);
+    assert_eq!(saved(&seen), [pair("usage.gap", "0.1")]);
 }
 
 #[test]

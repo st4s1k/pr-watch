@@ -113,7 +113,9 @@ impl Default for UsageLimits {
 }
 
 impl UsageLimits {
-    pub const DEFAULT_GAP: f64 = 5.0;
+    pub const DEFAULT_GAP: f64 = 0.0;
+    pub const DEFAULT_PAUSE_START: f64 = 10.0;
+    pub const DEFAULT_CORNER: f64 = 5.0;
 
     fn default_mode() -> String {
         "whole".into()
@@ -124,11 +126,11 @@ impl UsageLimits {
     }
 
     fn default_pause_start() -> f64 {
-        2.0
+        Self::DEFAULT_PAUSE_START
     }
 
     fn default_corner() -> f64 {
-        1.0
+        Self::DEFAULT_CORNER
     }
 
     pub fn words(none: &str, choices: &[u32]) -> Vec<String> {

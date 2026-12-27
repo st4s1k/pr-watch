@@ -623,7 +623,7 @@ fn every_config_key_remains_present_and_editable() {
         .flat_map(|s| s.parts)
         .filter(|p| p.kind.is_plain())
         .count();
-    assert_eq!(plain_count, 97);
+    assert_eq!(plain_count, 110);
     assert_eq!(SETTINGS.len(), 88);
     for field in &FIELDS {
         if field.key == "label" {
@@ -732,4 +732,82 @@ fn empty_limit_numbers_show_no_limit_hint_and_jira_site_says_address_once() {
         .find(|s| s.name == "Site")
         .expect("Site setting in table");
     assert_eq!(site.help, "Your Jira address.");
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn executor_part_shows_only_for_antigravity_orchestrator_rows() {
+    let agy_default = answer("exec-agy-default", &json!({"sessions": {"cli": "agy"}}));
+    let building = setting(&agy_default, "claude", "Building a ticket")["parts"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(building.len(), 3, "{building:?}");
+    assert_eq!(
+        building[2]["key"],
+        json!("auto_review.models.building.executor")
+    );
+    assert_eq!(building[2]["label"], json!("Executor"));
+    assert_eq!(building[2]["value"], json!("gemini-4-hydrogen"));
+    assert_eq!(building[2]["default"], json!("gemini-4-hydrogen"));
+    let ids: Vec<&str> = building[2]["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c[0].as_str())
+        .collect();
+    assert!(ids.contains(&"gemini-4-hydrogen"), "{ids:?}");
+    assert!(ids.contains(&"gemini-helium"), "{ids:?}");
+    assert!(ids.contains(&"claude-opus-5-5"), "{ids:?}");
+    assert!(!ids.contains(&"gemini-pro-orchestrator-neon"), "{ids:?}");
+    assert!(!ids.contains(&"gemini-pro-orchestrator"), "{ids:?}");
+
+    let full = setting(&agy_default, "claude", "Full review of others' PRs")["parts"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(
+        full.len(),
+        2,
+        "non-orchestrator agy row omits executor: {full:?}"
+    );
+
+    let agy_custom = answer(
+        "exec-agy-custom",
+        &json!({
+            "sessions": {"cli": "agy"},
+            "auto_review": {
+                "models": {
+                    "agy": {
+                        "full": {
+                            "model": "gemini-pro-orchestrator",
+                            "effort": "medium",
+                            "executor": "gemini-helium"
+                        }
+                    }
+                }
+            }
+        }),
+    );
+    let custom_full = setting(&agy_custom, "claude", "Full review of others' PRs")["parts"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(custom_full.len(), 3, "{custom_full:?}");
+    assert_eq!(
+        custom_full[2]["key"],
+        json!("auto_review.models.full.executor")
+    );
+    assert_eq!(custom_full[2]["value"], json!("gemini-helium"));
+
+    let claude = answer("exec-claude", &json!({"sessions": {"cli": "claude"}}));
+    let claude_building = setting(&claude, "claude", "Building a ticket")["parts"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(
+        claude_building.len(),
+        2,
+        "claude row never shows executor: {claude_building:?}"
+    );
 }

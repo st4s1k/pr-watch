@@ -223,7 +223,8 @@ impl Options {
         let (row, _) = Self::row_and_task(job.kind, job.pass);
         let mut chosen = pick.runs_on(&Settings::of(state_dir), state_dir, row);
         if let Some(own) = &job.model {
-            chosen = Models::of(pick.cli, state_dir).over(chosen, &own.name, &own.effort);
+            chosen =
+                Models::of(pick.cli, state_dir).over(chosen, &own.name, &own.effort, &own.executor);
         }
         chosen
     }

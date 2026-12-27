@@ -127,6 +127,7 @@ fn options(prompt: &str, model: &str) -> Options {
         model: RunsOn {
             name: model.into(),
             effort: String::new(),
+            executor: String::new(),
         },
         words: Kind::Review,
         folder: PathBuf::new(),
@@ -198,12 +199,7 @@ fn a_chat_s_first_prompt_is_its_context_alone() {
         input: "the context",
         ..job(Kind::Chat, false)
     };
-    let pick = Pick {
-        cli: Cli::Claude,
-        model: String::new(),
-        effort: String::new(),
-        why: String::new(),
-    };
+    let pick = Pick::plain(Cli::Claude);
     assert_eq!(
         Options::of(&chat, &state, "id", &pick).prompt,
         "the context"
@@ -380,15 +376,11 @@ fn chosen_for_chat(settings: &str, own: Option<(&str, &str)>) -> (String, String
         model: own.map(|(name, effort)| RunsOn {
             name: name.into(),
             effort: effort.into(),
+            executor: String::new(),
         }),
         ..job(Kind::Chat, false)
     };
-    let pick = Pick {
-        cli: Cli::Claude,
-        model: String::new(),
-        effort: String::new(),
-        why: String::new(),
-    };
+    let pick = Pick::plain(Cli::Claude);
     let model = Options::chosen(&chat, &state, &pick);
     std::fs::remove_dir_all(&dir).unwrap();
     (model.name, model.effort)
@@ -475,4 +467,64 @@ fn chat_and_watch_get_none() {
         assert_eq!(step_of(kind, Pass::Full), None, "{kind:?}");
         assert_eq!(job(kind, false).page(&state).unwrap(), None, "{kind:?}");
     }
+}
+
+#[test]
+fn chosen_carries_orchestrator_executor_from_row_rule_and_job_override() {
+    let dir = prw_types::fresh_dir("prw-options-exec");
+    let state = StateDir::new(&dir);
+    let config = json!({
+        "sessions": {
+            "cli": "agy",
+            "provider_rules": [
+                {
+                    "session": "plan",
+                    "cli": "agy",
+                    "model": "gemini-pro-orchestrator-neon",
+                    "effort": "high",
+                    "executor": "claude-opus-5-5"
+                }
+            ]
+        },
+        "auto_review": {
+            "models": {
+                "agy": {
+                    "building": {
+                        "model": "gemini-pro-orchestrator-neon",
+                        "effort": "high",
+                        "executor": "gemini-helium"
+                    }
+                }
+            }
+        }
+    });
+    std::fs::write(state.config(), config.to_string()).unwrap();
+    let settings = Settings::from(config);
+
+    let from_row = Options::chosen(
+        &job(Kind::Build, false),
+        &state,
+        &Pick::of(&settings, Kind::Build),
+    );
+    assert_eq!(from_row.executor, "gemini-helium");
+
+    let from_rule = Options::chosen(
+        &job(Kind::Plan, false),
+        &state,
+        &Pick::of(&settings, Kind::Plan),
+    );
+    assert_eq!(from_rule.executor, "claude-opus-5-5");
+
+    let job_override = Job {
+        model: Some(RunsOn {
+            name: "gemini-pro-orchestrator-neon".into(),
+            effort: "medium".into(),
+            executor: "gemini-4-neon".into(),
+        }),
+        ..job(Kind::Build, false)
+    };
+    let overridden = Options::chosen(&job_override, &state, &Pick::of(&settings, Kind::Build));
+    assert_eq!(overridden.executor, "gemini-4-neon");
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

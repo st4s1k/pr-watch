@@ -189,15 +189,12 @@ impl Triage {
         let reads: Vec<PathBuf> = folder.iter().cloned().collect();
         let folder_text = folder.as_ref().map(|dir| dir.display().to_string());
         let text = TriagePlan::prompt(story, due, &rules, folder_text.as_deref());
-        let (mut raw_model, mut raw_effort) = settings.model_of(cli, "planning");
-        if !pick.model.is_empty() {
-            raw_model.clone_from(&pick.model);
-        }
-        if !pick.effort.is_empty() {
-            raw_effort.clone_from(&pick.effort);
-        }
-        let flags =
-            prw_core::cli::models::Models::of(cli, state_dir).flags(&raw_model, &raw_effort);
+        let runs = pick.runs_on(&settings, state_dir, "planning");
+        let flags = prw_core::cli::models::Models::of(cli, state_dir).flags(
+            &runs.name,
+            &runs.effort,
+            &runs.executor,
+        );
         let ask = SortAsk {
             story: story.key.to_string(),
             keys: due.iter().map(|one| one.key.to_string()).collect(),

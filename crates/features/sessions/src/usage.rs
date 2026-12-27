@@ -87,12 +87,10 @@ impl SessionUsage {
         claude: &dyn Provider,
         notifier: &dyn Notifier,
     ) -> Result<Option<String>, Error> {
-        let model = Settings::of(state_dir).model_of(cli, kind.model_row()).0;
+        let model = Settings::of(state_dir).model_of(cli, kind.model_row()).name;
         let pick = prw_core::cli::pick::Pick {
-            cli,
             model,
-            effort: String::new(),
-            why: String::new(),
+            ..prw_core::cli::pick::Pick::plain(cli)
         };
         Self::held_pick(conn, state_dir, &pick, kind, now, claude, notifier)
     }

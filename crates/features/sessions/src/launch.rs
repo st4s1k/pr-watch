@@ -253,6 +253,7 @@ impl<'a> Launcher<'a> {
                 } else {
                     pick.effort
                 },
+                executor: pick.executor,
                 why: pick.why,
             }
         } else {
@@ -260,6 +261,7 @@ impl<'a> Launcher<'a> {
                 cli: session.cli,
                 model: session.cli_model.clone(),
                 effort: session.cli_effort.clone(),
+                executor: String::new(),
                 why: session.cli_why.clone(),
             }
         };
@@ -353,22 +355,17 @@ impl<'a> Launcher<'a> {
         let key_str = session.key.to_string();
         let job = Self::job_again(&session, &pr, &key_str, input);
         let program = session.cli.program()?;
-        let (model, effort) = if !session.cli_model.is_empty() || !session.cli_effort.is_empty() {
-            (session.cli_model.clone(), session.cli_effort.clone())
+        let resolved = Pick::of(&Settings::of(self.state_dir), session.kind);
+        let mut pick = if resolved.cli == session.cli {
+            resolved
         } else {
-            let resolved = Pick::of(&Settings::of(self.state_dir), session.kind);
-            if resolved.cli == session.cli {
-                (resolved.model, resolved.effort)
-            } else {
-                (String::new(), String::new())
-            }
+            Pick::plain(session.cli)
         };
-        let pick = Pick {
-            cli: session.cli,
-            model,
-            effort,
-            why: session.cli_why.clone(),
-        };
+        if !session.cli_model.is_empty() || !session.cli_effort.is_empty() {
+            pick.model.clone_from(&session.cli_model);
+            pick.effort.clone_from(&session.cli_effort);
+        }
+        pick.why.clone_from(&session.cli_why);
         if Record::restart(&mut conn, id, clock::now())? == Restarted::RunsAlready {
             return Err(Error::RunsAlready(id.to_string()));
         }
@@ -448,14 +445,12 @@ impl<'a> Launcher<'a> {
         cli: Cli,
     ) -> Result<SessionId, Error> {
         let pick = Pick {
-            cli,
-            model: String::new(),
-            effort: String::new(),
             why: format!(
                 "{}: {} reached its usage limit",
                 cli.name(),
                 prior.cli.name()
             ),
+            ..Pick::plain(cli)
         };
         let named = format!("{}-{}", prior.id, cli.word());
         let mut wanted = Self::wanted_record(job, None, Some(&named), &pick)?;

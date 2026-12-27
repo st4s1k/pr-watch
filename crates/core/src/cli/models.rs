@@ -40,59 +40,80 @@ const EFFORT_WORDS: [(&str, &str, &str); 5] = [
     ("max", "Max", "Max"),
 ];
 
-const ORCHESTRATORS: [(&str, &str, &str, &str, &[&str]); 2] = [
-    (
-        "gemini-pro-orchestrator-neon",
-        "Orchestrator (Neon)",
-        "Gemini 4 Neon",
-        "Gemini 4 Hydrogen",
-        &["low", "medium", "high", "xhigh"],
-    ),
-    (
-        "gemini-pro-orchestrator",
-        "Orchestrator (Carbon)",
-        "Gemini 4 Carbon",
-        "Gemini 4 Hydrogen",
-        &["low", "medium", "high"],
-    ),
+struct Orchestrator {
+    id: &'static str,
+    name: &'static str,
+    planner_id: &'static str,
+    default_executor_id: &'static str,
+    efforts: &'static [&'static str],
+}
+
+struct FallbackModel {
+    id: &'static str,
+    name: &'static str,
+    efforts: &'static [&'static str],
+}
+
+const DEFAULT_EXECUTOR_ID: &str = "gemini-4-hydrogen";
+
+const ORCHESTRATORS: [Orchestrator; 2] = [
+    Orchestrator {
+        id: "gemini-pro-orchestrator-neon",
+        name: "Orchestrator (Neon)",
+        planner_id: "gemini-4-neon",
+        default_executor_id: DEFAULT_EXECUTOR_ID,
+        efforts: &["low", "medium", "high", "xhigh"],
+    },
+    Orchestrator {
+        id: "gemini-pro-orchestrator",
+        name: "Orchestrator (Carbon)",
+        planner_id: "gemini-4-carbon",
+        default_executor_id: DEFAULT_EXECUTOR_ID,
+        efforts: &["low", "medium", "high"],
+    },
 ];
 
-const FALLBACK_AGY: [(&str, &str, &[&str]); 7] = [
-    (
-        "gemini-4-neon",
-        "Gemini 4 Neon",
-        &["low", "medium", "high", "xhigh"],
-    ),
-    (
-        "gemini-4-carbon",
-        "Gemini 4 Carbon",
-        &["low", "medium", "high"],
-    ),
-    (
-        "gemini-4-hydrogen",
-        "Gemini 4 Hydrogen",
-        &["low", "medium", "high", "xhigh"],
-    ),
-    (
-        "gemini-pro-orchestrator-neon",
-        "Orchestrator (Neon)",
-        &["low", "medium", "high", "xhigh"],
-    ),
-    (
-        "gemini-pro-orchestrator",
-        "Orchestrator (Carbon)",
-        &["low", "medium", "high"],
-    ),
-    (
-        "claude-opus-5-5",
-        "Claude Opus 5.5",
-        &["low", "medium", "high"],
-    ),
-    (
-        "claude-sonnet-5-5",
-        "Claude Sonnet 5.5",
-        &["low", "medium", "high"],
-    ),
+const FALLBACK_AGY: [FallbackModel; 8] = [
+    FallbackModel {
+        id: "gemini-4-neon",
+        name: "Gemini Neon",
+        efforts: &["low", "medium", "high", "xhigh"],
+    },
+    FallbackModel {
+        id: "gemini-4-carbon",
+        name: "Gemini Carbon",
+        efforts: &["low", "medium", "high"],
+    },
+    FallbackModel {
+        id: "gemini-helium",
+        name: "Gemini Helium",
+        efforts: &["low", "medium", "high", "xhigh"],
+    },
+    FallbackModel {
+        id: "gemini-4-hydrogen",
+        name: "Gemini Hydrogen",
+        efforts: &["low", "medium", "high", "xhigh"],
+    },
+    FallbackModel {
+        id: "gemini-pro-orchestrator-neon",
+        name: "Orchestrator (Neon)",
+        efforts: &["low", "medium", "high", "xhigh"],
+    },
+    FallbackModel {
+        id: "gemini-pro-orchestrator",
+        name: "Orchestrator (Carbon)",
+        efforts: &["low", "medium", "high"],
+    },
+    FallbackModel {
+        id: "claude-opus-5-5",
+        name: "Claude Opus 5.5",
+        efforts: &["low", "medium", "high"],
+    },
+    FallbackModel {
+        id: "claude-sonnet-5-5",
+        name: "Claude Sonnet 5.5",
+        efforts: &["low", "medium", "high"],
+    },
 ];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -103,6 +124,7 @@ pub struct Models {
 
 impl Models {
     pub const CACHE_FILE: &str = "agy-models.json";
+    pub const DEFAULT_EXECUTOR: &str = DEFAULT_EXECUTOR_ID;
 
     pub fn from_models(models: Vec<Model>) -> Models {
         Models { models }
@@ -143,10 +165,10 @@ impl Models {
     fn fallback_agy() -> Vec<Model> {
         FALLBACK_AGY
             .iter()
-            .map(|(id, name, efforts)| Model {
-                id: (*id).into(),
-                name: (*name).into(),
-                efforts: efforts.iter().map(|effort| (*effort).into()).collect(),
+            .map(|one| Model {
+                id: one.id.into(),
+                name: one.name.into(),
+                efforts: one.efforts.iter().map(|effort| (*effort).into()).collect(),
             })
             .collect()
     }
@@ -179,18 +201,16 @@ impl Models {
                 continue;
             };
             if raw_id.contains("orchestrator") {
-                if let Some((id, name, _, _, efforts)) =
-                    ORCHESTRATORS.iter().find(|one| one.0 == raw_id)
-                {
-                    if !models.iter().any(|model| model.id == *id) {
+                if let Some(orch) = ORCHESTRATORS.iter().find(|one| one.id == raw_id) {
+                    if !models.iter().any(|model| model.id == orch.id) {
                         models.push(Model {
-                            id: (*id).into(),
+                            id: orch.id.into(),
                             name: if raw_name.is_empty() {
-                                (*name).into()
+                                orch.name.into()
                             } else {
                                 raw_name.to_string()
                             },
-                            efforts: efforts.iter().map(|effort| (*effort).into()).collect(),
+                            efforts: orch.efforts.iter().map(|effort| (*effort).into()).collect(),
                         });
                     }
                 }
@@ -278,7 +298,45 @@ impl Models {
     }
 
     pub fn is_orchestrator(model: &str) -> bool {
-        ORCHESTRATORS.iter().any(|one| one.0 == model)
+        ORCHESTRATORS.iter().any(|one| one.id == model)
+    }
+
+    pub fn has_orchestrator(&self, model: &str) -> bool {
+        Self::is_orchestrator(model) && self.models.iter().any(|one| one.id == model)
+    }
+
+    pub fn has_any_orchestrator(&self) -> bool {
+        self.models.iter().any(|one| Self::is_orchestrator(&one.id))
+    }
+
+    pub fn default_executor_for(model: &str) -> Option<&'static str> {
+        ORCHESTRATORS
+            .iter()
+            .find(|one| one.id == model)
+            .map(|one| one.default_executor_id)
+    }
+
+    pub fn executor_choices(&self) -> Vec<(String, String)> {
+        self.models
+            .iter()
+            .filter(|model| !Self::is_orchestrator(&model.id))
+            .map(|model| (model.id.clone(), model.name.clone()))
+            .collect()
+    }
+
+    pub fn kept_executor(&self, model: &str, executor: &str) -> String {
+        if !Self::is_orchestrator(model)
+            || executor.is_empty()
+            || executor == "default"
+            || Self::is_orchestrator(executor)
+        {
+            return String::new();
+        }
+        if self.models.iter().any(|one| one.id == executor) {
+            executor.to_string()
+        } else {
+            String::new()
+        }
     }
 
     pub fn kept(&self, model: &str, effort: &str) -> (String, String) {
@@ -309,41 +367,109 @@ impl Models {
         (model, effort)
     }
 
-    pub fn over(&self, base: RunsOn, model: &str, effort: &str) -> RunsOn {
+    pub fn over(&self, base: RunsOn, model: &str, effort: &str, executor: &str) -> RunsOn {
         let (model, effort) = if model.is_empty() {
             (String::new(), self.kept(&base.name, effort).1)
         } else {
             self.kept(model, effort)
         };
         let or_base = |own: String, base: String| if own.is_empty() { base } else { own };
+        let name = or_base(model, base.name);
+        let effort = or_base(effort, base.effort);
+        let executor = if Self::is_orchestrator(&name) {
+            let own_exec = self.kept_executor(&name, executor);
+            let base_exec = self.kept_executor(&name, &base.executor);
+            or_base(own_exec, base_exec)
+        } else {
+            String::new()
+        };
         RunsOn {
-            name: or_base(model, base.name),
-            effort: or_base(effort, base.effort),
+            name,
+            effort,
+            executor,
         }
     }
 
-    pub fn flags(&self, model: &str, effort: &str) -> ModelFlags {
+    fn display_and_efforts(&self, id: &str) -> (String, Vec<String>) {
+        if let Some(found) = self.models.iter().find(|one| one.id == id) {
+            return (found.name.clone(), found.efforts.clone());
+        }
+        if let Some(fallback) = FALLBACK_AGY.iter().find(|one| one.id == id) {
+            return (
+                fallback.name.into(),
+                fallback.efforts.iter().map(|e| (*e).into()).collect(),
+            );
+        }
+        (id.into(), Vec::new())
+    }
+
+    fn effort_rank(word: &str) -> Option<usize> {
+        EFFORT_WORDS.iter().position(|(known, _, _)| *known == word)
+    }
+
+    fn agy_effort_label(word: &str) -> &'static str {
+        EFFORT_WORDS
+            .iter()
+            .find(|(known, _, _)| *known == word)
+            .map_or("High", |(_, _, agy)| *agy)
+    }
+
+    fn clamp_effort_label(requested: &str, supported: &[String]) -> &'static str {
+        let wanted = if requested.is_empty() {
+            "high"
+        } else {
+            requested
+        };
+        if supported.is_empty() || supported.iter().any(|e| e == wanted) {
+            return Self::agy_effort_label(wanted);
+        }
+        if let Some(wanted_rank) = Self::effort_rank(wanted) {
+            if let Some(clamped) = supported
+                .iter()
+                .filter_map(|e| Self::effort_rank(e).map(|rank| (rank, e.as_str())))
+                .filter(|(rank, _)| *rank <= wanted_rank)
+                .max_by_key(|(rank, _)| *rank)
+                .map(|(_, word)| word)
+            {
+                return Self::agy_effort_label(clamped);
+            }
+        }
+        if supported.iter().any(|e| e == "high") {
+            return "High";
+        }
+        supported
+            .iter()
+            .filter_map(|e| Self::effort_rank(e).map(|rank| (rank, e.as_str())))
+            .max_by_key(|(rank, _)| *rank)
+            .map_or("High", |(_, word)| Self::agy_effort_label(word))
+    }
+
+    pub fn flags(&self, model: &str, effort: &str, executor: &str) -> ModelFlags {
         let (model, effort) = self.kept(model, effort);
-        if let Some((id, _, planner, executor, efforts)) =
-            ORCHESTRATORS.iter().find(|one| one.0 == model)
-        {
-            let chosen = if effort.is_empty() {
+        if let Some(orch) = ORCHESTRATORS.iter().find(|one| one.id == model) {
+            let requested = if effort.is_empty() {
                 "high"
-            } else if efforts.iter().any(|one| *one == effort) {
+            } else if orch.efforts.iter().any(|one| *one == effort) {
                 effort.as_str()
             } else {
                 "high"
             };
-            let label = EFFORT_WORDS
-                .iter()
-                .find(|(word, _, _)| *word == chosen)
-                .map_or("High", |(_, _, agy)| *agy);
+            let chosen_exec = self.kept_executor(&model, executor);
+            let exec_id = if chosen_exec.is_empty() {
+                orch.default_executor_id
+            } else {
+                chosen_exec.as_str()
+            };
+            let (planner_name, planner_efforts) = self.display_and_efforts(orch.planner_id);
+            let (executor_name, executor_efforts) = self.display_and_efforts(exec_id);
+            let planner_label = Self::clamp_effort_label(requested, &planner_efforts);
+            let executor_label = Self::clamp_effort_label(requested, &executor_efforts);
             return ModelFlags {
-                model: (*id).into(),
+                model: orch.id.into(),
                 effort: String::new(),
                 orchestrator: Some(json!({
-                    "planner": format!("{planner} ({label})"),
-                    "executor": format!("{executor} ({label})"),
+                    "planner": format!("{planner_name} ({planner_label})"),
+                    "executor": format!("{executor_name} ({executor_label})"),
                 })),
             };
         }

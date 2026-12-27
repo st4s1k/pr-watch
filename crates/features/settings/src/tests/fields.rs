@@ -8,6 +8,7 @@ use crate::table::SETTINGS;
 const UNREAD: &[&str] = &[
     "auto_review.models.channel.model",
     "auto_review.models.channel.effort",
+    "auto_review.models.channel.executor",
 ];
 
 fn sources(dir: &Path, found: &mut Vec<String>) {
@@ -98,7 +99,8 @@ fn chat_and_fix_have_model_rows() {
             keys,
             [
                 format!("auto_review.models.{row}.model"),
-                format!("auto_review.models.{row}.effort")
+                format!("auto_review.models.{row}.effort"),
+                format!("auto_review.models.{row}.executor")
             ]
         );
     }

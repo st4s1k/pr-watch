@@ -102,7 +102,7 @@ impl Handover {
             return Ok(Some(format!("{} reached its usage limit", cli.name())));
         }
         let chosen = if pick.model.is_empty() {
-            Settings::of(state_dir).model_of(cli, kind.model_row()).0
+            Settings::of(state_dir).model_of(cli, kind.model_row()).name
         } else {
             pick.model.clone()
         };
@@ -147,7 +147,7 @@ impl Handover {
             return Some(out);
         }
         let chosen = if pick.model.is_empty() {
-            Settings::of(state_dir).model_of(cli, kind.model_row()).0
+            Settings::of(state_dir).model_of(cli, kind.model_row()).name
         } else {
             pick.model.clone()
         };
@@ -235,14 +235,12 @@ impl Handover {
             return Err(Error::Held(why));
         }
         Ok(Pick {
-            cli: other,
-            model: String::new(),
-            effort: String::new(),
             why: format!(
                 "{}: {} reached its usage limit",
                 other.name(),
                 pick.cli.name()
             ),
+            ..Pick::plain(other)
         })
     }
 
@@ -376,12 +374,7 @@ impl Handover {
             record,
             fallback_on,
             &mut |cli| {
-                let candidate = Pick {
-                    cli,
-                    model: String::new(),
-                    effort: String::new(),
-                    why: String::new(),
-                };
+                let candidate = Pick::plain(cli);
                 Self::exhausted(
                     conn,
                     state_dir,
@@ -427,14 +420,12 @@ impl Handover {
             fallback_on,
             &mut |cli| {
                 let candidate = Pick {
-                    cli,
                     model: if cli == record.cli {
                         record.cli_model.clone()
                     } else {
                         String::new()
                     },
-                    effort: String::new(),
-                    why: String::new(),
+                    ..Pick::plain(cli)
                 };
                 match (claude, notifier) {
                     (Some(claude), Some(notifier)) => Self::exhausted(

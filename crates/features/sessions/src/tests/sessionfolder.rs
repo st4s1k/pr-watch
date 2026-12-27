@@ -49,12 +49,7 @@ fn review_job() -> Job<'static> {
 }
 
 fn agy_pick() -> Pick {
-    Pick {
-        cli: Cli::Agy,
-        model: String::new(),
-        effort: String::new(),
-        why: String::new(),
-    }
+    Pick::plain(Cli::Agy)
 }
 
 #[test]

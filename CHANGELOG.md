@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Choose the Antigravity Orchestrator executor and read live model names
+
+- **Added** You can now pick the executor model for Antigravity Orchestrator sessions in Settings.
+  In **AI provider**, both **Model per kind** and **Provider rules** show an **Executor** dropdown beside **Effort** for Antigravity Orchestrator rows.
+  It lists all non-orchestrator models from `agy models` and defaults to Gemini Hydrogen.
+- **Changed** Orchestrator planner and executor display names now come from live `agy models` output instead of hardcoded names.
+  Each model clamps its effort level to what it supports, so new models work without code changes.
+
 ### Fix theme contrast, dialog widths, scroll separation, and chat attachment height
 
 - **Fixed** Focus rings, danger buttons, hovered pill links, selected text, and amber rail badges now hold readable contrast across all 14 themes.

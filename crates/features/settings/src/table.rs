@@ -16,6 +16,7 @@ pub enum Kind {
     Pick(Choices),
     Model,
     Effort,
+    Executor,
     Groups,
     Repos,
     Action(&'static str),
@@ -223,6 +224,11 @@ macro_rules! model_row {
                     "Effort",
                     concat!("auto_review.models.", $kind, ".effort"),
                     Kind::Effort,
+                ),
+                part(
+                    "Executor",
+                    concat!("auto_review.models.", $kind, ".executor"),
+                    Kind::Executor,
                 ),
             ],
         }
@@ -1002,6 +1008,7 @@ impl Kind {
                 | Kind::Pick(_)
                 | Kind::Model
                 | Kind::Effort
+                | Kind::Executor
                 | Kind::ProviderRules
         )
     }

@@ -965,3 +965,94 @@ fn working_hours_from_label_and_field_text_share_one_top_edge() {
         "From label top {label_top:.2} vs 08:00 top {field_top:.2} (offset {offset:.2} px)"
     );
 }
+
+#[cfg(feature = "plus")]
+#[test]
+fn model_per_kind_shows_executor_beside_effort_only_on_orchestrator_rows_and_saves_pick() {
+    let mut fields = fields_world();
+    let claude = fields.sections.get_mut("claude").unwrap();
+    let building = claude
+        .iter_mut()
+        .find(|s| s.name == "Building a ticket")
+        .expect("Building a ticket row");
+    building.parts = vec![
+        prw_window::fields::FieldPart {
+            key: "auto_review.models.building.model".into(),
+            label: "Model".into(),
+            kind: FieldKind::Pick,
+            value: "gemini-pro-orchestrator-neon".into(),
+            default: "gemini-pro-orchestrator-neon".into(),
+            live: true,
+            choices: vec![
+                ["gemini-4-neon".into(), "Gemini Neon".into()],
+                [
+                    "gemini-pro-orchestrator-neon".into(),
+                    "Orchestrator (Neon)".into(),
+                ],
+            ],
+        },
+        prw_window::fields::FieldPart {
+            key: "auto_review.models.building.effort".into(),
+            label: "Effort".into(),
+            kind: FieldKind::Pick,
+            value: "high".into(),
+            default: "high".into(),
+            live: true,
+            choices: vec![
+                ["low".into(), "Low".into()],
+                ["medium".into(), "Medium".into()],
+                ["high".into(), "High".into()],
+                ["xhigh".into(), "Extra high".into()],
+            ],
+        },
+        prw_window::fields::FieldPart {
+            key: "auto_review.models.building.executor".into(),
+            label: "Executor".into(),
+            kind: FieldKind::Pick,
+            value: "gemini-4-hydrogen".into(),
+            default: "gemini-4-hydrogen".into(),
+            live: true,
+            choices: vec![
+                ["gemini-4-neon".into(), "Gemini Neon".into()],
+                ["gemini-helium".into(), "Gemini Helium".into()],
+                ["gemini-4-hydrogen".into(), "Gemini Hydrogen".into()],
+                ["claude-opus-5-5".into(), "Claude Opus 5.5".into()],
+            ],
+        },
+    ];
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window(
+        "fields-model-executor.json",
+        Section::Claude,
+        prw.field_answers(vec![Ok(fields)]),
+    );
+    harness.get_by_label("Model per kind").click();
+    harness.run_steps(4);
+
+    assert!(harness
+        .query_by_role_and_label(Role::ComboBox, "Full review of others' PRs, Executor")
+        .is_none());
+    let effort_rect = harness
+        .get_by_role_and_label(Role::ComboBox, "Building a ticket, Effort")
+        .rect();
+    let exec_rect = harness
+        .get_by_role_and_label(Role::ComboBox, "Building a ticket, Executor")
+        .rect();
+    assert!(
+        exec_rect.left() > effort_rect.right(),
+        "Executor ({exec_rect:?}) must sit right beside Effort ({effort_rect:?})"
+    );
+    assert_eq!(
+        shown(&harness, "Building a ticket, Executor"),
+        "Gemini Hydrogen"
+    );
+
+    pick(&mut harness, "Building a ticket, Executor", "Gemini Helium");
+    assert_eq!(
+        saved(&seen),
+        [pair(
+            "auto_review.models.building.executor",
+            "gemini-helium"
+        )]
+    );
+}

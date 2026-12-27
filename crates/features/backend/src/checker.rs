@@ -163,7 +163,7 @@ impl Checker {
                 continue;
             };
             let small = pick.cli.provider().info().smallest;
-            let flags = Models::of(pick.cli, round.state_dir).flags(small.model, small.effort);
+            let flags = Models::of(pick.cli, round.state_dir).flags(small.model, small.effort, "");
             let card = chat
                 .card()
                 .and_then(|target| {

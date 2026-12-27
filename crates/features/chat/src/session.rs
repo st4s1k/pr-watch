@@ -354,6 +354,7 @@ impl<'a> ChatSession<'a> {
                 RunsOn {
                     name: chat.model.clone(),
                     effort: chat.effort.clone(),
+                    executor: String::new(),
                 }
             };
             let resumed = self.own_ended(conn).map(|record| record.id);
@@ -407,12 +408,7 @@ impl<'a> ChatSession<'a> {
         let pick = Handover::starts_on(conn, state_dir, pick, Kind::Chat, clock::now());
         let kept = Self::found(conn, chat).ok().flatten();
         match kept {
-            Some(record) if record.cli != pick.cli => Pick {
-                cli: record.cli,
-                model: String::new(),
-                effort: String::new(),
-                why: String::new(),
-            },
+            Some(record) if record.cli != pick.cli => Pick::plain(record.cli),
             _ => pick,
         }
     }
@@ -424,6 +420,7 @@ impl<'a> ChatSession<'a> {
             model: Some(RunsOn {
                 name: chat.model.clone(),
                 effort: chat.effort.clone(),
+                executor: String::new(),
             }),
             ..Job::default()
         };

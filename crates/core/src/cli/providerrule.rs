@@ -14,6 +14,8 @@ pub struct ProviderRule {
     pub cli: String,
     pub model: String,
     pub effort: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub executor: String,
 }
 
 impl ProviderRule {

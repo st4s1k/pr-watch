@@ -13,6 +13,7 @@ pub struct Pick {
     pub cli: Cli,
     pub model: String,
     pub effort: String,
+    pub executor: String,
     pub why: String,
 }
 
@@ -22,14 +23,15 @@ impl Pick {
             cli,
             model: String::new(),
             effort: String::new(),
+            executor: String::new(),
             why: String::new(),
         }
     }
 
     pub fn runs_on(&self, settings: &Settings, state_dir: &StateDir, row: &str) -> RunsOn {
         let models = Models::of(self.cli, state_dir);
-        let (model, effort) = settings.model_of(self.cli, row);
-        let (mut model, mut effort) = models.kept(&model, &effort);
+        let saved = settings.model_of(self.cli, row);
+        let (mut model, mut effort) = models.kept(&saved.name, &saved.effort);
         let default = self.cli.provider().info().default_for(row);
         if model.is_empty() {
             model = default.model.to_string();
@@ -37,11 +39,13 @@ impl Pick {
         if effort.is_empty() {
             effort = default.effort.to_string();
         }
+        let executor = models.kept_executor(&model, &saved.executor);
         let base = RunsOn {
             name: model,
             effort,
+            executor,
         };
-        models.over(base, &self.model, &self.effort)
+        models.over(base, &self.model, &self.effort, &self.executor)
     }
 
     pub fn of(settings: &Settings, kind: Kind) -> Pick {
@@ -77,6 +81,7 @@ impl Pick {
             cli: rule_cli,
             model: rule.model.clone(),
             effort: rule.effort.clone(),
+            executor: rule.executor.clone(),
             why: rule.why(rule_cli),
         }
     }

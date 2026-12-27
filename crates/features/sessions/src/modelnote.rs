@@ -10,8 +10,11 @@ pub struct ModelNote;
 
 impl ModelNote {
     pub fn keep(conn: &Db, session: &str, model: &RunsOn) -> Result<(), Failure> {
-        let text = json!({"model": model.name, "effort": model.effort}).to_string();
-        keep::Keep::on(conn).note_put(SESSION_MODEL, session, &text)
+        let mut payload = json!({"model": model.name, "effort": model.effort});
+        if !model.executor.is_empty() {
+            payload["executor"] = json!(model.executor);
+        }
+        keep::Keep::on(conn).note_put(SESSION_MODEL, session, &payload.to_string())
     }
 
     pub fn of(conn: &Db, session: &str) -> Option<RunsOn> {
@@ -23,6 +26,7 @@ impl ModelNote {
         Some(RunsOn {
             name: kept["model"].as_str().unwrap_or_default().to_string(),
             effort: kept["effort"].as_str().unwrap_or_default().to_string(),
+            executor: kept["executor"].as_str().unwrap_or_default().to_string(),
         })
     }
 }

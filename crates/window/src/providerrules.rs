@@ -23,6 +23,16 @@ struct RowLook<'a> {
     claude_models: &'a Models,
     agy_models: &'a Models,
     lit_row: Option<usize>,
+    show_executor: bool,
+}
+
+impl<'a> RowLook<'a> {
+    fn catalog(&self, cli: Cli) -> &'a Models {
+        match cli {
+            Cli::Claude => self.claude_models,
+            Cli::Agy => self.agy_models,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -78,10 +88,7 @@ impl ProviderRulesSection<'_> {
             Cli::Claude => look.claude_signed_in,
             Cli::Agy => look.agy_signed_in,
         };
-        let catalog = match cli {
-            Cli::Claude => look.claude_models,
-            Cli::Agy => look.agy_models,
-        };
+        let catalog = look.catalog(cli);
         row.col(|ui| {
             let current = rule.kind().map_or("Pick a session", Kind::label);
             let labels: Vec<&'static str> = choices.iter().copied().map(Kind::label).collect();
@@ -109,6 +116,7 @@ impl ProviderRulesSection<'_> {
                 rule.cli = next_cli.word().into();
                 rule.model.clear();
                 rule.effort.clear();
+                rule.executor.clear();
                 outcome.changed = true;
             }
         });
@@ -140,10 +148,16 @@ impl ProviderRulesSection<'_> {
                         .map_or(picked, |m| m.id.clone())
                 };
                 rule.effort.clear();
+                if !catalog.has_orchestrator(&rule.model) {
+                    rule.executor.clear();
+                }
                 outcome.changed = true;
             }
         });
         row.col(|ui| outcome.changed |= Self::effort_cell(ui, idx, rule, catalog));
+        if look.show_executor {
+            row.col(|ui| outcome.changed |= Self::executor_cell(ui, idx, rule, catalog));
+        }
         row.col(|ui| {
             let t = theme::tokens(ui.ctx());
             let is_lit = look.lit_row == Some(idx);
@@ -200,6 +214,39 @@ impl ProviderRulesSection<'_> {
         false
     }
 
+    fn executor_cell(ui: &mut Ui, idx: usize, rule: &mut ProviderRule, catalog: &Models) -> bool {
+        if !catalog.has_orchestrator(&rule.model) {
+            let t = theme::tokens(ui.ctx());
+            ui.add_space(ui.spacing().button_padding.x);
+            ui.label(RichText::new("–").color(t.muted));
+            return false;
+        }
+        let choices = catalog.executor_choices();
+        let default_id =
+            Models::default_executor_for(&rule.model).unwrap_or(Models::DEFAULT_EXECUTOR);
+        let current_id =
+            if !rule.executor.is_empty() && choices.iter().any(|(id, _)| id == &rule.executor) {
+                rule.executor.as_str()
+            } else {
+                default_id
+            };
+        let current_name = choices
+            .iter()
+            .find(|(id, _)| id == current_id)
+            .map_or(current_id, |(_, name)| name.as_str());
+        let labels: Vec<&str> = choices.iter().map(|(_, name)| name.as_str()).collect();
+        if let Some(picked) =
+            toolparts::pick(ui, &format!("rule_executor_{idx}"), current_name, &labels)
+        {
+            rule.executor = choices
+                .iter()
+                .find(|(_, name)| name == &picked)
+                .map_or(picked, |(id, _)| id.clone());
+            return true;
+        }
+        false
+    }
+
     fn notes(
         &self,
         ui: &mut Ui,
@@ -228,6 +275,83 @@ impl ProviderRulesSection<'_> {
         }
     }
 
+    fn rules_table(
+        &self,
+        ui: &mut Ui,
+        rules: &mut [ProviderRule],
+        lit_row: Option<usize>,
+    ) -> (bool, Option<usize>) {
+        let t = theme::tokens(ui.ctx());
+        let (claude_models, agy_models) = self.settings.provider_models();
+        let mut signed_in_choices: Vec<&'static str> = Vec::new();
+        if self.claude_signed_in {
+            signed_in_choices.push(Cli::Claude.name());
+        }
+        if self.agy_signed_in {
+            signed_in_choices.push(Cli::Agy.name());
+        }
+        if signed_in_choices.is_empty() {
+            signed_in_choices.push(Cli::Claude.name());
+            signed_in_choices.push(Cli::Agy.name());
+        }
+        let row_choices: Vec<Vec<Kind>> = (0..rules.len())
+            .map(|idx| ProviderRule::choices_for(rules, idx))
+            .collect();
+        let mut look = RowLook {
+            claude_signed_in: self.claude_signed_in,
+            agy_signed_in: self.agy_signed_in,
+            signed_in_choices: &signed_in_choices,
+            claude_models: &claude_models,
+            agy_models: &agy_models,
+            lit_row,
+            show_executor: false,
+        };
+        look.show_executor = rules.iter().any(|rule| {
+            look.catalog(rule.provider().unwrap_or(Cli::Claude))
+                .has_orchestrator(&rule.model)
+        });
+        let (mut changed, mut remove_at) = (false, None);
+        toolparts::sideways(ui, "provider rules", theme::NO_GAP, |ui| {
+            let mut table = TableParts::builder(ui, "provider_rules")
+                .column(Column::auto().at_least(theme::KIT_CHIP_SIZE.x))
+                .column(Column::auto().at_least(theme::KIT_TABLE_COL))
+                .column(Column::auto().at_least(theme::KIT_TABLE_COL))
+                .column(Column::auto().at_least(theme::KIT_CHIP_SIZE.x));
+            if look.show_executor {
+                table = table.column(Column::auto().at_least(theme::KIT_TABLE_COL));
+            }
+            let heads: &[&str] = if look.show_executor {
+                &["Session", "Runs on", "Model", "Effort", "Executor", "", ""]
+            } else {
+                &["Session", "Runs on", "Model", "Effort", "", ""]
+            };
+            table
+                .column(Column::auto())
+                .column(Column::auto().at_least(theme::ICON_BUTTON.x))
+                .header(TableParts::HEAD_HIGH, |mut header| {
+                    for name in heads {
+                        header.col(|ui| {
+                            TableParts::head_cell(ui);
+                            ui.add_space(ui.spacing().button_padding.x);
+                            ui.label(RichText::new(*name).color(t.muted));
+                        });
+                    }
+                })
+                .body(|mut body| {
+                    for (idx, (rule, choices)) in rules.iter_mut().zip(&row_choices).enumerate() {
+                        body.row(TableParts::ROW_HIGH, |mut row| {
+                            let outcome = Self::draw_row(&mut row, idx, rule, choices, &look);
+                            changed |= outcome.changed;
+                            if outcome.remove {
+                                remove_at = Some(idx);
+                            }
+                        });
+                    }
+                });
+        });
+        (changed, remove_at)
+    }
+
     pub fn ui(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         let t = theme::tokens(ui.ctx());
         let mut rules = Self::rules(self.settings);
@@ -250,67 +374,13 @@ impl ProviderRulesSection<'_> {
         ui.add_space(theme::ROW_GAP);
 
         let validation = ProviderRule::validate(&rules);
-        let mut changed = false;
-        let mut remove_at: Option<usize> = None;
-
-        if rules.is_empty() {
+        let lit_row = validation.as_ref().err().map(|(bad, _)| *bad);
+        let (mut changed, remove_at) = if rules.is_empty() {
             ui.label(RichText::new("No rules. Every session runs on the default.").color(t.muted));
+            (false, None)
         } else {
-            let (claude_models, agy_models) = self.settings.provider_models();
-            let mut signed_in_choices: Vec<&'static str> = Vec::new();
-            if self.claude_signed_in {
-                signed_in_choices.push(Cli::Claude.name());
-            }
-            if self.agy_signed_in {
-                signed_in_choices.push(Cli::Agy.name());
-            }
-            if signed_in_choices.is_empty() {
-                signed_in_choices.push(Cli::Claude.name());
-                signed_in_choices.push(Cli::Agy.name());
-            }
-            let row_choices: Vec<Vec<Kind>> = (0..rules.len())
-                .map(|idx| ProviderRule::choices_for(&rules, idx))
-                .collect();
-            let look = RowLook {
-                claude_signed_in: self.claude_signed_in,
-                agy_signed_in: self.agy_signed_in,
-                signed_in_choices: &signed_in_choices,
-                claude_models: &claude_models,
-                agy_models: &agy_models,
-                lit_row: validation.as_ref().err().map(|(bad, _)| *bad),
-            };
-
-            toolparts::sideways(ui, "provider rules", theme::NO_GAP, |ui| {
-                TableParts::builder(ui, "provider_rules")
-                    .column(Column::auto().at_least(theme::KIT_CHIP_SIZE.x))
-                    .column(Column::auto().at_least(theme::KIT_TABLE_COL))
-                    .column(Column::auto().at_least(theme::KIT_TABLE_COL))
-                    .column(Column::auto().at_least(theme::KIT_CHIP_SIZE.x))
-                    .column(Column::auto())
-                    .column(Column::auto().at_least(theme::ICON_BUTTON.x))
-                    .header(TableParts::HEAD_HIGH, |mut header| {
-                        for name in ["Session", "Runs on", "Model", "Effort", "", ""] {
-                            header.col(|ui| {
-                                TableParts::head_cell(ui);
-                                ui.add_space(ui.spacing().button_padding.x);
-                                ui.label(RichText::new(name).color(t.muted));
-                            });
-                        }
-                    })
-                    .body(|mut body| {
-                        for (idx, (rule, choices)) in rules.iter_mut().zip(&row_choices).enumerate()
-                        {
-                            body.row(TableParts::ROW_HIGH, |mut row| {
-                                let outcome = Self::draw_row(&mut row, idx, rule, choices, &look);
-                                changed |= outcome.changed;
-                                if outcome.remove {
-                                    remove_at = Some(idx);
-                                }
-                            });
-                        }
-                    });
-            });
-        }
+            self.rules_table(ui, &mut rules, lit_row)
+        };
 
         if let Some(idx) = remove_at {
             rules.remove(idx);
@@ -336,6 +406,7 @@ impl ProviderRulesSection<'_> {
                         cli: saved_default.other().word().into(),
                         model: String::new(),
                         effort: String::new(),
+                        executor: String::new(),
                     });
                     changed = true;
                 }

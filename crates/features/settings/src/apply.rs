@@ -258,7 +258,7 @@ impl<'a> Apply<'a> {
             Ok(raw) => raw,
             Err(why) => return Self::key_refused(&why),
         };
-        if matches!(part.kind, Kind::Model | Kind::Effort) {
+        if matches!(part.kind, Kind::Model | Kind::Effort | Kind::Executor) {
             if let Some((row, field)) = key
                 .strip_prefix("auto_review.models.")
                 .and_then(|rest| rest.rsplit_once('.'))
@@ -270,10 +270,20 @@ impl<'a> Apply<'a> {
                     Ok(kept) => kept,
                     Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
                 };
+                let clear_executor = matches!(part.kind, Kind::Model) && {
+                    let next_model = kept
+                        .as_str()
+                        .unwrap_or_else(|| row_cli.provider().info().default_for(row).model);
+                    !Models::is_orchestrator(next_model)
+                };
                 let path = ["auto_review", "models", row_cli.word(), row, field];
+                let exec_path = ["auto_review", "models", row_cli.word(), row, "executor"];
                 return self.written(by, |merged| {
                     *merged = ConfigFile::moved(merged);
                     Self::put_or_remove(merged, &path, kept);
+                    if clear_executor {
+                        Self::remove(merged, &exec_path);
+                    }
                 });
             }
         }
@@ -311,9 +321,9 @@ impl<'a> Apply<'a> {
             return Err("a model from the list".into());
         }
         if matches!(kind, Kind::Effort) {
-            let (model_val, _) = settings.model_of(cli, row);
-            let active_model = if model_choices.iter().any(|(id, _)| id == &model_val) {
-                model_val.as_str()
+            let saved_row = settings.model_of(cli, row);
+            let active_model = if model_choices.iter().any(|(id, _)| id == &saved_row.name) {
+                saved_row.name.as_str()
             } else {
                 cli.provider().info().default_for(row).model
             };
@@ -324,6 +334,12 @@ impl<'a> Apply<'a> {
             {
                 return Err("an effort from the list".into());
             }
+        }
+        if matches!(kind, Kind::Executor)
+            && (!models.has_any_orchestrator()
+                || !models.executor_choices().iter().any(|(id, _)| id == &text))
+        {
+            return Err("an executor from the list".into());
         }
         Ok(json!(text))
     }
@@ -371,6 +387,7 @@ impl<'a> Apply<'a> {
             | Kind::Pick(_)
             | Kind::Model
             | Kind::Effort
+            | Kind::Executor
             | Kind::Groups
             | Kind::Repos
             | Kind::Action(_)

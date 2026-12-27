@@ -97,6 +97,7 @@ mod pending;
 mod picturedialog;
 #[cfg(feature = "plus")]
 mod presses;
+mod providerrules;
 #[cfg(feature = "plus")]
 mod questions;
 mod queue;

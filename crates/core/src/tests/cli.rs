@@ -96,6 +96,7 @@ fn provider_rule_list_keeps_each_readable_rule_in_the_files_order() {
             cli: "agy".into(),
             model: "gemini-4-neon".into(),
             effort: String::new(),
+            executor: String::new(),
         }]
     );
 
@@ -246,14 +247,14 @@ fn the_agy_models_file_is_read_again_only_after_it_changed() {
 fn orchestrator_flags_pass_model_and_planner_executor_without_effort() {
     let state = StateDir::new("/no/such/state");
     let models = Models::of(Cli::Agy, &state);
-    let flags = models.flags("gemini-pro-orchestrator-neon", "xhigh");
+    let flags = models.flags("gemini-pro-orchestrator-neon", "xhigh", "");
     assert_eq!(flags.model, "gemini-pro-orchestrator-neon");
     assert_eq!(flags.effort, "");
     assert_eq!(
         flags.orchestrator,
         Some(json!({
-            "planner": "Gemini 4 Neon (XHigh)",
-            "executor": "Gemini 4 Hydrogen (XHigh)",
+            "planner": "Gemini Neon (XHigh)",
+            "executor": "Gemini Hydrogen (XHigh)",
         }))
     );
 }
@@ -949,10 +950,15 @@ fn source_words_hover_matches_the_config_answer_for_every_kind() {
         &|_, pick| pick,
     );
     for (kind, line) in Kind::STARTED.into_iter().zip(&words.hover) {
-        let (model, effort) = settings.model_of(Cli::Claude, kind.model_row());
+        let saved = settings.model_of(Cli::Claude, kind.model_row());
         assert_eq!(
             line,
-            &format!("{}: Claude Code, {model}, {effort}", kind.label())
+            &format!(
+                "{}: Claude Code, {}, {}",
+                kind.label(),
+                saved.name,
+                saved.effort
+            )
         );
     }
 }
@@ -1617,4 +1623,132 @@ fn agy_folder_log_requires_matching_existing_workspace_while_conversation_log_st
         None => std::env::remove_var("HOME"),
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn orchestrator_flags_resolve_live_agy_display_names_custom_executor_and_clamp_effort() {
+    let raw = "\
+gemini-4-neon-high            Gemini Neon (High)
+gemini-4-neon-xhigh           Gemini Neon (XHigh)
+gemini-4-neon-medium          Gemini Neon (Medium)
+gemini-4-neon-low             Gemini Neon (Low)
+gemini-4-carbon-high          Gemini Carbon (High)
+gemini-4-carbon-medium        Gemini Carbon (Medium)
+gemini-4-carbon-low           Gemini Carbon (Low)
+gemini-helium-high            Gemini Helium (High)
+gemini-helium-xhigh           Gemini Helium (XHigh)
+gemini-helium-medium          Gemini Helium (Medium)
+gemini-helium-low             Gemini Helium (Low)
+gemini-4-hydrogen-high        Gemini Hydrogen (High)
+gemini-4-hydrogen-xhigh       Gemini Hydrogen (XHigh)
+gemini-4-hydrogen-medium      Gemini Hydrogen (Medium)
+gemini-4-hydrogen-low         Gemini Hydrogen (Low)
+gemini-pro-orchestrator-neon  Orchestrator (Neon)
+gemini-pro-orchestrator       Orchestrator (Carbon)
+claude-opus-5-5-low           Claude Opus 5.5 (Low)
+claude-opus-5-5-medium        Claude Opus 5.5 (Medium)
+claude-opus-5-5-high          Claude Opus 5.5 (High)
+";
+    let models = Models::from_models(Models::parse_agy(raw));
+
+    let choices = models.executor_choices();
+    assert!(choices
+        .iter()
+        .any(|(id, name)| id == "gemini-helium" && name == "Gemini Helium"));
+    assert!(choices
+        .iter()
+        .any(|(id, name)| id == "claude-opus-5-5" && name == "Claude Opus 5.5"));
+    assert!(!choices.iter().any(|(id, _)| Models::is_orchestrator(id)));
+
+    let helium = models.flags("gemini-pro-orchestrator-neon", "high", "gemini-helium");
+    assert_eq!(helium.model, "gemini-pro-orchestrator-neon");
+    assert_eq!(helium.effort, "");
+    assert_eq!(
+        helium.orchestrator,
+        Some(json!({
+            "planner": "Gemini Neon (High)",
+            "executor": "Gemini Helium (High)",
+        }))
+    );
+
+    let clamped = models.flags("gemini-pro-orchestrator-neon", "xhigh", "claude-opus-5-5");
+    assert_eq!(
+        clamped.orchestrator,
+        Some(json!({
+            "planner": "Gemini Neon (XHigh)",
+            "executor": "Claude Opus 5.5 (High)",
+        }))
+    );
+
+    for fallback_exec in ["", "unknown-model", "gemini-pro-orchestrator"] {
+        let defaulted = models.flags("gemini-pro-orchestrator", "medium", fallback_exec);
+        assert_eq!(
+            defaulted.orchestrator,
+            Some(json!({
+                "planner": "Gemini Carbon (Medium)",
+                "executor": "Gemini Hydrogen (Medium)",
+            })),
+            "executor={fallback_exec}"
+        );
+    }
+}
+
+#[test]
+fn pick_runs_on_reads_row_executor_overrides_from_rule_and_clears_for_non_orchestrator() {
+    let state = no_state();
+    let settings = Settings::from(json!({
+        "sessions": {
+            "cli": "agy",
+            "provider_rules": [
+                {
+                    "session": "build",
+                    "cli": "agy",
+                    "model": "gemini-pro-orchestrator-neon",
+                    "effort": "xhigh",
+                    "executor": "gemini-helium"
+                },
+                {
+                    "session": "plan",
+                    "cli": "agy",
+                    "model": "gemini-4-neon",
+                    "effort": "high",
+                    "executor": "gemini-helium"
+                }
+            ]
+        },
+        "auto_review": {
+            "models": {
+                "agy": {
+                    "building": {
+                        "model": "gemini-pro-orchestrator-neon",
+                        "effort": "high",
+                        "executor": "claude-opus-5-5"
+                    },
+                    "full": {
+                        "model": "gemini-4-neon",
+                        "effort": "high",
+                        "executor": "gemini-helium"
+                    }
+                }
+            }
+        }
+    }));
+
+    let from_row = Pick::plain(Cli::Agy).runs_on(&settings, &state, "building");
+    assert_eq!(from_row.name, "gemini-pro-orchestrator-neon");
+    assert_eq!(from_row.effort, "high");
+    assert_eq!(from_row.executor, "claude-opus-5-5");
+
+    let from_rule = Pick::of(&settings, Kind::Build).runs_on(&settings, &state, "building");
+    assert_eq!(from_rule.name, "gemini-pro-orchestrator-neon");
+    assert_eq!(from_rule.effort, "xhigh");
+    assert_eq!(from_rule.executor, "gemini-helium");
+
+    let non_orch_row = Pick::plain(Cli::Agy).runs_on(&settings, &state, "full");
+    assert_eq!(non_orch_row.name, "gemini-4-neon");
+    assert_eq!(non_orch_row.executor, "");
+
+    let non_orch_rule = Pick::of(&settings, Kind::Plan).runs_on(&settings, &state, "planning");
+    assert_eq!(non_orch_rule.name, "gemini-4-neon");
+    assert_eq!(non_orch_rule.executor, "");
 }

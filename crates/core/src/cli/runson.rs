@@ -2,4 +2,5 @@
 pub struct RunsOn {
     pub name: String,
     pub effort: String,
+    pub executor: String,
 }

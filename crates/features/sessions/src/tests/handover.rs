@@ -10,10 +10,10 @@ use prw_types::fresh_dir;
 
 fn pick_of(cli: Cli) -> Pick {
     Pick {
-        cli,
         model: "opus".into(),
         effort: "high".into(),
         why: format!("default {}", cli.name()),
+        ..Pick::plain(cli)
     }
 }
 

@@ -26,12 +26,7 @@ fn with_launcher_on<R>(
 }
 
 fn claude_pick() -> Pick {
-    Pick {
-        cli: Cli::Claude,
-        model: String::new(),
-        effort: String::new(),
-        why: String::new(),
-    }
+    Pick::plain(Cli::Claude)
 }
 
 #[test]
@@ -803,10 +798,9 @@ fn agy_launch_uses_trusted_workspaces() {
     let mut job = job_of(Kind::Review, "", "201");
     job.folder = Some(dir.clone());
     let pick = Pick {
-        cli: Cli::Agy,
         model: "gemini-4-neon".into(),
         effort: "high".into(),
-        why: String::new(),
+        ..Pick::plain(Cli::Agy)
     };
     let session = Record {
         kind: Kind::Review,
@@ -844,13 +838,12 @@ fn agy_review_launches_with_sandbox_and_other_kinds_and_claude_do_not() {
     let build_for = |kind: Kind, cli: Cli| {
         let job = job_of(kind, "", "201");
         let pick = Pick {
-            cli,
             model: match cli {
                 Cli::Agy => "gemini-4-neon".into(),
                 Cli::Claude => "opus".into(),
             },
             effort: "high".into(),
-            why: String::new(),
+            ..Pick::plain(cli)
         };
         let session = Record {
             kind,
@@ -891,10 +884,9 @@ fn orchestrator_row_passes_orchestrator_settings_without_effort() {
     let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
     let job = job_of(Kind::Build, "SHOP-1", "");
     let pick = Pick {
-        cli: Cli::Agy,
         model: "gemini-pro-orchestrator-neon".into(),
         effort: "xhigh".into(),
-        why: String::new(),
+        ..Pick::plain(Cli::Agy)
     };
     let session = Record {
         kind: Kind::Build,
@@ -920,8 +912,8 @@ fn orchestrator_row_passes_orchestrator_settings_without_effort() {
     assert_eq!(
         settings["orchestrator"],
         json!({
-            "planner": "Gemini 4 Neon (XHigh)",
-            "executor": "Gemini 4 Hydrogen (XHigh)",
+            "planner": "Gemini Neon (XHigh)",
+            "executor": "Gemini Hydrogen (XHigh)",
         })
     );
 }
@@ -1251,7 +1243,7 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
     let settings: Value = serde_json::from_str(&resumed_cmd[at + 1]).unwrap();
     assert_eq!(
         settings["orchestrator"]["planner"],
-        json!("Gemini 4 Neon (XHigh)")
+        json!("Gemini Neon (XHigh)")
     );
     let hooks = std::fs::read_to_string(world.state.session_agents(&id).join(".agents/hooks.json"))
         .unwrap();
@@ -2626,4 +2618,99 @@ fn start_from_for_agy_drops_conversation_across_folders_and_keeps_it_in_same_fol
         None => std::env::remove_var("PRW_PLACES"),
     }
     prw_core::cli::providers::Providers::clear_cache();
+}
+
+#[test]
+fn orchestrator_commandline_emits_chosen_executor_from_model_row_and_provider_rule() {
+    let dir = fresh_dir("prw-launch-orch-exec");
+    let state = StateDir::new(&dir);
+    let agy_models = json!([
+        {"id": "gemini-4-neon", "name": "Gemini Neon", "efforts": ["low", "medium", "high", "xhigh"]},
+        {"id": "gemini-helium", "name": "Gemini Helium", "efforts": ["low", "medium", "high", "xhigh"]},
+        {"id": "gemini-4-hydrogen", "name": "Gemini Hydrogen", "efforts": ["low", "medium", "high", "xhigh"]},
+        {"id": "gemini-pro-orchestrator-neon", "name": "Orchestrator (Neon)", "efforts": ["low", "medium", "high", "xhigh"]},
+        {"id": "claude-opus-5-5", "name": "Claude Opus 5.5", "efforts": ["low", "medium", "high"]}
+    ]);
+    std::fs::write(
+        dir.join(prw_core::cli::models::Models::CACHE_FILE),
+        agy_models.to_string(),
+    )
+    .unwrap();
+
+    let run = |config: Value| -> Value {
+        std::fs::write(state.config(), config.to_string()).unwrap();
+        let settings = Settings::from(config);
+        let job = job_of(Kind::Build, "SHOP-9", "");
+        let pick = Pick::of(&settings, Kind::Build);
+        let session = Record {
+            kind: Kind::Build,
+            key: crate::sessionkey::SessionKey::parse("SHOP-9"),
+            cli: pick.cli,
+            ..Record::new(job.name().parse().unwrap())
+        };
+        let options = Options::of(&job, &state, session.id.as_str(), &pick);
+        let args = RunArgs {
+            job: &job,
+            session: &session,
+            program: Path::new("/bin/agy"),
+            resume: false,
+            pick: &pick,
+        };
+        let cmd = CommandLine::of(&state).build(&args, &options, Path::new("/bin/prw"));
+        let at = cmd.iter().position(|arg| arg == "--settings").unwrap();
+        let parsed: Value = serde_json::from_str(&cmd[at + 1]).unwrap();
+        parsed["orchestrator"].clone()
+    };
+
+    assert_eq!(
+        run(json!({
+            "sessions": {"cli": "agy"},
+            "auto_review": {
+                "models": {
+                    "agy": {
+                        "building": {
+                            "model": "gemini-pro-orchestrator-neon",
+                            "effort": "high",
+                            "executor": "gemini-helium"
+                        }
+                    }
+                }
+            }
+        })),
+        json!({
+            "planner": "Gemini Neon (High)",
+            "executor": "Gemini Helium (High)"
+        })
+    );
+
+    assert_eq!(
+        run(json!({
+            "sessions": {
+                "cli": "claude",
+                "provider_rules": [
+                    {
+                        "session": "build",
+                        "cli": "agy",
+                        "model": "gemini-pro-orchestrator-neon",
+                        "effort": "xhigh",
+                        "executor": "claude-opus-5-5"
+                    }
+                ]
+            }
+        })),
+        json!({
+            "planner": "Gemini Neon (XHigh)",
+            "executor": "Claude Opus 5.5 (High)"
+        })
+    );
+
+    assert_eq!(
+        run(json!({"sessions": {"cli": "agy"}})),
+        json!({
+            "planner": "Gemini Neon (High)",
+            "executor": "Gemini Hydrogen (High)"
+        })
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

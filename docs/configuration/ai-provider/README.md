@@ -20,7 +20,8 @@ Key `sessions.cli`, default `claude` (`claude` or `agy`).
 ### Rules
 
 Shown when both providers are signed in, or once a rule exists. Each rule picks one session kind, then the provider,
-model, and effort to use.
+model, and effort to use. When a rule uses Antigravity with an Orchestrator model, an **Executor** column lets you pick
+the executor model. It defaults to Gemini Hydrogen.
 
 The nine kinds PR Watch starts are `review`, `fix`, `conflict`, `check`, `plan`, `build`, `local`, `chat`, and `watch`.
 Each kind has at most one rule. Any kind without a rule runs on the default provider.
@@ -120,7 +121,7 @@ Not in `config.json`: they go to Claude Code's own settings.
 
 ### Model per kind
 
-Folded under **AI provider**, with one row for each of the 13 session kinds. Each provider keeps its own model and effort for every kind, and each row lists only the models and efforts that its provider can run.
+Folded under **AI provider**, with one row for each of the 13 session kinds. Each provider keeps its own model and effort for every kind, and each row lists only the models and efforts that its provider can run. Antigravity rows set to an Orchestrator model also show an **Executor** pick beside **Effort**. It lists non-orchestrator Antigravity models and defaults to Gemini Hydrogen.
 
 When you switch a kind to another provider, its saved values for the first provider stay and return when you switch back.
 
@@ -133,6 +134,6 @@ When you switch a kind to another provider, its saved values for the first provi
 - **Building a ticket** uses high effort. **Failing-check passes** use high effort on Claude Code, and `gemini-4-neon` at medium effort on Antigravity. **Description-only passes** use a light model at low effort.
 - On Claude Code, defaults use `opus`, `sonnet`, and `haiku` at `high`, `medium`, or `low` effort. On Antigravity, defaults use `gemini-4-neon`, `gemini-4-hydrogen`, and `gemini-pro-orchestrator-neon` (for building a ticket).
 - A recheck that turns into a full review keeps the recheck row's model and effort. **Chat (default for new chats)** sets what a new chat starts with before you pick a model in its message box.
-- Key `auto_review.models.<provider>.<kind>` holds `{"model", "effort"}` for providers `claude` and `agy`. The 13 kinds are `full`, `recheck`, `mine_first`, `mine_recheck`, `description`, `conflict`, `checks`, `channel`, `planning`, `building`, `local`, `chat`, and `fix`. An empty value falls back to that provider's default. Older keys `auto_review.model` and `auto_review.effort` stay for compatibility.
+- Key `auto_review.models.<provider>.<kind>` holds `{"model", "effort"}` for providers `claude` and `agy`, plus optional `"executor"` for Antigravity Orchestrator rows. The 13 kinds are `full`, `recheck`, `mine_first`, `mine_recheck`, `description`, `conflict`, `checks`, `channel`, `planning`, `building`, `local`, `chat`, and `fix`. An empty value falls back to that provider's default. Older keys `auto_review.model` and `auto_review.effort` stay for compatibility.
 
 </details>

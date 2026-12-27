@@ -109,7 +109,7 @@ impl Chips {
             return None;
         };
         let small = pick.cli.provider().info().smallest;
-        let flags = Models::of(pick.cli, state_dir).flags(small.model, small.effort);
+        let flags = Models::of(pick.cli, state_dir).flags(small.model, small.effort, "");
         let origin = Origin::of(state_dir, conn, chat);
         let folder = if origin.folder.is_dir() {
             origin.folder

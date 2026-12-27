@@ -629,3 +629,86 @@ fn a_setting_whose_file_breaks_before_its_write_is_refused_with_the_way_out() {
     );
     assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), HALF_EDIT);
 }
+
+#[test]
+fn executor_saves_validates_clears_and_resets_when_model_leaves_orchestrator() {
+    let state_dir = world("executor-row", &json!({"sessions": {"cli": "agy"}}));
+    let key = "auto_review.models.building.executor";
+    let ok = set_part(&state_dir, key, &json!("gemini-helium"));
+    assert_eq!(ok["ok"], json!(true), "{ok}");
+    assert_eq!(
+        saved(&state_dir)["auto_review"]["models"]["agy"]["building"]["executor"],
+        json!("gemini-helium")
+    );
+
+    for bad in ["gemini-pro-orchestrator-neon", "bogus"] {
+        let err = set_part(&state_dir, key, &json!(bad));
+        assert_eq!(err["ok"], json!(false), "{bad}: {err}");
+        assert_eq!(
+            saved(&state_dir)["auto_review"]["models"]["agy"]["building"]["executor"],
+            json!("gemini-helium")
+        );
+    }
+
+    let cleared = set_part(&state_dir, key, &json!(""));
+    assert_eq!(cleared["ok"], json!(true), "{cleared}");
+    assert!(
+        saved(&state_dir)["auto_review"]["models"]["agy"]["building"]
+            .get("executor")
+            .is_none()
+    );
+
+    set_part(&state_dir, key, &json!("claude-opus-5-5"));
+    assert_eq!(
+        saved(&state_dir)["auto_review"]["models"]["agy"]["building"]["executor"],
+        json!("claude-opus-5-5")
+    );
+    let switched = set_part(
+        &state_dir,
+        "auto_review.models.building.model",
+        &json!("gemini-4-neon"),
+    );
+    assert_eq!(switched["ok"], json!(true), "{switched}");
+    assert!(
+        saved(&state_dir)["auto_review"]["models"]["agy"]["building"]
+            .get("executor")
+            .is_none(),
+        "changing model away from orchestrator clears stale executor"
+    );
+
+    let claude_dir = world("executor-claude", &json!({"sessions": {"cli": "claude"}}));
+    let refused = set_part(&claude_dir, key, &json!("opus"));
+    assert_eq!(refused["ok"], json!(false), "{refused}");
+}
+
+#[test]
+fn provider_rules_round_trip_with_executor() {
+    let state_dir = world("provider-rules-exec", &json!({"me": "me"}));
+    let key = "sessions.provider_rules";
+    let sent = json!([
+        {
+            "session": "build",
+            "cli": "agy",
+            "model": "gemini-pro-orchestrator-neon",
+            "effort": "high",
+            "executor": "gemini-helium"
+        },
+        {
+            "session": "review",
+            "cli": "claude",
+            "model": "opus",
+            "effort": "high"
+        }
+    ]);
+    let done = set_part(&state_dir, key, &sent);
+    assert_eq!(done["ok"], json!(true), "{done}");
+    let kept = &saved(&state_dir)["sessions"]["provider_rules"];
+    assert_eq!(kept[0]["executor"], json!("gemini-helium"));
+    assert!(kept[1].get("executor").is_none());
+    let rules = prw_core::cli::providerrule::ProviderRule::list(&prw_core::config::Settings::of(
+        &state_dir,
+    ));
+    assert_eq!(rules.len(), 2);
+    assert_eq!(rules[0].executor, "gemini-helium");
+    assert_eq!(rules[1].executor, "");
+}

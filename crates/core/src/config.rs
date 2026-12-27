@@ -13,6 +13,7 @@ use crate::rulescope::RuleScope;
 use crate::safefile::SafeFile;
 use prw_types::clock;
 
+use crate::cli::runson::RunsOn;
 use crate::cli::Cli;
 use crate::environment::Environment;
 use crate::githost::MergeMethod;
@@ -403,7 +404,7 @@ impl Settings {
             .unwrap_or(STAY_OPEN)
     }
 
-    pub fn model_of(&self, cli: Cli, row: &str) -> (String, String) {
+    pub fn model_of(&self, cli: Cli, row: &str) -> RunsOn {
         let models = &self.0["auto_review"]["models"];
         let per_cli = &models[cli.word()][row];
         let legacy = if cli == Cli::Claude {
@@ -421,7 +422,11 @@ impl Settings {
                 .filter(|text| !text.is_empty() && *text != "default");
             from_cli.or(from_legacy).unwrap_or(fallback).to_string()
         };
-        (pick("model", default.model), pick("effort", default.effort))
+        RunsOn {
+            name: pick("model", default.model),
+            effort: pick("effort", default.effort),
+            executor: pick("executor", ""),
+        }
     }
 
     pub fn setting(&self, key: &str) -> serde_json::Value {

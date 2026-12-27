@@ -127,7 +127,7 @@ impl RoundHolds {
         let pick = prw_core::cli::pick::Pick::for_state(state_dir, &settings, Kind::Review);
         let cli = pick.cli;
         let model = if pick.model.is_empty() {
-            settings.model_of(cli, "full").0
+            settings.model_of(cli, "full").name
         } else {
             pick.model
         };
@@ -232,7 +232,7 @@ impl RoundHolds {
         {
             return Ok(false);
         }
-        let other_model = settings.model_of(other, "full").0;
+        let other_model = settings.model_of(other, "full").name;
         let other_source = prw_usage::agy::SourceId::of_model(other, &other_model);
         let usage = UsageOfCtx(lane);
         if prw_usage::hold::Hold::new(

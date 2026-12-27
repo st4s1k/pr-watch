@@ -85,7 +85,7 @@ impl<'a> SectionView<'a> {
         let parts: Vec<Value> = setting
             .parts
             .iter()
-            .map(|part| self.part(part, raw, defaults, statuses, settings))
+            .filter_map(|part| self.part(part, raw, defaults, statuses, settings))
             .collect();
         json!({
             "name": setting.name, "help": setting.help, "more": setting.more,
@@ -98,6 +98,7 @@ impl<'a> SectionView<'a> {
         let rest = key.strip_prefix("auto_review.models.")?;
         rest.strip_suffix(".model")
             .or_else(|| rest.strip_suffix(".effort"))
+            .or_else(|| rest.strip_suffix(".executor"))
     }
 
     fn part(
@@ -107,31 +108,38 @@ impl<'a> SectionView<'a> {
         defaults: &Value,
         statuses: &[String],
         settings: &Settings,
-    ) -> Value {
+    ) -> Option<Value> {
         let saved = at(raw, part.key);
         let default = at(defaults, part.key);
         let live = part.gate.is_empty() || Self::value_of(part.gate, raw, defaults) == "true";
-        if matches!(part.kind, Kind::Model | Kind::Effort) {
+        if matches!(part.kind, Kind::Model | Kind::Effort | Kind::Executor) {
             let row = Self::model_row(part.key).unwrap_or("");
             let row_cli =
                 Pick::for_state(self.state_dir, settings, SessionKind::of_model_row(row)).cli;
             let models = Models::of(row_cli, self.state_dir);
-            let (model_val, effort_val) = settings.model_of(row_cli, row);
+            let saved_row = settings.model_of(row_cli, row);
             let row_default = row_cli.provider().info().default_for(row);
             let model_choices = models.model_choices();
-            let active_model = if model_choices.iter().any(|(id, _)| id == &model_val) {
-                model_val.as_str()
+            let active_model = if model_choices.iter().any(|(id, _)| id == &saved_row.name) {
+                saved_row.name.as_str()
             } else {
                 row_default.model
             };
             let (raw_choices, picked, fallback) = if matches!(part.kind, Kind::Model) {
-                (model_choices, model_val, row_default.model)
-            } else {
+                (model_choices, saved_row.name, row_default.model)
+            } else if matches!(part.kind, Kind::Effort) {
                 (
                     models.effort_choices_for(active_model),
-                    effort_val,
+                    saved_row.effort,
                     row_default.effort,
                 )
+            } else {
+                if !models.has_orchestrator(active_model) {
+                    return None;
+                }
+                let fallback =
+                    Models::default_executor_for(active_model).unwrap_or(Models::DEFAULT_EXECUTOR);
+                (models.executor_choices(), saved_row.executor, fallback)
             };
             let value = if raw_choices.iter().any(|(id, _)| id == &picked) {
                 picked
@@ -142,10 +150,10 @@ impl<'a> SectionView<'a> {
                 .into_iter()
                 .map(|(id, label)| json!([id, label]))
                 .collect();
-            return json!({
+            return Some(json!({
                 "key": part.key, "label": part.label, "kind": "pick", "value": value, "default": fallback,
                 "live": live, "choices": choices,
-            });
+            }));
         }
         let value = Self::value(part, saved, default);
         let (kind, choices) = match part.kind {
@@ -161,7 +169,9 @@ impl<'a> SectionView<'a> {
             Kind::ProviderRules => ("provider_rules", vec![]),
             Kind::Groups => ("groups", vec![]),
             Kind::Tool(_) => ("tool", vec![]),
-            Kind::Look | Kind::Action(_) | Kind::Model | Kind::Effort => ("", vec![]),
+            Kind::Look | Kind::Action(_) | Kind::Model | Kind::Effort | Kind::Executor => {
+                ("", vec![])
+            }
         };
         let default_hint = if matches!(part.kind, Kind::Number)
             && default.is_null()
@@ -172,10 +182,10 @@ impl<'a> SectionView<'a> {
         } else {
             text_of(default)
         };
-        json!({
+        Some(json!({
             "key": part.key, "label": part.label, "kind": kind, "value": value, "default": default_hint,
             "live": live, "choices": choices,
-        })
+        }))
     }
 
     fn statuses(none: &str, value: &str, names: &[String]) -> Vec<Value> {
@@ -219,7 +229,9 @@ impl<'a> SectionView<'a> {
             Kind::Pick(choices) if Defaults::empty(saved) => Some(text_of(default))
                 .filter(|d| !d.is_empty())
                 .unwrap_or_else(|| choices.first().map_or(String::new(), |c| c.0.to_string())),
-            Kind::Model | Kind::Effort if Defaults::empty(saved) => "default".into(),
+            Kind::Model | Kind::Effort | Kind::Executor if Defaults::empty(saved) => {
+                "default".into()
+            }
             Kind::ProviderRules => {
                 let rules = prw_core::cli::savedrule::SavedRule::list(saved);
                 serde_json::to_string(&rules).unwrap_or_else(|_| "[]".into())
@@ -234,6 +246,7 @@ impl<'a> SectionView<'a> {
             | Kind::Pick(_)
             | Kind::Model
             | Kind::Effort
+            | Kind::Executor
             | Kind::Action(_) => text_of(saved),
         }
     }

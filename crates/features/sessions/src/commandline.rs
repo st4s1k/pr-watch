@@ -36,11 +36,11 @@ impl<'a> CommandLine<'a> {
         let work = env.ticket_work(options.words, job.ticket);
         let mut added: Vec<PathBuf> = tickets.iter().chain(work.iter()).cloned().collect();
         let launch = if session.cli.provider().info().needs_session_folder() {
-            let flags = session
-                .cli
-                .provider()
-                .models(state_dir)
-                .flags(&options.model.name, &options.model.effort);
+            let flags = session.cli.provider().models(state_dir).flags(
+                &options.model.name,
+                &options.model.effort,
+                &options.model.executor,
+            );
             let session_dir = state_dir.session_agents(id);
             added.push(session_dir.clone());
             let mut settings = serde_json::Map::new();

@@ -971,3 +971,44 @@ fn rules_sources_name_settings_reviews_and_never_automation() {
     assert!(refused.contains("Settings › Reviews"), "{refused}");
     assert!(!refused.contains("Automation"), "{refused}");
 }
+
+#[test]
+fn a_repo_moved_to_a_host_not_signed_in_saves_with_a_sign_in_hint() {
+    let state_dir = world("ghe-unsigned", &team());
+    let mut account = prw_core::githost::MockGitHost::new();
+    account.expect_quick_login().returning(|_| Ok(None));
+    account.expect_unreadable().never();
+    let press_with = |act| {
+        ReposToolTyped(&ReposTool::of(&state_dir, None, Ok(&account)))
+            .press_typed(&ReposPress { stamp: None, act })
+    };
+
+    let moved = press_with(repo_set("acme/api", "host", "ghe.example.com"));
+    assert_eq!((moved.status, moved.ok), (200, true), "{moved:?}");
+    assert!(
+        moved.message.contains("not signed in on ghe.example.com"),
+        "{moved:?}"
+    );
+    assert!(prw_core::config::Settings::from(saved(&state_dir))
+        .hosts()
+        .contains(&"ghe.example.com".to_string()));
+
+    let opened = press_with(preset_open("blank", ""));
+    let mut editor = opened.editor.expect("an editor");
+    editor.title = "GheTeam".into();
+    editor.host = "ghe.preset.example".into();
+    editor.repos = "acme/web | web".into();
+    assert_eq!(press_with(ReposAct::PresetSave { editor }).status, 200);
+
+    let used = press_with(ReposAct::PresetUse {
+        title: "GheTeam".into(),
+    });
+    assert_eq!((used.status, used.ok), (200, true), "{used:?}");
+    assert!(
+        used.message.contains("not signed in on ghe.preset.example"),
+        "{used:?}"
+    );
+    assert!(prw_core::config::Settings::from(saved(&state_dir))
+        .hosts()
+        .contains(&"ghe.preset.example".to_string()));
+}

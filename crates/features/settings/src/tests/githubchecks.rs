@@ -29,11 +29,17 @@ fn orders(more: &[Value]) -> Value {
     json!({"me": "me", "repos": repos})
 }
 
-fn readable_repos(login: fn() -> Result<Option<GitLogin>, Failed>) -> MockGitHost {
+fn mock_host(setup: impl FnOnce(&mut MockGitHost)) -> MockGitHost {
     let mut account = MockGitHost::new();
-    account.expect_quick_login().returning(move |_| login());
-    account.expect_unreadable().returning(|_, _| None);
+    setup(&mut account);
     account
+}
+
+fn readable_repos(login: fn() -> Result<Option<GitLogin>, Failed>) -> MockGitHost {
+    mock_host(|account| {
+        account.expect_quick_login().returning(move |_| login());
+        account.expect_unreadable().returning(|_, _| None);
+    })
 }
 
 fn checked(account: &dyn GitHost, clean: &Value) -> (Value, Value) {
@@ -43,33 +49,35 @@ fn checked(account: &dyn GitHost, clean: &Value) -> (Value, Value) {
 
 #[test]
 fn a_login_and_a_repo_that_answer_give_no_error_and_no_note() {
-    let mut account = MockGitHost::new();
-    account
-        .expect_quick_login()
-        .with(eq("github.com"))
-        .returning(|_| Ok("me".parse().ok()));
-    account
-        .expect_unreadable()
-        .with(
-            eq("github.com"),
-            eq("acme/orders".parse::<RepoSlug>().unwrap()),
-        )
-        .returning(|_, _| None);
+    let account = mock_host(|account| {
+        account
+            .expect_quick_login()
+            .with(eq("github.com"))
+            .returning(|_| Ok("me".parse().ok()));
+        account
+            .expect_unreadable()
+            .with(
+                eq("github.com"),
+                eq("acme/orders".parse::<RepoSlug>().unwrap()),
+            )
+            .returning(|_, _| None);
+    });
     assert_eq!(checked(&account, &orders(&[])), (json!({}), json!({})));
 }
 
 #[test]
 fn a_save_goes_through_while_github_does_not_answer() {
-    let mut account = MockGitHost::new();
-    account.expect_quick_login().returning(|_| {
-        Err(Failed::Reach {
-            reach: Reach::Offline,
-            why: offline().why,
-        })
+    let account = mock_host(|account| {
+        account.expect_quick_login().returning(|_| {
+            Err(Failed::Reach {
+                reach: Reach::Offline,
+                why: offline().why,
+            })
+        });
+        account
+            .expect_unreadable()
+            .returning(|_, _| Some(offline()));
     });
-    account
-        .expect_unreadable()
-        .returning(|_, _| Some(offline()));
     let (errors, notes) = checked(&account, &orders(&[]));
     assert_eq!(errors, json!({}));
     assert_eq!(notes["repos.0"], UNCHECKED);
@@ -77,14 +85,17 @@ fn a_save_goes_through_while_github_does_not_answer() {
 }
 
 #[test]
-fn a_save_is_refused_when_gh_is_not_logged_in() {
-    let account = readable_repos(|| Ok(None));
+fn a_save_goes_through_on_a_host_not_signed_in_with_a_note() {
+    let account = mock_host(|account| {
+        account.expect_quick_login().returning(|_| Ok(None));
+        account.expect_unreadable().never();
+    });
     let (errors, notes) = checked(&account, &orders(&[]));
+    assert_eq!(errors, json!({}));
     assert_eq!(
-        errors,
-        json!({"host:github.com": "GitHub is not signed in on github.com: paste a token in Settings › Accounts"})
+        notes,
+        json!({"github.com": "GitHub is not signed in on github.com: paste a token in Settings › Accounts"})
     );
-    assert_eq!(notes, json!({}));
 }
 
 #[test]

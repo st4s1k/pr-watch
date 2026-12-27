@@ -162,7 +162,18 @@ impl ReposSection<'_> {
             self.details(ui, view, repo, key, asks);
             ui.add_space(theme::SECTION_GAP);
         }
-        toolparts::said(ui, self.state.presses.said(key).filter(|said| !said.ok));
+        toolparts::said(
+            ui,
+            self.state
+                .presses
+                .said(key)
+                .filter(|said| !said.ok || Self::has_note(&said.words)),
+        );
+    }
+
+    fn has_note(words: &str) -> bool {
+        let trimmed = words.trim();
+        !trimmed.is_empty() && !trimmed.trim_end_matches('.').eq_ignore_ascii_case("saved")
     }
 
     fn owner_before_name(repo: &RepoRow) -> Option<&str> {

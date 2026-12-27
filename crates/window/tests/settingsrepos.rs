@@ -1877,3 +1877,25 @@ fn repos_and_rules_tabs_hide_repeated_headings_while_search_keeps_them() {
         "search hit list shows the Repos heading label"
     );
 }
+
+#[test]
+fn a_repo_save_note_shows_under_the_repo_while_plain_saved_stays_quiet() {
+    let (prw, _) = Watching::new();
+    let note =
+        "Saved. GitHub is not signed in on ghe.example.com: paste a token in Settings › Accounts";
+    let prw = prw.tool_post_answers(
+        ADDRESS,
+        vec![kept(&json!({})), kept(&json!({"message": note}))],
+    );
+    let mut h = repos_window("repos-host-note.json", prw);
+
+    let switch = h.get_by_role_and_label(Role::CheckBox, "Auto review acme/api");
+    switch.click();
+    h.run_steps(6);
+    assert!(!has(&h, "Saved."), "plain Saved. stays hidden");
+
+    let switch = h.get_by_role_and_label(Role::CheckBox, "Auto review acme/api");
+    switch.click();
+    h.run_steps(6);
+    assert!(has(&h, note), "sign-in note shows under the repo");
+}

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fix first-run repo setup, GitHub Enterprise hosts, and bundled review skills
+
+- **Fixed** Adding your first repo or changing the check interval on a fresh install now creates `config.json` instead of failing.
+- **Fixed** First reviews on Claude Code and Antigravity now load bundled `prw-*` skills when `~/.claude/skills/` lacks them, without changing your own skill folders.
+- **Fixed** Adding a repo as `host/owner/name`, or saving an unsigned-in GitHub host or preset, now succeeds and points to Settings › Accounts.
+
 ### Default usage pace gate values
 
 - **Changed** Fresh Calendar pace gate settings in Usage now default to `0` % for **Ahead at most**, **Spend now**, and **Gap**. **Pause from** defaults to `10` and **Corner** defaults to `5`. Your saved values stay unchanged.

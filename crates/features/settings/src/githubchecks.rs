@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use prw_core::githost::GitHost;
 use prw_core::githost::Unread;
@@ -80,6 +80,22 @@ impl<'a> GithubChecks<'a> {
         })
     }
 
+    fn ask_logins(
+        &self,
+        hosts: &[String],
+    ) -> BTreeMap<String, Option<Result<Option<String>, Unread>>> {
+        std::thread::scope(|scope| {
+            let logins: Vec<_> = hosts
+                .iter()
+                .map(|host| (host.clone(), scope.spawn(|| self.token_login_asked(host))))
+                .collect();
+            logins
+                .into_iter()
+                .map(|(host, handle)| (host, handle.join().ok()))
+                .collect()
+        })
+    }
+
     pub fn checks(&self, clean: &Value) -> Asked {
         let repos: Vec<(String, String, Option<String>)> = clean["repos"]
             .as_array()
@@ -100,27 +116,9 @@ impl<'a> GithubChecks<'a> {
         }
         hosts.sort();
         hosts.dedup();
-        let (logins, reads) = std::thread::scope(|scope| {
-            let logins: Vec<_> = hosts
-                .iter()
-                .map(|host| (host.clone(), scope.spawn(|| self.token_login_asked(host))))
-                .collect();
-            let reads: Vec<_> = repos
-                .iter()
-                .map(|(host, repo, _)| scope.spawn(|| self.read_asked(host, repo)))
-                .collect();
-            (
-                logins
-                    .into_iter()
-                    .map(|(host, handle)| (host, handle.join().ok()))
-                    .collect::<BTreeMap<_, _>>(),
-                reads
-                    .into_iter()
-                    .map(|handle| handle.join().ok())
-                    .collect::<Vec<_>>(),
-            )
-        });
+        let logins = self.ask_logins(&hosts);
         let mut asked = Asked::default();
+        let mut unsigned_in = BTreeSet::new();
         for host in &hosts {
             match logins.get(host).cloned().flatten() {
                 Some(Err(unread)) if Self::silent(&unread) => {
@@ -132,8 +130,9 @@ impl<'a> GithubChecks<'a> {
                         .insert(format!("host:{host}"), json!(unread.why));
                 }
                 Some(Ok(None)) | None => {
-                    asked.errors.insert(
-                        format!("host:{host}"),
+                    unsigned_in.insert(host.clone());
+                    asked.notes.insert(
+                        host.clone(),
                         json!(format!(
                             "GitHub is not signed in on {host}: paste a token in Settings › Accounts"
                         )),
@@ -157,6 +156,19 @@ impl<'a> GithubChecks<'a> {
                 }
             }
         }
+        let reads = std::thread::scope(|scope| {
+            let reads: Vec<_> = repos
+                .iter()
+                .map(|(host, repo, _)| {
+                    (!unsigned_in.contains(host))
+                        .then(|| scope.spawn(|| self.read_asked(host, repo)))
+                })
+                .collect();
+            reads
+                .into_iter()
+                .map(|handle| handle.and_then(|handle| handle.join().ok()))
+                .collect::<Vec<_>>()
+        });
         for (index, read) in reads.into_iter().enumerate() {
             match read {
                 Some(Some(unread)) if Self::silent(&unread) => {

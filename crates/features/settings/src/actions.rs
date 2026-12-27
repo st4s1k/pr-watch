@@ -1,6 +1,6 @@
 use prw_action::action::{Hours, SettingsButton};
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::fields::{broken, field, whole};
 use crate::file::ConfigFile;
@@ -146,32 +146,55 @@ impl Press<'_> {
         dashed.trim_matches('-').to_string()
     }
 
-    pub fn add_repo(&self, repo: &str) -> Result<String, Error> {
-        let repo = repo.trim();
-        if !pattern::REPO.fits(repo) {
-            return Err(Error::Refused("Name it as owner/name.".into()));
+    fn parse_repo(input: &str) -> Option<(Option<&str>, &str)> {
+        if pattern::REPO.fits(input) {
+            return Some((None, input));
         }
+        let (host, slug) = input.split_once('/')?;
+        (pattern::HOST.fits(host)
+            && (host.contains('.') || host.contains(':'))
+            && pattern::REPO.fits(slug))
+        .then_some((Some(host), slug))
+    }
+
+    pub fn add_repo(&self, repo: &str) -> Result<String, Error> {
+        let trimmed = repo.trim();
+        let Some((given_host, slug)) = Self::parse_repo(trimmed) else {
+            return Err(Error::Refused(
+                "Name it as owner/name or host/owner/name.".into(),
+            ));
+        };
         ConfigFile::of(self.state_dir).edit(true, &self.by, |raw| {
+            let default_host = repos::default_host(raw);
+            let target_host = given_host
+                .map(str::to_lowercase)
+                .filter(|host| !host.eq_ignore_ascii_case(&default_host));
+            let effective_host = target_host.as_deref().unwrap_or(&default_host);
+            let wanted = repos::RepoKey::of(effective_host, slug);
             let mut entries = raw["repos"].as_array().cloned().unwrap_or_default();
-            let held = |entry: &Value| entry["repo"].as_str().unwrap_or("").to_string();
             if entries
                 .iter()
-                .any(|entry| held(entry).eq_ignore_ascii_case(repo))
+                .any(|entry| repos::RepoKey::of_entry(entry, raw).as_ref() == Some(&wanted))
             {
-                return Ok((false, format!("{repo} is watched already")));
+                return Ok((false, format!("{trimmed} is watched already")));
             }
             let names: Vec<String> = entries.iter().map(repos::shown_name).collect();
-            let fitting = Self::fitting_name(&repos::short_of(repo));
-            if let Some(problem) = Rows::repo_problem(repo, &fitting, "", &names) {
+            let fitting = Self::fitting_name(&repos::short_of(slug));
+            if let Some(problem) =
+                Rows::repo_problem(slug, &fitting, target_host.as_deref().unwrap_or(""), &names)
+            {
                 return Err(Error::Refused(problem));
             }
-            let mut entry = json!({"repo": repo});
-            if fitting != repos::short_of(repo) {
+            let mut entry = json!({"repo": slug});
+            if let Some(host) = &target_host {
+                entry["host"] = json!(host);
+            }
+            if fitting != repos::short_of(slug) {
                 entry["name"] = json!(fitting);
             }
             entries.push(entry);
             ConfigFile::put(raw, &["repos"], json!(entries));
-            Ok((true, format!("{repo} added")))
+            Ok((true, format!("{trimmed} added")))
         })
     }
 

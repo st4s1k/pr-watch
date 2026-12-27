@@ -176,7 +176,22 @@ impl<'a> ReposTool<'a> {
             apply.keep_typed(form, BY, self.git)
         };
         if done.ok {
-            return Ok("Saved.".into());
+            let notes: Vec<&str> = done
+                .extra
+                .get("notes")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .filter(|(key, _)| !key.starts_with("repos."))
+                .filter_map(|(_, value)| value.as_str())
+                .filter(|text| !text.is_empty())
+                .collect();
+            let said = if notes.is_empty() {
+                "Saved.".into()
+            } else {
+                format!("Saved. {}", notes.join("; "))
+            };
+            return Ok(said);
         }
         let mut errors = BTreeMap::new();
         for (key, why) in done.errors {

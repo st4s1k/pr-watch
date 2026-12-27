@@ -51,8 +51,44 @@ fn add_repo_twice_adds_it_once() {
 fn add_repo_refuses_a_name_without_an_owner() {
     let state_dir = world("owner", &json!({"repos": []}));
     let why = press(&state_dir).add_repo("just-a-name").unwrap_err();
-    assert_eq!(why.to_string(), "Name it as owner/name.");
+    assert_eq!(why.to_string(), "Name it as owner/name or host/owner/name.");
     assert_eq!(repos(&state_dir), json!([]));
+}
+
+#[test]
+fn add_repo_accepts_a_host_before_owner_and_name() {
+    let state_dir = StateDir::new(fresh_dir("prw-addrepo-ghe"));
+    let said = press(&state_dir)
+        .add_repo("ghe.example.com/acme/api")
+        .unwrap();
+    assert_eq!(said, "ghe.example.com/acme/api added");
+    assert_eq!(
+        repos(&state_dir),
+        json!([{"repo": "acme/api", "host": "ghe.example.com"}])
+    );
+    let saved: Value =
+        serde_json::from_str(&fs::read_to_string(state_dir.config()).unwrap()).unwrap();
+    assert_eq!(
+        prw_core::config::Settings::from(saved).hosts(),
+        vec!["ghe.example.com".to_string()]
+    );
+
+    let again = press(&state_dir)
+        .add_repo("GHE.EXAMPLE.COM/ACME/API")
+        .unwrap();
+    assert_eq!(again, "GHE.EXAMPLE.COM/ACME/API is watched already");
+
+    press(&state_dir).add_repo("github.com/o/n").unwrap();
+    assert_eq!(
+        repos(&state_dir),
+        json!([
+            {"repo": "acme/api", "host": "ghe.example.com"},
+            {"repo": "o/n"}
+        ])
+    );
+
+    press(&state_dir).add_repo("notahost/o/n").unwrap_err();
+    press(&state_dir).add_repo("bad host/o/n").unwrap_err();
 }
 
 #[test]

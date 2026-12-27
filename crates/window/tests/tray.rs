@@ -515,7 +515,7 @@ mod panel {
         panel.harness.run();
         panel
             .harness
-            .get_by_role_and_label(Role::CheckBox, "Notifications")
+            .get_by_role_and_label(Role::Switch, "Notifications")
             .click();
         panel.harness.run();
         assert_eq!(
@@ -546,20 +546,20 @@ mod panel {
         assert!(
             panel
                 .harness
-                .query_by_role_and_label(Role::CheckBox, "Auto-rebase")
+                .query_by_role_and_label(Role::Switch, "Auto-rebase")
                 .is_none(),
             "Auto-rebase stays in Settings"
         );
         assert!(
             panel
                 .harness
-                .query_by_role_and_label(Role::CheckBox, "Private review of my PRs")
+                .query_by_role_and_label(Role::Switch, "Private review of my PRs")
                 .is_none(),
             "Private review of my PRs stays in Settings"
         );
         panel
             .harness
-            .get_by_role_and_label(Role::CheckBox, "Working hours")
+            .get_by_role_and_label(Role::Switch, "Working hours")
             .click();
         panel.harness.run();
         assert_eq!(

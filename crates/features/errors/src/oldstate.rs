@@ -23,6 +23,7 @@ struct OldState<'a> {
     state_dir: &'a StateDir,
     home: Option<PathBuf>,
     programs: &'a dyn Programs,
+    system: System,
 }
 
 impl OldState<'_> {
@@ -62,6 +63,14 @@ impl OldState<'_> {
     }
 
     fn users(&self, folder: &str) -> Result<Vec<(u32, String)>, Failed> {
+        match self.system {
+            System::Mac => self.mac_users(folder),
+            System::Linux => Ok(Self::linux_users(folder, Path::new("/proc"))),
+            System::Windows => Ok(Vec::new()),
+        }
+    }
+
+    fn mac_users(&self, folder: &str) -> Result<Vec<(u32, String)>, Failed> {
         let mut found = Vec::new();
         let held = format!("={folder}");
         let args = [
@@ -92,6 +101,47 @@ impl OldState<'_> {
         Ok(found)
     }
 
+    fn linux_users(folder: &str, proc_dir: &Path) -> Vec<(u32, String)> {
+        let Ok(entries) = std::fs::read_dir(proc_dir) else {
+            return Vec::new();
+        };
+        let held = format!("={folder}");
+        let mut found = Vec::new();
+        for entry in entries.flatten() {
+            let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
+                continue;
+            };
+            let Ok(environ) = std::fs::read(entry.path().join("environ")) else {
+                continue;
+            };
+            let uses = environ.split(|byte| *byte == 0).any(|pair| {
+                let text = String::from_utf8_lossy(pair);
+                text.match_indices(&held).any(|(at, _)| {
+                    text[at + held.len()..]
+                        .chars()
+                        .next()
+                        .is_none_or(|next| next == '/')
+                })
+            });
+            if !uses {
+                continue;
+            }
+            let cmd = std::fs::read(entry.path().join("cmdline"))
+                .ok()
+                .and_then(|raw| raw.split(|byte| *byte == 0).next().map(ToOwned::to_owned))
+                .map(|raw| String::from_utf8_lossy(&raw).into_owned())
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| "process".into());
+            let name = Self::name_of(&cmd);
+            if name != LISTER {
+                found.push((pid, name));
+            }
+        }
+        found.sort();
+        found.dedup();
+        found
+    }
+
     fn programs(found: &[(u32, String)]) -> String {
         let mut names: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for (pid, name) in found {
@@ -115,7 +165,7 @@ impl OldState<'_> {
                 "info",
                 &format!("{shown} is PR Watch's old folder and nothing uses it."),
             );
-            line.fix_hint = Some(format!("rm -rf '{shown}'"));
+            line.fix_hint = Some(format!("Delete the folder {shown}."));
             line
         } else {
             Report::new(
@@ -147,6 +197,7 @@ pub fn look(round: &mut Round, programs: &dyn Programs) {
         state_dir,
         home: Computer::user_dir(),
         programs,
+        system: System::current(),
     };
     let folders = old.old_folders();
     let unread = folders.iter().filter(|folder| !old.name(folder)).count();

@@ -413,6 +413,26 @@ impl ChatState {
         TabMark::of(waits, thread.marks.unread, thread.busy, &thread.chat.state)
     }
 
+    pub fn retry(&mut self, prw: &dyn Prw) {
+        if self.id.is_none() {
+            if !self.is_opening() {
+                self.note.clear();
+                let using = self.using.clone().unwrap_or_else(ChatUse::clean);
+                let answer = prw.chat_press(ChatPress::Open {
+                    args: using.args.clone(),
+                });
+                self.using = Some(using);
+                self.pressing.push(Pressing {
+                    doing: Doing::Open,
+                    answer: PressingAnswer::Chat(answer),
+                });
+            }
+            return;
+        }
+        self.failed = None;
+        self.read(prw);
+    }
+
     pub fn read(&mut self, prw: &dyn Prw) {
         let Some(id) = &self.id else { return };
         if self.reading.is_some() {
@@ -437,6 +457,7 @@ impl ChatState {
             Some(ChatGo::Send) => self.send(prw),
             Some(ChatGo::Say(text)) => self.say(prw, &text),
             Some(ChatGo::Again) => self.start_again(prw),
+            Some(ChatGo::Retry) => self.retry(prw),
             Some(ChatGo::Stop) => self.act(prw, ChatAct::Stop, |id| ChatPress::Stop { id }),
             Some(ChatGo::Undo(n)) => self.undo(prw, n),
             Some(ChatGo::Card(n, label)) => self.card(prw, n, &label),

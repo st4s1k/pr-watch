@@ -53,6 +53,10 @@ impl UninstallState {
         self.ran.take()
     }
 
+    pub fn is_done(&self) -> bool {
+        matches!(self.question, Question::Done(_))
+    }
+
     pub fn poll(&mut self) {
         for (key, result) in self.presses.poll_with(|_| String::new()) {
             if key == UNINSTALL {

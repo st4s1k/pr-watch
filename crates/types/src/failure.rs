@@ -59,6 +59,7 @@ impl Failure {
     #[must_use]
     pub fn as_store(mut self) -> Failure {
         self.store = true;
+        self.code = 1;
         self
     }
 }
@@ -131,6 +132,10 @@ impl From<StateDirError> for Failure {
 
 impl From<rusqlite::Error> for Failure {
     fn from(why: rusqlite::Error) -> Failure {
-        usage(format!("pr-watch.db: {why}")).as_store()
+        refused(format!("pr-watch.db: {why}")).as_store()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/failure.rs"]
+mod tests;

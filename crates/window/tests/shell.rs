@@ -935,7 +935,7 @@ fn the_menu_shows_no_state_of_open_at_login_until_it_is_known() {
     };
     let said = titles(&menu.entries());
     assert!(
-        said.contains(&"Open at Login (greyed)".to_string()),
+        !said.iter().any(|entry| entry.starts_with("Open at Login")),
         "{said:?}"
     );
 }
@@ -1658,12 +1658,17 @@ fn an_uninstall_of_a_second_copy_leaves_the_login_item_and_the_app_to_the_first(
         },
         AppFate::Stays,
     );
+    let stays_line = if cfg!(target_os = "macos") {
+        "The app, its login item, the session hook, the permission rule and the saved GitHub and Jira logins stay: the PR Watch in ~/.pr-watch uses them too."
+    } else {
+        "The app, the session hook, the permission rule and the saved GitHub and Jira logins stay: the PR Watch in ~/.pr-watch uses them too."
+    };
     for line in [
         "Uninstall this copy of PR Watch?",
         "Nothing of this copy keeps running. Its settings are gone for good if Keep my settings is unticked.",
         "The watcher, the review sessions and the dashboard of this copy stop.",
         "The skill links of this copy are removed.",
-        "The app, its login item, the session hook, the permission rule and the saved GitHub and Jira logins stay: the PR Watch in ~/.pr-watch uses them too.",
+        stays_line,
         "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.",
         "Your ticket notes and review records stay.",
     ] {

@@ -39,7 +39,7 @@ use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::stages::StagesAnswer;
 use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::updateline::UpdateLine;
+use prw_window::updateline::{UpdateInstall, UpdateLine};
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
@@ -274,7 +274,7 @@ hold_every_answer! {
     history(open: bool) -> HistoryAnswer;
     merged_press(press: MergedPress) -> MergedPressed;
     recent(ask: RecentAsk) -> RecentAnswer;
-    update_now() -> String = String::new();
+    update_now() -> UpdateInstall = UpdateInstall::default();
     install_plus() -> Option<PathBuf>;
     update_check() -> String;
     whats_new(version: String) -> WhatsNew;

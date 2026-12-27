@@ -253,6 +253,53 @@ pub(crate) fn solid_when_disabled<R>(ui: &mut Ui, draw: impl FnOnce(&mut Ui) -> 
     drawn
 }
 
+pub fn focus_ring(ui: &Ui, rect: Rect, radius: impl Into<egui::CornerRadius>) {
+    let t = theme::tokens(ui.ctx());
+    ui.painter().rect_stroke(
+        rect,
+        radius,
+        Stroke::new(theme::KIT_STROKE, t.focus),
+        egui::StrokeKind::Outside,
+    );
+}
+
+pub fn focus_if(ui: &Ui, res: &Response, rect: Rect, radius: impl Into<egui::CornerRadius>) {
+    if ui.is_enabled() && res.has_focus() {
+        focus_ring(ui, rect, radius);
+    }
+}
+
+pub fn info_icon(ui: &mut Ui, name: &str, more: &str) {
+    if more.is_empty() {
+        return;
+    }
+    let t = theme::tokens(ui.ctx());
+    let (rect, res) = ui.allocate_exact_size(egui::Vec2::splat(theme::ICON), Sense::click());
+    let focused = res.has_focus();
+    let hovered = res.hovered() || focused || theme::forced_hover(ui.ctx());
+    if hovered {
+        ui.painter().rect_filled(rect, theme::corner(), t.hover);
+    }
+    let ink = if hovered { t.text } else { t.muted };
+    Icon::Info.paint(ui, rect, ink);
+    if focused {
+        focus_ring(ui, rect, theme::corner());
+        egui::Tooltip::always_open(
+            ui.ctx().clone(),
+            ui.layer_id(),
+            res.id.with("tip"),
+            egui::PopupAnchor::from(&res),
+        )
+        .show(|ui| {
+            ui.label(more);
+        });
+    }
+    res.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("More about {name}")));
+    ui.ctx()
+        .accesskit_node_builder(res.id, |node| node.set_description(more));
+    res.on_hover_text(more);
+}
+
 pub const SWITCH_WIDTH: f32 = 28.0;
 
 pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
@@ -281,7 +328,7 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
         response.mark_changed();
     }
     let on_now = *on;
-    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on_now, label));
+    response.widget_info(|| WidgetInfo::selected(Role::Switch, enabled, on_now, label));
     let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
     let slide = ui.ctx().animate_bool_with_time(response.id, on_now, 0.1);
     let on_fill = if on_chrome {
@@ -332,6 +379,9 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
     let knob_x = egui::lerp(rect.left() + 8.0..=rect.right() - 8.0, slide);
     ui.painter()
         .circle_filled(Pos2::new(knob_x, rect.center().y), 6.0, knob);
+    if enabled && response.has_focus() {
+        focus_ring(ui, rect, rect.height() * 0.5);
+    }
     if enabled {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
@@ -377,6 +427,9 @@ pub fn icon_button_sized(
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
         colour,
     );
+    if ui.is_enabled() && response.has_focus() {
+        focus_ring(ui, rect, theme::corner());
+    }
     tooltip(response, tip)
 }
 
@@ -409,6 +462,9 @@ pub fn chrome_icon_button(ui: &mut Ui, icon: Icon, name: &str, look: &ChromeLook
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::POWER_ICON)),
         ink,
     );
+    if ui.is_enabled() && response.has_focus() {
+        focus_ring(ui, rect, theme::corner());
+    }
     tooltip(
         response.on_hover_cursor(egui::CursorIcon::PointingHand),
         name,
@@ -441,6 +497,9 @@ pub fn icon_button_ready(
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
         colour,
     );
+    if ready && response.has_focus() {
+        focus_ring(ui, rect, theme::corner());
+    }
     tooltip(response, tip)
 }
 
@@ -489,6 +548,9 @@ fn paint_chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
         theme::regular(theme::CHIP_TEXT),
         ink,
     );
+    if enabled && response.has_focus() {
+        focus_ring(ui, rect, theme::corner());
+    }
     if enabled {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
@@ -627,6 +689,9 @@ fn paint_words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response 
     };
     let at = ui.layout().align_size_within_rect(galley.size(), rect).min;
     ui.painter().galley(at, galley, colour);
+    if enabled && response.has_focus() {
+        focus_ring(ui, rect, theme::corner());
+    }
     if enabled {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
@@ -711,6 +776,9 @@ pub fn group_fold(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut 
     response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), now, title));
     if response.hovered() || theme::forced_hover(ui.ctx()) {
         ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
+    }
+    if ui.is_enabled() && response.has_focus() {
+        focus_ring(ui, rect, theme::corner());
     }
     let caret_x = rect.left() + theme::PAD + theme::TREE_STEP;
     caret(
@@ -799,6 +867,9 @@ fn header_row(
         };
         ui.painter()
             .hline(rect.x_range(), y, Stroke::new(theme::KIT_STROKE, t.edge));
+    }
+    if ui.is_enabled() && response.has_focus() {
+        focus_ring(ui, rect, theme::corner());
     }
     caret(
         ui,

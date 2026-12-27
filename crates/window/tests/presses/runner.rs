@@ -171,7 +171,11 @@ impl Runner {
         self.shown
             .visible_controls()
             .into_iter()
-            .filter(|c| !c.disabled && c.toggled.is_some() && c.role != Role::CheckBox)
+            .filter(|c| {
+                !c.disabled
+                    && c.toggled.is_some()
+                    && !matches!(c.role, Role::CheckBox | Role::Switch)
+            })
             .filter(|c| index.has(self.pane, &c.label) && !index.is_chrome(&c.label))
             .collect()
     }

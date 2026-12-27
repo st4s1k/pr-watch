@@ -406,6 +406,9 @@ impl TabStrip<'_> {
             galley,
             ink,
         );
+        if ui.is_enabled() && response.has_focus() {
+            widgets::focus_ring(ui, rect, theme::corner());
+        }
         if always_tip || cut {
             response.on_hover_text(title)
         } else {
@@ -573,6 +576,9 @@ impl TabRail<'_> {
             galley,
             ink,
         );
+        if ui.is_enabled() && response.has_focus() {
+            widgets::focus_ring(ui, rect, theme::corner());
+        }
         response.clicked()
     }
 }

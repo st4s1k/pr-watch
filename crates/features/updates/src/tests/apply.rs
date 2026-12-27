@@ -446,6 +446,26 @@ fn unwritable_folder_returns_link_and_no_retry_without_downloading() {
     assert_eq!(said.extra.get("retry"), Some(&json!(false)), "{said:?}");
     assert_eq!(said.extra.get("link"), Some(&json!(url)), "{said:?}");
     assert!(said.message.contains(url), "{said:?}");
+    assert_eq!(said.link().as_deref(), Some(url));
+}
+
+#[test]
+fn install_plus_is_refused_on_non_macos_systems() {
+    for system in [System::Linux, System::Windows] {
+        let world = World::new("apply-plus-non-mac");
+        let here = world.linux_app("github.com/acme/pr-watch");
+        let mut runner = apply(&world, &here);
+        runner.system = system;
+
+        let said = runner.install_plus_typed();
+
+        assert!(!said.ok, "{system:?}: {said:?}");
+        assert!(
+            said.message.contains("macOS app bundle"),
+            "{system:?}: {}",
+            said.message
+        );
+    }
 }
 
 #[test]

@@ -56,7 +56,7 @@ impl MineScenes {
                 .asks(Target::label("Review once")),
             Scene::of("My PRs › Auto review", Pane::List, Worlds::asking_mine)
                 .after(&[ROW, Target::role(Role::Button, "Automation")])
-                .pressing(Target::role(Role::CheckBox, "Auto review"))
+                .pressing(Target::role(Role::Switch, "Auto review"))
                 .sends("POST /api/action pr-auto-review"),
             Scene::of("My PRs › Go first", Pane::List, || {
                 Worlds::going("review-mine", "Go first")

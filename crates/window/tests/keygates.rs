@@ -160,7 +160,7 @@ fn screen_dialog_blocks_global_shortcuts_and_keeps_its_keys() {
     assert_shortcuts_blocked(&mut harness, &seen, "ScreenDialog view-only");
 
     harness
-        .get_by_role_and_label(egui::Role::CheckBox, "Allow input")
+        .get_by_role_and_label(egui::Role::Switch, "Allow input")
         .click();
     harness.run_steps(4);
     harness

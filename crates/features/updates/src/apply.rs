@@ -210,7 +210,7 @@ impl Apply<'_> {
     }
 
     pub fn install_plus_typed(&self) -> UpdateApplyAnswer {
-        if self.here.app.is_none() {
+        if self.system != System::Mac || self.here.app.is_none() {
             return Self::failed_typed("Install PR Watch Plus requires the macOS app bundle.");
         }
         let state_dir = self.state_dir;

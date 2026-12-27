@@ -159,6 +159,7 @@ impl Asked {
                 );
                 app.state.welcome.wait_for_setting_save();
             }
+            WelcomeOut::Retry => app.state.welcome.read(&*app.prw),
         }
     }
 

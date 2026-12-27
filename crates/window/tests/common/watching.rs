@@ -33,7 +33,7 @@ use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
-use prw_window::updateline::{Note, UpdateLine};
+use prw_window::updateline::{Note, UpdateInstall, UpdateLine};
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
@@ -224,7 +224,7 @@ pub struct Seen {
     pub held_now: Vec<Sender<Answer<Pressed>>>,
     pub update_reads: usize,
     pub updates: usize,
-    pub held_updates: Vec<Sender<Answer<String>>>,
+    pub held_updates: Vec<Sender<Answer<UpdateInstall>>>,
     pub merged_reads: Vec<Option<String>>,
     pub history_reads: Vec<bool>,
     pub merged_presses: Vec<MergedPress>,
@@ -326,7 +326,7 @@ pub struct Watching {
     tool_posts: Mutex<BTreeMap<String, Queue<Told>>>,
     queue_press: Mutex<Queue<QueueOutcome>>,
     update: Mutex<Queue<UpdateLine>>,
-    update_now: Mutex<Queue<String>>,
+    update_now: Mutex<Queue<UpdateInstall>>,
     merged: Mutex<Queue<MergedAnswer>>,
     history: Mutex<Queue<HistoryAnswer>>,
     merged_press: Mutex<Queue<MergedPressed>>,
@@ -372,7 +372,7 @@ impl Watching {
             update: Mutex::new(Queue::new(vec![], Ok(UpdateLine::default()))),
             update_now: Mutex::new(Queue::new(
                 vec![],
-                Ok("updated v1.261.16 -> v1.261.17".into()),
+                Ok(UpdateInstall::ok("updated v1.261.16 -> v1.261.17")),
             )),
             merged: Mutex::new(Queue::new(vec![], Ok(merged_world()))),
             history: Mutex::new(Queue::new(vec![], Ok(HistoryAnswer::default()))),
@@ -487,7 +487,16 @@ impl Watching {
     }
 
     pub fn update_now_answers(self, answers: Vec<Answer<String>>) -> Self {
-        *self.update_now.lock().unwrap() = Queue::new(answers, Ok("updated".into()));
+        let answers = answers
+            .into_iter()
+            .map(|answer| answer.map(UpdateInstall::ok))
+            .collect();
+        *self.update_now.lock().unwrap() = Queue::new(answers, Ok(UpdateInstall::ok("updated")));
+        self
+    }
+
+    pub fn update_now_install_answers(self, answers: Vec<Answer<UpdateInstall>>) -> Self {
+        *self.update_now.lock().unwrap() = Queue::new(answers, Ok(UpdateInstall::ok("updated")));
         self
     }
 
@@ -1093,7 +1102,7 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    fn update_now(&self) -> Receiver<Answer<String>> {
+    fn update_now(&self) -> Receiver<Answer<UpdateInstall>> {
         let mut seen = self.seen.lock().unwrap();
         seen.updates += 1;
         if self.holds.contains(&Hold::Updates) {

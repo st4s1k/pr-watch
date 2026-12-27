@@ -281,7 +281,7 @@ fn rules_tab_draws_rules_once_and_puts_info_mark_on_help_line() {
         .find(|t| t.words.starts_with("Override review level"))
         .expect("Rules help text");
     let info = harness
-        .get_by_role_and_label(Role::Image, "More about Rules")
+        .get_by_role_and_label(Role::Button, "More about Rules")
         .rect();
     assert!(
         (info.center().y - help.rect.center().y).abs() <= 4.0,

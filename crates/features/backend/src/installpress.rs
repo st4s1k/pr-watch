@@ -19,13 +19,25 @@ impl InstallPress {
 
     pub async fn run(runtime: Arc<AppRuntime>, ask: Ask) -> Result<Outcome, Uninstall> {
         let (dir, parts) = (runtime.state_dir.clone(), Arc::clone(&runtime.parts));
+        let leave_app = ask.leave_app;
+        let keep = ask.keep;
+        if !keep && !ask.dry {
+            let check_dir = dir.clone();
+            runtime
+                .spawn_beside(move || prw_install::purge::Purge::new(&check_dir).refuse())
+                .await??;
+            runtime.shutdown("uninstall").await;
+            prw_core::log::Logs::new(&dir).silence();
+        }
         let done = runtime
             .spawn_beside(move || Removal::new(&dir, parts.sessions(), parts.tokens(), &ask).run())
             .await??;
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            runtime.request_quit();
-        });
+        if !leave_app {
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                runtime.request_quit();
+            });
+        }
         Ok(done)
     }
 
@@ -40,7 +52,9 @@ impl InstallPress {
         };
         match Self::run(Arc::clone(&runtime), inner).await {
             Ok(done) => {
-                runtime.nudge();
+                if ask.keep {
+                    runtime.nudge();
+                }
                 Ok(Removed {
                     lines: done.lines,
                     left: done.left,
@@ -51,3 +65,7 @@ impl InstallPress {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/installpress.rs"]
+mod tests;

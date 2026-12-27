@@ -8,9 +8,9 @@ const PS: &str = "\
  4662   5.0  67456 plugin-container /Applications/Firefox.app/Contents/MacOS/plugin-container.app/Contents/MacOS/plugin-container -isForBrowser -prefs
  4663   1.0  65328 plugin-container /Applications/Firefox.app/Contents/MacOS/plugin-container.app/Contents/MacOS/plugin-container -isForBrowser -prefs
  6905   0.0  79952 Usage for Claude /Applications/Usage for Claude.app/Contents/MacOS/Usage for Claude
-14818  83.9 884288 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name prw_dev --out-dir /Users/x/.pr-watch-dev/prw-builds/fix-a/dev/board-window/target/debug/deps
-14819  50.0 100000 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name y --out-dir /Users/x/Workspace/pr-watch-work.noindex/fix-a/target/debug
-14820   2.0  50000 cargo            /Users/x/.rustup/toolchains/stable/bin/cargo test --manifest-path=/Users/x/Workspace/pr-watch-work.noindex/fix-b/Cargo.toml
+14818  83.9 884288 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name prw_dev --out-dir /Users/x/builds/fix-a/dev/board-window/target/debug/deps
+14819  50.0 100000 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name y --out-dir /Users/x/Workspace/worktrees/fix-a/target/debug
+14820   2.0  50000 cargo            /Users/x/.rustup/toolchains/stable/bin/cargo test --manifest-path=/Users/x/Workspace/worktrees/fix-b/Cargo.toml
 14821   1.5   9000 cargo            /Users/x/.rustup/toolchains/stable/bin/cargo build
 94024  22.2 739744 2.1.330          claude --settings /x.json --continue
 94025   3.0 200000 2.1.330          claude --resume
@@ -73,7 +73,7 @@ fn the_total_cpu_adds_every_program() {
 
 #[test]
 fn our_share_is_the_builds_by_work_folder_the_sessions_and_prw_dev() {
-    let ours = Procs::parse(PS, test_provider).ours();
+    let ours = Procs::parse_with_folders(PS, test_provider, &["worktrees/", "builds/"]).ours();
     let names: Vec<_> = ours.iter().map(|g| g.name.as_str()).collect();
     assert_eq!(
         names,
@@ -90,6 +90,18 @@ fn our_share_is_the_builds_by_work_folder_the_sessions_and_prw_dev() {
     let rustc = group(&ours, "rustc fix-a");
     assert_eq!((rustc.count, rustc.rss), (2, (884288 + 100000) * 1024));
     assert_eq!(group(&ours, "All of ours").count, 9);
+}
+
+#[test]
+fn parse_without_folders_groups_builds_by_program_name() {
+    let ours = Procs::parse(PS, test_provider).ours();
+    let names: Vec<_> = ours.iter().map(|g| g.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["All of ours", "rustc", "claude", "cargo", "prw-dev", "agy"]
+    );
+    assert_eq!(group(&ours, "rustc").count, 2);
+    assert_eq!(group(&ours, "cargo").count, 2);
 }
 
 #[test]

@@ -201,6 +201,7 @@ pub enum SettingsAsk {
         token: String,
     },
     KeepKeys(BTreeMap<String, String>),
+    ReadKeys,
     KeepLook(Appearance),
     ChatTabs(ChatTabSide),
     ReadLook,
@@ -339,6 +340,7 @@ impl SettingsState {
                 self.github_tokens.start(host, token, prw);
             }
             SettingsAsk::KeepKeys(kept) => self.keys.keep(kept, prw),
+            SettingsAsk::ReadKeys => self.keys.read(prw),
             SettingsAsk::KeepLook(look) => self.appearance.keep(look, prw),
             SettingsAsk::ChatTabs(_) => {}
             SettingsAsk::ReadLook => self.appearance.retry(prw),
@@ -922,9 +924,17 @@ impl Settings<'_> {
     }
 
     fn hits(&self, section: Section) -> Option<usize> {
-        let key = section
-            .table_key()
-            .filter(|_| !self.state.find.trim().is_empty())?;
+        let query = self.state.find.trim().to_ascii_lowercase();
+        if query.is_empty() {
+            return None;
+        }
+        if section == Section::Accounts {
+            return Some(self.account_hits(&query));
+        }
+        if section == Section::Shortcuts {
+            return Some(self.shortcut_hits(&query));
+        }
+        let key = section.table_key()?;
         let fields = self.state.fields.answer.as_ref()?;
         let looks = if section == Section::General {
             LookRow::found(&self.state.find).count()
@@ -932,6 +942,56 @@ impl Settings<'_> {
             0
         };
         Some(fields.section(key).len() + looks)
+    }
+
+    fn matches_query(haystack: &str, query: &str) -> bool {
+        let lower = haystack.to_ascii_lowercase();
+        query.split_whitespace().all(|word| lower.contains(word))
+    }
+
+    fn account_hits(&self, query: &str) -> usize {
+        let mut entries = vec!["GitHub sign-in token repo access".to_string()];
+        if cfg!(feature = "plus") {
+            entries.push("Jira site email api token sign-in".to_string());
+        }
+        if let Some(accounts) = &self.state.accounts {
+            for row in &accounts.github.hosts {
+                entries.push(format!("GitHub {}", row.effective_host()));
+            }
+        }
+        let count = entries
+            .iter()
+            .filter(|entry| Self::matches_query(entry, query))
+            .count();
+        if count > 0 {
+            return count;
+        }
+        let meta = format!(
+            "{} {} {}",
+            Section::Accounts.label(),
+            Section::Accounts.about(),
+            Section::Accounts.search_words()
+        );
+        usize::from(Self::matches_query(&meta, query))
+    }
+
+    fn shortcut_hits(&self, query: &str) -> usize {
+        let count = self
+            .state
+            .keys
+            .table
+            .acts()
+            .filter(|act| Self::matches_query(&act.label(&self.tabs), query))
+            .count();
+        if count > 0 {
+            return count;
+        }
+        let meta = format!(
+            "{} {}",
+            Section::Shortcuts.label(),
+            Section::Shortcuts.about()
+        );
+        usize::from(Self::matches_query(&meta, query))
     }
 
     fn index(&mut self, ui: &mut Ui) -> Option<SettingsAsk> {
@@ -1180,15 +1240,46 @@ impl Settings<'_> {
 
     fn find_field(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         let mut find = self.state.find.clone();
-        let res = ui.add(
-            prw_ui::controls::field(&mut find)
-                .hint_text("Search settings")
-                .desired_width(theme::KIT_PREVIEW_MIN),
-        );
-        res.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::accesskit::Role::SearchInput, true, "Search settings")
-        });
-        if res.changed() {
+        let mut cleared = false;
+        let changed = ui
+            .horizontal(|ui| {
+                ui.set_min_height(theme::ICON_BUTTON.y);
+                let clear_w = if find.is_empty() {
+                    0.0
+                } else {
+                    theme::ICON_BUTTON.x + ui.spacing().item_spacing.x
+                };
+                let width =
+                    (ui.available_width() - clear_w).clamp(theme::NO_GAP, theme::KIT_PREVIEW_MIN);
+                let res = ui.add(
+                    prw_ui::controls::field(&mut find)
+                        .hint_text("Search settings")
+                        .desired_width(width),
+                );
+                res.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::accesskit::Role::SearchInput,
+                        true,
+                        "Search settings",
+                    )
+                });
+                if (res.has_focus() || res.lost_focus())
+                    && !find.is_empty()
+                    && ui.input(|i| i.key_pressed(egui::Key::Escape))
+                {
+                    find.clear();
+                    cleared = true;
+                }
+                if !find.is_empty()
+                    && widgets::icon_button(ui, Icon::Cross, "Clear search", false).clicked()
+                {
+                    find.clear();
+                    cleared = true;
+                }
+                res.changed()
+            })
+            .inner;
+        if changed || cleared {
             asks.push(SettingsAsk::Find(find));
         }
         ui.add_space(theme::SECTION_GAP);

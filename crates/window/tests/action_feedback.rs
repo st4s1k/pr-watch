@@ -234,7 +234,7 @@ fn disabled_delete_branch_rebase_now_and_auto_push_keep_hover_tooltips() {
     detail_h.run_steps(4);
     detail_h.get_by_role_and_label(Role::Button, "Resume");
     detail_h
-        .get_by_role_and_label(Role::CheckBox, "Auto-push")
+        .get_by_role_and_label(Role::Switch, "Auto-push")
         .hover();
     detail_h.run_steps(6);
     assert!(

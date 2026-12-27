@@ -80,7 +80,7 @@ impl PaneScenes {
             Scene::of("Usage › Follow the week's line", Pane::Usage, Worlds::prs)
                 .sends("POST /api/settings/set usage.follow_line"),
             Scene::of("Usage › Resume", Pane::Usage, Worlds::prs)
-                .pressing(Target::role(eframe::egui::Role::CheckBox, "Resume"))
+                .pressing(Target::role(eframe::egui::Role::Switch, "Resume"))
                 .sends("POST /api/settings/set usage.resume"),
             Scene::of("Usage › Stop PR Watch at, week", Pane::Usage, Worlds::prs)
                 .after(&[Target::role(

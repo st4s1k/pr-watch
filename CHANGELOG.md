@@ -11,6 +11,27 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fix Linux and Windows close, login item, updates, and uninstall flow
+
+- **Fixed** Closing the window now quits the app cleanly on Linux and Windows when no tray exists.
+- **Fixed** Unsupported login-item setups stay silent and hide the **Open at Login** tray entry off macOS.
+- **Fixed** Failed updates now show a clickable **Open release page** link, and relaunches forward `PRW_STATE_DIR` cleanly across operating systems.
+- **Fixed** Menu-bar **Uninstall** now opens the confirmation dialog, keeps it open while running, stops background writes before purging state, and removes tokens on headless Linux.
+
+### Fix CLI help, keyboard accessibility, chat shortcuts, settings search, and error versions
+
+- **Fixed** `--help` and `--version` now answer cleanly before opening logs or state folders, and write failures exit with status 1.
+- **Fixed** Custom switches, icon buttons, links, chips, and info icons now expose keyboard focus rings and proper screen-reader roles.
+- **Fixed** Chat prompts now submit on Enter and cancel **Add a text** on Escape. Settings search clears on Escape or its clear button and counts Accounts and Shortcuts hits.
+- **Fixed** Failed Welcome, Shortcuts, and chat screens now offer **Retry**. Usage shows `Spend until` and `Resume` refusals in red, and `Shift+Escape` leaves the terminal.
+- **Fixed** Error reports now stamp the running app version from startup instead of a stale build tag.
+
+### Clean package metadata, licenses, config example, app icons, and doc screenshots
+
+- **Changed** Workspace metadata now sets the current version, repository links, and Apache copyright, and releases bundle font and A2UI licenses.
+- **Fixed** `config.example.json` now lists active defaults without retired keys, and Windows and Linux icons drop macOS Dock padding.
+- **Fixed** Documentation screenshots and the ticket-states diagram now match current views, theme labels, and stage names.
+
 ### Match app usage chart smoothing, Antigravity share, pace text, and hover
 
 - **Fixed** The app Usage chart now computes real `PR Watch` share for Antigravity pools instead of showing `0 %`.

@@ -184,15 +184,15 @@ impl TerminalPane<'_> {
         let picked = self.state.picked;
         let mut go = None;
         Panel::bottom("terminal_exited")
-            .exact_size(theme::ROW)
+            .min_size(theme::ROW)
             .frame(
                 Frame::new()
                     .fill(t.panel)
-                    .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::NO_MARGIN)),
+                    .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::SMALL_MARGIN)),
             )
             .show_separator_line(true)
             .show(ui, |ui| {
-                ui.horizontal_centered(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(format!("Process exited ({code})")).color(t.muted));
                     if controls::box_button(ui, "Restart").clicked() {
                         go = Some(TerminalGo::Restart(picked));
@@ -437,9 +437,14 @@ impl TerminalPane<'_> {
                 });
             }
         };
+        let mut surrender = false;
         ui.ctx().input_mut(|input| {
             let copy_as_sigint = input.modifiers.ctrl && !input.modifiers.mac_cmd;
             input.events.retain(|event| {
+                if Self::is_escape_focus(event) {
+                    surrender = true;
+                    return false;
+                }
                 if matches!(event, Event::Copy) {
                     if let Some(text) = tab.selection.and_then(|sel| sel.extract(snapshot)) {
                         flush(&mut out, &mut gos);
@@ -475,8 +480,25 @@ impl TerminalPane<'_> {
                 true
             });
         });
+        if surrender {
+            ui.ctx()
+                .memory_mut(|memory| memory.surrender_focus(TerminalState::input_id()));
+        }
         flush(&mut out, &mut gos);
         gos
+    }
+
+    fn is_escape_focus(event: &Event) -> bool {
+        let Event::Key {
+            key: Key::Escape,
+            pressed: true,
+            modifiers,
+            ..
+        } = event
+        else {
+            return false;
+        };
+        modifiers.shift && !modifiers.command && !modifiers.ctrl && !modifiers.alt
     }
 
     fn is_clear_shortcut(event: &Event) -> bool {

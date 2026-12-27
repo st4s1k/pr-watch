@@ -284,13 +284,18 @@ impl<S: SecretStore> TokenStore<S> {
         file_key: &str,
     ) -> Result<(), Failed> {
         self.drop_cached(service, account);
-        let file_err = self
-            .tokens_dir
-            .as_deref()
-            .and_then(|dir| PrivateFiles::in_dir(dir).remove(file_key).err());
+        let (had_file, file_err) = match self.tokens_dir.as_deref() {
+            Some(dir) => {
+                let files = PrivateFiles::in_dir(dir);
+                let existed = files.read_entry(file_key).is_some();
+                (existed, files.remove(file_key).err())
+            }
+            None => (false, None),
+        };
         let store_err = self.store.delete(service, account).err();
         match (store_err, file_err) {
             (None, None) => Ok(()),
+            (Some(_), None) if had_file => Ok(()),
             (Some(err), None) => Err(err),
             (None, Some(err)) => Err(Failed::Said(format!(
                 "cannot remove the private token file: {err}"

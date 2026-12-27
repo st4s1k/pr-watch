@@ -681,7 +681,7 @@ fn keys(seen: &Arc<Mutex<Seen>>) -> String {
 
 fn input_on(harness: &Harness<'static, App>) -> bool {
     harness
-        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .get_by_role_and_label(eframe::egui::Role::Switch, "Allow input")
         .accesskit_node()
         .toggled()
         == Some(eframe::egui::accesskit::Toggled::True)
@@ -722,7 +722,7 @@ fn allow_input_is_off_when_the_dialog_opens_and_sends_no_key() {
 fn allow_input_asks_first_and_says_why_it_is_a_bad_idea() {
     let (mut harness, seen) = open_screen("sessions-input-asks.json");
     harness
-        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .get_by_role_and_label(eframe::egui::Role::Switch, "Allow input")
         .click();
     harness.run_steps(4);
     for line in [
@@ -743,7 +743,7 @@ fn allow_input_asks_first_and_says_why_it_is_a_bad_idea() {
 fn cancel_leaves_allow_input_off() {
     let (mut harness, seen) = open_screen("sessions-input-cancel.json");
     harness
-        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .get_by_role_and_label(eframe::egui::Role::Switch, "Allow input")
         .click();
     harness.run_steps(4);
     harness.get_by_label("Cancel").click();
@@ -765,7 +765,7 @@ fn cancel_leaves_allow_input_off() {
 fn allowed_input_sends_every_key_typed_in_the_dialog_esc_and_tab_too() {
     let (mut harness, seen) = open_screen("sessions-input-on.json");
     harness
-        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .get_by_role_and_label(eframe::egui::Role::Switch, "Allow input")
         .click();
     harness.run_steps(4);
     harness
@@ -788,7 +788,7 @@ fn allowed_input_sends_every_key_typed_in_the_dialog_esc_and_tab_too() {
 fn allow_input_is_off_again_when_the_dialog_opens_again() {
     let (mut harness, _) = open_screen("sessions-input-again.json");
     harness
-        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .get_by_role_and_label(eframe::egui::Role::Switch, "Allow input")
         .click();
     harness.run_steps(4);
     harness
@@ -1172,7 +1172,7 @@ fn the_allow_input_pictures() {
     };
     save(&mut harness, "1-off-own-size.png");
     harness
-        .get_by_role_and_label(eframe::egui::Role::CheckBox, "Allow input")
+        .get_by_role_and_label(eframe::egui::Role::Switch, "Allow input")
         .click();
     harness.run_steps(6);
     save(&mut harness, "2-asks-first.png");

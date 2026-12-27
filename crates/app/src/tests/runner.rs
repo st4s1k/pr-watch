@@ -69,6 +69,17 @@ fn the_apps_own_program_still_runs_a_word_it_is_given_and_other_bins_stay_unchan
         "/Users/me/target/release/pr-watch-app",
     ));
     assert_eq!(Runner::as_the_app(app_bin, credential.clone()), credential);
+    for flag in ["--help", "-h", "help", "--version", "-V", "version"] {
+        assert_eq!(
+            Runner::as_the_app(app_bin, raw(&[flag])),
+            raw(&[flag]),
+            "{flag} must not launch window"
+        );
+    }
+    let help = Runner::run(&raw(&["--help"])).expect("help succeeds");
+    assert!(help.starts_with("usage: pr-watch-app"), "{help}");
+    let version = Runner::run(&raw(&["--version"])).expect("version succeeds");
+    assert!(version.starts_with("pr-watch-app "), "{version}");
     let cli = Some(std::ffi::OsStr::new("/usr/local/bin/ticket-workflow"));
     assert_eq!(Runner::as_the_app(cli, raw(&[])), raw(&[]));
     assert_eq!(Runner::as_the_app(cli, raw(&["window"])), raw(&["window"]));

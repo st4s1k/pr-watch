@@ -30,6 +30,7 @@ pub enum ChatGo {
     Send,
     Say(String),
     Again,
+    Retry,
     Stop,
     Undo(i64),
     Card(i64, String),

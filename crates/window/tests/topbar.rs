@@ -706,7 +706,7 @@ fn interval_menu_changes_both_intervals_and_working_hours() {
     harness.run_steps(3);
 
     harness
-        .get_by_role_and_label(Role::CheckBox, "Working hours")
+        .get_by_role_and_label(Role::Switch, "Working hours")
         .click();
     harness.run_steps(3);
 
@@ -978,7 +978,7 @@ fn the_working_hours_show_whole_in_a_menu_as_wide_as_its_content() {
         assert!(whole, "{time} is cut");
     }
     let switch = harness
-        .get_by_role_and_label(Role::CheckBox, "Working hours")
+        .get_by_role_and_label(Role::Switch, "Working hours")
         .rect();
     let after = harness.get_by_label("After hours").rect();
     assert!(

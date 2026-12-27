@@ -55,7 +55,6 @@ objc2-user-notifications.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
 prw-pr.workspace = true
 rusqlite.workspace = true
-serde_json.workspace = true
 testkit = { path = "../testkit" }
 
 [build-dependencies]

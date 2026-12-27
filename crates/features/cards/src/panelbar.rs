@@ -92,7 +92,8 @@ impl<'a> PanelBar<'a> {
                     github.hosts.join(", ")
                 };
                 let since = at(github.since).map_or(String::new(), |when| format!(" since {when}"));
-                format!("Can't reach {hosts} from this Mac{since} · check the VPN or the network")
+                let computer = prw_types::System::current().this_computer();
+                format!("Can't reach {hosts} from {computer}{since} · check the VPN or the network")
             }
             GithubKind::Auth => format!("GitHub is not signed in for {list_of}"),
             GithubKind::Down => format!("GitHub down for {list_of}"),

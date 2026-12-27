@@ -871,7 +871,10 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     assert_eq!(banner.tone, PanelTone::Amber);
     assert_eq!(
         banner.text,
-        "Can't reach git.corp.test from this Mac since 20:08 · check the VPN or the network · cards as of 20:07"
+        format!(
+            "Can't reach git.corp.test from {} since 20:08 · check the VPN or the network · cards as of 20:07",
+            prw_types::System::current().this_computer()
+        )
     );
     assert_eq!(banner.detail, "");
 
@@ -891,7 +894,10 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     let out_later = seeded.status_state(later, None);
     assert_eq!(
         panel(&out_later, later).banner.unwrap().text,
-        "Can't reach git.corp.test from this Mac since 20:08 · check the VPN or the network · cards as of 20:07"
+        format!(
+            "Can't reach git.corp.test from {} since 20:08 · check the VPN or the network · cards as of 20:07",
+            prw_types::System::current().this_computer()
+        )
     );
 
     seeded

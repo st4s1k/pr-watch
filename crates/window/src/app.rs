@@ -99,6 +99,13 @@ impl App {
     #[must_use]
     pub fn with_tray(mut self, tray: Tray) -> Self {
         self.shell.set_tray(tray);
+        self.presence.hide_on_close();
+        self
+    }
+
+    #[must_use]
+    pub fn close_ends_the_app(mut self) -> Self {
+        self.presence.close_ends_the_app();
         self
     }
 
@@ -120,6 +127,9 @@ impl App {
         uninstall.in_app = true;
         uninstall.app = shell.app_after_uninstall();
         self.shell.set_shell(shell);
+        if !self.shell.has_tray() {
+            self.presence.close_ends_the_app();
+        }
         self
     }
 
@@ -157,13 +167,19 @@ impl App {
     }
 
     pub fn show(&mut self, ui: &mut Ui) {
-        self.timed("presence", |app| app.presence.frame(ui.ctx()));
+        let closing = self.timed("presence", |app| app.presence.frame(ui.ctx()));
         if let Some(refusal) = &self.refusal {
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
             if refusal.show(ui.ctx()) {
                 self.presence.quit(ui.ctx());
             }
+            return;
+        }
+        if closing {
+            let now = ui.ctx().input(|i| i.time);
+            self.shell.quit(now, "window close");
+            self.presence.quit(ui.ctx());
             return;
         }
         self.timed("poll_shell", |app| app.poll_shell(ui.ctx()));
@@ -211,9 +227,13 @@ impl App {
         });
         self.frame_ui(ui);
         self.timed("schedule_repaint", |app| app.schedule_repaint(ui.ctx()));
-        if !ui.input(|i| i.pointer.any_down()) {
+        if !ui.input(|i| i.pointer.any_down()) && !self.is_uninstalled() {
             self.timed("keep_layout", Self::keep_layout);
         }
+    }
+
+    fn is_uninstalled(&self) -> bool {
+        self.shell.is_uninstalled() || self.state.settings.tools.uninstall.is_done()
     }
 
     fn poll_panes(&mut self, ctx: &Context, now: f64) {
@@ -350,8 +370,14 @@ impl App {
     }
 
     fn handle_keys(&mut self, ctx: &Context) {
-        let terminal_focused =
+        let mut terminal_focused =
             self.on_screen(Pane::Terminal) && self.state.terminal.is_focused(ctx);
+        if terminal_focused
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::Escape))
+        {
+            ctx.memory_mut(|m| m.surrender_focus(crate::terminal::TerminalState::input_id()));
+            terminal_focused = false;
+        }
         let modal_open = self.frame.modal.is_some()
             || self.state.sessions.screen.is_some()
             || ctx.memory(|memory| memory.top_modal_layer().is_some());
@@ -662,6 +688,10 @@ impl App {
             Some(PanelEffect::CheckNow) => self.act(Act::CheckNow),
             Some(PanelEffect::Focus(pane)) => self.focus_pane(pane),
             Some(PanelEffect::Setting(section)) => self.open_setting(section),
+            Some(PanelEffect::Uninstall) => {
+                self.focus_pane(Pane::Settings);
+                self.state.settings.tools.uninstall.ask();
+            }
             Some(PanelEffect::OpenUpdate) => self.state.update.open(),
             None => {}
         }
@@ -1023,6 +1053,8 @@ impl eframe::App for App {
     fn on_exit(&mut self) {
         self.prw.terminal_close_all();
         self.shell.on_exit();
-        self.keep_layout();
+        if !self.is_uninstalled() {
+            self.keep_layout();
+        }
     }
 }

@@ -3,7 +3,7 @@ use std::fmt::Debug;
 use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use tracing::field::{Field, Visit};
@@ -28,6 +28,7 @@ pub const SPANS: &str = "spans";
 const LONGEST: usize = 1000;
 
 static ACTIVE_DIR: Mutex<Option<StateDir>> = Mutex::new(None);
+static SILENCED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 static SAVE_FAIL: OnceLock<SaveFailHook> = OnceLock::new();
 
 pub type SaveFailHook = fn(&StateDir, &str, &str);
@@ -60,6 +61,14 @@ pub(crate) fn active_dir() -> Option<StateDir> {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
+}
+
+fn is_silenced(path: &Path) -> bool {
+    SILENCED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .any(|dir| path.starts_with(dir))
 }
 
 struct Lines {
@@ -96,6 +105,9 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Lines {
             .find(|name| *name == target)
             .unwrap_or(ACTIONS);
         let dir = active_dir().unwrap_or_else(|| self.state_dir.clone());
+        if is_silenced(&dir) {
+            return;
+        }
         Logs::new(&dir).line(name, &line.0);
     }
 }
@@ -110,10 +122,31 @@ impl<'a> Logs<'a> {
     }
 
     pub fn init(&self) {
+        SILENCED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|dir| dir.as_path() != &**self.state);
         *ACTIVE_DIR
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(self.state.clone());
         let _ = tracing::subscriber::set_global_default(self.subscriber());
+    }
+
+    pub fn silence(&self) {
+        let mut active = ACTIVE_DIR
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if active.as_ref().is_some_and(|dir| **dir == **self.state) {
+            *active = None;
+        }
+        drop(active);
+        let mut silenced = SILENCED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let path = self.state.to_path_buf();
+        if !silenced.iter().any(|kept| kept == &path) {
+            silenced.push(path);
+        }
     }
 
     fn subscriber(&self) -> impl Subscriber + Send + Sync {
@@ -191,6 +224,9 @@ pub(crate) fn folder_makes() -> usize {
 }
 
 pub(crate) fn append(path: &Path, line: &str) {
+    if is_silenced(path) {
+        return;
+    }
     let open = || OpenOptions::new().create(true).append(true).open(path);
     let mut opened = open();
     if let (Err(err), Some(folder)) = (&opened, path.parent()) {

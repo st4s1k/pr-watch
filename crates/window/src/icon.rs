@@ -27,6 +27,7 @@ const ICO_SIZES: [u32; 4] = [16, 32, 48, 256];
 
 const DEFAULT_PNG_SIZE: u32 = 1024;
 const WINDOW_ICON_SIZE: u32 = 256;
+const MACOS_DOCK_TRANSFORM: &str = " transform=\"translate(25 25) scale(0.8046875)\"";
 
 #[derive(Debug)]
 pub enum IconError {
@@ -145,8 +146,13 @@ impl AppIcon {
         }
     }
 
+    pub fn full_bleed_svg(svg: &str) -> String {
+        svg.replace(MACOS_DOCK_TRANSFORM, "")
+    }
+
     pub fn encode_png(size: u32) -> Result<Vec<u8>, IconError> {
-        Self::render_png(Self::active_svg(), size)
+        let svg = Self::full_bleed_svg(Self::active_svg());
+        Self::render_png(&svg, size)
     }
 
     pub fn encode_icns() -> Result<Vec<u8>, IconError> {
@@ -175,9 +181,10 @@ impl AppIcon {
     }
 
     pub fn encode_ico() -> Result<Vec<u8>, IconError> {
+        let svg = Self::full_bleed_svg(Self::active_svg());
         let mut frames = Vec::with_capacity(ICO_SIZES.len());
         for size in ICO_SIZES {
-            let png = Self::render_png(Self::active_svg(), size)?;
+            let png = Self::render_png(&svg, size)?;
             frames.push(IcoFrame::with_encoded(
                 png,
                 size,

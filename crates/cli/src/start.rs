@@ -13,6 +13,7 @@ use prw_types::statedir::StateDir;
 
 use crate::adapters::Adapters;
 use crate::front::Front;
+use crate::help::{Help, WordList};
 
 pub struct Start(pub Tool);
 
@@ -31,7 +32,40 @@ impl Start {
         finish(self.run(&raw, app))
     }
 
+    pub(crate) fn early_info(&self, raw: &[String]) -> Option<Reply> {
+        let slices: Vec<&str> = raw.iter().map(String::as_str).collect();
+        match slices.as_slice() {
+            ["--version" | "-V"] => Some(Ok(format!(
+                "{} {}\n",
+                self.0.binary(),
+                Adapters::running_version()
+            ))),
+            ["--help" | "-h" | "help"] => Some(
+                Help {
+                    list: WordList::for_tool(self.0),
+                    words: &[],
+                }
+                .answer(),
+            ),
+            ["--help" | "-h" | "help", word] | [word, "--help" | "-h"]
+                if !word.starts_with('-') =>
+            {
+                Some(
+                    Help {
+                        list: WordList::for_tool(self.0),
+                        words: &[word],
+                    }
+                    .answer(),
+                )
+            }
+            _ => None,
+        }
+    }
+
     fn run(self, raw: &[String], app: impl FnOnce(StateDir, &Args, &[String]) -> Reply) -> Reply {
+        if let Some(reply) = self.early_info(raw) {
+            return reply;
+        }
         let hosts = raw.first().and_then(|first| Word::parse(first)) == Some(Word::Host);
         let (raw, command) = if hosts {
             split_command(raw)
@@ -56,3 +90,7 @@ impl Start {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/start.rs"]
+mod tests;

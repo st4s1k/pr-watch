@@ -48,11 +48,46 @@ const APP_STAYS: Words = Words {
     nothing_left: "Nothing of this copy is left running.",
 };
 
+const APP_GOES_OTHER: Words = Words {
+    question: "Uninstall PR Watch?",
+    after: "Nothing of it keeps running. A reinstall brings it back; your settings are gone for good if Keep my settings is unticked.",
+    changes: &[
+        "The watcher, the review sessions and the dashboard stop.",
+        "The watcher, the skill links and the session hook are removed.",
+        GITHUB_STAYS,
+        YOUR_FILES_STAY,
+    ],
+    keep: "Your settings, your own team presets, review marks, logs and saved tokens stay, so a reinstall picks up where it left off. Unticked: those go too.",
+    done: "PR Watch is uninstalled",
+    nothing_left: "Nothing of PR Watch is left running.",
+};
+
+const APP_STAYS_OTHER: Words = Words {
+    question: "Uninstall this copy of PR Watch?",
+    after: "Nothing of this copy keeps running. Its settings are gone for good if Keep my settings is unticked.",
+    changes: &[
+        "The watcher, the review sessions and the dashboard of this copy stop.",
+        "The skill links of this copy are removed.",
+        "The app, the session hook, the permission rule and the saved GitHub and Jira logins stay: the PR Watch in ~/.pr-watch uses them too.",
+        GITHUB_STAYS,
+        YOUR_FILES_STAY,
+    ],
+    keep: "Your settings, your own team presets, review marks and logs stay. Unticked: those go too. The logins in your password store stay either way.",
+    done: "This copy of PR Watch is uninstalled",
+    nothing_left: "Nothing of this copy is left running.",
+};
+
 impl Words {
     fn of(app: AppFate) -> &'static Words {
-        match app {
-            AppFate::Goes => &APP_GOES,
-            AppFate::Stays => &APP_STAYS,
+        Self::of_for(app, prw_types::System::current())
+    }
+
+    fn of_for(app: AppFate, system: prw_types::System) -> &'static Words {
+        match (app, system) {
+            (AppFate::Goes, prw_types::System::Mac) => &APP_GOES,
+            (AppFate::Stays, prw_types::System::Mac) => &APP_STAYS,
+            (AppFate::Goes, _) => &APP_GOES_OTHER,
+            (AppFate::Stays, _) => &APP_STAYS_OTHER,
         }
     }
 }
@@ -69,6 +104,10 @@ enum Answer {
 pub struct UninstallDialog;
 
 impl UninstallDialog {
+    pub fn changes_for(app: AppFate, system: prw_types::System) -> &'static [&'static str] {
+        Words::of_for(app, system).changes
+    }
+
     pub fn show(ctx: &Context, state: &mut UninstallState) -> Option<bool> {
         if state.question == Question::Closed {
             return None;
@@ -87,8 +126,9 @@ impl UninstallDialog {
                 Question::Closed => Answer::Waiting,
             }
         });
+        let running = matches!(state.question, Question::Running);
         let answer = match modal.inner {
-            Answer::Waiting if modal.should_close() => Answer::Close,
+            Answer::Waiting if modal.should_close() && !running => Answer::Close,
             answer => answer,
         };
         match answer {

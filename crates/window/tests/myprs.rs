@@ -4113,7 +4113,7 @@ fn my_pr_detail_leads_with_stages_and_blockers_and_folds_secondary_sections() {
         }
         assert!(
             harness
-                .query_by_role_and_label(egui::Role::CheckBox, "Auto-fix")
+                .query_by_role_and_label(egui::Role::Switch, "Auto-fix")
                 .is_none(),
             "Automation starts collapsed"
         );
@@ -4132,7 +4132,7 @@ fn my_pr_detail_leads_with_stages_and_blockers_and_folds_secondary_sections() {
             .get_by_role_and_label(egui::Role::Button, "Automation")
             .click();
         harness.run_steps(4);
-        harness.get_by_role_and_label(egui::Role::CheckBox, "Auto-fix");
+        harness.get_by_role_and_label(egui::Role::Switch, "Auto-fix");
     }
 }
 

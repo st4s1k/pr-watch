@@ -40,7 +40,7 @@ impl ReviewScenes {
                 Worlds::switched_reviews(false)
             })
             .after(&[FIRST_DETAIL, Target::role(Role::Button, "Auto review")])
-            .pressing(Target::role(Role::CheckBox, "Auto review"))
+            .pressing(Target::role(Role::Switch, "Auto review"))
             .sends("POST /api/action pr-auto-review"),
             Scene::of(
                 "Detail › Review and turn Auto review on",
@@ -167,7 +167,7 @@ impl ReviewScenes {
                 .after(&[Target::label(
                     "api #212 · review, running · started 14:41, Reading the diff · Bash",
                 )])
-                .pressing(Target::role(Role::CheckBox, "Allow input"))
+                .pressing(Target::role(Role::Switch, "Allow input"))
                 .shows("Keys are sent. Updates every 2 s while open.")
                 .asks(Target::role(Role::Button, "Allow input")),
             Scene::of("Sessions › End it", Pane::Sessions, Worlds::prs)

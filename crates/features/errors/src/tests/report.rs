@@ -301,3 +301,31 @@ fn a_slow_frame_says_how_much_of_the_time_was_its_own_work() {
     );
     assert_eq!(report.message, "A window frame took longer than 0.1 s");
 }
+
+#[test]
+fn error_after_disk_version_swap_records_started_version() {
+    static VERSION_FILE: OnceLock<std::path::PathBuf> = OnceLock::new();
+    fn read_disk_version() -> String {
+        VERSION_FILE
+            .get()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .map(|text| text.trim().to_string())
+            .unwrap_or_default()
+    }
+
+    let dir = fresh_dir("prw-error-started-version");
+    let state_dir = StateDir::new(&dir);
+    let version_path = dir.join("VERSION");
+    std::fs::write(&version_path, "v1.465.0\n").unwrap();
+    let _ = VERSION_FILE.set(version_path.clone());
+
+    prw_core::started::Started::keep(read_disk_version);
+    Report::release_from(read_disk_version);
+    std::fs::write(&version_path, "v1.466.0\n").unwrap();
+
+    let mut report = Report::new("app", "error", "app: panicked on exit");
+    report.quiet = true;
+    let (record, _) = report.send(&state_dir).expect("error saved");
+    assert_eq!(record.version.as_deref(), Some("v1.465.0"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

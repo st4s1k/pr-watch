@@ -142,11 +142,13 @@ impl Around for AppAround {
     }
 
     fn trash_app(&self) -> Result<(), SystemError> {
-        let bundle = self.bundle.as_deref().ok_or(SystemError::NotAnApp)?;
         #[cfg(target_os = "macos")]
-        return prw_window::trash::Trash::put(bundle);
+        {
+            let bundle = self.bundle.as_deref().ok_or(SystemError::NotAnApp)?;
+            prw_window::trash::Trash::put(bundle)
+        }
         #[cfg(not(target_os = "macos"))]
-        Err(SystemError::NoTrash(bundle.display().to_string()))
+        Ok(())
     }
 
     fn wait_exit(&self, done: Option<Receiver<String>>, reason: &str) {

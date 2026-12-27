@@ -65,6 +65,45 @@ pub struct UpdateApplyAnswer {
     pub extra: BTreeMap<String, Value>,
 }
 
+impl UpdateApplyAnswer {
+    pub fn link(&self) -> Option<String> {
+        self.extra
+            .get("link")
+            .and_then(Value::as_str)
+            .filter(|url| !url.is_empty())
+            .map(str::to_string)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct UpdateInstall {
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub ok: bool,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+}
+
+impl UpdateInstall {
+    pub fn ok(message: impl Into<String>) -> Self {
+        Self {
+            ok: true,
+            message: message.into(),
+            link: None,
+        }
+    }
+
+    pub fn failed(message: impl Into<String>, link: Option<String>) -> Self {
+        Self {
+            ok: false,
+            message: message.into(),
+            link: link.filter(|url| !url.is_empty()),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UpdateCheckAnswer {

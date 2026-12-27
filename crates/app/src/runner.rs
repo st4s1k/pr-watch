@@ -55,6 +55,7 @@ impl Runner {
 
     pub fn main() -> ExitCode {
         prw_adapters::handles::Handles::uninherit_std();
+        prw_types::binary::Binary::set("pr-watch-app");
         Adapters::init_notices();
         let mut args = std::env::args_os();
         let program = args.next();
@@ -81,7 +82,15 @@ impl Runner {
                     name == "PR Watch" || name == "pr-watch-app"
                 }
             });
-        if !own || raw.first().and_then(|first| Word::parse(first)).is_some() {
+        if !own
+            || raw.first().is_some_and(|first| {
+                Word::parse(first).is_some()
+                    || matches!(
+                        first.as_str(),
+                        "--help" | "-h" | "help" | "--version" | "-V" | "version"
+                    )
+            })
+        {
             return raw;
         }
         ["window".to_string(), "--app".to_string()]
@@ -90,7 +99,21 @@ impl Runner {
             .collect()
     }
 
-    fn run(raw: &[String]) -> Reply {
+    const USAGE: &'static str = "usage: pr-watch-app [window [--app] [--relaunched shown|hidden] | window notify <json> | window icon <path> [--size <n>]]";
+
+    fn started_version() -> String {
+        prw_core::started::Started::current(Adapters::running_version)
+    }
+
+    pub(crate) fn run(raw: &[String]) -> Reply {
+        if let Some(first) = raw.first().map(String::as_str) {
+            if matches!(first, "--help" | "-h" | "help") {
+                return Ok(format!("{}\n", Self::USAGE));
+            }
+            if matches!(first, "--version" | "-V" | "version") && raw.len() == 1 {
+                return Ok(format!("pr-watch-app {}\n", Adapters::running_version()));
+            }
+        }
         let args = Args::parse(raw)?;
         let words = args.words();
         match Action::parse(&words, &args) {
@@ -115,9 +138,7 @@ impl Runner {
                 }
                 .git_credential(verb))
             }
-            _ => Err(usage(
-                "usage: pr-watch-app [window [--app] [--relaunched shown|hidden] | window notify <json> | window icon <path> [--size <n>]]",
-            )),
+            _ => Err(usage(Self::USAGE)),
         }
     }
 
@@ -130,7 +151,8 @@ impl Runner {
         let bundle = prw_core::open::bundle_of(&program)
             .ok_or_else(|| usage("the app's folder is not found"))?;
         let state_dir = Self::state_dir_for_window(args.state_dir(), Window::refuse)?;
-        prw_errors::Report::release_from(Adapters::running_version);
+        prw_core::started::Started::keep(Adapters::running_version);
+        prw_errors::Report::release_from(Self::started_version);
         let window = window.unwrap_or(window::Window::Shown);
         Self::relaunch(
             &state_dir,
@@ -364,8 +386,8 @@ impl Runner {
         Self::open_records(state_dir);
         prw_adapters::keychain::Keychain::in_dir(state_dir).on_start();
         Self::sweep_session_leftovers(state_dir);
-        prw_errors::Report::release_from(Adapters::running_version);
         prw_core::started::Started::keep(Adapters::running_version);
+        prw_errors::Report::release_from(Self::started_version);
         Self::install_panic_hook(state_dir.clone());
 
         let here = Here::find().map_err(|why| usage(why.to_string()))?;

@@ -3,7 +3,6 @@ use std::collections::HashMap;
 
 const NAME_WIDTH: usize = 16;
 const KB: u64 = 1024;
-const FOLDERS: [&str; 2] = ["pr-watch-work.noindex/", "prw-builds/"];
 const TOTAL: &str = "All of ours";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -70,8 +69,12 @@ impl Proc {
         first.rsplit('/').next().unwrap_or_default().to_string()
     }
 
-    fn folder(&self) -> Option<&str> {
-        FOLDERS.iter().find_map(|marker| {
+    fn folder(&self, folders: &[String]) -> Option<&str> {
+        folders.iter().find_map(|marker| {
+            let marker = marker.as_str();
+            if marker.is_empty() {
+                return None;
+            }
             let from = self.args.find(marker)? + marker.len();
             self.args[from..]
                 .split(['/', ' '])
@@ -80,11 +83,11 @@ impl Proc {
         })
     }
 
-    fn ours(&self, is_provider: fn(&str) -> bool) -> Option<String> {
+    fn ours(&self, is_provider: fn(&str) -> bool, folders: &[String]) -> Option<String> {
         let name = self.name.as_str();
         if name == "cargo" || name == "rustc" {
             Some(
-                self.folder()
+                self.folder(folders)
                     .map_or_else(|| self.name.clone(), |f| format!("{} {f}", self.name)),
             )
         } else if name == "prw-dev" || is_provider(name) {
@@ -98,13 +101,23 @@ impl Proc {
 pub struct Procs {
     rows: Vec<Proc>,
     is_provider: fn(&str) -> bool,
+    worktree_folders: Vec<String>,
 }
 
 impl Procs {
     pub fn parse(ps: &str, is_provider: fn(&str) -> bool) -> Procs {
+        Self::parse_with_folders(ps, is_provider, &[])
+    }
+
+    pub fn parse_with_folders(
+        ps: &str,
+        is_provider: fn(&str) -> bool,
+        worktree_folders: &[&str],
+    ) -> Procs {
         Procs {
             rows: ps.lines().filter_map(Proc::parse).collect(),
             is_provider,
+            worktree_folders: worktree_folders.iter().map(|s| (*s).to_string()).collect(),
         }
     }
 
@@ -118,8 +131,13 @@ impl Procs {
 
     pub fn rest_by_cpu(&self, n: usize) -> Vec<Group> {
         let is_provider = self.is_provider;
+        let folders = &self.worktree_folders;
         Self::top(
-            self.grouped(|p| p.ours(is_provider).is_none().then(|| p.name.clone())),
+            self.grouped(|p| {
+                p.ours(is_provider, folders)
+                    .is_none()
+                    .then(|| p.name.clone())
+            }),
             n,
             Group::by_cpu,
         )
@@ -131,8 +149,9 @@ impl Procs {
 
     pub fn ours(&self) -> Vec<Group> {
         let is_provider = self.is_provider;
+        let folders = &self.worktree_folders;
         let rows = Self::top(
-            self.grouped(|p| p.ours(is_provider)),
+            self.grouped(|p| p.ours(is_provider, folders)),
             usize::MAX,
             Group::by_cpu,
         );

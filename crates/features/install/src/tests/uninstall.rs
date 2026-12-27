@@ -794,15 +794,19 @@ fn a_second_copy_leaves_the_app_its_login_item_and_the_rule_to_the_first() {
     let settings = allow_our_rules(&home);
     let before = fs::read_to_string(&settings).unwrap();
 
+    let stays = if cfg!(target_os = "macos") {
+        "The app and its login item stay, the PR Watch in ~/.pr-watch uses them too."
+    } else {
+        "The app stays, the PR Watch in ~/.pr-watch uses it too."
+    };
     for (ask, closing) in [
-        (DRY, "Dry run: nothing was removed."),
-        (
-            KEEP,
-            "Removed the skill links. The app and its login item stay, the PR Watch in ~/.pr-watch uses them too. This copy quits.",
-        ),
+        (DRY, "Dry run: nothing was removed.".to_string()),
+        (KEEP, format!("Removed the skill links. {stays} This copy quits.")),
         (
             PURGE,
-            "Removed the skill links, your settings, the state and the logs. The app and its login item stay, the PR Watch in ~/.pr-watch uses them too. This copy quits.",
+            format!(
+                "Removed the skill links, your settings, the state and the logs. {stays} This copy quits."
+            ),
         ),
     ] {
         let tokens = FakeTokens::default();
@@ -819,7 +823,7 @@ fn a_second_copy_leaves_the_app_its_login_item_and_the_rule_to_the_first() {
             "{:?}",
             done.lines
         );
-        assert_eq!(done.lines.last().unwrap(), closing);
+        assert_eq!(done.lines.last().unwrap(), &closing);
         assert_eq!(tokens.github_calls(), Vec::<String>::new());
         assert_eq!(tokens.jira_calls(), 0);
     }
@@ -1022,5 +1026,32 @@ fn rules_remove_strips_both_narrow_rules_and_legacy_wildcards() {
     let saved: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(saved["permissions"]["allow"], json!(["Bash(ls:*)"]));
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn non_macos_closing_omits_trash_and_login_item_wording() {
+    let (home, state) = home("uninstall-non-mac-closing");
+    let ask = Ask {
+        keep: false,
+        dry: false,
+        leave_app: true,
+    };
+    let tokens = FakeTokens::default();
+    let uninstall = Uninstall::new(&state, &NO_SESSIONS, &tokens, &ask);
+
+    for system in [prw_types::System::Linux, prw_types::System::Windows] {
+        let goes = uninstall.closing_for(&["the skill links"], AppFate::Goes, system);
+        assert!(
+            goes.contains("delete the extracted app folder"),
+            "{system:?}: {goes}"
+        );
+        assert!(!goes.contains("Trash"), "{system:?}: {goes}");
+        assert!(!goes.contains("Applications"), "{system:?}: {goes}");
+
+        let stays = uninstall.closing_for(&["the skill links"], AppFate::Stays, system);
+        assert!(!stays.contains("login item"), "{system:?}: {stays}");
+        assert!(!stays.contains("Trash"), "{system:?}: {stays}");
+    }
     let _ = fs::remove_dir_all(home);
 }

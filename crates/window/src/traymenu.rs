@@ -67,12 +67,14 @@ impl TrayMenu<'_> {
         }
         entries.push(item(Choice::Settings, "Settings…", true));
         entries.push(Entry::Separator);
-        entries.push(Entry::Item {
-            choice: Choice::ToggleLogin,
-            title: "Open at Login".into(),
-            enabled: self.login_on.is_some(),
-            checked: self.login_on,
-        });
+        if let Some(on) = self.login_on {
+            entries.push(Entry::Item {
+                choice: Choice::ToggleLogin,
+                title: "Open at Login".into(),
+                enabled: true,
+                checked: Some(on),
+            });
+        }
         entries.push(item(Choice::Uninstall, "Uninstall PR Watch…", true));
         entries.push(Entry::Separator);
         entries.push(item(Choice::Quit, "Quit PR Watch (stops watching)", true));

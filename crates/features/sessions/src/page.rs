@@ -42,7 +42,6 @@ const CONFLICT_STOP_SUB: &str = "Its session closes. Its rebase stays where it s
 const END_TIP: &str = "The review is done; this ends its session early. Nothing changes on GitHub.";
 const JOB_DONE_END_TIP: &str = "The job is done; this ends its session early. It asks nothing.";
 const WATCH_END_TIP: &str = "Ends the watch session. It asks nothing.";
-const EXPORT_TIP: &str = "Save this session's whole history as one Markdown file, shown in Finder";
 const END_IT_TIP: &str = "Closes its window, or stops its process, now";
 const END_IT_SUB: &str =
     "Its window closes, or its process stops, now. Nothing of it is kept. This cannot be undone.";
@@ -356,7 +355,11 @@ impl Page {
             presses.push(press(ButtonWord::SessionEnd.as_str(), "End session", tip));
         }
         if can["export"] == true {
-            presses.push(press(Self::EXPORT, "Export", EXPORT_TIP));
+            let export_tip = format!(
+                "Save this session's whole history as one Markdown file, shown in {}",
+                prw_types::System::current().file_manager()
+            );
+            presses.push(press(Self::EXPORT, "Export", &export_tip));
         }
         match end {
             Some("review-stop") => {

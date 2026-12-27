@@ -49,9 +49,13 @@ resolver = "2"
 
 [workspace.package]
 edition = "2021"
+homepage = "https://github.com/st4s1k/pr-watch"
 license = "MIT OR Apache-2.0"
 publish = false
-version = "0.1.0"
+readme = "README.md"
+repository = "https://github.com/st4s1k/pr-watch"
+rust-version = "1.99"
+version = "1.466.0"
 
 [workspace.dependencies]
 anyhow = "1.0.104"

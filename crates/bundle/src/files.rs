@@ -8,27 +8,22 @@ pub struct ReleaseFiles {
 }
 
 impl ReleaseFiles {
-    pub const PATHS: [&'static str; 6] = [
+    pub const PATHS: [&'static str; 8] = [
         "skills-prw",
         "config.example.json",
         "CHANGELOG.md",
         "changelog",
         "LICENSE-MIT",
         "LICENSE-APACHE",
+        "crates/ui/assets/fonts/OFL.txt",
+        "crates/features/chat/a2ui/LICENSE",
     ];
 
     pub fn in_repo(repo_dir: &Path) -> Result<Self, BundleError> {
         let out = Command::new("git")
             .arg("-C")
             .arg(repo_dir)
-            .args([
-                "ls-files",
-                "-z",
-                "--cached",
-                "--others",
-                "--exclude-standard",
-                "--",
-            ])
+            .args(["ls-files", "-z", "--cached", "--"])
             .args(Self::PATHS)
             .env_remove("GIT_DIR")
             .env_remove("GIT_WORK_TREE")

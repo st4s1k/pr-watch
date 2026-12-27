@@ -567,6 +567,7 @@ impl CardRoutes {
             },
         );
         header.plus_migration = !cfg!(feature = "plus")
+            && prw_types::System::current() == prw_types::System::Mac
             && prw_updates::Migration::uses_plus_features(state_dir, Some(conn))
             && !prw_updates::Migration::is_dismissed(conn);
     }

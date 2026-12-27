@@ -40,10 +40,53 @@ const UNLISTED: [(Word, &str); 9] = [
     ),
 ];
 
+const PR_WATCH_WORDS: [Word; 17] = [
+    Word::Review,
+    Word::ReviewNow,
+    Word::ReviewMine,
+    Word::ReviewStop,
+    Word::QueueOrder,
+    Word::AutoReviewHours,
+    Word::Waiting,
+    Word::MergeAfter,
+    Word::Report,
+    Word::Libfile,
+    Word::Config,
+    Word::Writing,
+    Word::Jira,
+    Word::Read,
+    Word::Guard,
+    Word::Event,
+    Word::Version,
+];
+
+const PR_WATCH_LIST: WordList = WordList {
+    tool: Tool::PrWatch,
+    listed: |word| PR_WATCH_WORDS.contains(&word),
+    switches: None,
+};
+
+const TICKET_WORKFLOW_LIST: WordList = WordList {
+    tool: Tool::TicketWorkflow,
+    listed: Word::listed,
+    switches: Some(|word| word.ends_with("-on") || word.ends_with("-off")),
+};
+
+const WRAP_WIDTH: usize = 78;
+
 pub struct WordList {
     pub tool: Tool,
     pub listed: fn(Word) -> bool,
     pub switches: Option<fn(&str) -> bool>,
+}
+
+impl WordList {
+    pub fn for_tool(tool: Tool) -> &'static WordList {
+        match tool {
+            Tool::PrWatch => &PR_WATCH_LIST,
+            Tool::TicketWorkflow => &TICKET_WORKFLOW_LIST,
+        }
+    }
 }
 
 pub struct Help<'a> {
@@ -57,17 +100,44 @@ impl Help<'_> {
             || self.list.switches.is_some_and(|is_switch| is_switch(word))
     }
 
-    fn all(&self) -> String {
-        let listed: Vec<&str> = Word::ALL
+    fn listed_words(&self) -> Vec<&'static str> {
+        Word::ALL
             .iter()
             .filter(|word| (self.list.listed)(**word))
             .map(|word| word.as_str())
-            .collect();
+            .collect()
+    }
+
+    fn all(&self) -> String {
+        let listed = self.listed_words();
         let switches = match self.list.switches {
             Some(_) => ", and the switches `<id>-on` and `<id>-off`",
             None => "",
         };
         format!("{}{switches}", listed.join(", "))
+    }
+
+    fn wrapped_words(&self) -> String {
+        let mut lines = Vec::new();
+        let mut current = String::from("  ");
+        for word in self.listed_words() {
+            let sep = if current.len() > 2 { ", " } else { "" };
+            if current.len() > 2 && current.len() + sep.len() + word.len() > WRAP_WIDTH {
+                current.push(',');
+                lines.push(current);
+                current = format!("  {word}");
+            } else {
+                current.push_str(sep);
+                current.push_str(word);
+            }
+        }
+        if current.len() > 2 {
+            lines.push(current);
+        }
+        if self.list.switches.is_some() {
+            lines.push("  and the switches `<id>-on` and `<id>-off`".into());
+        }
+        lines.join("\n")
     }
 
     pub fn unknown(&self) -> String {
@@ -95,7 +165,11 @@ impl Help<'_> {
     fn usage_for(&self, kind: Option<&str>) -> String {
         match kind.and_then(prw_guard::parse_kind) {
             Some(kind) => prw_guard::KindWords(kind).block(),
-            None => format!("words of {}: {}\n", self.list.tool.binary(), self.all()),
+            None => format!(
+                "words of {}:\n{}\n",
+                self.list.tool.binary(),
+                self.wrapped_words()
+            ),
         }
     }
 

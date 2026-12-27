@@ -24,6 +24,14 @@ pub struct Item {
 }
 
 impl Item {
+    fn starts_with_name(version: &str, name: &str) -> bool {
+        let lower_ver = version.to_ascii_lowercase();
+        let lower_name = name.to_ascii_lowercase();
+        lower_ver.strip_prefix(&lower_name).is_some_and(|rest| {
+            rest.is_empty() || rest.starts_with(|c: char| !c.is_ascii_alphanumeric())
+        })
+    }
+
     fn tool(
         programs: &dyn Programs,
         key: &'static str,
@@ -34,10 +42,15 @@ impl Item {
         match programs.find(key) {
             Some(program) => {
                 let version = programs.version(&program);
+                let shown = if Self::starts_with_name(&version, name) {
+                    version
+                } else {
+                    format!("{name} {version}")
+                };
                 Item {
                     key,
                     state: State::Ok,
-                    text: format!("{name} {version} at {}", program.display()),
+                    text: format!("{shown} at {}", program.display()),
                     fix: None,
                     host: None,
                 }
@@ -134,9 +147,10 @@ impl<'a> Check<'a> {
                 host: None,
             }
         });
+        let fresh = !self.state_dir.config().is_file();
         let used =
             prw_core::cli::providers::Providers::with(self.state_dir, self.programs).used_clis();
-        if used.contains(&prw_core::cli::Cli::Claude) {
+        if fresh || used.contains(&prw_core::cli::Cli::Claude) {
             found.push(Item::tool(
                 self.programs,
                 "claude",
@@ -145,7 +159,7 @@ impl<'a> Check<'a> {
                 false,
             ));
         }
-        if used.contains(&prw_core::cli::Cli::Agy) {
+        if fresh || used.contains(&prw_core::cli::Cli::Agy) {
             found.push(Item::tool(
                 self.programs,
                 "agy",

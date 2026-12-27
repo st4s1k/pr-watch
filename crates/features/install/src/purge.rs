@@ -59,16 +59,16 @@ impl Entries {
     }
 }
 
-pub(crate) struct Purge<'a> {
+pub struct Purge<'a> {
     state_dir: &'a StateDir,
 }
 
 impl<'a> Purge<'a> {
-    pub(crate) fn new(state_dir: &'a StateDir) -> Self {
+    pub fn new(state_dir: &'a StateDir) -> Self {
         Self { state_dir }
     }
 
-    pub(crate) fn refuse(&self) -> Result<(), Error> {
+    pub fn refuse(&self) -> Result<(), Error> {
         if HostPath::holds_home(self.state_dir) {
             return Err(Error::NotPurging(self.state_dir.to_path_buf()));
         }

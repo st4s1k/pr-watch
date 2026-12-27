@@ -185,7 +185,8 @@ pub fn mac_waits(state_dir: &StateDir, args: &Args) -> Reply {
         });
         let _ = writeln!(
             out,
-            "{who} waits for the Mac since {} (pid {})",
+            "{who} waits for {} since {} (pid {})",
+            prw_types::System::current().the_computer(),
             clock::stamp(mark.since),
             mark.pid
         );

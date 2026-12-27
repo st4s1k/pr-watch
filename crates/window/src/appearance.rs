@@ -389,10 +389,14 @@ impl AppearanceSection<'_> {
     fn reduce_animations(ui: &mut Ui, shown: bool) -> Option<bool> {
         let name = LookRow::ReduceAnimations.name();
         let mut on = shown;
+        let more = format!(
+            "Not set, it follows Reduce motion in {}.",
+            prw_types::System::current().os_name()
+        );
         let row = SettingRow {
             name,
             help: "Stills what moves in the window.",
-            more: "Not set, it follows Reduce motion in macOS.",
+            more: &more,
             presses: true,
             room: SettingRow::checkbox_room(ui),
             edges: Edges::default(),

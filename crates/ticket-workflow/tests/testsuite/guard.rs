@@ -269,7 +269,8 @@ fn a_heavy_build_waits_while_the_computer_is_loaded() {
         std::thread::sleep(Duration::from_millis(50));
     };
     assert_eq!(listed[0]["pid"], waiting.id());
-    assert!(s.prw(&["mac-waits"]).out.contains("waits for the Mac"));
+    let waits_line = format!("waits for {}", prw_types::System::current().the_computer());
+    assert!(s.prw(&["mac-waits"]).out.contains(&waits_line));
     let status = waiting.wait().expect("it ends");
     assert!(status.success(), "it goes on at the limit");
     assert_eq!(

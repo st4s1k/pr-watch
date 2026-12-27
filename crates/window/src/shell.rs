@@ -12,6 +12,7 @@ use crate::presence::Presence;
 use crate::prw::Prw;
 use crate::quit::Quit;
 use crate::settings::Section;
+use crate::systemerror::SystemError;
 use crate::tray::{Click, Tray};
 use crate::traymenu::{Choice, TrayMenu};
 use crate::updateline::UpdateState;
@@ -175,13 +176,16 @@ impl Shell {
     pub fn on_exit(&mut self) {
         self.quit.on_exit(&*self.around);
         if self.uninstalled == Some(AppFate::Goes) {
-            if let Err(why) = self.around.trash_app() {
-                self.around.report(
-                    &format!(
-                        "Drag PR Watch to the Trash. Everything else of it is removed; the app could not move itself ({why})."
-                    ),
-                    "",
-                );
+            match self.around.trash_app() {
+                Ok(()) | Err(SystemError::NoTrash(_)) => {}
+                Err(why) => {
+                    self.around.report(
+                        &format!(
+                            "Drag PR Watch to the Trash. Everything else of it is removed; the app could not move itself ({why})."
+                        ),
+                        "",
+                    );
+                }
             }
         }
     }
@@ -202,6 +206,7 @@ pub enum PanelEffect {
     CheckNow,
     Focus(Pane),
     Setting(Section),
+    Uninstall,
     OpenUpdate,
 }
 
@@ -218,8 +223,16 @@ impl ShellHost {
         self.tray = Some(tray);
     }
 
+    pub fn has_tray(&self) -> bool {
+        self.tray.is_some()
+    }
+
     pub fn set_shell(&mut self, shell: Shell) {
         self.shell = Some(shell);
+    }
+
+    pub fn is_uninstalled(&self) -> bool {
+        self.shell.as_ref().is_some_and(Shell::is_uninstalled)
     }
 
     pub fn set_panel_window(&mut self, panel_window: PanelWindow) {
@@ -451,6 +464,11 @@ impl ShellHost {
                 self.close_panel(panel);
                 Some(PanelEffect::Setting(section))
             }
+            Outside::Uninstall => {
+                presence.show(ctx);
+                self.close_panel(panel);
+                Some(PanelEffect::Uninstall)
+            }
             Outside::Update => {
                 presence.show(ctx);
                 self.close_panel(panel);
@@ -513,7 +531,8 @@ impl ShellHost {
             Choice::OpenWindow => presence.show(ctx),
             Choice::CheckNow => return Some(Outside::CheckNow),
             Choice::PowerOn => return panel.go(PanelGo::Power, prw),
-            Choice::Settings | Choice::Uninstall => return Some(Outside::Pane(Pane::Settings)),
+            Choice::Settings => return Some(Outside::Pane(Pane::Settings)),
+            Choice::Uninstall => return Some(Outside::Uninstall),
             Choice::Update => return Some(Outside::Update),
             Choice::ToggleLogin => {
                 if self.toggle_login() {

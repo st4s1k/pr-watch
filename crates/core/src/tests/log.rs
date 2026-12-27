@@ -112,3 +112,22 @@ fn a_folder_gone_between_two_lines_is_made_again() {
     append(&path, "second\n");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "second\n");
 }
+
+#[test]
+fn silenced_state_dir_does_not_recreate_logs_after_purge() {
+    let dir = prw_types::fresh_dir("prw-log-silenced");
+    let state = StateDir::new(dir.join("state"));
+    let subscriber = tracing_subscriber::registry().with(Logs::new(&state).layer());
+    Logs::new(&state).line(ACTIONS, "before");
+    assert!(state.log(ACTIONS).is_file());
+
+    Logs::new(&state).silence();
+    std::fs::remove_dir_all(&*state).unwrap();
+    tracing::subscriber::with_default(subscriber, || {
+        action("after uninstall");
+    });
+    Logs::new(&state).line(DASHBOARD, "Quit: app stopped");
+
+    assert!(!state.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}

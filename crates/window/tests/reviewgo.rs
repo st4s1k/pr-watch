@@ -675,11 +675,11 @@ fn the_pr_switch_sends_its_press_and_shows_pending() {
         .click();
     harness.run_steps(4);
     harness
-        .get_by_role_and_label(egui::Role::CheckBox, "Auto review")
+        .get_by_role_and_label(egui::Role::Switch, "Auto review")
         .click();
     harness.run_steps(4);
     assert_eq!(presses(&seen), [switch_press()]);
-    let switch = harness.get_by_role_and_label(egui::Role::CheckBox, "Auto review");
+    let switch = harness.get_by_role_and_label(egui::Role::Switch, "Auto review");
     assert!(switch.accesskit_node().is_busy());
 }
 

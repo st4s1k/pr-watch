@@ -94,7 +94,8 @@ fn github_that_cannot_be_reached_is_amber_and_a_login_that_is_gone_is_red() {
     assert_eq!(
         banner["text"],
         format!(
-            "Can't reach github.acme.test from this Mac since {} · check the VPN or the network",
+            "Can't reach github.acme.test from {} since {} · check the VPN or the network",
+            prw_types::System::current().this_computer(),
             clock::when(at("2026-11-23T11:30:00Z"), now())
         )
     );

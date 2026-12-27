@@ -40,6 +40,7 @@ impl Home {
             state_dir: &self.state,
             home: Some(self.folder.clone()),
             programs: &programs,
+            system: System::Mac,
         }
         .old_folders()
     }
@@ -77,6 +78,7 @@ fn the_old_folder_check_reads_no_other_apps_open_files() {
         state_dir: &home.state,
         home: Some(home.folder.clone()),
         programs: &programs,
+        system: System::Mac,
     };
     for folder in old.old_folders() {
         old.name(&folder);
@@ -108,6 +110,7 @@ fn a_program_whose_command_names_the_old_folder_still_uses_it() {
         state_dir: &home.state,
         home: Some(home.folder.clone()),
         programs: &programs,
+        system: System::Mac,
     };
     assert_eq!(
         old.users(&folder.display().to_string()).unwrap(),
@@ -144,6 +147,7 @@ fn a_program_that_quit_leaves_no_warning_that_it_still_uses_the_old_folder() {
         state_dir: &home.state,
         home: Some(home.folder.clone()),
         programs: &programs,
+        system: System::Mac,
     };
 
     old.name(&folder);
@@ -170,6 +174,7 @@ fn a_folder_whose_users_could_not_be_read_is_not_called_unused() {
         state_dir: &home.state,
         home: Some(home.folder.clone()),
         programs: &programs,
+        system: System::Mac,
     };
 
     old.name(&folder);
@@ -232,4 +237,29 @@ fn the_current_state_folder_is_not_an_old_one_when_the_tickets_folder_is_home() 
         Vec::<PathBuf>::new()
     );
     let _ = fs::remove_dir_all(&home.folder);
+}
+
+#[test]
+fn non_macos_skips_bsd_ps_and_emits_os_neutral_fix_hint() {
+    for system in [System::Linux, System::Windows] {
+        let home = Home::new(&format!("non-mac-{system:?}"));
+        let folder = home.old();
+        let programs = programs_answering(|_| panic!("ps must not run on non-macOS"));
+        let old = OldState {
+            state_dir: &home.state,
+            home: Some(home.folder.clone()),
+            programs: &programs,
+            system,
+        };
+
+        assert!(old.name(&folder), "{system:?} must succeed without ps");
+
+        let records = open_lines(&home);
+        assert_eq!(records.len(), 1, "{system:?}: {records:?}");
+        assert_eq!(
+            records[0].fix_hint.as_deref(),
+            Some(format!("Delete the folder {}.", folder.display()).as_str())
+        );
+        let _ = fs::remove_dir_all(&home.folder);
+    }
 }

@@ -360,6 +360,9 @@ impl ChatBox<'_> {
     fn adding(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let (mut attach, mut cancel) = (false, false);
+        if ui.input(|i| i.key_pressed(eframe::egui::Key::Escape)) {
+            cancel = true;
+        }
         let text_id = self.added_text_id();
         let max_height = self.attached_max_height(
             ui.text_style_height(&TextStyle::Body),

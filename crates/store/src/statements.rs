@@ -3,7 +3,7 @@ use rusqlite::Connection;
 pub(crate) struct Statements;
 
 impl Statements {
-    #[cfg(feature = "mocks")]
+    #[cfg(any(test, feature = "mocks"))]
     pub(crate) fn counted(conn: &mut Connection) {
         let _ = conn.trace_v2(
             rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT,
@@ -13,6 +13,6 @@ impl Statements {
         );
     }
 
-    #[cfg(not(feature = "mocks"))]
+    #[cfg(not(any(test, feature = "mocks")))]
     pub(crate) fn counted(_: &mut Connection) {}
 }

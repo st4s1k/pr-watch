@@ -154,7 +154,9 @@ impl Report {
         let mut conn = store::open(&state_dir.db()).ok()?;
         let silent = self.quiet || Power::of(state_dir).is_off();
         let every = Self::still_failing_minutes(state_dir);
-        let release = RELEASE.get().map(|release| release());
+        let release = RELEASE
+            .get()
+            .map(|&release| prw_core::started::Started::current(release));
         let (record, new, said) =
             self.keep(&mut conn, clock::now(), every, silent, release.as_deref())?;
         if said && !record.shared_notice(&conn) {

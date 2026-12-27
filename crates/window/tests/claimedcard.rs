@@ -63,14 +63,14 @@ fn claimed_card_disables_switches_hides_acts_and_asks_on_claim() {
         .click();
     harness.run_steps(4);
 
-    let fix = harness.get_by_role_and_label(egui::Role::CheckBox, "Auto-fix");
+    let fix = harness.get_by_role_and_label(egui::Role::Switch, "Auto-fix");
     assert!(fix.accesskit_node().is_disabled());
     assert_eq!(fix.accesskit_node().toggled(), Some(Toggled::True));
     fix.hover();
     harness.run_steps(4);
     harness.get_by_label("Claimed by ORD-734-orders. Claim hands it to PR Watch.");
 
-    let push = harness.get_by_role_and_label(egui::Role::CheckBox, "Auto-push");
+    let push = harness.get_by_role_and_label(egui::Role::Switch, "Auto-push");
     assert!(push.accesskit_node().is_disabled());
     assert_eq!(push.accesskit_node().toggled(), Some(Toggled::False));
     push.hover();

@@ -33,7 +33,7 @@ fn found_tool_reports_ok_with_version_and_path() {
         .find(|item| item.key == "git")
         .expect("git item");
     assert_eq!(git.state, State::Ok);
-    assert_eq!(git.text, "git git version 2.45.0 at /fake/bin/git");
+    assert_eq!(git.text, "git version 2.45.0 at /fake/bin/git");
     assert!(git.fix.is_none());
 }
 
@@ -231,4 +231,16 @@ fn items_for_gates_claude_and_agy_symmetrically_on_used_clis() {
     assert!(!agy_items.iter().any(|item| item.key == "claude"));
     assert!(claude_items.iter().any(|item| item.key == "claude"));
     assert!(!claude_items.iter().any(|item| item.key == "agy"));
+}
+
+#[test]
+fn fresh_setup_checks_both_claude_and_antigravity() {
+    let dir = fresh_dir("prw-install-fresh-both");
+    let state_dir = StateDir::new(&dir);
+    let programs = tools_found();
+    let items =
+        Check::new(&state_dir, &programs, None).items_for_hosts(&["github.com".to_string()]);
+    assert!(items.iter().any(|item| item.key == "claude"));
+    assert!(items.iter().any(|item| item.key == "agy"));
+    let _ = std::fs::remove_dir_all(&dir);
 }

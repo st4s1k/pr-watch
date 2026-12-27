@@ -117,8 +117,9 @@ impl UsageWords {
     }
 
     pub fn share_line(week: Option<f64>, window: Option<f64>) -> Option<String> {
+        let computer = prw_types::System::current().this_computer();
         let parts: Vec<String> = [
-            week.map(|week| format!("about {} % of your week on this Mac", Self::percent(week))),
+            week.map(|week| format!("about {} % of your week on {computer}", Self::percent(week))),
             window.map(|window| format!("{} % of the window", Self::percent(window))),
         ]
         .into_iter()
@@ -145,15 +146,16 @@ impl UsageWords {
     }
 
     pub fn off_lines(rows: &[KindRow]) -> Vec<String> {
+        let computer = prw_types::System::current().this_computer();
         if rows.is_empty() {
             return vec![
-                "PR Watch ran no pass this week on this Mac.".into(),
+                format!("PR Watch ran no pass this week on {computer}."),
                 TURN_ON.into(),
             ];
         }
         vec![
             format!(
-                "PR Watch this week on this Mac: {} · {}",
+                "PR Watch this week on {computer}: {} · {}",
                 Self::passes(rows.iter().map(|row| row.passes).sum()),
                 Self::units(rows.iter().map(|row| row.units).sum())
             ),

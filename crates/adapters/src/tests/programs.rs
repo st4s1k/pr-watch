@@ -1,13 +1,72 @@
 use super::*;
 
 #[test]
-fn windows_run_check_uses_delayed_errorlevel_expansion() {
+fn windows_run_check_uses_direct_exit_status_without_sentinel() {
     let args = HostPrograms::windows_check_args("git status");
-    assert_eq!(args.first().map(String::as_str), Some("/V:ON"));
-    assert_eq!(args.get(1).map(String::as_str), Some("/C"));
-    let script = args.get(2).expect("cmd script arg");
-    assert!(script.contains("!ERRORLEVEL!"), "{script}");
-    assert!(!script.contains("%ERRORLEVEL%"), "{script}");
+    assert_eq!(args.first().map(String::as_str), Some("/C"));
+    let script = args.get(1).expect("cmd script arg");
+    assert!(script.contains("git status"), "{script}");
+    assert!(!script.contains("prw-exit:"), "{script}");
+}
+
+#[cfg(unix)]
+#[test]
+fn run_check_reads_exit_status_not_stdout_marker() {
+    let dir = prw_types::fresh_dir("prw-run-check-exit");
+    let (ok, out) = HostPrograms
+        .run_check(&dir, "echo prw-exit:0; exit 1", Duration::from_secs(5))
+        .unwrap();
+    assert!(!ok, "stdout marker must not fake exit 0: {out:?}");
+    assert!(out.contains("prw-exit:0"), "{out:?}");
+
+    let (ok, out) = HostPrograms
+        .run_check(&dir, "echo ok; exit 0", Duration::from_secs(5))
+        .unwrap();
+    assert!(ok, "{out:?}");
+    assert!(out.contains("ok"), "{out:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn mac_name_reads_linux_hostname_and_falls_back_to_this_computer() {
+    let dir = prw_types::fresh_dir("prw-linux-hostname");
+    let host_file = dir.join("hostname");
+    std::fs::write(&host_file, "workstation-01\n").unwrap();
+
+    assert_eq!(
+        mac_name_with(
+            prw_types::System::Linux,
+            "/nonexistent/scutil",
+            &host_file,
+            Some("env-host".into()),
+            None,
+            Duration::from_millis(50),
+        ),
+        "workstation-01"
+    );
+    assert_eq!(
+        mac_name_with(
+            prw_types::System::Linux,
+            "/nonexistent/scutil",
+            &dir.join("missing"),
+            Some("env-host".into()),
+            None,
+            Duration::from_millis(50),
+        ),
+        "env-host"
+    );
+    assert_eq!(
+        mac_name_with(
+            prw_types::System::Linux,
+            "/nonexistent/scutil",
+            &dir.join("missing"),
+            None,
+            None,
+            Duration::from_millis(50),
+        ),
+        "this computer"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[cfg(unix)]
@@ -25,10 +84,17 @@ fn verify_signature_team_of_and_mac_name_time_out_on_hanging_program() {
         "{sig:?}"
     );
     assert_eq!(team_of_with(bin, &dir, limit), None);
-    let fallback = std::env::var("COMPUTERNAME")
-        .ok()
-        .unwrap_or_else(|| "this Mac".to_string());
-    assert_eq!(mac_name_with(bin, limit), fallback);
+    assert_eq!(
+        mac_name_with(
+            prw_types::System::Mac,
+            bin,
+            Path::new("/nonexistent"),
+            None,
+            None,
+            limit,
+        ),
+        "this Mac"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

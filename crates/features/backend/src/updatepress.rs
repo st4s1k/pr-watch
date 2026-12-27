@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use prw_answers::look::Look;
 use prw_answers::refusal::{Refusal, RefusalKind};
-use prw_answers::updateline::{UpdateApplyAnswer, UpdateCheckAnswer, UpdateLine};
+use prw_answers::updateline::{UpdateApplyAnswer, UpdateCheckAnswer, UpdateInstall, UpdateLine};
 use prw_answers::whatsnew::{WhatsNew, WhatsNewAsk};
 use prw_core::here::Here;
 use prw_types::statedir::StateDir;
@@ -90,10 +90,18 @@ impl UpdatePress {
         Self::finish_apply(runtime, typed, true)
     }
 
-    pub fn apply_install_typed(runtime: &AppRuntime) -> Result<String, Refusal> {
-        Self::apply_typed(runtime)
-            .map(|done| done.message)
-            .map_err(|(_, done)| Refusal::conflict(done.message))
+    pub fn apply_install_typed(runtime: &AppRuntime) -> UpdateInstall {
+        match Self::apply_typed(runtime) {
+            Ok(done) => UpdateInstall {
+                ok: true,
+                link: done.link(),
+                message: done.message,
+            },
+            Err((_, done)) => {
+                let link = done.link();
+                UpdateInstall::failed(done.message, link)
+            }
+        }
     }
 
     pub fn install_plus_typed(

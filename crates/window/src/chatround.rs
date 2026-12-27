@@ -82,7 +82,7 @@ impl RoundView<'_> {
                 ui.separator();
             }
             if !item.said.is_empty() {
-                Self::answered(ui, t, item, &mut go);
+                Self::answered(ui, t, item, self.state, &mut go);
                 continue;
             }
             let words = if single {
@@ -101,7 +101,7 @@ impl RoundView<'_> {
             if !untouched {
                 Self::another(ui, item, self.state, &mut go);
             } else if !single && !item.recommended.is_empty() {
-                Self::accept(ui, item, &mut go);
+                Self::accept(ui, item, self.state, &mut go);
             }
         }
         let offered: Vec<Value> = open
@@ -133,8 +133,12 @@ impl RoundView<'_> {
             .show(
                 ui,
                 |ui| {
-                    let accepted =
-                        accept.is_some_and(|words| widgets::main_button(ui, words).clicked());
+                    let enabled = self.state == RoundState::Ready;
+                    let accepted = accept.is_some_and(|words| {
+                        ui.add_enabled_ui(enabled, |ui| widgets::main_button(ui, words))
+                            .inner
+                            .clicked()
+                    });
                     let reply = widgets::link(ui, REPLY, false).clicked();
                     if accepted {
                         Some(MessageGo::Round(offered))
@@ -179,8 +183,14 @@ impl RoundView<'_> {
         );
     }
 
-    fn accept(ui: &mut Ui, item: &RoundItem, go: &mut Option<MessageGo>) {
-        if controls::hand_button(ui, "Accept").clicked() {
+    fn accept(ui: &mut Ui, item: &RoundItem, state: RoundState, go: &mut Option<MessageGo>) {
+        if ui
+            .add_enabled_ui(state == RoundState::Ready, |ui| {
+                controls::box_button(ui, "Accept")
+            })
+            .inner
+            .clicked()
+        {
             *go = Some(MessageGo::Round(json!([{"n": item.n, "accept": true}])));
         }
     }
@@ -192,20 +202,22 @@ impl RoundView<'_> {
             .unwrap_or_default();
         ui.horizontal(|ui| {
             if !item.recommended.is_empty() {
-                Self::accept(ui, item, go);
+                Self::accept(ui, item, state, go);
             }
             let room = (ui.available_width() - SEND_ROOM).max(0.0);
-            ui.add(
-                prw_ui::controls::field(&mut typed)
-                    .hint_text(ANOTHER)
-                    .desired_width(room),
-            )
-            .accessible_name(ANOTHER);
+            let field = ui
+                .add(
+                    prw_ui::controls::field(&mut typed)
+                        .hint_text(ANOTHER)
+                        .desired_width(room),
+                )
+                .accessible_name(ANOTHER);
+            let enter = field.lost_focus() && ui.input(|i| i.key_pressed(eframe::egui::Key::Enter));
             let ready = state == RoundState::Ready && !typed.trim().is_empty();
             let sent = ui
                 .add_enabled_ui(ready, |ui| widgets::main_button(ui, "Send"))
                 .inner;
-            if sent.clicked() {
+            if (sent.clicked() || enter) && ready {
                 *go = Some(MessageGo::Round(
                     json!([{"n": item.n, "text": typed.trim()}]),
                 ));
@@ -215,7 +227,13 @@ impl RoundView<'_> {
         ui.data_mut(|data| data.insert_temp(id, typed));
     }
 
-    fn answered(ui: &mut Ui, t: &Palette, item: &RoundItem, go: &mut Option<MessageGo>) {
+    fn answered(
+        ui: &mut Ui,
+        t: &Palette,
+        item: &RoundItem,
+        state: RoundState,
+        go: &mut Option<MessageGo>,
+    ) {
         SplitRow::wrap(SplitRow::link_w(ui, "Undo", false), theme::KIT_INLINE_WIDTH).show(
             ui,
             |ui| {
@@ -223,7 +241,13 @@ impl RoundView<'_> {
                 ui.label(RichText::new(format!("{}. {}", item.n + 1, item.said)).color(t.green));
             },
             |ui| {
-                if widgets::link(ui, "Undo", false).clicked() {
+                if ui
+                    .add_enabled_ui(state == RoundState::Ready, |ui| {
+                        widgets::link(ui, "Undo", false)
+                    })
+                    .inner
+                    .clicked()
+                {
                     *go = Some(MessageGo::Round(json!([{"n": item.n, "clear": true}])));
                 }
             },

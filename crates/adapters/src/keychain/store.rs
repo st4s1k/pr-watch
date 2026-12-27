@@ -157,14 +157,19 @@ fn store(service: &str, account: &str, value: &str) -> Result<(), Failed> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn remove(service: &str, account: &str) -> Result<(), Failed> {
-    if let Some(program) = security_override() {
-        return security_remove(&program, service, account);
-    }
-    match keyring::Entry::new(service, account).and_then(|entry| entry.delete_credential()) {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+pub(super) fn removed_of(answer: keyring::Result<()>) -> Result<(), Failed> {
+    match answer {
+        Ok(()) | Err(keyring::Error::NoEntry | keyring::Error::NoDefaultStore) => Ok(()),
         Err(why) => Err(Failed::Said(format!(
             "the keychain cannot remove the token: {why}"
         ))),
     }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn remove(service: &str, account: &str) -> Result<(), Failed> {
+    if let Some(program) = security_override() {
+        return security_remove(&program, service, account);
+    }
+    removed_of(keyring::Entry::new(service, account).and_then(|entry| entry.delete_credential()))
 }

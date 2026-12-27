@@ -119,6 +119,7 @@ pub enum Outside {
     Url(String),
     Pane(Pane),
     Settings(Section),
+    Uninstall,
     Update,
     Quit,
 }

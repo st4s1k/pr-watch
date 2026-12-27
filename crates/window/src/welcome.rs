@@ -7,6 +7,8 @@ use crate::tokenrow::{GithubTokens, TokenRow};
 use eframe::egui::{Frame, OpenUrl, RichText, ScrollArea, Ui};
 pub use prw_answers::welcome::{Choice, MissingRow, Welcome};
 use prw_core::tokens::TokenPlace;
+use prw_ui::controls::{self, Kind};
+use prw_ui::icons::Icon;
 use prw_ui::{theme, widgets};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,6 +18,14 @@ pub enum Go {
     AddRepo,
     PickProvider(String),
     SaveToken { host: String, token: String },
+    Retry,
+}
+
+fn visible_rows(answer: &Welcome) -> impl Iterator<Item = &MissingRow> {
+    answer
+        .rows
+        .iter()
+        .filter(|row| cfg!(feature = "plus") || row.key != "jira")
 }
 
 pub trait MissingRowGo {
@@ -93,7 +103,7 @@ impl WelcomeState {
         let Some(answer) = self.reading.poll_once() else {
             return Shown::Keep;
         };
-        let has_rows = !answer.rows.is_empty();
+        let has_rows = visible_rows(answer).next().is_some();
         let first = !std::mem::replace(&mut self.answered_once, true);
         let emptied = std::mem::replace(&mut self.had_rows, has_rows) && !has_rows;
         match (first, has_rows, emptied) {
@@ -120,6 +130,7 @@ impl WelcomeState {
             }
             Go::AddRepo => WelcomeOut::AddRepo,
             Go::PickProvider(cli) => WelcomeOut::PickProvider(cli),
+            Go::Retry => WelcomeOut::Retry,
         }
     }
 }
@@ -130,6 +141,7 @@ pub enum WelcomeOut {
     AddRepo,
     SettingsAsk(SettingsAsk),
     PickProvider(String),
+    Retry,
 }
 
 pub struct WelcomePane<'a> {
@@ -157,23 +169,37 @@ impl WelcomePane<'_> {
                     .id_salt("welcome_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
+                        let Some(answer) = self.state.answer() else {
+                            if let Some(why) = self.state.failed() {
+                                ui.label(RichText::new(why).color(t.red));
+                                ui.add_space(theme::ROW_GAP);
+                                if controls::plain_button(
+                                    ui,
+                                    Icon::Refresh.image(theme::ICON),
+                                    "Retry",
+                                    Kind::Plain,
+                                )
+                                .clicked()
+                                {
+                                    pressed = Some(Go::Retry);
+                                }
+                            } else {
+                                ui.label(
+                                    RichText::new("Looking at what is missing…").color(t.muted),
+                                );
+                            }
+                            return;
+                        };
                         if let Some(why) = self.state.failed() {
                             ui.label(RichText::new(why).color(t.red));
                         }
-                        let Some(answer) = self.state.answer() else {
-                            ui.label(RichText::new("Looking at what is missing…").color(t.muted));
-                            return;
-                        };
-                        if answer.rows.is_empty() {
+                        let rows: Vec<&MissingRow> = visible_rows(answer).collect();
+                        if rows.is_empty() {
                             ui.label(RichText::new("Nothing is missing.").color(t.muted));
                             return;
                         }
                         ui.label(RichText::new("Each row says what to do.").color(t.muted));
-                        for row in answer
-                            .rows
-                            .iter()
-                            .filter(|row| cfg!(feature = "plus") || row.key != "jira")
-                        {
+                        for row in rows {
                             ui.add_space(theme::SECTION_BREAK);
                             if let Some(go) = Self::row(ui, row, self.tokens) {
                                 pressed = Some(go);

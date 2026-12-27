@@ -25,7 +25,6 @@ use prw_core::processtree::ProcessTree;
 
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_mins(15);
-const EXIT: &str = "prw-exit:";
 const DOCKER_LIMIT: Duration = Duration::from_secs(20);
 const CODESIGN: &str = "/usr/bin/codesign";
 const CODESIGN_LIMIT: Duration = Duration::from_secs(10);
@@ -63,27 +62,50 @@ fn team_of_with(program: &str, app: &Path, limit: Duration) -> Option<String> {
         .filter(|team| team != "not set")
 }
 
-fn mac_name_with(program: &str, limit: Duration) -> String {
-    let mut command = Command::new(program);
-    command.args(["--get", "ComputerName"]);
-    let named = process::run(command, "scutil", limit)
-        .ok()
-        .map(|reply| reply.out.trim().to_string());
-    named
-        .filter(|name| !name.is_empty())
-        .or_else(|| std::env::var("COMPUTERNAME").ok())
-        .unwrap_or_else(|| "this Mac".to_string())
+fn mac_name_with(
+    system: prw_types::System,
+    program: &str,
+    hostname_file: &Path,
+    hostname_env: Option<String>,
+    computer_env: Option<String>,
+    limit: Duration,
+) -> String {
+    let nonempty = |text: String| {
+        let trimmed = text.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_string())
+    };
+    if system == prw_types::System::Mac {
+        let mut command = Command::new(program);
+        command.args(["--get", "ComputerName"]);
+        if let Some(name) = process::run(command, "scutil", limit)
+            .ok()
+            .and_then(|reply| nonempty(reply.out))
+        {
+            return name;
+        }
+    }
+    if let Some(name) = computer_env.and_then(nonempty) {
+        return name;
+    }
+    if system == prw_types::System::Linux {
+        if let Some(name) = std::fs::read_to_string(hostname_file)
+            .ok()
+            .and_then(nonempty)
+        {
+            return name;
+        }
+        if let Some(name) = hostname_env.and_then(nonempty) {
+            return name;
+        }
+    }
+    system.this_computer().to_string()
 }
 
 pub struct HostPrograms;
 
 impl HostPrograms {
     pub fn windows_check_args(command: &str) -> Vec<String> {
-        vec![
-            "/V:ON".to_string(),
-            "/C".to_string(),
-            format!("( {command} ) 2>&1 & echo {EXIT}!ERRORLEVEL!"),
-        ]
+        vec!["/C".to_string(), format!("( {command} ) 2>&1")]
     }
 }
 
@@ -140,16 +162,26 @@ impl Programs for HostPrograms {
         let run = {
             let mut cmd = Command::new("/bin/sh");
             cmd.current_dir(dir)
-                .args(["-c", &format!("( {command}\n) 2>&1; echo \"{EXIT}$?\"")]);
+                .args(["-c", &format!("( {command}\n) 2>&1")]);
             cmd
         };
-        let reply = process::run(run, "the check", limit)?;
-        let (said, code) = reply.out.trim_end().rsplit_once(EXIT).unwrap_or(("", "1"));
-        Ok((code.trim() == "0", said.to_string()))
+        let raw = process::run_raw(run, "the check", limit)?;
+        let mut said = String::from_utf8_lossy(&raw.stdout).into_owned();
+        if !raw.stderr.is_empty() {
+            said.push_str(&String::from_utf8_lossy(&raw.stderr));
+        }
+        Ok((raw.code == 0, said))
     }
 
     fn mac_name(&self) -> String {
-        mac_name_with("/usr/sbin/scutil", SCUTIL_LIMIT)
+        mac_name_with(
+            prw_types::System::current(),
+            "/usr/sbin/scutil",
+            Path::new("/etc/hostname"),
+            std::env::var("HOSTNAME").ok(),
+            std::env::var("COMPUTERNAME").ok(),
+            SCUTIL_LIMIT,
+        )
     }
 
     fn spawn_piped(

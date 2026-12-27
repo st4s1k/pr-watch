@@ -8,6 +8,8 @@ state/
 *.app/
 __pycache__/
 .DS_Store
+.claude/
+.idea/
 config.json.bak
 *.bak
 dist/

@@ -276,3 +276,55 @@ fn app_icons_keep_the_macos_dock_outer_margin() {
     assert_outer_margin_transparent(AppIcon::SVG, "standard");
     assert_outer_margin_transparent(AppIcon::PLUS_SVG, "plus");
 }
+
+#[test]
+fn windows_ico_and_linux_png_drop_macos_dock_padding() {
+    let png_bytes = AppIcon::encode_png(256).expect("encode png");
+    let png = image::load_from_memory_with_format(&png_bytes, ImageFormat::Png)
+        .expect("decode png")
+        .to_rgba8();
+    assert_eq!(png.get_pixel(0, 0)[3], 0, "png corner stays transparent");
+    for (x, y) in [(128, 12), (128, 244), (12, 128), (244, 128)] {
+        assert_eq!(
+            png.get_pixel(x, y)[3],
+            255,
+            "png fills outer edge ({x},{y}) without macOS Dock margin"
+        );
+    }
+
+    let ico_bytes = AppIcon::encode_ico().expect("encode ico");
+    let ico = image::load_from_memory_with_format(&ico_bytes, ImageFormat::Ico)
+        .expect("decode ico")
+        .to_rgba8();
+    assert_eq!(ico.dimensions(), (256, 256));
+    assert_eq!(ico.get_pixel(0, 0)[3], 0, "ico corner stays transparent");
+    assert_eq!(
+        ico.get_pixel(128, 12)[3],
+        255,
+        "ico fills outer edge without macOS Dock margin"
+    );
+
+    let icns_bytes = AppIcon::encode_icns().expect("encode icns");
+    let mut pos = 8;
+    let mut checked_ic08 = false;
+    while pos < icns_bytes.len() {
+        let tag = &icns_bytes[pos..pos + 4];
+        let len = u32::from_be_bytes(icns_bytes[pos + 4..pos + 8].try_into().unwrap()) as usize;
+        if tag == b"ic08" {
+            let chunk = image::load_from_memory_with_format(
+                &icns_bytes[pos + 8..pos + len],
+                ImageFormat::Png,
+            )
+            .expect("decode ic08")
+            .to_rgba8();
+            assert_eq!(
+                chunk.get_pixel(128, 12)[3],
+                0,
+                "icns keeps macOS Dock outer margin"
+            );
+            checked_ic08 = true;
+        }
+        pos += len;
+    }
+    assert!(checked_ic08, "icns contains 256 px ic08 chunk");
+}

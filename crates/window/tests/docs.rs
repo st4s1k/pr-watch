@@ -6,11 +6,15 @@ use crate::traypictures::{self, PanelShot};
 use crate::{appearance, chatpictures, topbar};
 
 use common::fixed::{Fixed, REVIEWS_CARDS_WORLD, TICKETS_WORLD};
+use common::fixed::{ACTIVITY_WORLD, MERGED_WORLD, RECENT_WORLD, SESSIONS_WORLD};
 #[cfg(feature = "plus")]
 use common::fixed::{
-    ASKS_WORLD, NEEDED_WORLD, REVIEWS_WORLD, STAGES_TICKETS_WORLD, STARTED_WORLD, WORLD,
+    ASKS_WORLD, ERRORS_WORLD, NEEDED_WORLD, REVIEWS_WORLD, STAGES_PR, STAGES_REVIEW,
+    STAGES_TICKETS_WORLD, STARTED_WORLD, WORLD,
 };
 use common::watching::fix_clock;
+#[cfg(feature = "plus")]
+use common::watching::CHAT_WORLD;
 #[cfg(feature = "plus")]
 use common::windowed::{drawn_window, first_card, save_image, window_served};
 use common::windowed::{dress, save_window, served, unversioned};
@@ -39,9 +43,15 @@ use prw_window::updateline::Show as UpdateShow;
 #[cfg(feature = "plus")]
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 const WINDOW: Vec2 = vec2(1600.0, 900.0);
 const STANDARD_PICTURE: &str = "docs/using/pr-watch-standard.png";
+const DOCS_VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
+#[cfg(feature = "plus")]
+const DOCS_NEXT_VERSION: &str = "v1.467.0";
+const DOCS_PREV_VERSION: &str = "v1.465.0";
+const CLEAN_ERRORS_WORLD: &str = r#"{"ok":true,"message":null,"summary":{"open":0,"worst":null},"path":"/home/user/.pr-watch/pr-watch.db","errors":[]}"#;
 #[cfg(feature = "plus")]
 const PANEL: &str = include_str!("worlds/panel.json");
 #[cfg(feature = "plus")]
@@ -239,9 +249,155 @@ const ROWS: [Row; 41] = [
     },
 ];
 
+fn clean_sessions_world() -> &'static str {
+    static WORLD_TEXT: OnceLock<String> = OnceLock::new();
+    WORLD_TEXT
+        .get_or_init(|| {
+            let mut value: serde_json::Value =
+                serde_json::from_str(SESSIONS_WORLD).expect("valid sessions world");
+            if let Some(rows) = value["rows"].as_array_mut() {
+                rows.retain(|row| row["id"].as_str() != Some("review-api-12"));
+            }
+            value["rogue"] = 0.into();
+            value["live"] = 2.into();
+            value["total"] = 6.into();
+            value.to_string()
+        })
+        .as_str()
+}
+
+fn clean_merged_world() -> &'static str {
+    static WORLD_TEXT: OnceLock<String> = OnceLock::new();
+    WORLD_TEXT
+        .get_or_init(|| {
+            let mut value: serde_json::Value =
+                serde_json::from_str(MERGED_WORLD).expect("valid merged world");
+            if let Some(rows) = value["prs"]["rows"].as_array_mut() {
+                for row in rows {
+                    row["refused"] = serde_json::Value::Null;
+                }
+            }
+            value.to_string()
+        })
+        .as_str()
+}
+
+fn docs_activity_world() -> &'static str {
+    static WORLD_TEXT: OnceLock<String> = OnceLock::new();
+    WORLD_TEXT
+        .get_or_init(|| ACTIVITY_WORLD.replace("v1.261.17", DOCS_VERSION))
+        .as_str()
+}
+
+fn docs_recent_world() -> &'static str {
+    static WORLD_TEXT: OnceLock<String> = OnceLock::new();
+    WORLD_TEXT
+        .get_or_init(|| {
+            RECENT_WORLD
+                .replace("new \u{2192} in_review", "New \u{2192} In review")
+                .replace(
+                    "in_review \u{2192} in_review",
+                    "In review \u{2192} In review",
+                )
+                .replace(
+                    "in_review \u{2192} check_failing",
+                    "In review \u{2192} Check failing",
+                )
+                .replace("held \u{2192} in_review", "Not reviewed \u{2192} In review")
+                .replace(
+                    "v1.261.16 \u{2192} v1.261.17",
+                    &format!("{DOCS_PREV_VERSION} \u{2192} {DOCS_VERSION}"),
+                )
+        })
+        .as_str()
+}
+
+fn clean_feed(mut feed: Fixed) -> Fixed {
+    feed = unversioned(feed);
+    if let Some(panel) = feed.panel.as_mut() {
+        panel.errors.open = 0;
+        panel.errors.worst = None;
+    }
+    feed.answering("/api/errors", CLEAN_ERRORS_WORLD)
+        .answering("/api/sessions", clean_sessions_world())
+        .answering("/api/merged", clean_merged_world())
+        .answering("/api/activity", docs_activity_world())
+        .answering("/api/recent", docs_recent_world())
+}
+
+#[cfg(feature = "plus")]
+fn docs_errors_world() -> &'static str {
+    static WORLD_TEXT: OnceLock<String> = OnceLock::new();
+    WORLD_TEXT
+        .get_or_init(|| {
+            ERRORS_WORLD.replace(
+                "Sign in again in Settings, GitHub.",
+                "Sign in again in Settings \u{203a} Accounts.",
+            )
+        })
+        .as_str()
+}
+
+#[cfg(feature = "plus")]
+fn cards_map_stages_world() -> &'static str {
+    static WORLD_TEXT: OnceLock<String> = OnceLock::new();
+    WORLD_TEXT
+        .get_or_init(|| {
+            STAGES_REVIEW.replace("web#78", "api#209").replace(
+                "web #78 \u{b7} by Ines Ramos",
+                "api #209 \u{b7} by In\u{ea}s Duarte",
+            )
+        })
+        .as_str()
+}
+
+#[cfg(feature = "plus")]
+fn my_prs_map_stages_world() -> &'static str {
+    static WORLD_TEXT: OnceLock<String> = OnceLock::new();
+    WORLD_TEXT
+        .get_or_init(|| {
+            STAGES_PR
+                .replace("api#195", "api#221")
+                .replace("api#196", "api#219")
+        })
+        .as_str()
+}
+
+#[cfg(feature = "plus")]
+fn my_prs_chat_world() -> &'static str {
+    r#"{
+  "ok": true,
+  "chat": {"id": "pr-api-221", "spec": "PR api#221", "state": "started", "hold": "", "view": "",
+    "buttons": {}, "settles": [], "borrowed": false},
+  "messages": [
+    {"n": 1, "at": "2026-11-23T14:40:00Z", "who": "you", "kind": "say", "run": false, "settled": false, "buttons": [], "fields": {},
+      "text": "Should the retry cap on api#221 apply to 502 and 503 as well as 504?"},
+    {"n": 2, "at": "2026-11-23T14:41:00Z", "who": "session", "kind": "say", "run": false, "settled": false, "buttons": [],
+      "text": "Yes. In `src/upload.rs:42`, enforcing `MAX_RETRIES` across all 5xx gateway responses matches API-12 criterion 1.",
+      "fields": {"sources": [{"label": "src/upload.rs:42", "link": ""}, {"label": "API-12", "link": ""}]}}
+  ],
+  "live": null, "busy": false, "now": "", "nowSince": "", "noAnswer": false, "seen": 2, "working": "",
+  "model": {"id": "opus", "effort": "medium", "face": "Opus \u00b7 medium", "restart": false, "models": [
+    {"id": "opus", "name": "Opus", "efforts": ["low", "medium", "high"]},
+    {"id": "sonnet", "name": "Sonnet", "efforts": ["low", "medium", "high"]}]}
+}"#
+}
+
+#[cfg(feature = "plus")]
+fn new_ticket_chat_world() -> &'static str {
+    static WORLD_TEXT: OnceLock<String> = OnceLock::new();
+    WORLD_TEXT
+        .get_or_init(|| CHAT_WORLD.replace("6 criteria", "2 criteria"))
+        .as_str()
+}
+
 #[cfg(feature = "plus")]
 fn world() -> MyPrs {
-    serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture")
+    let mut data = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
+    for repo in &mut data.watched {
+        repo.error.clear();
+    }
+    data
 }
 
 #[cfg(feature = "plus")]
@@ -249,6 +405,9 @@ fn unversioned_panel(world: &str) -> serde_json::Value {
     let mut world: serde_json::Value = serde_json::from_str(world).expect("a panel world");
     world["version"] = "".into();
     world["update"] = serde_json::Value::Null;
+    if !world["off"].as_bool().unwrap_or(false) {
+        world["errors"] = serde_json::json!({"open": 0, "worst": null});
+    }
     world
 }
 
@@ -260,7 +419,7 @@ fn spring_night(harness: &mut Harness<'static, App>) {
 fn feed(tickets: &'static str, reviews: &'static str) -> Fixed {
     let mut data = world();
     data.jira_signed_in = true;
-    unversioned(served(data, tickets, reviews))
+    clean_feed(served(data, tickets, reviews))
 }
 
 #[cfg(feature = "plus")]
@@ -322,22 +481,27 @@ mod plus_scenes {
         keep(&mut opened(pane, size, plain(), set_up), target);
     }
 
-    pub(super) fn dashboard_all(target: Option<&Path>) {
+    pub(super) fn dashboard_all_scene() -> Harness<'static, App> {
         let mut harness = drawn_window(plain(), first_card());
         spring_night(&mut harness);
-        keep(&mut harness, target);
+        harness.run_steps(6);
+        harness
     }
 
-    fn first_card_open() -> Harness<'static, App> {
+    pub(super) fn dashboard_all(target: Option<&Path>) {
+        keep(&mut dashboard_all_scene(), target);
+    }
+
+    fn first_card_open_with(feed: Fixed) -> Harness<'static, App> {
         let first = first_card();
-        opened(Pane::List, WINDOW, plain(), move |app| {
+        opened(Pane::List, WINDOW, feed, move |app| {
             app.frame.open_tool(Tool::Detail);
             app.state.selected = first;
         })
     }
 
-    fn finding_open() -> Harness<'static, App> {
-        let mut harness = first_card_open();
+    fn finding_open_with(feed: Fixed) -> Harness<'static, App> {
+        let mut harness = first_card_open_with(feed);
         harness
             .get_by_label_contains("Retry cap is never enforced")
             .click();
@@ -346,13 +510,18 @@ mod plus_scenes {
     }
 
     pub(super) fn my_prs(target: Option<&Path>) {
-        keep(&mut finding_open(), target);
+        keep(&mut finding_open_with(plain()), target);
+    }
+
+    pub(super) fn my_prs_chat_scene() -> Harness<'static, App> {
+        let mut harness = finding_open_with(plain().answering("/api/chat", my_prs_chat_world()));
+        harness.get_by_label_contains("Ask \u{203a}").click();
+        harness.run_steps(6);
+        harness
     }
 
     pub(super) fn my_prs_chat(target: Option<&Path>) {
-        let mut harness = finding_open();
-        harness.get_by_label_contains("Ask \u{203a}").click();
-        keep(&mut harness, target);
+        keep(&mut my_prs_chat_scene(), target);
     }
 
     fn live_line_open() -> Harness<'static, App> {
@@ -376,7 +545,7 @@ mod plus_scenes {
             label: String::new(),
         };
         let first = data.band.cards.first().map(|card| card.key.clone());
-        let feed = unversioned(window_served(data));
+        let feed = clean_feed(window_served(data));
         let mut harness = drawn_window(feed, first);
         spring_night(&mut harness);
         harness
@@ -395,14 +564,20 @@ mod plus_scenes {
         keep(&mut harness, target);
     }
 
-    pub(super) fn my_prs_map(target: Option<&Path>) {
-        let mut harness = first_card_open();
+    pub(super) fn my_prs_map_scene() -> Harness<'static, App> {
+        let mut harness =
+            first_card_open_with(plain().answering("/api/stages", my_prs_map_stages_world()));
         harness
             .query_all_by_label("Stages")
             .next()
             .expect("the opened PR has Stages")
             .click();
-        keep(&mut harness, target);
+        harness.run_steps(6);
+        harness
+    }
+
+    pub(super) fn my_prs_map(target: Option<&Path>) {
+        keep(&mut my_prs_map_scene(), target);
     }
 
     pub(super) fn new_rule(target: Option<&Path>) {
@@ -557,20 +732,41 @@ mod plus_scenes {
         keep(&mut settings_at_scene(section), target);
     }
 
-    pub(super) fn update_dialog(target: Option<&Path>) {
-        pane(target, Pane::List, vec2(1600.0, 760.0), |app| {
+    pub(super) fn update_dialog_scene() -> Harness<'static, App> {
+        let mut harness = opened(Pane::List, vec2(1600.0, 760.0), plain(), |app| {
             look::update_open(app);
             if let Some(line) = app.state.update.answer.as_mut() {
                 line.show = UpdateShow::None;
-                line.dialog.sub = line.dialog.sub.replace("st4s1k/", "acme/");
+                line.words = format!("{DOCS_NEXT_VERSION} available");
+                line.dialog.sub = format!(
+                    "{DOCS_VERSION} \u{2192} {DOCS_NEXT_VERSION} \u{b7} the newest release on github.com/st4s1k/pr-watch"
+                );
+                for note in &mut line.dialog.notes {
+                    note.title = note
+                        .title
+                        .replace("v1.261.17", DOCS_NEXT_VERSION)
+                        .replace("v1.261.16", DOCS_VERSION);
+                }
             }
         });
+        harness.run_steps(6);
+        harness
+    }
+
+    pub(super) fn update_dialog(target: Option<&Path>) {
+        keep(&mut update_dialog_scene(), target);
+    }
+
+    pub(super) fn whats_new_scene() -> Harness<'static, App> {
+        let mut harness = opened(Pane::List, WINDOW, plain(), |app| {
+            app.open_whats_new(DOCS_VERSION);
+        });
+        harness.run_steps(6);
+        harness
     }
 
     pub(super) fn whats_new(target: Option<&Path>) {
-        pane(target, Pane::List, WINDOW, |app| {
-            app.open_whats_new("v1.261.16");
-        });
+        keep(&mut whats_new_scene(), target);
     }
 
     fn tall(target: Option<&Path>, shown: Pane, set_up: impl FnOnce(&mut App) + 'static) {
@@ -581,21 +777,39 @@ mod plus_scenes {
         tall(target, Pane::Activity, look::middle_closed);
     }
 
+    pub(super) fn errors_scene() -> Harness<'static, App> {
+        let feed = plain().answering("/api/errors", docs_errors_world());
+        let mut harness = opened(
+            Pane::Errors,
+            look::TALL_SIZE,
+            feed,
+            look::tall_bottom(look::errors_set_up),
+        );
+        harness.run_steps(6);
+        harness
+    }
+
     pub(super) fn errors(target: Option<&Path>) {
-        tall(target, Pane::Errors, look::errors_set_up);
+        keep(&mut errors_scene(), target);
     }
 
     pub(super) fn logs(target: Option<&Path>) {
         tall(target, Pane::Logs, look::middle_closed);
     }
 
-    pub(super) fn recent(target: Option<&Path>) {
-        pane(
-            target,
+    pub(super) fn recent_scene() -> Harness<'static, App> {
+        let mut harness = opened(
             Pane::Recent,
             vec2(1400.0, 560.0),
+            plain(),
             look::recent_alone,
         );
+        harness.run_steps(6);
+        harness
+    }
+
+    pub(super) fn recent(target: Option<&Path>) {
+        keep(&mut recent_scene(), target);
     }
 
     pub(super) fn review_queue(target: Option<&Path>) {
@@ -607,8 +821,9 @@ mod plus_scenes {
         );
     }
 
-    pub(super) fn cards_map(target: Option<&Path>) {
-        let feed = feed(TICKETS_WORLD, REVIEWS_CARDS_WORLD);
+    pub(super) fn cards_map_scene() -> Harness<'static, App> {
+        let feed = feed(TICKETS_WORLD, REVIEWS_CARDS_WORLD)
+            .answering("/api/stages", cards_map_stages_world());
         let mut harness = opened(Pane::Reviews, WINDOW, feed, look::middle_closed);
         harness
             .get_by_role_and_label(Role::Button, "Open Detail for api#209")
@@ -619,7 +834,12 @@ mod plus_scenes {
             .next()
             .expect("detail has Stages")
             .click();
-        keep(&mut harness, target);
+        harness.run_steps(6);
+        harness
+    }
+
+    pub(super) fn cards_map(target: Option<&Path>) {
+        keep(&mut cards_map_scene(), target);
     }
 
     pub(super) fn header_check_menu(target: Option<&Path>) {
@@ -651,10 +871,17 @@ mod plus_scenes {
         keep(&mut harness, target);
     }
 
-    pub(super) fn new_ticket(target: Option<&Path>) {
-        let mut harness = opened(Pane::List, vec2(1400.0, 900.0), plain(), |_| {});
+    pub(super) fn new_ticket_scene() -> Harness<'static, App> {
+        let feed = plain().answering("/api/chat", new_ticket_chat_world());
+        let mut harness = opened(Pane::List, vec2(1400.0, 900.0), feed, |_| {});
         chatpictures::show_chat(&mut harness, true);
-        keep(&mut harness, target);
+        harness.state_mut().close_pane(Pane::List);
+        harness.run_steps(6);
+        harness
+    }
+
+    pub(super) fn new_ticket(target: Option<&Path>) {
+        keep(&mut new_ticket_scene(), target);
     }
 
     pub(super) fn menu_bar_panel(target: Option<&Path>) {
@@ -665,7 +892,7 @@ mod plus_scenes {
     }
 
     fn themed(scheme: &Scheme) -> Harness<'static, App> {
-        let mut harness = drawn_window(unversioned(window_served(world())), first_card());
+        let mut harness = drawn_window(clean_feed(window_served(world())), first_card());
         let mode = if scheme.dark { Mode::Dark } else { Mode::Light };
         dress(&mut harness, mode, scheme.id);
         harness
@@ -829,12 +1056,73 @@ fn every_row_has_a_scene() {
     assert_eq!(without, drawn_by_hand);
 }
 
+#[cfg(feature = "plus")]
+#[test]
+fn docs_scenes_are_clean_and_consistent() {
+    fix_clock();
+    let dash = dashboard_all_scene();
+    assert!(dash.query_by_label("Status 3").is_none());
+    assert!(dash.query_by_label("Status 2").is_none());
+    assert!(dash.query_by_label("Status 1").is_none());
+    assert!(dash.query_by_label("Status").is_some());
+
+    let recent = recent_scene();
+    assert!(recent.query_by_label_contains("in_review").is_none());
+    assert!(recent.query_by_label_contains("check_failing").is_none());
+    assert!(recent.query_by_label_contains("v1.261").is_none());
+    assert!(recent
+        .query_by_label_contains("New \u{2192} In review")
+        .is_some());
+
+    let update = update_dialog_scene();
+    assert!(update.query_by_label_contains("acme/pr-watch").is_none());
+    assert!(update.query_by_label_contains("v1.261").is_none());
+    assert!(update
+        .query_by_label_contains("github.com/st4s1k/pr-watch")
+        .is_some());
+
+    let news = whats_new_scene();
+    assert!(news.query_by_label_contains("v1.261").is_none());
+    assert!(news.query_by_label_contains(DOCS_VERSION).is_some());
+
+    let errors = errors_scene();
+    assert!(errors.query_by_label_contains("Settings, GitHub").is_none());
+    assert!(errors
+        .query_by_label_contains("Settings \u{203a} Accounts")
+        .is_some());
+
+    let cards_map = cards_map_scene();
+    assert!(cards_map.query_by_label_contains("web #78").is_none());
+    assert!(cards_map
+        .query_all_by_label_contains("api #209")
+        .next()
+        .is_some());
+
+    let my_prs_map = my_prs_map_scene();
+    assert!(my_prs_map.query_by_label_contains("api#195").is_none());
+    assert!(my_prs_map
+        .query_all_by_label_contains("api#221")
+        .next()
+        .is_some());
+
+    let my_prs_chat = my_prs_chat_scene();
+    assert!(my_prs_chat.query_by_label_contains("SHOP-8600").is_none());
+    assert!(my_prs_chat
+        .query_all_by_label_contains("api#221")
+        .next()
+        .is_some());
+
+    let new_ticket = new_ticket_scene();
+    assert!(new_ticket.query_by_label_contains("6 criteria").is_none());
+    assert!(new_ticket.query_by_label_contains("2 criteria").is_some());
+}
+
 #[cfg(not(feature = "plus"))]
 pub(crate) mod standard {
     use super::*;
 
     fn standard_scene(target: Option<&Path>) -> Harness<'static, App> {
-        let feed = unversioned(served(MyPrs::default(), TICKETS_WORLD, REVIEWS_CARDS_WORLD));
+        let feed = clean_feed(served(MyPrs::default(), TICKETS_WORLD, REVIEWS_CARDS_WORLD));
         let mut harness = opened(Pane::Reviews, WINDOW, feed, |app| {
             look::middle_closed(app);
             app.frame.open_tool(Tool::Usage);

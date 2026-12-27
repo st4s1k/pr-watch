@@ -22,13 +22,13 @@ A small native desktop app for macOS, Linux, and Windows.
 
 **Linux**
 
-1. Download **`PR-Watch-vX.Y.Z-linux-x86_64.tar.gz`** from the newest release and verify it against its `.sha256` file.
+1. Download **`PR-Watch-vX.Y.Z-linux-x86_64.tar.gz`** from the newest release and verify it with `sha256sum -c PR-Watch-vX.Y.Z-linux-x86_64.tar.gz.sha256`.
 2. Extract the archive and run `pr-watch-app` inside the extracted folder.
 3. Updates install themselves from the app, or automatically when enabled. If you cannot write to the app's folder, PR Watch links the release page instead.
 
 **Windows**
 
-1. Download **`PR-Watch-vX.Y.Z-windows-x86_64.zip`** from the newest release and verify it against its `.sha256` file.
+1. Download **`PR-Watch-vX.Y.Z-windows-x86_64.zip`** from the newest release and verify it with `Get-FileHash -Algorithm SHA256 PR-Watch-vX.Y.Z-windows-x86_64.zip` against its `.sha256` file.
 2. Extract the archive and run `pr-watch-app.exe` inside the extracted folder.
 3. Updates install themselves from the app, or automatically when enabled. If you cannot write to the app's folder, PR Watch links the release page instead.
 4. Claude Code and Antigravity sessions work on Windows (they start, hear prompts, and end).
@@ -43,7 +43,7 @@ Welcome has one row for each thing that is missing, with what to do:
 ### Its menus and keys
 
 The app runs as one process (`PR Watch.app` / `pr-watch-app`): it has its own menu bar and keys, and **Settings › Shortcuts** lists every action with
-its key. Both `pr-watch` (reviews) and `ticket-workflow` (delivery and app control) ship inside the app off `PATH`, and the app adds its `bin/` folder to each session's `PATH`. Closing the window hides it and PR Watch goes on from the menu bar. **Quit** (⌘Q, the panel or the icon's menu) stops
+its key. Both `pr-watch` (reviews) and `ticket-workflow` (delivery and app control) ship inside the app off `PATH`, and the app adds its `bin/` folder to each session's `PATH`. On macOS, closing the window hides it and PR Watch keeps running in the menu bar. On Linux and Windows, closing the window quits the app cleanly. **Quit** (⌘Q, the panel or the icon's menu) stops
 everything, and opening the app starts it again.
 
 A left click on the menu-bar icon opens the panel. A right click opens a menu with **Open PR Watch**, **Check Now**,
@@ -71,9 +71,8 @@ anything was found. To open it, once:
 
 From then on it opens normally, and its updates too (the app installs them itself, after checking each release's SHA-256).
 
-- In a terminal instead of steps 1-3: `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`.
-- To check you have the real file first: `shasum -a 256 PR-Watch-*.dmg` must print the value in the `.sha256` file
-  next to the DMG on the release page.
+- In a terminal instead of steps 1-3: `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"` (or `"/Applications/PR Watch Plus.app"` for PR Watch Plus).
+- To check you have the real file first, match the `.sha256` file on the release page. Run `shasum -a 256 PR-Watch-*.dmg` on macOS, `sha256sum -c PR-Watch-*.tar.gz.sha256` on Linux, or `Get-FileHash -Algorithm SHA256 PR-Watch-*.zip` on Windows.
 - Would you rather not do any of this: install from a [git checkout](#from-a-git-checkout). An app built on your own
   Mac is never blocked.
 

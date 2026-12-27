@@ -26,6 +26,7 @@ mod cardpresses;
 #[cfg(feature = "plus")]
 mod cardshape;
 mod chat;
+mod chat_settings_ux;
 mod chataddress;
 mod chatattach;
 mod chatbox;
@@ -46,6 +47,7 @@ mod claudeinstructions;
 mod closemark;
 #[cfg(feature = "plus")]
 mod controls;
+mod cross_os_uninstall;
 mod dialogfoot;
 mod dialogframe;
 #[cfg(target_os = "macos")]

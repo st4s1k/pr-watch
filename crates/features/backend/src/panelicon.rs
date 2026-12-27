@@ -427,6 +427,7 @@ impl PanelIcon {
         let watcher = runtime.watcher.status();
         let update = CardRoutes::update_status(&runtime.state_dir, &*runtime.parts);
         let plus_migration = !cfg!(feature = "plus")
+            && prw_types::System::current() == prw_types::System::Mac
             && prw_updates::Migration::uses_plus_features(&runtime.state_dir, Some(conn))
             && !prw_updates::Migration::is_dismissed(conn);
         let (your_turn, needs_you) = Self::counts(&runtime.state_dir, conn);

@@ -19,13 +19,13 @@ GitHub, dismiss the lock there, or restart the review.
 PR Watch rereads it at every use, `check_interval` too. Settings in the window saves each field at once, with no Save
 button.
 
-**The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a repo shows a red dot in the sidebar.**
+**The banner says "Can't reach <host> from this Mac" (or "from this computer") or "GitHub error in <repo>", or a repo shows a red dot in the sidebar.**
 A red dot in the sidebar means checks on `main` failed or GitHub cannot read that repo. If GitHub cannot read it, check
 the name, your access, and your token in Settings › Accounts. The cards are not greyed; a line over the list says why
 and when they were last read.
 
 **No notifications appear.**
-Check the bell in the header because a slash means notifications are off. Allow notifications for *PR Watch* in System Settings › Notifications because only the app posts them. To send a test notification from a terminal, run `"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow" notify-test`.
+Desktop notifications are macOS-only. Check the bell in the header because a slash means notifications are off. Allow notifications for *PR Watch* in System Settings › Notifications because only the app posts them. To send a test notification from a terminal, run `"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow" notify-test`.
 
 **"Update" never shows up, or Updates in Health says the last look failed.**
 

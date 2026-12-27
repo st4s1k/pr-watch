@@ -70,12 +70,16 @@ impl Presence {
         self.ends_on_close = true;
     }
 
+    pub fn hide_on_close(&mut self) {
+        self.ends_on_close = false;
+    }
+
     pub fn hide(&mut self, ctx: &Context) {
         Self::tell(ctx, ViewportCommand::Visible(false));
         self.hidden = true;
     }
 
-    pub fn frame(&mut self, ctx: &Context) {
+    pub fn frame(&mut self, ctx: &Context) -> bool {
         self.painted_at = Some(ctx.input(|i| i.time));
         if self.settling > 0 {
             self.settling -= 1;
@@ -83,10 +87,14 @@ impl Presence {
             ctx.request_repaint();
         }
         let asked = ctx.input(|i| i.viewport().close_requested());
-        if asked && !self.quitting && !self.ends_on_close {
+        if asked && !self.quitting {
+            if self.ends_on_close {
+                return true;
+            }
             Self::tell(ctx, ViewportCommand::CancelClose);
             self.hide(ctx);
         }
+        false
     }
 
     pub fn knocked(&mut self, ctx: &Context) -> Option<Knock> {

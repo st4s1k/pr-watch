@@ -335,19 +335,92 @@ fn frame_in(scheme: &Scheme) -> RgbaImage {
     window.harness.render().expect("draw the window")
 }
 
+fn theme_tile(scheme: &Scheme, raw: &RgbaImage, wide: u32, high: u32, bar: u32) -> RgbaImage {
+    let label = format!(
+        "{} \u{b7} {}",
+        scheme.name,
+        if scheme.dark { "Dark" } else { "Light" }
+    );
+    let palette = scheme.palette;
+    let bar_w = f32::from(u16::try_from(wide).unwrap_or(u16::MAX));
+    let bar_h = f32::from(u16::try_from(bar).unwrap_or(u16::MAX));
+    let mut header = prw_ui::kit_harness::builder(palette, crate::common::setup)
+        .with_size(egui::vec2(bar_w, bar_h))
+        .with_render_cursor(false)
+        .build_ui(move |ui| {
+            let rect = ui.max_rect();
+            ui.painter().rect_filled(rect, 0.0, palette.chrome);
+            ui.painter().text(
+                egui::pos2(rect.left() + 12.0, rect.center().y),
+                egui::Align2::LEFT_CENTER,
+                &label,
+                theme::semibold(theme::BODY),
+                palette.text,
+            );
+            let bottom = rect.bottom() - 0.5;
+            ui.painter().line_segment(
+                [
+                    egui::pos2(rect.left(), bottom),
+                    egui::pos2(rect.right(), bottom),
+                ],
+                egui::Stroke::new(1.0, palette.edge),
+            );
+        });
+    header.run_steps(2);
+    let strip = header.render().expect("draw theme label");
+    let small = imageops::resize(raw, wide, high, imageops::FilterType::Triangle);
+    let mut tile = RgbaImage::from_pixel(wide, bar + high, image::Rgba([0x14, 0x17, 0x1e, 255]));
+    imageops::overlay(&mut tile, &strip, 0, 0);
+    imageops::overlay(&mut tile, &small, 0, i64::from(bar));
+    tile
+}
+
 pub(crate) fn sheet_of_themes(draw: impl Fn(&Scheme) -> RgbaImage) -> RgbaImage {
-    let (cols, wide, high) = (3u32, 800u32, 450u32);
-    let rows = u32::try_from(Scheme::ALL.len())
-        .unwrap_or(u32::MAX)
-        .div_ceil(cols);
-    let mut sheet = RgbaImage::new(cols * wide, rows * high);
+    let total = u32::try_from(Scheme::ALL.len()).unwrap_or(u32::MAX);
+    let cols = if total.is_multiple_of(3) {
+        3u32
+    } else if total.is_multiple_of(2) {
+        2u32
+    } else {
+        3u32
+    };
+    let (wide, high, bar) = (800u32, 450u32, 34u32);
+    let tile_h = high + bar;
+    let rows = total.div_ceil(cols);
+    let bg = image::Rgba([0x14, 0x17, 0x1e, 255]);
+    let mut sheet = RgbaImage::from_pixel(cols * wide, rows * tile_h, bg);
     for (i, scheme) in Scheme::ALL.iter().enumerate() {
-        let small = imageops::resize(&draw(scheme), wide, high, imageops::FilterType::Triangle);
+        let tile = theme_tile(scheme, &draw(scheme), wide, high, bar);
         let i = u32::try_from(i).unwrap_or(u32::MAX);
-        let (x, y) = (i % cols * wide, i / cols * high);
-        imageops::overlay(&mut sheet, &small, i64::from(x), i64::from(y));
+        let (x, y) = (i % cols * wide, i / cols * tile_h);
+        imageops::overlay(&mut sheet, &tile, i64::from(x), i64::from(y));
     }
     sheet
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn theme_sheet_labels_every_theme_with_no_transparent_slot() {
+    let stub = RgbaImage::from_pixel(40, 20, image::Rgba([80, 90, 100, 255]));
+    let sheet = sheet_of_themes(|_| stub.clone());
+    let total = u32::try_from(Scheme::ALL.len()).unwrap();
+    let cols = if total.is_multiple_of(3) {
+        3u32
+    } else if total.is_multiple_of(2) {
+        2u32
+    } else {
+        3u32
+    };
+    let rows = total.div_ceil(cols);
+    assert_eq!(cols * rows, total, "every grid slot holds a theme");
+    assert_eq!(sheet.dimensions(), (cols * 800, rows * (450 + 34)));
+    assert!(
+        sheet.pixels().all(|p| p[3] == 255),
+        "no transparent pixels or empty slots"
+    );
+    let first_pixel = *sheet.get_pixel(0, 0);
+    let has_label_ink = (0..260).any(|x| (4..30).any(|y| *sheet.get_pixel(x, y) != first_pixel));
+    assert!(has_label_ink, "theme header strip renders visible label");
 }
 
 #[test]

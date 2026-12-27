@@ -59,10 +59,10 @@ representative of an online community.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement by contacting the
-maintainer privately via GitHub (`https://github.com/st4s1k/pr-watch`) or by
-opening a private report through GitHub Security Advisories for confidential
-matters. All complaints will be reviewed and investigated promptly and fairly.
+reported privately to the community leaders responsible for enforcement by
+opening a private report through GitHub Security Advisories at
+https://github.com/st4s1k/pr-watch/security/advisories/new. All complaints will
+be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
 reporter of any incident.
@@ -86,7 +86,7 @@ behavior was inappropriate. A public warning may be requested.
 **Community Impact**: A violation through a single incident or series of
 incidents.
 
-**Consequence**: A warning with a consequences for continued behavior. No
+**Consequence**: A warning with consequences for continued behavior. No
 interaction with the PR Watch community for a specified period of time. This
 includes avoiding interactions with the people invited to take part in the
 community.
@@ -126,6 +126,6 @@ For answers to common questions about this Code of Conduct, see the FAQ at
 
 [homepage]: https://www.contributor-covenant.org
 [v2.1]: https://www.contributor-covenant.org/version/2/1/code_of_conduct.html
-[mozilla-homepage]: https://github.com/mozilla/governance/blob/main/docs/expense_development/development_guide/CONTRIBUTING.md
+[mozilla-homepage]: https://github.com/mozilla/diversity
 [faq]: https://www.contributor-covenant.org/faq
 [translations]: https://www.contributor-covenant.org/translations

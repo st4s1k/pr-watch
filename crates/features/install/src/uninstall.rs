@@ -210,6 +210,15 @@ impl<'a> Uninstall<'a> {
     }
 
     fn closing(&self, removed: &[&str], app: AppFate) -> String {
+        self.closing_for(removed, app, prw_types::System::current())
+    }
+
+    pub(crate) fn closing_for(
+        &self,
+        removed: &[&str],
+        app: AppFate,
+        system: prw_types::System,
+    ) -> String {
         let ask = self.ask;
         if ask.dry {
             return "Dry run: nothing was removed.".into();
@@ -220,11 +229,24 @@ impl<'a> Uninstall<'a> {
             }
             all => all.concat(),
         };
-        let the_app = match app {
-            AppFate::Goes if ask.leave_app => "The app moves itself to the Trash and quits.",
-            AppFate::Goes => "To remove the app itself, drag it from Applications to the Trash.",
-            AppFate::Stays => {
-                "The app and its login item stay, the PR Watch in ~/.pr-watch uses them too. This copy quits."
+        let the_app = if system == prw_types::System::Mac {
+            match app {
+                AppFate::Goes if ask.leave_app => "The app moves itself to the Trash and quits.",
+                AppFate::Goes => {
+                    "To remove the app itself, drag it from Applications to the Trash."
+                }
+                AppFate::Stays => {
+                    "The app and its login item stay, the PR Watch in ~/.pr-watch uses them too. This copy quits."
+                }
+            }
+        } else {
+            match app {
+                AppFate::Goes => {
+                    "After quitting, delete the extracted app folder to remove the app itself."
+                }
+                AppFate::Stays => {
+                    "The app stays, the PR Watch in ~/.pr-watch uses it too. This copy quits."
+                }
             }
         };
         let revoke = if app == AppFate::Goes && !ask.keep {

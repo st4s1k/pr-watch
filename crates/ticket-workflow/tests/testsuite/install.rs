@@ -485,10 +485,12 @@ fn the_uninstall_press_keeps_your_settings() {
     assert_eq!(done["left"], json!([]), "{done}");
     let lines = done["lines"].to_string();
     assert!(lines.contains("waiting-PRs hook: removed"), "{lines}");
-    assert!(
-        lines.contains("The app moves itself to the Trash and quits."),
-        "{lines}"
-    );
+    let expected_closing = if cfg!(target_os = "macos") {
+        "The app moves itself to the Trash and quits."
+    } else {
+        "After quitting, delete the extracted app folder to remove the app itself."
+    };
+    assert!(lines.contains(expected_closing), "{lines}");
     assert!(w.settings()["hooks"].is_null());
     server.stop();
 }

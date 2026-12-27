@@ -139,6 +139,7 @@ pub fn close_mark_in(ui: &mut Ui, name: &str, ink: Color32) -> Response {
     }
     let mark = Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::CLOSE_MARK));
     Icon::Close.paint(ui, mark, ink);
+    crate::widgets::focus_if(ui, &response, rect, theme::corner());
     crate::widgets::tooltip(response, name)
 }
 
@@ -313,6 +314,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
             p.rect(rect, radius, track, (1.0, ring), egui::StrokeKind::Inside);
             p.circle_filled(pos2(x, rect.center().y), radius - 2.0, knob);
         });
+        crate::widgets::focus_if(ui, &res, rect, radius);
     }
     res.on_hover_text(hover)
 }
@@ -388,6 +390,7 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
         })
         .inner
     });
+    crate::widgets::focus_if(ui, &res, res.rect, theme::corner());
     if enabled {
         res.on_hover_cursor(CursorIcon::PointingHand)
     } else {
@@ -396,19 +399,7 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
 }
 
 pub fn info_icon(ui: &mut Ui, name: &str, more: &str) {
-    if more.is_empty() {
-        return;
-    }
-    let t = theme::tokens(ui.ctx());
-    let (rect, res) = ui.allocate_exact_size(egui::Vec2::splat(theme::ICON), Sense::hover());
-    let hovered = res.hovered() || theme::forced_hover(ui.ctx());
-    if hovered {
-        ui.painter().rect_filled(rect, theme::corner(), t.hover);
-    }
-    let ink = if hovered { t.text } else { t.muted };
-    Icon::Info.paint(ui, rect, ink);
-    res.widget_info(|| WidgetInfo::labeled(Role::Image, true, format!("More about {name}")));
-    res.on_hover_text(more);
+    crate::widgets::info_icon(ui, name, more);
 }
 
 pub fn checkbox_label(ui: &mut Ui, name: &str, enabled: bool) -> Response {
@@ -437,6 +428,7 @@ pub fn checkbox_label(ui: &mut Ui, name: &str, enabled: bool) -> Response {
             ),
         );
     }
+    crate::widgets::focus_if(ui, &res, res.rect, theme::corner());
     if enabled {
         res.on_hover_cursor(CursorIcon::PointingHand)
     } else {

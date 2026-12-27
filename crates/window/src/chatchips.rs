@@ -28,6 +28,7 @@ pub struct Chip {
     pub question: ChipQuestion,
 }
 
+#[cfg(feature = "plus")]
 const GENERAL: [Chip; 5] = [
     Chip {
         label: "Stand-up",
@@ -53,6 +54,24 @@ const GENERAL: [Chip; 5] = [
         label: "Jira vs reality",
         question: ChipQuestion::Fixed(
             "Which tickets have a Jira status that does not match their PR?",
+        ),
+    },
+];
+
+#[cfg(not(feature = "plus"))]
+const GENERAL: [Chip; 3] = [
+    Chip {
+        label: "Stand-up",
+        question: ChipQuestion::StandUp,
+    },
+    Chip {
+        label: "What waits on whom",
+        question: ChipQuestion::Fixed("What waits on whom? List each open PR and who holds it."),
+    },
+    Chip {
+        label: "Overnight",
+        question: ChipQuestion::Fixed(
+            "What did PR Watch do while I was away, and what failed or got stuck?",
         ),
     },
 ];

@@ -264,7 +264,11 @@ pub static SETTINGS: &[Setting] = &[
         group: "",
         jira: false,
         help: "Stills what moves on every page.",
-        more: "Not set, it follows Reduce motion in macOS.",
+        more: if cfg!(target_os = "macos") {
+            "Not set, it follows Reduce motion in macOS."
+        } else {
+            "Not set, it follows Reduce motion in your system."
+        },
         parts: &[part("", "ui.motion", Kind::Look)],
     },
     one!(

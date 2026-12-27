@@ -270,8 +270,9 @@ impl<'a> Answer<'a> {
             "Antigravity: can't read its usage".to_string()
         } else if has_agy && agy_units > 0.0 {
             format!(
-                "Antigravity: {:.1} M units this week on this Mac",
-                agy_units / 1_000_000.0
+                "Antigravity: {:.1} M units this week on {}",
+                agy_units / 1_000_000.0,
+                prw_types::System::current().this_computer()
             )
         } else {
             String::new()

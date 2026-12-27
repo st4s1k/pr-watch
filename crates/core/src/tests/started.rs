@@ -30,3 +30,27 @@ fn an_unknown_version_is_no_version() {
     Started::keep(unknown);
     assert_eq!(Started::version(), None);
 }
+
+#[test]
+fn resolve_prefers_env_then_kept_then_fallback() {
+    assert_eq!(
+        Started::resolve(Some("v1.9.0".into()), Some("v1.465.0"), || {
+            "v1.466.0".into()
+        }),
+        "v1.9.0"
+    );
+    assert_eq!(
+        Started::resolve(None, Some("v1.465.0"), || "v1.466.0".into()),
+        "v1.465.0"
+    );
+    assert_eq!(
+        Started::resolve(Some(String::new()), Some("v1.465.0"), || {
+            "v1.466.0".into()
+        }),
+        "v1.465.0"
+    );
+    assert_eq!(
+        Started::resolve(None, None, || "v1.466.0".into()),
+        "v1.466.0"
+    );
+}

@@ -855,7 +855,7 @@ fn a_failing_store_keeps_the_old_jira_file_and_gets_no_write() {
 #[cfg(not(target_os = "macos"))]
 #[test]
 fn a_computer_with_no_password_store_has_no_token_and_a_locked_store_fails() {
-    use super::store::password_of;
+    use super::store::{password_of, removed_of};
 
     let locked = keyring::Error::NoStorageAccess("the store is locked".into());
 
@@ -869,6 +869,9 @@ fn a_computer_with_no_password_store_has_no_token_and_a_locked_store_fails() {
         failed.to_string().contains("the store is locked"),
         "{failed}"
     );
+    assert!(removed_of(Err(keyring::Error::NoDefaultStore)).is_ok());
+    assert!(removed_of(Err(keyring::Error::NoEntry)).is_ok());
+    assert!(removed_of(Err(keyring::Error::NoStorageAccess("locked".into()))).is_err());
 }
 
 #[test]
@@ -964,5 +967,27 @@ fn private_files_write_creates_0700_tokens_dir_from_scratch() {
             & 0o777,
         0o600
     );
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+#[test]
+fn forget_item_succeeds_when_private_file_is_removed_and_store_is_unavailable() {
+    let dir = temp_tokens_dir("forget-headless");
+    let store = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::FailAll("No default store has been set")),
+        Some(dir.clone()),
+    );
+    assert_eq!(
+        store
+            .put_item("pr-watch-github", "github.com", "github.com", "tok-file")
+            .unwrap(),
+        TokenPlace::File
+    );
+    assert!(dir.join("github.com").is_file());
+
+    store
+        .forget_item("pr-watch-github", "github.com", "github.com")
+        .expect("removing the private file succeeds even without OS store");
+    assert!(!dir.join("github.com").exists());
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
 }

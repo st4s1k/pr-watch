@@ -61,14 +61,14 @@ impl ErrorsPane<'_> {
             ui.label(RichText::new(why).color(t.red));
         }
         let bundle_hover = SupportBundle::hover();
+        let logs_hover = format!(
+            "Opens the folder with every log of PR Watch in {}, for a closer look at what happened",
+            prw_types::System::current().file_manager()
+        );
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
             let links = [
-                (
-                    Reveal::Logs,
-                    "Logs folder",
-                    "Opens the folder with every log of PR Watch in Finder, for a closer look at what happened",
-                ),
+                (Reveal::Logs, "Logs folder", logs_hover.as_str()),
                 (
                     Reveal::SupportBundle,
                     "Support bundle",

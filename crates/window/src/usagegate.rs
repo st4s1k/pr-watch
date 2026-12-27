@@ -366,6 +366,9 @@ impl UsageGate {
                     if let Some(why) = state.refusals.get(&UsageKey::Spend) {
                         ui.label(RichText::new(why).color(t.red));
                     }
+                    if let Some(why) = state.refusals.get(&UsageKey::SpendAt) {
+                        ui.label(RichText::new(why).color(t.red));
+                    }
                 },
             )
             .or(hovered);
@@ -385,6 +388,9 @@ impl UsageGate {
                     ui.label(RichText::new("% of your week").color(t.muted));
                 });
                 if let Some(why) = state.refusals.get(&UsageKey::Gap) {
+                    ui.label(RichText::new(why).color(t.red));
+                }
+                if let Some(why) = state.refusals.get(&UsageKey::Resume) {
                     ui.label(RichText::new(why).color(t.red));
                 }
             },

@@ -270,7 +270,10 @@ mod sessions_end_and_flow {
                 folder.display()
             )
         );
-        assert_eq!(record["fixHint"], format!("rm -rf '{}'", folder.display()));
+        assert_eq!(
+            record["fixHint"],
+            format!("Delete the folder {}.", folder.display())
+        );
         std::fs::remove_dir_all(&old).unwrap();
         let after = errors("2026-11-02T09:30:00Z");
         assert!(

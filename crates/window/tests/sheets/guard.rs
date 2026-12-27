@@ -355,7 +355,8 @@ impl CheckContext<'_> {
             let mut best_bg = self.grounds[0].colour;
             for item in &self.boxes {
                 let hits_node = item.rect.contains(node.rect.center())
-                    || (node.role == Role::CheckBox && node.rect.contains(item.rect.center()));
+                    || (matches!(node.role, Role::CheckBox | Role::Switch)
+                        && node.rect.contains(item.rect.center()));
                 if !hits_node
                     || item.rect.width() > node.rect.width() + 12.0
                     || item.rect.height() > node.rect.height() + 12.0

@@ -1665,3 +1665,60 @@ fn hovered_pill_link_keeps_wash_and_paints_mark_stroke() {
         "hovered pill_link must keep PILL_HOVER_WASH fill and paint mark stroke"
     );
 }
+
+#[test]
+fn custom_widgets_report_switch_role_and_paint_focus_rings_and_accessible_info_icon() {
+    let p = &theme::SPRING_NIGHT;
+    let mut on = false;
+    let mut focus_target = 0usize;
+    let mut harness = prw_ui::kit_harness::builder(p, set_up)
+        .with_size(vec2(420.0, 220.0))
+        .build_ui(move |ui| {
+            let sw = prw_ui::widgets::switch(ui, &mut on, "Auto review");
+            let lk = prw_ui::widgets::link(ui, "Open link", false);
+            let ib = prw_ui::widgets::icon_button(ui, prw_ui::icons::Icon::Plus, "Add item", false);
+            prw_ui::controls::info_icon(ui, "Interval", "How often PR Watch checks.");
+            if focus_target == 0 {
+                sw.request_focus();
+                focus_target = 1;
+            }
+            let _ = (lk, ib);
+        });
+    harness.run_steps(3);
+
+    harness.get_by_role_and_label(egui::Role::Switch, "Auto review");
+    let info = harness.get_by_role_and_label(egui::Role::Button, "More about Interval");
+    assert_eq!(
+        info.accesskit_node().description().as_deref(),
+        Some("How often PR Watch checks.")
+    );
+    let has_focus_ring = harness.output().shapes.iter().any(|clipped| {
+        matches!(
+            &clipped.shape,
+            Shape::Rect(rect) if rect.fill == Color32::TRANSPARENT && rect.stroke.color == p.focus
+        )
+    });
+    assert!(
+        has_focus_ring,
+        "focused widgets::switch must paint Palette.focus ring"
+    );
+
+    info.focus();
+    harness.run_steps(3);
+    harness.get_by_label("How often PR Watch checks.");
+}
+
+#[test]
+fn system_font_definitions_register_system_and_semibold_families() {
+    let defs = prw_ui::fonts::SystemFont::definitions();
+    let regular = defs
+        .families
+        .get(&egui::FontFamily::Proportional)
+        .expect("proportional family");
+    let semibold = defs
+        .families
+        .get(&egui::FontFamily::Name(theme::SEMIBOLD.into()))
+        .expect("semibold family");
+    assert_ne!(regular.len(), 0);
+    assert_ne!(semibold.len(), 0);
+}

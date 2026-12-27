@@ -119,16 +119,20 @@ impl<'a> Host<'a> {
         self
     }
 
+    pub fn version() -> String {
+        prw_core::here::Here::running_version(None)
+    }
+
     pub fn run(&self, start: &HostStart) -> ExitCode {
-        Logs::new(self.state).init();
         let (Some(raw_id), false) = (start.id, start.command.is_empty()) else {
-            log::action("host: needs an id and a command");
+            eprintln!("pr-watch-session: needs an id and a command");
             return ExitCode::from(2);
         };
         let Ok(id) = raw_id.parse::<SessionId>() else {
-            log::action(&format!("host: {raw_id} is not a session id"));
+            eprintln!("pr-watch-session: {raw_id} is not a session id");
             return ExitCode::from(2);
         };
+        Logs::new(self.state).init();
         let label = id.clone();
         let meta = Meta {
             id,

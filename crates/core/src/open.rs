@@ -102,11 +102,16 @@ impl Target<'_> {
     }
 
     #[cfg(not(target_os = "macos"))]
-    pub fn app_command(&self, window: Window) -> Command {
-        self.folder_app_command(window, std::env::consts::EXE_SUFFIX)
+    pub fn app_command(&self, window: Window, state_dir: &StateDir) -> Command {
+        self.folder_app_command(window, std::env::consts::EXE_SUFFIX, state_dir)
     }
 
-    pub fn folder_app_command(&self, window: Window, exe_suffix: &str) -> Command {
+    pub fn folder_app_command(
+        &self,
+        window: Window,
+        exe_suffix: &str,
+        state_dir: &StateDir,
+    ) -> Command {
         let program = if self.0.is_dir() {
             self.0.join(format!("pr-watch-app{exe_suffix}"))
         } else {
@@ -114,6 +119,10 @@ impl Target<'_> {
         };
         let mut command = Command::new(program);
         command.args(["--relaunched", window.word()]);
+        match state_dir.variable_for_a_child() {
+            Some(folder) => command.env(StateDir::VARIABLE, folder),
+            None => command.env_remove(StateDir::VARIABLE),
+        };
         command
     }
 }
@@ -190,14 +199,16 @@ fn start_app(bundle: &Path, window: Window, state_dir: &StateDir) -> Result<(), 
 }
 
 #[cfg(not(target_os = "macos"))]
-fn start_app_now(bundle: &Path, window: Window, _state_dir: &StateDir) -> Result<(), OpenError> {
-    let mut command = Target(bundle).app_command(window);
+fn start_app_now(bundle: &Path, window: Window, state_dir: &StateDir) -> Result<(), OpenError> {
+    let mut command = Target(bundle).app_command(window, state_dir);
     command
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0000_0208);
     command
         .spawn()
         .map(|_| ())

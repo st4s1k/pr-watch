@@ -112,6 +112,9 @@ impl Login {
     }
 
     pub fn seen_on(&mut self, now: f64) -> Option<bool> {
+        if !self.item.supported() {
+            return None;
+        }
         if let Some(receiver) = &self.looking {
             if let Some(outcome) = Reading::<bool>::recv_raw(receiver) {
                 if let Some(on) = outcome {
@@ -139,7 +142,7 @@ impl Login {
     }
 
     fn once_in(item: &dyn LoginItem, asked: &dyn AskedStore) -> Result<(), LoginFailed> {
-        if asked.exists() {
+        if !item.supported() || asked.exists() {
             return Ok(());
         }
         asked.mark();

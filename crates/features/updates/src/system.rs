@@ -14,6 +14,7 @@ const SHARED_ENTRIES: &[&str] = &[
     "changelog",
     "LICENSE-MIT",
     "LICENSE-APACHE",
+    "crates",
     "VERSION",
     "UPSTREAM",
 ];

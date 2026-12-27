@@ -128,3 +128,31 @@ fn finish_to_keeps_json_valid_and_redacts_multiline_and_escaped_fields() {
     assert_eq!(parsed["api_token"], "<secret>");
     assert_eq!(parsed["Authorization"], "Bearer <secret>");
 }
+
+#[test]
+fn finish_to_returns_exit_one_when_stdout_write_fails() {
+    struct FailingWriter(std::io::ErrorKind);
+    impl std::io::Write for FailingWriter {
+        fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(self.0, "write failed"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let mut out = FailingWriter(std::io::ErrorKind::Other);
+    let mut err = Vec::new();
+    let code = Args::finish_to(Ok("hello\n".into()), &mut out, &mut err);
+    assert_eq!(code, ExitCode::from(1));
+    assert!(
+        String::from_utf8(err).unwrap().contains("write failed"),
+        "non-pipe stdout failure is reported on stderr"
+    );
+
+    let mut pipe = FailingWriter(std::io::ErrorKind::BrokenPipe);
+    let mut pipe_err = Vec::new();
+    let pipe_code = Args::finish_to(Ok("hello\n".into()), &mut pipe, &mut pipe_err);
+    assert_eq!(pipe_code, ExitCode::from(1));
+    assert_eq!(pipe_err, Vec::<u8>::new());
+}

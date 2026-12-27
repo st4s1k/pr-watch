@@ -40,6 +40,7 @@ pub struct KeysState {
 impl KeysState {
     pub fn read(&mut self, prw: &dyn Prw) {
         if self.reading.is_none() {
+            self.read_failed = None;
             self.reading = Some(prw.keys());
         }
     }
@@ -160,6 +161,17 @@ impl KeysSection<'_> {
             match &keys.read_failed {
                 Some(why) => {
                     ui.label(RichText::new(why.as_str()).color(t.red));
+                    ui.add_space(theme::ROW_GAP);
+                    if controls::plain_button(
+                        ui,
+                        Icon::Refresh.image(theme::ICON),
+                        "Retry",
+                        Kind::Plain,
+                    )
+                    .clicked()
+                    {
+                        asks.push(SettingsAsk::ReadKeys);
+                    }
                 }
                 None => Settings::busy(ui, "Reading keys…"),
             }

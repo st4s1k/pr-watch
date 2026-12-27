@@ -162,8 +162,13 @@ impl Args {
         match reply {
             Ok(text) => {
                 let clean = prw_types::redact::Redact::redact_output(&text);
-                let _ = out.write_all(clean.as_bytes());
-                let _ = out.flush();
+                if let Err(why) = out.write_all(clean.as_bytes()).and_then(|()| out.flush()) {
+                    if why.kind() != std::io::ErrorKind::BrokenPipe {
+                        let _ = writeln!(err, "{}: {why}", Binary::name());
+                        let _ = err.flush();
+                    }
+                    return ExitCode::from(1);
+                }
                 ExitCode::SUCCESS
             }
             Err(failure) => {

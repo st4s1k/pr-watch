@@ -367,7 +367,7 @@ fn update_pressed_in_the_menu_bar_while_one_installs(
 fn answer_the_install(seen: &Arc<Mutex<Seen>>, answer: Result<String, String>) {
     let held = seen.lock().unwrap().held_updates.pop();
     held.expect("an install on its way")
-        .send(answer)
+        .send(answer.map(prw_window::updateline::UpdateInstall::ok))
         .expect("the window still waits for the install");
 }
 

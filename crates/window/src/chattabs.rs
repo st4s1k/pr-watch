@@ -179,6 +179,7 @@ impl ChatTabs {
             | ChatGo::Send
             | ChatGo::Say(_)
             | ChatGo::Again
+            | ChatGo::Retry
             | ChatGo::Stop
             | ChatGo::Undo(_)
             | ChatGo::Card(_, _)

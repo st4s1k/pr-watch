@@ -144,7 +144,7 @@ fn a_control_stands_on_the_line_of_its_name_whatever_the_help_wraps_to() {
 fn the_info_mark_stands_beside_its_name_in_a_narrow_window() {
     let reviews = section("rows-marks.json", Section::Reviews, NARROW);
     for name in ["What a review may do", "Goes first after waiting"] {
-        let mark = control(&reviews, Role::Image, &format!("More about {name}"));
+        let mark = control(&reviews, Role::Button, &format!("More about {name}"));
         let name_at = label(&reviews, name);
         assert!(
             (mark.center().y - name_at.center().y).abs() <= 1.0,

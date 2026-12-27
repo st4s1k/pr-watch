@@ -50,11 +50,16 @@ fn the_question_of_the_only_copy_says_the_app_and_its_login_item_go() {
     let (prw, _seen) = Watching::new();
     let mut harness = settings_window("uninstall-words.json", Section::Accounts, prw);
     press(&mut harness, "Uninstall PR Watch");
+    let removed_line = if cfg!(target_os = "macos") {
+        "The watcher, the skill links, the session hook and the login item are removed."
+    } else {
+        "The watcher, the skill links and the session hook are removed."
+    };
     for line in [
         "Uninstall PR Watch?",
         "Nothing of it keeps running. A reinstall brings it back; your settings are gone for good if Keep my settings is unticked.",
         "The watcher, the review sessions and the dashboard stop.",
-        "The watcher, the skill links, the session hook and the login item are removed.",
+        removed_line,
         "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.",
         "Your ticket notes and review records stay.",
     ] {

@@ -56,11 +56,15 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         off["lines"][1],
         "Turn on the read to see your plan and this in %."
     );
+    let expected_prefix = format!(
+        "PR Watch this week on {}: 1 pass",
+        prw_types::System::current().this_computer()
+    );
     assert!(
         off["lines"][0]
             .as_str()
             .unwrap()
-            .starts_with("PR Watch this week on this Mac: 1 pass"),
+            .starts_with(&expected_prefix),
         "{off}"
     );
     assert!(fake.seen().is_empty(), "the read is off");
@@ -91,7 +95,10 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     assert_eq!(tab["read"], true);
     assert_eq!(
         tab["lines"][0],
-        "PR Watch: about 12 % of your week on this Mac, 17 % of the window"
+        format!(
+            "PR Watch: about 12 % of your week on {}, 17 % of the window",
+            prw_types::System::current().this_computer()
+        )
     );
     assert_eq!(
         tab["lines"][1],

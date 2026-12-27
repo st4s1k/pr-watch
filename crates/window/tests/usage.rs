@@ -209,8 +209,8 @@ fn the_pane_draws_the_kpis_the_charts_and_the_pace_gate_controls() {
         harness.get_by_label(&kind.facts);
         harness.get_by_label(&kind.share);
     }
-    harness.get_by_role_and_label(Role::CheckBox, "Read my plan's usage");
-    harness.get_by_role_and_label(Role::CheckBox, "Follow the week's line");
+    harness.get_by_role_and_label(Role::Switch, "Read my plan's usage");
+    harness.get_by_role_and_label(Role::Switch, "Follow the week's line");
     harness.get_by_role_and_label(Role::Button, "Week");
     harness.get_by_role_and_label(Role::Button, "Day");
     harness.get_by_role_and_label(Role::Button, "5h");
@@ -306,7 +306,7 @@ fn an_answer_prw_could_not_work_out_says_so_and_draws_no_controls() {
     let harness = usage_window("usage-not-ok.json", prw.usage_answers(vec![Ok(answer)]));
     harness.get_by_label("the usage read did not finish");
     assert!(harness
-        .query_by_role_and_label(Role::CheckBox, "Read my plan's usage")
+        .query_by_role_and_label(Role::Switch, "Read my plan's usage")
         .is_none());
 }
 
@@ -315,7 +315,7 @@ fn the_read_switch_saves_usage_read_and_shows_the_press_before_prw_answers() {
     let (prw, seen) = Watching::new();
     let mut harness = usage_window("usage-read-off.json", prw);
     harness
-        .get_by_role_and_label(Role::CheckBox, "Read my plan's usage")
+        .get_by_role_and_label(Role::Switch, "Read my plan's usage")
         .click();
     harness.run_steps(1);
     assert_eq!(saved(&seen), [pair("usage.read", "false")]);
@@ -344,7 +344,7 @@ fn with_the_read_off_on_claude_only_the_gate_controls_are_greyed() {
     mode.click();
     harness.run_steps(3);
     assert_eq!(saved(&seen), []);
-    reach(&mut harness, Role::CheckBox, "Read my plan's usage").click();
+    reach(&mut harness, Role::Switch, "Read my plan's usage").click();
     harness.run_steps(1);
     assert_eq!(saved(&seen), [pair("usage.read", "true")]);
 }
@@ -385,7 +385,7 @@ fn a_list_shows_what_was_picked_until_prw_answers_and_a_refused_one_says_its_rul
 fn the_resume_switch_saves_usage_resume() {
     let (prw, seen) = Watching::new();
     let mut harness = usage_window("usage-resume.json", prw);
-    reach(&mut harness, Role::CheckBox, "Resume").click();
+    reach(&mut harness, Role::Switch, "Resume").click();
     harness.run_steps(2);
     assert_eq!(saved(&seen), [pair("usage.resume", "false")]);
 }
@@ -459,7 +459,7 @@ fn antigravity_only_state_renders_full_kpis_charts_and_enabled_gate_controls_wit
     let (prw, seen) = Watching::new();
     let mut harness = usage_window("usage-agy-only.json", prw.usage_answers(vec![Ok(answer)]));
     assert!(harness
-        .query_by_role_and_label(Role::CheckBox, "Read my plan's usage")
+        .query_by_role_and_label(Role::Switch, "Read my plan's usage")
         .is_none());
     harness.get_by_label("Antigravity Claude");
     harness.get_by_label("41.0 %");
@@ -688,7 +688,7 @@ fn pause_start_uses_multiplier_units_and_follow_line_hides_no_op_controls() {
     assert!(follow_h
         .query_by_role_and_label(Role::Slider, "Corner")
         .is_none());
-    follow_h.get_by_role_and_label(Role::CheckBox, "Resume");
+    follow_h.get_by_role_and_label(Role::Switch, "Resume");
 }
 
 #[test]

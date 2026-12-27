@@ -9,7 +9,7 @@ pub mod howto;
 mod install;
 pub mod merge;
 mod owned;
-mod purge;
+pub mod purge;
 pub mod rules;
 pub mod sharedapp;
 mod skill;

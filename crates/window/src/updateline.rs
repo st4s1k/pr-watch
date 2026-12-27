@@ -5,7 +5,7 @@ use crate::reading::Reading;
 use eframe::egui::{
     self, text::LayoutJob, Context, Frame, Id, RichText, Role, ScrollArea, Sense, Ui, WidgetInfo,
 };
-pub use prw_answers::updateline::{Show, UpdateLine, UpdateText};
+pub use prw_answers::updateline::{Show, UpdateInstall, UpdateLine, UpdateText};
 pub use prw_answers::whatsnew::{Note, NotePart};
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
@@ -17,8 +17,8 @@ use std::sync::mpsc::Receiver;
 
 enum Install {
     Idle,
-    Running(Receiver<Result<String, String>>),
-    Done(Result<String, String>),
+    Running(Receiver<Result<UpdateInstall, String>>),
+    Done(UpdateInstall),
 }
 
 pub struct UpdateState {
@@ -87,7 +87,11 @@ impl UpdateState {
         }
         if let Install::Running(receiver) = &self.install {
             if let Some(result) = Reading::recv(receiver, "The update") {
-                self.install = Install::Done(result);
+                let done = match result {
+                    Ok(done) => done,
+                    Err(why) => UpdateInstall::failed(why, None),
+                };
+                self.install = Install::Done(done);
                 self.reading = None;
                 self.read_round(prw);
             }
@@ -265,14 +269,15 @@ impl UpdateDialog {
                 });
                 None
             }
-            Install::Done(result) => {
-                let (words, tone) = match result {
-                    Ok(said) => (said, t.green),
-                    Err(why) => (why, t.red),
-                };
+            Install::Done(done) => {
+                let tone = if done.ok { t.green } else { t.red };
                 let area = ScrollArea::vertical().auto_shrink([false, true]);
                 Dialog::list(ui, area, theme::DIALOG_LIST, |ui| {
-                    ui.label(RichText::new(words).color(tone));
+                    ui.label(RichText::new(&done.message).color(tone));
+                    if let Some(url) = done.link.as_deref().filter(|url| !url.is_empty()) {
+                        ui.add_space(theme::ROW_GAP);
+                        prw_ui::controls::web_link(ui, "Open release page \u{2197}", url);
+                    }
                 });
                 None
             }

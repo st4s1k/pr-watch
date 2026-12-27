@@ -37,7 +37,7 @@ Keep each change small, modular, and covered by unit tests.
 Do not add comments to Rust files under `crates/`.
 
 Follow the writing standard in [prw-writing-std](skills-prw/prw-writing-std/SKILL.md) for docs, release notes, and screen text.
-Check new prose with `prw writing check <file>` before you open a pull request.
+Check new prose with `cargo run -p ticket-workflow -- writing check <file>` before you open a pull request.
 
 ## Pull requests
 

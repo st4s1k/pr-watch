@@ -4,6 +4,9 @@ use prw_action::wire::{split_command, Args};
 use prw_adapters::session::host::Host;
 use prw_adapters::session::hoststart::HostStart;
 
+const USAGE: &str =
+    "usage: pr-watch-session <id> [--state-dir <dir>] [--job <job>] [--ticket <key>] [--pr <pr>] -- <command> [args...]";
+
 fn main() -> ExitCode {
     prw_adapters::handles::Handles::uninherit_std();
     let raw: Vec<String> = std::env::args_os()
@@ -11,11 +14,38 @@ fn main() -> ExitCode {
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
     let (head, command) = split_command(&raw);
-    let Ok(args) = Args::parse(head) else {
-        return ExitCode::from(2);
+    if head
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "--help" | "-h" | "help"))
+        && command.is_empty()
+    {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    if matches!(
+        head.iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .as_slice(),
+        ["--version" | "-V" | "version"]
+    ) && command.is_empty()
+    {
+        println!("pr-watch-session {}", Host::version());
+        return ExitCode::SUCCESS;
+    }
+    let args = match Args::parse(head) {
+        Ok(args) => args,
+        Err(why) => {
+            eprintln!("pr-watch-session: {why}");
+            return ExitCode::from(2);
+        }
     };
-    let Ok(state_dir) = args.state_dir() else {
-        return ExitCode::from(2);
+    let state_dir = match args.state_dir() {
+        Ok(dir) => dir,
+        Err(why) => {
+            eprintln!("pr-watch-session: {why}");
+            return ExitCode::from(2);
+        }
     };
     let start = HostStart {
         id: args.words().first().copied(),

@@ -902,7 +902,7 @@ fn each_secondary_fold_of_review_detail_opens_closes_and_keeps_its_state() {
         (
             "Auto review",
             "auto_review",
-            egui::Role::CheckBox,
+            egui::Role::Switch,
             "Auto review",
         ),
     ];
@@ -1652,7 +1652,7 @@ fn review_detail_shows_others_pr_stages_open_blockers_and_collapsed_secondary_fo
         }
         assert!(
             harness
-                .query_by_role_and_label(egui::Role::CheckBox, "Auto review")
+                .query_by_role_and_label(egui::Role::Switch, "Auto review")
                 .is_none(),
             "Auto review switch starts folded"
         );
@@ -1660,7 +1660,7 @@ fn review_detail_shows_others_pr_stages_open_blockers_and_collapsed_secondary_fo
             .get_by_role_and_label(egui::Role::Button, "Auto review")
             .click();
         harness.run_steps(4);
-        harness.get_by_role_and_label(egui::Role::CheckBox, "Auto review");
+        harness.get_by_role_and_label(egui::Role::Switch, "Auto review");
 
         open_detail(&mut harness, "api#220");
         let detail = harness.state().pane_rect(Pane::Detail).unwrap();

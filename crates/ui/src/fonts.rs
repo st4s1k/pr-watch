@@ -74,12 +74,27 @@ impl SystemFont {
     }
 
     fn add(defs: &mut FontDefinitions) {
-        if let Some((blob, index)) = Self::found() {
+        let mut collection = Self::installed();
+        if let Some(((reg_blob, reg_index), (semi_blob, semi_index))) =
+            Self::found_pair(&mut collection)
+        {
             let faces = [
-                ("system", 400.0, FontFamily::Proportional),
-                ("system semibold", 600.0, FontFamily::Name(SEMIBOLD.into())),
+                (
+                    "system",
+                    reg_blob,
+                    reg_index,
+                    400.0,
+                    FontFamily::Proportional,
+                ),
+                (
+                    "system semibold",
+                    semi_blob,
+                    semi_index,
+                    600.0,
+                    FontFamily::Name(SEMIBOLD.into()),
+                ),
             ];
-            for (name, weight, family) in faces {
+            for (name, blob, index, weight, family) in faces {
                 defs.font_data
                     .insert(name.into(), Self::face(&blob, index, weight));
                 defs.families
@@ -118,14 +133,16 @@ impl SystemFont {
         one
     }
 
-    fn found() -> Option<(Blob, u32)> {
-        let mut collection = Self::installed();
-        let mut cache = SourceCache::default();
+    fn find_weight(
+        collection: &mut Collection,
+        cache: &mut SourceCache,
+        weight: FontWeight,
+    ) -> Option<(Blob, u32)> {
         let mut found = None;
-        let mut query = collection.query(&mut cache);
+        let mut query = collection.query(cache);
         query.set_families([QueryFamily::Generic(GenericFamily::SystemUi)]);
         query.set_attributes(Attributes {
-            weight: FontWeight::NORMAL,
+            weight,
             ..Default::default()
         });
         query.matches_with(|f| {
@@ -133,5 +150,14 @@ impl SystemFont {
             QueryStatus::Stop
         });
         found
+    }
+
+    pub fn found_pair(collection: &mut Collection) -> Option<((Blob, u32), (Blob, u32))> {
+        let mut cache = SourceCache::default();
+        let regular = Self::find_weight(collection, &mut cache, FontWeight::NORMAL)?;
+        let semibold = Self::find_weight(collection, &mut cache, FontWeight::SEMI_BOLD)
+            .or_else(|| Self::find_weight(collection, &mut cache, FontWeight::BOLD))
+            .unwrap_or_else(|| (Arc::clone(&regular.0), regular.1));
+        Some((regular, semibold))
     }
 }

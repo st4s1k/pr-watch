@@ -52,6 +52,8 @@ impl Window {
                 tray.prepare(ctx);
                 app_window.with_tray(tray)
             };
+            #[cfg(not(target_os = "macos"))]
+            let app_window = app_window.close_ends_the_app();
             match app {
                 Some(start) => start.apply(app_window, ctx, wake),
                 None => app_window,

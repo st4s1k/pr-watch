@@ -29,7 +29,7 @@ use crate::stages::StagesAnswer;
 use crate::terminaldata::{TerminalError, TerminalFolder, TerminalSnapshot};
 use crate::ticketpress::TicketPressUi;
 use crate::tickets::{Tickets, TicketsRead};
-use crate::updateline::UpdateLine;
+use crate::updateline::{UpdateInstall, UpdateLine};
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
@@ -523,7 +523,7 @@ pub trait Prw {
         never()
     }
 
-    fn update_now(&self) -> Receiver<Result<String, String>> {
+    fn update_now(&self) -> Receiver<Result<UpdateInstall, String>> {
         never()
     }
 

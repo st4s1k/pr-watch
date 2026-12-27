@@ -34,7 +34,7 @@ fn the_week_legend_has_its_own_row_and_the_follow_switch_keeps_its_name_beside_i
             .get_by_role_and_label(Role::Label, "Follow the week's line")
             .rect();
         let switch = harness
-            .get_by_role_and_label(Role::CheckBox, "Follow the week's line")
+            .get_by_role_and_label(Role::Switch, "Follow the week's line")
             .rect();
         assert!(
             (name.center().y - switch.center().y).abs() < 2.0 && name.right() <= switch.left(),

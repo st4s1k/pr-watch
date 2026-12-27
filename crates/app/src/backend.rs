@@ -21,6 +21,7 @@ use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
 use prw_answers::uninstall::{Removed, UninstallAsk};
+use prw_answers::updateline::UpdateInstall;
 use prw_answers::whatsnew::WhatsNewAsk;
 use prw_backend::accountspress::AccountRoutes;
 use prw_backend::action::Buttons;
@@ -234,8 +235,8 @@ impl Prw for BackendPrw {
         })
     }
 
-    fn update_now(&self) -> Receiver<Result<String, String>> {
-        self.on_thread(|rt| UpdatePress::apply_install_typed(rt).map_err(|r| r.words))
+    fn update_now(&self) -> Receiver<Result<UpdateInstall, String>> {
+        self.on_thread(|rt| Ok(UpdatePress::apply_install_typed(rt)))
     }
 
     fn install_plus(&self) -> Receiver<Result<Option<PathBuf>, String>> {

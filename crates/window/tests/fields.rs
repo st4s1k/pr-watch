@@ -644,11 +644,11 @@ fn usage_keeps_resume_in_its_pace_gate_grid() {
     harness.state_mut().focus_pane(Pane::Usage);
     harness.run_steps(6);
     harness
-        .get_by_role_and_label(Role::CheckBox, "Resume")
+        .get_by_role_and_label(Role::Switch, "Resume")
         .scroll_to_me();
     harness.run_steps(3);
     harness
-        .get_by_role_and_label(Role::CheckBox, "Resume")
+        .get_by_role_and_label(Role::Switch, "Resume")
         .click();
     harness.run_steps(4);
     assert_eq!(saved(&seen), [pair("usage.resume", "false")]);

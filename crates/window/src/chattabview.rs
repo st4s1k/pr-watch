@@ -12,6 +12,7 @@ use crate::picturedialog::PictureDialog;
 use crate::rowactions::RowAction;
 use eframe::egui::{Align, Frame, IdSalt, Label, Layout, Margin, Panel, RichText, Ui};
 use prw_types::clock;
+use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::surface::Node;
 use prw_ui::theme;
@@ -37,8 +38,7 @@ pub struct ChatTabView<'a> {
 impl ChatTabView<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ChatGo> {
         if self.state.id.is_none() {
-            self.opening(ui);
-            return None;
+            return self.opening(ui);
         }
         let mut go = None;
         self.dropped(ui);
@@ -52,8 +52,9 @@ impl ChatTabView<'_> {
         go
     }
 
-    fn opening(&self, ui: &mut Ui) {
+    fn opening(&self, ui: &mut Ui) -> Option<ChatGo> {
         let t = theme::tokens(ui.ctx());
+        let mut retry = false;
         ui.add_space(theme::WIDE_GAP);
         Frame::new()
             .inner_margin(theme::PANE_TEXT_PAD)
@@ -62,8 +63,20 @@ impl ChatTabView<'_> {
                     ui.label(RichText::new("Opening the chat\u{2026}").color(t.muted));
                 } else {
                     ui.label(RichText::new(&self.state.note).color(t.red));
+                    ui.add_space(theme::ROW_GAP);
+                    if controls::plain_button(
+                        ui,
+                        Icon::Refresh.image(theme::ICON),
+                        "Retry",
+                        Kind::Plain,
+                    )
+                    .clicked()
+                    {
+                        retry = true;
+                    }
                 }
             });
+        retry.then_some(ChatGo::Retry)
     }
 
     fn dropped(&mut self, ui: &mut Ui) {
@@ -171,16 +184,30 @@ impl ChatTabView<'_> {
 
     fn thread(&mut self, ui: &mut Ui, go: &mut Option<ChatGo>) {
         let Some(thread) = self.state.thread.clone() else {
-            let words = self.state.failed.as_ref().map_or_else(
-                || "Reading the chat\u{2026}".to_string(),
-                |why| format!("The chat did not answer: {why}"),
-            );
             let t = theme::tokens(ui.ctx());
             ui.add_space(theme::SMALL_GAP);
             Frame::new()
                 .inner_margin(theme::PANE_TEXT_PAD)
-                .show(ui, |ui| {
-                    ui.label(RichText::new(words).color(t.muted));
+                .show(ui, |ui| match &self.state.failed {
+                    Some(why) => {
+                        ui.label(
+                            RichText::new(format!("The chat did not answer: {why}")).color(t.red),
+                        );
+                        ui.add_space(theme::ROW_GAP);
+                        if controls::plain_button(
+                            ui,
+                            Icon::Refresh.image(theme::ICON),
+                            "Retry",
+                            Kind::Plain,
+                        )
+                        .clicked()
+                        {
+                            *go = Some(ChatGo::Retry);
+                        }
+                    }
+                    None => {
+                        ui.label(RichText::new("Reading the chat\u{2026}").color(t.muted));
+                    }
                 });
             return;
         };

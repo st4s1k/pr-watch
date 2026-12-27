@@ -106,9 +106,12 @@ fn the_tab_shows_only_the_limits_the_plan_has_with_its_name() {
 
 #[test]
 fn the_share_line_shows_only_without_a_limit() {
-    let share = "of your week on this Mac";
+    let share = format!(
+        "of your week on {}",
+        prw_types::System::current().this_computer()
+    );
     let free = lines_of("share-free", plan(true, None), |_, conn| learned(conn));
-    assert!(free.iter().any(|line| line.contains(share)), "{free:?}");
+    assert!(free.iter().any(|line| line.contains(&share)), "{free:?}");
     let limited = lines_of("share-limited", plan(true, None), |state_dir, conn| {
         learned(conn);
         Settings::put(state_dir, &["usage", "week"], json!(20)).unwrap();

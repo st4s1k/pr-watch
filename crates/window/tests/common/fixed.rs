@@ -41,7 +41,7 @@ use prw_window::sessions::{RunStyle, Screen, ScreenHue, ScreenRun, ScreenSize, S
 use prw_window::stages::StagesAnswer;
 use prw_window::terminaldata::{TermCursor, TerminalError, TerminalFolder, TerminalSnapshot};
 use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::updateline::UpdateLine;
+use prw_window::updateline::{UpdateInstall, UpdateLine};
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
@@ -747,7 +747,7 @@ impl Prw for Fixed {
         receive
     }
 
-    fn update_now(&self) -> Receiver<Result<String, String>> {
+    fn update_now(&self) -> Receiver<Result<UpdateInstall, String>> {
         self.log("POST /api/update");
         mpsc::channel().1
     }

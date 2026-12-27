@@ -617,7 +617,7 @@ fn a_narrow_my_prs_row_puts_state_and_link_on_line_two() {
         harness.run();
 
         let row = harness.get_by_label(title).rect();
-        let link = harness.get_by_label("api #221 \u{2197}").rect();
+        let link = harness.get_by_label_contains("#221 \u{2197}").rect();
         if width < 560.0 {
             assert!(
                 link.top() >= row.top() + theme::ROW - 1.0,
@@ -719,13 +719,13 @@ fn detail_switches_align_vertically_in_narrow_panel() {
     harness.run_steps(4);
 
     let fix = harness
-        .get_by_role_and_label(Role::CheckBox, "Auto-fix")
+        .get_by_role_and_label(Role::Switch, "Auto-fix")
         .rect();
     let push = harness
-        .get_by_role_and_label(Role::CheckBox, "Auto-push")
+        .get_by_role_and_label(Role::Switch, "Auto-push")
         .rect();
     let review = harness
-        .get_by_role_and_label(Role::CheckBox, "Auto review")
+        .get_by_role_and_label(Role::Switch, "Auto review")
         .rect();
 
     assert!(

@@ -53,9 +53,9 @@ PR Watch requires `git` and a GitHub personal access token with `repo`, `read:or
 ### macOS (pre-built)
 
 1. Pick your edition from [Editions](#editions) and download its `.dmg` and `.sha256` from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest).
-2. Verify the download with `shasum -a 256 -c PR-Watch-*.dmg.sha256`.
+2. Verify the download with `shasum -a 256 -c PR-Watch-*.dmg.sha256` (on Linux use `sha256sum -c`, on Windows use `Get-FileHash -Algorithm SHA256`).
 3. Open the `.dmg` and drag the app into **Applications**.
-4. Releases are ad-hoc signed (no Apple Developer ID). Open the app once, click **Done** on the Gatekeeper warning, then open **System Settings → Privacy & Security** and click **Open Anyway** (or run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`).
+4. Releases are ad-hoc signed (no Apple Developer ID). Open the app once and click **Done** on the Gatekeeper warning. Then open **System Settings**, go to **Privacy & Security**, and click **Open Anyway**. You can also run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"` (or `"/Applications/PR Watch Plus.app"` for PR Watch Plus).
 
 ### Build from source
 

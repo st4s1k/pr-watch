@@ -4,6 +4,7 @@ use eframe::egui::{accesskit::Role, Frame, Key, RichText, Stroke, Ui, WidgetInfo
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -50,7 +51,8 @@ impl SignInBox<'_> {
                 .inner_margin(theme::PANE_PAD)
                 .show(ui, |ui| {
                     ui.set_width(
-                        (ui.available_width() - f32::from(theme::PANE_PAD) * 2.0).max(200.0),
+                        (ui.available_width() - f32::from(theme::PANE_PAD) * 2.0)
+                            .max(theme::NO_GAP),
                     );
                     self.browser_flow(ui, sending, asks);
                     ui.add_space(theme::ROW_GAP);
@@ -88,32 +90,41 @@ impl SignInBox<'_> {
                 .sign_in_codes
                 .entry(self.target.to_string())
                 .or_default();
-            ui.horizontal(|ui| {
-                let field = prw_ui::controls::field(draft)
-                    .hint_text("Paste the code")
-                    .desired_width(theme::KIT_PREVIEW_MIN);
-                let res = ui.add_enabled(!sending, field);
-                res.widget_info(|| {
-                    WidgetInfo::labeled(Role::TextInput, !sending, "Paste the code")
-                });
-                let ready = !draft.trim().is_empty() && !sending;
-                let send_btn = ui.add_enabled(
-                    ready,
-                    controls::button_face(
-                        Icon::Send.image(theme::ICON),
-                        "Send code",
-                        Kind::Plain,
-                        t,
-                    ),
-                );
-                let pressed_enter = res.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                if (send_btn.clicked() || pressed_enter) && ready {
-                    asks.push(SettingsAsk::SendSignInCode {
-                        target: self.target.to_string(),
-                        code: draft.trim().to_string(),
+            let send_w = SplitRow::button_w(ui, "Send code", true);
+            let ready_before = !draft.trim().is_empty() && !sending;
+            let (pressed_enter, clicked) = SplitRow::wrap(send_w, theme::STEP_NAME_MIN).show(
+                ui,
+                |ui| {
+                    let width = ui.available_width().min(theme::KIT_PREVIEW_MIN);
+                    let field = prw_ui::controls::field(draft)
+                        .hint_text("Paste the code")
+                        .desired_width(width);
+                    let res = ui.add_enabled(!sending, field);
+                    res.widget_info(|| {
+                        WidgetInfo::labeled(Role::TextInput, !sending, "Paste the code")
                     });
-                }
-            });
+                    res.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
+                },
+                |ui| {
+                    ui.add_enabled(
+                        ready_before,
+                        controls::button_face(
+                            Icon::Send.image(theme::ICON),
+                            "Send code",
+                            Kind::Plain,
+                            t,
+                        ),
+                    )
+                    .clicked()
+                },
+            );
+            let ready = !draft.trim().is_empty() && !sending;
+            if (clicked || pressed_enter) && ready {
+                asks.push(SettingsAsk::SendSignInCode {
+                    target: self.target.to_string(),
+                    code: draft.trim().to_string(),
+                });
+            }
         } else if self.sign_in.prompt.asks_enter {
             for line in self
                 .sign_in

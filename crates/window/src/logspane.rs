@@ -98,13 +98,15 @@ impl LogsPane<'_> {
             self.state.filter.repo = repo;
         }
         let words = self.state.filter.words.clone();
+        let filter_label = ui.label(RichText::new("Filter").color(t.muted));
         let filter_w =
             theme::LOG_FILTER_WIDTH.min(ui.available_width().max(theme::MIN_FILTER_WIDTH));
         ui.add(
             prw_ui::controls::field(&mut self.state.filter.words)
                 .hint_text("Filter: a PR number, a person, a word")
                 .desired_width(filter_w),
-        );
+        )
+        .labelled_by(filter_label.id);
         changed || self.state.filter.words != words
     }
 
@@ -324,13 +326,16 @@ impl LogsPane<'_> {
             if follow.total == 1 { "line" } else { "lines" }
         );
         egui::Panel::bottom("logs_foot")
-            .exact_size(theme::ROW)
+            .min_size(theme::ROW)
             .frame(Frame::new().fill(t.bg))
             .show_separator_line(false)
             .show(ui, |ui| {
-                ui.horizontal_centered(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(words).color(t.muted));
-                    let hover = "The file itself, in Finder: to copy it or open it in another app";
+                    let hover = format!(
+                        "The file itself, in {}: to copy it or open it in another app",
+                        prw_types::System::current().file_manager()
+                    );
                     if widgets::link(ui, "Show the file", false)
                         .on_hover_text(hover)
                         .clicked()

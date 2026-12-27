@@ -27,4 +27,4 @@ tracing.workspace = true
 [dev-dependencies]
 mockall.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
-rusqlite = { workspace = true, features = ["backup"] }
+rusqlite = { workspace = true, features = ["backup", "trace"] }

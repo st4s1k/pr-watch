@@ -306,6 +306,12 @@ impl StateDir {
     pub fn archive(&self) -> PathBuf {
         self.logs().join("archive")
     }
+
+    pub fn turn_scratch(&self) -> PathBuf {
+        let dir = self.join("scratch");
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
 }
 
 impl Deref for StateDir {

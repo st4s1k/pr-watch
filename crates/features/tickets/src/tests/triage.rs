@@ -185,7 +185,7 @@ fn follow_wires_sort_assign_pr_gate_folder_reads_and_error_retry() {
     )
     .unwrap();
     let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", ""), sub("PRJ-13", "Ana")]);
-    let (named, given) = (folder.display().to_string(), tickets.clone());
+    let (named, given) = (folder.display().to_string(), folder.clone());
     let sorter = Sorter::new(|claude| {
         claude
             .expect_turn()
@@ -804,4 +804,49 @@ fn triage_sorts_two_unstarted_subtasks_under_a_started_story_without_changing_st
         Some(crate::step::Step::Pr)
     );
     let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn sort_turn_uses_scratch_folder_and_only_story_notes_dir_in_reads() {
+    let (state_dir, mut conn) = world("isolated-sort");
+    let tickets = state_dir.join("acme-tickets");
+    let story_dir = tickets.join("orders").join("PRJ-1");
+    let sibling_dir = tickets.join("orders").join("PRJ-2");
+    fs::create_dir_all(&story_dir).unwrap();
+    fs::create_dir_all(&sibling_dir).unwrap();
+    fs::write(
+        state_dir.config(),
+        json!({"tickets_dir": tickets.display().to_string()}).to_string(),
+    )
+    .unwrap();
+    let read = data(&[sub("PRJ-11", "")]);
+    let state_path = state_dir.to_path_buf();
+    let expected_story = story_dir.clone();
+    let sorter = Sorter::new(|claude| {
+        claude
+            .expect_turn()
+            .times(1)
+            .withf(move |turn| {
+                turn.folder != state_path.as_path()
+                    && turn.reads == [expected_story.clone()]
+                    && !turn.no_tools
+            })
+            .returning(|_| Ok(r#"{"PRJ-11": {"for": "unsure", "who": "", "after": []}}"#.into()));
+    });
+    sorter.two_checks(&state_dir, &mut conn, &read, |_| {});
+
+    let (state_dir2, mut conn2) = world("isolated-sort-no-notes");
+    let state_path2 = state_dir2.to_path_buf();
+    let sorter2 = Sorter::new(|claude| {
+        claude
+            .expect_turn()
+            .times(1)
+            .withf(move |turn| {
+                turn.folder != state_path2.as_path() && turn.reads.is_empty() && turn.no_tools
+            })
+            .returning(|_| Ok(r#"{"PRJ-11": {"for": "unsure", "who": "", "after": []}}"#.into()));
+    });
+    sorter2.two_checks(&state_dir2, &mut conn2, &read, |_| {});
+    let _ = fs::remove_dir_all(&state_dir);
+    let _ = fs::remove_dir_all(&state_dir2);
 }

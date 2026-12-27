@@ -101,6 +101,8 @@ struct RecordedTurn {
     model: String,
     effort: String,
     prompt: String,
+    folder: PathBuf,
+    no_tools: bool,
 }
 
 struct FakeProvider {
@@ -144,6 +146,8 @@ impl Provider for FakeProvider {
             model: turn.flags.model.clone(),
             effort: turn.flags.effort.clone(),
             prompt: turn.prompt.to_string(),
+            folder: turn.folder.to_path_buf(),
+            no_tools: turn.no_tools,
         });
         Ok(self.reply.clone())
     }
@@ -539,5 +543,26 @@ fn a_chat_opened_during_a_hold_gets_its_chips_once_the_hold_ends() {
         kept,
         "the empty chat has no chips after the hold ended: {} turns asked",
         calls.lock().unwrap().len()
+    );
+}
+
+#[test]
+fn prepared_chips_runs_with_no_tools_and_never_uses_state_dir() {
+    let mut w = World::new("chips-no-tools");
+    let reply = chip_line(3, "chips", "say");
+    let (provider, calls) = FakeProvider::returning(&reply);
+    let chat = w.chat.clone();
+
+    assert!(provider.asked_for(&mut w, &chat, "", NOW));
+    let recorded = calls.lock().unwrap();
+    assert_eq!(recorded.len(), 1);
+    assert!(
+        recorded[0].no_tools,
+        "PreparedChips must set no_tools: true"
+    );
+    assert_ne!(
+        recorded[0].folder,
+        w.state_dir.to_path_buf(),
+        "PreparedChips must never use state_dir as folder"
     );
 }

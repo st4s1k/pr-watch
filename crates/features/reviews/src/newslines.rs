@@ -26,18 +26,23 @@ impl NewsLines<'_> {
 
     pub fn printed(&self) -> String {
         let told = self.0;
-        let words = told
-            .said
-            .iter()
-            .map(|said| format!("new: {}, {}, {}, {}", said.by, said.kind, said.at, said.url));
+        let words = told.said.iter().map(|said| {
+            format!(
+                "new: {}, {}, {}, {}",
+                Outside::wrap("PR author", None, &said.by),
+                Outside::escape_attr(&said.kind),
+                Outside::escape_attr(&said.at),
+                Outside::wrap("PR url", None, &said.url)
+            )
+        });
         let threads = told.resolved.iter().map(|one| {
             let first = one.text.lines().next().unwrap_or("");
             let first: String = first.chars().take(80).collect();
             format!(
                 "new: {}, resolved thread, {}, {}",
-                one.by,
+                Outside::wrap("PR author", None, &one.by),
                 Outside::wrap("PR comment", Some(&one.by), &first),
-                one.url
+                Outside::wrap("PR url", None, &one.url)
             )
         });
         let all: Vec<String> = words.chain(threads).collect();

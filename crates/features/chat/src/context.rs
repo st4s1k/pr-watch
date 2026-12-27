@@ -79,16 +79,16 @@ impl<'a> Context<'a> {
             let Ok(mark) = serde_json::from_str::<Value>(&raw) else {
                 continue;
             };
-            let who = mark["who"].as_str().unwrap_or("");
-            let by = mark["by"].as_str().unwrap_or("");
+            let who = Outside::escape_attr(mark["who"].as_str().unwrap_or(""));
+            let by = Outside::escape_attr(mark["by"].as_str().unwrap_or(""));
             let what = mark["what"].as_str().unwrap_or("");
             let link = mark["link"].as_str().unwrap_or("");
-            let tail = if link.is_empty() {
-                String::new()
+            let body = if link.is_empty() {
+                format!("for {who}, set by {by}: {what}")
             } else {
-                format!(" ({link})")
+                format!("for {who}, set by {by}: {what} ({link})")
             };
-            return format!("Active wait mark (for {who}, set by {by}): {what}{tail}\n");
+            return format!("Active wait mark: {}\n", Outside::wrap("wait", None, &body));
         }
         String::new()
     }
@@ -124,15 +124,17 @@ impl<'a> Context<'a> {
             } else {
                 said.chars().take(LONGEST_LINE).collect()
             };
-            let text = if one["fields"]["from"] == "Jira" {
-                Outside::wrap("jira-comment", None, &text)
-            } else {
-                text
-            };
             let attachments = one["fields"]["attachments"]
                 .as_array()
                 .map_or(&[][..], Vec::as_slice);
-            lines.push(format!("{who}: {}\n", Offered::told(&text, attachments)));
+            let told = Offered::told(&text, attachments);
+            let told = if one["fields"]["from"] == "Jira" {
+                Outside::wrap("jira-comment", None, &told)
+            } else {
+                told
+            };
+            let who = Outside::escape_attr(who);
+            lines.push(format!("{who}: {told}\n"));
         }
         let text = if lines.is_empty() {
             String::new()
@@ -149,15 +151,37 @@ impl<'a> Context<'a> {
             args["key"].as_str(),
             args["needed"].is_string(),
         ) {
-            (Some(pr), Some(key), _) => format!("the PR {pr} of the ticket {key}"),
-            (Some(pr), None, _) => format!("the PR {pr}"),
-            (None, Some(key), _) => format!("the ticket {key}"),
+            (Some(pr), Some(key), _) => format!(
+                "the PR {} of the ticket {}",
+                Outside::escape_attr(pr),
+                Outside::escape_attr(key)
+            ),
+            (Some(pr), None, _) => format!("the PR {}", Outside::escape_attr(pr)),
+            (None, Some(key), _) => format!("the ticket {}", Outside::escape_attr(key)),
             (None, None, true) => "a ticket that a session says is needed".to_string(),
             (None, None, false) => match args["repo"].as_str() {
-                Some(repo) => format!("the repo {repo}"),
+                Some(repo) => format!("the repo {}", Outside::escape_attr(repo)),
                 None => "the app alone, with no card".to_string(),
             },
         }
+    }
+
+    fn render_template(template: &str, vars: &[(&str, &str)]) -> String {
+        let mut out = String::with_capacity(template.len());
+        let mut rest = template;
+        while let Some(open) = rest.find('{') {
+            out.push_str(&rest[..open]);
+            let after = &rest[open..];
+            if let Some((token, value)) = vars.iter().find(|(token, _)| after.starts_with(token)) {
+                out.push_str(value);
+                rest = &after[token.len()..];
+            } else {
+                out.push('{');
+                rest = &after[1..];
+            }
+        }
+        out.push_str(rest);
+        out
     }
 
     pub(crate) fn text(&self, extra: &str, card: &str, messages: &[Value]) -> FirstWords {
@@ -178,21 +202,34 @@ impl<'a> Context<'a> {
                 .to_string()
         };
         let about = chat.args["about"].as_str().map_or(String::new(), |about| {
-            format!("What it is about: {about}\n")
+            format!(
+                "What it is about: {}\n",
+                Outside::wrap("about", None, about)
+            )
         });
         let cli = Pick::for_state(self.state_dir, &settings, Kind::Chat)
             .cli
             .name();
-        let first = format!("{ONLY_THE_CHAT}{THE_CHAT}")
-            .replace("{moves}", &Steer::lines())
-            .replace("{cli}", cli)
-            .replace("{id}", &chat.id)
-            .replace("{start}", &Self::start_of(chat))
-            .replace("{outside_rule}", RULE)
-            .replace("{site}", &value("jira_site"))
-            .replace("{team}", &value("jira_team"))
-            .replace("{repos}", &repos)
-            .replace("{extra}", &format!("{about}{extra}"));
+        let moves = Steer::lines();
+        let start = Self::start_of(chat);
+        let site = value("jira_site");
+        let team = value("jira_team");
+        let extra_block = format!("{about}{extra}");
+        let template = format!("{ONLY_THE_CHAT}{THE_CHAT}");
+        let first = Self::render_template(
+            &template,
+            &[
+                ("{moves}", &moves),
+                ("{cli}", cli),
+                ("{id}", &chat.id),
+                ("{start}", &start),
+                ("{outside_rule}", RULE),
+                ("{site}", &site),
+                ("{team}", &team),
+                ("{repos}", &repos),
+                ("{extra}", &extra_block),
+            ],
+        );
         let card = if card.is_empty() {
             String::new()
         } else {

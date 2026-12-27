@@ -11,6 +11,20 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Kept automatic Jira triage and background prompts guarded
+
+- **Fixed** Automatic Jira comment triage no longer opens or wakes an unguarded Chat session. It now runs
+  without tools in an empty scratch folder and wraps the author, status, and comment as outside text.
+- **Fixed** Background chip, sorting, and learned-rule prompts now run without tools or with read-only access
+  limited to one ticket's notes folder. They use an empty scratch folder instead of `~/.pr-watch` and deny
+  `tokens`, write, network, and MCP tools.
+- **Fixed** Fix messages, review news lines, ticket sorting prompts, and chat context now wrap external
+  metadata as outside text. Single-pass formatting prevents untrusted fields from expanding later template
+  placeholders.
+- **Changed** Learned-rule checks now wrap existing rules and reject backticks, redirects, `$`, `<`, `>`,
+  padded closing tags, and shell command words. Newly extracted rules wait for approval before entering
+  future system prompts.
+
 ### Hardened the self-update download, signature check, and unpack
 
 - **Fixed** An update now downloads only from an HTTPS address on GitHub. Redirects go only to GitHub hosts or your enterprise host.

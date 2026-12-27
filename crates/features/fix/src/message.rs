@@ -124,8 +124,8 @@ impl Open {
                 format!(
                     "{} {} at {}: {}",
                     say.id,
-                    say.who(),
-                    say.at,
+                    Outside::wrap("PR author", None, say.who()),
+                    Outside::escape_attr(&say.at),
                     Outside::wrap("PR comment", Some(say.who()), &Self::fold(&say.text))
                 )
             })
@@ -142,10 +142,10 @@ impl Open {
     pub(crate) fn comment(thread: &Thread) -> String {
         let mut line = format!(
             "{} by {} at {} on {}:{}: {}",
-            thread.id,
-            Self::author(thread),
-            thread.at,
-            thread.path,
+            Outside::escape_attr(&thread.id),
+            Outside::wrap("PR author", None, Self::author(thread)),
+            Outside::escape_attr(&thread.at),
+            Outside::wrap("PR path", None, &thread.path),
             thread.line,
             Outside::wrap(
                 "PR comment",
@@ -186,8 +186,12 @@ impl Open {
                 .iter()
                 .filter(|item| item.kind == kind)
                 .map(|item| match Self::what(ctx, key, &item.id, kind) {
-                    Some(what) => format!("{} ({what})", item.id),
-                    None => item.id.clone(),
+                    Some(what) => format!(
+                        "{} ({})",
+                        Outside::escape_attr(&item.id),
+                        Outside::wrap(kind, None, &what)
+                    ),
+                    None => Outside::escape_attr(&item.id),
                 })
                 .collect();
             if !of_kind.is_empty() {

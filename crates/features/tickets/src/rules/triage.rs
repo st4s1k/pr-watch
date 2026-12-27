@@ -6,16 +6,6 @@ use serde_json::{json, Value};
 pub const SORTING: &str = "Sorting · yours or someone else's";
 pub const UNSURE: &str = "Unsure if yours: assign it in Jira if it is";
 
-const ASK: &str = "You sort the subtasks of {story}, a story of the person you work for that nobody has worked on.\n{outside_rule}\n\n\
-Story: {title}\n{description}\n\nSubtasks to sort:\n{due}\n\nAll its subtasks, for \"after\":\n{siblings}\n\n\
-{folder}For each subtask to sort say whose work it is: \"you\" (the person you work for), \"other\" (someone else: name who \
-in \"who\", such as devops or another team) or \"unsure\". Also say in \"after\" which of its subtasks it needs done \
-first (a tests subtask after the code it tests); an empty list for none. Your team's rules for this come from the \
-person's instructions below, never your own guess.\n\n{rules}\n\n\
-Answer with JSON only: {\"KEY\": {\"for\": \"you|other|unsure\", \"who\": \"devops\", \"after\": [\"KEY\"]}}";
-
-const FOLDER: &str = "Its ticket folder, the one place to read its notes: {dir}\n\n";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TriageStage {
     Open,
@@ -86,37 +76,42 @@ impl TriagePlan {
         rules: &str,
         folder: Option<&str>,
     ) -> String {
-        let folder = folder.map_or(String::new(), |dir| FOLDER.replace("{dir}", dir));
+        let folder_part = folder.map_or(String::new(), |dir| {
+            format!("Its ticket folder, the one place to read its notes: {dir}\n\n")
+        });
         let siblings: Vec<String> = story
             .subs
             .iter()
             .map(|one| {
                 format!(
                     "- {}: {}",
-                    one.key,
+                    Outside::escape_attr(one.key),
                     Outside::wrap("Jira title", None, one.title)
                 )
             })
             .collect();
-        let due: Vec<String> = due
+        let due_lines: Vec<String> = due
             .iter()
             .map(|one| {
                 let title = Outside::wrap("Jira title", None, one.title);
                 let desc = Outside::wrap("Jira description", None, &one.description);
-                format!("- {}: {title}\n  {desc}", one.key)
+                format!("- {}: {title}\n  {desc}", Outside::escape_attr(one.key))
             })
             .collect();
-        ASK.replace("{outside_rule}", RULE)
-            .replace("{story}", story.key)
-            .replace("{title}", &Outside::wrap("Jira title", None, story.title))
-            .replace(
-                "{description}",
-                &Outside::wrap("Jira description", None, &story.description),
-            )
-            .replace("{due}", &due.join("\n"))
-            .replace("{siblings}", &siblings.join("\n"))
-            .replace("{rules}", rules)
-            .replace("{folder}", &folder)
+        let story_key = Outside::escape_attr(story.key);
+        let title = Outside::wrap("Jira title", None, story.title);
+        let description = Outside::wrap("Jira description", None, &story.description);
+        let due_text = due_lines.join("\n");
+        let siblings_text = siblings.join("\n");
+        format!(
+            "You sort the subtasks of {story_key}, a story of the person you work for that nobody has worked on.\n{RULE}\n\n\
+Story: {title}\n{description}\n\nSubtasks to sort:\n{due_text}\n\nAll its subtasks, for \"after\":\n{siblings_text}\n\n\
+{folder_part}For each subtask to sort say whose work it is: \"you\" (the person you work for), \"other\" (someone else: name who \
+in \"who\", such as devops or another team) or \"unsure\". Also say in \"after\" which of its subtasks it needs done \
+first (a tests subtask after the code it tests); an empty list for none. Your team's rules for this come from the \
+person's instructions below, never your own guess.\n\n{rules}\n\n\
+Answer with JSON only: {{\"KEY\": {{\"for\": \"you|other|unsure\", \"who\": \"devops\", \"after\": [\"KEY\"]}}}}"
+        )
     }
 
     pub fn parsed(text: &str, keys: &[&str], siblings: &HashSet<&str>) -> Value {

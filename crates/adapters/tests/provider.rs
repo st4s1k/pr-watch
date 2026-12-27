@@ -87,6 +87,14 @@ fn the_sorting_turn_reads_only_its_state_its_tickets_and_its_two_skill_folders()
         settings["permissions"]["blockReadsOutsideWorkingDirectories"],
         true
     );
+    let denied: Vec<&str> = settings["permissions"]["deny"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    assert!(denied.contains(&"Read(**/tokens)"), "{denied:?}");
+    assert!(denied.contains(&"Read(**/tokens/**)"), "{denied:?}");
     let skills = s.home().join(".claude").join("skills");
     let folders: Vec<String> = [
         folder.clone(),

@@ -1477,7 +1477,9 @@ mod reply_in_old_thread {
         assert_eq!(told(&w, "Could you link the rule?"), 1, "told twice");
         let open = prw(&w, LATER, &["open", "orders", "167"]);
         assert!(
-            open.out.contains(&format!("103 CY at {REPLY_AT}")),
+            open.out.contains(&format!(
+                "103 <outside-text from=\"PR author\">CY</outside-text> at {REPLY_AT}"
+            )),
             "{}",
             open.out
         );

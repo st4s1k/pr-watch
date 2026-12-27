@@ -347,7 +347,7 @@ mod news {
         let out = start_pass(&w, T1_5);
         assert!(
             out.contains(
-                "new: lena, resolved thread, <outside-text from=\"PR comment\" by=\"lena\">Rename it.</outside-text>"
+                "new: <outside-text from=\"PR author\">lena</outside-text>, resolved thread, <outside-text from=\"PR comment\" by=\"lena\">Rename it.</outside-text>"
             ),
             "{out}"
         );
@@ -430,7 +430,7 @@ mod news {
         );
         assert!(
             out.contains(
-                "new: ann, comment, 2026-11-02T10:03:00Z, https://github.com/acme/orders/pull/201#c1\n"
+                "new: <outside-text from=\"PR author\">ann</outside-text>, comment, 2026-11-02T10:03:00Z, <outside-text from=\"PR url\">https://github.com/acme/orders/pull/201#c1</outside-text>\n"
             ),
             "{out}"
         );
@@ -441,7 +441,12 @@ mod news {
         let w = World::new(CONFIG);
         news_queued(&w, &many(12));
         let out = start_pass(&w, T1_5);
-        assert_eq!(out.matches("\nnew: ann, comment").count(), 10, "{out}");
+        assert_eq!(
+            out.matches("\nnew: <outside-text from=\"PR author\">ann</outside-text>, comment")
+                .count(),
+            10,
+            "{out}"
+        );
         assert!(out.ends_with("and 2 more\n"), "{out}");
     }
 

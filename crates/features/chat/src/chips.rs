@@ -54,7 +54,7 @@ impl PreparedChips {
                 reads: &[],
                 flags: &self.flags,
                 limit: LIMIT,
-                no_tools: false,
+                no_tools: true,
             })
             .ok()?;
         Chips::parse(&reply)
@@ -114,7 +114,7 @@ impl Chips {
         let folder = if origin.folder.is_dir() {
             origin.folder
         } else {
-            state_dir.to_path_buf()
+            state_dir.turn_scratch()
         };
         let prompt = Self::prompt(state_dir, conn, chat, card);
         Some(PreparedChips {

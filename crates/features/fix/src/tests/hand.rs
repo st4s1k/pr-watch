@@ -120,7 +120,10 @@ fn a_change_handed_while_the_sessions_record_cannot_be_read_is_told_once_after_w
     );
     let typed = typed.lock().unwrap();
     assert_eq!(typed.len(), 1, "{typed:?}");
-    assert!(typed[0].contains("h1 (rename the helper)"), "{typed:?}");
+    assert!(
+        typed[0].contains("h1 (<outside-text from=\"change\">rename the helper</outside-text>)"),
+        "{typed:?}"
+    );
     assert_eq!(world.note(HELD, KEY), None);
 }
 

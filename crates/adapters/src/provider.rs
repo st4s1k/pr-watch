@@ -19,6 +19,33 @@ use prw_types::clock;
 const MESSAGE_TOOLS: &str = "SendMessage,ToolSearch";
 const TOOLS: &str = "Read,Glob,Grep,Skill";
 const SKILLS: [&str; 2] = ["ticket-workflow", "prw-ticket-workflow"];
+const CLAUDE_TOKENS_DENY: [&str; 4] = [
+    "Read(**/tokens)",
+    "Read(**/tokens/**)",
+    "Grep(**/tokens/**)",
+    "Glob(**/tokens/**)",
+];
+const AGY_READ_ONLY_DENY: [&str; 19] = [
+    "command(*)",
+    "write_file",
+    "edit_file",
+    "delete_file",
+    "search_web",
+    "web_fetch",
+    "fetch_url",
+    "read_url_content",
+    "mcp_*",
+    "call_mcp_tool",
+    "invoke_subagent",
+    "define_subagent",
+    "manage_subagents",
+    "run_workflow",
+    "swarm",
+    "schedule",
+    "generate_image",
+    "read_file(**/tokens)",
+    "read_file(**/tokens/**)",
+];
 const ENTRY: &str = "Claude Code-credentials";
 const ADDRESS: &str = "https://api.anthropic.com/api/oauth/usage";
 const USER_AGENT: &str = "claude-code/2.1.0";
@@ -82,8 +109,13 @@ impl HostProvider {
     fn claude_turn(turn: &Turn) -> Result<String, TurnError> {
         let claude = Cli::Claude.program().map_err(|_| TurnError::NoClaudeCode)?;
         let (tools, folders, allow) = Self::claude_scope(turn);
-        let settings =
-            json!({"permissions": {"blockReadsOutsideWorkingDirectories": true, "allow": allow}});
+        let settings = json!({
+            "permissions": {
+                "blockReadsOutsideWorkingDirectories": true,
+                "allow": allow,
+                "deny": CLAUDE_TOKENS_DENY,
+            }
+        });
         let mut command = Command::new(claude);
         env::quiet(&mut command)
             .args(["-p", turn.prompt, "--name", turn.name, "--tools", tools])
@@ -144,14 +176,20 @@ fn agy_response(raw: &str) -> String {
 fn agy_args(turn: &Turn) -> Vec<String> {
     let timeout = format!("{}s", turn.limit.as_secs().max(1));
     let mut settings = Map::new();
+    let mut add_dirs = Vec::new();
     if turn.no_tools {
         settings.insert("permissions".into(), json!({"deny": ["*"]}));
     } else {
-        settings.insert(
-            "trustedWorkspaces".into(),
-            json!([turn.folder.display().to_string()]),
-        );
-        settings.insert("permissions".into(), json!({"deny": ["command(*)"]}));
+        let mut trusted = vec![turn.folder.display().to_string()];
+        for dir in turn.reads {
+            let text = dir.display().to_string();
+            if !trusted.contains(&text) {
+                trusted.push(text.clone());
+            }
+            add_dirs.push(text);
+        }
+        settings.insert("trustedWorkspaces".into(), json!(trusted));
+        settings.insert("permissions".into(), json!({"deny": AGY_READ_ONLY_DENY}));
     }
     if let Some(orchestrator) = &turn.flags.orchestrator {
         settings.insert("orchestrator".into(), orchestrator.clone());
@@ -167,6 +205,10 @@ fn agy_args(turn: &Turn) -> Vec<String> {
         "--settings".into(),
         Value::Object(settings).to_string(),
     ];
+    for dir in add_dirs {
+        args.push("--add-dir".into());
+        args.push(dir);
+    }
     for (flag, value) in [
         ("--model", turn.flags.model.as_str()),
         ("--effort", turn.flags.effort.as_str()),

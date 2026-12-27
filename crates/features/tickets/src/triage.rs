@@ -186,10 +186,7 @@ impl Triage {
         let folder = filing
             .as_ref()
             .and_then(|tickets| tickets.existing(story.key));
-        let reads: Vec<PathBuf> = filing
-            .iter()
-            .map(|tickets| tickets.dir().to_path_buf())
-            .collect();
+        let reads: Vec<PathBuf> = folder.iter().cloned().collect();
         let folder_text = folder.as_ref().map(|dir| dir.display().to_string());
         let text = TriagePlan::prompt(story, due, &rules, folder_text.as_deref());
         let (mut raw_model, mut raw_effort) = settings.model_of(cli, "planning");
@@ -206,12 +203,14 @@ impl Triage {
             keys: due.iter().map(|one| one.key.to_string()).collect(),
             siblings: story.subs.iter().map(|one| one.key.to_string()).collect(),
         };
+        let no_tools = reads.is_empty() && !rules.contains("the skill ");
         let turn = SortTurn {
             cli,
             prompt: text,
-            folder: state_dir.clone(),
+            folder: state_dir.turn_scratch(),
             reads,
             flags,
+            no_tools,
         };
         parts.sorting.start(ask, turn).map_err(|why| Error::Io {
             step: "the sorting turn",

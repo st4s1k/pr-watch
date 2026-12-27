@@ -164,7 +164,8 @@ impl LearnedPass {
         let mut out = String::new();
         let _ = writeln!(
             out,
-            "You extract short, reusable engineering rules from fixed PR review comments for repo `{repo}`."
+            "You extract short, reusable engineering rules from fixed PR review comments for repo `{}`.",
+            Outside::escape_attr(repo)
         );
         let _ = writeln!(out, "{RULE}");
         out.push_str("Ignore typos, one-off ticket business logic, and non-reusable nitpicks.\n");
@@ -182,7 +183,15 @@ impl LearnedPass {
             out.push_str("(none)\n");
         } else {
             for rule in repo_rules {
-                let _ = writeln!(out, "- [{}] {} (hits: {})", rule.id, rule.text, rule.hits);
+                let wrapped = Outside::wrap_attrs(
+                    "learned-rule",
+                    &[Attr {
+                        name: "id",
+                        value: &rule.id,
+                    }],
+                    &rule.text,
+                );
+                let _ = writeln!(out, "- [{}] {} (hits: {})", rule.id, wrapped, rule.hits);
             }
         }
         out.push_str("\nExisting Every-repo rules:\n");
@@ -190,7 +199,15 @@ impl LearnedPass {
             out.push_str("(none)\n");
         } else {
             for rule in all_rules {
-                let _ = writeln!(out, "- [{}] {} (hits: {})", rule.id, rule.text, rule.hits);
+                let wrapped = Outside::wrap_attrs(
+                    "learned-rule",
+                    &[Attr {
+                        name: "id",
+                        value: &rule.id,
+                    }],
+                    &rule.text,
+                );
+                let _ = writeln!(out, "- [{}] {} (hits: {})", rule.id, wrapped, rule.hits);
             }
         }
         out.push_str("\nFixed collaborator comments:\n");
@@ -299,11 +316,12 @@ impl LearnedPass {
         let repo_rules = LearnedRules::read(conn, &batch.repo)?;
         let all_rules = LearnedRules::read_all(conn)?;
         let prompt = Self::prompt(&batch.repo, &repo_rules, &all_rules, &unseen);
+        let scratch = state_dir.turn_scratch();
         let turned = provider.turn(&Turn {
             cli: pick.cli,
             name: "learned-rules",
             prompt: &prompt,
-            folder: state_dir,
+            folder: &scratch,
             reads: &[],
             flags: &ModelFlags::default(),
             limit: PASS_TIMEOUT,
@@ -328,7 +346,7 @@ impl LearnedPass {
             .into_iter()
             .filter(|op| LearnedGuard::check(op, &repo_rules, &all_rules))
             .collect();
-        let applied = LearnedRules::apply_ops(conn, state_dir, &batch.pr, &ops, now)?;
+        let applied = LearnedRules::stage_ops(conn, state_dir, &batch.pr, &ops, now)?;
         Self::mark_seen(conn, batch, &unseen, now)?;
         if let Some(ref rev) = applied {
             log::action(&format!("learned-rules: {} {}", rev.repo, rev.summary));

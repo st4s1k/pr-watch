@@ -3,7 +3,7 @@ use prw_types::oldpaths::OldPaths;
 use prw_types::paths::ENTRIES;
 use prw_types::safefile::SafeFile;
 
-const UNLISTED: [&str; 8] = [
+const UNLISTED: [&str; 9] = [
     "pr-watch.db*",
     Models::CACHE_FILE,
     "config.json.before-*",
@@ -12,6 +12,7 @@ const UNLISTED: [&str; 8] = [
     "serve.lock",
     "unblocked.json",
     ".fetch.lock",
+    "scratch",
 ];
 
 const BESIDE: [&str; 3] = [".lock", ".broken", ".tmp"];

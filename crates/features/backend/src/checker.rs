@@ -4,15 +4,23 @@ use std::collections::HashSet;
 #[cfg(feature = "plus")]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+#[cfg(feature = "plus")]
+use std::time::Duration;
 
 #[cfg(feature = "plus")]
-use prw_chat::session::ChatSession;
+use prw_core::cli::models::Models;
+#[cfg(feature = "plus")]
+use prw_core::cli::pick::Pick;
 #[cfg(feature = "plus")]
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 #[cfg(feature = "plus")]
 use prw_core::notifier::Notifier;
+#[cfg(feature = "plus")]
+use prw_core::session::Kind;
+#[cfg(feature = "plus")]
+use prw_core::turn::Turn;
 #[cfg(not(feature = "plus"))]
 use prw_pr::check::JiraStep;
 use prw_pr::check::{Check, Progress, Report, Said};
@@ -24,7 +32,7 @@ use prw_pr::read::{Logins, Repos};
 #[cfg(feature = "plus")]
 use prw_reads::cardtext::CardText;
 #[cfg(feature = "plus")]
-use prw_sessions::lane::Direct;
+use prw_sessions::handover::Handover;
 #[cfg(feature = "plus")]
 use prw_sessions::learned::RUN_NOTE;
 #[cfg(feature = "plus")]
@@ -42,6 +50,8 @@ use prw_tickets::ticket::Ticket;
 #[cfg(feature = "plus")]
 use prw_tickets::NewComment;
 use prw_types::failure::{usage, Failure};
+#[cfg(feature = "plus")]
+use prw_types::outside::Outside;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -123,6 +133,11 @@ impl Checker {
     #[cfg(feature = "plus")]
     fn triage_new_comments(round: &mut Round, parts: &dyn BackendParts) {
         let due = NewComment::due_triages(round.conn, round.state_dir);
+        if due.is_empty() {
+            return;
+        }
+        let settings = Settings::of(round.state_dir);
+        let scratch = round.state_dir.turn_scratch();
         for triage in due {
             let chat = match Chat::open_record(round.conn, &json!({"key": triage.key}), round.now) {
                 Ok(chat) => chat,
@@ -131,37 +146,69 @@ impl Checker {
                     continue;
                 }
             };
-            let n = match NewComment::put_bubble(round.conn, &chat.id, &triage, round.now) {
-                Ok(n) => n,
-                Err(why) => {
-                    Err::<(), _>(why).or_log("new comment triage bubble");
-                    continue;
-                }
-            };
-            let card = if ChatSession::live(round.conn, &chat).is_none() {
-                chat.card()
-                    .and_then(|target| {
-                        CardText::of(
-                            &CardSources::of(round.state_dir, parts).with_registry(round.registry),
-                        )
-                        .text(target, round.now)
-                        .ok()
-                    })
-                    .unwrap_or_default()
-            } else {
-                String::new()
-            };
-            let session = ChatSession::of(
+            if let Err(why) = NewComment::put_bubble(round.conn, &chat.id, &triage, round.now) {
+                Err::<(), _>(why).or_log("new comment triage bubble");
+                continue;
+            }
+            let pick = Pick::for_state(round.state_dir, &settings, Kind::Chat);
+            let Ok(pick) = Handover::before_start(
+                round.conn,
                 round.state_dir,
-                parts.sessions(),
-                parts.programs(),
+                pick,
+                Kind::Chat,
+                round.now,
                 parts.claude(),
                 parts.notifier(),
-                &chat,
-            )
-            .with_card(&card);
-            match session.wake_with(&Direct::on(round.conn), n, &triage.prompt(), round.now) {
-                Ok(()) => NewComment::mark_triaged(round.conn, &triage.key, &triage.comment_id),
+            ) else {
+                continue;
+            };
+            let small = pick.cli.provider().info().smallest;
+            let flags = Models::of(pick.cli, round.state_dir).flags(small.model, small.effort);
+            let card = chat
+                .card()
+                .and_then(|target| {
+                    CardText::of(
+                        &CardSources::of(round.state_dir, parts).with_registry(round.registry),
+                    )
+                    .text(target, round.now)
+                    .ok()
+                })
+                .unwrap_or_default();
+            let mut prompt = triage.prompt();
+            if !card.is_empty() {
+                prompt.push('\n');
+                prompt.push_str(&Outside::wrap("card", None, &card));
+            }
+            let reply = parts.claude().turn(&Turn {
+                cli: pick.cli,
+                name: "PR Watch · Jira comment triage",
+                prompt: &prompt,
+                folder: &scratch,
+                reads: &[],
+                flags: &flags,
+                limit: Duration::from_secs(90),
+                no_tools: true,
+            });
+            match reply {
+                Ok(text) => {
+                    let clean = text.trim();
+                    if clean.is_empty() {
+                        log::action(&format!(
+                            "{}: new comment triage returned an empty reply",
+                            triage.key
+                        ));
+                        continue;
+                    }
+                    let fields = json!({"from": "Triage", "comment": triage.comment_id});
+                    match Chat::add(
+                        round.conn, &chat.id, "session", "say", clean, &fields, round.now,
+                    ) {
+                        Ok(_) => {
+                            NewComment::mark_triaged(round.conn, &triage.key, &triage.comment_id);
+                        }
+                        Err(why) => Err::<(), _>(why).or_log("new comment triage reply"),
+                    }
+                }
                 Err(why) => Err::<(), _>(why).or_log("new comment triage"),
             }
         }

@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 use crate::atomicfile::{AtomicFile, LockScope};
 use crate::learnedbatch::LearnedBatch;
 use crate::learnedchange::LearnedChange;
+use crate::learnedpending::LearnedPending;
+pub use crate::learnedpending::PendingApply;
 
 pub const ALL_SCOPE: &str = "all";
 pub const RULES_NOTE: &str = "learned-rules";
@@ -74,6 +76,7 @@ pub struct LearnedRevision {
     pub undone: bool,
     pub repeat: bool,
     pub pending_promote: Option<PendingPromote>,
+    pub pending_apply: Option<PendingApply>,
 }
 
 pub struct LearnedRules;
@@ -175,12 +178,12 @@ impl LearnedRules {
         format!("{prefix}{}", Self::max_rule_num(rules, prefix) + 1)
     }
 
-    fn next_rev_id(now: i64) -> String {
+    pub(crate) fn next_rev_id(now: i64) -> String {
         let seq = REV_SEQ.fetch_add(1, Ordering::Relaxed) % 10_000;
         format!("{now:013}-{seq:04}")
     }
 
-    fn read_rx(rx: &impl AsRx, scope: &str) -> Result<Vec<LearnedRule>, Failure> {
+    pub(crate) fn read_rx(rx: &impl AsRx, scope: &str) -> Result<Vec<LearnedRule>, Failure> {
         let Some(raw) = Keep::on(rx).note_get(RULES_NOTE, scope)? else {
             return Ok(Vec::new());
         };
@@ -217,7 +220,7 @@ impl LearnedRules {
         }
     }
 
-    fn write_rev_tx(tx: &Tx<'_>, rev: &LearnedRevision) -> Result<(), Failure> {
+    pub(crate) fn write_rev_tx(tx: &Tx<'_>, rev: &LearnedRevision) -> Result<(), Failure> {
         let body = serde_json::to_string(rev)
             .map_err(|why| refused(format!("learned revision not saved: {why}")))?;
         keep::put_note(tx, REV_NOTE, &rev.rev_id, &body)
@@ -232,7 +235,7 @@ impl LearnedRules {
         }
     }
 
-    fn render_files_unlocked(
+    pub(crate) fn render_files_unlocked(
         state_dir: &StateDir,
         repo: &str,
         repo_rules: &[LearnedRule],
@@ -247,12 +250,20 @@ impl LearnedRules {
         Ok(())
     }
 
-    pub fn apply_ops(
+    pub(crate) fn locked_ops(
         conn: &Db,
         state_dir: &StateDir,
         pr: &PrKey,
         ops: &[LearnedOp],
         now: i64,
+        run: impl FnOnce(
+            &Tx<'_>,
+            &str,
+            &str,
+            &str,
+            &[LearnedOp],
+            i64,
+        ) -> Result<Option<LearnedRevision>, Failure>,
     ) -> Result<Option<LearnedRevision>, Failure> {
         let repo = pr.repo();
         if ops.is_empty() || repo.is_empty() {
@@ -265,30 +276,40 @@ impl LearnedRules {
             LockScope::Learned,
             |why| refused(format!("learned rules lock failed: {why}")),
             || {
-                let rev = conn.write::<_, Failure>(|tx| {
-                    Self::apply_ops_tx(tx, repo, &pr_text, &stamp, ops, now)
-                })?;
+                let rev =
+                    conn.write::<_, Failure>(|tx| run(tx, repo, &pr_text, &stamp, ops, now))?;
                 if let Some(rev) = &rev {
-                    Self::render_files_unlocked(
-                        state_dir,
-                        &rev.repo,
-                        &rev.after_repo,
-                        &rev.after_all,
-                    )?;
+                    if rev.pending_apply.is_none() {
+                        Self::render_files_unlocked(
+                            state_dir,
+                            &rev.repo,
+                            &rev.after_repo,
+                            &rev.after_all,
+                        )?;
+                    }
                 }
                 Ok(rev)
             },
         )
     }
 
-    fn apply_ops_tx(
-        tx: &Tx<'_>,
-        repo: &str,
-        pr_text: &str,
-        stamp: &str,
+    pub fn apply_ops(
+        conn: &Db,
+        state_dir: &StateDir,
+        pr: &PrKey,
         ops: &[LearnedOp],
         now: i64,
     ) -> Result<Option<LearnedRevision>, Failure> {
+        Self::locked_ops(conn, state_dir, pr, ops, now, Self::apply_ops_tx)
+    }
+
+    pub(crate) fn evaluate_tx<'a>(
+        tx: &Tx<'_>,
+        repo: &'a str,
+        pr_text: &'a str,
+        stamp: &'a str,
+        ops: &[LearnedOp],
+    ) -> Result<(Vec<LearnedRule>, Vec<LearnedRule>, LearnedBatch<'a>), Failure> {
         let before_repo = Self::read_rx(tx, repo)?;
         let before_all = Self::read_rx(tx, ALL_SCOPE)?;
         let mut batch = LearnedBatch {
@@ -305,6 +326,18 @@ impl LearnedRules {
         for op in ops {
             batch.apply(op);
         }
+        Ok((before_repo, before_all, batch))
+    }
+
+    pub(crate) fn apply_ops_tx(
+        tx: &Tx<'_>,
+        repo: &str,
+        pr_text: &str,
+        stamp: &str,
+        ops: &[LearnedOp],
+        now: i64,
+    ) -> Result<Option<LearnedRevision>, Failure> {
+        let (before_repo, before_all, batch) = Self::evaluate_tx(tx, repo, pr_text, stamp, ops)?;
         if batch.after_repo == before_repo
             && batch.after_all == before_all
             && !batch.repeat
@@ -337,9 +370,30 @@ impl LearnedRules {
             undone: false,
             repeat: batch.repeat,
             pending_promote: batch.pending_promote,
+            pending_apply: None,
         };
         Self::write_rev_tx(tx, &rev)?;
         Ok(Some(rev))
+    }
+
+    pub fn stage_ops(
+        conn: &Db,
+        state_dir: &StateDir,
+        pr: &PrKey,
+        ops: &[LearnedOp],
+        now: i64,
+    ) -> Result<Option<LearnedRevision>, Failure> {
+        LearnedPending::stage(conn, state_dir, pr, ops, now)
+    }
+
+    pub fn resolve_pending(
+        conn: &Db,
+        state_dir: &StateDir,
+        rev_id: &str,
+        accept: bool,
+        now: i64,
+    ) -> Result<Option<LearnedRevision>, Failure> {
+        LearnedPending::resolve(conn, state_dir, rev_id, accept, now)
     }
 
     pub fn undo(
@@ -397,6 +451,10 @@ impl LearnedRules {
                         pending.resolved = true;
                         pending.accepted = false;
                     }
+                    if let Some(pending) = target.pending_apply.as_mut() {
+                        pending.resolved = true;
+                        pending.accepted = false;
+                    }
                     Self::write_rev_tx(tx, &target)?;
                     let audit = LearnedRevision {
                         rev_id: Self::next_rev_id(now),
@@ -412,6 +470,7 @@ impl LearnedRules {
                         undone: true,
                         repeat: false,
                         pending_promote: None,
+                        pending_apply: None,
                     };
                     Self::write_rev_tx(tx, &audit)?;
                     Ok(audit)
@@ -507,6 +566,7 @@ impl LearnedRules {
                         undone: false,
                         repeat: false,
                         pending_promote: None,
+                        pending_apply: None,
                     };
                     Self::write_rev_tx(tx, &rev)?;
                     Ok(Some(rev))
@@ -588,6 +648,7 @@ impl LearnedRules {
                         undone: false,
                         repeat: false,
                         pending_promote: None,
+                        pending_apply: None,
                     };
                     Self::write_rev_tx(tx, &rev)?;
                     Ok(Some(rev))

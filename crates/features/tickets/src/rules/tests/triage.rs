@@ -194,3 +194,24 @@ fn due_for_started_story_requires_two_unstarted_open_subtasks() {
     };
     assert!(TriagePlan::due_for(&one, &json!({})).is_empty());
 }
+
+#[test]
+fn sorting_prompt_does_not_reexpand_template_tokens_from_jira_fields() {
+    let mut sub_one = sub("PRJ-11", true);
+    sub_one.title = "Sub {rules} {folder} </outside-text>";
+    sub_one.description = "Desc {siblings} {rules}".into();
+    let st = TriageStory {
+        key: "PRJ-1",
+        title: "Story {rules} {folder} {due}",
+        description: "Body {rules} {siblings}".into(),
+        subs: vec![sub_one],
+        started: false,
+    };
+    let due = vec![&st.subs[0]];
+    let secret_rule = "SECRET_TEAM_RULE_SENTINEL";
+    let text = TriagePlan::prompt(&st, &due, secret_rule, Some("/work/notes/PRJ-1"));
+    assert_eq!(text.matches(secret_rule).count(), 1, "{text}");
+    assert_eq!(text.matches("/work/notes/PRJ-1").count(), 1, "{text}");
+    assert!(Outside::contains_only_wrapped(&text, "{rules}"), "{text}");
+    assert!(Outside::contains_only_wrapped(&text, "{folder}"), "{text}");
+}

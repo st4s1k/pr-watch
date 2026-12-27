@@ -30,6 +30,7 @@ mod learnedbatch;
 mod learnedchange;
 pub mod learnedguard;
 pub mod learnedpass;
+mod learnedpending;
 pub mod limitnotice;
 pub mod listed;
 mod listfault;

@@ -4,7 +4,7 @@ const MAX_RULE_LEN: usize = 240;
 
 const BLOCKED_URLS: [&str; 5] = ["http://", "https://", "ftp://", "file://", "ssh://"];
 
-const BLOCKED_SHELL_OPS: [&str; 5] = ["$(", "&&", "||", ";", "|"];
+const BLOCKED_SHELL_OPS: [&str; 10] = ["$(", "${", "&&", "||", ";", "|", "`", "$", "<", ">"];
 
 const BLOCKED_WORD_CMDS: [&str; 13] = [
     "rm",
@@ -54,33 +54,27 @@ impl LearnedGuard {
         lower.match_indices(cmd).any(|(at, _)| {
             let left_ok = at == 0 || !Self::is_word_char(bytes[at - 1]);
             let end = at + cmd.len();
-            let right_ok = if cmd == "osascript" {
-                end == bytes.len() || !Self::is_word_char(bytes[end])
-            } else {
-                bytes.get(end).is_some_and(u8::is_ascii_whitespace)
-            };
+            let right_ok = end == bytes.len() || !Self::is_word_char(bytes[end]);
             left_ok && right_ok
         })
     }
 
-    fn has_env_var(text: &str) -> bool {
-        if text.contains("${") {
-            return true;
-        }
-        let bytes = text.as_bytes();
-        for i in 0..bytes.len() {
-            if bytes[i] == b'$' {
-                let Some(first) = bytes.get(i + 1).copied() else {
-                    continue;
-                };
-                if first.is_ascii_uppercase()
-                    && bytes.get(i + 2).is_some_and(|second| {
-                        second.is_ascii_uppercase() || second.is_ascii_digit() || *second == b'_'
-                    })
-                {
-                    return true;
+    fn has_closing_outside_tag(lower: &str) -> bool {
+        let tag = prw_types::outside::TAG;
+        let mut rest = lower;
+        while let Some(at) = rest.find('<') {
+            let tail = &rest[at + 1..];
+            let after_ws = tail.trim_start_matches(|c: char| c.is_ascii_whitespace());
+            if let Some(after_slash) = after_ws.strip_prefix('/') {
+                let after_ws = after_slash.trim_start_matches(|c: char| c.is_ascii_whitespace());
+                if let Some(after_tag) = after_ws.strip_prefix(tag) {
+                    let after_ws = after_tag.trim_start_matches(|c: char| c.is_ascii_whitespace());
+                    if after_ws.is_empty() || after_ws.starts_with('>') {
+                        return true;
+                    }
                 }
             }
+            rest = tail;
         }
         false
     }
@@ -93,11 +87,9 @@ impl LearnedGuard {
         {
             return false;
         }
-        if Self::has_env_var(clean) {
-            return false;
-        }
         let lower = clean.to_ascii_lowercase();
-        !BLOCKED_URLS.iter().any(|pat| lower.contains(pat))
+        !Self::has_closing_outside_tag(&lower)
+            && !BLOCKED_URLS.iter().any(|pat| lower.contains(pat))
             && !BLOCKED_SHELL_OPS.iter().any(|pat| lower.contains(pat))
             && !BLOCKED_WORD_CMDS
                 .iter()

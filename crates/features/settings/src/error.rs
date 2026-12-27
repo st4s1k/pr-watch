@@ -7,8 +7,6 @@ use prw_core::configkept::ConfigReadError;
 pub enum Error {
     #[error(transparent)]
     Config(#[from] ConfigReadError),
-    #[error("no config.json yet: run the setup first")]
-    NoConfig,
     #[error("no config at {}", .0.display())]
     NoConfigAt(PathBuf),
     #[error("the backup is not kept: {0}")]
@@ -44,8 +42,7 @@ impl Error {
             Self::Config(_) => {
                 format!("{self}: Undo last save, or fix it by hand first")
             }
-            Self::NoConfig
-            | Self::NoConfigAt(_)
+            Self::NoConfigAt(_)
             | Self::NoBackup(_)
             | Self::NotSaved { .. }
             | Self::Json { .. }

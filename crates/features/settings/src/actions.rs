@@ -34,7 +34,6 @@ impl Press<'_> {
     }
 
     fn hours(&self, from: &str, to: &str, on: Option<bool>) -> Result<String, Error> {
-        self.need_config()?;
         self.put_hours(from, to, on)
             .map_err(|why| Error::Refused(format!("Not saved: {why}")))
     }
@@ -48,13 +47,6 @@ impl Press<'_> {
         Some(said(self.flip(switch, on, repo)))
     }
 
-    fn need_config(&self) -> Result<(), Error> {
-        match ConfigFile::of(self.state_dir).read_raw()? {
-            Some(_) => Ok(()),
-            None => Err(Error::NoConfig),
-        }
-    }
-
     fn interval(&self, after: bool, seconds: Option<i64>) -> Result<String, Error> {
         let key = if after {
             "after_hours_interval"
@@ -65,7 +57,6 @@ impl Press<'_> {
         let Some(seconds) = seconds.filter(|n| broken(rule, &json!(n)).is_none()) else {
             return Err(rule.rule.into());
         };
-        self.need_config()?;
         let said = if key == "check_interval" {
             if seconds == 0 {
                 "manual checking".to_string()
@@ -94,7 +85,6 @@ impl Press<'_> {
 
     fn whats_new(&self, on: Option<bool>) -> Result<String, Error> {
         let on = on.ok_or("on: true or false")?;
-        self.need_config()?;
         ConfigFile::of(self.state_dir).key(
             &["update_show_whats_new"],
             json!(on),
@@ -157,7 +147,6 @@ impl Press<'_> {
     }
 
     pub fn add_repo(&self, repo: &str) -> Result<String, Error> {
-        self.need_config()?;
         let repo = repo.trim();
         if !pattern::REPO.fits(repo) {
             return Err(Error::Refused("Name it as owner/name.".into()));

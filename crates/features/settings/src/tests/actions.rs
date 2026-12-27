@@ -67,12 +67,27 @@ fn add_repo_refuses_a_short_name_another_repo_holds() {
 }
 
 #[test]
-fn add_repo_needs_the_config_the_setup_made() {
-    let folder = std::env::temp_dir().join(format!("prw-addrepo-none-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    let state_dir = StateDir::new(folder);
-    let why = press(&state_dir).add_repo("o/n").unwrap_err();
-    assert_eq!(why.to_string(), "no config.json yet: run the setup first");
+fn first_presses_make_the_config_when_there_is_none() {
+    let state_dir = StateDir::new(fresh_dir("prw-addrepo-none"));
+    let press = press(&state_dir);
+    press.add_repo("o/n").unwrap();
+    press.interval(false, Some(300)).unwrap();
+    press.hours("08:00", "17:00", Some(true)).unwrap();
+    press.whats_new(Some(false)).unwrap();
+    let saved: Value =
+        serde_json::from_str(&fs::read_to_string(state_dir.config()).unwrap()).unwrap();
+    assert_eq!(saved["repos"], json!([{"repo": "o/n"}]));
+    assert_eq!(saved["check_interval"], json!(300));
+    assert_eq!(saved["working_hours"]["on"], json!(true));
+    assert_eq!(saved["update_show_whats_new"], json!(false));
+}
+
+#[test]
+fn a_press_keeps_a_config_that_does_not_parse() {
+    let state_dir = StateDir::new(fresh_dir("prw-addrepo-broken"));
+    fs::write(state_dir.config(), "{not json").unwrap();
+    press(&state_dir).add_repo("o/n").unwrap_err();
+    assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), "{not json");
 }
 
 #[test]

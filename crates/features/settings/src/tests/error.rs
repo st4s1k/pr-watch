@@ -13,10 +13,6 @@ fn the_settings_errors_keep_their_words() {
         words
     );
     assert_eq!(
-        Error::NoConfig.to_string(),
-        "no config.json yet: run the setup first"
-    );
-    assert_eq!(
         Error::NoConfigAt(PathBuf::from("/x/config.json")).to_string(),
         "no config at /x/config.json"
     );

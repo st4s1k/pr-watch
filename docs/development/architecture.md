@@ -1,10 +1,8 @@
 # Architecture
 
-How the code is laid out today. The rules it follows are decisions: [The code keeps six rules](../../decisions/the-code-keeps-six-rules-three-layers-one-owner-pe.md)
-and [The code is one tree of types under `App`](../../decisions/the-code-is-one-tree-of-types-under-app-each-job.md).
-Two tests hold this page's tables (below). Back to [Development](README.md).
+How the code is laid out today. Two tests hold this page's tables (below). Back to [Development](README.md).
 
-PR Watch runs as one desktop app process (`PR Watch.app`, from `pr-watch-app`) with the egui window on the main thread and check and review loops on worker threads, plus two Rust CLI tools shipped off `PATH`: `pr-watch` (reviews) and `ticket-workflow` (delivery) and one session host. The app adds its `bin/` folder to each session's `PATH`. There is no local HTTP server. The old Python app is gone; its rules live in [`DECISIONS.md`](../../DECISIONS.md) and in the tests.
+PR Watch runs as one desktop app process (`PR Watch.app`, from `pr-watch-app`) with the egui window on the main thread and check and review loops on worker threads, plus two Rust CLI tools shipped off `PATH`: `pr-watch` (reviews) and `ticket-workflow` (delivery) and one session host. The app adds its `bin/` folder to each session's `PATH`. There is no local HTTP server. The old Python app is gone; its rules live in the tests.
 
 ![PR Watch architecture: one app process holding the check loop, feature crates, store, DbWatch, slices, and egui window, handing work over to PR Watch Session and the CLIs through pr-watch.db](architecture.png)
 
@@ -67,11 +65,9 @@ crates/
                  nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only; its tests (tests/all.rs) are one program
   window/        prw-window: the egui window, on prw-ui; it reads state in-process through
                  typed `Prw` methods (`BackendPrw` in `prw-app` over typed `ArcSwap<Slices>` and `prw-backend`), keeps the layout of its panes and folds, and draws the app icon
-                 from assets/icon.svg, assets/icon-plus.svg, assets/icon-dev.svg and assets/icon-template.svg; its tests (tests/all.rs) are one program
+                 from assets/icon.svg, assets/icon-plus.svg and assets/icon-template.svg; its tests (tests/all.rs) are one program
 skills-prw/      the skills PR Watch ships, in `pr-watch` and `ticket-workflow` words
-plugins/         a local Claude Code plugin; never shipped
 bin/             release.sh (the release cut; `crates/bundle` builds the app and its DMG)
-dev/             the development tools (the queue runner, the devboard, specs); never shipped
 ```
 
 Owners (strays: places outside the owner that still do the job; each has an `allow` line, and the `Removed by` column names its item):
@@ -88,7 +84,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`); each state names its `Mover` in `crates/core/src/table.rs` (`Session`, `Timer`, `Check`, `You`, `Itself`, `End`), head-pinned `ReadAt` and pure `rules/` across the PR flow | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | action | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | ticket-workflow | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
-| look | `Palette` (`theme.rs`) | ui | 0 raw colours, 44 raw sizes and 0 hand-built tables stay in the files of `KEPT` in `crates/codeguard/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
+| look | `Palette` (`theme.rs`) | ui | 0 raw colours, 21 raw sizes and 0 hand-built tables stay in the files of `KEPT` in `crates/codeguard/tests/rules.rs` across `ui` and `window`, and that list only falls | none queued |
 | egui window | `Window`, `App` | window | none: every pane reads `prw-backend` in-process through `Prw` (no HTTP server; the sample lines of `data.rs` went with part 34, when Recent moved) | none queued |
 
 Two tests keep the counts from rising: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
@@ -96,7 +92,7 @@ crate) and `code.rs` block `owners` (`.as_str()` matches and `_ =>` arms on our 
 No file holds a count. Each test counts the change's files and the files of its base (the merge-base with `origin/main`, read from git;
 in the cloud `PRW_SHAPE_BASE` carries it) and fails when a count of any crate rose. A copy without a main says it did not compare;
 a base sha that cannot be read fails. A train compares its tip with the base, so one car that shrinks can hide one that grows; the sum still falls.
-`code_shape` also counts `long_lines` per crate (lines above 100 in each non-test function, including `board-window` and `ticketboard`).
-`code_shape` also counts `near_same_lines` per crate (non-test functions of 40+ word tokens sharing over 1/3 of 6-token runs, excluding `ticketboard`).
-`code.rs` block `code_comments` fails on any comment in a Rust file under `crates/` or `dev/`. Clippy bans `Gh::find`,
+`code_shape` also counts `long_lines` per crate (lines above 100 in each non-test function).
+`code_shape` also counts `near_same_lines` per crate (non-test functions of 40+ word tokens sharing over 1/3 of 6-token runs).
+`code.rs` block `code_comments` fails on any comment in a Rust file under `crates/`. Clippy bans `Gh::find`,
 `Command::new` and the clock reads (`crates/clippy.toml`); `core`, `store`, `types` and `adapters` are exempt.

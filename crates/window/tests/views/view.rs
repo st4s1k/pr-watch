@@ -6,8 +6,6 @@ use crate::common::windowed::served;
 use crate::look;
 use eframe::egui::{vec2, Context, Pos2, Rect, Vec2};
 use egui_kittest::Harness;
-#[cfg(feature = "dev")]
-use prw_dev::Board;
 use prw_ui::collision;
 use prw_ui::kit_harness::semibold_as_regular;
 use prw_window::app::App;
@@ -68,8 +66,6 @@ pub struct View {
     tickets: World,
     reviews: World,
     reads: Vec<(&'static str, World)>,
-    #[cfg(feature = "dev")]
-    board: Option<fn(Fill) -> Board>,
     feed: Box<Feeding>,
     set_up: Rc<dyn Fn(&mut App)>,
     step: Box<dyn Fn(&mut Window)>,
@@ -86,8 +82,6 @@ impl View {
             tickets: World::fixed(TICKETS_WORLD),
             reviews: World::fixed(REVIEWS_WORLD),
             reads: Vec::new(),
-            #[cfg(feature = "dev")]
-            board: None,
             feed: Box::new(|_, _| {}),
             set_up: Rc::new(|_| {}),
             step: Box::new(|_| {}),
@@ -117,14 +111,6 @@ impl View {
     pub fn answering(mut self, path: &'static str, world: World) -> View {
         self.reads.push((path, world));
         self
-    }
-
-    #[cfg(feature = "dev")]
-    pub fn board(self, board: fn(Fill) -> Board) -> View {
-        View {
-            board: Some(board),
-            ..self
-        }
     }
 
     pub fn feeding(self, feed: impl Fn(&mut Fixed, Fill) + 'static) -> View {
@@ -165,8 +151,6 @@ impl View {
         let set_up = Rc::clone(&self.set_up);
         let pane = self.pane;
         let size = Self::size(width);
-        #[cfg(feature = "dev")]
-        let board = self.board.map(|board| board(fill));
         let mut window = look::pane_window_in(
             face.setup(),
             &name,
@@ -174,13 +158,6 @@ impl View {
             size,
             self.fed(fill),
             move |app| {
-                #[cfg(feature = "dev")]
-                app.frame.set_dev_tools(board.is_some());
-                #[cfg(feature = "dev")]
-                if let Some(board) = board {
-                    app.state.dev_panes.set_board(board);
-                    app.focus_pane(pane);
-                }
                 set_up(app);
             },
         );

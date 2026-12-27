@@ -43,7 +43,6 @@ pub struct FieldsSection<'a> {
 
 impl FieldsSection<'_> {
     pub fn ui(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
-        crate::profile_fn!();
         let Some(fields) = self.settings.fields.answer.clone() else {
             return;
         };
@@ -384,7 +383,6 @@ impl FieldsSection<'_> {
     }
 
     fn setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
-        crate::profile_fn!();
         if setting.parts.iter().any(|part| part.kind.is_tool()) {
             self.tool_setting(ui, setting, asks);
             return;

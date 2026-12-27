@@ -9,7 +9,6 @@ publish.workspace = true
 [features]
 default = ["plus"]
 plus = []
-dev = ["plus"]
 
 [lints]
 workspace = true

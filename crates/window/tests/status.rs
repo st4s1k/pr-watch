@@ -129,7 +129,7 @@ fn stuck_sessions_and_jira_not_answering_add_counts_and_tones() {
 }
 
 #[test]
-fn combined_problems_and_devboard_summary_sum_and_take_worst_tone() {
+fn combined_problems_and_extra_summary_sum_and_take_worst_tone() {
     let mut all_red = State::new();
     errors_state(&mut all_red, 1, Some("error"));
     sessions_state(&mut all_red, 2);
@@ -151,7 +151,7 @@ fn combined_problems_and_devboard_summary_sum_and_take_worst_tone() {
 }
 
 #[test]
-fn a_devboard_tone_worse_than_the_windows_wins_and_its_count_adds() {
+fn an_extra_tone_worse_than_the_windows_wins_and_its_count_adds() {
     let mut warnings = State::new();
     errors_state(&mut warnings, 2, Some("warning"));
     assert_eq!(summary(&warnings, Some((2, Tone::Red))), (4, Tone::Red));
@@ -398,7 +398,6 @@ fn pressing_status_rows_opens_their_panes() {
     assert_eq!(harness.state().frame.view, MainView::MyTickets);
 }
 
-#[cfg(not(feature = "dev"))]
 #[test]
 fn standard_build_shows_status_and_load_without_done() {
     let (prw, _) = Watching::new();
@@ -428,7 +427,6 @@ fn narrow_window_still_draws_status() {
     tighter.get_by_label("Status 4");
 }
 
-#[cfg(not(feature = "dev"))]
 #[test]
 fn top_bar_standard_after_pictures() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {

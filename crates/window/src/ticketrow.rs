@@ -97,7 +97,6 @@ struct Head {
 
 impl RowView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Painted {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let indent = f32::from(self.look.depth) * theme::TREE_STEP;

@@ -153,7 +153,6 @@ pub struct KeysSection<'a> {
 
 impl KeysSection<'_> {
     pub fn ui(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let keys = &mut self.settings.keys;
         keys.drawn = true;
@@ -218,7 +217,6 @@ impl KeysSection<'_> {
         busy: bool,
         asks: &mut Vec<SettingsAsk>,
     ) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let recording = keys.recording == Some(act);
         let key = keys.table.key_of(act);

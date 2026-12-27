@@ -241,7 +241,6 @@ fn a_kept_layout_naming_a_tool_this_build_lacks_drops_that_tool() {
     assert!(!app.on_screen(Pane::Detail));
 }
 
-#[cfg(not(feature = "dev"))]
 #[test]
 fn a_release_build_has_no_ui_kit() {
     assert!(
@@ -363,7 +362,7 @@ fn cmd_8_and_the_next_tool_keys_show(eighth: Pane, next: Pane) {
     assert!(shown(harness.state(), next));
 }
 
-#[cfg(all(feature = "plus", not(feature = "dev")))]
+#[cfg(feature = "plus")]
 #[test]
 fn keys_show_the_nth_pane_and_the_next_one() {
     cmd_8_and_the_next_tool_keys_show(Pane::Sessions, Pane::Logs);
@@ -412,7 +411,6 @@ fn ctrl_tab_steps_from_the_detail_through(panes: &[Pane]) {
     assert_eq!(seen, expected);
 }
 
-#[cfg(not(feature = "dev"))]
 #[test]
 fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
     ctrl_tab_steps_from_the_detail_through(&[
@@ -727,79 +725,9 @@ fn the_bottom_panel_runs_under_both_side_panels() {
     assert!(logs.top() >= side.bottom() - 1.0);
 }
 
-#[allow(clippy::disallowed_methods)]
-fn cargo_says(root: &Path, args: &[&str]) -> Vec<u8> {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let output = std::process::Command::new(cargo)
-        .args(args)
-        .current_dir(root)
-        .output()
-        .expect("run cargo");
-    assert!(output.status.success(), "cargo {args:?} failed");
-    output.stdout
-}
-
 #[test]
-fn no_release_build_has_puffin() {
+fn no_release_build_has_dev_feature() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let metadata: Value = serde_json::from_slice(&cargo_says(
-        &root,
-        &["metadata", "--format-version", "1", "--no-deps"],
-    ))
-    .expect("cargo metadata is JSON");
-    let package = |name: &str| {
-        metadata["packages"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|found| found["name"] == name)
-            .unwrap_or_else(|| panic!("the workspace has no package {name}"))
-            .clone()
-    };
-    let window = package("prw-window");
-    let puffin = window["dependencies"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|dep| dep["name"] == "puffin")
-        .expect("the window holds puffin");
-    assert_eq!(
-        puffin["optional"], true,
-        "puffin is an optional dependency of the window's dev feature"
-    );
-    assert_eq!(
-        package("prw-app")["features"]["dev"],
-        serde_json::json!(["plus", "prw-window/dev", "prw-backend/dev", "dep:prw-dev"]),
-        "prw-app forwards its dev feature to plus, the window, backend and prw-dev"
-    );
-    assert_eq!(
-        package("prw-backend")["features"]["dev"],
-        serde_json::json!(["plus", "prw-updates/dev"]),
-        "prw-backend forwards its dev feature to plus and updates"
-    );
-
-    let release = cargo_says(
-        &root,
-        &[
-            "tree",
-            "--workspace",
-            "-e",
-            "no-dev",
-            "--locked",
-            "--prefix",
-            "none",
-        ],
-    );
-    let release = String::from_utf8(release).expect("cargo tree is text");
-    let found: Vec<&str> = release
-        .lines()
-        .filter(|line| line.starts_with("puffin"))
-        .collect();
-    assert!(
-        found.is_empty(),
-        "the crates a release builds hold puffin: {found:?}"
-    );
-
     for script in ["bin/release.sh", ".github/workflows/release-build.yml"] {
         let text = std::fs::read_to_string(root.join(script)).expect("a build script");
         for line in text.lines() {
@@ -810,16 +738,14 @@ fn no_release_build_has_puffin() {
             );
         }
     }
-    for (edition, linked, allows_dev) in [
-        (prw_bundle::Edition::Plain, false, false),
-        (prw_bundle::Edition::Plain, true, false),
-        (prw_bundle::Edition::Plus, false, false),
-        (prw_bundle::Edition::Dev, false, true),
+    for (edition, linked) in [
+        (prw_bundle::Edition::Plain, false),
+        (prw_bundle::Edition::Plain, true),
+        (prw_bundle::Edition::Plus, false),
     ] {
         let flags = edition.feature_args(linked);
-        assert_eq!(
-            flags.contains(&"dev"),
-            allows_dev,
+        assert!(
+            !flags.contains(&"dev"),
             "{edition:?} (linked={linked}) unexpected dev feature: {flags:?}"
         );
     }
@@ -1898,39 +1824,27 @@ fn top_bar_shows_status_count_at_520_without_overlap() {
     let wide_font = !cfg!(target_os = "macos") || std::env::var_os("PRW_TEST_FONT").is_some();
     let width = if wide_font { 560.0_f32 } else { 524.0_f32 };
     let height = 700.0_f32;
-    #[cfg(feature = "dev")]
-    let modes = [false, true];
-    #[cfg(not(feature = "dev"))]
-    let modes = [false];
-    for dev_on in modes {
-        let asked = Arc::new(AtomicUsize::new(0));
-        let prw = Counting::with_bars(asked);
-        let mut h =
-            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-                .with_size(vec2(width, height))
-                .build_eframe(move |_cc| {
-                    let mut app = App::new(
-                        fresh(&format!("bars-status-520-{dev_on}.json")),
-                        Box::new(prw),
-                    );
-                    #[cfg(feature = "dev")]
-                    app.frame.set_dev_tools(dev_on);
-                    app.state
-                        .errors
-                        .set_answer(Some(prw_window::errors::ErrorsAnswer {
-                            summary: prw_window::errors::Summary {
-                                open: 3,
-                                worst: Some("error".into()),
-                            },
-                            errors: Vec::new(),
-                        }));
-                    app
-                });
-        h.run_steps(4);
-        h.get_by_role_and_label(Role::Button, "Status 3");
-        let top_band = Rect::from_min_max(pos2(0.0, 0.0), pos2(width, theme::BAR + 2.0));
-        assert_bar_clear(&h, "top_bar (520)", top_band, width);
-    }
+    let asked = Arc::new(AtomicUsize::new(0));
+    let prw = Counting::with_bars(asked);
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+        .with_size(vec2(width, height))
+        .build_eframe(move |_cc| {
+            let mut app = App::new(fresh("bars-status-520.json"), Box::new(prw));
+            app.state
+                .errors
+                .set_answer(Some(prw_window::errors::ErrorsAnswer {
+                    summary: prw_window::errors::Summary {
+                        open: 3,
+                        worst: Some("error".into()),
+                    },
+                    errors: Vec::new(),
+                }));
+            app
+        });
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::Button, "Status 3");
+    let top_band = Rect::from_min_max(pos2(0.0, 0.0), pos2(width, theme::BAR + 2.0));
+    assert_bar_clear(&h, "top_bar (520)", top_band, width);
 }
 
 #[test]
@@ -1967,30 +1881,4 @@ fn fresh_default_starts_calm_while_saved_layout_is_kept() {
     let (legacy_app, _) = app_at(&legacy_file);
     assert!(legacy_app.on_screen(Pane::Detail));
     assert!(legacy_app.frame.right_labels);
-}
-
-#[cfg(feature = "dev")]
-mod developer {
-    use super::*;
-
-    #[test]
-    fn a_developer_build_lists_the_ui_kit_in_the_view_menu() {
-        assert!(Pane::ALL.contains(&Pane::UiKit));
-        assert!(Pane::UiKit.in_view_menu(false));
-    }
-
-    #[test]
-    fn keys_show_the_nth_pane_and_the_next_one() {
-        cmd_8_and_the_next_tool_keys_show(Pane::Chat, Pane::Usage);
-    }
-
-    #[test]
-    fn ctrl_tab_steps_through_the_tools_of_a_slot() {
-        ctrl_tab_steps_from_the_detail_through(&[
-            Pane::Queue,
-            Pane::Chat,
-            Pane::Usage,
-            Pane::BuildUsage,
-        ]);
-    }
 }

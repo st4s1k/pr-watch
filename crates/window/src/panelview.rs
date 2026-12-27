@@ -26,7 +26,6 @@ enum StateSpot {
 
 impl PanelView {
     pub fn show(ui: &mut Ui, state: &PanelState, checking: bool) -> Option<PanelGo> {
-        crate::profile_fn!();
         let fill = ui.visuals().panel_fill;
         ui.painter().rect_filled(ui.max_rect(), 0.0, fill);
         ui.set_width(theme::PANEL_WIDTH);
@@ -400,7 +399,6 @@ impl PanelView {
     }
 
     fn pr_row(ui: &mut Ui, row: &PanelRow) -> Option<String> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) = Self::row(ui, theme::ROW);
         response.widget_info(|| {

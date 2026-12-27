@@ -21,7 +21,6 @@ pub struct RecentPane<'a> {
 
 impl RecentPane<'_> {
     pub fn ui(&self, ui: &mut Ui) -> Option<RecentGo> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
@@ -56,7 +55,6 @@ impl RecentPane<'_> {
     }
 
     fn line(ui: &mut Ui, item: &RecentItem, now: i64) -> Option<RecentGo> {
-        crate::profile_fn!();
         let kind = item.kind();
         let url = item.url.as_deref().filter(|url| !url.is_empty());
         let update = kind == RecentKind::Update && url.is_none();

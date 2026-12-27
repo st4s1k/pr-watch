@@ -14,6 +14,7 @@ doctest = false
 [[bin]]
 name = "pr-watch-app"
 path = "src/main.rs"
+test = false
 
 [[test]]
 name = "all"
@@ -22,7 +23,6 @@ path = "tests/all.rs"
 [features]
 default = ["plus"]
 plus = ["prw-window/plus", "prw-backend/plus"]
-dev = ["plus", "prw-window/dev", "prw-backend/dev", "dep:prw-dev"]
 
 [lints]
 workspace = true
@@ -36,7 +36,6 @@ prw-backend.workspace = true
 prw-chat.workspace = true
 prw-cli.workspace = true
 prw-core.workspace = true
-prw-dev = { path = "../../dev/board-window", optional = true }
 prw-errors.workspace = true
 prw-sessions.workspace = true
 prw-store.workspace = true

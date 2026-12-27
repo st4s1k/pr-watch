@@ -149,7 +149,6 @@ pub struct Painted {
 
 impl SessionRowView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Painted {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let width = ui.available_width();
         let opens = self.row.opens();

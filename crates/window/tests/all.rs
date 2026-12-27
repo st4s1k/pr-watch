@@ -6,9 +6,6 @@ mod clock;
 mod common;
 #[path = "profile/long.rs"]
 mod long;
-#[cfg(feature = "dev")]
-#[path = "profile/measured.rs"]
-mod measured;
 #[path = "common/panelled.rs"]
 mod panelled;
 #[path = "profile/screen.rs"]
@@ -47,11 +44,6 @@ mod claudeinstructions;
 mod closemark;
 #[cfg(feature = "plus")]
 mod controls;
-#[cfg(feature = "dev")]
-mod devchat;
-mod devchatbutton;
-#[cfg(feature = "dev")]
-mod devpanes;
 mod dialogfoot;
 mod dialogframe;
 #[cfg(target_os = "macos")]
@@ -105,8 +97,6 @@ mod pending;
 mod picturedialog;
 #[cfg(feature = "plus")]
 mod presses;
-#[cfg(feature = "dev")]
-mod profile;
 #[cfg(feature = "plus")]
 mod questions;
 mod queue;
@@ -159,15 +149,11 @@ mod topbar;
 mod topmenus;
 mod tray;
 mod traypictures;
-#[cfg(feature = "dev")]
-mod uikit;
 mod updatecheck;
 mod updateline;
 mod updatenews;
 mod usage;
 mod usagelayout;
-#[cfg(feature = "dev")]
-mod usageline;
 #[cfg(feature = "plus")]
 mod views;
 mod waitform;
@@ -176,5 +162,3 @@ mod wake;
 mod welcome;
 mod widthmatrix;
 mod widthplan;
-#[cfg(feature = "dev")]
-mod windowhosts;

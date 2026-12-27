@@ -458,12 +458,8 @@ fn a_hidden_frame_slow_in_the_icon_or_in_its_menu_names_that_part() {
 fn offered(bars: &Bars, pane: Pane) -> bool {
     let menus = bars.app_menus.lock().unwrap();
     let menu = menus.last().expect("the app menu was set");
-    #[cfg(feature = "dev")]
-    let items = menu.view_panes.iter().chain(&menu.dev_panes);
-    #[cfg(not(feature = "dev"))]
-    let items = menu.view_panes.iter();
-    items
-        .into_iter()
+    menu.view_panes
+        .iter()
         .find(|item| item.action == MenuAction::Show(pane))
         .expect("the pane is in the View menu")
         .enabled
@@ -472,12 +468,10 @@ fn offered(bars: &Bars, pane: Pane) -> bool {
 #[test]
 fn a_pane_opened_from_the_keyboard_is_in_the_app_menu_one_frame_later_set_once() {
     let (mut harness, bars) = open_with_icon("key-app-menu.json");
-    #[cfg(all(feature = "plus", not(feature = "dev")))]
+    #[cfg(feature = "plus")]
     let pane = Pane::Sessions;
     #[cfg(not(feature = "plus"))]
     let pane = Pane::Logs;
-    #[cfg(feature = "dev")]
-    let pane = Pane::Chat;
     assert!(offered(&bars, pane));
     let before = bars.app_menus.lock().unwrap().len();
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num8);

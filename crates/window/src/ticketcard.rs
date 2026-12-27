@@ -91,7 +91,6 @@ impl TicketCardView<'_> {
         folds: &mut Folds,
         asks: &mut TicketAsks,
     ) -> CardDrawn {
-        crate::profile_fn!();
         let mut pressed = None;
         let mut plan_rect = None;
         ui.add_space(theme::ROW_GAP);

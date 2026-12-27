@@ -38,7 +38,6 @@ impl ReviewDetail<'_> {
     }
 
     pub fn show(&mut self, ui: &mut Ui) -> Option<ReviewsGo> {
-        crate::profile_fn!();
         let mut go = None;
         let margin = Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN);
         ScrollArea::vertical()

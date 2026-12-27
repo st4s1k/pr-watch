@@ -6,8 +6,6 @@ use crate::chatstate::{ChatEvent, ChatUse};
 use crate::chattabs::ChatTabs;
 use crate::claimask::{ClaimAskState, ClaimTarget};
 use crate::clickedpr::{ClickedPr, PrPlace, UnlistedPr};
-#[cfg(feature = "dev")]
-use crate::devpanes::DevPanes;
 use crate::did::{DidPanel, DidView};
 use crate::drawlag::DrawLag;
 use crate::errors::ErrorsState;
@@ -36,8 +34,6 @@ use crate::startask::StartAsk;
 use crate::terminal::TerminalState;
 use crate::ticketlist::TicketsState;
 use crate::tools::ToolAsk;
-#[cfg(feature = "dev")]
-use crate::uikit::UiKitState;
 use crate::updateline::UpdateState;
 use crate::updatenews::UpdateNews;
 use crate::usage::UsageState;
@@ -74,10 +70,6 @@ pub struct State {
     pub review_ask: Option<ReviewAsk>,
     pub add_repo: Option<AddRepo>,
     pub search: Option<Search>,
-    #[cfg(feature = "dev")]
-    pub ui_kit: UiKitState,
-    #[cfg(feature = "dev")]
-    pub dev_panes: DevPanes,
     pub settings: SettingsState,
     pub welcome: WelcomeState,
     pub tickets: TicketsState,
@@ -136,10 +128,6 @@ impl State {
             review_ask: None,
             add_repo: None,
             search: None,
-            #[cfg(feature = "dev")]
-            ui_kit: UiKitState::new(),
-            #[cfg(feature = "dev")]
-            dev_panes: DevPanes::new(),
             settings: SettingsState::new(),
             welcome: WelcomeState::new(),
             tickets: TicketsState::new(),
@@ -261,11 +249,7 @@ impl State {
             self.chats.open(prw, ChatUse::needed(&ask));
             opened = true;
         }
-        #[cfg(not(feature = "dev"))]
         let _ = ctx;
-        #[cfg(feature = "dev")]
-        self.dev_panes
-            .check_settle(ctx, &mut self.chats, prw, prw_types::clock::now());
         opened
     }
 

@@ -240,7 +240,6 @@ pub struct MyTickets<'a> {
 
 impl MyTickets<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<TicketsRead> {
-        crate::profile_fn!();
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         let refresh = self.header(ui);
         self.says(ui);
@@ -561,7 +560,6 @@ impl Opening<'_> {
         actions: &[RowAction],
         fold: &Fold<'_>,
     ) -> (Rect, Vec<Kid>) {
-        crate::profile_fn!();
         let picked = self.picked.as_deref() == Some(row.key.as_str());
         let open = row.opens() && self.folds.open(fold, false);
         let plan_open = self

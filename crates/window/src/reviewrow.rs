@@ -44,7 +44,6 @@ impl ReviewRowView<'_> {
     }
 
     pub fn show(&self, ui: &mut Ui) -> ReviewRowDrawn {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let high = theme::REVIEW_ROW;

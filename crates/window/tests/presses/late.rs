@@ -212,11 +212,6 @@ macro_rules! hold_every_answer {
                 self.inner.layout_store(path)
             }
 
-            #[cfg(feature = "dev")]
-            fn profile_store(&self, path: PathBuf) -> Box<dyn prw_window::profile::ProfileStore> {
-                self.inner.profile_store(path)
-            }
-
             $(fn $method(&self $(, $arg: $ty)*) -> Receiver<Result<$answer, String>> {
                 self.held(
                     stringify!($method),

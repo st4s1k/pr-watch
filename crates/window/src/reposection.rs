@@ -99,7 +99,6 @@ impl ReposSection<'_> {
         names: &RepoNames,
         asks: &mut Vec<ToolAsk>,
     ) {
-        crate::profile_fn!();
         let key = &names.key;
         let fold = Folds::repo(&repo.repo);
         let open = self.folds.open(&fold, false);

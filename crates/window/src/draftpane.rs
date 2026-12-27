@@ -32,7 +32,6 @@ pub struct DraftPane<'a> {
 
 impl DraftPane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<DraftGo> {
-        crate::profile_fn!();
         let mut go = None;
         let shown = self.state.shown.clone();
         let margin = Margin::symmetric(theme::PANE_PAD, theme::SMALL_MARGIN);
@@ -80,7 +79,6 @@ impl DraftPane<'_> {
     }
 
     fn head(ui: &mut Ui, draft: Option<&Draft>, go: &mut Option<DraftGo>) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let title = draft.map_or(Pane::Draft.title(), |draft| draft.heading());
         SplitRow::single(SplitRow::icon_button_w())
@@ -178,7 +176,6 @@ impl DraftPane<'_> {
     }
 
     fn fields(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
-        crate::profile_fn!();
         ScrollArea::vertical()
             .id_salt("draft_fields")
             .auto_shrink([false, false])
@@ -319,7 +316,6 @@ impl DraftPane<'_> {
     }
 
     fn links(&self, ui: &mut Ui, draft: &Draft, shown: &[&str], go: &mut Option<DraftGo>) {
-        crate::profile_fn!();
         if draft.links.is_empty() {
             ui.label("(none)");
             return;
@@ -351,7 +347,6 @@ impl DraftPane<'_> {
     }
 
     fn read(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
-        crate::profile_fn!();
         ScrollArea::vertical()
             .id_salt("draft_body")
             .auto_shrink([false, false])

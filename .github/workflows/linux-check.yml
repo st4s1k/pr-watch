@@ -7,18 +7,12 @@ on:
 permissions:
   contents: read
 
-env:
-  PR_WATCH_TOOLS: ${{ github.workspace }}/dev
-
 jobs:
   changes:
     name: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      linux: ${{ steps.filter.outputs.linux }}
-      board: ${{ steps.filter.outputs.board }}
-      small: ${{ steps.filter.outputs.small }}
       base: ${{ steps.filter.outputs.base }}
     steps:
       - uses: actions/checkout@v4
@@ -32,55 +26,10 @@ jobs:
           git fetch --no-tags origin main || true
           BASE=$(git merge-base origin/main HEAD)
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
-          FILES=$(git diff --name-only origin/main...HEAD 2>/dev/null || true)
-          if [ -z "$FILES" ]; then
-            echo "linux=true" >> "$GITHUB_OUTPUT"
-            echo "board=true" >> "$GITHUB_OUTPUT"
-            echo "small=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          LINUX=false
-          BOARD=false
-          SMALL=false
-          while IFS= read -r f; do
-            case "$f" in
-              dev/board-window/*)
-                BOARD=true
-                ;;
-              dev/cargo-slot/Cargo.toml|dev/ticketboard/crates/*/Cargo.toml)
-                BOARD=true
-                SMALL=true
-                ;;
-              dev/cargo-slot/*|dev/ticketboard/crates/*)
-                SMALL=true
-                ;;
-              crates/ui/*|crates/core/*|crates/types/*|crates/processes/*|crates/answers/*|crates/action/*|crates/store/*|crates/adapters/*|crates/features/install/*|crates/features/settings/*|crates/features/updates/*|crates/features/errors/*|crates/features/writing/*|crates/host/*|Cargo.toml|Cargo.lock)
-                LINUX=true
-                BOARD=true
-                ;;
-              .github/workflows/linux-check.yml|.github/actions/*)
-                LINUX=true
-                BOARD=true
-                SMALL=true
-                ;;
-              .config/*|crates/*|rust/*)
-                LINUX=true
-                ;;
-            esac
-          done <<< "$FILES"
-          if [ "$LINUX$BOARD$SMALL" = "falsefalsefalse" ]; then
-            LINUX=true
-            BOARD=true
-            SMALL=true
-          fi
-          echo "linux=$LINUX" >> "$GITHUB_OUTPUT"
-          echo "board=$BOARD" >> "$GITHUB_OUTPUT"
-          echo "small=$SMALL" >> "$GITHUB_OUTPUT"
 
   lint:
     name: lint
     needs: changes
-    if: needs.changes.outputs.linux == 'true' || needs.changes.outputs.board == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -106,20 +55,15 @@ jobs:
           git config --global user.email linux-check@example.invalid
 
       - name: Format
-        if: needs.changes.outputs.linux == 'true'
         run: cargo fmt --check
 
       - name: Shipped clippy
-        if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
+        if: ${{ !cancelled() }}
         run: cargo clippy --lib --bins -- -D warnings
 
       - name: Clippy
-        if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
+        if: ${{ !cancelled() }}
         run: cargo clippy --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
-
-      - name: Dev clippy
-        if: ${{ !cancelled() && (needs.changes.outputs.linux == 'true' || needs.changes.outputs.board == 'true') }}
-        run: cargo clippy -p prw-app -p prw-window --all-targets --features dev -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
 
   guard:
     name: guard
@@ -149,55 +93,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: cargo nextest run --no-fail-fast --profile ci -p codeguard
 
-  dev:
-    name: dev
-    needs: changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - *checkout
-      - *rust
-      - *stubs
-
-      - name: Board format
-        if: needs.changes.outputs.board == 'true'
-        run: cargo fmt --manifest-path dev/board-window/Cargo.toml --check
-
-      - name: Board clippy
-        if: ${{ !cancelled() && needs.changes.outputs.board == 'true' }}
-        run: cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
-
-      - name: Small crates format and clippy
-        if: ${{ !cancelled() && needs.changes.outputs.small == 'true' }}
-        run: |
-          cargo fmt --manifest-path dev/ticketboard/crates/ticketboard/Cargo.toml --check
-          cargo fmt --manifest-path dev/cargo-slot/Cargo.toml --check
-          cargo clippy --manifest-path dev/ticketboard/crates/ticketboard/Cargo.toml --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
-          cargo clippy --manifest-path dev/cargo-slot/Cargo.toml --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
-
-      - name: Ticketboard tests
-        if: ${{ !cancelled() && needs.changes.outputs.small == 'true' }}
-        env:
-          TMPDIR: /dev/shm
-          TZ: Etc/GMT-3
-        run: cargo nextest run --no-fail-fast --profile ci --manifest-path dev/ticketboard/crates/ticketboard/Cargo.toml
-
-      - name: Cargo slot tests
-        if: ${{ !cancelled() && needs.changes.outputs.small == 'true' }}
-        env:
-          TMPDIR: /dev/shm
-        run: cargo nextest run --no-fail-fast --profile ci --manifest-path dev/cargo-slot/Cargo.toml
-
-      - name: Dev tests
-        if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
-        env:
-          TMPDIR: /dev/shm
-        run: cargo nextest run --no-fail-fast --profile ci -p prw-app -p prw-window --features dev -E '(package(=prw-app) & (binary(=pr-watch-app) | test(/^devchat::/))) | (package(=prw-window) & (test(/^(devchat|devpanes|profile|uikit|windowhosts|usageline)::/) | test(/(^|::)developer::/))) | not (package(=prw-app) | package(=prw-window))'
-
   linux:
     name: linux ${{ matrix.part }}
     needs: changes
-    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -223,35 +121,9 @@ jobs:
           TMPDIR: /dev/shm
         run: cargo nextest run --no-fail-fast --profile ci ${{ matrix.packages }}
 
-  board:
-    name: board ${{ matrix.part }}
-    needs: changes
-    if: needs.changes.outputs.board == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2]
-    steps:
-      - *checkout
-      - *rust
-      - *stubs
-
-      - name: Board build
-        run: |
-          cargo build -p prw-host
-          cargo nextest run --manifest-path dev/board-window/Cargo.toml --no-run
-
-      - name: Board nextest
-        env:
-          TMPDIR: /dev/shm
-        run: cargo nextest run --no-fail-fast --profile ci --manifest-path dev/board-window/Cargo.toml --partition slice:${{ matrix.part }}/2
-
   windows-lint:
     name: windows-lint
     needs: changes
-    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

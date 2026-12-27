@@ -308,7 +308,6 @@ fn set_up_alike(ctx: &egui::Context) {
 fn fresh(name: &str) -> PathBuf {
     let file = layout(name);
     let _ = std::fs::remove_file(&file);
-    let _ = std::fs::remove_file(file.with_extension("puffin"));
     file
 }
 

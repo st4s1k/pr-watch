@@ -521,33 +521,29 @@ mod shape_base {
         #[test]
         fn big_file_over_800_is_counted_800_is_not() {
             let memo = Memo::default();
-            for (key, path) in [
-                ("x", "crates/x/src/a.rs"),
-                ("board-window", "dev/board-window/src/a.rs"),
-            ] {
-                let at_limit = vec![(key.to_string(), path.to_string(), n_lines(800))];
-                let t800 = table(&at_limit, &memo);
-                let count800 = t800
-                    .get(key)
-                    .and_then(|row| row.get("big_files"))
-                    .map_or(0, |cell| cell.count);
-                assert_eq!(count800, 0, "{key} at 800 lines");
+            let (key, path) = ("x", "crates/x/src/a.rs");
+            let at_limit = vec![(key.to_string(), path.to_string(), n_lines(800))];
+            let t800 = table(&at_limit, &memo);
+            let count800 = t800
+                .get(key)
+                .and_then(|row| row.get("big_files"))
+                .map_or(0, |cell| cell.count);
+            assert_eq!(count800, 0, "{key} at 800 lines");
 
-                let over_limit = vec![(key.to_string(), path.to_string(), n_lines(801))];
-                let t801 = table(&over_limit, &memo);
-                let cell = t801
-                    .get(key)
-                    .and_then(|row| row.get("big_files"))
-                    .unwrap_or_else(|| panic!("{key} missing big_files at 801 lines"));
-                assert_eq!(cell.count, 1, "{key} at 801 lines");
-                assert!(
-                    cell.places
-                        .iter()
-                        .any(|p| p.contains(path) && p.contains("801")),
-                    "{:?}",
-                    cell.places
-                );
-            }
+            let over_limit = vec![(key.to_string(), path.to_string(), n_lines(801))];
+            let t801 = table(&over_limit, &memo);
+            let cell = t801
+                .get(key)
+                .and_then(|row| row.get("big_files"))
+                .unwrap_or_else(|| panic!("{key} missing big_files at 801 lines"));
+            assert_eq!(cell.count, 1, "{key} at 801 lines");
+            assert!(
+                cell.places
+                    .iter()
+                    .any(|p| p.contains(path) && p.contains("801")),
+                "{:?}",
+                cell.places
+            );
         }
 
         #[test]
@@ -629,7 +625,7 @@ mod shape_base {
 }
 
 mod code_layout {
-    use super::code_shape::{board_sources, code};
+    use super::code_shape::code;
     use std::collections::BTreeMap;
 
     const LISTS: [&str; 3] = ["lib.rs", "main.rs", "mod.rs"];
@@ -861,16 +857,6 @@ mod code_layout {
     }
 
     #[test]
-    fn board_window_is_one_key() {
-        let found = board_sources();
-        assert!(!found.is_empty(), "the devboard's sources are read");
-        for (key, path, _) in &found {
-            assert_eq!(key, "board-window");
-            assert!(!path.contains("/tests/"), "{path} is a test file");
-        }
-    }
-
-    #[test]
     fn a_planted_layout_is_counted() {
         let own = declared(
         "pub struct Card { a: u8 }\nstates!(Mood { Happy });\nevents!(\n    /// Words.\n    Say { A = \"a\" }\n);\nimpl Card { fn a(&self) {} }\nimpl<T> Show for Card<T> where T: Ord {}\nimpl<'a> Card<'a> {}\nimpl Show for &Card {}\nfn it() -> impl Iterator {}\nfn put(x: impl Into<String>) {}\n\
@@ -984,21 +970,7 @@ mod code_shape {
     }
 
     pub(crate) fn key_of(path: &str) -> Option<String> {
-        if let Some(name) = crate_of(path) {
-            return Some(name);
-        }
-        let parts: Vec<&str> = path.split('/').collect();
-        let rust = Path::new(path).extension().is_some_and(|e| e == "rs");
-        if !rust || is_test_path(&parts) {
-            return None;
-        }
-        if path.starts_with("dev/board-window/src/") {
-            Some("board-window".to_string())
-        } else if path.starts_with("dev/ticketboard/") && parts.contains(&"src") {
-            Some("ticketboard".to_string())
-        } else {
-            None
-        }
+        crate_of(path)
     }
 
     fn crate_of(path: &str) -> Option<String> {
@@ -1084,10 +1056,6 @@ mod code_shape {
                  (a Task under an epic has none); a read that is not the story is added to PARENT_READS with its reason"
             );
         }
-    }
-
-    pub(crate) fn board_sources() -> Vec<(String, String, String)> {
-        keyed_sources("board-window")
     }
 
     pub(crate) fn keyed_sources(key: &str) -> Vec<(String, String, String)> {
@@ -2184,7 +2152,7 @@ const C: char = '/';
     fn no_file_holds_a_comment() {
         let found: Vec<String> = tracked()
             .iter()
-            .filter(|path| path.starts_with("crates/") || path.starts_with("dev/"))
+            .filter(|path| path.starts_with("crates/"))
             .filter(|path| {
                 std::path::Path::new(path)
                     .extension()
@@ -2207,8 +2175,8 @@ const C: char = '/';
 
 mod code_tuple_aliases {
     use super::code_shape::{
-        block_of, board_sources, code, ident_at, is_ident, parens, skip_space, sources,
-        starts_word, top_level_split, Block,
+        block_of, code, ident_at, is_ident, parens, skip_space, sources, starts_word,
+        top_level_split, Block,
     };
 
     fn same_type_tuples(file: &str, text: &str) -> Vec<String> {
@@ -2307,10 +2275,9 @@ type F = (
 impl X { type Target = (u8, u8); }
 ";
 
-    const LEFT: [&str; 3] = [
+    const LEFT: [&str; 2] = [
         "crates/core/src/table.rs Move",
         "crates/features/settings/src/table.rs Choices",
-        "dev/board-window/src/control/worker.rs LaneRow",
     ];
 
     #[test]
@@ -2325,7 +2292,6 @@ impl X { type Target = (u8, u8); }
     fn no_new_alias_is_a_tuple_of_one_type() {
         let mut found: Vec<String> = sources()
             .into_iter()
-            .chain(board_sources())
             .flat_map(|(_, path, text)| same_type_tuples(&path, &text))
             .collect();
         found.sort();
@@ -2333,7 +2299,7 @@ impl X { type Target = (u8, u8); }
         left.sort();
         assert_eq!(
             found, left,
-            "Make it a struct with named fields (BUILDING.md, How to build); a fixed one leaves LEFT"
+            "Make it a struct with named fields; a fixed one leaves LEFT"
         );
     }
 }
@@ -2346,16 +2312,9 @@ mod crates_layout {
         "prw", "features", "core", "host", "testkit", "Cargo", "target", ".config",
     ];
 
-    const HISTORY: &[&str] = &[
-        "CHANGELOG.md",
-        "changelog/",
-        "dev/board-window/src/cmds/targetsweep/mod.rs",
-    ];
+    const HISTORY: &[&str] = &["CHANGELOG.md", "changelog/"];
 
-    const LEFTOVERS: &[&str] = &[
-        "dev/board-window/src/cmds/targetsweep/mod.rs: rust/target",
-        "dev/board-window/tests/targetsweep.rs: rust/target",
-    ];
+    const LEFTOVERS: &[&str] = &[];
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -2512,12 +2471,7 @@ mod crates_layout {
 mod nextest_setup {
     use super::code_shape::root;
 
-    const FILES: [&str; 4] = [
-        ".config/nextest.toml",
-        "dev/board-window/.config/nextest.toml",
-        "dev/cargo-slot/.config/nextest.toml",
-        "dev/ticketboard/crates/ticketboard/.config/nextest.toml",
-    ];
+    const FILES: [&str; 1] = [".config/nextest.toml"];
 
     struct Command {
         packages: Vec<String>,
@@ -2589,14 +2543,14 @@ mod nextest_setup {
     }
 
     #[test]
-    fn the_dev_chats_tests_wait_for_no_program_of_the_app() {
+    fn unit_tests_of_prw_app_wait_for_no_program_of_the_app() {
         let filters = filters_that_start(&read(FILES[0]), "programs");
         assert!(!filters.is_empty(), "no filter starts `programs`");
         for part in filters.iter().flat_map(|filter| filter.split(" | ")) {
             assert!(part.contains("package("), "`{part}` names no package");
             assert!(
                 !part.contains("package(prw-app)") || part.contains("kind(test)"),
-                "`{part}` builds the app's programs for the unit tests of prw-app, `devchat::` too"
+                "`{part}` builds the app's programs for the unit tests of prw-app"
             );
         }
     }
@@ -4633,7 +4587,7 @@ mod step_words {
 mod provider_layer {
     use std::collections::BTreeMap;
 
-    use super::code_shape::{board_sources, code, sources};
+    use super::code_shape::{code, sources};
 
     const FORBIDDEN: [&str; 11] = [
         "--dangerously-skip-permissions",
@@ -4649,7 +4603,7 @@ mod provider_layer {
         "agy -i ",
     ];
 
-    const BRANCH_CEILING: [(&str, usize); 17] = [
+    const BRANCH_CEILING: [(&str, usize); 9] = [
         ("crates/core/src/config.rs", 1),
         ("crates/features/activity/src/turn.rs", 2),
         ("crates/features/health/src/local.rs", 2),
@@ -4658,15 +4612,7 @@ mod provider_layer {
         ("crates/features/usage/src/share.rs", 2),
         ("crates/features/usage/src/units.rs", 3),
         ("crates/features/usage/src/week.rs", 3),
-        ("crates/app/src/devchat.rs", 2),
         ("crates/window/src/providerrules.rs", 6),
-        ("dev/board-window/src/cmds/devsetup/machine.rs", 1),
-        ("dev/board-window/src/cmds/healthcheck.rs", 1),
-        ("dev/board-window/src/cmds/livestream.rs", 1),
-        ("dev/board-window/src/cmds/screenguard.rs", 5),
-        ("dev/board-window/src/devchat.rs", 1),
-        ("dev/board-window/src/session/chain.rs", 1),
-        ("dev/board-window/src/watchdog/handover.rs", 2),
     ];
 
     fn has_bare_variant(line: &str) -> bool {
@@ -4704,7 +4650,7 @@ mod provider_layer {
     #[test]
     fn no_code_outside_cli_names_a_providers_flag_or_file() {
         let mut hits = Vec::new();
-        for (_crate_name, path, text) in sources().into_iter().chain(board_sources()) {
+        for (_crate_name, path, text) in sources() {
             if is_provider_code(&path) {
                 continue;
             }
@@ -4724,7 +4670,7 @@ mod provider_layer {
     fn no_code_outside_cli_branches_on_a_provider() {
         let ceilings: BTreeMap<&str, usize> = BRANCH_CEILING.into_iter().collect();
         let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-        for (_crate_name, path, text) in sources().into_iter().chain(board_sources()) {
+        for (_crate_name, path, text) in sources() {
             if is_provider_code(&path) {
                 continue;
             }
@@ -4756,7 +4702,7 @@ mod provider_layer {
     #[test]
     fn no_crate_names_claudelink_or_claudenet() {
         let mut hits = Vec::new();
-        for (_crate_name, path, text) in sources().into_iter().chain(board_sources()) {
+        for (_crate_name, path, text) in sources() {
             for needle in ["ClaudeLink", "ClaudeCli", "ClaudeNet"] {
                 if text.contains(needle) {
                     hits.push(format!("{path}: {needle}"));
@@ -5851,8 +5797,7 @@ mod no_gh {
 
 mod code_growth {
     use super::code_shape::{
-        board_sources, code, ident_at, is_ident, keyed_sources, off_line, parens, skip_space,
-        sources, starts_word,
+        code, ident_at, is_ident, off_line, parens, skip_space, sources, starts_word,
     };
     use std::collections::{BTreeMap, HashMap};
     use std::fmt::Write as _;
@@ -5884,10 +5829,6 @@ a pair counts when Jaccard overlap exceeds 1/3 (shared / union > 1/3), adding th
         name: String,
         lines: usize,
         shingles: Vec<u64>,
-    }
-
-    pub(crate) fn ticketboard_sources() -> Vec<(String, String, String)> {
-        keyed_sources("ticketboard")
     }
 
     fn skip_generics(b: &[u8], mut k: usize) -> usize {
@@ -6256,37 +6197,20 @@ a pair counts when Jaccard overlap exceeds 1/3 (shared / union > 1/3), adding th
     }
 
     #[test]
-    fn devboard_counts_both_and_ticketboard_counts_long_lines_only() {
+    fn crates_count_both_long_and_near_same_lines() {
         let body = body_of_tokens("item", 20, "\"a\"");
         let pair_text = format!(
             "fn a() {{\n{body}}}\nfn b() {{\n{body}}}\n{}",
             fn_of_lines("big", 115)
         );
-        let files = vec![
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/x.rs".to_string(),
-                code(&pair_text),
-            ),
-            (
-                "ticketboard".to_string(),
-                "dev/ticketboard/crates/ticketboard/src/y.rs".to_string(),
-                code(&pair_text),
-            ),
-        ];
+        let files = vec![(
+            "alpha".to_string(),
+            "crates/alpha/src/x.rs".to_string(),
+            code(&pair_text),
+        )];
         let (found, _) = analyze(&files);
-        assert_eq!(found["board-window"].long_lines, 15);
-        assert!(found["board-window"].near_same_lines > 0);
-        assert_eq!(found["ticketboard"].long_lines, 15);
-        assert_eq!(found["ticketboard"].near_same_lines, 0);
-        let tb = ticketboard_sources();
-        assert!(tb
-            .iter()
-            .any(|(k, p, _)| k == "ticketboard" && !p.contains("/tests/")));
-        assert!(tb
-            .iter()
-            .all(|(k, p, _)| k == "ticketboard" && !p.contains("/tests/")));
-        assert!(board_sources().iter().any(|(k, _, _)| k == "board-window"));
+        assert_eq!(found["alpha"].long_lines, 15);
+        assert!(found["alpha"].near_same_lines > 0);
         assert!(sources().iter().any(|(k, _, _)| k == "core"));
     }
 }
@@ -6840,94 +6764,6 @@ fn sample() {
     }
 }
 
-mod source_pick_owner {
-    use super::code_shape::{board_sources, code};
-
-    fn is_ident(b: u8) -> bool {
-        b.is_ascii_alphanumeric() || b == b'_'
-    }
-
-    fn has_token(text: &str, token: &str) -> bool {
-        let mut rest = text;
-        let bytes = token.as_bytes();
-        while let Some(pos) = rest.find(token) {
-            let before_ok = pos == 0 || !is_ident(rest.as_bytes()[pos - 1]);
-            let after_idx = pos + bytes.len();
-            let after_ok = after_idx >= rest.len() || !is_ident(rest.as_bytes()[after_idx]);
-            if before_ok && after_ok {
-                return true;
-            }
-            rest = &rest[pos + 1..];
-        }
-        false
-    }
-
-    fn allowed_for(token: &str, path: &str) -> bool {
-        let shared = [
-            "dev/board-window/src/session/sourcepick.rs",
-            "dev/board-window/src/session/world.rs",
-            "dev/board-window/src/reader/settings.rs",
-        ];
-        if shared.contains(&path) || path.starts_with("dev/board-window/src/reader/settings/") {
-            return true;
-        }
-        match token {
-            "step_exhausted_at" => path == "dev/board-window/src/session/quota.rs",
-            "credit_rests" => path == "dev/board-window/src/cmds/switches.rs",
-            "KeyRest::ready" => path == "dev/board-window/src/session/pool.rs",
-            _ => false,
-        }
-    }
-
-    fn violations(files: &[(String, String, String)]) -> Vec<String> {
-        let tokens = [
-            "step_exhausted_at",
-            "credit_rests",
-            "KeyRest::ready",
-            "WalkRule",
-        ];
-        let mut out = Vec::new();
-        for (_, path, text) in files {
-            let blanked = code(text);
-            for token in tokens {
-                if has_token(&blanked, token) && !allowed_for(token, path) {
-                    out.push(format!("{path} names `{token}` outside SourcePick/loaders"));
-                }
-            }
-        }
-        out
-    }
-
-    #[test]
-    fn only_source_pick_and_loaders_decide_sources() {
-        let found = violations(&board_sources());
-        assert!(found.is_empty(), "{}", found.join("\n"));
-    }
-
-    #[test]
-    fn a_planted_source_decision_outside_owner_fails() {
-        let files = vec![
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/session/sourcepick.rs".to_string(),
-                "fn ok() { let _ = WalkRule::default(); }".to_string(),
-            ),
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/session/mod.rs".to_string(),
-                "fn bad() { let _ = WalkRule::default(); }".to_string(),
-            ),
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/watchdog/world.rs".to_string(),
-                "fn bad2() { let _ = KeyRest::ready(p, s, n); }".to_string(),
-            ),
-        ];
-        let found = violations(&files);
-        assert_eq!(found.len(), 2, "{found:?}");
-    }
-}
-
 mod network_drop_owner {
     use super::code_shape::{code, is_ident, sources};
 
@@ -7034,269 +6870,14 @@ mod network_drop_owner {
     }
 }
 
-mod draw_reads_nothing {
-    use super::code_shape::{board_sources, code, is_ident};
-
-    const BANNED: [&str; 7] = [
-        "std::fs",
-        "fs::",
-        "Command::new",
-        ".recv(",
-        "from_value",
-        "from_str",
-        ".lock(",
-    ];
-
-    fn fn_sig_at(text: &str, mut i: usize) -> Option<(String, usize)> {
-        let bytes = text.as_bytes();
-        let (mut depth, mut parens) = (0usize, 0usize);
-        let start = i;
-        while i < bytes.len() {
-            match bytes[i] {
-                b'(' => parens += 1,
-                b')' => parens = parens.saturating_sub(1),
-                b'<' if parens == 0 => depth += 1,
-                b'>' if parens == 0 => depth = depth.saturating_sub(1),
-                b'{' | b';' if parens == 0 && depth == 0 => {
-                    return Some((
-                        text[start..i]
-                            .split_whitespace()
-                            .collect::<Vec<_>>()
-                            .join(" "),
-                        i + 1,
-                    ));
-                }
-                _ => {}
-            }
-            i += 1;
-        }
-        None
-    }
-
-    fn is_draw_file(blanked: &str) -> bool {
-        let bytes = blanked.as_bytes();
-        let mut rest = blanked;
-        let mut offset = 0usize;
-        while let Some(pos) = rest.find("fn") {
-            let abs = offset + pos;
-            let before_ok = abs == 0 || !is_ident(bytes[abs - 1]);
-            let after_ok = bytes.get(abs + 2).is_some_and(u8::is_ascii_whitespace);
-            if before_ok && after_ok {
-                if let Some((sig, next)) = fn_sig_at(blanked, abs + 2) {
-                    if sig.contains("&mut Ui")
-                        || sig.contains("&mut egui::Ui")
-                        || sig.contains("&Context")
-                        || sig.contains("&egui::Context")
-                    {
-                        return true;
-                    }
-                    offset = next;
-                    rest = &blanked[offset..];
-                    continue;
-                }
-            }
-            offset = abs + 2;
-            rest = &blanked[offset..];
-        }
-        false
-    }
-
-    fn violations(files: &[(String, String, String)]) -> Vec<String> {
-        let mut out = Vec::new();
-        for (_, path, text) in files {
-            if path == "dev/board-window/src/live.rs" {
-                continue;
-            }
-            let blanked = code(text);
-            if !is_draw_file(&blanked) {
-                continue;
-            }
-            for token in BANNED {
-                if blanked.contains(token) {
-                    out.push(format!("{path} uses `{token}` in a draw file"));
-                }
-            }
-        }
-        out
-    }
-
-    #[test]
-    fn draw_files_do_no_io_parsing_or_locking() {
-        let found = violations(&board_sources());
-        assert!(found.is_empty(), "{}", found.join("\n"));
-    }
-
-    #[test]
-    fn planted_draw_file_fails() {
-        let files = vec![
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/planted.rs".to_string(),
-                "fn draw(ui: &mut Ui) { let _ = std::fs::read(\"x\"); }".to_string(),
-            ),
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/helper.rs".to_string(),
-                "fn read_disk() { let _ = std::fs::read(\"x\"); }".to_string(),
-            ),
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/live.rs".to_string(),
-                "fn slot(ctx: &Context, m: std::sync::Mutex<()>) { let _ = m.lock(); }".to_string(),
-            ),
-        ];
-        let found = violations(&files);
-        assert!(
-            !found.is_empty() && found.iter().all(|s| s.contains("planted.rs")),
-            "{found:?}"
-        );
-    }
-}
-
-mod standing_owner {
-    use super::code_shape::{board_sources, code, is_ident};
-
-    fn has_token(text: &str, token: &str) -> bool {
-        let mut rest = text;
-        let bytes = token.as_bytes();
-        while let Some(pos) = rest.find(token) {
-            let before_ok = pos == 0 || !is_ident(rest.as_bytes()[pos - 1]);
-            let after_idx = pos + bytes.len();
-            let after_ok = after_idx >= rest.len() || !is_ident(rest.as_bytes()[after_idx]);
-            if before_ok && after_ok {
-                return true;
-            }
-            rest = &rest[pos + 1..];
-        }
-        false
-    }
-
-    fn without_cfg_test(text: &str) -> &str {
-        text.split("#[cfg(test)]").next().unwrap_or(text)
-    }
-
-    fn allowed_pattern(path: &str, pat: &str) -> bool {
-        if path == "dev/board-window/src/standing.rs" {
-            return true;
-        }
-        let readers = [
-            "dev/board-window/src/reader/lanes.rs",
-            "dev/board-window/src/reader/errors.rs",
-            "dev/board-window/src/reader/shipping.rs",
-            "dev/board-window/src/reader/stagelog.rs",
-            "dev/board-window/src/reader/stages.rs",
-            "dev/board-window/src/errors/runner.rs",
-        ];
-        if readers.contains(&path) {
-            return true;
-        }
-        let writers = [
-            "dev/board-window/src/loops/tools.rs",
-            "dev/board-window/src/loops/buildrun.rs",
-            "dev/board-window/src/session/world.rs",
-            "dev/board-window/src/ship/push.rs",
-            "dev/board-window/src/ship/cicheck.rs",
-            "dev/board-window/src/ship/shipping.rs",
-            "dev/board-window/src/ship/train.rs",
-        ];
-        writers.contains(&path) && !pat.contains('|')
-    }
-
-    fn violations(files: &[(String, String, String)]) -> Vec<String> {
-        let patterns = [
-            "does not parse|fails test_docs",
-            "the fix session did not finish: one more",
-            "runs its changed files' tests",
-            "runs on the three systems",
-            "pushes to Linux CI",
-            "waits for the runner's tests job run of",
-            "the usage gate has no room: the session waits",
-            "waits for the merge train",
-            "push failed (GitHub",
-            r"push failed \(GitHub",
-            "the usage limit stopped the fix session",
-            r"stopping|stopped \(STOP|the queue is empty|no progress on",
-            r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on",
-            r"stopped \(STOP|the queue is empty",
-            "stopped (STOP",
-            "no progress on",
-        ];
-        let mut out = Vec::new();
-        for (_, path, text) in files {
-            if path.contains("/tests/") || path.ends_with("/tests.rs") {
-                continue;
-            }
-            let blanked = code(text);
-            if has_token(&blanked, "is_stop") {
-                out.push(format!("{path} defines or calls `is_stop`"));
-            }
-            let shipped = without_cfg_test(text);
-            for pat in patterns {
-                if shipped.contains(pat) && !allowed_pattern(path, pat) {
-                    out.push(format!(
-                        "{path} matches `{pat}` outside Standing/writers/readers"
-                    ));
-                }
-            }
-        }
-        out
-    }
-
-    #[test]
-    fn only_standing_and_fallback_read_queue_log_standing() {
-        let found = violations(&board_sources());
-        assert!(found.is_empty(), "{}", found.join("\n"));
-    }
-
-    #[test]
-    fn hang_rs_has_at_most_two_regexes() {
-        let files = board_sources();
-        let (_, _, text) = files
-            .iter()
-            .find(|(_, path, _)| path == "dev/board-window/src/reader/hang.rs")
-            .expect("hang.rs present");
-        let shipped = without_cfg_test(text);
-        let count = shipped.matches("Regex::new").count() + shipped.matches("regex!").count();
-        assert!(
-            count <= 2,
-            "hang.rs has {count} regexes, expected at most 2"
-        );
-    }
-
-    #[test]
-    fn a_planted_standing_regex_outside_owner_fails() {
-        let files = vec![
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/reader/flight.rs".to_string(),
-                "fn is_stop(w: &str) -> bool { false }".to_string(),
-            ),
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/watchdog/trouble.rs".to_string(),
-                r#"fn bad() { let _ = "the usage gate has no room: the session waits"; }"#
-                    .to_string(),
-            ),
-            (
-                "board-window".to_string(),
-                "dev/board-window/src/reader/doctors.rs".to_string(),
-                r#"fn bad2(w: &str) -> bool { w.contains("stopped (STOP") }"#.to_string(),
-            ),
-        ];
-        let found = violations(&files);
-        assert_eq!(found.len(), 3, "{found:?}");
-    }
-}
-
 mod window_reading_owner {
     use super::code_shape::{code, is_ident, keyed_sources};
 
-    const ALLOWED: [&str; 5] = [
+    const ALLOWED: [&str; 4] = [
         "crates/window/src/reading.rs",
         "crates/window/src/tray.rs",
         "crates/window/src/shell.rs",
         "crates/window/src/presence.rs",
-        "crates/window/src/devpanes.rs",
     ];
 
     fn has_token(text: &str, token: &str) -> bool {

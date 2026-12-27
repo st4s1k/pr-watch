@@ -18,7 +18,7 @@ pub struct Listed;
 impl Listed {
     fn read(name: &str) -> String {
         let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../dev/specs")
+            .join("tests/specs")
             .join(name);
         std::fs::read_to_string(&file).unwrap_or_else(|err| panic!("{}: {err}", file.display()))
     }

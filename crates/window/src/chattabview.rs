@@ -36,7 +36,6 @@ pub struct ChatTabView<'a> {
 
 impl ChatTabView<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ChatGo> {
-        crate::profile_fn!();
         if self.state.id.is_none() {
             self.opening(ui);
             return None;

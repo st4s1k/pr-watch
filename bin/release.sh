@@ -62,18 +62,18 @@ prw_dev() {   # the dev CLI that talks to the GitHub REST API with the Keychain 
     [ -x "$PRW_DEV" ] || fail "PRW_DEV is not executable: $PRW_DEV"
     echo "$PRW_DEV"; return 0
   fi
-  if [ -x dev/board-window/target/release/prw-dev ]; then
-    echo "dev/board-window/target/release/prw-dev"; return 0
-  fi
-  local common
-  common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
-  if [ -n "$common" ] && [ -x "$(dirname "$common")/dev/board-window/target/release/prw-dev" ]; then
-    echo "$(dirname "$common")/dev/board-window/target/release/prw-dev"; return 0
-  fi
   if command -v prw-dev > /dev/null 2>&1; then
     command -v prw-dev; return 0
   fi
-  fail "prw-dev is not built: run cargo build --release --manifest-path dev/board-window/Cargo.toml"
+  if [ -x ../pr-watch-dev/dev/board-window/target/release/prw-dev ]; then
+    echo "../pr-watch-dev/dev/board-window/target/release/prw-dev"; return 0
+  fi
+  local common
+  common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+  if [ -n "$common" ] && [ -x "$(dirname "$common")/../pr-watch-dev/dev/board-window/target/release/prw-dev" ]; then
+    echo "$(dirname "$common")/../pr-watch-dev/dev/board-window/target/release/prw-dev"; return 0
+  fi
+  fail "prw-dev is not found: install prw-dev on PATH or set PRW_DEV"
 }
 remote_tags() {   # the v* tags on $remote
   (git ls-remote --tags --refs "$remote" 'refs/tags/v*' 2>/dev/null || true) \
@@ -215,7 +215,7 @@ run_bundle() {
     "$cargo" run --release --locked -p prw-bundle -- "$@"
   fi
 }
-build_here() {   # all three editions of this copy as it is now, into $DIST
+build_here() {   # both editions of this copy as it is now, into $DIST
   run_bundle --version "$VERSION" --out "$DIST" > "$DIST/build.log" 2>&1 || {
     tail -5 "$DIST/build.log" >&2
     report "the desktop app did not build" "Nothing is released. Fix what the build says (its log is the detail), \
@@ -226,12 +226,6 @@ then run bin/release.sh again; or release with --no-dmg." "$DIST/build.log"
     tail -5 "$DIST/build-plus.log" >&2
     report "the Plus edition did not build" "Nothing is released. Fix what the build says (its log is the detail), \
 then run bin/release.sh again; or release with --no-dmg." "$DIST/build-plus.log"
-    return 1
-  }
-  run_bundle --dev --version "$VERSION" --out "$DIST" > "$DIST/build-dev.log" 2>&1 || {
-    tail -5 "$DIST/build-dev.log" >&2
-    report "the developer edition did not build" "Nothing is released. Fix what the build says (its log is the detail), \
-then run bin/release.sh again; or release with --no-dmg." "$DIST/build-dev.log"
     return 1
   }
 }
@@ -259,8 +253,7 @@ build() {    # the files of this copy as it is now, into $DIST, from GitHub or b
   local f                                          # a release no updater can take is never cut
   for f in "PR-Watch-$VERSION.dmg" "PR-Watch-$VERSION.dmg.sha256" "PR-Watch-$VERSION.zip" "PR-Watch-$VERSION.zip.sha256" \
            "PR-Watch-Plus-$VERSION.dmg" "PR-Watch-Plus-$VERSION.dmg.sha256" "PR-Watch-Plus-$VERSION.zip" "PR-Watch-Plus-$VERSION.zip.sha256" \
-           "pr-watch-$VERSION" "pr-watch-$VERSION.sha256" "ticket-workflow-$VERSION" "ticket-workflow-$VERSION.sha256" \
-           "PR-Watch-Dev-$VERSION.dmg" "PR-Watch-Dev-$VERSION.dmg.sha256" "PR-Watch-Dev-$VERSION.zip" "PR-Watch-Dev-$VERSION.zip.sha256"; do
+           "pr-watch-$VERSION" "pr-watch-$VERSION.sha256" "ticket-workflow-$VERSION" "ticket-workflow-$VERSION.sha256"; do
     [ -s "$DIST/$f" ] || { echo "the build made no $f, which the updater looks for" >&2; return 1; }
   done
   echo "$DIST/PR-Watch-$VERSION.dmg"
@@ -288,14 +281,13 @@ $2" >&2
 build_and_scan() {
   dmg=$(build) || stop_cut "the desktop app did not build (the lines above)" "Fix it, or release with --no-dmg"
   plus_dmg="$DIST/PR-Watch-Plus-$VERSION.dmg"
-  dev_dmg="$DIST/PR-Watch-Dev-$VERSION.dmg"
   pr_watch="$DIST/pr-watch-$VERSION"
   ticket_wf="$DIST/ticket-workflow-$VERSION"
   symbols=()
   for s in "$pr_watch.dSYM.zip" "$ticket_wf.dSYM.zip"; do
     [ ! -s "$s" ] || symbols+=("$s")
   done
-  say "built $(basename "$dmg"), $(basename "$plus_dmg"), $(basename "$dev_dmg"), $(basename "$pr_watch") and $(basename "$ticket_wf")"
+  say "built $(basename "$dmg"), $(basename "$plus_dmg"), $(basename "$pr_watch") and $(basename "$ticket_wf")"
   # this Mac's own reader of built files, when there is one: what it finds must not be published. Its last line says what and where.
   # The files with the version in their name are the ones uploaded below; the logs beside them stay here.
   scan=${RELEASE_SCAN:-$HOME/.pr-watch-dev/release-scan}
@@ -329,7 +321,7 @@ ensure_release_created() {
   through_outage create_release || {
     attach="" beta=""                                # app installs see it only with its DMG
     [ $DMG = 0 ] || attach="
-  $PRW_DEV_BIN run github-release upload $VERSION $dmg $dmg.sha256 ${dmg%.dmg}.zip ${dmg%.dmg}.zip.sha256 $plus_dmg $plus_dmg.sha256 ${plus_dmg%.dmg}.zip ${plus_dmg%.dmg}.zip.sha256 $pr_watch $pr_watch.sha256 $ticket_wf $ticket_wf.sha256 $dev_dmg $dev_dmg.sha256 ${dev_dmg%.dmg}.zip ${dev_dmg%.dmg}.zip.sha256"
+  $PRW_DEV_BIN run github-release upload $VERSION $dmg $dmg.sha256 ${dmg%.dmg}.zip ${dmg%.dmg}.zip.sha256 $plus_dmg $plus_dmg.sha256 ${plus_dmg%.dmg}.zip ${plus_dmg%.dmg}.zip.sha256 $pr_watch $pr_watch.sha256 $ticket_wf $ticket_wf.sha256"
     [ $PRE = 0 ] || beta=" --prerelease"             # by hand too: a beta, or every install takes it untested
     report "github-release create failed" "The tag is pushed; app installs wait for the release$([ $DMG = 1 ] && echo " and \
 its DMG"), and so do git checkouts that read the release list. Make it by hand with the commands bin/release.sh printed."
@@ -343,15 +335,15 @@ upload_and_publish() {
     "$dmg" "$dmg.sha256" "${dmg%.dmg}.zip" "${dmg%.dmg}.zip.sha256" \
     "$plus_dmg" "$plus_dmg.sha256" "${plus_dmg%.dmg}.zip" "${plus_dmg%.dmg}.zip.sha256" \
     "$pr_watch" "$pr_watch.sha256" \
-    "$ticket_wf" "$ticket_wf.sha256" "$dev_dmg" "$dev_dmg.sha256" "${dev_dmg%.dmg}.zip" "${dev_dmg%.dmg}.zip.sha256" \
+    "$ticket_wf" "$ticket_wf.sha256" \
     ${symbols[@]+"${symbols[@]}"} || {   # --clobber: a failed try's files
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
 bin/release.sh printed."
     fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:
-  cargo run --release --locked -p prw-bundle -- --version $VERSION && cargo run --release --locked -p prw-bundle -- --plus --version $VERSION && cargo run --release --locked -p prw-bundle -- --dev --version $VERSION && $PRW_DEV_BIN run github-release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/PR-Watch-$VERSION.zip dist/PR-Watch-$VERSION.zip.sha256 dist/$(basename "$plus_dmg") dist/$(basename "$plus_dmg").sha256 dist/PR-Watch-Plus-$VERSION.zip dist/PR-Watch-Plus-$VERSION.zip.sha256 dist/pr-watch-$VERSION dist/pr-watch-$VERSION.sha256 dist/ticket-workflow-$VERSION dist/ticket-workflow-$VERSION.sha256 dist/$(basename "$dev_dmg") dist/$(basename "$dev_dmg").sha256 dist/PR-Watch-Dev-$VERSION.zip dist/PR-Watch-Dev-$VERSION.zip.sha256
+  cargo run --release --locked -p prw-bundle -- --version $VERSION && cargo run --release --locked -p prw-bundle -- --plus --version $VERSION && $PRW_DEV_BIN run github-release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/PR-Watch-$VERSION.zip dist/PR-Watch-$VERSION.zip.sha256 dist/$(basename "$plus_dmg") dist/$(basename "$plus_dmg").sha256 dist/PR-Watch-Plus-$VERSION.zip dist/PR-Watch-Plus-$VERSION.zip.sha256 dist/pr-watch-$VERSION dist/pr-watch-$VERSION.sha256 dist/ticket-workflow-$VERSION dist/ticket-workflow-$VERSION.sha256
   $PRW_DEV_BIN run github-release edit $VERSION --draft=false"
   }
-  say "attached $(basename "$dmg"), $(basename "${dmg%.dmg}.zip"), $(basename "$plus_dmg"), $(basename "${plus_dmg%.dmg}.zip"), $(basename "$pr_watch"), $(basename "$ticket_wf"), $(basename "$dev_dmg"), $(basename "${dev_dmg%.dmg}.zip") and their .sha256"
+  say "attached $(basename "$dmg"), $(basename "${dmg%.dmg}.zip"), $(basename "$plus_dmg"), $(basename "${plus_dmg%.dmg}.zip"), $(basename "$pr_watch"), $(basename "$ticket_wf") and their .sha256"
   through_outage "$PRW_DEV_BIN" run github-release edit "$VERSION" --draft=false ${repo_args[@]+"${repo_args[@]}"} > /dev/null || {
     report "it is still a draft" "Publish it by hand: $PRW_DEV_BIN run github-release edit $VERSION --draft=false"
     fail "$VERSION is still a draft; publish it by hand: $PRW_DEV_BIN run github-release edit $VERSION --draft=false"
@@ -395,22 +387,21 @@ if [ $RESUME = 1 ]; then
     if [ $DMG = 1 ]; then
       dmg=$(build) || fail "the desktop app did not build (the lines above)"
       plus_dmg="$DIST/PR-Watch-Plus-$VERSION.dmg"
-      dev_dmg="$DIST/PR-Watch-Dev-$VERSION.dmg"
-      say "the desktop apps build: $(basename "$dmg"), $(basename "$plus_dmg") and $(basename "$dev_dmg")"
+      say "the desktop apps build: $(basename "$dmg") and $(basename "$plus_dmg")"
     fi
     say "dry run, every check passed. Resuming $VERSION would now:"
     if [ "$view_state" = missing ]; then
       echo "  run prw-dev run github-release create $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta)")$([ $DMG = 1 ] && echo " as a draft") with notes from changelog/$VERSION.md"
     fi
     if [ $DMG = 1 ]; then
-      echo "  attach the DMGs ($(basename "$dmg"), $(basename "$plus_dmg"), $(basename "$dev_dmg")), zips, pr-watch-$VERSION, ticket-workflow-$VERSION and their .sha256 (prw-dev run github-release upload --clobber), then publish it (prw-dev run github-release edit --draft=false)"
+      echo "  attach the DMGs ($(basename "$dmg"), $(basename "$plus_dmg")), zips, pr-watch-$VERSION, ticket-workflow-$VERSION and their .sha256 (prw-dev run github-release upload --clobber), then publish it (prw-dev run github-release edit --draft=false)"
     else
       echo "  publish $VERSION (prw-dev run github-release edit --draft=false)"
     fi
     exit 0
   fi
   if [ "$view_state" = missing ]; then
-    dmg="$DIST/PR-Watch-$VERSION.dmg"; plus_dmg="$DIST/PR-Watch-Plus-$VERSION.dmg"; dev_dmg="$DIST/PR-Watch-Dev-$VERSION.dmg"; pr_watch="$DIST/pr-watch-$VERSION"; ticket_wf="$DIST/ticket-workflow-$VERSION"
+    dmg="$DIST/PR-Watch-$VERSION.dmg"; plus_dmg="$DIST/PR-Watch-Plus-$VERSION.dmg"; pr_watch="$DIST/pr-watch-$VERSION"; ticket_wf="$DIST/ticket-workflow-$VERSION"
     ensure_release_created
   fi
   if [ $DMG = 1 ]; then
@@ -442,7 +433,7 @@ bash -c "$tests" || fail "the tests failed: no release"
 if [ $AT_HEAD = 0 ] && ! level; then   # main moved during the tests: by notes only (files that never ship), the release goes on
   moved=$(git diff --name-only HEAD "$upstream")
   git merge-base --is-ancestor HEAD "$upstream" && [ -n "$moved" ] \
-    && ! grep -qvE '^(DECISIONS\.md|WORK\.md|dev/)' <<< "$moved" \
+    && ! grep -qvE '^WORK\.md$' <<< "$moved" \
     && git merge --quiet --ff-only "$upstream" \
     || fail "$upstream moved while the tests ran: git pull --ff-only, then run it again"
   say "$upstream moved by notes only ($(echo "$moved" | wc -l | tr -d ' ') files): the release goes on top of it"
@@ -452,15 +443,14 @@ if [ $DRY = 1 ]; then
   if [ $DMG = 1 ]; then
     dmg=$(build) || fail "the desktop app did not build (the lines above)"
     plus_dmg="$DIST/PR-Watch-Plus-$VERSION.dmg"
-    dev_dmg="$DIST/PR-Watch-Dev-$VERSION.dmg"
-    say "the desktop apps build: $(basename "$dmg"), $(basename "$plus_dmg") and $(basename "$dev_dmg")"
+    say "the desktop apps build: $(basename "$dmg") and $(basename "$plus_dmg")"
   fi
   say "dry run, every check passed. A release would now:"
   echo "  move \"## Unreleased\" of CHANGELOG.md to changelog/$VERSION.md as \"## $VERSION · $(date +%Y-%m-%d)\", and add the release's line to CHANGELOG.md"
   echo "  commit that as \"Release $VERSION\", tag it $VERSION$([ $DMG = 1 ] && echo ", build the DMGs from it"), push the commit and the tag to $upstream"
   echo "  run prw-dev run github-release create $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta)")$([ $DMG = 1 ] && echo " as a draft") with these notes:"
   sed 's/^/    /' "$NOTES"
-  [ $DMG = 0 ] || echo "  attach the DMGs ($(basename "$dmg"), $(basename "$plus_dmg"), $(basename "$dev_dmg")), zips, pr-watch-$VERSION, ticket-workflow-$VERSION and their .sha256 (prw-dev run github-release upload), then publish it (prw-dev run github-release edit)"
+  [ $DMG = 0 ] || echo "  attach the DMGs ($(basename "$dmg"), $(basename "$plus_dmg")), zips, pr-watch-$VERSION, ticket-workflow-$VERSION and their .sha256 (prw-dev run github-release upload), then publish it (prw-dev run github-release edit)"
   exit 0
 fi
 BASE=$(git rev-parse HEAD)

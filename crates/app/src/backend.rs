@@ -65,8 +65,6 @@ use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::merged::{MergedAnswer, MergedPress, MergedPressed};
 use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
-#[cfg(feature = "dev")]
-use prw_window::profile::ProfileStore;
 use prw_window::prw::{CardAction, Prw, ReadFileError};
 use prw_window::queue::QueueAnswer;
 use prw_window::rebaseask::RebaseFacts;
@@ -90,121 +88,6 @@ pub struct BackendPrw {
     pub(crate) runtime: Arc<AppRuntime>,
     pub(crate) wake: Wake,
     terminal: LocalTerminal,
-}
-
-struct DevRoutes;
-
-#[cfg(feature = "dev")]
-impl DevRoutes {
-    fn sessions(
-        rt: &Arc<AppRuntime>,
-        page: usize,
-    ) -> Result<SessionsAnswer, prw_answers::refusal::Refusal> {
-        match crate::devchat::DevChatApi::for_tools(&rt.state_dir) {
-            Some(dev) => dev.sessions(rt.parts.sessions(), page),
-            None => SessionRoutes::list_typed(&rt.state_dir, &*rt.parts, page),
-        }
-    }
-
-    fn screen(
-        rt: &Arc<AppRuntime>,
-        id: &str,
-        since: &str,
-    ) -> Result<Screen, prw_answers::refusal::Refusal> {
-        crate::devchat::DevChatApi::for_tools(&rt.state_dir)
-            .and_then(|dev| dev.session_screen(id, since))
-            .unwrap_or_else(|| SessionRoutes::screen_typed(&rt.state_dir, &*rt.parts, id, since))
-    }
-
-    fn size(
-        rt: &Arc<AppRuntime>,
-        id: &str,
-        cols: u16,
-        rows: u16,
-    ) -> Result<ScreenSize, prw_answers::refusal::Refusal> {
-        crate::devchat::DevChatApi::for_tools(&rt.state_dir)
-            .and_then(|dev| dev.session_size(id, cols, rows))
-            .unwrap_or_else(|| SessionRoutes::size_typed(&*rt.parts, id, cols, rows))
-    }
-
-    fn keys(
-        rt: &Arc<AppRuntime>,
-        id: &str,
-        keys: &str,
-    ) -> Result<(), prw_answers::refusal::Refusal> {
-        crate::devchat::DevChatApi::for_tools(&rt.state_dir)
-            .and_then(|dev| dev.session_keys(id, keys))
-            .unwrap_or_else(|| SessionRoutes::keys_typed(&*rt.parts, id, keys))
-    }
-
-    fn chat_read(
-        rt: &Arc<AppRuntime>,
-        id: &str,
-        since: i64,
-    ) -> Result<ThreadAnswer, prw_answers::refusal::Refusal> {
-        crate::devchat::DevChatApi::for_tools(&rt.state_dir)
-            .and_then(|dev| dev.read_chat(id, since))
-            .unwrap_or_else(|| ChatRoutes::read_typed(&rt.state_dir, &*rt.parts, id, since))
-    }
-
-    fn chat_press(
-        rt: &Arc<AppRuntime>,
-        press: &ChatPress,
-    ) -> Result<ChatPressOutcome, prw_answers::refusal::Refusal> {
-        crate::devchat::DevChatApi::for_tools(&rt.state_dir)
-            .and_then(|dev| dev.handle_press(press))
-            .unwrap_or_else(|| ChatRoutes::press_typed(rt, press))
-    }
-}
-
-#[cfg(not(feature = "dev"))]
-impl DevRoutes {
-    fn sessions(
-        rt: &Arc<AppRuntime>,
-        page: usize,
-    ) -> Result<SessionsAnswer, prw_answers::refusal::Refusal> {
-        SessionRoutes::list_typed(&rt.state_dir, &*rt.parts, page)
-    }
-
-    fn screen(
-        rt: &Arc<AppRuntime>,
-        id: &str,
-        since: &str,
-    ) -> Result<Screen, prw_answers::refusal::Refusal> {
-        SessionRoutes::screen_typed(&rt.state_dir, &*rt.parts, id, since)
-    }
-
-    fn size(
-        rt: &Arc<AppRuntime>,
-        id: &str,
-        cols: u16,
-        rows: u16,
-    ) -> Result<ScreenSize, prw_answers::refusal::Refusal> {
-        SessionRoutes::size_typed(&*rt.parts, id, cols, rows)
-    }
-
-    fn keys(
-        rt: &Arc<AppRuntime>,
-        id: &str,
-        keys: &str,
-    ) -> Result<(), prw_answers::refusal::Refusal> {
-        SessionRoutes::keys_typed(&*rt.parts, id, keys)
-    }
-
-    fn chat_read(
-        rt: &Arc<AppRuntime>,
-        id: &str,
-        since: i64,
-    ) -> Result<ThreadAnswer, prw_answers::refusal::Refusal> {
-        ChatRoutes::read_typed(&rt.state_dir, &*rt.parts, id, since)
-    }
-
-    fn chat_press(
-        rt: &Arc<AppRuntime>,
-        press: &ChatPress,
-    ) -> Result<ChatPressOutcome, prw_answers::refusal::Refusal> {
-        ChatRoutes::press_typed(rt, press)
-    }
 }
 
 impl BackendPrw {
@@ -593,11 +476,15 @@ impl Prw for BackendPrw {
     }
 
     fn sessions(&self, page: usize) -> Receiver<Result<SessionsAnswer, String>> {
-        self.on_thread(move |rt| DevRoutes::sessions(rt, page).map_err(|r| r.words))
+        self.on_thread(move |rt| {
+            SessionRoutes::list_typed(&rt.state_dir, &*rt.parts, page).map_err(|r| r.words)
+        })
     }
 
     fn session_screen(&self, id: String, since: String) -> Receiver<Result<Screen, String>> {
-        self.on_thread(move |rt| DevRoutes::screen(rt, &id, &since).map_err(|r| r.words))
+        self.on_thread(move |rt| {
+            SessionRoutes::screen_typed(&rt.state_dir, &*rt.parts, &id, &since).map_err(|r| r.words)
+        })
     }
 
     fn session_size(
@@ -606,23 +493,27 @@ impl Prw for BackendPrw {
         cols: u16,
         rows: u16,
     ) -> Receiver<Result<ScreenSize, String>> {
-        self.on_thread(move |rt| DevRoutes::size(rt, &id, cols, rows).map_err(|r| r.words))
+        self.on_thread(move |rt| {
+            SessionRoutes::size_typed(&*rt.parts, &id, cols, rows).map_err(|r| r.words)
+        })
     }
 
     fn session_keys(&self, id: String, keys: String) -> Receiver<Result<String, String>> {
         self.on_thread(move |rt| {
-            DevRoutes::keys(rt, &id, &keys)
+            SessionRoutes::keys_typed(&*rt.parts, &id, &keys)
                 .map(|()| String::new())
                 .map_err(|r| r.words)
         })
     }
 
     fn chat_read(&self, id: String, since: i64) -> Receiver<Result<ThreadAnswer, String>> {
-        self.on_thread(move |rt| DevRoutes::chat_read(rt, &id, since).map_err(|r| r.words))
+        self.on_thread(move |rt| {
+            ChatRoutes::read_typed(&rt.state_dir, &*rt.parts, &id, since).map_err(|r| r.words)
+        })
     }
 
     fn chat_press(&self, press: ChatPress) -> Receiver<Result<ChatPressOutcome, String>> {
-        self.on_thread(move |rt| DevRoutes::chat_press(rt, &press).map_err(|r| r.words))
+        self.on_thread(move |rt| ChatRoutes::press_typed(rt, &press).map_err(|r| r.words))
     }
 
     fn ticket_chats(&self, keys: Vec<String>) -> Receiver<Result<TicketChatsAnswer, String>> {
@@ -889,11 +780,6 @@ impl Prw for BackendPrw {
 
     fn layout_store(&self, path: PathBuf) -> Box<dyn LayoutStore> {
         Box::new(crate::layoutstore::FileLayoutStore::new(path))
-    }
-
-    #[cfg(feature = "dev")]
-    fn profile_store(&self, path: PathBuf) -> Box<dyn ProfileStore> {
-        Box::new(crate::profilestore::FileProfileStore(path))
     }
 
     fn terminal_spawn(&self, cwd: PathBuf, size: ScreenSize) -> Result<u64, TerminalError> {

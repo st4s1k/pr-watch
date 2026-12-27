@@ -41,7 +41,6 @@ pub struct List<'a> {
 
 impl List<'_> {
     pub fn ui(&self, ui: &mut Ui) -> Option<ListGo> {
-        crate::profile_fn!();
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         let answer = self.answer;
         let mut go = None;
@@ -177,7 +176,6 @@ impl List<'_> {
     }
 
     fn entry(ui: &mut Ui, entry: &Entry, press: Option<bool>) -> bool {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let pad = f32::from(theme::PANE_PAD);
         let width = ui.available_width();

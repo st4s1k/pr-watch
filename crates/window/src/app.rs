@@ -23,8 +23,6 @@ use crate::pane::Pane;
 use crate::panelstate::{Outside, PanelGo};
 use crate::pending::Listed;
 use crate::presence::{Knock, Presence};
-#[cfg(feature = "dev")]
-use crate::profile::Profiler;
 use crate::prw::{CardAction, Prw};
 use crate::rebaseask::RebaseState;
 use crate::refusal::Refusal;
@@ -65,18 +63,12 @@ pub struct App {
     shell: ShellHost,
     refusal: Option<Refusal>,
     timing: Frames,
-    #[cfg(feature = "dev")]
-    pub profiler: Profiler,
 }
 
 impl App {
     pub fn new(layout: PathBuf, prw: Box<dyn Prw>) -> Self {
-        #[cfg(feature = "dev")]
-        let profile = layout.with_extension("puffin");
         let (layout, frame, folds) = Layout::open(prw.layout_store(layout));
         let changes = prw.changes();
-        #[cfg(feature = "dev")]
-        let profiler = Profiler::new(prw.profile_store(profile));
         let mut app = App {
             frame,
             tool_drag: ToolDrag::default(),
@@ -96,8 +88,6 @@ impl App {
             shell: ShellHost::default(),
             refusal: None,
             timing: Frames::default(),
-            #[cfg(feature = "dev")]
-            profiler,
         };
         app.read_my_prs();
         app.state.welcome.read(&*app.prw);
@@ -167,9 +157,6 @@ impl App {
     }
 
     pub fn show(&mut self, ui: &mut Ui) {
-        #[cfg(feature = "dev")]
-        self.profiler.new_frame();
-        crate::profile_fn!();
         self.timed("presence", |app| app.presence.frame(ui.ctx()));
         if let Some(refusal) = &self.refusal {
             ui.painter()
@@ -180,11 +167,6 @@ impl App {
             return;
         }
         self.timed("poll_shell", |app| app.poll_shell(ui.ctx()));
-        #[cfg(feature = "dev")]
-        self.timed("dev_panes", |app| {
-            let seen = app.seen(ui.ctx());
-            app.state.dev_panes.tick(ui.ctx(), seen);
-        });
         if self.presence.is_hidden() {
             self.state.settings.begin_frame();
             let mut asks = Vec::new();
@@ -232,8 +214,6 @@ impl App {
         if !ui.input(|i| i.pointer.any_down()) {
             self.timed("keep_layout", Self::keep_layout);
         }
-        #[cfg(feature = "dev")]
-        self.profiler.show(ui.ctx());
     }
 
     fn poll_panes(&mut self, ctx: &Context, now: f64) {
@@ -380,8 +360,6 @@ impl App {
             && self.state.search.is_none()
             && !modal_open
         {
-            #[cfg(feature = "dev")]
-            self.profiler.press(ctx);
             if ctx.egui_wants_keyboard_input() {
                 self.double_shift = DoubleShift::default();
             } else if Keys::double_shift(ctx, &mut self.double_shift) {
@@ -434,8 +412,6 @@ impl App {
                 .as_deref()
                 .and_then(|key| self.state.my_prs.as_ref()?.band.card(key))
                 .map(|card| (card.repo.as_str(), Some(card.number))),
-            #[cfg(feature = "dev")]
-            MainView::Lanes | MainView::UiKit => None,
         }
         .or(self.state.repo_filter.as_deref().map(|repo| (repo, None)));
         if let Some((repo, number)) = selected {
@@ -610,7 +586,6 @@ impl App {
     }
 
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
-        crate::profile_fn!();
         self.timed("panel_answer", |app| app.poll_panel_answer(ctx, now));
         self.timed("tray_icon", |app| {
             app.shell.show_tray_icon(ctx, &app.state.panel);
@@ -647,19 +622,11 @@ impl App {
     }
 
     fn sync_tray_menu(&mut self, now: f64) -> TrayEvents {
-        #[cfg(feature = "dev")]
-        let dev_tray = self.state.dev_panes.tray();
-        self.shell.sync_tray_menu(
-            now,
-            &self.state.panel,
-            self.my_prs.is_checking(),
-            #[cfg(feature = "dev")]
-            dev_tray.as_ref(),
-        )
+        self.shell
+            .sync_tray_menu(now, &self.state.panel, self.my_prs.is_checking())
     }
 
     fn sync_app_menu(&mut self, ctx: &Context) {
-        crate::profile_fn!();
         let main_shown =
             !self.presence.is_hidden() && ctx.input(|i| i.viewport().minimized) != Some(true);
         self.shell
@@ -761,8 +728,6 @@ impl App {
             &*self.prw,
             &mut self.state.panel,
             &mut self.presence,
-            #[cfg(feature = "dev")]
-            &mut self.state.dev_panes,
         ) {
             self.panel_outside(outside, ctx, now);
         }
@@ -770,18 +735,6 @@ impl App {
 
     pub fn open_chat(&mut self, using: ChatUse) {
         self.state.chats.open(&*self.prw, using);
-        self.focus_pane(Pane::Chat);
-    }
-
-    #[cfg(feature = "dev")]
-    pub fn open_dev_chat(&mut self) {
-        self.state.chats.open_dev_chat(&*self.prw);
-        self.focus_pane(Pane::Chat);
-    }
-
-    #[cfg(feature = "dev")]
-    pub fn open_dev_chat_with(&mut self, discuss: &prw_dev::discuss::Discuss) {
-        self.state.chats.open_dev_chat_with(&*self.prw, discuss);
         self.focus_pane(Pane::Chat);
     }
 
@@ -884,10 +837,6 @@ impl App {
             &*self.prw,
             &mut self.said,
         );
-        #[cfg(feature = "dev")]
-        if let Some(discuss) = self.state.dev_panes.take_discuss() {
-            self.open_dev_chat_with(&discuss);
-        }
     }
 
     fn nth_tab(&mut self, n: u8) {
@@ -914,7 +863,6 @@ impl App {
     }
 
     pub fn keep_layout(&mut self) {
-        crate::profile_fn!();
         self.layout.keep(&self.frame, &self.state.folds);
     }
 
@@ -923,8 +871,6 @@ impl App {
             MenuAction::Settings => self.focus_pane(Pane::Settings),
             MenuAction::ResetLayout => self.reset_layout(),
             MenuAction::Show(pane) => self.focus_pane(pane),
-            #[cfg(feature = "dev")]
-            MenuAction::DevChat => self.open_dev_chat(),
             MenuAction::Welcome => self.show_welcome(),
             MenuAction::Documentation => {
                 return Some(crate::helplinks::HelpLinks::DOCS_URL.to_string());
@@ -964,14 +910,9 @@ impl App {
         if let Some(pane) = self.frame.modal {
             self.close_pane(pane);
         }
-        #[cfg(feature = "dev")]
-        for window in self.frame.windows.clone() {
-            self.close_pane(window.pane());
-        }
     }
 
     pub fn frame_ui(&mut self, ui: &mut Ui) {
-        crate::profile_fn!();
         let mut asked = self.timed("draw_frame", |app| {
             let (asked, close_modal) =
                 app.frame

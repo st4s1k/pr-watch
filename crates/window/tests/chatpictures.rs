@@ -461,28 +461,3 @@ fn chat_attachment_pictures() {
         );
     }
 }
-
-#[cfg(feature = "dev")]
-mod developer {
-    use super::*;
-
-    #[test]
-    fn dev_chat_rail_dot_picture() {
-        use prw_ui::theme;
-
-        let Some(folder) = folder() else { return };
-        let (prw, _) = Watching::new();
-        let unread = told(|body| body["unread"] = json!(true));
-        let mut harness = common::watching::window(
-            "dev-chat-rail-dot-dark.json",
-            prw.tool_read_answers("/api/chat", vec![unread; 40]),
-        );
-        harness.state_mut().open_dev_chat();
-        harness.run_steps(6);
-        harness.state_mut().open_chat(ChatUse::clean());
-        harness.run_steps(6);
-        theme::install(&harness.ctx, &theme::SPRING_NIGHT);
-        harness.run_steps(2);
-        save(&mut harness, &folder, "dev-chat-rail-dot-dark.png");
-    }
-}

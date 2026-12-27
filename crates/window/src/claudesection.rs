@@ -247,7 +247,6 @@ impl ClaudeSection<'_> {
     }
 
     fn learned_row(&mut self, ui: &mut Ui, learned: &LearnedFile, asks: &mut Vec<ToolAsk>) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let first_line = learned
             .text
@@ -332,7 +331,6 @@ impl ClaudeSection<'_> {
     }
 
     fn row(&mut self, ui: &mut Ui, item: &Instruction, asks: &mut Vec<ToolAsk>) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
             let place =

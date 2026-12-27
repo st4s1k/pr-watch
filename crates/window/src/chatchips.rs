@@ -57,28 +57,6 @@ const GENERAL: [Chip; 5] = [
     },
 ];
 
-#[cfg(feature = "dev")]
-const DEV: [Chip; 4] = [
-    Chip {
-        label: "Stand-up",
-        question: ChipQuestion::Fixed(
-            "Stand-up: what has been done, what is in progress, what is blocked or parked and why, and what is next?",
-        ),
-    },
-    Chip {
-        label: "Lanes status",
-        question: ChipQuestion::Fixed("Which lanes are running or paused?"),
-    },
-    Chip {
-        label: "Open topics",
-        question: ChipQuestion::Fixed("What topics wait for me?"),
-    },
-    Chip {
-        label: "Usage",
-        question: ChipQuestion::Fixed("How much usage is left?"),
-    },
-];
-
 const CARD: [Chip; 2] = [
     Chip {
         label: "Why is it stuck?",
@@ -94,10 +72,6 @@ pub struct Chips;
 
 impl Chips {
     pub fn of(using: Option<&ChatUse>) -> &'static [Chip] {
-        #[cfg(feature = "dev")]
-        if using.is_some_and(ChatUse::is_dev_chat) {
-            return &DEV;
-        }
         if using.is_some_and(ChatUse::is_card) {
             return &CARD;
         }

@@ -6,6 +6,4 @@ queries:
 paths-ignore:
   - docs/**
   - changelog/**
-  - decisions/**
-  - dev/memory/**
   - "**/tests/**"

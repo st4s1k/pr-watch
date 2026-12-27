@@ -33,15 +33,12 @@ fn every_line_of_the_list_says_what_the_window_does_with_it() {
 }
 
 #[test]
-fn a_dropped_line_names_a_decision_that_exists() {
-    let titles = Listed::decision_titles();
+fn a_dropped_line_names_its_reason() {
     let bad: Vec<String> = Listed::read()
         .iter()
         .flat_map(Listed::dropped)
-        .filter(|(_, title)| {
-            title.is_empty() || !titles.iter().any(|known| known.starts_with(title.as_str()))
-        })
-        .map(|(line, title)| format!("{line}\n  no DECISIONS entry starts with \"{title}\""))
+        .filter(|(_, title)| title.is_empty())
+        .map(|(line, _)| format!("{line}\n  dropped line has no reason"))
         .collect();
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

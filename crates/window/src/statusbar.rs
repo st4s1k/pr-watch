@@ -18,7 +18,6 @@ pub struct StatusBar<'a> {
 
 impl StatusBar<'_> {
     pub fn show(&mut self, ui: &mut Ui) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
             .fill(t.foot)
@@ -38,10 +37,6 @@ impl StatusBar<'_> {
                         if plan.show_cli {
                             self.cli_source(ui);
                         }
-                        #[cfg(feature = "dev")]
-                        if plan.show_dev {
-                            self.dev_source(ui);
-                        }
                         let answer = self.app.state.queue.answer();
                         let bars = answer
                             .into_iter()
@@ -60,8 +55,6 @@ impl StatusBar<'_> {
                             self.app.set_view(MainView::Reviews);
                             self.app.focus_pane(Pane::Queue);
                         }
-                        #[cfg(feature = "dev")]
-                        self.usage_line(ui, plan.usage_free);
                     });
                 });
             });
@@ -129,19 +122,7 @@ impl StatusBar<'_> {
             .as_ref()
             .map(|a| a.cli_source.label.as_str())
             .filter(|label| !label.is_empty())
-            .map(|label| prw_ui::parts::text_width(ui.ctx(), label, status_font.clone()));
-        #[cfg(feature = "dev")]
-        let dev_w = if self.app.frame.dev_tools_on() {
-            self.app
-                .state
-                .dev_panes
-                .builds_source()
-                .map(|builds| prw_ui::parts::text_width(ui.ctx(), &builds.label, status_font))
-        } else {
-            None
-        };
-        #[cfg(not(feature = "dev"))]
-        let dev_w = None;
+            .map(|label| prw_ui::parts::text_width(ui.ctx(), label, status_font));
         WidthPlan::compute(&WidthInputs {
             room: ui.available_width(),
             gap,
@@ -150,7 +131,7 @@ impl StatusBar<'_> {
             left_close_w,
             queue_widths: &queue_widths,
             cli_w,
-            dev_w,
+            dev_w: None,
         })
     }
 
@@ -194,31 +175,6 @@ impl StatusBar<'_> {
             return;
         };
         Self::source_label(ui, &cli.label, &cli.hover);
-    }
-
-    #[cfg(feature = "dev")]
-    fn dev_source(&self, ui: &mut Ui) {
-        if !self.app.frame.dev_tools_on() {
-            return;
-        }
-        let Some(builds) = self.app.state.dev_panes.builds_source() else {
-            return;
-        };
-        Self::source_label(ui, &builds.label, &builds.hover);
-    }
-
-    #[cfg(feature = "dev")]
-    fn usage_line(&mut self, ui: &mut Ui, max_width: f32) {
-        if !self.app.frame.dev_tools_on() || max_width <= 0.0 {
-            return;
-        }
-        let read_on = self.app.state.usage.answer().is_none_or(|a| a.read);
-        let Some(line) = self.app.state.dev_panes.claude_usage_line(read_on) else {
-            return;
-        };
-        if line.draw_within(ui, max_width).is_some_and(|r| r.clicked()) {
-            self.app.focus_pane(Pane::Usage);
-        }
     }
 
     fn source_label(ui: &mut Ui, label: &str, hover: &[String]) {

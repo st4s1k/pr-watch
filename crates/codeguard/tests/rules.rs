@@ -10,18 +10,6 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("crates/ui/src/widgets.rs", 0, 8, 0),
     ("crates/window/src/notices.rs", 0, 1, 0),
     ("crates/window/src/sidebar.rs", 0, 3, 0),
-    ("dev/board-window/src/board.rs", 0, 2, 0),
-    ("dev/board-window/src/cards.rs", 0, 3, 0),
-    ("dev/board-window/src/cells.rs", 0, 3, 0),
-    ("dev/board-window/src/dayview.rs", 0, 1, 0),
-    ("dev/board-window/src/flight.rs", 0, 3, 0),
-    ("dev/board-window/src/rowmenu.rs", 0, 1, 0),
-    ("dev/board-window/src/settings.rs", 0, 3, 0),
-    ("dev/board-window/src/side.rs", 0, 1, 0),
-    ("dev/board-window/src/status.rs", 0, 3, 0),
-    ("dev/board-window/src/topicscard.rs", 0, 1, 0),
-    ("dev/board-window/src/weekchart.rs", 0, 1, 0),
-    ("dev/board-window/src/wheel.rs", 0, 1, 0),
 ];
 
 const SIZED: [&str; 25] = [
@@ -124,7 +112,7 @@ fn sources(root: &Path, dir: &Path, found: &mut Vec<PathBuf>) {
 fn today_s_tree_keeps_to_its_counts() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = vec![];
-    for part in ["crates/ui/src", "crates/window/src", "dev/board-window/src"] {
+    for part in ["crates/ui/src", "crates/window/src"] {
         sources(&root, &root.join(part), &mut files);
     }
     let mut now = vec![];
@@ -159,13 +147,6 @@ fn windows_backslashes_normalize_to_forward_slashes() {
     assert_eq!(
         rel_path(Path::new("repo"), Path::new(r"repo/crates\ui\src\theme.rs")),
         "crates/ui/src/theme.rs"
-    );
-    assert_eq!(
-        rel_path(
-            Path::new("repo"),
-            Path::new(r"repo/dev\board-window\src\cards.rs")
-        ),
-        "dev/board-window/src/cards.rs"
     );
 }
 
@@ -202,48 +183,6 @@ fn board_sources(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-#[test]
-fn devboard_uses_no_board_theme_or_raw_rgb() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut files = vec![];
-    board_sources(&root.join("dev/board-window/src"), &mut files);
-    let mut hits = vec![];
-    for file in files {
-        let text = fs::read_to_string(&file).unwrap();
-        for needle in ["theme::board", "DEVBOARD", "Color32::from_rgb"] {
-            if text.contains(needle) {
-                hits.push(format!("{}: {needle}", rel_path(&root, &file)));
-            }
-        }
-    }
-    assert!(
-        hits.is_empty(),
-        "dev/board-window/src must not read board theme or raw rgb:\n{}",
-        hits.join("\n")
-    );
-}
-
-#[test]
-fn devboard_builds_no_egui_button_itself() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut files = vec![];
-    board_sources(&root.join("dev/board-window/src"), &mut files);
-    let mut hits = vec![];
-    for file in files {
-        let text = fs::read_to_string(&file).unwrap();
-        for needle in ["egui::Button", ".button(", "TextEdit::singleline"] {
-            if text.contains(needle) {
-                hits.push(format!("{}: {needle}", rel_path(&root, &file)));
-            }
-        }
-    }
-    assert!(
-        hits.is_empty(),
-        "dev/board-window/src must use prw-ui controls:\n{}",
-        hits.join("\n")
-    );
-}
-
 fn singleline_hits(root: &Path, dirs: &[&str]) -> Vec<String> {
     let mut files = vec![];
     for dir in dirs {
@@ -266,10 +205,7 @@ fn singleline_hits(root: &Path, dirs: &[&str]) -> Vec<String> {
 #[test]
 fn no_raw_singleline_text_edit_outside_controls() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let hits = singleline_hits(
-        &root,
-        &["crates/ui/src", "crates/window/src", "dev/board-window/src"],
-    );
+    let hits = singleline_hits(&root, &["crates/ui/src", "crates/window/src"]);
     assert!(
         hits.is_empty(),
         "use prw_ui::controls::field instead of TextEdit::singleline:\n{}",
@@ -367,9 +303,7 @@ fn dialogs_are_built_in_one_place() {
 fn no_direct_with_context_setup_outside_kit_harness() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = vec![];
-    for dir in ["crates", "dev"] {
-        board_sources(&root.join(dir), &mut files);
-    }
+    board_sources(&root.join("crates"), &mut files);
     let mut hits = vec![];
     for file in files {
         let rel = rel_path(&root, &file);
@@ -417,9 +351,7 @@ fn scroll_style_files(dir: &Path, root: &Path, found: &mut Vec<String>) {
 fn one_scroll_style_is_built_in_the_theme_alone() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut found = vec![];
-    for part in ["crates", "dev/board-window/src"] {
-        scroll_style_files(&root.join(part), &root, &mut found);
-    }
+    scroll_style_files(&root.join("crates"), &root, &mut found);
     assert_eq!(found, ["crates/ui/src/theme.rs"]);
 }
 
@@ -488,10 +420,7 @@ fn margin_literal_hits(root: &Path, dirs: &[&str]) -> Vec<String> {
 #[test]
 fn no_raw_margin_literals_outside_theme() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let hits = margin_literal_hits(
-        &root,
-        &["crates/ui/src", "crates/window/src", "dev/board-window/src"],
-    );
+    let hits = margin_literal_hits(&root, &["crates/ui/src", "crates/window/src"]);
     assert!(
         hits.is_empty(),
         "use prw_ui::theme spacing tokens instead of raw Margin literals:\n{}",

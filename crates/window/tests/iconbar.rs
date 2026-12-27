@@ -547,7 +547,7 @@ fn the_repos_button_has_no_badge() {
     assert_eq!(painted_on(&harness, "Repos"), Vec::<String>::new());
 }
 
-#[cfg(all(feature = "plus", not(feature = "dev")))]
+#[cfg(feature = "plus")]
 #[test]
 fn standard_build_has_no_dev_tools_switch_lanes_or_dev_separators() {
     let harness = open();
@@ -578,7 +578,7 @@ fn standard_build_has_no_dev_tools_switch_lanes_or_dev_separators() {
     assert!(!has_separator(left_bar), "no separator in left stripe");
 }
 
-#[cfg(all(feature = "plus", not(feature = "dev")))]
+#[cfg(feature = "plus")]
 #[test]
 fn standard_edition_has_no_dev_badges() {
     assert!(Tool::ALL.iter().all(|tool| !tool.is_dev()));
@@ -747,7 +747,6 @@ fn standard_tabs_keep_plain_stripe_labels_when_badged() {
     );
 }
 
-#[cfg(not(feature = "dev"))]
 #[test]
 fn standard_edition_pictures() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
@@ -857,14 +856,4 @@ fn the_top_bar_has_no_ask_and_a_clean_chat_still_opens_from_the_side_bar() {
         .current()
         .and_then(|chat| chat.using.as_ref())
         .is_some_and(ChatUse::is_clean));
-}
-
-#[cfg(feature = "dev")]
-mod developer {
-    use super::*;
-
-    #[test]
-    fn build_alerts_uses_bell_icon() {
-        assert_eq!(Tool::BuildAlerts.icon(), prw_ui::icons::Icon::Bell);
-    }
 }

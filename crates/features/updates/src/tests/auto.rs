@@ -443,7 +443,6 @@ fn the_automatic_update_installs_while_a_session_works_and_says_so() {
     assert_eq!(auto.run()["action"], "none");
 }
 
-#[cfg(not(feature = "dev"))]
 #[test]
 fn an_app_named_pr_watch_with_jira_updates_its_own_folder_and_adds_no_plus_app() {
     let mut world = World::new("auto-own-folder");

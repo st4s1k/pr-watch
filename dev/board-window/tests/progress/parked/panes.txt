@@ -1,2 +1,0 @@
-pr-watch-queue 100
-pr-watch-watchdog 700

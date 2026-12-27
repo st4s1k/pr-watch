@@ -165,7 +165,6 @@ impl UsageGate {
         enabled: bool,
         go: &mut Option<UsageGo>,
     ) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.add_enabled_ui(enabled, |ui| {
             let mode = Self::mode_key(state, limits);

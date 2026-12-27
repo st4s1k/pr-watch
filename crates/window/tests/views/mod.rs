@@ -1,6 +1,4 @@
 mod chat;
-#[cfg(feature = "dev")]
-mod developer;
 mod dialogs;
 mod fault;
 mod frame;
@@ -37,8 +35,6 @@ fn groups() -> Vec<Group> {
         settings::group(),
         rules::group(),
         dialogs::group(),
-        #[cfg(feature = "dev")]
-        developer::group(),
     ]
 }
 

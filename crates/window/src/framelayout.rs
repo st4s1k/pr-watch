@@ -7,13 +7,9 @@ use crate::panelsizes::PanelSizes;
 use crate::slot::Slot;
 use crate::slotpanels::SlotPanels;
 use crate::slotstate::SlotState;
-#[cfg(feature = "dev")]
-use crate::standalone::Standalone;
 use crate::state::State;
 use crate::tool::Tool;
 use crate::tooldrag::ToolDrag;
-#[cfg(feature = "dev")]
-use crate::windowhosts::WindowHosts;
 use eframe::egui::{Rect, Ui};
 use prw_ui::theme;
 use serde::{Deserialize, Serialize};
@@ -99,16 +95,10 @@ pub struct FrameLayout {
     pub left_labels: bool,
     #[serde(default = "FrameLayout::default_true")]
     pub right_labels: bool,
-    #[cfg(feature = "dev")]
-    #[serde(default = "FrameLayout::default_true")]
-    pub dev_tools: bool,
     pub left_top: SlotState,
     pub right_top: SlotState,
     pub left_bottom: SlotState,
     pub right_bottom: SlotState,
-    #[cfg(feature = "dev")]
-    #[serde(skip)]
-    pub windows: Vec<Standalone>,
     #[serde(skip)]
     pub modal: Option<Pane>,
     #[serde(skip)]
@@ -133,14 +123,10 @@ impl Default for FrameLayout {
             chat_tab_width: theme::TAB_RAIL_WIDTH,
             left_labels: true,
             right_labels: false,
-            #[cfg(feature = "dev")]
-            dev_tools: true,
             left_top: SlotState::default(),
             right_top: SlotState::default(),
             left_bottom: SlotState::default(),
             right_bottom: SlotState::default(),
-            #[cfg(feature = "dev")]
-            windows: Vec::new(),
             modal: None,
             draft: DraftState::Closed,
             last_opened_side: Some(Slot::RightTop),
@@ -163,33 +149,11 @@ impl FrameLayout {
     }
 
     pub fn dev_tools_on(&self) -> bool {
-        #[cfg(feature = "dev")]
-        {
-            self.dev_tools
-        }
-        #[cfg(not(feature = "dev"))]
-        {
-            false
-        }
+        false
     }
 
     pub fn has_windows(&self) -> bool {
-        #[cfg(feature = "dev")]
-        {
-            !self.windows.is_empty()
-        }
-        #[cfg(not(feature = "dev"))]
-        {
-            false
-        }
-    }
-
-    #[cfg(feature = "dev")]
-    pub fn set_dev_tools(&mut self, on: bool) {
-        self.dev_tools = on;
-        if !on && self.view.is_dev() {
-            self.view = MainView::MyPrs;
-        }
+        false
     }
 
     pub fn open_in(&self, slot: Slot) -> Option<Tool> {
@@ -376,22 +340,12 @@ impl FrameLayout {
             }
             self.draft = DraftState::Open;
             self.modal = None;
-        } else {
-            #[cfg(feature = "dev")]
-            if let Some(window) = pane.standalone() {
-                self.windows.retain(|open| *open != window);
-                self.windows.push(window);
-            }
         }
     }
 
     pub fn close_pane(&mut self, pane: Pane) {
         if self.modal == Some(pane) {
             self.modal = None;
-        }
-        #[cfg(feature = "dev")]
-        if let Some(window) = pane.standalone() {
-            self.windows.retain(|open| *open != window);
         }
         if pane == Pane::Draft {
             self.draft = DraftState::Closed;
@@ -448,75 +402,11 @@ impl FrameLayout {
         } else if pane.modal_size().is_some() {
             self.modal == Some(pane)
         } else {
-            #[cfg(feature = "dev")]
-            if let Some(window) = pane.standalone() {
-                return self.windows.contains(&window)
-                    || (self.filling_side().is_none() && self.middle_pane() == pane);
-            }
             self.filling_side().is_none() && self.middle_pane() == pane
         }
     }
 
     pub fn normalize(&mut self) {
-        #[cfg(feature = "dev")]
-        if self.version < 2 {
-            let mut moved = Vec::new();
-            let mut kept = Vec::new();
-            for tool in self.right_bottom.tools.drain(..) {
-                if tool.is_dev() {
-                    moved.push(tool);
-                } else {
-                    kept.push(tool);
-                }
-            }
-            self.right_bottom.tools = kept;
-            self.right_top.tools.extend(moved);
-            if self.right_bottom.open.is_some_and(Tool::is_dev) {
-                let open = self.right_bottom.open.take();
-                if self.right_top.open.is_none() {
-                    self.right_top.open = open;
-                }
-            }
-        }
-        #[cfg(feature = "dev")]
-        if self.version < 3 {
-            let (dev, app): (Vec<Tool>, Vec<Tool>) =
-                self.right_top.tools.drain(..).partition(|t| t.is_dev());
-            self.right_top.tools = app;
-            self.right_top.tools.extend(dev);
-        }
-        #[cfg(feature = "dev")]
-        if self.version < 4 {
-            let mut dedup = HashSet::new();
-            for slot in Slot::ALL {
-                let state = self.slot_mut(slot);
-                state.tools.retain(|tool| dedup.insert(*tool));
-                if let Some(open) = state.open {
-                    if !state.tools.contains(&open) {
-                        state.open = None;
-                    }
-                }
-            }
-            let present_dev: HashSet<Tool> = self
-                .right_top
-                .tools
-                .iter()
-                .copied()
-                .filter(|tool| tool.is_dev())
-                .collect();
-            let app: Vec<Tool> = self
-                .right_top
-                .tools
-                .iter()
-                .copied()
-                .filter(|tool| !tool.is_dev())
-                .collect();
-            let ordered_dev = Tool::DEFAULT_ORDER
-                .into_iter()
-                .filter(|tool| tool.is_dev() && present_dev.contains(tool));
-            self.right_top.tools = app;
-            self.right_top.tools.extend(ordered_dev);
-        }
         let mut seen = HashSet::new();
         for slot in Slot::ALL {
             let state = self.slot_mut(slot);
@@ -711,8 +601,6 @@ impl FrameLayout {
         let close_modal = self
             .modal
             .filter(|&pane| ModalHost::show(ui.ctx(), pane, &mut look));
-        #[cfg(feature = "dev")]
-        WindowHosts::draw(ui.ctx(), &mut self.windows, &mut look);
         let asked = look.asked;
         self.sizes = drawn.sizes;
         if let Some(tool) = drawn.close_tool {

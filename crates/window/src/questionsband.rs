@@ -107,7 +107,6 @@ impl QuestionsBand<'_> {
     }
 
     fn row(ui: &mut Ui, q: &OtherQuestion, has_note: bool) -> Option<QuestionAction> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let blocks = Self::blocks(q);
         let shape = RowShape::of(ui, q, &blocks, has_note);

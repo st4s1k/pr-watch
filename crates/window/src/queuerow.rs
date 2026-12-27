@@ -148,7 +148,6 @@ impl QueueRowView<'_> {
     }
 
     pub fn show(&self, ui: &mut Ui) -> Painted {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let width = ui.available_width();

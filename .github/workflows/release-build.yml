@@ -4,10 +4,9 @@
 # or a person. To try it (the version need not exist, nothing sees it):
 #   gh workflow run release-build.yml --ref main -f version=v0.0.1 [-f others=true]
 #   gh run download <run id> --name release-files --dir <folder>
-# compile: four Macs side by side, one per CPU for the pair plain + Plus (they share their third-party crates) and one
-# per CPU for Dev. Four, because GitHub runs at most five macOS jobs of an account at once.
-# The Dev job for arm64 also leaves `app-symbols`, the window app's symbol table for reading profiles; no release carries it.
-# pack: one Mac makes the apps, archives and DMGs out of what those four compiled, and compiles nothing.
+# compile: two Macs side by side, one per CPU for the pair plain + Plus (they share their third-party crates).
+# The arm64 job also leaves `app-symbols`, the window app's symbol table for reading profiles; no release carries it.
+# pack: one Mac makes the apps, archives and DMGs out of what those two compiled, and compiles nothing.
 # windows, linux: only with `others`.
 # An edition is called by its word of prw-bundle: reviews-only is the plain app.
 name: release-build
@@ -48,8 +47,6 @@ jobs:
         include:
           - { editions: reviews-only plus, cpu: arm64, triple: aarch64-apple-darwin }
           - { editions: reviews-only plus, cpu: x86_64, triple: x86_64-apple-darwin }
-          - { editions: dev, cpu: arm64, triple: aarch64-apple-darwin }
-          - { editions: dev, cpu: x86_64, triple: x86_64-apple-darwin }
     env:
       EDITIONS: ${{ matrix.editions }}
       CPU: ${{ matrix.cpu }}
@@ -83,7 +80,7 @@ jobs:
         run: |
           mkdir compiled
           cargo build --release --locked -p prw-bundle
-          if [ "$EDITIONS" = "dev" ] && [ "$CPU" = "arm64" ]; then
+          if [ "$CPU" = "arm64" ]; then
             tar -C target/release -chf compiled/prw-bundle.tar prw-bundle
           fi
           for edition in $EDITIONS; do
@@ -100,14 +97,14 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      # The Dev edition's, as on the maintainer's Mac, where Dev is built last
+      # The Plus edition's, built last in the arm64 job
       - name: App symbols
-        if: matrix.editions == 'dev' && matrix.cpu == 'arm64'
+        if: matrix.cpu == 'arm64'
         run: |
           tar -C "target/$TRIPLE/release" -chf app-symbols.tar pr-watch-app.dSYM
 
       - name: Upload app symbols
-        if: matrix.editions == 'dev' && matrix.cpu == 'arm64'
+        if: matrix.cpu == 'arm64'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: app-symbols
@@ -140,7 +137,7 @@ jobs:
       - name: Pack
         run: |
           tar -C compiled -xf compiled/prw-bundle.tar
-          for edition in reviews-only plus dev; do
+          for edition in reviews-only plus; do
             mkdir "compiled/$edition"
             for cpu in arm64 x86_64; do
               tar -C "compiled/$edition" -xf "compiled/$edition-$cpu.tar"
@@ -154,7 +151,6 @@ jobs:
         run: |
           for f in "PR-Watch-$VERSION.dmg" "PR-Watch-$VERSION.dmg.sha256" "PR-Watch-$VERSION.zip" "PR-Watch-$VERSION.zip.sha256" \
                    "PR-Watch-Plus-$VERSION.dmg" "PR-Watch-Plus-$VERSION.dmg.sha256" "PR-Watch-Plus-$VERSION.zip" "PR-Watch-Plus-$VERSION.zip.sha256" \
-                   "PR-Watch-Dev-$VERSION.dmg" "PR-Watch-Dev-$VERSION.dmg.sha256" "PR-Watch-Dev-$VERSION.zip" "PR-Watch-Dev-$VERSION.zip.sha256" \
                    "pr-watch-$VERSION" "pr-watch-$VERSION.sha256" "pr-watch-$VERSION.dSYM.zip" \
                    "ticket-workflow-$VERSION" "ticket-workflow-$VERSION.sha256" "ticket-workflow-$VERSION.dSYM.zip"; do
             [ -s "dist/$f" ] || { echo "the build made no $f"; exit 1; }

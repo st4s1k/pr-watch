@@ -60,7 +60,6 @@ pub struct ReviewsPane<'a> {
 
 impl ReviewsPane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ReviewsGo> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
@@ -198,7 +197,6 @@ impl ReviewsPane<'_> {
     }
 
     fn row(&self, ui: &mut Ui, row: &ReviewRow, now: i64, scroll: bool) -> Option<ReviewsGo> {
-        crate::profile_fn!();
         let view = ReviewRowView {
             row,
             now,

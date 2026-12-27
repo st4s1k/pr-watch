@@ -254,7 +254,7 @@ fn standard_window_icon_matches_standard_svg() {
     assert_eq!(icon.rgba, standard);
 }
 
-#[cfg(all(feature = "plus", not(feature = "dev")))]
+#[cfg(feature = "plus")]
 #[test]
 fn plus_window_icon_matches_plus_svg() {
     let icon = AppIcon::window_icon();
@@ -262,88 +262,6 @@ fn plus_window_icon_matches_plus_svg() {
     let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
     assert_eq!(icon.rgba, plus);
     assert_ne!(icon.rgba, standard);
-}
-
-#[cfg(feature = "dev")]
-mod developer {
-    use super::*;
-
-    #[test]
-    fn dev_window_icon_has_corner_tab_with_code_glyph_and_differs_from_standard() {
-        let dev = AppIcon::window_icon();
-        let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
-        assert_ne!(dev.rgba, standard, "dev icon differs from standard icon");
-
-        let px = |x: usize, y: usize| -> [u8; 4] {
-            let i = (y * 256 + x) * 4;
-            [
-                dev.rgba[i],
-                dev.rgba[i + 1],
-                dev.rgba[i + 2],
-                dev.rgba[i + 3],
-            ]
-        };
-
-        assert_eq!(px(128, 44), [0x1e, 0x21, 0x28, 255], "dark slate tile");
-        assert_eq!(px(102, 165), [0xf5, 0xa5, 0x24, 255], "amber radar P stem");
-        assert_eq!(px(130, 117), [0x1e, 0x21, 0x28, 255], "radar P center hole");
-        assert_eq!(px(158, 90), [255, 255, 255, 255], "white </> slash");
-
-        for side in [16u32, 32, 64] {
-            let rgba = AppIcon::render_rgba(AppIcon::DEV_SVG, side).expect("render dev icon");
-            let side = usize::try_from(side).expect("side fits usize");
-            let corner = rgba[3];
-            let center = rgba[(side / 2 * side + side / 2) * 4 + 3];
-            assert_eq!(corner, 0, "dev {side} px corner");
-            assert_eq!(center, 255, "dev {side} px center");
-        }
-    }
-
-    #[test]
-    fn dev_icon_draws_no_pixel_outside_the_main_icon_shape() {
-        let main = AppIcon::render_rgba(AppIcon::SVG, 1024).unwrap();
-        let dev = AppIcon::render_rgba(AppIcon::DEV_SVG, 1024).unwrap();
-        let outside: Vec<usize> = dev
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(main.as_chunks::<4>().0)
-            .enumerate()
-            .filter(|(_, (d, m))| d[3] > 0 && m[3] == 0)
-            .map(|(i, _)| i)
-            .collect();
-        assert!(
-            outside.is_empty(),
-            "{} dev icon pixels lie outside the main icon, first at ({}, {})",
-            outside.len(),
-            outside[0] % 1024,
-            outside[0] / 1024
-        );
-    }
-
-    #[test]
-    fn dev_zone_violet_icons_hold_contrast_in_every_theme() {
-        use prw_ui::stripebutton::StripeColours;
-        use prw_ui::theme;
-        use prw_ui::themes::Scheme;
-        use prw_window::iconrails::dev_zone_fills;
-
-        for scheme in Scheme::ALL {
-            let p = scheme.palette;
-            let colours = StripeColours::violet(p);
-            let fills = dev_zone_fills(p);
-            for (ink_name, ink) in [("ink", colours.ink), ("picked_ink", colours.picked_ink)] {
-                for (fill_name, fill) in [("top", fills.top), ("bottom", fills.bottom)] {
-                    let ratio = theme::contrast(ink, theme::over(fill, p.side));
-                    assert!(
-                        ratio >= 4.5,
-                        "dev zone contrast too low in {} ({ink_name} over {fill_name}): {ratio:.2}",
-                        scheme.id
-                    );
-                }
-            }
-        }
-    }
 }
 
 fn assert_outer_margin_transparent(svg: &str, name: &str) {
@@ -357,6 +275,4 @@ fn assert_outer_margin_transparent(svg: &str, name: &str) {
 fn app_icons_keep_the_macos_dock_outer_margin() {
     assert_outer_margin_transparent(AppIcon::SVG, "standard");
     assert_outer_margin_transparent(AppIcon::PLUS_SVG, "plus");
-    #[cfg(feature = "dev")]
-    assert_outer_margin_transparent(AppIcon::DEV_SVG, "dev");
 }

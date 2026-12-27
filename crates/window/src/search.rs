@@ -373,7 +373,6 @@ impl Search {
         tickets: &mut TicketsState,
         prw: &dyn Prw,
     ) -> Option<Found> {
-        crate::profile_fn!();
         let search = slot.as_mut()?;
         search.ensure_tickets(tickets, prw, sources.jira_signed_in);
         let key = FindableKey::of(sources, tickets);
@@ -529,7 +528,6 @@ impl Search {
     }
 
     fn row(ui: &mut Ui, find: &Find, table: &KeyTable, picked: bool) -> Response {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), theme::ROW), Sense::click());

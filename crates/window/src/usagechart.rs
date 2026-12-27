@@ -82,7 +82,6 @@ impl SourceChartView<'_> {
     }
 
     pub fn show(&self, ui: &mut Ui) -> Option<UsageGo> {
-        crate::profile_fn!();
         match self.view {
             ChartView::FiveHour => {
                 if let Some(fh) = &self.source.five_hour {

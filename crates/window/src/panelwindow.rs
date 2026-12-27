@@ -95,7 +95,6 @@ impl PanelWindow {
     }
 
     pub fn show(&mut self, ctx: &Context, state: &PanelState, checking: bool) {
-        crate::profile_fn!();
         if ctx.cumulative_pass_nr() == 0 || (!state.open && ctx.embed_viewports()) {
             return;
         }

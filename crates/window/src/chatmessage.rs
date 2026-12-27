@@ -97,7 +97,6 @@ pub struct MessageView<'a> {
 
 impl MessageView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<MessageGo> {
-        crate::profile_fn!();
         let widget = self.widget.filter(|_| !self.message.fields.closed);
         if self.message.form() == Form::Surface && widget.is_none() {
             return None;

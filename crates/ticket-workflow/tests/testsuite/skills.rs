@@ -625,9 +625,6 @@ fn pr_review_core_is_short_and_names_files_that_exist() {
 #[test]
 fn every_pr_review_rule_has_a_place() {
     let table = include_str!("shapes/pr_review_rules.txt");
-    let decisions =
-        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../DECISIONS.md"))
-            .unwrap();
     let checklist = flat(&pr_review().join(CHECKLIST));
     let mut rows = 0;
     for line in table
@@ -635,7 +632,7 @@ fn every_pr_review_rule_has_a_place() {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
     {
         let cells: Vec<&str> = line.splitn(5, " | ").collect();
-        let [rule, decision, file, phrase, shows] = cells[..] else {
+        let [rule, _decision, file, phrase, shows] = cells[..] else {
             panic!("a row is `rule | decision | file | phrase | shows`: {line}");
         };
         rows += 1;
@@ -649,13 +646,6 @@ fn every_pr_review_rule_has_a_place() {
                 shows, "local",
                 "{rule}: the last cell is local, github or github: <its line in {CHECKLIST}>"
             ),
-        }
-        if decision != "-" {
-            assert!(
-                decisions.contains(&format!("- **{decision}"))
-                    || decisions.contains(&format!("- **[{decision}")),
-                "{rule}: no DECISIONS entry starts with {decision}"
-            );
         }
         if file == "gone" {
             assert!(

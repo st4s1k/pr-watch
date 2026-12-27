@@ -45,7 +45,6 @@ members = [
     "crates/ui",
     "crates/window",
 ]
-exclude = ["dev/board-window", "dev/ticketboard/crates/ticketboard"]
 resolver = "2"
 
 [workspace.package]
@@ -94,7 +93,6 @@ pollster = "1.0.3"
 portable-pty = "0.9.0"
 proptest = "1.12.0"
 proptest-state-machine = "0.9.0"
-puffin = { version = "0.20", features = ["serialization"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "gzip", "json", "rustls"] }
 regex = "1"
 resvg = { version = "0.45.1", default-features = false }

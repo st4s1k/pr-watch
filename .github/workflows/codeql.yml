@@ -7,9 +7,6 @@ on:
       - "docs/**"
       - "changelog/**"
       - "CHANGELOG.md"
-      - "decisions/**"
-      - "DECISIONS.md"
-      - "dev/memory/**"
       - "**/*.md"
   pull_request:
     branches: ["main"]
@@ -17,9 +14,6 @@ on:
       - "docs/**"
       - "changelog/**"
       - "CHANGELOG.md"
-      - "decisions/**"
-      - "DECISIONS.md"
-      - "dev/memory/**"
       - "**/*.md"
   schedule:
     - cron: "0 4 * * *"

@@ -1,7 +1,7 @@
 # Contributing to PR Watch
 
 Thank you for helping improve PR Watch.
-Read [Development](docs/development/README.md) and [BUILDING.md](BUILDING.md) for the full project rules.
+Read [Development](docs/development/README.md) for the project layout and test commands.
 
 ## Prerequisites
 
@@ -33,9 +33,8 @@ cargo test --doc
 
 ## Code and writing rules
 
-Follow the rules in [BUILDING.md](BUILDING.md) and [DECISIONS.md](DECISIONS.md) for all code changes.
 Keep each change small, modular, and covered by unit tests.
-Do not add comments to Rust files under `crates/` or `dev/`.
+Do not add comments to Rust files under `crates/`.
 
 Follow the writing standard in [prw-writing-std](skills-prw/prw-writing-std/SKILL.md) for docs, release notes, and screen text.
 Check new prose with `prw writing check <file>` before you open a pull request.

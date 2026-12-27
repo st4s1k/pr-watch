@@ -35,7 +35,6 @@ impl ActivityPane<'_> {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ActivityGo> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         Frame::new()
@@ -246,7 +245,6 @@ impl ActivityPane<'_> {
         now: i64,
         presses: &Presses<String>,
     ) -> Option<ActivityGo> {
-        crate::profile_fn!();
         let kind = row.kind();
         let when = LogRow::when_ago(&row.at, now);
         let go = row.go();

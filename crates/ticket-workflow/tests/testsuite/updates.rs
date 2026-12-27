@@ -827,14 +827,10 @@ mod release_cut {
             fs::create_dir_all(&stub).unwrap();
             program(
                 &stub.join("prw-bundle"),
-                "dev=0 plus=0 v=\"\" out=\"\"\n\
+                "plus=0 v=\"\" out=\"\"\n\
                  while [ $# -gt 0 ]; do case \"$1\" in \
-                 --dev) dev=1 ;; --plus) plus=1 ;; --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
-                 if [ $dev = 1 ]; then\n\
-                   [ \"${FAIL_DEV_BUILD:-0}\" = 1 ] && { echo \"dev build failed\" >&2; exit 1; }\n\
-                   for f in PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do \
-                     echo built > \"$out/$f\"; done\n\
-                 elif [ $plus = 1 ]; then\n\
+                 --plus) plus=1 ;; --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
+                 if [ $plus = 1 ]; then\n\
                    [ \"${FAIL_PLUS_BUILD:-0}\" = 1 ] && { echo \"plus build failed\" >&2; exit 1; }\n\
                    for f in PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256; do \
                      echo built > \"$out/$f\"; done\n\
@@ -919,7 +915,7 @@ mod release_cut {
                     "[ \"$2\" = release-build ] || exec \"{api}\" \"$@\"\n\
                      {{ echo \"$3 $4\"; git log -1 --format=%s; git show --name-only --format= HEAD; }} >> \"{log}\"\n\
                      v=$3 out=$5\n\
-                     [ {exit} = 0 ] && for f in PR-Watch-$v PR-Watch-Plus-$v PR-Watch-Dev-$v; do \
+                     [ {exit} = 0 ] && for f in PR-Watch-$v PR-Watch-Plus-$v; do \
                        for e in dmg dmg.sha256 zip zip.sha256; do echo github > \"$out/$f.$e\"; done; done\n\
                      [ {exit} = 0 ] && for f in pr-watch-$v ticket-workflow-$v; do \
                        for e in '' .sha256 .dSYM.zip; do echo github > \"$out/$f$e\"; done; done\n\
@@ -972,7 +968,7 @@ mod release_cut {
     fn files_github_built_are_released_and_nothing_is_built_here() {
         let w = World::new(CHANGES);
         w.github_builds(0);
-        let out = w.cut_with_scan(&["v1.1.0"], &[("FAIL_DEV_BUILD", "1")]);
+        let out = w.cut_with_scan(&["v1.1.0"], &[("FAIL_PLUS_BUILD", "1")]);
         assert!(out.status.success(), "{}", printed(&out));
         assert_eq!(w.scanned_contents(), "github\n");
         assert_eq!(w.api_calls("upload v1.1.0"), 1);
@@ -1016,7 +1012,7 @@ mod release_cut {
     #[test]
     fn a_failed_build_and_a_scan_stop_leave_main_the_tags_and_the_tree_as_they_were() {
         for (github, broken, code) in [
-            (3, Some("FAIL_DEV_BUILD"), 1),
+            (3, Some("FAIL_PLUS_BUILD"), 1),
             (1, Some("FAIL_PLUS_BUILD"), 1),
             (0, None, 3),
             (3, None, 3),
@@ -1056,7 +1052,7 @@ mod release_cut {
         let cut = w.release(&["v1.1.0", "--no-dmg"]);
         assert!(cut.status.success(), "{}", printed(&cut));
         assert_eq!(w.asked_github(), "");
-        let out = w.cut_with_scan(&["v1.1.0", "--resume"], &[("FAIL_DEV_BUILD", "1")]);
+        let out = w.cut_with_scan(&["v1.1.0", "--resume"], &[("FAIL_PLUS_BUILD", "1")]);
         assert!(out.status.success(), "{}", printed(&out));
         assert!(w
             .asked_github()
@@ -1368,7 +1364,7 @@ mod release_cut {
     }
 
     #[test]
-    fn a_release_uploads_app_and_dev_assets_before_publishing() {
+    fn a_release_uploads_plain_and_plus_assets_before_publishing() {
         let w = World::new(CHANGES);
         let out = w.release(&["v1.1.0"]);
         let log = printed(&out);
@@ -1399,19 +1395,15 @@ mod release_cut {
             "pr-watch-v1.1.0.sha256",
             "ticket-workflow-v1.1.0",
             "ticket-workflow-v1.1.0.sha256",
-            "PR-Watch-Dev-v1.1.0.dmg",
-            "PR-Watch-Dev-v1.1.0.dmg.sha256",
-            "PR-Watch-Dev-v1.1.0.zip",
-            "PR-Watch-Dev-v1.1.0.zip.sha256",
         ] {
             assert!(upload.contains(file), "missing {file} in: {upload}");
         }
     }
 
     #[test]
-    fn a_failed_dev_build_pushes_no_tag_and_creates_no_release() {
+    fn a_failed_plus_build_pushes_no_tag_and_creates_no_release() {
         let w = World::new(CHANGES);
-        let out = w.release_with(&["v1.1.0"], &[("FAIL_DEV_BUILD", "1")]);
+        let out = w.release_with(&["v1.1.0"], &[("FAIL_PLUS_BUILD", "1")]);
         let log = printed(&out);
         assert!(!out.status.success(), "{log}");
         assert_eq!(w.remote_tags(), "v1.0.0");
@@ -1470,7 +1462,7 @@ mod release_cut {
     }
 
     #[test]
-    fn build_app_plans_plain_dev_plus_and_reviews_only_editions() {
+    fn build_app_plans_plain_plus_and_reviews_only_editions() {
         let repo = Path::new("/repo");
         let env = prw_bundle::BuildEnv {
             home: Path::new("/home/dev").to_path_buf(),
@@ -1497,10 +1489,6 @@ mod release_cut {
             ),
             "{plain}"
         );
-        assert!(!plain.contains("--features dev"), "{plain}");
-
-        let dev = plan_args(&["--dev"]);
-        assert!(dev.contains("--features dev"), "{dev}");
 
         let plus = plan_args(&["--plus"]);
         assert!(
@@ -1536,7 +1524,7 @@ mod build_app_compile {
             let req = prw_bundle::BuildRequest::parse(args).unwrap();
             prw_bundle::CargoPlan::for_request(&req, repo, &env, "").unwrap()
         };
-        for edition in [&[][..], &["--plus"], &["--dev"]] {
+        for edition in [&[][..], &["--plus"]] {
             let full = plan_for(edition);
             let compiled = plan_for(&[edition, &["--compile"]].concat());
             assert_eq!(compiled, full, "{edition:?}");

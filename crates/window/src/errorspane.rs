@@ -33,7 +33,6 @@ pub struct ErrorsPane<'a> {
 
 impl ErrorsPane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ErrorsAsk> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let now = ui.input(|input| input.time);
         let free = !self.state.is_pressing();
@@ -95,7 +94,6 @@ impl ErrorsPane<'_> {
     }
 
     fn health(&mut self, ui: &mut Ui, now: f64, ask: &mut Option<ErrorsAsk>) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let Some(answer) = self.state.health.answer.as_ref() else {
             let health = &self.state.health;
@@ -223,7 +221,6 @@ impl ErrorsPane<'_> {
     }
 
     fn check(ui: &mut Ui, check: &Check, lit: bool, t: &Palette, ask: &mut Option<ErrorsAsk>) {
-        crate::profile_fn!();
         let fill = if lit {
             t.amber.gamma_multiply(theme::LIT_WASH)
         } else {
@@ -421,7 +418,6 @@ impl ErrorsPane<'_> {
         free: bool,
         ask: &mut Option<ErrorsAsk>,
     ) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.push_id(&row.id, |ui| {
             Self::hair(ui);

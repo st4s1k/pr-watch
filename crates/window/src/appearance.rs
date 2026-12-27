@@ -339,7 +339,6 @@ impl AppearanceSection<'_> {
         name: &str,
         draw: impl FnOnce(&mut Ui) -> Option<String>,
     ) -> Option<String> {
-        crate::profile_fn!();
         SettingRow {
             room: PICK_ROOM,
             edges: Edges::DROPDOWN,

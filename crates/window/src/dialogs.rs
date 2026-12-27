@@ -48,8 +48,6 @@ impl Dialogs {
             resends.push(action);
         }
         MergedAsk::show(ctx, &mut state.merged, prw);
-        #[cfg(feature = "dev")]
-        state.dev_panes.show_dialogs(ctx);
         (answered.or(waited).or(started).or(busy), panel_go, resends)
     }
 

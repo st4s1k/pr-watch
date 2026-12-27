@@ -1,3 +1,4 @@
+#[cfg(feature = "plus")]
 use std::path::Path;
 
 use prw_core::releasefeed::MockReleaseFeed;
@@ -24,7 +25,7 @@ fn release_entry(tag: &str, assets: &[&str]) -> serde_json::Value {
 }
 
 #[test]
-fn app_edition_picks_app_zip_when_dev_zip_is_present() {
+fn app_edition_picks_app_zip_when_plus_zip_is_present() {
     let entries = [release_entry(
         "v1.0.0",
         &[
@@ -32,8 +33,6 @@ fn app_edition_picks_app_zip_when_dev_zip_is_present() {
             "PR-Watch-v1.0.0.zip.sha256",
             "PR-Watch-Plus-v1.0.0.zip",
             "PR-Watch-Plus-v1.0.0.zip.sha256",
-            "PR-Watch-Dev-v1.0.0.zip",
-            "PR-Watch-Dev-v1.0.0.zip.sha256",
         ],
     )];
 
@@ -53,8 +52,6 @@ fn edition_plus_assets() {
             "PR-Watch-v1.0.0.zip.sha256",
             "PR-Watch-Plus-v1.0.0.zip",
             "PR-Watch-Plus-v1.0.0.zip.sha256",
-            "PR-Watch-Dev-v1.0.0.zip",
-            "PR-Watch-Dev-v1.0.0.zip.sha256",
         ],
     )];
 
@@ -65,26 +62,6 @@ fn edition_plus_assets() {
     assert_eq!(found[0].sha, "PR-Watch-Plus-v1.0.0.zip.sha256");
     assert_eq!(Edition::Plus.dmg_name("v1.0.0"), "PR-Watch-Plus-v1.0.0.dmg");
     assert_eq!(Edition::App.dmg_name("v1.0.0"), "PR-Watch-v1.0.0.dmg");
-    assert_eq!(Edition::Dev.dmg_name("v1.0.0"), "PR-Watch-Dev-v1.0.0.dmg");
-}
-
-#[test]
-fn dev_edition_picks_dev_zip_when_both_are_present() {
-    let entries = [release_entry(
-        "v1.0.0",
-        &[
-            "PR-Watch-v1.0.0.zip",
-            "PR-Watch-v1.0.0.zip.sha256",
-            "PR-Watch-Dev-v1.0.0.zip",
-            "PR-Watch-Dev-v1.0.0.zip.sha256",
-        ],
-    )];
-
-    let found = Release::updates(&entries, Edition::Dev, System::Mac);
-
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].archive, "PR-Watch-Dev-v1.0.0.zip");
-    assert_eq!(found[0].sha, "PR-Watch-Dev-v1.0.0.zip.sha256");
 }
 
 #[test]
@@ -93,15 +70,16 @@ fn each_edition_skips_releases_without_its_own_zip() {
         "v1.0.0",
         &["PR-Watch-v1.0.0.zip", "PR-Watch-v1.0.0.zip.sha256"],
     )];
-    let dev_only = [release_entry(
+    let plus_only = [release_entry(
         "v1.0.0",
-        &["PR-Watch-Dev-v1.0.0.zip", "PR-Watch-Dev-v1.0.0.zip.sha256"],
+        &[
+            "PR-Watch-Plus-v1.0.0.zip",
+            "PR-Watch-Plus-v1.0.0.zip.sha256",
+        ],
     )];
 
-    assert!(Release::updates(&app_only, Edition::Dev, System::Mac).is_empty());
     assert!(Release::updates(&app_only, Edition::Plus, System::Mac).is_empty());
-    assert!(Release::updates(&dev_only, Edition::App, System::Mac).is_empty());
-    assert!(Release::updates(&dev_only, Edition::Plus, System::Mac).is_empty());
+    assert!(Release::updates(&plus_only, Edition::App, System::Mac).is_empty());
 }
 
 #[test]
@@ -113,8 +91,6 @@ fn each_system_picks_its_own_archive_from_a_mixed_release() {
             "PR-Watch-v1.2.0.zip.sha256",
             "PR-Watch-Plus-v1.2.0.zip",
             "PR-Watch-Plus-v1.2.0.zip.sha256",
-            "PR-Watch-Dev-v1.2.0.zip",
-            "PR-Watch-Dev-v1.2.0.zip.sha256",
             "PR-Watch-v1.2.0-linux-x86_64.tar.gz",
             "PR-Watch-v1.2.0-linux-x86_64.tar.gz.sha256",
             "PR-Watch-v1.2.0-windows-x86_64.zip",
@@ -126,7 +102,7 @@ fn each_system_picks_its_own_archive_from_a_mixed_release() {
     assert_eq!(mac.len(), 1);
     assert_eq!(mac[0].archive, "PR-Watch-Plus-v1.2.0.zip");
 
-    for edition in [Edition::App, Edition::Plus, Edition::Dev] {
+    for edition in [Edition::App, Edition::Plus] {
         let linux = Release::updates(&entries, edition, System::Linux);
         assert_eq!(linux.len(), 1);
         assert_eq!(linux[0].archive, "PR-Watch-v1.2.0-linux-x86_64.tar.gz");
@@ -155,7 +131,7 @@ fn linux_and_windows_skip_releases_with_only_mac_files() {
     assert!(Release::updates(&mac_only, Edition::Plus, System::Windows).is_empty());
 }
 
-#[cfg(all(feature = "plus", not(feature = "dev")))]
+#[cfg(feature = "plus")]
 #[test]
 fn the_folder_of_a_full_app_says_which_archive_it_takes() {
     let edition = |app: Option<&str>| Edition::for_app(app.map(Path::new));

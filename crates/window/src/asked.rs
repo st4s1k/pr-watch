@@ -222,8 +222,6 @@ impl Asked {
         let draft_on = app.on_screen(Pane::Draft);
         match app.state.chats.go(go, &*app.prw, &*app.desk, draft_on) {
             Some(ChatOut::Open(using)) => app.open_chat(using),
-            #[cfg(feature = "dev")]
-            Some(ChatOut::DevChat) => app.open_dev_chat(),
             Some(ChatOut::Terminal(watch)) => {
                 app.state.sessions.open(&*app.prw, watch.id, watch.name);
                 app.focus_pane(Pane::Sessions);

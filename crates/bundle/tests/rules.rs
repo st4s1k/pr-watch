@@ -88,13 +88,6 @@ fn edition_names_ids_and_features() {
     assert_eq!(Edition::Plus.bundle_id(), "dev.prwatch.plus");
     assert_eq!(Edition::Plus.feature_args(false), &[] as &[&str]);
     assert!(Edition::Plus.ships_standalone_tools());
-
-    assert_eq!(Edition::Dev.name(), "PR Watch (Dev)");
-    assert_eq!(Edition::Dev.executable(), "PR Watch (Dev)");
-    assert_eq!(Edition::Dev.prefix(), "PR-Watch-Dev");
-    assert_eq!(Edition::Dev.bundle_id(), "local.pr-watch.dev-edition");
-    assert_eq!(Edition::Dev.feature_args(false), &["--features", "dev"]);
-    assert!(!Edition::Dev.ships_standalone_tools());
 }
 
 #[test]
@@ -121,14 +114,8 @@ fn cli_parsing_and_errors() {
     let unknown = BuildRequest::parse(["--bogus".into()]).unwrap_err();
     assert_eq!(unknown.exit_code(), 2);
 
-    for pair in [
-        ["--dev", "--plus"],
-        ["--dev", "--reviews-only"],
-        ["--plus", "--reviews-only"],
-    ] {
-        let err = BuildRequest::parse(pair.into_iter().map(String::from)).unwrap_err();
-        assert_eq!(err.exit_code(), 2);
-    }
+    let err = BuildRequest::parse(["--plus".into(), "--reviews-only".into()]).unwrap_err();
+    assert_eq!(err.exit_code(), 2);
 
     let bad_arch = BuildRequest::parse(["--arch".into(), "mips".into()]).unwrap();
     let arch_err = bad_arch.resolved_archs().unwrap_err();
@@ -320,22 +307,22 @@ fn output_names_and_checksum_line() {
         Some(PathBuf::from("/dist/PR-Watch-v1.2.0.dmg.sha256"))
     );
 
-    let dev_req = BuildRequest::parse([
-        "--dev".into(),
+    let plus_req = BuildRequest::parse([
+        "--plus".into(),
         "--no-dmg".into(),
         "--out".into(),
         "/dist".into(),
     ])
     .unwrap();
-    let dev = Outputs::for_request(&dev_req, &version, &repo);
-    assert_eq!(dev.app, PathBuf::from("/dist/PR Watch (Dev).app"));
-    assert_eq!(dev.tools, Vec::new());
+    let plus = Outputs::for_request(&plus_req, &version, &repo);
+    assert_eq!(plus.app, PathBuf::from("/dist/PR Watch Plus.app"));
+    assert_eq!(plus.tools.len(), 2);
     assert_eq!(
-        dev.zip,
-        Some(PathBuf::from("/dist/PR-Watch-Dev-v1.2.0.zip"))
+        plus.zip,
+        Some(PathBuf::from("/dist/PR-Watch-Plus-v1.2.0.zip"))
     );
-    assert_eq!(dev.dmg, None);
-    assert_eq!(dev.dmg_sha256, None);
+    assert_eq!(plus.dmg, None);
+    assert_eq!(plus.dmg_sha256, None);
 
     assert_eq!(
         Outputs::checksum_line("deadbeef", "PR-Watch-v1.2.0.dmg"),
@@ -390,11 +377,6 @@ fn cargo_plan_remaps_and_edition_feature_flags() {
             Some("--features"),
         ),
         (vec!["--plus".into()], None, Some("--no-default-features")),
-        (
-            vec!["--dev".into()],
-            Some("--features"),
-            Some("--no-default-features"),
-        ),
         (
             vec!["--link".into(), "/Apps/PR Watch.app".into()],
             None,
@@ -760,11 +742,11 @@ fn bundler_plain_full_build_packs_app_tools_symbols_zip_and_dmg() {
 }
 
 #[test]
-fn bundler_dev_skips_standalone_tools_and_symbols() {
-    let (repo, env) = setup_fake_repo("dev-no-dmg");
+fn bundler_plus_single_arch_no_dmg_skips_lipo_and_dmg() {
+    let (repo, env) = setup_fake_repo("plus-no-dmg");
     let out = repo.path().join("out");
     let req = BuildRequest::parse([
-        "--dev".into(),
+        "--plus".into(),
         "--arch".into(),
         "arm64".into(),
         "--no-dmg".into(),
@@ -779,10 +761,10 @@ fn bundler_dev_skips_standalone_tools_and_symbols() {
     assert_eq!(sha, None);
     let tools = bundler.into_tools();
     assert!(!tools.events.iter().any(|e| e.starts_with("lipo:")));
-    assert!(out.join("PR Watch (Dev).app").is_dir());
-    assert!(out.join("PR-Watch-Dev-v3.0.0.zip").is_file());
-    assert!(!out.join("pr-watch-v3.0.0").exists());
-    assert!(!out.join("PR-Watch-Dev-v3.0.0.dmg").exists());
+    assert!(out.join("PR Watch Plus.app").is_dir());
+    assert!(out.join("PR-Watch-Plus-v3.0.0.zip").is_file());
+    assert!(out.join("pr-watch-v3.0.0").is_file());
+    assert!(!out.join("PR-Watch-Plus-v3.0.0.dmg").exists());
 }
 
 #[test]

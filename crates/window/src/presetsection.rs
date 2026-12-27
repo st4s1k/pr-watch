@@ -121,7 +121,6 @@ impl PresetsSection<'_> {
     }
 
     fn item(&mut self, ui: &mut Ui, title: &str, facts: &str, asks: &mut Vec<ToolAsk>) {
-        crate::profile_fn!();
         let asking = self.state.deleting.as_deref() == Some(title);
         ListRow::show(
             ui,
@@ -313,7 +312,6 @@ impl PresetsSection<'_> {
     }
 
     fn reference(ui: &mut Ui, row: &RefRow, asks: &mut Vec<ToolAsk>) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let size = Vec2::new(Self::reference_width(ui), theme::ICON_BUTTON.y);
         let ends = Layout::right_to_left(Align::Center);

@@ -1,10 +1,6 @@
 use crate::mainview::MainView;
-#[cfg(feature = "dev")]
-use crate::standalone::Standalone;
 use crate::tool::Tool;
 use eframe::egui::Vec2;
-#[cfg(feature = "dev")]
-use prw_dev::panes::DevCard;
 use prw_ui::theme;
 use serde::{Deserialize, Serialize};
 
@@ -19,20 +15,6 @@ pub enum Pane {
     Terminal,
     Logs,
     Sessions,
-    #[cfg(feature = "dev")]
-    UiKit,
-    #[cfg(feature = "dev")]
-    BuildUsage,
-    #[cfg(feature = "dev")]
-    BuildActivity,
-    #[cfg(feature = "dev")]
-    BuildAlerts,
-    #[cfg(feature = "dev")]
-    Lanes,
-    #[cfg(feature = "dev")]
-    Topics,
-    #[cfg(feature = "dev")]
-    BuildSettings,
     Settings,
     Welcome,
     Tickets,
@@ -60,20 +42,6 @@ impl Pane {
         Pane::Usage,
         Pane::Chat,
         Pane::Draft,
-        #[cfg(feature = "dev")]
-        Pane::UiKit,
-        #[cfg(feature = "dev")]
-        Pane::BuildUsage,
-        #[cfg(feature = "dev")]
-        Pane::BuildActivity,
-        #[cfg(feature = "dev")]
-        Pane::BuildAlerts,
-        #[cfg(feature = "dev")]
-        Pane::Lanes,
-        #[cfg(feature = "dev")]
-        Pane::Topics,
-        #[cfg(feature = "dev")]
-        Pane::BuildSettings,
         Pane::Settings,
         Pane::Welcome,
     ];
@@ -97,15 +65,6 @@ impl Pane {
             | Pane::Usage
             | Pane::Chat
             | Pane::Draft => None,
-            #[cfg(feature = "dev")]
-            Pane::Lanes => Some(MainView::Lanes),
-            #[cfg(feature = "dev")]
-            Pane::UiKit
-            | Pane::BuildUsage
-            | Pane::BuildActivity
-            | Pane::BuildAlerts
-            | Pane::Topics
-            | Pane::BuildSettings => None,
         }
     }
 
@@ -122,24 +81,12 @@ impl Pane {
             Pane::Errors => Some(Tool::Errors),
             Pane::Recent => Some(Tool::Recent),
             Pane::Terminal => Some(Tool::Terminal),
-            #[cfg(feature = "dev")]
-            Pane::BuildUsage => Some(Tool::BuildUsage),
-            #[cfg(feature = "dev")]
-            Pane::BuildActivity => Some(Tool::BuildActivity),
-            #[cfg(feature = "dev")]
-            Pane::BuildAlerts => Some(Tool::BuildAlerts),
-            #[cfg(feature = "dev")]
-            Pane::Topics => Some(Tool::Topics),
-            #[cfg(feature = "dev")]
-            Pane::BuildSettings => Some(Tool::BuildSettings),
             Pane::List
             | Pane::Reviews
             | Pane::Tickets
             | Pane::Settings
             | Pane::Welcome
             | Pane::Draft => None,
-            #[cfg(feature = "dev")]
-            Pane::UiKit | Pane::Lanes => None,
         }
     }
 
@@ -154,41 +101,6 @@ impl Pane {
             Some(theme::WELCOME_MODAL)
         } else {
             None
-        }
-    }
-
-    #[cfg(feature = "dev")]
-    pub fn standalone(self) -> Option<Standalone> {
-        (self == Pane::UiKit).then_some(Standalone::UiKit)
-    }
-
-    #[cfg(feature = "dev")]
-    pub fn dev_card(self) -> Option<DevCard> {
-        match self {
-            Pane::BuildUsage => Some(DevCard::BuildUsage),
-            Pane::BuildActivity => Some(DevCard::BuildActivity),
-            Pane::BuildAlerts => Some(DevCard::BuildAlerts),
-            Pane::Lanes => Some(DevCard::Lanes),
-            Pane::Topics => Some(DevCard::Topics),
-            Pane::BuildSettings => Some(DevCard::BuildSettings),
-            Pane::Sidebar
-            | Pane::List
-            | Pane::Reviews
-            | Pane::Queue
-            | Pane::Detail
-            | Pane::Recent
-            | Pane::Terminal
-            | Pane::Logs
-            | Pane::Sessions
-            | Pane::UiKit
-            | Pane::Settings
-            | Pane::Welcome
-            | Pane::Tickets
-            | Pane::Errors
-            | Pane::Activity
-            | Pane::Usage
-            | Pane::Chat
-            | Pane::Draft => None,
         }
     }
 
@@ -210,15 +122,6 @@ impl Pane {
             | Pane::Usage
             | Pane::Chat
             | Pane::Settings => true,
-            #[cfg(feature = "dev")]
-            Pane::UiKit => true,
-            #[cfg(feature = "dev")]
-            Pane::BuildUsage
-            | Pane::BuildActivity
-            | Pane::BuildAlerts
-            | Pane::Lanes
-            | Pane::Topics
-            | Pane::BuildSettings => false,
         }
     }
 
@@ -233,20 +136,6 @@ impl Pane {
             Pane::Terminal => "Terminal",
             Pane::Logs => "Logs",
             Pane::Sessions => "Sessions",
-            #[cfg(feature = "dev")]
-            Pane::UiKit => "UI kit",
-            #[cfg(feature = "dev")]
-            Pane::BuildUsage => "Build usage",
-            #[cfg(feature = "dev")]
-            Pane::BuildActivity => "Build activity",
-            #[cfg(feature = "dev")]
-            Pane::BuildAlerts => "Build alerts",
-            #[cfg(feature = "dev")]
-            Pane::Lanes => "Lanes",
-            #[cfg(feature = "dev")]
-            Pane::Topics => "Topics",
-            #[cfg(feature = "dev")]
-            Pane::BuildSettings => "Build settings",
             Pane::Settings => "Settings",
             Pane::Welcome => "Welcome",
             Pane::Tickets => "My tickets",

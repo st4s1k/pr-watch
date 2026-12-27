@@ -372,7 +372,6 @@ impl RulesSection<'_> {
         group_key: &str,
         edits: &mut RowEdits<'a>,
     ) {
-        crate::profile_fn!();
         let (row, names) = (&table.group.rows[at], &table.labels[at]);
         match cell {
             RuleCell::Repo => {

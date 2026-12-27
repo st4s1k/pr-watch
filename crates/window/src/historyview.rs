@@ -97,7 +97,6 @@ pub struct HistoryView<'a> {
 
 impl HistoryView<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> bool {
-        crate::profile_fn!();
         ui.add_space(theme::TIGHT_GAP);
         let root_key = Folds::history("all");
         let kept = self.folds.open(&root_key, false);

@@ -1,6 +1,4 @@
 pub use prw_answers::accounts;
-#[cfg(feature = "dev")]
-pub use prw_dev;
 pub mod activity;
 pub mod activitypane;
 pub mod addrepo;
@@ -50,8 +48,6 @@ pub mod clickedpr;
 pub mod copylink;
 pub mod desk;
 pub mod detail;
-#[cfg(feature = "dev")]
-pub mod devpanes;
 pub mod dialogs;
 pub mod did;
 pub mod diddialog;
@@ -156,9 +152,6 @@ pub mod presetsection;
 pub mod prlines;
 #[cfg(target_os = "macos")]
 pub mod processactivity;
-pub mod profile;
-#[cfg(feature = "dev")]
-pub mod profilecost;
 pub mod providerrules;
 pub mod prw;
 pub mod questionsband;
@@ -221,8 +214,6 @@ pub mod stagesdiagram;
 pub mod stagesdialog;
 pub mod stageslegend;
 pub mod stageslist;
-#[cfg(feature = "dev")]
-pub mod standalone;
 pub mod startask;
 pub mod state;
 pub mod status;
@@ -265,8 +256,6 @@ pub mod topbar;
 pub mod trash;
 pub mod tray;
 pub mod traymenu;
-#[cfg(feature = "dev")]
-pub mod uikit;
 pub mod undo;
 pub mod undodialog;
 pub mod uninstall;
@@ -277,8 +266,6 @@ pub mod updatenews;
 pub mod usage;
 pub mod usagechart;
 pub mod usagegate;
-#[cfg(feature = "dev")]
-pub mod usageline;
 pub mod usagepane;
 pub mod waitform;
 pub mod wake;
@@ -286,5 +273,3 @@ pub mod welcome;
 pub mod whatsnew;
 pub mod widthplan;
 pub mod window;
-#[cfg(feature = "dev")]
-pub mod windowhosts;

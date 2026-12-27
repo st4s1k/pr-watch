@@ -64,7 +64,6 @@ pub struct DraftRow<'a> {
 
 impl DraftRow<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<DraftGo> {
-        crate::profile_fn!();
         if let Some(said) = self.state.said.as_ref().filter(|_| self.state.is_created()) {
             let made = Row::Made {
                 message: &said.message,

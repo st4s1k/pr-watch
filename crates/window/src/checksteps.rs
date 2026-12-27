@@ -85,7 +85,6 @@ impl CheckSteps<'_> {
     }
 
     fn row(ui: &mut Ui, step: &PanelStep) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let tone = Self::tone(&step.state);
         let secs = if matches!(step.state.as_str(), "waiting" | "skipped") {

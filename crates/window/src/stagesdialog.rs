@@ -28,7 +28,6 @@ pub struct StagesDialog;
 
 impl StagesDialog {
     pub fn show(ctx: &Context, slot: &mut Option<StagesView>, prw: &dyn Prw) {
-        crate::profile_fn!();
         let Some(view) = slot.as_mut() else {
             return;
         };

@@ -124,7 +124,6 @@ pub struct WelcomePane<'a> {
 
 impl WelcomePane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<Go> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut pressed = None;
         Frame::new()
@@ -176,7 +175,6 @@ impl WelcomePane<'_> {
     }
 
     fn row(ui: &mut Ui, row: &MissingRow, tokens: &mut GithubTokens) -> Option<Go> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.label(
             RichText::new(&row.title)

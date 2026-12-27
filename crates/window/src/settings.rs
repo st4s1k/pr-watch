@@ -859,7 +859,6 @@ pub struct Settings<'a> {
 
 impl Settings<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Vec<SettingsAsk> {
-        crate::profile_fn!();
         if !Section::visible().contains(&self.state.section) {
             self.state.section = Section::General;
         }

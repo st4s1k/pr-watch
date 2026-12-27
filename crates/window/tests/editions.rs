@@ -182,12 +182,7 @@ fn safety_net_banner_shows_only_when_plus_and_not_dismissed() {
 #[test]
 fn icon_plus_distinct_svg() {
     assert_ne!(AppIcon::PLUS_SVG, AppIcon::SVG);
-    #[cfg(feature = "dev")]
-    {
-        assert_ne!(AppIcon::PLUS_SVG, AppIcon::DEV_SVG);
-        assert_eq!(AppIcon::active_svg(), AppIcon::DEV_SVG);
-    }
-    #[cfg(all(feature = "plus", not(feature = "dev")))]
+    #[cfg(feature = "plus")]
     assert_eq!(AppIcon::active_svg(), AppIcon::PLUS_SVG);
     #[cfg(not(feature = "plus"))]
     assert_eq!(AppIcon::active_svg(), AppIcon::SVG);

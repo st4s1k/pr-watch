@@ -1,12 +1,9 @@
 # Rust builds and runs its tests on Windows, Linux and macOS on st4s1k/pr-watch: once a day on main (03:00 UTC),
-# where the tests job reads all three systems (dev/board-window/src/testsjob/systems.rs), on ci/** pushes, and for release
-# suites on ci/release (dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners. macOS runs as two jobs,
-# macos-1 and macos-2: the tests split in two by nextest's slice partition, as linux-check.yml splits; fmt, Clippy and
-# doctests run in the first, the dev tests in the second: every test of the window once more, built with the feature dev,
-# and the dev chat's tests of prw-app (a landing runs only the tests the dev build alone has, linux-check.yml). Every job
-# reads the kept build of its system and saves none (.github/actions/kept-build). A dispatch with the inputs system and
-# tests runs only that system and only those tests (prw-dev run linux-test or windows-test with a filter). A dispatch
-# with the input threads runs that many tests at once (empty: 8 on macOS, the config's 4 on Linux and Windows).
+# on ci/** pushes, and for release suites on ci/release; each job named by its system on GitHub-hosted runners. macOS
+# runs as two jobs, macos-1 and macos-2: the tests split in two by nextest's slice partition, as linux-check.yml splits;
+# fmt, Clippy and doctests run in the first. Every job reads the kept build of its system and saves none
+# (.github/actions/kept-build). A dispatch with the inputs system and tests runs only that system and only those tests.
+# A dispatch with the input threads runs that many tests at once (empty: 8 on macOS, the config's 4 on Linux and Windows).
 # PRESS_CASES is how many rows each random press test plays (crates/window/tests/presses.rs): 256 new ones in the daily
 # run on Linux; empty everywhere else, so every other run plays the same 8.
 name: rust
@@ -23,7 +20,7 @@ on:
         required: false
         default: ""
       tests:
-        description: "a nextest filter: only those tests run, no fmt, Clippy, dev window tests or doctests (empty: all of it)"
+        description: "a nextest filter: only those tests run, no fmt, Clippy or doctests (empty: all of it)"
         required: false
         default: ""
       threads:
@@ -33,9 +30,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  PR_WATCH_TOOLS: ${{ github.workspace }}/dev
 
 jobs:
   cargo:
@@ -96,13 +90,6 @@ jobs:
           else
             "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast --profile ci $PART ${THREADS:+--test-threads=$THREADS}
           fi
-
-      - name: Dev window tests
-        if: ${{ !inputs.tests && (runner.os == 'Linux' || matrix.part == 2) }}
-        env:
-          THREADS: ${{ inputs.threads || (runner.os == 'macOS' && '8' || '') }}
-        run: |
-          "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast --profile ci -p prw-app -p prw-window --features dev -E '(package(=prw-app) & (binary(=pr-watch-app) | test(/^devchat::/))) | package(=prw-window)' ${THREADS:+--test-threads=$THREADS}
 
       - name: Doctests                               # nextest runs none
         if: ${{ !inputs.tests && matrix.part != 2 }}

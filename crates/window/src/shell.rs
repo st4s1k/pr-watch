@@ -1,7 +1,5 @@
 use crate::appmenu::AppMenu;
 use crate::around::Around;
-#[cfg(feature = "dev")]
-use crate::devpanes::DevPanes;
 use crate::framelayout::FrameLayout;
 use crate::heard::Heard;
 use crate::loginitem::{Login, LoginFailed, LoginGo};
@@ -349,13 +347,7 @@ impl ShellHost {
         tray.show(ctx, panel.shown(ink));
     }
 
-    pub fn sync_tray_menu(
-        &mut self,
-        now: f64,
-        panel: &PanelState,
-        checking: bool,
-        #[cfg(feature = "dev")] dev_tray: Option<&prw_dev::tray::menu::Shown>,
-    ) -> TrayEvents {
+    pub fn sync_tray_menu(&mut self, now: f64, panel: &PanelState, checking: bool) -> TrayEvents {
         let Some(tray) = &mut self.tray else {
             return TrayEvents::default();
         };
@@ -365,9 +357,6 @@ impl ShellHost {
             checking,
             login_on: self.shell.as_mut().and_then(|shell| shell.login_is_on(now)),
         };
-        #[cfg(feature = "dev")]
-        let entries = menu.entries_with_dev(dev_tray);
-        #[cfg(not(feature = "dev"))]
         let entries = menu.entries();
         tray.set_menu(entries);
         TrayEvents {
@@ -519,7 +508,6 @@ impl ShellHost {
         prw: &dyn Prw,
         panel: &mut PanelState,
         presence: &mut Presence,
-        #[cfg(feature = "dev")] dev_panes: &mut DevPanes,
     ) -> Option<Outside> {
         match choice {
             Choice::OpenWindow => presence.show(ctx),
@@ -539,27 +527,6 @@ impl ShellHost {
                     presence.show(ctx);
                 }
                 return out;
-            }
-            #[cfg(feature = "dev")]
-            Choice::DevPauseAll => {
-                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::PauseAll);
-            }
-            #[cfg(feature = "dev")]
-            Choice::DevResumeAll => {
-                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::ResumeAll);
-            }
-            #[cfg(feature = "dev")]
-            Choice::DevStopNow => {
-                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::StopNow);
-                presence.show(ctx);
-            }
-            #[cfg(feature = "dev")]
-            Choice::DevStopAfter => {
-                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::StopAfter);
-            }
-            #[cfg(feature = "dev")]
-            Choice::DevStartAll => {
-                dev_panes.tray_choose(ctx, prw_dev::tray::menu::Press::StartAll);
             }
         }
         None

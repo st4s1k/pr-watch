@@ -30,7 +30,6 @@ impl<'a> LogRow<'a> {
     }
 
     pub fn show(self, ui: &mut Ui) -> Response {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let full = self.cut_words();
         let width = ui.available_width();

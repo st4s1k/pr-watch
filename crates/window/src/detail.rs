@@ -71,7 +71,6 @@ pub(crate) fn criterion(ui: &mut Ui, item: &PlanCriterion) {
 
 impl Detail<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<CardAction> {
-        crate::profile_fn!();
         if self.view == MainView::MyTickets {
             let mut pressed = None;
             TicketDetail {
@@ -442,7 +441,6 @@ impl Detail<'_> {
     }
 
     fn fold_row(ui: &mut Ui, card: &Card, row: &FoldRow, outs: &mut Outs) -> Option<CardAction> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let key = Folds::part(&card.key, &row.part);
         let mut is_open = outs.folds.open(&key, row.call);

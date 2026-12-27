@@ -13,14 +13,10 @@ use crate::Error;
 pub enum Edition {
     App,
     Plus,
-    Dev,
 }
 
 impl Edition {
     pub fn for_app(app: Option<&Path>) -> Self {
-        if cfg!(feature = "dev") {
-            return Self::Dev;
-        }
         let in_base_folder = app
             .and_then(Path::file_name)
             .is_some_and(|name| name == "PR Watch.app");
@@ -35,7 +31,6 @@ impl Edition {
         match self {
             Self::App => format!("PR-Watch-{tag}.zip"),
             Self::Plus => format!("PR-Watch-Plus-{tag}.zip"),
-            Self::Dev => format!("PR-Watch-Dev-{tag}.zip"),
         }
     }
 
@@ -43,7 +38,6 @@ impl Edition {
         match self {
             Self::App => format!("PR-Watch-{tag}.dmg"),
             Self::Plus => format!("PR-Watch-Plus-{tag}.dmg"),
-            Self::Dev => format!("PR-Watch-Dev-{tag}.dmg"),
         }
     }
 }

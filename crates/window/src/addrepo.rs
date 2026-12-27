@@ -301,7 +301,6 @@ impl AddRepo {
     }
 
     fn row(ui: &mut Ui, one: &SeenRepo, standing: &Standing) -> bool {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let sense = if standing.open {
             Sense::click()

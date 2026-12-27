@@ -54,11 +54,6 @@
     "scene": "hand",
     "sha256": "9f39235c7451efc4bdac69be2cd4bea08eb148aca1b5bad8bebe57df18068ba1"
   },
-  "docs/development/devboard.png": {
-    "version": "v1.465.0",
-    "scene": "dev",
-    "sha256": "6745287126952c14e056c157577fe3262b4473faa1c7d7f32d42292417313a19"
-  },
   "docs/how-it-works/ticket-states/states.svg": {
     "version": "v1.448.0",
     "scene": "hand",

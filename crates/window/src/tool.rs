@@ -16,29 +16,9 @@ pub enum Tool {
     Errors,
     Recent,
     Terminal,
-    #[cfg(feature = "dev")]
-    BuildUsage,
-    #[cfg(feature = "dev")]
-    #[serde(
-        alias = "Runners",
-        alias = "Jobs",
-        alias = "BuildSessions",
-        alias = "Released"
-    )]
-    BuildActivity,
-    #[cfg(feature = "dev")]
-    #[serde(alias = "BuildErrors", alias = "BuildNotifications")]
-    BuildAlerts,
-    #[cfg(feature = "dev")]
-    #[serde(alias = "Digs")]
-    Topics,
-    #[cfg(feature = "dev")]
-    #[serde(alias = "Sources")]
-    BuildSettings,
 }
 
 impl Tool {
-    #[cfg(not(feature = "dev"))]
     pub const ALL: [Tool; 11] = [
         Tool::Repos,
         Tool::Detail,
@@ -53,52 +33,10 @@ impl Tool {
         Tool::Terminal,
     ];
 
-    #[cfg(feature = "dev")]
-    pub const ALL: [Tool; 16] = [
-        Tool::Repos,
-        Tool::Detail,
-        Tool::ReviewQueue,
-        Tool::Chat,
-        Tool::Usage,
-        Tool::Sessions,
-        Tool::Logs,
-        Tool::Activity,
-        Tool::Errors,
-        Tool::Recent,
-        Tool::Terminal,
-        Tool::BuildUsage,
-        Tool::BuildActivity,
-        Tool::BuildAlerts,
-        Tool::Topics,
-        Tool::BuildSettings,
-    ];
-
-    #[cfg(not(feature = "dev"))]
     pub const DEFAULT_ORDER: [Tool; 11] = Self::ALL;
 
-    #[cfg(feature = "dev")]
-    pub const DEFAULT_ORDER: [Tool; 16] = Self::ALL;
-
     pub fn is_dev(self) -> bool {
-        match self {
-            Tool::Repos
-            | Tool::Detail
-            | Tool::ReviewQueue
-            | Tool::Chat
-            | Tool::Usage
-            | Tool::Sessions
-            | Tool::Logs
-            | Tool::Activity
-            | Tool::Errors
-            | Tool::Recent
-            | Tool::Terminal => false,
-            #[cfg(feature = "dev")]
-            Tool::BuildUsage
-            | Tool::BuildActivity
-            | Tool::BuildAlerts
-            | Tool::Topics
-            | Tool::BuildSettings => true,
-        }
+        false
     }
 
     pub fn pane(self) -> Pane {
@@ -114,16 +52,6 @@ impl Tool {
             Tool::Errors => Pane::Errors,
             Tool::Recent => Pane::Recent,
             Tool::Terminal => Pane::Terminal,
-            #[cfg(feature = "dev")]
-            Tool::BuildUsage => Pane::BuildUsage,
-            #[cfg(feature = "dev")]
-            Tool::BuildActivity => Pane::BuildActivity,
-            #[cfg(feature = "dev")]
-            Tool::BuildAlerts => Pane::BuildAlerts,
-            #[cfg(feature = "dev")]
-            Tool::Topics => Pane::Topics,
-            #[cfg(feature = "dev")]
-            Tool::BuildSettings => Pane::BuildSettings,
         }
     }
 
@@ -140,16 +68,6 @@ impl Tool {
             Tool::Errors => Icon::Warning,
             Tool::Recent => Icon::BottomPanel,
             Tool::Terminal => Icon::Terminal,
-            #[cfg(feature = "dev")]
-            Tool::BuildUsage => Icon::Gauge,
-            #[cfg(feature = "dev")]
-            Tool::BuildActivity => Icon::Activity,
-            #[cfg(feature = "dev")]
-            Tool::BuildAlerts => Icon::Bell,
-            #[cfg(feature = "dev")]
-            Tool::Topics => Icon::Notebook,
-            #[cfg(feature = "dev")]
-            Tool::BuildSettings => Icon::Gear,
         }
     }
 

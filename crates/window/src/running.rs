@@ -123,7 +123,6 @@ impl Running {
     }
 
     fn row(ui: &mut Ui, step: &RunStep) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (colour, filled, tail) = match step.state {
             RunState::Done => (t.green, true, ""),

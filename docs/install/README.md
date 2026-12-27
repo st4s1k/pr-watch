@@ -13,7 +13,6 @@ A small native desktop app for macOS, Linux, and Windows.
 |---|---|---|---|
 | **PR Watch** | `PR-Watch-vX.Y.Z.dmg` | `dev.prwatch.app` | PR reviews, queue, repos, detail, chat, sessions, logs, errors, usage |
 | **PR Watch Plus** | `PR-Watch-Plus-vX.Y.Z.dmg` | `dev.prwatch.plus` | Full workflow: PR reviews, My PRs, My tickets, Jira, Auto-fix, Auto-push |
-| **PR Watch (Dev)** | `PR-Watch-Dev-vX.Y.Z.dmg` | `local.pr-watch.dev-edition` | Full workflow plus maintainer dev tools |
 
 1. Download the `.dmg` you want and verify it: `shasum -a 256 PR-Watch-*.dmg`.
 2. Open it, drag the app onto **Applications**, and open it from Applications.

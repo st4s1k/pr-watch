@@ -42,8 +42,6 @@ pub enum ChatGo {
     Files,
     Model(String, String),
     File(PathBuf),
-    #[cfg(feature = "dev")]
-    DevChat,
 }
 
 pub struct ChatPane<'a> {
@@ -55,14 +53,7 @@ pub struct ChatPane<'a> {
 
 impl ChatPane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ChatGo> {
-        crate::profile_fn!();
         let marks = self.tabs.marks();
-        #[cfg(feature = "dev")]
-        let dot = self
-            .tabs
-            .dev_chat_at()
-            .map(|at| (at, theme::tokens(ui.ctx()).violet));
-        #[cfg(not(feature = "dev"))]
         let dot = None;
         let opening = self.tabs.is_opening();
         let avail = ui.available_width();
@@ -170,10 +161,6 @@ impl ChatPane<'_> {
                 ui.horizontal(|ui| {
                     if widgets::main_button(ui, "New chat").clicked() {
                         go = Some(ChatGo::Add);
-                    }
-                    #[cfg(feature = "dev")]
-                    if widgets::link(ui, "Dev chat", false).clicked() {
-                        go = Some(ChatGo::DevChat);
                     }
                 });
             });

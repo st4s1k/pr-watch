@@ -107,18 +107,9 @@ mod status_item {
         assert_eq!(Tray::AUTOSAVE_NAME, autosave_name);
     }
 
-    #[cfg(not(feature = "dev"))]
     #[test]
     fn the_status_item_is_made_with_the_fixed_autosave_name() {
         the_status_item_is_made_with("PRWatchStatusItem");
-    }
-
-    #[cfg(feature = "dev")]
-    mod developer {
-        #[test]
-        fn the_status_item_is_made_with_the_fixed_autosave_name() {
-            super::the_status_item_is_made_with("PRWatchDevStatusItem");
-        }
     }
 
     #[test]

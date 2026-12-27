@@ -45,12 +45,6 @@ impl Window {
         Self::run(|ctx| {
             let wake = Wake::of_root(ctx);
             let app_window = App::new(layout, prw(wake.clone())).with_desk(Box::new(SystemDesk));
-            #[cfg(feature = "dev")]
-            let app_window = {
-                let mut app_window = app_window;
-                app_window.state.dev_panes.enable_live();
-                app_window
-            };
             let app_window = Self::heard_in_the_dock(app_window, ctx);
             #[cfg(target_os = "macos")]
             let app_window = {

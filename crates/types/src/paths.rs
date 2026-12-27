@@ -4,7 +4,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 53] = [
+pub const ENTRIES: [Entry; 52] = [
     Entry {
         path: "app.lock",
         owner: "prw-store's app lock",
@@ -204,11 +204,6 @@ pub const ENTRIES: [Entry; 53] = [
         path: "window-layout.json",
         owner: "prw-app's layout store: the window's panes, sizes and folds",
         lifetime: "kept; written as you move them",
-    },
-    Entry {
-        path: "window-layout.puffin",
-        owner: "prw-app's profile store (the developer edition only)",
-        lifetime: "kept until the next saved profile",
     },
     Entry {
         path: "login-asked",

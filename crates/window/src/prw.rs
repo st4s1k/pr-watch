@@ -17,8 +17,6 @@ use crate::minepress::{MinePress, MinePressUi};
 use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
 use crate::pending::{Control, Flight, Intent, Listed};
-#[cfg(feature = "dev")]
-use crate::profile::{MemProfileStore, ProfileStore};
 use crate::queue::QueueAnswer;
 use crate::queuepress::{QueuePress, QueuePressUi};
 use crate::reading::Reading;
@@ -730,11 +728,6 @@ pub trait Prw {
 
     fn layout_store(&self, _path: PathBuf) -> Box<dyn LayoutStore> {
         Box::new(MemLayoutStore)
-    }
-
-    #[cfg(feature = "dev")]
-    fn profile_store(&self, _path: PathBuf) -> Box<dyn ProfileStore> {
-        Box::new(MemProfileStore::default())
     }
 
     fn terminal_spawn(&self, _cwd: PathBuf, _size: ScreenSize) -> Result<u64, TerminalError> {

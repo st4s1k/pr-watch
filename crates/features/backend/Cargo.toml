@@ -9,7 +9,6 @@ publish.workspace = true
 [features]
 default = ["plus"]
 plus = ["prw-updates/plus", "prw-settings/plus"]
-dev = ["plus", "prw-updates/dev"]
 
 [lints]
 workspace = true

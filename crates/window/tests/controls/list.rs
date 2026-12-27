@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub struct Listed {
     pub text: String,
@@ -28,12 +28,8 @@ impl Control {
 }
 
 impl Listed {
-    fn root() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-    }
-
     pub fn read() -> Vec<Listed> {
-        let file = Self::root().join("dev/specs/controls-list.md");
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/specs/controls-list.md");
         let list = std::fs::read_to_string(&file)
             .unwrap_or_else(|err| panic!("{}: {err}", file.display()));
         let mut inside = false;
@@ -168,16 +164,5 @@ impl Listed {
             let after = self.text[at + request.len()..].chars().next();
             !after.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '/')
         })
-    }
-
-    pub fn decision_titles() -> Vec<String> {
-        let file = Self::root().join("DECISIONS.md");
-        let text = std::fs::read_to_string(&file)
-            .unwrap_or_else(|err| panic!("{}: {err}", file.display()));
-        text.lines()
-            .filter_map(|line| line.strip_prefix("- **["))
-            .filter_map(|rest| rest.split("](").next())
-            .map(str::to_string)
-            .collect()
     }
 }

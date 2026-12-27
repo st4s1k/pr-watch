@@ -33,7 +33,6 @@ struct BarFit {
 
 impl TopBar<'_> {
     pub fn show(&mut self, ui: &mut Ui) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
             .fill(t.chrome)
@@ -44,11 +43,7 @@ impl TopBar<'_> {
             .show_separator_line(false)
             .show(ui, |ui| {
                 Bars::scope_chrome(ui);
-                #[cfg(feature = "dev")]
-                let dev_summary = self.dev_status_summary();
-                #[cfg(not(feature = "dev"))]
-                let dev_summary = None;
-                let (count, tone) = crate::status::summary(&self.app.state, dev_summary);
+                let (count, tone) = crate::status::summary(&self.app.state, None);
                 let now = clock::now();
                 let (chip_text, chip_colour) =
                     match (&self.app.state.panel.answer, &self.app.state.panel.lost) {
@@ -133,7 +128,6 @@ impl TopBar<'_> {
         colour: Color32,
         max_text_width: f32,
     ) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let panel = &self.app.state.panel;
         if let Some(wait) = panel
@@ -207,7 +201,6 @@ impl TopBar<'_> {
     }
 
     fn interval(&mut self, ui: &mut Ui, look: PillLook) {
-        crate::profile_fn!();
         let Some(answer) = self.app.state.panel.answer.as_ref().filter(|a| !a.off) else {
             return;
         };
@@ -223,7 +216,6 @@ impl TopBar<'_> {
     }
 
     fn check_now(&mut self, ui: &mut Ui) -> Response {
-        crate::profile_fn!();
         let response = self.check_press().show(ui, |ui, words| {
             widgets::main_button_high(ui, words, theme::STATUS)
         });
@@ -234,7 +226,6 @@ impl TopBar<'_> {
     }
 
     fn update_spot(&mut self, ui: &mut Ui) {
-        crate::profile_fn!();
         let state = &mut self.app.state.update;
         if state
             .answer
@@ -271,7 +262,6 @@ impl TopBar<'_> {
         tone: Tone,
         fit: crate::status::StripFit,
     ) -> Option<Pane> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let off = self.app.state.panel.answer.as_ref().is_some_and(|a| a.off);
         let name = if off { "Power on" } else { "Shut down" };
@@ -286,26 +276,7 @@ impl TopBar<'_> {
         }
         self.bell(ui);
         self.theme_button(ui);
-        #[cfg(feature = "dev")]
-        self.dev_switch(ui, fit.dev);
-        #[cfg(feature = "dev")]
-        let dev_on = self.app.frame.dev_tools_on();
-        #[cfg(feature = "dev")]
-        {
-            Self::top_strip(ui, &mut self.app.state, count, tone, fit, dev_on)
-        }
-        #[cfg(not(feature = "dev"))]
-        {
-            Self::top_strip(ui, &mut self.app.state, count, tone, fit)
-        }
-    }
-
-    #[cfg(feature = "dev")]
-    fn dev_status_summary(&self) -> Option<(usize, Tone)> {
-        if self.app.frame.dev_tools_on() {
-            return self.app.state.dev_panes.status_summary();
-        }
-        None
+        Self::top_strip(ui, &mut self.app.state, count, tone, fit)
     }
 
     fn standard_load_reading() -> prw_ui::loadreading::Reading {
@@ -334,17 +305,6 @@ impl TopBar<'_> {
                 },
                 |(_, w)| w,
             )
-    }
-
-    #[cfg(feature = "dev")]
-    fn dev_strip_widths(&self, ui: &Ui) -> (f32, f32) {
-        if self.app.frame.dev_tools_on() && self.app.state.dev_panes.has_board_read() {
-            return (
-                self.app.state.dev_panes.done_width(ui) + theme::WIDE_GAP,
-                self.app.state.dev_panes.mode_width(ui) + theme::WIDE_GAP,
-            );
-        }
-        (0.0, 0.0)
     }
 
     fn interval_width(&self, ui: &Ui, look: PillLook) -> f32 {
@@ -383,25 +343,6 @@ impl TopBar<'_> {
             })
             + gap;
         let icons_w = 4.0 * theme::ICON_BUTTON.x + 3.0 * gap + sep_w + theme::BAR_GAP;
-        #[cfg(feature = "dev")]
-        let (dev_switch_w, dev_label_w) = {
-            let dev_id = egui::Id::unique("top-bar-dev-w");
-            let w = ui
-                .ctx()
-                .data(|d| d.get_temp::<f32>(dev_id))
-                .unwrap_or_else(|| {
-                    let w = prw_ui::parts::text_width(
-                        ui.ctx(),
-                        "Dev tools",
-                        theme::regular(theme::BODY),
-                    );
-                    ui.ctx().data_mut(|d| d.insert_temp(dev_id, w));
-                    w
-                });
-            (theme::SWITCH_WIDTH + gap, w + gap)
-        };
-        #[cfg(not(feature = "dev"))]
-        let (dev_switch_w, dev_label_w) = (0.0, 0.0);
         let room = ui.available_width();
         let least_chip_w = raw_chip_w.min(LEAST_CHIP_TEXT);
         let chip_room = |interval_w: f32| room - interval_w - check_w - icons_w - chip_overhead;
@@ -413,10 +354,6 @@ impl TopBar<'_> {
         };
         let chip_max_w = chip_room(interval_w).max(LEAST_CHIP_TEXT);
         let chip_w = raw_chip_w.min(chip_max_w) + chip_overhead;
-        #[cfg(feature = "dev")]
-        let (done_w, mode_w) = self.dev_strip_widths(ui);
-        #[cfg(not(feature = "dev"))]
-        let (done_w, mode_w) = (0.0, 0.0);
         let update_w = self
             .app
             .state
@@ -428,13 +365,13 @@ impl TopBar<'_> {
             fixed: chip_w + interval_w + check_w + icons_w,
             strip_sep: sep_w,
             status: crate::status::StatusButton::width(ui, status_count) + gap,
-            dev_switch: dev_switch_w,
-            dev_label: dev_label_w,
+            dev_switch: 0.0,
+            dev_label: 0.0,
             load_text: prw_ui::loadmeter::text_width(ui.ctx()) + theme::WIDE_GAP,
             load_cells: prw_ui::loadmeter::cells_width() + gap,
             load_cores: prw_ui::loadmeter::cores_width(ui.ctx()),
-            done: done_w,
-            mode: mode_w,
+            done: 0.0,
+            mode: 0.0,
             update: update_w,
         };
         BarFit {
@@ -444,34 +381,14 @@ impl TopBar<'_> {
         }
     }
 
-    #[cfg(feature = "dev")]
-    fn dev_switch(&mut self, ui: &mut Ui, dev: crate::status::DevFit) {
-        if !dev.switch {
-            return;
-        }
-        let t = theme::tokens(ui.ctx());
-        let mut on = self.app.frame.dev_tools_on();
-        let sw = widgets::switch_on_chrome(ui, &mut on, "Dev tools");
-        let response = if dev.label {
-            let label = ui.label(RichText::new("Dev tools").color(t.on_chrome));
-            sw.labelled_by(label.id)
-        } else {
-            widgets::tooltip(sw, "Dev tools")
-        };
-        if response.changed() {
-            self.app.frame.set_dev_tools(on);
-        }
-    }
-
     fn top_strip(
         ui: &mut Ui,
         state: &mut crate::state::State,
         count: usize,
         tone: Tone,
         fit: crate::status::StripFit,
-        #[cfg(feature = "dev")] dev_on: bool,
     ) -> Option<Pane> {
-        if !fit.status && !fit.load.text && !fit.done && !fit.dev.mode {
+        if !fit.status && !fit.load.text {
             return None;
         }
         ui.separator();
@@ -481,59 +398,23 @@ impl TopBar<'_> {
                 cells: fit.load.cells,
             };
             let colours = prw_ui::loadmeter::MeterColours::from_palette(theme::tokens(ui.ctx()));
-            #[cfg(feature = "dev")]
-            let (about, read_reading): (LoadFor, fn() -> prw_ui::loadreading::Reading) = if dev_on {
-                (LoadFor::Builds, crate::devpanes::DevPanes::load_reading)
-            } else {
-                (LoadFor::Reviews, Self::standard_load_reading)
-            };
-            #[cfg(not(feature = "dev"))]
-            let (about, read_reading): (LoadFor, fn() -> prw_ui::loadreading::Reading) =
-                (LoadFor::Reviews, Self::standard_load_reading);
-            #[cfg(feature = "dev")]
-            let limit = dev_on
-                .then_some(&state.dev_panes)
-                .and_then(|d| d.board())
-                .and_then(|b| b.snap.load_limit);
-            #[cfg(not(feature = "dev"))]
-            let limit = None;
             prw_ui::loadmeter::show_with(
                 ui,
                 shown,
                 colours,
                 prw_ui::loadmeter::MeterSource {
-                    about,
-                    limit,
-                    read_reading,
+                    about: LoadFor::Reviews,
+                    limit: None,
+                    read_reading: Self::standard_load_reading,
                     run_command: prw_core::process::command_output,
                 },
             );
         }
-        #[cfg(feature = "dev")]
-        if fit.done && dev_on && state.dev_panes.has_board_read() {
-            if fit.load.text {
-                ui.add_space(theme::WIDE_GAP);
-            }
-            state.dev_panes.draw_done(ui);
-        }
-        #[cfg(feature = "dev")]
-        if fit.dev.mode && dev_on && state.dev_panes.has_board_read() {
-            if fit.load.text || fit.done {
-                ui.add_space(theme::WIDE_GAP);
-            }
-            state.dev_panes.draw_mode(ui);
-        }
         if !fit.status {
             return None;
         }
-        if fit.load.text || fit.done || fit.dev.mode {
+        if fit.load.text {
             ui.add_space(theme::WIDE_GAP);
-        }
-        #[cfg(feature = "dev")]
-        if dev_on && state.dev_panes.has_board_read() {
-            let dev_panes = &state.dev_panes;
-            let mut draw_dev = |ui: &mut Ui| dev_panes.draw_status_rows(ui);
-            return crate::status::StatusButton::show(ui, state, count, tone, Some(&mut draw_dev));
         }
         crate::status::StatusButton::show(ui, state, count, tone, None)
     }

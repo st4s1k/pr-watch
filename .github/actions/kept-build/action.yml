@@ -7,7 +7,7 @@ description: Rust, nextest and the kept build of the dependencies
 
 inputs:
   kind:
-    description: "what the job builds: lint, windows-lint, dev, linux, board, windows or macos"
+    description: "what the job builds: lint, windows-lint, linux, windows or macos"
     required: true
   target:
     description: "the compile target of a job that only lints for it: that job links nothing and runs no test, so it gets no packages"
@@ -28,9 +28,7 @@ runs:
         KIND: ${{ inputs.kind }}
       run: |
         RUST_VERSION="1.99.1"
-        BOARD=':!:dev/board-window/Cargo.toml'
-        case "$KIND" in dev|board) BOARD=':!:nothing' ;; esac
-        MANIFESTS=$(git ls-files -- '*Cargo.toml' "$BOARD" | LC_ALL=C sort | while IFS= read -r file; do
+        MANIFESTS=$(git ls-files -- '*Cargo.toml' | LC_ALL=C sort | while IFS= read -r file; do
           echo "== $file"
           tr -d '\r' < "$file" | awk '
             /^\[/ { keep = ($0 ~ /dependencies/ || $0 ~ /^\[(features|profile|patch)/) }
@@ -56,8 +54,6 @@ runs:
           echo "~/.cargo/registry/index"
           echo "~/.cargo/registry/cache"
           echo "target"
-          echo "dev/board-window/target"
-          echo "dev/board-window/Cargo.lock"
           echo "END"
         } >> "$GITHUB_OUTPUT"
 
@@ -112,7 +108,6 @@ runs:
         case "$KIND" in
           lint)
             cargo clippy --all-targets
-            cargo clippy -p prw-app -p prw-window --all-targets --features dev
             cargo build -p testprograms --bins
             cargo nextest run --no-run -p codeguard
             ;;
@@ -126,27 +121,16 @@ runs:
             cargo clippy --target x86_64-pc-windows-msvc --lib --bins
             cargo clippy --target x86_64-pc-windows-msvc --all-targets
             ;;
-          dev)
-            cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets
-            cargo nextest run --no-run -p prw-app -p prw-window --features dev
-            ;;
           linux)
             cargo nextest run --no-run -p ticket-workflow -p pr-watch -p prw-host
             cargo nextest run --no-run --workspace --exclude ticket-workflow --exclude pr-watch --exclude prw-host --exclude codeguard
             set_up_of_the_app_tests
-            ;;
-          board)
-            cargo build -p prw-host
-            cargo nextest run --no-run --manifest-path dev/board-window/Cargo.toml
             ;;
           windows|macos)
             cargo clippy --lib --bins
             cargo clippy --all-targets
             cargo nextest run --no-run
             set_up_of_the_app_tests
-            if [ "$KIND" = "macos" ]; then
-              cargo nextest run --no-run -p prw-app -p prw-window --features dev
-            fi
             ;;
           *)
             echo "no kept build of the kind $KIND"
@@ -160,10 +144,9 @@ runs:
       env:
         TARGET: ${{ inputs.target }}
       run: |
-        for dir in . dev/board-window; do
-          [ -d "$dir/target" ] || continue
-          (cd "$dir" && cargo clean ${TARGET:+--target "$TARGET"} $(cargo metadata --format-version 1 | jq -r '.packages[] | select(.source == null) | "-p " + .name' | tr -d '\r'))
-        done
+        if [ -d target ]; then
+          cargo clean ${TARGET:+--target "$TARGET"} $(cargo metadata --format-version 1 | jq -r '.packages[] | select(.source == null) | "-p " + .name' | tr -d '\r')
+        fi
 
     - name: Save dependencies
       if: inputs.save == 'true' && steps.kept.outputs.cache-hit != 'true'

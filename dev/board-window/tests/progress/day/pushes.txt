@@ -1,2 +1,0 @@
-16:05	The board shows its Tools lane	plugins/ticketboard/ticketboard/.claude-plugin/plugin.json	{"name":"ticketboard","version":"1.81.3"}
-16:07	Every Rust item builds and tests on Linux in Docker as its machines do, so a break on one shows on all of them	plugins/ticketboard/ticketboard/.claude-plugin/plugin.json	{"name":"ticketboard","version":"1.81.4"}

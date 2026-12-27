@@ -404,7 +404,6 @@ struct BuiltJob<'a> {
 
 impl ChatView<'_> {
     pub fn show(&self, ui: &mut Ui) -> ChatShown {
-        crate::profile_fn!();
         ChatCopy::register(ui.ctx());
         let mut file = None;
         let response = ui

@@ -72,14 +72,7 @@ impl Runner {
         let own = program
             .and_then(|program| Path::new(program).file_stem())
             .is_some_and(|name| {
-                #[cfg(feature = "dev")]
-                {
-                    name == "PR Watch"
-                        || name == "PR Watch Plus"
-                        || name == "PR Watch (Dev)"
-                        || name == "pr-watch-app"
-                }
-                #[cfg(all(feature = "plus", not(feature = "dev")))]
+                #[cfg(feature = "plus")]
                 {
                     name == "PR Watch" || name == "PR Watch Plus" || name == "pr-watch-app"
                 }
@@ -414,10 +407,6 @@ impl Runner {
         tokio.spawn(async move {
             let _ = tokio::task::spawn_blocking(move || {
                 Rogue::end_leftovers(&left_dir, left_parts.sessions());
-                #[cfg(feature = "dev")]
-                if let Some(dev) = crate::devchat::DevChatApi::for_tools(&left_dir) {
-                    dev.end_leftovers();
-                }
             })
             .await;
         });

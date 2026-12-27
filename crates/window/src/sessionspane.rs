@@ -33,7 +33,6 @@ impl SessionsPane<'_> {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) -> Option<SessionsGo> {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         Frame::new()
@@ -121,7 +120,6 @@ impl SessionsPane<'_> {
         pending: &Pending,
         slots: &Slots,
     ) -> Option<SessionsGo> {
-        crate::profile_fn!();
         let painted = SessionRowView {
             row,
             now,

@@ -57,7 +57,6 @@ struct Row {
 enum Source {
     Scene(fn(Option<&Path>)),
     Standard,
-    Dev,
     Hand,
 }
 
@@ -67,14 +66,13 @@ impl Source {
         match self {
             Source::Scene(_) => "app",
             Source::Standard => "standard",
-            Source::Dev => "dev",
             Source::Hand => "hand",
         }
     }
 }
 
 #[cfg(feature = "plus")]
-const ROWS: [Row; 42] = [
+const ROWS: [Row; 41] = [
     Row {
         path: "docs/configuration/advanced/settings-advanced.png",
         source: Source::Scene(settings_advanced),
@@ -118,10 +116,6 @@ const ROWS: [Row; 42] = [
     Row {
         path: "docs/development/architecture.png",
         source: Source::Hand,
-    },
-    Row {
-        path: "docs/development/devboard.png",
-        source: Source::Dev,
     },
     Row {
         path: "docs/how-it-works/ticket-states/states.svg",
@@ -764,7 +758,7 @@ fn every_docs_picture_has_a_row() {
     for row in &ROWS {
         let entry = &manifest[row.path];
         assert!(
-            matches!(entry.scene.as_str(), "app" | "standard" | "dev" | "hand"),
+            matches!(entry.scene.as_str(), "app" | "standard" | "hand"),
             "{}: invalid scene {:?}",
             row.path,
             entry.scene
@@ -833,49 +827,6 @@ fn every_row_has_a_scene() {
         .map(|row| row.path)
         .collect();
     assert_eq!(without, drawn_by_hand);
-}
-
-#[cfg(feature = "dev")]
-pub(crate) mod developer {
-    use super::*;
-
-    pub(crate) const DEVBOARD: &str = include_str!("worlds/devboard.json");
-
-    pub(crate) fn devboard(world: &str) -> prw_dev::Board {
-        let mut read: serde_json::Value =
-            serde_json::from_str(world).expect("valid devboard world fixture");
-        let settings = prw_dev::reader::settings::Settings {
-            auto_scale_workers: true,
-            ..prw_dev::reader::settings::Settings::default()
-        };
-        read["settings"] = serde_json::to_value(settings).expect("serialize devboard settings");
-        prw_dev::Board::new(read)
-    }
-
-    fn devboard_scene(target: Option<&Path>) {
-        let mut harness = opened(Pane::Lanes, WINDOW, plain(), move |app| {
-            app.frame.set_dev_tools(true);
-            app.state.dev_panes.set_board(devboard(DEVBOARD));
-            app.frame.open_tool(Tool::BuildUsage);
-        });
-        keep(&mut harness, target);
-    }
-
-    #[test]
-    fn dev_pictures() {
-        fix_clock();
-        let folder = std::env::var_os("PRW_PICTURES").map(PathBuf::from);
-        for row in &ROWS {
-            if !matches!(row.source, Source::Dev) {
-                continue;
-            }
-            let target = folder.as_ref().map(|folder| folder.join(row.path));
-            devboard_scene(target.as_deref());
-            if let Some(target) = target {
-                assert!(target.is_file(), "{} was not drawn", row.path);
-            }
-        }
-    }
 }
 
 #[cfg(not(feature = "plus"))]

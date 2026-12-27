@@ -21,8 +21,6 @@ use crate::state::State;
 use crate::terminalpane::TerminalPane;
 use crate::ticketlist::MyTickets;
 use crate::tool::Tool;
-#[cfg(feature = "dev")]
-use crate::uikit::UiKit;
 use crate::usagepane::UsagePane;
 use crate::welcome::WelcomePane;
 use eframe::egui::{self, containers::Sides, Frame, Margin, Rect, RichText, Stroke, Ui};
@@ -45,7 +43,6 @@ pub struct Look<'a> {
 
 impl Look<'_> {
     pub fn tool_slot(&mut self, ui: &mut Ui, tool: Tool) {
-        crate::profile_fn!();
         let pane = tool.pane();
         let title = match tool {
             Tool::Chat => Cow::Owned(self.state.chats.title()),
@@ -59,12 +56,6 @@ impl Look<'_> {
             | Tool::Errors
             | Tool::Recent
             | Tool::Terminal => Cow::Borrowed(pane.title()),
-            #[cfg(feature = "dev")]
-            Tool::BuildUsage
-            | Tool::BuildActivity
-            | Tool::BuildAlerts
-            | Tool::Topics
-            | Tool::BuildSettings => Cow::Borrowed(pane.title()),
         };
         if Self::panel_title(ui, pane, &title, |ui| self.title_controls(ui, tool)) {
             self.asked.close_tool = Some(tool);
@@ -123,12 +114,6 @@ impl Look<'_> {
                 self.asked.usage_go = go.or(self.asked.usage_go.take());
             }
             Tool::Repos | Tool::Detail | Tool::Logs | Tool::Errors | Tool::Recent => {}
-            #[cfg(feature = "dev")]
-            Tool::BuildUsage
-            | Tool::BuildActivity
-            | Tool::BuildAlerts
-            | Tool::Topics
-            | Tool::BuildSettings => {}
         }
     }
 
@@ -227,18 +212,6 @@ impl Look<'_> {
             Pane::Activity => self.activity(ui),
             Pane::Usage => self.usage(ui),
             Pane::Sessions => self.sessions(ui),
-            #[cfg(feature = "dev")]
-            Pane::UiKit => UiKit {
-                state: &mut self.state.ui_kit,
-            }
-            .ui(ui),
-            #[cfg(feature = "dev")]
-            Pane::BuildUsage
-            | Pane::BuildActivity
-            | Pane::BuildAlerts
-            | Pane::Lanes
-            | Pane::Topics
-            | Pane::BuildSettings => self.dev_card(ui, pane),
             Pane::Settings => self.settings(ui),
             Pane::Welcome => self.welcome(ui),
             Pane::Errors => self.errors(ui),
@@ -359,13 +332,6 @@ impl Look<'_> {
         .ui(ui)
         {
             self.asked.sessions_go = Some(go);
-        }
-    }
-
-    #[cfg(feature = "dev")]
-    fn dev_card(&mut self, ui: &mut Ui, pane: Pane) {
-        if let Some(card) = pane.dev_card() {
-            self.state.dev_panes.draw(ui, card);
         }
     }
 

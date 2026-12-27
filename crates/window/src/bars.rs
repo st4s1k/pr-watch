@@ -42,7 +42,6 @@ impl Bars<'_> {
     }
 
     pub fn notices(&mut self, ui: &mut Ui) {
-        crate::profile_fn!();
         let go = {
             let Some(answer) = self.app.state.panel.answer.as_ref() else {
                 return;

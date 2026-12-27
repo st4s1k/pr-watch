@@ -12,8 +12,6 @@ use prw_ui::tabs::TabMark;
 
 pub enum ChatOut {
     Open(ChatUse),
-    #[cfg(feature = "dev")]
-    DevChat,
     Terminal(Watch),
     FocusDraft,
     CloseDraft,
@@ -35,13 +33,6 @@ impl ChatTabs {
 
     pub fn current_mut(&mut self) -> Option<&mut ChatState> {
         self.tabs.get_mut(self.picked)
-    }
-
-    #[cfg(feature = "dev")]
-    pub fn dev_chat_at(&self) -> Option<usize> {
-        self.tabs
-            .iter()
-            .position(|tab| tab.using.as_ref().is_some_and(ChatUse::is_dev_chat))
     }
 
     pub fn by_id_mut(&mut self, id: &str) -> Option<&mut ChatState> {
@@ -154,8 +145,6 @@ impl ChatTabs {
         match go {
             ChatGo::Open(using) => return Some(ChatOut::Open(using)),
             ChatGo::Add => return (!self.is_opening()).then(|| ChatOut::Open(ChatUse::clean())),
-            #[cfg(feature = "dev")]
-            ChatGo::DevChat => return Some(ChatOut::DevChat),
             ChatGo::Pick(at) => {
                 self.pick(at);
                 return None;
@@ -203,31 +192,5 @@ impl ChatTabs {
         }
         let chat = self.current_mut()?;
         chat.go(prw, desk, Some(go)).map(ChatOut::Url)
-    }
-
-    #[cfg(feature = "dev")]
-    pub fn open_dev_chat(&mut self, prw: &dyn Prw) {
-        if let Some(at) = self.dev_chat_at() {
-            self.pick(at);
-            return;
-        }
-        let checkout = crate::devpanes::DevPanes::tools_dir()
-            .map(|tools| prw_dev::devchat::DevChat::checkout(&tools));
-        self.open(prw, ChatUse::dev_chat(checkout.as_deref()));
-    }
-
-    #[cfg(feature = "dev")]
-    pub fn open_dev_chat_with(&mut self, prw: &dyn Prw, discuss: &prw_dev::discuss::Discuss) {
-        self.open_dev_chat(prw);
-        if let Some(chat) = self.current_mut() {
-            chat.input
-                .attach_context(discuss.chip_name(), &discuss.prefill());
-            if let Some(home) = std::env::var_os("HOME") {
-                if let Some(path) = discuss.picture_path(std::path::Path::new(&home)) {
-                    chat.input.queue_path(&path, true);
-                }
-            }
-            chat.focus = true;
-        }
     }
 }

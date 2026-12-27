@@ -10,7 +10,6 @@ autotests = false
 [features]
 default = ["plus"]
 plus = []
-dev = ["plus", "dep:puffin", "dep:prw-dev"]
 
 [lints]
 workspace = true
@@ -28,9 +27,7 @@ prw-action.workspace = true
 prw-answers.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
-prw-dev = { path = "../../dev/board-window", optional = true }
 prw-ui.workspace = true
-puffin = { workspace = true, optional = true }
 resvg.workspace = true
 rfd.workspace = true
 serde.workspace = true

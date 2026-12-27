@@ -49,7 +49,6 @@ impl DraftBodyView {
     }
 
     pub fn show_diff(diff: &BodyDiff, ui: &mut Ui, open: &mut HashSet<u64>) {
-        crate::profile_fn!();
         Self::head_line(&diff.head, ui);
         for row in &diff.rows {
             match row {

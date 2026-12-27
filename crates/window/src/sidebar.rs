@@ -30,7 +30,6 @@ struct RepoOutcome {
 
 impl Sidebar<'_> {
     pub fn ui(&mut self, ui: &mut Ui) {
-        crate::profile_fn!();
         egui::Frame::new()
             .inner_margin(Margin::same(theme::SMALL_MARGIN))
             .show(ui, |ui| {
@@ -238,7 +237,6 @@ impl Sidebar<'_> {
     }
 
     fn item(ui: &mut Ui, name: &str, picked: bool, keep: f32) -> (Rect, egui::Response) {
-        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::click());

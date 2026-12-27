@@ -1330,14 +1330,6 @@ impl Prw for Fixed {
         std::sync::mpsc::channel().1
     }
 
-    #[cfg(feature = "dev")]
-    fn profile_store(
-        &self,
-        path: std::path::PathBuf,
-    ) -> Box<dyn prw_window::profile::ProfileStore> {
-        Box::new(super::FileProfileStore(path))
-    }
-
     fn terminal_spawn(
         &self,
         _cwd: std::path::PathBuf,

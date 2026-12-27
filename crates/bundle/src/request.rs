@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 pub enum Edition {
     Plain,
     Plus,
-    Dev,
 }
 
 impl Edition {
@@ -14,7 +13,6 @@ impl Edition {
         match self {
             Self::Plain => "PR Watch",
             Self::Plus => "PR Watch Plus",
-            Self::Dev => "PR Watch (Dev)",
         }
     }
 
@@ -26,7 +24,6 @@ impl Edition {
         match self {
             Self::Plain => "PR-Watch",
             Self::Plus => "PR-Watch-Plus",
-            Self::Dev => "PR-Watch-Dev",
         }
     }
 
@@ -34,13 +31,11 @@ impl Edition {
         match self {
             Self::Plain => "dev.prwatch.app",
             Self::Plus => "dev.prwatch.plus",
-            Self::Dev => "local.pr-watch.dev-edition",
         }
     }
 
     pub fn feature_args(self, linked: bool) -> &'static [&'static str] {
         match self {
-            Self::Dev => &["--features", "dev"],
             Self::Plus => &[],
             Self::Plain => {
                 if linked {
@@ -53,10 +48,7 @@ impl Edition {
     }
 
     pub fn ships_standalone_tools(self) -> bool {
-        match self {
-            Self::Plain | Self::Plus => true,
-            Self::Dev => false,
-        }
+        true
     }
 }
 
@@ -107,7 +99,6 @@ pub enum Action {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Flag {
-    Dev,
     Plus,
     ReviewsOnly,
     Version,
@@ -123,7 +114,6 @@ enum Flag {
 impl Flag {
     fn parse(word: &str) -> Result<Self, BundleError> {
         match word {
-            "--dev" => Ok(Self::Dev),
             "--plus" => Ok(Self::Plus),
             "--reviews-only" => Ok(Self::ReviewsOnly),
             "--version" => Ok(Self::Version),
@@ -156,10 +146,10 @@ pub struct BuildRequest {
 impl BuildRequest {
     const HELP: &'static str = "\
 Builds the desktop app and, for a release, its DMG.
-  prw-bundle [--plus | --reviews-only | --dev] [--version vX.Y.Z] [--out DIR] [--arch \"arm64 x86_64\"] [--no-dmg]
+  prw-bundle [--plus | --reviews-only] [--version vX.Y.Z] [--out DIR] [--arch \"arm64 x86_64\"] [--no-dmg]
   prw-bundle --link <path>.app
   prw-bundle --list
-  prw-bundle --compile [--plus | --reviews-only | --dev] [--version vX.Y.Z] [--arch \"arm64 x86_64\"]
+  prw-bundle --compile [--plus | --reviews-only] [--version vX.Y.Z] [--arch \"arm64 x86_64\"]
   prw-bundle --help
 ";
 
@@ -174,7 +164,6 @@ Builds the desktop app and, for a release, its DMG.
     }
 
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self, BundleError> {
-        let mut dev = false;
         let mut plus = false;
         let mut reviews_only = false;
         let mut version = None;
@@ -188,7 +177,6 @@ Builds the desktop app and, for a release, its DMG.
         let mut iter = args.into_iter();
         while let Some(arg) = iter.next() {
             match Flag::parse(&arg)? {
-                Flag::Dev => dev = true,
                 Flag::Plus => plus = true,
                 Flag::ReviewsOnly => reviews_only = true,
                 Flag::Version => {
@@ -228,19 +216,13 @@ Builds the desktop app and, for a release, its DMG.
             }
         }
 
-        if usize::from(dev) + usize::from(plus) + usize::from(reviews_only) > 1 {
+        if plus && reviews_only {
             return Err(BundleError::Usage(
-                "choose at most one of --dev, --plus, or --reviews-only".to_string(),
+                "choose at most one of --plus or --reviews-only".to_string(),
             ));
         }
 
-        let edition = if dev {
-            Edition::Dev
-        } else if plus {
-            Edition::Plus
-        } else {
-            Edition::Plain
-        };
+        let edition = if plus { Edition::Plus } else { Edition::Plain };
 
         let action = if list { Action::List } else { Action::Build };
 

@@ -74,9 +74,6 @@ pub struct KeptFrame {
     left_labels: bool,
     #[serde(default = "KeptFrame::default_true")]
     right_labels: bool,
-    #[cfg(feature = "dev")]
-    #[serde(default = "KeptFrame::default_true")]
-    dev_tools: bool,
     left_top: KeptSlot,
     right_top: KeptSlot,
     left_bottom: KeptSlot,
@@ -117,14 +114,10 @@ impl KeptFrame {
             chat_tab_width: ChatTabSide::clamp_width(self.chat_tab_width),
             left_labels: self.left_labels,
             right_labels: self.right_labels,
-            #[cfg(feature = "dev")]
-            dev_tools: self.dev_tools,
             left_top,
             right_top,
             left_bottom: self.left_bottom.into_slot(),
             right_bottom: self.right_bottom.into_slot(),
-            #[cfg(feature = "dev")]
-            windows: Vec::new(),
             modal: None,
             draft: DraftState::Closed,
             last_opened_side,

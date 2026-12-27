@@ -344,29 +344,30 @@ impl Watcher {
                 }
             }
         });
-        let outcome = match self.bounded(work, "check").await {
-            Ran::Done(outcome) => outcome,
-            Ran::Panicked => {
-                let said = "a check panicked";
-                Steps::new(&self.state_dir).failed(said, self.clock.now());
-                Outcome::failed(said.into())
-            }
-            Ran::Stopped(said) => Outcome::failed(said),
-        };
+        let ran = self.bounded(work, "check").await;
         let now = self.clock.now();
+        if matches!(ran, Ran::Panicked) {
+            Steps::new(&self.state_dir).failed("a check panicked", now);
+        }
         {
             let mut mark = self.mark();
-            match outcome {
-                Outcome::Paused(place) => {
+            match ran {
+                Ran::Done(Outcome::Paused(place)) => {
                     mark.dropped = true;
                     self.wait_for(place, &mut mark, now);
                 }
-                Outcome::Answers => Self::go_on(&mut mark, now),
-                Outcome::Checked(Checked { said, ok, again }) => {
+                Ran::Done(Outcome::Answers) => Self::go_on(&mut mark, now),
+                Ran::Done(Outcome::Checked(Checked { said, ok, again })) => {
                     mark.dropped = false;
                     mark.asked |= again;
                     mark.last = Some((now, said, ok));
                     Self::go_on(&mut mark, now);
+                }
+                Ran::Panicked => {
+                    mark.last = Some((now, "a check panicked".into(), false));
+                }
+                Ran::Stopped(said) => {
+                    mark.last = Some((now, said, false));
                 }
             }
             if let Some(pause) = mark.paused.as_mut() {

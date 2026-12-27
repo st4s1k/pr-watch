@@ -501,7 +501,9 @@ mod errors {
     #[test]
     fn a_drop_leaves_no_error_record_and_the_stuck_limit_never_counts_it() {
         let s = Sandbox::new(PRW);
-        s.config(CONFIG);
+        s.config(
+            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 3600}"#,
+        );
         pause(&s);
         let server = serve(
             &s,

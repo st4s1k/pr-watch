@@ -1936,3 +1936,23 @@ async fn in_manual_a_config_with_a_typo_is_one_critical_record_until_it_reads_ag
     assert!(records(&dir).is_empty(), "it reads again");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stopped_check_while_paused_keeps_the_pause() {
+    let dir = every_minute("stopped-while-paused");
+    let checker = Arc::new(Halting(AtomicU64::new(0)));
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let mut watcher = watcher(&dir, checker, clock);
+    bounded(&mut watcher, Duration::from_secs(30));
+    let since = watcher.clock.now();
+    watcher.mark().paused = Some(Pause::begin(since, Place::GitHub, &*watcher.clock));
+
+    watcher.check().await;
+
+    assert_eq!(
+        watcher.mark().paused.as_ref().map(|pause| pause.place),
+        Some(Place::GitHub),
+        "a timed-out check must not clear the pause"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

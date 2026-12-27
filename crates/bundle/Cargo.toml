@@ -25,5 +25,7 @@ path = "tests/all.rs"
 workspace = true
 
 [dependencies]
+base64.workspace = true
 prw-types.workspace = true
+ring.workspace = true
 sha2.workspace = true

@@ -2,13 +2,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use prw_core::here::Here;
 use prw_core::programs::SignatureFault;
+use ring::signature::{Ed25519KeyPair, KeyPair};
 
 use super::AppSwap;
+use crate::checksumsig::{ChecksumKey, ChecksumTrust};
 use crate::releases::Release;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, WinSwap, OLD_PREFIX, REAL_OPS};
-use crate::system::System;
+use crate::system::{System, Verified};
 use crate::world::{tarred_linux, tarred_without_app, write_asset, zipped, zipped_windows, World};
 
 fn release() -> Release {
@@ -19,6 +23,7 @@ fn release() -> Release {
         url: String::new(),
         archive: "PR-Watch-v1.1.0.zip".into(),
         sha: "PR-Watch-v1.1.0.zip.sha256".into(),
+        sig: None,
         beta: false,
     }
 }
@@ -31,8 +36,10 @@ fn install(world: &World, here: &Here) -> Result<Option<PathBuf>, &'static str> 
         programs: &world.programs,
         system: System::Mac,
         ops: &REAL_OPS,
+        trust: ChecksumTrust::Disabled,
     }
     .install(&release())
+    .map(|swapped| swapped.old)
     .map_err(|refusal| refusal.step)
 }
 
@@ -44,6 +51,7 @@ fn refusal(world: &World, here: &Here) -> String {
         programs: &world.programs,
         system: System::Mac,
         ops: &REAL_OPS,
+        trust: ChecksumTrust::Disabled,
     };
     swap.install(&release())
         .err()
@@ -240,9 +248,11 @@ fn install_beside_verifies_and_installs_without_replacing_current_app() {
         programs: &world.programs,
         system: System::Mac,
         ops: &REAL_OPS,
+        trust: ChecksumTrust::Disabled,
     }
     .install_beside(&release(), "PR Watch Plus.app")
-    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why))
+    .path;
 
     assert_eq!(
         target.file_name().and_then(|n| n.to_str()),
@@ -286,9 +296,11 @@ fn install_beside_verifies_and_installs_without_replacing_current_app() {
         programs: &world2.programs,
         system: System::Mac,
         ops: &REAL_OPS,
+        trust: ChecksumTrust::Disabled,
     }
     .install_beside(&rel_v2, "PR Watch Plus.app")
-    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why))
+    .path;
     assert_eq!(
         fs::read_to_string(target2.join(crate::world::INSIDE).join("VERSION")).unwrap(),
         "v1.2.0"
@@ -545,6 +557,7 @@ fn linux_release(version: &str) -> Release {
         url: format!("https://github.com/acme/pr-watch/releases/tag/{version}"),
         archive: format!("PR-Watch-{version}-linux-x86_64.tar.gz"),
         sha: format!("PR-Watch-{version}-linux-x86_64.tar.gz.sha256"),
+        sig: None,
         beta: false,
     }
 }
@@ -557,6 +570,7 @@ fn windows_release(version: &str) -> Release {
         url: format!("https://github.com/acme/pr-watch/releases/tag/{version}"),
         archive: format!("PR-Watch-{version}-windows-x86_64.zip"),
         sha: format!("PR-Watch-{version}-windows-x86_64.zip.sha256"),
+        sig: None,
         beta: false,
     }
 }
@@ -569,9 +583,11 @@ fn installed(world: &World, here: &Here, system: System, release: &Release) -> O
         programs: &world.programs,
         system,
         ops: &REAL_OPS,
+        trust: ChecksumTrust::Disabled,
     }
     .install(release)
     .unwrap_or_else(|r| panic!("{} to {}: {}", r.step, release.version, r.why))
+    .old
 }
 
 fn licence_files_stay_through_two_updates(
@@ -681,9 +697,11 @@ fn wrong_version_inside_or_missing_folder_refuses_and_keeps_files() {
             programs: &world.programs,
             system: System::Linux,
             ops: &REAL_OPS,
+            trust: ChecksumTrust::Disabled,
         }
         .install(&linux_release("v1.1.0"))
-        .unwrap_err();
+        .err()
+        .expect("refusal");
 
         assert_eq!(err.step, "check", "{name}: {}", err.why);
         assert_eq!(version(&here), "v1.0.0", "{name}");
@@ -704,9 +722,11 @@ fn unwritable_folder_refuses_before_download_without_retry() {
         programs: &world.programs,
         system: System::Linux,
         ops: &ReadOnlyOps,
+        trust: ChecksumTrust::Disabled,
     }
     .install(&linux_release("v1.1.0"))
-    .unwrap_err();
+    .err()
+    .expect("refusal");
 
     assert_eq!(err.step, "writable");
     assert!(!err.retry);
@@ -728,9 +748,11 @@ fn foreign_top_entry_refuses_before_download_and_keeps_file() {
         programs: &world.programs,
         system: System::Windows,
         ops: &REAL_OPS,
+        trust: ChecksumTrust::Disabled,
     }
     .install(&windows_release("v1.1.0"))
-    .unwrap_err();
+    .err()
+    .expect("refusal");
 
     assert_eq!(err.step, "foreign");
     assert!(!err.retry);
@@ -887,6 +909,7 @@ fn windows_swaps_while_a_program_runs_from_the_folder_and_cleans_up_after() {
         programs: &world.programs,
         system: System::Windows,
         ops: &REAL_OPS,
+        trust: ChecksumTrust::Disabled,
     }
     .install(&windows_release("v1.1.0"))
     .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
@@ -910,4 +933,250 @@ fn windows_swaps_while_a_program_runs_from_the_folder_and_cleans_up_after() {
     let _ = child.wait();
     AppSwap::sweep_old(&here.dir);
     assert!(!leftover(), "old exe deleted at next start");
+}
+
+fn keypair(seed: u8) -> (Ed25519KeyPair, ChecksumTrust) {
+    let pair = Ed25519KeyPair::from_seed_unchecked(&[seed; 32]).expect("test seed");
+    let bytes: [u8; 32] = pair.public_key().as_ref().try_into().expect("32-byte key");
+    (
+        pair,
+        ChecksumTrust::Required(ChecksumKey::from_bytes(bytes)),
+    )
+}
+
+fn signed_release(base: Release) -> Release {
+    let sig = format!("{}.sig", base.sha);
+    Release {
+        sig: Some(sig),
+        ..base
+    }
+}
+
+fn serve_signed(world: &mut World, archive: Vec<u8>, sha_body: Vec<u8>, sig_body: Vec<u8>) {
+    world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            let bytes = if name.ends_with(".sha256.sig") {
+                sig_body.as_slice()
+            } else if name.ends_with(".sha256") {
+                sha_body.as_slice()
+            } else {
+                archive.as_slice()
+            };
+            fs::write(folder.join(name), bytes).expect("write asset");
+            Ok(())
+        });
+}
+
+#[test]
+fn valid_ed25519_signature_accepts_adhoc_mac_and_linux_updates() {
+    let (pair, trust) = keypair(21);
+    let mac_archive = zipped("v1.1.0");
+    let mac_sha = format!(
+        "{}  PR-Watch-v1.1.0.zip\n",
+        AppSwap::sha256_hex(&mac_archive)
+    )
+    .into_bytes();
+    let mac_sig = format!("{}\n", STANDARD.encode(pair.sign(&mac_sha).as_ref())).into_bytes();
+
+    let mut mac_world = World::new("ed25519-mac-adhoc");
+    let mac_here = mac_world.app("github.com/acme/pr-watch");
+    serve_signed(&mut mac_world, mac_archive, mac_sha, mac_sig);
+    mac_world
+        .programs
+        .expect_verify_signature()
+        .returning(|_| Ok(()));
+    mac_world.programs.expect_team_of().returning(|_| None);
+
+    let mac_done = AppSwap {
+        state_dir: &mac_world.state_dir,
+        here: &mac_here,
+        feed: &mac_world.feed,
+        programs: &mac_world.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
+        trust: trust.clone(),
+    }
+    .install(&signed_release(release()))
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    assert_eq!(version(&mac_here), "v1.1.0");
+    assert_eq!(
+        mac_done.verified,
+        Verified {
+            checksum_sig: true,
+            app_team: false,
+        }
+    );
+
+    let linux_archive = tarred_linux("v1.1.0");
+    let linux_sha = format!(
+        "{}  PR-Watch-v1.1.0-linux-x86_64.tar.gz\n",
+        AppSwap::sha256_hex(&linux_archive)
+    )
+    .into_bytes();
+    let linux_sig = format!("{}\n", STANDARD.encode(pair.sign(&linux_sha).as_ref())).into_bytes();
+
+    let mut linux_world = World::new("ed25519-linux");
+    let linux_here = linux_world.linux_app("github.com/acme/pr-watch");
+    serve_signed(&mut linux_world, linux_archive, linux_sha, linux_sig);
+
+    let linux_done = AppSwap {
+        state_dir: &linux_world.state_dir,
+        here: &linux_here,
+        feed: &linux_world.feed,
+        programs: &linux_world.programs,
+        system: System::Linux,
+        ops: &REAL_OPS,
+        trust,
+    }
+    .install(&signed_release(linux_release("v1.1.0")))
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    assert_eq!(version(&linux_here), "v1.1.0");
+    assert_eq!(
+        linux_done.verified,
+        Verified {
+            checksum_sig: true,
+            app_team: false,
+        }
+    );
+}
+
+#[test]
+fn tampered_sha256_is_rejected_when_checksum_signing_is_enabled() {
+    let (pair, trust) = keypair(22);
+    let archive = tarred_linux("v1.1.0");
+    let real_sha = format!(
+        "{}  PR-Watch-v1.1.0-linux-x86_64.tar.gz\n",
+        AppSwap::sha256_hex(&archive)
+    )
+    .into_bytes();
+    let sig = format!("{}\n", STANDARD.encode(pair.sign(&real_sha).as_ref())).into_bytes();
+    let tampered_sha =
+        format!("{}  PR-Watch-v1.1.0-linux-x86_64.tar.gz\n", "f".repeat(64)).into_bytes();
+
+    let mut world = World::new("ed25519-tampered");
+    let here = world.linux_app("github.com/acme/pr-watch");
+    serve_signed(&mut world, archive, tampered_sha, sig);
+
+    let err = AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Linux,
+        ops: &REAL_OPS,
+        trust,
+    }
+    .install(&signed_release(linux_release("v1.1.0")))
+    .err()
+    .expect("tampered checksum must fail");
+
+    assert_eq!(err.step, "check");
+    assert!(err.why.contains("checksum signature"), "{}", err.why);
+    assert_eq!(version(&here), "v1.0.0");
+}
+
+#[test]
+fn wrong_key_signature_is_rejected_when_checksum_signing_is_enabled() {
+    let (other_pair, _) = keypair(23);
+    let (_, trusted) = keypair(24);
+    let archive = tarred_linux("v1.1.0");
+    let sha = format!(
+        "{}  PR-Watch-v1.1.0-linux-x86_64.tar.gz\n",
+        AppSwap::sha256_hex(&archive)
+    )
+    .into_bytes();
+    let wrong_sig = format!("{}\n", STANDARD.encode(other_pair.sign(&sha).as_ref())).into_bytes();
+
+    let mut world = World::new("ed25519-wrong-key");
+    let here = world.linux_app("github.com/acme/pr-watch");
+    serve_signed(&mut world, archive, sha, wrong_sig);
+
+    let err = AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Linux,
+        ops: &REAL_OPS,
+        trust: trusted,
+    }
+    .install(&signed_release(linux_release("v1.1.0")))
+    .err()
+    .expect("wrong key must fail");
+
+    assert_eq!(err.step, "check");
+    assert!(err.why.contains("checksum signature"), "{}", err.why);
+    assert_eq!(version(&here), "v1.0.0");
+}
+
+#[test]
+fn missing_signature_or_misconfigured_key_fails_closed_before_downloading() {
+    let (_, trust) = keypair(25);
+    for (name, policy) in [
+        ("missing-sig", trust),
+        (
+            "misconfigured-key",
+            ChecksumTrust::Misconfigured("not valid hex or base64".into()),
+        ),
+    ] {
+        let mut world = World::new(name);
+        let here = world.linux_app("github.com/acme/pr-watch");
+        world.feed.expect_download().times(0);
+
+        let err = AppSwap {
+            state_dir: &world.state_dir,
+            here: &here,
+            feed: &world.feed,
+            programs: &world.programs,
+            system: System::Linux,
+            ops: &REAL_OPS,
+            trust: policy,
+        }
+        .install(&linux_release("v1.1.0"))
+        .err()
+        .expect("must fail closed");
+
+        assert_eq!(err.step, "check", "{name}: {}", err.why);
+        assert_eq!(version(&here), "v1.0.0", "{name}");
+    }
+}
+
+#[test]
+fn team_signed_mac_app_still_refuses_different_team_even_with_valid_checksum_signature() {
+    let (pair, trust) = keypair(26);
+    let archive = zipped("v1.1.0");
+    let sha = format!("{}  PR-Watch-v1.1.0.zip\n", AppSwap::sha256_hex(&archive)).into_bytes();
+    let sig = format!("{}\n", STANDARD.encode(pair.sign(&sha).as_ref())).into_bytes();
+
+    let mut world = World::new("ed25519-team-mismatch");
+    let here = world.app("github.com/acme/pr-watch");
+    let installed = here.app.clone().expect("an app");
+    serve_signed(&mut world, archive, sha, sig);
+    world
+        .programs
+        .expect_verify_signature()
+        .returning(|_| Ok(()));
+    world.programs.expect_team_of().returning(move |app| {
+        let team = if app == installed { "TEAM1" } else { "TEAM2" };
+        Some(team.into())
+    });
+
+    let err = AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
+        trust,
+    }
+    .install(&signed_release(release()))
+    .err()
+    .expect("team mismatch must fail");
+
+    assert_eq!(err.step, "check");
+    assert!(err.why.contains("TEAM1"), "{}", err.why);
+    assert_eq!(version(&here), "v1.0.0");
 }

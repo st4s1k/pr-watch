@@ -42,6 +42,11 @@ impl Edition {
     }
 }
 
+struct Assets {
+    sha: String,
+    sig: Option<String>,
+}
+
 pub struct Release {
     pub version: String,
     pub date: String,
@@ -49,6 +54,7 @@ pub struct Release {
     pub url: String,
     pub archive: String,
     pub sha: String,
+    pub sig: Option<String>,
     pub beta: bool,
 }
 
@@ -77,7 +83,7 @@ impl Release {
         Ok(entries)
     }
 
-    fn from_entry(entry: &Value, tag: &str, archive: String, sha: String) -> Release {
+    fn from_entry(entry: &Value, tag: &str, archive: String, assets: Assets) -> Release {
         Release {
             version: tag.into(),
             date: entry["published_at"]
@@ -89,20 +95,25 @@ impl Release {
             notes: entry["body"].as_str().unwrap_or_default().into(),
             url: entry["html_url"].as_str().unwrap_or_default().into(),
             archive,
-            sha,
+            sha: assets.sha,
+            sig: assets.sig,
             beta: entry["prerelease"] == true,
         }
     }
 
-    fn verified_assets(entry: &Value, archive: &str) -> Option<String> {
+    fn verified_assets(entry: &Value, archive: &str) -> Option<Assets> {
         let sha = format!("{archive}.sha256");
+        let sig = format!("{sha}.sig");
         let assets = entry["assets"].as_array()?;
         let has = |want: &str| {
             assets
                 .iter()
                 .any(|asset| asset["name"].as_str() == Some(want))
         };
-        (has(archive) && has(&sha)).then_some(sha)
+        (has(archive) && has(&sha)).then(|| Assets {
+            sha,
+            sig: has(&sig).then_some(sig),
+        })
     }
 
     pub fn updates(entries: &[Value], edition: Edition, system: System) -> Vec<Release> {
@@ -114,8 +125,8 @@ impl Release {
                     .as_str()
                     .filter(|tag| Version::is_release(tag))?;
                 let archive = system.archive_name(edition, tag);
-                let sha = Self::verified_assets(entry, &archive)?;
-                Some(Self::from_entry(entry, tag, archive, sha))
+                let assets = Self::verified_assets(entry, &archive)?;
+                Some(Self::from_entry(entry, tag, archive, assets))
             })
             .collect();
         found.sort_by_key(|release| std::cmp::Reverse(Version::parse(&release.version)));
@@ -138,7 +149,7 @@ impl Release {
         };
         let archive = edition.dmg_name(tag);
         match Self::verified_assets(entry, &archive) {
-            Some(sha) => Ok(Self::from_entry(entry, tag, archive, sha)),
+            Some(assets) => Ok(Self::from_entry(entry, tag, archive, assets)),
             None => Err(Some(tag.into())),
         }
     }
@@ -167,7 +178,7 @@ impl Release {
 
     pub fn to_json(&self) -> Value {
         serde_json::json!({"version": self.version, "date": self.date, "notes": self.notes, "url": self.url,
-            "archive": self.archive, "sha": self.sha, "beta": self.beta})
+            "archive": self.archive, "sha": self.sha, "sig": self.sig, "beta": self.beta})
     }
 
     pub fn from_json(one: &Value) -> Option<Release> {
@@ -179,6 +190,7 @@ impl Release {
             url: text("url").unwrap_or_default(),
             archive: text("archive")?,
             sha: text("sha")?,
+            sig: text("sig"),
             beta: one["beta"] == true,
         })
     }

@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Signed release checksums and honest update verification status
+
+- **Added** Self-updates can now verify a detached Ed25519 `.sha256.sig` signature before trusting a
+  release checksum. When a verifying key is built in, updates refuse missing, tampered, or wrong-key
+  signatures across macOS, Linux, and Windows.
+- **Added** `bin/release.sh` and `prw-bundle --sign` sign each `.sha256` file when a signing key is
+  configured. The release then uploads each `.sha256.sig` asset beside its checksum.
+- **Fixed** Update logs now state the exact checks that ran, rather than reporting a team signature
+  check on ad-hoc macOS builds.
+
 ### Fix first-run repo setup, GitHub Enterprise hosts, and bundled review skills
 
 - **Fixed** Adding your first repo or changing the check interval on a fresh install now creates `config.json` instead of failing.

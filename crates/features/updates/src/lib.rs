@@ -4,6 +4,7 @@ mod archive;
 mod auto;
 mod between;
 mod cause;
+mod checksumsig;
 mod error;
 mod how;
 mod line;

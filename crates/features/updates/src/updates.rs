@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 use crate::apply::Apply;
 use crate::appswap::AppSwap;
 use crate::auto::Auto;
+use crate::checksumsig::ChecksumTrust;
 use crate::look::{self, Cfg, Look};
 use crate::swapops::REAL_OPS;
 use crate::system::{System, UpdateSystem};
@@ -61,6 +62,7 @@ impl<'a> Updates<'a> {
             notifier: self.notifier,
             system: System::for_app(here.app.as_deref()),
             ops: &REAL_OPS,
+            trust: ChecksumTrust::embedded(),
         }
     }
 

@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 
 use crate::appswap::{AppSwap, Refusal};
 use crate::between::Between;
+use crate::checksumsig::ChecksumTrust;
 use crate::how::How;
 use crate::lock::Lock;
 use crate::look::Look;
@@ -43,6 +44,7 @@ pub struct Apply<'a> {
     pub notifier: &'a dyn Notifier,
     pub system: System,
     pub ops: &'a dyn SwapOps,
+    pub trust: ChecksumTrust,
 }
 
 impl Apply<'_> {
@@ -257,15 +259,16 @@ impl Apply<'_> {
                     programs: self.programs,
                     system: self.system,
                     ops: self.ops,
+                    trust: self.trust.clone(),
                 }
                 .install_beside(entry, "PR Watch Plus.app")
             }) {
-            Ok(path) => path,
+            Ok(installed) => installed,
             Err(refusal) => return self.refused_report(entry, release, &refusal),
         };
         let steps = vec![
-            "downloaded, SHA-256 and signature checked".to_string(),
-            format!("installed {}", installed.display()),
+            self.system.checked_step(installed.verified).to_string(),
+            format!("installed {}", installed.path.display()),
         ];
         log::action(&format!(
             "{} {from} -> {release} (plus): {}",
@@ -276,9 +279,9 @@ impl Apply<'_> {
             ok: true,
             message: format!(
                 "Installed PR Watch Plus {release} at {}. Switching to PR Watch Plus\u{2026}",
-                installed.display()
+                installed.path.display()
             ),
-            installed_app: Some(installed.display().to_string()),
+            installed_app: Some(installed.path.display().to_string()),
             restarting: false,
             updated: true,
             extra: BTreeMap::from([
@@ -358,15 +361,16 @@ impl Apply<'_> {
                     programs: self.programs,
                     system: self.system,
                     ops: self.ops,
+                    trust: self.trust.clone(),
                 }
                 .install(&entry)
             });
-        let old = match swapped {
-            Ok(old) => old,
+        let swapped = match swapped {
+            Ok(swapped) => swapped,
             Err(refusal) => return self.refused_report(&entry, release, &refusal),
         };
         let mut steps = vec![
-            self.system.checked_step().to_string(),
+            self.system.checked_step(swapped.verified).to_string(),
             format!(
                 "{} swapped",
                 here.app
@@ -377,7 +381,7 @@ impl Apply<'_> {
             ),
         ];
         steps.push(self.skills_by_new_app(release));
-        match old {
+        match swapped.old {
             Some(old) => {
                 let _ = std::fs::remove_dir_all(old);
             }

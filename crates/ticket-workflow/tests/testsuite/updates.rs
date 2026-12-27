@@ -837,7 +837,13 @@ mod release_cut {
             fs::create_dir_all(&stub).unwrap();
             program(
                 &stub.join("prw-bundle"),
-                "plus=0 v=\"\" out=\"\"\n\
+                "if [ \"${1:-}\" = \"--sign\" ]; then\n\
+                   shift\n\
+                   [ -n \"${PR_WATCH_UPDATE_SIGN_KEY:-}\" ] || { echo 'missing key' >&2; exit 1; }\n\
+                   for f in \"$@\"; do echo signed > \"$f.sig\"; done\n\
+                   exit 0\n\
+                 fi\n\
+                 plus=0 v=\"\" out=\"\"\n\
                  while [ $# -gt 0 ]; do case \"$1\" in \
                  --plus) plus=1 ;; --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
                  if [ $plus = 1 ]; then\n\
@@ -1407,6 +1413,30 @@ mod release_cut {
             "ticket-workflow-v1.1.0.sha256",
         ] {
             assert!(upload.contains(file), "missing {file} in: {upload}");
+        }
+    }
+
+    #[test]
+    fn a_release_signs_and_uploads_checksum_signatures_when_key_is_set() {
+        let w = World::new(CHANGES);
+        let out = w.release_with(&["v1.1.0"], &[("PR_WATCH_UPDATE_SIGN_KEY", "test-key")]);
+        let log = printed(&out);
+        assert!(out.status.success(), "{log}");
+        assert!(log.contains("signed 6 checksum files"), "{log}");
+        let calls = w.api_log();
+        let upload = calls
+            .lines()
+            .find(|line| line.starts_with("upload v1.1.0"))
+            .unwrap_or_else(|| panic!("no upload in:\n{calls}"));
+        for sig in [
+            "PR-Watch-v1.1.0.dmg.sha256.sig",
+            "PR-Watch-v1.1.0.zip.sha256.sig",
+            "PR-Watch-Plus-v1.1.0.dmg.sha256.sig",
+            "PR-Watch-Plus-v1.1.0.zip.sha256.sig",
+            "pr-watch-v1.1.0.sha256.sig",
+            "ticket-workflow-v1.1.0.sha256.sig",
+        ] {
+            assert!(upload.contains(sig), "missing {sig} in: {upload}");
         }
     }
 

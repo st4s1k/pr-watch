@@ -13,6 +13,7 @@ pub mod conversationid;
 pub mod failure;
 pub mod footer;
 pub mod gitlogin;
+pub mod hex;
 pub mod hostpath;
 pub mod inline;
 pub mod leave;

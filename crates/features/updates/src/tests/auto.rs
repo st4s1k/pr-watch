@@ -12,6 +12,7 @@ use prw_types::{clock, uncounted};
 use serde_json::json;
 
 use super::Auto;
+use crate::checksumsig::ChecksumTrust;
 use crate::line::Line;
 use crate::releases::Edition;
 use crate::saved::Saved;
@@ -32,6 +33,7 @@ fn auto<'a>(world: &'a World, here: &'a Here) -> Auto<'a> {
             notifier: &world.notifier,
             system: System::Mac,
             ops: &REAL_OPS,
+            trust: ChecksumTrust::Disabled,
         },
     }
 }
@@ -266,6 +268,7 @@ fn an_installed_update_is_told_once_and_not_tried_again() {
             notifier: &world.notifier,
             system: System::Mac,
             ops: &REAL_OPS,
+            trust: ChecksumTrust::Disabled,
         },
     };
 
@@ -300,6 +303,7 @@ fn a_release_already_tried_is_not_tried_or_told_again_after_a_moment_without_the
             notifier: &world.notifier,
             system: System::Mac,
             ops: &REAL_OPS,
+            trust: ChecksumTrust::Disabled,
         },
     };
 
@@ -333,6 +337,7 @@ fn an_automatic_update_after_a_look_without_the_release_list_says_so_and_install
             notifier: &world.notifier,
             system: System::Mac,
             ops: &REAL_OPS,
+            trust: ChecksumTrust::Disabled,
         },
     };
 
@@ -365,6 +370,7 @@ fn installed_with(name: &str, config: &str, sends: usize) {
             notifier: &world.notifier,
             system: System::Mac,
             ops: &REAL_OPS,
+            trust: ChecksumTrust::Disabled,
         },
     };
 
@@ -425,6 +431,7 @@ fn the_automatic_update_installs_while_a_session_works_and_says_so() {
             notifier: &world.notifier,
             system: System::Mac,
             ops: &REAL_OPS,
+            trust: ChecksumTrust::Disabled,
         },
     };
     let (installed, lines) = log::captured(|| auto.run());
@@ -469,6 +476,7 @@ fn an_app_named_pr_watch_with_jira_updates_its_own_folder_and_adds_no_plus_app()
             notifier: &world.notifier,
             system: System::Mac,
             ops: &REAL_OPS,
+            trust: ChecksumTrust::Disabled,
         },
     };
     let result = auto.run();
@@ -552,6 +560,7 @@ fn refused_with(name: &str, config: &str, sends: usize) {
             notifier: &world.notifier,
             system: System::Linux,
             ops: &ReadOnlyAutoOps,
+            trust: ChecksumTrust::Disabled,
         },
     };
     let first = auto.run();

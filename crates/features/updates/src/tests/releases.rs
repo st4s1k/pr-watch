@@ -319,3 +319,43 @@ fn a_list_with_no_full_release_reads_the_latest_too() {
     let tags: Vec<_> = listed.iter().map(|one| &one["tag_name"]).collect();
     assert_eq!(tags, ["v1.1.0", "v1.0.0"]);
 }
+
+#[test]
+fn updates_record_detached_signature_asset_when_present_and_round_trip_json() {
+    let entries = [
+        release_entry(
+            "v1.2.0",
+            &[
+                "PR-Watch-v1.2.0.zip",
+                "PR-Watch-v1.2.0.zip.sha256",
+                "PR-Watch-v1.2.0.zip.sha256.sig",
+            ],
+        ),
+        release_entry(
+            "v1.1.0",
+            &["PR-Watch-v1.1.0.zip", "PR-Watch-v1.1.0.zip.sha256"],
+        ),
+    ];
+
+    let found = Release::updates(&entries, Edition::App, System::Mac);
+
+    assert_eq!(found.len(), 2);
+    assert_eq!(
+        found[0].sig.as_deref(),
+        Some("PR-Watch-v1.2.0.zip.sha256.sig")
+    );
+    assert_eq!(found[1].sig, None);
+
+    let round_trip = Release::from_json(&found[0].to_json()).expect("round trip");
+    assert_eq!(
+        round_trip.sig.as_deref(),
+        Some("PR-Watch-v1.2.0.zip.sha256.sig")
+    );
+    let legacy = Release::from_json(&json!({
+        "version": "v1.1.0",
+        "archive": "PR-Watch-v1.1.0.zip",
+        "sha": "PR-Watch-v1.1.0.zip.sha256"
+    }))
+    .expect("legacy json without sig");
+    assert_eq!(legacy.sig, None);
+}

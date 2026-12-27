@@ -1,7 +1,12 @@
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use prw_bundle::{
     Action, Arch, BuildEnv, BuildRequest, BuildVersion, BundleError, BundleTools, Bundler,
-    CargoCall, CargoPlan, Edition, InfoPlist, LeakCheck, Outputs, ReleaseFiles, Upstream,
+    CargoCall, CargoPlan, ChecksumSigner, Edition, InfoPlist, LeakCheck, Outputs, ReleaseFiles,
+    Upstream, SIGN_KEY_ENV,
 };
+use ring::signature::{self, UnparsedPublicKey};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -937,4 +942,88 @@ done
     let listing = String::from_utf8_lossy(&listed.stdout);
     assert!(listing.contains("Resources/DWARF/pr-watch"), "{listing}");
     assert!(!listing.contains("Relocations"), "{listing}");
+}
+
+#[test]
+fn sign_flag_parses_files_and_rejects_empty_list() {
+    let parsed = BuildRequest::parse(["--sign".into(), "a.sha256".into(), "b.sha256".into()])
+        .expect("valid sign request");
+    assert_eq!(parsed.action, Action::Sign);
+    assert_eq!(
+        parsed.sign_files,
+        vec![PathBuf::from("a.sha256"), PathBuf::from("b.sha256")]
+    );
+
+    let err = BuildRequest::parse(["--sign".into()]).unwrap_err();
+    assert_eq!(err.exit_code(), 2);
+}
+
+#[test]
+fn checksum_signer_loads_hex_base64_and_file_and_writes_verifiable_sig() {
+    let dir = TempDir::new("signer");
+    let seed = [42u8; 32];
+    let hex_seed = seed.iter().fold(String::new(), |mut out, byte| {
+        let _ = write!(out, "{byte:02x}");
+        out
+    });
+    let b64_seed = STANDARD.encode(seed);
+    let key_file = dir.write("release.key", format!("{b64_seed}\n").as_bytes());
+
+    let from_hex = ChecksumSigner::from_raw(&hex_seed).expect("hex key");
+    let from_b64 = ChecksumSigner::from_raw(&b64_seed).expect("base64 key");
+    let from_file = ChecksumSigner::from_raw(key_file.to_str().unwrap()).expect("file key");
+    assert_eq!(from_hex.public_key_base64(), from_b64.public_key_base64());
+    assert_eq!(from_hex.public_key_base64(), from_file.public_key_base64());
+
+    let sha_file = dir.write(
+        "PR-Watch-v1.1.0.zip.sha256",
+        b"deadbeef  PR-Watch-v1.1.0.zip\n",
+    );
+    let sig_file = from_hex.sign_file(&sha_file).expect("sign file");
+    assert_eq!(sig_file, dir.path().join("PR-Watch-v1.1.0.zip.sha256.sig"));
+
+    let pub_bytes = STANDARD
+        .decode(from_hex.public_key_base64())
+        .expect("public key base64");
+    let sig_bytes = STANDARD
+        .decode(fs::read_to_string(&sig_file).unwrap().trim())
+        .expect("sig base64");
+    UnparsedPublicKey::new(&signature::ED25519, &pub_bytes)
+        .verify(b"deadbeef  PR-Watch-v1.1.0.zip\n", &sig_bytes)
+        .expect("signature must verify");
+
+    let secret = "super-secret-invalid-key-material";
+    let err = ChecksumSigner::from_raw(secret).err().expect("invalid key");
+    assert!(!err.to_string().contains(secret), "{err}");
+}
+
+#[test]
+fn cli_binary_signs_checksum_files_from_env() {
+    let dir = TempDir::new("cli-sign");
+    let seed_b64 = STANDARD.encode([55u8; 32]);
+    let signer = ChecksumSigner::from_raw(&seed_b64).expect("signer");
+    let sha_file = dir.write(
+        "PR-Watch-v2.0.0.zip.sha256",
+        b"cafebabe  PR-Watch-v2.0.0.zip\n",
+    );
+
+    let run = Command::new(env!("CARGO_BIN_EXE_prw-bundle"))
+        .arg("--sign")
+        .arg(&sha_file)
+        .env(SIGN_KEY_ENV, &seed_b64)
+        .output()
+        .unwrap();
+    assert!(
+        run.status.success(),
+        "stdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let sig_file = dir.path().join("PR-Watch-v2.0.0.zip.sha256.sig");
+    let sig_text = fs::read_to_string(&sig_file).expect("sig file written");
+    let pub_bytes = STANDARD.decode(signer.public_key_base64()).unwrap();
+    let sig_bytes = STANDARD.decode(sig_text.trim()).unwrap();
+    UnparsedPublicKey::new(&signature::ED25519, &pub_bytes)
+        .verify(b"cafebabe  PR-Watch-v2.0.0.zip\n", &sig_bytes)
+        .expect("cli signature verifies");
 }

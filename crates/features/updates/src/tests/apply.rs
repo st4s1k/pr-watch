@@ -1,20 +1,24 @@
 #![allow(clippy::disallowed_methods)]
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use prw_answers::updateline::UpdateApplyAnswer;
 use prw_core::git::Failed;
 use prw_core::here::Here;
 use prw_core::log;
 use prw_store::store;
 use prw_store::testhelp::TestDb;
+use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::json;
 
 use super::Apply;
 use crate::appswap::AppSwap;
+use crate::checksumsig::{ChecksumKey, ChecksumTrust};
 use crate::releases::Edition;
 use crate::saved::Saved;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
 use crate::system::System;
-use crate::world::{tarred_linux, write_asset, World, INSIDE, LIST_UNREAD, NEWEST};
+use crate::world::{tarred_linux, write_asset, zipped, World, INSIDE, LIST_UNREAD, NEWEST};
 use crate::How;
 
 fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
@@ -28,6 +32,7 @@ fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
         notifier: &world.notifier,
         system: System::Mac,
         ops: &REAL_OPS,
+        trust: ChecksumTrust::Disabled,
     }
 }
 
@@ -441,4 +446,131 @@ fn unwritable_folder_returns_link_and_no_retry_without_downloading() {
     assert_eq!(said.extra.get("retry"), Some(&json!(false)), "{said:?}");
     assert_eq!(said.extra.get("link"), Some(&json!(url)), "{said:?}");
     assert!(said.message.contains(url), "{said:?}");
+}
+
+#[test]
+fn signed_adhoc_mac_and_linux_installs_report_exact_verification_status() {
+    let pair = Ed25519KeyPair::from_seed_unchecked(&[33u8; 32]).expect("test seed");
+    let bytes: [u8; 32] = pair.public_key().as_ref().try_into().expect("32-byte key");
+    let trust = ChecksumTrust::Required(ChecksumKey::from_bytes(bytes));
+
+    let mac_archive = zipped("v1.1.0");
+    let mac_sha = format!(
+        "{}  PR-Watch-v1.1.0.zip\n",
+        AppSwap::sha256_hex(&mac_archive)
+    )
+    .into_bytes();
+    let mac_sig = format!("{}\n", STANDARD.encode(pair.sign(&mac_sha).as_ref())).into_bytes();
+    let mac_entry = json!([{
+        "tag_name": "v1.1.0",
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-12-27T00:00:00Z",
+        "body": "Notes",
+        "html_url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
+        "assets": [
+            {"name": "PR-Watch-v1.1.0.zip"},
+            {"name": "PR-Watch-v1.1.0.zip.sha256"},
+            {"name": "PR-Watch-v1.1.0.zip.sha256.sig"}
+        ]
+    }])
+    .to_string();
+
+    let mut mac_world = World::new("apply-mac-signed-adhoc");
+    let mac_here = mac_world.app("github.com/acme/pr-watch");
+    mac_world
+        .feed
+        .expect_list()
+        .returning(move |_, _| Ok(mac_entry.clone()));
+    mac_world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            let body = if name.ends_with(".sha256.sig") {
+                mac_sig.as_slice()
+            } else if name.ends_with(".sha256") {
+                mac_sha.as_slice()
+            } else {
+                mac_archive.as_slice()
+            };
+            std::fs::write(folder.join(name), body).expect("write asset");
+            Ok(())
+        });
+    mac_world
+        .programs
+        .expect_verify_signature()
+        .returning(|_| Ok(()));
+    mac_world.programs.expect_team_of().returning(|_| None);
+    mac_world
+        .programs
+        .expect_prw()
+        .returning(|_, _| ran("true"));
+
+    let mut mac_runner = apply(&mac_world, &mac_here);
+    mac_runner.trust = trust.clone();
+    let mac_said = mac_runner.run_typed();
+    assert!(mac_said.ok, "{mac_said:?}");
+    assert_eq!(
+        mac_said.extra.get("steps").and_then(|steps| steps.get(0)),
+        Some(&json!(
+            "downloaded, SHA-256, checksum signature, and ad-hoc code signature checked"
+        ))
+    );
+
+    let linux_archive = tarred_linux("v1.1.0");
+    let linux_sha = format!(
+        "{}  PR-Watch-v1.1.0-linux-x86_64.tar.gz\n",
+        AppSwap::sha256_hex(&linux_archive)
+    )
+    .into_bytes();
+    let linux_sig = format!("{}\n", STANDARD.encode(pair.sign(&linux_sha).as_ref())).into_bytes();
+    let linux_entry = json!([{
+        "tag_name": "v1.1.0",
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-12-27T00:00:00Z",
+        "body": "Notes",
+        "html_url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
+        "assets": [
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz"},
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256"},
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256.sig"}
+        ]
+    }])
+    .to_string();
+
+    let mut linux_world = World::new("apply-linux-signed");
+    let linux_here = linux_world.linux_app("github.com/acme/pr-watch");
+    linux_world
+        .feed
+        .expect_list()
+        .returning(move |_, _| Ok(linux_entry.clone()));
+    linux_world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            let body = if name.ends_with(".sha256.sig") {
+                linux_sig.as_slice()
+            } else if name.ends_with(".sha256") {
+                linux_sha.as_slice()
+            } else {
+                linux_archive.as_slice()
+            };
+            std::fs::write(folder.join(name), body).expect("write asset");
+            Ok(())
+        });
+    linux_world
+        .programs
+        .expect_prw()
+        .returning(|_, _| ran("true"));
+
+    let mut linux_runner = apply(&linux_world, &linux_here);
+    linux_runner.system = System::Linux;
+    linux_runner.trust = trust;
+    let linux_said = linux_runner.run_typed();
+    assert!(linux_said.ok, "{linux_said:?}");
+    assert_eq!(
+        linux_said.extra.get("steps").and_then(|steps| steps.get(0)),
+        Some(&json!("downloaded, SHA-256 and checksum signature checked"))
+    );
 }

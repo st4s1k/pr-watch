@@ -83,7 +83,9 @@ releases are in `changelog/<date>.md`.
 3. It moves `## Unreleased` to `changelog/v1.2.0.md` as `## v1.2.0 · <date>` and commits that as "Release v1.2.0". From that commit it builds PR Watch and PR Watch Plus, each as a DMG and a zip, plus `pr-watch` and `ticket-workflow`.
 4. It verifies each DMG opens with `hdiutil verify`. Then it tags that commit `v1.2.0` and pushes both.
 5. It creates the GitHub release with `prw-dev run github-release` (using the Keychain token) and that section as its
-   notes, as a draft until the DMGs, the zips, `pr-watch`, `ticket-workflow` and their `.sha256` are attached, then publishes it.
+   notes, as a draft until the DMGs, the zips, `pr-watch`, `ticket-workflow` and their `.sha256` (plus `.sha256.sig`
+   when `PR_WATCH_UPDATE_SIGN_KEY` or the Keychain entry `pr-watch-update-sign-key` is configured) are attached, then
+   publishes it.
 
 If the build or the push fails, it cleans up uncommitted changes and takes back any unpushed commit or tag. Nothing is released, so run it again.
 

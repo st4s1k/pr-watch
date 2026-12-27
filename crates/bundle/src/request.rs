@@ -94,6 +94,7 @@ impl Arch {
 pub enum Action {
     Help,
     List,
+    Sign,
     Build,
 }
 
@@ -107,6 +108,7 @@ enum Flag {
     NoDmg,
     Link,
     List,
+    Sign,
     Compile,
     Help,
 }
@@ -122,6 +124,7 @@ impl Flag {
             "--no-dmg" => Ok(Self::NoDmg),
             "--link" => Ok(Self::Link),
             "--list" => Ok(Self::List),
+            "--sign" => Ok(Self::Sign),
             "--compile" => Ok(Self::Compile),
             "-h" | "--help" => Ok(Self::Help),
             other => Err(BundleError::Usage(format!(
@@ -140,6 +143,7 @@ pub struct BuildRequest {
     pub dmg: bool,
     pub link: Option<PathBuf>,
     pub compile_only: bool,
+    pub sign_files: Vec<PathBuf>,
     pub action: Action,
 }
 
@@ -149,6 +153,7 @@ Builds the desktop app and, for a release, its DMG.
   prw-bundle [--plus | --reviews-only] [--version vX.Y.Z] [--out DIR] [--arch \"arm64 x86_64\"] [--no-dmg]
   prw-bundle --link <path>.app
   prw-bundle --list
+  prw-bundle --sign <file>...
   prw-bundle --compile [--plus | --reviews-only] [--version vX.Y.Z] [--arch \"arm64 x86_64\"]
   prw-bundle --help
 ";
@@ -172,10 +177,16 @@ Builds the desktop app and, for a release, its DMG.
         let mut dmg = true;
         let mut link = None;
         let mut list = false;
+        let mut sign = false;
+        let mut sign_files = Vec::new();
         let mut compile_only = false;
 
         let mut iter = args.into_iter();
         while let Some(arg) = iter.next() {
+            if sign && !arg.starts_with('-') {
+                sign_files.push(PathBuf::from(arg));
+                continue;
+            }
             match Flag::parse(&arg)? {
                 Flag::Plus => plus = true,
                 Flag::ReviewsOnly => reviews_only = true,
@@ -200,6 +211,7 @@ Builds the desktop app and, for a release, its DMG.
                     )?));
                 }
                 Flag::List => list = true,
+                Flag::Sign => sign = true,
                 Flag::Compile => compile_only = true,
                 Flag::Help => {
                     return Ok(Self {
@@ -210,6 +222,7 @@ Builds the desktop app and, for a release, its DMG.
                         dmg: true,
                         link: None,
                         compile_only: false,
+                        sign_files: Vec::new(),
                         action: Action::Help,
                     });
                 }
@@ -222,9 +235,21 @@ Builds the desktop app and, for a release, its DMG.
             ));
         }
 
+        if sign && sign_files.is_empty() {
+            return Err(BundleError::Usage(
+                "--sign needs at least one file".to_string(),
+            ));
+        }
+
         let edition = if plus { Edition::Plus } else { Edition::Plain };
 
-        let action = if list { Action::List } else { Action::Build };
+        let action = if sign {
+            Action::Sign
+        } else if list {
+            Action::List
+        } else {
+            Action::Build
+        };
 
         Ok(Self {
             edition,
@@ -234,6 +259,7 @@ Builds the desktop app and, for a release, its DMG.
             dmg,
             link,
             compile_only,
+            sign_files,
             action,
         })
     }

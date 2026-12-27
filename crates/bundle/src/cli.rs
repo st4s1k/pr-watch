@@ -1,4 +1,6 @@
-use crate::{Action, BuildEnv, BuildRequest, BundleError, Bundler, RealTools, ReleaseFiles};
+use crate::{
+    Action, BuildEnv, BuildRequest, BundleError, Bundler, ChecksumSigner, RealTools, ReleaseFiles,
+};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
@@ -51,6 +53,21 @@ impl Cli {
                 Ok(files) => {
                     for path in files.paths() {
                         println!("{path}");
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(err) => Self::report_error(&err),
+            },
+            Action::Sign => match ChecksumSigner::from_env().and_then(|signer| {
+                request
+                    .sign_files
+                    .iter()
+                    .map(|path| signer.sign_file(path))
+                    .collect::<Result<Vec<_>, _>>()
+            }) {
+                Ok(written) => {
+                    for path in written {
+                        println!("{}", path.display());
                     }
                     ExitCode::SUCCESS
                 }

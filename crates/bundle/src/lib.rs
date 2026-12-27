@@ -7,6 +7,7 @@ pub mod outputs;
 pub mod plist;
 pub mod request;
 pub mod runner;
+pub mod signer;
 pub mod version;
 
 pub use cargo::{BuildEnv, CargoCall, CargoPlan};
@@ -18,4 +19,5 @@ pub use outputs::{Outputs, ToolArtifact};
 pub use plist::InfoPlist;
 pub use request::{Action, Arch, BuildRequest, Edition};
 pub use runner::{BundleTools, Bundler, RealTools, Upstream};
+pub use signer::{ChecksumSigner, SIGN_KEY_ENV};
 pub use version::BuildVersion;

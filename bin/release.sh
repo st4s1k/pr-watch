@@ -278,6 +278,40 @@ stop_cut() {
 $2" >&2
   exit "$code"
 }
+update_sign_key() {   # optional Ed25519 private key for signing .sha256 files (env var or macOS Keychain)
+  if [ -n "${PR_WATCH_UPDATE_SIGN_KEY:-}" ]; then
+    printf '%s' "$PR_WATCH_UPDATE_SIGN_KEY"
+    return 0
+  fi
+  if [ "${PR_WATCH_LOCAL_REMOTES_ONLY:-}" != 1 ] || [ "${PR_WATCH_UPDATE_SIGN_KEYCHAIN:-}" = 1 ]; then
+    if command -v security > /dev/null 2>&1; then
+      security find-generic-password \
+        -s "${PR_WATCH_UPDATE_SIGN_SERVICE:-pr-watch-update-sign-key}" \
+        -a "${PR_WATCH_UPDATE_SIGN_ACCOUNT:-release}" \
+        -w 2>/dev/null || true
+    fi
+  fi
+}
+sign_checksums() {   # signs each .sha256 in $DIST when a local signing key is configured
+  sigs=()
+  local key sha_files=() f
+  key=$(update_sign_key)
+  [ -n "$key" ] || return 0
+  for f in "$DIST"/*"$VERSION"*.sha256; do
+    [ -s "$f" ] || continue
+    sha_files+=("$f")
+  done
+  [ ${#sha_files[@]} -gt 0 ] || return 0
+  PR_WATCH_UPDATE_SIGN_KEY="$key" run_bundle --sign "${sha_files[@]}" > "$DIST/sign.log" 2>&1 || {
+    tail -5 "$DIST/sign.log" >&2
+    stop_cut "the checksums were not signed" "Fix PR_WATCH_UPDATE_SIGN_KEY or the Keychain entry, then run bin/release.sh again"
+  }
+  for f in "${sha_files[@]}"; do
+    [ -s "$f.sig" ] || stop_cut "the checksums were not signed" "missing $f.sig after signing"
+    sigs+=("$f.sig")
+  done
+  say "signed ${#sigs[@]} checksum files"
+}
 build_and_scan() {
   dmg=$(build) || stop_cut "the desktop app did not build (the lines above)" "Fix it, or release with --no-dmg"
   plus_dmg="$DIST/PR-Watch-Plus-$VERSION.dmg"
@@ -288,6 +322,7 @@ build_and_scan() {
     [ ! -s "$s" ] || symbols+=("$s")
   done
   say "built $(basename "$dmg"), $(basename "$plus_dmg"), $(basename "$pr_watch") and $(basename "$ticket_wf")"
+  sign_checksums
   # this Mac's own reader of built files, when there is one: what it finds must not be published. Its last line says what and where.
   # The files with the version in their name are the ones uploaded below; the logs beside them stay here.
   scan=${RELEASE_SCAN:-$HOME/.pr-watch-dev/release-scan}
@@ -336,7 +371,8 @@ upload_and_publish() {
     "$plus_dmg" "$plus_dmg.sha256" "${plus_dmg%.dmg}.zip" "${plus_dmg%.dmg}.zip.sha256" \
     "$pr_watch" "$pr_watch.sha256" \
     "$ticket_wf" "$ticket_wf.sha256" \
-    ${symbols[@]+"${symbols[@]}"} || {   # --clobber: a failed try's files
+    ${symbols[@]+"${symbols[@]}"} \
+    ${sigs[@]+"${sigs[@]}"} || {   # --clobber: a failed try's files
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
 bin/release.sh printed."
     fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:

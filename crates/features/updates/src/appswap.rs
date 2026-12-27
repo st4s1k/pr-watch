@@ -13,10 +13,11 @@ use sha2::{Digest, Sha256};
 
 use crate::archive::Archive;
 use crate::between::Between;
+use crate::checksumsig::ChecksumTrust;
 use crate::releases::Release;
 use crate::saved::Saved;
 use crate::swapops::{Exchange, SwapOps, WinSwap, OLD_PREFIX};
-use crate::system::{System, UpdateSystem};
+use crate::system::{System, UpdateSystem, Verified};
 use crate::unpackdir::UnpackDir;
 
 pub struct Refusal {
@@ -67,6 +68,36 @@ impl Drop for Sweep {
 const WORK: &str = ".update-";
 const MAC_CONTENTS: &str = "Contents";
 
+pub(crate) struct Swapped {
+    pub(crate) old: Option<PathBuf>,
+    pub(crate) verified: Verified,
+}
+
+pub(crate) struct InstalledBeside {
+    pub(crate) path: PathBuf,
+    pub(crate) verified: Verified,
+}
+
+struct Downloaded {
+    archive: Vec<u8>,
+    checksum_sig: bool,
+}
+
+struct Prepared {
+    fresh: PathBuf,
+    checksum_sig: bool,
+    _sweep: Sweep,
+}
+
+struct AssetRequest<'a> {
+    host: &'a str,
+    repo: &'a str,
+    tag: &'a str,
+    asset: &'a str,
+    sha: &'a str,
+    sig: Option<&'a str>,
+}
+
 pub fn download_verified(
     feed: &dyn ReleaseFeed,
     host: &str,
@@ -76,17 +107,68 @@ pub fn download_verified(
     sha: &str,
     folder: &Path,
 ) -> Result<Vec<u8>, Refusal> {
+    let request = AssetRequest {
+        host,
+        repo,
+        tag,
+        asset,
+        sha,
+        sig: None,
+    };
+    download_verified_with_trust(feed, &request, &ChecksumTrust::embedded(), folder)
+        .map(|done| done.archive)
+}
+
+fn download_verified_with_trust(
+    feed: &dyn ReleaseFeed,
+    request: &AssetRequest<'_>,
+    trust: &ChecksumTrust,
+    folder: &Path,
+) -> Result<Downloaded, Refusal> {
     let download = |name: &str| -> Result<Vec<u8>, Refusal> {
-        let slug: RepoSlug = repo
+        let slug: RepoSlug = request
+            .repo
             .parse()
             .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
-        feed.download(host, &slug, tag, name, folder)
+        feed.download(request.host, &slug, request.tag, name, folder)
             .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
         fs::read(folder.join(name))
             .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))
     };
-    let archive = download(asset)?;
-    let wanted = String::from_utf8_lossy(&download(sha)?)
+    let (sha_bytes, checksum_sig) = match trust {
+        ChecksumTrust::Misconfigured(why) => {
+            return Err(Refusal::new(
+                "check",
+                format!("the update verifying key is invalid ({why}); nothing was changed"),
+            ));
+        }
+        ChecksumTrust::Required(key) => {
+            let Some(sig_name) = request.sig else {
+                return Err(Refusal::new(
+                    "check",
+                    format!(
+                        "the release {} has no checksum signature ({}.sig); nothing was changed",
+                        request.tag, request.sha
+                    ),
+                ));
+            };
+            let sha_bytes = download(request.sha)?;
+            let sig_bytes = download(sig_name)?;
+            key.verify(&sha_bytes, &sig_bytes).map_err(|why| {
+                Refusal::new(
+                    "check",
+                    format!(
+                        "the checksum signature of {} failed ({why}); nothing was changed",
+                        request.tag
+                    ),
+                )
+            })?;
+            (sha_bytes, true)
+        }
+        ChecksumTrust::Disabled => (download(request.sha)?, false),
+    };
+    let archive = download(request.asset)?;
+    let wanted = String::from_utf8_lossy(&sha_bytes)
         .split_whitespace()
         .next()
         .unwrap_or("")
@@ -94,10 +176,16 @@ pub fn download_verified(
     if AppSwap::sha256_hex(&archive) != wanted {
         return Err(Refusal::new(
             "check",
-            format!("the archive of {tag} does not match its SHA-256; nothing was changed"),
+            format!(
+                "the archive of {} does not match its SHA-256; nothing was changed",
+                request.tag
+            ),
         ));
     }
-    Ok(archive)
+    Ok(Downloaded {
+        archive,
+        checksum_sig,
+    })
 }
 
 pub struct AppSwap<'a> {
@@ -107,6 +195,7 @@ pub struct AppSwap<'a> {
     pub programs: &'a dyn Programs,
     pub system: System,
     pub ops: &'a dyn SwapOps,
+    pub trust: ChecksumTrust,
 }
 
 impl AppSwap<'_> {
@@ -169,39 +258,73 @@ impl AppSwap<'_> {
         Ok(())
     }
 
-    fn signing_problem(&self, app: &Path, fresh: &Path) -> Option<String> {
+    fn signing_problem(
+        &self,
+        app: &Path,
+        fresh: &Path,
+        version: &str,
+        checksum_sig: bool,
+    ) -> Result<bool, Refusal> {
+        let refuse = |why: String| {
+            Refusal::new(
+                "check",
+                format!("the app in the archive of {version}: {why}; nothing was changed"),
+            )
+        };
         if let Err(fault) = self.programs.verify_signature(fresh) {
-            return Some(match fault {
+            return Err(refuse(match fault {
                 SignatureFault::Unverified(said) => format!(
                     "its signature does not verify ({})",
                     said.as_deref().unwrap_or("no reason")
                 ),
                 SignatureFault::NotRun(why) => format!("codesign cannot run: {why}"),
-            });
+            }));
         }
         let Some(mine) = self.programs.team_of(app) else {
-            return Some("this app's team cannot be read".into());
+            if checksum_sig {
+                return Ok(false);
+            }
+            return Err(refuse("this app's team cannot be read".into()));
         };
-        (self.programs.team_of(fresh).as_deref() != Some(mine.as_str()))
-            .then(|| format!("it is not signed by this app's team ({mine})"))
+        if self.programs.team_of(fresh).as_deref() != Some(mine.as_str()) {
+            return Err(refuse(format!(
+                "it is not signed by this app's team ({mine})"
+            )));
+        }
+        Ok(true)
     }
 
-    fn problem(&self, app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<String> {
-        if self.system == System::Mac {
-            if let Some(why) = self.signing_problem(app, fresh) {
-                return Some(why);
-            }
-        }
+    fn verify(
+        &self,
+        app: &Path,
+        fresh: &Path,
+        release: &Release,
+        inside: &Path,
+        checksum_sig: bool,
+    ) -> Result<Verified, Refusal> {
+        let app_team = if self.system == System::Mac {
+            self.signing_problem(app, fresh, &release.version, checksum_sig)?
+        } else {
+            false
+        };
         let inner = fs::read_to_string(fresh.join(inside).join("VERSION")).unwrap_or_default();
-        (inner.trim() != release).then(|| {
-            format!(
-                "it is {}, not {release}",
-                if inner.trim().is_empty() {
-                    "no release"
-                } else {
-                    inner.trim()
-                }
-            )
+        if inner.trim() != release.version {
+            let found = if inner.trim().is_empty() {
+                "no release"
+            } else {
+                inner.trim()
+            };
+            return Err(Refusal::new(
+                "check",
+                format!(
+                    "the app in the archive of {}: it is {found}, not {}; nothing was changed",
+                    release.version, release.version
+                ),
+            ));
+        }
+        Ok(Verified {
+            checksum_sig,
+            app_team,
         })
     }
 
@@ -212,25 +335,6 @@ impl AppSwap<'_> {
                 format!("the archive of {version} will not unpack ({why}); nothing was changed"),
             )
         })
-    }
-
-    fn verify(
-        &self,
-        app: &Path,
-        fresh: &Path,
-        release: &Release,
-        inside: &Path,
-    ) -> Result<(), Refusal> {
-        match self.problem(app, fresh, &release.version, inside) {
-            None => Ok(()),
-            Some(why) => Err(Refusal::new(
-                "check",
-                format!(
-                    "the app in the archive of {}: {why}; nothing was changed",
-                    release.version
-                ),
-            )),
-        }
     }
 
     fn find_fresh(system: System, unpack: &Path, version: &str) -> Result<PathBuf, Refusal> {
@@ -251,7 +355,7 @@ impl AppSwap<'_> {
         app: &Path,
         release: &Release,
         check_app_dir: bool,
-    ) -> Result<(PathBuf, Sweep), Refusal> {
+    ) -> Result<Prepared, Refusal> {
         self.check_ready(app, check_app_dir)?;
         let state_dir = self.state_dir;
         let work = state_dir.join(format!("{WORK}{}", clock::now()));
@@ -260,15 +364,15 @@ impl AppSwap<'_> {
             Refusal::new("copy", format!("{} is not made: {why}", work.display()))
         })?;
         let (host, repo) = self.here.upstream(None).unwrap_or_default();
-        let archive = download_verified(
-            self.feed,
-            &host,
-            &repo,
-            &release.version,
-            &release.archive,
-            &release.sha,
-            &work,
-        )?;
+        let request = AssetRequest {
+            host: &host,
+            repo: &repo,
+            tag: &release.version,
+            asset: &release.archive,
+            sha: &release.sha,
+            sig: release.sig.as_deref(),
+        };
+        let downloaded = download_verified_with_trust(self.feed, &request, &self.trust, &work)?;
         let unpack = UnpackDir::create(app).map_err(|why| {
             Refusal::new(
                 "copy",
@@ -277,15 +381,19 @@ impl AppSwap<'_> {
         })?;
         sweep.0.push(unpack.clone());
         let archive = Archive {
-            bytes: &archive,
+            bytes: &downloaded.archive,
             name: &release.archive,
         };
         Self::unpack(&archive, &unpack, &release.version)?;
         let fresh = Self::find_fresh(self.system, &unpack, &release.version)?;
-        Ok((fresh, sweep))
+        Ok(Prepared {
+            fresh,
+            checksum_sig: downloaded.checksum_sig,
+            _sweep: sweep,
+        })
     }
 
-    pub(crate) fn install(&self, release: &Release) -> Result<Option<PathBuf>, Refusal> {
+    pub(crate) fn install(&self, release: &Release) -> Result<Swapped, Refusal> {
         let (state_dir, here) = (self.state_dir, self.here);
         let app = here
             .app
@@ -295,14 +403,14 @@ impl AppSwap<'_> {
             .dir
             .strip_prefix(app)
             .map_err(|_| Refusal::new("swap", "this copy is not inside its app"))?;
-        let (fresh, _sweep) = self.prepare(app, release, true)?;
+        let prepared = self.prepare(app, release, true)?;
         if !(Between { state_dir }).wait() {
             return Err(Refusal::new(
                 "swap",
                 "a PR check still ran after 5 min; nothing was changed",
             ));
         }
-        self.verify(app, &fresh, release, inside)?;
+        let verified = self.verify(app, &prepared.fresh, release, inside, prepared.checksum_sig)?;
         Saved(state_dir).remember(
             json!({"installing": {"version": release.version, "app": true, "at": clock::stamp(clock::now())}}),
         );
@@ -311,24 +419,33 @@ impl AppSwap<'_> {
                 let old = self.system.old_dir(app);
                 Self::swap_in(
                     &app.join(MAC_CONTENTS),
-                    &fresh.join(MAC_CONTENTS),
+                    &prepared.fresh.join(MAC_CONTENTS),
                     &old,
                     self.ops,
                 )?;
-                Ok(Some(old))
+                Ok(Swapped {
+                    old: Some(old),
+                    verified,
+                })
             }
             System::Linux => {
                 let old = self.system.old_dir(app);
-                Self::swap_in(app, &fresh, &old, self.ops)?;
-                Ok(Some(old))
+                Self::swap_in(app, &prepared.fresh, &old, self.ops)?;
+                Ok(Swapped {
+                    old: Some(old),
+                    verified,
+                })
             }
             System::Windows => {
                 WinSwap {
                     ops: self.ops,
                     stamp: clock::now(),
                 }
-                .swap(app, &fresh)?;
-                Ok(None)
+                .swap(app, &prepared.fresh)?;
+                Ok(Swapped {
+                    old: None,
+                    verified,
+                })
             }
         }
     }
@@ -337,7 +454,7 @@ impl AppSwap<'_> {
         &self,
         release: &Release,
         target_name: &str,
-    ) -> Result<PathBuf, Refusal> {
+    ) -> Result<InstalledBeside, Refusal> {
         let here = self.here;
         let app = here
             .app
@@ -347,13 +464,16 @@ impl AppSwap<'_> {
             .dir
             .strip_prefix(app)
             .map_err(|_| Refusal::new("swap", "this copy is not inside its app"))?;
-        let (fresh, _sweep) = self.prepare(app, release, false)?;
-        self.verify(app, &fresh, release, inside)?;
+        let prepared = self.prepare(app, release, false)?;
+        let verified = self.verify(app, &prepared.fresh, release, inside, prepared.checksum_sig)?;
         let target = app.with_file_name(target_name);
         let old = self.system.old_dir(&target);
-        Self::swap_in(&target, &fresh, &old, self.ops)?;
+        Self::swap_in(&target, &prepared.fresh, &old, self.ops)?;
         let _ = fs::remove_dir_all(&old);
-        Ok(target)
+        Ok(InstalledBeside {
+            path: target,
+            verified,
+        })
     }
 
     fn swap_in(target: &Path, fresh: &Path, old: &Path, ops: &dyn SwapOps) -> Result<(), Refusal> {

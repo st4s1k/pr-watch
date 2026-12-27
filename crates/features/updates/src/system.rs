@@ -18,10 +18,16 @@ const SHARED_ENTRIES: &[&str] = &[
     "UPSTREAM",
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Verified {
+    pub(crate) checksum_sig: bool,
+    pub(crate) app_team: bool,
+}
+
 pub(crate) trait UpdateSystem {
     fn for_app(app: Option<&Path>) -> Self;
     fn archive_name(self, edition: Edition, tag: &str) -> String;
-    fn checked_step(self) -> &'static str;
+    fn checked_step(self, verified: Verified) -> &'static str;
     fn old_dir(self, app: &Path) -> PathBuf;
     fn knows_top_entry(self, name: &str) -> bool;
 }
@@ -46,10 +52,22 @@ impl UpdateSystem for System {
         }
     }
 
-    fn checked_step(self) -> &'static str {
-        match self {
-            Self::Mac => "downloaded, SHA-256 and signature checked",
-            Self::Linux | Self::Windows => "downloaded, SHA-256 checked",
+    fn checked_step(self, verified: Verified) -> &'static str {
+        match (self, verified.checksum_sig, verified.app_team) {
+            (Self::Mac, true, true) => {
+                "downloaded, SHA-256, checksum signature, and app signature checked"
+            }
+            (Self::Mac, true, false) => {
+                "downloaded, SHA-256, checksum signature, and ad-hoc code signature checked"
+            }
+            (Self::Mac, false, true) => "downloaded, SHA-256 and app signature checked",
+            (Self::Mac, false, false) => {
+                "downloaded, SHA-256 and ad-hoc code signature checked (no team)"
+            }
+            (Self::Linux | Self::Windows, true, _) => {
+                "downloaded, SHA-256 and checksum signature checked"
+            }
+            (Self::Linux | Self::Windows, false, _) => "downloaded, SHA-256 checked",
         }
     }
 

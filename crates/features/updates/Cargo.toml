@@ -14,6 +14,7 @@ plus = []
 workspace = true
 
 [dependencies]
+base64.workspace = true
 flate2.workspace = true
 prw-answers.workspace = true
 prw-core.workspace = true
@@ -21,6 +22,7 @@ prw-types.workspace = true
 prw-errors.workspace = true
 prw-install.workspace = true
 prw-store.workspace = true
+ring.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tar.workspace = true

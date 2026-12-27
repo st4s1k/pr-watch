@@ -127,3 +127,27 @@ fn create_private_dir_sets_0700_and_tightens_existing_dir() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn windows_acl_args_restrict_files_and_folders_to_owner() {
+    let file = std::path::Path::new("C:\\Users\\ann\\.pr-watch\\tokens\\github.com");
+    assert_eq!(
+        SafeFile::windows_acl_args(file, "ACME\\ann", false),
+        vec![
+            std::ffi::OsString::from(file),
+            std::ffi::OsString::from("/inheritance:r"),
+            std::ffi::OsString::from("/grant:r"),
+            std::ffi::OsString::from("ACME\\ann:(F)"),
+        ]
+    );
+    let dir = std::path::Path::new("C:\\Users\\ann\\.pr-watch\\tokens");
+    assert_eq!(
+        SafeFile::windows_acl_args(dir, "ACME\\ann", true),
+        vec![
+            std::ffi::OsString::from(dir),
+            std::ffi::OsString::from("/inheritance:r"),
+            std::ffi::OsString::from("/grant:r"),
+            std::ffi::OsString::from("ACME\\ann:(OI)(CI)(F)"),
+        ]
+    );
+}

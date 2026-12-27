@@ -153,6 +153,11 @@ impl FoldBody {
                 let go = ui
                     .add_enabled_ui(!off, |ui| Self::button(ui, words, "Rebase now", &now.title))
                     .inner;
+                let go = if off && !now.title.is_empty() {
+                    go.on_disabled_hover_text(&now.title)
+                } else {
+                    go
+                };
                 if go.clicked() {
                     *outs.rebase = Some(vec![card.key.clone()]);
                 }

@@ -28,9 +28,78 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
     assert!(!args.contains(&"--effort".to_string()));
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
-    assert_eq!(settings["trustedWorkspaces"], json!(["/work/state"]));
+    let trusted: Vec<&str> = settings["trustedWorkspaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert_eq!(trusted.first().copied(), Some("/work/state"));
     assert_eq!(settings["permissions"]["deny"], json!(AGY_READ_ONLY_DENY));
     assert_eq!(settings["orchestrator"]["enabled"], true);
+}
+
+#[test]
+fn agy_turn_includes_reads_and_skills_and_claude_read_rule_formats_per_os() {
+    let flags = ModelFlags::default();
+    let read_dir = PathBuf::from("/work/tickets/PRJ-1");
+    let turn = Turn {
+        cli: Cli::Agy,
+        name: "PR Watch · sorting subtasks",
+        prompt: "sort PRJ-1",
+        folder: Path::new("/work/state"),
+        reads: std::slice::from_ref(&read_dir),
+        flags: &flags,
+        limit: Duration::from_secs(90),
+        no_tools: false,
+    };
+    let args = agy_args(&turn);
+    let pos = args.iter().position(|a| a == "--settings").unwrap();
+    let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
+    let trusted: Vec<&str> = settings["trustedWorkspaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let add_dirs: Vec<&str> = args
+        .windows(2)
+        .filter(|pair| pair[0] == "--add-dir")
+        .map(|pair| pair[1].as_str())
+        .collect();
+    assert!(trusted.contains(&"/work/state"), "{trusted:?}");
+    assert!(trusted.contains(&"/work/tickets/PRJ-1"), "{trusted:?}");
+    assert!(add_dirs.contains(&"/work/tickets/PRJ-1"), "{add_dirs:?}");
+    if let Some(skills) = prw_core::claude::skills_folder() {
+        for skill in SKILLS {
+            let expected = skills.join(skill).display().to_string();
+            assert!(
+                trusted.contains(&expected.as_str()),
+                "missing {expected} in {trusted:?}"
+            );
+            assert!(
+                add_dirs.contains(&expected.as_str()),
+                "missing {expected} in {add_dirs:?}"
+            );
+        }
+    }
+
+    assert_eq!(
+        read_rule(Path::new("/Users/ann/repo")),
+        "Read(/Users/ann/repo/**)"
+    );
+    assert_eq!(
+        read_rule(Path::new("/Users/ann/repo/")),
+        "Read(/Users/ann/repo/**)"
+    );
+    assert_eq!(
+        read_rule(Path::new(r"C:\Users\ann\repo")),
+        "Read(C:/Users/ann/repo/**)"
+    );
+    assert_eq!(
+        read_rule(Path::new(r"\\?\C:\Users\ann\repo")),
+        "Read(C:/Users/ann/repo/**)"
+    );
 }
 
 #[test]

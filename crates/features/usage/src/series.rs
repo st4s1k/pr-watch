@@ -2,6 +2,7 @@ use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
+use prw_types::quotaseries::QuotaSeries;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -16,13 +17,30 @@ const WEEK: Note = Note {
     key: "week",
 };
 const EVERY: i64 = 15 * 60;
-const REFILL_DROP: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Snap {
     pub at: i64,
     pub total: f64,
     pub prwatch: f64,
+}
+
+impl Snap {
+    pub fn smooth(snaps: &[Snap], now: i64, week_used: f64, prwatch_used: f64) -> Vec<Snap> {
+        let mut raw: Vec<(i64, f64, f64)> = snaps
+            .iter()
+            .map(|snap| (snap.at, snap.total, snap.prwatch))
+            .collect();
+        let used = week_used.max(0.0);
+        let prw = prwatch_used.clamp(0.0, used);
+        if raw.last().is_none_or(|&(at, _, _)| now > at) {
+            raw.push((now, used, prw));
+        }
+        QuotaSeries::smooth_split(&raw, QuotaSeries::GRID_STEP)
+            .into_iter()
+            .map(|(at, total, prwatch)| Snap { at, total, prwatch })
+            .collect()
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -104,7 +122,7 @@ impl Series {
         let prev_total = kept.last().map_or(0.0, |snap| snap.total);
         let prev_prwatch = kept.last().map_or(0.0, |snap| snap.prwatch);
         let bounded = total.clamp(0.0, 100.0);
-        let (clamped_total, clamped_prwatch) = if bounded < prev_total - REFILL_DROP {
+        let (clamped_total, clamped_prwatch) = if QuotaSeries::fell(prev_total, bounded) {
             let next_total = round3(bounded);
             let scaled = if prev_total > 0.0 {
                 prev_prwatch * (next_total / prev_total)
@@ -163,6 +181,23 @@ impl Series {
         WEEK.put(conn, &json!(points))
     }
 
+    pub fn share_since(snaps: &[Snap], start: i64, now: i64) -> i64 {
+        let mut peak = 0.0_f64;
+        let mut latest = start;
+        for snap in snaps {
+            if snap.at < start || snap.at > now {
+                continue;
+            }
+            if QuotaSeries::fell(peak, snap.total) {
+                peak = snap.total;
+                latest = snap.at;
+            } else if snap.total > peak {
+                peak = snap.total;
+            }
+        }
+        latest
+    }
+
     pub fn keep_all(
         conn: &mut Db,
         state_dir: &StateDir,
@@ -194,7 +229,9 @@ impl Series {
             let pools = AgyPoolReading::cached(conn, state_dir, agy, now)?;
             for pool in pools {
                 let start = pool.week_reset - Span::Week.length();
-                let prwatch = 0.0;
+                let existing = Self::read_own_snaps(conn, pool.source)?;
+                let since = Self::share_since(&existing, start, now);
+                let prwatch = Passes::agy_share(passes, pool.source, since, now, pool.week);
                 Self::keep_source(conn, pool.source, start, now, pool.week, prwatch)?;
             }
         }

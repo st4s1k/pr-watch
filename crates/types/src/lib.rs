@@ -24,6 +24,7 @@ pub mod optid;
 pub mod outside;
 pub mod paths;
 pub mod prkey;
+pub mod quotaseries;
 pub mod redact;
 pub mod remoteaddress;
 pub mod reponame;

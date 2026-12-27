@@ -36,3 +36,29 @@ fn an_install_saved_while_a_text_is_saved_at_the_same_moment_keeps_both() {
     assert_eq!(saved["jira_team"], json!("platform"), "{saved}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn fresh_install_keeps_autonomous_write_flags_off_and_preserves_existing_on_reinstall() {
+    let dir = fresh_dir("prw-install-defaults");
+    let state_dir = StateDir::new(&dir);
+    let account = crate::check::tests::signed_in();
+
+    Config::new(&state_dir)
+        .first("github.com", &["acme/api"], None, Ok(&account))
+        .unwrap();
+    let fresh = prw_core::config::Settings::of(&state_dir);
+    assert!(!fresh.auto_fix());
+    assert!(!fresh.auto_push());
+    assert!(!fresh.post_every_reply());
+    assert!(!fresh.solve_conflicts());
+    assert!(!fresh.ask_reviewers());
+    assert!(!fresh.ask_again());
+
+    prw_settings::apply::Apply::of(&state_dir).set("auto_fix.on", &json!(true), "test");
+    Config::new(&state_dir)
+        .first("github.com", &["acme/api", "acme/web"], None, Ok(&account))
+        .unwrap();
+    let kept = prw_core::config::Settings::of(&state_dir);
+    assert!(kept.auto_fix());
+    let _ = std::fs::remove_dir_all(&dir);
+}

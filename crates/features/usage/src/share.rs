@@ -9,6 +9,7 @@ use prw_store::store::Db;
 use prw_types::conversationid::ConversationId;
 use prw_types::failure::Failure;
 
+use crate::agy::SourceId;
 use crate::reading::Reading;
 use crate::units::{self, ConversationUse};
 
@@ -69,6 +70,10 @@ impl Pass {
             }
         }
         ends
+    }
+
+    fn is_agy(&self) -> bool {
+        self.cli == Cli::Agy && !self.claude.is_empty()
     }
 
     fn matches(&self, other: &Pass) -> bool {
@@ -208,7 +213,7 @@ impl Passes {
         let mut seen = HashSet::new();
         passes
             .iter()
-            .filter(|pass| pass.cli == Cli::Agy && !pass.claude.is_empty())
+            .filter(|pass| pass.is_agy())
             .filter(|pass| seen.insert(pass.claude.as_str()))
             .filter_map(|pass| {
                 pass.claude
@@ -218,6 +223,72 @@ impl Passes {
             })
             .map(|path| ConversationUse::new(Cli::Agy, path).units_since(since))
             .sum()
+    }
+
+    pub fn agy_share(passes: &[Pass], pool: SourceId, since: i64, now: i64, week_used: f64) -> f64 {
+        Self::agy_share_from_logs(passes, &units::all_agy_logs(), pool, since, now, week_used)
+    }
+
+    pub fn agy_share_in(
+        brain: &Path,
+        passes: &[Pass],
+        pool: SourceId,
+        since: i64,
+        now: i64,
+        week_used: f64,
+    ) -> f64 {
+        Self::agy_share_from_logs(
+            passes,
+            &units::all_agy_logs_in(brain),
+            pool,
+            since,
+            now,
+            week_used,
+        )
+    }
+
+    fn agy_share_from_logs(
+        passes: &[Pass],
+        logs: &[(String, PathBuf)],
+        pool: SourceId,
+        since: i64,
+        now: i64,
+        week_used: f64,
+    ) -> f64 {
+        if week_used <= 0.0 {
+            return 0.0;
+        }
+        let prw_ids: HashSet<&str> = passes
+            .iter()
+            .filter(|pass| pass.is_agy() && pass.kind != "mine")
+            .map(|pass| pass.claude.as_str())
+            .collect();
+        if prw_ids.is_empty() {
+            return 0.0;
+        }
+        let mut prwatch_units = 0.0;
+        let mut total_units = 0.0;
+        for (sid, log) in logs {
+            if units::written(log).is_none_or(|at| at < since) {
+                continue;
+            }
+            let log_units: f64 = units::replies_for(Cli::Agy, log)
+                .into_iter()
+                .filter(|reply| reply.pool == pool && reply.at >= since && reply.at <= now)
+                .map(|reply| reply.units)
+                .sum();
+            if log_units > 0.0 {
+                total_units += log_units;
+                if prw_ids.contains(sid.as_str()) {
+                    prwatch_units += log_units;
+                }
+            }
+        }
+        if total_units > 0.0 {
+            (week_used * (prwatch_units / total_units)).clamp(0.0, week_used)
+        } else {
+            0.0
+        }
     }
 
     pub(crate) fn conversation_of(&self, pass: &Pass) -> Option<&ConversationUse> {

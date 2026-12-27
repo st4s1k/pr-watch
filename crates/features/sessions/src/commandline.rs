@@ -15,6 +15,14 @@ use crate::launch::RunArgs;
 use crate::options::{Job, Options};
 use crate::sessionenv::SessionEnv;
 
+const CLAUDE_CREDENTIAL_DENY: [&str; 4] = [
+    "Bash(pr-watch git-credential:*)",
+    "Bash(pr-watch * git-credential:*)",
+    "Bash(ticket-workflow git-credential:*)",
+    "Bash(ticket-workflow * git-credential:*)",
+];
+const AGY_CREDENTIAL_DENY: &str = "command(*git-credential*)";
+
 pub(crate) struct CommandLine<'a> {
     state_dir: &'a StateDir,
 }
@@ -51,11 +59,16 @@ impl<'a> CommandLine<'a> {
             if let Some(orchestrator) = flags.orchestrator {
                 settings.insert("orchestrator".into(), orchestrator);
             }
-            if options.words != Kind::Chat {
-                let deny = prw_guard::KindWords(options.words).denies(session.cli);
-                if !deny.is_empty() {
-                    settings.insert("permissions".into(), json!({"deny": deny}));
-                }
+            let mut deny = if options.words == Kind::Chat {
+                Vec::new()
+            } else {
+                prw_guard::KindWords(options.words).denies(session.cli)
+            };
+            if !deny.iter().any(|rule| rule == AGY_CREDENTIAL_DENY) {
+                deny.push(AGY_CREDENTIAL_DENY.into());
+            }
+            if !deny.is_empty() {
+                settings.insert("permissions".into(), json!({"deny": deny}));
             }
             if !job.ticket.is_empty() {
                 settings.insert(
@@ -144,14 +157,20 @@ impl<'a> CommandLine<'a> {
             json!({
                 "hooks": hooks,
                 "disableAllHooks": false,
-                "permissions": {"allow": ["Bash(pr-watch:*)", "Bash(ticket-workflow:*)"]},
+                "permissions": {
+                    "allow": ["Bash(pr-watch:*)", "Bash(ticket-workflow:*)"],
+                    "deny": CLAUDE_CREDENTIAL_DENY,
+                },
                 "skipDangerousModePermissionPrompt": true,
             })
         } else {
             json!({
                 "hooks": hooks,
                 "disableAllHooks": false,
-                "permissions": {"allow": Allowed::permissions(options.words)},
+                "permissions": {
+                    "allow": Allowed::permissions(options.words),
+                    "deny": CLAUDE_CREDENTIAL_DENY,
+                },
                 "attribution": {"commit": "", "pr": "", "sessionUrl": false},
                 "promptSuggestionEnabled": false,
             })

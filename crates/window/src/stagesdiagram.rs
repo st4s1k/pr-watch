@@ -344,7 +344,7 @@ impl Diagram<'_> {
             painter.rect_stroke(
                 inner,
                 place.len(7.0),
-                Stroke::new(stroke.width, t.blue.gamma_multiply(fade)),
+                Stroke::new(stroke.width, lit.edge.gamma_multiply(fade)),
                 StrokeKind::Inside,
             );
         }

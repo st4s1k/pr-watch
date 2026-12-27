@@ -7,14 +7,13 @@ use egui_kittest::{
 use prw_window::accounts::Accounts;
 use prw_window::app::App;
 use prw_window::appmenu::AppMenu;
+use prw_window::fields::Fields;
 use prw_window::menuaction::MenuAction;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::Prw;
 use prw_window::settings::Section;
-#[cfg(feature = "plus")]
-use prw_window::welcome::{Go, MissingRow, MissingRowGo};
-use prw_window::welcome::{Shown, Welcome, WelcomeState};
+use prw_window::welcome::{Go, MissingRow, MissingRowGo, Shown, Welcome, WelcomeState};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -40,6 +39,9 @@ struct Lacking {
     reads: Arc<AtomicUsize>,
     token_saves: Arc<Mutex<Vec<(String, String)>>>,
     calls: Arc<Mutex<Vec<String>>>,
+    sign_ins: Arc<Mutex<Vec<String>>>,
+    accounts_body: Option<String>,
+    pending_set: Mutex<Option<Receiver<Result<String, String>>>>,
 }
 
 impl Lacking {
@@ -51,6 +53,9 @@ impl Lacking {
             reads: Arc::clone(&reads),
             token_saves: Arc::new(Mutex::new(Vec::new())),
             calls: Arc::new(Mutex::new(Vec::new())),
+            sign_ins: Arc::new(Mutex::new(Vec::new())),
+            accounts_body: None,
+            pending_set: Mutex::new(None),
         };
         (fake, reads)
     }
@@ -77,9 +82,24 @@ impl Prw for Lacking {
 
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
         let (send, receive) = mpsc::channel();
-        let _ = send.send(
-            serde_json::from_str(include_str!("worlds/settings.json")).map_err(|e| e.to_string()),
-        );
+        let raw = self
+            .accounts_body
+            .as_deref()
+            .unwrap_or(include_str!("worlds/settings.json"));
+        let _ = send.send(serde_json::from_str(raw).map_err(|e| e.to_string()));
+        receive
+    }
+
+    fn fields(&self) -> Receiver<Result<Fields, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(Fields::default()));
+        receive
+    }
+
+    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
+        self.sign_ins.lock().unwrap().push(target);
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok("started".into()));
         receive
     }
 
@@ -88,6 +108,9 @@ impl Prw for Lacking {
             .lock()
             .unwrap()
             .push(format!("set:{key}={value}"));
+        if let Some(rx) = self.pending_set.lock().unwrap().take() {
+            return rx;
+        }
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok("ok".into()));
         receive
@@ -703,4 +726,118 @@ fn few_rows_keep_the_floor_height_and_no_bar() {
     let (harness, modal) = modal_of(ALL_MISSING, "few-tall.json", egui::vec2(1400.0, 900.0));
     assert!((modal.height() - 520.0).abs() < 0.5, "{modal:?}");
     assert!(!bar_inside(&harness, modal), "no bar when rows fit");
+}
+
+#[test]
+fn provider_none_with_sign_in_opens_ai_provider_settings_and_starts_sign_in() {
+    let body = r#"{"rows": [
+        {"key": "provider-none", "title": "Claude Code: not signed in",
+         "say": "Sign in to Claude Code so PR Watch can run sessions.",
+         "button": "Sign in to Claude Code", "link": "", "after": "",
+         "signIn": "claude"}
+    ]}"#;
+    let parsed = welcome(body);
+    assert_eq!(parsed.rows[0].go(), Some(Go::SignIn("claude".into())));
+
+    let (prw, _) = Lacking::new(vec![Ok(parsed)]);
+    let sign_ins = Arc::clone(&prw.sign_ins);
+    let mut h = harness_at(fresh("welcome-provider-signin.json"), prw);
+    h.get_by_role_and_label(Role::Link, "Sign in to Claude Code")
+        .click();
+    h.run_steps(4);
+
+    assert!(h.state().on_screen(Pane::Settings));
+    assert_eq!(h.state().state.settings.section, Section::Claude);
+    assert_eq!(*sign_ins.lock().unwrap(), vec!["claude".to_string()]);
+}
+
+#[test]
+fn picking_a_provider_waits_for_setting_save_before_rereading_welcome() {
+    let body = r#"{"rows": [
+        {"key": "provider", "title": "Choose AI provider", "say": "Pick one.",
+         "button": "", "link": "", "after": "",
+         "choices": [{"value": "claude", "label": "Use Claude Code"}]}
+    ]}"#;
+    let (set_tx, set_rx) = mpsc::channel();
+    let (prw, _) = Lacking::new(vec![Ok(welcome(body)), Ok(nothing())]);
+    *prw.pending_set.lock().unwrap() = Some(set_rx);
+    let calls = Arc::clone(&prw.calls);
+    let mut h = harness_at(fresh("welcome-provider-wait.json"), prw);
+    h.get_by_role_and_label(Role::Link, "Use Claude Code")
+        .click();
+    h.run_steps(4);
+
+    assert_eq!(
+        *calls.lock().unwrap(),
+        vec!["welcome".to_string(), "set:sessions.cli=claude".to_string(),]
+    );
+    assert!(shows_welcome(&h));
+
+    set_tx.send(Ok("ok".into())).unwrap();
+    h.run_steps(4);
+
+    assert_eq!(
+        *calls.lock().unwrap(),
+        vec![
+            "welcome".to_string(),
+            "set:sessions.cli=claude".to_string(),
+            "welcome".to_string(),
+        ]
+    );
+    assert!(!shows_welcome(&h));
+}
+
+#[test]
+fn settings_ai_provider_shows_install_link_when_uninstalled_and_sign_in_when_installed() {
+    let accounts_json = r#"{
+        "github": {"hosts": []},
+        "jira": {"site": "", "team": "", "email": "", "tokenSaved": false, "signedIn": false},
+        "provider": {
+            "claude": {
+                "signedIn": false,
+                "installed": false,
+                "installUrl": "https://docs.claude.com/en/docs/claude-code/setup",
+                "why": "claude is not installed"
+            },
+            "agy": {
+                "signedIn": false,
+                "installed": true,
+                "why": "agy is not logged in"
+            }
+        }
+    }"#;
+    let (mut prw, _) = Lacking::new(vec![Ok(nothing())]);
+    prw.accounts_body = Some(accounts_json.to_string());
+    let mut h = harness_at(fresh("settings-provider-install.json"), prw);
+    h.state_mut().open_setting(Section::Claude);
+    h.run_steps(6);
+
+    h.get_by_label("claude is not installed");
+    h.get_by_role_and_label(Role::Link, "Install \u{2197}");
+    h.get_by_label("agy is not logged in");
+    assert_eq!(
+        h.query_all_by_role_and_label(Role::Button, "Sign in")
+            .count(),
+        1
+    );
+
+    h.get_by_role_and_label(Role::Link, "Install \u{2197}")
+        .click();
+    h.step();
+    let opened: Vec<egui::OpenUrl> = h
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            egui::OutputCommand::OpenUrl(url) => Some(url.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        opened,
+        vec![egui::OpenUrl::new_tab(
+            "https://docs.claude.com/en/docs/claude-code/setup"
+        )]
+    );
 }

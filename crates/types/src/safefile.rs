@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -57,16 +58,125 @@ impl SafeFile {
     pub fn create_private_dir(dir: &Path) -> std::io::Result<()> {
         #[cfg(unix)]
         {
-            use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+            use std::os::unix::fs::DirBuilderExt;
             fs::DirBuilder::new()
                 .recursive(true)
                 .mode(0o700)
                 .create(dir)?;
-            fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
+            Self::set_private_dir_mode(dir)
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        {
+            fs::create_dir_all(dir)?;
+            Self::set_private_dir_mode(dir)
+        }
+        #[cfg(all(not(unix), not(windows)))]
         {
             fs::create_dir_all(dir)
+        }
+    }
+
+    pub fn set_private_file_mode(path: &Path) -> std::io::Result<()> {
+        Self::set_private_mode(path, false)
+    }
+
+    pub fn set_private_dir_mode(dir: &Path) -> std::io::Result<()> {
+        Self::set_private_mode(dir, true)
+    }
+
+    fn set_private_mode(path: &Path, directory: bool) -> std::io::Result<()> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = if directory { 0o700 } else { 0o600 };
+            fs::set_permissions(path, fs::Permissions::from_mode(mode))
+        }
+        #[cfg(windows)]
+        {
+            Self::set_owner_only_acl(path, directory)
+        }
+        #[cfg(all(not(unix), not(windows)))]
+        {
+            let _ = (path, directory);
+            Ok(())
+        }
+    }
+
+    pub fn windows_acl_args(path: &Path, owner: &str, directory: bool) -> Vec<OsString> {
+        let grant = if directory {
+            format!("{owner}:(OI)(CI)(F)")
+        } else {
+            format!("{owner}:(F)")
+        };
+        vec![
+            path.as_os_str().to_os_string(),
+            OsString::from("/inheritance:r"),
+            OsString::from("/grant:r"),
+            OsString::from(grant),
+        ]
+    }
+
+    #[cfg(windows)]
+    fn windows_owner() -> std::io::Result<String> {
+        let user = std::env::var("USERNAME")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| std::io::Error::other("USERNAME is not set for Windows ACL"))?;
+        let domain = std::env::var("USERDOMAIN")
+            .ok()
+            .filter(|value| !value.trim().is_empty());
+        Ok(match domain {
+            Some(domain) => format!("{domain}\\{user}"),
+            None => user,
+        })
+    }
+
+    #[cfg(windows)]
+    pub fn set_owner_only_acl(path: &Path, directory: bool) -> std::io::Result<()> {
+        use std::io::Read;
+        use std::os::windows::process::CommandExt;
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+        let owner = Self::windows_owner()?;
+        let mut child = Command::new("icacls")
+            .args(Self::windows_acl_args(path, &owner, directory))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()?;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let status = loop {
+            if let Some(status) = child.try_wait()? {
+                break status;
+            }
+            if Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "icacls timed out",
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        if status.success() {
+            Ok(())
+        } else {
+            let why = match child.stderr.take() {
+                Some(mut stderr) => {
+                    let mut err = Vec::new();
+                    match stderr.read_to_end(&mut err) {
+                        Ok(_) => String::from_utf8_lossy(&err).trim().to_string(),
+                        Err(read_err) => read_err.to_string(),
+                    }
+                }
+                None => String::new(),
+            };
+            Err(std::io::Error::other(format!("icacls failed: {why}")))
         }
     }
 
@@ -88,6 +198,10 @@ impl SafeFile {
             file.write_all(bytes)?;
             file.sync_all()?;
             drop(file);
+            #[cfg(windows)]
+            if matches!(mode, WriteMode::Private) {
+                Self::set_owner_only_acl(temp, false)?;
+            }
             if matches!(mode, WriteMode::KeepExisting) {
                 if let Ok(meta) = fs::metadata(path) {
                     fs::set_permissions(temp, meta.permissions())?;

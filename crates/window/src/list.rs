@@ -521,7 +521,7 @@ impl List<'_> {
             cy,
             in_group: level > 0,
         };
-        let room = lines.right - rect.left() - theme::HEAD_TEXT;
+        let room = (lines.right - lines.left).max(theme::NO_GAP);
         let drawn = if rect.width() >= theme::ROW_BREAK && RowLines::fits_wide(room, num_w) {
             lines.wide(ui, num_w)
         } else {

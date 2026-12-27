@@ -78,7 +78,8 @@ impl World {
             .map(|name| json!({"repo": format!("acme/{name}"), "name": name}))
             .collect();
         let config = json!({"me": "me", "repos": repos,
-            "auto_merge": {"on": true}, "notifications": false});
+            "auto_merge": {"on": true}, "notifications": false,
+            "tickets": {"ask_reviewers": true}, "ask_again": {"on": true}});
         std::fs::write(self.state_dir.config(), config.to_string()).unwrap();
     }
 

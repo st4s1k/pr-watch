@@ -96,40 +96,7 @@ impl ErrorsPane<'_> {
     fn health(&mut self, ui: &mut Ui, now: f64, ask: &mut Option<ErrorsAsk>) {
         let t = theme::tokens(ui.ctx());
         let Some(answer) = self.state.health.answer.as_ref() else {
-            let health = &self.state.health;
-            Sides::new().shrink_left().truncate().show(
-                ui,
-                |ui| {
-                    ui.horizontal_centered(|ui| {
-                        ui.label(
-                            RichText::new("Health")
-                                .font(theme::semibold(theme::HEADING))
-                                .color(t.text),
-                        );
-                        Self::said(ui, &health.said);
-                    });
-                },
-                |ui| {
-                    if health.is_checking() {
-                        Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
-                        ui.add_enabled_ui(false, |ui| widgets::link(ui, "Checking…", false));
-                    } else if widgets::link(ui, "Check again", false)
-                        .on_hover_text(
-                            "Run the self-check now, and check who is signed in to GitHub",
-                        )
-                        .clicked()
-                    {
-                        *ask = Some(ErrorsAsk::CheckAgain);
-                    }
-                },
-            );
-            let words = health.failed.as_deref().unwrap_or("Checking…");
-            let colour = if health.failed.is_some() {
-                t.red
-            } else {
-                t.muted
-            };
-            ui.label(RichText::new(words).color(colour));
+            self.health_loading(ui, t, ask);
             return;
         };
         let all_green = answer.checks.iter().all(|c| c.tone() == Tone::Green);
@@ -142,39 +109,43 @@ impl ErrorsPane<'_> {
                 &self.state.health.said,
                 Said::Checked { moved: Some(m), .. } if !m.is_empty()
             );
-        let green_note = if all_green {
-            if said_text.is_empty() {
-                "all green".to_string()
-            } else {
-                format!("all green \u{b7} {said_text}")
-            }
-        } else {
-            String::new()
-        };
-        let note = if warm {
-            FoldNote {
-                lead: &said_text,
-                warm: true,
-                rest: if all_green { "\u{b7} all green" } else { "" },
-                ..FoldNote::default()
-            }
-        } else {
-            FoldNote {
-                rest: if all_green {
-                    green_note.as_str()
-                } else {
-                    said_text.as_str()
-                },
-                ..FoldNote::default()
-            }
-        };
+        let green_note = Self::health_green_note(all_green, &said_text);
+        let right_w = Self::health_action_w(ui, checking);
+        let note = Self::health_note(warm, all_green, &said_text, &green_note, right_w);
+        let room = widgets::fold_header(ui, "Health", "", note, None, &mut open);
+        if Self::health_action(ui, room, checking, t, ask) {
+            open = was;
+        }
+        if open != was {
+            self.state.health_open = Some(open);
+        }
+        if open {
+            Self::fold_body(ui, |ui| {
+                widgets::busy_faded(ui, checking, |ui| {
+                    for check in &answer.checks {
+                        Self::check(ui, check, self.state.health.is_lit(&check.id, now), t, ask);
+                    }
+                });
+            });
+        }
+    }
+
+    fn health_loading(&self, ui: &mut Ui, t: &Palette, ask: &mut Option<ErrorsAsk>) {
+        let health = &self.state.health;
         Sides::new().shrink_left().truncate().show(
             ui,
             |ui| {
-                widgets::fold_header(ui, "Health", "", note, None, &mut open);
+                ui.horizontal_centered(|ui| {
+                    ui.label(
+                        RichText::new("Health")
+                            .font(theme::semibold(theme::HEADING))
+                            .color(t.text),
+                    );
+                    Self::said(ui, &health.said);
+                });
             },
             |ui| {
-                if checking {
+                if health.is_checking() {
                     Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
                     ui.add_enabled_ui(false, |ui| widgets::link(ui, "Checking…", false));
                 } else if widgets::link(ui, "Check again", false)
@@ -185,16 +156,103 @@ impl ErrorsPane<'_> {
                 }
             },
         );
-        if open != was {
-            self.state.health_open = Some(open);
+        let words = health.failed.as_deref().unwrap_or("Checking…");
+        let colour = if health.failed.is_some() {
+            t.red
+        } else {
+            t.muted
+        };
+        ui.label(RichText::new(words).color(colour));
+    }
+
+    fn health_green_note(all_green: bool, said_text: &str) -> String {
+        if !all_green {
+            String::new()
+        } else if said_text.is_empty() {
+            "all green".to_string()
+        } else {
+            format!("all green \u{b7} {said_text}")
         }
-        if open {
-            widgets::busy_faded(ui, checking, |ui| {
-                for check in &answer.checks {
-                    Self::check(ui, check, self.state.health.is_lit(&check.id, now), t, ask);
-                }
-            });
+    }
+
+    fn health_action_w(ui: &Ui, checking: bool) -> f32 {
+        if checking {
+            SplitRow::sum_w(
+                ui,
+                &[
+                    theme::SPINNER_SMALL,
+                    SplitRow::link_w(ui, "Checking\u{2026}", false),
+                ],
+            ) + theme::PAD
+        } else {
+            SplitRow::link_w(ui, "Check again", false) + theme::PAD
         }
+    }
+
+    fn health_note<'a>(
+        warm: bool,
+        all_green: bool,
+        said_text: &'a str,
+        green_note: &'a str,
+        room: f32,
+    ) -> FoldNote<'a> {
+        if warm {
+            FoldNote {
+                lead: said_text,
+                warm: true,
+                rest: if all_green { "\u{b7} all green" } else { "" },
+                room,
+            }
+        } else {
+            FoldNote {
+                rest: if all_green { green_note } else { said_text },
+                room,
+                ..FoldNote::default()
+            }
+        }
+    }
+
+    fn health_action(
+        ui: &mut Ui,
+        room: egui::Rect,
+        checking: bool,
+        t: &Palette,
+        ask: &mut Option<ErrorsAsk>,
+    ) -> bool {
+        let right_rect = egui::Rect::from_min_max(
+            room.min,
+            egui::pos2((room.right() - theme::PAD).max(room.left()), room.bottom()),
+        );
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(right_rect)
+                .layout(egui::Layout::right_to_left(egui::Align::Center)),
+        );
+        child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+        if checking {
+            child.add_enabled_ui(false, |ui| widgets::link(ui, "Checking\u{2026}", false));
+            Spin::spinner(&mut child, theme::SPINNER_SMALL, t.muted);
+            false
+        } else if widgets::link(&mut child, "Check again", false)
+            .on_hover_text("Run the self-check now, and check who is signed in to GitHub")
+            .clicked()
+        {
+            *ask = Some(ErrorsAsk::CheckAgain);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn fold_body(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+        Frame::new()
+            .inner_margin(Margin {
+                left: theme::HEAD_TEXT_MARGIN,
+                right: theme::NO_MARGIN,
+                top: theme::NO_MARGIN,
+                bottom: theme::NO_MARGIN,
+            })
+            .show(ui, add);
     }
 
     fn said(ui: &mut Ui, said: &Said) {
@@ -324,8 +382,10 @@ impl ErrorsPane<'_> {
                 &mut state.resolved_open,
             );
             if state.resolved_open {
-                let list = LongList::new(("errors", "resolved"), "Resolved errors", "error");
-                Self::rows(ui, list, &resolved, &mut state.details, free, ask);
+                Self::fold_body(ui, |ui| {
+                    let list = LongList::new(("errors", "resolved"), "Resolved errors", "error");
+                    Self::rows(ui, list, &resolved, &mut state.details, free, ask);
+                });
             }
         }
     }
@@ -453,7 +513,9 @@ impl ErrorsPane<'_> {
             let mut open = was;
             widgets::fold_header(ui, "Details", "", FoldNote::default(), None, &mut open);
             if open {
-                logrow::detail_box(ui, &row.text);
+                Self::fold_body(ui, |ui| {
+                    logrow::detail_box(ui, &row.text);
+                });
             }
             if open != was {
                 if open {

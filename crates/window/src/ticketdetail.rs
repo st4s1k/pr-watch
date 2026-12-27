@@ -398,7 +398,12 @@ impl TicketDetail<'_> {
         }
         if let Some(steps) = &row.steps {
             ui.add_space(theme::ROW_GAP);
-            if let Some(press) = (TicketSteps { steps }).ui(ui) {
+            let view = TicketSteps {
+                key: &row.key,
+                steps,
+                pending: outs.pending,
+            };
+            if let Some(press) = view.ui(ui) {
                 *outs.pressed = Some(CardAction::Ticket {
                     key: row.key.clone(),
                     version: Some(version),

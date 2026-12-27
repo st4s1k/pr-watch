@@ -290,7 +290,8 @@ impl ReviewDetail<'_> {
         let t = theme::tokens(ui.ctx());
         if let Some(line) = &card.queued {
             self.queued(ui, line, go);
-        } else if let Some(why) = self.refused {
+        }
+        if let Some(why) = self.refused {
             ui.label(RichText::new(why).color(t.red));
         }
     }
@@ -395,9 +396,13 @@ impl ReviewDetail<'_> {
         };
         let place = InPlace::of(self.pending, &action);
         let pressed = !place.draw(ui)
-            && widgets::link(ui, &press.words, false)
-                .on_hover_text(&press.tip)
-                .clicked();
+            && if card.approve.is_none() {
+                widgets::main_button(ui, &press.words)
+            } else {
+                widgets::link(ui, &press.words, false)
+            }
+            .on_hover_text(&press.tip)
+            .clicked();
         place.reason(ui);
         if pressed {
             *go = Some(ReviewsGo::Card(action));

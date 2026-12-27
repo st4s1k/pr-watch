@@ -66,25 +66,23 @@ impl<'a> SourceWeek<'a> {
     }
 
     fn points(&self, week_snaps: &[Snap]) -> WeekPoints {
+        let smoothed = Snap::smooth(
+            week_snaps,
+            self.input.now,
+            self.input.week_used,
+            self.input.prwatch_used,
+        );
         let series = |value: fn(&Snap) -> f64| -> Vec<[f64; 2]> {
-            week_snaps
+            smoothed
                 .iter()
                 .map(|s| [SourceView::x_of(self.start, s.at), value(s)])
                 .collect()
         };
-        let mut points = WeekPoints {
+        WeekPoints {
             total: series(|s| s.total),
             prwatch: series(|s| s.prwatch),
             sessions: series(|s| (s.total - s.prwatch).max(0.0)),
-        };
-        if points.total.last().is_none_or(|p| self.cal_now > p[0]) {
-            let used = self.input.week_used;
-            let prw = self.input.prwatch_used.clamp(0.0, used);
-            points.total.push([self.cal_now, used]);
-            points.prwatch.push([self.cal_now, prw]);
-            points.sessions.push([self.cal_now, (used - prw).max(0.0)]);
         }
-        points
     }
 
     fn ahead(&self) -> f64 {
@@ -98,9 +96,9 @@ impl<'a> SourceWeek<'a> {
     fn pace_words(&self) -> String {
         let ahead = self.ahead();
         if ahead >= 0.05 {
-            format!("+{ahead:.1} % ahead")
+            format!("{ahead:.1} % ahead")
         } else if ahead <= -0.05 {
-            format!("{ahead:.1} % behind")
+            format!("{:.1} % to spare", -ahead)
         } else {
             "On pace".into()
         }
@@ -145,19 +143,29 @@ impl<'a> SourceWeek<'a> {
         }
     }
 
-    fn pause_curve(&self, drop: f64) -> Vec<[f64; 2]> {
+    fn pause_curve(&self, drop: f64, free_from: f64) -> Vec<[f64; 2]> {
         let limits = self.input.limits;
         if limits.mode != Mode::Calendar {
             return Vec::new();
         }
-        SourceView::curve_points(|x| limits.pause_cal(x, self.input.now, self.follow_anchor, drop))
+        let from = if limits.follow_line {
+            let Some([x0, _]) = self.follow_anchor else {
+                return Vec::new();
+            };
+            x0
+        } else {
+            0.0
+        };
+        SourceView::curve_points(from, free_from, |x| {
+            limits.pause_cal(x, self.input.now, self.follow_anchor, drop)
+        })
     }
 
-    fn go_on_curve(&self) -> Vec<[f64; 2]> {
+    fn go_on_curve(&self, free_from: f64) -> Vec<[f64; 2]> {
         if !self.input.limits.resume {
             return Vec::new();
         }
-        self.pause_curve(self.input.limits.pace_gap())
+        self.pause_curve(self.input.limits.pace_gap(), free_from)
     }
 
     fn follow_line(&self) -> Vec<[f64; 2]> {
@@ -249,13 +257,22 @@ impl SourceView {
         found
     }
 
-    fn curve_points(call: impl Fn(f64) -> f64) -> Vec<[f64; 2]> {
-        (0..=100)
-            .map(|step| {
-                let x = f64::from(step);
-                [x, (call(x) * 1000.0).round() / 1000.0]
-            })
-            .collect()
+    fn curve_points(from: f64, to: f64, call: impl Fn(f64) -> f64) -> Vec<[f64; 2]> {
+        if from > to {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut x = from;
+        let step = 1.0;
+        loop {
+            let y = (call(x) * 1000.0).round() / 1000.0;
+            out.push([x, y.min(100.0)]);
+            if y >= 100.0 || x >= to {
+                break;
+            }
+            x = (x + step).min(to);
+        }
+        out
     }
 
     fn week_steps(week_start: i64, week_reset: i64, limits: &Limits) -> Vec<[f64; 2]> {
@@ -463,8 +480,8 @@ impl SourceView {
                 total: points.total,
                 prwatch: points.prwatch,
                 sessions: points.sessions,
-                pause: week.pause_curve(0.0),
-                go_on: week.go_on_curve(),
+                pause: week.pause_curve(0.0, free_from),
+                go_on: week.go_on_curve(free_from),
                 spend: Self::spend_band(week_start, input.limits, anchor, now),
                 steps: Self::week_steps(week_start, week_reset, input.limits),
                 week_line: week.follow_line(),
@@ -488,7 +505,7 @@ impl SourceView {
             five_hour: FiveHourBuilder::build_typed(
                 input.window_used,
                 input.window_reset,
-                input.snaps,
+                &Snap::smooth(input.snaps, now, input.week_used, input.prwatch_used),
                 now,
             ),
         }

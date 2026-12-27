@@ -436,40 +436,65 @@ fn working_store_keeps_no_private_file_and_drops_an_existing_one() {
 }
 
 #[test]
-fn private_file_beats_stale_store_and_promotes_when_store_works() {
+fn store_beats_private_file_and_file_fallback_works_when_store_is_empty_or_fails() {
     let dir = temp_tokens_dir("promote");
     let mock = FakeSecretStore::new(StoreRule::Working);
-    mock.seed("pr-watch-github", "github.com", "tok-stale");
+    mock.seed("pr-watch-github", "github.com", "tok-store");
     let store = TokenStore::with_local_cache(mock, Some(dir.clone()));
     super::file::PrivateFiles::in_dir(&dir)
-        .write("github.com", "tok-newer")
+        .write("github.com", "tok-file")
         .unwrap();
 
     let kept = store
         .get_item("pr-watch-github", "github.com", "github.com")
         .unwrap()
         .unwrap();
-    assert_eq!(kept.value, "tok-newer");
-    assert_eq!(kept.place, TokenPlace::File);
-    assert_eq!(store.store.read_count(), 0);
+    assert_eq!(kept.value, "tok-store");
+    assert_eq!(kept.place, TokenPlace::Store);
+    assert_eq!(store.store.read_count(), 1);
 
-    store.promote_private_files();
-
-    assert!(!dir.join("github.com").exists());
-    assert_eq!(
-        store
-            .store
-            .stored("pr-watch-github", "github.com")
-            .as_deref(),
-        Some("tok-newer")
+    let fallback_dir = temp_tokens_dir("fallback-empty");
+    let empty_store = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::Working),
+        Some(fallback_dir.clone()),
     );
-    let promoted = store
+    super::file::PrivateFiles::in_dir(&fallback_dir)
+        .write("github.com", "tok-file-only")
+        .unwrap();
+    let from_empty = empty_store
         .get_item("pr-watch-github", "github.com", "github.com")
         .unwrap()
         .unwrap();
-    assert_eq!(promoted.value, "tok-newer");
+    assert_eq!(from_empty.value, "tok-file-only");
+    assert_eq!(from_empty.place, TokenPlace::File);
+
+    empty_store.promote_private_files();
+    assert!(!fallback_dir.join("github.com").exists());
+    let promoted = empty_store
+        .get_item("pr-watch-github", "github.com", "github.com")
+        .unwrap()
+        .unwrap();
+    assert_eq!(promoted.value, "tok-file-only");
     assert_eq!(promoted.place, TokenPlace::Store);
+
+    let failed_dir = temp_tokens_dir("fallback-failed");
+    let failing_store = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::FailAll("locked")),
+        Some(failed_dir.clone()),
+    );
+    super::file::PrivateFiles::in_dir(&failed_dir)
+        .write("github.com", "tok-when-locked")
+        .unwrap();
+    let from_failed = failing_store
+        .get_item("pr-watch-github", "github.com", "github.com")
+        .unwrap()
+        .unwrap();
+    assert_eq!(from_failed.value, "tok-when-locked");
+    assert_eq!(from_failed.place, TokenPlace::File);
+
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    let _ = std::fs::remove_dir_all(fallback_dir.parent().unwrap());
+    let _ = std::fs::remove_dir_all(failed_dir.parent().unwrap());
 }
 
 #[cfg(unix)]

@@ -54,11 +54,11 @@ impl RuleCell {
 
     pub fn inset(self) -> f32 {
         match self {
-            Self::Repo | Self::Order => theme::PAD,
+            Self::Repo => theme::PAD,
             Self::Author | Self::AutoReview | Self::Review | Self::Switch(_) | Self::From => {
                 theme::ROW_GAP
             }
-            Self::Tag | Self::Remove => theme::NO_GAP,
+            Self::Tag | Self::Order | Self::Remove => theme::NO_GAP,
         }
     }
 }

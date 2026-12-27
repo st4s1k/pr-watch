@@ -141,6 +141,10 @@ impl Asked {
     fn welcome(go: Go, app: &mut App) {
         match app.state.welcome.go(go) {
             WelcomeOut::Settings(section) => app.open_setting(section),
+            WelcomeOut::SignIn(cli) => {
+                app.open_setting(Section::Claude);
+                app.state.settings.send(SettingsAsk::SignIn(cli), &*app.prw);
+            }
             WelcomeOut::AddRepo => {
                 app.state.add_repo.get_or_insert_with(AddRepo::new);
             }
@@ -153,7 +157,7 @@ impl Asked {
                     },
                     &*app.prw,
                 );
-                app.state.welcome.read(&*app.prw);
+                app.state.welcome.wait_for_setting_save();
             }
         }
     }

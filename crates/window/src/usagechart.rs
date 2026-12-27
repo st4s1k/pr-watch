@@ -217,7 +217,7 @@ impl SourceChartView<'_> {
                     start: d.start,
                     from: d.from,
                     to: d.to,
-                    allowed: (d.allowed.len() >= 2).then(|| [d.allowed[0], d.allowed[1]]),
+                    allowed: None,
                 })
             },
             |ui, x, hit| {

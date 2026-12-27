@@ -92,6 +92,7 @@ impl World {
         let state_dir = StateDir::new(&folder);
         let conn = store::open(&state_dir.db()).unwrap();
         let config = json!({"me": "me", "notifications": false,
+            "post_every_reply": {"on": true},
             "repos": [{"repo": "acme/orders", "name": "orders", "folder": folder}]});
         std::fs::write(state_dir.config(), config.to_string()).unwrap();
         let mut reg = Registry::default();

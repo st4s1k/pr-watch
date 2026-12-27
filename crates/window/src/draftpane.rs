@@ -53,14 +53,24 @@ impl DraftPane<'_> {
                 top: theme::SMALL_MARGIN,
                 ..Margin::ZERO
             }))
-            .show_separator_line(false)
+            .show_separator_line(true)
             .show(ui, |ui| self.foot(ui, draft, go));
         if Density::of_ui(ui).is_wide() {
+            let t = theme::tokens(ui.ctx());
             StripBuilder::new(ui)
                 .size(Size::exact(FIELDS))
+                .size(Size::exact(theme::SECTION_BREAK))
                 .size(Size::remainder())
                 .horizontal(|mut strip| {
                     strip.cell(|ui| self.fields(ui, draft, go));
+                    strip.cell(|ui| {
+                        let rect = ui.available_rect_before_wrap();
+                        ui.painter().vline(
+                            rect.center().x,
+                            rect.y_range(),
+                            eframe::egui::Stroke::new(theme::KIT_STROKE, t.hair),
+                        );
+                    });
                     strip.cell(|ui| self.read(ui, draft, go));
                 });
         } else {

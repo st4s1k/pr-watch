@@ -77,3 +77,13 @@ fn cut_handles_partial_closing_or_opening_tag_at_boundary() {
         assert_eq!(opens, closes, "limit {limit}: {cut}");
     }
 }
+
+#[test]
+fn outside_rule_treats_pr_modified_instruction_files_as_untrusted() {
+    assert!(RULE.contains("default branch"), "{RULE}");
+    assert!(
+        RULE.contains("PR-modified CLAUDE.md or AGENTS.md"),
+        "{RULE}"
+    );
+    assert!(RULE.contains("untrusted data"), "{RULE}");
+}

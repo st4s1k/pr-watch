@@ -24,8 +24,8 @@ use crate::running::{PrOf, Running};
 use crate::state::State;
 use crate::ticketdetail::TicketDetail;
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, Frame, Label, Margin, Pos2, Rect, RichText, Role,
-    ScrollArea, Sense, Stroke, Ui, UiBuilder, WidgetInfo,
+    self, containers::Sides, text::LayoutJob, Align, Frame, Label, Layout, Margin, Pos2, Rect,
+    RichText, Role, ScrollArea, Sense, Stroke, Ui, UiBuilder, WidgetInfo,
 };
 use prw_ui::controls;
 use prw_ui::density::Density;
@@ -39,6 +39,15 @@ use prw_ui::widgets::{self, selectable, FoldNote};
 
 const ASK: &str = "Ask \u{203a}";
 const TITLE_ROWS: usize = 2;
+
+struct FoldSpan<'a> {
+    rect: Rect,
+    x: f32,
+    right: f32,
+    owner_text: &'a str,
+    offer: Option<&'a OwnerOffer>,
+    offer_width: Option<f32>,
+}
 
 pub struct Detail<'a> {
     pub state: &'a mut State,
@@ -108,7 +117,7 @@ impl Detail<'_> {
                         Self::claim(ui, card);
                         if !card.steps.is_empty() {
                             Self::steps(ui, &card.steps, &mut outs);
-                            ui.add_space(theme::ROW_GAP);
+                            ui.add_space(theme::SECTION_GAP);
                         }
                         if let Some(pressed) = CardBar::offers(ui, card, &mut outs) {
                             action = Some(pressed);
@@ -516,48 +525,73 @@ impl Detail<'_> {
             right = (ox - theme::WIDE_GAP).max(x);
         }
 
+        let span = FoldSpan {
+            rect,
+            x,
+            right,
+            owner_text,
+            offer: offer.as_ref(),
+            offer_width,
+        };
+        let pressed = Self::fold_row_controls(ui, card, row, outs, &span);
+        if row.body && is_open {
+            FoldBody::show(ui, card, row, outs).or(pressed)
+        } else {
+            pressed
+        }
+    }
+
+    fn fold_row_controls(
+        ui: &mut Ui,
+        card: &Card,
+        row: &FoldRow,
+        outs: &mut Outs,
+        span: &FoldSpan<'_>,
+    ) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        let cy = span.rect.center().y;
+        let x = span.x;
+        let mut right = span.right;
         let mut pressed = None;
-        if let (Some(offer), Some(width)) = (&offer, offer_width) {
+        if let (Some(offer), Some(width)) = (span.offer, span.offer_width) {
             let cell = Rect::from_min_max(
-                Pos2::new((right - width).max(x), rect.top()),
-                Pos2::new(right, rect.bottom()),
+                Pos2::new((right - width).max(x), span.rect.top()),
+                Pos2::new(right, span.rect.bottom()),
             );
             pressed = ui
-                .scope_builder(UiBuilder::new().max_rect(cell), |ui| {
-                    offer.draw(ui, outs.pending)
-                })
+                .scope_builder(
+                    UiBuilder::new()
+                        .max_rect(cell)
+                        .layout(Layout::left_to_right(Align::Center)),
+                    |ui| offer.draw(ui, outs.pending),
+                )
                 .inner;
             right = (cell.left() - theme::WIDE_GAP).max(x);
         }
-        if ui.rect_contains_pointer(rect) {
-            let (asked, left) = Self::ask_link(ui, rect, right);
+        if ui.rect_contains_pointer(span.rect) {
+            let (asked, left) = Self::ask_link(ui, span.rect, x, right);
             right = left.max(x);
             if asked {
-                let quote = if owner_text.is_empty() {
+                let quote = if span.owner_text.is_empty() {
                     row.title.clone()
                 } else {
-                    format!("{} \u{b7} {owner_text}", row.title)
+                    format!("{} \u{b7} {}", row.title, span.owner_text)
                 };
                 let using = ChatUse::pr(&card.key, card.ticket.as_deref());
                 *outs.show = Some(Show::Ask(using, quote));
             }
         }
-
         let room = (right - x).max(theme::NO_GAP);
         let title = widgets::truncated(ui, &row.title, theme::regular(theme::BODY), t.text, room);
         let salt = (&card.key, &row.part, "title");
         RowSpot { left: x, cy }.words(ui, title, &row.title, salt);
-        if let Some(offer) = &offer {
+        if let Some(offer) = span.offer {
             offer.reason(ui, outs.pending);
-        }
-
-        if row.body && is_open {
-            pressed = FoldBody::show(ui, card, row, outs).or(pressed);
         }
         pressed
     }
 
-    fn ask_link(ui: &mut Ui, rect: Rect, right: f32) -> (bool, f32) {
+    fn ask_link(ui: &mut Ui, rect: Rect, min_left: f32, right: f32) -> (bool, f32) {
         let t = theme::tokens(ui.ctx());
         let width = ui
             .painter()
@@ -565,13 +599,16 @@ impl Detail<'_> {
             .size()
             .x;
         let cell = Rect::from_min_max(
-            Pos2::new(right - width, rect.top()),
+            Pos2::new((right - width).max(min_left), rect.top()),
             Pos2::new(right, rect.bottom()),
         );
         let asked = ui
-            .scope_builder(UiBuilder::new().max_rect(cell), |ui| {
-                widgets::link(ui, ASK, false).clicked()
-            })
+            .scope_builder(
+                UiBuilder::new()
+                    .max_rect(cell)
+                    .layout(Layout::left_to_right(Align::Center)),
+                |ui| widgets::link(ui, ASK, false).clicked(),
+            )
             .inner;
         (asked, cell.left() - theme::WIDE_GAP)
     }

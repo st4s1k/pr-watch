@@ -52,7 +52,12 @@ impl MergedView<'_> {
         let heading_key = Folds::merged(&heading_id);
         let before = self.folds.open(&heading_key, true);
         let mut open = before;
-        let mut go = self.heading(ui, rows.len(), &mut open);
+        let heading_count = if rows.is_empty() || self.list.older_word.is_none() {
+            rows.len() + older.len()
+        } else {
+            rows.len()
+        };
+        let mut go = self.heading(ui, heading_count, &mut open);
         if open != before {
             self.folds.keep(&heading_key, open);
         }
@@ -445,10 +450,12 @@ impl MergedView<'_> {
             let response = acts
                 .add_enabled_ui(works, |ui| widgets::stop_link(ui, label))
                 .inner;
-            let response = if deleting {
+            let response = if deleting || delete.tip.is_empty() {
                 response
-            } else {
+            } else if works {
                 response.on_hover_text(&delete.tip)
+            } else {
+                response.on_disabled_hover_text(&delete.tip)
             };
             if works && response.clicked() {
                 go = Some(MergedGo::Branch(row.key.clone()));

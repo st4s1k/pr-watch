@@ -119,7 +119,7 @@ impl RulesSection<'_> {
             };
             toolparts::muted(ui, words);
             ui.add_space(theme::ROW_GAP);
-            let columns = Self::columns(ui, &view.rules.blank);
+            let columns = Self::columns(ui, &view.rules.blank, &lists);
             let lines = columns.table(RuleTableKind::Rules);
             let draft_at = self.state.new_rule.as_ref().map(draft_group);
             for (group_at, group) in view.rules.groups.iter().enumerate() {
@@ -184,13 +184,13 @@ impl RulesSection<'_> {
         );
     }
 
-    fn columns(ui: &Ui, blank: &Blank) -> RuleColumns {
+    fn columns(ui: &Ui, blank: &Blank, lists: &RuleLists<'_>) -> RuleColumns {
         let mut spacing = ui.spacing().clone();
         Self::tighten(&mut spacing);
         let new_repo = RuleCell::Repo.inset()
             + text_width(ui.ctx(), NEW_MARK, theme::regular(theme::BODY)).ceil()
             + spacing.item_spacing.x
-            + toolparts::pick_width(ui.ctx(), &spacing, std::iter::once(ANY_REPO));
+            + toolparts::pick_width(ui.ctx(), &spacing, lists.repos.iter().copied());
         let levels = blank.levels.iter().map(face_of);
         let switches = blank.switches.iter().flat_map(|switch| &switch.choices);
         RuleColumns::of(ui, new_repo, levels, switches.map(face_of))
@@ -282,8 +282,8 @@ impl RulesSection<'_> {
         }
         match cell {
             RuleCell::Repo => {
-                let bar = if repo.level == "Comments only" {
-                    t.blue
+                let bar = if source.switch.ends_with(" on") {
+                    t.blue_mark
                 } else {
                     t.faint
                 };

@@ -50,21 +50,26 @@ impl<'a> HandView<'a> {
         }
         let t = theme::tokens(ui.ctx());
         let mut ticked = None;
-        for step in &hand.steps {
-            ui.horizontal(|ui| {
-                ui.style_mut().wrap_mode = Some(TextWrapMode::Wrap);
-                ui.set_max_width(ui.available_width() - theme::PAD);
-                ui.add_space(self.indent + theme::HEAD_TEXT);
-                if hand.tickable {
-                    let mut on = step.ticked;
-                    if controls::checkbox(ui, &mut on, &step.text).changed() {
-                        ticked = Some((step.text.clone(), on));
+        ui.add_space(theme::ROW_GAP);
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+            for step in &hand.steps {
+                ui.horizontal(|ui| {
+                    ui.style_mut().wrap_mode = Some(TextWrapMode::Wrap);
+                    ui.set_max_width((ui.available_width() - theme::PAD).max(theme::NO_GAP));
+                    ui.add_space(self.indent + theme::HEAD_TEXT);
+                    if hand.tickable {
+                        let mut on = step.ticked;
+                        if controls::checkbox(ui, &mut on, &step.text).changed() {
+                            ticked = Some((step.text.clone(), on));
+                        }
+                    } else {
+                        ui.label(RichText::new(&step.text).color(t.muted));
                     }
-                } else {
-                    ui.label(RichText::new(&step.text).color(t.muted));
-                }
-            });
-        }
+                });
+            }
+        });
+        ui.add_space(theme::ROW_GAP);
         ticked
     }
 }

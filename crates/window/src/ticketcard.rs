@@ -288,19 +288,8 @@ impl TicketCardView<'_> {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::STATUS_DOT_GAP;
             controls::dot(ui, t.muted, true);
-            let response = ui.add(
-                eframe::egui::Label::new(
-                    RichText::new(&card.say)
-                        .font(theme::regular(theme::SUB_TEXT))
-                        .color(t.muted),
-                )
-                .sense(Sense::click()),
-            );
-            let response = widgets::tooltip(response, &card.href);
-            if response.clicked() {
-                ui.ctx()
-                    .open_url(eframe::egui::OpenUrl::new_tab(&card.href));
-            }
+            let words = widgets::link_words(&card.say, true);
+            controls::web_link(ui, &words, &card.href);
         });
     }
 

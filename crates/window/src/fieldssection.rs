@@ -249,10 +249,14 @@ impl FieldsSection<'_> {
                     login.why.as_str()
                 };
                 ui.label(RichText::new(why).color(t.red));
-                SignInBox::show_button(ui, target, signing_in, failure.is_some(), asks);
+                if login.installed {
+                    SignInBox::show_button(ui, target, signing_in, failure.is_some(), asks);
+                } else if let Some(url) = login.install_url.as_deref().filter(|u| !u.is_empty()) {
+                    controls::web_link(ui, "Install \u{2197}", url);
+                }
             }
         });
-        if login.signed_out() {
+        if login.installed && login.signed_out() {
             if let Some(sign_in) = login.sign_in.as_ref().filter(|s| s.running()) {
                 SignInBox {
                     target,

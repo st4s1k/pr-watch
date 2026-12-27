@@ -11,6 +11,8 @@ mod panelled;
 #[path = "profile/screen.rs"]
 mod screen;
 
+#[cfg(feature = "plus")]
+mod action_feedback;
 mod activity;
 mod addrepo;
 mod appearance;
@@ -95,6 +97,9 @@ mod panelclose;
 mod panelkept;
 mod pending;
 mod picturedialog;
+mod polish_settings;
+#[cfg(feature = "plus")]
+mod polish_views;
 #[cfg(feature = "plus")]
 mod presses;
 mod providerrules;

@@ -82,14 +82,20 @@ pub struct TokenField<'a> {
 
 impl TokenField<'_> {
     pub const PASTE: &'static str = "Paste a token";
+    pub const ROW_WIDTH: f32 = theme::KIT_PREVIEW_MIN;
 
     pub fn show(&self, ui: &mut Ui, draft: &mut String, label: egui::Id) -> bool {
+        self.show_width(ui, draft, label, theme::KIT_PREVIEW_MIN)
+    }
+
+    pub fn show_width(&self, ui: &mut Ui, draft: &mut String, label: egui::Id, width: f32) -> bool {
+        let clamped = width.min(ui.available_width());
         ui.add_enabled(
             !self.busy,
             prw_ui::controls::field(draft)
                 .password(true)
                 .hint_text(self.hint)
-                .desired_width(theme::KIT_PREVIEW_MIN),
+                .desired_width(clamped),
         )
         .labelled_by(label)
         .changed()
@@ -124,10 +130,15 @@ impl TokenRow<'_> {
         let help = format!("Personal access token for {}.", self.host);
         let mut pressed = false;
         let page = self.page;
-        SettingRow::field("Token", &help).show_with_foot(
+        let room = TokenField::ROW_WIDTH;
+        SettingRow {
+            room,
+            ..SettingRow::field("Token", &help)
+        }
+        .show_with_foot(
             ui,
             |ui, label, _| {
-                self.field(ui, label, busy);
+                self.field_width(ui, label, busy, room);
                 self.save(busy)
             },
             |ui, save| pressed = save.actions(ui, page, controls::box_button),
@@ -137,11 +148,15 @@ impl TokenRow<'_> {
     }
 
     fn field(&mut self, ui: &mut Ui, label: egui::Id, busy: bool) {
+        self.field_width(ui, label, busy, theme::KIT_PREVIEW_MIN);
+    }
+
+    fn field_width(&mut self, ui: &mut Ui, label: egui::Id, busy: bool, width: f32) {
         let field = TokenField {
             hint: TokenField::PASTE,
             busy,
         };
-        if field.show(ui, self.tokens.draft(self.host), label) {
+        if field.show_width(ui, self.tokens.draft(self.host), label, width) {
             self.tokens.results.remove(self.host);
         }
     }

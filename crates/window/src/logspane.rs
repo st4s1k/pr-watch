@@ -211,8 +211,12 @@ impl LogsPane<'_> {
         if follow.older {
             ui.add_space(theme::ROW_GAP);
             let button = ui
-                .add_enabled_ui(!follow.is_reading(), |ui| {
-                    widgets::link(ui, "Show older", false)
+                .horizontal(|ui| {
+                    ui.add_space(LogRow::text_left());
+                    ui.add_enabled_ui(!follow.is_reading(), |ui| {
+                        widgets::link(ui, "Show older", false)
+                    })
+                    .inner
                 })
                 .inner;
             if button.clicked() {
@@ -272,7 +276,16 @@ impl LogsPane<'_> {
         ui.push_id(line.n, |ui| {
             widgets::fold_header(ui, "Details", "", FoldNote::default(), None, &mut open);
             if open {
-                logrow::detail_box(ui, detail);
+                Frame::new()
+                    .inner_margin(Margin {
+                        left: theme::HEAD_TEXT_MARGIN,
+                        right: theme::NO_MARGIN,
+                        top: theme::NO_MARGIN,
+                        bottom: theme::NO_MARGIN,
+                    })
+                    .show(ui, |ui| {
+                        logrow::detail_box(ui, detail);
+                    });
             }
         });
         if open {

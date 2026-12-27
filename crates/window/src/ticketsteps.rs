@@ -1,3 +1,5 @@
+use crate::inplace::InPlace;
+use crate::pending::{Control, Pending};
 use crate::prw::TicketPress;
 use crate::tickets::{StepState, StepView, StepsView};
 use eframe::egui::{
@@ -31,12 +33,14 @@ struct Owner {
 }
 
 pub struct TicketSteps<'a> {
+    pub key: &'a str,
     pub steps: &'a StepsView,
+    pub pending: &'a Pending,
 }
 
 impl TicketSteps<'_> {
-    fn owner_salt(index: usize) -> IdSalt {
-        IdSalt::new(("ticket-step-owner", index))
+    fn owner_salt(key: &str, index: usize) -> IdSalt {
+        IdSalt::new(("ticket-step-owner", key, index))
     }
 
     fn press(does: &str, step: &StepView) -> TicketPress {
@@ -44,6 +48,22 @@ impl TicketSteps<'_> {
             does: does.into(),
             step: step.words.clone(),
         }
+    }
+
+    fn give_place(&self, step: &StepView) -> InPlace<'_> {
+        InPlace::at(
+            self.pending,
+            Control::Ticket(format!("step-give:{}", step.words)),
+            self.key,
+        )
+    }
+
+    fn tick_place(&self, step: &StepView) -> InPlace<'_> {
+        InPlace::at(
+            self.pending,
+            Control::Ticket(format!("step-tick:{}", step.words)),
+            self.key,
+        )
     }
 
     pub fn ui(&self, ui: &mut Ui) -> Option<TicketPress> {
@@ -56,7 +76,7 @@ impl TicketSteps<'_> {
                     .iter()
                     .enumerate()
                     .filter(|(_, step)| OWNERS.iter().any(|owner| owner.by == step.by))
-                    .map(|(i, _)| Self::owner_salt(i)),
+                    .map(|(i, _)| Self::owner_salt(self.key, i)),
             )
             .unwrap_or(0.0)
         } else {
@@ -68,8 +88,10 @@ impl TicketSteps<'_> {
             let (left, right) = Sides::new().shrink_left().show(
                 ui,
                 |ui| self.start(ui, index, step, wide),
-                |ui| Self::end(ui, step),
+                |ui| self.end(ui, step),
             );
+            self.give_place(step).reason(ui);
+            self.tick_place(step).reason(ui);
             pressed = pressed.or(left).or(right);
         }
         pressed.or_else(|| self.done(ui))
@@ -79,31 +101,42 @@ impl TicketSteps<'_> {
         if self.steps.done.is_empty() {
             return None;
         }
+        let place = InPlace::at(self.pending, Control::Ticket("steps-done".into()), self.key);
         ui.add_space(theme::SECTION_GAP);
-        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-            ui.add_enabled_ui(self.steps.done == "on", |ui| {
-                widgets::main_button(ui, "Done")
-                    .on_hover_text("Moves the ticket to its next status on the board")
-                    .clicked()
-                    .then(|| TicketPress::Steps {
-                        does: "done".into(),
-                        step: String::new(),
-                    })
+        let pressed = ui
+            .with_layout(Layout::right_to_left(Align::Min), |ui| {
+                if place.draw(ui) {
+                    return None;
+                }
+                ui.add_enabled_ui(self.steps.done == "on", |ui| {
+                    widgets::main_button(ui, "Done")
+                        .on_hover_text("Moves the ticket to its next status on the board")
+                        .clicked()
+                        .then(|| TicketPress::Steps {
+                            does: "done".into(),
+                            step: String::new(),
+                        })
+                })
+                .inner
             })
-            .inner
-        })
-        .inner
+            .inner;
+        place.reason(ui);
+        pressed
     }
 
     fn start(&self, ui: &mut Ui, index: usize, step: &StepView, wide: f32) -> Option<TicketPress> {
         let t = theme::tokens(ui.ctx());
         let owner = OWNERS.iter().find(|owner| owner.by == step.by);
+        let give_place = self.give_place(step);
         let given = owner.filter(|_| self.steps.mixed).and_then(|owner| {
+            if give_place.draw(ui) {
+                return None;
+            }
             let labels = OWNERS.map(|o| o.label);
             let (picked, response) = controls::sized(ui, wide, |ui| {
                 controls::pick_response(
                     ui,
-                    Self::owner_salt(index),
+                    Self::owner_salt(self.key, index),
                     owner.label,
                     owner.label,
                     &labels,
@@ -125,7 +158,7 @@ impl TicketSteps<'_> {
         given
     }
 
-    fn end(ui: &mut Ui, step: &StepView) -> Option<TicketPress> {
+    fn end(&self, ui: &mut Ui, step: &StepView) -> Option<TicketPress> {
         let t = theme::tokens(ui.ctx());
         match step.state {
             StepState::Done => {
@@ -139,6 +172,10 @@ impl TicketSteps<'_> {
                 None
             }
             StepState::Ticked | StepState::Open => {
+                let tick_place = self.tick_place(step);
+                if tick_place.draw(ui) {
+                    return None;
+                }
                 let mut on = step.state == StepState::Ticked;
                 let response = controls::checkbox(ui, &mut on, "");
                 response

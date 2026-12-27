@@ -2035,7 +2035,7 @@ fn a_ticket_waiting_on_a_teammate_subtask_shows_wait_text_and_link() {
         .folds
         .keep(&Folds::ticket("PRJ-10"), true);
     harness.run_steps(4);
-    harness.get_by_label("Waits on Alex Doe: PRJ-12, Open");
+    harness.get_by_role_and_label(egui::Role::Link, "Waits on Alex Doe: PRJ-12, Open \u{2197}");
 }
 
 #[test]

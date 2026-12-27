@@ -106,6 +106,8 @@ impl World {
         std::env::set_var("CLAUDE_CONFIG_DIR", &folder);
         let conn = store::open(&state_dir.db()).unwrap();
         let config = json!({"me": "me", "notifications": false,
+            "auto_fix": {"on": true}, "auto_push": {"on": true},
+            "post_every_reply": {"on": true},
             "repos": [{"repo": "acme/orders", "name": "orders"}]});
         std::fs::write(state_dir.config(), config.to_string()).unwrap();
         let skill = state_dir

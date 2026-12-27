@@ -41,11 +41,7 @@ use super::tools::Tools;
 use super::usagegroup::UsageGroup;
 use super::Cli;
 
-const PLACES: [&str; 3] = [
-    ".local/bin/claude",
-    ".claude/local/claude",
-    ".npm-global/bin/claude",
-];
+const EXTRA_HOME_DIRS: [&str; 2] = [".claude/local", ".npm-global/bin"];
 const LIMIT: Duration = Duration::from_secs(30);
 const MISSING: &str = "claude is not installed";
 const LOGGED_OUT: &str = "claude is not logged in";
@@ -115,6 +111,7 @@ const INFO: ProviderInfo = ProviderInfo {
     id: Cli::Claude,
     word: "claude",
     name: "Claude Code",
+    install_url: "https://docs.claude.com/en/docs/claude-code/setup",
     sign_in_command: &["claude", "auth", "login"],
     sign_in_on_terminal: false,
     logged_out_error: LOGGED_OUT,
@@ -366,6 +363,10 @@ impl Claude {
             .collect();
         OwnPath::in_roots(resolved, &roots) || Self::in_claude_temp(resolved, session, "scratchpad")
     }
+
+    pub fn fallback_candidates(env: &programs::LookupEnv<'_>) -> Vec<PathBuf> {
+        env.binary_candidates("claude", &EXTRA_HOME_DIRS)
+    }
 }
 
 impl CliProvider for Claude {
@@ -384,10 +385,8 @@ impl CliProvider for Claude {
                 if std::env::var_os("PRW_PLACES").is_some() {
                     return programs::find("claude");
                 }
-                let (home, brew) = (Computer::user_dir(), Path::new("/opt/homebrew/bin/claude"));
-                home.into_iter()
-                    .flat_map(|home| PLACES.map(|place| home.join(place)))
-                    .chain(std::iter::once(brew.to_path_buf()))
+                programs::current_binary_candidates("claude", &EXTRA_HOME_DIRS)
+                    .into_iter()
                     .find(|place| place.is_file())
             })
             .ok_or(EnvError::NoClaude)

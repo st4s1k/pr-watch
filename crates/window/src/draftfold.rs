@@ -68,18 +68,25 @@ impl DraftFold<'_> {
     fn header(ui: &mut Ui, name: &str, open: bool) -> bool {
         let t = theme::tokens(ui.ctx());
         let words = format!("Draft \u{b7} {name}");
-        let galley =
-            ui.painter()
-                .layout_no_wrap(words.clone(), theme::regular(theme::BODY), t.muted);
+        let galley = ui.painter().layout_no_wrap(
+            words.clone(),
+            theme::regular(theme::BODY),
+            theme::INHERITED,
+        );
         let size = egui::vec2(theme::TREE_STEP + galley.size().x, theme::ROW);
         let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, open, words.as_str()));
         widgets::caret(
             ui,
             Pos2::new(rect.left() + theme::CARET / 2.0, rect.center().y),
             open,
         );
-        let colour = if response.hovered() { t.text } else { t.muted };
+        let colour = if response.hovered() || theme::forced_hover(ui.ctx()) {
+            t.text
+        } else {
+            t.muted
+        };
         ui.painter().galley(
             Pos2::new(
                 rect.left() + theme::TREE_STEP,

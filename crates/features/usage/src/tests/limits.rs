@@ -146,3 +146,80 @@ fn defaults_use_preferred_pace_gate_values_without_changing_legacy_budget() {
     assert_eq!(default_gap(20.0), 1.0);
     assert!((budget_at(20.0, 0, WEEK, WEEK / 10) - 4.0).abs() < 0.2);
 }
+
+#[test]
+fn follow_line_pause_cal_never_extrapolates_below_anchor() {
+    let follow = Limits {
+        mode: Mode::Calendar,
+        follow_line: true,
+        ..Limits::default()
+    };
+    let before = follow.pause_cal(10.0, 0, Some([40.0, 20.0]), 0.0);
+    assert!((before - 20.0).abs() < 1e-6, "got {before}");
+    let after = follow.pause_cal(70.0, 0, Some([40.0, 20.0]), 0.0);
+    assert!((after - 60.0).abs() < 1e-6, "got {after}");
+}
+
+#[test]
+fn follow_anchor_reanchors_after_post_midnight_refills_and_keeps_monotonic_midnight() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let start = 1_793_491_200;
+    let reset = start + WEEK;
+    let midnight = start + 2 * DAY;
+    let now = midnight + 6 * 3600;
+
+    let with_drop_snap = [
+        Snap {
+            at: midnight - 900,
+            total: 67.0,
+            prwatch: 20.0,
+        },
+        Snap {
+            at: midnight + 3600,
+            total: 19.0,
+            prwatch: 5.0,
+        },
+        Snap {
+            at: midnight + 7200,
+            total: 22.0,
+            prwatch: 6.0,
+        },
+    ];
+    let reanchored = follow_anchor(start, reset, now, &with_drop_snap, 22.0);
+    assert!(
+        (reanchored[0] - calendar_pct(start, reset, midnight + 3600)).abs() < 1e-6,
+        "{reanchored:?}"
+    );
+    assert_eq!(reanchored[1], 19.0);
+
+    let pre_only = [Snap {
+        at: midnight - 900,
+        total: 67.0,
+        prwatch: 20.0,
+    }];
+    let live_refill = follow_anchor(start, reset, now, &pre_only, 19.0);
+    assert!(
+        (live_refill[0] - calendar_pct(start, reset, now)).abs() < 1e-6,
+        "{live_refill:?}"
+    );
+    assert_eq!(live_refill[1], 19.0);
+
+    let monotonic = [
+        Snap {
+            at: midnight - 900,
+            total: 67.0,
+            prwatch: 20.0,
+        },
+        Snap {
+            at: midnight + 3600,
+            total: 72.0,
+            prwatch: 22.0,
+        },
+    ];
+    let kept = follow_anchor(start, reset, now, &monotonic, 75.0);
+    assert!(
+        (kept[0] - calendar_pct(start, reset, midnight - 900)).abs() < 1e-6,
+        "{kept:?}"
+    );
+    assert_eq!(kept[1], 67.0);
+}

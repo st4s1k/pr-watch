@@ -457,6 +457,18 @@ fn chat_launch_has_no_guard_only_prw_allow_and_bypass_mode() {
         chat["permissions"]["allow"],
         json!(["Bash(pr-watch:*)", "Bash(ticket-workflow:*)"])
     );
+    let chat_deny: Vec<&str> = chat["permissions"]["deny"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    for expected in [
+        "Bash(pr-watch git-credential:*)",
+        "Bash(ticket-workflow git-credential:*)",
+    ] {
+        assert!(chat_deny.contains(&expected), "{chat_deny:?}");
+    }
     assert!(chat["attribution"].is_null() && chat["promptSuggestionEnabled"].is_null());
     let chat_cmd = Cli::Claude.command(&Launch {
         program: "/bin/claude".into(),

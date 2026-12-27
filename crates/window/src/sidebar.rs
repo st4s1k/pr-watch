@@ -254,11 +254,17 @@ impl Sidebar<'_> {
         };
         let room = (rect.width() - theme::SIDEBAR_INDENT - theme::PAD - keep).max(0.0);
         let galley = widgets::truncated(ui, name, font, t.text, room);
+        let cut = galley.elided;
         let at = Pos2::new(
             rect.left() + theme::SIDEBAR_INDENT,
             rect.center().y - galley.size().y / 2.0,
         );
         ui.painter().galley(at, galley, t.text);
+        let response = if cut {
+            widgets::tooltip(response, name)
+        } else {
+            response
+        };
         (rect, response)
     }
 }

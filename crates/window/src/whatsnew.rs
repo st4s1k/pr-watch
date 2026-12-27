@@ -3,11 +3,12 @@ use crate::notesview::ParsedNotes;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::updatenews::UpdateNews;
-use eframe::egui::{Align, Context, Id, Layout, RichText, Ui};
+use eframe::egui::{Context, Id, RichText, Ui};
 pub use prw_answers::whatsnew::WhatsNew;
+use prw_ui::controls;
 use prw_ui::dialog::Dialog;
+use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
-use prw_ui::{controls, widgets};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
@@ -121,11 +122,12 @@ impl WhatsNewDialog {
             controls::checkbox(ui, never_again, "Don't show this after updates");
             ui.add_space(theme::SECTION_GAP);
         }
-        let closed = ui
-            .with_layout(Layout::right_to_left(Align::Center), |ui| {
-                widgets::main_button(ui, "Close").clicked()
-            })
-            .inner;
+        let foot = Foot {
+            cancel: Some(Press::boxed("Close")),
+            presses: &[],
+            first: dialogfoot::newly_shown(ui, "whats-new"),
+        };
+        let closed = foot.show(ui) == Pressed::Cancel;
         match file {
             Some(path) => NewsGo::Open(path),
             None if closed => NewsGo::Close,

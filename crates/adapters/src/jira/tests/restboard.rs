@@ -557,3 +557,42 @@ fn rest_board_comments_and_changelog_stop_at_page_cap() {
     assert_eq!(entries.len(), super::PAGES);
     assert_eq!(log_seen.load(Ordering::SeqCst), super::PAGES);
 }
+
+#[test]
+fn find_people_url_encodes_query_and_status_samples_escapes_jql_values() {
+    let search = json!({"issues": [], "isLast": true}).to_string();
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/user/search", "[]"),
+        ("POST /rest/api/3/search/jql", &search),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+
+    board.find_people("ana&maxResults=100#top 100%").unwrap();
+    board
+        .status_samples(
+            "PRJ\" OR 1=1 \\",
+            "Bug\" AND project=\"X",
+            &["In \"Progress\"\\QA".to_string()],
+        )
+        .unwrap();
+
+    let seen = jira.seen();
+    let people_req = seen
+        .iter()
+        .find(|req| req.path.starts_with("/rest/api/3/user/search"))
+        .expect("find_people request");
+    assert_eq!(
+        people_req.path,
+        "/rest/api/3/user/search?query=ana%26maxResults%3D100%23top%20100%25"
+    );
+
+    let sample_req = seen
+        .iter()
+        .find(|req| req.path == "/rest/api/3/search/jql")
+        .expect("status_samples request");
+    let body: Value = serde_json::from_str(&sample_req.body).unwrap();
+    assert_eq!(
+        body["jql"],
+        r#"project = "PRJ\" OR 1=1 \\" AND status in ("In \"Progress\"\\QA") AND issuetype = "Bug\" AND project=\"X""#
+    );
+}

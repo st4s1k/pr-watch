@@ -187,8 +187,8 @@ impl PresetsSection<'_> {
                     toolparts::muted(ui, label);
                 });
                 let value = Self::field(&mut editor, field);
-                let res =
-                    ui.add(prw_ui::controls::field(value).desired_width(theme::KIT_PREVIEW_MIN));
+                let field_w = theme::KIT_PREVIEW_MIN.min(ui.available_width());
+                let res = ui.add(prw_ui::controls::field(value).desired_width(field_w));
                 res.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::accesskit::Role::TextInput, true, label)
                 });
@@ -202,10 +202,11 @@ impl PresetsSection<'_> {
         }
         ui.add_space(theme::ROW_GAP);
         toolparts::muted(ui, "Repos");
+        let repos_w = (theme::KIT_PREVIEW_MIN * 2.0).min(ui.available_width());
         let repos = ui.add(
             TextEdit::multiline(&mut editor.repos)
                 .desired_rows(4)
-                .desired_width(theme::KIT_PREVIEW_MIN * 2.0)
+                .desired_width(repos_w)
                 .hint_text("acme/api | api | | off | why it is the team's"),
         );
         repos.widget_info(|| {

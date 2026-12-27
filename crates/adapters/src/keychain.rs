@@ -193,28 +193,41 @@ impl<S: SecretStore> TokenStore<S> {
         if let Some(kept) = self.fresh(service, account) {
             return Ok(Some(kept));
         }
-        if let Some(dir) = self.tokens_dir.as_deref() {
-            if let Some(value) = PrivateFiles::in_dir(dir).read(file_key) {
-                self.keep(service, account, &value, TokenPlace::File);
-                return Ok(Some(KeptToken {
+        match self.store.get(service, account) {
+            Ok(Some(value)) if !value.is_empty() => {
+                self.note_read(service, account);
+                self.keep(service, account, &value, TokenPlace::Store);
+                Ok(Some(KeptToken {
                     value,
-                    place: TokenPlace::File,
-                }));
+                    place: TokenPlace::Store,
+                }))
             }
-        }
-        let value = match self.store.get(service, account) {
-            Ok(found) => found.unwrap_or_default(),
+            Ok(_) => {
+                self.note_read(service, account);
+                if let Some(kept) = self.file_item(service, account, file_key) {
+                    return Ok(Some(kept));
+                }
+                self.keep(service, account, "", TokenPlace::Store);
+                Ok(None)
+            }
             Err(why) => {
                 self.note_failed(service, account, &why);
-                return self.last_copy(service, account).map(Some).ok_or(why);
+                if let Some(kept) = self.file_item(service, account, file_key) {
+                    return Ok(Some(kept));
+                }
+                self.last_copy(service, account).map(Some).ok_or(why)
             }
-        };
-        self.note_read(service, account);
-        self.keep(service, account, &value, TokenPlace::Store);
-        Ok((!value.is_empty()).then_some(KeptToken {
+        }
+    }
+
+    fn file_item(&self, service: &str, account: &str, file_key: &str) -> Option<KeptToken> {
+        let dir = self.tokens_dir.as_deref()?;
+        let value = PrivateFiles::in_dir(dir).read(file_key)?;
+        self.keep(service, account, &value, TokenPlace::File);
+        Some(KeptToken {
             value,
-            place: TokenPlace::Store,
-        }))
+            place: TokenPlace::File,
+        })
     }
 
     pub(crate) fn put_item(

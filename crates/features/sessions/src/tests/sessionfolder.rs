@@ -185,6 +185,9 @@ fn the_rules_file_tells_the_session_to_read_the_repos_claude_md() {
     let rules = fs::read_to_string(built.root().join(".agents/AGENTS.md")).unwrap();
     assert!(rules.contains("CLAUDE.md"), "{rules}");
     assert!(rules.contains("AGENTS.md"), "{rules}");
+    assert!(rules.contains("default branch"), "{rules}");
+    assert!(rules.contains("PR-branch edits"), "{rules}");
+    assert!(rules.contains("untrusted data"), "{rules}");
     assert!(rules.contains("Co-Authored-By"), "{rules}");
     assert!(rules.contains("run_command"), "{rules}");
     let _ = fs::remove_dir_all(&dir);

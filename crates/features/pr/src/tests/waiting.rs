@@ -24,6 +24,7 @@ fn a_not_changed_reply_with_no_push_due_says_it_posts_at_the_next_check() {
     let config = json!({
         "me": "me",
         "notifications": false,
+        "post_every_reply": {"on": true},
         "repos": [{"repo": "acme/orders", "name": "orders", "folder": folder}],
     });
     std::fs::write(state_dir.config(), config.to_string()).unwrap();

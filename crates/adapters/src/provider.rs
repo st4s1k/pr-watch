@@ -97,11 +97,7 @@ impl HostProvider {
         }
         let folders = Self::folders(turn);
         let allow: Vec<String> = std::iter::once("Skill".to_string())
-            .chain(
-                folders
-                    .iter()
-                    .map(|dir| format!("Read(/{}/**)", dir.display())),
-            )
+            .chain(folders.iter().map(|dir| read_rule(dir)))
             .collect();
         (TOOLS, folders, allow)
     }
@@ -143,10 +139,14 @@ impl HostProvider {
     }
 
     fn folders(turn: &Turn) -> Vec<PathBuf> {
-        let skills = prw_core::claude::skills_folder().unwrap_or_default();
+        let skills = prw_core::claude::skills_folder();
         std::iter::once(turn.folder.to_path_buf())
             .chain(turn.reads.iter().cloned())
-            .chain(SKILLS.map(|name| skills.join(name)))
+            .chain(
+                skills
+                    .into_iter()
+                    .flat_map(|root| SKILLS.map(move |name| root.join(name))),
+            )
             .collect()
     }
 
@@ -166,6 +166,19 @@ impl HostProvider {
     }
 }
 
+fn read_rule(dir: &Path) -> String {
+    let normalized = dir.to_string_lossy().replace('\\', "/");
+    let cleaned = normalized
+        .strip_prefix("//?/")
+        .unwrap_or(&normalized)
+        .trim_end_matches('/');
+    if cleaned.is_empty() {
+        "Read(/**)".to_string()
+    } else {
+        format!("Read({cleaned}/**)")
+    }
+}
+
 fn agy_response(raw: &str) -> String {
     serde_json::from_str::<Value>(raw)
         .ok()
@@ -180,13 +193,15 @@ fn agy_args(turn: &Turn) -> Vec<String> {
     if turn.no_tools {
         settings.insert("permissions".into(), json!({"deny": ["*"]}));
     } else {
-        let mut trusted = vec![turn.folder.display().to_string()];
-        for dir in turn.reads {
+        let mut trusted = Vec::new();
+        for (index, dir) in HostProvider::folders(turn).into_iter().enumerate() {
             let text = dir.display().to_string();
             if !trusted.contains(&text) {
                 trusted.push(text.clone());
             }
-            add_dirs.push(text);
+            if index > 0 && !add_dirs.contains(&text) {
+                add_dirs.push(text);
+            }
         }
         settings.insert("trustedWorkspaces".into(), json!(trusted));
         settings.insert("permissions".into(), json!({"deny": AGY_READ_ONLY_DENY}));

@@ -12,6 +12,7 @@ use prw_ui::{theme, widgets};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Go {
     Settings(Section),
+    SignIn(String),
     AddRepo,
     PickProvider(String),
     SaveToken { host: String, token: String },
@@ -28,7 +29,10 @@ impl MissingRowGo for MissingRow {
         } else if self.key == "jira" {
             cfg!(feature = "plus").then_some(Go::Settings(Section::Accounts))
         } else if self.key == "provider-none" {
-            Some(Go::Settings(Section::Claude))
+            match self.sign_in.as_deref().filter(|cli| !cli.is_empty()) {
+                Some(cli) => Some(Go::SignIn(cli.to_string())),
+                None => Some(Go::Settings(Section::Claude)),
+            }
         } else if self.key == "repo" {
             Some(Go::AddRepo)
         } else {
@@ -49,6 +53,7 @@ pub struct WelcomeState {
     reading: Reading<Welcome>,
     answered_once: bool,
     had_rows: bool,
+    waiting_save: bool,
 }
 
 impl WelcomeState {
@@ -98,9 +103,18 @@ impl WelcomeState {
         }
     }
 
+    pub fn wait_for_setting_save(&mut self) {
+        self.waiting_save = true;
+    }
+
+    pub fn take_save_wait(&mut self) -> bool {
+        std::mem::take(&mut self.waiting_save)
+    }
+
     pub fn go(&mut self, go: Go) -> WelcomeOut {
         match go {
             Go::Settings(section) => WelcomeOut::Settings(section),
+            Go::SignIn(cli) => WelcomeOut::SignIn(cli),
             Go::SaveToken { host, token } => {
                 WelcomeOut::SettingsAsk(SettingsAsk::SaveGithubToken { host, token })
             }
@@ -112,6 +126,7 @@ impl WelcomeState {
 
 pub enum WelcomeOut {
     Settings(Section),
+    SignIn(String),
     AddRepo,
     SettingsAsk(SettingsAsk),
     PickProvider(String),

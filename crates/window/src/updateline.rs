@@ -3,14 +3,14 @@ use crate::notesview::ParsedNotes;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use eframe::egui::{
-    self, text::LayoutJob, Context, Frame, Id, Margin, RichText, Role, ScrollArea, Sense, Ui,
-    WidgetInfo,
+    self, text::LayoutJob, Context, Frame, Id, RichText, Role, ScrollArea, Sense, Ui, WidgetInfo,
 };
 pub use prw_answers::updateline::{Show, UpdateLine, UpdateText};
 pub use prw_answers::whatsnew::{Note, NotePart};
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::icons::Icon;
+use prw_ui::spin::Spin;
 use prw_ui::theme::{self, semibold};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -240,11 +240,19 @@ impl UpdateDialog {
         for warning in &text.warnings {
             Frame::new()
                 .fill(t.raised)
+                .stroke(egui::Stroke::new(theme::KIT_STROKE, t.amber_mark))
                 .corner_radius(theme::corner())
-                .inner_margin(Margin::same(theme::SMALL_MARGIN))
+                .inner_margin(theme::CARD_PAD)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(RichText::new(warning).color(t.amber));
+                    ui.horizontal_top(|ui| {
+                        let (rect, _) = ui.allocate_exact_size(
+                            egui::Vec2::splat(theme::ICON_BOX),
+                            Sense::hover(),
+                        );
+                        Icon::Warning.paint(ui, rect, t.amber_mark);
+                        ui.label(RichText::new(warning).color(t.amber));
+                    });
                 });
             ui.add_space(theme::ROW_GAP);
         }
@@ -252,7 +260,7 @@ impl UpdateDialog {
             Install::Idle => notes.show(ui, &text.notes),
             Install::Running(_) => {
                 ui.horizontal(|ui| {
-                    ui.add(egui::Spinner::new().size(theme::SPINNER_SMALL));
+                    Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
                     ui.label("Installing the new version\u{2026}");
                 });
                 None

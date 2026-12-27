@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use serde_json::{json, Value};
 
 use crate::cli::launch::Launch;
@@ -1751,4 +1753,79 @@ fn pick_runs_on_reads_row_executor_overrides_from_rule_and_clears_for_non_orches
     let non_orch_rule = Pick::of(&settings, Kind::Plan).runs_on(&settings, &state, "planning");
     assert_eq!(non_orch_rule.name, "gemini-4-neon");
     assert_eq!(non_orch_rule.executor, "");
+}
+
+#[test]
+fn claude_and_agy_fallback_candidates_cover_linux_and_windows_paths() {
+    use crate::cli::agy::Agy;
+    use crate::cli::claude::Claude;
+    use crate::programs::{LookupEnv, LookupOs};
+
+    let linux = LookupEnv {
+        os: LookupOs::Linux,
+        home: Some(Path::new("/home/ann")),
+        appdata: None,
+        local_appdata: None,
+    };
+    let linux_claude = Claude::fallback_candidates(&linux);
+    assert!(linux_claude.contains(&PathBuf::from("/home/ann/.local/bin/claude")));
+    assert!(linux_claude.contains(&PathBuf::from("/home/ann/.claude/local/claude")));
+    assert!(linux_claude.contains(&PathBuf::from("/home/ann/.npm-global/bin/claude")));
+    assert!(linux_claude.contains(&PathBuf::from("/usr/local/bin/claude")));
+    assert!(linux_claude.contains(&PathBuf::from("/home/linuxbrew/.linuxbrew/bin/claude")));
+
+    let linux_agy = Agy::fallback_candidates(&linux);
+    assert!(linux_agy.contains(&PathBuf::from("/home/ann/.local/bin/agy")));
+    assert!(linux_agy.contains(&PathBuf::from("/usr/local/bin/agy")));
+    assert!(linux_agy.contains(&PathBuf::from("/home/linuxbrew/.linuxbrew/bin/agy")));
+
+    let windows = LookupEnv {
+        os: LookupOs::Windows,
+        home: Some(Path::new(r"C:\Users\ann")),
+        appdata: Some(Path::new(r"C:\Users\ann\AppData\Roaming")),
+        local_appdata: Some(Path::new(r"C:\Users\ann\AppData\Local")),
+    };
+    let win_claude = Claude::fallback_candidates(&windows);
+    for suffix in [".exe", ".cmd"] {
+        assert!(win_claude.contains(
+            &Path::new(r"C:\Users\ann")
+                .join(".local")
+                .join("bin")
+                .join(format!("claude{suffix}"))
+        ));
+        assert!(win_claude.contains(
+            &Path::new(r"C:\Users\ann\AppData\Roaming")
+                .join("npm")
+                .join(format!("claude{suffix}"))
+        ));
+        assert!(win_claude.contains(
+            &Path::new(r"C:\Users\ann\AppData\Local")
+                .join("Microsoft")
+                .join("WinGet")
+                .join("Links")
+                .join(format!("claude{suffix}"))
+        ));
+    }
+
+    let win_agy = Agy::fallback_candidates(&windows);
+    for suffix in [".exe", ".cmd"] {
+        assert!(win_agy.contains(
+            &Path::new(r"C:\Users\ann")
+                .join(".local")
+                .join("bin")
+                .join(format!("agy{suffix}"))
+        ));
+        assert!(win_agy.contains(
+            &Path::new(r"C:\Users\ann\AppData\Roaming")
+                .join("npm")
+                .join(format!("agy{suffix}"))
+        ));
+        assert!(win_agy.contains(
+            &Path::new(r"C:\Users\ann\AppData\Local")
+                .join("Microsoft")
+                .join("WinGet")
+                .join("Links")
+                .join(format!("agy{suffix}"))
+        ));
+    }
 }

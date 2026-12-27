@@ -6,11 +6,14 @@ use std::time::SystemTime;
 
 use chrono::DateTime;
 use num_traits::ToPrimitive;
+use prw_core::cli::agy::Agy;
+use prw_core::cli::cliprovider::CliProvider;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::Cli;
 use prw_types::clock;
 use serde_json::Value;
 
+use crate::agy::SourceId;
 use crate::share::Span;
 
 #[derive(Clone, Debug)]
@@ -18,6 +21,7 @@ pub struct Reply {
     pub at: i64,
     pub units: f64,
     pub model: &'static str,
+    pub pool: SourceId,
 }
 
 const MODELS: [(&str, &str, f64); 4] = [
@@ -166,6 +170,34 @@ pub fn all_logs() -> Vec<PathBuf> {
     out
 }
 
+pub fn all_agy_logs_in(brain: &Path) -> Vec<(String, PathBuf)> {
+    let Some(log_rel) = Agy.info().brain_log_rel else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in fs::read_dir(brain).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        let Some(sid) = entry.file_name().to_str().map(str::to_string) else {
+            continue;
+        };
+        let log = path.join(log_rel);
+        if log.is_file() {
+            out.push((sid, log));
+        }
+    }
+    out
+}
+
+pub fn all_agy_logs() -> Vec<(String, PathBuf)> {
+    let Some(brain) = Agy::dir().map(|dir| dir.join("brain")) else {
+        return Vec::new();
+    };
+    all_agy_logs_in(&brain)
+}
+
 fn mark(path: &Path) -> Option<Mark> {
     let seen = fs::metadata(path).ok()?;
     Some((seen.len(), seen.modified().ok()?))
@@ -255,6 +287,7 @@ fn read_agy(path: &Path) -> Vec<Reply> {
             at: entry.at.unwrap_or(0),
             units: input + 0.1 * cache_read + 5.0 * output,
             model: agy_model_word(&tokens.model),
+            pool: SourceId::of_model(Cli::Agy, &tokens.model),
         });
     }
     found
@@ -289,6 +322,7 @@ fn read(path: &Path) -> Vec<Reply> {
             at,
             units: units(&message["usage"]) * factor,
             model: word,
+            pool: SourceId::Claude,
         });
     }
     found

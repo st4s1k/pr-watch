@@ -795,6 +795,9 @@ impl App {
         self.state.settings.opened(&*self.prw, shown);
         let mut refresh = false;
         if self.state.settings.poll(&*self.prw, now) {
+            if self.on_screen(Pane::Welcome) && self.state.welcome.take_save_wait() {
+                self.state.welcome.read(&*self.prw);
+            }
             if let Some(accounts) = &self.state.settings.accounts {
                 let signed_in = cfg!(feature = "plus") && accounts.jira.signed_in;
                 if !signed_in {

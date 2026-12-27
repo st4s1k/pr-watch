@@ -146,89 +146,113 @@ impl QueuePane<'_> {
             queue.name.clone(),
         );
         let setting = workers_place.waits();
-        let bar = Frame::new()
-            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
-            .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                Sides::new().shrink_left().truncate().show(
-                    ui,
-                    |ui| {
-                        let title = Label::new(
-                            RichText::new(&queue.title)
-                                .font(theme::semibold(theme::BODY))
-                                .color(t.text),
-                        )
-                        .truncate();
-                        ui.add(title).on_hover_text(&queue.title);
-                    },
-                    |ui| {
-                        let workers = &queue.workers;
-                        ui.horizontal(|ui| {
-                            let said = RichText::new(&workers.words)
-                                .font(theme::regular(theme::BODY))
-                                .color(t.muted);
-                            ui.allocate_ui_with_layout(
-                                egui::vec2(rooms.words, ui.spacing().interact_size.y),
-                                Layout::left_to_right(Align::Center),
-                                |ui| {
-                                    ui.add(Label::new(said).extend())
-                                        .on_hover_text(&workers.tip)
-                                },
-                            );
-                            let mut step = |ui: &mut Ui, icon, what, step: &Step, n| {
-                                let name = format!("{}: {what}", queue.title);
-                                let pressed = ui
-                                    .add_enabled_ui(step.on && !setting, |ui| {
-                                        widgets::icon_button_tip(ui, icon, &name, &step.tip, false)
-                                            .clicked()
-                                    })
-                                    .inner;
-                                if pressed {
-                                    let press = QueuePress::Workers {
-                                        queue: queue.name.clone(),
-                                        n,
-                                        ack: false,
-                                    };
-                                    *go = Some(press.into());
-                                }
-                            };
-                            step(
-                                ui,
-                                Icon::Plus,
-                                "one more worker",
-                                &workers.more,
-                                workers.n + 1,
-                            );
-                            let count = workers_place
-                                .picked()
-                                .unwrap_or_else(|| workers.n.to_string());
-                            widgets::pending(ui, setting, |ui| {
-                                ui.allocate_ui_with_layout(
-                                    egui::vec2(rooms.count, ui.spacing().interact_size.y),
-                                    Layout::centered_and_justified(Direction::LeftToRight),
-                                    |ui| {
-                                        ui.label(
-                                            RichText::new(count)
-                                                .font(theme::semibold(theme::BODY))
-                                                .color(t.text),
-                                        )
-                                    },
-                                )
-                                .inner
-                            });
-                            let fewer = workers.n.saturating_sub(1);
-                            step(ui, Icon::Minus, "one worker less", &workers.less, fewer);
-                            workers_place.reason(ui);
-                        });
-                    },
-                );
-            });
-        let rect = bar.response.rect;
+        let bar_h = theme::ICON_BUTTON.y + 2.0 * f32::from(theme::PAD_MARGIN);
+        let (rect, _) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), bar_h),
+            egui::Sense::hover(),
+        );
+        widgets::head_ground(ui, rect, t.head);
+        let inner = rect.shrink2(egui::vec2(
+            f32::from(theme::PANE_PAD),
+            f32::from(theme::PAD_MARGIN),
+        ));
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(inner)
+                .layout(Layout::left_to_right(Align::Center)),
+        );
+        Sides::new().shrink_left().truncate().show(
+            &mut child,
+            |ui| {
+                let title = Label::new(
+                    RichText::new(&queue.title)
+                        .font(theme::semibold(t.head_size()))
+                        .color(t.text),
+                )
+                .truncate();
+                ui.add(title).on_hover_text(&queue.title);
+            },
+            |ui| Self::workers_controls(ui, queue, rooms, &workers_place, setting, go),
+        );
         ui.painter().hline(
             rect.x_range(),
             rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.hair),
+            Stroke::new(theme::KIT_STROKE, t.edge),
         );
+        if workers_place.why().is_some() {
+            Frame::new()
+                .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::ROW_MARGIN))
+                .show(ui, |ui| {
+                    workers_place.reason(ui);
+                });
+        }
+    }
+
+    fn workers_controls(
+        ui: &mut Ui,
+        queue: &QueueList,
+        rooms: &BarRooms,
+        workers_place: &InPlace<'_>,
+        setting: bool,
+        go: &mut Option<QueueGo>,
+    ) {
+        let t = theme::tokens(ui.ctx());
+        let workers = &queue.workers;
+        ui.horizontal(|ui| {
+            let said = RichText::new(&workers.words)
+                .font(theme::regular(theme::BODY))
+                .color(t.muted);
+            ui.allocate_ui_with_layout(
+                egui::vec2(rooms.words, ui.spacing().interact_size.y),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.add(Label::new(said).extend())
+                        .on_hover_text(&workers.tip)
+                },
+            );
+            let mut step = |ui: &mut Ui, icon, what, step: &Step, n| {
+                let name = format!("{}: {what}", queue.title);
+                let pressed = ui
+                    .add_enabled_ui(step.on && !setting, |ui| {
+                        widgets::icon_button_tip(ui, icon, &name, &step.tip, false).clicked()
+                    })
+                    .inner;
+                if pressed {
+                    let press = QueuePress::Workers {
+                        queue: queue.name.clone(),
+                        n,
+                        ack: false,
+                    };
+                    *go = Some(press.into());
+                }
+            };
+            step(
+                ui,
+                Icon::Plus,
+                "one more worker",
+                &workers.more,
+                workers.n + 1,
+            );
+            let count = workers_place
+                .picked()
+                .unwrap_or_else(|| workers.n.to_string());
+            widgets::pending(ui, setting, |ui| {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(rooms.count, ui.spacing().interact_size.y),
+                    Layout::centered_and_justified(Direction::LeftToRight),
+                    |ui| {
+                        ui.label(
+                            RichText::new(count)
+                                .font(theme::semibold(theme::BODY))
+                                .color(t.text),
+                        )
+                    },
+                )
+                .inner
+            });
+            let fewer = workers.n.saturating_sub(1);
+            step(ui, Icon::Minus, "one worker less", &workers.less, fewer);
+        });
     }
 
     fn queue(&self, ui: &mut Ui, queue: &QueueList, rooms: &BarRooms, go: &mut Option<QueueGo>) {

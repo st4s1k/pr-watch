@@ -81,7 +81,7 @@ impl<'a> Accounts<'a> {
             .collect();
         let net = Providers::with(self.state_dir, self.programs);
         let provider_row =
-            |cli: Cli| Self::provider_row(&net.login_for(cli), sign_ins.get(cli.word()));
+            |cli: Cli| Self::provider_row(cli, &net.login_for(cli), sign_ins.get(cli.word()));
         let claude = provider_row(Cli::Claude);
         let agy = provider_row(Cli::Agy);
         let jira_site = raw["jira_site"]
@@ -121,7 +121,7 @@ impl<'a> Accounts<'a> {
         })
     }
 
-    fn provider_row(login: &Login, sign_in: Option<&Value>) -> Value {
+    fn provider_row(cli: Cli, login: &Login, sign_in: Option<&Value>) -> Value {
         let no_answer = login
             .no_answer
             .as_ref()
@@ -131,13 +131,22 @@ impl<'a> Accounts<'a> {
             Some(LoginStatus::SignedOut(why)) => (false, why.as_str(), ""),
             Some(LoginStatus::NoAnswer(_)) | None => (false, "", ""),
         };
-        let sign_in = if no_answer.is_some() || signed_in {
+        let missing_line = format!("{} is not installed", cli.word());
+        let installed = match &login.known {
+            Some(LoginStatus::SignedIn(_, _) | LoginStatus::NoAnswer(_)) => true,
+            Some(LoginStatus::SignedOut(reason)) => reason != &missing_line,
+            None => no_answer.is_some() || cli.program().is_ok(),
+        };
+        let install_url = (!installed).then(|| cli.provider().info().install_url);
+        let sign_in = if no_answer.is_some() || signed_in || !installed {
             None
         } else {
             sign_in
         };
         json!({
             "signedIn": signed_in,
+            "installed": installed,
+            "installUrl": install_url,
             "why": why,
             "account": account,
             "signIn": sign_in,

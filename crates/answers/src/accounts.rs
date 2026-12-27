@@ -167,17 +167,46 @@ pub struct JiraAccount {
     pub unread: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+fn default_installed() -> bool {
+    true
+}
+
+fn read_installed<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<bool>::deserialize(deserializer)?.unwrap_or(true))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Login {
     #[serde(deserialize_with = "NullDefault::read")]
     pub signed_in: bool,
+    #[serde(default = "default_installed", deserialize_with = "read_installed")]
+    pub installed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install_url: Option<String>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub why: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub account: String,
     pub sign_in: Option<SignIn>,
     pub no_answer: Option<NoAnswer>,
+}
+
+impl Default for Login {
+    fn default() -> Self {
+        Self {
+            signed_in: false,
+            installed: true,
+            install_url: None,
+            why: String::new(),
+            account: String::new(),
+            sign_in: None,
+            no_answer: None,
+        }
+    }
 }
 
 impl Login {

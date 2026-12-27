@@ -34,6 +34,31 @@ fn programs_signing_in(
     programs
 }
 
+fn git_host(
+    login: impl Fn(&str) -> Result<Option<GitLogin>, Failed> + Send + 'static,
+    place: impl Fn(&str) -> TokenPlace + Send + 'static,
+    page: impl Fn(&str, &str) -> String + Send + 'static,
+) -> MockGitHost {
+    let mut account = MockGitHost::new();
+    account.expect_quick_login().returning(login);
+    account.expect_token_place().returning(place);
+    account.expect_token_page().returning(page);
+    account
+}
+
+fn ticket_board(
+    sign_in: impl Fn() -> Result<(), prw_core::ticketboard::signedout::SignedOut> + Send + 'static,
+) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_login_info().returning(Default::default);
+    board.expect_sign_in().returning(sign_in);
+    board
+}
+
+fn empty_board() -> MockTicketBoard {
+    ticket_board(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved))
+}
+
 fn hosts_answered(
     folder: &str,
     repos: &Value,
@@ -45,17 +70,10 @@ fn hosts_answered(
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), json!({"repos": repos}).to_string()).unwrap();
 
-    let mut account = MockGitHost::new();
-    account.expect_quick_login().returning(login);
-    account.expect_token_place().returning(place);
-    account
-        .expect_token_page()
-        .returning(|host, note| format!("https://{host}/tokens?note={note}"));
-    let mut board = MockTicketBoard::new();
-    board.expect_login_info().returning(Default::default);
-    board
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    let account = git_host(login, place, |host, note| {
+        format!("https://{host}/tokens?note={note}")
+    });
+    let board = empty_board();
 
     let answered =
         Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&BTreeMap::new());
@@ -147,17 +165,12 @@ fn accounts_caches_claude_account_label_across_polls_and_says_why_jira_is_unread
 
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
-    let mut account = MockGitHost::new();
-    account
-        .expect_quick_login()
-        .returning(|_| Ok(Some("octo".parse().unwrap())));
-    account
-        .expect_token_place()
-        .returning(|_| TokenPlace::Store);
-    account.expect_token_page().returning(|_, _| String::new());
-    let mut board = MockTicketBoard::new();
-    board.expect_login_info().returning(Default::default);
-    board.expect_sign_in().returning(|| {
+    let account = git_host(
+        |_| Ok(Some("octo".parse().unwrap())),
+        |_| TokenPlace::Store,
+        |_, _| String::new(),
+    );
+    let board = ticket_board(|| {
         Err(prw_core::ticketboard::signedout::SignedOut::Unread(
             prw_core::jira::Fail::Failed {
                 status: None,
@@ -210,17 +223,8 @@ fn accounts_with_programs(
     Providers::clear_cache();
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
-    let mut account = MockGitHost::new();
-    account.expect_quick_login().returning(|_| Ok(None));
-    account
-        .expect_token_place()
-        .returning(|_| TokenPlace::Store);
-    account.expect_token_page().returning(|_, _| String::new());
-    let mut board = MockTicketBoard::new();
-    board.expect_login_info().returning(Default::default);
-    board
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    let account = git_host(|_| Ok(None), |_| TokenPlace::Store, |_, _| String::new());
+    let board = empty_board();
     let sign_ins = BTreeMap::from([("claude".to_string(), json!({"running": false}))]);
     let ask = || {
         Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&sign_ins)
@@ -292,21 +296,54 @@ fn the_answer_carries_the_stamp_of_the_file_it_was_read_from() {
         json!({"repos": [{"repo": "acme/orders"}]}).to_string(),
     )
     .unwrap();
-    let mut account = MockGitHost::new();
-    account.expect_quick_login().returning(|_| Ok(None));
-    account.expect_token_place().returning(|_| TokenPlace::None);
-    account
-        .expect_token_page()
-        .returning(|host, note| format!("https://{host}/tokens?note={note}"));
-    let mut board = MockTicketBoard::new();
-    board.expect_login_info().returning(Default::default);
-    board
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    let account = git_host(
+        |_| Ok(None),
+        |_| TokenPlace::None,
+        |host, note| format!("https://{host}/tokens?note={note}"),
+    );
+    let board = empty_board();
     let answered =
         Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&BTreeMap::new());
     assert_eq!(
         answered["stamp"],
         json!(crate::file::ConfigFile::of(&state_dir).stamp())
+    );
+}
+
+#[test]
+fn uninstalled_providers_report_install_url_and_no_sign_in_state() {
+    let dir = fresh_dir("prw-accounts-uninstalled");
+    let programs = programs_signing_in(|cli, _| match cli {
+        Cli::Claude => LoginStatus::SignedOut("claude is not installed".into()),
+        Cli::Agy => LoginStatus::SignedOut("agy is not logged in".into()),
+    });
+    Providers::clear_cache();
+
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), "{}").unwrap();
+    let account = git_host(|_| Ok(None), |_| TokenPlace::None, |_, _| String::new());
+    let board = empty_board();
+
+    let sign_ins = BTreeMap::from([
+        ("claude".to_string(), json!({"running": false})),
+        ("agy".to_string(), json!({"running": false})),
+    ]);
+    let answered =
+        Accounts::of(&state_dir, None, Ok(&account), &programs, &board).answer(&sign_ins);
+    Providers::clear_cache();
+    let _ = fs::remove_dir_all(&dir);
+
+    assert_eq!(answered["provider"]["claude"]["installed"], false);
+    assert_eq!(
+        answered["provider"]["claude"]["installUrl"],
+        "https://docs.claude.com/en/docs/claude-code/setup"
+    );
+    assert_eq!(answered["provider"]["claude"]["signIn"], json!(null));
+
+    assert_eq!(answered["provider"]["agy"]["installed"], true);
+    assert_eq!(answered["provider"]["agy"]["installUrl"], json!(null));
+    assert_eq!(
+        answered["provider"]["agy"]["signIn"],
+        json!({"running": false})
     );
 }

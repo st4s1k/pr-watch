@@ -1471,7 +1471,7 @@ fn myprs_stopped_picture() {
         },
     );
     refused
-        .get_by_role_and_label(eframe::egui::Role::Link, "Resume")
+        .get_by_role_and_label(eframe::egui::Role::Button, "Resume")
         .click();
     refused.run_steps(2);
     if let Some(reply) = held.lock().unwrap().pop() {

@@ -246,13 +246,13 @@ impl StatusBar<'_> {
         let font = theme::regular(theme::STATUS_TEXT);
         let galley = ui
             .painter()
-            .layout_no_wrap(bar.words.clone(), font, t.on_chrome_muted);
+            .layout_no_wrap(bar.words.clone(), font, theme::INHERITED);
         let dot_box = theme::MARK_BOX / 2.0;
         let width = galley.size().x + theme::SMALL_GAP + dot_box;
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, theme::STATUS), Sense::click());
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, &bar.words));
-        let words = if response.hovered() {
+        let words = if response.hovered() || theme::forced_hover(ui.ctx()) {
             t.on_chrome
         } else {
             t.on_chrome_muted

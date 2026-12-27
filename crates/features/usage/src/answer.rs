@@ -223,7 +223,10 @@ impl<'a> Answer<'a> {
     ) -> Result<(), Failure> {
         let now = self.now;
         for pool in AgyPoolReading::from_groups(agy_groups, now) {
+            let start = pool.week_reset - Span::Week.length();
             let snaps = Series::read_snaps(self.conn, pool.source)?;
+            let since = Series::share_since(&snaps, start, now);
+            let prwatch_used = Passes::agy_share(self.passes, pool.source, since, now, pool.week);
             let held_week = Held::source_week(self.conn, pool.source)?;
             let pool_waits = Held::waits_line(self.conn, Some(pool.source), now)?;
             sources.push(SourceView::typed(&SourceInput {
@@ -234,7 +237,7 @@ impl<'a> Answer<'a> {
                 window_used: pool.window,
                 window_reset: pool.window_reset,
                 read_at: pool.at,
-                prwatch_used: 0.0,
+                prwatch_used,
                 snaps: &snaps,
                 limits,
                 held_line: &pool_waits,

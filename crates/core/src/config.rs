@@ -270,15 +270,15 @@ impl Settings {
     }
 
     pub fn auto_fix(&self) -> bool {
-        self.0["auto_fix"]["on"].as_bool().unwrap_or(true)
+        self.0["auto_fix"]["on"].as_bool().unwrap_or(false)
     }
 
     pub fn auto_push(&self) -> bool {
-        self.0["auto_push"]["on"].as_bool().unwrap_or(true)
+        self.0["auto_push"]["on"].as_bool().unwrap_or(false)
     }
 
     pub fn post_every_reply(&self) -> bool {
-        self.0["post_every_reply"]["on"].as_bool().unwrap_or(true)
+        self.0["post_every_reply"]["on"].as_bool().unwrap_or(false)
     }
 
     pub fn auto_rebase(&self) -> bool {
@@ -294,7 +294,9 @@ impl Settings {
     }
 
     pub fn ask_reviewers(&self) -> bool {
-        self.0["tickets"]["ask_reviewers"].as_bool().unwrap_or(true)
+        self.0["tickets"]["ask_reviewers"]
+            .as_bool()
+            .unwrap_or(false)
     }
 
     pub fn reviewer_group(&self, name: &RepoName) -> Option<(String, Vec<String>)> {
@@ -329,7 +331,7 @@ impl Settings {
     }
 
     pub fn ask_again(&self) -> bool {
-        self.0["ask_again"]["on"].as_bool().unwrap_or(true)
+        self.0["ask_again"]["on"].as_bool().unwrap_or(false)
     }
 
     pub fn auto_merge(&self) -> bool {
@@ -341,7 +343,7 @@ impl Settings {
     }
 
     pub fn solve_conflicts(&self) -> bool {
-        self.0["solve_conflicts"]["on"].as_bool().unwrap_or(true)
+        self.0["solve_conflicts"]["on"].as_bool().unwrap_or(false)
     }
 
     pub fn repo(&self, name: &RepoName) -> Option<Repo> {

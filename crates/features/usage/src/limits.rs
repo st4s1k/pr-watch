@@ -1,5 +1,6 @@
 use num_traits::ToPrimitive;
 use prw_types::clock::{self, DAY};
+use prw_types::quotaseries::QuotaSeries;
 use prw_types::whole::Whole;
 use serde_json::Value;
 
@@ -186,6 +187,7 @@ impl Limits {
         let cal = cal.clamp(0.0, 100.0);
         if self.follow_line {
             if let Some([x0, y0]) = follow_anchor {
+                let cal = cal.max(x0);
                 let line = if x0 >= 100.0 {
                     y0
                 } else {
@@ -275,14 +277,35 @@ pub fn calendar_pct(start: i64, reset: i64, at: i64) -> f64 {
 pub fn follow_anchor(start: i64, reset: i64, now: i64, snaps: &[Snap], used: f64) -> [f64; 2] {
     let offset = clock::local_offset(now);
     let midnight = (now + offset).div_euclid(DAY) * DAY - offset;
-    let anchor = snaps
-        .iter()
-        .rev()
-        .find(|s| s.at >= start && s.at <= midnight)
-        .or_else(|| snaps.iter().find(|s| s.at >= start && s.at >= midnight));
-    match anchor {
-        Some(s) => [calendar_pct(start, reset, s.at), s.total],
-        None => [calendar_pct(start, reset, now), used],
+    let mut peak = 0.0_f64;
+    let mut post_midnight_fall: Option<&Snap> = None;
+    for snap in snaps {
+        if snap.at < start || snap.at > now {
+            continue;
+        }
+        if QuotaSeries::fell(peak, snap.total) {
+            peak = snap.total;
+            if snap.at >= midnight {
+                post_midnight_fall = Some(snap);
+            }
+        } else if snap.total > peak {
+            peak = snap.total;
+        }
+    }
+    let chosen = post_midnight_fall.or_else(|| {
+        snaps
+            .iter()
+            .rev()
+            .find(|s| s.at >= start && s.at <= midnight)
+            .or_else(|| {
+                snaps
+                    .iter()
+                    .find(|s| s.at >= start && s.at >= midnight && s.at <= now)
+            })
+    });
+    match chosen {
+        Some(s) if !QuotaSeries::fell(s.total, used) => [calendar_pct(start, reset, s.at), s.total],
+        _ => [calendar_pct(start, reset, now), used],
     }
 }
 

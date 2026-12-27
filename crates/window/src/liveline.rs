@@ -69,11 +69,13 @@ impl LiveLine {
             Sense::hover()
         };
         let (rect, response) = ui.allocate_exact_size(egui::vec2(total_w, total_h), sense);
-        if watch.is_some() {
+        let response = if watch.is_some() {
             response.widget_info(|| WidgetInfo::labeled(Role::Link, true, step.doing.as_str()));
+            response.on_hover_cursor(egui::CursorIcon::PointingHand)
         } else {
             response.widget_info(|| WidgetInfo::labeled(Role::Label, true, step.doing.as_str()));
-        }
+            response
+        };
         let hovered = watch.is_some() && (response.hovered() || theme::forced_hover(ui.ctx()));
 
         let dot_cy = rect.top() + row1_h / 2.0;
@@ -146,6 +148,7 @@ impl LiveLine {
             let size = egui::vec2(galley.size().x, galley.size().y.max(theme::ROW));
             let (rect, response) = ui.allocate_exact_size(size, Sense::click());
             response.widget_info(|| WidgetInfo::labeled(Role::Link, true, fact.as_str()));
+            let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
             let hovered = response.hovered() || theme::forced_hover(ui.ctx());
             let pos = Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0);
             let width = galley.size().x;

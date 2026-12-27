@@ -354,33 +354,35 @@ impl UsagePane<'_> {
         if answer.providers.agy && !answer.agy_meters.is_empty() {
             ui.add_space(theme::ROW_GAP);
             TableParts::inset(ui, |ui| {
-                TableParts::builder(ui, "agy meters")
-                    .column(Column::auto().at_least(theme::KIT_TABLE_COL))
-                    .column(Column::remainder().at_least(theme::KIT_TABLE_COL))
-                    .column(Column::auto().at_least(theme::KIT_TABLE_COL / 2.0))
-                    .header(TableParts::HEAD_HIGH, |mut header| {
-                        for name in ["Antigravity pool", "Window", "Remaining"] {
-                            header.col(|ui| {
-                                TableParts::head_cell(ui);
-                                ui.label(RichText::new(name).color(t.muted));
-                            });
-                        }
-                    })
-                    .body(|mut body| {
-                        for meter in &answer.agy_meters {
-                            body.row(TableParts::ROW_HIGH, |mut row| {
-                                row.col(|ui| {
-                                    ui.label(&meter.group);
+                crate::toolparts::sideways(ui, "agy meters scroll", theme::KIT_PLOT_WIDTH, |ui| {
+                    TableParts::builder(ui, "agy meters")
+                        .column(Column::auto().at_least(theme::KIT_TABLE_COL))
+                        .column(Column::remainder().at_least(theme::KIT_TABLE_COL))
+                        .column(Column::auto().at_least(theme::KIT_TABLE_COL / 2.0))
+                        .header(TableParts::HEAD_HIGH, |mut header| {
+                            for name in ["Antigravity pool", "Window", "Remaining"] {
+                                header.col(|ui| {
+                                    TableParts::head_cell(ui);
+                                    ui.label(RichText::new(name).color(t.muted));
                                 });
-                                row.col(|ui| {
-                                    ui.label(RichText::new(&meter.name).color(t.muted));
+                            }
+                        })
+                        .body(|mut body| {
+                            for meter in &answer.agy_meters {
+                                body.row(TableParts::ROW_HIGH, |mut row| {
+                                    row.col(|ui| {
+                                        ui.label(&meter.group);
+                                    });
+                                    row.col(|ui| {
+                                        ui.label(RichText::new(&meter.name).color(t.muted));
+                                    });
+                                    row.col(|ui| {
+                                        ui.label(format!("{:.0} %", meter.remaining_percent));
+                                    });
                                 });
-                                row.col(|ui| {
-                                    ui.label(format!("{:.0} %", meter.remaining_percent));
-                                });
-                            });
-                        }
-                    });
+                            }
+                        });
+                });
             });
         }
     }
@@ -392,32 +394,34 @@ impl UsagePane<'_> {
         }
         ui.add_space(theme::SECTION_BREAK);
         TableParts::inset(ui, |ui| {
-            TableParts::builder(ui, "usage kinds")
-                .column(Column::auto().at_least(theme::KIT_TABLE_COL))
-                .column(Column::remainder().at_least(theme::KIT_TABLE_COL))
-                .column(Column::auto().at_least(theme::KIT_TABLE_COL / 2.0))
-                .header(TableParts::HEAD_HIGH, |mut header| {
-                    for name in ["Session", "Passes", "Share"] {
-                        header.col(|ui| {
-                            TableParts::head_cell(ui);
-                            ui.label(RichText::new(name).color(t.muted));
-                        });
-                    }
-                })
-                .body(|body| {
-                    body.rows(TableParts::ROW_HIGH, answer.kinds.len(), |mut row| {
-                        let kind = &answer.kinds[row.index()];
-                        row.col(|ui| {
-                            ui.label(&kind.label);
-                        });
-                        row.col(|ui| {
-                            ui.label(RichText::new(&kind.facts).color(t.muted));
-                        });
-                        row.col(|ui| {
-                            ui.label(&kind.share);
+            crate::toolparts::sideways(ui, "usage kinds scroll", theme::KIT_PLOT_WIDTH, |ui| {
+                TableParts::builder(ui, "usage kinds")
+                    .column(Column::auto().at_least(theme::KIT_TABLE_COL))
+                    .column(Column::remainder().at_least(theme::KIT_TABLE_COL))
+                    .column(Column::auto().at_least(theme::KIT_TABLE_COL / 2.0))
+                    .header(TableParts::HEAD_HIGH, |mut header| {
+                        for name in ["Session", "Passes", "Share"] {
+                            header.col(|ui| {
+                                TableParts::head_cell(ui);
+                                ui.label(RichText::new(name).color(t.muted));
+                            });
+                        }
+                    })
+                    .body(|body| {
+                        body.rows(TableParts::ROW_HIGH, answer.kinds.len(), |mut row| {
+                            let kind = &answer.kinds[row.index()];
+                            row.col(|ui| {
+                                ui.label(&kind.label);
+                            });
+                            row.col(|ui| {
+                                ui.label(RichText::new(&kind.facts).color(t.muted));
+                            });
+                            row.col(|ui| {
+                                ui.label(&kind.share);
+                            });
                         });
                     });
-                });
+            });
         });
         ui.add_space(theme::ROW_GAP);
         ui.horizontal_wrapped(|ui| {

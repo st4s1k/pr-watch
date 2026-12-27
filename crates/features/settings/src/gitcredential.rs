@@ -13,7 +13,17 @@ impl<'a> GitCredential<'a> {
     }
 
     pub fn run(&self, verb: Verb, input: impl BufRead) -> String {
-        if !matches!(verb, Verb::Get) {
+        self.run_in(verb, input, Self::in_agent_session())
+    }
+
+    fn in_agent_session() -> bool {
+        ["PR_WATCH_BACKGROUND", "PRW_SESSION_KIND"]
+            .iter()
+            .any(|name| std::env::var(name).is_ok_and(|value| !value.trim().is_empty()))
+    }
+
+    pub(crate) fn run_in(&self, verb: Verb, input: impl BufRead, in_agent_session: bool) -> String {
+        if in_agent_session || !matches!(verb, Verb::Get) {
             return String::new();
         }
         let mut protocol = None;

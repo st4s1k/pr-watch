@@ -214,6 +214,8 @@ impl Prw for Fake {
             let mut acc = self.accounts_fallback.lock().unwrap();
             acc.provider.claude = Login {
                 signed_in: true,
+                installed: true,
+                install_url: None,
                 why: String::new(),
                 account: "lena@acme.test · Pro plan".into(),
                 sign_in: None,

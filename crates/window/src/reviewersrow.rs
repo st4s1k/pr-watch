@@ -63,6 +63,8 @@ impl ReviewersRow<'_> {
 
     pub(crate) fn show(&self, ui: &mut Ui, outs: &mut Outs) -> Option<CardAction> {
         let id = egui::Id::unique(("reviewers add", &self.card.key));
+        let popup_id = id.with("popup");
+        let was_open = Popup::is_id_open(ui.ctx(), popup_id);
         let mut typed: String = ui.data(|data| data.get_temp(id)).unwrap_or_default();
         let any = self.action(take_off(""));
         let place = InPlace::of(outs.pending, &any);
@@ -71,10 +73,11 @@ impl ReviewersRow<'_> {
             let line = self.line(ui);
             pressed = self.under(ui).or(line.pressed);
             Popup::menu(&line.add)
+                .id(popup_id)
                 .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                 .show(|ui| {
                     ui.style_mut().wrap_mode = Some(TextWrapMode::Extend);
-                    if let Some(press) = self.adder(ui, &mut typed) {
+                    if let Some(press) = self.adder(ui, &mut typed, !was_open) {
                         pressed = Some(press);
                         ui.close();
                     }
@@ -164,39 +167,61 @@ impl ReviewersRow<'_> {
         pressed
     }
 
-    fn adder(&self, ui: &mut Ui, typed: &mut String) -> Option<MinePress> {
+    fn adder(&self, ui: &mut Ui, typed: &mut String, just_opened: bool) -> Option<MinePress> {
         let t = theme::tokens(ui.ctx());
-        let field = ui.add(
-            prw_ui::controls::field(typed)
-                .hint_text(TYPE_HERE)
-                .desired_width(theme::KIT_FIELD_WIDTH),
-        );
-        field.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, TYPE_HERE));
+        let mut add_clicked = false;
+        let field = ui
+            .horizontal(|ui| {
+                let field = ui.add(
+                    prw_ui::controls::field(typed)
+                        .hint_text(TYPE_HERE)
+                        .desired_width(theme::KIT_FIELD_WIDTH),
+                );
+                field.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, TYPE_HERE));
+                if just_opened {
+                    field.request_focus();
+                }
+                let ready = !typed.trim().trim_start_matches('@').is_empty();
+                add_clicked = ui
+                    .add_enabled_ui(ready, |ui| widgets::main_button(ui, "Add"))
+                    .inner
+                    .clicked();
+                field
+            })
+            .inner;
         let wanted = typed.trim().trim_start_matches('@').to_string();
         let enter = field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-        let mut pressed = (enter && !wanted.is_empty()).then(|| ask(&wanted));
+        let mut pressed = ((enter || add_clicked) && !wanted.is_empty()).then(|| ask(&wanted));
         let matches = |name: &str| name.to_lowercase().contains(&wanted.to_lowercase());
-        for group in self
-            .reviewers
-            .groups
-            .iter()
-            .filter(|group| matches(&group.name))
-        {
-            let head = format!("{} · group of {}", group.name, group.count);
-            if group.new.is_empty() {
-                ui.label(RichText::new(format!("{head} · all asked")).color(t.faint));
-                continue;
-            }
-            let words = format!("{head} · {}", asks_line(self.reviewers, &group.new));
-            if widgets::link(ui, &words, false).clicked() {
-                pressed = Some(ask(&group.name));
-            }
-        }
-        for off in self.reviewers.off.iter().filter(|off| matches(&off.login)) {
-            let words = format!("{} · taken off {} · asks again", off.login, off.at);
-            if widgets::link(ui, &words, false).clicked() {
-                pressed = Some(ask(&off.login));
-            }
+        if !self.reviewers.groups.is_empty() || !self.reviewers.off.is_empty() {
+            egui::ScrollArea::vertical()
+                .id_salt(("reviewers_candidates", &self.card.key))
+                .auto_shrink([false, true])
+                .max_height(theme::DIALOG_LIST)
+                .show(ui, |ui| {
+                    for group in self
+                        .reviewers
+                        .groups
+                        .iter()
+                        .filter(|group| matches(&group.name))
+                    {
+                        let head = format!("{} · group of {}", group.name, group.count);
+                        if group.new.is_empty() {
+                            ui.label(RichText::new(format!("{head} · all asked")).color(t.faint));
+                            continue;
+                        }
+                        let words = format!("{head} · {}", asks_line(self.reviewers, &group.new));
+                        if widgets::link(ui, &words, false).clicked() {
+                            pressed = Some(ask(&group.name));
+                        }
+                    }
+                    for off in self.reviewers.off.iter().filter(|off| matches(&off.login)) {
+                        let words = format!("{} · taken off {} · asks again", off.login, off.at);
+                        if widgets::link(ui, &words, false).clicked() {
+                            pressed = Some(ask(&off.login));
+                        }
+                    }
+                });
         }
         pressed
     }

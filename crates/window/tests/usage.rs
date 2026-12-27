@@ -962,3 +962,128 @@ fn docked_usage_rereads_periodically_while_open_and_stops_when_closed() {
     harness.step();
     assert_eq!(reads(&seen), 2, "closed Usage stops periodic re-reads");
 }
+
+#[test]
+fn week_hover_never_draws_allowed_and_ignores_future_days() {
+    use eframe::egui::epaint::ColorMode;
+    use eframe::egui::{pos2, Color32, Event, Modifiers, PointerButton};
+    use prw_ui::theme;
+    use prw_ui::theme::SPRING_NIGHT;
+    use prw_window::usage::UsageDrawCache;
+    use prw_window::usagechart::SourceChartView;
+    use prw_window::usagepane::UsageGo;
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+
+    fn count_shapes(
+        shapes: &[eframe::egui::epaint::ClippedShape],
+        hover_fill: Color32,
+        muted: Color32,
+    ) -> (usize, usize) {
+        fn walk(shape: &Shape, hover_fill: Color32, muted: Color32, counts: &mut (usize, usize)) {
+            match shape {
+                Shape::Vec(list) => {
+                    for child in list {
+                        walk(child, hover_fill, muted, counts);
+                    }
+                }
+                Shape::Rect(rect) if rect.fill == hover_fill => {
+                    counts.0 += 1;
+                }
+                Shape::LineSegment { stroke, .. }
+                    if stroke.color == muted && (stroke.width - 1.5).abs() < 0.05 =>
+                {
+                    counts.1 += 1;
+                }
+                Shape::Path(path)
+                    if path.stroke.color == ColorMode::Solid(muted)
+                        && (path.stroke.width - 1.5).abs() < 0.05 =>
+                {
+                    counts.1 += 1;
+                }
+                _ => {}
+            }
+        }
+        let mut counts = (0, 0);
+        for clipped in shapes {
+            walk(&clipped.shape, hover_fill, muted, &mut counts);
+        }
+        counts
+    }
+
+    let src = usage_world().sources[0].clone();
+    assert!(src.days[0].allowed.len() >= 2 && src.days[1].allowed.len() >= 2);
+    let cache = RefCell::new(UsageDrawCache::default());
+    let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+    let clicked_day = Rc::new(Cell::new(None::<i64>));
+    let rect_slot = Rc::clone(&plot_rect);
+    let day_slot = Rc::clone(&clicked_day);
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
+        .with_size(eframe::egui::vec2(640.0, 320.0))
+        .build_ui(move |ui| {
+            let scoped = ui.scope(|ui| {
+                let view = SourceChartView {
+                    source: &src,
+                    view: ChartView::Week,
+                    day_start: None,
+                    lit_line: None,
+                    cache: &cache,
+                };
+                view.show(ui)
+            });
+            rect_slot.set(scoped.response.rect);
+            if let Some(UsageGo::Day(day)) = scoped.inner {
+                day_slot.set(Some(day));
+            }
+        });
+    h.run_steps(2);
+    let rect = plot_rect.get();
+    let hover_fill = theme::day_hover(&SPRING_NIGHT);
+    let (base_hover, base_allowed) =
+        count_shapes(&h.output().shapes, hover_fill, SPRING_NIGHT.muted);
+    assert_eq!(base_hover, 0);
+    assert_eq!(base_allowed, 0);
+
+    let elapsed_pos = pos2(rect.left() + rect.width() * 0.22, rect.center().y);
+    h.hover_at(elapsed_pos);
+    h.run_steps(3);
+    let (elapsed_hover, elapsed_allowed) =
+        count_shapes(&h.output().shapes, hover_fill, SPRING_NIGHT.muted);
+    assert!(
+        elapsed_hover > 0,
+        "elapsed day band must highlight on hover"
+    );
+    assert_eq!(
+        elapsed_allowed, 0,
+        "week hover must not draw unlisted plot.allowed dashed line"
+    );
+
+    let future_pos = pos2(rect.left() + rect.width() * 0.75, rect.center().y);
+    h.hover_at(future_pos);
+    h.run_steps(3);
+    let (future_hover, future_allowed) =
+        count_shapes(&h.output().shapes, hover_fill, SPRING_NIGHT.muted);
+    assert_eq!(future_hover, 0, "future day must not highlight on hover");
+    assert_eq!(future_allowed, 0);
+
+    clicked_day.set(None);
+    h.event(Event::PointerButton {
+        pos: future_pos,
+        button: PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    h.step();
+    h.event(Event::PointerButton {
+        pos: future_pos,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    h.run_steps(3);
+    assert_eq!(
+        clicked_day.get(),
+        None,
+        "clicking a future day must not switch to Day view"
+    );
+}

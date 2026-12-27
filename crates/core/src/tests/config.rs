@@ -519,3 +519,29 @@ fn reviews_start_by_themselves_with_the_switch_on_or_a_rule_that_starts_them() {
         );
     }
 }
+
+#[test]
+fn autonomous_write_flags_default_to_false_and_respect_explicit_true() {
+    let empty = Settings::from(json!({}));
+    assert!(!empty.auto_fix());
+    assert!(!empty.auto_push());
+    assert!(!empty.post_every_reply());
+    assert!(!empty.solve_conflicts());
+    assert!(!empty.ask_reviewers());
+    assert!(!empty.ask_again());
+
+    let enabled = Settings::from(json!({
+        "auto_fix": {"on": true},
+        "auto_push": {"on": true},
+        "post_every_reply": {"on": true},
+        "solve_conflicts": {"on": true},
+        "ask_again": {"on": true},
+        "tickets": {"ask_reviewers": true},
+    }));
+    assert!(enabled.auto_fix());
+    assert!(enabled.auto_push());
+    assert!(enabled.post_every_reply());
+    assert!(enabled.solve_conflicts());
+    assert!(enabled.ask_reviewers());
+    assert!(enabled.ask_again());
+}

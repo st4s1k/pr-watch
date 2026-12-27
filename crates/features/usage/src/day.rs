@@ -70,10 +70,13 @@ impl DayBuilder {
         let mut out = Vec::new();
         for d in 0..8_i64 {
             let day_idx = first_day + d;
+            if day_idx > now_day {
+                break;
+            }
             let day_midnight = day_idx * DAY - offset;
             let start = day_midnight.max(week_start);
             let end = (day_midnight + DAY).min(week_end);
-            if end <= week_start || start >= week_end {
+            if end <= week_start || start >= week_end || start > now {
                 continue;
             }
             let start_rem = (start + offset).rem_euclid(DAY);
@@ -157,32 +160,44 @@ impl DayBuilder {
         limits: &Limits,
         follow_anchor: Option<[f64; 2]>,
     ) -> GateCurves {
+        let free_from = 100.0 - f64::from(limits::LAST_HOURS) * crate::zigzag::HOUR;
         let (pause, go_on) = if limits.mode == Mode::Calendar {
-            let drop = if limits.resume {
-                limits.pace_gap()
+            let curve_from = if limits.follow_line {
+                follow_anchor.map(|[x0, _]| x0)
             } else {
-                0.0
+                Some(0.0)
             };
-            let steps = 16;
-            let p_pts: Vec<[f64; 2]> = (0..=steps)
-                .map(|k| {
-                    let x =
-                        span.from_x + (span.to_x - span.from_x) * f64::from(k) / f64::from(steps);
-                    [x, limits.pause_cal(x, now, follow_anchor, 0.0)]
-                })
-                .collect();
-            let g_pts: Vec<[f64; 2]> = if limits.resume {
-                (0..=steps)
-                    .map(|k| {
-                        let x = span.from_x
-                            + (span.to_x - span.from_x) * f64::from(k) / f64::from(steps);
-                        [x, limits.pause_cal(x, now, follow_anchor, drop)]
-                    })
-                    .collect()
+            if let Some(curve_from) = curve_from {
+                let from = span.from_x.max(curve_from);
+                let to = span.to_x.min(free_from);
+                if from > to {
+                    (Vec::new(), Vec::new())
+                } else {
+                    let drop = if limits.resume {
+                        limits.pace_gap()
+                    } else {
+                        0.0
+                    };
+                    let steps = 16;
+                    let sample = |d: f64| -> Vec<[f64; 2]> {
+                        (0..=steps)
+                            .map(|k| {
+                                let x = from + (to - from) * f64::from(k) / f64::from(steps);
+                                [x, limits.pause_cal(x, now, follow_anchor, d)]
+                            })
+                            .collect()
+                    };
+                    let p_pts = sample(0.0);
+                    let g_pts = if limits.resume {
+                        sample(drop)
+                    } else {
+                        Vec::new()
+                    };
+                    (p_pts, g_pts)
+                }
             } else {
-                Vec::new()
-            };
-            (p_pts, g_pts)
+                (Vec::new(), Vec::new())
+            }
         } else {
             (Vec::new(), Vec::new())
         };
@@ -291,19 +306,15 @@ impl DayBuilder {
             .copied()
             .filter(|s| s.at >= week_start)
             .collect();
-        let mut total_pts: Vec<[f64; 2]> = week_snaps
+        let smoothed = Snap::smooth(&week_snaps, now, used_now, prw_now);
+        let total_pts: Vec<[f64; 2]> = smoothed
             .iter()
             .map(|s| [Self::x_of(week_start, s.at), s.total])
             .collect();
-        let mut prw_pts: Vec<[f64; 2]> = week_snaps
+        let prw_pts: Vec<[f64; 2]> = smoothed
             .iter()
             .map(|s| [Self::x_of(week_start, s.at), s.prwatch])
             .collect();
-        let x_now = Self::x_of(week_start, now);
-        if total_pts.last().is_none_or(|p| x_now > p[0]) {
-            total_pts.push([x_now, used_now]);
-            prw_pts.push([x_now, prw_now]);
-        }
         Self::day_spans(week_start, now)
             .into_iter()
             .map(|span| {

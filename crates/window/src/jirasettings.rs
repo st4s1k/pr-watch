@@ -175,12 +175,13 @@ impl JiraSection<'_> {
                     .email_draft
                     .clone()
                     .unwrap_or_else(|| jira.email.clone());
+                let width = theme::KIT_PREVIEW_MIN.min(ui.available_width());
                 let email_res = ui
                     .add_enabled(
                         !busy,
                         prw_ui::controls::field(&mut email)
                             .hint_text("you@your-company.com")
-                            .desired_width(theme::KIT_PREVIEW_MIN),
+                            .desired_width(width),
                     )
                     .labelled_by(email_label_id);
                 if email_res.changed() {
@@ -208,12 +209,17 @@ impl JiraSection<'_> {
             },
             busy,
         };
+        let room = TokenField::ROW_WIDTH;
         let mut pressed = None;
-        SettingRow::field("API token", "Atlassian API token for Jira access.").show_with_foot(
+        let row = SettingRow {
+            room,
+            ..SettingRow::field("API token", "Atlassian API token for Jira access.")
+        };
+        row.show_with_foot(
             ui,
             |ui, label, _| {
                 let state = &mut self.settings.jira;
-                if field.show(ui, &mut state.token, label) {
+                if field.show_width(ui, &mut state.token, label, room) {
                     state.result = None;
                 }
             },
@@ -275,21 +281,35 @@ enum JiraPress {
 impl JiraPress {
     fn buttons(ui: &mut Ui, busy: bool) -> Option<Self> {
         let t = theme::tokens(ui.ctx());
-        let test = controls::button_face(Icon::Check.image(theme::ICON), "Test", Kind::Plain, t);
-        let test = ui.add_enabled(!busy, test).clicked();
-        let save = ui
-            .add_enabled_ui(!busy, |ui| controls::box_button(ui, "Save"))
-            .inner
-            .clicked();
-        controls::web_link(
-            ui,
-            "Create a token ↗",
-            "https://id.atlassian.com/manage-profile/security/api-tokens",
-        );
-        match (test, save) {
-            (true, _) => Some(JiraPress::Test),
-            (_, true) => Some(JiraPress::Save),
-            _ => None,
-        }
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+            let pressed = ui
+                .horizontal(|ui| {
+                    let test = controls::button_face(
+                        Icon::Check.image(theme::ICON),
+                        "Test",
+                        Kind::Plain,
+                        t,
+                    );
+                    let test = ui.add_enabled(!busy, test).clicked();
+                    let save = ui
+                        .add_enabled_ui(!busy, |ui| controls::box_button(ui, "Save"))
+                        .inner
+                        .clicked();
+                    match (test, save) {
+                        (true, _) => Some(JiraPress::Test),
+                        (_, true) => Some(JiraPress::Save),
+                        _ => None,
+                    }
+                })
+                .inner;
+            controls::web_link(
+                ui,
+                "Create a token ↗",
+                "https://id.atlassian.com/manage-profile/security/api-tokens",
+            );
+            pressed
+        })
+        .inner
     }
 }

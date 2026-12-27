@@ -12,8 +12,6 @@ use prw_types::statedir::StateDir;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fs;
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
@@ -731,17 +729,8 @@ fn real_path(path: &Path, create: bool) -> Result<PathBuf, StoreError> {
         .join(name))
 }
 
-#[cfg_attr(not(unix), allow(clippy::unnecessary_wraps))]
 pub(crate) fn set_private_file_mode(path: &Path) -> std::io::Result<()> {
-    #[cfg(unix)]
-    {
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = path;
-        Ok(())
-    }
+    prw_types::safefile::SafeFile::set_private_file_mode(path)
 }
 
 pub(crate) fn create_private_dir(folder: &Path) -> std::io::Result<()> {
@@ -752,17 +741,15 @@ pub(crate) fn create_private_dir(folder: &Path) -> std::io::Result<()> {
             .recursive(true)
             .mode(0o700)
             .create(folder)?;
-        let real = prw_types::hostpath::HostPath::canonical(folder)?;
-        let temp = prw_types::hostpath::HostPath::canonical_or(&std::env::temp_dir());
-        if real != temp {
-            fs::set_permissions(&real, fs::Permissions::from_mode(0o700))?;
-        }
-        Ok(())
     }
     #[cfg(not(unix))]
-    {
-        fs::create_dir_all(folder)
+    fs::create_dir_all(folder)?;
+    let real = prw_types::hostpath::HostPath::canonical(folder)?;
+    let temp = prw_types::hostpath::HostPath::canonical_or(&std::env::temp_dir());
+    if real != temp {
+        prw_types::safefile::SafeFile::set_private_dir_mode(&real)?;
     }
+    Ok(())
 }
 
 impl Info {

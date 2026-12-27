@@ -36,20 +36,50 @@ impl ActivityPane<'_> {
 
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ActivityGo> {
         let t = theme::tokens(ui.ctx());
-        let mut go = None;
         Frame::new()
             .fill(t.bg)
             .inner_margin(Margin::same(theme::PANE_PAD))
             .show(ui, |ui| {
-                LongList::area()
-                    .id_salt("activity_scroll")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        self.head(ui);
-                        self.body(ui, &mut go);
-                    });
+                self.foot(ui);
+                self.scroll_body(ui)
+            })
+            .inner
+    }
+
+    fn scroll_body(&mut self, ui: &mut Ui) -> Option<ActivityGo> {
+        let mut go = None;
+        LongList::area()
+            .id_salt("activity_scroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                self.head(ui);
+                self.body(ui, &mut go);
             });
         go
+    }
+
+    fn foot(&self, ui: &mut Ui) {
+        let Some(answer) = self.state.reading.answer() else {
+            return;
+        };
+        let all = answer.all();
+        if all == 0 {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        let words = format!(
+            "{all} {} · newest first",
+            if all == 1 { "action" } else { "actions" }
+        );
+        egui::Panel::bottom("activity_foot")
+            .exact_size(theme::ROW)
+            .frame(Frame::new().fill(t.bg))
+            .show_separator_line(false)
+            .show(ui, |ui| {
+                ui.horizontal_centered(|ui| {
+                    ui.label(RichText::new(words).color(t.muted));
+                });
+            });
     }
 
     fn head(&self, ui: &mut Ui) {
@@ -93,16 +123,6 @@ impl ActivityPane<'_> {
         if let Some(page) = Pager::show(ui, answer.page, answer.pages) {
             *go = Some(ActivityGo::Page(page));
         }
-        let all = answer.all();
-        if all == 0 {
-            return;
-        }
-        let words = format!(
-            "{all} {} · newest first",
-            if all == 1 { "action" } else { "actions" }
-        );
-        ui.add_space(theme::ROW_GAP);
-        ui.label(RichText::new(words).color(t.muted));
     }
 
     fn filters(
@@ -157,26 +177,27 @@ impl ActivityPane<'_> {
             }
         }
         let cells_w: f32 = columns.iter().sum::<f32>() + theme::WIDE_GAP * 3.0;
-        let name_w = ui.available_width() - theme::PAD - cells_w;
-        ui.horizontal(|ui| {
-            ui.add_space(theme::PAD);
-            ui.vertical(|ui| {
-                if name_w >= theme::KIT_CUT_WIDTH {
-                    Self::models_in_columns(ui, &answer.models, name_w, columns);
-                } else {
-                    Self::models_stacked(ui, &answer.models);
-                }
-            });
-        });
         let note = if answer.has_claude {
             MODELS_NOTE_CLAUDE
         } else {
             MODELS_NOTE_PLAIN
         };
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(theme::PAD);
-            ui.label(RichText::new(note).color(t.faint));
-        });
+        Frame::new()
+            .inner_margin(Margin {
+                left: theme::HEAD_TEXT_MARGIN,
+                right: theme::NO_MARGIN,
+                top: theme::NO_MARGIN,
+                bottom: theme::NO_MARGIN,
+            })
+            .show(ui, |ui| {
+                let name_w = ui.available_width() - cells_w;
+                if name_w >= theme::KIT_CUT_WIDTH {
+                    Self::models_in_columns(ui, &answer.models, name_w, columns);
+                } else {
+                    Self::models_stacked(ui, &answer.models);
+                }
+                ui.label(RichText::new(note).color(t.faint));
+            });
         ui.add_space(theme::ROW_GAP);
     }
 

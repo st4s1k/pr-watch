@@ -334,7 +334,9 @@ impl World {
     }
 
     pub fn watches(&self, repo: &Value) {
-        let config = json!({"me": "me", "notifications": false, "repos": [repo]});
+        let config = json!({"me": "me", "notifications": false,
+            "auto_fix": {"on": true}, "solve_conflicts": {"on": true},
+            "repos": [repo]});
         std::fs::write(self.state_dir.config(), config.to_string()).unwrap();
     }
 

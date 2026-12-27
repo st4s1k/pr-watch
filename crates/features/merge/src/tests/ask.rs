@@ -36,6 +36,8 @@ fn the_group_is(world: &World, name: &str, logins: &[&str]) {
         "repos": [{"repo": "acme/orders", "name": "orders"}],
         "groups": {name: logins},
         "default_reviewer_group": name,
+        "tickets": {"ask_reviewers": true},
+        "ask_again": {"on": true},
     });
     std::fs::write(world.state_dir.config(), config.to_string()).unwrap();
 }

@@ -406,6 +406,7 @@ impl AppearanceSection<'_> {
     }
 
     fn swatch(ui: &mut Ui, scheme: &Scheme) {
+        let t = theme::tokens(ui.ctx());
         let p = scheme.palette;
         let (rect, response) = ui.allocate_exact_size(theme::SWATCH, Sense::hover());
         response.on_hover_text(format!("{} colours", scheme.name));
@@ -414,7 +415,7 @@ impl AppearanceSection<'_> {
             rect,
             theme::corner(),
             p.bg,
-            egui::Stroke::new(theme::KIT_STROKE, p.hair),
+            egui::Stroke::new(theme::KIT_STROKE, t.raised_edge),
             egui::StrokeKind::Inside,
         );
         let dots = [p.text, p.blue, p.green, p.amber, p.red];

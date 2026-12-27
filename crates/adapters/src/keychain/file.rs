@@ -122,7 +122,15 @@ impl<'a> PrivateFiles<'a> {
             file.write_all(body.as_bytes())?;
             file.flush()
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        {
+            let mut file = options.open(path)?;
+            file.write_all(body.as_bytes())?;
+            file.flush()?;
+            drop(file);
+            SafeFile::set_owner_only_acl(path, false)
+        }
+        #[cfg(all(not(unix), not(windows)))]
         {
             let mut file = options.open(path)?;
             file.write_all(body.as_bytes())?;

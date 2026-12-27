@@ -202,6 +202,8 @@ impl Worlds {
             .expect("valid accounts world fixture");
         accounts.provider.claude = Login {
             signed_in: false,
+            installed: true,
+            install_url: None,
             why: "Not signed in".into(),
             ..Default::default()
         };
@@ -232,6 +234,8 @@ impl Worlds {
         .expect("valid sign-in fixture");
         accounts.provider.agy = Some(Login {
             signed_in: false,
+            installed: true,
+            install_url: None,
             why: "Not signed in".into(),
             account: String::new(),
             sign_in: Some(sign_in),
@@ -247,6 +251,8 @@ impl Worlds {
             .expect("valid accounts world fixture");
         accounts.provider.claude = Login {
             signed_in: false,
+            installed: true,
+            install_url: None,
             why: "Not signed in".into(),
             account: String::new(),
             sign_in: Some(SignIn {

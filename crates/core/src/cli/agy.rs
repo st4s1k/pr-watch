@@ -99,6 +99,7 @@ const INFO: ProviderInfo = ProviderInfo {
     id: Cli::Agy,
     word: "agy",
     name: "Antigravity",
+    install_url: "https://antigravity.google/docs/cli",
     sign_in_command: &["agy", "acp", "--login"],
     sign_in_on_terminal: true,
     logged_out_error: LOGGED_OUT,
@@ -400,6 +401,9 @@ impl Agy {
             tokens: None,
         }
     }
+    pub fn fallback_candidates(env: &programs::LookupEnv<'_>) -> Vec<PathBuf> {
+        env.binary_candidates("agy", &[])
+    }
 }
 
 impl CliProvider for Agy {
@@ -414,9 +418,9 @@ impl CliProvider for Agy {
                 if std::env::var_os("PRW_PLACES").is_some() {
                     return programs::find("agy");
                 }
-                Computer::user_dir()
-                    .map(|home| home.join(".local/bin/agy"))
-                    .filter(|place| place.is_file())
+                programs::current_binary_candidates("agy", &[])
+                    .into_iter()
+                    .find(|place| place.is_file())
             })
             .ok_or(EnvError::NoAgy)
     }

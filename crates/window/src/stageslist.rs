@@ -224,22 +224,23 @@ impl List<'_> {
                 .as_ref()
                 .map_or(0.0, |galley| galley.size().y + theme::TIGHT_GAP)
             + theme::ROW_GAP;
-        let sense = if press.is_some() || entry.tone.is_none() && !entry.quiet {
+        let clickable = press.is_some() || (entry.tone.is_none() && !entry.quiet);
+        let sense = if clickable {
             Sense::click()
         } else {
             Sense::hover()
         };
         let (rect, response) = ui.allocate_exact_size(egui::vec2(width, high), sense);
-        response.widget_info(|| {
-            WidgetInfo::selected(Role::Button, true, press.unwrap_or(false), entry.label)
-        });
-        Self::ground(
-            ui,
-            t,
-            entry,
-            rect,
-            response.hovered() && sense == Sense::click(),
-        );
+        let response = if clickable {
+            response.widget_info(|| {
+                WidgetInfo::selected(Role::Button, true, press.unwrap_or(false), entry.label)
+            });
+            response.on_hover_cursor(egui::CursorIcon::PointingHand)
+        } else {
+            response.widget_info(|| WidgetInfo::labeled(Role::Label, true, entry.label));
+            response
+        };
+        Self::ground(ui, t, entry, rect, response.hovered() && clickable);
         let first = rect.top() + theme::ROW / 2.0;
         Self::sign(
             ui,
@@ -251,8 +252,9 @@ impl List<'_> {
         let mut top = rect.top() + (theme::ROW - name.size().y) / 2.0;
         ui.painter().galley(Pos2::new(left, top), name, name_ink);
         if let Some(time) = time {
+            let time_top = rect.top() + (theme::ROW - time.size().y) / 2.0;
             ui.painter().galley(
-                Pos2::new(rect.right() - pad - time_width, top),
+                Pos2::new(rect.right() - pad - time_width, time_top),
                 time,
                 t.muted,
             );
@@ -264,7 +266,7 @@ impl List<'_> {
             ui.painter().galley(Pos2::new(left, top), galley, t.muted);
             top = next;
         }
-        response.clicked() && sense == Sense::click()
+        response.clicked() && clickable
     }
 
     fn wrapped(ui: &Ui, words: &str, ink: Color32, room: f32) -> std::sync::Arc<egui::Galley> {

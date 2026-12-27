@@ -21,7 +21,7 @@ impl Shown {
         let state_dir = StateDir::new(path.clone());
         std::fs::write(
             state_dir.config(),
-            json!({"me": "me", "auto_push": false}).to_string(),
+            json!({"me": "me", "auto_fix": {"on": true}, "auto_push": {"on": true}}).to_string(),
         )
         .unwrap();
         let mut conn = prw_store::store::open(&state_dir.db()).unwrap();

@@ -286,3 +286,76 @@ fn span_learn_counts_helpers_and_overwrites_stale_value_at_ten_percent_only() {
     let learned = Span::Week.learned(&conn).unwrap().unwrap();
     assert!((learned - 60.0).abs() < 0.01, "got {learned}");
 }
+
+#[test]
+fn agy_share_splits_pool_units_and_ignores_other_pools_and_mine_passes() {
+    let box_ = Sandbox::new("agy-share");
+    let now = clock::now();
+    let since = now - 3600;
+    let agy_line_model = |step: u64, at: i64, output_tokens: u64, model: &str| {
+        json!({
+            "step_index": step,
+            "source": "MODEL",
+            "type": "PLANNER_RESPONSE",
+            "status": "DONE",
+            "created_at": clock::stamp(at),
+            "model": model,
+            "input_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": output_tokens
+        })
+        .to_string()
+    };
+
+    box_.write_agy(
+        "prw-gemini",
+        &[agy_line_model(1, since + 60, 60, "gemini-4-neon-high")],
+    );
+    box_.write_agy(
+        "user-gemini",
+        &[agy_line_model(1, since + 120, 140, "gemini-4-neon-high")],
+    );
+    box_.write_agy(
+        "prw-claude",
+        &[agy_line_model(1, since + 180, 100, "claude-opus-4")],
+    );
+
+    let passes = [
+        Pass {
+            kind: "build".into(),
+            claude: "prw-gemini".into(),
+            cli: Cli::Agy,
+            folder: String::new(),
+            began: since,
+            live: false,
+            ended: Some(now),
+        },
+        Pass {
+            kind: "mine".into(),
+            claude: "user-gemini".into(),
+            cli: Cli::Agy,
+            folder: String::new(),
+            began: since,
+            live: false,
+            ended: Some(now),
+        },
+        Pass {
+            kind: "review".into(),
+            claude: "prw-claude".into(),
+            cli: Cli::Agy,
+            folder: String::new(),
+            began: since,
+            live: false,
+            ended: Some(now),
+        },
+    ];
+    let brain = box_
+        .dir
+        .join(".gemini")
+        .join("antigravity-cli")
+        .join("brain");
+    let gemini = Passes::agy_share_in(&brain, &passes, SourceId::AgyGemini, since, now, 40.0);
+    assert!((gemini - 12.0).abs() < 1e-6, "got {gemini}");
+    let claude = Passes::agy_share_in(&brain, &passes, SourceId::AgyClaude, since, now, 40.0);
+    assert!((claude - 40.0).abs() < 1e-6, "got {claude}");
+}

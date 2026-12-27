@@ -1,6 +1,7 @@
 use num_traits::ToPrimitive;
 use prw_answers::usage::FiveHourSeries;
 use prw_types::clock::local_time;
+use prw_types::quotaseries::QuotaSeries;
 use prw_types::usagesums::UsageSums;
 
 use crate::series::Snap;
@@ -33,29 +34,32 @@ impl FiveHourBuilder {
         let start_hm = ticks[0].clone();
         let reset_hm = ticks[5].clone();
 
-        let total_pts: Vec<[f64; 2]> = snaps
+        let raw: Vec<(i64, f64, f64)> = snaps.iter().map(|s| (s.at, s.total, s.prwatch)).collect();
+        let smoothed = QuotaSeries::smooth_split(&raw, QuotaSeries::GRID_STEP);
+        let total_pts: Vec<[f64; 2]> = smoothed
             .iter()
-            .map(|s| [s.at.to_f64().unwrap_or_default(), s.total])
+            .map(|&(at, total, _)| [at.to_f64().unwrap_or_default(), total])
             .collect();
-        let prw_pts: Vec<[f64; 2]> = snaps
+        let prw_pts: Vec<[f64; 2]> = smoothed
             .iter()
-            .map(|s| [s.at.to_f64().unwrap_or_default(), s.prwatch])
+            .map(|&(at, _, prwatch)| [at.to_f64().unwrap_or_default(), prwatch])
             .collect();
 
         let from_s = start.to_f64().unwrap_or_default();
         let now_s = clamped_now.to_f64().unwrap_or_default();
         let climbed_total = Self::climb(&total_pts, from_s, now_s);
         let (used_pts, prwatch_pts, has_split, prwatch_pct) =
-            if climbed_total > 1e-6 && !snaps.is_empty() {
+            if climbed_total > 1e-6 && !smoothed.is_empty() {
                 let scale = used / climbed_total;
                 let mut xs = vec![from_s];
                 xs.extend(
-                    snaps
+                    smoothed
                         .iter()
-                        .map(|s| s.at.to_f64().unwrap_or_default())
+                        .map(|&(at, _, _)| at.to_f64().unwrap_or_default())
                         .filter(|&t| t > from_s && t < now_s),
                 );
                 xs.push(now_s);
+                xs.dedup_by(|a, b| (*a - *b).abs() < f64::EPSILON);
                 let mut u_out = Vec::with_capacity(xs.len());
                 let mut p_out = Vec::with_capacity(xs.len());
                 for t in xs {

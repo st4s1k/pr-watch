@@ -214,3 +214,126 @@ fn mid_week_refill_records_full_and_partial_drops_and_subsequent_climb() {
     assert_eq!(capped.last().unwrap().total, 10.0);
     assert!(capped.last().unwrap().prwatch <= 10.0);
 }
+
+#[test]
+fn keep_all_writes_real_agy_prwatch_share_and_tracks_refill_since() {
+    use prw_core::cli::usagebucket::UsageBucket;
+    use prw_core::cli::usagegroup::UsageGroup;
+    use prw_store::store;
+
+    struct GeminiPool(i64);
+    impl AgyUsage for GeminiPool {
+        fn groups(
+            &self,
+            _state_dir: &StateDir,
+        ) -> Result<Vec<UsageGroup>, prw_core::cli::providererror::ProviderError> {
+            Ok(vec![UsageGroup {
+                name: "Gemini Pro".into(),
+                description: String::new(),
+                buckets: vec![UsageBucket {
+                    id: "g-7d".into(),
+                    name: "Weekly".into(),
+                    window: "7d".into(),
+                    remaining_fraction: 0.6,
+                    reset_time: prw_types::clock::stamp(self.0),
+                }],
+            }])
+        }
+    }
+
+    let dir = fresh_dir("prw-series-agy-share");
+    let prev_home = std::env::var_os("HOME");
+    let prev_user = std::env::var_os("USERPROFILE");
+    std::env::set_var("HOME", &dir);
+    std::env::set_var("USERPROFILE", &dir);
+
+    let now = prw_types::clock::now();
+    let reset = now + 4 * 86_400;
+    let start = reset - 7 * 86_400;
+    let write_agy = |sid: &str, model: &str, out_tokens: u64| {
+        let log = dir
+            .join(".gemini")
+            .join("antigravity-cli")
+            .join("brain")
+            .join(sid)
+            .join(".system_generated")
+            .join("logs")
+            .join("transcript_full.jsonl");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        std::fs::write(
+            &log,
+            format!(
+                "{}\n",
+                json!({
+                    "step_index": 1,
+                    "source": "MODEL",
+                    "type": "PLANNER_RESPONSE",
+                    "status": "DONE",
+                    "created_at": prw_types::clock::stamp(now - 60),
+                    "model": model,
+                    "input_tokens": 0,
+                    "cache_read_tokens": 0,
+                    "output_tokens": out_tokens
+                })
+            ),
+        )
+        .unwrap();
+    };
+    write_agy("prw-g", "gemini-4-neon-high", 60);
+    write_agy("user-g", "gemini-4-neon-high", 140);
+    write_agy("prw-c", "claude-opus-4", 100);
+
+    let state_dir = StateDir::new(&dir);
+    prw_core::config::Settings::put(&state_dir, &["sessions", "cli"], json!("agy")).unwrap();
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let passes = [Pass {
+        kind: "build".into(),
+        claude: "prw-g".into(),
+        cli: Cli::Agy,
+        folder: String::new(),
+        began: start + 60,
+        live: false,
+        ended: Some(now - 60),
+    }];
+
+    Series::keep_all(&mut conn, &state_dir, &GeminiPool(reset), now, &passes).unwrap();
+    match prev_home {
+        Some(v) => std::env::set_var("HOME", v),
+        None => std::env::remove_var("HOME"),
+    }
+    match prev_user {
+        Some(v) => std::env::set_var("USERPROFILE", v),
+        None => std::env::remove_var("USERPROFILE"),
+    }
+
+    let snaps = Series::read_snaps(&conn, SourceId::AgyGemini).unwrap();
+    assert_eq!(snaps.len(), 1);
+    assert_eq!(snaps[0].total, 40.0);
+    assert!((snaps[0].prwatch - 12.0).abs() < 1e-6, "{snaps:?}");
+
+    let refill_snaps = [
+        Snap {
+            at: start + 1000,
+            total: 50.0,
+            prwatch: 20.0,
+        },
+        Snap {
+            at: start + 2000,
+            total: 10.0,
+            prwatch: 4.0,
+        },
+        Snap {
+            at: start + 3000,
+            total: 15.0,
+            prwatch: 6.0,
+        },
+    ];
+    assert_eq!(
+        Series::share_since(&refill_snaps, start, start + 4000),
+        start + 2000
+    );
+    assert_eq!(Series::share_since(&[], start, start + 4000), start);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -2876,7 +2876,7 @@ mod late_fix_lines {
             std::fs::write(
                 state_dir.config(),
                 format!(
-                    r#"{{"me": "me", "check_interval": {interval}, "repos": [{{"repo": "acme/orders", "name": "orders"}}]}}"#
+                    r#"{{"me": "me", "check_interval": {interval}, "auto_fix": {{"on": true}}, "repos": [{{"repo": "acme/orders", "name": "orders"}}]}}"#
                 ),
             )
             .unwrap();

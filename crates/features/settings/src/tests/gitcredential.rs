@@ -51,3 +51,15 @@ fn store_and_erase_print_nothing_and_do_not_read_keychain() {
         assert_eq!(out, "");
     }
 }
+
+#[test]
+fn get_refuses_inside_agent_sessions_without_reading_keychain() {
+    let mut host = MockGitHost::new();
+    host.expect_credential().times(0);
+    let out = GitCredential::new(Some(&host)).run_in(
+        Verb::Get,
+        Cursor::new("protocol=https\nhost=ghe.example.com\n\n"),
+        true,
+    );
+    assert_eq!(out, "");
+}

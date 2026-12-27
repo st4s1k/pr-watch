@@ -74,6 +74,12 @@ fn learned(conn: &Db) {
     }
 }
 
+fn unused_provider() -> MockProvider {
+    let mut link = MockProvider::new();
+    link.expect_plan().times(0);
+    link
+}
+
 fn json(answer: UsageAnswer) -> Value {
     serde_json::to_value(answer).unwrap()
 }
@@ -155,8 +161,7 @@ fn agy_only_omits_claude_read_and_spend_and_claude_only_omits_agy_meters() {
     Settings::put(&agy_state, &["sessions", "cli"], json!("agy")).unwrap();
     Settings::put(&agy_state, &["usage", "read"], json!(true)).unwrap();
     let mut agy_conn = store::open(&agy_state.db()).unwrap();
-    let mut agy_link = MockProvider::new();
-    agy_link.expect_plan().times(0);
+    let agy_link = unused_provider();
     let agy_tab = Answer::new(
         &mut agy_conn,
         &agy_state,
@@ -177,8 +182,7 @@ fn agy_only_omits_claude_read_and_spend_and_claude_only_omits_agy_meters() {
     Settings::put(&claude_state, &["sessions", "cli"], json!("claude")).unwrap();
     Settings::put(&claude_state, &["usage", "read"], json!(false)).unwrap();
     let mut claude_conn = store::open(&claude_state.db()).unwrap();
-    let mut claude_link = MockProvider::new();
-    claude_link.expect_plan().times(0);
+    let claude_link = unused_provider();
     let claude_tab = Answer::new(
         &mut claude_conn,
         &claude_state,
@@ -296,8 +300,7 @@ fn agy_only_emits_sources_with_kpis_week_day_5h_and_caller_split() {
     )
     .unwrap();
 
-    let mut link = MockProvider::new();
-    link.expect_plan().times(0);
+    let link = unused_provider();
     let tab = Answer::new(
         &mut conn,
         &agy_state,
@@ -340,7 +343,7 @@ fn agy_only_emits_sources_with_kpis_week_day_5h_and_caller_split() {
     assert!(src["week"]["total"].as_array().unwrap().len() >= 2);
     assert!(src["week"]["prwatch"].as_array().unwrap().len() >= 2);
     assert!(src["week"]["sessions"].as_array().unwrap().len() >= 2);
-    assert!(src["days"].as_array().unwrap().len() >= 7);
+    assert_eq!(src["days"].as_array().unwrap().len(), 4);
     assert!(src["fiveHour"].is_object());
 }
 
@@ -514,12 +517,26 @@ fn partial_day_bounds_start_hour_and_floor_round_down_to_tens() {
         },
         None,
     );
+    assert_eq!(days.len(), 1);
     let first = &days[0];
     assert_eq!(first.start_hour, 9);
     assert_eq!(first.end - first.start, 15 * 3600);
     assert_eq!(first.hours.len(), 15);
     assert_eq!(first.floor, 20.0);
-    let last = days.last().unwrap();
+
+    let end_days = DayBuilder::build_typed(
+        week_start,
+        week_start + 7 * 86_400 - 3600,
+        &snaps,
+        27.0,
+        12.0,
+        &Limits {
+            mode: Mode::Whole,
+            ..Limits::default()
+        },
+        None,
+    );
+    let last = end_days.last().unwrap();
     assert_eq!(last.start_hour, 0);
     assert_eq!(last.end - last.start, 9 * 3600);
     assert_eq!(last.hours.len(), 9);
@@ -773,4 +790,295 @@ fn default_limits_view_and_usage_limits_wire_use_pace_gate_defaults() {
     assert_eq!(wire.pause_start, 10.0);
     assert_eq!(wire.corner, 5.0);
     assert_eq!(wire.gap, None);
+}
+
+#[test]
+fn agy_answer_reports_real_prwatch_share_from_brain_transcripts() {
+    struct GeminiPool(i64);
+    impl AgyUsage for GeminiPool {
+        fn groups(
+            &self,
+            _state_dir: &StateDir,
+        ) -> Result<Vec<UsageGroup>, prw_core::cli::providererror::ProviderError> {
+            Ok(vec![UsageGroup {
+                name: "Gemini Pro".into(),
+                description: String::new(),
+                buckets: vec![prw_core::cli::usagebucket::UsageBucket {
+                    id: "g-7d".into(),
+                    name: "Weekly".into(),
+                    window: "7d".into(),
+                    remaining_fraction: 0.6,
+                    reset_time: prw_types::clock::stamp(self.0),
+                }],
+            }])
+        }
+    }
+
+    let dir = fresh_dir("prw-answer-agy-share");
+    let empty_bin = dir.join("empty-bin");
+    std::fs::create_dir_all(&empty_bin).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    let prev_home = std::env::var_os("HOME");
+    let prev_user = std::env::var_os("USERPROFILE");
+    std::env::set_var("PATH", &empty_bin);
+    std::env::set_var("PRW_PLACES", &empty_bin);
+    std::env::set_var("HOME", &dir);
+    std::env::set_var("USERPROFILE", &dir);
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    Providers::clear_cache();
+
+    let now = prw_types::clock::now();
+    let week_reset = now + 4 * 86_400;
+    let week_start = week_reset - 7 * 86_400;
+    let write_agy = |sid: &str, model: &str, out_tokens: u64| {
+        let log = dir
+            .join(".gemini")
+            .join("antigravity-cli")
+            .join("brain")
+            .join(sid)
+            .join(".system_generated")
+            .join("logs")
+            .join("transcript_full.jsonl");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        std::fs::write(
+            &log,
+            format!(
+                "{}\n",
+                json!({
+                    "step_index": 1,
+                    "source": "MODEL",
+                    "type": "PLANNER_RESPONSE",
+                    "status": "DONE",
+                    "created_at": prw_types::clock::stamp(now - 60),
+                    "model": model,
+                    "input_tokens": 0,
+                    "cache_read_tokens": 0,
+                    "output_tokens": out_tokens
+                })
+            ),
+        )
+        .unwrap();
+    };
+    write_agy("prw-g", "gemini-4-neon-high", 60);
+    write_agy("user-g", "gemini-4-neon-high", 140);
+    write_agy("prw-c", "claude-opus-4", 100);
+
+    let state_dir = StateDir::new(&dir);
+    Settings::put(&state_dir, &["sessions", "cli"], json!("agy")).unwrap();
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let passes = [Pass {
+        kind: "build".into(),
+        claude: "prw-g".into(),
+        cli: Cli::Agy,
+        folder: String::new(),
+        began: week_start + 60,
+        live: false,
+        ended: Some(now - 60),
+    }];
+    let link = unused_provider();
+    let answer = Answer::new(
+        &mut conn,
+        &state_dir,
+        &link,
+        &GeminiPool(week_reset),
+        now,
+        &passes,
+        &prw_errors::ErrorLog,
+    )
+    .typed()
+    .unwrap();
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    match prev_home {
+        Some(v) => std::env::set_var("HOME", v),
+        None => std::env::remove_var("HOME"),
+    }
+    match prev_user {
+        Some(v) => std::env::set_var("USERPROFILE", v),
+        None => std::env::remove_var("USERPROFILE"),
+    }
+    Providers::clear_cache();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(answer.sources.len(), 1);
+    let tip = answer.sources[0].week.prwatch.last().unwrap()[1];
+    assert!((tip - 12.0).abs() < 1e-6, "got {tip}");
+}
+
+#[test]
+fn follow_line_curves_start_at_anchor_end_at_free_zone_and_omit_earlier_days() {
+    use crate::series::Snap;
+
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let week_start = 1_793_491_200;
+    let week_reset = week_start + 7 * 86_400;
+    let anchor_at = week_start + 67 * 3600 + 12 * 60;
+    let now = week_start + 3 * 86_400 + 6 * 3600;
+    let snaps = [
+        Snap {
+            at: week_start + 3600,
+            total: 5.0,
+            prwatch: 2.0,
+        },
+        Snap {
+            at: anchor_at,
+            total: 20.0,
+            prwatch: 8.0,
+        },
+    ];
+    let limits = Limits {
+        mode: crate::limits::Mode::Calendar,
+        follow_line: true,
+        resume: true,
+        gap: Some(5.0),
+        ..Limits::default()
+    };
+    let view = SourceView::typed(&SourceInput {
+        id: SourceId::Claude,
+        plan: "Max",
+        week_used: 25.0,
+        week_reset,
+        window_used: None,
+        window_reset: None,
+        read_at: now,
+        prwatch_used: 10.0,
+        snaps: &snaps,
+        limits: &limits,
+        held_line: "",
+        held_week: false,
+        now,
+    });
+    let anchor_x = view.week.week_line[0][0];
+    let free_from = view.week.quiet_from;
+    assert!((anchor_x - 40.0).abs() < 0.1, "anchor_x={anchor_x}");
+    assert!((view.week.pause[0][0] - anchor_x).abs() < 1e-6);
+    assert!((view.week.go_on[0][0] - anchor_x).abs() < 1e-6);
+    assert!(view
+        .week
+        .pause
+        .iter()
+        .all(|p| p[0] >= anchor_x - 1e-6 && p[0] <= free_from + 1e-6));
+    assert!(view
+        .week
+        .go_on
+        .iter()
+        .all(|p| p[0] >= anchor_x - 1e-6 && p[0] <= free_from + 1e-6));
+    assert!(view.days[0].pause.is_empty() && view.days[0].go_on.is_empty());
+    assert!(view.days[1].pause.is_empty() && view.days[1].go_on.is_empty());
+}
+
+#[test]
+fn pace_words_use_positive_to_spare_ahead_and_on_pace() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let week_start = 1_793_491_200;
+    let week_reset = week_start + 7 * 86_400;
+    let now = week_start + (7 * 86_400 * 80) / 100;
+    let pace_for = |used: f64| {
+        SourceView::typed(&SourceInput {
+            id: SourceId::Claude,
+            plan: "Max",
+            week_used: used,
+            week_reset,
+            window_used: None,
+            window_reset: None,
+            read_at: now,
+            prwatch_used: 0.0,
+            snaps: &[],
+            limits: &Limits::default(),
+            held_line: "",
+            held_week: false,
+            now,
+        })
+        .kpis
+        .week
+        .pace
+    };
+    assert_eq!(pace_for(1.8), "78.2 % to spare");
+    assert_eq!(pace_for(81.2), "1.2 % ahead");
+    assert_eq!(pace_for(80.02), "On pace");
+}
+
+#[test]
+fn source_view_smooths_stair_steps_and_day_builder_stops_at_today() {
+    use crate::day::DayBuilder;
+    use crate::series::Snap;
+
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let week_start = 1_793_491_200;
+    let week_reset = week_start + 7 * 86_400;
+    let snaps = [
+        Snap {
+            at: week_start,
+            total: 1.0,
+            prwatch: 0.5,
+        },
+        Snap {
+            at: week_start + 900,
+            total: 1.0,
+            prwatch: 0.5,
+        },
+        Snap {
+            at: week_start + 1800,
+            total: 1.0,
+            prwatch: 0.5,
+        },
+        Snap {
+            at: week_start + 2700,
+            total: 2.0,
+            prwatch: 1.0,
+        },
+        Snap {
+            at: week_start + 3600,
+            total: 2.0,
+            prwatch: 1.0,
+        },
+        Snap {
+            at: week_start + 4500,
+            total: 3.0,
+            prwatch: 1.5,
+        },
+    ];
+    let now = week_start + 6300;
+    let view = SourceView::typed(&SourceInput {
+        id: SourceId::AgyGemini,
+        plan: "",
+        week_used: 3.0,
+        week_reset,
+        window_used: None,
+        window_reset: None,
+        read_at: now,
+        prwatch_used: 1.5,
+        snaps: &snaps,
+        limits: &Limits::default(),
+        held_line: "",
+        held_week: false,
+        now,
+    });
+    assert!((view.week.total[1][1] - 4.0 / 3.0).abs() < 1e-6);
+    assert!((view.week.total[2][1] - 5.0 / 3.0).abs() < 1e-6);
+    assert!((view.week.total[4][1] - 2.5).abs() < 1e-6);
+    assert_eq!(view.week.total.last().unwrap()[1], 3.0);
+
+    let mid_week = week_start + 2 * 86_400 + 3600;
+    let days = DayBuilder::build_typed(
+        week_start,
+        mid_week,
+        &snaps,
+        3.0,
+        1.5,
+        &Limits::default(),
+        None,
+    );
+    assert_eq!(days.len(), 3);
+    assert!(days.iter().all(|d| d.start <= mid_week));
+    assert!(days.last().unwrap().today);
 }

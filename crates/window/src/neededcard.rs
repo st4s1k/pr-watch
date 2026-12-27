@@ -1,8 +1,9 @@
 use crate::ticketasks::{AskPress, NeededAsk, NeededHow, TicketAsks};
 use crate::tickets::Tickets;
-use eframe::egui::{Frame, Margin, RichText, Ui};
+use eframe::egui::{Frame, Margin, Rect, RichText, Ui};
 use num_traits::ToPrimitive;
 use prw_types::clock;
+use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::collections::BTreeMap;
@@ -30,7 +31,7 @@ impl NeededCard<'_> {
         found
     }
 
-    pub fn show(&self, ui: &mut Ui, asks: &mut TicketAsks) {
+    pub fn show(&self, ui: &mut Ui, asks: &mut TicketAsks) -> Rect {
         let t = theme::tokens(ui.ctx());
         let ask = self.ask;
         let id = AskPress::Dismiss { id: ask.id.clone() }.id();
@@ -42,9 +43,10 @@ impl NeededCard<'_> {
             })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
                 if !ask.is_open() {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new("\u{25cf}").color(t.green));
+                        controls::dot(ui, t.green, true);
                         ui.label(RichText::new(&ask.line).color(t.text));
                         if ask.state == "created" && widgets::link(ui, "Hide", false).clicked() {
                             asks.press(AskPress::Dismiss { id: ask.id.clone() });
@@ -106,6 +108,8 @@ impl NeededCard<'_> {
                     ui.label(RichText::new(&said.words).color(t.red));
                 }
                 ui.label(RichText::new(HINT).color(t.faint));
-            });
+            })
+            .response
+            .rect
     }
 }

@@ -35,10 +35,10 @@ fn the_app_registers_three_steps_on_the_written_cards_who_holds_each_pr_the_old_
 }
 
 #[test]
-fn the_app_reads_a_state_folder_with_nothing_in_it_as_no_repos_push_and_fix_on_merge_off() {
+fn the_app_reads_a_state_folder_with_nothing_in_it_as_no_repos_and_write_switches_off() {
     let app = App::new(StateDir::new("/no/such/state/folder"));
     assert!(Settings::of(&app.state_dir).watched().is_empty());
-    assert!(Settings::of(&app.state_dir).auto_push() && Settings::of(&app.state_dir).auto_fix());
+    assert!(!Settings::of(&app.state_dir).auto_push() && !Settings::of(&app.state_dir).auto_fix());
     assert!(!Settings::of(&app.state_dir).auto_merge());
 }
 

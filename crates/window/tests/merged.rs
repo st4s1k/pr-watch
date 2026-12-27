@@ -877,3 +877,18 @@ fn narrow_merged_today_head_has_no_collisions_open_or_folded() {
     harness.run_steps(4);
     prw_ui::collision::assert_no_collisions(&harness.ctx, &harness.output().shapes, frame);
 }
+
+#[test]
+fn merged_heading_counts_older_rows_when_today_is_empty() {
+    let mut world = merged_world();
+    let prs = world.prs.as_mut().expect("prs list");
+    prs.rows.clear();
+    let older_count = prs.older.len();
+    assert!(older_count > 0);
+    let (prw, _) = Watching::new();
+    let harness = reviews_window(
+        "merged-older-count.json",
+        prw.merged_answers(vec![Ok(world)]),
+    );
+    harness.get_by_role_and_label(egui::Role::Heading, &format!("Merged today {older_count}"));
+}

@@ -22,8 +22,6 @@ fn repos_rules(name: &'static str, tab: ReposTab, world: World) -> View {
 }
 
 const KNOWN: &[Known] = &[
-    Known::runs_out("rules", Fill::Long, 480, "Approval"),
-    Known::runs_out("rules", Fill::Long, 480, "Author"),
     Known::runs_out(
         "rules",
         Fill::Long,
@@ -55,11 +53,6 @@ const KNOWN: &[Known] = &[
         480,
         "The repos you watch, review rules, groups, and t",
     ),
-    Known::runs_out("rules", Fill::Long, 480, "auto"),
-    Known::runs_out("rules", Fill::Long, 480, "carl"),
-    Known::runs_out("rules", Fill::Long, 480, "core"),
-    Known::runs_out("rules", Fill::Long, 480, "dora"),
-    Known::runs_out("rules", Fill::Long, 480, "manual"),
     Known::runs_out(
         "rules",
         Fill::Long,

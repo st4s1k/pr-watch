@@ -700,16 +700,14 @@ impl TicketBoard for RestBoard {
         issue_type: &str,
         statuses: &[String],
     ) -> Result<Vec<Ticket>, Fail> {
-        let quoted: Vec<String> = statuses
-            .iter()
-            .map(|name| format!("\"{}\"", name.replace('"', "\\\"")))
-            .collect();
+        let quoted: Vec<String> = statuses.iter().map(|name| quote_jql(name)).collect();
         let mut jql = format!(
-            "project = \"{project}\" AND status in ({})",
+            "project = {} AND status in ({})",
+            quote_jql(project),
             quoted.join(", ")
         );
         if !issue_type.is_empty() {
-            jql = format!("{jql} AND issuetype = \"{issue_type}\"");
+            jql = format!("{jql} AND issuetype = {}", quote_jql(issue_type));
         }
         let mut page = self.jira()?.search(
             &json!({
@@ -802,9 +800,10 @@ impl TicketBoard for RestBoard {
     }
 
     fn find_people(&self, query: &str) -> Result<Vec<Person>, Fail> {
+        let encoded = encode_query(query);
         let found = self
             .jira()?
-            .get(&format!("/rest/api/3/user/search?query={query}"))?;
+            .get(&format!("/rest/api/3/user/search?query={encoded}"))?;
         Ok(found
             .as_array()
             .into_iter()
@@ -1045,6 +1044,25 @@ impl TicketBoard for RestBoard {
         ))?;
         parse_page_json(&value)
     }
+}
+
+fn quote_jql(value: &str) -> String {
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{escaped}\"")
+}
+
+fn encode_query(value: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
 }
 
 #[cfg(test)]

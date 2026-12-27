@@ -20,6 +20,7 @@ pub struct ProviderInfo {
     pub id: Cli,
     pub word: &'static str,
     pub name: &'static str,
+    pub install_url: &'static str,
     pub sign_in_command: &'static [&'static str],
     pub sign_in_on_terminal: bool,
     pub logged_out_error: &'static str,

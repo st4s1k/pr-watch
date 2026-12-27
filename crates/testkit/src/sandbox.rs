@@ -178,9 +178,31 @@ impl Sandbox {
 
     pub fn config(&self, json: &str) {
         let json = match serde_json::from_str::<Value>(json) {
-            Ok(mut config) if config.is_object() && !config["auto_review"].is_boolean() => {
-                if config["auto_review"]["mine"]["on"].is_null() {
+            Ok(mut config) if config.is_object() => {
+                if !config["auto_review"].is_boolean()
+                    && config["auto_review"]["mine"]["on"].is_null()
+                {
                     config["auto_review"]["mine"]["on"] = Value::Bool(false);
+                }
+                for key in [
+                    "auto_fix",
+                    "auto_push",
+                    "post_every_reply",
+                    "solve_conflicts",
+                    "ask_again",
+                ] {
+                    if config[key].is_null() {
+                        config[key] = json!({"on": true});
+                    } else if config[key].is_object() && config[key]["on"].is_null() {
+                        config[key]["on"] = Value::Bool(true);
+                    }
+                }
+                if config["tickets"].is_null() {
+                    config["tickets"] = json!({"ask_reviewers": true});
+                } else if config["tickets"].is_object()
+                    && config["tickets"]["ask_reviewers"].is_null()
+                {
+                    config["tickets"]["ask_reviewers"] = Value::Bool(true);
                 }
                 config.to_string()
             }

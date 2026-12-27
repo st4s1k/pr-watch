@@ -312,7 +312,7 @@ impl MyTickets<'_> {
                     chats,
                     pending,
                 };
-                opening.needed(ui, "", 0);
+                let _ = opening.needed(ui, "", 0);
                 for group in &answer.groups {
                     opening.group(ui, group);
                 }
@@ -509,8 +509,8 @@ impl Opening<'_> {
                 ));
             }
         }
+        kids.extend(self.needed(ui, &row.key, depth));
         Branch::from_head(head.left(), head_cy, depth, &kids).paint(ui);
-        self.needed(ui, &row.key, depth);
         if depth <= 1 {
             let hair = Stroke::new(theme::KIT_STROKE, theme::tokens(ui.ctx()).hair);
             ui.painter().hline(head.x_range(), ui.cursor().top(), hair);
@@ -518,10 +518,14 @@ impl Opening<'_> {
         head
     }
 
-    fn needed(&mut self, ui: &mut Ui, key: &str, depth: u8) {
+    fn needed(&mut self, ui: &mut Ui, key: &str, depth: u8) -> Vec<Kid> {
+        let mut kids = Vec::new();
         for ask in self.needs.get(key).into_iter().flatten() {
-            NeededCard { ask, depth }.show(ui, self.asks);
+            let rect = NeededCard { ask, depth }.show(ui, self.asks);
+            let cy = rect.top() + f32::from(theme::PAD_MARGIN) + theme::ROW / 2.0;
+            kids.push(Kid::sub_line(rect, depth + 1, cy));
         }
+        kids
     }
 
     fn run(&mut self, ui: &Ui, row: &TicketRow, version: StateVersion, action: &RowAction) {

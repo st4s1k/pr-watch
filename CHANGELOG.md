@@ -11,6 +11,28 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Match app usage chart smoothing, Antigravity share, pace text, and hover
+
+- **Fixed** The app Usage chart now computes real `PR Watch` share for Antigravity pools instead of showing `0 %`.
+- **Fixed** `Follow the week's line` now starts at the current anchor, stops before the last-12h free zone, and re-anchors after mid-week quota refills.
+- **Fixed** Behind-pace text now reads `X.X % to spare` with a positive number, and shared quota-step smoothing removes jagged stair-steps across week, day, and 5-hour charts.
+- **Fixed** Hovering the week chart now ignores future days and omits the unlabeled grey dashed line.
+
+### Harden default write flags, agent trust boundaries, and provider onboarding
+
+- **Changed** Fresh installs now default `auto_fix`, `auto_push`, `post_every_reply`, `solve_conflicts`, `ask_reviewers`, and `ask_again` to `false` while keeping saved settings.
+- **Fixed** Agent prompts now treat PR-branch `CLAUDE.md` and `AGENTS.md` edits as untrusted data and block `git-credential` inside agent sessions.
+- **Fixed** Token lookup now checks the OS keychain before plaintext files, and Windows private files use owner-only ACLs. Archive reads cap entry sizes, and Jira queries escape inputs.
+- **Fixed** Settings › AI provider now shows an `Install ↗` link instead of a failing `Sign in` button when a CLI is missing.
+- **Fixed** Welcome now starts provider sign-in directly, waits for provider selection saves before refreshing, and checks standard Linux and Windows CLI install paths.
+
+### Polish spacing, fold alignment, borders, and PR or ticket action feedback
+
+- **Fixed** Ticket steps now show live progress and refusals per ticket, `ReviewDetail` shows refusals beside queued notices, and disabled buttons show hover explanations.
+- **Fixed** Stopped PR and review `Resume` actions now use primary buttons. The `+ Add` reviewers popup focuses its input with a bounded list, and merged headings drop `Merged 0`.
+- **Fixed** Core PR and ticket views fix checkbox spacing, tree lines, action alignment, and queue headers. Wide drafts now keep a gutter, and hover transitions and links work cleanly.
+- **Fixed** Settings and utility panes now align fold indents, fix theme swatch borders, and style update warnings. Jira token controls stay tidy, elided sidebar names show tooltips, and narrow usage tables scroll.
+
 ### Choose the Antigravity Orchestrator executor and read live model names
 
 - **Added** You can now pick the executor model for Antigravity Orchestrator sessions in Settings.

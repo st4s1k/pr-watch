@@ -32,7 +32,7 @@ struct SwitchRow<'a> {
     name: &'a str,
     enabled: bool,
     waits: bool,
-    claim: Option<&'a TicketClaim>,
+    disabled_tip: Option<&'a str>,
 }
 
 impl SwitchRow<'_> {
@@ -48,9 +48,12 @@ impl SwitchRow<'_> {
             })
             .inner;
         let changed = switch.changed();
-        if let Some(claim) = self.claim {
-            label.on_hover_text(&claim.hover);
-            switch.on_disabled_hover_text(&claim.hover);
+        if let Some(tip) = self
+            .disabled_tip
+            .filter(|tip| !self.enabled && !tip.is_empty())
+        {
+            label.on_hover_text(tip);
+            switch.on_disabled_hover_text(tip);
         }
         ui.end_row();
         changed.then_some(on)
@@ -80,7 +83,7 @@ impl CardBar {
                         name: "Auto-fix",
                         enabled: fix_enabled,
                         waits: pending.waits(&Control::AutoFix, &card.key),
-                        claim: claimed,
+                        disabled_tip: claimed.map(|claim| claim.hover.as_str()),
                     };
                     if let Some(on) = fix.show(ui, fix_on) {
                         action = Some(CardAction::AutoFix {
@@ -94,7 +97,9 @@ impl CardBar {
                         name: "Auto-push",
                         enabled: push_enabled,
                         waits: pending.waits(&Control::AutoPush, &card.key),
-                        claim: claimed,
+                        disabled_tip: claimed
+                            .map(|claim| claim.hover.as_str())
+                            .or((!fix_on).then_some("Turn on Auto-fix first")),
                     };
                     let push_on = shown(&Control::AutoPush, card.auto.auto_push);
                     if let Some(on) = push.show(ui, push_on) {
@@ -307,7 +312,10 @@ impl CardBar {
         };
         let place = InPlace::of(pending, &action);
         let tip = format!("Resumes from {} and starts its session again", stopped.left);
-        let pressed = !place.draw(ui) && Self::words(ui, "Resume", &tip).clicked();
+        let pressed = !place.draw(ui)
+            && widgets::main_button(ui, "Resume")
+                .on_hover_text(&tip)
+                .clicked();
         pressed.then_some(action)
     }
 

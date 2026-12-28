@@ -159,18 +159,24 @@ fn read_folders_follow_claude_config_dir_and_keep_tilde_without_it() {
 #[test]
 fn a_session_reads_the_plugin_folder_of_every_skill_it_lists() {
     let state = StateDir::new("/s");
-    let plugin = state.session_skills().display().to_string();
+    let plugin = state.session_skills();
     let review = with_launcher(&state, |launcher| {
         launcher.read_folders(Kind::Review, false)
     });
     for skill in prw_guard::spec(Kind::Review).skills {
         assert!(
-            review.contains(&format!("{plugin}/skills/{skill}")),
+            review.contains(&plugin.join("skills").join(skill).display().to_string()),
             "{skill}"
         );
     }
-    assert!(!review.contains(&plugin));
-    assert!(!review.contains(&format!("{plugin}/skills/prw-pr-conflict")));
+    assert!(!review.contains(&plugin.display().to_string()));
+    assert!(!review.contains(
+        &plugin
+            .join("skills")
+            .join("prw-pr-conflict")
+            .display()
+            .to_string()
+    ));
 }
 
 #[test]

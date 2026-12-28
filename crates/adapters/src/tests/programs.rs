@@ -344,6 +344,7 @@ fn the_killer_ends_the_programs_a_sign_in_started() {
 
 #[test]
 fn codesign_is_run_by_its_absolute_path() {
+    #[cfg(unix)]
     assert!(Path::new(CODESIGN).is_absolute());
     assert_eq!(CODESIGN, "/usr/bin/codesign");
     #[cfg(target_os = "macos")]

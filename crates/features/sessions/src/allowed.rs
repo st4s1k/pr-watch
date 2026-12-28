@@ -53,13 +53,16 @@ impl<'a> Allowed<'a> {
         if matches!(kind, Kind::Fix) {
             folders.push(
                 copies
-                    .join("prw-pr-implement/references")
+                    .join("prw-pr-implement")
+                    .join("references")
                     .display()
                     .to_string(),
             );
             folders.push(
                 plugin
-                    .join("skills/prw-pr-implement/references")
+                    .join("skills")
+                    .join("prw-pr-implement")
+                    .join("references")
                     .display()
                     .to_string(),
             );

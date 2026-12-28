@@ -236,6 +236,10 @@ fn an_update_line_opens_the_update_available_dialog() {
     assert!(harness.query_by_label("Update available").is_none());
     harness
         .get_by_label("pr-watch updated v1.261.16 \u{2192} v1.261.17")
+        .scroll_to_me();
+    harness.run_steps(4);
+    harness
+        .get_by_label("pr-watch updated v1.261.16 \u{2192} v1.261.17")
         .click();
     harness.run_steps(8);
     harness.get_by_label("Update available");

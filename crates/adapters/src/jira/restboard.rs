@@ -20,6 +20,7 @@ use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{BatchItem, TicketBoard, TicketScope};
 use prw_core::tokens::TokenPlace;
+use prw_types::outward::Outward;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
@@ -230,6 +231,13 @@ impl RestBoard {
 
     fn quoted(name: &str) -> String {
         format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+
+    fn check_outward(value: &Value) -> Result<(), Fail> {
+        Outward::check_json(value).map_err(|why| Fail::Failed {
+            status: Some(422),
+            line: why.to_string(),
+        })
     }
 
     fn clean_words(words: &str) -> String {
@@ -934,6 +942,7 @@ impl TicketBoard for RestBoard {
         body: &RichText,
         parent_id: Option<i64>,
     ) -> Result<Comment, Fail> {
+        Self::check_outward(body)?;
         let mut payload = json!({"body": body});
         if let Some(parent) = parent_id {
             payload["parentId"] = json!(parent);
@@ -945,6 +954,7 @@ impl TicketBoard for RestBoard {
     }
 
     fn edit_comment(&self, key: &TicketKey, id: &str, body: &RichText) -> Result<Comment, Fail> {
+        Self::check_outward(body)?;
         let raw = self.jira()?.put(
             &format!("/rest/api/3/issue/{key}/comment/{id}"),
             &json!({"body": body}),
@@ -958,6 +968,7 @@ impl TicketBoard for RestBoard {
         id: &str,
         body: &RichText,
     ) -> Result<Comment, Fail> {
+        Self::check_outward(body)?;
         let raw = self.jira()?.put(
             &format!("/rest/api/3/issue/{key}/comment/{id}?notifyUsers=false"),
             &json!({"body": body}),
@@ -975,6 +986,7 @@ impl TicketBoard for RestBoard {
     }
 
     fn create_ticket(&self, fields: &TicketFields) -> Result<TicketKey, Fail> {
+        Self::check_outward(fields)?;
         let made = self
             .jira()?
             .post("/rest/api/3/issue", &json!({"fields": fields}))?;
@@ -990,6 +1002,7 @@ impl TicketBoard for RestBoard {
     }
 
     fn edit_ticket(&self, key: &TicketKey, fields: &TicketFields) -> Result<(), Fail> {
+        Self::check_outward(fields)?;
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}"),
             &json!({"fields": fields}),
@@ -1035,6 +1048,7 @@ impl TicketBoard for RestBoard {
     }
 
     fn log_work(&self, key: &TicketKey, work: &WorklogEntry) -> Result<Wrote, Fail> {
+        Self::check_outward(&work.comment)?;
         self.jira()?.log_request(key, &work.body())
     }
 

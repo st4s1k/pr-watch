@@ -805,3 +805,106 @@ fn jira_rejects_non_loopback_http_and_allows_https_and_loopback() {
         );
     }
 }
+
+fn adf_doc(text: &str) -> prw_core::ticketboard::richtext::RichText {
+    json!({
+        "type": "doc",
+        "version": 1,
+        "content": [{
+            "type": "paragraph",
+            "content": [{"type": "text", "text": text}]
+        }]
+    })
+    .into()
+}
+
+#[test]
+fn jira_writes_refuse_tool_and_ai_mentions_without_sending_requests() {
+    let jira = FakeJira::start(&[
+        ("POST /rest/api/3/issue/PRJ-1/comment", r#"{"id": "1"}"#),
+        ("PUT /rest/api/3/issue/PRJ-1/comment/1", r#"{"id": "1"}"#),
+        ("POST /rest/api/3/issue", r#"{"key": "PRJ-2"}"#),
+        ("PUT /rest/api/3/issue/PRJ-1", ""),
+        (WORKLOGS, r#"{"worklogs": []}"#),
+        (LOG, r#"{"id": "9"}"#),
+    ]);
+    let rest = board(&jira);
+    let key = tk("PRJ-1");
+
+    for (text, phrase) in [
+        (
+            "Approved this scope on PR Watch before planning.",
+            "PR Watch",
+        ),
+        (
+            "Synced via ticket-workflow after rebase.",
+            "ticket-workflow",
+        ),
+        ("Reviewed by Claude before handover.", "Claude"),
+        ("Generated with Claude Code locally.", "Claude Code"),
+        ("Drafted in Antigravity session.", "Antigravity"),
+        (
+            "Co-Authored-By: Helper <helper@example.test>",
+            "Co-Authored-By",
+        ),
+        ("Checked in pr-watch CLI.", "pr-watch"),
+    ] {
+        let doc = adf_doc(text);
+        for err in [
+            rest.add_comment(&key, &doc, None).unwrap_err(),
+            rest.edit_comment(&key, "1", &doc).unwrap_err(),
+            rest.edit_comment_quietly(&key, "1", &doc).unwrap_err(),
+            rest.create_ticket(&json!({"summary": text}).into())
+                .unwrap_err(),
+            rest.edit_ticket(&key, &json!({"description": doc}).into())
+                .unwrap_err(),
+            rest.log_work(&key, &WorklogEntry::with_text(600, NINE, text))
+                .unwrap_err(),
+        ] {
+            assert!(err.refuses_the_words(), "{phrase}: {err:?}");
+            assert!(
+                err.to_string().contains(phrase),
+                "expected {phrase} in {err}"
+            );
+        }
+    }
+
+    let split_adf = json!({
+        "type": "doc",
+        "version": 1,
+        "content": [{
+            "type": "paragraph",
+            "content": [
+                {"type": "text", "text": "Approved on PR"},
+                {"type": "text", "text": " Watch today."}
+            ]
+        }]
+    })
+    .into();
+    let split_err = rest.add_comment(&key, &split_adf, None).unwrap_err();
+    assert!(split_err.to_string().contains("PR Watch"), "{split_err}");
+
+    assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+}
+
+#[test]
+fn jira_writes_allow_normal_engineering_text() {
+    let jira = FakeJira::start(&[
+        ("POST /rest/api/3/issue/PRJ-1/comment", r#"{"id": "1"}"#),
+        ("PUT /rest/api/3/issue/PRJ-1/comment/1", r#"{"id": "1"}"#),
+        ("POST /rest/api/3/issue", r#"{"key": "PRJ-2"}"#),
+        ("PUT /rest/api/3/issue/PRJ-1", ""),
+    ]);
+    let rest = board(&jira);
+    let key = tk("PRJ-1");
+    let clean = adf_doc("Fixed retry timeout on order checks. Claudette verified staging.");
+
+    rest.add_comment(&key, &clean, None).expect("add_comment");
+    rest.edit_comment(&key, "1", &clean).expect("edit_comment");
+    rest.create_ticket(&json!({"summary": "Fix retry timeout", "description": clean}).into())
+        .expect("create_ticket");
+    rest.edit_ticket(&key, &json!({"description": clean}).into())
+        .expect("edit_ticket");
+
+    assert_eq!(jira.writes().len(), 4);
+}

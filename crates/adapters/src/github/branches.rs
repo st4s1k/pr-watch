@@ -246,6 +246,9 @@ impl GithubBranches<'_> {
         body: &Path,
         draft: bool,
     ) -> Wrote {
+        if let Err(refused) = GithubApi::check_outward(self.repo, title) {
+            return refused;
+        }
         let text = match std::fs::read_to_string(body) {
             Ok(text) => text,
             Err(why) => {
@@ -255,6 +258,9 @@ impl GithubBranches<'_> {
                 )))
             }
         };
+        if let Err(refused) = GithubApi::check_outward(self.repo, &text) {
+            return refused;
+        }
         let path = format!("repos/{}/pulls", self.repo.repo);
         let payload = json!({
             "title": title,

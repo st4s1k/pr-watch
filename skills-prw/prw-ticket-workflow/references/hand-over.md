@@ -5,7 +5,9 @@
 - **Never commit or push new work.** The user optimises imports, reviews, and pushes. Soft-reset the branch and say what is
   staged. Only push when told to. Standing exceptions: rebasing a dependent branch whose commit is unchanged when PR
   Watch does not (§7), and PR Watch's flow below.
-- **Run `ticket-workflow writing check <file>` on every Jira comment before posting it.**
+- **Run `ticket-workflow writing check <file>` on every Jira comment before posting it.** Never name PR Watch,
+  `pr-watch`, `ticket-workflow`, or AI tools or sessions (Claude, Claude Code, Antigravity, `Co-Authored-By`) in any
+  Jira comment, ticket, PR description, or GitHub reply.
 - **On a PR PR Watch covers, follow its flow without asking the user.** Build and stage each fix, answer the finding or
   comment with `ticket-workflow settled` (or `ticket-workflow reply` for a teammate's thread), then push the fixes, folded into the one commit with a lease, only
   after PR Watch's "push the fixes" message. Auto-push on is the user's yes, so don't ask. Right after that push run
@@ -93,7 +95,8 @@
   Not changed, Waiting on, For QA. Leave out "Differs from the ticket", "Not changed" and "Waiting on" when there is
   nothing to put there. "For QA" is always there, saying "No" with the reason when nothing can be tested.
   **Every AC built differently from its Jira text goes under "Differs from the ticket" without asking**: what the AC
-  says, what was built, and why its goal still holds or who agreed. Post it with
+  says, what was built, and why its goal still holds or who agreed. Never mention PR Watch, `pr-watch`,
+  `ticket-workflow`, or any AI tool or session in the status comment or in any Jira or GitHub write. Post it with
   `ticket-workflow jira comment <STORY> JIRA-COMMENT.md`, then edit it with `--update <comment id>`. Keep the id
   in `WORK.md`, and open the comment in the browser. A Jira file is Markdown: `ticket-workflow jira` refuses Jira wiki markup (`# ` lists, `{{code}}`, `[text|url]`) and names the Markdown to write. A task with no story is its own story here.
   **PR links come from `ticket-workflow read pr <repo> <n>`, never typed.** A typed link to the wrong host leads

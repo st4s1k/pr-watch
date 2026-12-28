@@ -116,7 +116,7 @@ fn a_review_that_would_wait_for_your_press_does_not_promise_to_go_on() {
     discover(&mut w);
     says_on_github(
         &mut w,
-        "PR Watch quit mid-review. A new push starts another review.",
+        "The review runner quit mid-review. A new push starts another review.",
         "background off",
     );
 }

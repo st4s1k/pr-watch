@@ -36,6 +36,9 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn comment(&self, body: &str) -> Wrote {
+        if let Err(refused) = GithubApi::check_outward(self.repo, body) {
+            return refused;
+        }
         let path = format!("repos/{}/issues/{}/comments", self.repo.repo, self.number);
         match self
             .github
@@ -47,6 +50,9 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn reply(&self, thread: &str, body: &str) -> Wrote {
+        if let Err(refused) = GithubApi::check_outward(self.repo, body) {
+            return refused;
+        }
         let body = Footer::Short.add(body);
         self.github
             .write_graphql(self.repo, REPLY, &json!({"thread": thread, "body": body}))
@@ -81,6 +87,9 @@ impl GithubPr<'_> {
     pub(super) fn edit(&self, edit: &Edit) -> Wrote {
         let mut payload = serde_json::Map::new();
         if let Some(title) = &edit.title {
+            if let Err(refused) = GithubApi::check_outward(self.repo, title) {
+                return refused;
+            }
             payload.insert("title".into(), Value::String(title.clone()));
         }
         if let Some(body_file) = &edit.body_file {
@@ -88,6 +97,9 @@ impl GithubPr<'_> {
                 Ok(body) => body,
                 Err(why) => return refused(&format!("cannot read {body_file}: {why}")),
             };
+            if let Err(refused) = GithubApi::check_outward(self.repo, &body) {
+                return refused;
+            }
             payload.insert("body".into(), Value::String(body));
         }
         if let Some(base) = &edit.base {
@@ -118,6 +130,9 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn comment_once(&self, body: &str) -> Wrote {
+        if let Err(refused) = GithubApi::check_outward(self.repo, body) {
+            return refused;
+        }
         match self.ended() {
             Ok(true) => return Wrote::Already,
             Ok(false) => {}
@@ -322,6 +337,14 @@ impl GithubPr<'_> {
         body: &str,
         inline: &[Inline],
     ) -> Wrote {
+        if let Err(refused) = GithubApi::check_outward(self.repo, body) {
+            return refused;
+        }
+        for one in inline {
+            if let Err(refused) = GithubApi::check_outward(self.repo, &one.body) {
+                return refused;
+            }
+        }
         let mut payload = json!({"event": event.word(), "commit_id": head.as_str()});
         if !inline.is_empty() {
             payload["comments"] = inline
@@ -346,6 +369,9 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn edit_review(&self, id: &str, body: &str) -> Wrote {
+        if let Err(refused) = GithubApi::check_outward(self.repo, body) {
+            return refused;
+        }
         let path = format!("{}/{id}", self.reviews_path());
         self.github.write_rest(
             self.repo,
@@ -382,6 +408,9 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn dismiss(&self, id: &str, message: &str) -> Wrote {
+        if let Err(refused) = GithubApi::check_outward(self.repo, message) {
+            return refused;
+        }
         if self.review_off(id) {
             return Wrote::Already;
         }

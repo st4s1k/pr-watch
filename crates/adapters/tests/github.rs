@@ -2749,4 +2749,153 @@ mod github_owner_reviews {
             .expect_err("chunk 2 timeout must fail");
         assert!(matches!(err, prw_core::HostError::TimedOut), "{err:?}");
     }
+
+    #[test]
+    fn github_writes_refuse_tool_and_ai_mentions_without_sending_requests() {
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 1}},
+            {"call": "PATCH repos/acme/orders/issues/comments/1", "body": {}},
+            {"call": "PATCH repos/acme/orders/pulls/comments/1", "body": {}},
+            {"call": "PATCH repos/acme/orders/pulls/167", "body": {}},
+            {"call": "POST repos/acme/orders/pulls", "body": {"html_url": "https://example/1"}},
+            {"call": "POST repos/acme/orders/pulls/167/reviews", "body": {"id": 1}},
+            {"call": "PUT repos/acme/orders/pulls/167/reviews/1", "body": {}},
+            {"call": "PUT repos/acme/orders/pulls/167/reviews/1/dismissals", "body": {}},
+            {"call": "POST graphql", "body": {}}
+        ]));
+        let github = GithubApi::new();
+        let target = repo();
+        let pr = prw_types::PrNumber::new(167);
+        let head: prw_types::CommitSha = "abcdef0".parse().unwrap();
+
+        for (text, phrase) in [
+            ("Approved on PR Watch.", "PR Watch"),
+            ("Synced via ticket-workflow.", "ticket-workflow"),
+            ("Written by Claude.", "Claude"),
+            ("Fixed with Claude Code.", "Claude Code"),
+            ("Drafted in Antigravity.", "Antigravity"),
+            ("Co-Authored-By: Dev <dev@example.test>", "Co-Authored-By"),
+            ("Checked in pr-watch.", "pr-watch"),
+        ] {
+            let body_file = s.root().join("bad-body.md");
+            std::fs::write(&body_file, text).expect("body file");
+            let clean_file = s.root().join("clean-body.md");
+            std::fs::write(&clean_file, "Fixed retry timeout.").expect("clean file");
+            let inline = [prw_core::githost::Inline {
+                path: "src/lib.rs".into(),
+                line: 10,
+                body: text.into(),
+            }];
+
+            let check = |result: Wrote| match result {
+                Wrote::Refused(why) => {
+                    assert!(why.0.contains(phrase), "expected {phrase} in {}", why.0);
+                }
+                other => panic!("expected Refused for {phrase}, got {other:?}"),
+            };
+            check(github.comment(&target, pr, text));
+            check(github.note(&target, pr, text));
+            check(github.reply(&target, pr, "PRRT_1", text));
+            check(github.edit_comment(&target, "1", text));
+            check(github.edit_inline(&target, "1", text));
+            check(github.edit(
+                &target,
+                pr,
+                &prw_core::githost::Edit {
+                    title: Some(text.into()),
+                    ..prw_core::githost::Edit::default()
+                },
+            ));
+            check(github.edit(
+                &target,
+                pr,
+                &prw_core::githost::Edit {
+                    body_file: Some(body_file.to_string_lossy().into_owned()),
+                    ..prw_core::githost::Edit::default()
+                },
+            ));
+            check(github.create_pr(&target, "feature/x", "main", text, &clean_file, false));
+            check(github.create_pr(
+                &target,
+                "feature/x",
+                "main",
+                "Fix timeout",
+                &body_file,
+                false,
+            ));
+            check(github.review(
+                &target,
+                pr,
+                prw_core::githost::ReviewEvent::Comment,
+                &head,
+                text,
+                &[],
+            ));
+            check(github.review(
+                &target,
+                pr,
+                prw_core::githost::ReviewEvent::Comment,
+                &head,
+                "",
+                &inline,
+            ));
+            check(github.edit_review(&target, pr, "1", text));
+            check(github.dismiss(&target, pr, "1", text));
+        }
+        assert!(s.github_seen().is_empty(), "{:?}", s.github_seen());
+    }
+
+    #[test]
+    fn github_writes_allow_normal_text_markers_and_pr_watch_repos() {
+        let prw_repo = prw_types::settings::Repo {
+            repo: "acme/pr-watch-dev".parse().unwrap(),
+            name: "pr-watch-dev".parse().unwrap(),
+            host: String::new(),
+            me: "me".parse().ok(),
+            folder: String::new(),
+        };
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/issues/167/comments", "has": ["push-note"], "body": {"id": 2}},
+            {"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 1}},
+            {"call": "POST repos/acme/pr-watch-dev/issues/9/comments", "body": {"id": 3}},
+            {"call": "POST repos/acme/pr-watch-dev/pulls", "body": {"html_url": "https://example/9"}}
+        ]));
+        let github = GithubApi::new();
+        let pr = prw_types::PrNumber::new(167);
+
+        assert_eq!(
+            github.comment(&repo(), pr, "Fixed retry timeout on order checks."),
+            Wrote::Done("1".into())
+        );
+        assert_eq!(
+            github.comment(
+                &repo(),
+                pr,
+                "<!-- pr-watch:push-note -->\nFixed retry timeout on order checks."
+            ),
+            Wrote::Done("2".into())
+        );
+        assert_eq!(
+            github.comment(
+                &prw_repo,
+                prw_types::PrNumber::new(9),
+                "Updated pr-watch guard for PR Watch."
+            ),
+            Wrote::Done("3".into())
+        );
+        let body_file = s.root().join("prw-body.md");
+        std::fs::write(&body_file, "Updated pr-watch and ticket-workflow.").expect("body");
+        assert_eq!(
+            github.create_pr(
+                &prw_repo,
+                "fix/guard",
+                "main",
+                "Update pr-watch guard",
+                &body_file,
+                false
+            ),
+            Wrote::Done("https://example/9".into())
+        );
+        assert_eq!(s.github_seen().len(), 4);
+    }
 }

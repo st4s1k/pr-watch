@@ -60,9 +60,9 @@ impl StopCause {
             },
             Self::TimeLimit => format!("The review hit its time limit. {next}"),
             Self::NoAnswer => format!("The session stopped answering. {next}"),
-            Self::AppError => format!("An error in PR Watch stopped this pass. {next}"),
+            Self::AppError => format!("An internal error stopped this pass. {next}"),
             Self::NewCommits => "New commits arrived. The next review covers them.".into(),
-            Self::Interrupted => format!("PR Watch quit mid-review. {next}"),
+            Self::Interrupted => format!("The review runner quit mid-review. {next}"),
             Self::StopPressed => {
                 "The reviewer stopped this pass. A new push starts another review.".into()
             }

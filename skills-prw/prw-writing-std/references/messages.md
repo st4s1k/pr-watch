@@ -24,7 +24,9 @@ The message must work with zero context.
   Never walk the reader through the mechanism to arrive at the point, because they should know what is wrong
   from the first sentence. Words like "never runs", "dead", "useless", "wrong", "does nothing" are
   the right words when they are true; do not soften them to "may not", "in some cases", "could".
-- Never mention Claude or AI anywhere in the message. No footers, no attribution.
+- Never name PR Watch, `pr-watch`, `ticket-workflow`, or AI tools or sessions in Jira comments, tickets, PR
+  descriptions, or GitHub replies. That includes Claude, Claude Code, Antigravity, and `Co-Authored-By` trailers. No
+  footers, no attribution.
 
 ### Format
 

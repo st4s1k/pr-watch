@@ -8,7 +8,7 @@ use prw_core::githost::{
     CheckRun, CommitAuthor, Compared, Detail, Edit, EndedPr, Facts, GitHost, HostComment,
     HostReview, Inline, Keyed, LineComment, MergeMethod, MergedReview, OpenPr, Posted, PrBatch,
     PrState, RepoDocument, RepoProbe, ReviewEvent, RunFilter, RunJob, SignInRefused, Standing,
-    Summary, Thread, ThreadTalk, Unread, VisibleRepo, WorkflowRun, Wrote,
+    Summary, Thread, ThreadTalk, Unread, VisibleRepo, Why, WorkflowRun, Wrote,
 };
 use prw_core::process::Failed;
 use prw_core::releasefeed::ReleaseFeed;
@@ -180,6 +180,27 @@ impl GithubApi {
         self.api
             .graphql(host, query, variables, limit)
             .map_err(Error::from_failed)
+    }
+
+    pub(super) fn check_outward(repo: &Repo, text: &str) -> Result<(), Wrote> {
+        if prw_types::outward::Outward::allows_repo(repo.repo.name()) {
+            return Ok(());
+        }
+        prw_types::outward::Outward::check(text).map_err(|why| Wrote::Refused(Why(why.to_string())))
+    }
+
+    fn patch_comment(
+        &self,
+        repo: &Repo,
+        path: &str,
+        footer: prw_types::footer::Footer,
+        body: &str,
+    ) -> Wrote {
+        if let Err(refused) = Self::check_outward(repo, body) {
+            return refused;
+        }
+        let payload = json!({"body": footer.add(body)});
+        self.write_rest(repo, "PATCH", path, Some(payload))
     }
 
     pub(super) fn write_rest(
@@ -578,14 +599,12 @@ impl GitHost for GithubApi {
 
     fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
         let path = format!("repos/{}/issues/comments/{id}", repo.repo);
-        let payload = json!({"body": prw_types::footer::Footer::Short.add(body)});
-        self.write_rest(repo, "PATCH", &path, Some(payload))
+        self.patch_comment(repo, &path, prw_types::footer::Footer::Short, body)
     }
 
     fn edit_inline(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
         let path = format!("repos/{}/pulls/comments/{id}", repo.repo);
-        let payload = json!({"body": prw_types::footer::Footer::Inline.add(body)});
-        self.write_rest(repo, "PATCH", &path, Some(payload))
+        self.patch_comment(repo, &path, prw_types::footer::Footer::Inline, body)
     }
 
     fn resolve(&self, repo: &Repo, thread: &str) -> Wrote {

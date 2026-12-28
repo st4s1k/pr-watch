@@ -77,7 +77,7 @@ mod writing_tells {
     "# Title\n\nThen (2026-11-10): the picker shows wide tiles.\n",
     "# Title\n\nWhy: the old look was easier to scan.\n",
     "# Title\n\n- Then (2026-11-10): the picker shows wide tiles.\n1. Why: the old look was easier to scan.\n",
-    "# Title\n\n## Claude Code Review Tool\n\nAsk the Claude Code Review Tool about it.\n",
+    "# Title\n\n## Rust Code Review Tool\n\nAsk the Rust Code Review Tool about it.\n",
     "# Title\n\n## Release notes follow the standard\n",
     "# Title\n\nThe cache is plain and small.\n",
 ];
@@ -190,5 +190,33 @@ mod writing_tells {
         let (code, out) = run(&s, "review.json", text);
         assert_eq!(code, 1, "{out}");
         assert!(out.contains("review.json:3: unslop 14: "), "{out}");
+    }
+
+    #[test]
+    fn writing_check_flags_pr_watch_and_ai_tool_mentions_in_outward_files() {
+        let s = Sandbox::new(PRW);
+        for (text, phrase) in [
+            (
+                "# Status\n\nApproved this scope on PR Watch before planning.\n",
+                "PR Watch",
+            ),
+            (
+                "# Status\n\nSynced via ticket-workflow after rebase.\n",
+                "ticket-workflow",
+            ),
+            (
+                "# Status\n\nReviewed by Claude before handover.\n",
+                "Claude",
+            ),
+        ] {
+            let (code, out) = run(&s, "JIRA-COMMENT.md", text);
+            assert_eq!(code, 1, "{phrase}: {out}");
+            assert!(
+                out.contains(&format!(
+                    "JIRA-COMMENT.md:3: unslop 34: tool or AI self-mention \"{phrase}\""
+                )),
+                "{phrase}: {out}"
+            );
+        }
     }
 }

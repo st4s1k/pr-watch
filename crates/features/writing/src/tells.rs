@@ -1,3 +1,5 @@
+use prw_types::outward::Outward;
+
 use crate::blocks::blocks;
 use crate::plain::{plain, without_code};
 
@@ -154,6 +156,57 @@ const MINOR: &[&str] = &[
 ];
 
 const EXAMPLE_LEAD: &[&str] = &["example", "examples", "following", "follows", "instance"];
+
+const DOC_DIRS: &[&str] = &[
+    "skills-prw",
+    "skills",
+    "docs",
+    "decisions",
+    "changelog",
+    "references",
+    "specs",
+];
+
+const DOC_SUBDIRS: &[[&str; 2]] = &[["dev", "memory"], ["dev", "agents"]];
+
+const DOC_FILES: &[&str] = &[
+    "skill",
+    "skill.md",
+    "readme.md",
+    "changelog.md",
+    "decisions.md",
+    "building.md",
+    "contributing.md",
+    "claude.md",
+    "agents.md",
+    "accessibility.md",
+    "security.md",
+    "code_of_conduct.md",
+    "team.example.md",
+    "thin-skill.example.md",
+    "work.md",
+    "briefing.md",
+];
+
+pub fn is_doc_or_skill(path: &str) -> bool {
+    let normalized = path.replace('\\', "/");
+    let parts: Vec<&str> = normalized.split('/').filter(|p| !p.is_empty()).collect();
+    let Some((name, dirs)) = parts.split_last() else {
+        return false;
+    };
+    if DOC_FILES.iter().any(|doc| doc.eq_ignore_ascii_case(name))
+        || name.to_ascii_lowercase().contains("changelog")
+    {
+        return true;
+    }
+    dirs.iter()
+        .any(|dir| DOC_DIRS.iter().any(|doc| doc.eq_ignore_ascii_case(dir)))
+        || dirs.windows(2).any(|pair| {
+            DOC_SUBDIRS.iter().any(|[parent, child]| {
+                pair[0].eq_ignore_ascii_case(parent) && pair[1].eq_ignore_ascii_case(child)
+            })
+        })
+}
 
 fn is_arrow(c: char) -> bool {
     matches!(c, '\u{2190}'..='\u{21FF}' | '\u{27F5}'..='\u{27FF}' | '\u{2794}'..='\u{27BF}')
@@ -443,7 +496,22 @@ pub fn pronouns(text: &str) -> Vec<Pronoun> {
     out
 }
 
-pub fn tells(text: &str) -> Vec<Tell> {
+fn outward_mentions(line: usize, block: &str, out: &mut Vec<Tell>) {
+    let chars: Vec<char> = block.chars().collect();
+    for hit in Outward::find_all(block) {
+        out.push(Tell {
+            line: line_at(line, &chars, hit.at),
+            id: 34,
+            what: format!("tool or AI self-mention \"{}\"", hit.phrase),
+        });
+    }
+}
+
+pub fn tells_for(path: &str, text: &str) -> Vec<Tell> {
+    tells_with(text, !is_doc_or_skill(path))
+}
+
+fn tells_with(text: &str, check_outward: bool) -> Vec<Tell> {
     let text = text.trim_start_matches('\u{feff}');
     let lines: Vec<&str> = text.split('\n').collect();
     let all = blocks(text);
@@ -465,6 +533,9 @@ pub fn tells(text: &str) -> Vec<Tell> {
         not_just(*line, &chars, &low, &mut out);
         symbols(*line, &chars, &mut out);
         curly(*line, block, &mut out);
+        if check_outward {
+            outward_mentions(*line, block, &mut out);
+        }
         if is_heading(*line) {
             title_case(*line, &chars.iter().collect::<String>(), &names, &mut out);
         } else {

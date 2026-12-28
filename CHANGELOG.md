@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Block PR Watch and AI tool mentions on Jira and GitHub
+- **Fixed** Outgoing Jira and GitHub writes now refuse text that mentions PR Watch, `pr-watch`,
+  `ticket-workflow`, Claude, Claude Code, Antigravity, or `Co-Authored-By`. Writes to repos named
+  `pr-watch` still allow those names.
+- **Fixed** `ticket-workflow writing check` now flags tool and AI self-mentions in outward text files
+  while leaving skill and doc files alone.
+- **Changed** The `prw-writing-std` and `prw-ticket-workflow` skills now forbid naming PR Watch,
+  `ticket-workflow`, or AI tools in outgoing Jira and GitHub text.
+
 ### Fixed signed developer edition downloads
 
 - **Fixed** Signed developer edition downloads now work again because `download_verified` requests and checks the checksum signature file.

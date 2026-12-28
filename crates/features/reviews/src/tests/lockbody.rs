@@ -108,11 +108,8 @@ fn a_stop_that_can_be_tried_again_gives_its_reason_and_what_comes_next() {
     let reasons = [
         (StopCause::NoAnswer, "The session stopped answering."),
         (StopCause::TimeLimit, "The review hit its time limit."),
-        (
-            StopCause::AppError,
-            "An error in PR Watch stopped this pass.",
-        ),
-        (StopCause::Interrupted, "PR Watch quit mid-review."),
+        (StopCause::AppError, "An internal error stopped this pass."),
+        (StopCause::Interrupted, "The review runner quit mid-review."),
         (StopCause::Unknown, "The review stopped early."),
     ];
     for (cause, reason) in reasons {

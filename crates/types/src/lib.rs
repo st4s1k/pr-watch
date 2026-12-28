@@ -22,6 +22,7 @@ pub mod model;
 pub mod oldpaths;
 pub mod optid;
 pub mod outside;
+pub mod outward;
 pub mod paths;
 pub mod prkey;
 pub mod quotaseries;

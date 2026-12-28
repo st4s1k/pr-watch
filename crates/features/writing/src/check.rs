@@ -24,7 +24,7 @@ impl Check<'_> {
             .iter()
             .filter(|(_, words)| words.len() > LIMIT)
             .collect();
-        let tells = crate::tells::tells(text);
+        let tells = crate::tells::tells_for(path, text);
         let pronouns = crate::tells::pronouns(text);
         let mut lines: Vec<String> = long
             .iter()

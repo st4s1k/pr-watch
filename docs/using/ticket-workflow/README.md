@@ -5,7 +5,7 @@ It is off until you turn it on. It is a skill that takes a Jira ticket from plan
 
 ## Turn it on
 
-Settings › **AI provider** has the **Ticket-workflow skill** checkbox.
+In PR Watch Plus, Settings › **AI provider** has the **Ticket-workflow skill** checkbox (hidden in base PR Watch).
 
 - **Ticket-workflow skill** has Claude take a Jira ticket from plan to merge in your own session. It installs
   PR Watch's `prw-ticket-workflow`, like the review skills. It is a copy you may edit, and updates keep it.

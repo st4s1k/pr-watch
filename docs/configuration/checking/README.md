@@ -22,7 +22,7 @@ to 1 h). Rule: at least half a minute, or Manual.
 
 A macOS notification for each new PR event, and for an error: the first time, again while it goes on (below),
 and once it has worked again for 10 min. A click on a PR's notification opens the dashboard at its card, scrolled to
-and lit; **Open on GitHub** is on the card. A PR no longer open gets one line on its tab, with its GitHub link. Only
+and lit; click the PR number link at the top of the card to open it on GitHub. A PR no longer open gets one line on its tab, with its GitHub link. Only
 the running app posts and handles notifications. An error's opens what it names. Turn
 it off if you only want to look at the dashboard. A critical error
 (nothing is checked or posted) notifies also when this is off, and in Manual; only Shut down silences it.

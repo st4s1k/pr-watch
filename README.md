@@ -28,7 +28,7 @@ GitHub notifications treat every push and comment alike, while cloud review bots
 
 **Your own PRs (PR Watch Plus).** Every PR shows four stages from review to merge. Automated reviews check your own PRs locally first, and fixes run in an isolated git worktree so your local checkout stays clean. Per-PR switches control `Auto-fix` and `Auto-push`, while `Auto-rebase` and `Auto-merge` stay explicit options in Settings.
 
-**Tickets, chat, and safety (PR Watch Plus).** If you connect Jira Cloud, **My tickets** loads your sprint right away and refreshes in the background. **Start** plans one test per acceptance criterion, builds, and opens a draft PR, pausing when you must decide. Built-in **Chat** quotes findings and drafts follow-up Jira tickets inline. Command guards block pushes to `main` and unapproved Jira edits. When both Claude Code and Antigravity are signed in, PR Watch switches automatically if one hits a usage cap.
+**Tickets and safety (PR Watch Plus).** If you connect Jira Cloud, **My tickets** loads your sprint right away and refreshes in the background. **Start** plans one test per acceptance criterion, builds, and opens a draft PR, pausing when you must decide. Built-in **Chat** (also in base PR Watch) quotes findings, and in PR Watch Plus adds Jira quick chips and inline Jira ticket drafting. Command guards block pushes to `main` and unapproved Jira edits. When both Claude Code and Antigravity are signed in, PR Watch switches automatically if one hits a usage cap.
 
 ## Editions
 
@@ -36,13 +36,13 @@ Both editions share `~/.pr-watch`, so switching between them keeps your settings
 
 ### <img src="crates/window/assets/icon.svg" width="64" align="absmiddle" alt="PR Watch icon, a white radar P with an amber ping on a blue tile"> PR Watch
 
-Watch and review teammates' pull requests with queue, repos, detail, sessions, logs, errors, and usage. Download `PR-Watch-vX.Y.Z.dmg` from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest) on macOS.
+Watch and review teammates' pull requests with queue, repos, detail, chat, sessions, logs, errors, and usage. Download `PR-Watch-vX.Y.Z.dmg` from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest) on macOS.
 
 ![PR Watch in Spring Night showing PR reviews on the left and the docked Usage pace chart on the right](docs/using/pr-watch-standard.png)
 
 ### <img src="crates/window/assets/icon-plus.svg" width="64" align="absmiddle" alt="PR Watch Plus icon, a white radar P with an amber plus on a purple tile"> PR Watch Plus
 
-Everything in PR Watch, plus **My PRs**, **My tickets** (Jira Cloud), **Chat**, `Auto-fix`, and `Auto-push`. Download `PR-Watch-Plus-vX.Y.Z.dmg` from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest) on macOS.
+Everything in PR Watch, plus **My PRs**, **My tickets** (Jira Cloud), Jira ticket drafting and Jira quick chips in **Chat**, `Auto-fix`, and `Auto-push`. Download `PR-Watch-Plus-vX.Y.Z.dmg` from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest) on macOS.
 
 ![PR Watch Plus in Spring Night showing My PRs on the left and PR details on the right](docs/using/dashboard-all.png)
 

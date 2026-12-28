@@ -15,7 +15,7 @@ On Linux and Windows, **Cmd** maps to **Ctrl**.
 | Search PRs and tickets | `Cmd+Shift+F` |
 | Find in this pane | `Cmd+F` |
 | Next view or tool | `Ctrl+Tab` |
-| Show view or tool 1–9 (named after its target; defaults: `Cmd+1` PR reviews, `Cmd+2` My PRs, `Cmd+3` My tickets when Jira is signed in, then open tools) | `Cmd+1`–`Cmd+9` |
+| Show view or tool 1–9 (named after its target; defaults: `Cmd+1` PR reviews, plus `Cmd+2` My PRs and `Cmd+3` My tickets in PR Watch Plus when Jira is signed in, followed by all docked rail tools in slot order) | `Cmd+1`–`Cmd+9` |
 
 ## Changing a shortcut
 

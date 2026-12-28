@@ -11,8 +11,8 @@ Open Settings with the gear in the top bar and pick **My PRs**.
 | Checkbox | Key and default | What it does |
 | --- | --- | --- |
 | **Private review** | `auto_review.mine.on` (`true`) | Reviews your own PRs locally on new PRs, pushes, and text edits. Off leaves only **Review now**. |
-| **Auto-fix** | `auto_fix.on` (`true`) | Gives each PR its own **Auto-fix** switch to route findings, comments, and failing checks to its session. |
-| **Auto-push** | `auto_push.on` (`true`) | Gives each PR its own **Auto-push** switch to commit and push settled fixes after review. |
+| **Auto-fix** | `auto_fix.on` (`false`) | Gives each PR its own **Auto-fix** switch to route findings, comments, and failing checks to its session. |
+| **Auto-push** | `auto_push.on` (`false`) | Gives each PR its own **Auto-push** switch to commit and push settled fixes after review. |
 | **Auto-rebase** | `auto_rebase.on` (`false`) | Rebases your behind PRs onto main and pushes during working hours ([My PRs](../../using/my-prs/README.md#auto-rebase)). |
 | **Auto-merge** | `auto_merge.on` (`false`) | Merges ready PRs into main once approved, green, and clear of open items. Cannot be undone. |
 
@@ -42,22 +42,22 @@ Asks reviewers on a PR that a session of PR Watch built for a ticket. For a PR y
 
 Once per PR, at the check after it is ready, PR Watch asks if GitHub asked nobody and nobody reviewed yet. It asks the repo's whole reviewer group, or the default group. With no group set, it asks one recent reviewer, in turn. Never on a draft, never a bot or you. **Groups ›** links to [Groups](../repos-and-rules/README.md#groups).
 
-Key `tickets.ask_reviewers`, default `true`.
+Key `tickets.ask_reviewers`, default `false`.
 
 ### Post every reply
 
 Posts your session's "not changed" replies to teammate comments on GitHub automatically, after any fix push. That comment then holds **Merge** until its author reads your reply, resolves the thread, or approves. Off leaves those replies waiting for your **Post** on the card.
 
-Key `post_every_reply.on`, default `true`.
+Key `post_every_reply.on`, default `false`.
 
 ### Ask again after fixes
 
 When a push loses a reviewer's approval or change request, PR Watch asks them to review again once their comments are answered. Clean rebases that change no patch do not re-request unless the repo dismisses approvals on push. Never asks a bot, you, or on a draft.
 
-Key `ask_again.on`, default `true`.
+Key `ask_again.on`, default `false`.
 
 ### Solve conflicts by itself
 
 Starts a dedicated conflict session (`<ticket>-<repo>-<pr>-conflict`) when your PR conflicts with main, once per main and PR head. Previously solved conflicts replay without a session. If the session cannot pick a side, it sends the conflict to **Your call**. Off waits for your **Solve**.
 
-Key `solve_conflicts.on`, default `true`.
+Key `solve_conflicts.on`, default `false`.

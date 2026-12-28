@@ -11,9 +11,8 @@ Open Settings with the gear in the top bar and pick **General**. **Install updat
 
 Keeps PR Watch up to date without you: a new release installs by itself, also while sessions work (they go on calling
 `pr-watch` and `ticket-workflow`), and you get a notification with what changed. Manual stops the PR checks only: updates still look every
-5 min and install by themselves. A release whose download is not attached yet is no update until it is. One that
-cannot install now (a running check, local changes, a download that failed, a `config.json` that does not read) is not announced: **Update** says why in
-its tooltip and dialog, and it tries again at the next check, within 5 min. With it on,
+5 min and install by themselves. A release whose download is not attached yet is no update until it is. If an update cannot install now, a running check or a failed download is not announced and retries after 30 min. Local changes are refused once and announced, and only an unreadable `config.json` waits silently for the next check. **Update** says why in
+its tooltip and dialog. With it on,
 **Check for updates** installs what it finds at once
 ([Updates → While a session works](../../using/updates/README.md#while-a-session-works)).
 Off: the top bar offers **Update**.

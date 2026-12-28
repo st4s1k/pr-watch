@@ -1,6 +1,6 @@
 # Settings › Reviews
 
-What a review may do, its switches, and its limits; plan use is in the Usage window (**View › Show Usage**). Back to
+What a review may do, its switches, and its limits; plan use is in the docked **Usage** panel (**Usage** button on the right rail or **View › Show Usage**). Back to
 [Configuration](../README.md) or the [README](../../../README.md). How reviews run:
 [Reviews with Claude Code](../../reviews/README.md).
 

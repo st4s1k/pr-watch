@@ -46,7 +46,7 @@ When **Not ready** reaches zero, the card turns green and reads **Ready to merge
 <summary>Card controls, ready checks, failing checks, and stopped sessions</summary>
 
 - **Seven ready checks.** A PR is ready when its latest commit passed private review, teammate comments are answered, and ticket criteria are met. Nothing may wait on people or another PR, block on a ticket question, fail checks, fall behind main, or wait for **Your call**.
-- **Card switches and actions.** An opened card stacks **Auto-fix**, **Auto-push**, and **Auto review**. Beside them sit **Review now**, **Go first**, **Pause**, **Resume**, and **Stop**. You also get **Send all to my session** (across every open finding on the card), **Wait for someone**, **What it did**, **Stages**, and **Open terminal**.
+- **Card switches and actions.** An opened card keeps **Auto-fix**, **Auto-push**, and **Auto review** inside the folded **Automation** section. Under the steps sit **Review now**, **Go first**, **Pause**, **Resume**, and **Stop**, alongside **Send all to my session** (across every open finding on the card), **Wait for someone**, **What it did**, **Stages**, and **Open terminal**.
 - **Hovering the live line.** Point at the live action line under the steps to read the full action and open **Sessions** in view-only mode.
 
 ![Pointer hovering the live progress line under the step strip](my-prs-live-line-hover.png)

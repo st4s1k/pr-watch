@@ -38,7 +38,7 @@ Welcome has one row for each thing that is missing, with what to do:
 - git, then the GitHub sign-in.
 - A provider: Claude Code or Antigravity, for automatic reviews and sessions.
 - A repo to watch.
-- The Jira login.
+- The Jira login (PR Watch Plus and Dev only, hidden in base PR Watch).
 
 ### Its menus and keys
 
@@ -180,8 +180,8 @@ release yet is never installed.
 - Once a look finds a new release, the watcher runs the same safe update by itself: also in Manual and also while
   sessions work ([While a session works](../using/updates/README.md#while-a-session-works)), once per release.
 - It sends one notification: *"PR watch updated to v1.2.0: …"*. No "Update available" before it.
-- One that cannot install now (a running check, local changes) waits for the next check, within 5 minutes: **Update**'s tooltip and
-  dialog say why and when it tries again, and actions.log has one line. A release whose download is not attached
+- If an update cannot install now, local changes are refused once and announced, a running check retries after 30 minutes (or skips while checking), and only an unreadable `config.json` waits silently for the next check. **Update**'s tooltip and
+  dialog say why and when it tries again, and `actions.log` has one line. A release whose download is not attached
   yet is no update until it is.
 - When it is not safe (see below), it leaves the **Update** button and tells you why, once.
 - A fetch or a download that fails, or a release archive that fails its checks, is tried again 30 minutes later without a notification.
@@ -199,7 +199,7 @@ Settings › **General**, looks right away.
 | Files in this copy have local changes | commit or revert them (`git status`), then update |
 | This copy has commits that are not in the new release | rebase them onto the release, or `git reset` to it |
 
-**By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && bin/ticket-workflow install` does the same.
+**By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && bin/ticket-workflow update skills` does the same (`bin/ticket-workflow install` without `--skills` skips skills).
 
 How releases are made: [Development → Releases](../development/README.md#releases).
 

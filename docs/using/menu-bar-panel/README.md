@@ -26,7 +26,7 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   wrap in full on a line below. Pressed, Check now makes the state say "Checking" until it answers.
 - **A question** (Shut down, or Quit while a review runs) opens under the first line, in place of the state and the
   counts: the question, one short line, then its answers as rows.
-- **Four counts**: **needs you**, **reviewing**, **queued**, **my PRs** (blue while some need you). A click
+- **Count tiles**: **needs you**, **reviewing**, and **queued** in base PR Watch, with a fourth **my PRs** tile in PR Watch Plus (blue while some need you). A click
   on one shows its PRs under it, headed by its name; the count stays on the tile. It opens nothing.
 - **One line a PR**: repo, title, and its number, failing check, step ("Step N of M · <what>" or "Starting in the
   background"), place ("1st in the queue", "2nd in the queue", or "Waits in the queue") or the state of its private
@@ -49,7 +49,7 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
 2. **Needs you** picked: the PRs waiting for you.
 3. **Reviewing** picked: the pass running now, with its step.
 4. **Queued** picked: what reviews next, in order.
-5. **My PRs** picked: yours and their private review.
+5. **My PRs** picked *(PR Watch Plus)*: yours and their private review.
 6. **Power**: the question first, as menu rows.
 7. **Manual**: only Check now checks.
 8. **Shut down**: nothing runs until Power on.
@@ -69,7 +69,7 @@ The single app process draws the menu-bar icon and panel in-process with no loca
 its place. Both refresh in-process every ten seconds while the panel is shut and every two while it is open.
 
 The panel has the status dot, age, interval pill, and Check now on the first line. It has a waiting release with Update,
-the four tiles with their first five PRs, and three quick switches (Auto review, Notifications, and Working hours).
+the count tiles (three in base PR Watch, four with **my PRs** in PR Watch Plus) with their first five PRs, and three quick switches (Auto review, Notifications, and Working hours).
 The grouped menu holds Open PR Watch, Errors, Sessions, Logs, and Settings…, above a footer with Shut down (or Power on)
 and Quit PR Watch. A click on a PR opens it on GitHub, and "+3 more" opens the pane.
 

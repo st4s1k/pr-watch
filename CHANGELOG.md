@@ -11,6 +11,20 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated docs and skills to match the app
+
+- **Changed** Nothing changes in the app, only the docs and bundled skills. The docs sweep of 2026-12-28 updated 26
+  documentation pages and 3 skill reference files.
+- **Fixed** Updated `README.md`, `docs/README.md`, and `docs/using/` pages for the docked **Usage** panel and the
+  folded **Automation** section. Noted base and Plus edition differences in **Chat**, the menu-bar panel, and
+  **Review queue**.
+- **Fixed** Updated `docs/configuration/`, `docs/install/README.md`, and `docs/reviews/README.md` for Plus-only
+  settings, fresh **My PRs** defaults, and `Claude subscription`. Also updated retry rules, `host/owner/name` repos,
+  and `bin/ticket-workflow update skills`.
+- **Fixed** Updated `docs/how-it-works/` and `docs/development/README.md` for active sessions, macOS-only tray
+  behavior, and clippy commands. Updated `prw-ticket-workflow` and `prw-pr-review` references for Local work plans and
+  `pr-watch read pr` commands.
+
 ### Split crates/adapters/src/gitcli.rs
 
 - **Changed** Nothing changes for you. `GitCli` now delegates diff, history, tree, remote, rebase, stash, and worktree calls to helper types under `crates/adapters/src/gitcli/`, cutting `gitcli.rs` from 1509 to 740 lines.

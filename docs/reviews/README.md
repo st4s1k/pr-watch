@@ -50,11 +50,11 @@ With automatic review on, PR Watch starts one background session per PR in its o
 
 | Area | How it works |
 |---|---|
-| **Two queues** | **PR reviews** and **My PRs** run separate workers (`auto_review.at_once.prs` and `.mine`, 1 to 8, smallest PR first). |
+| **Queues** | Base PR Watch runs the **PR reviews** queue (`auto_review.at_once.prs`, 1 to 8, smallest PR first). PR Watch Plus adds the separate **My PRs** queue (`auto_review.at_once.mine`) for private reviews. |
 | **Starvation limit** | A queued PR waiting 15 minutes (`max_wait`) moves to the front. **Review now** and **Go first** still go ahead. |
 | **Author wait** | Passes wait `quiet_minutes` (5 by default, max 3x) while your comments are open and unanswered. Set `0` to skip waiting. |
 | **Models** | Settings › AI provider › **Model per kind** sets model and effort per pass. Activity › **Models this week** tracks usage. |
-| **Time limits** | Passes stop after 30 awake minutes (`session_minutes`) and stay open 30 minutes (`stay_open_minutes`) for questions. Private reviews close automatically once clear. |
+| **Time limits** | Passes stop after 30 awake minutes (`session_minutes`) and stay open 30 minutes (`stay_open_minutes`) for questions. Private reviews *(PR Watch Plus)* close automatically once clear. |
 | **Review now** | Runs a full review anytime on any PR, even at an already reviewed head, while keeping resolved threads settled. |
 | **Stop vs End session** | **Stop** ends a running pass, drops its lock, and restores prior approval. **End session** in [Sessions](../using/activity/README.md#sessions) closes a finished idle session. |
 
@@ -72,9 +72,9 @@ With automatic review on, PR Watch starts one background session per PR in its o
 </details>
 
 <details>
-<summary>Private review details: rechecks, text-only edits, criteria, settle rounds, and decisions</summary>
+<summary>Private review details (PR Watch Plus): rechecks, text-only edits, criteria, settle rounds, and decisions</summary>
 
-- **Local only.** Private reviews on **My PRs** never claim, lock, comment on, or approve on GitHub. Findings save to your local workspace only.
+- **Local only (PR Watch Plus).** Private reviews on **My PRs** never claim, lock, comment on, or approve on GitHub. Findings save to your local workspace only.
 - **Rechecks.** After the first private review, pushes trigger a diff or range-diff recheck that skips settled findings. An edited ticket or a new Jira comment triggers a recheck of every criterion and the open findings, not of the whole PR. A changed reference file triggers a short pass on that change.
 - **Text-only edits.** Editing only a PR's title or description triggers a short text pass instead of a full code review.
 - **Criteria and settles.** Reviews score every acceptance criterion (`acs`) and settle findings with your session across up to three rounds before escalating to **Your call**.

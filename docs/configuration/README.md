@@ -19,10 +19,10 @@ Settings has 8 sections in PR Watch Plus (6 in base PR Watch, where **My PRs** a
 | [Reviews](reviews/README.md) | Teammates' PR switches (**Auto review**, **Approve when clear**), review level and line/day caps; workers, timeouts, conflicts and checks under **Advanced**. |
 | [My PRs](my-prs/README.md) *(Plus)* | Switches for your PRs (**Private review**, **Auto-fix**, **Auto-push**, **Auto-rebase**, **Auto-merge**) and merge method; workers, replies and conflicts under **Advanced**. |
 | [Tickets](tickets/README.md) *(Plus)* | Everyday switches (**Plan by itself**, **Build by itself**, **Fully automatic**), folded **Jira moves**, **Open groups up to**; limits, skill and folder under **Advanced**. |
-| [AI provider](ai-provider/README.md) | Sign-ins, provider choice, usage fallback, provider rules and **Your instructions** on top; folded **Model per kind** (all 13 session kinds) and **Skills & hooks** underneath. |
+| [AI provider](ai-provider/README.md) | Sign-ins, provider choice, usage fallback, provider rules, and **Your instructions** *(Plus)* on top; folded **Model per kind** (6 review and chat rows in base PR Watch, all 13 in Plus) and **Skills & hooks** (**Ticket-workflow skill** is Plus only) underneath. |
 | [Shortcuts](shortcuts/README.md) | Every action of the window and its key. |
 
-Usage is not a section: it is a window of its own, **View › Show Usage** ([Usage](usage/README.md)).
+Usage is not a section: it is a docked panel on the right rail (**Usage** button on the right rail or **View › Show Usage**, see [Usage](usage/README.md)).
 
 ![Settings](general/settings-general.png)
 

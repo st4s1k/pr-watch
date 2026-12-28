@@ -18,7 +18,7 @@ One folder per doc: its text and its pictures. Back to the [README](../README.md
     [Repos & rules](configuration/repos-and-rules/README.md) · [Reviews](configuration/reviews/README.md) ·
     [My PRs](configuration/my-prs/README.md) · [Tickets](configuration/tickets/README.md) ·
     [AI provider](configuration/ai-provider/README.md) · [Shortcuts](configuration/shortcuts/README.md)
-- [Usage](configuration/usage/README.md): its own window, **View › Show Usage**.
+- [Usage](configuration/usage/README.md): a docked panel on the right rail (**Usage** button or **View › Show Usage**).
 - [Reviews with Claude Code or Antigravity](reviews/README.md): automatic reviews, background sessions, limits, permissions.
 - [How it works](how-it-works/README.md): the watcher, the PR Watch window, where each file lives, and why it is light.
 - [Troubleshooting](troubleshooting/README.md): not logged in, no notifications, no update, a stuck lock.

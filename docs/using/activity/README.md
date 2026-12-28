@@ -20,7 +20,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 **Models this week**, on top: a line per kind of session and the model it ran with (Settings › AI provider › Model per
 kind), from the sessions of the last 7 days: its passes, use per pass in units, and share of these sessions' use. It is
 how a cheaper model on a kind is judged against another. Units weigh tokens as the plan does, so the shares compare.
-The Usage window (**View › Show Usage**) shows them in % of your plan, once you turn the read on.
+The docked **Usage** panel (**Usage** button on the right rail or **View › Show Usage**) shows them in % of your plan, once you turn the read on.
 
 Filter by **Kind** and **Repo**. A row opens what it is about: the review or comment on GitHub, the PR or Settings.
 An update row opens nothing.

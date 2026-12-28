@@ -16,12 +16,13 @@ each ticket-like word in the branch, title or description (a key-shaped word lik
 - Several matches: list them (key, status, summary) and review against the description.
 - No match, or no such word: skip step 2 and review against the description.
 
-Read whole files at PR head, never just the diff, and diff three-dot (two-dot lies when behind `main`):
+Read whole files at PR head, never just the diff. A review session's folder is not a git checkout and the guard refuses `git fetch`, so `git show` and `git diff` do not work there. Read the PR head and base code with `pr-watch`:
 
 ```bash
-git fetch origin "$BRANCH" --quiet
-git show "origin/$BRANCH:$PATH_IN_REPO"
-git diff "origin/main...origin/$BRANCH" -- "$PATH_IN_REPO"
+pr-watch read pr <repo> <pr> file <path>       # whole file at PR head
+pr-watch read pr <repo> <pr> grep '<pattern>'  # search at PR head
+pr-watch read pr <repo> <pr> diff [<line>]     # paged diff against base
+pr-watch read code <repo> show <path>          # whole file on main
 ```
 
 The reference repos (`pr-watch config reference_repos`) are the authorities on contracts and shared libraries. Sibling

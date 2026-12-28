@@ -9,8 +9,7 @@ Open Settings with the gear in the top bar and pick **Repos & rules**.
 
 ### Repos
 
-The repos whose PRs you review. Add one by searching yours or typing `owner/name`; PR Watch checks that your token can read
-it. A search that finds nothing says so. Type `owner/name` in full and press **Add**. Each row has:
+The repos whose PRs you review. Add one by searching yours or typing `owner/name` (or `host/owner/name` for another GitHub host). When you are signed in to that host, PR Watch checks that your token can read it. For an unsigned-in GitHub host, PR Watch saves the repo with a sign-in note. A search that finds nothing says so. Type `owner/name` or `host/owner/name` in full and press **Add**. Each row has:
 
 - **Auto review**: Claude reviews others' PRs in that repo by itself. Off: others' PRs only notify, also with automatic review on,
   but for the authors a more specific rule gives a review level (see [Rules](#rules): the checkbox is a built-in rule).

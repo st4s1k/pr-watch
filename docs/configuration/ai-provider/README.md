@@ -72,14 +72,14 @@ Key `session_list`, default `false`.
 
 ### Ticket-workflow skill
 
-Claude takes a Jira ticket from plan to merge in your own session. On installs PR Watch's `prw-ticket-workflow` as
+PR Watch Plus only (hidden in base PR Watch). Claude takes a Jira ticket from plan to merge in your own session. On installs PR Watch's `prw-ticket-workflow` as
 your copy. Your own `ticket-workflow` skill holds the team rules (`TEAM.md`); PR Watch writes a small one when you
 have none, then never changes it. Off removes `prw-ticket-workflow`. More in
 [The ticket-workflow skill](../../using/ticket-workflow/README.md).
 
 ### Your instructions
 
-On top of **AI provider**. Your own rules on top of PR Watch's own rules for planning and building one of your
+PR Watch Plus only (hidden in base PR Watch). On top of **AI provider**. Your own rules on top of PR Watch's own rules for planning and building one of your
 tickets. Each row is an append of the plan and build step. A plain list: where it applies (**Every repo**, or one
 repo), its kind, what it is, **Edit** and **Remove**. Adding or editing an instruction saves when you press **Save** in the editor. **Remove** asks
 first. It cannot be undone, and a text instruction's file is deleted.
@@ -129,7 +129,7 @@ Not in `config.json`: they go to Claude Code's own settings.
 
 ### Model per kind
 
-Folded under **AI provider**, with one row for each of the 13 session kinds. Each provider keeps its own model and effort for every kind, and each row lists only the models and efforts that its provider can run. Antigravity rows set to an Orchestrator model also show an **Executor** pick beside **Effort**. It lists non-orchestrator Antigravity models and defaults to Gemini Hydrogen.
+Folded under **AI provider**, showing 6 review and chat rows in base PR Watch and all 13 session kinds in PR Watch Plus (the other 7 rows are hidden in base PR Watch). Each provider keeps its own model and effort for every kind, and each row lists only the models and efforts that its provider can run. Antigravity rows set to an Orchestrator model also show an **Executor** pick beside **Effort**. It lists non-orchestrator Antigravity models and defaults to Gemini Hydrogen.
 
 Press **Auto-pick** in the **Model per kind** header to fill suitable models and efforts for your active signed-in provider. PR Watch runs one short tool-less session against the provider's live model list and checks every pick before saving. It never changes your sign-ins, tokens, default provider, or fallback switch. After it updates your slots, a summary line shows an **Undo** button that puts your previous choices back in one click.
 

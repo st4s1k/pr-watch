@@ -5,7 +5,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![The review queue: a review running and a paused one, then the PRs that wait, then your own in private](review-queue.png)
 
-The **Review queue** panel, on the right bar. Two queues: **PR reviews** (other people's PRs) and **My PRs** (private
+The **Review queue** panel, on the right bar. Base PR Watch has one queue, **PR reviews** (other people's PRs), and PR Watch Plus adds **My PRs** (private
 reviews of yours). Each has its own workers: one worker is one PR's whole review flow (its review, fix, conflict and check
 sessions). A finished review left open for questions holds none. A fix, conflict or check session that holds the PR
 counts as its busy worker, and the queued row says which session it waits for.
@@ -76,9 +76,9 @@ counts as its busy worker, and the queued row says which session it waits for.
 
 **Review queue** on the right bar, or **View › Show Review queue**, opens the **Review queue** panel. It is open on **PR reviews** at first. One app process reads Review queue in-process as it comes on screen, with each My PRs read, and on **Refresh Review queue**, the round arrow. A read that failed says why in amber and keeps the last rows.
 
-- **PR reviews** stands first, then **My PRs**. Each head has a stepper that shows the worker count once, then "workers · 1 busy". The hover says what a worker is. Under it come the reviews that run, then the PRs that wait, in the order they start. A queue with no row says "Nothing queued".
+- **PR reviews** stands first, followed by **My PRs** in PR Watch Plus. Each head has a stepper that shows the worker count once, then "workers · 1 busy". The hover says what a worker is. Under it come the reviews that run, then the PRs that wait, in the order they start. A queue with no row says "Nothing queued".
 - A row has its mark in one column. That is the place, a spinner while the review runs, or two amber bars while a Pause holds it. Beside it stand the PR, why it waits, and the grey "Next:" lines of its later jobs.
 - A review that runs has **Pause** (**Resume** once paused) and **Stop** at the right. Stop asks first. A pass a limit holds has **Copy as prompt** and **Open in my session**. A press says *Pausing…*, *Resuming…*, *Stopping…* or *Opening…* at once, dim, until the answer comes.
 - A click on a row shows its PR in **Detail**, which takes the queue's place. For a PR of someone else, **PR reviews** shows too. Its band opens if it was folded, and the list scrolls to its row. A pass with no card yet only reads.
-- The notes under the list say why nothing starts and how many passes ran today. The two items at the right of the status bar say each queue's state ("PR reviews: 1 running, 2 workers"). A click on one opens **PR reviews** with the **Review queue** panel.
+- The notes under the list say why nothing starts and how many passes ran today. The queue items at the right of the status bar say each active queue's state (**PR reviews** in base PR Watch, plus **My PRs** in PR Watch Plus, such as "PR reviews: 1 running, 2 workers"). A click on one opens **PR reviews** with the **Review queue** panel.
 - Each queue's head has the workers' **−** and **+**. A queued row has **Move up** and **Move down**, and **Reset to automatic order** is under the queue.

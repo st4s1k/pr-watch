@@ -74,7 +74,7 @@ When a waiting subtask's turn comes, or a ticket comes back from Not yours, PR W
 
 ## Sessions
 
-This is the plan. Today a ticket's session is named `ABC-11-api-plan`, its build after Build it `ABC-11-api-build`, and a PR's fix session `ABC-11-api-201-fix`. The conflict and failing-check passes start their own sessions. Nothing else starts one. The app's own code does the rest.
+All 7 session kinds in the table below (plan, build, review, fix, conflict, check, and local work) run today, alongside chat and session-watch sessions. The app's own code does the rest.
 
 | # | Session | Name | Owns | Starts when | Ends when |
 |---|---|---|---|---|---|

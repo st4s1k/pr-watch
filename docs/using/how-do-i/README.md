@@ -30,7 +30,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   [More](../review-queue/README.md#your-own-order)
 - **Watch a review that runs**: press **Open terminal** on the running review to open its screen in the **Sessions**
   pane. [More](../cards/README.md#its-buttons)
-- **Conflicts with main**: nothing to do. Your PR gets its own conflict session; another person's gets a comment with
+- **Conflicts with main**: your PR waits for **Solve** unless **Solve conflicts by itself** is turned on in Settings › **My PRs** (off by default); another person's gets a comment with
   a suggested resolution. [More](../../reviews/README.md#conflict-passes-a-suggested-resolution)
 - **Failing checks**: nothing to do. A required check that fails gets a short pass that says why and suggests a fix.
   [More](../../reviews/README.md#failing-check-passes-what-failed-why-a-suggested-fix)

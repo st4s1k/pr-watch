@@ -11,10 +11,13 @@ The program is Rust (`crates/`, one cargo workspace at the repo's root):
 
 ```bash
 cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --lib --bins -- -D warnings
+cargo clippy --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
 cargo nextest run                      # all tests; one test: cargo nextest run -p ticket-workflow -E 'test(release_cut)'
 cargo test --doc                       # doctests (nextest runs none)
 ```
+
+`Cargo.toml` sets `unwrap_used` and `expect_used` to `warn`, so CI checks library and binary targets strictly and allows them in tests.
 
 - **The CLI programs**: the tests of `ticket-workflow` (`crates/ticket-workflow/tests/testsuite/`) are one test program. Each test starts
   `ticket-workflow` in a sandbox (`crates/testkit`): a temp state folder with a `config.json`, a temp HOME, and a PATH that finds

@@ -64,13 +64,14 @@ pr-watch read pr <repo> <pr>
 pr-watch jira fetch <ticket-key>
 ```
 
-Reading and finding (§3, §4): if a job's log is too big, save it with `pr-watch read job` (read with `sed -n`), and save
+Reading and finding (§3, §4): a review session's folder is not a git checkout, so `git diff` fails; read diffs with
+`pr-watch read pr <repo> <pr> diff [<line>]`. If a job's log is too big, save it with `pr-watch read job` (read with `sed -n`), and save
 PR images with `pr-watch read save` (`curl` is refused).
 
 ```bash
 pr-watch read job <repo> <job-id> <scratchpad>/<job-id>.log
 pr-watch read save <repo> <pr> <path> <scratchpad>/<name>.png
-git diff origin/main...origin/<branch> -- <path>
+pr-watch read pr <repo> <pr> diff [<line>]
 pr-watch read comments <repo> --page 1
 pr-watch read runs <repo> <run-id> --attempt <attempt>
 pr-watch read log <repo>

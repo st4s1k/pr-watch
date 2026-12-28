@@ -8,7 +8,7 @@ Open Usage from the **Usage** button on the right rail, or with **View › Show 
 
 ## What Usage shows
 
-Usage shows one view per active subscription source. Those sources are Claude Code, Antigravity Claude, and Antigravity Gemini. Your own interactive sessions are never held.
+Usage shows one view per active subscription source. Those sources are **Claude subscription**, **Antigravity Claude**, and **Antigravity Gemini**. Your own interactive sessions are never held.
 
 | Part | Shows |
 | --- | --- |
@@ -64,7 +64,7 @@ Under the session-kind table, **Model per review ›** opens review model settin
 | `usage.spend_end` | Epoch seconds or empty (after it, **Spend now** fades out) | Empty |
 | `usage.resume` | Switch | `false` |
 | `usage.gap` | Number (`0` to `100` %) or empty | `0` |
-| `usage.week` | `5`, `10`, `20`, `30`, `50` or empty | Empty |
-| `usage.window` | `5`, `10`, `20`, `30`, `50` or empty | Empty |
 | `usage.stop_week` | `70`, `80`, `90` or empty | Empty |
 | `usage.stop_window` | `70`, `80`, `90` or empty | Empty |
+
+Legacy keys `usage.week` and `usage.window` are no longer shown in Usage or used by the pace gate.

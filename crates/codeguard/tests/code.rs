@@ -7468,7 +7468,7 @@ mod safe_file_writes {
     }
 
     const ALLOWED: &[(&str, usize)] = &[
-        ("crates/adapters/src/gitcli.rs", 1),
+        ("crates/adapters/src/gitcli/tree.rs", 1),
         ("crates/adapters/src/github/releases.rs", 1),
         ("crates/adapters/src/session/endpoint/windows.rs", 1),
         ("crates/app/src/appshell.rs", 1),

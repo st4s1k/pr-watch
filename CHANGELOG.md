@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split crates/adapters/src/gitcli.rs
+
+- **Changed** Nothing changes for you. `GitCli` now delegates diff, history, tree, remote, rebase, stash, and worktree calls to helper types under `crates/adapters/src/gitcli/`, cutting `gitcli.rs` from 1509 to 740 lines.
+
 ### One database connection per guard refusal
 
 - **Fixed** Recording a guard refusal now uses one database connection and one write transaction instead of opening SQLite separately for each step.

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Remove the unused dependency of `prw-app`
+
+- **Changed** Nothing changes for you, only an internal cleanup. `prw-app` no longer declares the unused `prw-chat` dependency.
+
 ### Handle silent error drops in window
 
 - **Changed** Nothing changes for you, only internal code. `crates/window` now logs or avoids all 39 silent error drops instead of discarding them.

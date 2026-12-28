@@ -24,7 +24,6 @@
     "prw-app -> prw-adapters",
     "prw-app -> prw-answers",
     "prw-app -> prw-backend",
-    "prw-app -> prw-chat",
     "prw-app -> prw-cli",
     "prw-app -> prw-core",
     "prw-app -> prw-errors",

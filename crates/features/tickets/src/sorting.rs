@@ -27,6 +27,7 @@ pub(crate) struct SortTurn {
     pub(crate) reads: Vec<PathBuf>,
     pub(crate) flags: ModelFlags,
     pub(crate) no_tools: bool,
+    pub(crate) use_credits: bool,
 }
 
 impl SortTurn {
@@ -51,6 +52,7 @@ impl SortTurn {
             flags: &self.flags,
             limit: LIMIT,
             no_tools: self.no_tools,
+            use_credits: self.use_credits,
         })
     }
 }

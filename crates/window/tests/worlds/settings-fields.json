@@ -1547,6 +1547,25 @@
       {
         "advanced": false,
         "group": "",
+        "help": "Let Antigravity spend Google AI credits after quota ends.",
+        "name": "Use Google AI credits when quota runs out",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "sessions.agy_use_credits",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "false"
+          }
+        ],
+        "fold": "",
+        "more": "Off by default so credits are never spent by surprise."
+      },
+      {
+        "advanced": false,
+        "group": "",
         "help": "",
         "name": "Provider rules",
         "parts": [

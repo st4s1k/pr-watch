@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Allow Antigravity Google AI credits in Settings
+- **Added** Settings now has a `Use Google AI credits when quota runs out` switch under **AI provider**, off by default.
+  Turn it on to let Antigravity sessions spend your Google AI credits after subscription quota ends.
+- **Changed** Antigravity sessions and one-shot turns now pass `useG1Credits` per session in `--settings` JSON.
+  PR Watch never edits `~/.gemini/antigravity-cli/settings.json`.
+
 ### Single running check label on My PRs
 
 - **Changed** When one required check runs, your PR row now shows `Waits for check - <name>` instead of `Waits for <name>`.

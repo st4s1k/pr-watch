@@ -99,6 +99,13 @@ impl SettingsScenes {
             .after(&[Target::label("AI provider")])
             .sends("POST /api/settings/set sessions.usage_fallback"),
             Scene::of(
+                "Settings › Use Google AI credits when quota runs out",
+                Pane::Settings,
+                Worlds::both_providers,
+            )
+            .after(&[Target::label("AI provider")])
+            .sends("POST /api/settings/set sessions.agy_use_credits"),
+            Scene::of(
                 "Settings › + Add rule, AI provider",
                 Pane::Settings,
                 Worlds::both_providers,

@@ -2787,3 +2787,65 @@ fn record_claim_resuming_does_not_reclaim_ended_foreign_cli_row() {
         .unwrap();
     assert_eq!(kept.cli, Cli::Agy);
 }
+
+#[test]
+fn commandline_emits_use_g1_credits_for_agy_from_config_and_omits_for_claude() {
+    let dir = fresh_dir("prw-launch-agy-credits");
+    let state = StateDir::new(dir.clone());
+    let build_cmd = |config: Value, cli: Cli| {
+        std::fs::write(state.config(), config.to_string()).unwrap();
+        let job = job_of(Kind::Build, "SHOP-9", "");
+        let pick = Pick {
+            model: match cli {
+                Cli::Agy => "gemini-4-neon".into(),
+                Cli::Claude => "opus".into(),
+            },
+            effort: "high".into(),
+            ..Pick::plain(cli)
+        };
+        let session = Record {
+            kind: Kind::Build,
+            key: crate::sessionkey::SessionKey::parse("SHOP-9"),
+            cli,
+            ..Record::new(job.name().parse().unwrap())
+        };
+        let options = Options::of(&job, &state, session.id.as_str(), &pick);
+        let program = match cli {
+            Cli::Agy => Path::new("/bin/agy"),
+            Cli::Claude => Path::new("/bin/claude"),
+        };
+        let args = RunArgs {
+            job: &job,
+            session: &session,
+            program,
+            resume: false,
+            pick: &pick,
+        };
+        CommandLine::of(&state).build(&args, &options, Path::new("/bin/prw"))
+    };
+
+    let settings_of = |cmd: &[String]| -> Value {
+        let pos = cmd
+            .iter()
+            .position(|arg| arg == "--settings")
+            .expect("command carries --settings");
+        serde_json::from_str(&cmd[pos + 1]).unwrap()
+    };
+
+    let default_agy = settings_of(&build_cmd(json!({}), Cli::Agy));
+    assert_eq!(default_agy["useG1Credits"], json!(false));
+
+    let enabled_agy = settings_of(&build_cmd(
+        json!({"sessions": {"agy_use_credits": true}}),
+        Cli::Agy,
+    ));
+    assert_eq!(enabled_agy["useG1Credits"], json!(true));
+
+    let claude = settings_of(&build_cmd(
+        json!({"sessions": {"agy_use_credits": true}}),
+        Cli::Claude,
+    ));
+    assert!(claude.get("useG1Credits").is_none());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

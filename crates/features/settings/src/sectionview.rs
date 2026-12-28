@@ -20,6 +20,7 @@ const CLAUDE_ONLY_ROWS: [&str; 4] = [
     "Permission rules",
     "Start in my session",
 ];
+const AGY_ONLY_ROWS: [&str; 1] = ["Use Google AI credits when quota runs out"];
 
 pub struct SectionView<'a> {
     state_dir: &'a StateDir,
@@ -47,12 +48,12 @@ impl<'a> SectionView<'a> {
         let defaults = Defaults::page();
         let settings = Settings::from(raw.clone());
         let used = Providers::new(self.state_dir).used_clis();
+        let agy_available = used.contains(&Cli::Agy) || Cli::Agy.program().is_ok();
         let find = find.trim();
         let mut sections: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
-        for setting in SETTINGS
-            .iter()
-            .filter(|s| Self::shown(s, jira, &used) && (find.is_empty() || s.matches(find)))
-        {
+        for setting in SETTINGS.iter().filter(|s| {
+            Self::shown(s, jira, &used, agy_available) && (find.is_empty() || s.matches(find))
+        }) {
             let one = self.setting(setting, &raw, &defaults, statuses, &settings);
             sections.entry(setting.section).or_default().push(one);
         }
@@ -66,11 +67,12 @@ impl<'a> SectionView<'a> {
         })
     }
 
-    fn shown(setting: &Setting, jira: bool, used: &[Cli]) -> bool {
+    fn shown(setting: &Setting, jira: bool, used: &[Cli], agy_available: bool) -> bool {
         !OWN_SCREEN.contains(&setting.section)
             && (cfg!(feature = "plus") || !setting.is_plus())
             && (jira || !setting.jira)
             && (used.contains(&Cli::Claude) || !CLAUDE_ONLY_ROWS.contains(&setting.name))
+            && (agy_available || !AGY_ONLY_ROWS.contains(&setting.name))
             && setting.parts.iter().all(|part| part.kind.in_window())
     }
 

@@ -307,7 +307,8 @@ impl LearnedPass {
         if Self::retry_not_before(conn, batch)?.is_some_and(|until| now < until) {
             return Ok(None);
         }
-        let pick = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Review);
+        let settings = Settings::of(state_dir);
+        let pick = Pick::for_state(state_dir, &settings, Kind::Review);
         let Ok(pick) =
             Handover::before_start(conn, state_dir, pick, Kind::Review, now, provider, notifier)
         else {
@@ -326,6 +327,7 @@ impl LearnedPass {
             flags: &ModelFlags::default(),
             limit: PASS_TIMEOUT,
             no_tools: true,
+            use_credits: prw_core::cli::Cli::agy_use_credits(&settings),
         });
         let raw = match turned {
             Ok(raw) => raw,

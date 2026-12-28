@@ -5,6 +5,7 @@ pub mod call;
 pub mod claude;
 mod claudesubscription;
 pub mod cliprovider;
+pub mod credits;
 pub mod guardreply;
 pub mod guardverdict;
 pub mod headless;
@@ -120,6 +121,14 @@ impl Cli {
             .get("usage_fallback")
             .and_then(serde_json::Value::as_bool)
             .unwrap_or(true)
+    }
+
+    pub fn agy_use_credits(settings: &Settings) -> bool {
+        settings
+            .setting("sessions")
+            .get("agy_use_credits")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false)
     }
 
     pub fn program(self) -> Result<PathBuf, EnvError> {

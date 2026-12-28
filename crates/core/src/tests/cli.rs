@@ -1877,3 +1877,56 @@ fn agy_read_hook_recovers_conversation_id_from_fallback_fields() {
     assert!(!Cli::Agy.provider().read_hook(&claude).detected);
     assert!(Cli::Claude.provider().read_hook(&claude).detected);
 }
+
+#[test]
+fn agy_use_credits_defaults_false_and_reads_true_from_settings() {
+    assert!(!Cli::agy_use_credits(&Settings::from(json!({}))));
+    assert!(!Cli::agy_use_credits(&Settings::from(
+        json!({"sessions": {}})
+    )));
+    assert!(!Cli::agy_use_credits(&Settings::from(
+        json!({"sessions": {"agy_use_credits": false}})
+    )));
+    assert!(Cli::agy_use_credits(&Settings::from(
+        json!({"sessions": {"agy_use_credits": true}})
+    )));
+}
+
+#[test]
+fn agy_launch_emits_use_g1_credits_in_settings_and_preserves_existing_keys() {
+    let empty = Launch {
+        program: "/bin/agy".into(),
+        ..Launch::default()
+    };
+    let empty_cmd = Cli::Agy.command(&empty);
+    let pos = empty_cmd
+        .iter()
+        .position(|arg| arg == "--settings")
+        .expect("agy launch always emits --settings");
+    let parsed: Value = serde_json::from_str(&empty_cmd[pos + 1]).unwrap();
+    assert_eq!(parsed["useG1Credits"], json!(false));
+
+    let with_keys = Launch {
+        program: "/bin/agy".into(),
+        use_credits: crate::cli::credits::Credits::On,
+        settings: json!({
+            "trustedWorkspaces": ["/work"],
+            "orchestrator": {"planner": "Gemini Neon (High)"},
+            "permissions": {"deny": ["command(*git-credential*)"]},
+        }),
+        ..Launch::default()
+    };
+    let cmd = Cli::Agy.command(&with_keys);
+    let pos = cmd.iter().position(|arg| arg == "--settings").unwrap();
+    let parsed: Value = serde_json::from_str(&cmd[pos + 1]).unwrap();
+    assert_eq!(parsed["useG1Credits"], json!(true));
+    assert_eq!(parsed["trustedWorkspaces"], json!(["/work"]));
+    assert_eq!(
+        parsed["orchestrator"],
+        json!({"planner": "Gemini Neon (High)"})
+    );
+    assert_eq!(
+        parsed["permissions"],
+        json!({"deny": ["command(*git-credential*)"]})
+    );
+}

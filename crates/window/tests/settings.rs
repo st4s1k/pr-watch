@@ -1390,6 +1390,74 @@ fn ai_provider_hides_default_and_fallback_when_one_provider_signs_out_even_with_
 }
 
 #[test]
+fn ai_provider_shows_agy_credits_checkbox_when_agy_signed_in_and_hides_when_signed_out() {
+    let mut both = world();
+    both.provider.claude.signed_in = true;
+    both.provider.agy = Some(Login {
+        signed_in: true,
+        account: "Signed in".into(),
+        ..Default::default()
+    });
+    let mut h = harness("ai-provider-agy-credits-both.json", Fake::new(both));
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
+        .click();
+    h.run_steps(4);
+    let node = h.get_by_role_and_label(
+        egui::Role::CheckBox,
+        "Use Google AI credits when quota runs out",
+    );
+    assert!(node.rect().width() < prw_ui::widgets::SWITCH_WIDTH);
+
+    let mut agy_only = world();
+    agy_only.provider.claude = Login {
+        signed_in: false,
+        why: "not signed in".into(),
+        ..Default::default()
+    };
+    agy_only.provider.agy = Some(Login {
+        signed_in: true,
+        account: "Signed in".into(),
+        ..Default::default()
+    });
+    let mut h = harness("ai-provider-agy-credits-only.json", Fake::new(agy_only));
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
+        .click();
+    h.run_steps(4);
+    assert!(h.query_by_label("Sessions run on").is_none());
+    assert!(h
+        .query_by_label("When usage runs out, go on with the other provider")
+        .is_none());
+    h.get_by_role_and_label(
+        egui::Role::CheckBox,
+        "Use Google AI credits when quota runs out",
+    );
+
+    let mut claude_only = world();
+    claude_only.provider.claude.signed_in = true;
+    claude_only.provider.agy = Some(Login {
+        signed_in: false,
+        why: "agy is not installed".into(),
+        ..Default::default()
+    });
+    let mut h = harness(
+        "ai-provider-agy-credits-hidden.json",
+        Fake::new(claude_only),
+    );
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
+        .click();
+    h.run_steps(4);
+    assert!(h
+        .query_by_label("Use Google AI credits when quota runs out")
+        .is_none());
+}
+
+#[test]
 fn claude_row_signs_in_and_shows_account() {
     let mut out = world();
     out.provider.claude = Login {
@@ -2017,12 +2085,12 @@ fn every_settings_section_uses_checkboxes_with_no_switches_or_typed_info() {
     h.run_steps(4);
 
     let accounts = world();
-    let both_providers = !accounts.provider.claude.signed_out()
-        && accounts
-            .provider
-            .agy
-            .as_ref()
-            .is_some_and(|a| !a.signed_out());
+    let agy_in = accounts
+        .provider
+        .agy
+        .as_ref()
+        .is_some_and(|a| !a.signed_out());
+    let both_providers = !accounts.provider.claude.signed_out() && agy_in;
 
     for &section in Section::visible() {
         h.state_mut().state.open_setting(section);
@@ -2083,6 +2151,9 @@ fn every_settings_section_uses_checkboxes_with_no_switches_or_typed_info() {
                         continue;
                     }
                     if !both_providers && part.key == "sessions.usage_fallback" {
+                        continue;
+                    }
+                    if !agy_in && part.key == "sessions.agy_use_credits" {
                         continue;
                     }
                     let access = if several && !part.label.is_empty() {

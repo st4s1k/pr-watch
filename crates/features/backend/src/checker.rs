@@ -188,6 +188,7 @@ impl Checker {
                 flags: &flags,
                 limit: Duration::from_secs(90),
                 no_tools: true,
+                use_credits: prw_core::cli::Cli::agy_use_credits(&settings),
             });
             match reply {
                 Ok(text) => {

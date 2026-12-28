@@ -18,6 +18,7 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
         flags: &flags,
         limit: Duration::from_secs(90),
         no_tools: false,
+        use_credits: false,
     };
     let args = agy_args(&turn);
     assert!(args.windows(2).any(|w| w == ["-p", "sort PRJ-11"]));
@@ -37,6 +38,7 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
     assert_eq!(trusted.first().copied(), Some("/work/state"));
     assert_eq!(settings["permissions"]["deny"], json!(AGY_READ_ONLY_DENY));
     assert_eq!(settings["orchestrator"]["enabled"], true);
+    assert_eq!(settings["useG1Credits"], json!(false));
 }
 
 #[test]
@@ -52,6 +54,7 @@ fn agy_turn_includes_reads_and_skills_and_claude_read_rule_formats_per_os() {
         flags: &flags,
         limit: Duration::from_secs(90),
         no_tools: false,
+        use_credits: false,
     };
     let args = agy_args(&turn);
     let pos = args.iter().position(|a| a == "--settings").unwrap();
@@ -114,6 +117,7 @@ fn zero_tool_turn_passes_empty_tools_for_claude_and_deny_all_for_agy() {
         flags: &flags,
         limit: Duration::from_secs(60),
         no_tools: true,
+        use_credits: false,
     };
     let (tools, folders, allow) = HostProvider::claude_scope(&claude_turn);
     assert_eq!(tools, "");
@@ -129,6 +133,27 @@ fn zero_tool_turn_passes_empty_tools_for_claude_and_deny_all_for_agy() {
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     assert!(settings.get("trustedWorkspaces").is_none());
     assert_eq!(settings["permissions"]["deny"], json!(["*"]));
+    assert_eq!(settings["useG1Credits"], json!(false));
+
+    let agy_credits_zero_tool = Turn {
+        use_credits: true,
+        ..agy_turn
+    };
+    let args = agy_args(&agy_credits_zero_tool);
+    let pos = args.iter().position(|a| a == "--settings").unwrap();
+    let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
+    assert_eq!(settings["useG1Credits"], json!(true));
+    assert_eq!(settings["permissions"]["deny"], json!(["*"]));
+
+    let agy_credits_tools = Turn {
+        no_tools: false,
+        ..agy_credits_zero_tool
+    };
+    let args = agy_args(&agy_credits_tools);
+    let pos = args.iter().position(|a| a == "--settings").unwrap();
+    let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
+    assert_eq!(settings["useG1Credits"], json!(true));
+    assert_eq!(settings["permissions"]["deny"], json!(AGY_READ_ONLY_DENY));
 }
 
 #[test]
@@ -152,6 +177,7 @@ fn agy_read_only_turn_denies_write_network_mcp_and_tokens() {
         flags: &flags,
         limit: Duration::from_secs(90),
         no_tools: false,
+        use_credits: false,
     };
     let args = agy_args(&turn);
     let pos = args.iter().position(|a| a == "--settings").unwrap();

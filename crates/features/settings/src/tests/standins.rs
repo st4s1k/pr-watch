@@ -27,6 +27,14 @@ impl StandIns {
     }
 
     pub(crate) fn signed_in(clis: &[Cli]) -> Self {
+        Self::with_programs(clis, true)
+    }
+
+    pub(crate) fn claude_only_without_agy() -> Self {
+        Self::with_programs(&[Cli::Claude], false)
+    }
+
+    fn with_programs(clis: &[Cli], install_agy: bool) -> Self {
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let dir =
             std::env::temp_dir().join(format!("prw-settings-standins-{}-{id}", std::process::id()));
@@ -43,15 +51,17 @@ impl StandIns {
                 r#"{"loggedIn":false}"#
             },
         );
-        Self::write_script(
-            &bin,
-            "agy",
-            if clis.contains(&Cli::Agy) {
-                "gemini-4-neon  Gemini 4 Neon"
-            } else {
-                ""
-            },
-        );
+        if install_agy {
+            Self::write_script(
+                &bin,
+                "agy",
+                if clis.contains(&Cli::Agy) {
+                    "gemini-4-neon  Gemini 4 Neon"
+                } else {
+                    ""
+                },
+            );
+        }
 
         let prev_path = std::env::var_os("PATH");
         let prev_places = std::env::var_os("PRW_PLACES");

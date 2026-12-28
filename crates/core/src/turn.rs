@@ -13,4 +13,5 @@ pub struct Turn<'a> {
     pub flags: &'a ModelFlags,
     pub limit: Duration,
     pub no_tools: bool,
+    pub use_credits: bool,
 }

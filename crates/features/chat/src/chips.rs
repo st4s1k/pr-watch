@@ -41,6 +41,7 @@ pub struct PreparedChips {
     prompt: String,
     folder: PathBuf,
     flags: ModelFlags,
+    use_credits: bool,
 }
 
 impl PreparedChips {
@@ -55,6 +56,7 @@ impl PreparedChips {
                 flags: &self.flags,
                 limit: LIMIT,
                 no_tools: true,
+                use_credits: self.use_credits,
             })
             .ok()?;
         Chips::parse(&reply)
@@ -122,6 +124,7 @@ impl Chips {
             prompt,
             folder,
             flags,
+            use_credits: Cli::agy_use_credits(&settings),
         })
     }
 

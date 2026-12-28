@@ -38,6 +38,14 @@ other signed-in provider. Running sessions hand over with the task, where the wo
 
 Key `sessions.usage_fallback`, default `true`.
 
+### Use Google AI credits when quota runs out
+
+Shown when Antigravity is available or used, off by default. Turn it on to let Antigravity sessions spend your Google
+AI credits after subscription quota ends. PR Watch passes this per session and never edits
+`~/.gemini/antigravity-cli/settings.json`.
+
+Key `sessions.agy_use_credits`, default `false` (off).
+
 When Claude Code is not an active provider, PR Watch hides the Claude-only rows and **Start in my session**.
 Those rows are **Show waiting PRs when you start Claude**, **Ticket-workflow skill**, and **Permission rules**.
 

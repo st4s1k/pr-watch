@@ -208,6 +208,7 @@ impl Triage {
             reads,
             flags,
             no_tools,
+            use_credits: prw_core::cli::Cli::agy_use_credits(&settings),
         };
         parts.sorting.start(ask, turn).map_err(|why| Error::Io {
             step: "the sorting turn",

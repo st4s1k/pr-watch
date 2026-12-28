@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
+use crate::cli::credits::Credits;
 use crate::cli::Cli;
 use prw_types::conversationid::ConversationId;
 
@@ -13,6 +14,7 @@ pub struct Launch {
     pub name: String,
     pub free: bool,
     pub sandbox: bool,
+    pub use_credits: Credits,
     pub model: String,
     pub effort: String,
     pub system: Option<PathBuf>,
@@ -111,9 +113,9 @@ impl Launch {
         if self.sandbox {
             command.push("--sandbox".into());
         }
-        if self.settings.as_object().is_some_and(|map| !map.is_empty()) {
-            command.extend(["--settings".into(), self.settings.to_string()]);
-        }
+        let mut settings = self.settings.as_object().cloned().unwrap_or_default();
+        settings.insert("useG1Credits".into(), Value::Bool(self.use_credits.is_on()));
+        command.extend(["--settings".into(), Value::Object(settings).to_string()]);
         if !self.prompt.is_empty() {
             let opening = Cli::Agy.provider().info().opening.unwrap_or_default();
             command.extend(["-i".into(), opening.into()]);

@@ -69,7 +69,7 @@ impl Defaults {
             ),
             (
                 "sessions",
-                json!({"cli": prw_core::cli::Cli::Claude.word(), "usage_fallback": true, "provider_rules": []}),
+                json!({"cli": prw_core::cli::Cli::Claude.word(), "usage_fallback": true, "agy_use_credits": false, "provider_rules": []}),
             ),
         ]
     }

@@ -76,6 +76,7 @@ impl AutoPick {
             flags: &flags,
             limit: LIMIT,
             no_tools: true,
+            use_credits: Cli::agy_use_credits(&Settings::of(state_dir)),
         })?;
         let picks = Self::parse_and_validate(&reply, models, &slots)?;
         let snapshot_slots = Self::apply_atomic(state_dir, cli, &picks)?;

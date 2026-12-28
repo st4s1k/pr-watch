@@ -5,7 +5,7 @@
     "after_hours_interval": "Seconds between PR checks outside working hours (default 3600, at least 60; 0 = manual until working hours start).",
     "notifications": "Desktop notifications on each change and each error. A critical error always notifies.",
     "errors": "still_failing_minutes: an ongoing error notifies again after this many minutes (0: only on first failure and recovery).",
-    "sessions": "cli: claude (default) or agy, picked in Settings › AI provider. usage_fallback: true (default) continues on another signed-in provider when one hits its limit. provider_rules: per session kind (review, fix, conflict, check, plan, build, local, chat, watch) with provider, model, and effort.",
+    "sessions": "cli: claude (default) or agy, picked in Settings › AI provider. usage_fallback: true (default) continues on another signed-in provider when one hits its limit. agy_use_credits: false (default) lets Antigravity spend Google AI credits after subscription quota ends. provider_rules: per session kind (review, fix, conflict, check, plan, build, local, chat, watch) with provider, model, and effort.",
     "auto_review": "Automatic coding-agent reviews on new PR events. on: enable automatic reviews; max_lines / max_per_day: optional caps (null = no limit); background: run reviews in the background (false: only Review now); session_minutes: time limit per pass; stay_open_minutes: how long a session stays open after its pass; quiet_minutes / max_wait: debounce wait after a push; model / effort: default overrides; at_once: concurrent workers for others' PRs (prs) and your PRs (mine); mine: private reviews on your own PRs; when_busy: ask, queue, or add; models: per kind {model, effort} overrides (empty uses default).",
     "auto_update": "Installs a new release automatically when idle; shows a notification with what changed. Off by default.",
     "update_beta": "Also install pre-release builds from GitHub before full tests run. false (default): stable releases only.",
@@ -45,6 +45,7 @@
   "sessions": {
     "cli": "claude",
     "usage_fallback": true,
+    "agy_use_credits": false,
     "provider_rules": []
   },
   "auto_review": {

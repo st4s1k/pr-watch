@@ -815,6 +815,14 @@ pub static SETTINGS: &[Setting] = &[
         "Switch to the other signed-in provider on limit.",
         "Starts or continues sessions on the other signed-in provider when usage runs out."
     ),
+    switch!(
+        "Use Google AI credits when quota runs out",
+        "claude",
+        false,
+        "sessions.agy_use_credits",
+        "Let Antigravity spend Google AI credits after quota ends.",
+        "Off by default so credits are never spent by surprise."
+    ),
     one!(
         "Provider rules",
         "claude",

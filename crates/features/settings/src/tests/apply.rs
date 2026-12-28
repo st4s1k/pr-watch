@@ -712,3 +712,44 @@ fn provider_rules_round_trip_with_executor() {
     assert_eq!(rules[0].executor, "gemini-helium");
     assert_eq!(rules[1].executor, "");
 }
+
+#[test]
+fn agy_use_credits_round_trips_through_set_part_and_apply_typed_without_touching_agy_settings() {
+    let agy_settings_path = prw_core::cli::Cli::agy_dir().map(|d| d.join("settings.json"));
+    let before = agy_settings_path
+        .as_ref()
+        .and_then(|path| fs::read(path).ok());
+
+    let state_dir = world("agy-use-credits", &json!({"me": "me"}));
+    let on = set_part(&state_dir, "sessions.agy_use_credits", &json!("true"));
+    assert_eq!(on["ok"], json!(true), "{on}");
+    assert_eq!(
+        saved(&state_dir)["sessions"]["agy_use_credits"],
+        json!(true)
+    );
+
+    let off = set_part(&state_dir, "sessions.agy_use_credits", &json!("false"));
+    assert_eq!(off["ok"], json!(true), "{off}");
+    assert_eq!(
+        saved(&state_dir)["sessions"]["agy_use_credits"],
+        json!(false)
+    );
+
+    let account = github_answering(|| ());
+    let form = json!({
+        "me": "me",
+        "repos": [{"repo": "acme/orders", "name": "orders"}],
+        "sessions": {"cli": "agy", "usage_fallback": true, "agy_use_credits": true, "provider_rules": []},
+    });
+    let applied = Apply::of(&state_dir).apply_typed(&form, false, Some("test"), None, Ok(&account));
+    assert!(applied.ok, "{applied:?}");
+    assert_eq!(
+        saved(&state_dir)["sessions"]["agy_use_credits"],
+        json!(true)
+    );
+
+    let after = agy_settings_path
+        .as_ref()
+        .and_then(|path| fs::read(path).ok());
+    assert_eq!(before, after);
+}

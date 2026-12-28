@@ -129,6 +129,7 @@ impl FieldsSection<'_> {
             )
         });
         let single_provider = accounts.is_some_and(|(c, a)| !(c && a));
+        let agy_hidden = accounts.is_some_and(|(_, agy_in)| !agy_in);
         let has_rules = ProviderRulesSection::has_rules(self.settings);
         let plain: Vec<_> = plain
             .into_iter()
@@ -137,14 +138,17 @@ impl FieldsSection<'_> {
                     p.key == "sessions.provider_rules"
                         || (single_provider
                             && (p.key == "sessions.cli" || p.key == "sessions.usage_fallback"))
+                        || (agy_hidden && p.key == "sessions.agy_use_credits")
                 })
             })
             .collect();
         self.provider_status(ui, !has_rules, asks);
         let (provider_fields, other_fields): (Vec<_>, Vec<_>) = plain.into_iter().partition(|s| {
-            s.parts
-                .iter()
-                .any(|p| p.key == "sessions.cli" || p.key == "sessions.usage_fallback")
+            s.parts.iter().any(|p| {
+                p.key == "sessions.cli"
+                    || p.key == "sessions.usage_fallback"
+                    || p.key == "sessions.agy_use_credits"
+            })
         });
         if !provider_fields.is_empty() {
             ui.add_space(theme::SECTION_BREAK);

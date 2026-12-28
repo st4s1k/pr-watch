@@ -623,8 +623,8 @@ fn every_config_key_remains_present_and_editable() {
         .flat_map(|s| s.parts)
         .filter(|p| p.kind.is_plain())
         .count();
-    assert_eq!(plain_count, 110);
-    assert_eq!(SETTINGS.len(), 88);
+    assert_eq!(plain_count, 111);
+    assert_eq!(SETTINGS.len(), 89);
     for field in &FIELDS {
         if field.key == "label" {
             continue;
@@ -809,5 +809,62 @@ fn executor_part_shows_only_for_antigravity_orchestrator_rows() {
         claude_building.len(),
         2,
         "claude row never shows executor: {claude_building:?}"
+    );
+}
+
+#[test]
+fn agy_credits_switch_shows_after_fallback_when_agy_available_and_hides_without_agy() {
+    let both = answer("agy-credits-both", &json!({}));
+    let rows = both["sections"]["claude"].as_array().unwrap();
+    assert_eq!(rows[1]["parts"][0]["key"], json!("sessions.usage_fallback"));
+    assert_eq!(
+        rows[2]["name"],
+        json!("Use Google AI credits when quota runs out")
+    );
+    assert_eq!(
+        rows[2]["parts"][0]["key"],
+        json!("sessions.agy_use_credits")
+    );
+    assert_eq!(rows[2]["parts"][0]["kind"], json!("switch"));
+    assert_eq!(rows[2]["parts"][0]["value"], json!("false"));
+    assert_eq!(rows[2]["parts"][0]["default"], json!("false"));
+
+    let _standins = StandIns::claude_only_without_agy();
+    let folder = fresh_dir("prw-sectionview-agy-credits-hidden");
+    let state_dir = StateDir::new(folder);
+    fs::write(
+        state_dir.config(),
+        json!({"sessions": {"cli": "claude"}}).to_string(),
+    )
+    .unwrap();
+    let claude_only = SectionView::of(&state_dir).answer_found(false, &[], "");
+    assert_eq!(
+        setting(
+            &claude_only,
+            "claude",
+            "Use Google AI credits when quota runs out"
+        ),
+        Value::Null
+    );
+
+    fs::write(
+        state_dir.config(),
+        json!({
+            "sessions": {
+                "cli": "claude",
+                "provider_rules": [{"session": "review", "cli": "agy"}]
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let agy_used = SectionView::of(&state_dir).answer_found(false, &[], "");
+    assert_ne!(
+        setting(
+            &agy_used,
+            "claude",
+            "Use Google AI credits when quota runs out"
+        ),
+        Value::Null
     );
 }

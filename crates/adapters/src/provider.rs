@@ -209,6 +209,7 @@ fn agy_args(turn: &Turn) -> Vec<String> {
     if let Some(orchestrator) = &turn.flags.orchestrator {
         settings.insert("orchestrator".into(), orchestrator.clone());
     }
+    settings.insert("useG1Credits".into(), json!(turn.use_credits));
     let mut args = vec![
         "-p".into(),
         turn.prompt.into(),

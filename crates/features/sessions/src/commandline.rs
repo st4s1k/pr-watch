@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use prw_core::cli::credits::Credits;
 use prw_core::cli::hooks::Hooks;
 use prw_core::cli::launch::Launch;
 use prw_core::cli::models::Models;
@@ -38,7 +39,9 @@ impl<'a> CommandLine<'a> {
         let id = &session.id;
         let prompt = Self::first_words(resume, job, options);
         let env = SessionEnv::of(state_dir);
-        let tickets_setting = Settings::of(state_dir).setting("tickets_dir");
+        let app_settings = Settings::of(state_dir);
+        let tickets_setting = app_settings.setting("tickets_dir");
+        let use_credits = Credits::from_bool(Cli::agy_use_credits(&app_settings));
         let tickets =
             SessionEnv::tickets_folder(tickets_setting.as_str().unwrap_or(""), options.words);
         let work = env.ticket_work(options.words, job.ticket);
@@ -86,6 +89,7 @@ impl<'a> CommandLine<'a> {
                 name: id.to_string(),
                 free: job.kind == Kind::Chat,
                 sandbox: options.words == Kind::Review,
+                use_credits,
                 model: flags.model,
                 effort: flags.effort,
                 system: None,
@@ -103,6 +107,7 @@ impl<'a> CommandLine<'a> {
                 name: id.to_string(),
                 free: job.kind == Kind::Chat,
                 sandbox: options.words == Kind::Review,
+                use_credits,
                 model: options.model.name.clone(),
                 effort: options.model.effort.clone(),
                 system: options.system.clone(),

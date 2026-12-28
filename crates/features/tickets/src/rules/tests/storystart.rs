@@ -105,23 +105,23 @@ fn build_it_refusal_names_current_step_or_not_started() {
 #[test]
 fn shown_enables_stop_when_running_and_start_button_when_first_is_idle() {
     let running = [child("PRJ-2", Some("read")), child("PRJ-3", Some("waits"))];
-    let shown = StoryPlan::shown(false, &["PRJ-2", "PRJ-3"], &running);
+    let shown = StoryPlan::shown(false, false, &["PRJ-2", "PRJ-3"], &running);
     assert!(shown.stop);
-    assert!(!shown.start_button);
+    assert!(shown.start_button.is_none());
     assert_eq!(shown.turns[1].turn["place"], "next");
 
     let idle = [child("PRJ-2", None)];
-    let shown = StoryPlan::shown(false, &["PRJ-2"], &idle);
+    let shown = StoryPlan::shown(false, false, &["PRJ-2"], &idle);
     assert!(!shown.stop);
-    assert!(shown.start_button);
+    assert!(shown.start_button.is_some());
 }
 
 #[test]
 fn shown_hides_buttons_when_story_is_done() {
     let idle = [child("PRJ-2", None)];
-    let shown = StoryPlan::shown(true, &["PRJ-2"], &idle);
+    let shown = StoryPlan::shown(true, false, &["PRJ-2"], &idle);
     assert!(!shown.stop);
-    assert!(!shown.start_button);
+    assert!(shown.start_button.is_none());
 }
 
 #[test]
@@ -137,11 +137,54 @@ fn only_the_second_turn_is_next_and_only_once_the_first_has_started() {
         child("PRJ-3", Some("waits")),
         child("PRJ-4", Some("waits")),
     ];
-    let shown = StoryPlan::shown(false, &["PRJ-2", "PRJ-3", "PRJ-4"], &started);
+    let shown = StoryPlan::shown(false, false, &["PRJ-2", "PRJ-3", "PRJ-4"], &started);
     assert_eq!(shown.turns[1].turn["place"], "next");
     assert_eq!(shown.turns[2].turn["place"], "3rd");
 
     let idle = [child("PRJ-2", None), child("PRJ-3", Some("waits"))];
-    let shown = StoryPlan::shown(false, &["PRJ-2", "PRJ-3"], &idle);
+    let shown = StoryPlan::shown(false, false, &["PRJ-2", "PRJ-3"], &idle);
     assert_eq!(shown.turns[1].turn["place"], "2nd");
+}
+
+#[test]
+fn shown_formats_story_start_label_hover_and_primary_for_fresh_and_started_stories() {
+    let button = |began: bool, children: &[StoryChild<'_>]| {
+        let turns: Vec<&str> = children.iter().map(|child| child.key).collect();
+        let shown = StoryPlan::shown(false, began, &turns, children);
+        let start = shown.start_button.expect("the story can start");
+        (start.label, start.title, start.primary)
+    };
+    let fresh = [child("PRJ-2", None), child("PRJ-3", None)];
+    assert_eq!(
+        button(false, &fresh),
+        (
+            "Start".into(),
+            "Starts PRJ-2 and queues 1 more".into(),
+            true
+        )
+    );
+
+    let mut done = child("PRJ-2", None);
+    done.done = true;
+    let after_done = [done, child("PRJ-3", None)];
+    assert_eq!(
+        button(false, &after_done),
+        ("Start PRJ-3".into(), "Starts PRJ-3".into(), false)
+    );
+
+    let mut active = child("PRJ-2", Some("pr"));
+    active.nobody = false;
+    let after_active = [active, child("PRJ-3", None)];
+    assert_eq!(
+        button(false, &after_active),
+        ("Start PRJ-3".into(), "Starts PRJ-3".into(), false)
+    );
+    assert_eq!(
+        button(true, &fresh),
+        (
+            "Start PRJ-2".into(),
+            "Starts PRJ-2 and queues 1 more".into(),
+            false
+        )
+    );
 }

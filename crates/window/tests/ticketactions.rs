@@ -182,6 +182,32 @@ fn each_button_does_what_its_words_say() {
 }
 
 #[test]
+fn story_start_carries_hover_and_demotes_to_word_once_work_began() {
+    let tickets = actions_world();
+    let start = |label: &str, primary: bool, title: &str| {
+        let mut row = row_in(&tickets, "API-207").clone();
+        let button = row.button.as_mut().expect("API-207 has a button");
+        button.label = label.into();
+        button.primary = Some(primary);
+        button.title = title.into();
+        let actions = RowActions::of(&row, prw_types::StateVersion::new(10));
+        let found = actions
+            .iter()
+            .find(|action| action.label == label)
+            .unwrap_or_else(|| panic!("{label} is on the row"));
+        (found.weight, found.hover.to_string(), found.does())
+    };
+    assert_eq!(
+        start("Start", true, "Starts API-208"),
+        (Weight::Main, "Starts API-208".into(), Does::AskStart)
+    );
+    assert_eq!(
+        start("Start API-209", false, "Starts API-209"),
+        (Weight::Word, "Starts API-209".into(), Does::AskStart)
+    );
+}
+
+#[test]
 fn stuck_row_opens_in_jira_instead_of_moving() {
     let mut row = row_in(&actions_world(), "API-206").clone();
     let jira = row.jira.as_mut().expect("API-206 has a jira line");

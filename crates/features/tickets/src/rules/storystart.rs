@@ -37,10 +37,17 @@ pub struct ShownTurn {
     pub turn: Value,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoryStartButton {
+    pub label: String,
+    pub title: String,
+    pub primary: bool,
+}
+
 pub struct StoryShown {
     pub turns: Vec<ShownTurn>,
     pub stop: bool,
-    pub start_button: bool,
+    pub start_button: Option<StoryStartButton>,
 }
 
 pub struct StoryPlan;
@@ -85,21 +92,24 @@ impl StoryPlan {
         if open.is_empty() {
             return StoryStartChoice::NoOpenSubtask;
         }
-        let waiting = open
-            .iter()
-            .skip(1)
-            .filter(|key| {
-                children
-                    .iter()
-                    .find(|child| child.key == **key)
-                    .is_none_or(|child| child.step_id.is_none())
-            })
-            .map(|key| (*key).to_string())
-            .collect();
         StoryStartChoice::FirstAndWaiting {
             first: open[0].to_string(),
-            waiting,
+            waiting: Self::unstarted_after_first(&open, children)
+                .map(String::from)
+                .collect(),
         }
+    }
+
+    fn unstarted_after_first<'a>(
+        open: &'a [&'a str],
+        children: &'a [StoryChild<'_>],
+    ) -> impl Iterator<Item = &'a str> {
+        open.iter().skip(1).copied().filter(move |key| {
+            children
+                .iter()
+                .find(|child| child.key == *key)
+                .is_none_or(|child| child.step_id.is_none())
+        })
     }
 
     pub fn stop_action(step_id: &str) -> StopSubtask {
@@ -134,7 +144,37 @@ impl StoryPlan {
         )
     }
 
-    pub fn shown(story_done: bool, turns: &[&str], children: &[StoryChild<'_>]) -> StoryShown {
+    fn start_button(
+        first: &str,
+        open: &[&str],
+        story_began: bool,
+        children: &[StoryChild<'_>],
+    ) -> StoryStartButton {
+        let has_work = story_began
+            || children
+                .iter()
+                .any(|child| child.done || child.step_id.is_some() || !child.nobody);
+        let queued = Self::unstarted_after_first(open, children).count();
+        StoryStartButton {
+            label: if has_work {
+                format!("Start {first}")
+            } else {
+                "Start".into()
+            },
+            title: match queued {
+                0 => format!("Starts {first}"),
+                more => format!("Starts {first} and queues {more} more"),
+            },
+            primary: !has_work,
+        }
+    }
+
+    pub fn shown(
+        story_done: bool,
+        story_began: bool,
+        turns: &[&str],
+        children: &[StoryChild<'_>],
+    ) -> StoryShown {
         let live = Self::live(turns, children);
         let open = Self::open(&live, children);
         let step_of = |key: &str| {
@@ -169,7 +209,9 @@ impl StoryPlan {
         StoryShown {
             turns: shown_turns,
             stop,
-            start_button: !story_done && startable,
+            start_button: first
+                .filter(|_| !story_done && startable)
+                .map(|key| Self::start_button(key, &open, story_began, children)),
         }
     }
 

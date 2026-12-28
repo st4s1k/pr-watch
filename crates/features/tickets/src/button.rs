@@ -9,6 +9,7 @@ use crate::ended::Ended;
 use crate::prs::TicketPrs;
 use crate::read;
 use crate::reopen::Reopen;
+use crate::rules::storystart::StoryStartButton;
 use crate::ticket::Ticket;
 use crate::who::OnTicket;
 
@@ -27,6 +28,10 @@ pub struct Button<'a> {
 impl Button<'_> {
     pub(crate) fn labeled(label: &str) -> Value {
         json!({"label": label, "act": "start", "primary": false})
+    }
+
+    pub(crate) fn story_start(btn: &StoryStartButton) -> Value {
+        json!({"label": btn.label, "act": "start", "primary": btn.primary, "title": btn.title})
     }
 
     pub fn no_session(&self) -> bool {

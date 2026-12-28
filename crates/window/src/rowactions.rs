@@ -285,7 +285,12 @@ impl<'a> Of<'a> {
 
     fn act(&self, button: &'a RowButton) -> Option<RowAction<'a>> {
         let (_, weight, act) = ACTS.iter().find(|(act, ..)| *act == button.act)?;
-        Some(self.hovering(&button.label, &button.title, *weight, act(button)?))
+        let weight = if button.act == "start" && button.label.starts_with("Start ") {
+            Weight::Word
+        } else {
+            *weight
+        };
+        Some(self.hovering(&button.label, &button.title, weight, act(button)?))
     }
 }
 
@@ -296,7 +301,7 @@ const ACTS: [(&str, Weight, Doing); 5] = [
         Some(Act::Send(TicketPress::Build))
     }),
     ("start", Weight::Main, |button| {
-        Some(if button.label == "Start" {
+        Some(if button.label.starts_with("Start") {
             Act::AskStart
         } else {
             Act::Send(TicketPress::Start { full: None })

@@ -195,7 +195,8 @@ impl StoryStart<'_> {
             Button { conn, key }.nobody(prs, prs.has_any(key))
         });
         let story_done = children.row(story).is_none_or(read::done);
-        let shown = StoryPlan::shown(story_done, &turns, &snapshots);
+        let began = Self::story_began(conn, prs, children, steps, story);
+        let shown = StoryPlan::shown(story_done, began, &turns, &snapshots);
         for item in shown.turns {
             if let Some(line) = lines.get_mut(&item.key) {
                 line.turn = Some(item.turn);
@@ -207,9 +208,28 @@ impl StoryStart<'_> {
         if shown.stop {
             head.stop = true;
         }
-        if shown.start_button {
-            head.button = Some(Typed::of(Button::labeled("Start")));
+        if let Some(start) = &shown.start_button {
+            head.button = Some(Typed::of(Button::story_start(start)));
         }
+    }
+
+    fn story_began(
+        conn: &Db,
+        prs: &TicketPrs,
+        children: &Children,
+        steps: &HashMap<String, Ticket>,
+        story: &str,
+    ) -> bool {
+        steps.contains_key(story)
+            || prs.has_any(story)
+            || !Button { conn, key: story }.no_session()
+            || children.under(story).iter().any(|sub| {
+                let key = sub["key"].as_str().unwrap_or("");
+                read::done(sub)
+                    || sub["category"] == read::PROGRESS
+                    || steps.get(key).is_some_and(|step| step.id() != "waits")
+                    || !Button { conn, key }.nobody(prs, prs.has_any(key))
+            })
     }
 }
 

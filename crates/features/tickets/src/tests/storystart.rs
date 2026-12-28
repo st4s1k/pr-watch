@@ -709,3 +709,48 @@ fn shown_never_adds_start_button_when_story_row_is_missing() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+fn story_button(name: &str, subtasks: &[(&str, &str)]) -> Option<(String, String, Option<bool>)> {
+    let sub = |(key, category): &(&str, &str)| json!({"key": key, "title": key, "mine": true, "subtask": true, "category": category, "components": [], "parent": {"key": "PRJ-11"}});
+    let mut list = vec![
+        json!({"key": "PRJ-11", "title": "Story in orders", "mine": true, "category": "new", "components": []}),
+    ];
+    list.extend(subtasks.iter().map(sub));
+    let (path, _dir, conn, _reg) = setup(name, &json!({"rows": list}));
+    let data = Read::kept(&conn);
+    let refs = read::all(&data);
+    let steps = Ticket::with_steps(&conn, &refs);
+    let needs = Needs::of(&conn, &refs);
+    let mut lines: HashMap<String, TicketRow> = [("PRJ-11".into(), TicketRow::default())]
+        .into_iter()
+        .collect();
+    StoryStart::shown(
+        &conn,
+        &TicketPrs::read(&conn),
+        &Children::of(&refs),
+        &steps,
+        &needs,
+        "PRJ-11",
+        &mut lines,
+    );
+    let button = lines.remove("PRJ-11").and_then(|line| line.button);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    button.map(|button| (button.label, button.title, button.primary))
+}
+
+#[test]
+fn shown_demotes_and_names_target_once_story_has_started_or_done_work() {
+    assert_eq!(
+        story_button("fresh", &[("PRJ-12", "new"), ("PRJ-13", "new")]),
+        Some((
+            "Start".into(),
+            "Starts PRJ-12 and queues 1 more".into(),
+            Some(true)
+        ))
+    );
+    assert_eq!(
+        story_button("after-done", &[("PRJ-12", "done"), ("PRJ-13", "new")]),
+        Some(("Start PRJ-13".into(), "Starts PRJ-13".into(), Some(false)))
+    );
+}

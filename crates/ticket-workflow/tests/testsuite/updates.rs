@@ -95,6 +95,11 @@ fn release_files(version: &str) -> Vec<(&'static str, String)> {
 }
 
 const INSIDE: &str = "Contents/Resources/pr-watch";
+const TEST_SIGN_SEED: &str = "0707070707070707070707070707070707070707070707070707070707070707";
+
+fn test_signer() -> prw_bundle::ChecksumSigner {
+    prw_bundle::ChecksumSigner::from_raw(TEST_SIGN_SEED).expect("test signer")
+}
 
 fn put_app(apps: &Path, version: &str) -> PathBuf {
     let app = apps.join("PR Watch.app");
@@ -106,7 +111,7 @@ fn put_app(apps: &Path, version: &str) -> PathBuf {
     app
 }
 
-fn put_archive(folder: &Path, wrong: bool) -> (PathBuf, PathBuf) {
+fn put_archive(folder: &Path, wrong: bool) -> (PathBuf, PathBuf, PathBuf) {
     fs::create_dir_all(folder).unwrap();
     let archive = folder.join("PR-Watch-v1.1.0.zip");
     let mut zip = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
@@ -129,22 +134,27 @@ fn put_archive(folder: &Path, wrong: bool) -> (PathBuf, PathBuf) {
     let digest = if wrong { "0".repeat(64) } else { digest };
     let sha = folder.join("PR-Watch-v1.1.0.zip.sha256");
     fs::write(&sha, format!("{digest}  PR-Watch-v1.1.0.zip\n")).unwrap();
-    (archive, sha)
+    let sig = test_signer().sign_file(&sha).unwrap();
+    (archive, sha, sig)
 }
 
 fn asset(name: &str) -> Value {
     json!({"name": name, "browser_download_url": format!("https://example.test/{name}")})
 }
 
-fn gh_world(s: &Sandbox, files: &(PathBuf, PathBuf)) {
+fn gh_world(s: &Sandbox, files: &(PathBuf, PathBuf, PathBuf)) {
     gh_world_cut(s, files, None);
 }
 
-fn gh_world_cut(s: &Sandbox, files: &(PathBuf, PathBuf), cut_zip: Option<usize>) {
+fn gh_world_cut(s: &Sandbox, files: &(PathBuf, PathBuf, PathBuf), cut_zip: Option<usize>) {
     let entry = |tag: &str, beta: bool, body: &str| {
         json!({"tag_name": tag, "draft": false, "prerelease": beta, "published_at": "2026-10-30T10:00:00Z",
-            "body": body, "html_url": format!("https://example.test/{tag}"),
-            "assets": [asset(&format!("PR-Watch-{tag}.zip")), asset(&format!("PR-Watch-{tag}.zip.sha256"))]})
+        "body": body, "html_url": format!("https://example.test/{tag}"),
+        "assets": [
+            asset(&format!("PR-Watch-{tag}.zip")),
+            asset(&format!("PR-Watch-{tag}.zip.sha256")),
+            asset(&format!("PR-Watch-{tag}.zip.sha256.sig"))
+        ]})
     };
     let list = json!([
         entry("v1.2.0", true, "a beta"),
@@ -158,7 +168,8 @@ fn gh_world_cut(s: &Sandbox, files: &(PathBuf, PathBuf), cut_zip: Option<usize>)
     let tag_release = json!({
         "assets": [
             {"name": "PR-Watch-v1.1.0.zip", "url": "repos/acme/pr-watch/releases/assets/101"},
-            {"name": "PR-Watch-v1.1.0.zip.sha256", "url": "repos/acme/pr-watch/releases/assets/102"}
+            {"name": "PR-Watch-v1.1.0.zip.sha256", "url": "repos/acme/pr-watch/releases/assets/102"},
+            {"name": "PR-Watch-v1.1.0.zip.sha256.sig", "url": "repos/acme/pr-watch/releases/assets/103"}
         ]
     });
     let mut zip_entry = json!({
@@ -174,7 +185,8 @@ fn gh_world_cut(s: &Sandbox, files: &(PathBuf, PathBuf), cut_zip: Option<usize>)
             {"call": "GET repos/acme/pr-watch/releases?per_page=30", "body": list},
             {"call": "GET repos/acme/pr-watch/releases/tags/v1.1.0", "body": tag_release},
             zip_entry,
-            {"call": "GET repos/acme/pr-watch/releases/assets/102", "has": ["accept: application/octet-stream"], "file": files.1}
+            {"call": "GET repos/acme/pr-watch/releases/assets/102", "has": ["accept: application/octet-stream"], "file": files.1},
+            {"call": "GET repos/acme/pr-watch/releases/assets/103", "has": ["accept: application/octet-stream"], "file": files.2}
         ]})
         .to_string(),
     );
@@ -185,6 +197,7 @@ struct Setup {
     app: PathBuf,
     release: String,
     codesign: String,
+    update_key: String,
 }
 
 impl Setup {
@@ -194,11 +207,13 @@ impl Setup {
         let codesign = w.s.fake("fake-installer").to_string_lossy().into_owned();
         let app = put_app(&w.s.root().join("Apps"), "v1.0.0");
         let release = app.join(INSIDE).to_string_lossy().into_owned();
+        let update_key = test_signer().public_key_base64();
         Setup {
             w,
             app,
             release,
             codesign,
+            update_key,
         }
     }
 
@@ -207,6 +222,7 @@ impl Setup {
             ("PRW_RELEASE_DIR", self.release.as_str()),
             ("PRW_CODESIGN_COMMAND", self.codesign.as_str()),
             ("FAKE_CODESIGN_TEAM", "TESTTEAM"),
+            ("PRW_UPDATE_PUBLIC_KEY", self.update_key.as_str()),
         ]
     }
 

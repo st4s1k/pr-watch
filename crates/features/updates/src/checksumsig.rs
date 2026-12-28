@@ -3,7 +3,7 @@ use base64::Engine as _;
 use prw_types::hex::Hex;
 use ring::signature::{self, UnparsedPublicKey};
 
-const RELEASE_PUBLIC_KEY: Option<&str> = None;
+const RELEASE_PUBLIC_KEY: Option<&str> = Some("YSLjKNyhzQP6WPK38UPmxEf6sgHtvKIa1me3YefXu9E=");
 const KEY_LEN: usize = 32;
 const SIG_LEN: usize = 64;
 
@@ -72,7 +72,17 @@ impl ChecksumKey {
 }
 
 impl ChecksumTrust {
+    fn test_override(allowed: bool) -> Option<String> {
+        if !allowed {
+            return None;
+        }
+        std::env::var("PRW_UPDATE_PUBLIC_KEY").ok()
+    }
+
     pub fn embedded() -> Self {
+        if let Some(raw) = Self::test_override(cfg!(any(test, debug_assertions))) {
+            return Self::from_raw(Some(&raw));
+        }
         Self::from_raw(option_env!("PRW_UPDATE_PUBLIC_KEY").or(RELEASE_PUBLIC_KEY))
     }
 

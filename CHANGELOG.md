@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Embedded the Ed25519 release checksum public key
+
+- **Fixed** Self-updates on ad-hoc macOS, Linux, and Windows builds now verify each release checksum
+  against the embedded Ed25519 public key. Before this change, `RELEASE_PUBLIC_KEY` was unset, so
+  ad-hoc macOS builds refused to self-update.
+
 ### Cut `Button::said` into smaller functions
 
 - **Changed** Nothing changes for you. Split `crates/action/src/action/button.rs::said` from 114 lines into 20 lines plus smaller helpers, the largest at 37 lines.

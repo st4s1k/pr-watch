@@ -85,3 +85,11 @@ fn key_parses_from_base64_and_hex_and_misconfigured_fails_closed() {
         ChecksumTrust::Misconfigured(_)
     ));
 }
+
+#[test]
+fn embedded_release_public_key_parses_into_required_trust() {
+    let expected = ChecksumKey::parse("YSLjKNyhzQP6WPK38UPmxEf6sgHtvKIa1me3YefXu9E=")
+        .expect("embedded release public key parses");
+    assert_eq!(ChecksumTrust::embedded(), ChecksumTrust::Required(expected));
+    assert_eq!(ChecksumTrust::test_override(false), None);
+}

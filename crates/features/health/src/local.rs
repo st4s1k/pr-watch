@@ -41,6 +41,11 @@ fn size(folder: &Path, skip: &[&str]) -> u64 {
         .sum()
 }
 
+pub(crate) struct RoundState {
+    pub(crate) end: Option<i64>,
+    pub(crate) running: bool,
+}
+
 pub(crate) struct Local<'a> {
     pub(crate) state_dir: &'a StateDir,
 }
@@ -93,12 +98,35 @@ impl Local<'_> {
             .collect()
     }
 
-    pub(crate) fn round_end(&self) -> Option<i64> {
-        let round = prw_loop::Steps::new(self.state_dir).shown();
+    fn round_end_of(round: &serde_json::Value) -> Option<i64> {
         round["endedAt"]
             .as_str()
             .or_else(|| round["last"]["endedAt"].as_str())
             .and_then(clock::parse)
+    }
+
+    pub(crate) fn round_end(&self) -> Option<i64> {
+        let round = prw_loop::Steps::new(self.state_dir).shown();
+        Self::round_end_of(&round)
+    }
+
+    pub(crate) fn round_state(&self, now: i64) -> RoundState {
+        let round = prw_loop::Steps::new(self.state_dir).shown();
+        let end = Self::round_end_of(&round);
+        let active_step = round.get("endedAt").is_some_and(serde_json::Value::is_null)
+            && round["steps"]
+                .as_array()
+                .is_some_and(|steps| steps.iter().any(|step| step["state"] == "running"));
+        let running = active_step
+            && round["startedAt"]
+                .as_str()
+                .and_then(clock::parse)
+                .is_none_or(|started| {
+                    prw_loop::Timing::read(self.state_dir)
+                        .checks_stopped_after(started, now)
+                        .is_none()
+                });
+        RoundState { end, running }
     }
 
     pub(crate) fn checks_stopped(&self) -> Option<Problem> {

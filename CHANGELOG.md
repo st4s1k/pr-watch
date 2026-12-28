@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Health waits for a running check round and limits repo checks
+
+- **Fixed** Opening the Errors pane no longer triggers slow GitHub calls over 10 s. Health now waits while a
+  check round runs, avoids duplicate concurrent checks, and checks at most 4 repos at once.
+
 ### Block PR Watch and AI tool mentions on Jira and GitHub
 - **Fixed** Outgoing Jira and GitHub writes now refuse text that mentions PR Watch, `pr-watch`,
   `ticket-workflow`, Claude, Claude Code, Antigravity, or `Co-Authored-By`. Writes to repos named

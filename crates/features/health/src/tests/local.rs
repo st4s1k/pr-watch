@@ -139,11 +139,19 @@ fn hosts(ids: &[&str]) -> prw_core::sessions::MockSessions {
     sessions
 }
 
-fn checked(state_dir: &StateDir) -> crate::health::Health {
+fn login_host(
+    answer: impl Fn(&str) -> Result<Option<prw_types::gitlogin::GitLogin>, prw_core::process::Failed>
+        + Send
+        + Sync
+        + 'static,
+) -> prw_core::githost::MockGitHost {
     let mut account = prw_core::githost::MockGitHost::new();
+    account.expect_quick_login().returning(answer);
     account
-        .expect_quick_login()
-        .returning(|_| Ok("me".parse().ok()));
+}
+
+fn checked(state_dir: &StateDir) -> crate::health::Health {
+    let account = login_host(|_| Ok("me".parse().ok()));
     let sessions = hosts(&[]);
     crate::health::Health::check(
         state_dir,
@@ -396,19 +404,16 @@ fn kept_answer_ends_with_the_next_check_and_respects_state_dir_and_interval() {
     let make_account = || {
         let calls = Arc::clone(&calls);
         let signed = Arc::clone(&signed);
-        let mut account = prw_core::githost::MockGitHost::new();
-        account.expect_quick_login().returning(move |_| {
+        login_host(move |_| {
             calls.fetch_add(1, Ordering::SeqCst);
             if signed.load(Ordering::SeqCst) {
                 Ok("me".parse().ok())
             } else {
                 Ok(None)
             }
-        });
-        account
+        })
     };
-    let mut sessions = prw_core::sessions::MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
+    let sessions = hosts(&[]);
     let reg = prw_store::registry::Registry::default();
 
     let first = crate::health::Health::answer_typed(
@@ -491,6 +496,175 @@ fn kept_answer_ends_with_the_next_check_and_respects_state_dir_and_interval() {
         .problems
         .iter()
         .any(|p| p.id == "check:stopped"));
+
+    crate::health::Health::clear_cache();
+    let _ = fs::remove_dir_all(&base);
+}
+
+fn write_running_round(state_dir: &StateDir, started: i64, last_ended: i64) {
+    let conn = store::open(&state_dir.db()).unwrap();
+    let round = serde_json::json!({
+        "startedAt": clock::stamp(started),
+        "endedAt": serde_json::Value::Null,
+        "prs": [],
+        "steps": [{"key": "github", "name": "Read GitHub", "state": "running", "seconds": 0.0, "summary": "", "lines": []}],
+        "last": {
+            "startedAt": clock::stamp(last_ended),
+            "endedAt": clock::stamp(last_ended),
+            "prs": [],
+            "steps": [],
+        },
+    });
+    prw_store::keep::Keep::on(&conn)
+        .serve_put(prw_store::power::CHECK, &round.to_string())
+        .unwrap();
+}
+
+#[test]
+fn answer_typed_waits_for_a_running_check_round_and_gives_headroom_past_one_interval() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let base = fresh_dir("prw-health-running-round");
+    let state_dir = StateDir::new(base.join("state"));
+    fs::create_dir_all(&state_dir).unwrap();
+    fs::write(
+        state_dir.config(),
+        r#"{"me": "me", "check_interval": 60, "auto_review": {"on": false}}"#,
+    )
+    .unwrap();
+
+    let t0 = 1_797_500_000;
+    write_round(&state_dir, t0);
+    clock::fix(&clock::stamp(t0 + 4));
+    crate::health::Health::clear_cache();
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let make_account = || {
+        let calls = Arc::clone(&calls);
+        login_host(move |_| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Ok("me".parse().ok())
+        })
+    };
+    let sessions = hosts(&[]);
+    let reg = prw_store::registry::Registry::default();
+
+    let first = crate::health::Health::answer_typed(
+        &state_dir,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert!(first.green);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+    clock::fix(&clock::stamp(t0 + 65));
+    let _ = crate::health::Health::answer_typed(
+        &state_dir,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+    write_running_round(&state_dir, t0 + 60, t0);
+    clock::fix(&clock::stamp(t0 + 180));
+    let _ = crate::health::Health::answer_typed(
+        &state_dir,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+    write_round(&state_dir, t0 + 190);
+    clock::fix(&clock::stamp(t0 + 195));
+    let _ = crate::health::Health::answer_typed(
+        &state_dir,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+
+    write_running_round(&state_dir, t0 + 250, t0 + 190);
+    clock::fix(&clock::stamp(t0 + 250 + 40 * 60));
+    prw_types::uncounted::reset();
+    let stalled = crate::health::Health::answer_typed(
+        &state_dir,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    assert!(stalled.problems.iter().any(|p| p.id == "check:stopped"));
+
+    crate::health::Health::clear_cache();
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn answer_typed_coalesces_concurrent_checks() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Barrier};
+    use std::time::Duration;
+
+    let base = fresh_dir("prw-health-concurrent");
+    let state_dir = StateDir::new(base.join("state"));
+    fs::create_dir_all(&state_dir).unwrap();
+    fs::write(
+        state_dir.config(),
+        r#"{"me": "me", "check_interval": 60, "auto_review": {"on": false}}"#,
+    )
+    .unwrap();
+
+    let t0 = clock::now();
+    write_round(&state_dir, t0);
+    crate::health::Health::clear_cache();
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let start = Arc::new(Barrier::new(2));
+    let reg = prw_store::registry::Registry::default();
+
+    std::thread::scope(|scope| {
+        for _ in 0..2 {
+            let calls = Arc::clone(&calls);
+            let start = Arc::clone(&start);
+            let state_dir = &state_dir;
+            let reg = &reg;
+            scope.spawn(move || {
+                let account = login_host(move |_| {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(60));
+                    Ok("me".parse().ok())
+                });
+                let sessions = hosts(&[]);
+                start.wait();
+                let report = crate::health::Health::answer_typed(
+                    state_dir,
+                    reg,
+                    Ok(&account),
+                    &sessions,
+                    |_| None,
+                    false,
+                );
+                assert!(report.green);
+            });
+        }
+    });
+
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
 
     crate::health::Health::clear_cache();
     let _ = fs::remove_dir_all(&base);

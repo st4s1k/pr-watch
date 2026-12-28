@@ -14,7 +14,7 @@ use crate::changed::Changed;
 use crate::flow::Flow;
 use crate::github::{Remote, RemoteLook};
 use crate::lines::Line;
-use crate::local::Local;
+use crate::local::{Local, RoundState};
 use crate::missed::Missed;
 use crate::problem::{Error, Problem};
 use crate::truth::Truth;
@@ -288,6 +288,21 @@ impl Health {
         }
     }
 
+    fn cached(state_dir: &StateDir, round: &RoundState, now: i64) -> Option<HealthReport> {
+        let kept = LAST.lock().ok()?.clone()?;
+        if kept.state_dir.as_path() != &**state_dir {
+            return None;
+        }
+        let keep = round.running || (kept.round_end == round.end && !kept.expired(state_dir, now));
+        if !keep {
+            return None;
+        }
+        let mut report = kept.report;
+        report.health.when = clock::when(kept.at, now);
+        report.health.changed = None;
+        Some(report)
+    }
+
     pub fn answer_typed(
         state_dir: &StateDir,
         registry: &Registry,
@@ -296,29 +311,34 @@ impl Health {
         update_warning: impl FnOnce(&StateDir) -> Option<String>,
         fresh: bool,
     ) -> HealthReport {
-        let round_end = Local { state_dir }.round_end();
+        if !fresh {
+            let now = clock::now();
+            let round = Local { state_dir }.round_state(now);
+            if let Some(report) = Self::cached(state_dir, &round, now) {
+                return report;
+            }
+        }
+        let _guard = CHECKING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let now = clock::now();
+        let round = Local { state_dir }.round_state(now);
+        if !fresh {
+            if let Some(report) = Self::cached(state_dir, &round, now) {
+                return report;
+            }
+        }
         let before = LAST.lock().ok().and_then(|last| last.clone());
         let same_dir = before
             .as_ref()
             .is_some_and(|kept| kept.state_dir.as_path() == &**state_dir);
-        if !fresh && same_dir {
-            if let Some(kept) = &before {
-                if kept.round_end == round_end && !kept.expired(state_dir, now) {
-                    let mut report = kept.report.clone();
-                    report.health.when = clock::when(kept.at, now);
-                    report.health.changed = None;
-                    return report;
-                }
-            }
-        }
         let checked = Self::check(state_dir, registry, account, sessions, update_warning);
         let at = checked.at;
         let mut found = checked.typed();
         if let Ok(mut last) = LAST.lock() {
             *last = Some(Kept {
                 state_dir: state_dir.to_path_buf(),
-                round_end,
+                round_end: round.end,
                 at,
                 report: found.clone(),
             });
@@ -352,8 +372,12 @@ struct Kept {
 impl Kept {
     fn expired(&self, state_dir: &StateDir, now: i64) -> bool {
         let interval = prw_loop::Timing::read(state_dir).secs(clock::local_minutes(now));
-        interval > 0 && now - self.at > i64::try_from(interval).unwrap_or(i64::MAX)
+        let ttl = i64::try_from(interval)
+            .unwrap_or(i64::MAX)
+            .saturating_mul(2);
+        interval > 0 && now - self.at > ttl
     }
 }
 
 static LAST: Mutex<Option<Kept>> = Mutex::new(None);
+static CHECKING: Mutex<()> = Mutex::new(());

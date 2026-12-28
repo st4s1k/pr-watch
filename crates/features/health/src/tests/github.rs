@@ -265,3 +265,42 @@ fn signed_in_everywhere() -> MockGitHost {
     account.expect_quick_repo().returning(|_, _| Ok(()));
     account
 }
+
+#[test]
+fn repo_checks_bound_concurrent_github_calls() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    let repos: Vec<serde_json::Value> = (0..10)
+        .map(|i| serde_json::json!({"repo": format!("acme/repo-{i}"), "name": format!("repo-{i}")}))
+        .collect();
+    let repos_json = serde_json::to_string(&repos).unwrap();
+
+    let in_flight = Arc::new(AtomicUsize::new(0));
+    let max_in_flight = Arc::new(AtomicUsize::new(0));
+    let total = Arc::new(AtomicUsize::new(0));
+
+    let in_flight_c = Arc::clone(&in_flight);
+    let max_c = Arc::clone(&max_in_flight);
+    let total_c = Arc::clone(&total);
+
+    let mut account = signed_in();
+    account.expect_quick_repo().returning(move |_, _| {
+        let active = in_flight_c.fetch_add(1, Ordering::SeqCst) + 1;
+        max_c.fetch_max(active, Ordering::SeqCst);
+        total_c.fetch_add(1, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(20));
+        in_flight_c.fetch_sub(1, Ordering::SeqCst);
+        Ok(())
+    });
+
+    assert_eq!(problems("bounded", &repos_json, &account), []);
+    assert_eq!(total.load(Ordering::SeqCst), 10);
+    let peak = max_in_flight.load(Ordering::SeqCst);
+    assert!(
+        peak <= super::REPOS_AT_ONCE,
+        "expected at most {} concurrent repo checks, saw {peak}",
+        super::REPOS_AT_ONCE
+    );
+}

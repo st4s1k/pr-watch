@@ -35,11 +35,11 @@ pub struct ErrorNote {
 pub trait ErrorReporter {
     fn report(&self, state_dir: &StateDir, note: ErrorNote);
     fn recovered(&self, state_dir: &StateDir, source: &str);
-    fn infos_superseded(
+    fn report_rollup(
         &self,
         state_dir: &StateDir,
-        source: &str,
-        kept_key: &str,
-        message_globs: &[&str],
+        serve_key: &str,
+        supersede_globs: &[&str],
+        update: &mut dyn FnMut(Option<&str>) -> (String, ErrorNote),
     );
 }

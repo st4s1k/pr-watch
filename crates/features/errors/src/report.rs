@@ -3,10 +3,11 @@ use std::sync::{Arc, OnceLock};
 use prw_core::budget::Over;
 use prw_core::config::Settings;
 use prw_core::errorreport::{ErrorNote, ErrorReporter, DETAIL_MAX};
+use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::redact::Redact;
 use prw_store::power::Power;
-use prw_store::store::{self, params, Db, SqlResult};
+use prw_store::store::{self, params, Db, SqlResult, Tx};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
@@ -150,8 +151,12 @@ impl Report {
             .map_or(STILL_FAILING_MINUTES, |minutes| minutes.max(0))
     }
 
+    fn open(state_dir: &StateDir) -> Result<Db, prw_store::StoreError> {
+        store::open(&state_dir.db())
+    }
+
     pub fn send(&self, state_dir: &StateDir) -> Option<(Record, bool)> {
-        let mut conn = store::open(&state_dir.db()).ok()?;
+        let mut conn = Self::open(state_dir).ok()?;
         let silent = self.quiet || Power::of(state_dir).is_off();
         let every = Self::still_failing_minutes(state_dir);
         let release = RELEASE
@@ -165,6 +170,18 @@ impl Report {
         Some((record, new))
     }
 
+    fn from_note(note: ErrorNote) -> Report {
+        let mut error = Report::new(&note.source, note.severity.word(), &note.message);
+        error.detail = note.detail;
+        error.quiet = note.quiet;
+        error.key = note.key;
+        error.occurrence = note.occurrence;
+        if note.use_caller {
+            error.reporter = Report::caller();
+        }
+        error
+    }
+
     fn keep(
         &self,
         conn: &mut Db,
@@ -173,6 +190,18 @@ impl Report {
         silent: bool,
         version: Option<&str>,
     ) -> Option<(Record, bool, bool)> {
+        conn.write(|tx| self.keep_in(tx, now, every, silent, version))
+            .ok()
+    }
+
+    fn keep_in(
+        &self,
+        tx: &Tx<'_>,
+        now: i64,
+        every: i64,
+        silent: bool,
+        version: Option<&str>,
+    ) -> SqlResult<(Record, bool, bool)> {
         let given = self;
         let severity = if SEVERITIES.contains(&given.severity.as_str()) {
             given.severity.as_str()
@@ -191,78 +220,71 @@ impl Report {
             .link
             .as_deref()
             .filter(|link| link.starts_with("http"));
-        conn.write(|tx| -> SqlResult<(Record, bool, bool)> {
-            tx.exec(
-                "INSERT INTO error_history (at, error_id, source, severity, repo, message, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![now, id, given.source, severity, given.repo, message, occurrence.as_ref().or(detail.as_ref())],
-            )?;
-            let found = tx
-                .query_opt(
-                    &format!("SELECT {COLUMNS} FROM errors WHERE key = ?1"),
-                    [&key],
-                    Record::read,
-                )?;
-            let mut record = found.clone().unwrap_or_else(|| Record {
-                id: id.clone(),
-                key: key.clone(),
-                source: given.source.clone(),
-                severity: severity.into(),
-                message: String::new(),
-                detail: None,
-                fix_hint: None,
-                link: None,
-                repo: given.repo.clone(),
-                pr: given.pr,
-                reporter: given.reporter.clone(),
-                count: 0,
-                first_seen: now,
-                last_seen: now,
-                recovered_at: None,
-                acknowledged_at: None,
-                back: false,
-                notice: None,
-                notice_at: None,
-                failing_since: Some(now),
-                version: None,
-                came_back_at: None,
-            });
-            let new = found.as_ref().is_none_or(|old| {
-                old.recovered_at.is_some_and(|fixed| fixed >= old.last_seen)
-                    || (!given.recovers && now - old.last_seen > rules::REOPEN_AFTER)
-            });
-            if new && found.is_some() && !rules::fixing(&record.facts(), now) {
-                record.acknowledged_at = None;
-                record.notice = None;
-                record.notice_at = None;
-                record.failing_since = Some(now);
-                record.back = true;
-                if record.recovered_at.is_some() {
-                    record.came_back_at = Some(now);
-                }
+        tx.exec(
+            "INSERT INTO error_history (at, error_id, source, severity, repo, message, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![now, id, given.source, severity, given.repo, message, occurrence.as_ref().or(detail.as_ref())],
+        )?;
+        let found = tx.query_opt(
+            &format!("SELECT {COLUMNS} FROM errors WHERE key = ?1"),
+            [&key],
+            Record::read,
+        )?;
+        let mut record = found.clone().unwrap_or_else(|| Record {
+            id: id.clone(),
+            key: key.clone(),
+            source: given.source.clone(),
+            severity: severity.into(),
+            message: String::new(),
+            detail: None,
+            fix_hint: None,
+            link: None,
+            repo: given.repo.clone(),
+            pr: given.pr,
+            reporter: given.reporter.clone(),
+            count: 0,
+            first_seen: now,
+            last_seen: now,
+            recovered_at: None,
+            acknowledged_at: None,
+            back: false,
+            notice: None,
+            notice_at: None,
+            failing_since: Some(now),
+            version: None,
+            came_back_at: None,
+        });
+        let new = found.as_ref().is_none_or(|old| {
+            old.recovered_at.is_some_and(|fixed| fixed >= old.last_seen)
+                || (!given.recovers && now - old.last_seen > rules::REOPEN_AFTER)
+        });
+        if new && found.is_some() && !rules::fixing(&record.facts(), now) {
+            record.acknowledged_at = None;
+            record.notice = None;
+            record.notice_at = None;
+            record.failing_since = Some(now);
+            record.back = true;
+            if record.recovered_at.is_some() {
+                record.came_back_at = Some(now);
             }
-            record.judged(severity);
-            record.message = message;
-            record.detail = detail;
-            record.fix_hint = given
-                .fix_hint
-                .as_deref()
-                .map(|hint| Message(hint).kept());
-            record.link = link.map(|link| Redact(link).text()).or(record.link);
-            record.pr = given.pr.or(record.pr);
-            record.reporter.clone_from(&given.reporter);
-            record.count += 1;
-            record.last_seen = now;
-            record.version = version.map(String::from).or(record.version);
-            record.recovered_at = None;
-            let notice = rules::next_notice(&record.facts(), now, every).filter(|_| !silent);
-            if let Some(notice) = notice {
-                record.notice = Some(notice.into());
-                record.notice_at = Some(now);
-            }
-            record.save(tx)?;
-            Ok((record, new, notice.is_some()))
-        })
-        .ok()
+        }
+        record.judged(severity);
+        record.message = message;
+        record.detail = detail;
+        record.fix_hint = given.fix_hint.as_deref().map(|hint| Message(hint).kept());
+        record.link = link.map(|link| Redact(link).text()).or(record.link);
+        record.pr = given.pr.or(record.pr);
+        record.reporter.clone_from(&given.reporter);
+        record.count += 1;
+        record.last_seen = now;
+        record.version = version.map(String::from).or(record.version);
+        record.recovered_at = None;
+        let notice = rules::next_notice(&record.facts(), now, every).filter(|_| !silent);
+        if let Some(notice) = notice {
+            record.notice = Some(notice.into());
+            record.notice_at = Some(now);
+        }
+        record.save(tx)?;
+        Ok((record, new, notice.is_some()))
     }
 }
 
@@ -270,29 +292,63 @@ pub struct ErrorLog;
 
 impl ErrorReporter for ErrorLog {
     fn report(&self, state_dir: &StateDir, note: ErrorNote) {
-        let mut error = Report::new(&note.source, note.severity.word(), &note.message);
-        error.detail = note.detail;
-        error.quiet = note.quiet;
-        error.key = note.key;
-        error.occurrence = note.occurrence;
-        if note.use_caller {
-            error.reporter = Report::caller();
-        }
-        let _ = error.send(state_dir);
+        let _ = Report::from_note(note).send(state_dir);
     }
 
     fn recovered(&self, state_dir: &StateDir, source: &str) {
         Record::recovered(state_dir, source);
     }
 
-    fn infos_superseded(
+    fn report_rollup(
         &self,
         state_dir: &StateDir,
-        source: &str,
-        kept_key: &str,
-        message_globs: &[&str],
+        serve_key: &str,
+        supersede_globs: &[&str],
+        update: &mut dyn FnMut(Option<&str>) -> (String, ErrorNote),
     ) {
-        Record::infos_superseded(state_dir, source, kept_key, message_globs);
+        let conn = match Report::open(state_dir) {
+            Ok(conn) => conn,
+            Err(why) => {
+                prw_core::log::action(&format!("error rollup open failed: {why}"));
+                return;
+            }
+        };
+        let now = clock::now();
+        let every = Report::still_failing_minutes(state_dir);
+        let release = RELEASE
+            .get()
+            .map(|&release| prw_core::started::Started::current(release));
+        let power_off = Power::of(state_dir).is_off();
+        let saved = conn.write(|tx| -> SqlResult<(Record, bool)> {
+            let existing: Option<String> = tx.query_opt(
+                "SELECT value FROM serve WHERE name = ?1",
+                [serve_key],
+                |row| row.get(0),
+            )?;
+            let (encoded, note) = update(existing.as_deref());
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES (?1, ?2) ON CONFLICT(name) DO UPDATE SET value = excluded.value",
+                params![serve_key, encoded],
+            )?;
+            let silent = note.quiet || power_off;
+            let error = Report::from_note(note);
+            let (record, _new, said) =
+                error.keep_in(tx, now, every, silent, release.as_deref())?;
+            if !supersede_globs.is_empty() {
+                Record::infos_superseded_in(tx, now, &record.source, &record.key, supersede_globs)?;
+            }
+            Ok((record, said))
+        });
+        match saved {
+            Ok((record, said)) => {
+                if said && !record.shared_notice(&conn) {
+                    record.announce(state_dir);
+                }
+            }
+            Err(_) => {
+                saved.or_log("error rollup");
+            }
+        }
     }
 }
 

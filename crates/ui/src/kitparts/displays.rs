@@ -131,14 +131,16 @@ impl Part for PillPart {
     }
 
     fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
-        let words = fixture.text("words").to_string();
-        let tone = if state == PartState::Error {
-            Tone::Red
-        } else {
-            Choices::tone(fixture.choice("tone"))
-        };
-        let busy = state == PartState::Busy;
-        let _ = parts::pill(ui, &words, tone, busy);
+        let tone = tone_for(state, fixture);
+        parts::pill(ui, fixture.text("words"), tone, state == PartState::Busy);
+    }
+}
+
+fn tone_for(state: PartState, fixture: &Fixture) -> Tone {
+    if state == PartState::Error {
+        Tone::Red
+    } else {
+        Choices::tone(fixture.choice("tone"))
     }
 }
 
@@ -184,14 +186,9 @@ impl Part for BadgePart {
     }
 
     fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
-        let text = fixture.text("text").to_string();
-        let tone = if state == PartState::Error {
-            Tone::Red
-        } else {
-            Choices::tone(fixture.choice("tone"))
-        };
+        let tone = tone_for(state, fixture);
         let (rect, _) = ui.allocate_exact_size(theme::KIT_BADGE_SIZE, Sense::hover());
-        widgets::badge(ui, rect, &text, tone);
+        widgets::badge(ui, rect, fixture.text("text"), tone);
     }
 }
 
@@ -500,7 +497,7 @@ impl Part for CutTextPart {
             t.text
         };
         ui.set_max_width(theme::KIT_CUT_WIDTH);
-        let _ = parts::cut(ui, &words, theme::regular(theme::BODY), colour);
+        parts::cut(ui, &words, theme::regular(theme::BODY), colour);
     }
 }
 
@@ -647,7 +644,7 @@ impl Part for InlinePiecesPart {
             Piece::Text(fixture.text("tail").to_string()),
         ];
         ui.set_max_width(theme::KIT_INLINE_WIDTH);
-        let _ = InlineText::draw(ui, &pieces, colour);
+        InlineText::draw(ui, &pieces, colour);
     }
 }
 
@@ -774,7 +771,7 @@ impl Part for CodeBlockPart {
         let code = fixture.text("code").to_string();
         ui.scope(|ui| {
             ui.set_max_width(theme::KIT_INLINE_WIDTH);
-            let _ = crate::codeblock::CodeBlock::show(ui, &code);
+            crate::codeblock::CodeBlock::show(ui, &code);
         });
     }
 }

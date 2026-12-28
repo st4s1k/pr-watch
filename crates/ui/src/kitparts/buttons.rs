@@ -85,7 +85,7 @@ impl Part for PlainButtonPart {
         } else {
             Icon::Check.image(theme::ICON)
         };
-        let _ = controls::plain_button(ui, icon, &words, kind);
+        controls::plain_button(ui, icon, &words, kind);
     }
 }
 
@@ -132,7 +132,7 @@ impl Part for WalkButtonPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let words = fixture.text("words").to_string();
         let before = fixture.bool("before");
-        let _ = controls::walk(ui, Icon::External.image(theme::ICON), &words, before);
+        controls::walk(ui, Icon::External.image(theme::ICON), &words, before);
     }
 }
 
@@ -181,7 +181,7 @@ impl Part for IconButtonPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let name = fixture.text("name").to_string();
         let active = fixture.bool("active");
-        let _ = widgets::icon_button(ui, Icon::Gear, &name, active);
+        widgets::icon_button(ui, Icon::Gear, &name, active);
     }
 }
 
@@ -226,7 +226,7 @@ impl Part for ChatButtonPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let about = fixture.text("about").to_string();
-        let _ = ChatButton {
+        ChatButton {
             about: &about,
             words: fixture.bool("words"),
             unread: fixture.bool("unread"),
@@ -271,7 +271,7 @@ impl Part for ChipPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let text = fixture.text("text").to_string();
         let (rect, _) = ui.allocate_exact_size(theme::KIT_CHIP_SIZE, Sense::hover());
-        let _ = widgets::chip(ui, rect, &text);
+        widgets::chip(ui, rect, &text);
     }
 }
 
@@ -310,7 +310,7 @@ impl Part for BoxButtonPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let words = fixture.text("words").to_string();
-        let _ = controls::box_button(ui, &words);
+        controls::box_button(ui, &words);
     }
 }
 
@@ -354,7 +354,7 @@ impl Part for DangerButtonPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let words = fixture.text("words").to_string();
         let icon = Icon::Power.image(theme::ICON);
-        let _ = controls::danger_button(ui, Some(icon), &words);
+        controls::danger_button(ui, Some(icon), &words);
     }
 }
 
@@ -401,7 +401,7 @@ impl Part for CloseMarkPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let name = fixture.text("name").to_string();
-        let _ = controls::close_mark(ui, &name);
+        controls::close_mark(ui, &name);
     }
 }
 
@@ -440,7 +440,7 @@ impl Part for MainButtonPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let words = fixture.text("words").to_string();
-        let _ = widgets::main_button(ui, &words);
+        widgets::main_button(ui, &words);
     }
 }
 
@@ -492,11 +492,11 @@ impl Part for LinkPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let text = fixture.text("text").to_string();
         let external = fixture.bool("external");
-        let _ = if fixture.bool("red") {
-            widgets::stop_link(ui, &text)
+        if fixture.bool("red") {
+            widgets::stop_link(ui, &text);
         } else {
-            widgets::link(ui, &text, external)
-        };
+            widgets::link(ui, &text, external);
+        }
     }
 }
 
@@ -590,7 +590,7 @@ impl Part for RowButtonPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let words = fixture.text("words").to_string();
-        let _ = controls::row_button(
+        controls::row_button(
             ui,
             Icon::Park.image(theme::ICON_BOX),
             &words,
@@ -644,7 +644,7 @@ impl Part for QuietButtonPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let name = fixture.text("name").to_string();
-        let _ = controls::quiet_button(
+        controls::quiet_button(
             ui,
             Icon::Play.image(theme::ICON_BOX),
             &name,
@@ -706,7 +706,7 @@ impl Part for StripeButtonPart {
                                 } else {
                                     theme::TOOL_BUTTON
                                 };
-                                let _ = StripeButton {
+                                StripeButton {
                                     icon,
                                     name,
                                     label: labelled.then_some(name),
@@ -728,7 +728,7 @@ impl Part for StripeButtonPart {
                             } else {
                                 theme::TOOL_BUTTON
                             };
-                            let _ = StripeButton {
+                            StripeButton {
                                 icon: Icon::DevChat,
                                 name: "Dev chat",
                                 label: labelled.then_some("Dev chat"),

@@ -335,7 +335,9 @@ impl Catalog {
     pub fn toolkit() -> Self {
         let mut catalog = Self::new();
         for part in crate::kitparts::all() {
-            let _ = catalog.try_register(part);
+            if let Err(err) = catalog.try_register(part) {
+                panic!("built-in toolkit part failed to register: {err}");
+            }
         }
         catalog
     }

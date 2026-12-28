@@ -71,7 +71,7 @@ impl Part for LoadMeterPart {
             .fill(t.chrome)
             .inner_margin(Margin::symmetric(theme::BAR_PAD_X, theme::BAR_PAD_Y))
             .show(ui, |ui| {
-                let _ = loadmeter::draw_with(ui, Some(meter), shown, colours, None);
+                loadmeter::draw_with(ui, Some(meter), shown, colours, None);
             });
     }
 }

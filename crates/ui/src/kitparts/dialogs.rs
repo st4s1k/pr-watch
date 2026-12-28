@@ -62,7 +62,7 @@ impl Part for QuestionPart {
                 lines: &lines,
                 yes: Press::danger(&words),
             };
-            let _ = question::body(ui, question, false);
+            question::body(ui, question, false);
         });
     }
 }
@@ -120,6 +120,6 @@ impl Part for DialogFootPart {
             presses: &[press],
             first: false,
         };
-        let _ = foot.show(ui);
+        foot.show(ui);
     }
 }

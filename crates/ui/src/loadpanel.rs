@@ -14,7 +14,6 @@ use egui::{
 };
 use egui_extras::Column;
 use num_traits::ToPrimitive;
-use std::fmt::Write;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -211,10 +210,14 @@ impl LoadPanel {
         ui.label(RichText::new(answer).font(semibold(HEADING)).color(colour))
             .on_hover_text(tip);
         ui.add_space(ROW_GAP);
-        let mut load = format!("Load {:.1} on {} cores.", r.load[0], r.cores);
-        if about == LoadFor::Builds {
-            let _ = write!(load, " Runners wait above {}.", r.limit);
-        }
+        let load = if about == LoadFor::Builds {
+            format!(
+                "Load {:.1} on {} cores. Runners wait above {}.",
+                r.load[0], r.cores, r.limit
+            )
+        } else {
+            format!("Load {:.1} on {} cores.", r.load[0], r.cores)
+        };
         ui.label(RichText::new(load).font(regular(BODY)).color(t.muted));
         let top_two: Vec<&str> = ours
             .iter()

@@ -401,7 +401,7 @@ impl Part for WeekChartPart {
         };
         let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);
         ui.set_max_width(width);
-        let _ = WeekChart::show(ui, &plot);
+        WeekChart::show(ui, &plot);
     }
 }
 
@@ -663,7 +663,7 @@ impl Part for ChartPickPart {
     }
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
-        let _ = usage::chart_pick(ui, "Week", fixture.bool("has_5h"));
+        usage::chart_pick(ui, "Week", fixture.bool("has_5h"));
     }
 }
 
@@ -779,7 +779,7 @@ impl Part for DayChartPart {
         };
         let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);
         ui.set_max_width(width);
-        let _ = DayChart::show(ui, &plot);
+        DayChart::show(ui, &plot);
     }
 }
 
@@ -884,7 +884,7 @@ impl Part for FiveHourChartPart {
         };
         let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);
         ui.set_max_width(width);
-        let _ = FiveHourChart::show(ui, &plot);
+        FiveHourChart::show(ui, &plot);
     }
 }
 
@@ -1150,11 +1150,11 @@ impl Part for UsagePanelPart {
             other_sources: &other,
             separate_sections: false,
         };
-        let _ = panel.show(
+        panel.show(
             ui,
             &mut (),
             |ui, _, ()| {
-                let _ = WeekChart::show(ui, &plot);
+                WeekChart::show(ui, &plot);
             },
             |_, ()| {},
         );

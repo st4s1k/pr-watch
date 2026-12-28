@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in ui
+
+- **Changed** Nothing changes for you, only internal code. `crates/ui` now handles or avoids all 35 silent error drops instead of discarding them.
+
 ### Embedded the Ed25519 release checksum public key
 
 - **Fixed** Self-updates on ad-hoc macOS, Linux, and Windows builds now verify each release checksum

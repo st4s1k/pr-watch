@@ -1,7 +1,6 @@
 use egui::emath::TSTransform;
 use egui::epaint::{ClippedShape, Shape};
 use egui::{Context, Id, LayerId, Order, Rect, Ui};
-use std::fmt::Write as _;
 use std::sync::Arc;
 
 pub const BADGE_LAYER: &str = "prw-icon-rail-badge";
@@ -223,28 +222,23 @@ pub fn assert_no_collisions(ctx: &Context, shapes: &[ClippedShape], frame_rect: 
     if found.is_empty() {
         return;
     }
-    let mut msg = String::new();
-    for one in &found {
-        match one {
+    let msg = found
+        .iter()
+        .map(|one| match one {
             Collision::Overlap {
                 layer,
                 first,
                 second,
-            } => {
-                let _ = writeln!(
-                    msg,
-                    "overlap in [{layer}]: {:?} {:?} vs {:?} {:?}",
-                    first.text, first.rect, second.text, second.rect
-                );
-            }
-            Collision::Overflow { layer, item, frame } => {
-                let _ = writeln!(
-                    msg,
-                    "overflow in [{layer}]: {:?} {:?} past frame {:?}",
-                    item.text, item.rect, frame
-                );
-            }
-        }
-    }
-    panic!("layout collisions:\n{msg}");
+            } => format!(
+                "overlap in [{layer}]: {:?} {:?} vs {:?} {:?}",
+                first.text, first.rect, second.text, second.rect
+            ),
+            Collision::Overflow { layer, item, frame } => format!(
+                "overflow in [{layer}]: {:?} {:?} past frame {:?}",
+                item.text, item.rect, frame
+            ),
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    panic!("layout collisions:\n{msg}\n");
 }

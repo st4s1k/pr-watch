@@ -261,11 +261,14 @@ impl Part for SummaryFoldPart {
     }
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
-        let title = fixture.text("title").to_string();
-        let count = fixture.text("count").to_string();
-        let hint = fixture.text("hint").to_string();
         let mut open = fixture.bool("open");
-        widgets::summary_fold(ui, &title, &count, &hint, &mut open);
+        widgets::summary_fold(
+            ui,
+            fixture.text("title"),
+            fixture.text("count"),
+            fixture.text("hint"),
+            &mut open,
+        );
         if open {
             SummaryFold::body(ui, |ui| ui.label("What the section holds"));
         }
@@ -360,7 +363,7 @@ impl Part for SwitchPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let label = fixture.text("label").to_string();
         both_ways(ui, fixture, &label, |ui, on, name| {
-            let _ = widgets::switch(ui, on, name);
+            widgets::switch(ui, on, name);
         });
     }
 }
@@ -404,7 +407,7 @@ impl Part for BoardSwitchPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let name = fixture.text("name").to_string();
         both_ways(ui, fixture, &name, |ui, on, name| {
-            let _ = controls::switch(ui, on, name, "Turns background watchers on or off");
+            controls::switch(ui, on, name, "Turns background watchers on or off");
         });
     }
 }
@@ -450,7 +453,7 @@ impl Part for CheckboxPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let words = fixture.text("words").to_string();
         both_ways(ui, fixture, &words, |ui, on, words| {
-            let _ = controls::checkbox(ui, on, words);
+            controls::checkbox(ui, on, words);
         });
     }
 }
@@ -515,13 +518,11 @@ impl Part for StoryHeadPart {
     }
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
-        let title = fixture.text("title").to_string();
-        let count = fixture.text("count").to_string();
         let mut open = fixture.bool("open");
-        let _ = widgets::story_header(
+        widgets::story_header(
             ui,
-            &title,
-            &count,
+            fixture.text("title"),
+            fixture.text("count"),
             widgets::FoldNote::default(),
             None,
             &mut open,

@@ -222,112 +222,37 @@ impl<'a> Button<'a> {
                 Steer::lines().trim_end()
             )));
         };
-        let wrong = || Steer::how(word);
-        let on_pr = || match rest {
-            [repo, pr] => PrKey::said(repo, pr),
-            _ => Err(wrong()),
-        };
-        match word {
+        if let Some(parsed) = Self::said_pr(word, rest, args) {
+            return parsed;
+        }
+        if let Some(parsed) = FixButton::said(word, rest) {
+            return parsed.map(Button::Fix);
+        }
+        if let Some(parsed) = ReviewButton::said(word, rest, args) {
+            return parsed.map(Button::Review);
+        }
+        Err(Steer::how(word))
+    }
+
+    fn said_pr(word: ButtonWord, rest: &'a [&'a str], args: &Args) -> Option<Parsed<Button<'a>>> {
+        Some(match word {
             ButtonWord::RebaseNow => Ok(Button::RebaseNow {
                 keys: rest.to_vec(),
                 ask: args.has("--ask"),
             }),
-            ButtonWord::ConflictSolve => Ok(Button::ConflictSolve(on_pr()?)),
+            ButtonWord::ConflictSolve => on_pr(word, rest).map(Button::ConflictSolve),
             ButtonWord::CheckRerun => match rest {
-                [repo, pr, check] => Ok(Button::CheckRerun {
-                    pr: PrKey::said(repo, pr)?,
-                    check,
-                }),
-                _ => Err(wrong()),
-            },
-            ButtonWord::CheckAgain => Ok(Button::CheckAgain(on_pr()?)),
-            ButtonWord::MergeAgain => Ok(Button::MergeAgain(on_pr()?)),
-            ButtonWord::ThreadSend => match rest {
-                [repo, pr, ids @ ..] => Ok(Button::Fix(FixButton::Send {
-                    pr: PrKey::said(repo, pr)?,
-                    ids: ids.to_vec(),
-                })),
-                _ => Err(wrong()),
-            },
-            ButtonWord::ThreadAutofix => match rest {
-                [repo, pr, on] => Ok(Button::Fix(FixButton::AutoFix {
-                    pr: PrKey::said(repo, pr)?,
-                    on: Self::on_off(on).ok_or_else(wrong)?,
-                })),
-                _ => Err(wrong()),
-            },
-            ButtonWord::ThreadAutopush => match rest {
-                [repo, pr, on] => Ok(Button::Fix(FixButton::AutoPush {
-                    pr: PrKey::said(repo, pr)?,
-                    on: Self::on_off(on).ok_or_else(wrong)?,
-                })),
-                _ => Err(wrong()),
-            },
-            ButtonWord::ThreadTell => match rest {
-                [repo, pr, how @ ..] => Ok(Button::Fix(FixButton::Tell {
-                    pr: PrKey::said(repo, pr)?,
-                    how: Tell::said(how).ok_or_else(wrong)?,
-                })),
-                _ => Err(wrong()),
-            },
-            ButtonWord::PrAutoReview => match rest {
-                [repo, pr, on] => Ok(Button::Review(ReviewButton::AutoReview {
-                    pr: PrKey::said(repo, pr)?,
-                    on: Self::on_off(on).ok_or_else(wrong)?,
-                })),
-                _ => Err(wrong()),
-            },
-            ButtonWord::PrPush => Ok(Button::Fix(FixButton::Push(on_pr()?))),
-            ButtonWord::PrReady => Ok(Button::Fix(FixButton::MarkReady(on_pr()?))),
-            ButtonWord::PrStop => Ok(Button::PrStop(on_pr()?)),
-            ButtonWord::PrResume => Ok(Button::PrResume(on_pr()?)),
-            ButtonWord::QuietMove => Ok(Button::Review(ReviewButton::QuietMove(on_pr()?))),
-            ButtonWord::MarkFinding => match rest {
-                [repo, pr, id, mark] => Ok(Self::marked(PrKey::said(repo, pr)?, id, mark, "")),
-                [repo, pr, id, mark, why] => {
-                    Ok(Self::marked(PrKey::said(repo, pr)?, id, mark, why))
+                [repo, pr, check] => {
+                    PrKey::said(repo, pr).map(|pr| Button::CheckRerun { pr, check })
                 }
-                _ => Err(wrong()),
+                _ => Err(Steer::how(word)),
             },
-            ButtonWord::ReviewClose => Ok(Button::Review(ReviewButton::Close(on_pr()?))),
-            ButtonWord::ReviewPause => Ok(Button::Review(ReviewButton::Pause(on_pr()?))),
-            ButtonWord::ReviewResume => Ok(Button::Review(ReviewButton::Resume {
-                pr: on_pr()?,
-                force: args.has("--force"),
-            })),
-            ButtonWord::ReviewBusy => match rest {
-                [repo, pr, how] => Ok(Button::Review(ReviewButton::Busy {
-                    pr: PrKey::said(repo, pr)?,
-                    how,
-                    always: args.has("--always"),
-                })),
-                _ => Err(wrong()),
-            },
-            ButtonWord::Run
-            | ButtonWord::Status
-            | ButtonWord::Shutdown
-            | ButtonWord::PowerOn
-            | ButtonWord::Reopen
-            | ButtonWord::Quit
-            | ButtonWord::RevealLog
-            | ButtonWord::RevealLogs
-            | ButtonWord::SupportBundle
-            | ButtonWord::TakeWatcher
-            | ButtonWord::PauseNoteSeen
-            | ButtonWord::ProviderNoteSeen
-            | ButtonWord::MigrationPlusDismiss
-            | ButtonWord::EndRogue
-            | ButtonWord::SessionEnd
-            | ButtonWord::ReviewNow
-            | ButtonWord::ReviewMine
-            | ButtonWord::ReviewStop
-            | ButtonWord::QueueOrder
-            | ButtonWord::AtOnce
-            | ButtonWord::Interval
-            | ButtonWord::Hours
-            | ButtonWord::WhatsNew
-            | ButtonWord::PrReviewers => Err(wrong()),
-        }
+            ButtonWord::CheckAgain => on_pr(word, rest).map(Button::CheckAgain),
+            ButtonWord::MergeAgain => on_pr(word, rest).map(Button::MergeAgain),
+            ButtonWord::PrStop => on_pr(word, rest).map(Button::PrStop),
+            ButtonWord::PrResume => on_pr(word, rest).map(Button::PrResume),
+            _ => return None,
+        })
     }
 
     pub fn switch(&self) -> Option<(&'static str, &PrKey, bool)> {
@@ -362,10 +287,6 @@ impl<'a> Button<'a> {
         }
     }
 
-    fn marked(pr: PrKey, id: &'a str, mark: &'a str, why: &'a str) -> Button<'a> {
-        Button::Review(ReviewButton::MarkFinding { pr, id, mark, why })
-    }
-
     pub fn on_word(on: bool) -> &'static str {
         if on {
             "on"
@@ -380,6 +301,100 @@ impl<'a> Button<'a> {
             "off" => Some(false),
             _ => None,
         }
+    }
+}
+
+impl<'a> FixButton<'a> {
+    fn said(word: ButtonWord, rest: &'a [&'a str]) -> Option<Parsed<FixButton<'a>>> {
+        Some(match word {
+            ButtonWord::ThreadSend => match rest {
+                [repo, pr, ids @ ..] => PrKey::said(repo, pr).map(|pr| FixButton::Send {
+                    pr,
+                    ids: ids.to_vec(),
+                }),
+                _ => Err(Steer::how(word)),
+            },
+            ButtonWord::ThreadAutofix => {
+                pr_toggle(word, rest).map(|(pr, on)| FixButton::AutoFix { pr, on })
+            }
+            ButtonWord::ThreadAutopush => {
+                pr_toggle(word, rest).map(|(pr, on)| FixButton::AutoPush { pr, on })
+            }
+            ButtonWord::ThreadTell => Self::said_tell(word, rest),
+            ButtonWord::PrPush => on_pr(word, rest).map(FixButton::Push),
+            ButtonWord::PrReady => on_pr(word, rest).map(FixButton::MarkReady),
+            _ => return None,
+        })
+    }
+
+    fn said_tell(word: ButtonWord, rest: &'a [&'a str]) -> Parsed<FixButton<'a>> {
+        match rest {
+            [repo, pr, how @ ..] => Ok(FixButton::Tell {
+                pr: PrKey::said(repo, pr)?,
+                how: Tell::said(how).ok_or_else(|| Steer::how(word))?,
+            }),
+            _ => Err(Steer::how(word)),
+        }
+    }
+}
+
+impl<'a> ReviewButton<'a> {
+    fn said(
+        word: ButtonWord,
+        rest: &'a [&'a str],
+        args: &Args,
+    ) -> Option<Parsed<ReviewButton<'a>>> {
+        Some(match word {
+            ButtonWord::PrAutoReview => {
+                pr_toggle(word, rest).map(|(pr, on)| ReviewButton::AutoReview { pr, on })
+            }
+            ButtonWord::QuietMove => on_pr(word, rest).map(ReviewButton::QuietMove),
+            ButtonWord::MarkFinding => match rest {
+                [repo, pr, id, mark] => {
+                    PrKey::said(repo, pr).map(|pr| Self::marked(pr, id, mark, ""))
+                }
+                [repo, pr, id, mark, why] => {
+                    PrKey::said(repo, pr).map(|pr| Self::marked(pr, id, mark, why))
+                }
+                _ => Err(Steer::how(word)),
+            },
+            ButtonWord::ReviewClose => on_pr(word, rest).map(ReviewButton::Close),
+            ButtonWord::ReviewPause => on_pr(word, rest).map(ReviewButton::Pause),
+            ButtonWord::ReviewResume => on_pr(word, rest).map(|pr| ReviewButton::Resume {
+                pr,
+                force: args.has("--force"),
+            }),
+            ButtonWord::ReviewBusy => match rest {
+                [repo, pr, how] => PrKey::said(repo, pr).map(|pr| ReviewButton::Busy {
+                    pr,
+                    how,
+                    always: args.has("--always"),
+                }),
+                _ => Err(Steer::how(word)),
+            },
+            _ => return None,
+        })
+    }
+
+    fn marked(pr: PrKey, id: &'a str, mark: &'a str, why: &'a str) -> ReviewButton<'a> {
+        ReviewButton::MarkFinding { pr, id, mark, why }
+    }
+}
+
+fn on_pr(word: ButtonWord, rest: &[&str]) -> Parsed<PrKey> {
+    match rest {
+        [repo, pr] => PrKey::said(repo, pr),
+        _ => Err(Steer::how(word)),
+    }
+}
+
+fn pr_toggle(word: ButtonWord, rest: &[&str]) -> Parsed<(PrKey, bool)> {
+    match rest {
+        [repo, pr, on] => Ok((
+            PrKey::said(repo, pr)?,
+            Button::on_off(on).ok_or_else(|| Steer::how(word))?,
+        )),
+        _ => Err(Steer::how(word)),
     }
 }
 

@@ -9,6 +9,12 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Cut `Button::said` into smaller functions
+
+- **Changed** Nothing changes for you. Split `crates/action/src/action/button.rs::said` from 114 lines into 20 lines plus smaller helpers, the largest at 37 lines.
+
 ## 2026-12
 
 - [v1.467.0](changelog/v1.467.0.md) · 2026-12-28 · Waiting for gate state; A finished failing-check or conflict pass stops getting "open items" after another pass queues; Fixed AI pool fallback, ended Claude plans, and session Resume; Antigravity sessions can write to their own scratchpad; Plan sessions refused python3 now say build sessions run tracked scripts; Remove the unused dependency of `prw-app`; Handle silent error drops in window; Auto-pick models and effort in Settings; Fix Linux and Windows close, login item, updates, and uninstall flow; Fix CLI help, keyboard accessibility, chat shortcuts, settings search, and error versions; Clean package metadata, licenses, config example, app icons, and doc screenshots; Match app usage chart smoothing, Antigravity share, pace text, and hover; Harden default write flags, agent trust boundaries, and provider onboarding; Polish spacing, fold alignment, borders, and PR or ticket action feedback; Choose the Antigravity Orchestrator executor and read live model names; Fix theme contrast, dialog widths, scroll separation, and chat attachment height; Fix ticket session restarts, comment triage, session close, and review-lock counts; Harden glob traversal guard, JSON redaction, frame budgets, and release staging; Replace bare CLI commands in user docs and harden GitHub Actions CI; Signed release checksums and honest update verification status; Fix first-run repo setup, GitHub Enterprise hosts, and bundled review skills

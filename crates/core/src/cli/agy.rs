@@ -1,5 +1,5 @@
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ use crate::session::env;
 use crate::session::EnvError;
 use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 
 use super::agyworkspace::AgyWorkspace;
@@ -147,6 +148,66 @@ impl Agy {
     fn brain_root(session: Option<&ConversationId>) -> Option<PathBuf> {
         let session = session?;
         Some(Self::dir()?.join("brain").join(session.as_str()))
+    }
+
+    fn hook_text<'a>(payload: &'a Value, keys: &[&str]) -> Option<&'a str> {
+        keys.iter()
+            .find_map(|key| payload[*key].as_str().filter(|s| !s.is_empty()))
+            .or_else(|| {
+                payload.get("common").and_then(|common| {
+                    keys.iter()
+                        .find_map(|key| common[*key].as_str().filter(|s| !s.is_empty()))
+                })
+            })
+    }
+
+    fn brain_id_from_path(path: &str) -> Option<ConversationId> {
+        let brain = Self::dir()?.join("brain");
+        let expanded = Computer::expand_home(path);
+        let rest = HostPath::strip_prefix(&expanded, &brain)?;
+        let first = rest.components().next()?;
+        match first {
+            Component::Normal(name) => name.to_str()?.parse().ok(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn hook_conversation_id(payload: &Value) -> Option<ConversationId> {
+        const ID_KEYS: [&str; 4] = [
+            "conversationId",
+            "conversation_id",
+            "sessionId",
+            "session_id",
+        ];
+        const PATH_KEYS: [&str; 4] = [
+            "artifactDirectoryPath",
+            "artifact_directory_path",
+            "transcriptPath",
+            "transcript_path",
+        ];
+        ID_KEYS
+            .iter()
+            .find_map(|key| payload[*key].as_str().and_then(|id| id.parse().ok()))
+            .or_else(|| {
+                payload.get("common").and_then(|common| {
+                    ID_KEYS
+                        .iter()
+                        .find_map(|key| common[*key].as_str().and_then(|id| id.parse().ok()))
+                })
+            })
+            .or_else(|| {
+                PATH_KEYS.iter().find_map(|key| {
+                    payload[*key]
+                        .as_str()
+                        .and_then(Self::brain_id_from_path)
+                        .or_else(|| {
+                            payload
+                                .get("common")
+                                .and_then(|common| common[*key].as_str())
+                                .and_then(Self::brain_id_from_path)
+                        })
+                })
+            })
     }
 
     pub(crate) fn login_error(why: &str) -> LoginStatus {
@@ -479,20 +540,18 @@ impl CliProvider for Agy {
     fn read_hook(&self, payload: &Value) -> HookPayload {
         let detected = payload.get("toolCall").is_some()
             || payload.get("conversationId").is_some()
+            || payload.get("conversation_id").is_some()
             || payload.get("transcriptPath").is_some()
+            || payload.get("artifactDirectoryPath").is_some()
+            || payload.get("artifact_directory_path").is_some()
             || payload.get("hookEventName").is_some();
         let call = payload.get("toolCall");
+        let conversation_id = Self::hook_conversation_id(payload);
         HookPayload {
             detected,
-            session_id: payload["conversationId"]
-                .as_str()
-                .and_then(|id| id.parse().ok()),
-            conversation_id: payload["conversationId"]
-                .as_str()
-                .and_then(|id| id.parse().ok()),
-            transcript_path: payload["transcriptPath"]
-                .as_str()
-                .or_else(|| payload["transcript_path"].as_str())
+            session_id: conversation_id.clone(),
+            conversation_id,
+            transcript_path: Self::hook_text(payload, &["transcriptPath", "transcript_path"])
                 .map(String::from),
             tool_name: call
                 .and_then(|c| c.get("name"))

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Antigravity sessions can write to their own scratchpad
+
+- **Fixed** Antigravity sessions can now write and create files in their own scratchpad folder even when a hook payload omits `conversationId`. PR Watch now falls back to `conversation_id`, `session_id`, `artifactDirectoryPath`, and `transcriptPath` to find the session's folder. Other `.gemini` paths stay blocked.
+
 ### Plan sessions refused python3 now say build sessions run tracked scripts
 
 - **Fixed** A plan session refused `python3` now hears that the limit applies only to plan sessions.

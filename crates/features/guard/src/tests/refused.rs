@@ -1407,3 +1407,71 @@ fn agy_read_and_write_calls_without_path_or_with_outside_search_directory_are_re
         assert!(refused(&missing), "{tool} without path should be refused");
     }
 }
+
+#[test]
+fn agy_fix_session_allows_own_scratchpad_with_fallback_hook_fields_and_blocks_other_gemini_paths() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let conv: ConversationId = "conv-fix-1".parse().unwrap();
+    let Some(pad) = Cli::Agy
+        .provider()
+        .scratchpad_folder(Path::new(&folder), Some(conv.clone()))
+    else {
+        return;
+    };
+    let scratch_dir = pad.join("scratch");
+    let note = scratch_dir.join("push-note.md");
+    let transcript = pad.join(".system_generated/logs/transcript.jsonl");
+    let mkdir_cmd = format!(
+        "mkdir -p {}",
+        crate::world::bash_path(&scratch_dir.to_string_lossy())
+    );
+
+    let payloads = [
+        json!({"cwd": folder, "conversationId": "", "transcriptPath": transcript}),
+        json!({"cwd": folder, "artifactDirectoryPath": pad}),
+        json!({"cwd": folder, "conversation_id": conv.as_str()}),
+        json!({"cwd": folder, "session_id": conv.as_str()}),
+    ];
+    for mut base in payloads {
+        let mut write_call = base.clone();
+        write_call["toolCall"] = json!({"name": "write_file", "args": {"Path": note}});
+        let out = agy_hook(&s, &fix, &write_call);
+        assert_eq!(out.code, 0, "write_file {write_call}: {}", out.err);
+
+        base["toolCall"] = json!({"name": "run_command", "args": {"CommandLine": mkdir_cmd}});
+        let mk = agy_hook(&s, &fix, &base);
+        assert_eq!(mk.code, 0, "mkdir {base}: {}", mk.err);
+    }
+
+    let other_conv: ConversationId = "conv-fix-other".parse().unwrap();
+    let other_note = Cli::Agy
+        .provider()
+        .scratchpad_folder(Path::new(&folder), Some(other_conv))
+        .unwrap()
+        .join("scratch/push-note.md");
+    let other_call = json!({
+        "cwd": folder,
+        "transcriptPath": transcript,
+        "toolCall": {"name": "write_file", "args": {"Path": other_note}}
+    });
+    assert!(
+        refused(&agy_hook(&s, &fix, &other_call)),
+        "other session brain folder should stay refused"
+    );
+
+    let gemini_settings = pad
+        .parent()
+        .and_then(Path::parent)
+        .unwrap()
+        .join("settings.json");
+    let settings_call = json!({
+        "cwd": folder,
+        "transcriptPath": transcript,
+        "toolCall": {"name": "write_file", "args": {"Path": gemini_settings}}
+    });
+    assert!(
+        refused(&agy_hook(&s, &fix, &settings_call)),
+        ".gemini settings should stay refused"
+    );
+}

@@ -1829,3 +1829,51 @@ fn claude_and_agy_fallback_candidates_cover_linux_and_windows_paths() {
         ));
     }
 }
+
+#[test]
+fn agy_read_hook_recovers_conversation_id_from_fallback_fields() {
+    use crate::cli::agy::Agy;
+    use crate::cli::tools::Tools;
+
+    let Some(brain_dir) = Agy::dir().map(|dir| dir.join("brain")) else {
+        return;
+    };
+    let conv_dir = brain_dir.join("conv-fallback-1");
+    let transcript = conv_dir.join(".system_generated/logs/transcript.jsonl");
+
+    let cases = [
+        json!({"conversation_id": "conv-fallback-1", "toolCall": {"name": "write_file", "args": {}}}),
+        json!({"common": {"conversationId": "conv-fallback-1"}, "toolCall": {"name": "write_file", "args": {}}}),
+        json!({"session_id": "conv-fallback-1", "toolCall": {"name": "write_file", "args": {}}}),
+        json!({"conversationId": "", "artifactDirectoryPath": conv_dir, "toolCall": {"name": "write_file", "args": {}}}),
+        json!({"conversationId": "", "transcriptPath": transcript, "toolCall": {"name": "write_file", "args": {}}}),
+    ];
+    for payload in cases {
+        let parsed = Cli::Agy.provider().read_hook(&payload);
+        assert!(parsed.detected, "{payload}");
+        assert_eq!(
+            parsed
+                .session_id
+                .as_ref()
+                .map(prw_types::ConversationId::as_str),
+            Some("conv-fallback-1"),
+            "{payload}"
+        );
+        assert_eq!(parsed.conversation_id, parsed.session_id, "{payload}");
+        assert_eq!(
+            Tools::parse(Cli::Agy, &payload).session.as_deref(),
+            Some("conv-fallback-1"),
+            "{payload}"
+        );
+    }
+
+    let outside = json!({
+        "transcriptPath": "/tmp/not-brain/conv-x/transcript.jsonl",
+        "toolCall": {"name": "write_file", "args": {}}
+    });
+    assert!(Cli::Agy.provider().read_hook(&outside).session_id.is_none());
+
+    let claude = json!({"session_id": "c-1", "tool_name": "Bash", "tool_input": {"command": "ls"}});
+    assert!(!Cli::Agy.provider().read_hook(&claude).detected);
+    assert!(Cli::Claude.provider().read_hook(&claude).detected);
+}

@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
+use crate::cli::agy::Agy;
 use crate::cli::call::Call;
 use crate::cli::Cli;
 
@@ -123,7 +124,7 @@ impl Tools {
         };
         Tools {
             cwd,
-            session: payload["conversationId"].as_str().map(String::from),
+            session: Agy::hook_conversation_id(payload).map(|id| id.as_str().to_string()),
             name,
             call,
         }

@@ -217,6 +217,16 @@ impl<'a> Round<'a> {
             .collect()
     }
 
+    fn start(&self, key: &str) -> Vec<Owed> {
+        if !self.todo(key) {
+            return Vec::new();
+        }
+        std::iter::once(key)
+            .chain(self.story_of(key).filter(|story| self.todo(story)))
+            .map(|issue| Owed::of(issue, "start", words("start")))
+            .collect()
+    }
+
     pub(crate) fn owed(
         &self,
         state_dir: &StateDir,
@@ -226,12 +236,8 @@ impl<'a> Round<'a> {
         story_status: Option<&str>,
     ) -> Vec<Owed> {
         match column {
-            Column::Start if self.todo(key) => std::iter::once(key)
-                .chain(self.story_of(key).filter(|story| self.todo(story)))
-                .map(|issue| Owed::of(issue, "start", words("start")))
-                .collect(),
-            Column::Start => Vec::new(),
-            Column::PrOpened if self.only_drafts(conn, key) => Vec::new(),
+            Column::Start => self.start(key),
+            Column::PrOpened if self.only_drafts(conn, key) => self.start(key),
             Column::PrOpened => vec![Owed::of(key, "pr", words("pr"))],
             Column::Merged => self.merged(state_dir, conn, key, story_status),
         }

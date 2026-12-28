@@ -748,7 +748,12 @@ fn pressing_done_on_a_no_code_ticket_at_done_moves_it_out_of_pending() {
     let _ = fs::remove_dir_all(&state_dir);
 }
 
-fn pr_owed_count(name: &str, add: impl FnOnce(&mut Db)) -> usize {
+fn pr_owed(
+    name: &str,
+    status: &str,
+    category: &str,
+    add: impl FnOnce(&mut Db),
+) -> Vec<(String, &'static str)> {
     let (state_dir, mut conn, reg) = world(name, &json!({"me": "me"}));
     set_step(
         &mut conn,
@@ -763,25 +768,42 @@ fn pr_owed_count(name: &str, add: impl FnOnce(&mut Db)) -> usize {
         ],
     );
     add(&mut conn);
-    let read = json!({"rows": [issue_row("PRJ-2", "To Do", "new", None)]});
+    let read = json!({"rows": [issue_row("PRJ-2", status, category, None)]});
     let round = Round::new(
         StoryRows::of(&read),
         Pr::by_ticket_as(&conn, false),
         Pr::merged_notes(&conn),
     );
-    let count = round
+    let owed = round
         .owed(&state_dir, &conn, "PRJ-2", Column::PrOpened, None)
-        .len();
+        .into_iter()
+        .map(|one| (one.issue, one.point))
+        .collect();
     let _ = fs::remove_dir_all(&state_dir);
-    count
+    owed
 }
 
 #[test]
 fn the_pr_move_waits_while_its_pr_is_a_draft() {
     let stored =
         |draft| move |conn: &mut Db| add_pr_as(conn, 7, "PRJ-2", "waits_for_approval", draft);
-    assert_eq!(pr_owed_count("pr-draft", stored(true)), 0);
-    assert_eq!(pr_owed_count("pr-ready", stored(false)), 1);
+    assert_eq!(
+        pr_owed("pr-draft-open", "To Do", "new", stored(true)),
+        vec![("PRJ-2".into(), "start")]
+    );
+    assert_eq!(
+        pr_owed(
+            "pr-draft-started",
+            "In Progress",
+            "indeterminate",
+            stored(true)
+        ),
+        Vec::new()
+    );
+    assert_eq!(
+        pr_owed("pr-ready", "To Do", "new", stored(false)),
+        vec![("PRJ-2".into(), "pr")]
+    );
 }
 
 #[test]
@@ -794,7 +816,19 @@ fn the_pr_move_waits_for_a_draft_just_opened_by_pr_staged() {
         ))
         .unwrap();
     };
-    assert_eq!(pr_owed_count("pr-just-opened", opened), 0);
+    assert_eq!(
+        pr_owed("pr-just-opened-open", "To Do", "new", opened),
+        vec![("PRJ-2".into(), "start")]
+    );
+    assert_eq!(
+        pr_owed(
+            "pr-just-opened-started",
+            "In Progress",
+            "indeterminate",
+            opened
+        ),
+        Vec::new()
+    );
 }
 
 #[test]

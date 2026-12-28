@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Open tickets with a draft pull request move to the start status
+
+- **Fixed** An open ticket with only a draft pull request now moves to your start Jira status.
+  Its parent story also moves when it is still open. The pull request move still waits until a
+  pull request leaves draft.
+
 ### Keep step owner dropdowns visible
 
 - **Fixed** Every step in a ticket's Details now keeps its `Agent` and `You` owner picker

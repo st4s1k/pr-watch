@@ -273,3 +273,62 @@ fn a_comment_github_did_not_answer_with_your_login_unknown_says_to_check_the_pr_
     );
     assert_eq!(kept_id(&world, "conflict"), None);
 }
+
+#[test]
+fn a_finished_short_pass_owes_nothing_after_another_pass_queues() {
+    for (name, kind) in [
+        ("conflict", prw_core::session::Kind::Conflict),
+        ("checks", prw_core::session::Kind::Check),
+    ] {
+        let mut world = World::new(&format!("finish-requeue-{name}"));
+        world
+            .sessions
+            .expect_info()
+            .returning(|_| Ok(serde_json::json!({"attached": false})));
+        world.running("job-1");
+        let session = world.live("job-1", kind, "idle", crate::sessionworld::NOW - 180);
+
+        world
+            .ctx(|state_dir, sessions, programs, ctx| {
+                let close = Close::of(state_dir, sessions, programs);
+                let post = ShortPost::of(state_dir, None, &|_| {}, &close);
+                post.finish(ctx, KEY, "job-1")?;
+                ReviewPass::of(KEY).queue_unread(ctx)
+            })
+            .unwrap();
+
+        assert_eq!(
+            keep::Keep::on(&world.conn)
+                .note_get(prw_pr::engine::PASS_SESSION, KEY)
+                .unwrap(),
+            None
+        );
+        assert!(
+            session.done_since(&world.conn).unwrap(),
+            "{name} short pass should record completion on the session"
+        );
+        let look = prw_sessions::pulse::Pulse::look_on(
+            &world.conn,
+            &world.state_dir(),
+            crate::sessionworld::NOW,
+        )
+        .unwrap();
+        let nudges = look
+            .acts
+            .iter()
+            .filter(|act| matches!(act, prw_sessions::pulse::Act::Nudge(..)))
+            .count();
+        assert_eq!(
+            nudges, 0,
+            "{name} finished short pass should get no nudge after another pass queues: {:?}",
+            look.acts
+        );
+        assert_eq!(
+            keep::Keep::on(&world.conn)
+                .waiting_done(KEY, "job-1")
+                .unwrap(),
+            None,
+            "{name} done row must be marked taken"
+        );
+    }
+}

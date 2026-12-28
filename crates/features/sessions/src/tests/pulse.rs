@@ -860,6 +860,37 @@ fn a_conflict_or_check_session_owes_its_job_only_while_its_own_pass_runs() {
     }
 }
 
+#[test]
+fn a_finished_short_pass_gets_no_nudge_after_another_pass_queues() {
+    let job = "the job PR Watch gave you";
+    for (name, kind) in [("conflict", Kind::Conflict), ("checks", Kind::Check)] {
+        let mut w = world(&format!("short-requeue-{name}"));
+        working(&mut w, "job-1", kind);
+        stopped(&mut w, "job-1", T0);
+        pass(&mut w, "job-1", None, false);
+        pass_ended(&mut w);
+        keep::Keep::on(&w.conn)
+            .put_done("acme-orders#171", "job-1", "done", true, T0)
+            .unwrap();
+        prw_store::door::Kept::forget(&mut w.conn, prw_pr::engine::PASS, "acme-orders#171")
+            .unwrap();
+        keep::Keep::on(&w.conn)
+            .note_del(prw_pr::engine::PASS_SESSION, "acme-orders#171")
+            .unwrap();
+        let after_queue = look_at(&mut w, T0 + 3 * MINUTE);
+        assert_eq!(
+            nudges(&after_queue),
+            0,
+            "{name} pass ended and cleared: {after_queue:?}"
+        );
+
+        on(&mut w, ("own-1", kind), ("acme-orders#172", ""));
+        stopped(&mut w, "own-1", T0);
+        let own = look_at(&mut w, T0 + 3 * MINUTE);
+        assert_eq!(items_of(&own), job, "{name} own-PR session: {own:?}");
+    }
+}
+
 fn closing() -> (MockSessions, MockPrograms) {
     let mut sessions = MockSessions::new();
     sessions.expect_end().times(1).returning(|_| Ok(()));

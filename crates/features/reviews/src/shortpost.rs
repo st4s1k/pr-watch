@@ -4,6 +4,7 @@ use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PASS};
+use prw_sessions::record::Record;
 use prw_store::door;
 use prw_store::keep::{self, LOOK_COMMENT};
 use prw_store::pass::PassEvent;
@@ -146,6 +147,15 @@ impl<'a> ShortPost<'a> {
         let head = Hung::ended_head(ctx, key)?;
         pass.advance(ctx, PassEvent::Done, Who::Session(session))?;
         pass.ended_on(ctx, &head)?;
+        if !session.is_empty() {
+            let began = match session.parse() {
+                Ok(id) => Record::get(ctx.conn, &id)
+                    .map_err(refused)?
+                    .map_or(ctx.now, |record| record.began),
+                Err(_) => ctx.now,
+            };
+            keep::Keep::on(ctx.conn).put_done(key, session, "done", true, ctx.now.max(began))?;
+        }
         View::write(ctx, self.state_dir, self.close)
     }
 }

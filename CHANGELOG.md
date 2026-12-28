@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A finished failing-check or conflict pass stops getting "open items" after another pass queues
+
+- **Fixed** A session that ended with `checks-end` or `conflict-end` no longer gets an open-items nudge
+  after another pass queues on the same PR. Finishing the short pass now records completion on the
+  session itself, so queuing the next pass keeps it finished.
+
 ### Fixed AI pool fallback, ended Claude plans, and session Resume
 
 - **Fixed** Antigravity now switches to its other model pool before falling back to Claude Code.

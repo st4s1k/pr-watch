@@ -4,7 +4,7 @@ use prw_answers::tickets::{OwnerLine, TicketGroup, TicketRow};
 use prw_types::clock;
 use serde_json::{json, Value};
 
-use crate::read;
+use crate::read::{self, Read};
 use crate::typed::Typed;
 use crate::{path, statusfolds::Folds};
 
@@ -407,7 +407,7 @@ impl Groups {
             let said: Vec<(String, OwnerLine)> = unit
                 .subtasks
                 .iter()
-                .filter(|sub| sub["mine"] == true && !read::done(sub))
+                .filter(|sub| sub["mine"] == true && !read::done(sub) && !Read::blocked(sub))
                 .filter_map(|sub| {
                     let key = sub["key"].as_str()?;
                     let line = lines.get(key)?;

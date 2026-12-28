@@ -754,3 +754,218 @@ fn shown_demotes_and_names_target_once_story_has_started_or_done_work() {
         Some(("Start PRJ-13".into(), "Starts PRJ-13".into(), Some(false)))
     );
 }
+
+#[test]
+fn jira_blocked_subtask_suppresses_story_start_and_refuses_start_in() {
+    let rows = json!({"rows": [
+        {"key": "PRJ-11", "title": "Story in orders", "mine": true, "category": "new", "components": []},
+        {"key": "PRJ-12", "title": "First", "mine": true, "subtask": true, "category": "done", "components": [], "parent": {"key": "PRJ-11"}},
+        {"key": "PRJ-13", "title": "Second", "mine": true, "subtask": true, "category": "new", "components": [], "parent": {"key": "PRJ-11"},
+         "blockedBy": [{"key": "PRJ-99", "word": "is blocked by", "status": "To Do"}]},
+    ]});
+    let (path, dir, mut conn, reg) = setup("jira-blocked", &rows);
+    let data = Read::kept(&conn);
+    let refs = read::all(&data);
+    let steps = Ticket::with_steps(&conn, &refs);
+    let needs = Needs::of(&conn, &refs);
+    let mut lines: HashMap<String, TicketRow> = [("PRJ-11".into(), TicketRow::default())]
+        .into_iter()
+        .collect();
+    StoryStart::shown(
+        &conn,
+        &TicketPrs::read(&conn),
+        &Children::of(&refs),
+        &steps,
+        &needs,
+        "PRJ-11",
+        &mut lines,
+    );
+    assert!(lines["PRJ-11"].button.is_none());
+
+    let refused = with_start(&dir, &reg, None, 0, 0, |press| {
+        press.start_in(&Direct::on(&mut conn), "PRJ-11", None, Some(false))
+    })
+    .unwrap_err();
+    assert!(
+        refused.to_string().contains("no subtask of yours is open"),
+        "{refused}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn sibling_blocked_subtask_stays_in_turns_tooltip_and_waits_queue() {
+    let rows = json!({"rows": [
+        {"key": "PRJ-11", "title": "Story in orders", "mine": true, "category": "new", "components": []},
+        {"key": "PRJ-12", "title": "First", "mine": true, "subtask": true, "category": "new", "components": [], "parent": {"key": "PRJ-11"}},
+        {"key": "PRJ-13", "title": "Second", "mine": true, "subtask": true, "category": "new", "components": [], "parent": {"key": "PRJ-11"},
+         "blockedBy": [{"key": "PRJ-12", "word": "is blocked by", "status": "To Do"}]},
+    ]});
+    let (path, dir, mut conn, reg) = setup("sibling-blocked", &rows);
+    let clone = dir.checkouts().join(".repos").join("orders");
+    let data = Read::kept(&conn);
+    let refs = read::all(&data);
+    let steps = Ticket::with_steps(&conn, &refs);
+    let needs = Needs::of(&conn, &refs);
+    let mut lines: HashMap<String, TicketRow> = ["PRJ-11", "PRJ-12", "PRJ-13"]
+        .into_iter()
+        .map(|key| (key.into(), TicketRow::default()))
+        .collect();
+    StoryStart::shown(
+        &conn,
+        &TicketPrs::read(&conn),
+        &Children::of(&refs),
+        &steps,
+        &needs,
+        "PRJ-11",
+        &mut lines,
+    );
+    let button = lines["PRJ-11"].button.as_ref().expect("story has Start");
+    assert_eq!(button.label, "Start");
+    assert_eq!(button.title, "Starts PRJ-12 and queues 1 more");
+    assert_eq!(button.primary, Some(true));
+    assert_eq!(
+        lines["PRJ-13"].turn.as_ref().expect("sibling has turn"),
+        &json!({"place": "2nd", "text": "Waits for PRJ-12"})
+    );
+
+    with_start(&dir, &reg, Some(&clone), 1, 0, |press| {
+        let said = press
+            .start_in(&Direct::on(&mut conn), "PRJ-11", None, Some(false))
+            .unwrap();
+        assert!(said.contains("PRJ-12"), "{said}");
+    });
+    assert_eq!(
+        door::Kept::read(&conn, TABLE, "PRJ-13")
+            .unwrap()
+            .unwrap()
+            .state,
+        "waits"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+
+    let blocked_chain = json!({"rows": [
+        {"key": "PRJ-21", "title": "Story in orders", "mine": true, "category": "new", "components": []},
+        {"key": "PRJ-22", "title": "First", "mine": true, "subtask": true, "category": "new", "components": [], "parent": {"key": "PRJ-21"},
+         "blockedBy": [{"key": "PRJ-99", "word": "is blocked by", "status": "To Do"}]},
+        {"key": "PRJ-23", "title": "Second", "mine": true, "subtask": true, "category": "new", "components": [], "parent": {"key": "PRJ-21"},
+         "blockedBy": [{"key": "PRJ-22", "word": "is blocked by", "status": "To Do"}]},
+    ]});
+    let (path, dir, mut conn, reg) = setup("sibling-blocked-transitively", &blocked_chain);
+    let data = Read::kept(&conn);
+    let refs = read::all(&data);
+    let steps = Ticket::with_steps(&conn, &refs);
+    let needs = Needs::of(&conn, &refs);
+    let mut lines: HashMap<String, TicketRow> = ["PRJ-21", "PRJ-22", "PRJ-23"]
+        .into_iter()
+        .map(|key| (key.into(), TicketRow::default()))
+        .collect();
+    StoryStart::shown(
+        &conn,
+        &TicketPrs::read(&conn),
+        &Children::of(&refs),
+        &steps,
+        &needs,
+        "PRJ-21",
+        &mut lines,
+    );
+    assert!(lines["PRJ-21"].button.is_none());
+    assert!(lines["PRJ-23"].turn.is_none());
+    let refused = with_start(&dir, &reg, None, 0, 0, |press| {
+        press.start_in(&Direct::on(&mut conn), "PRJ-21", None, Some(false))
+    })
+    .unwrap_err();
+    assert!(
+        refused.to_string().contains("no subtask of yours is open"),
+        "{refused}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn jira_blocked_stopped_subtask_is_not_resumed_and_blocked_not_yours_does_not_hide_sibling_start() {
+    let rows = json!({"rows": [
+        {"key": "PRJ-11", "title": "Story in orders", "mine": true, "category": "new", "components": []},
+        {"key": "PRJ-12", "title": "First", "mine": true, "subtask": true, "category": "indeterminate", "components": [], "parent": {"key": "PRJ-11"},
+         "blockedBy": [{"key": "PRJ-99", "word": "is blocked by", "status": "To Do"}]},
+    ]});
+    let (path, dir, mut conn, reg) = setup("blocked-stopped", &rows);
+    for event in ["read", "stop"] {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-12",
+            event,
+            by: "you",
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1)
+        .unwrap();
+    }
+    let refused = with_start(&dir, &reg, None, 0, 0, |press| {
+        press.start_in(&Direct::on(&mut conn), "PRJ-11", None, Some(false))
+    })
+    .unwrap_err();
+    assert!(
+        refused.to_string().contains("no subtask of yours is open"),
+        "{refused}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+
+    let rows = json!({"rows": [
+        {"key": "PRJ-11", "title": "Story in orders", "mine": true, "category": "new", "components": []},
+        {"key": "PRJ-12", "title": "First", "mine": true, "subtask": true, "category": "indeterminate", "components": [], "parent": {"key": "PRJ-11"},
+         "blockedBy": [{"key": "PRJ-99", "word": "is blocked by", "status": "To Do"}]},
+        {"key": "PRJ-13", "title": "Second", "mine": true, "subtask": true, "category": "new", "components": [], "parent": {"key": "PRJ-11"}},
+    ]});
+    let (path, _dir, mut conn, reg) = setup("blocked-not-yours", &rows);
+    for event in ["read", "claimed"] {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-12",
+            event,
+            by: "you",
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1)
+        .unwrap();
+    }
+    let data = Read::kept(&conn);
+    let refs = read::all(&data);
+    let steps = Ticket::with_steps(&conn, &refs);
+    let needs = Needs::of(&conn, &refs);
+    let mut lines: HashMap<String, TicketRow> = ["PRJ-11", "PRJ-12", "PRJ-13"]
+        .into_iter()
+        .map(|key| (key.into(), TicketRow::default()))
+        .collect();
+    StoryStart::shown(
+        &conn,
+        &TicketPrs::read(&conn),
+        &Children::of(&refs),
+        &steps,
+        &needs,
+        "PRJ-11",
+        &mut lines,
+    );
+    let button = lines["PRJ-11"]
+        .button
+        .as_ref()
+        .expect("unblocked sibling can start");
+    assert_eq!(button.label, "Start PRJ-13");
+    assert_eq!(button.title, "Starts PRJ-13");
+    assert_eq!(button.primary, Some(false));
+    assert!(lines["PRJ-12"].turn.is_none());
+    assert_eq!(
+        lines["PRJ-13"].turn.as_ref().expect("sibling has turn")["place"],
+        json!("1st")
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

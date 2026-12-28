@@ -1,6 +1,6 @@
 use crate::read::Read;
 use crate::Error;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use prw_answers::tickets::TicketRow;
@@ -17,7 +17,9 @@ use crate::children::Children;
 use crate::order::Needs;
 use crate::prs::TicketPrs;
 use crate::read;
-use crate::rules::storystart::{NotStopped, StopSubtask, StoryChild, StoryPlan, StoryStartChoice};
+use crate::rules::storystart::{
+    ChildCategory, NotStopped, StopSubtask, StoryChild, StoryPlan, StoryStartChoice,
+};
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::typed::Typed;
@@ -29,20 +31,54 @@ pub struct StoryStart<'a> {
 }
 
 impl StoryStart<'_> {
+    fn blocked_in_turns<'a>(keys: &[&'a str], children: &Children<'a>) -> HashSet<&'a str> {
+        let mut unblocked = HashSet::new();
+        loop {
+            let before = unblocked.len();
+            for &key in keys {
+                if unblocked.contains(key) {
+                    continue;
+                }
+                let open = children.row(key).is_some_and(|row| {
+                    read::blockers(row).all(|blocker| {
+                        unblocked.contains(blocker) || children.row(blocker).is_some_and(read::done)
+                    })
+                });
+                if open {
+                    unblocked.insert(key);
+                }
+            }
+            if unblocked.len() == before {
+                break;
+            }
+        }
+        keys.iter()
+            .copied()
+            .filter(|key| !unblocked.contains(key))
+            .collect()
+    }
+
     fn child_snapshots<'a>(
         keys: &[&'a str],
         children: &Children<'a>,
         steps: &'a HashMap<String, Ticket>,
         nobody: impl Fn(&str) -> bool,
     ) -> Vec<StoryChild<'a>> {
+        let blocked = Self::blocked_in_turns(keys, children);
         keys.iter()
             .copied()
             .map(|key| StoryChild {
                 key,
-                done: children.row(key).is_some_and(read::done),
-                startable_category: children.row(key).is_some_and(|row| {
-                    row["category"] == read::TODO || row["category"] == read::PROGRESS
+                category: children.row(key).map_or(ChildCategory::Other, |row| {
+                    if read::done(row) {
+                        ChildCategory::Done
+                    } else if row["category"] == read::TODO || row["category"] == read::PROGRESS {
+                        ChildCategory::Startable
+                    } else {
+                        ChildCategory::Other
+                    }
                 }),
+                blocked: blocked.contains(key),
                 step_id: steps.get(key).map(Ticket::id),
                 nobody: nobody(key),
             })

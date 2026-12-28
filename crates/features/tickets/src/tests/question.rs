@@ -227,7 +227,7 @@ impl World {
             plan: &Plan::of(&state_dir, KEY),
             prs: &TicketPrs::read(&self.conn),
         }
-        .of(&self.conn, None)
+        .of(&self.conn, None, None)
     }
 
     fn state(&self) -> Option<Question> {

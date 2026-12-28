@@ -16,7 +16,6 @@ use crate::family::Family;
 use crate::plan::Plan;
 use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
-use crate::read::Read;
 use crate::round::Round;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
@@ -109,11 +108,7 @@ impl Card<'_> {
         })
     }
 
-    pub(crate) fn of(&self, conn: &Db, teammate: Option<&TeammateWait>) -> Value {
-        self.of_row(conn, Read::row(conn, self.family.key()).as_ref(), teammate)
-    }
-
-    pub(crate) fn of_row(
+    pub(crate) fn of(
         &self,
         conn: &Db,
         row: Option<&Value>,
@@ -140,11 +135,11 @@ impl Card<'_> {
             plan: &plan,
             prs,
         }
-        .of_row(conn, row, teammate);
+        .of(conn, row, teammate);
         let criteria = Self::criteria_of(&plan);
         let planning = matches!(
             Stage { conn, key, prs }
-                .of_row(state_dir, row, None, false, teammate)
+                .of(state_dir, row, None, false, teammate)
                 .and_then(|one| one["state"].as_str().map(String::from))
                 .as_deref(),
             None | Some("read" | "plan")

@@ -157,6 +157,37 @@ fn closed_ticket_never_lands_in_waiting_for_you() {
     assert_eq!(Groups::waiting(&shown), 0);
 }
 
+#[test]
+fn a_jira_blocked_subtask_never_lifts_its_owner_line_onto_the_story() {
+    let story = json!({"key": "T-1", "category": "indeterminate", "mine": true});
+    let subtask = |blocked: bool| {
+        let mut row = json!({"key": "T-2", "category": "indeterminate", "mine": true, "parent": {"key": "T-1"}});
+        if blocked {
+            row["blockedBy"] = json!([{"key": "T-9", "word": "is blocked by", "status": "To Do"}]);
+        }
+        row
+    };
+    let lifted = |blocked: bool| {
+        let sub = subtask(blocked);
+        let units = [Unit {
+            head: &story,
+            subtasks: vec![&sub],
+        }];
+        let mut lines: HashMap<String, TicketRow> = [
+            ("T-1".to_string(), Typed::of(json!({"key": "T-1"}))),
+            (
+                "T-2".to_string(),
+                Typed::of(json!({"key": "T-2", "now": {"tone": "you", "text": "your own task"}})),
+            ),
+        ]
+        .into();
+        Groups::lift_owner(&units, &mut lines);
+        lines["T-1"].now.is_some()
+    };
+    assert!(lifted(false));
+    assert!(!lifted(true));
+}
+
 fn lines_of(keys: &[&str]) -> HashMap<String, TicketRow> {
     keys.iter()
         .map(|key| (key.to_string(), Typed::of(json!({"key": key}))))

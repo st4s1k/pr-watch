@@ -87,7 +87,7 @@ fn term_of_card(ended: bool) -> Value {
         family: &family,
         prs: &TicketPrs::default(),
     }
-    .of(&conn, None);
+    .of(&conn, None, None);
     drop(conn);
     drop(std::fs::remove_dir_all(path));
     card
@@ -159,7 +159,7 @@ fn card_sends_criteria_repo_why_and_question_as_pieces() {
         family: &family,
         prs: &TicketPrs::default(),
     }
-    .of(&conn, None);
+    .of(&conn, None, None);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 
@@ -247,7 +247,7 @@ fn subtask_question_carries_parent_story_chat_key_and_standalone_uses_own_key() 
         family: &story_family,
         prs: &TicketPrs::default(),
     }
-    .of(&conn, None);
+    .of(&conn, None, None);
     let empty: Vec<String> = Vec::new();
     let subtask_family = Family::new("API-11", &empty);
     let subtask_card = Card {
@@ -255,14 +255,14 @@ fn subtask_question_carries_parent_story_chat_key_and_standalone_uses_own_key() 
         family: &subtask_family,
         prs: &TicketPrs::default(),
     }
-    .of(&conn, None);
+    .of(&conn, None, None);
     let standalone_family = Family::new("API-12", &empty);
     let standalone_card = Card {
         state_dir: &dir,
         family: &standalone_family,
         prs: &TicketPrs::default(),
     }
-    .of(&conn, None);
+    .of(&conn, None, None);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 

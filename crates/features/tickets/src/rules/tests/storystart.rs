@@ -3,8 +3,8 @@ use super::*;
 fn child(key: &'static str, step_id: Option<&'static str>) -> StoryChild<'static> {
     StoryChild {
         key,
-        done: false,
-        startable_category: true,
+        category: ChildCategory::Startable,
+        blocked: false,
         step_id,
         nobody: true,
     }
@@ -58,7 +58,7 @@ fn start_choice_starts_first_open_subtask_and_waits_unstarted_later_ones() {
 #[test]
 fn start_choice_refuses_when_all_subtasks_are_done_or_ended() {
     let mut done = child("PRJ-2", None);
-    done.done = true;
+    done.category = ChildCategory::Done;
     assert_eq!(
         StoryPlan::start_choice(true, &["PRJ-2"], &[done]),
         StoryStartChoice::NoOpenSubtask
@@ -165,7 +165,7 @@ fn shown_formats_story_start_label_hover_and_primary_for_fresh_and_started_stori
     );
 
     let mut done = child("PRJ-2", None);
-    done.done = true;
+    done.category = ChildCategory::Done;
     let after_done = [done, child("PRJ-3", None)];
     assert_eq!(
         button(false, &after_done),
@@ -187,4 +187,54 @@ fn shown_formats_story_start_label_hover_and_primary_for_fresh_and_started_stori
             false
         )
     );
+}
+
+#[test]
+fn a_jira_blocked_unstarted_or_idle_subtask_is_skipped_but_an_active_one_stays() {
+    let mut blocked = child("PRJ-3", None);
+    blocked.blocked = true;
+    let children = [child("PRJ-2", Some("pr")), blocked];
+    let turns = ["PRJ-2", "PRJ-3"];
+    assert_eq!(
+        StoryPlan::start_choice(true, &turns, &children),
+        StoryStartChoice::NoOpenSubtask
+    );
+    assert!(StoryPlan::shown(false, false, &turns, &children)
+        .start_button
+        .is_none());
+
+    for idle in ["stopped", "not_yours", "waiting_for_gate", "waits"] {
+        let mut held = child("PRJ-2", Some(idle));
+        held.blocked = true;
+        assert_eq!(
+            StoryPlan::open(&["PRJ-2"], &[held]),
+            Vec::<&str>::new(),
+            "{idle}"
+        );
+    }
+
+    let mut not_yours = child("PRJ-2", Some("not_yours"));
+    not_yours.blocked = true;
+    let mixed = [not_yours, child("PRJ-3", None), child("PRJ-4", None)];
+    let shown = StoryPlan::shown(false, false, &["PRJ-2", "PRJ-3", "PRJ-4"], &mixed);
+    let button = shown.start_button.expect("later sibling can start");
+    assert_eq!(button.label, "Start PRJ-3");
+    assert_eq!(button.title, "Starts PRJ-3 and queues 1 more");
+    assert!(!button.primary);
+    assert_eq!(shown.turns.len(), 2);
+    assert_eq!(shown.turns[0].key, "PRJ-3");
+    assert_eq!(shown.turns[0].turn["place"], "1st");
+    assert_eq!(shown.turns[1].key, "PRJ-4");
+    assert_eq!(shown.turns[1].turn["text"], "Waits for PRJ-3");
+    assert_eq!(
+        StoryPlan::start_choice(true, &["PRJ-2", "PRJ-3", "PRJ-4"], &mixed),
+        StoryStartChoice::FirstAndWaiting {
+            first: "PRJ-3".into(),
+            waiting: vec!["PRJ-4".into()],
+        }
+    );
+
+    let mut started = child("PRJ-3", Some("read"));
+    started.blocked = true;
+    assert_eq!(StoryPlan::open(&["PRJ-3"], &[started]), ["PRJ-3"]);
 }

@@ -41,7 +41,7 @@ fn card(dir: &StateDir, conn: &Db, key: &str) -> Value {
         plan: &Plan::of(dir, key),
         prs: &TicketPrs::default(),
     }
-    .of(conn, None)
+    .of(conn, None, None)
 }
 
 fn session(conn: &mut Db) {

@@ -42,17 +42,6 @@ impl Stage<'_> {
     pub(crate) fn of(
         &self,
         state_dir: &StateDir,
-        blocker: Option<&str>,
-        by_itself: bool,
-        teammate: Option<&TeammateWait>,
-    ) -> Option<Value> {
-        let row = Read::row(self.conn, self.key);
-        self.of_row(state_dir, row.as_ref(), blocker, by_itself, teammate)
-    }
-
-    pub(crate) fn of_row(
-        &self,
-        state_dir: &StateDir,
         row: Option<&Value>,
         blocker: Option<&str>,
         by_itself: bool,
@@ -82,8 +71,8 @@ impl Stage<'_> {
             .then(|| Claims::own_task(conn, key))
             .flatten();
         let task = LeftByHand::task(conn, key, Some(&state));
-        let closed = row.is_some_and(read::done);
-        if closed && (task.is_some() || own.is_some() || state == "not_yours") {
+        let silent = row.is_some_and(|row| read::done(row) || Read::blocked(row));
+        if silent && (task.is_some() || own.is_some() || state == "not_yours") {
             return None;
         }
         let owned = task.is_some() || own.is_some();

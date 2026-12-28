@@ -13,7 +13,7 @@ use crate::localwork::LocalWork;
 use crate::path;
 use crate::points::{self, Story};
 use crate::prs::Pr;
-use crate::read;
+use crate::read::{self, Read};
 use crate::rules::standin::{OwnSubtaskRaw, Teammates};
 use crate::step::Column;
 use crate::steps::Steps;
@@ -153,6 +153,10 @@ impl<'a> Round<'a> {
     pub(crate) fn todo(&self, key: &str) -> bool {
         self.row(key)
             .is_some_and(|row| row["category"] == read::TODO)
+    }
+
+    pub(crate) fn blocked(&self, key: &str) -> bool {
+        self.row(key).is_some_and(Read::blocked)
     }
 
     pub(crate) fn yours(&self, key: &str) -> bool {

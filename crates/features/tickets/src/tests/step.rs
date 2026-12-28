@@ -144,7 +144,7 @@ fn a_waiting_subtask_names_its_sibling_once() {
         key: "S-2",
         prs: &TicketPrs::default(),
     }
-    .of(&dir, Some("S-1"), false, None)
+    .of(&dir, None, Some("S-1"), false, None)
     .unwrap();
     assert_eq!(stage["text"], "Waits for S-1");
     drop(conn);
@@ -181,7 +181,7 @@ fn only_a_plain_yours_stage_says_yours() {
             key: "S-3",
             prs: &TicketPrs::default(),
         }
-        .of(&dir, None, by_itself, None)
+        .of(&dir, None, None, by_itself, None)
         .unwrap()
     };
     let plain = stage(false);

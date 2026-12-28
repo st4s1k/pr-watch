@@ -164,7 +164,7 @@ fn open_teammate_subtask_shows_wait_on_card_and_row() {
         plan: &plan,
         prs: &TicketPrs::default(),
     }
-    .of(&conn, wait.as_ref());
+    .of(&conn, None, wait.as_ref());
     assert_eq!(said["say"], "Waits on Alex Doe: PRJ-12, Open");
     assert_eq!(said["owner"], "Nothing for you now:");
     assert_eq!(said["tone"], "");
@@ -175,7 +175,7 @@ fn open_teammate_subtask_shows_wait_on_card_and_row() {
         key: "PRJ-10",
         prs: &TicketPrs::default(),
     }
-    .of(&dir, None, false, wait.as_ref())
+    .of(&dir, None, None, false, wait.as_ref())
     .unwrap();
     assert_eq!(stage["text"], "Waits on Alex Doe: PRJ-12, Open");
     assert_eq!(stage["href"], "https://jira.example/browse/PRJ-12");
@@ -213,7 +213,7 @@ fn open_teammate_subtask_wins_over_not_yours() {
         plan: &plan,
         prs: &TicketPrs::default(),
     }
-    .of(&conn, wait.as_ref());
+    .of(&conn, None, wait.as_ref());
     assert_eq!(said["say"], "Waits on Alex Doe: PRJ-12, Open");
     assert_eq!(said["owner"], "Nothing for you now:");
     assert_eq!(said["tone"], "");
@@ -223,7 +223,7 @@ fn open_teammate_subtask_wins_over_not_yours() {
         key: "PRJ-10",
         prs: &TicketPrs::default(),
     }
-    .of(&dir, None, false, wait.as_ref())
+    .of(&dir, None, None, false, wait.as_ref())
     .unwrap();
     assert_eq!(stage["text"], "Waits on Alex Doe: PRJ-12, Open");
     assert_ne!(stage["yours"], json!(true));
@@ -294,7 +294,11 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
         plan: &plan,
         prs: &TicketPrs::default(),
     }
-    .of(&conn, TeammateWait::of(&conn, "PRJ-10").unwrap().as_ref());
+    .of(
+        &conn,
+        None,
+        TeammateWait::of(&conn, "PRJ-10").unwrap().as_ref(),
+    );
     assert_eq!(said["say"], "the delivery is done.");
 
     let _ = fs::remove_dir_all(&dir);

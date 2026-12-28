@@ -583,10 +583,8 @@ impl Read {
             .unwrap_or_else(Self::empty)
     }
 
-    pub fn row(conn: &Db, key: &str) -> Option<Value> {
-        prw_store::claimed::rows(&Self::kept(conn))
-            .find(|row| row["key"] == key)
-            .cloned()
+    pub(crate) fn blocked(row: &Value) -> bool {
+        blockers(row).next().is_some()
     }
 
     pub fn kept_checked(conn: &Db) -> Result<Arc<Value>, Failure> {

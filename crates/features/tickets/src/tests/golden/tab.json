@@ -239,8 +239,9 @@
             {
               "button": {
                 "act": "start",
-                "label": "Start",
-                "primary": false
+                "label": "Start SHOP-2",
+                "primary": false,
+                "title": "Starts SHOP-2"
               },
               "card": null,
               "hover": "Story",

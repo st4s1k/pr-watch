@@ -48,7 +48,7 @@ impl Said {
             plan: &Plan::of(&state_dir, KEY),
             prs: &TicketPrs::default(),
         }
-        .of(&conn, None);
+        .of(&conn, None, None);
         let takes_stop = Ticket::of(&conn, KEY).takes(&reg, StepEvent::Stop, Who::You);
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
@@ -98,7 +98,7 @@ fn a_parked_step_without_a_reason_omits_the_colon() {
         plan: &Plan::of(&state_dir, KEY),
         prs: &TicketPrs::default(),
     }
-    .of(&conn, None);
+    .of(&conn, None, None);
     assert_eq!(
         line["say"],
         "parked. Resume tries again, or Stop clears it."
@@ -171,7 +171,7 @@ fn an_unreadable_ended_session_says_resume_starts_a_new_one() {
         plan: &Plan::of(&state_dir, KEY),
         prs: &TicketPrs::default(),
     }
-    .of(&conn, None);
+    .of(&conn, None, None);
     assert_eq!(
         readable["say"],
         "its session ended. Resume goes on from its plan."
@@ -186,7 +186,7 @@ fn an_unreadable_ended_session_says_resume_starts_a_new_one() {
         plan: &Plan::of(&state_dir, KEY),
         prs: &TicketPrs::default(),
     }
-    .of(&conn, None);
+    .of(&conn, None, None);
     let say = unread["say"].as_str().unwrap();
     assert!(!say.contains("goes on from its plan"), "{say}");
     assert_eq!(say, "its session ended. Resume starts a new one.");

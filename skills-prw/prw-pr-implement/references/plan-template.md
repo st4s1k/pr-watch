@@ -38,5 +38,5 @@ Not run by CI: OrderControllerIT, it needs Docker, which the CI lacks
 ```
 
 Leave out `Also in:`, `Merges first:`, `Also needs:`, `Tests not run here:`, `Not run by CI:` and `Cannot fail
-first:` when they do not apply. A plan with no You step has only Agent lines under `## Steps`. A `## Posted` section comes last, only once you posted something your user's answer
+first:` when they do not apply. A plan with no You step has only Agent lines under `## Steps`. A You step is only a check by hand after the merge, never a wait or restart reminder. A `## Posted` section comes last, only once you posted something your user's answer
 asked for (rule 6): one line each, where and the text.

@@ -482,7 +482,7 @@ fn assert_step_rules(
         key,
         prs: &TicketPrs::read(&world.conn),
     }
-    .of(&world.state_dir, None, false, None)
+    .of(&world.state_dir, None, None, false, None)
     .unwrap_or_else(|| panic!("rule 1 ({context}): Stage::of returned None for {step:?}"));
     let text = stage["text"].as_str().unwrap_or("");
     assert!(
@@ -749,7 +749,7 @@ fn done_ticket_with_by_hand_part_and_no_local_work_never_reads_done_nobody() {
         key: KEY,
         prs: &TicketPrs::read(&world.conn),
     }
-    .of(&world.state_dir, None, false, None)
+    .of(&world.state_dir, None, None, false, None)
     .unwrap();
     let text = stage["text"].as_str().unwrap_or("");
     assert!(

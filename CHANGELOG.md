@@ -11,6 +11,18 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fix My tickets story Start button, closed subtask lines, and Jira-blocked subtasks
+
+- **Fixed** A story's **Start** button on **My tickets** now names the subtask it starts in its hover text. Once
+  the story has begun, its label reads `Start PRJ-3` and it is no longer the bright green button.
+- **Fixed** A closed subtask on **My tickets** no longer shows an old `Your own task` or `Yours` line. It also no
+  longer pulls its story into **Waiting for you**.
+- **Fixed** A subtask that Jira marks as blocked no longer starts from its story's **Start**. It no longer lifts
+  its story into **Waiting for you**. Its `By hand:` text no longer goes into the story's `For QA` note. The row
+  shows the Jira blocker instead.
+- **Changed** The plan skill now says a `- You:` step is only a check by hand after the merge, never a wait or
+  restart reminder.
+
 ### Updated docs and skills to match the app
 
 - **Changed** Nothing changes in the app, only the docs and bundled skills. The docs sweep of 2026-12-28 updated 26

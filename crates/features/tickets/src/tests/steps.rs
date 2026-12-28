@@ -139,7 +139,7 @@ fn an_own_task_with_steps_says_yours() {
         plan: &plan,
         prs: &TicketPrs::default(),
     }
-    .of(&world.conn, None);
+    .of(&world.conn, None, None);
     assert_eq!(said["owner"], "Yours ·");
     assert_eq!(said["say"], "3 of 3 steps left");
     assert_eq!(said["tone"], "you");
@@ -149,7 +149,7 @@ fn an_own_task_with_steps_says_yours() {
         key: KEY,
         prs: &TicketPrs::default(),
     }
-    .of(&world.dir, None, false, None)
+    .of(&world.dir, None, None, false, None)
     .unwrap();
     assert_eq!(stage["text"], "Yours · 3 of 3 steps left");
 }
@@ -177,18 +177,48 @@ fn a_closed_subtask_says_no_own_task_and_no_steps_left() {
     let closed = json!({"key": KEY, "category": "done"});
     let open = json!({"key": KEY, "category": "indeterminate"});
 
-    let said = owner.of_row(&world.conn, Some(&closed), None);
+    let said = owner.of(&world.conn, Some(&closed), None);
     assert_eq!(said["tone"], "");
     assert_eq!(said["say"], "the delivery is done.");
+    assert_eq!(stage.of(&world.dir, Some(&closed), None, false, None), None);
+
+    let said = owner.of(&world.conn, Some(&open), None);
+    assert_eq!(said["tone"], "you");
+    let line = stage.of(&world.dir, Some(&open), None, false, None);
+    assert_eq!(line.unwrap()["text"], "Yours · 3 of 3 steps left");
+}
+
+#[test]
+fn a_jira_blocked_own_task_says_its_jira_blocker_and_stays_out_of_yours() {
+    let mut world = World::new("blocked", THREE);
+    let mocks = RunParts::new();
+    let run = mocks.run(&world.dir, None);
+    run.claims()
+        .own(&world.reg, &mut world.conn, KEY, BY, WHY, T0 + 60)
+        .unwrap();
+    let plan = Plan::of(&world.dir, KEY);
+    let owner = OwnerLine {
+        state_dir: &world.dir,
+        key: KEY,
+        plan: &plan,
+        prs: &TicketPrs::default(),
+    };
+    let stage = Stage {
+        conn: &world.conn,
+        key: KEY,
+        prs: &TicketPrs::default(),
+    };
+    let blocked = json!({"key": KEY, "category": "indeterminate",
+        "blockedBy": [{"key": "PRJ-99", "word": "is blocked by", "status": "To Do", "url": "https://jira.example/browse/PRJ-99"}]});
+
+    let said = owner.of(&world.conn, Some(&blocked), None);
+    assert_eq!(said["say"], "Jira: is blocked by PRJ-99 · To Do");
+    assert_eq!(said["tone"], "");
+    assert_eq!(said["href"], "https://jira.example/browse/PRJ-99");
     assert_eq!(
-        stage.of_row(&world.dir, Some(&closed), None, false, None),
+        stage.of(&world.dir, Some(&blocked), None, false, None),
         None
     );
-
-    let said = owner.of_row(&world.conn, Some(&open), None);
-    assert_eq!(said["tone"], "you");
-    let line = stage.of_row(&world.dir, Some(&open), None, false, None);
-    assert_eq!(line.unwrap()["text"], "Yours · 3 of 3 steps left");
 }
 
 const MIXED: &str = "## Steps\n\n- Agent: Build the cap\n- You: Check the cap on staging\n";

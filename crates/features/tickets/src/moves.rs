@@ -511,7 +511,7 @@ impl Moves<'_> {
         let block = Settings::of(self.state_dir).setting("tickets");
         CarryCheck {
             finished: round.finished(key),
-            story: round.story_of(key),
+            story: round.story_of(key).filter(|_| !round.blocked(key)),
             subtask_is_row: block["jira_moves"]["hand"]["subtask"] == "row",
             has_left_by_hand: LeftByHand::left(self.state_dir, conn, key).is_some(),
         }
@@ -538,6 +538,9 @@ impl Moves<'_> {
         round: &Round,
         key: &str,
     ) -> Result<Option<String>, Fail> {
+        if !self.carries(conn, round, key) {
+            return Ok(None);
+        }
         let (Some(story), Some(text)) = (
             round.story_of(key),
             LeftByHand::left(self.state_dir, conn, key),

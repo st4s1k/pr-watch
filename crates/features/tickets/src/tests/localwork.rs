@@ -168,13 +168,13 @@ fn card(world: &World) -> (String, String) {
         plan: &plan,
         prs: &TicketPrs::default(),
     }
-    .of(&world.conn, None);
+    .of(&world.conn, None, None);
     let stage = crate::stage::Stage {
         conn: &world.conn,
         key: KEY,
         prs: &TicketPrs::default(),
     }
-    .of(&world.dir, None, false, None)
+    .of(&world.dir, None, None, false, None)
     .unwrap();
     (
         said["say"].as_str().unwrap().to_string(),

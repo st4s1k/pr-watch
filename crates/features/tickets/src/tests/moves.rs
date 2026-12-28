@@ -296,6 +296,59 @@ fn follow_and_answer_in_wire_need_loop_carry_and_move() {
     let _ = fs::remove_dir_all(&state_dir);
 }
 
+fn carry_of_by_hand(name: &str, blocked: bool, merged: bool) -> bool {
+    let (state_dir, mut conn, reg) = world(name, &json!({"me": "me"}));
+    let work = state_dir.join("tickets/PRJ-3");
+    fs::create_dir_all(&work).unwrap();
+    fs::write(
+        work.join("plan.md"),
+        "# PRJ-3\n\nBy hand: run the nightly job\n",
+    )
+    .unwrap();
+    let mut events = vec![StepEvent::Plan, StepEvent::Written, StepEvent::BuildIt];
+    events.extend([StepEvent::Test, StepEvent::PrOpened]);
+    if merged {
+        events.extend([StepEvent::Merged, StepEvent::ByHand, StepEvent::Worked]);
+    }
+    set_step(&mut conn, &reg, "PRJ-3", &events);
+    add_pr_as(
+        &conn,
+        168,
+        "PRJ-3",
+        if merged { "merged" } else { "open" },
+        false,
+    );
+    let mut subtask = issue_row("PRJ-3", "In Review", "indeterminate", Some("PRJ-9"));
+    if blocked {
+        subtask["blockedBy"] =
+            json!([{"key": "PRJ-8", "word": "is blocked by", "status": "To Do"}]);
+    }
+    let read = json!({"rows": [subtask, issue_row("PRJ-9", "In Progress", "indeterminate", None)]});
+    Read::keep(&mut conn, Arc::new(read.clone()));
+    let rows = StoryRows::of(&read);
+    let delivered = crate::localwork::LocalWork::delivered(&state_dir, &conn, &rows.all);
+    let round = Round::new(rows, Pr::by_ticket_as(&conn, false), delivered);
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    let carries = moves.carries(&conn, &round, "PRJ-3");
+    if !carries {
+        assert_eq!(
+            moves.handed(&conn, &quiet(), &round, "PRJ-3").ok(),
+            Some(None)
+        );
+    }
+    let _ = fs::remove_dir_all(&state_dir);
+    carries
+}
+
+#[test]
+fn blocked_or_unmerged_subtask_never_carries_by_hand_into_for_qa() {
+    assert!(carry_of_by_hand("carry-open", false, true));
+    assert!(!carry_of_by_hand("carry-blocked", true, true));
+    assert!(!carry_of_by_hand("carry-unmerged", false, false));
+}
+
 fn no_code_at_moving_jira(name: &str, key: &str, result: &str) -> (StateDir, Db, Registry) {
     let (state_dir, mut conn, reg) = world(
         name,

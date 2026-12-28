@@ -326,7 +326,7 @@ mod build_by_itself {
                 key: KEY,
                 prs: &TicketPrs::default(),
             }
-            .of(&self.dir, None, by_itself, None)
+            .of(&self.dir, None, None, by_itself, None)
             .unwrap();
             RowLine {
                 text: line["text"].as_str().unwrap().into(),

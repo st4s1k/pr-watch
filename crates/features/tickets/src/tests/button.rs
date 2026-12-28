@@ -237,7 +237,7 @@ fn parked_session_step_shows_why_in_stage_and_offers_resume_without_auto_resume(
             key: "PRJ-9",
             prs: &prs,
         }
-        .of(&state_dir, None, false, None)
+        .of(&state_dir, None, None, false, None)
         .unwrap();
         assert_eq!(stage["parked"], true);
         assert_eq!(

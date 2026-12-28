@@ -220,7 +220,7 @@ impl World {
             key: KEY,
             prs: &TicketPrs::read(&self.conn),
         }
-        .of(&self.dir, None, false, None)
+        .of(&self.dir, None, None, false, None)
         .unwrap();
         line["text"].as_str().unwrap().to_string()
     }

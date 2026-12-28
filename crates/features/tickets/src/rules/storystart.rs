@@ -4,13 +4,34 @@ use crate::order::ENDED;
 use crate::rules::auto::AutoPlan;
 
 pub const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
+pub const ACTIVE: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChildCategory {
+    Startable,
+    Done,
+    Other,
+}
 
 pub struct StoryChild<'a> {
     pub key: &'a str,
-    pub done: bool,
-    pub startable_category: bool,
+    pub category: ChildCategory,
+    pub blocked: bool,
     pub step_id: Option<&'a str>,
     pub nobody: bool,
+}
+
+impl StoryChild<'_> {
+    fn is_open(&self) -> bool {
+        if self.step_id.is_some_and(|id| ENDED.contains(&id)) {
+            return false;
+        }
+        if self.blocked {
+            self.step_id.is_some_and(|id| ACTIVE.contains(&id))
+        } else {
+            self.step_id.is_some() || self.category == ChildCategory::Startable
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -61,7 +82,7 @@ impl StoryPlan {
                 children
                     .iter()
                     .find(|child| child.key == *key)
-                    .is_some_and(|child| !child.done)
+                    .is_some_and(|child| child.category != ChildCategory::Done)
             })
             .collect()
     }
@@ -70,11 +91,10 @@ impl StoryPlan {
         live.iter()
             .copied()
             .filter(|key| {
-                !children
+                children
                     .iter()
                     .find(|child| child.key == *key)
-                    .and_then(|child| child.step_id)
-                    .is_some_and(|id| ENDED.contains(&id))
+                    .is_none_or(StoryChild::is_open)
             })
             .collect()
     }
@@ -151,9 +171,9 @@ impl StoryPlan {
         children: &[StoryChild<'_>],
     ) -> StoryStartButton {
         let has_work = story_began
-            || children
-                .iter()
-                .any(|child| child.done || child.step_id.is_some() || !child.nobody);
+            || children.iter().any(|child| {
+                child.category == ChildCategory::Done || child.step_id.is_some() || !child.nobody
+            });
         let queued = Self::unstarted_after_first(open, children).count();
         StoryStartButton {
             label: if has_work {
@@ -204,7 +224,12 @@ impl StoryPlan {
             children
                 .iter()
                 .find(|child| child.key == key)
-                .is_some_and(|c| c.startable_category && c.step_id.is_none() && c.nobody)
+                .is_some_and(|c| {
+                    c.category == ChildCategory::Startable
+                        && !c.blocked
+                        && c.step_id.is_none()
+                        && c.nobody
+                })
         });
         StoryShown {
             turns: shown_turns,

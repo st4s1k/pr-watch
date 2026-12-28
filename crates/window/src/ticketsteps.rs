@@ -68,20 +68,16 @@ impl TicketSteps<'_> {
 
     pub fn ui(&self, ui: &mut Ui) -> Option<TicketPress> {
         ui.label(RichText::new("Steps").font(theme::semibold(theme::BODY)));
-        let wide = if self.steps.mixed {
-            controls::widest_face(
-                ui.ctx(),
-                self.steps
-                    .list
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, step)| OWNERS.iter().any(|owner| owner.by == step.by))
-                    .map(|(i, _)| Self::owner_salt(self.key, i)),
-            )
-            .unwrap_or(0.0)
-        } else {
-            0.0
-        };
+        let wide = controls::widest_face(
+            ui.ctx(),
+            self.steps
+                .list
+                .iter()
+                .enumerate()
+                .filter(|(_, step)| OWNERS.iter().any(|owner| owner.by == step.by))
+                .map(|(i, _)| Self::owner_salt(self.key, i)),
+        )
+        .unwrap_or(0.0);
         let mut pressed = None;
         for (index, step) in self.steps.list.iter().enumerate() {
             ui.separator();
@@ -130,7 +126,7 @@ impl TicketSteps<'_> {
         let t = theme::tokens(ui.ctx());
         let owner = OWNERS.iter().find(|owner| owner.by == step.by);
         let give_place = self.give_place(step);
-        let given = owner.filter(|_| self.steps.mixed).and_then(|owner| {
+        let given = owner.and_then(|owner| {
             if give_place.draw(ui) {
                 return None;
             }

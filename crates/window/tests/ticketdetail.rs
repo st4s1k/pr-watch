@@ -658,7 +658,7 @@ fn with_steps(steps: prw_window::tickets::StepsView) -> prw_window::tickets::Tic
 }
 
 #[test]
-fn owner_words_show_only_on_a_mixed_ticket() {
+fn owner_dropdowns_show_on_mixed_all_you_and_all_agent_tickets() {
     let (mut harness, _, _) =
         window_answering("td-mixed.json", vec![Ok(with_steps(mixed_steps()))]);
     pick(&mut harness, PICKED);
@@ -672,14 +672,82 @@ fn owner_words_show_only_on_a_mixed_ticket() {
 
     let yours = prw_window::tickets::StepsView {
         list: vec![step("you", "Check the cap on staging", StepState::Open)],
+        mixed: false,
         ..Default::default()
     };
     let (mut harness, _, _) = window_answering("td-yours.json", vec![Ok(with_steps(yours))]);
     pick(&mut harness, PICKED);
     let rect = detail(&harness);
     assert!(in_rect(&harness, "Check the cap on staging", rect));
-    assert!(!in_rect(&harness, "You", rect));
-    assert!(!in_rect(&harness, "Agent", rect));
+    let you = harness.get_by_role_and_label(egui::Role::ComboBox, "You");
+    assert!(rect.contains_rect(you.rect()), "You inside Detail");
+    assert_eq!(you.value().as_deref(), Some("You"));
+    assert_eq!(buttons(&harness, "You"), [], "You is not a button");
+
+    let agents = prw_window::tickets::StepsView {
+        list: vec![step("agent", "Build the cap", StepState::Open)],
+        mixed: false,
+        ..Default::default()
+    };
+    let (mut harness, _, _) = window_answering("td-agents.json", vec![Ok(with_steps(agents))]);
+    pick(&mut harness, PICKED);
+    let rect = detail(&harness);
+    assert!(in_rect(&harness, "Build the cap", rect));
+    let agent = harness.get_by_role_and_label(egui::Role::ComboBox, "Agent");
+    assert!(rect.contains_rect(agent.rect()), "Agent inside Detail");
+    assert_eq!(agent.value().as_deref(), Some("Agent"));
+    assert_eq!(buttons(&harness, "Agent"), [], "Agent is not a button");
+}
+
+#[test]
+fn owner_dropdown_gives_step_on_all_you_and_all_agent_tickets() {
+    let cases = [
+        (
+            "td-give-you.json",
+            step("you", "Check the cap on staging", StepState::Open),
+            "You",
+            "Agent",
+            "Check the cap on staging",
+        ),
+        (
+            "td-give-agent.json",
+            step("agent", "Build the cap", StepState::Open),
+            "Agent",
+            "You",
+            "Build the cap",
+        ),
+    ];
+    for (file, one, from, to, words) in cases {
+        let steps = prw_window::tickets::StepsView {
+            list: vec![one],
+            mixed: false,
+            ..Default::default()
+        };
+        let (mut harness, _, handles) = window_answering(file, vec![Ok(with_steps(steps))]);
+        pick(&mut harness, PICKED);
+        harness
+            .get_by_role_and_label(egui::Role::ComboBox, from)
+            .click();
+        harness.run_steps(2);
+        harness
+            .get_by_role_and_label(egui::Role::Button, to)
+            .click();
+        harness.run_steps(4);
+        let sent: Vec<_> = handles
+            .actions
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|action| match action {
+                prw_window::prw::CardAction::Ticket {
+                    press: prw_window::prw::TicketPress::Steps { does, step },
+                    ..
+                } => Some((does.clone(), step.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(sent, [("give".to_string(), words.to_string())]);
+    }
 }
 
 #[test]

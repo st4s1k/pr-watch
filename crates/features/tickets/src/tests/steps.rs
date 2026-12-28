@@ -236,17 +236,26 @@ fn pr(merged: bool) -> Pr {
 }
 
 #[test]
-fn owner_words_show_only_on_a_mixed_ticket() {
+fn shown_lists_step_owners_without_gating_on_mixed() {
+    let owners = |world: &World| -> Vec<String> {
+        let shown = world.steps().shown(&world.dir, &world.conn, KEY, &[]);
+        assert!(shown["mixed"].is_null());
+        shown["list"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| one["by"].as_str().unwrap().to_string())
+            .collect()
+    };
     let mixed = World::new("mixed", MIXED);
-    assert_eq!(
-        mixed.steps().shown(&mixed.dir, &mixed.conn, KEY, &[])["mixed"],
-        true
-    );
+    assert_eq!(owners(&mixed), ["agent", "you"]);
     let yours = World::new("yours-only", THREE);
-    assert_eq!(
-        yours.steps().shown(&yours.dir, &yours.conn, KEY, &[])["mixed"],
-        false
+    assert_eq!(owners(&yours), ["you", "you", "you"]);
+    let agents = World::new(
+        "agents-only",
+        "## Steps\n\n- Agent: Build the cap\n- Agent: Add the flag\n",
     );
+    assert_eq!(owners(&agents), ["agent", "agent"]);
 }
 
 #[test]

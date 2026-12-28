@@ -231,8 +231,6 @@ impl Steps {
             .iter()
             .map(|step| json!({"by": step.by.name(), "words": step.words, "state": Self::state(step, conn, key, prs)}))
             .collect();
-        let mixed =
-            self.list.iter().any(|step| step.by == By::Agent) && self.yours().next().is_some();
         let pr = prs::shown(prs).map(|pr| {
             let url = Settings::of(state_dir)
                 .watched()
@@ -241,7 +239,7 @@ impl Steps {
                 .map(|repo| repo.pr_url(pr.number));
             json!({"text": format!("{}#{}", pr.repo, pr.number), "url": url})
         });
-        json!({"list": list, "mixed": mixed, "pr": pr, "done": self.done_word(conn, key)})
+        json!({"list": list, "pr": pr, "done": self.done_word(conn, key)})
     }
 
     fn done_asked(&self, conn: &Db, key: &str) -> bool {

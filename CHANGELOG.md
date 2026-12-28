@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Keep step owner dropdowns visible
+
+- **Fixed** Every step in a ticket's Details now keeps its `Agent` and `You` owner picker
+  visible. Switching every step to `Agent` or `You` no longer hides the pickers, so you can
+  hand any step back at any time.
+
 ### Failing required check name on My PRs rows
 
 - **Fixed** A clean PR on My PRs with failing required checks now shows `Check failed - <name>`, `1 check failed`, or `<n> checks failed` in red.

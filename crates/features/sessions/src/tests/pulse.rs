@@ -2013,3 +2013,26 @@ fn a_session_silent_after_its_reset_is_closed_once_the_app_ran_30_minutes_of_it(
         Some((back + 10 * MINUTE, "idle too long".to_string()))
     );
 }
+
+#[test]
+fn only_a_session_that_is_not_a_review_is_closed_for_a_refused_subscription() {
+    let mut w = world("subscription-refused-kinds");
+    let said = "Claude Code can't use your Claude subscription";
+    let transcript = w.dir.join("transcript.jsonl");
+    std::fs::write(&transcript, format!("{}\n", claude_answer(said, T0))).unwrap();
+    let acts_for = |w: &mut World, (id, kind): (&str, Kind), pr: &str| {
+        let session = on(w, (id, kind), (pr, ""));
+        let mut acts = Vec::new();
+        let early = Pulse::push_early_act(&w.conn, &session, Some(&transcript), &[], &mut acts);
+        (early, acts)
+    };
+
+    let (early, acts) = acts_for(&mut w, ("refused-build", Kind::Build), "acme-orders#171");
+    assert!(
+        early && matches!(&acts[..], [Act::SubscriptionRefused(..)]),
+        "{acts:?}"
+    );
+
+    let (early, acts) = acts_for(&mut w, ("refused-review", Kind::Review), "acme-orders#172");
+    assert!(!early && acts.is_empty(), "{acts:?}");
+}

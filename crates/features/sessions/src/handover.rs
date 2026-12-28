@@ -545,7 +545,7 @@ impl Handover {
         exhausted: ExhaustedCheck<'_>,
         signed_in: &dyn Fn(Cli) -> bool,
     ) -> Option<Pick> {
-        if !fallback_on || record.continued_from.is_some() {
+        if record.kind == Kind::Chat || !fallback_on || record.continued_from.is_some() {
             return None;
         }
         let current_model =

@@ -305,9 +305,10 @@ impl Pulse {
         calls: &[Call],
         acts: &mut Vec<Act>,
     ) -> bool {
-        if let Some(refusal) =
-            transcript.and_then(|path| LimitHit::refusal_in(&SessionLog::at(session.cli, path)))
-        {
+        let refusal = transcript
+            .filter(|_| PlanStop::reaps_refusal(session.kind))
+            .and_then(|path| LimitHit::refusal_in(&SessionLog::at(session.cli, path)));
+        if let Some(refusal) = refusal {
             acts.push(Act::SubscriptionRefused(session.clone(), refusal));
             return true;
         }

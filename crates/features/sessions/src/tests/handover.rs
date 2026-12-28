@@ -1003,3 +1003,78 @@ fn gate_for_stays_held_when_plan_limit_is_active() {
     assert_eq!(held.until, reset);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_chat_never_continues_on_the_other_provider_but_a_build_does() {
+    let (dir, state, _conn) = starts_world(
+        "chat-no-continue",
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    );
+    let after = |kind: Kind| {
+        let rec = Record {
+            kind,
+            cli: Cli::Claude,
+            ..Record::new("T-2-session".parse().unwrap())
+        };
+        Handover::can_continue_in(
+            &state,
+            &rec,
+            true,
+            &|cli| (cli == Cli::Claude).then(|| "Claude Code reached its usage limit".into()),
+            &mut |_, _| Ok(None),
+            &|_| true,
+        )
+        .map(|pick| pick.cli)
+    };
+    assert_eq!(after(Kind::Chat), None, "a chat has no handover");
+    assert_eq!(after(Kind::Build), Some(Cli::Agy));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_resume_starts_fresh_only_when_the_pick_moved_to_another_provider_and_never_for_a_chat() {
+    let (dir, state, conn) = starts_world(
+        "fresh-on-resume",
+        r#"{"sessions":{"cli":"agy","usage_fallback":true}}"#,
+    );
+    let now = 1_800_000_000;
+    let fresh = |kind: Kind, cli: Cli| {
+        let rec = Record {
+            kind,
+            cli,
+            ..Record::new("T-3-session".parse().unwrap())
+        };
+        Handover::should_start_fresh_on_resume(&conn, &state, &rec, now)
+    };
+    assert!(fresh(Kind::Build, Cli::Claude), "picked agy, was claude");
+    assert!(!fresh(Kind::Build, Cli::Agy), "same provider resumes");
+    assert!(!fresh(Kind::Chat, Cli::Claude), "a chat resumes as it was");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_fresh_resume_prompt_keeps_the_task_and_progress_and_adds_the_words_given() {
+    let rec = Record {
+        kind: Kind::Build,
+        cli: Cli::Claude,
+        first: "Implement the retry handler.".into(),
+        line: Line {
+            doing: "writing unit tests".into(),
+            ..Line::default()
+        },
+        ..Record::new("T-4-build".parse().unwrap())
+    };
+    for (input, tail) in [("", ""), ("  go on with the docs ", "go on with the docs")] {
+        let prompt = Handover::resume_prompt(&rec, input);
+        assert!(
+            prompt.contains("Original task:\nImplement the retry handler."),
+            "{prompt}"
+        );
+        assert!(
+            prompt.contains("Last progress: writing unit tests"),
+            "{prompt}"
+        );
+        assert!(prompt.ends_with(tail), "{prompt}");
+    }
+}

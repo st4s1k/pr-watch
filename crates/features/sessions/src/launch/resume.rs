@@ -92,12 +92,8 @@ impl<'a, 'b> Resumer<'a, 'b> {
             } else {
                 Handover::starts_on(conn, state_dir, pick, session.kind, now)
             };
-            let words = if input.is_empty() {
-                session.go_on_words()
-            } else {
-                input
-            };
-            return self.start_fresh_on(conn, &session, &pick, words);
+            let words = Handover::resume_prompt(&session, input);
+            return self.start_fresh_on(conn, &session, &pick, &words);
         }
         if let Some(target) =
             Handover::resume_cli(conn, state_dir, &session, now, claude, notifier)?

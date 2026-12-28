@@ -376,8 +376,12 @@ impl<'a> End<'a> {
                 if session.state == "starting" && Self::trust_check(lane, &session, host, &lines) {
                     continue;
                 }
-                if let Some(refusal) = PlanStop::refusal_on_screen(&session, &lines)
-                    .or_else(|| PlanStop::refusal_in_log(&session))
+                if let Some(refusal) = PlanStop::reaps_refusal(session.kind)
+                    .then(|| {
+                        PlanStop::refusal_on_screen(&session, &lines)
+                            .or_else(|| PlanStop::refusal_in_log(&session))
+                    })
+                    .flatten()
                 {
                     if self.handle_refusal(lane, host, &session, &settings, &refusal, now)? {
                         continue;

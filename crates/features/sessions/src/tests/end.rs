@@ -1824,3 +1824,45 @@ fn reap_fails_over_working_claude_session_when_subscription_refused_and_agy_heal
         .unwrap()
         .is_some());
 }
+
+#[test]
+fn reap_leaves_a_review_showing_subscription_refusal_to_its_plan_limit_run() {
+    let dir = Dir::new("review-subscription-refused");
+    let state_dir = StateDir::new(&dir.0);
+    std::fs::create_dir_all(&state_dir).unwrap();
+    std::fs::write(
+        state_dir.config(),
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    )
+    .unwrap();
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    let rec = Record {
+        kind: prw_core::session::Kind::Review,
+        key: crate::sessionkey::SessionKey::parse("PRJ-101"),
+        job: "review".into(),
+        host: Some(sid("PRJ-101-orders-review")),
+        cli: prw_core::cli::Cli::Claude,
+        since: began,
+        began,
+        state: "working".into(),
+        folder: dir.0.display().to_string(),
+        ..Record::new(sid("PRJ-101-orders-review"))
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    Record::set_state(&mut conn, &rec.id, Session::Working).unwrap();
+
+    let host = FakeHost::new(&[
+        "Claude Code can't use your Claude subscription",
+        "> Once fixed, send a message",
+    ]);
+    reap_at(&state_dir, &mut conn, &host, began + 30);
+
+    assert_eq!(*host.ended.borrow(), 0, "the reaper must not stop a review");
+    assert_eq!(*host.restarted.borrow(), 0, "and must not fail it over");
+    let kept = Record::get(&conn, &rec.id).unwrap().unwrap();
+    assert_eq!(kept.state, "working");
+    assert!(PlanHold::refused(&conn, prw_core::cli::Cli::Claude)
+        .unwrap()
+        .is_none());
+}

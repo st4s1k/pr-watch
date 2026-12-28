@@ -4,6 +4,7 @@ use prw_core::cli::limithit::{LimitHit, LimitSource};
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::reset::Reset;
 use prw_core::cli::Cli;
+use prw_core::session::Kind;
 use prw_store::fable;
 
 use crate::record::Record;
@@ -43,6 +44,10 @@ impl PlanStop {
             .provider()
             .limit_hit(&LimitSource::Screen(lines))?;
         Some(Self::by_model(record.cli, &record.cli_model, hit, seen))
+    }
+
+    pub fn reaps_refusal(kind: Kind) -> bool {
+        kind != Kind::Review
     }
 
     pub fn refusal_in_log(record: &Record) -> Option<String> {

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused subscription no longer breaks reviews and chats, and a fresh resume keeps its context
+
+- **Fixed** A review whose Claude subscription is refused is no longer ended or handed to Agy by the session watcher. The review's own plan-limit step now stops or fails it over, so no retry is burned and no teammate's PR is parked.
+- **Fixed** A chat is no longer offered a switch to the other provider after a refused subscription. That switch always failed with a held error.
+- **Fixed** Resuming a session on the other provider now keeps `Original task`, `Last progress` and `Recent turns` in the first message, as the failover path already did.
+
 ### Read CI job logs above 16 MB
 
 - **Fixed** `pr-watch read run-log` and `pr-watch read job` now read CI job logs up to 256 MB instead of failing above 16 MB.

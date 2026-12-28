@@ -41,22 +41,9 @@ impl<'a> Config<'a> {
                 }
             })
             .collect();
-        let before = ConfigFile::of(self.state_dir).read_raw().ok().flatten();
-        let raw = if before.is_none() {
-            json!({
-                "repos": repo_rows,
-                "auto_fix": {"on": false},
-                "auto_push": {"on": false},
-                "post_every_reply": {"on": false},
-                "solve_conflicts": {"on": false},
-                "ask_again": {"on": false},
-                "tickets": {"ask_reviewers": false},
-            })
-        } else {
-            json!({
-                "repos": repo_rows,
-            })
-        };
+        let before = ConfigFile::of(self.state_dir).read_raw()?;
+        let mut raw = before.clone().unwrap_or_else(|| json!({}));
+        raw["repos"] = json!(repo_rows);
         let (errors, clean) = validate(&raw, git, Some(account));
         if let Some((field, why)) = errors.iter().next() {
             return Err(Error::BadConfig {

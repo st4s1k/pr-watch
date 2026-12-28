@@ -28,9 +28,9 @@ impl Defaults {
             "update_show_whats_new": true, "session_list": false, "merged_keep": 86400, "keep_logs_days": 7,
             "phone_access": false, "auto_review": {}, "errors": {}, "repos": [], "review_level": DEFAULT_LEVEL,
             "auto_approve": {"on": false}, "suggest_conflicts": {"on": true}, "investigate_checks": {"on": true},
-            "groups": {}, "rules": [], "auto_rebase": {"on": false}, "auto_fix": {"on": true},
-            "auto_push": {"on": true}, "solve_conflicts": {"on": true}, "ask_again": {"on": true},
-            "post_every_reply": {"on": true},
+            "groups": {}, "rules": [], "auto_rebase": {"on": false}, "auto_fix": {"on": false},
+            "auto_push": {"on": false}, "solve_conflicts": {"on": false}, "ask_again": {"on": false},
+            "post_every_reply": {"on": false},
         }) else {
             unreachable!("an object")
         };
@@ -52,7 +52,7 @@ impl Defaults {
             (
                 "tickets",
                 json!({"auto_plan": false, "auto_build": false, "auto_full": false, "at_once": 1,
-                    "testing_statuses": "", "open_up_to": "Pending", "ask_reviewers": true, "finish_in_jira": true, "remind_hours": 4,
+                    "testing_statuses": "", "open_up_to": "Pending", "ask_reviewers": false, "finish_in_jira": true, "remind_hours": 4,
                     "jira_moves": {"start": {"status": "In Progress", "how": "auto"},
                         "pr": {"status": "Pending", "how": "auto"}, "merge": {"status": "Closed", "how": "auto"},
                         "story": {"status": "Ready to Test", "how": "ask"},

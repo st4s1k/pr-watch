@@ -60,5 +60,30 @@ fn fresh_install_keeps_autonomous_write_flags_off_and_preserves_existing_on_rein
         .unwrap();
     let kept = prw_core::config::Settings::of(&state_dir);
     assert!(kept.auto_fix());
+    assert!(!kept.auto_push());
+    assert!(!kept.post_every_reply());
+    assert!(!kept.solve_conflicts());
+    assert!(!kept.ask_reviewers());
+    assert!(!kept.ask_again());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn broken_config_propagates_parse_error_without_overwriting_file() {
+    let dir = fresh_dir("prw-install-broken");
+    let state_dir = StateDir::new(&dir);
+    let broken = "{\"repos\": [";
+    std::fs::write(state_dir.config(), broken).unwrap();
+    let account = crate::check::tests::signed_in();
+
+    let result = Config::new(&state_dir).first("github.com", &[], None, Ok(&account));
+    assert!(
+        matches!(
+            result,
+            Err(crate::Error::SettingsFile(prw_settings::Error::Config(_)))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(std::fs::read_to_string(state_dir.config()).unwrap(), broken);
     let _ = std::fs::remove_dir_all(&dir);
 }

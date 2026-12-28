@@ -51,7 +51,8 @@ fn a_switch_not_set_takes_its_default_and_one_set_shows_that() {
     let all = answer("switch", &json!({"auto_rebase": {"on": true}}));
     let on = |name: &str| setting(&all, "mine", name)["parts"][0]["value"].clone();
     assert_eq!(on("Auto-rebase"), json!("true"));
-    assert_eq!(on("Auto-fix"), json!("true"), "its default is on");
+    assert_eq!(on("Private review"), json!("true"), "its default is on");
+    assert_eq!(on("Auto-fix"), json!("false"), "its default is off");
     assert_eq!(on("Auto-merge"), json!("false"), "its default is off");
 }
 
@@ -867,4 +868,33 @@ fn agy_credits_switch_shows_after_fallback_when_agy_available_and_hides_without_
         ),
         Value::Null
     );
+}
+
+#[test]
+fn empty_config_displays_and_validates_all_six_write_switches_as_false() {
+    #[cfg(feature = "plus")]
+    {
+        let all = answer("empty-write-switches", &json!({}));
+        for name in [
+            "Auto-fix",
+            "Auto-push",
+            "Ask for reviewers",
+            "Post every reply",
+            "Ask again after fixes",
+            "Solve conflicts by itself",
+        ] {
+            let part = &setting(&all, "mine", name)["parts"][0];
+            assert_eq!(part["value"], json!("false"), "{name}");
+            assert_eq!(part["default"], json!("false"), "{name}");
+        }
+    }
+
+    let (errors, clean) = crate::validate(&json!({"repos": [{"repo": "acme/api"}]}), None, None);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(clean["auto_fix"]["on"], json!(false));
+    assert_eq!(clean["auto_push"]["on"], json!(false));
+    assert_eq!(clean["post_every_reply"]["on"], json!(false));
+    assert_eq!(clean["ask_again"]["on"], json!(false));
+    assert_eq!(clean["solve_conflicts"]["on"], json!(false));
+    assert_eq!(clean["tickets"]["ask_reviewers"], json!(false));
 }

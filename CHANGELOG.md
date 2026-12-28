@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Default write switches to off in Settings
+
+- **Fixed** A config without outgoing write switches now shows all six as off in Settings instead of on.
+  Saving the Settings form now keeps `auto_fix`, `auto_push`, `post_every_reply`, `ask_reviewers`,
+  `ask_again`, and `solve_conflicts` off unless you turn them on.
+- **Fixed** `prw switches` now reports `Auto-fix` as held by the Fix step when `config.json` omits `auto_fix`.
+- **Fixed** `prw install` now reports a broken `config.json` parse error instead of ignoring it and preserves
+  existing settings on reinstall.
+
 ### Fix My tickets story Start button, closed subtask lines, and Jira-blocked subtasks
 
 - **Fixed** A story's **Start** button on **My tickets** now names the subtask it starts in its hover text. Once

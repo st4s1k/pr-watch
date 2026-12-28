@@ -157,3 +157,26 @@ fn pr_switches_without_me_in_config_uses_gh_login() {
         Err(Error::Refused(why)) if why.contains("is not yours (by octo)")
     ));
 }
+
+#[test]
+fn pr_auto_fix_switch_is_held_by_fix_when_config_omits_auto_fix() {
+    let state_dir = world("auto-fix-default");
+    let conn = prw_store::store::open(&state_dir.db()).unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .put_switch("orders#167", "auto_fix", true)
+        .unwrap();
+    let reads = viewed("OPEN", "me");
+    let pr = PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(167));
+    let account = signed_in();
+    let shown = PrSwitches::of(&state_dir, &pr, Ok(&reads))
+        .with_account(Some(&account))
+        .read()
+        .unwrap();
+    assert_eq!(shown["auto_fix"]["on"], true);
+    assert_eq!(shown["auto_fix"]["held_by"], "Fix");
+    assert_eq!(shown["auto_fix"]["active"], false);
+    assert_eq!(
+        shown["auto_fix"]["words"],
+        "Auto-fix on, but the Fix step is off"
+    );
+}

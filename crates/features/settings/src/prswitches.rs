@@ -38,10 +38,6 @@ impl<'a> PrSwitches<'a> {
         self
     }
 
-    fn gate(key: &str, default: bool, settings: &Settings) -> bool {
-        settings.setting(key)["on"].as_bool().unwrap_or(default)
-    }
-
     fn refusal(&self, repo: &settings::Repo) -> Option<String> {
         let what = self.pr.shown();
         let seen = match self.reads {
@@ -110,10 +106,7 @@ impl<'a> PrSwitches<'a> {
                 .flatten()
                 .unwrap_or(false)
         };
-        let (fix_gate, push_gate) = (
-            Self::gate("auto_fix", true, &settings),
-            settings.auto_push(),
-        );
+        let (fix_gate, push_gate) = (settings.auto_fix(), settings.auto_push());
         let mine = settings.private_review();
         let merge = settings.auto_merge();
         let method = settings.merge_method().word();

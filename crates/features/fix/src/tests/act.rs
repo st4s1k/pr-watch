@@ -603,3 +603,152 @@ fn a_session_whose_stop_cannot_be_read_is_told_nothing_in_one_line() {
     let named = log.iter().filter(|line| line.contains("fix-2"));
     assert_eq!(named.count(), 1, "{log:?}");
 }
+
+#[test]
+fn pr_gate_hold_pauses_late_clock_auto_resumes_and_handles_overrides() {
+    use prw_core::plan::Plan;
+    use prw_pr::engine::PrGate;
+    use prw_pr::late::Late;
+
+    let mut world = World::holding("fix-gate-hold", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    let reopen = NOW + 3600;
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(NOW));
+    let pr_key: prw_types::prkey::PrKey = KEY.parse().unwrap();
+    std::fs::write(
+        world.state_dir.config(),
+        serde_json::json!({
+            "me": "me",
+            "notifications": false,
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "auto_fix": {"on": true},
+            "auto_push": {"on": true},
+            "post_every_reply": {"on": true},
+            "sessions": {"cli": "claude", "usage_fallback": false},
+            "usage": {"read": true, "stop_window": 90}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let skill = world.state_dir.session_skills().join("skills/prw-pr-fix");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-fix\n---\n").unwrap();
+
+    let make_mocks = |world: &World| {
+        let mut mocks = with_a_copy(world, Vec::new);
+        mocks.git.expect_detach().returning(|_, _| Ok(()));
+        mocks
+            .sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        mocks.sessions.expect_list().returning(Vec::new);
+        mocks.notifier.expect_send().returning(|_, _| ());
+        mocks
+    };
+
+    let closed_plan = move || {
+        Ok(Plan {
+            week: 95.0,
+            week_reset: prw_types::clock::stamp(reopen),
+            window: Some(95.0),
+            window_reset: Some(prw_types::clock::stamp(reopen)),
+            kind: None,
+        })
+    };
+
+    let mut closed = make_mocks(&world);
+    closed.claude.expect_plan().returning(closed_plan);
+    let log = log_of_a_check_at(&mut world, &closed, NOW);
+    assert_eq!(world.state(), Pr::WaitingForGate, "{log:?}");
+    let gate = PrGate::read(&world.conn, KEY)
+        .unwrap()
+        .expect("pr-gate kept");
+    assert_eq!(gate.resume_to, "fixing");
+    assert_eq!(gate.limit, "5 h stop");
+    assert_eq!(gate.until, reopen);
+
+    let def = *world
+        .reg
+        .table(prw_pr::engine::PR)
+        .unwrap()
+        .state("waiting_for_gate")
+        .unwrap();
+    let late = Late::of(&world.conn, true)
+        .state(
+            prw_pr::engine::PR,
+            KEY,
+            NOW,
+            def,
+            &prw_core::config::Settings::of(&world.state_dir),
+            NOW + 86_400,
+        )
+        .unwrap();
+    assert!(late.is_none(), "stuck clock pauses in WaitingForGate");
+
+    let later = NOW + 600;
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(later));
+    let mut open = make_mocks(&world);
+    open.claude.expect_plan().returning(move || {
+        Ok(Plan {
+            week: 10.0,
+            week_reset: prw_types::clock::stamp(reopen),
+            window: Some(10.0),
+            window_reset: Some(prw_types::clock::stamp(reopen)),
+            kind: None,
+        })
+    });
+    open.sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let state_dir = world.state_dir.clone();
+    Act::each(&mut world.ctx(later), open.fixes(&state_dir));
+    assert_eq!(world.state(), Pr::Fixing);
+    assert_eq!(PrGate::read(&world.conn, KEY).unwrap(), None);
+
+    let after = later + 600;
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(after));
+    {
+        let mut ctx = world.ctx(after);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.hold_for_gate(&mut ctx, Pr::Fixing, "5 h stop", reopen)
+            .unwrap();
+    }
+    assert_eq!(world.state(), Pr::WaitingForGate);
+    let mut manual = make_mocks(&world);
+    manual.claude.expect_plan().returning(closed_plan);
+    manual
+        .sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let mut ctx = world.ctx(after);
+    let (ok, said) = crate::press::Press::tell_row_in(
+        &prw_pr::lane::DirectCtx::on(&mut ctx),
+        &state_dir,
+        Ok(manual.fixes(&state_dir)),
+        &pr_key,
+        prw_action::action::Tell::Session(Ok(prw_action::action::Told::Start)),
+    );
+    assert!(ok, "{said}");
+    assert_eq!(world.state(), Pr::Fixing);
+    assert_eq!(PrGate::read(&world.conn, KEY).unwrap(), None);
+
+    {
+        let mut ctx = world.ctx(after + 10);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.hold_for_gate(&mut ctx, Pr::Fixing, "5 h stop", reopen)
+            .unwrap();
+    }
+    assert_eq!(world.state(), Pr::WaitingForGate);
+    {
+        let mut ctx = world.ctx(after + 20);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged on GitHub")
+            .unwrap();
+    }
+    assert_eq!(world.state(), Pr::Merged);
+    assert_eq!(PrGate::read(&world.conn, KEY).unwrap(), None);
+    std::env::remove_var("PRW_NOW");
+}

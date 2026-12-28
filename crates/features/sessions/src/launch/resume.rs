@@ -68,7 +68,27 @@ impl<'a, 'b> Resumer<'a, 'b> {
         if Handover::should_start_fresh_on_resume(conn, state_dir, &session, now) {
             let pick = Pick::for_state(state_dir, &Settings::of(state_dir), session.kind);
             let pick = if let (Some(claude), Some(notifier)) = (claude, notifier) {
-                Handover::before_start(conn, state_dir, pick, session.kind, now, claude, notifier)?
+                if self.launcher.by_hand {
+                    Handover::before_start_by_hand(
+                        conn,
+                        state_dir,
+                        pick,
+                        session.kind,
+                        now,
+                        claude,
+                        notifier,
+                    )?
+                } else {
+                    Handover::before_start(
+                        conn,
+                        state_dir,
+                        pick,
+                        session.kind,
+                        now,
+                        claude,
+                        notifier,
+                    )?
+                }
             } else {
                 Handover::starts_on(conn, state_dir, pick, session.kind, now)
             };
@@ -86,7 +106,7 @@ impl<'a, 'b> Resumer<'a, 'b> {
             return self.continue_from(conn, &session, &target, &prompt);
         }
         if let Some(why) = PlanHold::refused(conn, session.cli)? {
-            return Err(Error::Held(why));
+            return Err(Error::Held(why.into()));
         }
         let input = if input.is_empty() {
             session.first_or("")

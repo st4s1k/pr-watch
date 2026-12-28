@@ -69,6 +69,7 @@ fn work_began_at_each_step_where_work_was_done_or_runs() {
         (Step::Over, true),
         (Step::NotYours, false),
         (Step::Stopped, true),
+        (Step::WaitingForGate, true),
     ];
     assert_eq!(cases.map(|(step, _)| step).as_slice(), Step::ALL);
     for (step, began) in cases {

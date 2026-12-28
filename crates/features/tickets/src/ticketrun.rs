@@ -14,8 +14,6 @@ use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::{log, GitError};
-use prw_pr::engine::PR;
-use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::end::End;
 use prw_sessions::handover::Handover;
@@ -25,13 +23,13 @@ use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_store::{keep, registry::Registry, store::Db};
-use prw_types::{prkey::PrKey, statedir::StateDir, SessionId};
+use prw_types::{statedir::StateDir, SessionId};
 use serde_json::Value;
 
 use crate::rules::owedword::OwedWord;
 use crate::rules::ticketrun::{
-    BeginPlanGuard, BeginPlanOutcome, BuildPlan, PickUp, PrFilter, ResumeAt, ReworkPlan,
-    ReworkResume, RowGate, RowOwner, StartPlan, StepGate,
+    BeginPlanGuard, BeginPlanOutcome, BuildPlan, PickUp, PrFilter, ResumeAt, RowGate, RowOwner,
+    StartPlan, StepGate,
 };
 use crate::sorting::Sorting;
 use crate::ticket::{build_it_word, Hearer, Ticket};
@@ -87,13 +85,22 @@ impl TicketRun<'_> {
     }
 
     pub(crate) fn launcher(&self) -> Launcher<'_> {
-        Launcher::of(
+        self.launcher_for(false)
+    }
+
+    pub(crate) fn launcher_for(&self, by_hand: bool) -> Launcher<'_> {
+        let launcher = Launcher::of(
             self.state_dir,
             self.sessions,
             self.programs,
             self.claude,
             self.notifier,
-        )
+        );
+        if by_hand {
+            launcher.by_hand()
+        } else {
+            launcher
+        }
     }
 
     pub fn start_by(
@@ -210,7 +217,7 @@ impl TicketRun<'_> {
             Left::keep_sprint(conn, &fresh.row);
             Ok::<_, Error>(())
         })??;
-        let launcher = self.launcher();
+        let launcher = self.launcher_for(who == Who::You);
         let Fresh { mut work, row, .. } = launching;
         let started = match self.folder_stands_in(lane, key, &mut work) {
             Ok(()) => lane
@@ -224,6 +231,19 @@ impl TicketRun<'_> {
                 Ok(said)
             }
             Err(why) => {
+                if who != Who::You {
+                    if let Some(held) = why.gate_hold().cloned() {
+                        let (own, shared) = (key.to_string(), Arc::clone(reg));
+                        let said = prw_sessions::Held::row_words(held.until, now);
+                        lane.write(move |conn| {
+                            Ticket::of(conn, &own)
+                                .hold_for_gate(conn, &shared, Step::Read, &held, now)
+                                .or_log("hold ticket for gate");
+                        })
+                        .or_log("hold ticket for gate");
+                        return Ok(format!("{key}: {said}"));
+                    }
+                }
                 let own = key.to_string();
                 lane.write(move |conn| Ticket::of(conn, &own).forget(conn).or_log("forget ticket"))
                     .or_log("forget ticket");
@@ -331,8 +351,17 @@ impl TicketRun<'_> {
     }
 
     pub(crate) fn fresh_plan_in(&self, lane: &impl Lane, key: &str) -> Result<String, Error> {
+        self.fresh_plan_as_in(lane, key, false)
+    }
+
+    pub(crate) fn fresh_plan_as_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        by_hand: bool,
+    ) -> Result<String, Error> {
         Ok(crate::work::started(
-            self.fresh_plan_started_in(lane, key)?,
+            self.fresh_plan_started_as_in(lane, key, by_hand)?,
             key,
         ))
     }
@@ -342,7 +371,16 @@ impl TicketRun<'_> {
         lane: &impl Lane,
         key: &str,
     ) -> Result<Started, Error> {
-        self.fresh_started_in(lane, key, None)
+        self.fresh_started_in(lane, key, None, false)
+    }
+
+    pub(crate) fn fresh_plan_started_as_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        by_hand: bool,
+    ) -> Result<Started, Error> {
+        self.fresh_started_in(lane, key, None, by_hand)
     }
 
     fn fresh_started_in(
@@ -350,6 +388,7 @@ impl TicketRun<'_> {
         lane: &impl Lane,
         key: &str,
         forced: Option<Kind>,
+        by_hand: bool,
     ) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let row = lane
@@ -366,9 +405,9 @@ impl TicketRun<'_> {
         if forced.unwrap_or_else(|| PickUp::fresh_kind(step)) == Kind::Build {
             let cli = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Build).cli;
             let input = self.build_ask_in(lane, key, cli)?;
-            return Ok(work.launch_build(&self.launcher(), key, &input)?);
+            return Ok(work.launch_build(&self.launcher_for(by_hand), key, &input)?);
         }
-        let launcher = self.launcher();
+        let launcher = self.launcher_for(by_hand);
         Ok(lane.read(|conn| {
             work.launch_plan_started(&launcher, state_dir, conn, &row, step == Some(Step::Plan))
         })??)
@@ -380,7 +419,7 @@ impl TicketRun<'_> {
         key: &str,
         last: &Record,
     ) -> Result<SessionId, Error> {
-        self.pick_up_in(&Direct::on(conn), key, last)
+        self.pick_up_as_in(&Direct::on(conn), key, last, false)
     }
 
     pub(crate) fn pick_up_in(
@@ -389,12 +428,22 @@ impl TicketRun<'_> {
         key: &str,
         last: &Record,
     ) -> Result<SessionId, Error> {
+        self.pick_up_as_in(lane, key, last, false)
+    }
+
+    pub(crate) fn pick_up_as_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        last: &Record,
+        by_hand: bool,
+    ) -> Result<SessionId, Error> {
         let step = lane.read(|conn| Ticket::of(conn, key).step())?;
         if PickUp::should_build_from_plan(last.kind, step) {
             let input = self.build_input_in(lane, key, last)?;
-            return self.build_from(last, &input);
+            return self.build_from_as(last, &input, by_hand);
         }
-        self.go_on_in(lane, key, last, last.go_on_words())
+        self.go_on_as_in(lane, key, last, last.go_on_words(), by_hand)
     }
 
     pub(crate) fn go_on_in(
@@ -403,6 +452,17 @@ impl TicketRun<'_> {
         key: &str,
         session: &Record,
         text: &str,
+    ) -> Result<SessionId, Error> {
+        self.go_on_as_in(lane, key, session, text, false)
+    }
+
+    pub(crate) fn go_on_as_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        session: &Record,
+        text: &str,
+        by_hand: bool,
     ) -> Result<SessionId, Error> {
         let state_dir = self.state_dir;
         let git = self.git.ok_or(&GitError::NoGit);
@@ -414,7 +474,7 @@ impl TicketRun<'_> {
         if start_fresh {
             let forced = (session.kind == Kind::Build).then_some(Kind::Build);
             let (Started::Started(id) | Started::Has(id)) =
-                self.fresh_started_in(lane, key, forced)?;
+                self.fresh_started_in(lane, key, forced, by_hand)?;
             return Ok(id);
         }
         let working =
@@ -482,68 +542,6 @@ impl TicketRun<'_> {
         Ok(format!("{key}: stopped, {ended} session(s) ended"))
     }
 
-    fn rework_session(
-        conn: &Db,
-        key: &str,
-        ticket: Option<&prw_types::TicketKey>,
-    ) -> Result<Option<Record>, Error> {
-        if let Some(session) =
-            Record::last_of_pr(conn, key, Kind::Build).map_err(Error::SessionsUnread)?
-        {
-            return Ok(Some(session));
-        }
-        let Some(ticket) = ticket else {
-            return Ok(None);
-        };
-        if let Some(repo) = PrKey::repo_of(key).and_then(|repo| repo.parse().ok()) {
-            if let Some(session) =
-                Record::of_key(conn, &prw_sessions::SessionKey::part(ticket.clone(), repo))
-                    .map_err(Error::SessionsUnread)?
-            {
-                return Ok(Some(session));
-            }
-        }
-        Record::of_ticket(conn, ticket).map_err(Error::SessionsUnread)
-    }
-
-    fn rework_read(
-        &self,
-        conn: &Db,
-        key: &str,
-    ) -> Result<(Option<prw_types::TicketKey>, Option<Record>, bool), Error> {
-        let ticket = keep::Keep::on(conn)
-            .picture(PR, key)
-            .ok()
-            .flatten()
-            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
-            .and_then(|picture| picture.ticket);
-        let session = Self::rework_session(conn, key, ticket.as_ref())?;
-        let (was_stopped, claim_held, found_hold) = match ticket.as_ref() {
-            Some(t) if Ticket::of(conn, t.as_str()).step() == Some(Step::Stopped) => {
-                let claim_held = Claims::held(conn, t.as_str());
-                let found_hold = if claim_held.is_none() {
-                    Ticket::of(conn, t.as_str()).found(
-                        self.state_dir,
-                        conn,
-                        &TicketPrs::read(conn),
-                        self.branches,
-                        false,
-                    )?
-                } else {
-                    None
-                };
-                (true, claim_held, found_hold)
-            }
-            _ => (false, None, None),
-        };
-        if let Some(line) =
-            ReworkPlan::guard(was_stopped, claim_held.as_deref(), found_hold.as_deref())
-        {
-            return Err(Error::Refused(line));
-        }
-        Ok((ticket, session, was_stopped))
-    }
-
     pub fn resume_rework_in(
         &self,
         lane: &impl Lane,
@@ -551,67 +549,7 @@ impl TicketRun<'_> {
         key: &str,
         now: i64,
     ) -> Result<String, Error> {
-        let (ticket, session, was_stopped) = lane.read(|conn| self.rework_read(conn, key))??;
-        let left = match ticket.as_ref() {
-            Some(own) => lane.read(|conn| Ticket::of(conn, own.as_str()).left(conn))?,
-            None => None,
-        };
-        let moves = |event: StepEvent| {
-            let (own, shared) = (ticket.as_ref().map(ToString::to_string), Arc::clone(reg));
-            lane.write(move |conn| match own {
-                Some(own) => Ticket::of(conn, &own)
-                    .move_as(conn, &shared, event, Who::You, None, now)
-                    .map(drop),
-                None => Ok(()),
-            })
-        };
-        if was_stopped {
-            moves(StepEvent::ChangeAsked)??;
-        }
-        let outcome = match (
-            ReworkPlan::resume_step(
-                key,
-                session.as_ref().map(|one| one.id.as_str()),
-                session.as_ref().is_some_and(|one| one.state == "ended"),
-                ticket.is_some(),
-            ),
-            session,
-            ticket.as_ref(),
-        ) {
-            (ReworkResume::ResumeSession(line), Some(session), _) => match session.go_on(
-                self.state_dir,
-                self.sessions,
-                self.programs,
-                self.git.ok_or(&GitError::NoGit),
-                session.go_on_words(),
-            ) {
-                Ok(id) => Ok(format!("{key}: session {id} goes on")),
-                Err(prw_sessions::Error::RunsAlready(_)) => Ok(line),
-                Err(why) => Err(Error::from(why)),
-            },
-            (ReworkResume::AlreadyRunning(line), _, _) => Ok(line),
-            (ReworkResume::FreshPlan, _, Some(ticket)) => self.fresh_plan_in(lane, ticket.as_str()),
-            (ReworkResume::MissingSession(line), _, _) => Err(Error::Refused(line)),
-            _ => Err(Error::Refused(format!("{key}: no build session to resume"))),
-        };
-        if was_stopped && outcome.is_err() {
-            if let Ok(stopped) = moves(StepEvent::Stop) {
-                stopped.or_log("stop ticket");
-            }
-        }
-        if let (true, Some(own)) = (was_stopped, ticket.as_ref().map(ToString::to_string)) {
-            let rolled_back = outcome.is_err();
-            lane.write(move |conn| {
-                let ticket = Ticket::of(conn, &own);
-                match left.filter(|_| rolled_back) {
-                    Some(step) => ticket.keep_left(conn, step),
-                    None => ticket.forget_left(conn),
-                }
-                .or_log("keep the step left");
-            })
-            .or_log("keep the step left");
-        }
-        outcome
+        crate::rework::Rework { run: self }.resume_in(lane, reg, key, now)
     }
 
     pub fn resume_in(
@@ -622,45 +560,73 @@ impl TicketRun<'_> {
         version: Option<prw_types::StateVersion>,
         now: i64,
     ) -> Result<String, Error> {
-        let (pinned, session, left, target) = lane.read(|conn| {
+        let (pinned, session, left, gate, was_gated, target) = lane.read(|conn| {
             let ticket = Ticket::of(conn, key);
             let pinned = ticket.pinned(version)?;
-            if let Some(line) = ticket.on_it(self.state_dir, conn, self.branches)? {
-                return Err(Error::Refused(line));
-            }
-            let session = ticket.last_session(conn)?;
+            let was_gated = ticket.step() == Some(Step::WaitingForGate);
+            let gate = ticket.gate(conn)?;
             let left = ticket.left(conn);
+            let session = ticket.last_session(conn)?;
             let has_conversation = session
                 .as_ref()
                 .is_some_and(|one| one.has_conversation(Path::new(&one.folder)));
-            Ok::<_, Error>((
-                pinned,
-                session,
-                left,
-                ResumeAt::step(left, has_conversation),
-            ))
+            let target = if was_gated {
+                gate.as_ref()
+                    .and_then(crate::ticket::TicketGate::resume_step)
+                    .unwrap_or(Step::Read)
+            } else {
+                ResumeAt::step(left, has_conversation)
+            };
+            if !(was_gated && target == Step::Pr) {
+                if let Some(line) = ticket.on_it(self.state_dir, conn, self.branches)? {
+                    return Err(Error::Refused(line));
+                }
+            }
+            Ok::<_, Error>((pinned, session, left, gate, was_gated, target))
         })??;
         let (own, shared) = (key.to_string(), Arc::clone(reg));
         lane.write(move |conn| {
-            Ticket::of(conn, &own).resume_at(conn, &shared, target, pinned, now)
+            let ticket = Ticket::of(conn, &own);
+            if was_gated {
+                ticket.leave_gate(conn, &shared, target, Who::You, pinned, now)
+            } else {
+                ticket.resume_at(conn, &shared, target, pinned, now)
+            }
         })??;
-        let resumed = match &session {
-            Some(session) => self
-                .pick_up_in(lane, key, session)
-                .map(|id| format!("{key}: resumed, session {id} goes on")),
-            None => self.fresh_plan_in(lane, key),
+        let resumed = if was_gated && target == Step::Pr {
+            crate::parts::Parts { run: self }.resume_by_hand_in(lane, key)
+        } else {
+            match &session {
+                Some(session) => self
+                    .pick_up_as_in(lane, key, session, true)
+                    .map(|id| format!("{key}: resumed, session {id} goes on")),
+                None => self.fresh_plan_as_in(lane, key, true),
+            }
         };
         let failed = resumed.is_err();
         let (own, shared, state_dir) = (key.to_string(), Arc::clone(reg), self.state_dir.clone());
         lane.write(move |conn| {
             let ticket = Ticket::of(conn, &own);
             if failed {
-                ticket
-                    .move_as(conn, &shared, StepEvent::Stop, Who::You, None, now)
-                    .or_log("stop ticket");
-                ticket
-                    .keep_left(conn, left.unwrap_or(target))
-                    .or_log("keep the step left");
+                if was_gated {
+                    if let Some(gate) = gate {
+                        let held = prw_sessions::Held {
+                            limit: "usage gate",
+                            until: gate.until,
+                        };
+                        ticket
+                            .hold_for_gate(conn, &shared, target, &held, now)
+                            .or_log("restore ticket gate");
+                        ticket.keep_gate(conn, &gate).or_log("keep ticket gate");
+                    }
+                } else {
+                    ticket
+                        .move_as(conn, &shared, StepEvent::Stop, Who::You, None, now)
+                        .or_log("stop ticket");
+                    ticket
+                        .keep_left(conn, left.unwrap_or(target))
+                        .or_log("keep the step left");
+                }
             } else {
                 ticket.forget_left(conn).or_log("forget the step left");
                 Pr::each_open(conn, &shared, &state_dir, &own, now, |ctx, card| {
@@ -706,6 +672,15 @@ impl TicketRun<'_> {
     }
 
     pub(crate) fn build_from(&self, plan: &Record, input: &str) -> Result<SessionId, Error> {
+        self.build_from_as(plan, input, false)
+    }
+
+    pub(crate) fn build_from_as(
+        &self,
+        plan: &Record,
+        input: &str,
+        by_hand: bool,
+    ) -> Result<SessionId, Error> {
         let key = plan.key.to_string();
         let job = Job {
             kind: Kind::Build,
@@ -721,7 +696,7 @@ impl TicketRun<'_> {
             model: None,
         };
         let (Started::Started(id) | Started::Has(id)) = self
-            .launcher()
+            .launcher_for(by_hand)
             .start_from(&job, plan.conversation.as_ref())?;
         Ok(id)
     }

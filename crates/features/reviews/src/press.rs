@@ -312,11 +312,23 @@ impl<'a> Press<'a> {
             _ => {}
         }
         Stops::clear(ctx.conn, key).or_log("clear stops");
+        keep::Keep::on(ctx.conn)
+            .note_del(crate::start::REVIEW_GATE, key)
+            .or_log("clear review gate");
         if let Ok(pr) = PullRequest::load(ctx, key) {
             if pr.is_held() {
                 if let Err(why) =
                     pr.release_held(ctx, Who::You, "Review now on a PR in Not reviewed")
                 {
+                    return Err(Self::failed(toast, why.line));
+                }
+            } else if pr.is_waiting_for_gate() {
+                if let Err(why) = pr.enter(
+                    ctx,
+                    prw_pr::pr::Pr::InReview,
+                    Who::You,
+                    "Review now on a PR waiting for gate",
+                ) {
                     return Err(Self::failed(toast, why.line));
                 }
             }

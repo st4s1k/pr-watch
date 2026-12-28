@@ -40,6 +40,7 @@ Most of these are built today: the reminder (Settings › Tickets › Remind aft
 | Ticket's step | Done | session ends after 30 min | none |
 | Ticket's step | Waits for a subtask | app | waits: its subtask ends first |
 | Ticket's step | Stopped | you · reminds after 4 h | none |
+| Ticket's step | Waiting for gate | app | waits: usage gate reopens |
 | Ticket's step | Not yours | you · reminds after 4 h | none |
 | Ticket's step | Over | app · reminds after 4 h | none |
 | PR | In review | review session · reads it | 10 min from the last heartbeat, even while a pass is open; past the limit it moves to Your call |
@@ -60,6 +61,7 @@ Most of these are built today: the reminder (Settings › Tickets › Remind aft
 | PR | Chat | you and build session | 12 h |
 | PR | Closed | nobody | none |
 | PR | Stopped | you · reminds after 4 h | none |
+| PR | Waiting for gate | app | waits: usage gate reopens |
 | PR | Merge refused | you · reminds after 4 h; leaves to Behind main or Conflicts with main when the base moved | none |
 | PR | Merging | app · Auto-merge | 10 min from its turn in its repo; past the limit it moves to Your call, also when GitHub never answers whole on it |
 | PR | Merged | ticket goes to Finishing | none |

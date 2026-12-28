@@ -480,6 +480,8 @@ impl TicketClaim {
 pub struct StoppedInfo {
     pub left: String,
     pub stays: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub gated: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

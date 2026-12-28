@@ -251,6 +251,7 @@ impl Ended<'_> {
             let act = EndedAct {
                 state_dir,
                 run,
+                reg,
                 session: session.as_ref().and_then(EndedSession::record),
                 now,
             };

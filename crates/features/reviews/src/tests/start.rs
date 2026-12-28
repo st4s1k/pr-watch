@@ -2609,4 +2609,230 @@ mod parts {
             assert!(id.is_some());
         }
     }
+
+    #[test]
+    fn teammate_review_gate_hold_sets_waiting_for_gate_and_resumes() {
+        use prw_core::plan::Plan;
+
+        let mut w = World::new("review-gate-hold");
+        setup_launch(&mut w, false);
+        let reopen = NOW + 3600;
+        std::env::set_var("PRW_NOW", clock::stamp(NOW));
+        Settings::put(
+            &w.state_dir(),
+            &["sessions", "cli"],
+            serde_json::json!("claude"),
+        )
+        .unwrap();
+        Settings::put(
+            &w.state_dir(),
+            &["sessions", "usage_fallback"],
+            serde_json::json!(false),
+        )
+        .unwrap();
+        Settings::put(&w.state_dir(), &["usage", "read"], serde_json::json!(true)).unwrap();
+        Settings::put(
+            &w.state_dir(),
+            &["usage", "stop_window"],
+            serde_json::json!(90),
+        )
+        .unwrap();
+        Entry {
+            at: NOW - 100,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+
+        let mut closed = Mocks::default();
+        closed.notifier.expect_send().returning(|_, _| ());
+        closed.claude.expect_plan().returning(move || {
+            Ok(Plan {
+                week: 95.0,
+                week_reset: clock::stamp(reopen),
+                window: Some(95.0),
+                window_reset: Some(clock::stamp(reopen)),
+                kind: None,
+            })
+        });
+        w.ctx(|sd, sessions, programs, ctx| {
+            closed
+                .reviews(sd, sessions, programs)
+                .start()
+                .next(ctx)
+                .unwrap();
+        });
+        let holds = Hold::kept(&w.conn, KEY).unwrap();
+        assert!(holds.iter().any(|h| h.reason == Reason::Usage));
+        let note = prw_store::keep::Keep::on(&w.conn)
+            .note_get(crate::start::REVIEW_GATE, KEY)
+            .unwrap()
+            .expect("review-gate note kept");
+        let parsed: serde_json::Value = serde_json::from_str(&note).unwrap();
+        assert_eq!(parsed["resume_to"], "reviewing_now");
+        assert_eq!(parsed["until"], reopen);
+
+        let rules = Rules::read(&w.state_dir());
+        let manual_entry = Entry {
+            at: NOW - 100,
+            asked: Some(1),
+            ..Entry::default()
+        };
+        let manual_holds = StartRule::holds_for_entry(
+            &RoundHoldsSnap {
+                now: NOW,
+                plan_reset: None,
+                agy_reset: None,
+                usage_held: Some((reopen, "5 h stop".into())),
+                day_started: None,
+                other_ready: false,
+            },
+            &rules,
+            &manual_entry,
+        );
+        assert!(
+            !manual_holds.iter().any(|h| h.reason == Reason::Usage),
+            "Review now bypasses local usage gate"
+        );
+
+        let later = NOW + 600;
+        std::env::set_var("PRW_NOW", clock::stamp(later));
+        prw_store::keep::Keep::on(&w.conn)
+            .note_del("usage-plan", "last")
+            .unwrap();
+        let mut open = Mocks::default();
+        open.claude.expect_plan().returning(move || {
+            Ok(Plan {
+                week: 10.0,
+                week_reset: clock::stamp(reopen),
+                window: Some(10.0),
+                window_reset: Some(clock::stamp(reopen)),
+                kind: None,
+            })
+        });
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+        w.gone_on_end();
+        w.ctx(|sd, sessions, programs, ctx| {
+            open.reviews(sd, sessions, programs)
+                .start()
+                .next(ctx)
+                .unwrap();
+        });
+        assert_eq!(
+            prw_store::keep::Keep::on(&w.conn)
+                .note_get(crate::start::REVIEW_GATE, KEY)
+                .unwrap(),
+            None
+        );
+        std::env::remove_var("PRW_NOW");
+    }
+
+    #[test]
+    fn sync_gate_does_not_overwrite_non_review_pr_gate_resume_to() {
+        use prw_core::plan::Plan;
+        use prw_pr::engine::PrGate;
+        use prw_pr::pr::Pr;
+        use prw_pr::request::PullRequest;
+
+        let mut w = World::new("sync-gate-keep-fixing");
+        setup_launch(&mut w, true);
+        let reopen = NOW + 3600;
+        std::env::set_var("PRW_NOW", clock::stamp(NOW));
+        Settings::put(
+            &w.state_dir(),
+            &["sessions", "cli"],
+            serde_json::json!("claude"),
+        )
+        .unwrap();
+        Settings::put(
+            &w.state_dir(),
+            &["sessions", "usage_fallback"],
+            serde_json::json!(false),
+        )
+        .unwrap();
+        Settings::put(&w.state_dir(), &["usage", "read"], serde_json::json!(true)).unwrap();
+        Settings::put(
+            &w.state_dir(),
+            &["usage", "stop_window"],
+            serde_json::json!(90),
+        )
+        .unwrap();
+        w.ctx(|_, _, _, ctx| {
+            let pr = PullRequest::load(ctx, KEY).unwrap();
+            pr.enter(ctx, Pr::Fixing, Who::App, "has findings").unwrap();
+            let pr = PullRequest::load(ctx, KEY).unwrap();
+            pr.hold_for_gate(ctx, Pr::Fixing, "5 h stop", reopen)
+                .unwrap();
+        });
+        Entry {
+            at: NOW - 100,
+            mine: true,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+
+        let mut closed = Mocks::default();
+        closed.notifier.expect_send().returning(|_, _| ());
+        closed.claude.expect_plan().returning(move || {
+            Ok(Plan {
+                week: 95.0,
+                week_reset: clock::stamp(reopen + 600),
+                window: Some(95.0),
+                window_reset: Some(clock::stamp(reopen + 600)),
+                kind: None,
+            })
+        });
+        w.ctx(|sd, sessions, programs, ctx| {
+            closed
+                .reviews(sd, sessions, programs)
+                .start()
+                .next(ctx)
+                .unwrap();
+        });
+
+        let gate = PrGate::read(&w.conn, KEY)
+            .unwrap()
+            .expect("pr-gate preserved");
+        assert_eq!(gate.resume_to, "fixing");
+        std::env::remove_var("PRW_NOW");
+    }
+
+    #[test]
+    fn drop_queued_leaves_waiting_for_gate_for_own_pr_in_review() {
+        use prw_pr::engine::PrGate;
+        use prw_pr::pr::Pr;
+        use prw_pr::request::PullRequest;
+
+        let mut w = World::new("drop-queued-leaves-gate");
+        setup_launch(&mut w, true);
+        let reopen = NOW + 3600;
+        Entry {
+            at: NOW - 100,
+            mine: true,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        w.ctx(|_, _, _, ctx| {
+            let pr = PullRequest::load(ctx, KEY).unwrap();
+            pr.hold_for_gate(ctx, Pr::InReview, "5 h stop", reopen)
+                .unwrap();
+        });
+        assert_eq!(
+            w.ctx(|_, _, _, ctx| PullRequest::load(ctx, KEY).unwrap().state()),
+            Pr::WaitingForGate
+        );
+
+        w.ctx(|_, _, _, ctx| crate::act::Act::drop_queued(ctx, KEY).unwrap());
+
+        assert_eq!(
+            w.ctx(|_, _, _, ctx| PullRequest::load(ctx, KEY).unwrap().state()),
+            Pr::InReview
+        );
+        assert_eq!(PrGate::read(&w.conn, KEY).unwrap(), None);
+    }
 }

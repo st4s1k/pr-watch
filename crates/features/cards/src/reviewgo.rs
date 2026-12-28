@@ -77,6 +77,7 @@ impl<'a> ReviewGo<'a> {
         let in_line = queued.is_some_and(|queued| {
             !Self::sent_ahead(queued)
                 && !Self::has_quiet(queued)
+                && queued.usage_wait.is_none()
                 && queued.why == "auto"
                 && hours_on(self.header)
         });

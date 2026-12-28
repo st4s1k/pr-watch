@@ -16,6 +16,20 @@ pub enum Error {
     Refused(String),
 }
 
+impl Error {
+    pub fn gate_hold(&self) -> Option<&prw_sessions::Held> {
+        match self {
+            Self::Sessions(why) => why.gate_hold(),
+            Self::Github(_)
+            | Self::Config(_)
+            | Self::NotAKey(_)
+            | Self::Stored(_)
+            | Self::Jira(_)
+            | Self::Refused(_) => None,
+        }
+    }
+}
+
 impl From<prw_types::failure::Failure> for Error {
     fn from(failure: prw_types::failure::Failure) -> Self {
         Self::Stored(failure.line)

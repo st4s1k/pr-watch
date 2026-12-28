@@ -43,7 +43,10 @@ impl AutoPlan<'_> {
     }
 
     pub fn is_busy(step_id: &str) -> bool {
-        matches!(step_id, "read" | "plan" | "plan_ready" | "build" | "test")
+        matches!(
+            step_id,
+            "read" | "plan" | "plan_ready" | "build" | "test" | "waiting_for_gate"
+        )
     }
 
     pub fn room(most: usize, busy: usize) -> usize {

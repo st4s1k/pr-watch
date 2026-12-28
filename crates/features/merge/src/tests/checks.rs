@@ -367,3 +367,117 @@ fn an_unreadable_sessions_table_stops_check_sessions_at_once() {
     assert!(why.store, "{why:?}");
     assert!(said.is_empty(), "{said:?}");
 }
+
+#[test]
+fn begin_in_enters_waiting_for_gate_through_write_lane_on_read_only_read() {
+    use prw_core::plan::Plan;
+    use prw_pr::engine::PrGate;
+    use prw_pr::lane::CtxLane;
+
+    struct ReadOnlyReadLane<'a> {
+        state_dir: &'a StateDir,
+        reg: &'a prw_store::registry::Registry,
+        now: i64,
+    }
+
+    impl CtxLane for ReadOnlyReadLane<'_> {
+        fn read<T>(&self, job: impl FnOnce(&mut Ctx) -> T) -> Result<T, Failure> {
+            let mut conn = prw_store::store::read(&self.state_dir.db()).unwrap();
+            let mut ctx = Ctx::at(&mut conn, self.reg, self.state_dir, self.now);
+            Ok(job(&mut ctx))
+        }
+
+        fn write<T: Send + 'static>(
+            &self,
+            job: impl FnOnce(&mut Ctx) -> T + Send + 'static,
+        ) -> Result<T, Failure> {
+            let mut conn = prw_store::store::open(&self.state_dir.db()).unwrap();
+            let mut ctx = Ctx::at(&mut conn, self.reg, self.state_dir, self.now);
+            Ok(job(&mut ctx))
+        }
+    }
+
+    let mut world = World::new("check-gate-readonly-lane");
+    let reopen = NOW + 3600;
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(NOW));
+    std::env::set_var("HOME", &*world.state_dir);
+    std::env::set_var("CLAUDE_CONFIG_DIR", world.state_dir.join("claude"));
+    std::fs::write(
+        world.state_dir.config(),
+        serde_json::json!({
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "sessions": {"cli": "claude", "usage_fallback": false},
+            "usage": {"read": true, "stop_window": 90}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let skill = world.state_dir.session_skills().join("skills/prw-pr-fix");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-fix\n---\n").unwrap();
+    let pr_key: PrKey = KEY.parse().unwrap();
+    let place = world.state_dir.pr_worktree(&pr_key);
+    let clone = world.state_dir.checkouts().join(".repos").join("orders");
+    std::fs::create_dir_all(place.join(".git")).unwrap();
+    std::fs::create_dir_all(clone.join(".git")).unwrap();
+    world.pr(
+        KEY,
+        Pr::CheckFailing,
+        Picture {
+            branch: "ORD-5-check".into(),
+            ..red(RUN)
+        },
+    );
+
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_rebasing_from().returning(|_| None);
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks
+        .git
+        .expect_resolve()
+        .returning(|_, _| "a000167".parse().ok());
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("a000167".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+    mocks.git.expect_detach().returning(|_, _| Ok(()));
+    mocks.claude.expect_plan().returning(move || {
+        Ok(Plan {
+            week: 95.0,
+            week_reset: prw_types::clock::stamp(reopen),
+            window: Some(95.0),
+            window_reset: Some(prw_types::clock::stamp(reopen)),
+            kind: None,
+        })
+    });
+    mocks.notifier.expect_send().returning(|_, _| ());
+    mocks.sessions.expect_list().returning(Vec::new);
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+
+    let lane = ReadOnlyReadLane {
+        state_dir: &world.state_dir,
+        reg: &world.reg,
+        now: NOW,
+    };
+    let merge = mocks.merge();
+    let result = (CheckSession { key: KEY })
+        .begin_in(&lane, Some(&merge))
+        .expect("begin_in must not fail on read-only read lane");
+    let said = result
+        .expect("check session attempted")
+        .expect("held cleanly");
+    assert!(said.contains("Waiting for gate"), "{said}");
+    assert_eq!(world.state(KEY), Pr::WaitingForGate);
+    let gate = PrGate::read(&world.conn, KEY)
+        .unwrap()
+        .expect("pr-gate saved");
+    assert_eq!(gate.resume_to, "check_failing");
+    assert_eq!(gate.until, reopen);
+    std::env::remove_var("PRW_NOW");
+}

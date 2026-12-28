@@ -233,6 +233,15 @@ impl<'a> ConflictJob<'a> {
     }
 
     pub fn start_in(&self, lane: &impl CtxLane, key: &str) -> Result<String, Error> {
+        self.start_as_in(lane, key, false)
+    }
+
+    pub fn start_as_in(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+        by_hand: bool,
+    ) -> Result<String, Error> {
         let (state_dir, git) = (self.rebases.state_dir, self.rebases.git);
         let looked = lane.read(|ctx| self.looked(ctx, key))??;
         if let Some(said) = self
@@ -293,6 +302,11 @@ impl<'a> ConflictJob<'a> {
         };
         let tree = self.rebases.worktree(&pr);
         let launcher = self.rebases.launcher();
+        let launcher = if by_hand {
+            launcher.by_hand()
+        } else {
+            launcher
+        };
         let mut started = launcher.start(&job)?;
         let of_conflict = |id: &SessionId| {
             let found = lane.read(|ctx| Record::get(ctx.conn, id).ok().flatten());
@@ -352,10 +366,29 @@ impl<'a> ConflictJob<'a> {
             Ok(None) => {}
         }
         match rebases {
-            Ok(rebases) => match ConflictJob::of(rebases).start_in(lane, &key) {
-                Ok(said) => (true, format!("{toast}: {said}")),
-                Err(why) => (false, format!("{toast}: {why}")),
-            },
+            Ok(rebases) => {
+                let own = key.clone();
+                let left = lane.write(move |ctx| {
+                    if let Some(pr) =
+                        PullRequest::read(ctx, &own)?.filter(PullRequest::is_waiting_for_gate)
+                    {
+                        pr.enter(
+                            ctx,
+                            Pr::ConflictsWithMain,
+                            prw_core::table::Who::You,
+                            "Solve conflicts",
+                        )?;
+                    }
+                    Ok::<_, Failure>(())
+                });
+                if let Err(why) = left.and_then(|res| res) {
+                    return (false, format!("{toast}: {}", why.line));
+                }
+                match ConflictJob::of(rebases).start_as_in(lane, &key, true) {
+                    Ok(said) => (true, format!("{toast}: {said}")),
+                    Err(why) => (false, format!("{toast}: {why}")),
+                }
+            }
             Err(why) => (false, format!("{toast}: {why}")),
         }
     }

@@ -125,7 +125,7 @@ impl CardBar {
                         }
                     }
                 });
-            if card.stopped.is_some() {
+            if card.stopped.as_ref().is_some_and(|stopped| !stopped.gated) {
                 ui.label(
                     RichText::new("Nothing starts by itself, with Auto-fix on too.").color(t.muted),
                 );
@@ -209,7 +209,7 @@ impl CardBar {
         if chat.show(ui).clicked() {
             *outs.show = Some(Show::Chat(ChatUse::pr(&card.key, card.ticket.as_deref())));
         }
-        if claimed || card.stopped.is_none() {
+        if claimed || card.stopped.as_ref().is_none_or(|stopped| stopped.gated) {
             action = Self::go(ui, card, outs).or(action.take());
         }
         if !claimed && card.send_all {
@@ -311,7 +311,11 @@ impl CardBar {
             ask: AskFor::Full,
         };
         let place = InPlace::of(pending, &action);
-        let tip = format!("Resumes from {} and starts its session again", stopped.left);
+        let tip = if stopped.gated {
+            format!("Leaves Waiting for gate and starts {} now", stopped.left)
+        } else {
+            format!("Resumes from {} and starts its session again", stopped.left)
+        };
         let pressed = !place.draw(ui)
             && widgets::main_button(ui, "Resume")
                 .on_hover_text(&tip)

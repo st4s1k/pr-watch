@@ -182,6 +182,7 @@ fn disabled_delete_branch_rebase_now_and_auto_push_keep_hover_tooltips() {
         stopped: Some(StoppedInfo {
             left: "step 2".into(),
             stays: String::new(),
+            gated: false,
         }),
         ..Default::default()
     };

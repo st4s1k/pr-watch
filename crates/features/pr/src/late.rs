@@ -62,6 +62,9 @@ impl<'a> Late<'a> {
         if tbl == PR && Self::is_long_wait(def.id) {
             return Ok(Self::passed_long_wait(since, now).then_some(def));
         }
+        if tbl == PR && def.id == Pr::WaitingForGate.id() {
+            return Ok(None);
+        }
         let state = self.fix.lived(tbl, key, since, def);
         let counted_from = match Pr::parse(def.id).filter(|_| tbl == PR) {
             Some(Pr::InReview) => self.review_waits_from(key, since)?,

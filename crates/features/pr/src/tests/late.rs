@@ -614,3 +614,85 @@ fn an_unreadable_plan_wait_note_is_an_error() {
     drop(std::fs::remove_dir_all(path));
     assert!(result.is_err());
 }
+
+#[test]
+fn pr_gate_hold_pauses_late_clock_auto_resumes_and_handles_overrides() {
+    use prw_core::table::Who;
+    use prw_store::registry::Registry;
+
+    let path = prw_types::fresh_dir("prw-late-gate");
+    let state_dir = prw_types::statedir::StateDir::new(&path);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::pr::register(&mut reg);
+
+    for (index, state) in [
+        Pr::InReview,
+        Pr::Fixing,
+        Pr::ConflictsWithMain,
+        Pr::CheckFailing,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let key = format!("orders#{}", 200 + index);
+        let mut ctx = crate::engine::Ctx::at(&mut conn, &reg, &state_dir, BEGAN);
+        crate::request::PullRequest::first_seen(
+            &mut ctx,
+            &key,
+            crate::event::PrEvent::SeenOpen,
+            Pr::WaitsForApproval,
+        )
+        .unwrap();
+        let pr = crate::request::PullRequest::load(&ctx, &key).unwrap();
+        pr.enter(&mut ctx, state, Who::App, "enter").unwrap();
+        let pr = crate::request::PullRequest::load(&ctx, &key).unwrap();
+        pr.hold_for_gate(&mut ctx, state, "5 h stop", BEGAN + 3600)
+            .unwrap();
+        let gated = crate::request::PullRequest::load(&ctx, &key).unwrap();
+        assert_eq!(gated.state(), Pr::WaitingForGate);
+        let note = gated.gate(&ctx).unwrap().expect("pr-gate kept");
+        assert_eq!(note.resume_state(), Some(state));
+        assert_eq!(note.limit, "5 h stop");
+        assert_eq!(note.until, BEGAN + 3600);
+
+        let late = Late::of(ctx.conn, true)
+            .state(
+                PR,
+                &key,
+                BEGAN,
+                Pr::WaitingForGate.def(),
+                &settings(),
+                BEGAN + 48 * 3600,
+            )
+            .unwrap();
+        assert!(late.is_none(), "{state:?}: stuck clock pauses");
+
+        let resumed = gated.resume(&mut ctx).unwrap();
+        assert_eq!(resumed, state);
+        assert_eq!(
+            crate::request::PullRequest::load(&ctx, &key)
+                .unwrap()
+                .gate(&ctx)
+                .unwrap(),
+            None
+        );
+
+        let pr = crate::request::PullRequest::load(&ctx, &key).unwrap();
+        pr.hold_for_gate(&mut ctx, state, "week stop", BEGAN + 7200)
+            .unwrap();
+        let gated = crate::request::PullRequest::load(&ctx, &key).unwrap();
+        let end = if index % 2 == 0 {
+            Pr::Merged
+        } else {
+            Pr::Closed
+        };
+        gated.enter(&mut ctx, end, Who::Check, "ended").unwrap();
+        let ended = crate::request::PullRequest::load(&ctx, &key).unwrap();
+        assert_eq!(ended.state(), end);
+        assert_eq!(ended.gate(&ctx).unwrap(), None);
+    }
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

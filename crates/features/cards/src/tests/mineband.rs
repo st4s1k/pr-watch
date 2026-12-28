@@ -310,6 +310,7 @@ fn a_stopped_pr_counts_under_stopped_and_carries_stays_and_left() {
         Some(StoppedInfo {
             left: "Conflicts with main".into(),
             stays: "Its rebase stays where it stopped, with the files solved so far.".into(),
+            gated: false,
         })
     );
 }

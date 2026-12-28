@@ -202,6 +202,12 @@ impl Facts<'_> {
         if let Some(row) = table.row(Some(from), event.as_str(), Who::Check) {
             let key = at.key;
             actions.push(Action::Log(format!("{key}: {from} → {}: {why}", row.to)));
+            if at.step == Step::WaitingForGate && row.to != Step::WaitingForGate.def().id {
+                changes.push(Change::Clear {
+                    kind: crate::ticket::GATE_NOTE,
+                    key: at.key.to_string(),
+                });
+            }
             if let Some(word) = self.owed_after(at.step, row.to) {
                 changes.push(Change::Note {
                     kind: word.note(),

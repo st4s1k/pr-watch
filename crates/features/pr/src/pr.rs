@@ -29,6 +29,7 @@ states!(Pr {
     CheckFailing,
     Reworking,
     Stopped,
+    WaitingForGate,
     Merging,
     MergeRefused,
     Merged,
@@ -110,6 +111,11 @@ pub const fn def(state: Pr) -> StateDef {
             M::session(Kind::Build, Limit::reread(60, "your_call"), "your_call"),
         ),
         Pr::Stopped => waits("stopped", "Stopped", M::you("resume", Limit::Remind)),
+        Pr::WaitingForGate => waits(
+            "waiting_for_gate",
+            "Waiting for gate",
+            M::check(Owner::App, "gate_open", Limit::Wait("usage gate reopens")),
+        ),
         Pr::Merging => waits(
             "merging",
             "Merging",
@@ -137,6 +143,13 @@ pub const STOPPABLE: [Pr; 4] = [
     Pr::ConflictsWithMain,
     Pr::CheckFailing,
     Pr::Reworking,
+];
+
+const GATE_FROM: [Pr; 4] = [
+    Pr::InReview,
+    Pr::Fixing,
+    Pr::ConflictsWithMain,
+    Pr::CheckFailing,
 ];
 
 const DRAWN_PICKS: [(Pr, Pr); 8] = [
@@ -235,6 +248,14 @@ const STOPPED_LINKS: &[Link<Pr>] = &[
     link(PrEvent::ResumeRework, Pr::Reworking, YOU).quiet(),
 ];
 
+const WAITING_FOR_GATE_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::GateOpen, Pr::InReview, YOU_OR_APP).quiet(),
+    link(PrEvent::ResumeFixing, Pr::Fixing, YOU_OR_APP).quiet(),
+    link(PrEvent::ResumeConflicts, Pr::ConflictsWithMain, YOU_OR_APP).quiet(),
+    link(PrEvent::ResumeCheck, Pr::CheckFailing, YOU_OR_APP).quiet(),
+    link(PrEvent::Stop, Pr::Stopped, YOU).quiet(),
+];
+
 const MERGING_LINKS: &[Link<Pr>] = &[
     link(PrEvent::Squashed, Pr::Merged, APP),
     link(PrEvent::Refused, Pr::MergeRefused, APP),
@@ -283,6 +304,7 @@ impl State for Pr {
             Pr::CheckFailing => CHECK_FAILING_LINKS,
             Pr::Reworking => REWORKING_LINKS,
             Pr::Stopped => STOPPED_LINKS,
+            Pr::WaitingForGate => WAITING_FOR_GATE_LINKS,
             Pr::Merging => MERGING_LINKS,
             Pr::MergeRefused => MERGE_REFUSED_LINKS,
             Pr::Closed => CLOSED_LINKS,
@@ -314,6 +336,12 @@ impl State for Pr {
             )
         });
         let stops = STOPPABLE.map(|from| (from, link(PrEvent::Stop, Pr::Stopped, YOU).quiet()));
+        let gated = GATE_FROM.map(|from| {
+            (
+                from,
+                link(PrEvent::GateHold, Pr::WaitingForGate, APP).quiet(),
+            )
+        });
         let picks = Pr::ALL.iter().copied().flat_map(|from| {
             let mut tos: Vec<Pr> = Vec::new();
             for fact in Fact::ALL {
@@ -357,6 +385,7 @@ impl State for Pr {
         holds
             .into_iter()
             .chain(stops)
+            .chain(gated)
             .chain(picks)
             .chain(ends)
             .chain(drafts)
@@ -381,52 +410,19 @@ impl Pr {
     }
 
     pub fn needs_your_call(self) -> bool {
-        match self {
-            Pr::YourCall => true,
-            Pr::Draft
-            | Pr::InReview
-            | Pr::Fixing
-            | Pr::ChecksRunning
-            | Pr::WaitsForApproval
-            | Pr::ReadyToMerge
-            | Pr::Pushing
-            | Pr::Staged
-            | Pr::Held
-            | Pr::BehindMain
-            | Pr::ConflictsWithMain
-            | Pr::CheckFailing
-            | Pr::Reworking
-            | Pr::Stopped
-            | Pr::Merging
-            | Pr::MergeRefused
-            | Pr::Merged
-            | Pr::Closed => false,
-        }
+        self == Pr::YourCall
     }
 
     pub fn holds_the_branch(self) -> bool {
-        match self {
-            Pr::BehindMain | Pr::ConflictsWithMain | Pr::Pushing | Pr::Staged | Pr::Stopped => true,
-            Pr::Draft
-            | Pr::InReview
-            | Pr::Fixing
-            | Pr::ChecksRunning
-            | Pr::WaitsForApproval
-            | Pr::ReadyToMerge
-            | Pr::YourCall
-            | Pr::Held
-            | Pr::Reworking
-            | Pr::Merging
-            | Pr::MergeRefused
-            | Pr::CheckFailing
-            | Pr::Merged
-            | Pr::Closed => false,
-        }
+        matches!(
+            self,
+            Pr::BehindMain | Pr::ConflictsWithMain | Pr::Pushing | Pr::Staged | Pr::Stopped
+        )
     }
 
     pub fn answer(self, fact: Fact) -> Answer {
         match self {
-            Pr::Fixing | Pr::Pushing | Pr::CheckFailing | Pr::Reworking => {
+            Pr::Fixing | Pr::Pushing | Pr::CheckFailing | Pr::Reworking | Pr::WaitingForGate => {
                 Self::answer_unless_unsure(fact, Answer::Owner)
             }
             Pr::Draft | Pr::Held | Pr::Stopped => Self::answer_unless_unsure(fact, Answer::Yours),
@@ -639,6 +635,7 @@ impl Pr {
             | Pr::CheckFailing
             | Pr::Reworking
             | Pr::Stopped
+            | Pr::WaitingForGate
             | Pr::Merging
             | Pr::Merged
             | Pr::Closed => false,

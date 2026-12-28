@@ -96,7 +96,7 @@ fn the_prs_layout_keeps_at_most_seven_square_crossings_away_from_labels() {
     );
 }
 
-const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 19] = [
+const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 20] = [
     ("in_review", 260.0, 698.0, 180.0, 56.0),
     ("fixing", 520.0, 691.0, 180.0, 70.0),
     ("checks_running", 780.0, 698.0, 180.0, 56.0),
@@ -112,6 +112,7 @@ const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 19] = [
     ("held", 20.0, 841.0, 180.0, 70.0),
     ("reworking", 20.0, 991.0, 180.0, 70.0),
     ("stopped", 20.0, 1111.0, 180.0, 70.0),
+    ("waiting_for_gate", 260.0, 1111.0, 180.0, 70.0),
     ("closed", 20.0, 1221.0, 180.0, 70.0),
     ("merge_refused", 780.0, 1111.0, 180.0, 70.0),
     ("merging", 1040.0, 1111.0, 180.0, 70.0),

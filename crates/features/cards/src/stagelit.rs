@@ -62,6 +62,9 @@ impl Lit<'_> {
             .filter_map(Value::as_str)
             .collect();
         scene["tone"] = json!(tone);
+        let until_note = Some(text(&self.map["now"], "until"))
+            .filter(|until| !until.is_empty())
+            .map(|until| format!("until {}", when(until, self.at)));
         for one in scene["boxes"].as_array_mut().into_iter().flatten() {
             let name = text(one, "id").to_string();
             let mark = if Some(&name) == now.as_ref() {
@@ -74,6 +77,11 @@ impl Lit<'_> {
                 "off"
             };
             one["mark"] = json!(mark);
+            if mark == "now" {
+                if let Some(reopen) = &until_note {
+                    one["notes"] = json!([reopen]);
+                }
+            }
             let said = self.say(one, &way);
             one["say"] = json!(said);
         }

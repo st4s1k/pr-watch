@@ -70,7 +70,7 @@ impl StartRule {
                 holds.push(hold(Reason::Limit, Day::midnight(now)));
             }
         }
-        if !snap.other_ready {
+        if !snap.other_ready && entry.asked.is_none() {
             if let Some((until, limit)) = &snap.usage_held {
                 holds.push(Hold {
                     limit: Some(limit.clone()),

@@ -413,7 +413,7 @@ fn a_storys_picture_fits_its_pane_with_every_box_in_it_and_big_enough_to_read() 
         );
         seen += 1;
     }
-    assert_eq!(seen, 15, "every state has its box");
+    assert_eq!(seen, 16, "every state has its box");
     let zoomed =
         |harness: &mut Harness<'static, App>| harness.get_by_label("Stage Building").rect().width();
     let fitted = zoomed(&mut harness);
@@ -485,6 +485,7 @@ fn stages_labels_do_not_overlap_each_other_or_boxes() {
         ("pr", STAGES_PR, 7usize),
         ("story", STAGES_STORY, 0usize),
         ("ticket", STAGES_TICKET, 0usize),
+        ("review", include_str!("worlds/stages-review.json"), 0usize),
     ] {
         let picture = serde_json::from_str::<StagesAnswer>(raw).unwrap().picture;
         let scale = (960.0 / picture.view[2].max(1.0)).min(700.0 / picture.view[3].max(1.0));
@@ -588,4 +589,39 @@ fn the_pr_picker_picks_another_pr() {
     harness.run_steps(4);
     press(&mut harness, "PR #196");
     assert_eq!(asked(&handles).last().map(String::as_str), Some("api#196"));
+}
+
+#[test]
+fn waiting_for_gate_renders_in_all_three_stages_maps() {
+    let review = include_str!("worlds/stages-review.json");
+    for (name, raw) in [
+        ("story", STAGES_STORY),
+        ("ticket", STAGES_TICKET),
+        ("pr", STAGES_PR),
+        ("review", review),
+    ] {
+        let answer = serde_json::from_str::<StagesAnswer>(raw).unwrap();
+        let found = answer
+            .picture
+            .boxes
+            .iter()
+            .find(|one| one.title == "Waiting for gate");
+        assert!(found.is_some(), "{name}: missing Waiting for gate box");
+    }
+
+    let (mut harness, _) = window("stages-waiting-for-gate.json");
+    stages_of_the_story(&mut harness);
+    let gate_ticket = harness.get_by_label("Stage Waiting for gate").rect();
+    assert!(
+        gate_ticket.width() >= 60.0 && gate_ticket.height() >= 28.0,
+        "ticket Waiting for gate renders cleanly: {gate_ticket:?}"
+    );
+    press(&mut harness, "API-214");
+    press(&mut harness, "PR open");
+    press(&mut harness, "api #195");
+    let gate_pr = harness.get_by_label("Stage Waiting for gate").rect();
+    assert!(
+        gate_pr.width() >= 60.0 && gate_pr.height() >= 28.0,
+        "pr Waiting for gate renders cleanly: {gate_pr:?}"
+    );
 }

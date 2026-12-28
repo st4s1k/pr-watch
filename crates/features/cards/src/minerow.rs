@@ -100,7 +100,7 @@ impl<'a> Row<'a> {
 
     fn fact(&self, header: &PageHeader, now: i64) -> Option<Fact> {
         let state = self.state();
-        if self.kind() == Kind::Stopped {
+        if self.kind() == Kind::Stopped || self.pr.state == Pr::WaitingForGate {
             let when = state.map_or("", |s| s.when.as_str());
             return (!when.is_empty()).then(|| Fact {
                 text: when.to_string(),
@@ -143,7 +143,7 @@ impl<'a> Row<'a> {
         let moved = Some(self.active()).filter(|at| *at != 0);
         let age = moved.map(|at| (now - at).max(0));
         let key = self.key();
-        let stopped = (self.kind() == Kind::Stopped).then(|| {
+        let stopped = if self.kind() == Kind::Stopped {
             let stays = match pr.stopped.as_ref().map(|s| s.left.as_str()) {
                 Some("conflicts_with_main") => {
                     "Its rebase stays where it stopped, with the files solved so far."
@@ -151,11 +151,26 @@ impl<'a> Row<'a> {
                 Some("reworking") => "Its branch, worktree and plan stay.",
                 _ => "Its staged and unsaved files stay in your checkout.",
             };
-            StoppedInfo {
+            Some(StoppedInfo {
                 left: pr.left_word().to_string(),
                 stays: stays.into(),
-            }
-        });
+                gated: false,
+            })
+        } else if pr.state == Pr::WaitingForGate {
+            let left = pr
+                .gate
+                .as_ref()
+                .and_then(prw_pr::engine::PrGate::resume_state)
+                .map_or("Waiting for gate", |state| prw_pr::pr::def(state).word);
+            Some(StoppedInfo {
+                left: left.into(),
+                stays: "PR Watch resumes it when the usage gate opens, or Resume starts it now."
+                    .into(),
+                gated: true,
+            })
+        } else {
+            None
+        };
         let tell = MineTell::of(pr.0);
         let fold = if state.is_some() {
             pr.mine_fold.clone()

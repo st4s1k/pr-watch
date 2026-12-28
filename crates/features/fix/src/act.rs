@@ -4,9 +4,10 @@ use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
+use prw_core::table::Who;
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::ENDED_FIXES;
-use prw_pr::engine::{Ctx, PR};
+use prw_pr::engine::{Ctx, PrGate, PR};
 use prw_pr::items::{PrItem, SAID};
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
@@ -15,6 +16,7 @@ use prw_pr::request::PullRequest;
 use prw_push::fixsession::FixSession;
 use prw_push::yourcall::YourCall;
 use prw_sessions::end::End;
+use prw_sessions::handover::Handover;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::{Looked, Owner};
@@ -93,12 +95,48 @@ impl Act<'_> {
         ran("ready words", DraftReady::run(ctx, fixes));
     }
 
-    fn in_fixing(ctx: &mut Ctx) -> Result<BTreeMap<String, Kept>, Failure> {
+    fn in_fixing(ctx: &mut Ctx, fixes: Fixes) -> Result<BTreeMap<String, Kept>, Failure> {
         let mut found = BTreeMap::new();
         let keys = PullRequest::free_keys(ctx)?;
         PullRequest::each(ctx, &keys, |ctx, key| {
-            if let Some(pr) = PullRequest::read(ctx, key)?.filter(PullRequest::is_fixing) {
+            let Some(pr) = PullRequest::read(ctx, key)? else {
+                return Ok(());
+            };
+            if pr.is_fixing() {
                 found.insert(key.to_string(), pr.into_kept());
+                return Ok(());
+            }
+            if pr.is_waiting_for_gate()
+                && pr.gate(ctx)?.and_then(|gate| gate.resume_state()) == Some(Pr::Fixing)
+            {
+                match Handover::gate_for(
+                    ctx.conn,
+                    fixes.state_dir,
+                    Kind::Fix,
+                    ctx.now,
+                    fixes.claude,
+                    fixes.notifier,
+                ) {
+                    Ok(Some(still_held)) => {
+                        let gate = PrGate {
+                            resume_to: Pr::Fixing.id().to_string(),
+                            limit: still_held.limit.to_string(),
+                            until: still_held.until,
+                        };
+                        PrGate::keep(ctx.conn, key, &gate)?;
+                    }
+                    Ok(None) => {
+                        pr.enter(ctx, Pr::Fixing, Who::App, "usage gate reopened")?;
+                        if let Some(resumed) =
+                            PullRequest::read(ctx, key)?.filter(PullRequest::is_fixing)
+                        {
+                            found.insert(key.to_string(), resumed.into_kept());
+                        }
+                    }
+                    Err(why) => {
+                        log::action(&format!("{key}: gate check failed: {why}"));
+                    }
+                }
             }
             Ok(())
         })?;
@@ -145,7 +183,7 @@ impl Act<'_> {
     }
 
     fn fixing(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
-        let fixing = Self::in_fixing(ctx)?;
+        let fixing = Self::in_fixing(ctx, fixes)?;
         Self::reap_ended(ctx, fixes);
         Claim::clear_gone(ctx.conn, &PullRequest::open_keys(ctx)?)?;
         let looked = Looked::default();
@@ -412,6 +450,16 @@ impl Act<'_> {
         job: &str,
         why: &Error,
     ) -> Result<(), Failure> {
+        if let Some(held) = why.gate_hold() {
+            if let Some(pr) = PullRequest::read(ctx, key)? {
+                pr.hold_for_gate(ctx, Pr::Fixing, held.limit, held.until)?;
+            }
+            log::action(&format!(
+                "{key}: {}",
+                PrGate::row_words(held.until, ctx.now)
+            ));
+            return Ok(());
+        }
         let said = format!("the fix session did not start: {why}");
         log::action(&format!("{key}: {said}"));
         if why.whole_mac() {
@@ -593,6 +641,17 @@ impl Act<'_> {
         picture: &Picture,
         open: &Open,
     ) -> Result<String, Error> {
+        Self::start_as_in(lane, fixes, key, picture, open, false)
+    }
+
+    pub fn start_as_in(
+        lane: &impl CtxLane,
+        fixes: Fixes,
+        key: &str,
+        picture: &Picture,
+        open: &Open,
+        by_hand: bool,
+    ) -> Result<String, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
         let (folder, text) = lane.read(|ctx| {
@@ -621,14 +680,19 @@ impl Act<'_> {
             pass: Pass::Full,
             model: None,
         };
-        let started = Launcher::of(
+        let launcher = Launcher::of(
             fixes.state_dir,
             fixes.sessions,
             fixes.programs,
             fixes.claude,
             fixes.notifier,
-        )
-        .start(&job)?;
+        );
+        let launcher = if by_hand {
+            launcher.by_hand()
+        } else {
+            launcher
+        };
+        let started = launcher.start(&job)?;
         let (own, heard, ids) = (key.to_string(), open.heard(), open.ids());
         lane.write(move |ctx| {
             FixOwner::unsay_mac_fault(ctx.conn, &own)?;

@@ -14,6 +14,19 @@ pub enum Error {
     TicksUnread(String),
 }
 
+impl Error {
+    pub fn gate_hold(&self) -> Option<&prw_sessions::Held> {
+        match self {
+            Self::Sessions(why) => why.gate_hold(),
+            Self::Github(_)
+            | Self::NotAKey(_)
+            | Self::Stored(_)
+            | Self::NoAnswer(_)
+            | Self::TicksUnread(_) => None,
+        }
+    }
+}
+
 impl From<prw_types::failure::Failure> for Error {
     fn from(failure: prw_types::failure::Failure) -> Error {
         Error::Stored(failure.line)

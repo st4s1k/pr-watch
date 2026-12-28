@@ -67,6 +67,7 @@ pub struct Launcher<'a> {
     programs: &'a dyn Programs,
     claude: Option<&'a dyn Provider>,
     notifier: Option<&'a dyn Notifier>,
+    by_hand: bool,
 }
 
 impl<'a> Launcher<'a> {
@@ -83,7 +84,14 @@ impl<'a> Launcher<'a> {
             programs,
             claude: Some(claude),
             notifier: Some(notifier),
+            by_hand: false,
         }
+    }
+
+    #[must_use]
+    pub fn by_hand(mut self) -> Self {
+        self.by_hand = true;
+        self
     }
 
     pub fn resume_only(
@@ -99,6 +107,7 @@ impl<'a> Launcher<'a> {
             programs,
             claude: None,
             notifier: None,
+            by_hand: false,
         }
         .resume_with(id, input)
     }
@@ -200,26 +209,44 @@ impl<'a> Launcher<'a> {
         started
     }
 
+    fn pick_for_start(&self, conn: &mut store::Db, pick: Pick, kind: Kind) -> Result<Pick, Error> {
+        let (Some(claude), Some(notifier)) = (self.claude, self.notifier) else {
+            return Ok(pick);
+        };
+        if self.by_hand {
+            Handover::before_start_by_hand(
+                conn,
+                self.state_dir,
+                pick,
+                kind,
+                clock::now(),
+                claude,
+                notifier,
+            )
+        } else {
+            Handover::before_start(
+                conn,
+                self.state_dir,
+                pick,
+                kind,
+                clock::now(),
+                claude,
+                notifier,
+            )
+        }
+    }
+
     fn begin(&self, job: &Job, mode: &StartAs<'_>) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let mut conn = store::open(&state_dir.db())?;
         self.end().reap(&mut conn)?;
         SessionFolder::sweep(state_dir, &conn);
         let settings = Settings::of(state_dir);
-        let pick = Pick::for_state(state_dir, &settings, job.kind);
-        let pick = if let (Some(claude), Some(notifier)) = (self.claude, self.notifier) {
-            Handover::before_start(
-                &mut conn,
-                state_dir,
-                pick,
-                job.kind,
-                clock::now(),
-                claude,
-                notifier,
-            )?
-        } else {
-            pick
-        };
+        let pick = self.pick_for_start(
+            &mut conn,
+            Pick::for_state(state_dir, &settings, job.kind),
+            job.kind,
+        )?;
         let from_same = match mode.from {
             Some(conv) => Record::reusable_from(&conn, conv, job.folder.as_deref(), pick.cli)?,
             None => None,

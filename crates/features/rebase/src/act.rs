@@ -1,10 +1,14 @@
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
+use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_pr::engine::Ctx;
+use prw_core::table::Who;
+use prw_pr::engine::{Ctx, PrGate};
 use prw_pr::lane::DirectCtx;
+use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_sessions::handover::Handover;
 use prw_sessions::owner::Looked;
 use prw_store::check::Round;
 use prw_store::checkouts::Refused;
@@ -273,6 +277,39 @@ impl Act {
         let Some(mut pr) = PullRequest::read(ctx, key)? else {
             return Ok(());
         };
+        if pr.is_waiting_for_gate()
+            && pr.gate(ctx)?.and_then(|gate| gate.resume_state()) == Some(Pr::ConflictsWithMain)
+        {
+            match Handover::gate_for(
+                ctx.conn,
+                rebases.state_dir,
+                Kind::Conflict,
+                ctx.now,
+                rebases.claude,
+                rebases.notifier,
+            ) {
+                Ok(Some(still_held)) => {
+                    let gate = PrGate {
+                        resume_to: Pr::ConflictsWithMain.id().to_string(),
+                        limit: still_held.limit.to_string(),
+                        until: still_held.until,
+                    };
+                    PrGate::keep(ctx.conn, key, &gate)?;
+                    return Ok(());
+                }
+                Ok(None) => {
+                    pr.enter(ctx, Pr::ConflictsWithMain, Who::App, "usage gate reopened")?;
+                    let Some(reloaded) = PullRequest::read(ctx, key)? else {
+                        return Ok(());
+                    };
+                    pr = reloaded;
+                }
+                Err(why) => {
+                    log::action(&format!("{key}: gate check failed: {why}"));
+                    return Ok(());
+                }
+            }
+        }
         if let Some(moved) = Self::free_from_fixing(ctx, &pr)? {
             pr = moved;
         }
@@ -426,6 +463,18 @@ impl Did<'_> {
                 }
             }
             Err(why) => {
+                if let Some(held) = why.gate_hold() {
+                    if let Ok(Some(pr)) = PullRequest::read(ctx, self.key) {
+                        pr.hold_for_gate(ctx, Pr::ConflictsWithMain, held.limit, held.until)
+                            .or_log("hold pr for gate");
+                    }
+                    log::action(&format!(
+                        "{}: {}",
+                        self.key,
+                        PrGate::row_words(held.until, ctx.now)
+                    ));
+                    return;
+                }
                 let why = why.to_string();
                 Refused::count(ctx.conn, self.key, &why, ctx.now);
                 log::action(&why);

@@ -185,7 +185,7 @@ impl RequestRule {
     }
 
     pub fn resume(snap: &ResumeSnap<'_>) -> Result<(Pr, Decision<RequestAction>), Failure> {
-        if snap.state != Pr::Stopped {
+        if !matches!(snap.state, Pr::Stopped | Pr::WaitingForGate) {
             return Err(refused(format!(
                 "{} is {}: not stopped",
                 snap.key,

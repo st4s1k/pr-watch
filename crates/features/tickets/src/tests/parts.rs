@@ -771,7 +771,10 @@ impl TwoRepos {
             },
             |programs| *programs = programs_with_claude(),
             |parts| {
+                let mut reg = Registry::default();
+                crate::step::register(&mut reg);
                 parts.follow_on(
+                    &reg,
                     conn,
                     &data,
                     &prw_pr::pictureshelf::PictureShelf::new(),
@@ -1050,4 +1053,158 @@ fn no_part_is_started_or_told_while_the_live_sessions_cannot_be_read() {
     let lines = two.check(0, 0);
 
     assert_all_wait(&lines, "sessions");
+}
+
+#[test]
+fn secondary_part_gate_hold_keeps_live_main_step_and_resumes_pr_part_by_hand() {
+    use prw_core::plan::Plan;
+    use prw_core::table::Who;
+    use prw_types::clock;
+
+    let mut two = TwoRepos::new("part-gate-live-main", BUILDING_NOW);
+    let now = clock::parse("2026-11-02T09:00:00Z").unwrap();
+    let reopen = now + 3600;
+    two.now = now;
+    std::env::set_var("PRW_NOW", clock::stamp(now));
+    std::fs::write(
+        two.dir.config(),
+        json!({
+            "repos": [
+                {"repo": "acme/orders", "name": "orders"},
+                {"repo": "acme/payments", "name": "payments"}
+            ],
+            "sessions": {"cli": "claude", "usage_fallback": false},
+            "usage": {"read": true, "stop_window": 90}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    two.session("PRJ-1-orders-build", "PRJ-1", now - 200);
+
+    let closed_plan = move || {
+        Ok(Plan {
+            week: 95.0,
+            week_reset: clock::stamp(reopen),
+            window: Some(95.0),
+            window_reset: Some(clock::stamp(reopen)),
+            kind: None,
+        })
+    };
+    let data = json!({"rows": [{"key": "PRJ-1", "mine": true, "title": "Orders task"}]});
+    let git = crate::runparts::RunParts::git(|git| {
+        git.expect_fetch().returning(|_, _| Ok(()));
+        git.expect_default_branch().returning(|_| "main".into());
+        git.expect_prune_worktrees().return_const(());
+        git.expect_add_worktree().returning(|_, _, _| Ok(()));
+    });
+    let branches = crate::runparts::branches_named(.., &[]);
+    let mut parts_run = crate::runparts::RunParts::with_sessions(|s| {
+        s.expect_list().returning(Vec::new);
+        s.expect_info().returning(|id| {
+            if id.as_str().contains("payments") {
+                Err(ClientError::NotRunning(id.to_string()))
+            } else {
+                Ok(json!({"attached": false}))
+            }
+        });
+    });
+    parts_run.programs = programs_with_claude();
+    parts_run.claude.expect_plan().returning(closed_plan);
+    parts_run.notifier.expect_send().returning(|_, _| ());
+    let mut run = parts_run.run(&two.dir, None);
+    run.git = Some(&git);
+    run.branches = Some(&branches);
+
+    let lines = Parts { run: &run }.follow_on(
+        &two.reg,
+        &mut two.conn,
+        &data,
+        &prw_pr::pictureshelf::PictureShelf::new(),
+        now,
+    );
+    assert!(
+        lines.iter().any(|line| line.contains("Waiting for gate")),
+        "{lines:?}"
+    );
+    assert_eq!(
+        Ticket::of(&two.conn, "PRJ-1").step(),
+        Some(Step::Build),
+        "live main session stays in Build"
+    );
+    assert_eq!(
+        Ticket::of(&two.conn, "PRJ-1").gate(&two.conn).unwrap(),
+        None
+    );
+
+    Ticket::of(&two.conn, "PRJ-1")
+        .advance(
+            &mut two.conn,
+            &two.reg,
+            crate::event::StepEvent::Test,
+            "main session tests",
+            Who::Session("PRJ-1-orders-build"),
+            now + 10,
+        )
+        .unwrap();
+    Ticket::of(&two.conn, "PRJ-1")
+        .advance(
+            &mut two.conn,
+            &two.reg,
+            crate::event::StepEvent::PrOpened,
+            "main PR opened",
+            Who::Session("PRJ-1-orders-build"),
+            now + 20,
+        )
+        .unwrap();
+    two.dies("PRJ-1");
+    two.pr("orders#167", false);
+
+    let lines_pr = Parts { run: &run }.follow_on(
+        &two.reg,
+        &mut two.conn,
+        &data,
+        &prw_pr::pictureshelf::PictureShelf::new(),
+        now + 30,
+    );
+    assert!(
+        lines_pr
+            .iter()
+            .any(|line| line.contains("Waiting for gate")),
+        "{lines_pr:?}"
+    );
+    assert_eq!(
+        Ticket::of(&two.conn, "PRJ-1").step(),
+        Some(Step::WaitingForGate)
+    );
+    let gate = Ticket::of(&two.conn, "PRJ-1")
+        .gate(&two.conn)
+        .unwrap()
+        .expect("ticket-gate kept in Pr");
+    assert_eq!(gate.resume_to, "pr");
+
+    let mut manual_parts = crate::runparts::RunParts::with_sessions(|s| {
+        s.expect_list().returning(Vec::new);
+        s.expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        s.expect_start()
+            .times(1)
+            .withf(|id, _, _, _| id.as_str().contains("payments"))
+            .returning(|_, _, _, _| Ok(()));
+    });
+    manual_parts.programs = programs_with_claude();
+    manual_parts.claude.expect_plan().returning(closed_plan);
+    manual_parts.notifier.expect_send().returning(|_, _| ());
+    let mut manual_run = manual_parts.run(&two.dir, None);
+    manual_run.git = Some(&git);
+    manual_run.branches = Some(&branches);
+    let resumed = manual_run
+        .start_by(&two.reg, &mut two.conn, "PRJ-1", None, Who::You, now + 40)
+        .unwrap();
+    assert!(resumed.contains("PRJ-1"), "{resumed}");
+    assert_eq!(Ticket::of(&two.conn, "PRJ-1").step(), Some(Step::Pr));
+    assert_eq!(
+        Ticket::of(&two.conn, "PRJ-1").gate(&two.conn).unwrap(),
+        None
+    );
+    std::env::remove_var("PRW_NOW");
 }

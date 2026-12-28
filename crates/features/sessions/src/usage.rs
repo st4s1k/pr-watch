@@ -104,15 +104,31 @@ impl SessionUsage {
         claude: &dyn Provider,
         notifier: &dyn Notifier,
     ) -> Result<Option<String>, Error> {
+        Ok(
+            Self::held_pick_gate(conn, state_dir, pick, kind, now, claude, notifier)?
+                .map(|held| held.refusal(now)),
+        )
+    }
+
+    pub fn held_pick_gate(
+        conn: &mut Db,
+        state_dir: &StateDir,
+        pick: &prw_core::cli::pick::Pick,
+        kind: Kind,
+        now: i64,
+        claude: &dyn Provider,
+        notifier: &dyn Notifier,
+    ) -> Result<Option<prw_usage::held::Held>, Error> {
         if kind == Kind::Mine {
             return Ok(None);
         }
         let passes = Self::passes(conn)?;
         let source = SourceId::of_model(pick.cli, &pick.model);
-        let held = Hold::new(state_dir, claude, notifier, &prw_errors::ErrorLog)
-            .with_agy(&RealAgyUsage)
-            .check_for(conn, source, kind.word(), now, &passes)?;
-        Ok(held.map(|held| held.refusal(now)))
+        Ok(
+            Hold::new(state_dir, claude, notifier, &prw_errors::ErrorLog)
+                .with_agy(&RealAgyUsage)
+                .check_for(conn, source, kind.word(), now, &passes)?,
+        )
     }
 }
 

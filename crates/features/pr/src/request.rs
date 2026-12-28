@@ -9,7 +9,8 @@ use prw_types::failure::{refused, stale, usage, Failure};
 use prw_types::loads::{Load, Loads};
 
 use crate::engine::{
-    Answer, Ctx, PushNote, StagedMessage, Start, PR, PUSH_NOTE, STAGED_MESSAGE, STOPPED_FROM,
+    Answer, Ctx, PrGate, PushNote, StagedMessage, Start, PR, PUSH_NOTE, STAGED_MESSAGE,
+    STOPPED_FROM,
 };
 use crate::event::PrEvent;
 use crate::items::ItemRow;
@@ -148,6 +149,39 @@ impl PullRequest {
         self.state == Pr::Stopped
     }
 
+    pub fn is_waiting_for_gate(&self) -> bool {
+        self.state == Pr::WaitingForGate
+    }
+
+    pub fn gate(&self, ctx: &Ctx) -> Result<Option<PrGate>, Failure> {
+        PrGate::read(ctx.conn, self.key())
+    }
+
+    pub fn hold_for_gate(
+        &self,
+        ctx: &mut Ctx,
+        resume_to: Pr,
+        limit: &str,
+        until: i64,
+    ) -> Result<Answer, Failure> {
+        let gate = PrGate {
+            resume_to: resume_to.id().to_string(),
+            limit: limit.to_string(),
+            until,
+        };
+        if self.state == Pr::WaitingForGate {
+            PrGate::keep(ctx.conn, self.key(), &gate)?;
+            return Ok(Answer::new(self.key(), Pr::WaitingForGate.id()));
+        }
+        let why = format!(
+            "waiting for {limit} {}",
+            PrGate::until_words(until, ctx.now)
+        );
+        let answer = self.enter(ctx, Pr::WaitingForGate, Who::App, &why)?;
+        PrGate::keep(ctx.conn, self.key(), &gate)?;
+        Ok(answer)
+    }
+
     pub fn left(&self, ctx: &Ctx) -> Result<Option<Pr>, Failure> {
         Ok(keep::Keep::on(ctx.conn)
             .note_get(STOPPED_FROM, self.key())?
@@ -170,7 +204,11 @@ impl PullRequest {
     }
 
     pub fn resume(&self, ctx: &mut Ctx) -> Result<Pr, Failure> {
-        let left = self.left(ctx)?;
+        let left = if self.state == Pr::WaitingForGate {
+            self.gate(ctx)?.and_then(|gate| gate.resume_state())
+        } else {
+            self.left(ctx)?
+        };
         let (target, decision) = RequestRule::resume(&ResumeSnap {
             key: self.key(),
             state: self.state,
@@ -361,6 +399,9 @@ impl PullRequest {
     }
 
     pub(crate) fn entered(&self, ctx: &mut Ctx, to: Pr) -> Result<(), Failure> {
+        if to != Pr::WaitingForGate {
+            PrGate::clear(ctx.conn, self.key())?;
+        }
         match to {
             Pr::Reworking => keep::Keep::on(ctx.conn).clear_change(self.key()),
             Pr::Merged | Pr::Closed => {
@@ -382,6 +423,7 @@ impl PullRequest {
             | Pr::ConflictsWithMain
             | Pr::CheckFailing
             | Pr::Stopped
+            | Pr::WaitingForGate
             | Pr::Merging
             | Pr::MergeRefused => Ok(()),
         }

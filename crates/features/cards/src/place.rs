@@ -184,6 +184,16 @@ impl<'a> Place<'a> {
         if card.pic.closed {
             return Reviewed::Closed;
         }
+        if card.state == Pr::WaitingForGate
+            || card
+                .review
+                .note
+                .queued
+                .as_ref()
+                .is_some_and(|queued| queued.usage_wait.is_some())
+        {
+            return Reviewed::WaitingForGate;
+        }
         match self.section {
             Section::Draft => Reviewed::Draft,
             Section::Approved => Reviewed::Approved,

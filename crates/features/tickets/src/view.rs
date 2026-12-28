@@ -300,6 +300,20 @@ impl Tab {
         json!({"ok": true, "login": false, "tickets": tickets})
     }
 
+    fn story_map<'a>(units: &[Unit<'a>]) -> HashMap<&'a str, &'a str> {
+        let mut story_of = HashMap::new();
+        for unit in units {
+            let story = unit.head["key"].as_str().unwrap_or("");
+            story_of.insert(story, story);
+            for sub in &unit.subtasks {
+                if let Some(key) = sub["key"].as_str() {
+                    story_of.insert(key, story);
+                }
+            }
+        }
+        story_of
+    }
+
     fn groups_of_inner(
         state_dir: &StateDir,
         conn: &Db,
@@ -326,16 +340,7 @@ impl Tab {
         let rows_list: &[Value] = data["rows"].as_array().map_or(&[], Vec::as_slice);
         let all_keys: HashSet<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
         let units = Self::units(rows_list, &Children::of(&all), &all_keys);
-        let mut story_of: HashMap<&str, &str> = HashMap::new();
-        for unit in &units {
-            let story = unit.head["key"].as_str().unwrap_or("");
-            story_of.insert(story, story);
-            for sub in &unit.subtasks {
-                if let Some(key) = sub["key"].as_str() {
-                    story_of.insert(key, story);
-                }
-            }
-        }
+        let story_of = Self::story_map(&units);
         let carded: BTreeSet<String> = asked
             .iter()
             .copied()

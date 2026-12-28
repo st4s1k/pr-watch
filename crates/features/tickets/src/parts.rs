@@ -10,6 +10,7 @@ use prw_sessions::options::{Job, Pass};
 use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::{end::End, launch};
 use prw_store::keep;
+use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{SessionId, TicketKey};
@@ -169,6 +170,15 @@ impl Parts<'_> {
     }
 
     fn start(&self, conn: &mut Db, part: &Needed) -> Result<Option<SessionId>, Error> {
+        self.start_as_in(&Direct::on(conn), part, false)
+    }
+
+    fn start_as_in(
+        &self,
+        lane: &impl prw_sessions::lane::Lane,
+        part: &Needed,
+        by_hand: bool,
+    ) -> Result<Option<SessionId>, Error> {
         let TicketRun {
             state_dir,
             git,
@@ -181,17 +191,20 @@ impl Parts<'_> {
             change,
             first,
         } = part;
-        let Some(taken) = Work::checkout(state_dir, conn, git, branches, repo, key)? else {
+        let Some(taken) =
+            lane.read(|conn| Work::checkout(state_dir, conn, git, branches, repo, key))??
+        else {
             return Ok(None);
         };
         let folder = taken.folder.clone();
         let unit = part.unit();
-        Work {
+        let kept = Work {
             repo: repo.clone(),
             folder: folder.clone(),
             branch: first.branch.clone(),
-        }
-        .keep(conn, &unit)?;
+        };
+        let unit_c = unit.clone();
+        lane.write(move |conn| kept.keep(conn, &unit_c))??;
         drop(taken);
         let input = brief(key, repo, change, first, &folder);
         let job = Job {
@@ -205,14 +218,52 @@ impl Parts<'_> {
             pass: Pass::Full,
             model: None,
         };
-        Ok(match self.run.launcher().start(&job)? {
+        Ok(match self.run.launcher_for(by_hand).start(&job)? {
             launch::Started::Started(id) => Some(id),
             launch::Started::Has(_) => None,
         })
     }
 
+    pub(crate) fn resume_by_hand_in(
+        &self,
+        lane: &impl prw_sessions::lane::Lane,
+        key: &str,
+    ) -> Result<String, Error> {
+        let state_dir = self.run.state_dir;
+        let needed = lane.read(|conn| {
+            let prs = TicketPrs::read(conn);
+            let round = prs.of_round(conn, key);
+            let mut due = Vec::new();
+            for part in Needed::of(state_dir, conn, key, &round) {
+                if !Self::lives(conn, &part).unwrap_or(false) {
+                    due.push(part);
+                }
+            }
+            due
+        })?;
+        let mut started = Vec::new();
+        for part in needed {
+            let unit = part.unit();
+            let repo = part.repo.clone();
+            if let Some(id) = self.start_as_in(lane, &part, true)? {
+                let unit_c = unit.clone();
+                lane.write(move |conn| {
+                    FailedStart { unit: &unit_c }.clear(conn);
+                })
+                .or_log("clear part failed start");
+                started.push(format!("{repo} ({id})"));
+            }
+        }
+        if started.is_empty() {
+            Ok(format!("{key}: resumed"))
+        } else {
+            Ok(format!("{key}: resumed, started {}", started.join(", ")))
+        }
+    }
+
     fn begin_one(
         &self,
+        reg: &Registry,
         conn: &mut Db,
         step: Step,
         part: &Needed,
@@ -252,6 +303,15 @@ impl Parts<'_> {
                 }
                 Ok(None) => None,
                 Err(why) => {
+                    if let Some(held) = why.gate_hold() {
+                        let said = prw_sessions::Held::row_words(held.until, now);
+                        if step == Step::Pr {
+                            Ticket::of(conn, key)
+                                .hold_for_gate(conn, reg, step, held, now)
+                                .or_log("hold ticket for gate");
+                        }
+                        return Some(format!("{key}: its part in {repo}: {said}"));
+                    }
                     failed.keep(conn, now);
                     let held = why.usage_hold();
                     let why = why.to_string();
@@ -292,12 +352,15 @@ impl Parts<'_> {
 
     #[cfg(test)]
     fn begin_parts(&self, conn: &mut Db, data: &Value) -> Vec<String> {
+        let mut reg = Registry::default();
+        crate::step::register(&mut reg);
         let prs = TicketPrs::read(conn);
-        self.begin_parts_on(conn, &prs, data, prw_types::clock::now())
+        self.begin_parts_on(&reg, conn, &prs, data, prw_types::clock::now())
     }
 
     fn begin_parts_on(
         &self,
+        reg: &Registry,
         conn: &mut Db,
         prs: &TicketPrs,
         data: &Value,
@@ -316,7 +379,7 @@ impl Parts<'_> {
             let round = prs.of_round(conn, key);
             for part in Needed::of(self.run.state_dir, conn, key, &round) {
                 lines.extend(
-                    self.follow_part(conn, step, &part, now)
+                    self.follow_part(reg, conn, step, &part, now)
                         .unwrap_or_else(|unread| Some(Self::waits(&unread, key, &part.repo))),
                 );
             }
@@ -326,6 +389,7 @@ impl Parts<'_> {
 
     fn follow_part(
         &self,
+        reg: &Registry,
         conn: &mut Db,
         step: Step,
         part: &Needed,
@@ -334,7 +398,7 @@ impl Parts<'_> {
         let unit = part.unit();
         let kept = Self::kept(conn, &unit)?;
         if !Self::lives(conn, part)? {
-            return Ok(self.begin_one(conn, step, part, kept.as_ref(), now));
+            return Ok(self.begin_one(reg, conn, step, part, kept.as_ref(), now));
         }
         if let Some(kept) = kept.filter(|kept| kept.stuck) {
             let kept = Kept {
@@ -460,6 +524,7 @@ impl Parts<'_> {
 
     pub fn follow_on(
         &self,
+        reg: &Registry,
         conn: &mut Db,
         data: &Value,
         shelf: &prw_pr::pictureshelf::PictureShelf,
@@ -470,7 +535,7 @@ impl Parts<'_> {
             Err(unread) => return vec![unread.line("the parts of your tickets wait")],
         };
         let mut lines = self.end_parts_on(conn, &prs, live);
-        lines.extend(self.begin_parts_on(conn, &prs, data, now));
+        lines.extend(self.begin_parts_on(reg, conn, &prs, data, now));
         lines.extend(self.tell_parts(conn));
         match Self::tickets(conn) {
             Ok(tickets) => {

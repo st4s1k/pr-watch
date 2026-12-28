@@ -131,6 +131,24 @@ impl Flow<'_> {
         lines
     }
 
+    fn check_found(
+        conn: &Db,
+        ticket: &Ticket,
+        step: Step,
+        facts: &mut Facts<'_>,
+        prs: &TicketPrs,
+        listing: &Listing,
+    ) -> Option<String> {
+        let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
+        if free && facts.mine && !facts.claimed && !facts.done {
+            match ticket.found_in(conn, prs, listing) {
+                Ok(found) => facts.on_it = found,
+                Err(why) => return Some(format!("{}: stays where it is: {why}", ticket.key())),
+            }
+        }
+        None
+    }
+
     fn pass_on(
         &self,
         conn: &mut Db,
@@ -203,15 +221,9 @@ impl Flow<'_> {
             if step != Step::Done {
                 Self::apply_reopen(state_dir, conn, &prs, key, &mut facts);
             }
-            let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
-            if free && facts.mine && !facts.claimed && !facts.done {
-                match ticket.found_in(conn, &prs, listing) {
-                    Ok(found) => facts.on_it = found,
-                    Err(why) => {
-                        lines.push(format!("{key}: stays where it is: {why}"));
-                        continue;
-                    }
-                }
+            if let Some(line) = Self::check_found(conn, ticket, step, &mut facts, &prs, listing) {
+                lines.push(line);
+                continue;
             }
             let at = At {
                 key,
@@ -223,7 +235,13 @@ impl Flow<'_> {
             if decision.changes.is_empty() {
                 continue;
             }
-            let act = FlowAct { run, key, row, now };
+            let act = FlowAct {
+                run,
+                reg,
+                key,
+                row,
+                now,
+            };
             match shell.run(conn, &decision, &act) {
                 Ok(said) => lines.extend(said),
                 Err(why) => lines.push(format!("{key}: {why}")),
@@ -270,7 +288,7 @@ impl Flow<'_> {
         }
         .run_on(conn, shelf);
         lines.extend(TellOwed { run }.all(conn, &rows));
-        lines.extend(OwedPlans { run, now }.all(conn, &rows));
+        lines.extend(OwedPlans { run, reg, now }.all(conn, &rows));
         let gone = Gone {
             run,
             reg,

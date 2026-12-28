@@ -445,3 +445,49 @@ fn a_reviewed_prs_picture_is_the_review_part_lit_as_a_prs_is() {
     assert_eq!(lit(&review(), &Part::Review, "review:Queued"), "done");
     assert_eq!(lit(&review(), &Part::Review, "review:Approved"), "go");
 }
+
+#[test]
+fn waiting_for_gate_lights_with_reopen_time_in_now_and_box() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    for (part, base, box_id, state_part) in [
+        (
+            Part::Step,
+            pr_open_ticket(),
+            "step:Waiting for gate",
+            "step",
+        ),
+        (Part::Pr, pr(), "pr:Waiting for gate", "pr"),
+        (Part::Review, review(), "review:Waiting for gate", "review"),
+    ] {
+        let mut map = base;
+        map["now"] = json!({
+            "part": state_part,
+            "state": "Waiting for gate",
+            "label": "Waiting for gate",
+            "since": "2026-11-23T11:30:00Z",
+            "until": "2026-11-23T14:30:00Z",
+            "words": "5 h stop",
+            "running": false,
+        });
+        let said = answer(&map, &part);
+        assert_eq!(said["tone"], "waits", "{box_id}");
+        assert_eq!(said["now"]["label"], "Waiting for gate", "{box_id}");
+        assert!(
+            said["now"]["words"]
+                .as_str()
+                .unwrap_or("")
+                .contains("until 14:30"),
+            "{box_id}: {}",
+            said["now"]["words"]
+        );
+        let one = said["picture"]["boxes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["id"] == box_id)
+            .expect("waiting_for_gate box exists");
+        assert_eq!(one["mark"], "now", "{box_id}");
+        assert_eq!(one["notes"], json!(["until 14:30"]), "{box_id}");
+    }
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}

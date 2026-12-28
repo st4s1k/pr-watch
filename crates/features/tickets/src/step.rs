@@ -25,6 +25,7 @@ states!(Step {
     Over,
     NotYours,
     Stopped,
+    WaitingForGate,
 });
 
 const fn def(state: Step) -> StateDef {
@@ -110,6 +111,11 @@ const fn def(state: Step) -> StateDef {
             M::you("back on it", Limit::Remind),
         ),
         Step::Stopped => waits("stopped", "Stopped", M::you("resume", Limit::Remind)),
+        Step::WaitingForGate => waits(
+            "waiting_for_gate",
+            "Waiting for gate",
+            M::check(Owner::App, "gate_open", Limit::Wait("usage gate reopens")),
+        ),
     }
 }
 
@@ -131,12 +137,33 @@ const STOPPED: &[Link<Step>] = &[
 ];
 
 const APP: &[Who] = &[Who::App];
+const APP_OR_CHECK: &[Who] = &[Who::App, Who::Check];
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
+const GATE_RESUMERS: &[Who] = &[Who::App, Who::Check, Who::You];
+
+const WAITING_FOR_GATE: &[Link<Step>] = &[
+    link(StepEvent::GateOpen, Step::Read, RESUMERS).quiet(),
+    link(StepEvent::Plan, Step::Plan, RESUMERS).quiet(),
+    link(StepEvent::NotBuilt, Step::PlanReady, RESUMERS).quiet(),
+    link(StepEvent::BuildIt, Step::Build, RESUMERS).quiet(),
+    link(StepEvent::Test, Step::Test, RESUMERS).quiet(),
+    link(StepEvent::PrOpened, Step::Pr, GATE_RESUMERS).quiet(),
+    link(StepEvent::Stop, Step::Stopped, STOPPERS).quiet(),
+];
+
+const GATE_FROM: [Step; 6] = [
+    Step::Read,
+    Step::Plan,
+    Step::PlanReady,
+    Step::Build,
+    Step::Test,
+    Step::Pr,
+];
 
 const STARTERS: &[Who] = &[Who::You, Who::App, Who::ANY_SESSION];
 
 impl Step {
-    pub const WORKING: [Step; 7] = [
+    pub const WORKING: [Step; 8] = [
         Step::Read,
         Step::Plan,
         Step::Waits,
@@ -144,6 +171,7 @@ impl Step {
         Step::Build,
         Step::Test,
         Step::Pr,
+        Step::WaitingForGate,
     ];
 
     pub const HAND_PR: [Step; 6] = [
@@ -177,7 +205,8 @@ impl Step {
             | Step::Local
             | Step::YourCall
             | Step::Over
-            | Step::Stopped => true,
+            | Step::Stopped
+            | Step::WaitingForGate => true,
             Step::Read | Step::Waits | Step::MovingJira | Step::Done | Step::NotYours => false,
         }
     }
@@ -198,7 +227,8 @@ impl Step {
             | Step::Test
             | Step::Pr
             | Step::NotYours
-            | Step::Stopped => false,
+            | Step::Stopped
+            | Step::WaitingForGate => false,
         }
     }
 
@@ -210,6 +240,7 @@ impl Step {
             | Step::Build
             | Step::Test
             | Step::Stopped
+            | Step::WaitingForGate
             | Step::Finishing
             | Step::Local => Some(Column::Start),
             Step::Pr => Some(Column::PrOpened),
@@ -358,6 +389,7 @@ impl State for Step {
                 }
             }
             Step::Stopped => STOPPED,
+            Step::WaitingForGate => WAITING_FOR_GATE,
         }
     }
 
@@ -388,17 +420,23 @@ impl State for Step {
                 )
             });
         let taken = Step::WORKING.into_iter().flat_map(|from| {
-            [
-                (
-                    from,
-                    link(StepEvent::Reassigned, Step::NotYours, CHECK_OR_YOU),
-                ),
-                (from, link(StepEvent::Claimed, Step::NotYours, YOU)),
-            ]
+            let reassigned = link(StepEvent::Reassigned, Step::NotYours, CHECK_OR_YOU);
+            let claimed = link(StepEvent::Claimed, Step::NotYours, YOU);
+            if from == Step::WaitingForGate {
+                [(from, reassigned.quiet()), (from, claimed.quiet())]
+            } else {
+                [(from, reassigned), (from, claimed)]
+            }
         });
         let stopped = [Step::Read, Step::Plan, Step::Build, Step::Test]
             .map(|from| (from, link(StepEvent::Stop, Step::Stopped, STOPPERS)));
-        done.chain(taken).chain(stopped).collect()
+        let gated = GATE_FROM.map(|from| {
+            (
+                from,
+                link(StepEvent::GateHold, Step::WaitingForGate, APP_OR_CHECK).quiet(),
+            )
+        });
+        done.chain(taken).chain(stopped).chain(gated).collect()
     }
 }
 

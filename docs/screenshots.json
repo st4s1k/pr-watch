@@ -72,7 +72,7 @@
   "docs/using/cards/cards-map.png": {
     "version": "v1.466.0",
     "scene": "app",
-    "sha256": "1c7178b37f89f12838a96f85126c14bf71a8f494b48bd036bb98849866a03261"
+    "sha256": "b168c00923553858eddc1653c823288bd1b45a3138173c33d3e806cc7c08688a"
   },
   "docs/using/cards/cards.png": {
     "version": "v1.466.0",
@@ -142,7 +142,7 @@
   "docs/using/my-prs/my-prs-map.png": {
     "version": "v1.466.0",
     "scene": "app",
-    "sha256": "299f74da742de0e7a2ee6a04500ff7232bdfe62077399cc93b03cf2e11498bd4"
+    "sha256": "d766028e4b94221689cfe03b4ef06a29cac33fe2882f9baa1299937d1053c117"
   },
   "docs/using/my-prs/my-prs-tickets.png": {
     "version": "v1.466.0",
@@ -157,7 +157,7 @@
   "docs/using/my-tickets-map.png": {
     "version": "v1.466.0",
     "scene": "app",
-    "sha256": "a36dd64f4de11fbba799b1fd47de1f807d46652d9eaff77cd3dc1a362ff074bd"
+    "sha256": "b1238652a87dcb11236988e4d938add0b2f14e5a94ddeb0818cd106803e52cae"
   },
   "docs/using/my-tickets.png": {
     "version": "v1.466.0",

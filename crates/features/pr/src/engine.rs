@@ -271,6 +271,42 @@ pub const HAND_TICKED: &str = "hand-ticked";
 pub const BRANCH_DELETED: &str = "branch-deleted";
 pub const STOPPED_FROM: &str = "stopped-from";
 pub const HELD_ASKED: &str = "held-asked";
+pub const GATE_NOTE: &str = "pr-gate";
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PrGate {
+    pub resume_to: String,
+    pub limit: String,
+    pub until: i64,
+}
+
+impl PrGate {
+    pub fn resume_state(&self) -> Option<Pr> {
+        Pr::parse(&self.resume_to)
+    }
+
+    pub fn until_words(until: i64, now: i64) -> String {
+        format!("until {}", clock::when(until, now))
+    }
+
+    pub fn row_words(until: i64, now: i64) -> String {
+        format!("Waiting for gate · {}", Self::until_words(until, now))
+    }
+
+    pub fn read(conn: &Db, key: &str) -> Result<Option<Self>, Failure> {
+        Ok(keep::Keep::on(conn)
+            .note_get(GATE_NOTE, key)?
+            .and_then(|text| serde_json::from_str(&text).ok()))
+    }
+
+    pub fn keep(conn: &Db, key: &str, gate: &Self) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(GATE_NOTE, key, &json!(gate).to_string())
+    }
+
+    pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(GATE_NOTE, key)
+    }
+}
 
 pub fn main_key(pr_key: &str, base: &str) -> String {
     format!("{}:{base}", PrKey::repo_of(pr_key).unwrap_or(pr_key))

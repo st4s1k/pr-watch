@@ -36,6 +36,7 @@ pub fn solve(state: Pr, pic: &Picture) -> Result<(), SolveRefusal> {
     }
     match state {
         Pr::ConflictsWithMain => Ok(()),
+        Pr::WaitingForGate if pic.main_diff.conflicts => Ok(()),
         Pr::Draft
         | Pr::InReview
         | Pr::Fixing
@@ -50,6 +51,7 @@ pub fn solve(state: Pr, pic: &Picture) -> Result<(), SolveRefusal> {
         | Pr::CheckFailing
         | Pr::Reworking
         | Pr::Stopped
+        | Pr::WaitingForGate
         | Pr::Merging
         | Pr::MergeRefused
         | Pr::Merged
@@ -89,6 +91,7 @@ pub fn rebase_now(state: Pr, pic: &Picture) -> Result<(), RebaseRefusal> {
         | Pr::CheckFailing
         | Pr::Reworking
         | Pr::Stopped
+        | Pr::WaitingForGate
         | Pr::Merging
         | Pr::Merged
         | Pr::Closed => {

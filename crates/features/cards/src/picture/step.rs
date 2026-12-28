@@ -26,6 +26,7 @@ static STEP: Layout = Layout {
         place("over", 540.0, 450.0, 150.0, 56.0),
         place("done", 1100.0, 450.0, 190.0, 56.0).end(),
         place("stopped", 520.0, 48.0, 150.0, 56.0),
+        place("waiting_for_gate", 920.0, 48.0, 180.0, 70.0).notes(&["resumes when open"]),
     ],
     groups: &[Group {
         name: "WORKING",

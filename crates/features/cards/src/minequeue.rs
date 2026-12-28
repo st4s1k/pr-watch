@@ -194,8 +194,11 @@ fn limit_words(queued: &QueuedNote, now: i64) -> String {
     }
     if let Some(usage) = &queued.usage_wait {
         let until = said_str(usage.until.as_deref(), now);
-        let limit = usage.limit.as_deref().unwrap_or_default();
-        return format!("Waits: {limit} · {until}");
+        return if until.is_empty() {
+            "Waiting for gate".to_string()
+        } else {
+            format!("Waiting for gate · until {until}")
+        };
     }
     String::new()
 }

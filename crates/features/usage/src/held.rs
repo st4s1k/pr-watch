@@ -21,6 +21,14 @@ impl Held {
         UsageWords::waits_told(self, now)
     }
 
+    pub fn until_words(until: i64, now: i64) -> String {
+        format!("until {}", prw_types::clock::when(until, now))
+    }
+
+    pub fn row_words(until: i64, now: i64) -> String {
+        format!("Waiting for gate · {}", Self::until_words(until, now))
+    }
+
     pub fn source_week(conn: &Db, source: SourceId) -> Result<bool, Failure> {
         let note = Note {
             kind: HELD_KIND,

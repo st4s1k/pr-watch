@@ -579,6 +579,9 @@ impl PanelIcon {
         if row.state == Pr::Stopped {
             return true;
         }
+        if row.state == Pr::WaitingForGate {
+            return false;
+        }
         if let Some(yours) = mine.wait_yours(row) {
             return yours;
         }

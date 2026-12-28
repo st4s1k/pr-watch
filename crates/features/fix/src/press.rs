@@ -561,10 +561,22 @@ impl Press {
                 return (false, format!("{toast}: nothing open for a fix session"))
             }
             Ok(Told::Start) => {
-                return match Act::start_in(lane, fixes, key, &picture, &open) {
+                let own = key.to_string();
+                let left = lane.write(move |ctx| {
+                    if let Some(pr) =
+                        PullRequest::read(ctx, &own)?.filter(PullRequest::is_waiting_for_gate)
+                    {
+                        pr.enter(ctx, Pr::Fixing, prw_core::table::Who::You, "Fix now")?;
+                    }
+                    Ok::<_, Failure>(())
+                });
+                if let Err(why) = left.and_then(|res| res) {
+                    return (false, format!("{toast}: {}", why.line));
+                }
+                return match Act::start_as_in(lane, fixes, key, &picture, &open, true) {
                     Ok(said) => (true, format!("{toast}: {said}")),
                     Err(why) => (false, format!("{toast}: {why}")),
-                }
+                };
             }
             Ok(Told::Stop { session, name }) => (session, name, true),
             Ok(Told::Again { session, name }) => (session, name, false),

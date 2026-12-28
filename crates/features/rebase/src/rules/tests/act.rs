@@ -234,11 +234,12 @@ fn free_from_fixing_stays_put_for_each_reason_alone() {
     }
 }
 
-const HAS_NO_STEP_TO_BEHIND: [Pr; 6] = [
+const HAS_NO_STEP_TO_BEHIND: [Pr; 7] = [
     Pr::Draft,
     Pr::Staged,
     Pr::Held,
     Pr::Stopped,
+    Pr::WaitingForGate,
     Pr::Merged,
     Pr::Closed,
 ];

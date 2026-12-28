@@ -1,6 +1,7 @@
 use prw_core::log::OrLog;
 use prw_sessions::lane::{Direct, Lane};
 use prw_store::keep::Keep;
+use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde_json::Value;
@@ -14,6 +15,7 @@ use crate::Error;
 
 pub(crate) struct OwedPlans<'a> {
     pub run: &'a TicketRun<'a>,
+    pub reg: &'a Registry,
     pub now: i64,
 }
 
@@ -93,6 +95,20 @@ impl OwedPlans<'_> {
         row: &Value,
     ) -> Result<String, Error> {
         let begun = self.run.begin_plan_in(lane, key, row);
+        if let Err(why) = &begun {
+            if let Some(held) = why.gate_hold().cloned() {
+                let (own, reg, now) = (key.to_string(), self.reg.clone(), self.now);
+                let said = prw_sessions::Held::row_words(held.until, now);
+                lane.write(move |conn| {
+                    let _ = Self::clear(conn, &own);
+                    Ticket::of(conn, &own)
+                        .hold_for_gate(conn, &reg, Step::Plan, &held, now)
+                        .or_log("hold ticket for gate");
+                })
+                .or_log("hold ticket for gate");
+                return Ok(format!("{key}: {said}"));
+            }
+        }
         self.settle_in(lane, key, begun.is_ok())
             .or_log("owed plan note");
         begun

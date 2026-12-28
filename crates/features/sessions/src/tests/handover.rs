@@ -983,3 +983,23 @@ fn plan_hold_for_one_agy_pool_does_not_block_the_other_pool() {
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn gate_for_stays_held_when_plan_limit_is_active() {
+    let (dir, state, mut conn) = starts_world(
+        "gate-plan-limit",
+        r#"{"sessions":{"cli":"claude","usage_fallback":false}}"#,
+    );
+    let now = 1_762_074_000;
+    let reset = now + 3600;
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-until", "claude", &reset.to_string())
+        .unwrap();
+    let (claude, notifier) = mock_provider_and_notifier();
+
+    let held = Handover::gate_for(&mut conn, &state, Kind::Plan, now, &claude, &notifier).unwrap();
+
+    let held = held.expect("plan limit must keep gate closed");
+    assert_eq!(held.until, reset);
+    let _ = std::fs::remove_dir_all(dir);
+}

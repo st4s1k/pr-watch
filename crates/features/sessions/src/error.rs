@@ -2,8 +2,49 @@ use std::path::PathBuf;
 
 use prw_core::session::EnvError;
 use prw_types::SessionId;
+use prw_usage::held::Held;
 
 use crate::InstructionsError;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeldError {
+    pub message: String,
+    pub gate: Option<Held>,
+}
+
+impl HeldError {
+    pub fn plan(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            gate: None,
+        }
+    }
+
+    pub fn gate(held: Held, now: i64) -> Self {
+        Self {
+            message: held.refusal(now),
+            gate: Some(held),
+        }
+    }
+}
+
+impl std::fmt::Display for HeldError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl From<String> for HeldError {
+    fn from(message: String) -> Self {
+        Self::plan(message)
+    }
+}
+
+impl From<&str> for HeldError {
+    fn from(message: &str) -> Self {
+        Self::plan(message)
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -67,12 +108,20 @@ pub enum Error {
     #[error("unknown skill {0}: the plugin folder has no such skill, no session started")]
     SkillMissing(String),
     #[error("{0}")]
-    Held(String),
+    Held(HeldError),
     #[error(transparent)]
     Instructions(#[from] InstructionsError),
 }
 
 impl Error {
+    pub fn gate_hold(&self) -> Option<&Held> {
+        if let Self::Held(held) = self {
+            held.gate.as_ref()
+        } else {
+            None
+        }
+    }
+
     pub fn whole_mac(&self) -> bool {
         matches!(
             self,

@@ -2,6 +2,7 @@ use std::path::Path;
 
 use prw_core::log::{self, OrLog};
 use prw_sessions::record::Record;
+use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -9,12 +10,15 @@ use prw_types::statedir::StateDir;
 use crate::decision::{Action, Start};
 use crate::failedstart::FailedStart;
 use crate::shell::Act;
+use crate::step::Step;
+use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::Error;
 
 pub struct EndedAct<'a> {
     pub state_dir: &'a StateDir,
     pub run: &'a TicketRun<'a>,
+    pub reg: &'a Registry,
     pub session: Option<&'a Record>,
     pub now: i64,
 }
@@ -56,8 +60,20 @@ impl EndedAct<'_> {
                 )
             }
             Err(why) => {
-                FailedStart { unit: key }.keep(conn, self.now);
-                format!("{key}: its session ended; starting it again failed: {why}")
+                if let Some(held) = why.gate_hold() {
+                    let ticket = Ticket::of(conn, key);
+                    let resume_to = ticket.step().unwrap_or(Step::Plan);
+                    ticket
+                        .hold_for_gate(conn, self.reg, resume_to, held, self.now)
+                        .or_log("hold ticket for gate");
+                    format!(
+                        "{key}: {}",
+                        prw_sessions::Held::row_words(held.until, self.now)
+                    )
+                } else {
+                    FailedStart { unit: key }.keep(conn, self.now);
+                    format!("{key}: its session ended; starting it again failed: {why}")
+                }
             }
         };
         log::action(&said);

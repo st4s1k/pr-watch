@@ -300,7 +300,7 @@ impl Check<'_> {
                 .in_scope(|| Self::handover_limited(conn, &run.launcher(), &live, now)),
         );
         lines.extend(
-            Self::part("parts").in_scope(|| Parts { run }.follow_on(conn, data, shelf, now)),
+            Self::part("parts").in_scope(|| Parts { run }.follow_on(reg, conn, data, shelf, now)),
         );
         lines.extend(Self::part("on_base").in_scope(|| OnBase::follow(conn, run, round.main_shas)));
         lines.extend(Self::part("back").in_scope(|| Back { board, data }.follow(conn, run)));

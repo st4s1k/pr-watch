@@ -83,6 +83,7 @@ impl Button<'_> {
         let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
         match step {
             Some(_) if self.stopped(state_dir, prs) => Self::labeled("Resume"),
+            Some("waiting_for_gate") => Self::labeled("Resume"),
             Some("plan") if (Reopen { state_dir, key }).waits(conn, prs) => Self::labeled("Start"),
             Some("plan_ready") if !flags.by_itself => {
                 json!({"label": "Build it", "act": "build", "primary": true})

@@ -1,6 +1,7 @@
 use crate::cardthread::ThreadOwnerKind;
 use crate::mergeline::MergeLineKind;
 use prw_answers::reviewnote::BackgroundNote;
+use prw_pr::engine::PrGate;
 use prw_pr::pr::Pr;
 use prw_types::clock;
 use serde_json::{json, Value};
@@ -148,7 +149,7 @@ pub struct MineState {
 impl MineState {
     pub fn of(pr: &OwnCard, header: &PageHeader, now: i64) -> MineState {
         let pr = Entry(pr);
-        Self::review(&pr, now)
+        let state = Self::review(&pr, now)
             .calm(&pr)
             .team(&pr)
             .failing(&pr)
@@ -156,8 +157,13 @@ impl MineState {
             .running(&pr)
             .teammate_lock(&pr)
             .waiting(&pr, now)
-            .stopped(&pr)
-            .in_line(Queue::of(&pr, header, now))
+            .waiting_for_gate(&pr, now)
+            .stopped(&pr);
+        if pr.state == Pr::WaitingForGate {
+            state
+        } else {
+            state.in_line(Queue::of(&pr, header, now))
+        }
     }
 
     fn in_line(mut self, queue: Option<Queue>) -> Self {
@@ -507,6 +513,39 @@ impl MineState {
                 link_name: None,
             });
         }
+        self
+    }
+
+    fn waiting_for_gate(mut self, pr: &Entry, now: i64) -> Self {
+        if pr.state != Pr::WaitingForGate {
+            return self;
+        }
+        let until = pr
+            .gate
+            .as_ref()
+            .map(|gate| PrGate::until_words(gate.until, now))
+            .or_else(|| {
+                let raw = pr
+                    .note
+                    .queued
+                    .as_ref()?
+                    .usage_wait
+                    .as_ref()?
+                    .until
+                    .as_deref()?;
+                let when = said_str(Some(raw), now);
+                (!when.is_empty()).then(|| format!("until {when}"))
+            })
+            .unwrap_or_default();
+        self.kind = Kind::Queued;
+        self.word = "Waiting for gate".to_string();
+        self.colour = Colour::Grey;
+        self.icon = None;
+        self.rank = 3;
+        self.needs = false;
+        self.when = until;
+        self.line = None;
+        self.title = String::new();
         self
     }
 

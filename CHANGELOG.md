@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Waiting for gate state
+
+- **Added** Tickets and PRs now enter `Waiting for gate` when a usage gate stops an automatic session or review.
+  Each row shows `Waiting for gate` with the reopen time in a calm waiting tone.
+- **Added** Stuck timers pause while a ticket or PR waits for room, so rows stay calm and create no false error records.
+  PR Watch resumes the saved next step once the gate opens.
+- **Added** Manual presses such as `Start`, `Build it`, `Fix now`, `Review now`, and `Resume` leave `Waiting for gate` right away.
+  External events such as merging, closing, finishing, or reassigning leave it cleanly too.
+- **Added** The Stages maps for My tickets, My PRs, and PR reviews now draw a `Waiting for gate` box next to `Stopped`.
+  When active, the box and left panel show the reopen time.
+
 ### A finished failing-check or conflict pass stops getting "open items" after another pass queues
 
 - **Fixed** A session that ended with `checks-end` or `conflict-end` no longer gets an open-items nudge

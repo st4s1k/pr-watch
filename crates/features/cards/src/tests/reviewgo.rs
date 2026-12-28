@@ -359,7 +359,7 @@ fn the_queued_line_says_a_limit_and_a_held_start() {
     let queued = go_of(&usage, &status, IDLE).queued().unwrap();
     assert_eq!(
         queued.words,
-        format!("Review queued · Waits: week budget · {at}")
+        format!("Review queued · Waiting for gate · until {at}")
     );
     assert_eq!(
         queued.held,

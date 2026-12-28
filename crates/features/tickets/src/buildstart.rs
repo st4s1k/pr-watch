@@ -72,6 +72,20 @@ impl BuildStart<'_> {
                 Ok(said)
             }
             Err(why) => {
+                if self.who != Who::You {
+                    if let Some(held) = why.gate_hold().cloned() {
+                        let (own, shared, now) =
+                            (self.key.to_string(), Arc::clone(self.reg), self.now);
+                        let said = prw_sessions::Held::row_words(held.until, now);
+                        lane.write(move |conn| {
+                            Ticket::of(conn, &own)
+                                .hold_for_gate(conn, &shared, crate::step::Step::Build, &held, now)
+                                .or_log("hold ticket for gate");
+                        })
+                        .or_log("hold ticket for gate");
+                        return Ok(format!("{}: {said}", self.key));
+                    }
+                }
                 self.move_back_not_built(lane);
                 Err(why)
             }
@@ -148,7 +162,9 @@ impl BuildStart<'_> {
                 Ok(format!("{key}: building, session {id} goes on"))
             }
             BuildChoice::FromPlan(from_id) => {
-                let id = self.run.build_from(&session, input)?;
+                let id = self
+                    .run
+                    .build_from_as(&session, input, self.who == Who::You)?;
                 Ok(format!(
                     "{key}: building, session {id} goes on from {from_id}"
                 ))

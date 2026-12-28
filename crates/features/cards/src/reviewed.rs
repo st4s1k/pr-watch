@@ -11,6 +11,7 @@ states!(Reviewed {
     AuthorsTurn,
     Approved,
     Quiet,
+    WaitingForGate,
     Skipped,
     Merged,
     Closed,
@@ -18,7 +19,7 @@ states!(Reviewed {
 
 use Reviewed::{
     Approved, AuthorsTurn, Closed, Draft, Merged, Queued, Quiet, Ready, ReviewingNow, Skipped,
-    YourTurn,
+    WaitingForGate, YourTurn,
 };
 
 const OPEN: [Reviewed; 7] = [
@@ -45,6 +46,7 @@ impl Reviewed {
             AuthorsTurn => "authors_turn",
             Approved => "approved",
             Quiet => "quiet",
+            WaitingForGate => "waiting_for_gate",
             Skipped => "not_reviewed",
             Merged => "merged",
             Closed => "closed",
@@ -61,6 +63,7 @@ impl Reviewed {
             AuthorsTurn => "Author's turn",
             Approved => "Approved",
             Quiet => "Reviewed, nothing found",
+            WaitingForGate => "Waiting for gate",
             Skipped => "Not reviewed",
             Merged => "Merged",
             Closed => "Closed",
@@ -82,6 +85,7 @@ impl Reviewed {
             ReviewingNow => "review session",
             Approved => "the author merges",
             Quiet => "comments only",
+            WaitingForGate => "PR Watch",
             Skipped => "a rule of yours",
             Merged => "the author, or auto-merge",
             Closed => "the author, not merged",
@@ -91,7 +95,7 @@ impl Reviewed {
     const fn next(self) -> Option<Reviewed> {
         match self {
             Draft => Some(Queued),
-            Queued | YourTurn => Some(ReviewingNow),
+            Queued | YourTurn | WaitingForGate => Some(ReviewingNow),
             Ready | AuthorsTurn => Some(Approved),
             ReviewingNow | Approved | Quiet | Skipped => Some(Merged),
             Merged | Closed => None,
@@ -121,6 +125,15 @@ impl Reviewed {
                     owner: Owner::App,
                     fact: "worker_free",
                     limit: wait,
+                },
+            ),
+            WaitingForGate => StateDef::waits(
+                self.id(),
+                self.word(),
+                Mover::Check {
+                    owner: Owner::App,
+                    fact: "gate_open",
+                    limit: Limit::Wait("usage gate reopens"),
                 },
             ),
             YourTurn | Ready | Skipped => StateDef::waits(
@@ -208,7 +221,7 @@ impl Reviewed {
 
 const FIRST: [First<Reviewed>; 2] = [("opened", Queued, CHECK), ("opened", YourTurn, CHECK)];
 
-const UNDRAWN: [Move<Reviewed>; 7] = [
+const UNDRAWN: [Move<Reviewed>; 15] = [
     (Draft, "a_rule", Skipped, CHECK),
     (Draft, "closed", Closed, CHECK),
     (Draft, "merged", Merged, CHECK),
@@ -216,6 +229,14 @@ const UNDRAWN: [Move<Reviewed>; 7] = [
     (Skipped, "closed", Closed, CHECK),
     (Skipped, "merged", Merged, CHECK),
     (Quiet, "a_check_fails", AuthorsTurn, CHECK),
+    (Queued, "gate_hold", WaitingForGate, CHECK),
+    (WaitingForGate, "gate_open", Queued, CHECK),
+    (WaitingForGate, "gate_open", ReviewingNow, CHECK),
+    (WaitingForGate, "Auto_review_off", YourTurn, CHECK),
+    (WaitingForGate, "made_a_draft", Draft, CHECK),
+    (WaitingForGate, "a_rule", Skipped, CHECK),
+    (WaitingForGate, "closed", Closed, CHECK),
+    (WaitingForGate, "merged", Merged, CHECK),
 ];
 
 #[cfg(test)]

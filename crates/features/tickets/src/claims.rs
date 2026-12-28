@@ -543,6 +543,7 @@ impl GiveBack<'_> {
         for (one, row) in &plans {
             OwedPlans {
                 run: self.run,
+                reg: self.reg,
                 now: self.now,
             }
             .begin_in(lane, one, row)

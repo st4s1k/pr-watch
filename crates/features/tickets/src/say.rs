@@ -185,6 +185,18 @@ impl OwnerLine<'_> {
             Self::moving(conn, key, Step::MovingJira)
         } else if let Some(line) = Self::parked(conn, key) {
             (line, true)
+        } else if step == Some("waiting_for_gate") {
+            let text = match Ticket::of(conn, key).gate(conn) {
+                Ok(Some(gate)) => {
+                    prw_sessions::Held::row_words(gate.until, prw_types::clock::now())
+                }
+                Ok(None) => "Waiting for gate".to_string(),
+                Err(why) => {
+                    prw_core::log::action(&format!("tickets: {key}: gate note unread: {why}"));
+                    "Waiting for gate".to_string()
+                }
+            };
+            return json!({"say": text, "owner": NOT_YOU, "tone": ""});
         } else if let Some(ended) = ended.of(conn, prs, key) {
             let line = match ended {
                 EndedSession::GoesOn(_) => "its session ended. Resume goes on from its plan.",

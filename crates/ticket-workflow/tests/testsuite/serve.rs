@@ -578,7 +578,7 @@ mod ground_and_door {
             ["pr", "item", "say", "step", "question", "comment", "session", "pass"]
         );
         let pr = &tables["tables"][0];
-        assert_eq!(pr["states"].as_array().unwrap().len(), 19);
+        assert_eq!(pr["states"].as_array().unwrap().len(), 20);
         let limit = |table: &serde_json::Value, id: &str| {
             let state = table["states"]
                 .as_array()

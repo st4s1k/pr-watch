@@ -5,6 +5,7 @@ use prw_answers::mineparts::{AutoReviewLine, BlockedLine, CardFold, Reviewers};
 use prw_answers::myprs::{CardStep, TicketClaim};
 use prw_answers::reviewnote::ReviewCardNote;
 use prw_answers::reviews::PassState;
+use prw_pr::engine::PrGate;
 use prw_pr::picture::StaleMain;
 use prw_pr::pr::{def, Pr};
 use prw_pr::presses;
@@ -141,6 +142,7 @@ pub struct OwnCard {
     pub changes_url: Option<String>,
     pub stale_main: Option<StaleMain>,
     pub stopped: Option<OwnStopped>,
+    pub gate: Option<PrGate>,
     pub pass: Option<PassState>,
     pub auto_review: Option<AutoReviewLine>,
     pub merge_after: Option<BlockedLine>,
@@ -239,6 +241,7 @@ impl OwnCard {
                 left: left.id().to_string(),
                 left_word: def(left).word.to_string(),
             }),
+            gate: card.gate.clone(),
             pass: Self::pass_part(card),
             auto_review: Some(AutoReviewLine {
                 on: card.auto_review.on,

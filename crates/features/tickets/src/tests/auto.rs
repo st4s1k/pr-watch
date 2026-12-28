@@ -540,6 +540,102 @@ mod build_by_itself {
         );
         assert!(world.open_errors().is_empty());
     }
+
+    #[test]
+    fn build_start_gate_hold_enters_waiting_for_gate_and_resumes() {
+        use prw_core::plan::Plan;
+        use prw_types::clock;
+
+        let mut world = World::plan_ready("build-gate");
+        let now = clock::parse("2026-11-02T09:00:00Z").unwrap();
+        let reopen = now + 3600;
+        std::env::set_var("PRW_NOW", clock::stamp(now));
+        std::fs::write(
+            world.dir.config(),
+            json!({
+                "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
+                "sessions": {"cli": "claude", "usage_fallback": false},
+                "usage": {"read": true, "stop_window": 90},
+                "tickets": {"auto_build": true}
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let closed_plan = move || {
+            Ok(Plan {
+                week: 95.0,
+                week_reset: clock::stamp(reopen),
+                window: Some(95.0),
+                window_reset: Some(clock::stamp(reopen)),
+                kind: None,
+            })
+        };
+        let mut closed = RunParts::with_sessions(|s| {
+            s.expect_list().returning(Vec::new);
+            s.expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            s.expect_end().returning(|_| Ok(()));
+        });
+        closed.programs = programs_with_claude();
+        closed.claude.expect_plan().returning(closed_plan);
+        closed.notifier.expect_send().returning(|_, _| ());
+        let run = closed.run(&world.dir, None);
+        let lines = Auto {
+            state_dir: &world.dir,
+        }
+        .follow(&world.reg, &mut world.conn, &run, &world.data, now);
+        assert!(
+            lines.iter().any(|line| line.contains("Waiting for gate")),
+            "{lines:?}"
+        );
+        assert_eq!(
+            Ticket::of(&world.conn, KEY).step(),
+            Some(Step::WaitingForGate)
+        );
+        let gate = Ticket::of(&world.conn, KEY)
+            .gate(&world.conn)
+            .unwrap()
+            .expect("build ticket-gate kept");
+        assert_eq!(gate.resume_to, "build");
+        assert_eq!(gate.until, reopen);
+        assert_eq!(world.notes(), 0);
+        assert!(world.open_errors().is_empty());
+
+        let later = now + 600;
+        std::env::set_var("PRW_NOW", clock::stamp(later));
+        let mut open = RunParts {
+            sessions: sessions_starting(1, || Ok(())),
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
+        open.claude.expect_plan().returning(move || {
+            Ok(Plan {
+                week: 10.0,
+                week_reset: clock::stamp(reopen),
+                window: Some(10.0),
+                window_reset: Some(clock::stamp(reopen)),
+                kind: None,
+            })
+        });
+        let open_run = open.run(&world.dir, None);
+        let resumed = Auto {
+            state_dir: &world.dir,
+        }
+        .follow(&world.reg, &mut world.conn, &open_run, &world.data, later);
+        assert!(
+            resumed
+                .iter()
+                .any(|line| line.contains("usage gate reopened")),
+            "{resumed:?}"
+        );
+        assert_eq!(Ticket::of(&world.conn, KEY).step(), Some(Step::Build));
+        assert_eq!(
+            Ticket::of(&world.conn, KEY).gate(&world.conn).unwrap(),
+            None
+        );
+        std::env::remove_var("PRW_NOW");
+    }
 }
 
 mod plan_by_itself {
@@ -1141,6 +1237,310 @@ mod plan_by_itself {
         );
         assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), None);
 
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn gate_hold_enters_waiting_for_gate_pauses_clock_and_resumes_or_exits() {
+        use prw_core::plan::Plan;
+        use prw_core::table::Who;
+        use prw_pr::late::Late;
+        use prw_types::clock;
+
+        let path = prw_types::fresh_dir("prw-auto-gate-hold");
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        std::env::set_var("HOME", &path);
+        std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+        let dir = StateDir::new(&path);
+        let now = clock::parse("2026-11-02T09:00:00Z").unwrap();
+        let reopen = now + 3600;
+        std::env::set_var("PRW_NOW", clock::stamp(now));
+        std::fs::write(
+            dir.config(),
+            json!({
+                "repos": [],
+                "working_hours": {"on": false},
+                "sessions": {"cli": "claude", "usage_fallback": false},
+                "usage": {"read": true, "stop_window": 90},
+                "tickets": {"auto_plan": true, "auto_build": true, "at_once": 1}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let skill = dir.session_skills().join("skills/prw-pr-implement");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+        let mut conn = store::open(&dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::step::register(&mut reg);
+
+        let data = json!({
+            "rows": [
+                {"key": "PRJ-70", "title": "Orders task", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-71", "title": "Orders build", "mine": true, "category": "indeterminate", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-72", "title": "Orders exit", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []}
+            ]
+        });
+        crate::read::Read::keep(&mut conn, Arc::new(data.clone()));
+
+        let closed_plan = move || {
+            Ok(Plan {
+                week: 95.0,
+                week_reset: clock::stamp(reopen),
+                window: Some(95.0),
+                window_reset: Some(clock::stamp(reopen)),
+                kind: None,
+            })
+        };
+        let mut parts = RunParts {
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
+        parts.claude.expect_plan().returning(closed_plan);
+        parts.notifier.expect_send().returning(|_, _| ());
+        let run = parts.run(&dir, None);
+
+        let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
+        assert!(
+            lines.iter().any(|line| line.contains("Waiting for gate")),
+            "{lines:?}"
+        );
+        let ticket = Ticket::of(&conn, "PRJ-70");
+        assert_eq!(ticket.step(), Some(Step::WaitingForGate));
+        let gate = ticket.gate(&conn).unwrap().expect("ticket-gate kept");
+        assert_eq!(gate.resume_to, "read");
+        assert_eq!(gate.limit, "5 h stop");
+        assert_eq!(gate.until, reopen);
+        assert!(open_errors(&conn).is_empty());
+
+        let def = *reg.table(TABLE).unwrap().state("waiting_for_gate").unwrap();
+        let late = Late::of(&conn, false)
+            .state(TABLE, "PRJ-70", now, def, &Settings::of(&dir), now + 86_400)
+            .unwrap();
+        assert!(late.is_none(), "stuck clock pauses in WaitingForGate");
+
+        let later = now + 600;
+        std::env::set_var("PRW_NOW", clock::stamp(later));
+        let mut open_parts = RunParts {
+            sessions: sessions_starting(1, || Ok(())),
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
+        open_parts.claude.expect_plan().returning(move || {
+            Ok(Plan {
+                week: 10.0,
+                week_reset: clock::stamp(reopen),
+                window: Some(10.0),
+                window_reset: Some(clock::stamp(reopen)),
+                kind: None,
+            })
+        });
+        let open_run = open_parts.run(&dir, None);
+        let resumed = Auto { state_dir: &dir }.follow(&reg, &mut conn, &open_run, &data, later);
+        assert!(
+            resumed
+                .iter()
+                .any(|line| line.contains("usage gate reopened")),
+            "{resumed:?}"
+        );
+        assert_eq!(Ticket::of(&conn, "PRJ-70").step(), Some(Step::Read));
+        assert_eq!(Ticket::of(&conn, "PRJ-70").gate(&conn).unwrap(), None);
+
+        Record::set_state(
+            &mut conn,
+            &"PRJ-70-plan".parse().unwrap(),
+            prw_sessions::Session::Ended,
+        )
+        .unwrap();
+        let after_closed = later + 600;
+        std::env::set_var("PRW_NOW", clock::stamp(after_closed));
+        let mut manual_parts = RunParts {
+            sessions: sessions_starting(1, || Ok(())),
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
+        manual_parts.claude.expect_plan().returning(closed_plan);
+        manual_parts.notifier.expect_send().returning(|_, _| ());
+        let branches = branches_named(.., &[]);
+        let mut manual_run = manual_parts.run(&dir, None);
+        manual_run.branches = Some(&branches);
+        Ticket::of(&conn, "PRJ-72")
+            .move_as(
+                &mut conn,
+                &reg,
+                crate::event::StepEvent::Read,
+                Who::App,
+                None,
+                after_closed,
+            )
+            .unwrap();
+        Ticket::of(&conn, "PRJ-72")
+            .hold_for_gate(
+                &mut conn,
+                &reg,
+                Step::Read,
+                &prw_sessions::Held {
+                    limit: "5 h stop",
+                    until: reopen,
+                },
+                after_closed,
+            )
+            .unwrap();
+        assert_eq!(
+            Ticket::of(&conn, "PRJ-72").step(),
+            Some(Step::WaitingForGate)
+        );
+        manual_run
+            .start_by(&reg, &mut conn, "PRJ-72", None, Who::You, after_closed + 10)
+            .unwrap();
+        assert_eq!(Ticket::of(&conn, "PRJ-72").step(), Some(Step::Read));
+        assert_eq!(Ticket::of(&conn, "PRJ-72").gate(&conn).unwrap(), None);
+
+        Ticket::of(&conn, "PRJ-71")
+            .move_as(
+                &mut conn,
+                &reg,
+                crate::event::StepEvent::Read,
+                Who::App,
+                None,
+                after_closed,
+            )
+            .unwrap();
+        Ticket::of(&conn, "PRJ-71")
+            .hold_for_gate(
+                &mut conn,
+                &reg,
+                Step::Build,
+                &prw_sessions::Held {
+                    limit: "week stop",
+                    until: reopen,
+                },
+                after_closed,
+            )
+            .unwrap();
+        Ticket::of(&conn, "PRJ-71")
+            .advance(
+                &mut conn,
+                &reg,
+                crate::event::StepEvent::AllMerged,
+                "Jira says Done",
+                Who::Check,
+                after_closed + 20,
+            )
+            .unwrap();
+        assert_eq!(Ticket::of(&conn, "PRJ-71").step(), Some(Step::Done));
+        assert_eq!(Ticket::of(&conn, "PRJ-71").gate(&conn).unwrap(), None);
+
+        std::env::remove_var("PRW_NOW");
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn resume_gated_restores_waiting_for_gate_on_non_gate_start_failure() {
+        use prw_core::plan::Plan;
+        use prw_core::table::Who;
+        use prw_types::clock;
+
+        let path = prw_types::fresh_dir("prw-auto-gate-restore");
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        std::env::set_var("HOME", &path);
+        std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+        let dir = StateDir::new(&path);
+        let now = clock::parse("2026-11-02T09:00:00Z").unwrap();
+        let reopen = now + 3600;
+        std::env::set_var("PRW_NOW", clock::stamp(now));
+        std::fs::write(
+            dir.config(),
+            json!({
+                "repos": [],
+                "working_hours": {"on": false},
+                "sessions": {"cli": "claude", "usage_fallback": false},
+                "usage": {"read": true, "stop_window": 90},
+                "tickets": {"auto_plan": true, "auto_build": false, "at_once": 1}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let skill = dir.session_skills().join("skills/prw-pr-implement");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+        let mut conn = store::open(&dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::step::register(&mut reg);
+
+        let data = json!({
+            "rows": [
+                {"key": "PRJ-80", "title": "Orders task", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []}
+            ]
+        });
+        crate::read::Read::keep(&mut conn, Arc::new(data.clone()));
+        Ticket::of(&conn, "PRJ-80")
+            .move_as(
+                &mut conn,
+                &reg,
+                crate::event::StepEvent::Read,
+                Who::App,
+                None,
+                now,
+            )
+            .unwrap();
+        Ticket::of(&conn, "PRJ-80")
+            .hold_for_gate(
+                &mut conn,
+                &reg,
+                Step::Read,
+                &prw_sessions::Held {
+                    limit: "5 h stop",
+                    until: reopen,
+                },
+                now,
+            )
+            .unwrap();
+
+        let mut parts = RunParts {
+            sessions: sessions_starting(1, || {
+                Err(prw_core::session::StartError::HostSilent(
+                    std::time::Duration::from_secs(5),
+                ))
+            }),
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
+        parts.claude.expect_plan().returning(move || {
+            Ok(Plan {
+                week: 10.0,
+                week_reset: clock::stamp(reopen),
+                window: Some(10.0),
+                window_reset: Some(clock::stamp(reopen)),
+                kind: None,
+            })
+        });
+        let run = parts.run(&dir, None);
+
+        let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now + 60);
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("session did not start")),
+            "{lines:?}"
+        );
+        assert_eq!(
+            Ticket::of(&conn, "PRJ-80").step(),
+            Some(Step::WaitingForGate),
+            "non-gate launch failure restores WaitingForGate"
+        );
+        let gate = Ticket::of(&conn, "PRJ-80")
+            .gate(&conn)
+            .unwrap()
+            .expect("ticket-gate preserved for next retry");
+        assert_eq!(gate.resume_to, "read");
+        assert_eq!(gate.until, reopen);
+
+        std::env::remove_var("PRW_NOW");
         std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
         drop(conn);
         let _ = std::fs::remove_dir_all(path);

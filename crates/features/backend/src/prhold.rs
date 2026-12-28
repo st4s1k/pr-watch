@@ -31,6 +31,7 @@ pub trait PrStarters {
     fn conflicts(&self, key: &str) -> Result<String, Hold>;
     fn checks(&self, key: &str) -> Result<String, Hold>;
     fn rework(&self, key: &str) -> Result<String, Hold>;
+    fn review(&self, key: &str) -> Result<String, Hold>;
 }
 
 pub struct LiveStarters<'a, L: CtxLane> {
@@ -61,7 +62,7 @@ impl<L: CtxLane> PrStarters for LiveStarters<'_, L> {
             .parts
             .fixes(self.state_dir, board.signed_in().then_some(board))
             .map_err(|err| Hold::Failed(err.to_string()))?;
-        Act::start_in(self.lane, fixes, key, &picture, &open)
+        Act::start_as_in(self.lane, fixes, key, &picture, &open, true)
             .map_err(|err| Hold::Failed(err.to_string()))
     }
 
@@ -71,12 +72,12 @@ impl<L: CtxLane> PrStarters for LiveStarters<'_, L> {
             .rebases(self.state_dir)
             .map_err(|err| Hold::Failed(err.to_string()))?;
         ConflictJob::of(rebases)
-            .start_in(self.lane, key)
+            .start_as_in(self.lane, key, true)
             .map_err(|err| Hold::Failed(err.to_string()))
     }
 
     fn checks(&self, key: &str) -> Result<String, Hold> {
-        match (CheckSession { key }).begin_in(self.lane, self.parts.merge().as_ref()) {
+        match (CheckSession { key }).begin_as_in(self.lane, self.parts.merge().as_ref(), true) {
             Ok(Some(Ok(message))) => Ok(message),
             Ok(Some(Err(why))) => Err(Hold::Failed(why)),
             Ok(None) => Ok(format!("{key}: check session already running")),
@@ -90,6 +91,23 @@ impl<L: CtxLane> PrStarters for LiveStarters<'_, L> {
             .ticket_run(self.state_dir, board.signed_in().then_some(board))
             .resume_rework_in(&OfCtx(self.lane), self.reg, key, clock::now())
             .map_err(|err| Hold::Failed(err.to_string()))
+    }
+
+    fn review(&self, key: &str) -> Result<String, Hold> {
+        let pr = key
+            .parse::<PrKey>()
+            .map_err(|err| Hold::Failed(err.to_string()))?;
+        let said = prw_reviews::Press::of(self.parts.reviews(self.state_dir)).now_with_in(
+            self.lane,
+            &pr,
+            false,
+            prw_types::AskFor::Full,
+        );
+        if said.ok {
+            Ok(said.message)
+        } else {
+            Err(Hold::Failed(said.message))
+        }
     }
 }
 
@@ -210,11 +228,24 @@ impl PrHold {
         Self::resume_with(starters.lane, &pr.to_string(), starters)
     }
 
-    fn resumed(ctx: &mut Ctx, key: &str) -> Result<Pr, Failure> {
-        Self::tracked(ctx, key)?.resume(ctx)
+    fn resumed(ctx: &mut Ctx, key: &str) -> Result<(Pr, Option<prw_pr::engine::PrGate>), Failure> {
+        let pr = Self::tracked(ctx, key)?;
+        let gate = if pr.is_waiting_for_gate() {
+            pr.gate(ctx)?
+        } else {
+            None
+        };
+        let target = pr.resume(ctx)?;
+        Ok((target, gate))
     }
 
-    fn settled(ctx: &mut Ctx, key: &str, started: Result<String, Hold>) -> (bool, String) {
+    fn settled(
+        ctx: &mut Ctx,
+        key: &str,
+        started: Result<String, Hold>,
+        gate: Option<prw_pr::engine::PrGate>,
+        target: Pr,
+    ) -> (bool, String) {
         match started {
             Ok(message) => {
                 if let Err(err) = PullRequest::forget_stopped(ctx, key) {
@@ -224,7 +255,13 @@ impl PrHold {
             }
             Err(why) => {
                 if let Ok(Some(moved)) = PullRequest::read(ctx, key) {
-                    moved.stop(ctx).or_log("stop pr");
+                    if let Some(gate) = gate {
+                        moved
+                            .hold_for_gate(ctx, target, &gate.limit, gate.until)
+                            .or_log("restore pr gate");
+                    } else {
+                        moved.stop(ctx).or_log("stop pr");
+                    }
                 }
                 (false, why.to_string())
             }
@@ -237,8 +274,8 @@ impl PrHold {
         starters: &dyn PrStarters,
     ) -> (bool, String) {
         let own = key.to_string();
-        let left = match lane.write(move |ctx| Self::resumed(ctx, &own)) {
-            Ok(Ok(left)) => left,
+        let (left, gate) = match lane.write(move |ctx| Self::resumed(ctx, &own)) {
+            Ok(Ok(found)) => found,
             Ok(Err(why)) | Err(why) => return (false, why.line),
         };
         let started = match left {
@@ -246,10 +283,11 @@ impl PrHold {
             Pr::ConflictsWithMain => starters.conflicts(key),
             Pr::CheckFailing => starters.checks(key),
             Pr::Reworking => starters.rework(key),
+            Pr::InReview => starters.review(key),
             other => Err(Hold::Failed(format!("{key}: cannot resume {}", other.id()))),
         };
         let own = key.to_string();
-        lane.write(move |ctx| Self::settled(ctx, &own, started))
+        lane.write(move |ctx| Self::settled(ctx, &own, started, gate, left))
             .unwrap_or_else(|why| (false, why.line))
     }
 }

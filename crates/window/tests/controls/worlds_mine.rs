@@ -287,6 +287,7 @@ impl Worlds {
             card.stopped = Some(StoppedInfo {
                 left: "Fixing".into(),
                 stays: "Its staged and unsaved files stay in your checkout.".into(),
+                gated: false,
             });
         })
     }

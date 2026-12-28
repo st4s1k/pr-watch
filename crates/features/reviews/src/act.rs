@@ -331,6 +331,14 @@ impl Act {
         }
         ReviewPass::of(key).advance(ctx, PassEvent::Drop, Who::App)?;
         Entry::del(ctx.conn, key)?;
+        prw_store::keep::Keep::on(ctx.conn)
+            .note_del(crate::start::REVIEW_GATE, key)
+            .or_log("clear review gate");
+        if let Some(pr) = PullRequest::read(ctx, key)?.filter(PullRequest::is_waiting_for_gate) {
+            if pr.gate(ctx)?.and_then(|gate| gate.resume_state()) == Some(Pr::InReview) {
+                pr.enter(ctx, Pr::InReview, Who::App, "review queue dropped")?;
+            }
+        }
         Hold::clear(ctx.conn, key)
     }
 

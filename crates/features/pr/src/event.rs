@@ -49,6 +49,8 @@ events!(PrEvent {
     Reopened = "reopened",
     ReopenedDraft = "reopened_draft",
     MadeDraft = "made_draft",
+    GateHold = "gate_hold",
+    GateOpen = "gate_open",
 });
 
 impl PrEvent {
@@ -78,6 +80,7 @@ impl PrEvent {
             Pr::YourCall => PrEvent::YourCall,
             Pr::Held => PrEvent::Hold,
             Pr::Stopped => PrEvent::Stop,
+            Pr::WaitingForGate => PrEvent::GateHold,
             Pr::MergeRefused => PrEvent::Refused,
             Pr::Merged => PrEvent::Merged,
             Pr::Closed => PrEvent::Closed,

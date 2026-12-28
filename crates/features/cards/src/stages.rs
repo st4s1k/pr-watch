@@ -299,9 +299,14 @@ impl Stages<'_> {
         let since = Some(text(now, "since"))
             .filter(|since| !since.is_empty())
             .map_or(String::new(), |since| when(since, self.at));
-        let mut row = json!({"key": "now", "label": now["label"], "words": text(now, "words"), "time": "",
+        let until = Some(text(now, "until"))
+            .filter(|until| !until.is_empty())
+            .map(|until| format!("until {}", when(until, self.at)))
+            .unwrap_or_default();
+        let words = join([text(now, "words").to_string(), until], " · ");
+        let mut row = json!({"key": "now", "label": now["label"], "words": words, "time": "",
             "since": since, "running": now["running"],
-            "detail": join([if since.is_empty() { String::new() } else { format!("since {since}") }, text(now, "words").into()], " · "),
+            "detail": join([if since.is_empty() { String::new() } else { format!("since {since}") }, words], " · "),
             "ids": [id(text(now, "part"), text(now, "state"))]});
         self.link(kind, &mut row);
         row

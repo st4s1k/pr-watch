@@ -30,6 +30,7 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
         items: Items::of(&conn, KEY, &[]).unwrap(),
         ended: false,
         auto_fix: true,
+        gate: None,
         review: ReviewNotes::default(),
         push: PushNotes::of(&conn, KEY).unwrap(),
         merge: MergeNotes::of(&conn, KEY, &pic, &prw_pr::pictureshelf::PictureShelf::new())

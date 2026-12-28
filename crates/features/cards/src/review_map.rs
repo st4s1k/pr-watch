@@ -153,15 +153,46 @@ impl<'a> ReviewMap<'a> {
             .as_ref()
             .map_or("", prw_types::TicketKey::as_str);
         let (repo, number) = PrKey::parts_of(key);
+        let (now_words, now_until) = if now == Reviewed::WaitingForGate {
+            let queued_wait = card
+                .review
+                .note
+                .queued
+                .as_ref()
+                .and_then(|queued| queued.usage_wait.as_ref());
+            let note = prw_store::keep::Keep::on(conn)
+                .note_get("review-gate", key)?
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+            let limit = queued_wait
+                .and_then(|wait| wait.limit.clone())
+                .or_else(|| {
+                    note.as_ref()
+                        .and_then(|one| one["limit"].as_str())
+                        .map(str::to_string)
+                })
+                .unwrap_or_else(|| now.who().to_string());
+            let until = queued_wait.and_then(|wait| wait.until.clone()).or_else(|| {
+                note.as_ref()
+                    .and_then(|one| one["until"].as_i64())
+                    .map(clock::stamp)
+            });
+            (limit, until)
+        } else {
+            (now.who().to_string(), None)
+        };
+        let mut now_obj = json!({
+            "part": "review", "state": word(now), "label": word(now),
+            "since": steps.last().map(|step| step.at.clone()), "words": now_words,
+            "running": now == Reviewed::ReviewingNow,
+        });
+        if let Some(until) = now_until {
+            now_obj["until"] = json!(until);
+        }
         Ok(json!({
             "ok": true, "pr": key, "title": "", "ticket": (!ticket.is_empty()).then_some(ticket), "story": null,
             "prs": ticket_prs(cards, ticket),
             "done": done, "taken": taken, "toGo": going,
-            "now": {
-                "part": "review", "state": word(now), "label": word(now),
-                "since": steps.last().map(|step| step.at.clone()), "words": now.who(),
-                "running": now == Reviewed::ReviewingNow,
-            },
+            "now": now_obj,
             "keptFrom": pass.first().map(|row| row.at.clone()),
             "partial": false, "foundAny": found_any,
             "review": key, "repo": repo, "number": number, "author": card.pic.author,

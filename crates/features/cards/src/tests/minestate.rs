@@ -269,7 +269,7 @@ fn a_queued_pr_says_where_it_waits() {
             },
             PageHeader::default()
         ),
-        "#12 · Waits: week budget · tomorrow 23:30"
+        "#12 · Waiting for gate · until tomorrow 23:30"
     );
     assert_eq!(
         when(
@@ -1306,6 +1306,59 @@ fn a_stopped_pr_clears_a_waiting_line() {
     let s = state(&pr);
     assert_eq!(s["kind"], "stopped");
     assert_eq!(s["line"], Value::Null);
+}
+
+#[test]
+fn waiting_for_gate_my_pr_exposes_resume_button_and_review_now_override() {
+    let now = clock::parse(NOW).unwrap();
+    let reopen = now + 3600;
+    let mut header = PageHeader::default();
+    header.background.active = true;
+
+    let mut check_pr = card(|pr| {
+        pr.state = Pr::WaitingForGate;
+        pr.gate = Some(prw_pr::engine::PrGate {
+            resume_to: "check_failing".into(),
+            limit: "5 h stop".into(),
+            until: reopen,
+        });
+    });
+    check_pr.mine_state = Some(MineState::of(&check_pr, &header, now));
+    let check_row = crate::minerow::Row::of(&check_pr).card(&header, now, false);
+    let stopped = check_row
+        .stopped
+        .as_ref()
+        .expect("gated My PR exposes Resume via stopped info");
+    assert_eq!(stopped.left, "Check failing");
+
+    let mut review_pr = card(|pr| {
+        pr.state = Pr::WaitingForGate;
+        pr.starts_by_itself = true;
+        pr.gate = Some(prw_pr::engine::PrGate {
+            resume_to: "in_review".into(),
+            limit: "5 h stop".into(),
+            until: reopen,
+        });
+        pr.note.queued = Some(QueuedNote {
+            why: "auto".into(),
+            place: Some(2),
+            usage_wait: Some(prw_answers::reviewnote::UsageWaitNote {
+                limit: Some("5 h stop".into()),
+                until: Some(clock::stamp(reopen)),
+                prompt: String::new(),
+            }),
+            ..QueuedNote::default()
+        });
+    });
+    review_pr.mine_state = Some(MineState::of(&review_pr, &header, now));
+    let review_row = crate::minerow::Row::of(&review_pr).card(&header, now, true);
+    assert!(review_row.stopped.is_some());
+    let go = review_row
+        .go
+        .as_ref()
+        .expect("gated InReview My PR exposes Review now override");
+    assert_eq!(go.words, "Review now");
+    assert!(!go.off);
 }
 
 #[test]

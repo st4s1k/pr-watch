@@ -38,7 +38,7 @@ impl StartPlan {
     ) -> StepGate {
         match step_word {
             None => StepGate::Continue,
-            Some("stopped") if you => StepGate::Resume,
+            Some("stopped" | "waiting_for_gate") if you => StepGate::Resume,
             Some(_) if you && has_ended => StepGate::Ended,
             Some("plan") if reopen_waits => StepGate::Reopen,
             Some(state) => {

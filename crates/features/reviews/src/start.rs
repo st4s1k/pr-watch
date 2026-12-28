@@ -9,9 +9,10 @@ use prw_types::settings::Repo;
 
 use prw_core::session::Kind;
 use prw_core::table::Who;
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, PrGate};
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::lane::OfCtx;
 use prw_sessions::launch::Started;
@@ -52,6 +53,7 @@ Another watched repo's full name is printed by `pr-watch read repo <repo>` (and 
 const CONTINUE_HELD: &str = "continue-held";
 const GO_ON: &str = "continue";
 const UNSTARTED: &str = "review-unstarted";
+pub const REVIEW_GATE: &str = "review-gate";
 
 pub struct Start<'a> {
     pub(crate) parts: ReviewParts<'a>,
@@ -652,7 +654,13 @@ impl<'a> Start<'a> {
             pass,
             model: None,
         };
-        match self.launch_session_in(lane, &key, &job, resuming || picture.mine) {
+        match self.launch_session_in(
+            lane,
+            &key,
+            &job,
+            resuming || picture.mine,
+            by_hand != ByHand::No,
+        ) {
             Ok(Started::Started(id)) => {
                 let (key_s, id_c, mine) = (key, id.clone(), picture.mine);
                 let session_pre = pre_locked.map(|(_, s)| s);
@@ -832,8 +840,14 @@ impl<'a> Start<'a> {
         key: &str,
         job: &Job<'_>,
         resuming: bool,
+        by_hand: bool,
     ) -> Result<Started, Error> {
         let launcher = self.parts.launcher();
+        let launcher = if by_hand {
+            launcher.by_hand()
+        } else {
+            launcher
+        };
         let go = || {
             if resuming {
                 launcher.start_resuming(job)
@@ -878,6 +892,9 @@ impl<'a> Start<'a> {
         keep::Keep::on(ctx.conn)
             .note_del(UNSTARTED, key)
             .or_log("review unstarted note");
+        keep::Keep::on(ctx.conn)
+            .note_del(REVIEW_GATE, key)
+            .or_log("review gate note");
         if let Some(kind) = short {
             Record::relabel(ctx.conn, id, kind.session)?;
         }
@@ -1273,12 +1290,55 @@ impl<'a> Start<'a> {
         if !held_updates.is_empty() {
             lane.write(move |ctx| {
                 for (key, holds) in held_updates {
+                    let usage_hold = holds
+                        .iter()
+                        .find(|hold| hold.reason == Reason::Usage)
+                        .cloned();
                     Hold::put(ctx.conn, &key, holds)?;
+                    Self::sync_gate(ctx, &key, usage_hold.as_ref())?;
                 }
                 Ok::<_, Failure>(())
             })??;
         }
         Ok(due)
+    }
+
+    fn sync_gate(ctx: &mut Ctx, key: &str, usage_hold: Option<&Hold>) -> Result<(), Failure> {
+        let mine = ctx.shared_picture(key).is_ok_and(|picture| picture.mine);
+        if let Some(hold) = usage_hold {
+            let limit = hold.limit.as_deref().unwrap_or("usage gate");
+            let until = hold.until.unwrap_or(ctx.now);
+            if mine {
+                if let Some(pr) = PullRequest::read(ctx, key)? {
+                    let for_review = pr.is_in_review()
+                        || (pr.is_waiting_for_gate()
+                            && pr.gate(ctx)?.and_then(|gate| gate.resume_state())
+                                == Some(Pr::InReview));
+                    if for_review {
+                        pr.hold_for_gate(ctx, Pr::InReview, limit, until)?;
+                    }
+                }
+            } else {
+                let note = serde_json::json!({
+                    "resume_to": "reviewing_now",
+                    "limit": limit,
+                    "until": until,
+                });
+                keep::Keep::on(ctx.conn).note_put(REVIEW_GATE, key, &note.to_string())?;
+            }
+        } else {
+            keep::Keep::on(ctx.conn).note_del(REVIEW_GATE, key)?;
+            if mine {
+                if let Some(pr) =
+                    PullRequest::read(ctx, key)?.filter(PullRequest::is_waiting_for_gate)
+                {
+                    if pr.gate(ctx)?.and_then(|gate| gate.resume_state()) == Some(Pr::InReview) {
+                        pr.enter(ctx, Pr::InReview, Who::App, "usage gate reopened")?;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn start_due_in(
@@ -1332,6 +1392,25 @@ impl<'a> Start<'a> {
                 true
             }
             Err(why) => {
+                if let Some(held) = why.gate_hold().cloned() {
+                    let key_s = key.to_string();
+                    lane.write(move |ctx| {
+                        let hold = Hold {
+                            reason: Reason::Usage,
+                            since: ctx.now,
+                            until: Some(held.until),
+                            limit: Some(held.limit.to_string()),
+                        };
+                        let _ = Hold::put(ctx.conn, &key_s, vec![hold.clone()]);
+                        let _ = Self::sync_gate(ctx, &key_s, Some(&hold));
+                    })
+                    .or_log("hold review for gate");
+                    prw_core::log::action(&format!(
+                        "{key}: {}",
+                        PrGate::row_words(held.until, clock::now())
+                    ));
+                    return false;
+                }
                 prw_core::log::action(&format!("{key}: the review did not start: {why}"));
                 self.note_fault_in(lane, key, &why.to_string());
                 false

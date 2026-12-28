@@ -1,8 +1,4 @@
-use std::fmt::Write as _;
-use std::path::Path;
-
 use prw_core::cli::log::SessionLog;
-use prw_core::cli::logwho::LogWho;
 use prw_core::cli::pick::Pick;
 use prw_core::cli::provider::Provider;
 use prw_core::cli::providerrule::ProviderRule;
@@ -19,16 +15,15 @@ use prw_types::SessionId;
 use prw_usage::agy::{AgyAnswer, RealAgyUsage};
 use prw_usage::held::Held;
 
+use crate::error::HeldError;
+use crate::handoverprompt::HandoverPrompt;
 use crate::launch::Launcher;
 use crate::planhold::PlanHold;
 use crate::record::Record;
 use crate::usage::SessionUsage;
 use crate::Error;
 
-const TURNS: usize = 6;
-const TURN_CHARS: usize = 600;
-
-type ExhaustedCheck<'a> = &'a mut dyn FnMut(Cli, &str) -> Result<Option<String>, Error>;
+type ExhaustedCheck<'a> = &'a mut dyn FnMut(Cli, &str) -> Result<Option<HeldError>, Error>;
 
 #[derive(Debug, PartialEq, Eq)]
 #[must_use]
@@ -36,6 +31,15 @@ pub enum Continued {
     As(SessionId),
     CouldNot { other: Cli, why: String },
     NotPossible,
+}
+
+struct GateCheck<'a> {
+    state_dir: &'a StateDir,
+    kind: Kind,
+    now: i64,
+    claude: &'a dyn Provider,
+    notifier: &'a dyn Notifier,
+    by_hand: bool,
 }
 
 pub struct Handover;
@@ -109,34 +113,44 @@ impl Handover {
 
     fn exhausted(
         conn: &mut Db,
-        state_dir: &StateDir,
+        check: &GateCheck<'_>,
         pick: &Pick,
-        kind: Kind,
-        now: i64,
-        claude: &dyn Provider,
-        notifier: &dyn Notifier,
-    ) -> Result<Option<String>, Error> {
+    ) -> Result<Option<HeldError>, Error> {
         let cli = pick.cli;
         if let Some(why) = Self::refused(conn, cli) {
-            return Ok(Some(why));
+            return Ok(Some(HeldError::plan(why)));
         }
-        let chosen = Self::chosen_model(state_dir, cli, &pick.model, kind);
-        if Self::plan_until_for(conn, cli, &chosen, now).is_some() {
-            return Ok(Some(format!("{} reached its usage limit", cli.name())));
+        let chosen = Self::chosen_model(check.state_dir, cli, &pick.model, check.kind);
+        if Self::plan_until_for(conn, cli, &chosen, check.now).is_some() {
+            return Ok(Some(HeldError::plan(format!(
+                "{} reached its usage limit",
+                cli.name()
+            ))));
         }
         let resolved = Pick {
             model: chosen.clone(),
             ..pick.clone()
         };
-        if let Some(held) =
-            SessionUsage::held_pick(conn, state_dir, &resolved, kind, now, claude, notifier)?
-        {
-            return Ok(Some(held));
+        if !check.by_hand {
+            if let Some(held) = SessionUsage::held_pick_gate(
+                conn,
+                check.state_dir,
+                &resolved,
+                check.kind,
+                check.now,
+                check.claude,
+                check.notifier,
+            )? {
+                return Ok(Some(HeldError::gate(held, check.now)));
+            }
         }
         if !cli.provider().info().has_local_usage_hold()
-            && Self::agy_out_on(conn, state_dir, &chosen, now).is_some()
+            && Self::agy_out_on(conn, check.state_dir, &chosen, check.now).is_some()
         {
-            return Ok(Some(format!("{} reached its usage limit", cli.name())));
+            return Ok(Some(HeldError::plan(format!(
+                "{} reached its usage limit",
+                cli.name()
+            ))));
         }
         Ok(None)
     }
@@ -250,11 +264,9 @@ impl Handover {
             fallback_on,
             &|cli| Self::refused(conn, cli),
             &mut |cli, model| {
-                let candidate = Pick {
-                    model: model.to_string(),
-                    ..Pick::plain(cli)
-                };
-                Ok(Self::exhausted_read(conn, state_dir, &candidate, kind, now))
+                let candidate = Self::pick_for(cli, model);
+                Ok(Self::exhausted_read(conn, state_dir, &candidate, kind, now)
+                    .map(HeldError::plan))
             },
             signed_in,
         )
@@ -281,6 +293,44 @@ impl Handover {
         }
     }
 
+    fn quota_until(
+        conn: &mut Db,
+        state_dir: &StateDir,
+        pick: &Pick,
+        kind: Kind,
+        now: i64,
+    ) -> Option<i64> {
+        let cli = pick.cli;
+        let chosen = Self::chosen_model(state_dir, cli, &pick.model, kind);
+        if let Some(until) = Self::plan_until_for(conn, cli, &chosen, now) {
+            return Some(until);
+        }
+        if !cli.provider().info().has_local_usage_hold() {
+            return Self::agy_out_on(conn, state_dir, &chosen, now);
+        }
+        None
+    }
+
+    pub fn gate_for(
+        conn: &mut Db,
+        state_dir: &StateDir,
+        kind: Kind,
+        now: i64,
+        claude: &dyn Provider,
+        notifier: &dyn Notifier,
+    ) -> Result<Option<Held>, Error> {
+        let settings = Settings::of(state_dir);
+        let pick = Pick::for_state(state_dir, &settings, kind);
+        match Self::before_start(conn, state_dir, pick.clone(), kind, now, claude, notifier) {
+            Ok(_) => Ok(None),
+            Err(Error::Held(held)) => Ok(Some(held.gate.unwrap_or_else(|| Held {
+                limit: "usage limit",
+                until: Self::quota_until(conn, state_dir, &pick, kind, now).unwrap_or(now + 300),
+            }))),
+            Err(why) => Err(why),
+        }
+    }
+
     pub fn before_start(
         conn: &mut Db,
         state_dir: &StateDir,
@@ -290,26 +340,54 @@ impl Handover {
         claude: &dyn Provider,
         notifier: &dyn Notifier,
     ) -> Result<Pick, Error> {
-        let fallback_on = Cli::usage_fallback(&Settings::of(state_dir));
-        let net = Providers::new(state_dir);
+        Self::check_before_start(
+            conn,
+            pick,
+            &GateCheck {
+                state_dir,
+                kind,
+                now,
+                claude,
+                notifier,
+                by_hand: false,
+            },
+        )
+    }
+
+    pub fn before_start_by_hand(
+        conn: &mut Db,
+        state_dir: &StateDir,
+        pick: Pick,
+        kind: Kind,
+        now: i64,
+        claude: &dyn Provider,
+        notifier: &dyn Notifier,
+    ) -> Result<Pick, Error> {
+        Self::check_before_start(
+            conn,
+            pick,
+            &GateCheck {
+                state_dir,
+                kind,
+                now,
+                claude,
+                notifier,
+                by_hand: true,
+            },
+        )
+    }
+
+    fn check_before_start(conn: &mut Db, pick: Pick, check: &GateCheck<'_>) -> Result<Pick, Error> {
+        let fallback_on = Cli::usage_fallback(&Settings::of(check.state_dir));
+        let net = Providers::new(check.state_dir);
         let refused = Self::refused_map(conn);
         Self::before_start_in(
-            state_dir,
+            check.state_dir,
             pick,
-            kind,
+            check.kind,
             fallback_on,
             &|cli| Self::refused_in(&refused, cli),
-            &mut |cli, model| {
-                Self::exhausted(
-                    conn,
-                    state_dir,
-                    &Self::pick_for(cli, model),
-                    kind,
-                    now,
-                    claude,
-                    notifier,
-                )
-            },
+            &mut |cli, model| Self::exhausted(conn, check, &Self::pick_for(cli, model)),
             &|cli| net.standing_for(cli).is_in(),
         )
     }
@@ -326,7 +404,7 @@ impl Handover {
         let chosen = Self::chosen_model(state_dir, pick.cli, &pick.model, kind);
         let primary_refused = refused(pick.cli);
         let why = match primary_refused.clone() {
-            Some(why) => why,
+            Some(why) => HeldError::plan(why),
             None => match exhausted(pick.cli, &chosen)? {
                 None => return Ok(pick),
                 Some(why) => why,
@@ -346,7 +424,7 @@ impl Handover {
             state_dir,
             pick.cli.other(),
             kind,
-            &why,
+            &why.message,
             refused,
             exhausted,
             signed_in,
@@ -358,7 +436,7 @@ impl Handover {
     pub(crate) fn before_start_with(
         pick: Pick,
         fallback_on: bool,
-        exhausted: &mut dyn FnMut(Cli) -> Result<Option<String>, Error>,
+        exhausted: &mut dyn FnMut(Cli) -> Result<Option<HeldError>, Error>,
         signed_in: &dyn Fn(Cli) -> bool,
     ) -> Result<Pick, Error> {
         let Some(why) = exhausted(pick.cli)? else {
@@ -382,119 +460,23 @@ impl Handover {
     }
 
     pub fn prompt(record: &Record) -> String {
-        let entries = Self::entries_of(record);
-        Self::prompt_from_entries(record, &entries)
+        HandoverPrompt::prompt(record)
     }
 
     pub fn move_prompt(prior: &Record, note: &str) -> String {
-        let entries = Self::entries_of(prior);
-        let lead = format!(
-            "Continue the work of session {} in its new repo folder. Do not redo finished steps.",
-            prior.id
-        );
-        let mut out = Self::build_prompt(prior, &entries, &lead);
-        if !note.trim().is_empty() {
-            out.push('\n');
-            out.push_str(note.trim());
-        }
-        out
-    }
-
-    fn entries_of(record: &Record) -> Vec<prw_core::cli::logentry::LogEntry> {
-        record
-            .conversation
-            .as_ref()
-            .and_then(|id| SessionLog::of(record.cli, Path::new(&record.folder), id))
-            .map_or_else(Vec::new, |log| log.entries())
+        HandoverPrompt::move_prompt(prior, note)
     }
 
     pub(crate) fn resume_prompt(prior: &Record, input: &str) -> String {
-        let mut prompt = Self::prompt(prior);
-        if !input.trim().is_empty() {
-            prompt.push('\n');
-            prompt.push_str(input.trim());
-        }
-        prompt
+        HandoverPrompt::resume_prompt(prior, input)
     }
 
-    fn original_task<'a>(
-        record: &'a Record,
-        entries: &'a [prw_core::cli::logentry::LogEntry],
-    ) -> Option<&'a str> {
-        let first = record.first.trim();
-        if !first.is_empty() {
-            return Some(first);
-        }
-        let user_entries: Vec<_> = entries
-            .iter()
-            .filter(|entry| {
-                entry.who == LogWho::User
-                    && !entry.meta
-                    && !entry.sidechain
-                    && !entry.text.trim().is_empty()
-            })
-            .collect();
-        let has_at = user_entries.iter().any(|entry| entry.at.is_some());
-        let picked = if has_at {
-            user_entries
-                .iter()
-                .find(|entry| entry.at.is_some_and(|at| at >= record.since))
-        } else {
-            user_entries.first()
-        };
-        picked.map(|entry| entry.text.trim())
-    }
-
+    #[cfg(test)]
     pub(crate) fn prompt_from_entries(
         record: &Record,
         entries: &[prw_core::cli::logentry::LogEntry],
     ) -> String {
-        let lead = format!(
-            "Continue the work of session {} (which reached {}'s usage limit). Keep its folder and branch; do not redo finished steps.",
-            record.id,
-            record.cli.name()
-        );
-        Self::build_prompt(record, entries, &lead)
-    }
-
-    fn build_prompt(
-        record: &Record,
-        entries: &[prw_core::cli::logentry::LogEntry],
-        lead: &str,
-    ) -> String {
-        let mut out = format!("{lead}\n");
-        if let Some(task) = Self::original_task(record, entries) {
-            let _ = write!(out, "\nOriginal task:\n{task}\n");
-        }
-        let doing = if record.line.doing.is_empty() {
-            record.now.as_str()
-        } else {
-            record.line.doing.as_str()
-        };
-        if !doing.trim().is_empty() {
-            let _ = write!(out, "\nLast progress: {}\n", doing.trim());
-        }
-        let turns: Vec<(&str, String)> = entries
-            .iter()
-            .filter_map(|entry| {
-                let who = match entry.who {
-                    LogWho::User => "User",
-                    LogWho::Model => "Assistant",
-                    LogWho::Result | LogWho::Other => return None,
-                };
-                let text = entry.text.trim();
-                (!text.is_empty())
-                    .then(|| (who, prw_types::outside::Outside::cut(text, TURN_CHARS)))
-            })
-            .collect();
-        let start = turns.len().saturating_sub(TURNS);
-        if !turns[start..].is_empty() {
-            out.push_str("\nRecent turns:\n");
-            for (who, text) in &turns[start..] {
-                let _ = writeln!(out, "{who}: {text}");
-            }
-        }
-        out
+        HandoverPrompt::prompt_from_entries(record, entries)
     }
 
     pub fn can_continue(
@@ -510,22 +492,20 @@ impl Handover {
         }
         let refused = Self::refused_map(conn);
         let net = Providers::new(state_dir);
+        let check = GateCheck {
+            state_dir,
+            kind: record.kind,
+            now,
+            claude,
+            notifier,
+            by_hand: false,
+        };
         Self::can_continue_in(
             state_dir,
             record,
             true,
             &|cli| Self::refused_in(&refused, cli),
-            &mut |cli, model| {
-                Self::exhausted(
-                    conn,
-                    state_dir,
-                    &Self::pick_for(cli, model),
-                    record.kind,
-                    now,
-                    claude,
-                    notifier,
-                )
-            },
+            &mut |cli, model| Self::exhausted(conn, &check, &Self::pick_for(cli, model)),
             &|cli| net.standing_for(cli).is_in(),
         )
     }
@@ -550,7 +530,8 @@ impl Handover {
                     &Self::pick_for(cli, model),
                     record.kind,
                     now,
-                ))
+                )
+                .map(HeldError::plan))
             },
             &|cli| net.standing_for(cli).is_in(),
         )
@@ -663,22 +644,21 @@ impl Handover {
         let mut check = |cli: Cli, model: &str| {
             let candidate = Self::pick_for(cli, model);
             match (claude, notifier) {
-                (Some(claude), Some(notifier)) => Self::exhausted(
-                    conn,
-                    state_dir,
-                    &candidate,
-                    record.kind,
-                    now,
-                    claude,
-                    notifier,
+                (Some(claude), Some(notifier)) => {
+                    let gate = GateCheck {
+                        state_dir,
+                        kind: record.kind,
+                        now,
+                        claude,
+                        notifier,
+                        by_hand: false,
+                    };
+                    Self::exhausted(conn, &gate, &candidate)
+                }
+                _ => Ok(
+                    Self::exhausted_read(conn, state_dir, &candidate, record.kind, now)
+                        .map(HeldError::plan),
                 ),
-                _ => Ok(Self::exhausted_read(
-                    conn,
-                    state_dir,
-                    &candidate,
-                    record.kind,
-                    now,
-                )),
             }
         };
         let current_model =
@@ -698,7 +678,7 @@ impl Handover {
             )? {
                 return Ok(Some(alt));
             }
-            why
+            why.message
         };
         Self::fallback_other(
             state_dir,

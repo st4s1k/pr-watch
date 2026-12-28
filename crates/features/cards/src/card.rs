@@ -5,7 +5,7 @@ use prw_core::state::State;
 use prw_core::table::Owner;
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
-use prw_pr::engine::{PrivateHead, PASS_MARK, QUESTIONS, STOPPED_FROM};
+use prw_pr::engine::{PrGate, PrivateHead, PASS_MARK, QUESTIONS, STOPPED_FROM};
 use prw_pr::jobs::Job;
 use prw_pr::look::Look;
 use prw_pr::missing::Missing;
@@ -99,6 +99,7 @@ pub struct Card {
     pub fix_fault: Option<String>,
     pub ended_fixes: Vec<EndedFix>,
     pub stopped_left: Option<Pr>,
+    pub gate: Option<PrGate>,
     pub hand: Option<prw_answers::handsteps::HandSteps>,
     pub missing: Vec<Missing>,
 }
@@ -249,6 +250,10 @@ impl Card {
                 .held
                 .as_ref()
                 .map_or_else(|| "Auto-merge off".into(), |held| held.text.clone()),
+            Pr::WaitingForGate => self
+                .gate
+                .as_ref()
+                .map_or_else(String::new, |gate| gate.limit.clone()),
             _ => {
                 let owner = self.owner_name();
                 if owner.is_empty() || owner.eq_ignore_ascii_case(&self.word) {
@@ -333,6 +338,28 @@ impl Card {
         Self::of_repos(conn, reg, shelf, |_| true)
     }
 
+    fn read_picture(
+        conn: &Db,
+        key: &str,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Result<Picture, Failure> {
+        let mut pic: Picture = shelf
+            .kept(conn, key)
+            .map(|picture| (*picture).clone())
+            .unwrap_or_default();
+        pic.settle_closed(conn);
+        pic.read_app_draft(conn);
+        pic.staged.fixes = Picture::fix_staged(conn, key)?;
+        pic.private_head = PrivateHead::get(conn, key)?.and_then(|sha| sha.parse().ok());
+        pic.marked = keep::Keep::on(conn)
+            .note_get(PASS_MARK, key)?
+            .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
+            .filter(|mark| mark.head == pic.head)
+            .unwrap_or_default();
+        pic.same_heads = Picture::same_heads_of(conn, key, pic.head_str())?;
+        Ok(pic)
+    }
+
     fn of_repos(
         conn: &Db,
         reg: &Registry,
@@ -348,20 +375,7 @@ impl Card {
                 continue;
             }
             let repo = repo.to_string();
-            let mut pic: Picture = shelf
-                .kept(conn, &kept.key)
-                .map(|picture| (*picture).clone())
-                .unwrap_or_default();
-            pic.settle_closed(conn);
-            pic.read_app_draft(conn);
-            pic.staged.fixes = Picture::fix_staged(conn, &kept.key)?;
-            pic.private_head = PrivateHead::get(conn, &kept.key)?.and_then(|sha| sha.parse().ok());
-            pic.marked = keep::Keep::on(conn)
-                .note_get(PASS_MARK, &kept.key)?
-                .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
-                .filter(|mark| mark.head == pic.head)
-                .unwrap_or_default();
-            pic.same_heads = Picture::same_heads_of(conn, &kept.key, pic.head_str())?;
+            let pic = Self::read_picture(conn, &kept.key, shelf)?;
             let author_name = pic
                 .author
                 .parse::<prw_types::GitLogin>()
@@ -394,10 +408,16 @@ impl Card {
             } else {
                 None
             };
+            let gate = if state == Pr::WaitingForGate {
+                PrGate::read(conn, &kept.key)?
+            } else {
+                None
+            };
             cards.push(Card {
                 hand: None,
                 missing: Vec::new(),
                 stopped_left,
+                gate,
                 questions: Self::blocking_questions(conn, pic.ticket.as_ref()),
                 said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,
                 review: ReviewNotes::of(conn, &kept.key, pic.ticket.as_ref(), pic.head_str())?,

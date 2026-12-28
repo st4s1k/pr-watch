@@ -4,7 +4,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use prw_core::log::{self, OrLog};
+use prw_core::session::Kind;
+use prw_core::state::State;
 use prw_core::table::Who;
+use prw_sessions::handover::Handover;
+use prw_sessions::lane::Direct;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -23,8 +27,9 @@ use crate::order::Needs;
 use crate::rules::auto::{
     AutoCategory, AutoFresh, AutoPlan, AutoRow, NeedsIdle, Planned, Ready, ReadyTicket,
 };
+use crate::step::Step;
 use crate::stoppedstarts::StoppedStarts;
-use crate::ticket::Ticket;
+use crate::ticket::{Ticket, TicketGate};
 use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
 use crate::unread::Unread;
@@ -362,6 +367,144 @@ impl Auto<'_> {
         )
     }
 
+    fn gate_kind(resume_to: Step) -> Kind {
+        match resume_to {
+            Step::Build | Step::Test | Step::Pr => Kind::Build,
+            Step::Read
+            | Step::Plan
+            | Step::Waits
+            | Step::PlanReady
+            | Step::Finishing
+            | Step::Local
+            | Step::MovingJira
+            | Step::YourCall
+            | Step::Done
+            | Step::Over
+            | Step::NotYours
+            | Step::Stopped
+            | Step::WaitingForGate => Kind::Plan,
+        }
+    }
+
+    fn resume_one_gated(
+        reg: &Registry,
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        key: &str,
+        now: i64,
+    ) -> Option<String> {
+        let ticket = Ticket::of(conn, key);
+        let gate = match ticket.gate(conn) {
+            Ok(gate) => gate,
+            Err(why) => return Some(format!("{key}: gate note unread: {why}")),
+        };
+        let resume_to = gate
+            .as_ref()
+            .and_then(TicketGate::resume_step)
+            .unwrap_or(Step::Read);
+        match Handover::gate_for(
+            conn,
+            run.state_dir,
+            Self::gate_kind(resume_to),
+            now,
+            run.claude,
+            run.notifier,
+        ) {
+            Ok(Some(still_held)) => {
+                let updated = TicketGate {
+                    resume_to: resume_to.def().id.to_string(),
+                    limit: still_held.limit.to_string(),
+                    until: still_held.until,
+                };
+                ticket
+                    .keep_gate(conn, &updated)
+                    .or_log("update ticket gate");
+                return None;
+            }
+            Err(why) => return Some(format!("{key}: gate check failed: {why}")),
+            Ok(None) => {}
+        }
+        if let Err(why) = ticket.leave_gate(conn, reg, resume_to, Who::App, None, now) {
+            return Some(format!("{key}: did not leave Waiting for gate: {why}"));
+        }
+        let started = match resume_to {
+            Step::Read | Step::Plan | Step::Build | Step::Test => {
+                match Ticket::of(conn, key).last_session(conn) {
+                    Ok(Some(last)) => run
+                        .pick_up(conn, key, &last)
+                        .map(|id| format!("{key}: resumed, session {id} goes on")),
+                    Ok(None) => run.fresh_plan_in(&Direct::on(conn), key),
+                    Err(why) => Err(why),
+                }
+            }
+            Step::PlanReady
+            | Step::Pr
+            | Step::Waits
+            | Step::Finishing
+            | Step::Local
+            | Step::MovingJira
+            | Step::YourCall
+            | Step::Done
+            | Step::Over
+            | Step::NotYours
+            | Step::Stopped
+            | Step::WaitingForGate => {
+                return Some(format!(
+                    "{key}: usage gate reopened, back to {}",
+                    resume_to.def().word
+                ));
+            }
+        };
+        match started {
+            Ok(said) => Some(format!("{key}: usage gate reopened: {said}")),
+            Err(why) => {
+                if let Some(held) = why.gate_hold() {
+                    Ticket::of(conn, key)
+                        .hold_for_gate(conn, reg, resume_to, held, now)
+                        .or_log("hold ticket for gate");
+                    return None;
+                }
+                let restore = gate.unwrap_or(TicketGate {
+                    resume_to: resume_to.def().id.to_string(),
+                    limit: "usage gate".into(),
+                    until: now + 300,
+                });
+                let held = prw_sessions::Held {
+                    limit: "usage gate",
+                    until: restore.until,
+                };
+                let ticket = Ticket::of(conn, key);
+                ticket
+                    .hold_for_gate(conn, reg, resume_to, &held, now)
+                    .or_log("restore ticket gate");
+                ticket.keep_gate(conn, &restore).or_log("keep ticket gate");
+                Some(format!(
+                    "{key}: usage gate reopened, session did not start: {why}"
+                ))
+            }
+        }
+    }
+
+    fn resume_gated(
+        reg: &Registry,
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        data: &Value,
+        now: i64,
+    ) -> Vec<String> {
+        let rows = read::all(data);
+        let steps = Ticket::with_steps(conn, &rows);
+        let mut keys: Vec<String> = steps
+            .iter()
+            .filter(|(_, ticket)| ticket.step() == Some(Step::WaitingForGate))
+            .map(|(key, _)| key.clone())
+            .collect();
+        keys.sort();
+        keys.iter()
+            .filter_map(|key| Self::resume_one_gated(reg, conn, run, key, now))
+            .collect()
+    }
+
     pub fn follow_on(
         &self,
         reg: &Registry,
@@ -374,6 +517,9 @@ impl Auto<'_> {
         let working = self.working(now);
         let mut lines = Vec::new();
         let mut stopped = StoppedStarts::default();
+        if working {
+            lines.extend(Self::resume_gated(reg, conn, run, data, now));
+        }
         if working && self.switch("auto_plan") {
             match self.plan(reg, conn, run, data, now, shelf) {
                 Ok(planned) => lines.extend(planned),

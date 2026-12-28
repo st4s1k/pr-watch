@@ -84,6 +84,18 @@ impl Stage<'_> {
             format!("Your own task · {why}")
         } else if let Some(wait) = teammate {
             wait.text()
+        } else if state == "waiting_for_gate" {
+            reminded.clear();
+            match ticket.gate(conn) {
+                Ok(Some(gate)) => {
+                    prw_sessions::Held::row_words(gate.until, prw_types::clock::now())
+                }
+                Ok(None) => known.word.to_string(),
+                Err(why) => {
+                    prw_core::log::action(&format!("tickets: {key}: gate note unread: {why}"));
+                    known.word.to_string()
+                }
+            }
         } else if let Some(part) = LocalWork::failed_at(state_dir, key, Some(&state)) {
             format!("Local work · failed: {part}")
         } else if let Some(row) = claimed {

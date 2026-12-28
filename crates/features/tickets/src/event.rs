@@ -33,6 +33,8 @@ events!(StepEvent {
     Claimed = "claimed",
     Stop = "stop",
     Reopened = "reopened",
+    GateHold = "gate_hold",
+    GateOpen = "gate_open",
 });
 
 #[cfg(test)]

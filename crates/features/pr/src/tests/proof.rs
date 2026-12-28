@@ -270,6 +270,7 @@ impl SimWorld {
             | Pr::YourCall
             | Pr::Held
             | Pr::Stopped
+            | Pr::WaitingForGate
             | Pr::Merged
             | Pr::Closed => {}
         }
@@ -558,6 +559,10 @@ fn is_settled_end(state: Pr) -> bool {
                 limit: Limit::Remind,
                 ..
             }
+            | Mover::Check {
+                limit: Limit::Wait(_),
+                ..
+            }
     )
 }
 
@@ -678,7 +683,7 @@ fn every_non_final_pr_state_has_a_mover_and_valid_table() {
     let table = pr::table();
     table.check().unwrap();
     let non_final = non_final_states();
-    assert_eq!(non_final.len(), 17);
+    assert_eq!(non_final.len(), 18);
     for state in non_final {
         assert!(
             !matches!(state.def().mover, Mover::End),

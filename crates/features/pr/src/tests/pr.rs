@@ -1143,6 +1143,11 @@ fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_store::store::Db,
             ("findings", "app"),
             ("stop", "you"),
         ],
+        Pr::WaitingForGate => vec![
+            ("seen_draft", "check"),
+            ("new_head", "app"),
+            ("gate_hold", "app"),
+        ],
         other @ (Pr::Fixing
         | Pr::ChecksRunning
         | Pr::WaitsForApproval

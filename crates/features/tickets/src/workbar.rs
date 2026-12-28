@@ -32,7 +32,8 @@ impl WorkBar<'_> {
             | Step::Done
             | Step::Over
             | Step::NotYours
-            | Step::Stopped => None,
+            | Step::Stopped
+            | Step::WaitingForGate => None,
         }
     }
 

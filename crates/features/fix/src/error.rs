@@ -31,6 +31,18 @@ impl Error {
         }
     }
 
+    pub fn gate_hold(&self) -> Option<&prw_sessions::Held> {
+        match self {
+            Self::Sessions(why) => why.gate_hold(),
+            Self::NotAKey(_)
+            | Self::DbFailure(_)
+            | Self::Stored(_)
+            | Self::NoPr
+            | Self::NotYours(_)
+            | Self::Unreadable(_) => None,
+        }
+    }
+
     pub(crate) fn pr_gone(&self) -> bool {
         match self {
             Self::NoPr | Self::NotYours(_) | Self::NotAKey(_) => true,

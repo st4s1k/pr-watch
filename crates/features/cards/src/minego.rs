@@ -52,23 +52,26 @@ impl MineGo {
                         .is_some_and(|until| !until.is_empty())
             });
         let by_itself = queued.is_some_and(|q| q.why == "auto") && hours_on(header);
+        let usage_gated = queued.is_some_and(|q| q.usage_wait.is_some());
         if let Some(q) = queued.filter(|_| in_line) {
             if !pushing
                 && !Self::sent_ahead(q)
+                && q.usage_wait.is_none()
                 && queued_review_starts(pr, header)
                 && by_itself
                 && !Self::soon(q, header)
             {
                 return Some(Self::first());
             }
-            if running || (!pushing && (Self::sent_ahead(q) || by_itself)) {
+            if running || (!pushing && q.usage_wait.is_none() && (Self::sent_ahead(q) || by_itself))
+            {
                 return None;
             }
         } else if running {
             return None;
         }
         if Self::active(header) {
-            return (!pr.starts_by_itself).then(|| {
+            return (!pr.starts_by_itself || usage_gated).then(|| {
                 let mut now = Self::press("Review now", NOW_TIP, false);
                 now.asks = !pr.auto_review.as_ref().is_some_and(|auto| auto.on);
                 now

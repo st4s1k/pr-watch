@@ -100,6 +100,7 @@ mod remind;
 mod reopen;
 mod repomove;
 mod reread;
+mod rework;
 mod round;
 mod row;
 mod rules;

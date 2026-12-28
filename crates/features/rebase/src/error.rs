@@ -32,6 +32,28 @@ pub enum Error {
     OfPr { key: String, why: Box<Error> },
 }
 
+impl Error {
+    pub fn gate_hold(&self) -> Option<&prw_sessions::Held> {
+        match self {
+            Self::Sessions(why) => why.gate_hold(),
+            Self::NoConflictSession { why, .. }
+            | Self::NoSession { why, .. }
+            | Self::OfPr { why, .. } => why.gate_hold(),
+            Self::Github(_)
+            | Self::Checkouts(_)
+            | Self::CoreGit(_)
+            | Self::Git(_)
+            | Self::Stored(_)
+            | Self::Push(_)
+            | Self::Held(_)
+            | Self::HeldBy { .. }
+            | Self::NotFetched
+            | Self::NotEnded
+            | Self::NotPushed(_) => None,
+        }
+    }
+}
+
 impl From<prw_types::failure::Failure> for Error {
     fn from(failure: prw_types::failure::Failure) -> Error {
         Error::Stored(failure.line)

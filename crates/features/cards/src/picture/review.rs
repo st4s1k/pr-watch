@@ -2,7 +2,7 @@ use super::geometry::{Pt, Rect};
 use super::layout::{place, Group, Layout, Route, Say, Side};
 use crate::reviewed::Reviewed::{
     Approved, AuthorsTurn, Closed, Draft, Merged, Queued, Quiet, Ready, ReviewingNow, Skipped,
-    YourTurn,
+    WaitingForGate, YourTurn,
 };
 
 pub(super) struct ReviewPicture;
@@ -36,6 +36,7 @@ static REVIEW: Layout = Layout {
         place(Approved.id(), 925.0, 350.0, 210.0, 56.0).owner(Approved.who()),
         place(Quiet.id(), 925.0, 442.0, 210.0, 56.0).owner(Quiet.who()),
         place(Skipped.id(), 170.0, 656.0, 160.0, 56.0).owner(Skipped.who()),
+        place(WaitingForGate.id(), 370.0, 656.0, 180.0, 70.0).notes(&["resumes when open"]),
         place(Closed.id(), 590.0, 656.0, 160.0, 56.0)
             .notes(&[Closed.who()])
             .dashed(),

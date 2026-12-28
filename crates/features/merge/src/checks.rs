@@ -2,14 +2,17 @@ use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::session::Kind;
+use prw_core::table::Who;
 use prw_core::HostError;
-use prw_pr::engine::{main_key, Ctx};
+use prw_pr::engine::{main_key, Ctx, PrGate};
 use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
+use prw_pr::pr::Pr;
 use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_push::checkout::Checkout;
+use prw_sessions::handover::Handover;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::Owner;
@@ -242,11 +245,12 @@ impl<'a> Checks<'a> {
         })
     }
 
-    fn start(
+    fn start_as(
         ctx: &mut Ctx,
         key: &str,
         picture: &Picture,
         parts: Option<&MergeParts>,
+        by_hand: bool,
     ) -> Result<String, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
@@ -268,15 +272,19 @@ impl<'a> Checks<'a> {
             pass: Pass::Full,
             model: None,
         };
-        match Launcher::of(
+        let launcher = Launcher::of(
             ctx.state_dir,
             parts.sessions,
             parts.programs,
             parts.claude,
             parts.notifier,
-        )
-        .start(&job)?
-        {
+        );
+        let launcher = if by_hand {
+            launcher.by_hand()
+        } else {
+            launcher
+        };
+        match launcher.start(&job)? {
             Started::Started(id) => Ok(format!("the check session {id} started")),
             Started::Has(id) => Ok(format!("{id} holds it already")),
         }
@@ -306,9 +314,45 @@ pub struct CheckSession<'a> {
 impl CheckSession<'_> {
     fn start(&self, ctx: &mut Ctx, parts: Option<&MergeParts>) -> Result<(), Failure> {
         let key = self.key;
-        let Some(pr) = PullRequest::read(ctx, key)? else {
+        let Some(mut pr) = PullRequest::read(ctx, key)? else {
             return Ok(());
         };
+        if pr.is_waiting_for_gate()
+            && pr.gate(ctx)?.and_then(|gate| gate.resume_state()) == Some(Pr::CheckFailing)
+        {
+            let Some(parts_ref) = parts else {
+                return Ok(());
+            };
+            match Handover::gate_for(
+                ctx.conn,
+                ctx.state_dir,
+                Kind::Check,
+                ctx.now,
+                parts_ref.claude,
+                parts_ref.notifier,
+            ) {
+                Ok(Some(still_held)) => {
+                    let gate = PrGate {
+                        resume_to: Pr::CheckFailing.id().to_string(),
+                        limit: still_held.limit.to_string(),
+                        until: still_held.until,
+                    };
+                    PrGate::keep(ctx.conn, key, &gate)?;
+                    return Ok(());
+                }
+                Ok(None) => {
+                    pr.enter(ctx, Pr::CheckFailing, Who::App, "usage gate reopened")?;
+                    let Some(reloaded) = PullRequest::read(ctx, key)? else {
+                        return Ok(());
+                    };
+                    pr = reloaded;
+                }
+                Err(why) => {
+                    log::action(&format!("{key}: gate check failed: {why}"));
+                    return Ok(());
+                }
+            }
+        }
         let pr_state = pr.state();
         let hands_over = ctx.reg.hands_over();
         let claim = if hands_over && pr.is_checking() {
@@ -369,21 +413,16 @@ impl CheckSession<'_> {
         ctx: &mut Ctx,
         parts: Option<&MergeParts>,
     ) -> Result<Option<Result<String, String>>, Failure> {
-        let key = self.key;
-        let Some(kept) = PullRequest::read(ctx, key)?
-            .filter(PullRequest::is_checking)
-            .map(PullRequest::into_kept)
-        else {
-            return Ok(None);
-        };
-        if let Some(claim) = self.claim(ctx, parts)? {
-            return Ok(Some(Err(claim)));
-        }
-        let picture = ctx.picture(key)?;
-        Ok(Some(match Checks::start(ctx, key, &picture, parts) {
-            Ok(said) => Ok(said),
-            Err(why) => Err(format!("no check session ({}): {why}", kept.job)),
-        }))
+        self.begin_as(ctx, parts, false)
+    }
+
+    pub fn begin_as(
+        &self,
+        ctx: &mut Ctx,
+        parts: Option<&MergeParts>,
+        by_hand: bool,
+    ) -> Result<Option<Result<String, String>>, Failure> {
+        self.begin_as_in(&prw_pr::lane::DirectCtx::on(ctx), parts, by_hand)
     }
 
     pub fn begin_in(
@@ -391,7 +430,65 @@ impl CheckSession<'_> {
         lane: &impl CtxLane,
         parts: Option<&MergeParts>,
     ) -> Result<Option<Result<String, String>>, Failure> {
-        lane.read(|ctx| self.begin(ctx, parts))?
+        self.begin_as_in(lane, parts, false)
+    }
+
+    pub fn begin_as_in(
+        &self,
+        lane: &impl CtxLane,
+        parts: Option<&MergeParts>,
+        by_hand: bool,
+    ) -> Result<Option<Result<String, String>>, Failure> {
+        enum CheckStart {
+            Missing,
+            Done(Result<String, String>),
+            GateHold {
+                limit: &'static str,
+                until: i64,
+                now: i64,
+            },
+        }
+        let key = self.key;
+        let outcome = lane.read(|ctx| -> Result<CheckStart, Failure> {
+            let Some(pr) = PullRequest::read(ctx, key)?.filter(PullRequest::is_checking) else {
+                return Ok(CheckStart::Missing);
+            };
+            let job_id = pr.kept().job.clone();
+            if let Some(claim) = self.claim(ctx, parts)? {
+                return Ok(CheckStart::Done(Err(claim)));
+            }
+            let picture = ctx.picture(key)?;
+            Ok(match Checks::start_as(ctx, key, &picture, parts, by_hand) {
+                Ok(said) => CheckStart::Done(Ok(said)),
+                Err(why) => {
+                    if !by_hand {
+                        if let Some(held) = why.gate_hold() {
+                            return Ok(CheckStart::GateHold {
+                                limit: held.limit,
+                                until: held.until,
+                                now: ctx.now,
+                            });
+                        }
+                    }
+                    CheckStart::Done(Err(format!("no check session ({job_id}): {why}")))
+                }
+            })
+        })??;
+        match outcome {
+            CheckStart::Missing => Ok(None),
+            CheckStart::Done(result) => Ok(Some(result)),
+            CheckStart::GateHold { limit, until, now } => {
+                let own = key.to_string();
+                lane.write(move |ctx| {
+                    if let Some(pr) = PullRequest::read(ctx, &own)?.filter(PullRequest::is_checking)
+                    {
+                        pr.hold_for_gate(ctx, Pr::CheckFailing, limit, until)?;
+                    }
+                    Ok::<_, Failure>(())
+                })??;
+                Ok(Some(Ok(PrGate::row_words(until, now))))
+            }
+        }
     }
 
     fn tried_again(ctx: &mut Ctx, key: &str) -> Result<bool, Failure> {
@@ -399,6 +496,12 @@ impl CheckSession<'_> {
             .picture(key)
             .is_ok_and(|picture| picture.check_flags.called);
         let pr = PullRequest::load(ctx, key)?;
+        if pr.is_waiting_for_gate()
+            && pr.gate(ctx)?.and_then(|gate| gate.resume_state()) == Some(Pr::CheckFailing)
+        {
+            pr.enter(ctx, Pr::CheckFailing, Who::You, "Try the fix again")?;
+            return Ok(true);
+        }
         let decision =
             ChecksRule::decide_try_again(key, pr.state(), pr.version(), called, ctx.table()?);
         if decision.changes.is_empty() {
@@ -428,7 +531,7 @@ impl CheckSession<'_> {
                     format!("{toast}: no check session's call waits for you"),
                 )
             }
-            Ok(true) => self.begin_in(lane, parts),
+            Ok(true) => self.begin_as_in(lane, parts, true),
             Err(why) => Err(why),
         };
         match moved {

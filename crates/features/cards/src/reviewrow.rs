@@ -39,6 +39,23 @@ impl<'a> ReviewRow<'a> {
         let (words, tone, at, old) = if self.running() {
             let run = self.lock();
             (run.words, run.tone, run.at, false)
+        } else if let Some(usage) = pr
+            .note
+            .queued
+            .as_ref()
+            .and_then(|queued| queued.usage_wait.as_ref())
+        {
+            let until = usage
+                .until
+                .as_deref()
+                .and_then(clock::parse)
+                .map_or_else(String::new, |secs| clock::when(secs, self.now));
+            let words = if until.is_empty() {
+                "Waiting for gate".to_string()
+            } else {
+                format!("Waiting for gate · until {until}")
+            };
+            (words, RunTone::Calm, pr.active_at.map(clock::stamp), false)
         } else {
             let old = pr
                 .active_at

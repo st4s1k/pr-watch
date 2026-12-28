@@ -74,6 +74,10 @@ impl Error {
         matches!(self.of_session(), Some(prw_sessions::Error::Held(_)))
     }
 
+    pub fn gate_hold(&self) -> Option<&prw_sessions::Held> {
+        self.of_session().and_then(prw_sessions::Error::gate_hold)
+    }
+
     fn of_session(&self) -> Option<&prw_sessions::Error> {
         if let Self::Sessions(why)
         | Self::SessionsUnread(why)

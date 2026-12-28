@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
-use prw_core::log;
+use prw_core::log::{self, OrLog};
 use prw_core::state::State;
 use prw_core::table::{Owner, Who};
 use prw_pr::reread::Found;
@@ -38,8 +38,22 @@ use crate::Error;
 const JIRA_SAYS: &str = ", Jira still says yours, not done";
 
 const STOPPED_FROM: &str = "ticket-stopped-from";
+pub const GATE_NOTE: &str = "ticket-gate";
 
 pub const STALE: &str = "This ticket changed: reload";
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TicketGate {
+    pub resume_to: String,
+    pub limit: String,
+    pub until: i64,
+}
+
+impl TicketGate {
+    pub fn resume_step(&self) -> Option<Step> {
+        Step::parse(&self.resume_to)
+    }
+}
 
 fn works_on(one: &Record, key: &str) -> bool {
     one.key.to_string() == key && one.kind.on_ticket()
@@ -124,6 +138,81 @@ impl Ticket {
 
     pub(crate) fn forget_left(&self, conn: &Db) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(STOPPED_FROM, self.key())
+    }
+
+    pub fn gate(&self, conn: &impl AsRx) -> Result<Option<TicketGate>, Failure> {
+        Ok(keep::Keep::on(conn)
+            .note_get(GATE_NOTE, self.key())?
+            .and_then(|text| serde_json::from_str(&text).ok()))
+    }
+
+    pub fn keep_gate(&self, conn: &Db, gate: &TicketGate) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(GATE_NOTE, self.key(), &serde_json::json!(gate).to_string())
+    }
+
+    pub fn forget_gate(&self, conn: &Db) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(GATE_NOTE, self.key())
+    }
+
+    pub fn hold_for_gate(
+        &self,
+        conn: &mut Db,
+        reg: &Registry,
+        resume_to: Step,
+        held: &prw_sessions::Held,
+        now: i64,
+    ) -> Result<(), Error> {
+        let gate = TicketGate {
+            resume_to: resume_to.def().id.to_string(),
+            limit: held.limit.to_string(),
+            until: held.until,
+        };
+        if self.step() == Some(Step::WaitingForGate) {
+            return self.keep_gate(conn, &gate).map_err(Error::from);
+        }
+        let why = format!(
+            "waiting for {} {}",
+            held.limit,
+            prw_sessions::Held::until_words(held.until, now)
+        );
+        self.advance(conn, reg, StepEvent::GateHold, &why, Who::App, now)?;
+        self.keep_gate(conn, &gate).map_err(Error::from)
+    }
+
+    pub fn leave_gate(
+        &self,
+        conn: &mut Db,
+        reg: &Registry,
+        to: Step,
+        who: Who,
+        version: Option<i64>,
+        now: i64,
+    ) -> Result<(), Error> {
+        let event = match to {
+            Step::Plan => StepEvent::Plan,
+            Step::PlanReady => StepEvent::NotBuilt,
+            Step::Build => StepEvent::BuildIt,
+            Step::Test => StepEvent::Test,
+            Step::Pr => StepEvent::PrOpened,
+            Step::Read
+            | Step::Waits
+            | Step::Finishing
+            | Step::Local
+            | Step::MovingJira
+            | Step::YourCall
+            | Step::Done
+            | Step::Over
+            | Step::NotYours
+            | Step::Stopped
+            | Step::WaitingForGate => StepEvent::GateOpen,
+        };
+        let why = if who == Who::You {
+            "resumed by you"
+        } else {
+            "usage gate reopened"
+        };
+        let advance = self.machine.advance(event, who).pinned(version).why(why);
+        self.send(conn, reg, advance, now).map(drop)
     }
 
     pub fn is_parked(&self) -> bool {
@@ -255,6 +344,9 @@ impl Ticket {
                 ));
             }
         }
+        if event != StepEvent::GateHold {
+            self.forget_gate(conn).or_log("forget ticket gate");
+        }
         if event == StepEvent::BuildIt && matches!(who, Who::Session(_)) {
             crate::mirror::Mirror {
                 key: self.key(),
@@ -364,7 +456,8 @@ impl Ticket {
             | Step::Done
             | Step::Over
             | Step::NotYours
-            | Step::Stopped => StepEvent::Resume,
+            | Step::Stopped
+            | Step::WaitingForGate => StepEvent::Resume,
         };
         self.move_as(conn, reg, event, Who::You, version, now)
     }

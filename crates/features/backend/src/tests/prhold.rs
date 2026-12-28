@@ -85,6 +85,11 @@ impl PrStarters for FakeStarters {
         self.calls.borrow_mut().push("rework");
         self.reply.clone()
     }
+
+    fn review(&self, _key: &str) -> Result<String, Hold> {
+        self.calls.borrow_mut().push("review");
+        self.reply.clone()
+    }
 }
 
 fn setup_stopped(name: &str, left: Pr) -> (std::path::PathBuf, store::Db, Registry) {
@@ -741,4 +746,56 @@ fn a_session_that_does_not_close_at_stop_is_named_in_the_log() {
         .collect();
     assert_eq!(named.len(), 1, "{lines:?}");
     assert!(named[0].contains("the disk is full"), "{lines:?}");
+}
+
+#[test]
+fn resume_on_waiting_for_gate_in_review_starts_review_immediately() {
+    let path = prw_types::fresh_dir("prw-prhold-gated-in-review");
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let now = 1_762_074_000;
+    let reopen = now + 3600;
+    for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+        Call {
+            tbl: PR,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, now)
+        .unwrap();
+    }
+    {
+        let mut ctx = Ctx::at(&mut conn, &reg, &dir, now);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.hold_for_gate(&mut ctx, Pr::InReview, "5 h stop", reopen)
+            .unwrap();
+    }
+    assert_eq!(
+        PullRequest::load(&Ctx::at(&mut conn, &reg, &dir, now), KEY)
+            .unwrap()
+            .state(),
+        Pr::WaitingForGate
+    );
+
+    let starters = FakeStarters::ok("review started");
+    let (ok, msg) = {
+        let mut ctx = Ctx::at(&mut conn, &reg, &dir, now);
+        PrHold::resume_with(&prw_pr::lane::DirectCtx::on(&mut ctx), KEY, &starters)
+    };
+
+    assert!(ok, "{msg}");
+    assert_eq!(
+        PullRequest::load(&Ctx::at(&mut conn, &reg, &dir, now), KEY)
+            .unwrap()
+            .state(),
+        Pr::InReview
+    );
+    assert_eq!(starters.calls.borrow().as_slice(), &["review"]);
+    let _ = std::fs::remove_dir_all(path);
 }

@@ -472,3 +472,24 @@ fn every_row_kind_a_review_row_builds_is_a_variant() {
         );
     }
 }
+
+#[test]
+fn teammate_review_gate_hold_sets_waiting_for_gate_and_resumes() {
+    use prw_answers::reviewnote::{QueuedNote, UsageWaitNote};
+
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let mut pr = tagged(Tag::Queued, false);
+    pr.note.queued = Some(QueuedNote {
+        usage_wait: Some(UsageWaitNote {
+            limit: Some("5 h stop".into()),
+            until: Some("2026-11-23T14:30:00Z".into()),
+            prompt: String::new(),
+        }),
+        ..QueuedNote::default()
+    });
+    let row = Row::of(&pr, Section::InReview, &PageHeader::default(), &[], now());
+    assert_eq!(row.words, "Waiting for gate · until 14:30");
+    assert_eq!(row.tone, RunTone::Calm);
+    assert_eq!(row.mark, RowKind::Idle);
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}

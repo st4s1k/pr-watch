@@ -572,3 +572,29 @@ fn a_part_left_with_no_pr_holds_a_merged_ticket_at_pr() {
     );
     assert_eq!(event(&closed, false, true), Some(StepEvent::PrClosed));
 }
+
+#[test]
+fn flow_leaving_waiting_for_gate_clears_ticket_gate_note() {
+    let table = crate::step::table();
+    let done = facts(&[], true).decide(&stood(Step::WaitingForGate), &table, false);
+    assert!(
+        done.changes.contains(&Change::Clear {
+            kind: crate::ticket::GATE_NOTE,
+            key: "PRJ-1".into(),
+        }),
+        "AllMerged clears ticket-gate: {:?}",
+        done.changes
+    );
+    let mut theirs = facts(&[], false);
+    theirs.mine = false;
+    theirs.flags.strayed = true;
+    let reassigned = theirs.decide(&stood(Step::WaitingForGate), &table, false);
+    assert!(
+        reassigned.changes.contains(&Change::Clear {
+            kind: crate::ticket::GATE_NOTE,
+            key: "PRJ-1".into(),
+        }),
+        "Reassigned clears ticket-gate: {:?}",
+        reassigned.changes
+    );
+}

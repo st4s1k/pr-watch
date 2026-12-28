@@ -1,6 +1,5 @@
 use crate::icon::{AppIcon, IconError};
 pub use prw_answers::panel::{Badge, IconLook};
-use std::fmt::Write as _;
 use std::sync::{Mutex, OnceLock};
 
 struct CachedIcon {
@@ -48,16 +47,14 @@ impl MenuIcon {
         }
         let mut marks = String::new();
         if look.badge == Some(Badge::Off) {
-            let _ = write!(
-                marks,
-                r##"<circle cx="80" cy="80" r="20" fill="{RED}"/><path d="M80 68 L80 78" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" fill="none"/><path d="M71.955 73.998 A11 11 0 1 0 87.502 73.455" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" fill="none"/>"##
-            );
+            marks.push_str(r#"<circle cx="80" cy="80" r="20" fill=""#);
+            marks.push_str(RED);
+            marks.push_str(r##""/><path d="M80 68 L80 78" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" fill="none"/><path d="M71.955 73.998 A11 11 0 1 0 87.502 73.455" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" fill="none"/>"##);
         }
         if look.dot {
-            let _ = write!(
-                marks,
-                r#"<circle cx="74.07" cy="16.67" r="11" fill="{RED}"/>"#
-            );
+            marks.push_str(r#"<circle cx="74.07" cy="16.67" r="11" fill=""#);
+            marks.push_str(RED);
+            marks.push_str(r#""/>"#);
         }
         let glyph = AppIcon::TEMPLATE_SVG;
         format!(

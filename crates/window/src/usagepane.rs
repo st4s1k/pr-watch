@@ -61,7 +61,6 @@ impl UsagePane<'_> {
     fn body(&mut self, ui: &mut Ui, go: &mut Option<UsageGo>) {
         let t = theme::tokens(ui.ctx());
         let state = self.state;
-        let _ = &self.folds;
         let Some(answer) = state.answer() else {
             if state.failed().is_none() {
                 ui.label(RichText::new("Reading Usage…").color(t.muted));

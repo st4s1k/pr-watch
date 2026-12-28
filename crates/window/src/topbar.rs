@@ -17,7 +17,6 @@ use prw_ui::icons::Icon;
 use prw_ui::loadpanel::LoadFor;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, ChromeLook};
-use std::fmt::Write;
 
 const LEAST_CHIP_TEXT: f32 = 80.0;
 
@@ -196,7 +195,10 @@ impl TopBar<'_> {
         let steps = &answer.check.steps;
         let running = steps.iter().position(|step| step.state == "running");
         if let (Some(at), "Checking") = (running, answer.state.text.as_str()) {
-            let _ = write!(words, " \u{b7} step {} of {}", at + 1, steps.len());
+            words.push_str(" \u{b7} step ");
+            words.push_str(&(at + 1).to_string());
+            words.push_str(" of ");
+            words.push_str(&steps.len().to_string());
         }
     }
 

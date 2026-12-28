@@ -22,7 +22,9 @@ impl Desk for SystemDesk {
                 .iter()
                 .map(|file| file.path().to_path_buf())
                 .collect();
-            let _ = send.send(paths);
+            if let Err(why) = send.send(paths) {
+                tracing::debug!(%why, "file picker receiver dropped");
+            }
         });
         receive
     }

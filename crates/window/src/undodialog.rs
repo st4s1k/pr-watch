@@ -3,7 +3,6 @@ use eframe::egui::{text::LayoutJob, Context, Id, RichText, Style, TextFormat, Te
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::theme::{self, regular, semibold, Palette};
-use std::fmt::Write as _;
 
 #[derive(PartialEq, Eq)]
 enum Answer {
@@ -68,7 +67,8 @@ impl UndoDialog {
         if !list.at.is_empty() {
             let mut said = format!("It undoes the save of {}", list.at);
             if !list.by.is_empty() {
-                let _ = write!(said, ", from {}", list.by);
+                said.push_str(", from ");
+                said.push_str(&list.by);
             }
             said.push('.');
             ui.label(RichText::new(said).color(t.muted));

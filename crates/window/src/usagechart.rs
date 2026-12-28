@@ -419,6 +419,6 @@ impl SourceChartView<'_> {
             has_split: fh.has_split,
             summary: &fh.summary,
         };
-        let _ = FiveHourChart::show(ui, &plot);
+        FiveHourChart::show(ui, &plot);
     }
 }

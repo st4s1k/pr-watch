@@ -256,10 +256,8 @@ impl App {
                 app.close_pane(Pane::Tickets);
             }
         });
+        #[cfg(feature = "plus")]
         self.timed("poll_tickets", |app| {
-            #[cfg(not(feature = "plus"))]
-            let _ = app;
-            #[cfg(feature = "plus")]
             if app.state.tickets.poll_pane(
                 &*app.prw,
                 now,

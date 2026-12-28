@@ -15,20 +15,18 @@ impl MainView {
     pub const WITHOUT_JIRA: [MainView; 2] = [MainView::Reviews, MainView::MyPrs];
     pub const REVIEWS_ONLY: [MainView; 1] = [MainView::Reviews];
 
+    #[cfg(feature = "plus")]
     pub fn shown(jira_signed_in: bool, _dev_tools: bool) -> &'static [MainView] {
-        #[cfg(not(feature = "plus"))]
-        {
-            let _ = jira_signed_in;
-            &Self::REVIEWS_ONLY
+        if jira_signed_in {
+            &Self::ALL
+        } else {
+            &Self::WITHOUT_JIRA
         }
-        #[cfg(feature = "plus")]
-        {
-            if jira_signed_in {
-                &Self::ALL
-            } else {
-                &Self::WITHOUT_JIRA
-            }
-        }
+    }
+
+    #[cfg(not(feature = "plus"))]
+    pub fn shown(_jira_signed_in: bool, _dev_tools: bool) -> &'static [MainView] {
+        &Self::REVIEWS_ONLY
     }
 
     pub fn is_dev(self) -> bool {

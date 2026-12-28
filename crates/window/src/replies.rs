@@ -3,7 +3,6 @@ use eframe::egui::{Id, RichText, Ui};
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::theme;
 use prw_ui::widgets;
-use std::fmt::Write as _;
 
 pub struct Replies;
 
@@ -27,7 +26,8 @@ impl Replies {
         if let Some(wait) = &thread.wait {
             let mut said = format!("waiting for the review's answer since {}", wait.since);
             if !wait.why.is_empty() {
-                let _ = write!(said, " · {}", wait.why);
+                said.push_str(" · ");
+                said.push_str(&wait.why);
             }
             ui.label(RichText::new(said).color(t.muted));
         }

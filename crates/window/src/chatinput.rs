@@ -4,7 +4,6 @@ use base64::Engine;
 use eframe::egui::{Color32, ColorImage, ImageSource};
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::{ExtendedColorType, ImageEncoder};
-use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -202,7 +201,9 @@ impl ChatInput {
             self.text.push('\n');
         }
         for line in said.split('\n') {
-            let _ = writeln!(self.text, "> {line}");
+            self.text.push_str("> ");
+            self.text.push_str(line);
+            self.text.push('\n');
         }
     }
 

@@ -58,7 +58,9 @@ impl Dock {
 
 fn knock(knock: Knock) {
     if let Some((clicks, wake)) = CLICKS.get() {
-        let _ = clicks.try_send(knock);
+        if let Err(why) = clicks.try_send(knock) {
+            tracing::warn!(%why, "dock knock dropped");
+        }
         wake.request_repaint();
     }
 }

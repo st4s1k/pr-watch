@@ -298,7 +298,9 @@ pub(crate) fn never<T>() -> Receiver<T> {
 
 fn no_answer<T>(value: T) -> Receiver<T> {
     let (send, receive) = std::sync::mpsc::sync_channel(1);
-    let _ = send.send(value);
+    if let Err(why) = send.send(value) {
+        tracing::warn!(%why, "no_answer channel send failed");
+    }
     receive
 }
 

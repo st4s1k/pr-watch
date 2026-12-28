@@ -34,7 +34,9 @@ impl Wake {
         let wake = self.clone();
         std::thread::spawn(move || {
             if let Ok(answer) = panic::catch_unwind(AssertUnwindSafe(work)) {
-                let _ = send.send(answer);
+                if let Err(why) = send.send(answer) {
+                    tracing::debug!(%why, "wake thread receiver dropped");
+                }
             }
             drop(send);
             wake.now();

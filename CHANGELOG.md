@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in window
+
+- **Changed** Nothing changes for you, only internal code. `crates/window` now logs or avoids all 39 silent error drops instead of discarding them.
+
 ### Auto-pick models and effort in Settings
 
 - **Added** an **Auto-pick** button in **Settings** under **AI provider**, in the **Model per kind** header. It runs one short tool-less session on your active signed-in provider and picks suitable models and efforts from the live list.

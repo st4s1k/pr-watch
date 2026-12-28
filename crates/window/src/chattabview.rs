@@ -273,7 +273,7 @@ impl ChatTabView<'_> {
                 trace_open: false,
                 round: RoundState::Ready,
             };
-            let _ = view.show(ui);
+            view.show(ui);
         }
     }
 

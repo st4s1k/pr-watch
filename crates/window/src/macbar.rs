@@ -13,6 +13,12 @@ use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
+fn warn_menu<E: std::fmt::Display>(what: &str, result: Result<(), E>) {
+    if let Err(why) = result {
+        tracing::warn!(%why, what, "menu update failed");
+    }
+}
+
 pub struct MacBar;
 
 struct MacItem {
@@ -56,21 +62,27 @@ impl Bar for MacBar {
             else {
                 return;
             };
-            let _ = clicks.try_send(Click::physical(
+            if let Err(why) = clicks.try_send(Click::physical(
                 rect.position.x,
                 rect.position.y,
                 rect.size.width,
                 rect.size.height,
                 screen_for_click(),
-            ));
+            )) {
+                tracing::warn!(%why, "tray click dropped");
+            }
             wake.request_repaint();
         }));
         MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
             if let Some(choice) = Choice::named(event.id.as_ref()) {
-                let _ = choices.try_send(choice);
+                if let Err(why) = choices.try_send(choice) {
+                    tracing::warn!(%why, "tray menu choice dropped");
+                }
                 wake_menu.request_repaint();
             } else if let Some(action) = MenuAction::from_id(event.id.as_ref()) {
-                let _ = menu_actions.try_send(action);
+                if let Err(why) = menu_actions.try_send(action) {
+                    tracing::warn!(%why, "app menu action dropped");
+                }
                 wake_menu.request_repaint();
             }
         })));
@@ -95,11 +107,14 @@ impl Bar for MacBar {
 impl Item for MacItem {
     fn set_icon(&self, rgba: Vec<u8>, side: u32, template: bool) {
         if let Ok(icon) = Icon::from_rgba(rgba, side, side) {
-            let _ = if template {
+            let result = if template {
                 self.icon.set_icon_templated(Some(icon))
             } else {
                 self.icon.set_icon(Some(icon))
             };
+            if let Err(why) = result {
+                tracing::warn!(%why, "tray icon update failed");
+            }
             if self.highlighted.get() {
                 self.apply_highlight(true);
             }
@@ -120,34 +135,39 @@ impl Item for MacItem {
     }
 
     fn set_tooltip(&self, tip: &str) {
-        let _ = self.icon.set_tooltip(Some(tip));
+        if let Err(why) = self.icon.set_tooltip(Some(tip)) {
+            tracing::warn!(%why, "tray tooltip update failed");
+        }
     }
 
     fn set_menu(&self, entries: &[Entry]) {
         let menu = Menu::new();
         for entry in entries {
-            let _ = match entry {
-                Entry::Line(text) => menu.append(&MenuItem::new(text, false, None)),
-                Entry::Separator => menu.append(&PredefinedMenuItem::separator()),
-                Entry::Item {
-                    choice,
-                    title,
-                    enabled,
-                    checked: None,
-                } => menu.append(&MenuItem::with_id(choice.name(), title, *enabled, None)),
-                Entry::Item {
-                    choice,
-                    title,
-                    enabled,
-                    checked: Some(on),
-                } => menu.append(&CheckMenuItem::with_id(
-                    choice.name(),
-                    title,
-                    *enabled,
-                    *on,
-                    None,
-                )),
-            };
+            warn_menu(
+                "tray menu entry",
+                match entry {
+                    Entry::Line(text) => menu.append(&MenuItem::new(text, false, None)),
+                    Entry::Separator => menu.append(&PredefinedMenuItem::separator()),
+                    Entry::Item {
+                        choice,
+                        title,
+                        enabled,
+                        checked: None,
+                    } => menu.append(&MenuItem::with_id(choice.name(), title, *enabled, None)),
+                    Entry::Item {
+                        choice,
+                        title,
+                        enabled,
+                        checked: Some(on),
+                    } => menu.append(&CheckMenuItem::with_id(
+                        choice.name(),
+                        title,
+                        *enabled,
+                        *on,
+                        None,
+                    )),
+                },
+            );
         }
         self.icon.set_menu(Some(Box::new(menu)));
     }
@@ -155,64 +175,85 @@ impl Item for MacItem {
     fn set_app_menu(&self, menu: &AppMenu) {
         let app = Submenu::new("PR Watch", true);
         let settings_key = Accelerator::new(Modifiers::META, Code::Comma);
-        let _ = app.append_items(&[
-            &PredefinedMenuItem::about(None, None),
-            &PredefinedMenuItem::separator(),
-            &MenuItem::with_id(
-                MenuAction::Settings.id(),
-                "Settings…",
-                true,
-                Some(settings_key),
-            ),
-            &PredefinedMenuItem::separator(),
-            &PredefinedMenuItem::services(None),
-            &PredefinedMenuItem::separator(),
-            &PredefinedMenuItem::hide(None),
-            &PredefinedMenuItem::hide_others(None),
-            &PredefinedMenuItem::show_all(None),
-            &PredefinedMenuItem::separator(),
-            &PredefinedMenuItem::quit(None),
-        ]);
+        warn_menu(
+            "app submenu",
+            app.append_items(&[
+                &PredefinedMenuItem::about(None, None),
+                &PredefinedMenuItem::separator(),
+                &MenuItem::with_id(
+                    MenuAction::Settings.id(),
+                    "Settings…",
+                    true,
+                    Some(settings_key),
+                ),
+                &PredefinedMenuItem::separator(),
+                &PredefinedMenuItem::services(None),
+                &PredefinedMenuItem::separator(),
+                &PredefinedMenuItem::hide(None),
+                &PredefinedMenuItem::hide_others(None),
+                &PredefinedMenuItem::show_all(None),
+                &PredefinedMenuItem::separator(),
+                &PredefinedMenuItem::quit(None),
+            ]),
+        );
 
         let view = Submenu::new("View", true);
-        let _ = view.append(&MenuItem::with_id(
-            MenuAction::ResetLayout.id(),
-            "Reset layout",
-            true,
-            None,
-        ));
-        let _ = view.append(&PredefinedMenuItem::separator());
-        for item in &menu.view_panes {
-            let _ = view.append(&MenuItem::with_id(
-                item.action.id(),
-                item.title(),
-                item.enabled,
+        warn_menu(
+            "view reset layout",
+            view.append(&MenuItem::with_id(
+                MenuAction::ResetLayout.id(),
+                "Reset layout",
+                true,
                 None,
-            ));
+            )),
+        );
+        warn_menu(
+            "view separator",
+            view.append(&PredefinedMenuItem::separator()),
+        );
+        for item in &menu.view_panes {
+            warn_menu(
+                "view pane",
+                view.append(&MenuItem::with_id(
+                    item.action.id(),
+                    item.title(),
+                    item.enabled,
+                    None,
+                )),
+            );
         }
 
         let help = Submenu::new("Help", true);
-        let _ = help.append(&MenuItem::with_id(
-            MenuAction::Welcome.id(),
-            "Welcome",
-            true,
-            None,
-        ));
-        let _ = help.append(&MenuItem::with_id(
-            MenuAction::Documentation.id(),
-            "Documentation",
-            true,
-            None,
-        ));
-        let _ = help.append(&MenuItem::with_id(
-            MenuAction::ReportBug.id(),
-            "Report a bug\u{2026}",
-            true,
-            None,
-        ));
+        warn_menu(
+            "help welcome",
+            help.append(&MenuItem::with_id(
+                MenuAction::Welcome.id(),
+                "Welcome",
+                true,
+                None,
+            )),
+        );
+        warn_menu(
+            "help documentation",
+            help.append(&MenuItem::with_id(
+                MenuAction::Documentation.id(),
+                "Documentation",
+                true,
+                None,
+            )),
+        );
+        warn_menu(
+            "help report bug",
+            help.append(&MenuItem::with_id(
+                MenuAction::ReportBug.id(),
+                "Report a bug\u{2026}",
+                true,
+                None,
+            )),
+        );
 
         let bar = Menu::new();
-        let _ = bar.append_items(&[&app, &view, &help]);
+        warn_menu("menu bar", bar.append_items(&[&app, &view, &help]));
         bar.init_for_nsapp();
         help.set_as_help_menu_for_nsapp();
         *self.app_menu.borrow_mut() = Some(bar);

@@ -111,7 +111,7 @@ impl PictureGrid {
                 }
             }
             Tile::Loading { name } => {
-                let _ = Self::loading_card(ui, name);
+                Self::loading_card(ui, name);
             }
             Tile::Unasked { id, name } => {
                 let rect = Self::loading_card(ui, name);

@@ -189,7 +189,7 @@ impl TicketBody<'_> {
     fn parts(ui: &mut Ui, parts: &[ShownPart], pictures: &mut TicketPictures, key: &str) {
         for (idx, part) in parts.iter().enumerate() {
             if !part.blocks.is_empty() || part.pictures.is_empty() {
-                let _ = ChatView {
+                ChatView {
                     blocks: &part.blocks,
                 }
                 .show(ui);

@@ -10,9 +10,12 @@ pub struct FreeLater;
 impl FreeLater {
     pub fn hand<T: Send + 'static>(old: T) {
         HANDED.set(HANDED.get() + 1);
-        let _ = thread::Builder::new()
+        if let Err(why) = thread::Builder::new()
             .name("prw-free".into())
-            .spawn(move || drop(old));
+            .spawn(move || drop(old))
+        {
+            tracing::warn!(%why, "could not spawn prw-free thread");
+        }
     }
 
     pub fn handed() -> usize {

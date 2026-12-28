@@ -108,8 +108,8 @@ impl Plugin for ChatCopy {
 
 impl ChatCopy {
     pub fn register(ctx: &Context) {
-        let _ = ctx.plugin_or_default::<LabelSelectionState>();
-        let _ = ctx.plugin_or_default::<Self>();
+        ctx.plugin_or_default::<LabelSelectionState>();
+        ctx.plugin_or_default::<Self>();
     }
 
     pub fn record(

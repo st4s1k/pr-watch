@@ -22,7 +22,6 @@ use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::theme;
 use prw_ui::wholefacts::WholeFacts;
 use prw_ui::widgets;
-use std::fmt::Write as _;
 
 pub struct FoldBody;
 
@@ -401,10 +400,12 @@ impl FoldBody {
             suffix.push_str(" · required");
         }
         if !opens.at.is_empty() {
-            let _ = write!(suffix, " · {}", opens.at);
+            suffix.push_str(" · ");
+            suffix.push_str(&opens.at);
         }
         if opens.rerun.state == FoldStep::Running {
-            let _ = write!(suffix, " · re-running · started {}", opens.rerun.started);
+            suffix.push_str(" · re-running · started ");
+            suffix.push_str(&opens.rerun.started);
         }
         let mut pressed = None;
         if !opens.name.is_empty() {
@@ -652,10 +653,12 @@ impl FoldBody {
         if !opens.by.is_empty() || !opens.at.is_empty() {
             let mut meta = format!("handed by {}, {}", opens.by, opens.at);
             if let Some(why) = opens.why.as_ref().filter(|w| !w.text.is_empty()) {
-                let _ = write!(meta, " · {}", why.text);
+                meta.push_str(" · ");
+                meta.push_str(&why.text);
             }
             if let Some(done) = opens.done.as_ref().filter(|d| !d.did.is_empty()) {
-                let _ = write!(meta, " · done: {}", done.did);
+                meta.push_str(" · done: ");
+                meta.push_str(&done.did);
                 if done.pushed {
                     meta.push_str(" · pushed");
                 }

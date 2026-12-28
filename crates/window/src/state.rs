@@ -233,7 +233,7 @@ impl State {
 
     pub fn poll_chat(
         &mut self,
-        ctx: &Context,
+        _ctx: &Context,
         prw: &dyn Prw,
         now: f64,
         chat: bool,
@@ -249,7 +249,6 @@ impl State {
             self.chats.open(prw, ChatUse::needed(&ask));
             opened = true;
         }
-        let _ = ctx;
         opened
     }
 

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One database connection per guard refusal
+
+- **Fixed** Recording a guard refusal now uses one database connection and one write transaction instead of opening SQLite separately for each step.
+- **Changed** The 200-step and 201-program `WeekStats` limit tests now run in memory alongside a small database wiring test so they finish in under a second.
+
 ### Single running check label on My PRs
 
 - **Changed** When one required check runs, your PR row now shows `Waits for check - <name>` instead of `Waits for <name>`.

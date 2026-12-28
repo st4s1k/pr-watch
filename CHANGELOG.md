@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Shared tooltip behaviour across the app
+
+- **Changed** Every tooltip in the window now closes when you press `Escape` and avoids covering pane headers.
+  This includes hover tips on disabled controls.
+- **Changed** Screen readers now receive tooltip text as a control description without labeling unnamed layout
+  containers before hover.
+
 ### Default write switches to off in Settings
 
 - **Fixed** A config without outgoing write switches now shows all six as off in Settings instead of on.

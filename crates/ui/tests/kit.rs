@@ -153,6 +153,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::status_in", "status"),
     ("widgets.rs::status", "status"),
     ("widgets.rs::tooltip", "tooltip"),
+    ("widgets.rs::disabled_tooltip", "tooltip"),
     ("loadmeter.rs::show_with", "load-meter"),
     ("loadmeter.rs::draw", "load-meter"),
     ("loadmeter.rs::draw_with", "load-meter"),

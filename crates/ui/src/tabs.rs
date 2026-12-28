@@ -410,7 +410,7 @@ impl TabStrip<'_> {
             widgets::focus_ring(ui, rect, theme::corner());
         }
         if always_tip || cut {
-            response.on_hover_text(title)
+            widgets::tooltip(response, title)
         } else {
             response
         }

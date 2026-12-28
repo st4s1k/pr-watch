@@ -161,7 +161,7 @@ impl RowView<'_> {
             top += high;
         }
         let response = if head.cut {
-            response.on_hover_text(row.title.as_str())
+            widgets::tooltip(response, row.title.as_str())
         } else {
             response
         };

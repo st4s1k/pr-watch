@@ -448,3 +448,67 @@ fn margin_literal_guard_catches_scratch_file() {
         .any(|hit| hit.contains("Margin::symmetric(4, 2)")));
     assert!(found.iter().any(|hit| hit.contains("Margin::same(6)")));
 }
+
+fn hover_text_hits(root: &Path, dirs: &[&str]) -> Vec<String> {
+    let mut files = vec![];
+    for dir in dirs {
+        board_sources(&root.join(dir), &mut files);
+    }
+    let mut hits = vec![];
+    for file in files {
+        let rel = rel_path(root, &file);
+        if rel == "crates/ui/src/widgets.rs" {
+            continue;
+        }
+        let text = fs::read_to_string(&file).unwrap();
+        for (idx, raw) in text.lines().enumerate() {
+            let line = raw.split("//").next().unwrap_or("");
+            for needle in [".on_hover_text(", ".on_disabled_hover_text("] {
+                if line.contains(needle) {
+                    hits.push(format!("{rel}:{}: {needle}", idx + 1));
+                }
+            }
+        }
+    }
+    hits.sort();
+    hits
+}
+
+#[test]
+fn no_raw_hover_text_outside_widgets() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let hits = hover_text_hits(&root, &["crates/ui/src", "crates/window/src"]);
+    assert!(
+        hits.is_empty(),
+        "use prw_ui::widgets::tooltip or disabled_tooltip instead of raw hover text:\n{}",
+        hits.join("\n")
+    );
+}
+
+#[test]
+fn hover_text_guard_catches_scratch_file() {
+    let dir = std::env::temp_dir().join(format!("prw-hover-guard-{}", std::process::id()));
+    let ui_src = dir.join("crates/ui/src");
+    let win_src = dir.join("crates/window/src");
+    fs::create_dir_all(&ui_src).unwrap();
+    fs::create_dir_all(&win_src).unwrap();
+    fs::write(
+        ui_src.join("widgets.rs"),
+        "let _ = r.on_hover_text(\"ok\");\nlet _ = r.on_disabled_hover_text(\"ok\");\n",
+    )
+    .unwrap();
+    fs::write(
+        win_src.join("sample.rs"),
+        "let _ = a.on_hover_text(\"one\");\nlet _ = b.on_disabled_hover_text(\"two\");\n",
+    )
+    .unwrap();
+    let found = hover_text_hits(&dir, &["crates/ui/src", "crates/window/src"]);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(
+        found,
+        vec![
+            "crates/window/src/sample.rs:1: .on_hover_text(",
+            "crates/window/src/sample.rs:2: .on_disabled_hover_text(",
+        ]
+    );
+}

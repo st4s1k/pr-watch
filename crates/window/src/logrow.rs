@@ -5,6 +5,7 @@ use prw_answers::logs::LogLine;
 use prw_types::clock;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
+use prw_ui::widgets;
 use std::borrow::Cow;
 
 pub struct LogRow<'a> {
@@ -73,7 +74,7 @@ impl<'a> LogRow<'a> {
         ui.painter()
             .galley(Pos2::new(left, when_top), when, t.muted);
         let response = match full {
-            Some(full) => response.on_hover_text(full),
+            Some(full) => widgets::tooltip(response, full),
             None => response,
         };
         if self.link {

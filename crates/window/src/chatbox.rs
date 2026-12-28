@@ -177,15 +177,19 @@ impl ChatBox<'_> {
             .inner;
         let mut pick = false;
         Popup::menu(&plus).id(menu).show(|ui| {
-            if controls::menu_item(ui, "Picture or file\u{2026}")
-                .on_hover_text("Attach a screenshot, a log or another file")
-                .clicked()
+            if widgets::tooltip(
+                controls::menu_item(ui, "Picture or file\u{2026}"),
+                "Attach a screenshot, a log or another file",
+            )
+            .clicked()
             {
                 pick = true;
             }
-            if controls::menu_item(ui, "Text\u{2026}")
-                .on_hover_text("Attach a text you paste: a thread, notes or a log")
-                .clicked()
+            if widgets::tooltip(
+                controls::menu_item(ui, "Text\u{2026}"),
+                "Attach a text you paste: a thread, notes or a log",
+            )
+            .clicked()
             {
                 self.input.adding.get_or_insert_default();
                 let text_id = self.added_text_id();

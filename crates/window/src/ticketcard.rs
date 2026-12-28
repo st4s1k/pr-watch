@@ -408,8 +408,8 @@ impl TicketCardView<'_> {
                         } else {
                             &chip.cli_why
                         };
-                        ui.label(RichText::new(&chip.cli_name).color(t.muted))
-                            .on_hover_text(tip);
+                        let label = ui.label(RichText::new(&chip.cli_name).color(t.muted));
+                        widgets::tooltip(label, tip);
                     }
                 });
             }

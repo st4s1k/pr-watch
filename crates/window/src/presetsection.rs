@@ -88,9 +88,11 @@ impl PresetsSection<'_> {
             if widgets::link(ui, "+ Add preset", false).clicked() {
                 self.open(asks, "blank", "");
             }
-            if widgets::link(ui, "+ Add from your config", false)
-                .on_hover_text("The repos you watch with their switches, your working hours, check interval and Jira team, as saved")
-                .clicked()
+            if widgets::tooltip(
+                widgets::link(ui, "+ Add from your config", false),
+                "The repos you watch with their switches, your working hours, check interval and Jira team, as saved",
+            )
+            .clicked()
             {
                 self.open(asks, "config", "");
             }
@@ -136,9 +138,11 @@ impl PresetsSection<'_> {
                 if edit.clicked() {
                     self.open(asks, "edit", title);
                 }
-                if apply
-                    .on_hover_text(format!("Add the repos of {title} and set their switches"))
-                    .clicked()
+                if widgets::tooltip(
+                    apply,
+                    &format!("Add the repos of {title} and set their switches"),
+                )
+                .clicked()
                 {
                     asks.push(ToolAsk::Repos {
                         key: "preset use".into(),
@@ -193,7 +197,7 @@ impl PresetsSection<'_> {
                     egui::WidgetInfo::labeled(egui::accesskit::Role::TextInput, true, label)
                 });
                 if !help.is_empty() {
-                    res.on_hover_text(help);
+                    widgets::tooltip(res, help);
                 }
             });
             if let Some(why) = errors.get(error_key).filter(|_| !error_key.is_empty()) {
@@ -212,7 +216,10 @@ impl PresetsSection<'_> {
         repos.widget_info(|| {
             egui::WidgetInfo::labeled(egui::accesskit::Role::MultilineTextInput, true, "Repos")
         });
-        repos.on_hover_text("One repo a line: owner/name | short name | host | off | why. The host empty is the preset's; off leaves automatic review off for it.");
+        widgets::tooltip(
+            repos,
+            "One repo a line: owner/name | short name | host | off | why. The host empty is the preset's; off leaves automatic review off for it.",
+        );
         for (key, why) in errors.iter().filter(|(key, _)| key.starts_with("repos")) {
             toolparts::red(ui, Self::repo_error(key, why));
         }
@@ -294,11 +301,14 @@ impl PresetsSection<'_> {
         ui.add_space(theme::ROW_GAP);
         let fetching = self.state.presses.is_flying("refs fetch");
         let words = if fetching { "Fetching…" } else { "Fetch now" };
-        if ui
+        let fetch = ui
             .add_enabled_ui(!fetching, |ui| widgets::link(ui, words, false))
-            .inner
-            .on_hover_text("Fetch each repo and Confluence page now; nothing else changes")
-            .clicked()
+            .inner;
+        if widgets::tooltip(
+            fetch,
+            "Fetch each repo and Confluence page now; nothing else changes",
+        )
+        .clicked()
         {
             asks.push(ToolAsk::Repos {
                 key: "refs fetch".into(),
@@ -333,8 +343,9 @@ impl PresetsSection<'_> {
                         row.path.clone()
                     };
                     let words = RichText::new(&row.name).font(font).color(t.text);
-                    ui.add(Label::new(words).truncate().show_tooltip_when_elided(false))
-                        .on_hover_text(tip);
+                    let label =
+                        ui.add(Label::new(words).truncate().show_tooltip_when_elided(false));
+                    widgets::tooltip(label, &tip);
                 });
                 let colour = if row.bad { t.red } else { t.muted };
                 ui.add(Label::new(RichText::new(&row.line).color(colour)).wrap());

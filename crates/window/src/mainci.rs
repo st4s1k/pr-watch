@@ -4,6 +4,7 @@ use prw_answers::logs::LogLine;
 pub use prw_answers::mineparts::{FailingCheck, MainCi, MainCiState, RunningCheck};
 use prw_types::clock;
 use prw_ui::theme;
+use prw_ui::widgets;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DotLook {
@@ -127,7 +128,7 @@ impl<'a> CiDot<'a> {
         } else {
             response
         };
-        let response = response.on_hover_text(self.hover(clock::now()));
+        let response = widgets::tooltip(response, &self.hover(clock::now()));
         if let Some(target) = url.filter(|_| response.clicked()) {
             ui.ctx().open_url(OpenUrl::new_tab(target));
             return true;

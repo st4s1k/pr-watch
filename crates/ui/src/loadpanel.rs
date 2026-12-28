@@ -207,8 +207,8 @@ impl LoadPanel {
             "1 min {:.1} \u{b7} 5 min {:.1} \u{b7} 15 min {:.1}",
             r.load[0], r.load[1], r.load[2]
         );
-        ui.label(RichText::new(answer).font(semibold(HEADING)).color(colour))
-            .on_hover_text(tip);
+        let summary = ui.label(RichText::new(answer).font(semibold(HEADING)).color(colour));
+        crate::widgets::tooltip(summary, &tip);
         ui.add_space(ROW_GAP);
         let load = if about == LoadFor::Builds {
             format!(

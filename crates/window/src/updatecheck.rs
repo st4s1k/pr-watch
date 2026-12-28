@@ -32,9 +32,11 @@ impl UpdateCheck {
 
     pub fn ui(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
-        let pressed = widgets::link(ui, "Check for updates", false)
-            .on_hover_text("Look for a new version of PR Watch now")
-            .clicked();
+        let pressed = widgets::tooltip(
+            widgets::link(ui, "Check for updates", false),
+            "Look for a new version of PR Watch now",
+        )
+        .clicked();
         match (&self.running, &self.said) {
             (Some(_), _) => {
                 ui.label(RichText::new("Looking for updates…").color(t.muted));

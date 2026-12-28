@@ -119,9 +119,8 @@ impl<'a> Line<'a> {
             let rect = Rect::from_min_size(Pos2::new(from, self.cy - size.y / 2.0), size);
             let id = self.ui.next_auto_id();
             self.ui.skip_ahead_auto_ids(1);
-            self.ui
-                .interact(rect, id, Sense::hover())
-                .on_hover_text(tip);
+            let response = self.ui.interact(rect, id, Sense::hover());
+            widgets::tooltip(response, tip);
         }
     }
 

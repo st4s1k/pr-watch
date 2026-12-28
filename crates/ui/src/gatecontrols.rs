@@ -315,7 +315,7 @@ impl GateControls {
         let label_resp = if hover.is_empty() {
             label_resp
         } else {
-            label_resp.on_hover_text(hover)
+            crate::widgets::tooltip(label_resp, hover)
         };
         let row_resp = ui
             .vertical(|ui| {
@@ -328,7 +328,7 @@ impl GateControls {
         let row_resp = if hover.is_empty() {
             row_resp
         } else {
-            row_resp.on_hover_text(hover)
+            crate::widgets::tooltip(row_resp, hover)
         };
         ui.end_row();
         (label_resp.hovered() || row_resp.hovered())

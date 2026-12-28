@@ -243,7 +243,7 @@ impl DidDialog {
         );
         ui.painter()
             .galley(Pos2::new(left, rect.top() + theme::ROW), says, t.muted);
-        response.on_hover_text(&step.says).clicked()
+        widgets::tooltip(response, &step.says).clicked()
     }
 
     fn mark(ui: &mut Ui, t: &Palette, state: StepState, at: Pos2) {
@@ -296,8 +296,8 @@ impl DidDialog {
                 ui.set_max_width(ui.available_width() - theme::KIT_BADGE_SIZE.x);
                 ui.add(egui::Label::new(Self::what(row, ink)).wrap());
                 if !row.why.is_empty() {
-                    ui.add(egui::Label::new(RichText::new(&row.why).color(muted)).wrap())
-                        .on_hover_text(&row.why);
+                    let why = ui.add(egui::Label::new(RichText::new(&row.why).color(muted)).wrap());
+                    widgets::tooltip(why, &row.why);
                 }
             });
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {

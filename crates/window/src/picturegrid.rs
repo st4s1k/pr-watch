@@ -198,7 +198,7 @@ impl PictureGrid {
             ui.painter()
                 .rect_stroke(rect, CornerRadius::same(r), stroke, StrokeKind::Inside);
         }
-        response.on_hover_text(tip).clicked()
+        widgets::tooltip(response, &tip).clicked()
     }
 
     fn paint_preview(ui: &Ui, preview: Rect, source: &ImageSource<'static>) {
@@ -291,7 +291,7 @@ impl PictureGrid {
                 StrokeKind::Inside,
             );
         }
-        response.on_hover_text(format!("{name} \u{2014} {READING}"));
+        widgets::tooltip(response, &format!("{name} \u{2014} {READING}"));
         rect
     }
 
@@ -353,7 +353,7 @@ impl PictureGrid {
             );
             ui.painter().galley(text_pos, galley, look.name_ink);
         }
-        response.on_hover_text(tip);
+        widgets::tooltip(response, tip);
     }
 
     fn unsupported_look(t: &Palette) -> ChipLook {

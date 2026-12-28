@@ -327,8 +327,7 @@ impl ReviewDetail<'_> {
                 };
                 let place = InPlace::of(self.pending, &action);
                 let pressed = !place.draw(ui)
-                    && widgets::link(ui, &approve.words, false)
-                        .on_hover_text(&approve.tip)
+                    && widgets::tooltip(widgets::link(ui, &approve.words, false), &approve.tip)
                         .clicked();
                 place.reason(ui);
                 if pressed {
@@ -349,8 +348,7 @@ impl ReviewDetail<'_> {
                 };
                 let place = InPlace::listed(self.pending, &action, Listed::Reviews);
                 let pressed = !place.draw(ui)
-                    && widgets::link(ui, &quiet.words, false)
-                        .on_hover_text(&quiet.tip)
+                    && widgets::tooltip(widgets::link(ui, &quiet.words, false), &quiet.tip)
                         .clicked();
                 place.reason(ui);
                 if pressed {
@@ -363,10 +361,7 @@ impl ReviewDetail<'_> {
                 } else {
                     "Every step and what it did, in a panel"
                 };
-                if widgets::link(ui, "What it did", false)
-                    .on_hover_text(tip)
-                    .clicked()
-                {
+                if widgets::tooltip(widgets::link(ui, "What it did", false), tip).clicked() {
                     *go = Some(ReviewsGo::Did {
                         repo: row.repo.clone(),
                         number: row.number,
@@ -396,12 +391,14 @@ impl ReviewDetail<'_> {
         };
         let place = InPlace::of(self.pending, &action);
         let pressed = !place.draw(ui)
-            && if card.approve.is_none() {
-                widgets::main_button(ui, &press.words)
-            } else {
-                widgets::link(ui, &press.words, false)
-            }
-            .on_hover_text(&press.tip)
+            && widgets::tooltip(
+                if card.approve.is_none() {
+                    widgets::main_button(ui, &press.words)
+                } else {
+                    widgets::link(ui, &press.words, false)
+                },
+                &press.tip,
+            )
             .clicked();
         place.reason(ui);
         if pressed {
@@ -422,13 +419,10 @@ impl ReviewDetail<'_> {
         let Some(press) = &card.go else { return };
         if press.off {
             let drawn = ui.add_enabled_ui(false, |ui| widgets::link(ui, &press.words, false));
-            drawn.inner.on_disabled_hover_text(&press.tip);
+            widgets::disabled_tooltip(drawn.inner, &press.tip);
             return;
         }
-        if widgets::link(ui, &press.words, false)
-            .on_hover_text(&press.tip)
-            .clicked()
-        {
+        if widgets::tooltip(widgets::link(ui, &press.words, false), &press.tip).clicked() {
             *go = Some(if press.asks {
                 ReviewsGo::AskNow(ReviewAsk::new(
                     &self.row.repo,
@@ -489,7 +483,7 @@ impl ReviewDetail<'_> {
         let drawn = if pill.tip.is_empty() {
             drawn
         } else {
-            drawn.on_hover_text(&pill.tip)
+            widgets::tooltip(drawn, &pill.tip)
         };
         if let Some(url) = url.filter(|_| drawn.clicked()) {
             ui.ctx().open_url(OpenUrl::new_tab(url));
@@ -502,9 +496,7 @@ impl ReviewDetail<'_> {
         } else {
             (&more.words, &more.tip)
         };
-        parts::pill_link(ui, words, more.tone.pill(), false)
-            .on_hover_text(tip)
-            .clicked()
+        widgets::tooltip(parts::pill_link(ui, words, more.tone.pill(), false), tip).clicked()
     }
 
     fn stops(ui: &mut Ui, stops: &[String]) {
@@ -559,7 +551,7 @@ impl ReviewDetail<'_> {
                     .color(run.tone.tone().colour(t));
                 let label = ui.label(words);
                 if !run.tip.is_empty() {
-                    label.on_hover_text(&run.tip);
+                    widgets::tooltip(label, &run.tip);
                 }
             }
         });

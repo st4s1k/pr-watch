@@ -6,6 +6,7 @@ use prw_answers::settings::{AutoPickResult, ModelsSnapshot};
 use prw_ui::controls;
 use prw_ui::spin::Spin;
 use prw_ui::theme;
+use prw_ui::widgets;
 use std::sync::mpsc::Receiver;
 
 #[derive(Default)]
@@ -95,7 +96,7 @@ impl AutoPickState {
                 asks.push(SettingsAsk::AutoPickModels);
             }
             if !signed_in {
-                button.on_disabled_hover_text("Sign in to an AI provider first.");
+                widgets::disabled_tooltip(button, "Sign in to an AI provider first.");
             }
         }
     }

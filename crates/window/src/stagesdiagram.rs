@@ -429,7 +429,7 @@ impl Diagram<'_> {
         if said.is_empty() {
             response
         } else {
-            response.on_hover_text(said.join(" \u{b7} "))
+            widgets::tooltip(response, &said.join(" \u{b7} "))
         }
     }
 

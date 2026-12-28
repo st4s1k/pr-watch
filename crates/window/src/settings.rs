@@ -1180,11 +1180,11 @@ impl Settings<'_> {
                     }
                 }
                 ui.add_space(theme::SECTION_BREAK);
-                if widgets::link(ui, "Undo last save", false)
-                    .on_hover_text(
-                        "Lists what the last save changed, then asks before putting it back",
-                    )
-                    .clicked()
+                if widgets::tooltip(
+                    widgets::link(ui, "Undo last save", false),
+                    "Lists what the last save changed, then asks before putting it back",
+                )
+                .clicked()
                 {
                     asks.push(SettingsAsk::Tool(Box::new(ToolAsk::Undo)));
                 }

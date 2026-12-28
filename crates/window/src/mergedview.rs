@@ -231,10 +231,12 @@ impl MergedView<'_> {
     }
 
     fn clear_link(&self, ui: &mut Ui) -> Option<MergedGo> {
-        widgets::link(ui, "Clear all", false)
-            .on_hover_text("Takes them all off this page; nothing changes on GitHub")
-            .clicked()
-            .then_some(MergedGo::Clear(self.which))
+        widgets::tooltip(
+            widgets::link(ui, "Clear all", false),
+            "Takes them all off this page; nothing changes on GitHub",
+        )
+        .clicked()
+        .then_some(MergedGo::Clear(self.which))
     }
 
     fn branches_link(&self, ui: &mut Ui) -> Option<MergedGo> {
@@ -333,7 +335,7 @@ impl MergedView<'_> {
         ui.painter()
             .galley(Pos2::new(left, cy - title.size().y / 2.0), title, t.text);
         if cut {
-            label.on_hover_text(&row.title);
+            widgets::tooltip(label, &row.title);
         }
     }
 
@@ -423,7 +425,7 @@ impl MergedView<'_> {
         };
         let hover: Vec<String> = line_text.into_iter().chain(unread).collect();
         if !hover.is_empty() {
-            said.on_hover_text(hover.join("\n"));
+            widgets::tooltip(said, &hover.join("\n"));
         }
     }
 
@@ -453,9 +455,9 @@ impl MergedView<'_> {
             let response = if deleting || delete.tip.is_empty() {
                 response
             } else if works {
-                response.on_hover_text(&delete.tip)
+                widgets::tooltip(response, &delete.tip)
             } else {
-                response.on_disabled_hover_text(&delete.tip)
+                widgets::disabled_tooltip(response, &delete.tip)
             };
             if works && response.clicked() {
                 go = Some(MergedGo::Branch(row.key.clone()));

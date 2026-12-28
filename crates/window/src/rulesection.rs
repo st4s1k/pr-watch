@@ -502,11 +502,11 @@ impl RulesSection<'_> {
                 "nothing" => "no effect",
                 _ => "disagrees",
             };
-            ui.add(
+            let label = ui.add(
                 egui::Label::new(RichText::new(name).small().color(t.amber))
                     .sense(egui::Sense::hover()),
-            )
-            .on_hover_text(&odd.text);
+            );
+            widgets::tooltip(label, &odd.text);
         } else if !wins.is_empty() {
             ui.add(
                 egui::Label::new(
@@ -770,7 +770,7 @@ impl RulesSection<'_> {
                             };
                             let res = ui.label(RichText::new(name).color(t.muted));
                             if column.members.len() > 1 {
-                                res.on_hover_text(column.members.join(", "));
+                                widgets::tooltip(res, &column.members.join(", "));
                             }
                         });
                     }

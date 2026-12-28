@@ -126,12 +126,13 @@ impl TerminalPane<'_> {
 
     fn folder_picker(&self, ui: &mut Ui) -> Option<TerminalGo> {
         let t = theme::tokens(ui.ctx());
-        let button = ui
-            .add(
+        let button = widgets::tooltip(
+            ui.add(
                 controls::flat_chevron_face(FOLDER_LABEL, t)
                     .frame_when_inactive(theme::forced_hover(ui.ctx())),
-            )
-            .on_hover_text(FOLDER_LABEL);
+            ),
+            FOLDER_LABEL,
+        );
         button.widget_info(|| WidgetInfo::labeled(Role::Button, true, FOLDER_LABEL));
         let mut picked = button.clicked().then_some(TerminalGo::RefreshFolders);
         Popup::from_toggle_button_response(&button)
@@ -151,7 +152,7 @@ impl TerminalPane<'_> {
                 for folder in &self.state.folders {
                     let row = controls::menu_item(ui, &folder.label);
                     let path_text = TerminalState::display_cwd(&folder.path);
-                    let row = row.on_hover_text(path_text);
+                    let row = widgets::tooltip(row, &path_text);
                     if row.clicked() {
                         picked = Some(TerminalGo::SpawnIn(folder.path.clone()));
                         ui.close();

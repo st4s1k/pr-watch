@@ -351,12 +351,7 @@ pub fn show(ui: &mut Ui, coded: Coded, mode: TextWrapMode, tip: bool) -> Shown {
         };
     }
     if tip && galley.elided {
-        let full = LayoutJob {
-            sections: galley.job.sections.clone(),
-            text: galley.job.text.clone(),
-            ..LayoutJob::default()
-        };
-        response = response.on_hover_text(full);
+        response = crate::widgets::tooltip(response, &galley.job.text);
     }
     let p = theme::tokens(ui.ctx());
     paint_boxes(ui.painter(), pos, &galley, &code, p);

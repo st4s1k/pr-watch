@@ -5,6 +5,7 @@ use prw_ui::controls;
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
+use prw_ui::widgets;
 
 const GITHUB_STAYS: &str =
     "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.";
@@ -151,7 +152,8 @@ impl UninstallDialog {
             ui.label(RichText::new(*line).color(t.muted));
         }
         ui.add_space(theme::ROW_GAP);
-        controls::checkbox(ui, keep, "Keep my settings").on_hover_text(words.keep);
+        let keep_box = controls::checkbox(ui, keep, "Keep my settings");
+        widgets::tooltip(keep_box, words.keep);
         ui.add_space(theme::SECTION_GAP);
         let foot = Foot {
             cancel: Some(Press::boxed("Cancel")),

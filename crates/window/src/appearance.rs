@@ -256,8 +256,9 @@ impl AppearanceSection<'_> {
         if let (false, Some(why)) = (state.loaded, &state.read_failed) {
             let why = why.clone();
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Could not read your appearance settings").color(t.red))
-                    .on_hover_text(why);
+                let label =
+                    ui.label(RichText::new("Could not read your appearance settings").color(t.red));
+                widgets::tooltip(label, &why);
                 if widgets::link(ui, "Try again", false).clicked() {
                     asks.push(SettingsAsk::ReadLook);
                 }
@@ -413,7 +414,7 @@ impl AppearanceSection<'_> {
         let t = theme::tokens(ui.ctx());
         let p = scheme.palette;
         let (rect, response) = ui.allocate_exact_size(theme::SWATCH, Sense::hover());
-        response.on_hover_text(format!("{} colours", scheme.name));
+        widgets::tooltip(response, &format!("{} colours", scheme.name));
         let painter = ui.painter();
         painter.rect(
             rect,

@@ -52,8 +52,8 @@ impl SwitchRow<'_> {
             .disabled_tip
             .filter(|tip| !self.enabled && !tip.is_empty())
         {
-            label.on_hover_text(tip);
-            switch.on_disabled_hover_text(tip);
+            widgets::tooltip(label, tip);
+            widgets::disabled_tooltip(switch, tip);
         }
         ui.end_row();
         changed.then_some(on)
@@ -264,7 +264,7 @@ impl CardBar {
     }
 
     fn words(ui: &mut Ui, words: &str, tip: &str) -> Response {
-        widgets::link(ui, words, false).on_hover_text(tip)
+        widgets::tooltip(widgets::link(ui, words, false), tip)
     }
 
     fn go(ui: &mut Ui, card: &Card, outs: &mut OfferOuts) -> Option<CardAction> {
@@ -285,7 +285,7 @@ impl CardBar {
                 .add_enabled_ui(!go.off, |ui| Self::words(ui, &go.words, &go.tip))
                 .inner;
             let response = if go.off && !go.tip.is_empty() {
-                response.on_disabled_hover_text(&go.tip)
+                widgets::disabled_tooltip(response, &go.tip)
             } else {
                 response
             };
@@ -316,10 +316,8 @@ impl CardBar {
         } else {
             format!("Resumes from {} and starts its session again", stopped.left)
         };
-        let pressed = !place.draw(ui)
-            && widgets::main_button(ui, "Resume")
-                .on_hover_text(&tip)
-                .clicked();
+        let pressed =
+            !place.draw(ui) && widgets::tooltip(widgets::main_button(ui, "Resume"), &tip).clicked();
         pressed.then_some(action)
     }
 
@@ -376,9 +374,7 @@ impl CardBar {
         let control = Control::Word("ticket-stop".into());
         let place = InPlace::at(outs.pending, control, stop.key.clone());
         if !place.draw(ui)
-            && widgets::stop_link(ui, "Stop the ticket's session")
-                .on_hover_text(tip)
-                .clicked()
+            && widgets::tooltip(widgets::stop_link(ui, "Stop the ticket's session"), tip).clicked()
         {
             let go = CardAction::Ticket {
                 key: stop.key.clone(),

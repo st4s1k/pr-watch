@@ -22,7 +22,7 @@ impl ChatModelPicker<'_> {
         let mut response = widgets::pending(ui, self.waits, |ui| ui.add(button));
         response = response.accessible_name(face);
         if self.busy || self.model.restart {
-            response = response.on_hover_text("Applies from the next reply.");
+            response = widgets::tooltip(response, "Applies from the next reply.");
         }
         Popup::menu(&response)
             .show(|ui| self.menu(ui))

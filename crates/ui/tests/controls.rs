@@ -641,6 +641,138 @@ fn closed_tooltip_skips_text_layout() {
     );
 }
 
+#[test]
+fn disabled_tooltip_stays_outside_recorded_header_and_closes_on_escape() {
+    let header = egui::Rect::from_min_max(egui::pos2(0.0, 34.0), egui::pos2(360.0, 58.0));
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
+        .with_size(vec2(360.0, 140.0))
+        .build_ui(move |ui| {
+            widgets::record_header(ui.ctx(), header);
+            ui.horizontal(|ui| {
+                ui.add_space(220.0);
+                let save = ui.add_enabled(false, egui::Button::new("Save"));
+                let _ = widgets::disabled_tooltip(save, "Paste a token first");
+            });
+            ui.add_space(60.0);
+            let _ = ui.label("Away");
+        });
+    harness.run_steps(2);
+    harness.get_by_label("Save").hover();
+    harness.run_steps(6);
+    let viewport = harness.ctx.viewport_rect();
+    let tip = harness
+        .query_all_by_label("Paste a token first")
+        .next()
+        .expect("disabled tooltip opens on hover")
+        .rect();
+    assert!(
+        viewport.contains_rect(tip),
+        "disabled tooltip stays in viewport"
+    );
+    assert!(
+        !tip.intersects(header),
+        "disabled tooltip ({tip:?}) stays outside header ({header:?})"
+    );
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(4);
+    assert!(
+        harness
+            .query_all_by_label("Paste a token first")
+            .next()
+            .is_none(),
+        "Escape hides disabled tooltip while pointer remains"
+    );
+    harness.get_by_label("Away").hover();
+    harness.run_steps(3);
+    harness.get_by_label("Save").hover();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("Paste a token first")
+            .next()
+            .is_some(),
+        "disabled tooltip opens again after pointer leaves and re-enters"
+    );
+}
+
+#[test]
+fn closed_disabled_tooltip_skips_text_layout() {
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 120.0))
+        .build_ui_state(
+            move |ui, added_while_closed: &mut usize| {
+                let save = ui.add_enabled(false, egui::Button::new("Save"));
+                let before = ui.ctx().fonts_mut(|fonts| fonts.num_galleys_in_cache());
+                let _ =
+                    widgets::disabled_tooltip(save, "Disabled text never laid out while closed");
+                let after = ui.ctx().fonts_mut(|fonts| fonts.num_galleys_in_cache());
+                *added_while_closed += after.saturating_sub(before);
+            },
+            0usize,
+        );
+    harness.run_steps(2);
+    assert_eq!(
+        *harness.state(),
+        0,
+        "closed disabled tooltip must not lay out text"
+    );
+    harness.get_by_label("Save").hover();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("Disabled text never laid out while closed")
+            .next()
+            .is_some(),
+        "disabled tooltip still opens when hovered"
+    );
+}
+
+#[test]
+fn tooltip_sets_accesskit_description_without_labeling_containers() {
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 180.0))
+        .build_ui(|ui| {
+            let row = ui
+                .horizontal(|ui| {
+                    ui.label("Row item");
+                })
+                .response
+                .interact(egui::Sense::hover());
+            let _ = widgets::tooltip(row, "Container hover detail");
+            let icon = ui.add(egui::Button::image(Icon::Plus.image(theme::ICON)));
+            let _ = widgets::tooltip(icon, "Add an entry");
+            let disabled_icon =
+                ui.add_enabled(false, egui::Button::image(Icon::Cross.image(theme::ICON)));
+            let _ = widgets::disabled_tooltip(disabled_icon, "Disabled close");
+        });
+    harness.run_steps(2);
+    assert!(
+        harness.query_by_label("Container hover detail").is_none(),
+        "GenericContainer must not receive tooltip text as pre-hover label"
+    );
+    let described = harness
+        .query_all_by_role(Role::GenericContainer)
+        .find(|node| {
+            node.accesskit_node().description().as_deref() == Some("Container hover detail")
+        });
+    assert!(
+        described.is_some(),
+        "GenericContainer must receive tooltip text as AccessKit description"
+    );
+    let icon = harness.get_by_role_and_label(Role::Button, "Add an entry");
+    assert_eq!(
+        icon.accesskit_node().description().as_deref(),
+        Some("Add an entry"),
+        "unlabeled non-container control must receive tooltip text as both label and description"
+    );
+    let disabled_icon = harness.get_by_role_and_label(Role::Button, "Disabled close");
+    assert_eq!(
+        disabled_icon.accesskit_node().description().as_deref(),
+        Some("Disabled close"),
+        "unlabeled disabled control must receive disabled tooltip text as both label and description"
+    );
+}
+
 fn single_line_button_max(ctx: &Context) -> f32 {
     let style = ctx.global_style();
     let font = style.text_styles[&egui::TextStyle::Button].clone();

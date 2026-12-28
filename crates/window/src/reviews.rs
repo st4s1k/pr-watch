@@ -77,7 +77,10 @@ pub struct HeldView;
 impl HeldView {
     pub fn links(held: &Held, ui: &mut Ui, pending: &Pending, list: Listed) -> Option<HeldGo> {
         let mut go = None;
-        let copy = CopyLink::show(ui, &held.key, &held.copy.words).on_hover_text(&held.copy.tip);
+        let copy = widgets::tooltip(
+            CopyLink::show(ui, &held.key, &held.copy.words),
+            &held.copy.tip,
+        );
         if copy.clicked() {
             go = Some(HeldGo::Copy(held.prompt.clone()));
         }
@@ -86,8 +89,7 @@ impl HeldView {
         };
         let place = InPlace::listed(pending, &action, list);
         let mine = !place.draw(ui)
-            && widgets::link(ui, &held.mine.words, false)
-                .on_hover_text(&held.mine.tip)
+            && widgets::tooltip(widgets::link(ui, &held.mine.words, false), &held.mine.tip)
                 .clicked();
         place.reason(ui);
         if mine {

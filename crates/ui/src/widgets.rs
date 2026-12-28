@@ -297,7 +297,7 @@ pub fn info_icon(ui: &mut Ui, name: &str, more: &str) {
     res.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("More about {name}")));
     ui.ctx()
         .accesskit_node_builder(res.id, |node| node.set_description(more));
-    res.on_hover_text(more);
+    let _ = tooltip(res, more);
 }
 
 pub const SWITCH_WIDTH: f32 = 28.0;
@@ -1222,34 +1222,91 @@ fn tooltip_aligns(ctx: &egui::Context, anchor: Rect, text: &str) -> [egui::RectA
     ranked.map(|place| place.align)
 }
 
-pub fn tooltip(response: Response, text: &str) -> Response {
-    let ctx = response.ctx.clone();
-    let dismissed = ctx
-        .data(|d| d.get_temp::<Option<egui::Id>>(dismissed_tooltip_id()))
-        .flatten();
-    if !response.hovered() {
+#[derive(Clone, Copy)]
+enum TooltipWhen {
+    Enabled,
+    Disabled,
+}
+
+impl TooltipWhen {
+    fn matches(self, response: &Response) -> bool {
+        match self {
+            Self::Enabled => response.enabled(),
+            Self::Disabled => !response.enabled(),
+        }
+    }
+
+    fn pointer_over(self, response: &Response) -> bool {
+        match self {
+            Self::Enabled => response.hovered() || response.container_contains_pointer(),
+            Self::Disabled => response
+                .ctx
+                .rect_contains_pointer(response.layer_id, response.rect),
+        }
+    }
+
+    fn open(self, response: &Response) -> egui::Tooltip<'_> {
+        match self {
+            Self::Enabled => egui::Tooltip::for_enabled(response),
+            Self::Disabled => egui::Tooltip::for_disabled(response),
+        }
+    }
+
+    fn describe(ctx: &egui::Context, id: egui::Id, text: &str) {
+        if ctx.has_accesskit_node(id) {
+            ctx.accesskit_node_builder(id, |node| {
+                if node.description().is_none() {
+                    node.set_description(text);
+                }
+                if node.role() != egui::accesskit::Role::Label
+                    && node.role() != egui::accesskit::Role::GenericContainer
+                    && node.labelled_by().is_empty()
+                    && node.label().is_none_or(str::is_empty)
+                {
+                    node.set_label(text);
+                }
+            });
+        }
+    }
+
+    fn show(self, response: Response, text: &str) -> Response {
+        if text.is_empty() || !self.matches(&response) {
+            return response;
+        }
+        let ctx = response.ctx.clone();
+        Self::describe(&ctx, response.id, text);
+        let dismissed = ctx
+            .data(|d| d.get_temp::<Option<egui::Id>>(dismissed_tooltip_id()))
+            .flatten();
         if dismissed == Some(response.id) {
+            if self.pointer_over(&response) {
+                return response;
+            }
             ctx.data_mut(|d| d.remove::<Option<egui::Id>>(dismissed_tooltip_id()));
         }
-    } else if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        ctx.data_mut(|d| d.insert_temp(dismissed_tooltip_id(), Some(response.id)));
-        return response;
-    } else if dismissed == Some(response.id) {
-        return response;
+        let mut tip = self.open(&response).gap(theme::TIGHT_GAP);
+        if !tip.popup.is_open() {
+            return response;
+        }
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            ctx.data_mut(|d| d.insert_temp(dismissed_tooltip_id(), Some(response.id)));
+            return response;
+        }
+        let ordered = tooltip_aligns(&ctx, response.rect, text);
+        let [first, ref rest @ ..] = ordered;
+        tip.popup = tip.popup.align(first).align_alternatives(rest);
+        tip.show(|ui| {
+            let t = theme::tokens(ui.ctx());
+            ui.label(egui::RichText::new(text).color(t.text));
+        });
+        response
     }
-    if text.is_empty() {
-        return response;
-    }
-    let mut tip = egui::Tooltip::for_enabled(&response).gap(theme::TIGHT_GAP);
-    if !tip.popup.is_open() {
-        return response;
-    }
-    let ordered = tooltip_aligns(&ctx, response.rect, text);
-    let [first, ref rest @ ..] = ordered;
-    tip.popup = tip.popup.align(first).align_alternatives(rest);
-    tip.show(|ui| {
-        let t = theme::tokens(ui.ctx());
-        ui.label(egui::RichText::new(text).color(t.text));
-    });
-    response
+}
+
+pub fn tooltip(response: Response, text: &str) -> Response {
+    TooltipWhen::Enabled.show(response, text)
+}
+
+pub fn disabled_tooltip(response: Response, text: &str) -> Response {
+    TooltipWhen::Disabled.show(response, text)
 }

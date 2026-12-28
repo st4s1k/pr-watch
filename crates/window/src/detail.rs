@@ -384,8 +384,8 @@ impl Detail<'_> {
         let open = Self::fold_header(ui, outs.folds, &key, true, title, &count, "");
         if !fold.line.asked.is_empty() {
             let head = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.min_rect().bottom());
-            ui.interact(head, ui.scope_id().with("asked"), Sense::hover())
-                .on_hover_text(fold.line.asked.join("\n"));
+            let response = ui.interact(head, ui.scope_id().with("asked"), Sense::hover());
+            widgets::tooltip(response, &fold.line.asked.join("\n"));
         }
         if !open {
             return None;

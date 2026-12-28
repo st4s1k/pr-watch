@@ -250,7 +250,7 @@ impl KeysSection<'_> {
                 let text = act.label(tabs);
                 let label = ui.add(Label::new(RichText::new(&text).color(t.text)).truncate());
                 if label_w < names {
-                    label.on_hover_text(text);
+                    widgets::tooltip(label, &text);
                 }
             });
             let (face, colour) = match (recording, key) {

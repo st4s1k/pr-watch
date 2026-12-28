@@ -76,16 +76,15 @@ impl ErrorsPane<'_> {
                 ),
             ];
             for (reveal, words, hover) in links {
-                if Self::press_link(ui, words, free)
-                    .on_hover_text(hover)
-                    .clicked()
-                {
+                if widgets::tooltip(Self::press_link(ui, words, free), hover).clicked() {
                     *ask = Some(ErrorsAsk::Reveal(reveal));
                 }
             }
-            if widgets::link(ui, "Report a bug", true)
-                .on_hover_text(HelpLinks::BUG_REPORT_HOVER)
-                .clicked()
+            if widgets::tooltip(
+                widgets::link(ui, "Report a bug", true),
+                HelpLinks::BUG_REPORT_HOVER,
+            )
+            .clicked()
             {
                 ui.ctx()
                     .open_url(egui::OpenUrl::new_tab(HelpLinks::current_bug_report_url()));
@@ -148,9 +147,11 @@ impl ErrorsPane<'_> {
                 if health.is_checking() {
                     Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
                     ui.add_enabled_ui(false, |ui| widgets::link(ui, "Checking…", false));
-                } else if widgets::link(ui, "Check again", false)
-                    .on_hover_text("Run the self-check now, and check who is signed in to GitHub")
-                    .clicked()
+                } else if widgets::tooltip(
+                    widgets::link(ui, "Check again", false),
+                    "Run the self-check now, and check who is signed in to GitHub",
+                )
+                .clicked()
                 {
                     *ask = Some(ErrorsAsk::CheckAgain);
                 }
@@ -233,9 +234,11 @@ impl ErrorsPane<'_> {
             child.add_enabled_ui(false, |ui| widgets::link(ui, "Checking\u{2026}", false));
             Spin::spinner(&mut child, theme::SPINNER_SMALL, t.muted);
             false
-        } else if widgets::link(&mut child, "Check again", false)
-            .on_hover_text("Run the self-check now, and check who is signed in to GitHub")
-            .clicked()
+        } else if widgets::tooltip(
+            widgets::link(&mut child, "Check again", false),
+            "Run the self-check now, and check who is signed in to GitHub",
+        )
+        .clicked()
         {
             *ask = Some(ErrorsAsk::CheckAgain);
             true
@@ -343,9 +346,10 @@ impl ErrorsPane<'_> {
         if ui.available_width() < SplitRow::link_w(ui, words, false) {
             ui.end_row();
         }
-        ui.add_enabled_ui(false, |ui| widgets::link(ui, words, false))
-            .inner
-            .on_disabled_hover_text(PRESS_RUNS)
+        let link = ui
+            .add_enabled_ui(false, |ui| widgets::link(ui, words, false))
+            .inner;
+        widgets::disabled_tooltip(link, PRESS_RUNS)
     }
 
     fn list(&mut self, ui: &mut Ui, free: bool, ask: &mut Option<ErrorsAsk>) {
@@ -443,7 +447,7 @@ impl ErrorsPane<'_> {
                     })
                     .inner;
                 let button = if can_acknowledge {
-                    button.on_disabled_hover_text(PRESS_RUNS)
+                    widgets::disabled_tooltip(button, PRESS_RUNS)
                 } else {
                     button
                 };

@@ -116,7 +116,7 @@ impl ReviewRowView<'_> {
     pub(crate) fn tag_pill(ui: &mut Ui, tag: &Said) {
         let drawn = parts::pill(ui, &tag.words, tag.tone.pill(), false);
         if !tag.tip.is_empty() {
-            drawn.on_hover_text(&tag.tip);
+            widgets::tooltip(drawn, &tag.tip);
         }
     }
 

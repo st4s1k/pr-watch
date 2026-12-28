@@ -75,9 +75,9 @@ fn stacked(ui: &mut Ui, f: &Figure, above: bool, gap: f32) {
                     let room = ui.max_rect().width();
                     let res = pill_within(ui, &p.words, p.tone, false, room, Sense::hover());
                     if !p.hover.is_empty() {
-                        res.on_hover_text(&p.hover);
+                        crate::widgets::tooltip(res, &p.hover);
                     } else if pill_width(ui.ctx(), &p.words) > room {
-                        res.on_hover_text(&p.words);
+                        crate::widgets::tooltip(res, &p.words);
                     }
                 }
             });

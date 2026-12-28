@@ -107,9 +107,11 @@ impl QueuePane<'_> {
                     return false;
                 }
                 ui.add_enabled_ui(!queuepress::ordering(self.pending), |ui| {
-                    widgets::link(ui, "Reset to automatic order", false)
-                        .on_hover_text(RESET_TIP)
-                        .clicked()
+                    widgets::tooltip(
+                        widgets::link(ui, "Reset to automatic order", false),
+                        RESET_TIP,
+                    )
+                    .clicked()
                 })
                 .inner
             })
@@ -170,7 +172,8 @@ impl QueuePane<'_> {
                         .color(t.text),
                 )
                 .truncate();
-                ui.add(title).on_hover_text(&queue.title);
+                let title = ui.add(title);
+                widgets::tooltip(title, &queue.title);
             },
             |ui| Self::workers_controls(ui, queue, rooms, &workers_place, setting, go),
         );
@@ -206,8 +209,8 @@ impl QueuePane<'_> {
                 egui::vec2(rooms.words, ui.spacing().interact_size.y),
                 Layout::left_to_right(Align::Center),
                 |ui| {
-                    ui.add(Label::new(said).extend())
-                        .on_hover_text(&workers.tip)
+                    let label = ui.add(Label::new(said).extend());
+                    widgets::tooltip(label, &workers.tip)
                 },
             );
             let mut step = |ui: &mut Ui, icon, what, step: &Step, n| {

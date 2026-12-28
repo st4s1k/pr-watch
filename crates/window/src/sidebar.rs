@@ -188,14 +188,15 @@ impl Sidebar<'_> {
         let flipped = Self::repo_switch(ui, switch_rect, repo, master_on, pending);
         let selected = response.clicked() && !chatted && !dot_clicked;
         if !repo.error.is_empty() {
-            response.on_hover_text(&repo.error);
+            widgets::tooltip(response, &repo.error);
         }
         if let Some(why) = pending.reason(&Control::RepoAutoReview, &repo.repo) {
             let room = ui.available_width() - theme::SIDEBAR_INDENT - theme::PAD;
             let galley = widgets::truncated(ui, why, theme::regular(theme::BODY), t.red, room);
             ui.horizontal(|ui| {
                 ui.add_space(theme::SIDEBAR_INDENT);
-                ui.label(galley).on_hover_text(why);
+                let label = ui.label(galley);
+                widgets::tooltip(label, why);
             });
         }
         RepoOutcome {
@@ -224,7 +225,7 @@ impl Sidebar<'_> {
                 });
                 let flipped = switch.changed();
                 if !master_on {
-                    switch.on_disabled_hover_text("Auto review is off for every repo");
+                    widgets::disabled_tooltip(switch, "Auto review is off for every repo");
                 }
                 flipped
             })

@@ -109,13 +109,15 @@ impl TicketSteps<'_> {
                     return None;
                 }
                 ui.add_enabled_ui(self.steps.done == "on", |ui| {
-                    widgets::main_button(ui, "Done")
-                        .on_hover_text("Moves the ticket to its next status on the board")
-                        .clicked()
-                        .then(|| TicketPress::Steps {
-                            does: "done".into(),
-                            step: String::new(),
-                        })
+                    widgets::tooltip(
+                        widgets::main_button(ui, "Done"),
+                        "Moves the ticket to its next status on the board",
+                    )
+                    .clicked()
+                    .then(|| TicketPress::Steps {
+                        does: "done".into(),
+                        step: String::new(),
+                    })
                 })
                 .inner
             })
@@ -142,7 +144,7 @@ impl TicketSteps<'_> {
                     &labels,
                 )
             });
-            response.on_hover_text(owner.hover);
+            widgets::tooltip(response, owner.hover);
             picked
                 .filter(|chosen| chosen != owner.label)
                 .map(|_| Self::press("give", step))

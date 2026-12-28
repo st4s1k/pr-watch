@@ -46,7 +46,7 @@ pub fn detail_button(ui: &mut Ui, key: &str) -> Response {
     let icon = Rect::from_center_size(rect.center(), Vec2::splat(theme::ICON));
     Icon::Detail.paint(ui, icon, t.muted);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
-    response.on_hover_text(name)
+    widgets::tooltip(response, &name)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

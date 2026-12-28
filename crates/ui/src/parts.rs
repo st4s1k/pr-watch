@@ -277,8 +277,8 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
             let tail_job = code_job(tail, font, colour, ui);
             codespan::label(ui, tail_job, TextWrapMode::Extend, false)
         })
-        .response
-        .on_hover_text(plain(words));
+        .response;
+    let res = crate::widgets::tooltip(res, &plain(words));
     (res, true)
 }
 

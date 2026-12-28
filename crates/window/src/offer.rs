@@ -71,8 +71,7 @@ impl OwnerOffer {
                 if InPlace::of(pending, action).draw(ui) {
                     return None;
                 }
-                widgets::link(ui, words, false)
-                    .on_hover_text(tip)
+                widgets::tooltip(widgets::link(ui, words, false), tip)
                     .clicked()
                     .then(|| action.clone())
             }

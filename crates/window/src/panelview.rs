@@ -456,7 +456,7 @@ impl PanelView {
         let response = if cut.is_empty() {
             response
         } else {
-            response.on_hover_text(cut.join(" \u{b7} "))
+            widgets::tooltip(response, &cut.join(" \u{b7} "))
         };
         response.clicked().then(|| row.url.clone())
     }

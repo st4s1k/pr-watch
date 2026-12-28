@@ -12,7 +12,7 @@ pub struct OpenTerminal<'a> {
 
 impl OpenTerminal<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<Watch> {
-        let word = widgets::link(ui, WORDS, false).on_hover_text(TIP);
+        let word = widgets::tooltip(widgets::link(ui, WORDS, false), TIP);
         word.clicked().then(|| self.session.clone())
     }
 }

@@ -219,7 +219,7 @@ impl Save {
             .add_enabled_ui(self == Save::Ready, |ui| button(ui, "Save"))
             .inner;
         if self == Save::NothingTyped {
-            save = save.on_disabled_hover_text(PASTE_TOKEN_FIRST);
+            save = widgets::disabled_tooltip(save, PASTE_TOKEN_FIRST);
         }
         if !page.is_empty() {
             controls::web_link(ui, "Create a token ↗", page);

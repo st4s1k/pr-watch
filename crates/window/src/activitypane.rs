@@ -228,7 +228,7 @@ impl ActivityPane<'_> {
                         t.text,
                     );
                     if cut {
-                        response.on_hover_text(&full);
+                        widgets::tooltip(response, &full);
                     }
                     for (i, width) in columns.iter().enumerate() {
                         let cell = line.cells.get(i).map_or("", String::as_str);

@@ -214,7 +214,7 @@ pub fn row_button(
         res = crate::widgets::tooltip(res, tip);
     }
     if let Some(why) = why.filter(|w| !w.is_empty()) {
-        res = res.on_disabled_hover_text(why);
+        res = crate::widgets::disabled_tooltip(res, why);
     }
     res
 }
@@ -243,7 +243,7 @@ pub fn quiet_button(
         res = crate::widgets::tooltip(res, tip);
     }
     if let Some(why) = why.filter(|w| !w.is_empty()) {
-        res = res.on_disabled_hover_text(why);
+        res = crate::widgets::disabled_tooltip(res, why);
     }
     res.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
     res
@@ -316,7 +316,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
         });
         crate::widgets::focus_if(ui, &res, rect, radius);
     }
-    res.on_hover_text(hover)
+    crate::widgets::tooltip(res, hover)
 }
 
 fn worded_checkbox(ui: &mut Ui, on: &mut bool, words: &str, ink: Color32) -> Response {

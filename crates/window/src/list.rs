@@ -218,10 +218,11 @@ impl List<'_> {
                     format!("Rebase all behind ({behind})")
                 };
                 let tip = "Rebase each of your PRs behind main on it and push them, one after another (asks first)";
-                let response = ui
-                    .add_enabled_ui(!reading, |ui| widgets::link(ui, &words, false))
-                    .inner
-                    .on_hover_text(tip);
+                let response = widgets::tooltip(
+                    ui.add_enabled_ui(!reading, |ui| widgets::link(ui, &words, false))
+                        .inner,
+                    tip,
+                );
                 response.widget_info(|| {
                     WidgetInfo::labeled(egui::Role::Button, !reading, "Rebase all behind")
                 });
@@ -553,10 +554,10 @@ impl List<'_> {
             stand.widget_info(|| {
                 egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), words)
             });
-            stand.on_hover_text(tip);
+            widgets::tooltip(stand, tip);
         }
         if drawn.title_cut {
-            response.on_hover_text(card.title.as_str());
+            widgets::tooltip(response, card.title.as_str());
         }
     }
 

@@ -35,7 +35,7 @@ impl ChatButton<'_> {
                 .with_clip_rect(ui.clip_rect().union(dot_box))
                 .circle_filled(center, theme::UNREAD_DOT, t.blue);
         }
-        response.on_hover_text(name)
+        crate::widgets::tooltip(response, &name)
     }
 
     fn bare(ui: &mut Ui) -> (Response, Rect) {

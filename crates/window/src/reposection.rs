@@ -139,7 +139,7 @@ impl ReposSection<'_> {
                         let switch = if hover.is_empty() {
                             switch
                         } else {
-                            switch.on_hover_text(hover).on_disabled_hover_text(hover)
+                            widgets::disabled_tooltip(widgets::tooltip(switch, hover), hover)
                         };
                         if switch.changed() {
                             asks.push(ToolAsk::Repos {

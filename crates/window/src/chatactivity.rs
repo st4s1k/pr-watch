@@ -142,7 +142,7 @@ impl ActivityView<'_> {
         );
         ui.painter().galley(text_pos, galley, ink);
         if cut {
-            response.on_hover_text(summary)
+            widgets::tooltip(response, summary)
         } else {
             response
         }
@@ -259,9 +259,8 @@ impl ActivityView<'_> {
                     .color(t.text),
             );
             for file in list {
-                let clicked = widgets::link(ui, &file.name, false)
-                    .on_hover_text(&file.path)
-                    .clicked();
+                let clicked =
+                    widgets::tooltip(widgets::link(ui, &file.name, false), &file.path).clicked();
                 if clicked {
                     opened = ChatAddress(&file.path).click(ui.ctx()).or(opened);
                 }

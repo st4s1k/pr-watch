@@ -345,10 +345,7 @@ impl DraftPane<'_> {
                         }
                         widgets::icon_button(ui, Icon::Cross, name, false)
                     });
-                    if remove
-                        .on_hover_text("Take this link off the draft")
-                        .clicked()
-                    {
+                    if widgets::tooltip(remove, "Take this link off the draft").clicked() {
                         *go = Some(DraftGo::Unlink(Draft::link_key(link).to_string()));
                     }
                 });

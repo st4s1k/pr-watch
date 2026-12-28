@@ -36,7 +36,7 @@ impl CheckPress {
             .inner;
         match self {
             Self::Ready | Self::Checking => response,
-            Self::Off => response.on_disabled_hover_text("Shut down: power on first"),
+            Self::Off => widgets::disabled_tooltip(response, "Shut down: power on first"),
         }
     }
 }

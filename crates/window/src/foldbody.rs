@@ -121,7 +121,7 @@ impl FoldBody {
         if tip.is_empty() {
             response
         } else {
-            response.on_hover_text(tip)
+            widgets::tooltip(response, tip)
         }
     }
 
@@ -153,7 +153,7 @@ impl FoldBody {
                     .add_enabled_ui(!off, |ui| Self::button(ui, words, "Rebase now", &now.title))
                     .inner;
                 let go = if off && !now.title.is_empty() {
-                    go.on_disabled_hover_text(&now.title)
+                    widgets::disabled_tooltip(go, &now.title)
                 } else {
                     go
                 };

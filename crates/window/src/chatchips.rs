@@ -3,6 +3,7 @@ use crate::rowactions::RowAction;
 use eframe::egui::{Ui, Vec2};
 use prw_types::clock;
 use prw_ui::theme;
+use prw_ui::widgets;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChipQuestion {
@@ -113,10 +114,7 @@ impl Chips {
             ui.spacing_mut().item_spacing = Vec2::splat(theme::SMALL_GAP);
             for chip in chips {
                 let question = chip.question.text();
-                if RowAction::chip(ui, chip.label)
-                    .on_hover_text(&question)
-                    .clicked()
-                {
+                if widgets::tooltip(RowAction::chip(ui, chip.label), &question).clicked() {
                     said = Some(question);
                 }
             }

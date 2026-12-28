@@ -97,7 +97,7 @@ impl Running {
                     Some(_) => widgets::stop_link(ui, &press.words),
                     None => widgets::link(ui, &press.words, false),
                 };
-                response.on_hover_text(&press.tip).clicked()
+                widgets::tooltip(response, &press.tip).clicked()
             };
             place.reason(ui);
             if pressed {

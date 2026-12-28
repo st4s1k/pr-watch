@@ -336,9 +336,7 @@ impl LogsPane<'_> {
                         "The file itself, in {}: to copy it or open it in another app",
                         prw_types::System::current().file_manager()
                     );
-                    if widgets::link(ui, "Show the file", false)
-                        .on_hover_text(hover)
-                        .clicked()
+                    if widgets::tooltip(widgets::link(ui, "Show the file", false), &hover).clicked()
                     {
                         *go = Some(LogsGo::ShowFile(self.state.picked));
                     }

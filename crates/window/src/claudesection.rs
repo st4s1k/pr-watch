@@ -264,7 +264,7 @@ impl ClaudeSection<'_> {
                 RichText::new(&learned.place).color(if learned.watched { t.text } else { t.faint });
             let label = ui.label(place);
             if !learned.watched {
-                label.on_hover_text("No longer watched: it applies to no start.");
+                widgets::tooltip(label, "No longer watched: it applies to no start.");
             }
             toolparts::muted(ui, &meta);
             ui.label(RichText::new(first_line).color(t.text));
@@ -337,12 +337,12 @@ impl ClaudeSection<'_> {
                 RichText::new(&item.words.place).color(if item.watched { t.text } else { t.faint });
             let label = ui.label(place);
             if !item.watched {
-                label.on_hover_text("No longer watched: it applies to no start.");
+                widgets::tooltip(label, "No longer watched: it applies to no start.");
             }
             toolparts::muted(ui, &item.words.kind);
             let shown = ui.label(RichText::new(&item.words.shown).color(t.text));
             if !item.gone.is_empty() {
-                shown.on_hover_text(&item.gone);
+                widgets::tooltip(shown, &item.gone);
                 toolparts::red(ui, "file gone");
             }
             if self

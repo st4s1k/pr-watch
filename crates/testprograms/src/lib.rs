@@ -12,4 +12,4 @@ pub use processgroup::ProcessGroup;
 pub use quietstart::QuietStart;
 pub use runhome::RunHome;
 pub use running::Running;
-pub use sweep::{end_hosts_of, sweep};
+pub use sweep::{end_hosts_for_state, end_hosts_of, sweep};

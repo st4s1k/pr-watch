@@ -6,12 +6,18 @@ pub struct ProcessGroup(pub u32);
 impl ProcessGroup {
     #[cfg(unix)]
     pub fn kill(&self) {
-        if let Some(group) = libc::pid_t::try_from(self.0)
+        let own = unsafe { libc::getpid() };
+        let Some(pid) = libc::pid_t::try_from(self.0)
             .ok()
-            .filter(|group| *group > 1)
-        {
-            unsafe { libc::kill(-group, libc::SIGKILL) };
+            .filter(|pid| *pid > 1 && *pid != own)
+        else {
+            return;
+        };
+        let own_group = unsafe { libc::getpgrp() };
+        if pid != own_group {
+            unsafe { libc::kill(-pid, libc::SIGKILL) };
         }
+        unsafe { libc::kill(pid, libc::SIGKILL) };
     }
 
     #[cfg(windows)]

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Once;
 
 use serde_json::{json, Value};
-use testprograms::{end_hosts_of, ProcessGroup, QuietStart, Running};
+use testprograms::{end_hosts_for_state, ProcessGroup, QuietStart, Running};
 
 use crate::github::FakeGithub;
 
@@ -481,27 +481,55 @@ impl Sandbox {
     }
 
     fn end_hosts_by_state_folder(&self) {
-        let (Some(folder), Some(running)) = (self.root.file_name(), Running::read()) else {
-            return;
-        };
-        end_hosts_of(&folder.to_string_lossy(), &running);
+        if let Some(running) = Running::read() {
+            end_hosts_for_state(&self.state(), &running);
+        }
     }
 
     fn end_sessions(&self) {
-        self.end_hosts_by_state_folder();
-        if !self.prw.exists() || !self.may_hold_sessions() {
-            return;
+        if self.prw.is_file() && self.may_hold_sessions() {
+            if let Ok(output) = self.prw_command(&["sessions", "--json"]).output() {
+                let listed: Value = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
+                for session in listed["sessions"].as_array().into_iter().flatten() {
+                    if let Some(pid) = session["pid"]
+                        .as_u64()
+                        .and_then(|pid| u32::try_from(pid).ok())
+                    {
+                        ProcessGroup(pid).kill();
+                    }
+                }
+            }
         }
-        let Ok(output) = self.prw_command(&["sessions", "--json"]).output() else {
-            return;
-        };
-        let listed: Value = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
-        for session in listed["sessions"].as_array().into_iter().flatten() {
-            if let Some(pid) = session["pid"]
-                .as_u64()
-                .and_then(|pid| u32::try_from(pid).ok())
-            {
-                ProcessGroup(pid).kill();
+        self.end_hosts_by_state_folder();
+        self.end_session_files();
+    }
+
+    fn end_session_files(&self) {
+        for entry in fs::read_dir(self.state().join("sessions"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = entry.file_name();
+            let text_name = name.to_string_lossy();
+            if text_name.ends_with(".meta.json") {
+                if let Ok(body) = fs::read_to_string(entry.path()) {
+                    if let Ok(meta) = serde_json::from_str::<Value>(&body) {
+                        for key in ["pid", "host_pid"] {
+                            if let Some(pid) =
+                                meta[key].as_u64().and_then(|pid| u32::try_from(pid).ok())
+                            {
+                                ProcessGroup(pid).kill();
+                            }
+                        }
+                    }
+                }
+            } else if text_name.ends_with(".pid") {
+                if let Ok(body) = fs::read_to_string(entry.path()) {
+                    if let Ok(pid) = body.trim().parse::<u32>() {
+                        ProcessGroup(pid).kill();
+                    }
+                }
             }
         }
     }

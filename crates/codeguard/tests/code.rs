@@ -11,7 +11,7 @@ mod planted {
     }
 
     impl Planted {
-        pub(crate) fn new() -> Self {
+        pub(crate) fn plain() -> Self {
             let root = std::env::temp_dir().join(format!(
                 "prw-planted-{}-{}",
                 std::process::id(),
@@ -19,7 +19,11 @@ mod planted {
             ));
             drop(fs::remove_dir_all(&root));
             fs::create_dir_all(&root).expect("the planted folder");
-            let planted = Planted { root };
+            Planted { root }
+        }
+
+        pub(crate) fn new() -> Self {
+            let planted = Self::plain();
             planted.git(&["init", "-q", "-b", "main"]);
             planted
         }
@@ -156,13 +160,19 @@ mod shape_base {
         }
 
         fn listed(&self) -> Vec<String> {
-            let listed = self.git(&["ls-files", "-z"]).expect("git ls-files failed");
-            String::from_utf8(listed)
-                .unwrap()
-                .split('\0')
-                .filter(|path| !path.is_empty())
-                .map(String::from)
-                .collect()
+            if let Some(listed) = self.git(&["ls-files", "-z"]) {
+                return String::from_utf8(listed)
+                    .unwrap()
+                    .split('\0')
+                    .filter(|path| !path.is_empty())
+                    .map(String::from)
+                    .collect();
+            }
+            assert!(
+                self.git(&["rev-parse", "--git-dir"]).is_none(),
+                "git ls-files failed"
+            );
+            walk_files(&self.root)
         }
 
         pub(crate) fn tracked(&self) -> Vec<String> {
@@ -311,6 +321,36 @@ mod shape_base {
                     red: rises(&now, &was),
                     note: format!("compared with base {base}"),
                 },
+            }
+        }
+    }
+
+    fn walk_files(root: &Path) -> Vec<String> {
+        let mut found = Vec::new();
+        walk_dir(root, root, &mut found);
+        found.sort();
+        found
+    }
+
+    fn walk_dir(root: &Path, dir: &Path, found: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name();
+            if name == ".git" || name == "target" {
+                continue;
+            }
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() {
+                walk_dir(root, &path, found);
+            } else if kind.is_file() || kind.is_symlink() {
+                if let Ok(rel) = path.strip_prefix(root) {
+                    found.push(rel.to_string_lossy().replace('\\', "/"));
+                }
             }
         }
     }
@@ -620,6 +660,18 @@ mod shape_base {
             planted.commit("moved");
             let moved = judged(&planted, None);
             assert!(moved.red.is_empty(), "{:?}", moved.red);
+        }
+
+        #[test]
+        fn tracked_walks_an_exported_copy_without_git() {
+            let planted = Planted::plain();
+            planted.write("README.md", "hi\n");
+            planted.write("crates/x/src/a.rs", "pub struct A;\n");
+            planted.write("target/debug/out.rs", "pub struct B;\n");
+            assert_eq!(
+                Repo::at(planted.root()).tracked(),
+                vec!["README.md", "crates/x/src/a.rs"]
+            );
         }
     }
 }
@@ -2321,19 +2373,7 @@ mod crates_layout {
     }
 
     fn tracked() -> Vec<String> {
-        let listed = Command::new("git")
-            .arg("-C")
-            .arg(root())
-            .args(["ls-files", "-z"])
-            .output()
-            .expect("git runs");
-        assert!(listed.status.success(), "git ls-files failed");
-        String::from_utf8(listed.stdout)
-            .unwrap()
-            .split('\0')
-            .filter(|path| !path.is_empty() && root().join(path).is_file())
-            .map(String::from)
-            .collect()
+        super::code_shape::tracked()
     }
 
     fn old_paths(text: &str) -> Vec<String> {
@@ -4044,7 +4084,6 @@ mod spans_stay_on_the_mac {
 
 mod python_gone {
     use std::path::{Path, PathBuf};
-    use std::process::Command;
 
     const KEPT_PYTHON: &[&str] = &[];
 
@@ -4055,19 +4094,7 @@ mod python_gone {
     }
 
     fn tracked() -> Vec<String> {
-        let listed = Command::new("git")
-            .arg("-C")
-            .arg(root())
-            .args(["ls-files", "-z"])
-            .output()
-            .expect("git runs");
-        assert!(listed.status.success(), "git ls-files failed");
-        String::from_utf8(listed.stdout)
-            .unwrap()
-            .split('\0')
-            .filter(|path| !path.is_empty() && root().join(path).exists())
-            .map(String::from)
-            .collect()
+        super::code_shape::tracked()
     }
 
     pub(super) fn the_app() -> Vec<String> {
@@ -4227,26 +4254,13 @@ mod swift_gone {
 
 mod page_gone {
     use std::path::{Path, PathBuf};
-    use std::process::Command;
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
     fn tracked() -> Vec<String> {
-        let listed = Command::new("git")
-            .arg("-C")
-            .arg(root())
-            .args(["ls-files", "-z"])
-            .output()
-            .expect("git runs");
-        assert!(listed.status.success(), "git ls-files failed");
-        String::from_utf8(listed.stdout)
-            .unwrap()
-            .split('\0')
-            .filter(|path| !path.is_empty() && root().join(path).exists())
-            .map(String::from)
-            .collect()
+        super::code_shape::tracked()
     }
 
     #[test]
@@ -4290,7 +4304,6 @@ mod page_gone {
 
 mod no_adapter_finds {
     use std::path::{Path, PathBuf};
-    use std::process::Command;
 
     const FINDS: [&str; 5] = [
         "GithubApi::new",
@@ -4305,19 +4318,7 @@ mod no_adapter_finds {
     }
 
     fn tracked() -> Vec<String> {
-        let listed = Command::new("git")
-            .arg("-C")
-            .arg(root())
-            .args(["ls-files", "-z"])
-            .output()
-            .expect("git runs");
-        assert!(listed.status.success(), "git ls-files failed");
-        String::from_utf8(listed.stdout)
-            .unwrap()
-            .split('\0')
-            .filter(|path| !path.is_empty() && root().join(path).exists())
-            .map(String::from)
-            .collect()
+        super::code_shape::tracked()
     }
 
     fn hits(text: &str) -> Vec<&'static str> {
@@ -4377,7 +4378,7 @@ mod local_paths {
     use std::collections::BTreeSet;
     use std::path::Path;
 
-    use super::code_shape::{is_test_crate, root};
+    use super::code_shape::{is_test_crate, root, tracked};
 
     const METHODS: [&str; 7] = [
         "split",
@@ -4402,22 +4403,6 @@ mod local_paths {
         ("crates/features/sessions/src/learnedguard.rs", "file://"),
         ("crates/window/src/chattext.rs", "file://"),
     ];
-
-    fn tracked() -> Vec<String> {
-        let listed = std::process::Command::new("git")
-            .arg("-C")
-            .arg(root())
-            .args(["ls-files", "-z"])
-            .output()
-            .expect("git runs");
-        assert!(listed.status.success(), "git ls-files failed");
-        String::from_utf8(listed.stdout)
-            .unwrap()
-            .split('\0')
-            .filter(|path| !path.is_empty() && root().join(path).exists())
-            .map(String::from)
-            .collect()
-    }
 
     fn hits(text: &str) -> Vec<String> {
         let mut found = Vec::new();

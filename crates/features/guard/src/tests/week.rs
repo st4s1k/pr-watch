@@ -4,7 +4,9 @@ use prw_store::store;
 use prw_types::clock;
 use serde_json::{json, Value};
 
+use crate::error::Fault;
 use crate::refused::Refused;
+use crate::weekstats::{Example, Refusal, WeekStats};
 use crate::world::{bash, limits, refused, week_records, world, World};
 use crate::Error;
 
@@ -39,6 +41,22 @@ fn kept_off(step: usize) -> Error {
 fn folder_name(step: usize) -> String {
     let letter = |at: usize| char::from(b'a' + u8::try_from(at % 26).unwrap());
     [letter(step / 26), letter(step)].iter().collect()
+}
+
+fn count_refusal(stats: &mut WeekStats, step: &str, line: &Error) {
+    let Fault::Refusal(reason) = line.fault() else {
+        panic!("expected refusal, got {line}");
+    };
+    let answer = line.to_string();
+    let missing = line.missing();
+    let refusal = Refusal {
+        kind: "fix",
+        step,
+        answer: &answer,
+        reason,
+        missing: missing.as_deref(),
+    };
+    stats.count(&refusal, Example::of(&refusal));
 }
 
 fn unknown(program: &str) -> Error {
@@ -117,32 +135,32 @@ fn the_newest_three_steps_of_a_reason_stay() {
 
 #[test]
 fn two_hundred_steps_stay_under_the_details_limit_and_say_how_many_more() {
-    let (s, _) = world();
-    clock::fix(WEDNESDAY);
+    let mut stats = WeekStats::default();
     for step in 0..200 {
-        refuse(&s, &format!("cd {}", folder_name(step)), &kept_off(step));
+        count_refusal(
+            &mut stats,
+            &format!("cd {}", folder_name(step)),
+            &kept_off(step),
+        );
     }
-    let row = only_open(&s);
-    assert_eq!(row.count, 200);
-    let detail = row.detail.unwrap();
+    let detail = stats.detail();
     assert!(detail.starts_with("Total: 200."), "{detail}");
     assert!(detail.contains("197 more"), "{detail}");
 }
 
 #[test]
 fn many_unknown_programs_show_the_most_frequent_first_and_stop_in_time() {
-    let (s, _) = world();
-    clock::fix(WEDNESDAY);
+    let mut stats = WeekStats::default();
     let long = "x".repeat(300);
     for step in 0..200 {
-        refuse(
-            &s,
+        count_refusal(
+            &mut stats,
             &format!("tool{step:03} {long}"),
             &unknown(&format!("tool{step:03}")),
         );
     }
-    refuse(&s, "tool150 again", &unknown("tool150"));
-    let detail = only_open(&s).detail.unwrap();
+    count_refusal(&mut stats, "tool150 again", &unknown("tool150"));
+    let detail = stats.detail();
     assert!(detail.chars().count() <= 4000, "{detail}");
     assert!(detail.starts_with("Total: 201."), "{detail}");
     assert!(detail.contains("Missing: tool150 2, tool000 1"), "{detail}");
@@ -161,6 +179,26 @@ fn many_unknown_programs_show_the_most_frequent_first_and_stop_in_time() {
         detail.contains(&format!("{} more", 201 - examples.len())),
         "{detail}"
     );
+}
+
+#[test]
+fn unknown_programs_rank_most_frequent_first_through_the_database() {
+    let (s, _) = world();
+    clock::fix(WEDNESDAY);
+    refuse(&s, "tool_a first", &unknown("tool_a"));
+    refuse(&s, "tool_b first", &unknown("tool_b"));
+    refuse(&s, "tool_b again", &unknown("tool_b"));
+
+    let row = only_open(&s);
+    assert_eq!(row.count, 3);
+    let detail = row.detail.unwrap();
+    assert!(detail.starts_with("Total: 3."), "{detail}");
+    assert!(detail.contains("Missing: tool_b 2, tool_a 1"), "{detail}");
+    let examples: Vec<&str> = detail
+        .lines()
+        .filter(|line| line.starts_with("- fix session: "))
+        .collect();
+    assert_eq!(examples[0], "- fix session: tool_b again", "{detail}");
 }
 
 #[test]

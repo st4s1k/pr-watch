@@ -143,20 +143,22 @@ impl Record {
         );
     }
 
-    pub fn infos_superseded(
-        state_dir: &StateDir,
+    pub(crate) fn infos_superseded_in(
+        tx: &Tx<'_>,
+        now: i64,
         source: &str,
         kept_key: &str,
         message_globs: &[&str],
-    ) {
+    ) -> SqlResult<()> {
         for glob in message_globs {
-            Self::close(
-                state_dir,
-                "source = ?2 AND severity = 'info' AND key != ?3 AND message GLOB ?4 \
+            tx.exec(
+                "UPDATE errors SET recovered_at = ?1 WHERE recovered_at IS NULL \
+                 AND source = ?2 AND severity = 'info' AND key != ?3 AND message GLOB ?4 \
                  AND acknowledged_at IS NULL",
-                params![clock::now(), source, kept_key, glob],
-            );
+                params![now, source, kept_key, glob],
+            )?;
         }
+        Ok(())
     }
 
     fn close(state_dir: &StateDir, which: &str, now_first: impl Params + Copy) {

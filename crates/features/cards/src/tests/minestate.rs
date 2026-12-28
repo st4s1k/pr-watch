@@ -1043,7 +1043,7 @@ fn a_clean_card_waits_for_its_running_checks() {
         (&s["kind"], &s["word"], &s["colour"], &s["mark"]),
         (
             &json!("checks"),
-            &json!("Waits for test"),
+            &json!("Waits for check - test"),
             &json!("blue"),
             &json!("chk")
         )

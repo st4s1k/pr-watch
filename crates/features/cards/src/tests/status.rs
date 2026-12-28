@@ -435,7 +435,7 @@ fn a_clean_own_pr_waits_for_the_required_check_that_runs() {
         (&s["kind"], &s["word"], &s["colour"], &s["mark"]),
         (
             &json!("checks"),
-            &json!("Waits for test"),
+            &json!("Waits for check - test"),
             &json!("blue"),
             &json!("chk")
         )

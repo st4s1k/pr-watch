@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Single running check label on My PRs
+
+- **Changed** When one required check runs, your PR row now shows `Waits for check - <name>` instead of `Waits for <name>`.
+  An unnamed running check still shows `Waits for 1 check`, and two or more still show `Waits for <n> checks`.
+
 ### Stop spawning icacls on every Windows database open
 
 - **Fixed** Opening the database on Windows no longer runs `icacls.exe` across an existing state folder.

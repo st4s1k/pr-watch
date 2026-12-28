@@ -811,3 +811,27 @@ fn query_map_prepares_each_sql_once() {
     }
     assert_eq!(prepares.load(Ordering::Relaxed), 1);
 }
+
+#[test]
+fn repeated_open_on_existing_directory_does_not_reharden_permissions() {
+    let folder = Folder::new("no-reharden");
+    let state = folder.0.join("state");
+    let db_path = state.join("pr-watch.db");
+
+    let before = super::DIR_HARDENINGS.with(std::cell::Cell::get);
+    drop(open(&db_path).unwrap());
+    let after_first = super::DIR_HARDENINGS.with(std::cell::Cell::get);
+    drop(open(&db_path).unwrap());
+    drop(open(&db_path).unwrap());
+    let after_repeats = super::DIR_HARDENINGS.with(std::cell::Cell::get);
+
+    assert_eq!(after_first - before, 1);
+    assert_eq!(after_repeats, after_first);
+
+    let pre_existing_db = folder.db();
+    let before_existing = super::DIR_HARDENINGS.with(std::cell::Cell::get);
+    drop(open(&pre_existing_db).unwrap());
+    let after_existing = super::DIR_HARDENINGS.with(std::cell::Cell::get);
+
+    assert_eq!(after_existing, before_existing);
+}

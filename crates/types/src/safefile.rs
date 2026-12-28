@@ -55,6 +55,43 @@ impl SafeFile {
         Self::write_inner(path, bytes, WriteMode::Private)
     }
 
+    pub fn create_dir_if_missing(dir: &Path) -> std::io::Result<bool> {
+        if dir.is_dir() {
+            return Ok(false);
+        }
+        let clean: PathBuf = dir.components().collect();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            if let Some(parent) = clean.parent().filter(|p| !p.as_os_str().is_empty()) {
+                fs::DirBuilder::new()
+                    .recursive(true)
+                    .mode(0o700)
+                    .create(parent)?;
+            }
+            match fs::DirBuilder::new().mode(0o700).create(&clean) {
+                Ok(()) => Ok(true),
+                Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists && clean.is_dir() => {
+                    Ok(false)
+                }
+                Err(why) => Err(why),
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            if let Some(parent) = clean.parent().filter(|p| !p.as_os_str().is_empty()) {
+                fs::create_dir_all(parent)?;
+            }
+            match fs::create_dir(&clean) {
+                Ok(()) => Ok(true),
+                Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists && clean.is_dir() => {
+                    Ok(false)
+                }
+                Err(why) => Err(why),
+            }
+        }
+    }
+
     pub fn create_private_dir(dir: &Path) -> std::io::Result<()> {
         #[cfg(unix)]
         {
@@ -67,8 +104,10 @@ impl SafeFile {
         }
         #[cfg(windows)]
         {
-            fs::create_dir_all(dir)?;
-            Self::set_private_dir_mode(dir)
+            if Self::create_dir_if_missing(dir)? {
+                Self::set_private_dir_mode(dir)?;
+            }
+            Ok(())
         }
         #[cfg(all(not(unix), not(windows)))]
         {

@@ -151,3 +151,19 @@ fn windows_acl_args_restrict_files_and_folders_to_owner() {
         ]
     );
 }
+
+#[test]
+fn create_dir_if_missing_reports_only_initial_creation() {
+    let root = temp_dir("create-if-missing");
+    let nested = root.join("nested").join("state");
+
+    assert!(SafeFile::create_dir_if_missing(&nested).unwrap());
+    assert!(!SafeFile::create_dir_if_missing(&nested).unwrap());
+    assert!(!SafeFile::create_dir_if_missing(&nested.join("")).unwrap());
+
+    let file = root.join("occupied");
+    fs::write(&file, b"data").unwrap();
+    assert!(SafeFile::create_dir_if_missing(&file).is_err());
+
+    let _ = fs::remove_dir_all(&root);
+}

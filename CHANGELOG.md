@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop spawning icacls on every Windows database open
+
+- **Fixed** Opening the database on Windows no longer runs `icacls.exe` across an existing state folder.
+  It now sets the owner-only permission only when creating a new folder, so background database opens stop
+  blocking concurrent file renames.
+
 ### A refused subscription no longer breaks reviews and chats, and a fresh resume keeps its context
 
 - **Fixed** A review whose Claude subscription is refused is no longer ended or handed to Agy by the session watcher. The review's own plan-limit step now stops or fails it over, so no retry is burned and no teammate's PR is parked.

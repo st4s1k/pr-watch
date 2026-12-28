@@ -30,6 +30,9 @@ static NEXT_DB_ID: AtomicU64 = AtomicU64::new(1);
 #[cfg(test)]
 thread_local!(pub(crate) static MIGRATIONS: Cell<usize> = const { Cell::new(0) });
 
+#[cfg(test)]
+thread_local!(pub(crate) static DIR_HARDENINGS: Cell<usize> = const { Cell::new(0) });
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WriteStamp {
     pub data_version: i64,
@@ -734,19 +737,14 @@ pub(crate) fn set_private_file_mode(path: &Path) -> std::io::Result<()> {
 }
 
 pub(crate) fn create_private_dir(folder: &Path) -> std::io::Result<()> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(folder)?;
+    if !prw_types::safefile::SafeFile::create_dir_if_missing(folder)? {
+        return Ok(());
     }
-    #[cfg(not(unix))]
-    fs::create_dir_all(folder)?;
     let real = prw_types::hostpath::HostPath::canonical(folder)?;
     let temp = prw_types::hostpath::HostPath::canonical_or(&std::env::temp_dir());
     if real != temp {
+        #[cfg(test)]
+        DIR_HARDENINGS.with(|runs| runs.set(runs.get() + 1));
         prw_types::safefile::SafeFile::set_private_dir_mode(&real)?;
     }
     Ok(())

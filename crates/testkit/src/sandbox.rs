@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Once;
 
 use serde_json::{json, Value};
-use testprograms::{ProcessGroup, QuietStart};
+use testprograms::{end_hosts_of, ProcessGroup, QuietStart, Running};
 
 use crate::github::FakeGithub;
 
@@ -480,7 +480,15 @@ impl Sandbox {
             .any(|entry| entry.file_name().to_string_lossy().ends_with(".sock"))
     }
 
+    fn end_hosts_by_state_folder(&self) {
+        let (Some(folder), Some(running)) = (self.root.file_name(), Running::read()) else {
+            return;
+        };
+        end_hosts_of(&folder.to_string_lossy(), &running);
+    }
+
     fn end_sessions(&self) {
+        self.end_hosts_by_state_folder();
         if !self.prw.exists() || !self.may_hold_sessions() {
             return;
         }

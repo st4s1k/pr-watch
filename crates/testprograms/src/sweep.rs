@@ -24,24 +24,28 @@ impl Leftover {
         let owner = pid.parse().ok()?;
         Some(Leftover { name, owner })
     }
+}
 
-    fn is_host(&self, command: &str) -> bool {
-        HostCommand::read(command)
-            .and_then(|host| host.state_dir)
-            .is_some_and(|state| {
-                state
-                    .replace('\\', "/")
-                    .ends_with(&format!("/{}/state", self.name))
-            })
-    }
+fn is_host_of(folder: &str, command: &str) -> bool {
+    HostCommand::read(command)
+        .and_then(|host| host.state_dir)
+        .is_some_and(|state| {
+            state
+                .replace('\\', "/")
+                .ends_with(&format!("/{folder}/state"))
+        })
+}
 
-    fn end_hosts(&self, running: &Processes) {
-        for host in running.0.iter().filter(|one| self.is_host(&one.command)) {
-            for program in running.0.iter().filter(|one| one.ppid == host.pid) {
-                ProcessGroup(program.pid).kill();
-            }
-            ProcessGroup(host.pid).kill();
+pub fn end_hosts_of(folder: &str, running: &Processes) {
+    for host in running
+        .0
+        .iter()
+        .filter(|one| is_host_of(folder, &one.command))
+    {
+        for program in running.0.iter().filter(|one| one.ppid == host.pid) {
+            ProcessGroup(program.pid).kill();
         }
+        ProcessGroup(host.pid).kill();
     }
 }
 
@@ -62,7 +66,7 @@ pub fn sweep(temp: &Path, read: impl FnOnce() -> Option<Processes>) -> Vec<PathB
         if running.has(leftover.owner) {
             continue;
         }
-        leftover.end_hosts(&running);
+        end_hosts_of(&leftover.name, &running);
         let folder = temp.join(&leftover.name);
         if fs::remove_dir_all(&folder).is_ok() {
             swept.push(folder);

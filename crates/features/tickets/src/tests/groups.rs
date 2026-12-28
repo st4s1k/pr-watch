@@ -133,6 +133,30 @@ fn build_handles_flat_and_sprint_modes_with_waiting_and_older_sprints() {
     assert_eq!(empty, Vec::<TicketGroup>::new());
 }
 
+#[test]
+fn closed_ticket_never_lands_in_waiting_for_you() {
+    let head = json!({"key": "T-1", "status": "Done", "category": "done", "mine": true});
+    let units = [Unit {
+        head: &head,
+        subtasks: vec![],
+    }];
+    let lines: HashMap<String, TicketRow> = [(
+        "T-1".to_string(),
+        Typed::of(json!({"key": "T-1", "now": {"tone": "you", "text": "your own task"}})),
+    )]
+    .into();
+    let shown = Groups::build(
+        &units,
+        lines,
+        &HashSet::new(),
+        &json!({"sprints": false}),
+        &Folds::none(),
+    );
+    let ids: Vec<&str> = shown.iter().map(|group| group.id.as_str()).collect();
+    assert_eq!(ids, ["done"]);
+    assert_eq!(Groups::waiting(&shown), 0);
+}
+
 fn lines_of(keys: &[&str]) -> HashMap<String, TicketRow> {
     keys.iter()
         .map(|key| (key.to_string(), Typed::of(json!({"key": key}))))

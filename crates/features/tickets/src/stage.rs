@@ -13,6 +13,7 @@ use crate::localwork::LocalWork;
 use crate::owedplan::OwedPlans;
 use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
+use crate::read::{self, Read};
 use crate::remind::Remind;
 use crate::step;
 use crate::steps::Steps;
@@ -45,6 +46,18 @@ impl Stage<'_> {
         by_itself: bool,
         teammate: Option<&TeammateWait>,
     ) -> Option<Value> {
+        let row = Read::row(self.conn, self.key);
+        self.of_row(state_dir, row.as_ref(), blocker, by_itself, teammate)
+    }
+
+    pub(crate) fn of_row(
+        &self,
+        state_dir: &StateDir,
+        row: Option<&Value>,
+        blocker: Option<&str>,
+        by_itself: bool,
+        teammate: Option<&TeammateWait>,
+    ) -> Option<Value> {
         let Self { conn, key, prs } = *self;
         let ticket = Ticket::of(conn, key);
         let (state, since) = (ticket.step_word()?, ticket.since()?);
@@ -69,6 +82,10 @@ impl Stage<'_> {
             .then(|| Claims::own_task(conn, key))
             .flatten();
         let task = LeftByHand::task(conn, key, Some(&state));
+        let closed = row.is_some_and(read::done);
+        if closed && (task.is_some() || own.is_some() || state == "not_yours") {
+            return None;
+        }
         let owned = task.is_some() || own.is_some();
         let steps_left = owned
             .then(|| Steps::left_line(state_dir, conn, key))

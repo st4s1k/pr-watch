@@ -14,6 +14,7 @@ use crate::moves::Moves;
 use crate::plan::Plan;
 use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
+use crate::read::{self, Read};
 use crate::rules::moves::lowered;
 use crate::step::{self, Step};
 use crate::steps::Steps;
@@ -123,6 +124,15 @@ impl OwnerLine<'_> {
     }
 
     pub(crate) fn of(&self, conn: &Db, teammate: Option<&TeammateWait>) -> Value {
+        self.of_row(conn, Read::row(conn, self.key).as_ref(), teammate)
+    }
+
+    pub(crate) fn of_row(
+        &self,
+        conn: &Db,
+        row: Option<&Value>,
+        teammate: Option<&TeammateWait>,
+    ) -> Value {
         let Self {
             state_dir,
             key,
@@ -131,8 +141,10 @@ impl OwnerLine<'_> {
         } = *self;
         let step = Ticket::of(conn, key).step_word();
         let step = step.as_deref();
-        let own = LeftByHand::task(conn, key, step).is_some()
-            || Self::own_task_of(conn, key, step).is_some();
+        let closed = row.is_some_and(read::done);
+        let task = LeftByHand::task(conn, key, step).filter(|_| !closed);
+        let own_task = Self::own_task_of(conn, key, step).filter(|_| !closed);
+        let own = task.is_some() || own_task.is_some();
         if let Some(line) = own
             .then(|| Steps::left_line(state_dir, conn, key))
             .flatten()
@@ -144,9 +156,9 @@ impl OwnerLine<'_> {
         }
         let ended = Ended { state_dir };
         let asks = Question::asked(conn, key).is_some();
-        let (say, yours) = if let Some(task) = LeftByHand::task(conn, key, step) {
+        let (say, yours) = if let Some(task) = task {
             (lowered(&task), true)
-        } else if let Some(why) = Self::own_task_of(conn, key, step) {
+        } else if let Some(why) = own_task {
             (format!("your own task · {why}."), true)
         } else if let Some(wait) = teammate {
             return json!({
@@ -172,7 +184,7 @@ impl OwnerLine<'_> {
             )
         } else if let Some(owed) = WordsWait::on_card(conn, key) {
             owed
-        } else if step == Some("done") && !asks {
+        } else if (closed || step == Some("done")) && !asks {
             return json!({"say": "the delivery is done.", "owner": NOT_YOU, "tone": ""});
         } else if step == Some("stopped") {
             (

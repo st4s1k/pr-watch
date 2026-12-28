@@ -583,6 +583,12 @@ impl Read {
             .unwrap_or_else(Self::empty)
     }
 
+    pub fn row(conn: &Db, key: &str) -> Option<Value> {
+        prw_store::claimed::rows(&Self::kept(conn))
+            .find(|row| row["key"] == key)
+            .cloned()
+    }
+
     pub fn kept_checked(conn: &Db) -> Result<Arc<Value>, Failure> {
         Ok(prw_store::claimed::Claims(conn)
             .read_checked()?

@@ -274,7 +274,13 @@ impl Row {
             key,
             prs: kept.all_prs,
         }
-        .of(kept.state_dir, kept.blocker, kept.by_itself, kept.teammate);
+        .of_row(
+            kept.state_dir,
+            Some(row),
+            kept.blocker,
+            kept.by_itself,
+            kept.teammate,
+        );
         let stage_state = stage_line
             .as_ref()
             .and_then(|one| one["state"].as_str().map(String::from));
@@ -283,7 +289,7 @@ impl Row {
             family: &kept.family,
             prs: kept.all_prs,
         }
-        .of(kept.conn, kept.teammate);
+        .of_row(kept.conn, Some(row), kept.teammate);
         let now = Self::now_line(row, key, theirs, stage_state.as_deref(), &card, kept);
         let waits_for = kept
             .blocker

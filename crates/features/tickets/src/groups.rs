@@ -135,12 +135,13 @@ impl Groups {
     }
 
     fn waits(unit: &Unit, lines: &HashMap<String, TicketRow>) -> bool {
-        lines
-            .get(Self::key(unit.head))
-            .is_some_and(|line| match &line.now {
-                Some(now) => now.tone == "you",
-                None => line.card.as_ref().is_some_and(|card| card.tone == "you"),
-            })
+        !read::done(unit.head)
+            && lines
+                .get(Self::key(unit.head))
+                .is_some_and(|line| match &line.now {
+                    Some(now) => now.tone == "you",
+                    None => line.card.as_ref().is_some_and(|card| card.tone == "you"),
+                })
     }
 
     fn split<'a>(

@@ -154,6 +154,43 @@ fn an_own_task_with_steps_says_yours() {
     assert_eq!(stage["text"], "Yours · 3 of 3 steps left");
 }
 
+#[test]
+fn a_closed_subtask_says_no_own_task_and_no_steps_left() {
+    let mut world = World::new("closed", THREE);
+    let mocks = RunParts::new();
+    let run = mocks.run(&world.dir, None);
+    run.claims()
+        .own(&world.reg, &mut world.conn, KEY, BY, WHY, T0 + 60)
+        .unwrap();
+    let plan = Plan::of(&world.dir, KEY);
+    let owner = OwnerLine {
+        state_dir: &world.dir,
+        key: KEY,
+        plan: &plan,
+        prs: &TicketPrs::default(),
+    };
+    let stage = Stage {
+        conn: &world.conn,
+        key: KEY,
+        prs: &TicketPrs::default(),
+    };
+    let closed = json!({"key": KEY, "category": "done"});
+    let open = json!({"key": KEY, "category": "indeterminate"});
+
+    let said = owner.of_row(&world.conn, Some(&closed), None);
+    assert_eq!(said["tone"], "");
+    assert_eq!(said["say"], "the delivery is done.");
+    assert_eq!(
+        stage.of_row(&world.dir, Some(&closed), None, false, None),
+        None
+    );
+
+    let said = owner.of_row(&world.conn, Some(&open), None);
+    assert_eq!(said["tone"], "you");
+    let line = stage.of_row(&world.dir, Some(&open), None, false, None);
+    assert_eq!(line.unwrap()["text"], "Yours · 3 of 3 steps left");
+}
+
 const MIXED: &str = "## Steps\n\n- Agent: Build the cap\n- You: Check the cap on staging\n";
 const CHECKED: &str =
     "## Steps\n\n- Agent: Build the cap\n- You: Check the cap on staging\n\n- [planned] The cap holds\n";

@@ -198,9 +198,9 @@ fn a_session_may_only_run_its_own_binary_and_never_prw_or_the_other_binary() {
 }
 
 #[test]
-fn a_build_or_fix_session_runs_a_tracked_script_with_its_shell_or_isolated_python() {
+fn a_build_fix_or_check_session_runs_a_tracked_script_with_its_shell_or_isolated_python() {
     let (s, folder) = world();
-    for kind in ["build", "fix"] {
+    for kind in ["build", "fix", "check"] {
         let lim = limits(kind, &folder, &[]);
         let bash_folder = crate::world::bash_path(&folder);
         for command in [
@@ -246,7 +246,7 @@ fn a_build_or_fix_session_runs_a_tracked_script_with_its_shell_or_isolated_pytho
         "{}",
         by_python.err
     );
-    for kind in ["review", "plan", "conflict", "check"] {
+    for kind in ["review", "plan", "conflict"] {
         let lim = limits(kind, &folder, &[]);
         let out = bash_tracking(&s, &lim, &folder, "zsh tracked.sh");
         assert!(refused(&out), "{kind}: {}", out.err);

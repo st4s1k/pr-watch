@@ -74,6 +74,27 @@ fn a_plan_or_build_session_runs_the_team_skills_cloudbeaver_query_and_nothing_el
 }
 
 #[test]
+fn a_plan_session_refused_python3_is_told_build_sessions_run_tracked_scripts() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    for command in [
+        "python3 -c \"print(1)\"",
+        "python3 .github/scripts/sync.py --check",
+        "python3 -I tracked.py --check",
+    ] {
+        let out = bash_tracking(&s, &plan, &folder, command);
+        assert!(refused(&out), "{command}: {}", out.err);
+        assert!(
+            out.err.contains("in a plan session")
+                && out.err.contains("build, fix and check sessions")
+                && out.err.contains("python3 -I <script>"),
+            "{command}: {}",
+            out.err
+        );
+    }
+}
+
+#[test]
 fn a_plan_session_removes_only_a_file_git_tracks_inside_its_checkout() {
     let (s, folder) = world();
     let plan = limits("plan", &folder, &[]);

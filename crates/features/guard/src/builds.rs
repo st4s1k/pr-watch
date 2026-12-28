@@ -1,3 +1,4 @@
+use prw_core::session::Kind;
 use prw_types::hostpath::HostPath;
 
 use crate::limits::{expand, skills_dir};
@@ -108,7 +109,14 @@ impl BuildCall<'_> {
                 Ok(())
             }
             _ => {
-                let spec = self.call.limits.spec;
+                let limits = self.call.limits;
+                let shown = HostPath::short_home(&script);
+                if limits.kind == Kind::Plan {
+                    return Err(Error::KeptOff(format!(
+                        "in a plan session, python3 runs only as python3 -I {shown} <connection id> \"select ...\"; build, fix and check sessions run tracked repo scripts as python3 -I <script>"
+                    )));
+                }
+                let spec = limits.spec;
                 let tracked = if spec.scripts {
                     ", python3 -I <script git tracks in your folder>"
                 } else {
@@ -119,7 +127,6 @@ impl BuildCall<'_> {
                 } else {
                     ""
                 };
-                let shown = HostPath::short_home(&script);
                 Err(Error::KeptOff(format!(
                     "python3 runs only as python3 -I {shown} <connection id> \"select ...\"{tracked}{pytest}"
                 )))

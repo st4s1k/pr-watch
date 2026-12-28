@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Plan sessions refused python3 now say build sessions run tracked scripts
+
+- **Fixed** A plan session refused `python3` now hears that the limit applies only to plan sessions.
+  The message also says that build, fix and check sessions run tracked repo scripts as `python3 -I <script>`.
+  Before this fix, plan sessions marked those scripts as blocked and build sessions skipped them.
+- **Changed** Check sessions now run tracked repo scripts with `bash`, `zsh` or `python3 -I`, matching build and fix sessions.
+
 ### Remove the unused dependency of `prw-app`
 
 - **Changed** Nothing changes for you, only an internal cleanup. `prw-app` no longer declares the unused `prw-chat` dependency.

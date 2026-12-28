@@ -539,7 +539,7 @@ const CHECK: Spec = Spec {
     git_writes: &["add", "rm", "mv", "update-index", "checkout", "restore"],
     put_back: PutBack::Head,
     builds: true,
-    scripts: false,
+    scripts: true,
     web: &[],
     resumes: true,
     retired: &[],

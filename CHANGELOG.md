@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Failing required check name on My PRs rows
+
+- **Fixed** A clean PR on My PRs with failing required checks now shows `Check failed - <name>`, `1 check failed`, or `<n> checks failed` in red.
+  Previously it showed `All handled` or `Nothing found` in red.
+  Optional failing checks do not change the row.
+
 ### Shared tooltip behaviour across the app
 
 - **Changed** Every tooltip in the window now closes when you press `Escape` and avoids covering pane headers.

@@ -398,8 +398,22 @@ impl MineState {
     }
 
     fn failing(mut self, pr: &Entry) -> Self {
-        if !pr.ci.failing.iter().any(|check| check.required) {
+        let required: Vec<&str> = pr
+            .ci
+            .failing
+            .iter()
+            .filter(|check| check.required)
+            .map(|check| check.name.as_str())
+            .collect();
+        if required.is_empty() {
             return self;
+        }
+        if self.kind == Kind::Clean {
+            self.word = match required.as_slice() {
+                [one] if !one.is_empty() => format!("Check failed - {one}"),
+                [_] => "1 check failed".to_string(),
+                _ => format!("{} checks failed", required.len()),
+            };
         }
         self.colour = Colour::Red;
         self.needs = true;

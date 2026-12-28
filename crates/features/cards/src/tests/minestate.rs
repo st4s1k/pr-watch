@@ -878,7 +878,7 @@ fn a_failing_required_check_turns_it_red() {
     assert_eq!(
         (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
         (
-            &json!("Nothing found"),
+            &json!("Check failed - test"),
             &json!("red"),
             &json!(1),
             &json!(true)
@@ -929,6 +929,87 @@ fn a_failing_required_check_turns_it_red() {
         (&running["colour"], &running["needs"], &running["word"]),
         (&json!("red"), &json!(true), &json!("Reviewing")),
         "a running review keeps its word"
+    );
+}
+
+#[test]
+fn a_clean_pr_with_failing_required_checks_names_them() {
+    let handled = vec![ListedFinding {
+        id: "f1".into(),
+        mark: "done".into(),
+        ..ListedFinding::default()
+    }];
+    let s = state(&reviewed(handled, |pr| {
+        pr.ci.failing = vec![
+            FailingCheck {
+                name: "lint".into(),
+                required: false,
+                ..FailingCheck::default()
+            },
+            FailingCheck {
+                name: "build".into(),
+                required: true,
+                ..FailingCheck::default()
+            },
+        ];
+    }));
+    assert_eq!(
+        (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
+        (
+            &json!("Check failed - build"),
+            &json!("red"),
+            &json!(1),
+            &json!(true)
+        ),
+        "all handled with one named required check"
+    );
+
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.ci.failing = vec![FailingCheck {
+            name: String::new(),
+            required: true,
+            ..FailingCheck::default()
+        }];
+    }));
+    assert_eq!(
+        (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
+        (
+            &json!("1 check failed"),
+            &json!("red"),
+            &json!(1),
+            &json!(true)
+        ),
+        "one unnamed required check"
+    );
+
+    let s = state(&reviewed(Vec::new(), |pr| {
+        pr.ci.failing = vec![
+            FailingCheck {
+                name: "lint".into(),
+                required: false,
+                ..FailingCheck::default()
+            },
+            FailingCheck {
+                name: "build".into(),
+                required: true,
+                ..FailingCheck::default()
+            },
+            FailingCheck {
+                name: "test".into(),
+                required: true,
+                ..FailingCheck::default()
+            },
+        ];
+    }));
+    assert_eq!(
+        (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
+        (
+            &json!("2 checks failed"),
+            &json!("red"),
+            &json!(1),
+            &json!(true)
+        ),
+        "multiple required checks ignore optional ones"
     );
 }
 

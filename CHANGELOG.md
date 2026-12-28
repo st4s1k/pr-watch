@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Read CI job logs above 16 MB
+
+- **Fixed** `pr-watch read run-log` and `pr-watch read job` now read CI job logs up to 256 MB instead of failing above 16 MB.
+
 ### Health waits for a running check round and limits repo checks
 
 - **Fixed** Opening the Errors pane no longer triggers slow GitHub calls over 10 s. Health now waits while a

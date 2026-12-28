@@ -1702,6 +1702,53 @@ mod github_owner_reviews {
     }
 
     #[test]
+    fn a_jobs_log_above_sixteen_megabytes_is_read() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let size = 16 * 1024 * 1024 + 64;
+        let log_server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let location = format!("http://{}/logs/749455", log_server.local_addr().unwrap());
+        let handle = std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = log_server.accept() {
+                let mut req = [0; 2048];
+                let n = stream.read(&mut req).unwrap_or(0);
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n"
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let chunk = vec![b'a'; 64 * 1024];
+                let mut left = size;
+                while left > 0 {
+                    let take = left.min(chunk.len());
+                    if stream.write_all(&chunk[..take]).is_err() {
+                        break;
+                    }
+                    left -= take;
+                }
+                return String::from_utf8_lossy(&req[..n]).into_owned();
+            }
+            String::new()
+        });
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "GET repos/acme/orders/actions/jobs/749455/logs", "status": 302, "headers": {"Location": location}, "body": ""}
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let log = host.job_log(&repo(), "749455").expect("the large log");
+        let forwarded = handle.join().unwrap();
+        assert_eq!(log.len(), size);
+        assert!(
+            !forwarded.to_ascii_lowercase().contains("authorization:"),
+            "token leaked on redirect: {forwarded}"
+        );
+        assert_eq!(
+            s.github_seen(),
+            ["GET repos/acme/orders/actions/jobs/749455/logs"]
+        );
+    }
+
+    #[test]
     fn the_open_prs_a_batch_a_base_tip_and_a_compare_are_one_read_each() {
         let tip = json!({"data": {"repository": {"b0": {"target": {"oid": "aaaa1111234"}}}}});
         let s = testkit::Sandbox::answering(&json!([

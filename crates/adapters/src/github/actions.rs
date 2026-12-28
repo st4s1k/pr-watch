@@ -35,7 +35,13 @@ impl GithubActions<'_> {
 
     pub(super) fn job_log(&self, id: &str) -> Result<String, Error> {
         let path = format!("repos/{}/actions/jobs/{id}/logs", self.repo.repo);
-        self.github.read(self.repo, &path)
+        let bytes = self
+            .github
+            .api
+            .read_bytes(&self.repo.host, &path, &[], LIMIT)
+            .map_err(Error::from_failed)?;
+        Ok(String::from_utf8(bytes)
+            .unwrap_or_else(|err| String::from_utf8_lossy(err.as_bytes()).into_owned()))
     }
 
     pub(super) fn failed_runs(&self, head: &CommitSha) -> Result<Vec<String>, Error> {

@@ -18,6 +18,8 @@ use crate::did::Done;
 use crate::netstop::NetStop;
 use crate::now::Transcript;
 use crate::ownstop::OwnStop;
+use crate::planhold::PlanHold;
+use crate::planstop::PlanStop;
 use crate::record::{Change, Record};
 use crate::story::StoryLine;
 use crate::tail::Call;
@@ -415,15 +417,35 @@ impl<'a> Event<'a> {
                 })
                 .unwrap_or_default());
         }
-        if word == "tool" {
-            Done::keep(conn, id, session.kind, hook, at)?;
-        }
-        if word == "stop" && session.done_since(conn)? {
-            End::of(state_dir, self.sessions, self.programs).close(conn, session)?;
-        }
+        self.finish_turn(conn, session, word, hook, at)?;
         Ok(provider
             .hook_reply(&HookReply::Ok { id, word })
             .unwrap_or_default())
+    }
+
+    fn finish_turn(
+        &self,
+        conn: &mut store::Db,
+        session: &Record,
+        word: &str,
+        hook: &Value,
+        at: i64,
+    ) -> Result<(), Error> {
+        let (id, state_dir) = (self.id, self.state_dir);
+        if word == "tool" {
+            PlanHold::clear_refusal(conn, state_dir, session.cli).or_log("clear provider refusal");
+            Done::keep(conn, id, session.kind, hook, at)?;
+        }
+        if word == "stop" {
+            if PlanStop::refusal_in_log(session).is_none() {
+                PlanHold::clear_refusal(conn, state_dir, session.cli)
+                    .or_log("clear provider refusal");
+            }
+            if session.done_since(conn)? {
+                End::of(state_dir, self.sessions, self.programs).close(conn, session)?;
+            }
+        }
+        Ok(())
     }
 }
 

@@ -3,6 +3,7 @@ use prw_types::clock;
 use super::log::SessionLog;
 use super::logentry::LogEntry;
 use super::reset::Reset;
+use super::Cli;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LimitHit {
@@ -62,6 +63,18 @@ impl LimitHit {
     pub fn last_in(log: &SessionLog) -> Option<Self> {
         let entries = log.tail_entries(TAIL)?;
         log.cli().provider().limit_hit(&LimitSource::Log(&entries))
+    }
+
+    pub fn refusal_in(log: &SessionLog) -> Option<String> {
+        let entries = log.tail_entries(TAIL)?;
+        log.cli()
+            .provider()
+            .subscription_refused(&LimitSource::Log(&entries))
+    }
+
+    pub fn refusal_on_screen(cli: Cli, lines: &[String]) -> Option<String> {
+        cli.provider()
+            .subscription_refused(&LimitSource::Screen(lines))
     }
 
     pub fn reset_at(&self, seen: i64) -> Reset {

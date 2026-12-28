@@ -70,6 +70,7 @@ fn starts(w: &mut World, session: &'static str) {
     w.sessions
         .expect_info()
         .returning(|_| Ok(json!({ "attached": false })));
+    w.sessions.expect_screen().returning(|_| Ok(json!({})));
     w.sessions
         .expect_start()
         .withf(move |id, _, _, _| id.as_str() == session)

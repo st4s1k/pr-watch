@@ -1297,3 +1297,127 @@ fn begin_plan_go_on_last_clears_restarted_on_session() {
     assert!(said.contains("goes on"), "{said}");
     assert!(!Record::get(&env.conn, &sid).unwrap().unwrap().restarted);
 }
+
+#[cfg(unix)]
+#[test]
+fn ended_resume_starts_fresh_agy_build_instead_of_resuming_dead_claude_fallback() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::{Arc, Mutex};
+
+    let data = default_rows();
+    let mut env = Env::new("resume-dead-claude-fallback", false, &data);
+    for (event, by) in [
+        ("read", "you"),
+        ("plan", "session:p"),
+        ("written", "session:p"),
+        ("build_it", "you"),
+    ] {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut env.conn, &env.reg, T0)
+        .unwrap();
+    }
+    Work {
+        repo: "orders".into(),
+        folder: env.folder.display().to_string(),
+        branch: "feature/PRJ-1849".into(),
+    }
+    .keep(&mut env.conn, KEY)
+    .unwrap();
+    let fallback_id: prw_types::SessionId = "PRJ-1849-orders-build-claude".parse().unwrap();
+    let record = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse(KEY),
+        job: "build".into(),
+        host: Some(fallback_id.clone()),
+        folder: env.folder.display().to_string(),
+        conversation: CLAUDE.parse().ok(),
+        cli: prw_core::cli::Cli::Claude,
+        continued_from: Some("PRJ-1849-orders-build".parse().unwrap()),
+        state: "ended".into(),
+        began: T0,
+        since: T0,
+        ..Record::new(fallback_id.clone())
+    };
+    Record::claim(&mut env.conn, &record, false).unwrap();
+    Record::set_state(&mut env.conn, &fallback_id, prw_sessions::Session::Ended).unwrap();
+    env.plant_conversation(CLAUDE);
+
+    let bin = env.path.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for (name, body) in [
+        ("claude", "#!/bin/sh\necho '{\"loggedIn\":true}'\n"),
+        ("agy", "#!/bin/sh\necho 'gemini-4-neon  Gemini Neon'\n"),
+    ] {
+        let path = bin.join(name);
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    prw_core::config::Settings::put(&env.dir, &["sessions", "cli"], json!("agy")).unwrap();
+    prw_core::config::Settings::put(&env.dir, &["sessions", "usage_fallback"], json!(false))
+        .unwrap();
+
+    let cmds: Arc<Mutex<Vec<Vec<String>>>> = Arc::new(Mutex::new(Vec::new()));
+    let cmds_in = Arc::clone(&cmds);
+    let expected_dir = env.folder.clone();
+    let mut parts = RunParts::new();
+    parts.sessions.expect_list().returning(Vec::new);
+    parts
+        .sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    parts
+        .sessions
+        .expect_start()
+        .times(1)
+        .withf(move |_id, _job, setup, cmd| {
+            cmds_in.lock().unwrap().push(cmd.to_vec());
+            setup.dir.as_deref() == Some(expected_dir.as_path())
+        })
+        .returning(|_, _, _, _| Ok(()));
+    parts.programs = crate::runparts::programs_with("agy");
+    let ticket_run = parts.run(&env.dir, None);
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+
+    let reply = ended.resume_in(&Direct::on(&mut env.conn), &ticket_run, KEY);
+
+    match prev_path {
+        Some(value) => std::env::set_var("PATH", value),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(value) => std::env::set_var("PRW_PLACES", value),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+
+    reply.unwrap();
+    let started_cmds = cmds.lock().unwrap();
+    assert_eq!(started_cmds.len(), 1);
+    assert!(
+        !started_cmds[0].iter().any(|arg| arg == "--resume"),
+        "must not invoke claude --resume: {:?}",
+        started_cmds[0]
+    );
+    let live = Ticket::of(&env.conn, KEY)
+        .last_session(&env.conn)
+        .unwrap()
+        .unwrap();
+    assert_eq!(live.cli, prw_core::cli::Cli::Agy);
+    assert_ne!(live.id, fallback_id);
+}

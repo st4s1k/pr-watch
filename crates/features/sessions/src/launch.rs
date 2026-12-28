@@ -16,7 +16,6 @@ use prw_core::session::{env, start, Life};
 use prw_core::sessions::Sessions;
 use prw_store::fable::Fable;
 use prw_store::store;
-use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 #[cfg(test)]
 use prw_types::ticketkey::TicketKey;
@@ -33,7 +32,7 @@ use crate::handover::Handover;
 use crate::keys::Keys;
 use crate::modelnote::ModelNote;
 use crate::options::{Job, Options};
-use crate::record::{Claim, Record, Restarted};
+use crate::record::{Claim, Record};
 use crate::sessionenv::SessionEnv;
 use crate::sessionfolder::SessionFolder;
 use crate::skillcheck;
@@ -118,6 +117,18 @@ impl<'a> Launcher<'a> {
 
     pub(crate) fn end(&self) -> End<'a> {
         End::of(self.state_dir, self.sessions, self.programs)
+    }
+
+    pub(crate) fn screen_lines(&self, session: &Record) -> Option<Vec<String>> {
+        let sid = session.host.as_ref()?;
+        let screen = self.sessions.screen(sid).ok()?;
+        let lines: Vec<String> = screen["lines"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|line| line.as_str().map(str::to_string))
+            .collect();
+        Some(lines)
     }
 
     pub fn start(&self, job: &Job) -> Result<Started, Error> {
@@ -215,7 +226,9 @@ impl<'a> Launcher<'a> {
         };
         let wanted = Self::wanted_record(job, from_same, mode.named, &pick)?;
         if mode.own.is_none() && mode.resumes && job.kind != Kind::Chat {
-            if let Some(started) = self.resume_or_handover(&mut conn, job, &wanted)? {
+            if let Some(started) =
+                resume::Resumer::of(self).resume_or_handover(&mut conn, job, &wanted)?
+            {
                 return Ok(started);
             }
         }
@@ -291,223 +304,6 @@ impl<'a> Launcher<'a> {
                 miss.why
             )),
             (failure, _) => failure,
-        }
-    }
-
-    pub fn resume(&self, id: &SessionId) -> Result<SessionId, Error> {
-        self.resume_with(id, "")
-    }
-
-    fn require_free_checkout(conn: &store::Db, session: &Record) -> Result<(), Error> {
-        let place = Path::new(&session.folder);
-        if session.kind.shares_folder() || session.folder.is_empty() || !place.join(".git").exists()
-        {
-            return Ok(());
-        }
-        let others = Record::live_that(
-            conn,
-            |one| {
-                one.id != session.id && !one.kind.shares_folder() && Path::new(&one.folder) == place
-            },
-            |unread| !unread.kind.is_some_and(Kind::shares_folder),
-        )?;
-        others.into_iter().next().map_or(Ok(()), |other| {
-            Err(Error::CheckoutTaken {
-                by: other.id,
-                folder: place.to_path_buf(),
-                resumed: session.id.clone(),
-            })
-        })
-    }
-
-    pub fn resume_with(&self, id: &SessionId, input: &str) -> Result<SessionId, Error> {
-        let mut conn = store::open(&self.state_dir.db())?;
-        SessionFolder::sweep(self.state_dir, &conn);
-        let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.to_string()))?;
-        if session.state != "ended" {
-            return Err(Error::RunsAlready(id.to_string()));
-        }
-        let kind = session.kind;
-        if kind == Kind::Mine {
-            return Err(Error::MineIsNoKind);
-        }
-        Self::require_free_checkout(&conn, &session)?;
-        if let Some(other) = Handover::resume_cli(
-            &mut conn,
-            self.state_dir,
-            &session,
-            clock::now(),
-            self.claude,
-            self.notifier,
-        )? {
-            let prompt = Handover::resume_prompt(&session, input);
-            return self.continue_from(&mut conn, &session, other, &prompt);
-        }
-        let input = if input.is_empty() {
-            session.first_or("")
-        } else {
-            input
-        };
-        let pr = session
-            .pr
-            .parse::<PrKey>()
-            .map_or(String::new(), |pr| pr.number().to_string());
-        let key_str = session.key.to_string();
-        let job = Self::job_again(&session, &pr, &key_str, input);
-        let program = session.cli.program()?;
-        let resolved = Pick::of(&Settings::of(self.state_dir), session.kind);
-        let mut pick = if resolved.cli == session.cli {
-            resolved
-        } else {
-            Pick::plain(session.cli)
-        };
-        if !session.cli_model.is_empty() || !session.cli_effort.is_empty() {
-            pick.model.clone_from(&session.cli_model);
-            pick.effort.clone_from(&session.cli_effort);
-        }
-        pick.why.clone_from(&session.cli_why);
-        if Record::restart(&mut conn, id, clock::now())? == Restarted::RunsAlready {
-            return Err(Error::RunsAlready(id.to_string()));
-        }
-        let args = RunArgs {
-            job: &job,
-            session: &session,
-            program: &program,
-            resume: true,
-            pick: &pick,
-        };
-        self.go(&mut conn, &args)?;
-        Ok(id.clone())
-    }
-
-    fn resume_or_handover(
-        &self,
-        conn: &mut store::Db,
-        job: &Job<'_>,
-        wanted: &Record,
-    ) -> Result<Option<Started>, Error> {
-        if let Some(held) = Record::holding(conn, &wanted.pr, &wanted.key, wanted.kind)?
-            .into_iter()
-            .next()
-        {
-            return Ok(Some(Started::Has(held.id)));
-        }
-        let Some(prior) = Record::resumable(conn, &wanted.pr, &wanted.key, wanted.kind)? else {
-            return Ok(None);
-        };
-        let Some(other) = Handover::resume_cli(
-            conn,
-            self.state_dir,
-            &prior,
-            clock::now(),
-            self.claude,
-            self.notifier,
-        )?
-        else {
-            return Ok(None);
-        };
-        let prompt = Handover::resume_prompt(&prior, job.input);
-        let folder = job
-            .folder
-            .clone()
-            .or_else(|| (!prior.folder.is_empty()).then(|| PathBuf::from(&prior.folder)));
-        let next_job = Job {
-            folder,
-            input: &prompt,
-            model: None,
-            ..job.clone()
-        };
-        let id = self.continue_job(conn, &prior, &next_job, other)?;
-        Ok(Some(Started::Started(id)))
-    }
-
-    pub fn continue_from(
-        &self,
-        conn: &mut store::Db,
-        prior: &Record,
-        cli: Cli,
-        input: &str,
-    ) -> Result<SessionId, Error> {
-        let pr = prior
-            .pr
-            .parse::<PrKey>()
-            .map_or(String::new(), |pr| pr.number().to_string());
-        let key_str = prior.key.to_string();
-        let job = Self::job_again(prior, &pr, &key_str, input);
-        self.continue_job(conn, prior, &job, cli)
-    }
-
-    fn continue_job(
-        &self,
-        conn: &mut store::Db,
-        prior: &Record,
-        job: &Job<'_>,
-        cli: Cli,
-    ) -> Result<SessionId, Error> {
-        let pick = Pick {
-            why: format!(
-                "{}: {} reached its usage limit",
-                cli.name(),
-                prior.cli.name()
-            ),
-            ..Pick::plain(cli)
-        };
-        let named = format!("{}-{}", prior.id, cli.word());
-        let mut wanted = Self::wanted_record(job, None, Some(&named), &pick)?;
-        wanted.continued_from = Some(prior.id.clone());
-        wanted.restarted = prior.restarted;
-        let (id, resume, placed) = match Record::claim(conn, &wanted, false)? {
-            Claim::Has(id) => {
-                let held = Record::get(conn, &id)?;
-                if held.as_ref().and_then(|one| one.continued_from.as_ref()) == Some(&prior.id) {
-                    return Ok(id);
-                }
-                return Err(Error::Stored(format!("{id} holds its place")));
-            }
-            Claim::Placed(id) => (id, false, true),
-            Claim::Resumed(id) => (id, true, false),
-        };
-        let session = Record::get(conn, &id)?.ok_or_else(|| Error::NotKept(id.to_string()))?;
-        let program = match session.cli.program() {
-            Ok(program) => program,
-            Err(why) => {
-                if placed {
-                    let _ = Record::remove(conn, &session.id);
-                } else {
-                    let _ = Record::set_state(conn, &session.id, Session::Ended);
-                }
-                return Err(why.into());
-            }
-        };
-        let args = RunArgs {
-            job,
-            session: &session,
-            program: &program,
-            resume,
-            pick: &pick,
-        };
-        if let Err(why) = self.go(conn, &args) {
-            if placed {
-                let _ = Record::remove(conn, &session.id);
-            }
-            return Err(why);
-        }
-        Ok(id)
-    }
-
-    fn job_again<'b>(session: &'b Record, pr: &'b str, ticket: &'b str, input: &'b str) -> Job<'b> {
-        Job {
-            kind: session.kind,
-            repo: session.repo(),
-            pr,
-            ticket,
-            folder: Some(session.folder.clone())
-                .filter(|folder| !folder.is_empty())
-                .map(PathBuf::from),
-            input,
-            short: false,
-            pass: session.pass,
-            model: None,
         }
     }
 
@@ -724,8 +520,32 @@ impl<'a> Launcher<'a> {
         Err(Error::SkillMissing(name))
     }
 
+    pub fn resume(&self, id: &SessionId) -> Result<SessionId, Error> {
+        self.resume_with(id, "")
+    }
+
+    pub fn resume_with(&self, id: &SessionId, input: &str) -> Result<SessionId, Error> {
+        let mut conn = store::open(&self.state_dir.db())?;
+        resume::Resumer::of(self).resume_with(&mut conn, id, input)
+    }
+
+    pub fn continue_from(
+        &self,
+        conn: &mut store::Db,
+        prior: &Record,
+        target: &Pick,
+        input: &str,
+    ) -> Result<SessionId, Error> {
+        resume::Resumer::of(self).continue_from(conn, prior, target, input)
+    }
+
     pub fn read_folders(&self, kind: Kind, on_ticket: bool) -> Vec<String> {
         Allowed::of(self.state_dir).read_folders(kind, on_ticket)
+    }
+
+    #[cfg(test)]
+    fn job_again<'b>(session: &'b Record, pr: &'b str, ticket: &'b str, input: &'b str) -> Job<'b> {
+        resume::Resumer::job_again(session, pr, ticket, input)
     }
 
     #[cfg(test)]
@@ -788,6 +608,8 @@ impl<'a> Launcher<'a> {
         CommandLine::of(self.state_dir).guard_command(prw, options, job, id, cli)
     }
 }
+
+mod resume;
 
 #[cfg(test)]
 #[path = "tests/launch.rs"]

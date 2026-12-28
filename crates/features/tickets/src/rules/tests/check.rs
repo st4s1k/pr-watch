@@ -170,6 +170,7 @@ fn limit_line(said: &str, reset: Reset, continued: &Continued) -> Option<String>
         key: "PRJ-7",
         stop: &PlanStop {
             cli: Cli::Claude,
+            pool: "claude",
             said: said.into(),
             reset,
         },

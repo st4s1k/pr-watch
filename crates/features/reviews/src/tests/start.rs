@@ -988,6 +988,32 @@ mod parts {
 
         prw_core::config::Settings::put(
             &w.state_dir(),
+            &["sessions", "usage_fallback"],
+            serde_json::json!(true),
+        )
+        .unwrap();
+        let agy_pool_fallback_holds = w.ctx(|state_dir, sessions, programs, ctx| {
+            let rules = Rules::read(state_dir);
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
+                .holds_for(ctx, &rules, &Entry::default())
+                .unwrap()
+        });
+
+        let both_out = serde_json::json!({
+            "at": NOW,
+            "groups": [
+                {"name": "Gemini Models", "description": "", "buckets": [{"id": "g-5h", "name": "5h", "window": "5h", "remaining_fraction": 0.0, "reset_time": "2026-12-05T15:00:00Z"}]},
+                {"name": "Claude and GPT models", "description": "", "buckets": [{"id": "c-5h", "name": "5h", "window": "5h", "remaining_fraction": 0.0, "reset_time": "2026-12-05T15:00:00Z"}]}
+            ]
+        });
+        prw_store::keep::Keep::on(&w.conn)
+            .note_put("usage-agy", "answer", &both_out.to_string())
+            .unwrap();
+
+        prw_core::config::Settings::put(
+            &w.state_dir(),
             &["sessions", "cli"],
             serde_json::json!("claude"),
         )
@@ -1024,6 +1050,16 @@ mod parts {
             agy_holds.iter().any(|hold| hold.reason == Reason::Plan),
             "agy 5h=0 must place a plan hold: {:?}",
             agy_holds.iter().map(|hold| hold.reason).collect::<Vec<_>>()
+        );
+        assert!(
+            !agy_pool_fallback_holds
+                .iter()
+                .any(|hold| hold.reason == Reason::Plan),
+            "agy with remaining Claude/GPT pool and fallback on must not place a plan hold: {:?}",
+            agy_pool_fallback_holds
+                .iter()
+                .map(|hold| hold.reason)
+                .collect::<Vec<_>>()
         );
         assert!(
             claude_holds.iter().any(|hold| hold.reason == Reason::Plan),

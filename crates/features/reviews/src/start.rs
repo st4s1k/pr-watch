@@ -121,22 +121,91 @@ impl<L: CtxLane> prw_usage::lane::UsageLane for UsageOfCtx<'_, L> {
 }
 
 impl RoundHolds {
+    fn pool_free_in(
+        start: &Start<'_>,
+        lane: &impl CtxLane,
+        cli: prw_core::cli::Cli,
+        model: &str,
+        now: i64,
+        passes: &[prw_usage::Pass],
+    ) -> Result<bool, Failure> {
+        if lane
+            .read(|ctx| PlanLimit::until_for(ctx.conn, cli, model, now))??
+            .is_some()
+        {
+            return Ok(false);
+        }
+        let source = prw_usage::agy::SourceId::of_model(cli, model);
+        let usage = UsageOfCtx(lane);
+        if prw_usage::hold::Hold::new(
+            start.parts.state_dir,
+            start.parts.claude,
+            start.parts.notifier,
+            &prw_errors::ErrorLog,
+        )
+        .with_agy(&prw_usage::answer::RealAgyUsage)
+        .peek_for_in(&usage, source, "review", now, passes)?
+        .is_some()
+        {
+            return Ok(false);
+        }
+        if !cli.provider().info().has_local_usage_hold()
+            && prw_sessions::handover::Handover::agy_out_until(start.parts.state_dir, model, now)
+                .is_some()
+        {
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
+    fn alternate_pool_ready_in(
+        start: &Start<'_>,
+        lane: &impl CtxLane,
+        cli: prw_core::cli::Cli,
+        current_model: &str,
+        now: i64,
+        passes: &[prw_usage::Pass],
+    ) -> Result<bool, Failure> {
+        let provider = cli.provider();
+        let current_pool = provider.usage_pool(current_model);
+        for &pool in provider.usage_pools() {
+            if pool == current_pool {
+                continue;
+            }
+            let Some(alt) = provider.pool_fallback_model(start.parts.state_dir, "full", pool)
+            else {
+                continue;
+            };
+            if Self::pool_free_in(start, lane, cli, &alt.name, now, passes)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn of_in(start: &Start<'_>, lane: &impl CtxLane, rules: &Rules) -> Result<Self, Failure> {
         let state_dir = start.parts.state_dir;
         let settings = Settings::of(state_dir);
         let pick = prw_core::cli::pick::Pick::for_state(state_dir, &settings, Kind::Review);
         let cli = pick.cli;
         let model = if pick.model.is_empty() {
-            settings.model_of(cli, "full").name
+            let saved = settings.model_of(cli, "full").name;
+            if saved.is_empty() {
+                cli.provider().info().default_for("full").model.to_string()
+            } else {
+                saved
+            }
         } else {
             pick.model
         };
-        let (now, passes, plan_reset) = lane.read(|ctx| {
+        let (now, passes, refused, plan_reset) = lane.read(|ctx| {
             let now = ctx.now;
             let passes = prw_sessions::usage::SessionUsage::passes(ctx.conn)?;
-            let plan_reset = PlanLimit::until(ctx.conn, cli, now)?;
-            Ok::<_, Failure>((now, passes, plan_reset))
+            let refused = prw_sessions::planhold::PlanHold::refused(ctx.conn, cli)?;
+            let plan_reset = PlanLimit::until_for(ctx.conn, cli, &model, now)?;
+            Ok::<_, Failure>((now, passes, refused, plan_reset))
         })??;
+        let plan_reset = plan_reset.or_else(|| refused.as_ref().map(|_| now + 3600));
         let local_usage = cli.provider().info().has_local_usage_hold();
         let agy_reset = if plan_reset.is_none() && !local_usage {
             prw_sessions::handover::Handover::agy_out_until(state_dir, &model, now)
@@ -154,18 +223,27 @@ impl RoundHolds {
         .with_agy(&prw_usage::answer::RealAgyUsage)
         .check_for_in(&usage, source, "review", now, &passes)?
         .map(|held| (held.until, held.limit.into()));
-        let needs_other = plan_reset.is_some() || agy_reset.is_some() || usage_held.is_some();
-        let other_ready = if needs_other {
-            Self::other_ready_in(
-                start,
-                lane,
-                &OtherCheck {
-                    settings: &settings,
-                    cli,
-                    now,
-                    passes: &passes,
-                },
-            )?
+        let needs_other = refused.is_some()
+            || plan_reset.is_some()
+            || agy_reset.is_some()
+            || usage_held.is_some();
+        let other_ready = if needs_other && prw_core::cli::Cli::usage_fallback(&settings) {
+            let same_cli_pool = refused.is_none()
+                && Self::alternate_pool_ready_in(start, lane, cli, &model, now, &passes)?;
+            if same_cli_pool {
+                true
+            } else {
+                Self::other_ready_in(
+                    start,
+                    lane,
+                    &OtherCheck {
+                        settings: &settings,
+                        cli,
+                        now,
+                        passes: &passes,
+                    },
+                )?
+            }
         } else {
             false
         };
@@ -227,37 +305,26 @@ impl RoundHolds {
             return Ok(false);
         }
         if lane
-            .read(|ctx| PlanLimit::until(ctx.conn, other, now))??
+            .read(|ctx| prw_sessions::planhold::PlanHold::refused(ctx.conn, other))??
             .is_some()
         {
             return Ok(false);
         }
-        let other_model = settings.model_of(other, "full").name;
-        let other_source = prw_usage::agy::SourceId::of_model(other, &other_model);
-        let usage = UsageOfCtx(lane);
-        if prw_usage::hold::Hold::new(
-            start.parts.state_dir,
-            start.parts.claude,
-            start.parts.notifier,
-            &prw_errors::ErrorLog,
-        )
-        .with_agy(&prw_usage::answer::RealAgyUsage)
-        .peek_for_in(&usage, other_source, "review", now, passes)?
-        .is_some()
-        {
-            return Ok(false);
+        let saved = settings.model_of(other, "full").name;
+        let other_model = if saved.is_empty() {
+            other
+                .provider()
+                .info()
+                .default_for("full")
+                .model
+                .to_string()
+        } else {
+            saved
+        };
+        if Self::pool_free_in(start, lane, other, &other_model, now, passes)? {
+            return Ok(true);
         }
-        if !other.provider().info().has_local_usage_hold()
-            && prw_sessions::handover::Handover::agy_out_until(
-                start.parts.state_dir,
-                &other_model,
-                now,
-            )
-            .is_some()
-        {
-            return Ok(false);
-        }
-        Ok(true)
+        Self::alternate_pool_ready_in(start, lane, other, &other_model, now, passes)
     }
 
     fn for_entry(&self, rules: &Rules, entry: &Entry) -> Vec<Hold> {

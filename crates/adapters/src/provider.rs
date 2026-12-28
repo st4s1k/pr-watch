@@ -279,7 +279,14 @@ fn read() -> Result<Plan, PlanError> {
         });
     }
     if !answer.status().is_success() {
-        return Err(PlanError::Http(answer.status().as_u16()));
+        let status = answer.status().as_u16();
+        if matches!(status, 402 | 403) {
+            let body = HttpBody::read_text(answer, httpbody::OAUTH_LIMIT).ok();
+            if let Some(why) = subscription_refusal(status, body.as_deref(), kind.as_deref()) {
+                return Err(PlanError::SubscriptionEnded(why));
+            }
+        }
+        return Err(PlanError::Http(status));
     }
     let text = HttpBody::read_text(answer, httpbody::OAUTH_LIMIT).map_err(|why| match why {
         BodyError::TooLarge { .. } => PlanError::AnswerChanged,
@@ -287,6 +294,42 @@ fn read() -> Result<Plan, PlanError> {
     })?;
     let body: Value = serde_json::from_str(&text).map_err(|_| PlanError::AnswerChanged)?;
     parse(&body, kind).ok_or(PlanError::AnswerChanged)
+}
+
+fn subscription_refusal(status: u16, body: Option<&str>, kind: Option<&str>) -> Option<String> {
+    if status == 402 {
+        return Some("Claude subscription payment is required".into());
+    }
+    if let Some(text) = body {
+        let low = text.to_ascii_lowercase().replace('’', "'");
+        if low.contains("subscription")
+            && (low.contains("ended")
+                || low.contains("inactive")
+                || low.contains("expired")
+                || low.contains("canceled")
+                || low.contains("cancelled")
+                || low.contains("past due")
+                || low.contains("past_due")
+                || low.contains("can't use")
+                || low.contains("cannot use")
+                || low.contains("not active"))
+            || low.contains("payment_required")
+            || low.contains("billing")
+        {
+            return Some("Claude subscription is inactive".into());
+        }
+    }
+    if status == 403
+        && kind.is_some_and(|k| {
+            matches!(
+                k.trim().to_ascii_lowercase().as_str(),
+                "free" | "none" | "inactive" | "canceled" | "cancelled" | "expired"
+            )
+        })
+    {
+        return Some("Claude subscription is inactive".into());
+    }
+    None
 }
 
 fn retry_after(value: &str, now: i64) -> Option<i64> {

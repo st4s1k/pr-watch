@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use prw_core::cli::limithit::LimitHit;
 use prw_core::cli::log::SessionLog;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
@@ -77,6 +78,7 @@ pub enum Act {
     Clear(Record),
     UnknownSkill(Record, usize),
     CloseJudge(Record),
+    SubscriptionRefused(Record, String),
 }
 
 #[derive(Debug)]
@@ -281,16 +283,7 @@ impl Pulse {
                 let entry = Entry::of_session(conn, session, silent, now, "");
                 acts.push(Act::Log(session.id.to_string(), entry));
             }
-            let refused = if session.cli.has_skill_tool() {
-                skillcheck::refused_in(&calls)
-            } else {
-                0
-            };
-            if refused > 0 && skillcheck::first_of(session.kind).is_some() {
-                let tried = Pulse::skill_tried(conn, session);
-                if tried.is_none_or(|tried| refused > tried) {
-                    acts.push(Act::UnknownSkill(session.clone(), refused));
-                }
+            if Self::push_early_act(conn, session, transcript.as_ref(), &calls, &mut acts) {
                 continue;
             }
             let skip = Self::expected(&marks, session, all_silent);
@@ -303,6 +296,34 @@ impl Pulse {
             }
         }
         Ok(Look { acts, unread })
+    }
+
+    fn push_early_act(
+        conn: &Db,
+        session: &Record,
+        transcript: Option<&PathBuf>,
+        calls: &[Call],
+        acts: &mut Vec<Act>,
+    ) -> bool {
+        if let Some(refusal) =
+            transcript.and_then(|path| LimitHit::refusal_in(&SessionLog::at(session.cli, path)))
+        {
+            acts.push(Act::SubscriptionRefused(session.clone(), refusal));
+            return true;
+        }
+        let refused = if session.cli.has_skill_tool() {
+            skillcheck::refused_in(calls)
+        } else {
+            0
+        };
+        if refused > 0 && skillcheck::first_of(session.kind).is_some() {
+            let tried = Pulse::skill_tried(conn, session);
+            if tried.is_none_or(|tried| refused > tried) {
+                acts.push(Act::UnknownSkill(session.clone(), refused));
+            }
+            return true;
+        }
+        false
     }
 
     fn decide(
@@ -408,7 +429,11 @@ impl Pulse {
                     step: Step::Told,
                 },
             ),
-            Act::Nudge(..) | Act::Look(..) | Act::UnknownSkill(..) | Act::CloseJudge(..) => {}
+            Act::Nudge(..)
+            | Act::Look(..)
+            | Act::UnknownSkill(..)
+            | Act::CloseJudge(..)
+            | Act::SubscriptionRefused(..) => {}
         }
     }
 
@@ -428,7 +453,8 @@ impl Pulse {
             | Act::Nudge(..)
             | Act::Look(..)
             | Act::UnknownSkill(..)
-            | Act::CloseJudge(..) => true,
+            | Act::CloseJudge(..)
+            | Act::SubscriptionRefused(..) => true,
         }
     }
 

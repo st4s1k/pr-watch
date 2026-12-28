@@ -32,8 +32,13 @@ const STOPPED: &str = "plan-stopped";
 pub struct PlanLimit;
 
 impl PlanLimit {
+    #[cfg(test)]
     pub fn until(conn: &Db, cli: Cli, now: i64) -> Result<Option<i64>, Failure> {
         PlanHold::until(conn, cli, now)
+    }
+
+    pub fn until_for(conn: &Db, cli: Cli, model: &str, now: i64) -> Result<Option<i64>, Failure> {
+        PlanHold::until_for(conn, cli, model, now)
     }
 
     pub fn stopped_until(conn: &Db, key: &str) -> Option<i64> {
@@ -67,7 +72,13 @@ impl PlanLimit {
         cli.provider().limit_hit(&LimitSource::Screen(lines))
     }
 
-    fn met(ctx: &Ctx, screen: &Screen, key: &str) -> Result<Option<(Record, LimitHit)>, Failure> {
+    fn detect<T>(
+        ctx: &Ctx,
+        screen: &Screen,
+        key: &str,
+        from_log: impl FnOnce(&SessionLog) -> Option<T>,
+        from_screen: impl FnOnce(Cli, &[String]) -> Option<T>,
+    ) -> Result<Option<(Record, T)>, Failure> {
         let Some(session) = ReviewPass::of(key)
             .session(ctx)?
             .and_then(|id| id.parse().ok())
@@ -81,10 +92,30 @@ impl PlanLimit {
             .as_ref()
             .and_then(|id| SessionLog::of(session.cli, Path::new(&session.folder), id))
         {
-            return Ok(LimitHit::last_in(&log).map(|hit| (session, hit)));
+            if let Some(found) = from_log(&log) {
+                return Ok(Some((session, found)));
+            }
         }
         let lines = screen.lines(session.id.as_str());
-        Ok(Self::on_screen_for(session.cli, &lines).map(|hit| (session, hit)))
+        Ok(from_screen(session.cli, &lines).map(|found| (session, found)))
+    }
+
+    fn met(ctx: &Ctx, screen: &Screen, key: &str) -> Result<Option<(Record, LimitHit)>, Failure> {
+        Self::detect(ctx, screen, key, LimitHit::last_in, Self::on_screen_for)
+    }
+
+    fn refusal_met(
+        ctx: &Ctx,
+        screen: &Screen,
+        key: &str,
+    ) -> Result<Option<(Record, String)>, Failure> {
+        Self::detect(
+            ctx,
+            screen,
+            key,
+            LimitHit::refusal_in,
+            LimitHit::refusal_on_screen,
+        )
     }
 
     pub fn run(
@@ -98,10 +129,45 @@ impl PlanLimit {
             PlanHold::lift_expired(ctx.conn, state_dir, cli, ctx.now)?;
         }
         for key in ReviewPass::free_in(ctx, "running")? {
+            if let Some((session, refusal)) = Self::refusal_met(ctx, screen, &key)? {
+                PlanHold::record_refusal(ctx.conn, state_dir, session.cli, &refusal, ctx.now)?;
+                let ended_why = format!(
+                    "{} cannot use its subscription: {refusal}",
+                    session.cli.name()
+                );
+                match Handover::continue_on_other(launcher, ctx.conn, &session, ctx.now) {
+                    Continued::As(next_id) => {
+                        let _ = Record::end_as(ctx.conn, &session.id, &ended_why);
+                        ReviewPass::of(&key).set_session(ctx, next_id.as_str())?;
+                        SessionWords::rebind_start(
+                            ctx.conn,
+                            &key,
+                            session.id.as_str(),
+                            next_id.as_str(),
+                        )?;
+                        log::action(&format!(
+                            "{key}: {} cannot use its subscription, continued as {next_id}",
+                            session.cli.name()
+                        ));
+                        continue;
+                    }
+                    Continued::CouldNot { other, why } => {
+                        log::action(&format!(
+                            "{key}: {} cannot use its subscription ({refusal}), could not go on with {}: {why}",
+                            session.cli.name(),
+                            other.name()
+                        ));
+                    }
+                    Continued::NotPossible => {}
+                }
+                let _ = Record::end_as(ctx.conn, &session.id, &ended_why);
+                Self::stop(ctx, hung, &key, ctx.now + 3600)?;
+                continue;
+            }
             let Some((session, hit)) = Self::met(ctx, screen, &key)? else {
                 continue;
             };
-            let stop = PlanStop::by(session.cli, hit, ctx.now);
+            let stop = PlanStop::by_model(session.cli, &session.cli_model, hit, ctx.now);
             PlanHold::hold(ctx.conn, state_dir, &stop, ctx.now)?;
             match Handover::continue_on_other(launcher, ctx.conn, &session, ctx.now) {
                 Continued::As(next_id) => {

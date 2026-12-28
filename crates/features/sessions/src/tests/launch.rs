@@ -931,7 +931,7 @@ fn orchestrator_row_passes_orchestrator_settings_without_effort() {
 }
 
 #[test]
-fn session_resumes_on_recorded_cli_after_pick_changes() {
+fn session_starts_fresh_on_new_cli_after_pick_changes_and_resumes_same_cli() {
     let mut conn = prw_store::store::open(Path::new(":memory:")).unwrap();
     let state = StateDir::new("/no/such/state");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
@@ -947,11 +947,8 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     };
     Record::set_state(&mut conn, &id, Session::Ended).unwrap();
 
-    let agy_settings = Settings::from(json!({"sessions": {"cli": "agy"}}));
-    let agy_pick = Pick::of(&agy_settings, job.kind);
-    let wanted_again = Launcher::wanted_record(&job, None, None, &agy_pick).unwrap();
     assert_eq!(
-        Record::claim(&mut conn, &wanted_again, true).unwrap(),
+        Record::claim(&mut conn, &wanted, true).unwrap(),
         Claim::Resumed(id.clone())
     );
     let kept = Record::get(&conn, &id).unwrap().unwrap();
@@ -971,6 +968,16 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     let cmd = launcher.build_command(&args, &options, Path::new("/bin/prw"));
     assert_eq!(cmd[0], "/bin/claude");
     assert_eq!(cmd[1], "--resume");
+    Record::set_state(&mut conn, &id, Session::Ended).unwrap();
+
+    let agy_settings = Settings::from(json!({"sessions": {"cli": "agy"}}));
+    let agy_pick = Pick::of(&agy_settings, job.kind);
+    let wanted_again = Launcher::wanted_record(&job, None, None, &agy_pick).unwrap();
+    let Claim::Placed(agy_id) = Record::claim(&mut conn, &wanted_again, true).unwrap() else {
+        panic!("foreign cli must place a fresh row");
+    };
+    assert_ne!(agy_id, id);
+    assert_eq!(Record::get(&conn, &agy_id).unwrap().unwrap().cli, Cli::Agy);
 
     let job2 = job_of(Kind::Review, "", "202");
     let agy_pick2 = Pick::of(&agy_settings, job2.kind);
@@ -983,10 +990,8 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     };
     Record::set_state(&mut conn, &id2, Session::Ended).unwrap();
 
-    let claude_pick2 = Pick::of(&claude_settings, job2.kind);
-    let wanted2_again = Launcher::wanted_record(&job2, None, None, &claude_pick2).unwrap();
     assert_eq!(
-        Record::claim(&mut conn, &wanted2_again, true).unwrap(),
+        Record::claim(&mut conn, &wanted2, true).unwrap(),
         Claim::Resumed(id2.clone())
     );
     let kept2 = Record::get(&conn, &id2).unwrap().unwrap();
@@ -1008,6 +1013,18 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     assert!(cmd2
         .windows(2)
         .any(|w| w == ["--conversation", "conv-agy-1"]));
+    Record::set_state(&mut conn, &id2, Session::Ended).unwrap();
+
+    let claude_pick2 = Pick::of(&claude_settings, job2.kind);
+    let wanted2_again = Launcher::wanted_record(&job2, None, None, &claude_pick2).unwrap();
+    let Claim::Placed(claude_id2) = Record::claim(&mut conn, &wanted2_again, true).unwrap() else {
+        panic!("foreign cli must place a fresh row");
+    };
+    assert_ne!(claude_id2, id2);
+    assert_eq!(
+        Record::get(&conn, &claude_id2).unwrap().unwrap().cli,
+        Cli::Claude
+    );
 }
 
 #[cfg(unix)]
@@ -1144,7 +1161,7 @@ fn continue_from_returns_existing_live_session_without_relaunching_or_removing()
     let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
 
     let returned = launcher
-        .continue_from(&mut conn, &prior, Cli::Agy, "go on")
+        .continue_from(&mut conn, &prior, &Pick::plain(Cli::Agy), "go on")
         .expect("idempotent return of live continuation");
     assert_eq!(returned, existing.id);
     let still_there = Record::get(&conn, &existing.id)
@@ -2725,4 +2742,48 @@ fn orchestrator_commandline_emits_chosen_executor_from_model_row_and_provider_ru
     );
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn record_claim_resuming_does_not_reclaim_ended_foreign_cli_row() {
+    let world = SessionWorld::new("claim-foreign-cli");
+    let mut conn = store::open(&world.state.db()).unwrap();
+    let claude_id: SessionId = "PRJ-77-orders-build-claude".parse().unwrap();
+    let prior = Record {
+        kind: Kind::Build,
+        key: crate::sessionkey::SessionKey::parse("PRJ-77"),
+        job: "build".into(),
+        cli: Cli::Claude,
+        continued_from: Some("PRJ-77-orders-build".parse().unwrap()),
+        folder: world.dir.display().to_string(),
+        since: 100,
+        began: 100,
+        ..Record::new(claude_id.clone())
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &prior, false).unwrap(),
+        Claim::Placed(claude_id.clone())
+    );
+    Record::set_state(&mut conn, &claude_id, Session::Ended).unwrap();
+
+    let wanted = Record {
+        kind: Kind::Build,
+        key: crate::sessionkey::SessionKey::parse("PRJ-77"),
+        job: "build".into(),
+        cli: Cli::Agy,
+        folder: world.dir.display().to_string(),
+        since: 200,
+        began: 200,
+        ..Record::new("PRJ-77-orders-build".parse().unwrap())
+    };
+    let claimed = Record::claim(&mut conn, &wanted, true).unwrap();
+    assert_eq!(
+        claimed,
+        Claim::Placed("PRJ-77-orders-build".parse().unwrap()),
+        "must not re-claim an ended Claude row when wanted.cli is Agy"
+    );
+    let kept = Record::get(&conn, &"PRJ-77-orders-build".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.cli, Cli::Agy);
 }

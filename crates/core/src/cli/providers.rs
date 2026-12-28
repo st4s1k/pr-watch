@@ -140,6 +140,13 @@ impl<'a> Providers<'a> {
         self.read_login(cli, false)
     }
 
+    pub fn cached_account(cli: Cli) -> Option<String> {
+        Self::book()
+            .iter()
+            .find(|entry| entry.cli == cli)
+            .and_then(|entry| entry.login.account().map(str::to_string))
+    }
+
     fn read_login(&self, cli: Cli, wait: bool) -> Login {
         let (id, now) = {
             let mut book = Self::book();

@@ -1,7 +1,9 @@
 pub mod agy;
+mod agyusage;
 mod agyworkspace;
 pub mod call;
 pub mod claude;
+mod claudesubscription;
 pub mod cliprovider;
 pub mod guardreply;
 pub mod guardverdict;

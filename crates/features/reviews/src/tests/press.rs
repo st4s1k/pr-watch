@@ -426,6 +426,9 @@ fn a_pr_held_by_its_fix_session_waits_and_asks_nothing_while_a_worker_is_free() 
     w.sessions
         .expect_info()
         .returning(|_| Ok(serde_json::json!({ "attached": false })));
+    w.sessions
+        .expect_screen()
+        .returning(|_| Ok(serde_json::json!({})));
     let said = pressed(&mut w, "now");
     assert!(said.ok, "{}", said.message);
     assert!(said.extra["busy"].is_null(), "{}", said.extra);
@@ -451,6 +454,9 @@ fn now_with_auto_turns_the_switch_on_and_asks_for_the_review_by_hand() {
     w.sessions
         .expect_info()
         .returning(|_| Ok(serde_json::json!({ "attached": false })));
+    w.sessions
+        .expect_screen()
+        .returning(|_| Ok(serde_json::json!({})));
     w.ctx(|state_dir, _, _, ctx| {
         let off = PrAutoSet {
             key: KEY,
@@ -870,6 +876,9 @@ fn a_failed_resume_restores_stopped_note_and_rolls_back_pass_to_ended() {
     w.sessions
         .expect_info()
         .returning(|_| Ok(serde_json::json!({"attached": true})));
+    w.sessions
+        .expect_screen()
+        .returning(|_| Ok(serde_json::json!({})));
     let blocked = pressed(&mut w, "resume");
     assert!(!blocked.ok, "{}", blocked.message);
     assert_eq!(state(&mut w).as_deref(), Some("ended"));

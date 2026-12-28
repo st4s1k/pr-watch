@@ -8,6 +8,16 @@ use crate::handover::Handover;
 use crate::record::{Line, Record};
 use prw_types::fresh_dir;
 
+fn mock_provider_and_notifier() -> (
+    prw_core::cli::provider::MockProvider,
+    prw_core::notifier::MockNotifier,
+) {
+    (
+        prw_core::cli::provider::MockProvider::new(),
+        prw_core::notifier::MockNotifier::new(),
+    )
+}
+
 fn pick_of(cli: Cli) -> Pick {
     Pick {
         model: "opus".into(),
@@ -481,8 +491,6 @@ fn agy_out_until_uses_the_given_time_for_the_cached_answer() {
 fn continue_on_other_keeps_old_session_live_when_new_start_fails_or_program_is_missing() {
     use std::os::unix::fs::PermissionsExt;
 
-    use prw_core::cli::provider::MockProvider;
-    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::StartError;
     use prw_core::sessions::MockSessions;
@@ -532,10 +540,10 @@ fn continue_on_other_keeps_old_session_live_when_new_start_fails_or_program_is_m
         .returning(|_, _, _, _| Err(StartError::EndedAtOnce("host boom".into())));
     sessions.expect_end().times(0);
     let programs = MockPrograms::new();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let (claude, notifier) = mock_provider_and_notifier();
     let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
 
-    let outcome = Handover::continue_as(&launcher, &mut conn, &live_prior, Cli::Agy);
+    let outcome = Handover::continue_as(&launcher, &mut conn, &live_prior, &Pick::plain(Cli::Agy));
     match outcome {
         Continued::CouldNot { other, why } => {
             assert_eq!(other, Cli::Agy);
@@ -561,8 +569,12 @@ fn continue_on_other_keeps_old_session_live_when_new_start_fails_or_program_is_m
     sessions_missing.expect_start().times(0);
     sessions_missing.expect_end().times(0);
     let launcher_missing = Launcher::of(&state, &sessions_missing, &programs, &claude, &notifier);
-    let missing_outcome =
-        Handover::continue_as(&launcher_missing, &mut conn, &live_prior, Cli::Agy);
+    let missing_outcome = Handover::continue_as(
+        &launcher_missing,
+        &mut conn,
+        &live_prior,
+        &Pick::plain(Cli::Agy),
+    );
     assert!(matches!(
         missing_outcome,
         Continued::CouldNot {
@@ -596,8 +608,6 @@ fn continue_on_other_starts_new_session_before_closing_the_old_one() {
     use std::os::unix::fs::PermissionsExt;
     use std::sync::{Arc, Mutex};
 
-    use prw_core::cli::provider::MockProvider;
-    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::ClientError;
     use prw_core::sessions::MockSessions;
@@ -662,10 +672,10 @@ fn continue_on_other_starts_new_session_before_closing_the_old_one() {
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let (claude, notifier) = mock_provider_and_notifier();
     let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
 
-    let outcome = Handover::continue_as(&launcher, &mut conn, &live_prior, Cli::Agy);
+    let outcome = Handover::continue_as(&launcher, &mut conn, &live_prior, &Pick::plain(Cli::Agy));
     let next_id = match outcome {
         Continued::As(id) => id,
         other @ (Continued::CouldNot { .. } | Continued::NotPossible) => {
@@ -697,8 +707,6 @@ fn continue_on_other_starts_new_session_before_closing_the_old_one() {
 
 #[test]
 fn continue_on_other_fails_and_names_holder_when_unrelated_session_holds_place() {
-    use prw_core::cli::provider::MockProvider;
-    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
 
@@ -755,10 +763,10 @@ fn continue_on_other_fails_and_names_holder_when_unrelated_session_holds_place()
     sessions.expect_start().times(0);
     sessions.expect_end().times(0);
     let programs = MockPrograms::new();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let (claude, notifier) = mock_provider_and_notifier();
     let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
 
-    let outcome = Handover::continue_as(&launcher, &mut conn, &live_prior, Cli::Agy);
+    let outcome = Handover::continue_as(&launcher, &mut conn, &live_prior, &Pick::plain(Cli::Agy));
     match outcome {
         Continued::CouldNot { other, why } => {
             assert_eq!(other, Cli::Agy);
@@ -772,5 +780,206 @@ fn continue_on_other_fails_and_names_holder_when_unrelated_session_holds_place()
         Record::get(&conn, &prior.id).unwrap().unwrap().state,
         "working"
     );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn agy_groups_reset_classifies_opus_sonnet_haiku_aliases_in_claude_pool() {
+    use prw_core::cli::usagebucket::UsageBucket;
+    use prw_core::cli::usagegroup::UsageGroup;
+
+    let groups = vec![
+        UsageGroup {
+            name: "Gemini Models".into(),
+            description: "Gemini".into(),
+            buckets: vec![UsageBucket {
+                id: "g-5h".into(),
+                name: "5-hour".into(),
+                window: "5h".into(),
+                remaining_fraction: 0.83,
+                reset_time: "2026-12-05T15:00:00Z".into(),
+            }],
+        },
+        UsageGroup {
+            name: "Claude and GPT models".into(),
+            description: "Claude and GPT".into(),
+            buckets: vec![UsageBucket {
+                id: "c-5h".into(),
+                name: "5-hour".into(),
+                window: "5h".into(),
+                remaining_fraction: 0.0,
+                reset_time: "2026-12-05T15:00:00Z".into(),
+            }],
+        },
+    ];
+    for alias in ["opus", "sonnet", "haiku", "claude-opus-5-5", "gpt-5"] {
+        assert!(
+            Handover::agy_groups_reset(&groups, alias, 0).is_some(),
+            "{alias} must map to the Claude/GPT pool"
+        );
+    }
+    assert!(Handover::agy_groups_reset(&groups, "gemini-4-neon", 0).is_none());
+}
+
+#[test]
+fn agy_claude_pool_out_with_gemini_quota_stays_on_agy_instead_of_claude() {
+    let (dir, state, conn) = starts_world(
+        "agy-pool-first",
+        r#"{"sessions":{"cli":"agy","usage_fallback":true,"agy_models":{"building":{"model":"claude-opus-5-5","effort":"high"}}}}"#,
+    );
+    let now = 1_793_793_600;
+    let cached = serde_json::json!({
+        "at": now,
+        "groups": [
+            {
+                "name": "Claude and GPT models",
+                "description": "Claude and GPT",
+                "buckets": [
+                    {"id": "c-5h", "name": "5-hour", "window": "5h", "remaining_fraction": 0.0, "reset_time": "2099-01-01T00:00:00Z"},
+                    {"id": "c-7d", "name": "Weekly", "window": "7d", "remaining_fraction": 0.0, "reset_time": "2099-01-05T00:00:00Z"}
+                ]
+            },
+            {
+                "name": "Gemini Models",
+                "description": "Gemini",
+                "buckets": [
+                    {"id": "g-5h", "name": "5-hour", "window": "5h", "remaining_fraction": 0.83, "reset_time": "2099-01-01T00:00:00Z"},
+                    {"id": "g-7d", "name": "Weekly", "window": "7d", "remaining_fraction": 0.83, "reset_time": "2099-01-05T00:00:00Z"}
+                ]
+            }
+        ]
+    });
+    prw_store::keep::Keep::on(&conn)
+        .note_put("usage-agy", "answer", &cached.to_string())
+        .unwrap();
+
+    let pick = Pick {
+        model: "claude-opus-5-5".into(),
+        effort: "high".into(),
+        ..Pick::plain(Cli::Agy)
+    };
+    let chosen = Handover::starts_on_with(&conn, &state, pick, Kind::Build, now, &|_| true);
+
+    assert_eq!(chosen.cli, Cli::Agy, "must stay on agy, got {chosen:?}");
+    assert_eq!(
+        Cli::Agy.provider().usage_pool(&chosen.model),
+        "agy-gemini",
+        "must pick a Gemini-pool model, got {chosen:?}"
+    );
+    assert!(!chosen.model.is_empty(), "{chosen:?}");
+    assert!(!chosen.why.is_empty(), "{chosen:?}");
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn both_agy_pools_out_with_refused_claude_holds_and_never_falls_back_to_claude() {
+    use crate::planhold::PlanHold;
+
+    let (dir, state, mut conn) = starts_world(
+        "agy-both-out-claude-refused",
+        r#"{"sessions":{"cli":"agy","usage_fallback":true,"agy_models":{"building":{"model":"claude-opus-5-5","effort":"high"}}}}"#,
+    );
+    let now = 1_793_793_600;
+    let cached = serde_json::json!({
+        "at": now,
+        "groups": [
+            {
+                "name": "Claude and GPT models",
+                "description": "Claude and GPT",
+                "buckets": [
+                    {"id": "c-5h", "name": "5-hour", "window": "5h", "remaining_fraction": 0.0, "reset_time": "2099-01-01T00:00:00Z"}
+                ]
+            },
+            {
+                "name": "Gemini Models",
+                "description": "Gemini",
+                "buckets": [
+                    {"id": "g-5h", "name": "5-hour", "window": "5h", "remaining_fraction": 0.0, "reset_time": "2099-01-01T00:00:00Z"}
+                ]
+            }
+        ]
+    });
+    prw_store::keep::Keep::on(&conn)
+        .note_put("usage-agy", "answer", &cached.to_string())
+        .unwrap();
+    PlanHold::record_refusal(
+        &conn,
+        &state,
+        Cli::Claude,
+        "Claude Code can't use your Claude subscription",
+        now,
+    )
+    .unwrap();
+
+    let (claude, notifier) = mock_provider_and_notifier();
+    let pick = Pick {
+        model: "claude-opus-5-5".into(),
+        effort: "high".into(),
+        ..Pick::plain(Cli::Agy)
+    };
+    let res = Handover::before_start(
+        &mut conn,
+        &state,
+        pick,
+        Kind::Build,
+        now,
+        &claude,
+        &notifier,
+    );
+    assert!(
+        res.is_err(),
+        "must hold instead of falling back to refused Claude: {res:?}"
+    );
+
+    let rec = Record {
+        kind: Kind::Build,
+        cli: Cli::Agy,
+        cli_model: "claude-opus-5-5".into(),
+        ..Record::new("PRJ-55-build".parse().unwrap())
+    };
+    assert_eq!(
+        Handover::can_continue(&mut conn, &state, &rec, now, &claude, &notifier),
+        None,
+        "can_continue must not fall back to refused Claude"
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn plan_hold_for_one_agy_pool_does_not_block_the_other_pool() {
+    use crate::planhold::PlanHold;
+
+    let (dir, state, conn) = starts_world(
+        "agy-pool-hold",
+        r#"{"sessions":{"cli":"agy","usage_fallback":true}}"#,
+    );
+    let now = 1_793_793_600;
+    PlanHold::set_pool(&conn, "agy-claude", now + 3600).unwrap();
+
+    assert!(PlanHold::until_for(&conn, Cli::Agy, "claude-opus-5-5", now)
+        .unwrap()
+        .is_some());
+    assert!(PlanHold::until_for(&conn, Cli::Agy, "opus", now)
+        .unwrap()
+        .is_some());
+    assert_eq!(
+        PlanHold::until_for(&conn, Cli::Agy, "gemini-4-neon", now).unwrap(),
+        None
+    );
+
+    let pick = Pick {
+        model: "claude-opus-5-5".into(),
+        effort: "high".into(),
+        ..Pick::plain(Cli::Agy)
+    };
+    let chosen = Handover::starts_on_with(&conn, &state, pick, Kind::Build, now, &|_| true);
+    assert_eq!(chosen.cli, Cli::Agy);
+    assert_eq!(Cli::Agy.provider().usage_pool(&chosen.model), "agy-gemini");
+
+    drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -482,7 +482,8 @@ impl Record {
             }
             let before = match resume {
                 None => None,
-                Some(Ended::OfCard) => Self::resumable(tx, &wanted.pr, &wanted.key, wanted.kind)?,
+                Some(Ended::OfCard) => Self::resumable(tx, &wanted.pr, &wanted.key, wanted.kind)?
+                    .filter(|prior| prior.cli == wanted.cli),
                 Some(Ended::Own(id)) => tx.query_opt(
                     &format!(
                         "SELECT {COLUMNS} FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1"

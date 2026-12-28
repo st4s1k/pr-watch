@@ -87,3 +87,69 @@ fn an_agy_logs_last_answer_is_its_quota_error() {
     assert_eq!(hit.at, Some(at("2026-12-04T23:26:51Z")));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn claude_subscription_refusal_matches_screen_and_ignores_tool_output() {
+    let refusal_screen: Vec<String> = [
+        "Claude Code can't use your Claude subscription",
+        "Your subscription has ended or payment is past due.",
+        "> Once fixed, send a message",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    let hit = LimitHit::refusal_on_screen(Cli::Claude, &refusal_screen)
+        .expect("must detect Claude subscription refusal");
+    assert!(hit.to_lowercase().contains("subscription"), "{hit}");
+    assert_eq!(LimitHit::refusal_on_screen(Cli::Agy, &refusal_screen), None);
+
+    let paired_screen: Vec<String> = [
+        "Your Claude subscription has ended.",
+        "> Once fixed, send a message",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    assert!(LimitHit::refusal_on_screen(Cli::Claude, &paired_screen).is_some());
+
+    let tool_output: Vec<String> = [
+        "● Read(crates/core/src/cli/claude.rs)",
+        "  ⎿  let msg = \"Claude Code can't use your Claude subscription\";",
+        "     assert!(msg.contains(\"Once fixed, send a message\"));",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    assert_eq!(
+        LimitHit::refusal_on_screen(Cli::Claude, &tool_output),
+        None,
+        "must not false-positive on code or tool output"
+    );
+}
+
+#[test]
+fn claude_login_answer_marks_inactive_subscription_signed_out() {
+    use crate::cli::claude::Claude;
+    use crate::cli::loginstatus::LoginStatus;
+
+    for raw in [
+        r#"{"loggedIn":true,"subscriptionStatus":"past_due"}"#,
+        r#"{"loggedIn":true,"subscriptionStatus":"canceled"}"#,
+        r#"{"loggedIn":true,"hasActiveSubscription":false}"#,
+        r#"{"loggedIn":true,"authMethod":"claudeai","subscriptionType":null}"#,
+        r#"{"loggedIn":true,"authMethod":"claudeai","subscriptionType":"free"}"#,
+    ] {
+        assert!(
+            matches!(Claude::login_answer(raw), LoginStatus::SignedOut(_)),
+            "{raw}"
+        );
+    }
+    assert!(matches!(
+        Claude::login_answer(r#"{"loggedIn":true,"subscriptionType":"max"}"#),
+        LoginStatus::SignedIn(_, _)
+    ));
+    assert!(matches!(
+        Claude::login_answer(r#"{"loggedIn":true}"#),
+        LoginStatus::SignedIn(_, _)
+    ));
+}

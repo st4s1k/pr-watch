@@ -2,6 +2,7 @@ use crate::Error;
 use std::path::Path;
 use std::time::Duration;
 
+use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
@@ -14,10 +15,13 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted, SessionId};
 
+use crate::handover::Handover;
 use crate::hosted::Hosted;
 use crate::images::Images;
 use crate::lane::{Direct, Lane};
 use crate::launch::Launcher;
+use crate::planhold::PlanHold;
+use crate::planstop::PlanStop;
 use crate::pulse::Pulse;
 use crate::record::Record;
 use crate::sender::{Sender, OPENED};
@@ -193,20 +197,26 @@ impl<'a> End<'a> {
         self.reap_with(conn, &RealHost(self))
     }
 
-    fn trust_check(lane: &impl Lane, session: &Record, host: &dyn Host) -> bool {
+    fn screen_lines(host: &dyn Host, session: &Record) -> Vec<String> {
         let Some(ref sid) = session.host else {
-            return false;
+            return Vec::new();
         };
         let Ok(screen) = host.screen(sid) else {
-            return false;
+            return Vec::new();
         };
-        let lines: Vec<String> = screen["lines"]
+        screen["lines"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(|line| line.as_str().map(str::to_string))
-            .collect();
-        let Some(keys) = Trust::answer_keys(&lines) else {
+            .collect()
+    }
+
+    fn trust_check(lane: &impl Lane, session: &Record, host: &dyn Host, lines: &[String]) -> bool {
+        let Some(ref sid) = session.host else {
+            return false;
+        };
+        let Some(keys) = Trust::answer_keys(lines) else {
             return false;
         };
         let note_of = |name: &'static str| {
@@ -358,12 +368,21 @@ impl<'a> End<'a> {
                 }
                 continue;
             }
-            if session.cli == prw_core::cli::Cli::Claude
-                && session.state == "starting"
+            if session.cli.provider().checks_screen_refusal()
+                && matches!(session.state.as_str(), "starting" | "working")
                 && life == Life::There
-                && Self::trust_check(lane, &session, host)
             {
-                continue;
+                let lines = Self::screen_lines(host, &session);
+                if session.state == "starting" && Self::trust_check(lane, &session, host, &lines) {
+                    continue;
+                }
+                if let Some(refusal) = PlanStop::refusal_on_screen(&session, &lines)
+                    .or_else(|| PlanStop::refusal_in_log(&session))
+                {
+                    if self.handle_refusal(lane, host, &session, &settings, &refusal, now)? {
+                        continue;
+                    }
+                }
             }
             let up = info.as_ref().ok().map(Self::up_since);
             let attached = info.is_ok_and(|info| info["attached"] == true);
@@ -498,6 +517,50 @@ impl<'a> End<'a> {
             Record::end_as(db, &seen.id, &why)?;
             Ok(true)
         })?
+    }
+
+    fn handle_refusal(
+        &self,
+        lane: &impl Lane,
+        host: &dyn Host,
+        session: &Record,
+        settings: &Settings,
+        refusal: &str,
+        now: i64,
+    ) -> Result<bool, Error> {
+        let state_dir = self.state_dir.clone();
+        let cli = session.cli;
+        let refusal_s = refusal.to_string();
+        lane.write(move |db| {
+            PlanHold::record_refusal(db, &state_dir, cli, &refusal_s, now)
+                .or_log("provider refusal note");
+        })
+        .or_log("provider refusal note");
+        let ended_why = format!("{} cannot use its subscription: {refusal}", cli.name());
+        log::action(&format!("{}: closed: {ended_why}", session.id));
+        if !Self::end_if_same(lane, session, &ended_why)? {
+            return Ok(false);
+        }
+        let _ = Self::end_host(host, &session.hosted());
+        Images::of(self.state_dir, self.programs).prune();
+        if !matches!(session.kind, Kind::Mine | Kind::Watch)
+            && session.continued_from.is_none()
+            && Cli::usage_fallback(settings)
+        {
+            let can = lane
+                .read(|db| Handover::can_continue_read(db, self.state_dir, session, now))
+                .ok()
+                .flatten();
+            if can.is_some() {
+                if let Err(why) = host.restart(&session.id, session.go_on_words()) {
+                    log::action(&format!(
+                        "{}: failover after refusal failed: {why}",
+                        session.id
+                    ));
+                }
+            }
+        }
+        Ok(true)
     }
 }
 

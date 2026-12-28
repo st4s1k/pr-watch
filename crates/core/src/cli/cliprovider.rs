@@ -18,6 +18,7 @@ use super::ownpath::OwnPath;
 use super::providererror::ProviderError;
 use super::providerinfo::ProviderInfo;
 use super::runcommand::RunCommand;
+use super::runson::RunsOn;
 use super::stream::StreamEvent;
 use super::tools::Tools;
 use super::usagegroup::UsageGroup;
@@ -64,5 +65,18 @@ pub trait CliProvider: Send + Sync {
 
     fn usage_groups(&self, state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError>;
     fn usage_pool(&self, model: &str) -> &'static str;
+    fn usage_pools(&self) -> &'static [&'static str];
+    fn usage_group_pool(&self, _group_name: &str) -> Option<&'static str> {
+        None
+    }
+    fn pool_fallback_model(&self, _state: &StateDir, _row: &str, _pool: &str) -> Option<RunsOn> {
+        None
+    }
     fn limit_hit<'a>(&self, source: &'a LimitSource<'a>) -> Option<LimitHit>;
+    fn subscription_refused<'a>(&self, _source: &'a LimitSource<'a>) -> Option<String> {
+        None
+    }
+    fn checks_screen_refusal(&self) -> bool {
+        false
+    }
 }

@@ -72,6 +72,7 @@ impl RoundMocks {
         sessions
             .expect_info()
             .returning(|_| Ok(json!({"attached": false})));
+        sessions.expect_screen().returning(|_| Ok(json!({})));
         Self {
             host,
             sessions,

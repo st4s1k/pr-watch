@@ -28,6 +28,7 @@ pub mod ondemand;
 pub mod pass;
 pub mod power;
 pub mod prjob;
+pub mod providerrefusal;
 pub mod pushoutcome;
 mod readfailing;
 pub mod registry;

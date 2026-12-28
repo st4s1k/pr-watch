@@ -13,6 +13,7 @@ use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 use prw_types::System;
 
+use super::claudesubscription::ClaudeSubscription;
 use super::cliprovider::CliProvider;
 use super::guardreply::GuardReply;
 use super::guardverdict::GuardVerdict;
@@ -334,6 +335,9 @@ impl Claude {
         };
         match val["loggedIn"].as_bool() {
             Some(true) => {
+                if let Some(why) = ClaudeSubscription::inactive(&val) {
+                    return LoginStatus::SignedOut(why);
+                }
                 let (label, expires_at) =
                     Self::parse_account(out).unwrap_or_else(|| ("Signed in".to_string(), None));
                 LoginStatus::SignedIn(label, expires_at)
@@ -719,6 +723,10 @@ impl CliProvider for Claude {
         "claude"
     }
 
+    fn usage_pools(&self) -> &'static [&'static str] {
+        &["claude"]
+    }
+
     fn limit_hit<'a>(&self, source: &'a LimitSource<'a>) -> Option<LimitHit> {
         match source {
             LimitSource::Log(entries) => {
@@ -741,5 +749,16 @@ impl CliProvider for Claude {
                 LimitHit::on_screen(lines).map(|text| LimitHit { text, at: None })
             }
         }
+    }
+
+    fn subscription_refused<'a>(&self, source: &'a LimitSource<'a>) -> Option<String> {
+        match source {
+            LimitSource::Log(entries) => ClaudeSubscription::refused_in_log(entries),
+            LimitSource::Screen(lines) => ClaudeSubscription::refused_on_screen(lines),
+        }
+    }
+
+    fn checks_screen_refusal(&self) -> bool {
+        true
     }
 }

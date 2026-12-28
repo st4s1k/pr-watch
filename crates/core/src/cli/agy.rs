@@ -15,6 +15,7 @@ use prw_types::conversationid::ConversationId;
 use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 
+use super::agyusage::AgyUsage;
 use super::agyworkspace::AgyWorkspace;
 use super::cliprovider::CliProvider;
 use super::guardreply::GuardReply;
@@ -38,9 +39,9 @@ use super::providerinfo::{
     ProviderInfo, FLAG_CONVERSATION_BINDS_FOLDER, FLAG_GUARD_READS_AGENTS, FLAG_SESSION_FOLDER,
 };
 use super::runcommand::RunCommand;
+use super::runson::RunsOn;
 use super::stream::StreamEvent;
 use super::tools::Tools;
-use super::usagebucket::UsageBucket;
 use super::usagegroup::UsageGroup;
 use super::Cli;
 
@@ -233,47 +234,7 @@ impl Agy {
     }
 
     pub fn parse_usage_json(raw: &str) -> Result<Vec<UsageGroup>, ProviderError> {
-        let parsed: Value = serde_json::from_str(raw)
-            .map_err(|why| ProviderError::Failed(format!("bad agy usage json: {why}")))?;
-        let groups = parsed["command"]["data"]["groups"]
-            .as_array()
-            .ok_or_else(|| ProviderError::Failed("agy usage json has no groups".to_string()))?;
-        groups
-            .iter()
-            .map(|group| {
-                Ok(UsageGroup {
-                    name: group["name"].as_str().unwrap_or_default().to_string(),
-                    description: group["description"]
-                        .as_str()
-                        .unwrap_or_default()
-                        .to_string(),
-                    buckets: group["buckets"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .map(|bucket| {
-                            let remaining_fraction =
-                                bucket["remaining_fraction"].as_f64().ok_or_else(|| {
-                                    ProviderError::Failed(
-                                        "agy usage json has a bucket without remaining_fraction"
-                                            .to_string(),
-                                    )
-                                })?;
-                            Ok(UsageBucket {
-                                id: bucket["id"].as_str().unwrap_or_default().to_string(),
-                                name: bucket["name"].as_str().unwrap_or_default().to_string(),
-                                window: bucket["window"].as_str().unwrap_or_default().to_string(),
-                                remaining_fraction,
-                                reset_time: bucket["reset_time"]
-                                    .as_str()
-                                    .unwrap_or_default()
-                                    .to_string(),
-                            })
-                        })
-                        .collect::<Result<_, ProviderError>>()?,
-                })
-            })
-            .collect()
+        AgyUsage::parse_json(raw)
     }
 
     pub fn limit_text(text: &str) -> bool {
@@ -743,17 +704,19 @@ impl CliProvider for Agy {
     }
 
     fn usage_pool(&self, model: &str) -> &'static str {
-        let low = model.to_ascii_lowercase();
-        if low.contains("claude")
-            || low.contains("gpt")
-            || low.contains("opus")
-            || low.contains("sonnet")
-            || low.contains("haiku")
-        {
-            "agy-claude"
-        } else {
-            "agy-gemini"
-        }
+        AgyUsage::pool(model)
+    }
+
+    fn usage_pools(&self) -> &'static [&'static str] {
+        AgyUsage::POOLS
+    }
+
+    fn usage_group_pool(&self, group_name: &str) -> Option<&'static str> {
+        AgyUsage::group_pool(group_name)
+    }
+
+    fn pool_fallback_model(&self, state: &StateDir, row: &str, pool: &str) -> Option<RunsOn> {
+        AgyUsage::pool_fallback_model(&self.models(state), INFO.default_for(row), pool)
     }
 
     fn limit_hit<'a>(&self, source: &'a LimitSource<'a>) -> Option<LimitHit> {

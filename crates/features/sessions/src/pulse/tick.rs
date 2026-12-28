@@ -10,10 +10,12 @@ use prw_types::{clock, uncounted};
 
 use super::{Act, LastLook, Look, Pulse, Step, Told, SKILL_TRY};
 use crate::end::End;
+use crate::handover::Handover;
 use crate::judge::Judge;
 use crate::lane::Lane;
 use crate::launch::{Launcher, Started};
 use crate::options::{Job, Pass};
+use crate::planhold::PlanHold;
 use crate::record::Record;
 use crate::sender::{Sender, Sent};
 use crate::skillcheck;
@@ -149,7 +151,65 @@ impl Reach<'_> {
                     .close_in(lane, &session)
                     .or_log("close judge session");
             }
+            Act::SubscriptionRefused(session, why) => {
+                self.subscription_refused(lane, &session, &why, now);
+            }
         }
+    }
+
+    fn subscription_refused(&self, lane: &impl Lane, session: &Record, refusal: &str, now: i64) {
+        let state_dir = self.state_dir.clone();
+        let cli = session.cli;
+        let refusal_s = refusal.to_string();
+        lane.write(move |db| {
+            PlanHold::record_refusal(db, &state_dir, cli, &refusal_s, now)
+                .or_log("provider refusal note");
+        })
+        .or_log("provider refusal note");
+        let ended_why = format!("{} cannot use its subscription: {refusal}", cli.name());
+        self.end().finish_host(&session.hosted());
+        let id = session.id.clone();
+        let why_s = ended_why.clone();
+        lane.write(move |db| {
+            crate::event::Event::clear_asking(db, &id);
+            Record::end_as(db, &id, &why_s).or_log("end refused session");
+        })
+        .or_log("end refused session");
+        let can_continue = lane
+            .read(|db| Handover::can_continue_read(db, self.state_dir, session, now))
+            .ok()
+            .flatten()
+            .is_some();
+        if can_continue {
+            let launcher = Launcher::of(
+                self.state_dir,
+                self.sessions,
+                self.programs,
+                self.claude,
+                self.notifier,
+            );
+            if launcher
+                .resume_with(&session.id, session.go_on_words())
+                .is_ok()
+            {
+                return;
+            }
+        }
+        if !session.pr.is_empty() {
+            let pr = session.pr.clone();
+            let why_s = ended_why.clone();
+            lane.write(move |db| {
+                prw_store::door::ParkedLine {
+                    tbl: prw_pr::engine::PR,
+                    key: &pr,
+                    line: &why_s,
+                }
+                .park(db)
+                .or_log("park refused session");
+            })
+            .or_log("park refused session");
+        }
+        log::action(&format!("{}: {ended_why}", session.id));
     }
 
     fn unknown_skill(&self, lane: &impl Lane, session: &Record, refused: usize) {

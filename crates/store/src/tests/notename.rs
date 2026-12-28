@@ -187,6 +187,7 @@ const ON_NO_PR: &[(&str, &str)] = &[
     ("ownstop", "fix-orders-7"),
     ("plan-refused", "KIT-143"),
     ("plan-until", "claude"),
+    ("provider-refused", "claude"),
     ("pr-opening", "KIT-143"),
     ("read-failing", "orders"),
     ("read-slow", "orders"),

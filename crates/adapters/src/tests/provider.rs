@@ -363,3 +363,49 @@ fn oauth_usage_rejects_oversize_response_body() {
     let _ = handle.join();
     assert!(matches!(got, Err(PlanError::AnswerChanged)), "{got:?}");
 }
+
+#[test]
+fn oauth_usage_marks_payment_or_inactive_subscription_as_subscription_ended() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let serve = |status: &'static str, body: &'static str| -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let _ = stream.read(&mut [0; 2048]);
+                let reply = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(reply.as_bytes());
+            }
+        });
+        url
+    };
+
+    std::env::set_var(
+        "PRW_PLAN_ADDRESS",
+        serve(
+            "403 Forbidden",
+            r#"{"error":{"message":"Your Claude subscription has ended"}}"#,
+        ),
+    );
+    std::env::set_var("PRW_PLAN_TOKEN", "tok");
+    let ended = read();
+    assert!(
+        matches!(ended, Err(PlanError::SubscriptionEnded(_))),
+        "{ended:?}"
+    );
+
+    std::env::set_var("PRW_PLAN_ADDRESS", serve("402 Payment Required", "{}"));
+    let pay = read();
+    assert!(
+        matches!(pay, Err(PlanError::SubscriptionEnded(_))),
+        "{pay:?}"
+    );
+
+    std::env::remove_var("PRW_PLAN_ADDRESS");
+    std::env::remove_var("PRW_PLAN_TOKEN");
+}

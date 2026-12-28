@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed AI pool fallback, ended Claude plans, and session Resume
+
+- **Fixed** Antigravity now switches to its other model pool before falling back to Claude Code.
+  When the Antigravity Claude pool runs out while the Gemini pool has room, sessions stay on Antigravity with a Gemini model.
+  PR Watch also blocks fallback to Claude Code when your Claude subscription is inactive or refused.
+- **Fixed** Claude Code sessions that hit an ended subscription stop cleanly instead of staying in working state.
+  PR Watch reads the live screen and log, records the error, and switches to a healthy provider when fallback is on.
+- **Fixed** Pressing Resume after changing `sessions.cli` or turning `sessions.usage_fallback` off starts a fresh session on your chosen provider.
+  PR Watch no longer runs `claude --resume` on an ended fallback session from another provider.
+
 ### Antigravity sessions can write to their own scratchpad
 
 - **Fixed** Antigravity sessions can now write and create files in their own scratchpad folder even when a hook payload omits `conversationId`. PR Watch now falls back to `conversation_id`, `session_id`, `artifactDirectoryPath`, and `transcriptPath` to find the session's folder. Other `.gemini` paths stay blocked.

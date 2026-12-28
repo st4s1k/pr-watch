@@ -1703,3 +1703,124 @@ fn reap_does_not_restart_a_gone_review_when_its_pass_is_unreadable() {
         ("ended", "its window closed")
     );
 }
+
+#[test]
+fn reap_stops_working_claude_session_showing_subscription_ended_screen() {
+    let dir = Dir::new("claude-subscription-ended");
+    let state_dir = StateDir::new(&dir.0);
+    std::fs::create_dir_all(&state_dir).unwrap();
+    std::fs::write(
+        state_dir.config(),
+        r#"{"sessions":{"cli":"claude","usage_fallback":false}}"#,
+    )
+    .unwrap();
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    let rec = Record {
+        kind: prw_core::session::Kind::Build,
+        key: crate::sessionkey::SessionKey::parse("PRJ-99"),
+        job: "build".into(),
+        host: Some(sid("PRJ-99-orders-build")),
+        cli: prw_core::cli::Cli::Claude,
+        since: began,
+        began,
+        state: "working".into(),
+        folder: dir.0.display().to_string(),
+        ..Record::new(sid("PRJ-99-orders-build"))
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    Record::set_state(&mut conn, &rec.id, Session::Working).unwrap();
+
+    let host = FakeHost::new(&[
+        "Claude Code can't use your Claude subscription",
+        "Your subscription has ended or payment is past due.",
+        "> Once fixed, send a message",
+    ]);
+    reap_at(&state_dir, &mut conn, &host, began + 30);
+
+    assert_eq!(*host.ended.borrow(), 1, "host must be stopped");
+    let kept = Record::get(&conn, &rec.id).unwrap().unwrap();
+    assert_eq!(kept.state, "ended");
+    assert!(
+        kept.ended_why.to_lowercase().contains("subscription"),
+        "{}",
+        kept.ended_why
+    );
+    let errors = prw_errors::Record::list(&conn, false).unwrap();
+    assert!(
+        errors
+            .iter()
+            .any(|err| err.message.to_lowercase().contains("subscription")),
+        "{errors:?}"
+    );
+    assert!(
+        PlanHold::refused(&conn, prw_core::cli::Cli::Claude)
+            .unwrap()
+            .is_some(),
+        "subscription refusal must be recorded"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn reap_fails_over_working_claude_session_when_subscription_refused_and_agy_healthy() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = Dir::new("claude-sub-failover-agy");
+    let state_dir = StateDir::new(&dir.0);
+    std::fs::create_dir_all(&state_dir).unwrap();
+    std::fs::write(
+        state_dir.config(),
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    )
+    .unwrap();
+    let bin = dir.0.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let agy = bin.join("agy");
+    std::fs::write(&agy, "#!/bin/sh\necho 'gemini-4-neon  Gemini Neon'\n").unwrap();
+    std::fs::set_permissions(&agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    let rec = Record {
+        kind: prw_core::session::Kind::Build,
+        key: crate::sessionkey::SessionKey::parse("PRJ-100"),
+        job: "build".into(),
+        host: Some(sid("PRJ-100-orders-build")),
+        cli: prw_core::cli::Cli::Claude,
+        since: began,
+        began,
+        state: "working".into(),
+        folder: dir.0.display().to_string(),
+        ..Record::new(sid("PRJ-100-orders-build"))
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    Record::set_state(&mut conn, &rec.id, Session::Working).unwrap();
+
+    let host = FakeHost::new(&[
+        "Claude Code can't use your Claude subscription",
+        "> Once fixed, send a message",
+    ]);
+    reap_at(&state_dir, &mut conn, &host, began + 30);
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+
+    assert_eq!(*host.ended.borrow(), 1);
+    assert_eq!(*host.restarted.borrow(), 1, "must trigger failover");
+    assert!(PlanHold::refused(&conn, prw_core::cli::Cli::Claude)
+        .unwrap()
+        .is_some());
+}

@@ -6,6 +6,7 @@ use prw_core::config::Settings;
 use prw_core::errorreport::{ErrorNote, ErrorReporter, ErrorSeverity};
 use prw_core::plan::{self, Plan};
 use prw_core::PlanError;
+use prw_store::providerrefusal::ProviderRefusal;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -200,6 +201,7 @@ impl Current {
             .and_then(|got| Reading::of_plan(&got, now).ok_or(PlanError::AnswerChanged));
         match read {
             Err(why) => {
+                let subscription_ended = matches!(&why, PlanError::SubscriptionEnded(_));
                 let (until, asked) = match &why {
                     PlanError::Limited { until } => (
                         Some(until.unwrap_or(now + plan::SHORTEST_WAIT)),
@@ -208,7 +210,8 @@ impl Current {
                     PlanError::NoNetwork
                     | PlanError::Http(_)
                     | PlanError::AnswerChanged
-                    | PlanError::NotLoggedIn => (None, false),
+                    | PlanError::NotLoggedIn
+                    | PlanError::SubscriptionEnded(_) => (None, false),
                 };
                 let why = why.to_string();
                 let since = failure["since"].as_i64().unwrap_or(now);
@@ -216,6 +219,9 @@ impl Current {
                     json!({"since": since, "at": now, "why": why, "until": until, "asked": asked});
                 let failure_w = failure.clone();
                 lane.write(move |conn| FAILED.put(conn, &failure_w))??;
+                if subscription_ended {
+                    Self::record_subscription_ended(lane, state_dir, errors, &why, now)?;
+                }
                 let found = Current::unread_in(lane, now, last, &failure, passes)?;
                 if let Current::Failed { since, .. } = found {
                     Self::report_failed(state_dir, errors, until, &why, since, now);
@@ -225,15 +231,56 @@ impl Current {
             Ok(reading) => {
                 let learned = Span::measure(&reading);
                 let reading_w = reading.clone();
-                lane.write(move |conn| {
+                let cleared_refusal = lane.write(move |conn| {
                     reading_w.keep(conn)?;
                     FAILED.del(conn)?;
-                    Span::save_learned(conn, &learned)
+                    Span::save_learned(conn, &learned)?;
+                    ProviderRefusal::clear(conn, Cli::Claude.word())
                 })??;
+                if cleared_refusal {
+                    errors.recovered(
+                        state_dir,
+                        &Cli::Claude
+                            .provider()
+                            .info()
+                            .log_source("provider-subscription"),
+                    );
+                }
                 errors.recovered(state_dir, "usage");
                 Ok(Current::Read(reading))
             }
         }
+    }
+
+    fn record_subscription_ended(
+        lane: &impl UsageLane,
+        state_dir: &StateDir,
+        errors: &dyn ErrorReporter,
+        why: &str,
+        now: i64,
+    ) -> Result<(), Failure> {
+        let refusal = why.to_string();
+        let account = Providers::cached_account(Cli::Claude);
+        lane.write(move |conn| {
+            ProviderRefusal::record(conn, Cli::Claude.word(), &refusal, account.as_deref(), now)
+        })??;
+        errors.report(
+            state_dir,
+            ErrorNote {
+                source: Cli::Claude
+                    .provider()
+                    .info()
+                    .log_source("provider-subscription"),
+                severity: ErrorSeverity::Error,
+                message: format!("{} cannot run: subscription ended", Cli::Claude.name()),
+                detail: Some(why.to_string()),
+                use_caller: false,
+                quiet: false,
+                key: None,
+                occurrence: None,
+            },
+        );
+        Ok(())
     }
 
     fn report_failed(

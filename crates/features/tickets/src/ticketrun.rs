@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use prw_core::cli::pick::Pick;
 use prw_core::cli::provider::Provider;
+use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
@@ -16,6 +18,7 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::end::End;
+use prw_sessions::handover::Handover;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
@@ -339,25 +342,29 @@ impl TicketRun<'_> {
         lane: &impl Lane,
         key: &str,
     ) -> Result<Started, Error> {
+        self.fresh_started_in(lane, key, None)
+    }
+
+    fn fresh_started_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        forced: Option<Kind>,
+    ) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let row = lane
             .read(|conn| {
                 let data = Read::kept(conn);
                 read::all(&data)
                     .into_iter()
-                    .find(|row| row["key"] == key)
+                    .find(|r| r["key"] == key)
                     .cloned()
             })?
             .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
         let work = self.work_for_in(lane, key, &row)?;
         let step = lane.read(|conn| Ticket::of(conn, key).step())?;
-        if PickUp::fresh_kind(step) == Kind::Build {
-            let cli = prw_core::cli::pick::Pick::for_state(
-                state_dir,
-                &prw_core::config::Settings::of(state_dir),
-                Kind::Build,
-            )
-            .cli;
+        if forced.unwrap_or_else(|| PickUp::fresh_kind(step)) == Kind::Build {
+            let cli = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Build).cli;
             let input = self.build_ask_in(lane, key, cli)?;
             return Ok(work.launch_build(&self.launcher(), key, &input)?);
         }
@@ -399,9 +406,15 @@ impl TicketRun<'_> {
     ) -> Result<SessionId, Error> {
         let state_dir = self.state_dir;
         let git = self.git.ok_or(&GitError::NoGit);
-        if !session.has_conversation(Path::new(&session.folder)) {
+        let now = prw_types::clock::now();
+        let start_fresh = !session.has_conversation(Path::new(&session.folder))
+            || lane.read(|conn| {
+                Handover::should_start_fresh_on_resume(conn, state_dir, session, now)
+            })?;
+        if start_fresh {
+            let forced = (session.kind == Kind::Build).then_some(Kind::Build);
             let (Started::Started(id) | Started::Has(id)) =
-                self.fresh_plan_started_in(lane, key)?;
+                self.fresh_started_in(lane, key, forced)?;
             return Ok(id);
         }
         let working =
@@ -687,12 +700,7 @@ impl TicketRun<'_> {
         let build_cli = if session.kind == Kind::Build {
             session.cli
         } else {
-            prw_core::cli::pick::Pick::for_state(
-                state_dir,
-                &prw_core::config::Settings::of(state_dir),
-                Kind::Build,
-            )
-            .cli
+            Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Build).cli
         };
         self.build_ask_in(lane, key, build_cli)
     }
@@ -726,11 +734,10 @@ impl TicketRun<'_> {
     }
 
     pub fn tell_merged(&self, conn: &Db, key: &str, text: &str) -> Result<Heard, Error> {
-        let ticket = Ticket::of(conn, key);
-        match ticket
+        let hearer = Ticket::of(conn, key)
             .merged_hearer(conn)?
-            .ok_or_else(|| Error::Refused(format!("{key} has no session")))?
-        {
+            .ok_or_else(|| Error::Refused(format!("{key} has no session")))?;
+        match hearer {
             Hearer::Build(build) => self.tell_session(conn, &build, text),
             Hearer::Plan(plan) => {
                 let text = prw_sessions::story::StoryLine::of(self.state_dir).added(&plan, text);
@@ -747,29 +754,25 @@ impl TicketRun<'_> {
         text: &str,
     ) -> Result<Heard, Error> {
         let text = &prw_sessions::story::StoryLine::of(self.state_dir).added(session, text);
-        let ran = if Ticket::of(conn, &session.key.to_string())
+        let live = Ticket::of(conn, &session.key.to_string())
             .sessions(conn)?
             .iter()
-            .any(|one| one.id == session.id)
-        {
+            .any(|one| one.id == session.id);
+        let ran = if live {
             let host = session
                 .host
                 .as_ref()
                 .ok_or_else(|| Error::Stored(format!("{} has no valid host", session.id)))?;
-            let sent = Sender::new(self.state_dir, self.sessions).to_host(host, text)?;
-            if let Sent::NotNow(wait) = sent {
+            if let Sent::NotNow(wait) =
+                Sender::new(self.state_dir, self.sessions).to_host(host, text)?
+            {
                 return Ok(Heard::Waits(session.id.to_string(), wait));
             }
             session.id.to_string()
         } else {
+            let git = self.git.ok_or(&GitError::NoGit);
             session
-                .go_on(
-                    self.state_dir,
-                    self.sessions,
-                    self.programs,
-                    self.git.ok_or(&GitError::NoGit),
-                    text,
-                )?
+                .go_on(self.state_dir, self.sessions, self.programs, git, text)?
                 .to_string()
         };
         Ok(Heard::Typed(ran))

@@ -149,6 +149,7 @@ impl Drop for Limited {
 fn starts_nothing(sessions: &mut MockSessions) {
     sessions.expect_start().times(0);
     sessions.expect_end().times(0);
+    sessions.expect_screen().returning(|_| Ok(json!({})));
 }
 
 #[test]

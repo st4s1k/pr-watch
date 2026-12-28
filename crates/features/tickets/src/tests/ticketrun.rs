@@ -1662,3 +1662,144 @@ fn resume_of_a_pr_starts_no_new_plan_while_its_tickets_session_cannot_be_read() 
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[cfg(unix)]
+#[test]
+fn stopped_ticket_resume_starts_fresh_agy_build_instead_of_resuming_claude_fallback() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::{Arc, Mutex};
+
+    let (path, dir, mut conn, reg) =
+        stopped_world("resume-fallback-agy", &BUILDING, Kind::Build, false);
+    keep_checkout(&mut conn, &path);
+    let checkout = path.join("checkout");
+    if !checkout.join(".git").exists() {
+        std::fs::create_dir_all(checkout.join(".git")).unwrap();
+    }
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+
+    let fallback_id: prw_types::SessionId = "PRJ-2-orders-build-claude".parse().unwrap();
+    let claude_conv = "conv-fallback-2";
+    let slug: String = checkout
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let claude_dir = path.join("claude");
+    std::fs::create_dir_all(claude_dir.join("projects").join(&slug)).unwrap();
+    std::fs::write(
+        claude_dir
+            .join("projects")
+            .join(&slug)
+            .join(format!("{claude_conv}.jsonl")),
+        "{}\n",
+    )
+    .unwrap();
+    let prev_claude_dir = std::env::var_os("CLAUDE_CONFIG_DIR");
+    std::env::set_var("CLAUDE_CONFIG_DIR", &claude_dir);
+
+    let fallback = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse(KEY),
+        job: "build".into(),
+        host: Some(fallback_id.clone()),
+        folder: checkout.display().to_string(),
+        conversation: claude_conv.parse().ok(),
+        cli: prw_core::cli::Cli::Claude,
+        continued_from: Some(SESSION.parse().unwrap()),
+        state: "ended".into(),
+        since: T0 + 50,
+        began: T0 + 50,
+        ..Record::new(fallback_id.clone())
+    };
+    Record::claim(&mut conn, &fallback, false).unwrap();
+    Record::set_state(&mut conn, &fallback_id, prw_sessions::Session::Ended).unwrap();
+    Call {
+        tbl: TABLE,
+        key: KEY,
+        event: "stop",
+        by: "you",
+        version: None,
+        why: Some("stop"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, T0 + 60)
+    .unwrap();
+    Ticket::of(&conn, KEY)
+        .keep_left(&conn, Step::Build)
+        .unwrap();
+
+    let bin = path.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for (name, body) in [
+        ("claude", "#!/bin/sh\necho '{\"loggedIn\":true}'\n"),
+        ("agy", "#!/bin/sh\necho 'gemini-4-neon  Gemini Neon'\n"),
+    ] {
+        let p = bin.join(name);
+        std::fs::write(&p, body).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    prw_core::config::Settings::put(&dir, &["sessions", "cli"], json!("agy")).unwrap();
+    prw_core::config::Settings::put(&dir, &["sessions", "usage_fallback"], json!(false)).unwrap();
+
+    let cmds: Arc<Mutex<Vec<Vec<String>>>> = Arc::new(Mutex::new(Vec::new()));
+    let cmds_in = Arc::clone(&cmds);
+    let expected_dir = checkout.clone();
+    let mut parts = RunParts::new();
+    parts.sessions.expect_list().returning(Vec::new);
+    parts
+        .sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    parts
+        .sessions
+        .expect_start()
+        .times(1)
+        .withf(move |_id, _job, setup, cmd| {
+            cmds_in.lock().unwrap().push(cmd.to_vec());
+            setup.dir.as_deref() == Some(expected_dir.as_path())
+        })
+        .returning(|_, _, _, _| Ok(()));
+    parts.programs = crate::runparts::programs_with("agy");
+    let ticket_run = parts.run(&dir, None);
+
+    let resumed = ticket_run.resume_in(&reg, &Direct::on(&mut conn), KEY, None, T0 + 100);
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    match prev_claude_dir {
+        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+
+    resumed.unwrap();
+    let started_cmds = cmds.lock().unwrap();
+    assert_eq!(started_cmds.len(), 1);
+    assert!(
+        !started_cmds[0].iter().any(|arg| arg == "--resume"),
+        "must not invoke claude --resume: {:?}",
+        started_cmds[0]
+    );
+    let live = Ticket::of(&conn, KEY).last_session(&conn).unwrap().unwrap();
+    assert_eq!(live.cli, prw_core::cli::Cli::Agy);
+    assert_ne!(live.id, fallback_id);
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Build));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

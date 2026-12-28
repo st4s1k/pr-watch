@@ -10,4 +10,6 @@ pub enum PlanError {
     AnswerChanged,
     #[error("not logged in to Claude Code")]
     NotLoggedIn,
+    #[error("{0}")]
+    SubscriptionEnded(String),
 }

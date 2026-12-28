@@ -1347,6 +1347,7 @@ fn asking_host(gone_after: bool) -> (TestParts, Gate) {
             Ok(json!({"attached": false}))
         }
     });
+    parts.sessions.expect_screen().returning(|_| Ok(json!({})));
     parts.programs = quiet_docker();
     (parts, gate)
 }

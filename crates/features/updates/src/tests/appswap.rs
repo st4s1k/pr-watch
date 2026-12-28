@@ -8,7 +8,7 @@ use prw_core::here::Here;
 use prw_core::programs::SignatureFault;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 
-use super::AppSwap;
+use super::{download_verified, AppSwap};
 use crate::checksumsig::{ChecksumKey, ChecksumTrust};
 use crate::releases::Release;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, WinSwap, OLD_PREFIX, REAL_OPS};
@@ -1179,4 +1179,165 @@ fn team_signed_mac_app_still_refuses_different_team_even_with_valid_checksum_sig
     assert_eq!(err.step, "check");
     assert!(err.why.contains("TEAM1"), "{}", err.why);
     assert_eq!(version(&here), "v1.0.0");
+}
+
+struct EnvRestore {
+    key: &'static str,
+    previous: Option<String>,
+}
+
+impl EnvRestore {
+    fn set(key: &'static str, value: &str) -> Self {
+        let previous = std::env::var(key).ok();
+        std::env::set_var(key, value);
+        Self { key, previous }
+    }
+}
+
+impl Drop for EnvRestore {
+    fn drop(&mut self) {
+        if let Some(prev) = &self.previous {
+            std::env::set_var(self.key, prev);
+        } else {
+            std::env::remove_var(self.key);
+        }
+    }
+}
+
+#[test]
+fn download_verified_verifies_checksum_signature_and_returns_archive() {
+    let (pair, _) = keypair(27);
+    let _guard = EnvRestore::set(
+        "PRW_UPDATE_PUBLIC_KEY",
+        &STANDARD.encode(pair.public_key().as_ref()),
+    );
+    let archive = zipped("v1.1.0");
+    let sha = format!("{}  PR-Watch-v1.1.0.zip\n", AppSwap::sha256_hex(&archive)).into_bytes();
+    let sig = format!("{}\n", STANDARD.encode(pair.sign(&sha).as_ref())).into_bytes();
+
+    let mut world = World::new("download-verified-signed");
+    let folder = world.state_dir.join("dl");
+    fs::create_dir_all(&folder).unwrap();
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen_cb = std::sync::Arc::clone(&seen);
+    let expected = archive.clone();
+    world
+        .feed
+        .expect_download()
+        .times(3)
+        .returning(move |host, repo, tag, name, dir| {
+            assert_eq!(host, "github.com");
+            assert_eq!(repo.as_str(), "acme/pr-watch");
+            assert_eq!(tag, "v1.1.0");
+            seen_cb.lock().unwrap().push(name.to_string());
+            let bytes = match name {
+                "PR-Watch-v1.1.0.zip.sha256" => sha.as_slice(),
+                "PR-Watch-v1.1.0.zip.sha256.sig" => sig.as_slice(),
+                "PR-Watch-v1.1.0.zip" => archive.as_slice(),
+                other => panic!("unexpected asset {other}"),
+            };
+            fs::write(dir.join(name), bytes).unwrap();
+            Ok(())
+        });
+
+    let got = download_verified(
+        &world.feed,
+        "github.com",
+        "acme/pr-watch",
+        "v1.1.0",
+        "PR-Watch-v1.1.0.zip",
+        "PR-Watch-v1.1.0.zip.sha256",
+        &folder,
+    )
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+
+    assert_eq!(got, expected);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec![
+            "PR-Watch-v1.1.0.zip.sha256",
+            "PR-Watch-v1.1.0.zip.sha256.sig",
+            "PR-Watch-v1.1.0.zip",
+        ]
+    );
+}
+
+#[test]
+fn download_verified_rejects_missing_or_invalid_checksum_signature() {
+    let archive = zipped("v1.1.0");
+    let sha = format!("{}  PR-Watch-v1.1.0.zip\n", AppSwap::sha256_hex(&archive)).into_bytes();
+
+    let mut missing_world = World::new("download-verified-missing-sig");
+    let missing_dir = missing_world.state_dir.join("dl");
+    fs::create_dir_all(&missing_dir).unwrap();
+    let sha_missing = sha.clone();
+    missing_world
+        .feed
+        .expect_download()
+        .times(2)
+        .returning(move |_, _, _, name, dir| match name {
+            "PR-Watch-v1.1.0.zip.sha256" => {
+                fs::write(dir.join(name), &sha_missing).unwrap();
+                Ok(())
+            }
+            "PR-Watch-v1.1.0.zip.sha256.sig" => Err(prw_core::HostError::Gone("not found".into())),
+            other => panic!("unexpected asset {other}"),
+        });
+
+    let missing_err = download_verified(
+        &missing_world.feed,
+        "github.com",
+        "acme/pr-watch",
+        "v1.1.0",
+        "PR-Watch-v1.1.0.zip",
+        "PR-Watch-v1.1.0.zip.sha256",
+        &missing_dir,
+    )
+    .expect_err("missing signature must fail");
+    assert_eq!(missing_err.step, "download");
+    assert!(
+        missing_err.why.contains("PR-Watch-v1.1.0.zip.sha256.sig"),
+        "{}",
+        missing_err.why
+    );
+
+    let (wrong_pair, _) = keypair(28);
+    let wrong_sig = format!("{}\n", STANDARD.encode(wrong_pair.sign(&sha).as_ref())).into_bytes();
+    let mut invalid_world = World::new("download-verified-invalid-sig");
+    let invalid_dir = invalid_world.state_dir.join("dl");
+    fs::create_dir_all(&invalid_dir).unwrap();
+    invalid_world
+        .feed
+        .expect_download()
+        .times(2)
+        .returning(move |_, _, _, name, dir| match name {
+            "PR-Watch-v1.1.0.zip.sha256" => {
+                fs::write(dir.join(name), &sha).unwrap();
+                Ok(())
+            }
+            "PR-Watch-v1.1.0.zip.sha256.sig" => {
+                fs::write(dir.join(name), &wrong_sig).unwrap();
+                Ok(())
+            }
+            other => panic!("unexpected asset {other}"),
+        });
+
+    let invalid_err = download_verified(
+        &invalid_world.feed,
+        "github.com",
+        "acme/pr-watch",
+        "v1.1.0",
+        "PR-Watch-v1.1.0.zip",
+        "PR-Watch-v1.1.0.zip.sha256",
+        &invalid_dir,
+    )
+    .expect_err("invalid signature must fail");
+    assert_eq!(invalid_err.step, "check");
+    assert!(
+        invalid_err
+            .why
+            .contains("checksum signature of v1.1.0 failed"),
+        "{}",
+        invalid_err.why
+    );
 }

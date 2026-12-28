@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed signed developer edition downloads
+
+- **Fixed** Signed developer edition downloads now work again because `download_verified` requests and checks the checksum signature file.
+
 ### Handle silent error drops in ui
 
 - **Changed** Nothing changes for you, only internal code. `crates/ui` now handles or avoids all 35 silent error drops instead of discarding them.

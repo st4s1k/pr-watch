@@ -107,13 +107,14 @@ pub fn download_verified(
     sha: &str,
     folder: &Path,
 ) -> Result<Vec<u8>, Refusal> {
+    let sig = format!("{sha}.sig");
     let request = AssetRequest {
         host,
         repo,
         tag,
         asset,
         sha,
-        sig: None,
+        sig: Some(&sig),
     };
     download_verified_with_trust(feed, &request, &ChecksumTrust::embedded(), folder)
         .map(|done| done.archive)

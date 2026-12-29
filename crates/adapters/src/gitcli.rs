@@ -41,6 +41,7 @@ const LOCAL_LIMIT: Duration = Duration::from_secs(60);
 pub(super) const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
 
 const CLEAR_ENV: [&str; 3] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
+const CLEAR_SESSION_ENV: [&str; 2] = ["PR_WATCH_BACKGROUND", "PRW_SESSION_KIND"];
 
 const SAFE_CONFIG: [&str; 6] = [
     "-c",
@@ -169,7 +170,7 @@ impl GitCli {
         {
             command.current_dir(parent);
         }
-        for name in CLEAR_ENV {
+        for name in CLEAR_ENV.into_iter().chain(CLEAR_SESSION_ENV) {
             command.env_remove(name);
         }
         prw_core::process::run(command, "git", limit)
@@ -194,6 +195,12 @@ impl GitCli {
         self.run_env(dir, args, &[])
     }
 
+    fn run_output(command: Command) -> Result<String, Failed> {
+        prw_core::process::run(command, "git", LIMIT)
+            .map(|reply| reply.out.trim().to_string())
+            .map_err(Self::classify)
+    }
+
     pub(super) fn run_env(
         &self,
         dir: &Path,
@@ -202,9 +209,7 @@ impl GitCli {
     ) -> Result<String, Failed> {
         let mut command = self.command(dir, args);
         command.envs(env.iter().copied());
-        prw_core::process::run(command, "git", LIMIT)
-            .map(|reply| reply.out.trim().to_string())
-            .map_err(Self::classify)
+        Self::run_output(command)
     }
 
     pub(super) fn read(
@@ -238,7 +243,11 @@ impl GitCli {
         .entered();
         let owned = signed(args);
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
-        let result = self.run(dir, &refs);
+        let mut command = self.command(dir, &refs);
+        for name in CLEAR_SESSION_ENV {
+            command.env_remove(name);
+        }
+        let result = Self::run_output(command);
         span.record("ok", result.is_ok());
         if let Err(ref failed) = result {
             span.record("why", Self::git_why(failed));

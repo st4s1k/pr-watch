@@ -691,3 +691,58 @@ fn gitcli_command_disables_hooks_fsmonitor_and_external_diff_and_guards_fetch_an
         lines[3]
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn signed_git_and_clone_https_clear_agent_session_env() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+    use std::time::Duration;
+
+    let dir = fresh_dir("prw-gitcli-agent-env");
+    let bin = dir.join("bin");
+    let work = dir.join("work");
+    let log = dir.join("env.log");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&work).unwrap();
+
+    let fake_git = bin.join("git");
+    prw_types::program_file(
+        &fake_git,
+        &format!(
+            "#!/bin/sh\nprintf '%s|%s\\n' \"${{PR_WATCH_BACKGROUND:-<unset>}}\" \"${{PRW_SESSION_KIND:-<unset>}}\" >> \"{}\"\nexit 0\n",
+            log.display()
+        ),
+    );
+
+    let old_path = std::env::var_os("PATH").unwrap_or_default();
+    let mut joined = bin.as_os_str().to_os_string();
+    joined.push(":");
+    joined.push(&old_path);
+    std::env::set_var("PATH", &joined);
+    std::env::set_var("PR_WATCH_BACKGROUND", "session-1");
+    std::env::set_var("PRW_SESSION_KIND", "review");
+
+    let git = GitCli::find().unwrap();
+    let fetch = git.fetch_branch(&work, "main");
+    let clone = GitCli::clone_https(
+        "https://example.test/acme/orders.git",
+        &dir.join("cloned").to_string_lossy(),
+        Duration::from_secs(5),
+    );
+    let still_bg = std::env::var("PR_WATCH_BACKGROUND").ok();
+    let still_kind = std::env::var("PRW_SESSION_KIND").ok();
+
+    std::env::remove_var("PR_WATCH_BACKGROUND");
+    std::env::remove_var("PRW_SESSION_KIND");
+    std::env::set_var("PATH", old_path);
+    let recorded = std::fs::read_to_string(&log).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(fetch.is_ok(), "{fetch:?}");
+    assert!(clone.is_ok(), "{clone:?}");
+    assert_eq!(still_bg.as_deref(), Some("session-1"));
+    assert_eq!(still_kind.as_deref(), Some("review"));
+    let lines: Vec<&str> = recorded.lines().collect();
+    assert_eq!(lines, ["<unset>|<unset>", "<unset>|<unset>"], "{recorded}");
+}

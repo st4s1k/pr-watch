@@ -62,4 +62,26 @@ fn get_refuses_inside_agent_sessions_without_reading_keychain() {
         true,
     );
     assert_eq!(out, "");
+
+    for (bg, kind) in [
+        (Some("session-1"), None),
+        (None, Some("review")),
+        (Some("session-1"), Some("review")),
+    ] {
+        std::env::remove_var("PR_WATCH_BACKGROUND");
+        std::env::remove_var("PRW_SESSION_KIND");
+        if let Some(value) = bg {
+            std::env::set_var("PR_WATCH_BACKGROUND", value);
+        }
+        if let Some(value) = kind {
+            std::env::set_var("PRW_SESSION_KIND", value);
+        }
+        let out = GitCredential::new(Some(&host)).run(
+            Verb::Get,
+            Cursor::new("protocol=https\nhost=ghe.example.com\n\n"),
+        );
+        assert_eq!(out, "", "bg={bg:?} kind={kind:?}");
+    }
+    std::env::remove_var("PR_WATCH_BACKGROUND");
+    std::env::remove_var("PRW_SESSION_KIND");
 }

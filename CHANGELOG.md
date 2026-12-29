@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Allow PR Watch git commands to read credentials inside agent sessions
+
+- **Fixed** `pr-watch read code` and other PR Watch git commands now authenticate over HTTPS inside agent sessions.
+- **Fixed** Direct `pr-watch git-credential get` calls from an agent shell remain blocked.
+
 ### Wait for database readers before removing files during uninstall
 
 - **Fixed** In-app uninstall on Windows could fail to remove `pr-watch.db` when a background reader still held it open.

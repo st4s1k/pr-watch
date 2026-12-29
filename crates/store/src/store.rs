@@ -737,16 +737,12 @@ pub(crate) fn set_private_file_mode(path: &Path) -> std::io::Result<()> {
 }
 
 pub(crate) fn create_private_dir(folder: &Path) -> std::io::Result<()> {
-    if !prw_types::safefile::SafeFile::create_dir_if_missing(folder)? {
-        return Ok(());
-    }
-    let real = prw_types::hostpath::HostPath::canonical(folder)?;
     let temp = prw_types::hostpath::HostPath::canonical_or(&std::env::temp_dir());
-    if real != temp {
-        #[cfg(test)]
-        DIR_HARDENINGS.with(|runs| runs.set(runs.get() + 1));
-        prw_types::safefile::SafeFile::set_private_dir_mode(&real)?;
-    }
+    let hardened = prw_types::safefile::SafeFile::create_private_dir_except(folder, Some(&temp))?;
+    #[cfg(test)]
+    DIR_HARDENINGS.with(|runs| runs.set(runs.get() + hardened));
+    #[cfg(not(test))]
+    let _ = hardened;
     Ok(())
 }
 

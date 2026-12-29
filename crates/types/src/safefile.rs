@@ -1,12 +1,21 @@
+#[cfg(any(windows, test))]
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(any(windows, test))]
+use std::sync::Mutex;
+#[cfg(windows)]
+use std::sync::OnceLock;
 
 use crate::computer::Computer;
+use crate::hostpath::HostPath;
 
 static SEQ: AtomicU64 = AtomicU64::new(0);
+#[cfg(windows)]
+static HARDENED_DIRS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
 
 pub struct SafeFile;
 
@@ -55,63 +64,111 @@ impl SafeFile {
         Self::write_inner(path, bytes, WriteMode::Private)
     }
 
-    pub fn create_dir_if_missing(dir: &Path) -> std::io::Result<bool> {
-        if dir.is_dir() {
-            return Ok(false);
-        }
+    pub fn create_missing_dirs(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
         let clean: PathBuf = dir.components().collect();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            if let Some(parent) = clean.parent().filter(|p| !p.as_os_str().is_empty()) {
-                fs::DirBuilder::new()
-                    .recursive(true)
-                    .mode(0o700)
-                    .create(parent)?;
-            }
-            match fs::DirBuilder::new().mode(0o700).create(&clean) {
-                Ok(()) => Ok(true),
-                Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists && clean.is_dir() => {
-                    Ok(false)
-                }
-                Err(why) => Err(why),
+        let mut missing = Vec::new();
+        let mut cur = clean.as_path();
+        while !cur.as_os_str().is_empty() && !cur.is_dir() {
+            missing.push(cur.to_path_buf());
+            match cur.parent() {
+                Some(parent) if parent != cur => cur = parent,
+                _ => break,
             }
         }
-        #[cfg(not(unix))]
-        {
-            if let Some(parent) = clean.parent().filter(|p| !p.as_os_str().is_empty()) {
-                fs::create_dir_all(parent)?;
-            }
-            match fs::create_dir(&clean) {
-                Ok(()) => Ok(true),
-                Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists && clean.is_dir() => {
-                    Ok(false)
-                }
-                Err(why) => Err(why),
+        missing.reverse();
+        let mut created = Vec::with_capacity(missing.len());
+        for path in missing {
+            #[cfg(unix)]
+            let res = {
+                use std::os::unix::fs::DirBuilderExt;
+                fs::DirBuilder::new().mode(0o700).create(&path)
+            };
+            #[cfg(not(unix))]
+            let res = fs::create_dir(&path);
+            match res {
+                Ok(()) => created.push(path),
+                Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists && path.is_dir() => {}
+                Err(why) => return Err(why),
             }
         }
+        Ok(created)
+    }
+
+    #[cfg(any(windows, test))]
+    fn harden_paths_once(
+        hardened: &Mutex<HashSet<PathBuf>>,
+        created: &[PathBuf],
+        target: &Path,
+        skip: Option<&Path>,
+        mut harden: impl FnMut(&Path) -> std::io::Result<()>,
+    ) -> std::io::Result<usize> {
+        let mut count = 0;
+        for path in created {
+            let real = HostPath::canonical(path)?;
+            if skip == Some(real.as_path()) {
+                continue;
+            }
+            harden(&real)?;
+            hardened
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(real);
+            count += 1;
+        }
+        if created.last().map(PathBuf::as_path) != Some(target) {
+            let real = HostPath::canonical(target)?;
+            if skip != Some(real.as_path()) {
+                let already = hardened
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .contains(&real);
+                if !already {
+                    harden(&real)?;
+                    hardened
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .insert(real);
+                    count += 1;
+                }
+            }
+        }
+        Ok(count)
     }
 
     pub fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+        Self::create_private_dir_except(dir, None).map(|_| ())
+    }
+
+    pub fn create_private_dir_except(dir: &Path, skip: Option<&Path>) -> std::io::Result<usize> {
+        let clean: PathBuf = dir.components().collect();
+        let created = Self::create_missing_dirs(&clean)?;
         #[cfg(unix)]
         {
-            use std::os::unix::fs::DirBuilderExt;
-            fs::DirBuilder::new()
-                .recursive(true)
-                .mode(0o700)
-                .create(dir)?;
-            Self::set_private_dir_mode(dir)
+            use std::os::unix::fs::PermissionsExt;
+            let mut count = 0;
+            let extra = (created.last().map(PathBuf::as_path) != Some(clean.as_path()))
+                .then_some(clean.as_path());
+            for path in created.iter().map(PathBuf::as_path).chain(extra) {
+                let real = HostPath::canonical(path)?;
+                if skip == Some(real.as_path()) {
+                    continue;
+                }
+                if fs::metadata(&real)?.permissions().mode() & 0o777 != 0o700 {
+                    Self::set_private_dir_mode(&real)?;
+                    count += 1;
+                }
+            }
+            Ok(count)
         }
         #[cfg(windows)]
         {
-            if Self::create_dir_if_missing(dir)? {
-                Self::set_private_dir_mode(dir)?;
-            }
-            Ok(())
+            let hardened = HARDENED_DIRS.get_or_init(|| Mutex::new(HashSet::new()));
+            Self::harden_paths_once(hardened, &created, &clean, skip, Self::set_private_dir_mode)
         }
         #[cfg(all(not(unix), not(windows)))]
         {
-            fs::create_dir_all(dir)
+            let _ = (created, skip);
+            Ok(0)
         }
     }
 

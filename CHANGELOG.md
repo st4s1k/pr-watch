@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Tighten loose state folders and Windows parent folders on first open
+
+- **Fixed** Opening the database now tightens an existing state folder to owner-only permissions on Unix and Windows.
+  When a config or UI write creates the folder first, the first database open fixes its permissions and skips repeat work.
+- **Fixed** On Windows, creating nested private folders now applies owner-only permissions to each new parent folder too.
+  The app tracks hardened folders in memory, so repeated opens run no extra `icacls.exe` calls.
+
 ### Refuse valued flags with no argument
 
 - **Fixed** Every command now refuses a valued flag that has no value after it, instead of treating the flag as omitted.

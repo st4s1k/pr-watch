@@ -813,7 +813,7 @@ fn query_map_prepares_each_sql_once() {
 }
 
 #[test]
-fn repeated_open_on_existing_directory_does_not_reharden_permissions() {
+fn repeated_open_on_existing_directory_tightens_once_and_does_not_reharden() {
     let folder = Folder::new("no-reharden");
     let state = folder.0.join("state");
     let db_path = state.join("pr-watch.db");
@@ -825,13 +825,46 @@ fn repeated_open_on_existing_directory_does_not_reharden_permissions() {
     drop(open(&db_path).unwrap());
     let after_repeats = super::DIR_HARDENINGS.with(std::cell::Cell::get);
 
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&state).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(after_first - before, 0);
+    }
+    #[cfg(windows)]
     assert_eq!(after_first - before, 1);
     assert_eq!(after_repeats, after_first);
 
-    let pre_existing_db = folder.db();
+    let pre_existing_dir = folder.0.join("pre-existing");
+    prw_types::safefile::SafeFile::write(&pre_existing_dir.join("ui.json"), b"{}").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&pre_existing_dir, std::fs::Permissions::from_mode(0o755))
+            .unwrap();
+    }
+    let pre_existing_db = pre_existing_dir.join("pr-watch.db");
     let before_existing = super::DIR_HARDENINGS.with(std::cell::Cell::get);
     drop(open(&pre_existing_db).unwrap());
     let after_existing = super::DIR_HARDENINGS.with(std::cell::Cell::get);
+    drop(open(&pre_existing_db).unwrap());
+    let after_existing_repeat = super::DIR_HARDENINGS.with(std::cell::Cell::get);
 
-    assert_eq!(after_existing, before_existing);
+    assert_eq!(after_existing - before_existing, 1);
+    assert_eq!(after_existing_repeat, after_existing);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&pre_existing_dir)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700
+        );
+    }
 }

@@ -153,17 +153,106 @@ fn windows_acl_args_restrict_files_and_folders_to_owner() {
 }
 
 #[test]
-fn create_dir_if_missing_reports_only_initial_creation() {
-    let root = temp_dir("create-if-missing");
-    let nested = root.join("nested").join("state");
+fn create_missing_dirs_returns_each_created_ancestor_once() {
+    let root = temp_dir("create-missing-dirs");
+    let parent = root.join("nested");
+    let state = parent.join("state");
 
-    assert!(SafeFile::create_dir_if_missing(&nested).unwrap());
-    assert!(!SafeFile::create_dir_if_missing(&nested).unwrap());
-    assert!(!SafeFile::create_dir_if_missing(&nested.join("")).unwrap());
+    assert_eq!(
+        SafeFile::create_missing_dirs(&state).unwrap(),
+        vec![parent.clone(), state.clone()]
+    );
+    assert_eq!(
+        SafeFile::create_missing_dirs(&state).unwrap(),
+        Vec::<PathBuf>::new()
+    );
+    assert_eq!(
+        SafeFile::create_missing_dirs(&state.join("")).unwrap(),
+        Vec::<PathBuf>::new()
+    );
+    assert_eq!(
+        SafeFile::create_missing_dirs(&parent).unwrap(),
+        Vec::<PathBuf>::new()
+    );
 
     let file = root.join("occupied");
     fs::write(&file, b"data").unwrap();
-    assert!(SafeFile::create_dir_if_missing(&file).is_err());
+    assert!(SafeFile::create_missing_dirs(&file).is_err());
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn harden_paths_once_hardens_missing_ancestors_and_pre_existing_dirs_once() {
+    use std::collections::HashSet;
+    use std::sync::Mutex;
+
+    use crate::hostpath::HostPath;
+
+    let root = temp_dir("harden-once");
+    let parent = root.join("nested");
+    let state = parent.join("state");
+    let hardened = Mutex::new(HashSet::new());
+    let mut seen = Vec::new();
+
+    let created = SafeFile::create_missing_dirs(&state).unwrap();
+    let count = SafeFile::harden_paths_once(&hardened, &created, &state, None, |path| {
+        seen.push(path.to_path_buf());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(count, 2);
+    assert_eq!(
+        seen,
+        vec![
+            HostPath::canonical(&parent).unwrap(),
+            HostPath::canonical(&state).unwrap(),
+        ]
+    );
+
+    let repeat_parent = SafeFile::harden_paths_once(&hardened, &[], &parent, None, |path| {
+        seen.push(path.to_path_buf());
+        Ok(())
+    })
+    .unwrap();
+    let repeat_state = SafeFile::harden_paths_once(&hardened, &[], &state, None, |path| {
+        seen.push(path.to_path_buf());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(repeat_parent, 0);
+    assert_eq!(repeat_state, 0);
+
+    let pre_existing = root.join("pre-existing");
+    fs::create_dir_all(&pre_existing).unwrap();
+    let failed = SafeFile::harden_paths_once(&hardened, &[], &pre_existing, None, |_| {
+        Err(std::io::Error::other("transient"))
+    });
+    assert!(failed.is_err());
+    let first_existing = SafeFile::harden_paths_once(&hardened, &[], &pre_existing, None, |path| {
+        seen.push(path.to_path_buf());
+        Ok(())
+    })
+    .unwrap();
+    let second_existing =
+        SafeFile::harden_paths_once(&hardened, &[], &pre_existing, None, |path| {
+            seen.push(path.to_path_buf());
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(first_existing, 1);
+    assert_eq!(second_existing, 0);
+
+    let skipped = root.join("skip");
+    fs::create_dir_all(&skipped).unwrap();
+    let skip_real = HostPath::canonical(&skipped).unwrap();
+    let skipped_count =
+        SafeFile::harden_paths_once(&hardened, &[], &skipped, Some(&skip_real), |path| {
+            seen.push(path.to_path_buf());
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(skipped_count, 0);
 
     let _ = fs::remove_dir_all(&root);
 }

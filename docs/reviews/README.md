@@ -2,7 +2,7 @@
 
 PR Watch can review PRs in the background using Claude Code or Antigravity. Pick your provider in Settings › **AI provider**. Back to the [README](../../README.md).
 
-Open **Welcome** or Settings › **AI provider** to enable review skills, the waiting-PRs hook, and permission rules.
+Open Settings › **AI provider** › **Skills & hooks** to enable review skills, the waiting-PRs hook, and permission rules. **Welcome** covers only git, GitHub, AI provider sign-in, watched repos, and Jira.
 
 ## The skills
 
@@ -21,7 +21,7 @@ Bundled `prw-*` skills read your `config.json`, so nothing personal lives in the
 | `prw-pr-fix` | Runs Auto-fix sessions that fix findings with tests and stage one commit for push. |
 | `prw-pr-implement` | Plans ticket criteria, asks when unsure, builds the change, and opens a PR. |
 
-Set up skills, hooks, and rules in Settings › **AI provider**.
+Set up skills, hooks, and rules in Settings › **AI provider** › **Skills & hooks**.
 
 - **Review skills** installs editable skills for your AI session.
 - **Show waiting PRs when you start Claude** lists waiting PRs when a session starts in a watched repo.
@@ -40,7 +40,7 @@ Set up skills, hooks, and rules in Settings › **AI provider**.
 
 ### The list of waiting PRs in your sessions
 
-Turn on **Show waiting PRs when you start Claude** in Settings › **AI provider** to add the hook to `~/.claude/settings.json`. It backs up the old file to `<state_dir>/backups/` first.
+Turn on **Show waiting PRs when you start Claude** in Settings › **AI provider** › **Skills & hooks** to add the hook to `~/.claude/settings.json`. It backs up the old file to `<state_dir>/backups/` first.
 
 The hook runs when your session starts and on each prompt, only inside a clone or worktree of a watched repo. On your own PR branch with **Auto-fix** on, it lists open findings once per review and links that session as the PR's owner. It never writes files into your repo. See [My PRs](../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr) and [Stages](../using/cards/README.md#stages).
 
@@ -146,4 +146,4 @@ Set per-repo and per-author review permissions in Settings › **Repos & rules**
 
 Permission rules live in `permissions.allow` inside `~/.claude/settings.json` for `pr-watch` and `ticket-workflow`.
 
-Press **Add them for me** in Settings › **AI provider** › **Permission rules** to add each rule once after backing up to `<state_dir>/backups/`. Invalid JSON files stay untouched and log in **Errors**. You can also select and copy the rule lines there.
+Press **Add them for me** in Settings › **AI provider** › **Skills & hooks** › **Permission rules** to add each rule once after backing up to `<state_dir>/backups/`. Invalid JSON files stay untouched and log in **Errors**. You can also select and copy the rule lines there.

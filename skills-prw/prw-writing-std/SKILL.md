@@ -162,6 +162,8 @@ above and the learned rules on colons cover the same ground. This section has th
   make the reader decode instead of read. "Parser rejects bad date → exit 2, no write" becomes "The parser rejects a
   bad date, exits with code 2, and writes nothing." Write whole sentences with their articles and verbs, and spell
   out arrows and abbreviations. This holds for every text a person reads, not only the long ones.
+- **Tool and AI self-mentions (unslop 34).** Outgoing PR comments, Jira text, and messages must not name tools or AI
+  such as `PR Watch`, `Claude`, `Antigravity`, or `Co-Authored-By`. Remove the mention and write in your own voice.
 
 ## The check
 
@@ -171,7 +173,8 @@ ticket-workflow writing check <file>...     # one or more files
 
 It prints each sentence over 25 words with its line. It prints each AI tell a program can find with its line and the
 unslop id. Those are long dashes, colons in the middle of a sentence, arrows, the word lists, filler, chatbot
-phrases, title case headings, emojis and curly quotes. It also flags gendered pronouns (`he`, `she`, `him`, `his`,
+phrases, title case headings, emojis and curly quotes. On files outside docs and skills, it also flags unslop 34 tool
+or AI self-mentions such as `PR Watch`, `Claude`, `Antigravity`, and `Co-Authored-By`. It also flags gendered pronouns (`he`, `she`, `him`, `his`,
 `her`, `hers`, `himself`, `herself`) in prose ("name the person or use they"). Last it prints the text's reading grade
 (Flesch-Kincaid, the school years a reader needs). Aim for grade 8 or under. The grade is a guide, because plain words
 matter more than the number. A sentence ends at a full stop, a question mark or an exclamation mark. It also ends at a

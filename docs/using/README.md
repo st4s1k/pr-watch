@@ -19,7 +19,7 @@ What you see when you open PR Watch, and where each part lives. Back to the [REA
 
 **Started, outside this sprint** starts open. It holds your open tickets outside an active sprint once work on them began: Jira says in progress, your PR is open, a session on it is live, you claimed it, or its step has begun, such as Planning or Building. A teammate's PR or a session that ended does not count. A story goes there with all its subtasks when work on one of yours began.
 
-Each row shows a **You:** line in amber when you must act, or **Nothing for you now:** while work runs. Open Jira **is blocked by** or **depends on** links show as a grey line underneath.
+Each row shows a **You:** line in amber when you must act, or **Nothing for you now:** while work runs. Usage-gated tickets show **Waiting for gate** until the gate reopens. Open Jira **is blocked by** or **depends on** links show as a grey line underneath.
 
 Fresh installs open with **Detail** closed and the right bar icon-only; saved layouts stay as left. Single-click a row or subtask to select it or toggle its fold. Double-click or press **Detail** on the row to open it in **Detail**.
 
@@ -27,8 +27,8 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 
 | Control | What it does |
 |---|---|
-| **Start** / **Build it** | Starts a session to plan the ticket, then starts the build once the plan is ready. |
-| **Resume** / **Stop** | Resumes an ended session, or stops the running session (asking first) while keeping branch, worktree, and plan. |
+| **Start** / **Start &lt;KEY&gt;** / **Build it** | Plans a ticket, starts the next unblocked subtask of a started story, or builds a ready plan. |
+| **Resume** / **Stop** | Resumes an ended or **Waiting for gate** ticket, or stops the running session (asking first) while keeping branch, worktree, and plan. |
 | **Move** / **Not now** | Confirms or dismisses a suggested Jira status transition. |
 | **Claim** | Ends another session's hold on the ticket or PR after confirming. |
 | **Start in my session** | Opens your own AI session on the ticket with your configured skill, keeping PR Watch hands-off. |
@@ -54,7 +54,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 
 - **Start modes.** **Start** asks whether to stop after opening the PR (**Build it, then I decide**) or turn on **Auto-fix** and **Auto-push** (**Fully automatic**). Each ticket also has its own **Fully automatic** switch in **Detail**.
 - **Repo choice and multi-repo.** PR Watch picks the repo from existing PRs, `[Tag]`, component, or matching symbols, and asks if unsure. Plans spanning a second watched repo start a second session there automatically.
-- **Subtasks and sorting.** Unassigned story subtasks sort into yours or teammates' automatically. Your subtasks run one at a time in dependency order and open draft PRs on `main` or a needed PR's branch. Ready subtasks also show **Start** directly, and held subtasks show a disabled **Start** with the reason in **Detail**. Work stops if Jira reassigns or closes the ticket.
+- **Subtasks and sorting.** Unassigned story subtasks sort into yours or teammates' automatically. Your subtasks run one at a time in dependency order and open draft PRs on `main` or a needed PR's branch. Once a story has started work, its button reads **Start &lt;KEY&gt;** for the next ready subtask, skipping Jira-blocked or Flagged subtasks. Ready subtasks also show **Start** directly, and held subtasks show a disabled **Start** with the reason in **Detail**. Work stops if Jira reassigns or closes the ticket.
 - **Automation switches.** Settings › Tickets offers **Plan by itself**, **Build by itself**, and **Fully automatic** inside working hours, and sets **Sessions at once** (1 to 4). **Your instructions** in Settings › AI provider adds repo rules.
 - **Claims.** Starting a ticket with **Start in my session** claims it and pauses PR Watch's automation until you take it back with **Claim**.
 

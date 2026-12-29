@@ -46,7 +46,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Ask the review about its findings**: reply in your coding session so its skill sends your question and brings back the answer. [More](../my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)
 - **Hold the reviews of your own PRs**: turn off **Private review** in Settings › **My PRs**. **Review now** still runs one.
   [More](../my-prs/README.md#the-private-review)
-- **See when your PR's checks fail or still run**: look under **Not ready** in **Detail** for failing checks, and on the PR row or **Merge** for running required checks.
+- **See when your PR's checks fail or still run**: look on the PR row for **Check failed - \<name\>** or running required checks. Open **Not ready** in **Detail** for every failing check.
   [More](../my-prs/README.md#a-card)
 - **See your teammates' comments on your PRs**: open its card on **My PRs** and their comments are rows of its **Not ready** fold.
   [More](../my-prs/README.md#your-teammates-comments)

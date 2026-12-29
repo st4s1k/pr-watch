@@ -22,14 +22,14 @@ PRs group under the first Jira ticket key found in their branch or title. Groups
 
 ## A card
 
-Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for check - test** with a hollow ring. Open a card in **Detail** to see its four steps and open **Not ready** items first. **Review** starts open when it has findings and folded when empty, while **Reviewers**, **Plan**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
+Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for check - test** with a hollow ring. Failing required checks show **Check failed - \<name\>** or **N checks failed** with a red dot. Open a card in **Detail** to see its four steps and open **Not ready** items first. **Review** starts open when it has findings and folded when empty, while **Reviewers**, **Plan**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
 
 | Mark and color | Meaning |
 |---|---|
 | Amber dot | Needs your call, approval, failing optional check, or open findings. |
-| Red dot | Behind main, conflicts, stuck session, or a failing check a session owns. |
+| Red dot | Behind main, conflicts, stuck session, or a failing required check. |
 | Blue dot | A private review or check runs now. |
-| Hollow ring | Queued, waits on a base change, running required checks, or all clear (**All handled** or **Nothing found**). |
+| Hollow ring | Queued, **Waiting for gate** during a usage gate, waits on a base change, running required checks, or all clear (**All handled** or **Nothing found**). |
 
 | Step | What it shows |
 |---|---|

@@ -69,7 +69,7 @@ anything was found. To open it, once:
    Mac". Click **Open Anyway** and confirm with your password or Touch ID.
 3. Open PR Watch again from Applications and click **Open Anyway** in the dialog.
 
-From then on it opens normally, and its updates too (the app installs them itself, after checking each release's SHA-256).
+From then on it opens normally, and its updates too (the app installs them itself after verifying each release's Ed25519 signature and SHA-256).
 
 - In a terminal instead of steps 1-3: `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"` (or `"/Applications/PR Watch Plus.app"` for PR Watch Plus).
 - To check you have the real file first, match the `.sha256` file on the release page. Run `shasum -a 256 PR-Watch-*.dmg` on macOS, `sha256sum -c PR-Watch-*.tar.gz.sha256` on Linux, or `Get-FileHash -Algorithm SHA256 PR-Watch-*.zip` on Windows.
@@ -170,7 +170,7 @@ release yet is never installed.
 2. Click it to read what changed: each release's notes from `changelog/vX.Y.Z.md` ([CHANGELOG.md](../../CHANGELOG.md)
    lists the releases), so two releases behind shows both. Then **Update now** (or **Cancel**).
 3. A checkout fast-forwards to that release and merges skills with your edits using `bin/ticket-workflow update skills`.
-4. The app instead downloads the release's platform archive (`.zip` on macOS, `.tar.gz` on Linux, or `-windows-x86_64.zip` on Windows) and its `.sha256` file, checks the SHA-256, swaps itself in Applications or its app folder, and restarts within seconds in the background. Its window comes back only if it was open. While it installs, the dialog says "Installing the new version…". The watcher's next check runs the new version.
+4. The app downloads the release's platform archive (`.zip` on macOS, `.tar.gz` on Linux, or `-windows-x86_64.zip` on Windows), its `.sha256` file, and its `.sha256.sig` file. It verifies the Ed25519 signature against the embedded release key, checks the SHA-256, swaps itself in Applications or its app folder, and restarts within seconds in the background. Its window comes back only if it was open. While it installs, the dialog says "Installing the new version…". The watcher's next check runs the new version.
 5. **What's new** opens after each update by default (**Show What's new** in Settings › General), and when you click the version in the status bar.
 
 ![The update dialog: what changed, then Update now](dashboard-update.png)
@@ -190,7 +190,7 @@ release yet is never installed.
 `main`), the short commit before the first release. Click it to see **What's new** in it. **Check for updates**, in
 Settings › **General**, looks right away.
 
-**For the app:** a release is offered only once its platform archive (`.zip` on macOS, `.tar.gz` on Linux, or `-windows-x86_64.zip` on Windows) and `.sha256` file are attached. On an Enterprise host the release is read and downloaded with the host's token.
+**For the app:** a release is offered only once its platform archive (`.zip` on macOS, `.tar.gz` on Linux, or `-windows-x86_64.zip` on Windows) and `.sha256` file are attached, and self-update verifies its `.sha256.sig` Ed25519 signature against the embedded release key. On an Enterprise host the release is read and downloaded with the host's token.
 
 **A checkout only ever fast-forwards.** It refuses, and tells you why, when:
 

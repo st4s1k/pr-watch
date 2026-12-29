@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated docs and skills to match the app
+
+- **Changed** Nothing changes in the app, only the docs and the `prw-writing-std` skill. The docs sweep of
+  2026-12-29 updated 8 documentation pages, `states.svg`, and `skills-prw/prw-writing-std/SKILL.md`.
+- **Fixed** Updated `docs/using/` pages for `Check failed - <name>`, `Waiting for gate`, `Start <KEY>` on started
+  stories, and the `Gemini Hydrogen` Watch model default.
+- **Fixed** Updated `docs/install/README.md` for Ed25519 `.sha256.sig` checks, `docs/reviews/README.md` for
+  `Skills & hooks`, and `docs/configuration/tickets/README.md` for skipping Blocked and Flagged tickets.
+- **Fixed** Added `Waiting for gate` to `docs/how-it-works/ticket-states/states.svg` and documented unslop 34 tool
+  and AI self-mentions in `skills-prw/prw-writing-std/SKILL.md`.
+
 ### Settle ticket-needed chat cards and waiting dots from ticket asks state
 
 - **Fixed** Pressing **Open a ticket…**, **Chat about it**, or **Not needed** now clears that card's buttons in the parent ticket chat.

@@ -182,8 +182,6 @@ impl ChatSurface {
         path: &mut Vec<String>,
     ) -> Node {
         let d = self.at(scope);
-        let fault = d.fault(c);
-        let label = d.string(&c["label"]);
         match name {
             "Row" => Node::Row {
                 children: self.children(c, scope, path),
@@ -201,86 +199,107 @@ impl ChatSurface {
             "Divider" => Node::Divider {
                 upright: c["axis"] == "vertical",
             },
-            "Button" => Node::Button {
-                id,
-                face: Box::new(self.child(c, "child", scope, path)),
-                look: match c["variant"].as_str() {
-                    Some("primary") => Look::Main,
-                    Some("borderless") => Look::Link,
-                    _ => Look::Plain,
-                },
-                acts: c["action"].get("event").is_some(),
-                open: fault.is_empty(),
-            },
-            "TextField" => Node::TextField {
-                id,
-                label,
-                value: d.string(&c["value"]),
-                hint: d.string(&c["placeholder"]),
-                kind: match c["variant"].as_str() {
-                    Some("longText") => FieldKind::Long,
-                    Some("number") => FieldKind::Number,
-                    Some("obscured") => FieldKind::Hidden,
-                    _ => FieldKind::Short,
-                },
-                fault,
-            },
+            "Button" => self.drawn_button(c, id, scope, path),
+            "TextField" => Self::drawn_text_field(c, id, &d),
             "CheckBox" => Node::CheckBox {
                 id,
-                label,
+                label: d.string(&c["label"]),
                 on: d.flag(&c["value"]),
-                fault,
+                fault: d.fault(c),
             },
-            "ChoicePicker" => Node::Choice {
-                id,
-                label,
-                options: c["options"]
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice)
-                    .iter()
-                    .map(|one| (d.string(&one["value"]), d.string(&one["label"])))
-                    .collect(),
-                picked: d.strings(&c["value"]),
-                many: c["variant"] == "multipleSelection",
-                chips: c["displayStyle"] == "chips",
-                search: c["filterable"] == true,
-                fault,
-            },
-            "Slider" => Node::Slider {
-                id,
-                label,
-                value: d.number(&c["value"]),
-                min: c["min"].as_f64().unwrap_or_default(),
-                max: c["max"].as_f64().unwrap_or(100.0),
-                steps: c["steps"]
-                    .as_u64()
-                    .and_then(|steps| u32::try_from(steps).ok())
-                    .unwrap_or_default(),
-                fault,
-            },
+            "ChoicePicker" => Self::drawn_choice(c, id, &d),
+            "Slider" => Self::drawn_slider(c, id, &d),
             "Modal" => Node::Modal {
                 id,
                 trigger: Box::new(self.child(c, "trigger", scope, path)),
                 content: Box::new(self.child(c, "content", scope, path)),
             },
-            "Tabs" => Node::Tabs {
-                id,
-                tabs: c["tabs"]
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice)
-                    .iter()
-                    .map(|tab| {
-                        (
-                            d.string(&tab["title"]),
-                            self.child(tab, "child", scope, path),
-                        )
-                    })
-                    .collect(),
-            },
+            "Tabs" => self.drawn_tabs(c, id, scope, path),
             _ => Node::Text {
                 words: d.string(&c["text"]),
                 caption: c["variant"] == "caption",
             },
+        }
+    }
+
+    fn drawn_button(&self, c: &Value, id: String, scope: &str, path: &mut Vec<String>) -> Node {
+        Node::Button {
+            id,
+            face: Box::new(self.child(c, "child", scope, path)),
+            look: match c["variant"].as_str() {
+                Some("primary") => Look::Main,
+                Some("borderless") => Look::Link,
+                _ => Look::Plain,
+            },
+            acts: c["action"].get("event").is_some(),
+            open: self.at(scope).fault(c).is_empty(),
+        }
+    }
+
+    fn drawn_text_field(c: &Value, id: String, d: &Dynamic<'_>) -> Node {
+        Node::TextField {
+            id,
+            label: d.string(&c["label"]),
+            value: d.string(&c["value"]),
+            hint: d.string(&c["placeholder"]),
+            kind: match c["variant"].as_str() {
+                Some("longText") => FieldKind::Long,
+                Some("number") => FieldKind::Number,
+                Some("obscured") => FieldKind::Hidden,
+                _ => FieldKind::Short,
+            },
+            fault: d.fault(c),
+        }
+    }
+
+    fn drawn_choice(c: &Value, id: String, d: &Dynamic<'_>) -> Node {
+        Node::Choice {
+            id,
+            label: d.string(&c["label"]),
+            options: c["options"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice)
+                .iter()
+                .map(|one| (d.string(&one["value"]), d.string(&one["label"])))
+                .collect(),
+            picked: d.strings(&c["value"]),
+            many: c["variant"] == "multipleSelection",
+            chips: c["displayStyle"] == "chips",
+            search: c["filterable"] == true,
+            fault: d.fault(c),
+        }
+    }
+
+    fn drawn_slider(c: &Value, id: String, d: &Dynamic<'_>) -> Node {
+        Node::Slider {
+            id,
+            label: d.string(&c["label"]),
+            value: d.number(&c["value"]),
+            min: c["min"].as_f64().unwrap_or_default(),
+            max: c["max"].as_f64().unwrap_or(100.0),
+            steps: c["steps"]
+                .as_u64()
+                .and_then(|steps| u32::try_from(steps).ok())
+                .unwrap_or_default(),
+            fault: d.fault(c),
+        }
+    }
+
+    fn drawn_tabs(&self, c: &Value, id: String, scope: &str, path: &mut Vec<String>) -> Node {
+        let d = self.at(scope);
+        Node::Tabs {
+            id,
+            tabs: c["tabs"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice)
+                .iter()
+                .map(|tab| {
+                    (
+                        d.string(&tab["title"]),
+                        self.child(tab, "child", scope, path),
+                    )
+                })
+                .collect(),
         }
     }
 }

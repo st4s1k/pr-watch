@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut ChatSurface::drawn into smaller functions
+
+- **Changed** Nothing changes for you, only the internal code layout. `ChatSurface::drawn` in
+  `crates/window/src/chatsurface.rs` went from 101 lines to 38 lines, split into `drawn_button`,
+  `drawn_text_field`, `drawn_choice`, `drawn_slider`, and `drawn_tabs`.
+
 ### Cut DayChart::show into smaller functions
 
 - **Changed** Nothing changes for you, only the internal code layout. `DayChart::show` in

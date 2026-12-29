@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::GitCli;
+use super::{reject_flag, GitCli};
 use prw_core::git::{Failed, Files};
 use prw_types::commitsha::CommitSha;
 
@@ -288,6 +288,7 @@ impl GitDiff<'_> {
         pattern: &str,
         path: Option<&str>,
     ) -> Result<String, Failed> {
+        reject_flag("git revision", rev)?;
         let mut args = vec![
             "grep",
             "-n",
@@ -296,7 +297,6 @@ impl GitDiff<'_> {
             "--no-textconv",
             "-e",
             pattern,
-            "--end-of-options",
             rev,
         ];
         if let Some(path) = path {
@@ -313,6 +313,9 @@ impl GitDiff<'_> {
         rev: Option<&str>,
         paths: &[String],
     ) -> Result<(bool, String), Failed> {
+        if let Some(rev) = rev {
+            reject_flag("git revision", rev)?;
+        }
         let mut args = vec!["grep", "-n", "-I", "-E", "--no-textconv"];
         if rev.is_none() {
             args.push("--no-index");
@@ -332,14 +335,15 @@ impl GitDiff<'_> {
             }
         }
         args.extend(words[..split].iter().map(String::as_str));
-        args.push("--end-of-options");
         let tail = words.get(split..).unwrap_or(&[]);
         let tail = if tail.first().is_some_and(|w| w == "--") {
             &tail[1..]
         } else {
             tail
         };
-        args.extend(tail.iter().map(String::as_str));
+        for word in tail {
+            args.extend(["-e", word.as_str()]);
+        }
         if let Some(rev) = rev {
             args.push(rev);
         }
@@ -399,10 +403,8 @@ impl GitDiff<'_> {
     }
 
     pub(super) fn reset_hard_to(&self, dir: &Path, rev: &str) -> Result<(), Failed> {
-        self.git.done(
-            dir,
-            &["reset", "--quiet", "--hard", "--end-of-options", rev],
-        )
+        reject_flag("git revision", rev)?;
+        self.git.done(dir, &["reset", "--quiet", "--hard", rev])
     }
 
     pub(super) fn reset_keep(&self, dir: &Path, sha: &CommitSha) -> bool {

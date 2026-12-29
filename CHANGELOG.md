@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Wrap narrow card footer actions instead of overlapping
+
+- **Fixed** Narrow action cards no longer paint the `Chat about this` or `Dismiss` link on top of the last button.
+  When they do not fit on one row, the buttons wrap and the link moves below them on the right.
+
 ### Always show subtask status badges inside status-grouped stories
 
 - **Fixed** Every subtask inside an expanded story in **My tickets** now shows its status badge.

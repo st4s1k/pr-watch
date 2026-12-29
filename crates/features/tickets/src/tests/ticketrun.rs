@@ -34,6 +34,9 @@ fn setup(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Db, Registry) 
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
     let dir = StateDir::new(&path);
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
     std::fs::write(
         dir.config(),
         json!({
@@ -724,6 +727,9 @@ fn stopped_world(
         std::fs::write(project.join("claude-stopped.jsonl"), "{}\n").unwrap();
     }
     let dir = StateDir::new(&path);
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
     std::fs::write(
         dir.config(),
         json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),

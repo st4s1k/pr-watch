@@ -42,6 +42,21 @@ fn thread_block_count(stderr: &str) -> usize {
         .count()
 }
 
+fn stack_tool_installed() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let Some(path) = std::env::var_os("PATH") else {
+            return false;
+        };
+        std::env::split_paths(&path)
+            .any(|dir| dir.join("gdb").is_file() || dir.join("eu-stack").is_file())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
+}
+
 #[test]
 fn wrapper_writes_all_thread_stacks_and_ends_child_on_sigterm() {
     let current = std::env::current_exe().unwrap();
@@ -87,15 +102,23 @@ fn wrapper_writes_all_thread_stacks_and_ends_child_on_sigterm() {
     let status = child.wait().unwrap();
 
     assert!(!status.success(), "expected non-zero exit, got {status}");
-    assert!(
-        err_text.contains("planted_sleep_frame"),
-        "stderr lacked planted_sleep_frame:\n{err_text}"
-    );
-    let threads = thread_block_count(&err_text);
-    assert!(
-        threads > 1,
-        "expected >1 thread block, got {threads}:\n{err_text}"
-    );
+    if stack_tool_installed() {
+        assert!(
+            err_text.contains("planted_sleep_frame"),
+            "stderr lacked planted_sleep_frame:\n{err_text}"
+        );
+        let threads = thread_block_count(&err_text);
+        assert!(
+            threads > 1,
+            "expected >1 thread block, got {threads}:\n{err_text}"
+        );
+    } else {
+        assert!(
+            err_text.contains("stack-on-term: pid ")
+                && err_text.contains("gdb and eu-stack unavailable"),
+            "stderr lacked unavailable stack notice:\n{err_text}"
+        );
+    }
     let alive = unsafe { libc::kill(child_pid, 0) };
     assert_eq!(
         alive, -1,

@@ -28,6 +28,13 @@ pub(super) fn parse_sha(text: &str) -> Result<CommitSha, Failed> {
         .map_err(|why: BadCommitSha| Failed::Said(why.to_string()))
 }
 
+pub(super) fn reject_flag(what: &str, value: &str) -> Result<(), Failed> {
+    if value.starts_with('-') {
+        return Err(Failed::Said(format!("invalid {what}: {value}")));
+    }
+    Ok(())
+}
+
 const PLACES: [&str; 4] = [
     "/opt/homebrew/bin/git",
     "/usr/local/bin/git",

@@ -656,6 +656,15 @@ fn gitcli_command_disables_hooks_fsmonitor_and_external_diff_and_guards_fetch_an
     );
     let _ = git.diff_paths(&dir, "old", "new", &["a.rs".into()]);
     let _ = git.show(&dir, "HEAD", "a.rs");
+    assert!(git.grep(&dir, "--evil", "hit", None).is_err());
+    assert!(git
+        .grep_at(&dir, &["hit".into()], Some("--evil".into()), &[])
+        .is_err());
+    assert!(git.detach(&dir, "--evil").is_err());
+    assert!(git.force_detach(&dir, "--evil").is_err());
+    assert!(git.checkout_branch(&dir, "--evil", "HEAD").is_err());
+    assert!(git.checkout_branch(&dir, "branch", "--evil").is_err());
+    assert!(git.reset_hard_to(&dir, "--evil").is_err());
 
     let recorded = std::fs::read_to_string(&log).unwrap();
     let lines: Vec<&str> = recorded.lines().collect();
@@ -674,9 +683,7 @@ fn gitcli_command_disables_hooks_fsmonitor_and_external_diff_and_guards_fetch_an
         lines[0]
     );
     assert!(
-        lines[1].contains(
-            "grep -n -I -E --no-textconv -i -C 2 -e hit --end-of-options abc1234 -- docs/a.md"
-        ),
+        lines[1].contains("grep -n -I -E --no-textconv -i -C 2 -e hit abc1234 -- docs/a.md"),
         "{}",
         lines[1]
     );

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{parse_sha, GitCli, LIMIT};
+use super::{parse_sha, reject_flag, GitCli, LIMIT};
 use prw_core::git::Failed;
 use prw_types::commitsha::CommitSha;
 
@@ -353,30 +353,15 @@ impl GitHistory<'_> {
     }
 
     pub(super) fn detach(&self, dir: &Path, target: &str) -> Result<(), Failed> {
-        self.git.done(
-            dir,
-            &[
-                "checkout",
-                "--quiet",
-                "--detach",
-                "--end-of-options",
-                target,
-            ],
-        )
+        reject_flag("git target", target)?;
+        self.git
+            .done(dir, &["checkout", "--quiet", "--detach", target])
     }
 
     pub(super) fn force_detach(&self, dir: &Path, target: &str) -> Result<(), Failed> {
-        self.git.done(
-            dir,
-            &[
-                "checkout",
-                "--quiet",
-                "--force",
-                "--detach",
-                "--end-of-options",
-                target,
-            ],
-        )
+        reject_flag("git target", target)?;
+        self.git
+            .done(dir, &["checkout", "--quiet", "--force", "--detach", target])
     }
 
     pub(super) fn checkout_branch(
@@ -385,17 +370,11 @@ impl GitHistory<'_> {
         branch: &str,
         target: &str,
     ) -> Result<(), Failed> {
+        reject_flag("git branch", branch)?;
+        reject_flag("git target", target)?;
         self.git.done(
             dir,
-            &[
-                "checkout",
-                "--quiet",
-                "--no-track",
-                "-B",
-                branch,
-                "--end-of-options",
-                target,
-            ],
+            &["checkout", "--quiet", "--no-track", "-B", branch, target],
         )
     }
 }

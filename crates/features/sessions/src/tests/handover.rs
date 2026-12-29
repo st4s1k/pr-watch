@@ -52,6 +52,9 @@ fn starts_world(
     let dir = fresh_dir(&format!("prw-starts-{name}"));
     let state = prw_types::statedir::StateDir::new(dir.join("state"));
     std::fs::create_dir_all(&state).unwrap();
+    let skill = state.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
     std::fs::write(state.config(), config).unwrap();
     let conn = prw_store::store::open(&state.db()).unwrap();
     (dir, state, conn)

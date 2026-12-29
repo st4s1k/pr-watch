@@ -54,8 +54,12 @@ fn column(children: Vec<Node>) -> Node {
 }
 
 fn showing(root: Node, pressed: &[&str]) -> Harness<'static, Shown> {
+    showing_wide(root, pressed, 480.0)
+}
+
+fn showing_wide(root: Node, pressed: &[&str], width: f32) -> Harness<'static, Shown> {
     let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
-        .with_size(vec2(480.0, 360.0))
+        .with_size(vec2(width, 360.0))
         .with_accessibility_check(true)
         .build_ui_state(
             |ui, shown: &mut Shown| {
@@ -441,5 +445,49 @@ fn action_only_column_omits_top_divider_and_blank_gap() {
         create.top() <= 12.0,
         "action-only footer top ({}) should sit at the top of the panel without blank divider space",
         create.top()
+    );
+}
+
+#[test]
+fn narrow_footer_wraps_actions_and_puts_chat_link_below_without_overlap() {
+    let first_label = "Approve and merge pull request";
+    let second_label = "Request changes from author";
+    let root = column(vec![
+        text("Comment body"),
+        Node::Row {
+            children: vec![
+                button("approve", first_label, true, true),
+                button("changes", second_label, true, true),
+            ],
+            place: Place::Start,
+        },
+    ]);
+    let harness = showing_wide(root, &[], 280.0);
+    let first = harness.get_by_label(first_label).rect();
+    let second = harness.get_by_label(second_label).rect();
+    let close = harness.get_by_label("Chat about this").rect();
+    assert!(
+        !close.intersects(first),
+        "Chat about this ({close:?}) must not overlap first action ({first:?})"
+    );
+    assert!(
+        !close.intersects(second),
+        "Chat about this ({close:?}) must not overlap second action ({second:?})"
+    );
+    assert!(
+        !first.intersects(second),
+        "wrapped action buttons must not overlap: first ({first:?}), second ({second:?})"
+    );
+    assert!(
+        second.top() >= first.bottom() - 1.0 && second.right() <= 280.0,
+        "second action ({second:?}) should wrap onto the next row below first ({first:?}) without clipping"
+    );
+    assert!(
+        close.top() >= first.bottom() - 1.0 && close.top() >= second.bottom() - 1.0,
+        "Chat about this ({close:?}) should render below wrapped actions ({first:?}, {second:?})"
+    );
+    assert!(
+        close.left() > first.left() && close.right() <= 280.0,
+        "Chat about this ({close:?}) should be right-aligned on its own row"
     );
 }

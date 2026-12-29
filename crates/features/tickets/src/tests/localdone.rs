@@ -24,6 +24,9 @@ impl World {
     fn at_local(name: &str) -> World {
         let path = prw_types::fresh_dir(&format!("prw-local-done-{name}"));
         let dir = prw_types::statedir::StateDir::new(path.clone());
+        let skill = dir.session_skills().join("skills/prw-local-work");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-local-work\n---\n").unwrap();
         std::env::set_var("HOME", &path);
         std::fs::write(
             dir.config(),

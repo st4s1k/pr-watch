@@ -1,6 +1,7 @@
 use crate::controls;
 use crate::dialog::Dialog;
 use crate::spin::Spin;
+use crate::splitrow::SplitRow;
 use crate::surface::{FieldKind, Held, Look, Node, Place};
 use crate::theme;
 use crate::widgets;
@@ -84,21 +85,89 @@ impl SurfaceView<'_> {
                 );
                 ui.add_space((theme::SECTION_GAP - item_gap).max(theme::NO_GAP));
             }
-            ui.horizontal(|ui| {
-                if let Some(action) = trailing {
-                    match action {
-                        Node::Row { children, .. } => self.each(ui, children, &mut go),
-                        other => self.node(ui, other, &mut go),
-                    }
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::muted_link(ui, self.closing_words()).clicked() {
-                        go = Some(SurfaceGo::Close);
-                    }
-                });
-            });
+            self.footer(ui, trailing, &mut go);
         });
         go
+    }
+
+    fn footer(&self, ui: &mut Ui, trailing: Option<&Node>, go: &mut Option<SurfaceGo>) {
+        if self.footer_fits(ui, trailing) {
+            ui.horizontal(|ui| {
+                if let Some(action) = trailing {
+                    self.trailing_actions(ui, action, go);
+                }
+                self.closing_link_right(ui, go);
+            });
+            return;
+        }
+        if let Some(action) = trailing {
+            ui.horizontal_wrapped(|ui| {
+                self.trailing_actions(ui, action, go);
+            });
+        }
+        ui.horizontal(|ui| {
+            self.closing_link_right(ui, go);
+        });
+    }
+
+    fn footer_fits(&self, ui: &Ui, trailing: Option<&Node>) -> bool {
+        let Some(action) = trailing else {
+            return true;
+        };
+        let buttons = match action {
+            Node::Row { children, .. } => children.as_slice(),
+            other => std::slice::from_ref(other),
+        };
+        let widths: Vec<f32> = buttons
+            .iter()
+            .map(|node| self.button_width(ui, node))
+            .collect();
+        let actions_w = SplitRow::sum_w(ui, &widths);
+        let closing_w = SplitRow::link_w(ui, self.closing_words(), false);
+        let gap = if actions_w > 0.0 {
+            ui.spacing().item_spacing.x
+        } else {
+            0.0
+        };
+        actions_w + gap + closing_w <= ui.available_width()
+    }
+
+    fn trailing_actions(&self, ui: &mut Ui, action: &Node, go: &mut Option<SurfaceGo>) {
+        match action {
+            Node::Row { children, .. } => self.each(ui, children, go),
+            other => self.node(ui, other, go),
+        }
+    }
+
+    fn closing_link_right(&self, ui: &mut Ui, go: &mut Option<SurfaceGo>) {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::muted_link(ui, self.closing_words()).clicked() {
+                *go = Some(SurfaceGo::Close);
+            }
+        });
+    }
+
+    fn button_words(id: &str, face: &Node) -> String {
+        Some(face.words())
+            .filter(|w| !w.is_empty())
+            .unwrap_or_else(|| id.to_owned())
+    }
+
+    fn button_width(&self, ui: &Ui, node: &Node) -> f32 {
+        let Node::Button { id, face, look, .. } = node else {
+            return 0.0;
+        };
+        let words = Self::button_words(id, face);
+        let base = match look {
+            Look::Main => SplitRow::main_button_w(ui, &words),
+            Look::Link => SplitRow::link_w(ui, &words, false),
+            Look::Plain => SplitRow::button_w(ui, &words, false),
+        };
+        if self.busy == Some(id.as_str()) {
+            base + ui.spacing().item_spacing.x + theme::SPINNER_SMALL
+        } else {
+            base
+        }
     }
 
     fn is_trailing_action(node: &Node) -> bool {
@@ -341,18 +410,15 @@ impl SurfaceView<'_> {
         open: bool,
         go: &mut Option<SurfaceGo>,
     ) {
-        let words = Some(face.words())
-            .filter(|w| !w.is_empty())
-            .unwrap_or_else(|| id.to_owned());
+        let words = Self::button_words(id, face);
         let enabled = open && !self.pressed.iter().any(|p| p == id);
-        ui.horizontal(|ui| {
-            let response = ui
-                .add_enabled_ui(enabled, |ui| match look {
-                    Look::Main => widgets::main_button(ui, &words),
-                    Look::Link => widgets::link(ui, &words, false),
-                    Look::Plain => controls::box_button(ui, &words),
-                })
-                .inner;
+        let mut draw = |ui: &mut Ui| {
+            let response = if enabled {
+                Self::button_widget(ui, &words, look)
+            } else {
+                ui.add_enabled_ui(false, |ui| Self::button_widget(ui, &words, look))
+                    .inner
+            };
             if self.busy == Some(id) {
                 let t = theme::tokens(ui.ctx());
                 Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
@@ -360,7 +426,20 @@ impl SurfaceView<'_> {
             if enabled && response.clicked() {
                 *go = Some(SurfaceGo::Press(id.to_owned()));
             }
-        });
+        };
+        if ui.layout().is_horizontal() {
+            draw(ui);
+        } else {
+            ui.horizontal(draw);
+        }
+    }
+
+    fn button_widget(ui: &mut Ui, words: &str, look: Look) -> egui::Response {
+        match look {
+            Look::Main => widgets::main_button(ui, words),
+            Look::Link => widgets::link(ui, words, false),
+            Look::Plain => controls::box_button(ui, words),
+        }
     }
 
     fn text_field(

@@ -40,6 +40,9 @@ fn world(finish: bool) -> (StateDir, Db) {
         RUN.fetch_add(1, Ordering::SeqCst)
     ));
     let state_dir = StateDir::new(dir);
+    let skill = state_dir.session_skills().join("skills/prw-pr-implement");
+    fs::create_dir_all(&skill).unwrap();
+    fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
     fs::write(
         state_dir.config(),
         json!({"repos": [{"repo": "acme/shop", "name": "shop"}],

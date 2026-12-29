@@ -48,6 +48,9 @@ impl PrLimited {
         let dir = prw_types::fresh_dir(&format!("prw-planhold-{name}"));
         let state_dir = StateDir::new(dir.join("state"));
         std::fs::create_dir_all(&state_dir).unwrap();
+        let skill = state_dir.session_skills().join("skills/prw-pr-check");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-check\n---\n").unwrap();
         Settings::put(&state_dir, &["sessions", "usage_fallback"], json!(true)).unwrap();
         let bin = dir.join("bin");
         std::fs::create_dir_all(&bin).unwrap();

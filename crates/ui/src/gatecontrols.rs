@@ -3,8 +3,9 @@ use crate::parts::{fill, grid, text_width};
 use crate::theme::{self, regular, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH};
 use crate::whole::Whole;
 use egui::{
-    self, accesskit::Role, vec2, Align, Color32, CornerRadius, DragValue, Id, Key, Label, Layout,
-    Rect, Response, RichText, Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
+    self, accesskit::Role, layers::ShapeIdx, vec2, Align, Color32, CornerRadius, DragValue, Id,
+    Key, Label, Layout, Rect, Response, RichText, Sense, Shape, Slider, Stroke, StrokeKind, Ui,
+    UiBuilder, WidgetInfo,
 };
 
 use std::borrow::Cow;
@@ -134,8 +135,6 @@ impl GateControls {
     }
 
     pub fn numeric(ui: &mut Ui, spec: &GateSpec) -> Option<f64> {
-        let t = theme::tokens(ui.ctx());
-        let forced = theme::forced_hover(ui.ctx());
         let key = ui.scope_id().with(spec.key);
         let mut v = Self::held(ui, key).unwrap_or(spec.value);
         let (rect, _) = ui.allocate_exact_size(vec2(FIELD, CONTROL_HIGH), Sense::hover());
@@ -151,29 +150,37 @@ impl GateControls {
                 .layout(Layout::left_to_right(Align::Center)),
         );
         Self::plain(&mut inner);
-        let round = CornerRadius::same(CONTROL_CORNER);
         if spec.read_only {
-            let label = format!("+{}\u{a0}%", Self::tenth(spec.value));
-            inner.centered_and_justified(|ui| {
-                ui.label(RichText::new(label).color(t.muted));
-            });
-            ui.painter().set(
-                frame,
-                Shape::Rect(egui::epaint::RectShape::new(
-                    rect,
-                    round,
-                    t.raised,
-                    Stroke::new(theme::KIT_STROKE, t.raised_edge),
-                    StrokeKind::Inside,
-                )),
-            );
+            Self::read_only_numeric(ui, &mut inner, frame, rect, spec.value);
             return None;
         }
+        let res = Self::drag_value(&mut inner, spec, &mut v, text);
+        let kept = Self::typed(ui, &res);
+        Self::paint_numeric_frame(ui, frame, rect, spec, &res);
+        let by = Self::arrows(ui, spec, rect);
+        if by != 0.0 {
+            return Some(
+                Self::snap(spec.value + by * spec.step, spec.step).clamp(spec.lo, spec.hi),
+            );
+        }
+        Self::commit_drag(ui, key, spec, &res, v, kept)
+    }
+
+    fn read_only_numeric(ui: &Ui, inner: &mut Ui, frame: ShapeIdx, rect: Rect, value: f64) {
+        let t = theme::tokens(ui.ctx());
+        let label = format!("+{}\u{a0}%", Self::tenth(value));
+        inner.centered_and_justified(|ui| {
+            ui.label(RichText::new(label).color(t.muted));
+        });
+        Self::paint_frame(ui, frame, rect, t.raised, t.raised_edge);
+    }
+
+    fn drag_value(inner: &mut Ui, spec: &GateSpec, v: &mut f64, text: Rect) -> Response {
         if spec.amber {
-            inner.visuals_mut().override_text_color = Some(t.amber);
+            inner.visuals_mut().override_text_color = Some(theme::tokens(inner.ctx()).amber);
         }
         let is_spend = spec.key == "spend";
-        let shown = DragValue::new(&mut v)
+        let shown = DragValue::new(v)
             .range(spec.lo..=spec.hi)
             .speed(spec.step * 0.2)
             .clamp_existing_to_range(false)
@@ -193,41 +200,56 @@ impl GateControls {
                 shown
             },
         );
+        let value = *v;
+        let enabled = inner.is_enabled();
         res.widget_info(|| {
-            let mut info = WidgetInfo::drag_value(ui.is_enabled(), v);
+            let mut info = WidgetInfo::drag_value(enabled, value);
             info.label = Some(spec.label.into());
             info
         });
-        let kept = Self::typed(ui, &res);
+        res
+    }
+
+    fn paint_numeric_frame(ui: &Ui, frame: ShapeIdx, rect: Rect, spec: &GateSpec, res: &Response) {
+        let t = theme::tokens(ui.ctx());
         let focus = ui.memory(|m| m.has_focus(res.id));
-        let (fill, edge) = match (focus, spec.amber, res.hovered() || forced) {
+        let hovered = res.hovered() || theme::forced_hover(ui.ctx());
+        let (fill, edge) = match (focus, spec.amber, hovered) {
             (true, _, _) => (t.bg, t.focus),
             (_, true, _) => (t.raised, t.amber),
             (_, _, true) => (t.hover, t.muted),
             _ => (t.raised, t.raised_edge),
         };
-        ui.painter().set(
-            frame,
-            Shape::Rect(egui::epaint::RectShape::new(
-                rect,
-                round,
-                fill,
-                Stroke::new(theme::KIT_STROKE, edge),
-                StrokeKind::Inside,
-            )),
-        );
+        Self::paint_frame(ui, frame, rect, fill, edge);
         let divide = Stroke::new(theme::KIT_STROKE, t.edge);
         ui.painter().vline(
             rect.right() - ARROWS,
             rect.y_range().shrink(theme::INLINE_LINE_GAP),
             divide,
         );
-        let by = Self::arrows(ui, spec, rect);
-        if by != 0.0 {
-            return Some(
-                Self::snap(spec.value + by * spec.step, spec.step).clamp(spec.lo, spec.hi),
-            );
-        }
+    }
+
+    fn paint_frame(ui: &Ui, frame: ShapeIdx, rect: Rect, fill: Color32, edge: Color32) {
+        ui.painter().set(
+            frame,
+            Shape::Rect(egui::epaint::RectShape::new(
+                rect,
+                CornerRadius::same(CONTROL_CORNER),
+                fill,
+                Stroke::new(theme::KIT_STROKE, edge),
+                StrokeKind::Inside,
+            )),
+        );
+    }
+
+    fn commit_drag(
+        ui: &mut Ui,
+        key: Id,
+        spec: &GateSpec,
+        res: &Response,
+        v: f64,
+        committed: bool,
+    ) -> Option<f64> {
         if res.dragged() {
             ui.data_mut(|d| d.insert_temp(key, Self::snap(v, spec.step)));
             return None;
@@ -236,10 +258,7 @@ impl GateControls {
             ui.data_mut(|d| d.remove_temp::<f64>(key));
             return Some(Self::snap(v, spec.step).clamp(spec.lo, spec.hi));
         }
-        if kept {
-            return Some(Self::snap(v, spec.step).clamp(spec.lo, spec.hi));
-        }
-        None
+        committed.then(|| Self::snap(v, spec.step).clamp(spec.lo, spec.hi))
     }
 
     pub fn slider(ui: &mut Ui, spec: &GateSpec) -> Option<f64> {
@@ -268,18 +287,7 @@ impl GateControls {
         ui.label(RichText::new("Soft").color(t.faint));
         ui.label(RichText::new(Self::tenth(v)).color(t.text));
         res.widget_info(|| WidgetInfo::slider(ui.is_enabled(), v, spec.label));
-        if res.dragged() {
-            ui.data_mut(|d| d.insert_temp(key, Self::snap(v, spec.step)));
-            return None;
-        }
-        if res.drag_stopped() {
-            ui.data_mut(|d| d.remove_temp::<f64>(key));
-            return Some(Self::snap(v, spec.step).clamp(spec.lo, spec.hi));
-        }
-        if res.changed() {
-            return Some(Self::snap(v, spec.step).clamp(spec.lo, spec.hi));
-        }
-        None
+        Self::commit_drag(ui, key, spec, &res, v, res.changed())
     }
 
     pub fn row_control(ui: &mut Ui, spec: &GateSpec) -> Option<f64> {

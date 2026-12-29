@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut GateControls::numeric into smaller functions
+
+- **Changed** Nothing changes for you, only the internal code layout. `GateControls::numeric` in
+  `crates/ui/src/gatecontrols.rs` went from 106 lines to 31 lines, split into `read_only_numeric`,
+  `drag_value`, `paint_numeric_frame`, `paint_frame`, and `commit_drag`.
+
 ### Cut Action::forms into smaller functions
 
 - **Changed** Nothing changes for you, only the internal code layout. `Action::forms` in `crates/action/src/action.rs`

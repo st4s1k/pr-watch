@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Wait for database readers before removing files during uninstall
+
+- **Fixed** In-app uninstall on Windows could fail to remove `pr-watch.db` when a background reader still held it open.
+  Stopping the app now waits for running page reads, ask checks, and update ticks to finish before removing state files.
+
 ### Move gated PRs on GitHub changes and keep the gated step when stopping
 
 - **Fixed** A PR in `Waiting for gate` now moves on when checks pass, conflicts resolve, or findings close on GitHub.

@@ -293,25 +293,17 @@ impl DbWatch {
         stop: &CancellationToken,
     ) -> bool {
         let hook = Arc::clone(hook);
-        let mut handle = tokio::task::spawn_blocking(move || hook(health));
-        tokio::select! {
-            () = stop.cancelled() => false,
-            kept = &mut handle => {
-                if kept.unwrap_or(false) {
-                    faults.kept();
-                }
-                !stop.is_cancelled()
-            }
+        let kept = tokio::task::spawn_blocking(move || hook(health)).await;
+        if kept.unwrap_or(false) {
+            faults.kept();
         }
+        !stop.is_cancelled()
     }
 
     async fn run_asks(&self, stop: &CancellationToken) -> bool {
         let on_asks = Arc::clone(&self.on_asks);
-        let mut handle = tokio::task::spawn_blocking(move || on_asks());
-        tokio::select! {
-            () = stop.cancelled() => false,
-            _ = &mut handle => !stop.is_cancelled(),
-        }
+        let _ = tokio::task::spawn_blocking(move || on_asks()).await;
+        !stop.is_cancelled()
     }
 
     fn ask_read(
@@ -407,10 +399,10 @@ impl DbWatch {
         loop {
             let mut read: Option<PageRead> = None;
             tokio::select! {
-                () = stop.cancelled() => return,
+                () = stop.cancelled() => break,
                 answer = Self::next_slice(&mut slice_job) => {
                     if !self.answered(&mut sent, answer, &mut faults, &stop).await {
-                        return;
+                        break;
                     }
                     if let Some(next) = slice_dirty.take() {
                         slice_job = Some(self.spawn_read(next, &mut faults));
@@ -422,7 +414,7 @@ impl DbWatch {
                     if now != seen {
                         seen = now;
                         if !self.run_asks(&stop).await {
-                            return;
+                            break;
                         }
                         self.changed(&mut icon_at, &mut quiet, "change");
                     }
@@ -430,7 +422,7 @@ impl DbWatch {
                 () = self.external_wake.notified() => {
                     seen = data.now();
                     if !self.run_asks(&stop).await {
-                        return;
+                        break;
                     }
                     icon_at = None;
                     quiet.covered();
@@ -471,6 +463,9 @@ impl DbWatch {
             if let Some(next) = read {
                 self.ask_read(next, &mut slice_job, &mut slice_dirty, &mut faults);
             }
+        }
+        if let Some(job) = slice_job.take() {
+            let _ = job.await;
         }
     }
 

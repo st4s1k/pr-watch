@@ -176,21 +176,22 @@ impl UpdatePress {
 
     pub async fn follow(runtime: Arc<AppRuntime>, stop: CancellationToken) {
         loop {
-            let (dir, parts) = (runtime.state_dir.clone(), Arc::clone(&runtime.parts));
-            let tick = runtime.spawn_beside(move || {
-                prw_updates::Updates::of(
-                    &dir,
-                    parts.git(),
-                    parts.feed(),
-                    parts.programs(),
-                    parts.notifier(),
-                )
-                .tick()
-            });
-            tokio::select! {
-                () = stop.cancelled() => return,
-                _ = tick => {}
+            if stop.is_cancelled() {
+                return;
             }
+            let (dir, parts) = (runtime.state_dir.clone(), Arc::clone(&runtime.parts));
+            let _ = runtime
+                .spawn_beside(move || {
+                    prw_updates::Updates::of(
+                        &dir,
+                        parts.git(),
+                        parts.feed(),
+                        parts.programs(),
+                        parts.notifier(),
+                    )
+                    .tick()
+                })
+                .await;
             tokio::select! {
                 () = stop.cancelled() => return,
                 () = tokio::time::sleep(Self::turn_duration()) => {}

@@ -1110,3 +1110,86 @@ async fn a_failed_read_hands_over_what_it_read_and_asks_one_frame() {
     assert_eq!(rig.frames(), frames + 1);
     rig.end().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stop_waits_for_an_in_flight_slice_read_to_finish_before_returning() {
+    let dir = fresh_dir("prw-dbwatch-stop-slice");
+    let state = StateDir::new(&dir);
+    let _app = Store::open_app(&state).unwrap();
+    let in_flight = Arc::new(AtomicBool::new(false));
+    let release = Arc::new(AtomicBool::new(false));
+    let started = Arc::new(Notify::new());
+    let reader_in_flight = Arc::clone(&in_flight);
+    let reader_release = Arc::clone(&release);
+    let reader_started = Arc::clone(&started);
+    let watcher = DbWatch::new(
+        state.db(),
+        SliceStore::new_store(),
+        Arc::new(|| {}),
+        Arc::new(move || {
+            reader_in_flight.store(true, Ordering::SeqCst);
+            reader_started.notify_one();
+            while !reader_release.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            reader_in_flight.store(false, Ordering::SeqCst);
+            Ok(Slices::default())
+        }),
+        Arc::new(|| {}),
+    )
+    .with_wal_watch(false);
+    let stop = CancellationToken::new();
+    let handle = tokio::spawn(watcher.run(stop.clone()));
+    started.notified().await;
+
+    stop.cancel();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let finished_early = handle.is_finished();
+    release.store(true, Ordering::SeqCst);
+    handle.await.unwrap();
+
+    assert!(!finished_early);
+    assert!(!in_flight.load(Ordering::SeqCst));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stop_waits_for_in_flight_asks_to_finish_before_returning() {
+    let dir = fresh_dir("prw-dbwatch-stop-asks");
+    let state = StateDir::new(&dir);
+    let _app = Store::open_app(&state).unwrap();
+    let in_flight = Arc::new(AtomicBool::new(false));
+    let release = Arc::new(AtomicBool::new(false));
+    let started = Arc::new(Notify::new());
+    let asks_in_flight = Arc::clone(&in_flight);
+    let asks_release = Arc::clone(&release);
+    let asks_started = Arc::clone(&started);
+    let watcher = DbWatch::new(
+        state.db(),
+        SliceStore::new_store(),
+        Arc::new(|| {}),
+        Arc::new(|| Ok(Slices::default())),
+        Arc::new(move || {
+            asks_in_flight.store(true, Ordering::SeqCst);
+            asks_started.notify_one();
+            while !asks_release.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            asks_in_flight.store(false, Ordering::SeqCst);
+        }),
+    )
+    .with_wal_watch(false);
+    let stop = CancellationToken::new();
+    let handle = tokio::spawn(watcher.run(stop.clone()));
+    started.notified().await;
+
+    stop.cancel();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let finished_early = handle.is_finished();
+    release.store(true, Ordering::SeqCst);
+    handle.await.unwrap();
+
+    assert!(!finished_early);
+    assert!(!in_flight.load(Ordering::SeqCst));
+    let _ = std::fs::remove_dir_all(&dir);
+}

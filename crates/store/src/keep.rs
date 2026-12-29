@@ -752,6 +752,21 @@ impl Keep<'_, Db> {
         })
     }
 
+    pub fn note_update<T>(
+        &self,
+        kind: &str,
+        key: &str,
+        update: impl FnOnce(Option<String>) -> Result<(String, T), Failure>,
+    ) -> Result<T, Failure> {
+        let name = note_name(kind, key);
+        self.write_note(kind, key, |tx| {
+            let before = serve_get_rx(tx, &name)?;
+            let (after, out) = update(before)?;
+            put_serve(tx, &name, &after)?;
+            Ok(out)
+        })
+    }
+
     pub fn note_del(&self, kind: &str, key: &str) -> Result<(), Failure> {
         self.write_note(kind, key, |tx| {
             tx.exec("DELETE FROM serve WHERE name = ?1", [note_name(kind, key)])

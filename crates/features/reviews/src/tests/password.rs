@@ -509,3 +509,135 @@ fn review_plan_commands_allow_pr_watch_names_on_pr_watch_repos() {
     assert_eq!(saved.limits, vec!["checked pr-watch lock handling"]);
     std::env::remove_var("PR_WATCH_BACKGROUND");
 }
+
+#[test]
+fn parallel_review_plan_updates_keep_every_question_and_edit() {
+    use prw_action::action::PlanWord;
+    use std::collections::BTreeSet;
+    use std::sync::{Arc, Barrier};
+
+    let dir = prw_types::fresh_dir("prw-rv-plan-parallel");
+    let db_path = StateDir::new(&dir).db();
+    let _init = store::open(&db_path).unwrap();
+    let repo = crate::sessionworld::repo_on_github();
+
+    let ask_count = 8usize;
+    let limit_count = 3usize;
+    let barrier = Arc::new(Barrier::new(ask_count + limit_count + 1));
+
+    let mut ask_handles = Vec::new();
+    for i in 0..ask_count {
+        let path = db_path.clone();
+        let repo = repo.clone();
+        let barrier = Arc::clone(&barrier);
+        ask_handles.push(std::thread::spawn(move || {
+            let mut conn = store::open(&path).unwrap();
+            let q = format!("Does path {i} handle retries?");
+            barrier.wait();
+            Plan::command(
+                &mut conn,
+                &repo,
+                OWN_PR,
+                Ok(PlanWord::Ask {
+                    source: "diff",
+                    question: &q,
+                }),
+            )
+            .unwrap()
+        }));
+    }
+
+    let mut other_handles = Vec::new();
+    for i in 0..limit_count {
+        let path = db_path.clone();
+        let repo = repo.clone();
+        let barrier = Arc::clone(&barrier);
+        other_handles.push(std::thread::spawn(move || {
+            let mut conn = store::open(&path).unwrap();
+            let note = format!("limit {i} could not be checked");
+            barrier.wait();
+            Plan::command(&mut conn, &repo, OWN_PR, Ok(PlanWord::Limit(&note))).unwrap()
+        }));
+    }
+
+    {
+        let path = db_path.clone();
+        let repo = repo.clone();
+        let barrier = Arc::clone(&barrier);
+        other_handles.push(std::thread::spawn(move || {
+            let mut conn = store::open(&path).unwrap();
+            barrier.wait();
+            Plan::command(
+                &mut conn,
+                &repo,
+                OWN_PR,
+                Ok(PlanWord::Searched {
+                    files: 4,
+                    lines: 80,
+                    found: 0,
+                    earlier: None,
+                }),
+            )
+            .unwrap()
+        }));
+    }
+
+    let mut replies = BTreeSet::new();
+    for handle in ask_handles {
+        replies.insert(handle.join().unwrap());
+    }
+    for handle in other_handles {
+        handle.join().unwrap();
+    }
+
+    let expected_replies: BTreeSet<String> = (1..=ask_count)
+        .map(|n| format!("question {n} asked\n"))
+        .collect();
+    assert_eq!(replies, expected_replies);
+
+    let conn = store::open(&db_path).unwrap();
+    let saved = Plan::load(&conn, OWN_PR).unwrap();
+    assert_eq!(saved.questions.len(), ask_count);
+    let questions: BTreeSet<String> = saved.questions.iter().map(|q| q.q.clone()).collect();
+    let expected_questions: BTreeSet<String> = (0..ask_count)
+        .map(|i| format!("Does path {i} handle retries?"))
+        .collect();
+    assert_eq!(questions, expected_questions);
+    assert_eq!(saved.limits.len(), limit_count);
+    assert_eq!(saved.searched.as_ref().map(|s| s.files), Some(4));
+
+    let ans_barrier = Arc::new(Barrier::new(ask_count));
+    let mut ans_handles = Vec::new();
+    for n in 1..=ask_count {
+        let path = db_path.clone();
+        let repo = repo.clone();
+        let barrier = Arc::clone(&ans_barrier);
+        ans_handles.push(std::thread::spawn(move || {
+            let mut conn = store::open(&path).unwrap();
+            let words = format!("checked question {n}");
+            barrier.wait();
+            Plan::command(
+                &mut conn,
+                &repo,
+                OWN_PR,
+                Ok(PlanWord::Answer {
+                    n,
+                    ok: true,
+                    words: &words,
+                    link: None,
+                }),
+            )
+            .unwrap()
+        }));
+    }
+    for handle in ans_handles {
+        handle.join().unwrap();
+    }
+
+    let answered = Plan::load(&conn, OWN_PR).unwrap();
+    for (idx, q) in answered.questions.iter().enumerate() {
+        assert_eq!(q.ok, Some(true));
+        assert_eq!(q.answer, format!("checked question {}", idx + 1));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

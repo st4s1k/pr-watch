@@ -242,3 +242,56 @@ fn a_session_asks_while_it_waits_for_approval_or_holds_a_question() {
     keep.note_put("asking", "s9", "{}").unwrap();
     assert!(keep.session_asks("s9").unwrap());
 }
+
+#[test]
+fn note_update_serializes_parallel_connections_and_skips_write_on_error() {
+    use prw_types::failure::usage;
+    use std::collections::BTreeSet;
+    use std::sync::{Arc, Barrier};
+
+    let dir = prw_types::fresh_dir("prw-keep-note-update");
+    let db_path = dir.join("pr-watch.db");
+    let init = store::open(&db_path).unwrap();
+
+    let err = Keep::on(&init)
+        .note_update::<usize>(REVIEW_PLAN, "orders#1", |_| Err(usage("bad update")))
+        .unwrap_err();
+    assert_eq!(err.line, "bad update");
+    assert_eq!(
+        Keep::on(&init).note_get(REVIEW_PLAN, "orders#1").unwrap(),
+        None
+    );
+
+    let workers = 8usize;
+    let barrier = Arc::new(Barrier::new(workers));
+    let mut handles = Vec::new();
+    for _ in 0..workers {
+        let path = db_path.clone();
+        let barrier = Arc::clone(&barrier);
+        handles.push(std::thread::spawn(move || {
+            let conn = store::open(&path).unwrap();
+            barrier.wait();
+            Keep::on(&conn)
+                .note_update(REVIEW_PLAN, "orders#1", |before| {
+                    let next = before
+                        .and_then(|raw| raw.parse::<usize>().ok())
+                        .unwrap_or(0)
+                        + 1;
+                    Ok((next.to_string(), next))
+                })
+                .unwrap()
+        }));
+    }
+
+    let seen: BTreeSet<usize> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    let expected: BTreeSet<usize> = (1..=workers).collect();
+    assert_eq!(seen, expected);
+    assert_eq!(
+        Keep::on(&init)
+            .note_get(REVIEW_PLAN, "orders#1")
+            .unwrap()
+            .as_deref(),
+        Some("8")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

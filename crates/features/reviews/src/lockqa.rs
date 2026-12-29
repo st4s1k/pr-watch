@@ -92,16 +92,24 @@ impl Plan {
             .replace('$', "&#36;")
     }
 
-    pub fn load(conn: &Db, key: &str) -> Result<Self, Failure> {
-        Ok(keep::Keep::on(conn)
-            .note_get(keep::REVIEW_PLAN, key)?
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default())
+    fn decode(raw: Option<String>) -> Self {
+        raw.and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
     }
 
+    fn encode(&self) -> Result<String, Failure> {
+        serde_json::to_string(self).map_err(|why| usage(format!("{}: {why}", keep::REVIEW_PLAN)))
+    }
+
+    pub fn load(conn: &Db, key: &str) -> Result<Self, Failure> {
+        Ok(Self::decode(
+            keep::Keep::on(conn).note_get(keep::REVIEW_PLAN, key)?,
+        ))
+    }
+
+    #[cfg(test)]
     pub(crate) fn save(&self, conn: &mut Db, key: &str) -> Result<(), Failure> {
-        let text = serde_json::to_string(self)
-            .map_err(|why| usage(format!("{}: {why}", keep::REVIEW_PLAN)))?;
+        let text = self.encode()?;
         keep::Keep::on(conn).note_put(keep::REVIEW_PLAN, key, &text)
     }
 
@@ -116,25 +124,19 @@ impl Plan {
         Outward::check(text).map_err(refused)
     }
 
-    pub fn command(
-        conn: &mut Db,
-        repo: &Repo,
-        key: &str,
-        said: Parsed<PlanWord>,
-    ) -> Result<String, Failure> {
-        let mut plan = Self::load(conn, key)?;
-        let said = match said? {
+    fn apply(&mut self, repo: &Repo, word: &PlanWord<'_>) -> Result<String, Failure> {
+        match *word {
             PlanWord::Ask { source, question } => {
                 let q = Self::plain(question);
                 let source = Self::plain(source);
                 Self::check_outward(repo, &source)?;
                 Self::check_outward(repo, &q)?;
-                plan.questions.push(Question {
+                self.questions.push(Question {
                     q,
                     source,
                     ..Question::default()
                 });
-                format!("question {} asked", plan.questions.len())
+                Ok(format!("question {} asked", self.questions.len()))
             }
             PlanWord::Answer { n, ok, words, link } => {
                 let answer = Self::plain(words);
@@ -144,7 +146,7 @@ impl Plan {
                 }
                 let question = n
                     .checked_sub(1)
-                    .and_then(|at| plan.questions.get_mut(at))
+                    .and_then(|at| self.questions.get_mut(at))
                     .ok_or_else(|| {
                         usage(format!(
                             "no question {n}: {}",
@@ -154,7 +156,7 @@ impl Plan {
                 question.ok = Some(ok);
                 question.answer = answer;
                 question.link = link.map(ToString::to_string);
-                format!("question {n} answered")
+                Ok(format!("question {n} answered"))
             }
             PlanWord::Searched {
                 files,
@@ -164,22 +166,35 @@ impl Plan {
             } => {
                 let earlier = earlier.map(Self::plain).unwrap_or_default();
                 Self::check_outward(repo, &earlier)?;
-                plan.searched = Some(Searched {
+                self.searched = Some(Searched {
                     files,
                     lines,
                     found,
                     earlier,
                 });
-                "search noted".into()
+                Ok("search noted".into())
             }
             PlanWord::Limit(words) => {
                 let line = Self::plain(words);
                 Self::check_outward(repo, &line)?;
-                plan.limits.push(line);
-                "limit noted".into()
+                self.limits.push(line);
+                Ok("limit noted".into())
             }
-        };
-        plan.save(conn, key)?;
+        }
+    }
+
+    pub fn command(
+        conn: &mut Db,
+        repo: &Repo,
+        key: &str,
+        said: Parsed<PlanWord>,
+    ) -> Result<String, Failure> {
+        let word = said?;
+        let said = keep::Keep::on(conn).note_update(keep::REVIEW_PLAN, key, |before| {
+            let mut plan = Self::decode(before);
+            let said = plan.apply(repo, &word)?;
+            Ok((plan.encode()?, said))
+        })?;
         Ok(format!("{said}\n"))
     }
 

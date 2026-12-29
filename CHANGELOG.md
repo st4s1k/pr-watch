@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Parallel review plan updates no longer drop questions
+
+- **Fixed** Running `pr-watch review ask` in parallel now keeps every question and gives each one its own number.
+  Parallel review plan updates now run inside one database write transaction so they cannot overwrite each other.
+
 ### Merged, recent, history, and queue panes stay in sync with My PRs
 
 - **Fixed** `Merged today`, `Recent`, `History`, and `Queue` now update together with `My PRs` when the window refreshes after background changes.

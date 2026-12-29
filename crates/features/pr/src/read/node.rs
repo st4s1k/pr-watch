@@ -1,8 +1,8 @@
 use crate::conversation::{teammate, Conversation};
 use crate::latercommits::LaterCommits;
 use crate::picture::{
-    AskEvent, BranchState, Checks, FailedCheck, MergeFacts, Picture, Review, Say, StaleMain,
-    TeammateLock, Thread,
+    AskEvent, BranchState, Checks, FailedCheck, MergeFacts, Picture, PrFlags, Review, Say,
+    StaleMain, TeamAsk, TeammateLock, Thread,
 };
 use prw_core::githost::remotepr::{
     Author, Context, RemotePr, Reviewer, Say as Line, ThreadNode, TimelineEvent,
@@ -37,6 +37,15 @@ fn first_found(words: [&str; 2]) -> &str {
         .into_iter()
         .find(|word| !word.is_empty())
         .unwrap_or_default()
+}
+
+struct ReviewThreads {
+    findings: u32,
+    unanswered: u32,
+    my_resolved: u32,
+    teammate_comments: u32,
+    threads: Vec<Thread>,
+    resolved_threads: Vec<Thread>,
 }
 
 pub struct Node<'a> {
@@ -87,51 +96,22 @@ impl<'a> Node<'a> {
     }
 
     pub fn picture(&self) -> (Picture, Option<(prw_types::GitLogin, String)>) {
-        let (pull, me) = (self.pull, self.me);
-        let author = login(pull.author.as_ref());
-        let is_me = |login: &str| self.is_me(login);
-        let reviews = self.reviews();
-        let conversation = Conversation::of(&pull.talk, &pull.review_threads.nodes, me);
-        let (mut findings, mut unanswered, mut my_resolved) = (0, 0, 0);
-        let (mut threads, mut resolved_threads) = (Vec::new(), Vec::new());
-        for thread in &pull.review_threads.nodes {
-            let first = thread.comments.nodes.first();
-            if is_me(login(first.and_then(|one| one.author.as_ref()))) {
-                let open = !thread.is_resolved;
-                findings += u32::from(open);
-                my_resolved += u32::from(!open);
-                unanswered += u32::from(open && self.answered(thread));
-            } else if thread.is_resolved {
-                resolved_threads.push(self.open_thread(thread, first));
-            } else {
-                threads.push(self.open_thread(thread, first));
-            }
-        }
-        threads.extend(conversation.threads());
-        let (approvals, changes_url, waits) = verdicts(&reviews);
-        let changes_url = changes_url.unwrap_or_default().to_string();
-        let pr_key = self.name.parse().map_or_else(
-            |_| PrKey::empty(pull.number),
-            |repo| PrKey::of(repo, pull.number),
-        );
-        let mut picture = Picture {
-            key: pr_key.to_string(),
+        let author = login(self.pull.author.as_ref());
+        let mut picture = self.pull_picture(author);
+        self.apply_discussion(&mut picture);
+        picture.take_merge(&self.pull.mergeable, &self.pull.merge_state_status);
+        (picture, self.author_name(author))
+    }
+
+    fn pull_picture(&self, author: &str) -> Picture {
+        let pull = self.pull;
+        Picture {
+            key: self.pr_key(),
             author: author.into(),
-            mine: is_me(author),
+            mine: self.is_me(author),
             size: self.size(),
-            flags: crate::picture::PrFlags {
-                review_requested: pull.review_requests.nodes.iter().any(|request| {
-                    matches!(&request.requested_reviewer, Some(Reviewer::User { login }) if is_me(login))
-                }),
-                draft: pull.flags.is_draft,
-                ..crate::picture::PrFlags::default()
-            },
-            team_ask: crate::picture::TeamAsk {
-                team_requested: pull.review_requests.nodes.iter().any(|request| {
-                    matches!(&request.requested_reviewer, Some(Reviewer::Team { slug }) if self.teams.into_iter().flatten().any(|mine| mine.eq_ignore_ascii_case(slug)))
-                }),
-                unread: self.teams.is_none(),
-            },
+            flags: self.flags(),
+            team_ask: self.team_ask(),
             merged: pull.merged,
             closed: pull.closed,
             head: pull.head_ref_oid.parse().ok(),
@@ -153,44 +133,114 @@ impl<'a> Node<'a> {
             merged_at: pull.merged_at.clone().unwrap_or_default(),
             branch_state: self.branch_state(),
             checks: self.checks(),
-            findings,
-            unanswered,
-            teammate_comments: u32::try_from(threads.iter().filter(|t| !t.answered).count())
-                .unwrap_or(u32::MAX),
-            threads,
-            resolved_threads,
-            my_resolved,
-            approvals,
-            requested: pull
-                .review_requests
-                .nodes
-                .iter()
-                .filter_map(|request| request.requested_reviewer.as_ref()?.person_or_team())
-                .map(String::from)
-                .collect(),
+            requested: self.requested(),
             asks: self.asks(),
-            waits,
             commits: u32::try_from(pull.commits.total_count).unwrap_or(u32::MAX),
-            changes_url,
             stale_main: self.stale_main(),
-            said: conversation.said(),
-            resolved: conversation.resolved(),
-            others_resolved: conversation.others_resolved(),
-            kept_comments: conversation.marked(&SHORT_MARKERS),
-            reviews,
             ticket: self.ticket(),
             merge_facts: MergeFacts {
                 review_decision: pull.review_decision.clone().unwrap_or_default(),
                 ..MergeFacts::default()
             },
             ..Picture::default()
-        };
-        picture.take_merge(&pull.mergeable, &pull.merge_state_status);
-        let name = name(pull.author.as_ref());
-        let who = (!name.is_empty())
+        }
+    }
+
+    fn apply_discussion(&self, picture: &mut Picture) {
+        let pull = self.pull;
+        let reviews = self.reviews();
+        let conversation = Conversation::of(&pull.talk, &pull.review_threads.nodes, self.me);
+        let review_threads = self.review_threads(&conversation);
+        let (approvals, changes_url, waits) = verdicts(&reviews);
+        picture.findings = review_threads.findings;
+        picture.unanswered = review_threads.unanswered;
+        picture.teammate_comments = review_threads.teammate_comments;
+        picture.threads = review_threads.threads;
+        picture.resolved_threads = review_threads.resolved_threads;
+        picture.my_resolved = review_threads.my_resolved;
+        picture.approvals = approvals;
+        picture.waits = waits;
+        picture.changes_url = changes_url.unwrap_or_default().to_string();
+        picture.said = conversation.said();
+        picture.resolved = conversation.resolved();
+        picture.others_resolved = conversation.others_resolved();
+        picture.kept_comments = conversation.marked(&SHORT_MARKERS);
+        picture.reviews = reviews;
+    }
+
+    fn review_threads(&self, conversation: &Conversation) -> ReviewThreads {
+        let (mut findings, mut unanswered, mut my_resolved) = (0, 0, 0);
+        let (mut threads, mut resolved_threads) = (Vec::new(), Vec::new());
+        for thread in &self.pull.review_threads.nodes {
+            let first = thread.comments.nodes.first();
+            if self.is_me(login(first.and_then(|one| one.author.as_ref()))) {
+                let open = !thread.is_resolved;
+                findings += u32::from(open);
+                my_resolved += u32::from(!open);
+                unanswered += u32::from(open && self.answered(thread));
+            } else if thread.is_resolved {
+                resolved_threads.push(self.open_thread(thread, first));
+            } else {
+                threads.push(self.open_thread(thread, first));
+            }
+        }
+        threads.extend(conversation.threads());
+        let teammate_comments =
+            u32::try_from(threads.iter().filter(|t| !t.answered).count()).unwrap_or(u32::MAX);
+        ReviewThreads {
+            findings,
+            unanswered,
+            my_resolved,
+            teammate_comments,
+            threads,
+            resolved_threads,
+        }
+    }
+
+    fn pr_key(&self) -> String {
+        self.name
+            .parse()
+            .map_or_else(
+                |_| PrKey::empty(self.pull.number),
+                |repo| PrKey::of(repo, self.pull.number),
+            )
+            .to_string()
+    }
+
+    fn flags(&self) -> PrFlags {
+        PrFlags {
+            review_requested: self.pull.review_requests.nodes.iter().any(|request| {
+                matches!(&request.requested_reviewer, Some(Reviewer::User { login }) if self.is_me(login))
+            }),
+            draft: self.pull.flags.is_draft,
+            ..PrFlags::default()
+        }
+    }
+
+    fn team_ask(&self) -> TeamAsk {
+        TeamAsk {
+            team_requested: self.pull.review_requests.nodes.iter().any(|request| {
+                matches!(&request.requested_reviewer, Some(Reviewer::Team { slug }) if self.teams.into_iter().flatten().any(|mine| mine.eq_ignore_ascii_case(slug)))
+            }),
+            unread: self.teams.is_none(),
+        }
+    }
+
+    fn requested(&self) -> Vec<String> {
+        self.pull
+            .review_requests
+            .nodes
+            .iter()
+            .filter_map(|request| request.requested_reviewer.as_ref()?.person_or_team())
+            .map(String::from)
+            .collect()
+    }
+
+    fn author_name(&self, author: &str) -> Option<(prw_types::GitLogin, String)> {
+        let name = name(self.pull.author.as_ref());
+        (!name.is_empty())
             .then(|| author.parse().ok().map(|login| (login, name.to_string())))
-            .flatten();
-        (picture, who)
+            .flatten()
     }
 
     fn branch_state(&self) -> BranchState {

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut Node::picture into smaller functions
+
+- **Changed** Nothing changes for you, only the internal code layout. `Node::picture` in
+  `crates/features/pr/src/read/node.rs` went from 104 lines to 7 lines, split into `pull_picture`,
+  `apply_discussion`, `review_threads`, and field helpers.
+
 ### Allow absolute paths to mvnw and gradlew inside the session folder
 
 - **Fixed** Build sessions can now run `mvnw` and `gradlew` using a full path inside your checkout folder.

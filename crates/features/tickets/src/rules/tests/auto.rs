@@ -118,6 +118,7 @@ fn row(key: &'static str) -> AutoRow<'static> {
         category: AutoCategory::Todo,
         active_sprint: true,
         blockers: Vec::new(),
+        jira_hold: JiraHold::Clear,
         freshness: AutoFresh::Open,
         nobody_on_progress: true,
     }
@@ -208,4 +209,17 @@ fn can_queue_requires_enabled_and_read_ok() {
     assert!(AutoPlan::can_queue(true, true));
     assert!(!AutoPlan::can_queue(false, true));
     assert!(!AutoPlan::can_queue(true, false));
+}
+
+#[test]
+fn plannable_and_queue_skip_tickets_held_in_jira() {
+    let open = row("PRJ-20");
+    let mut held = row("PRJ-21");
+    held.jira_hold = JiraHold::Held;
+    let rows = vec![open, held];
+    let plan = AutoPlan { rows: &rows };
+
+    assert!(plan.plannable(&rows[0]));
+    assert!(!plan.plannable(&rows[1]));
+    assert_eq!(plan.queue(), vec!["PRJ-20"]);
 }

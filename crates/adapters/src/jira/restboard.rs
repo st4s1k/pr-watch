@@ -49,6 +49,7 @@ enum Mode {
 struct FieldIds {
     sprint: Option<String>,
     points: Vec<String>,
+    flagged: Vec<String>,
 }
 
 pub struct RestBoard {
@@ -155,6 +156,7 @@ impl RestBoard {
         let ids = FieldIds {
             sprint: named(&["Sprint"]).into_iter().next(),
             points: named(&["Story Points", "Story point estimate"]),
+            flagged: named(&["Flagged"]),
         };
         *self
             .fields
@@ -201,9 +203,18 @@ impl RestBoard {
         let mut fields: Vec<&str> = BASE_FIELDS.to_vec();
         fields.extend(ids.sprint.as_deref());
         fields.extend(ids.points.iter().map(String::as_str));
+        fields.extend(ids.flagged.iter().map(String::as_str));
         Self::search_pages(jira, jql, &fields)?
             .into_iter()
-            .map(|raw| Ticket::from_rest(raw, ids.sprint.as_deref(), &ids.points, false))
+            .map(|raw| {
+                Ticket::from_rest_with_flagged(
+                    raw,
+                    ids.sprint.as_deref(),
+                    &ids.points,
+                    &ids.flagged,
+                    false,
+                )
+            })
             .collect()
     }
 

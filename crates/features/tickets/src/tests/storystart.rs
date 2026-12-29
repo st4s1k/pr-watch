@@ -969,3 +969,67 @@ fn jira_blocked_stopped_subtask_is_not_resumed_and_blocked_not_yours_does_not_hi
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn story_start_skips_jira_blocked_status_and_flagged_subtasks() {
+    let rows = json!({"rows": [
+        {"key": "PRJ-41", "title": "Story in orders", "mine": true, "status": "To Do", "category": "new", "components": []},
+        {"key": "PRJ-42", "title": "Blocked status", "mine": true, "subtask": true, "status": "Blocked", "category": "new", "flagged": false, "components": [], "parent": {"key": "PRJ-41"}},
+        {"key": "PRJ-43", "title": "Red flagged", "mine": true, "subtask": true, "status": "To Do", "category": "new", "flagged": true, "components": [], "parent": {"key": "PRJ-41"}},
+        {"key": "PRJ-44", "title": "Ready", "mine": true, "subtask": true, "status": "To Do", "category": "new", "flagged": false, "components": [], "parent": {"key": "PRJ-41"}},
+    ]});
+    let (path, _dir, conn, _reg) = setup("blocked-and-flagged", &rows);
+    let data = Read::kept(&conn);
+    let refs = read::all(&data);
+    let steps = Ticket::with_steps(&conn, &refs);
+    let needs = Needs::of(&conn, &refs);
+    let mut lines: HashMap<String, TicketRow> = ["PRJ-41", "PRJ-42", "PRJ-43", "PRJ-44"]
+        .into_iter()
+        .map(|key| (key.into(), TicketRow::default()))
+        .collect();
+    StoryStart::shown(
+        &conn,
+        &TicketPrs::read(&conn),
+        &Children::of(&refs),
+        &steps,
+        &needs,
+        "PRJ-41",
+        &mut lines,
+    );
+    let button = lines["PRJ-41"]
+        .button
+        .as_ref()
+        .expect("open sibling can start");
+    assert_eq!(button.label, "Start");
+    assert_eq!(button.title, "Starts PRJ-44");
+    assert!(lines["PRJ-42"].turn.is_none());
+    assert!(lines["PRJ-43"].turn.is_none());
+    assert_eq!(
+        lines["PRJ-44"]
+            .turn
+            .as_ref()
+            .expect("open sibling has turn")["place"],
+        json!("1st")
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+
+    let all_held = json!({"rows": [
+        {"key": "PRJ-51", "title": "Story in orders", "mine": true, "status": "To Do", "category": "new", "components": []},
+        {"key": "PRJ-52", "title": "Blocked status", "mine": true, "subtask": true, "status": "blocked", "category": "new", "components": [], "parent": {"key": "PRJ-51"}},
+        {"key": "PRJ-53", "title": "Red flagged", "mine": true, "subtask": true, "status": "To Do", "category": "new", "flagged": true, "components": [], "parent": {"key": "PRJ-51"}},
+        {"key": "PRJ-54", "title": "Waits on flagged", "mine": true, "subtask": true, "status": "To Do", "category": "new", "components": [], "parent": {"key": "PRJ-51"},
+         "blockedBy": [{"key": "PRJ-53", "word": "is blocked by", "status": "To Do"}]},
+    ]});
+    let (path, dir, mut conn, reg) = setup("all-held-in-jira", &all_held);
+    let refused = with_start(&dir, &reg, None, 0, 0, |press| {
+        press.start_in(&Direct::on(&mut conn), "PRJ-51", None, Some(false))
+    })
+    .unwrap_err();
+    assert!(
+        refused.to_string().contains("no subtask of yours is open"),
+        "{refused}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

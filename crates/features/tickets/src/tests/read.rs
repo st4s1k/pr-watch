@@ -196,6 +196,7 @@ fn fetch_builds_golden_rows_and_family_from_owned_tickets() {
         "assignee": "Ada",
         "updated": "2026-12-10T09:00:00.000+0000",
         "mine": true,
+        "flagged": false,
         "blockedBy": [{"key": "PRJ-2", "word": "blocked by", "status": "Open", "url": "https://j.test/browse/PRJ-2"}],
         "descriptionDoc": story_doc,
         "components": ["api"]
@@ -216,6 +217,7 @@ fn fetch_builds_golden_rows_and_family_from_owned_tickets() {
         "assignee": "",
         "updated": "2026-12-10T10:00:00.000+0000",
         "mine": false,
+        "flagged": false,
         "blockedBy": [],
         "descriptionDoc": sub_doc,
         "components": null
@@ -720,4 +722,24 @@ fn an_empty_answer_is_refused_before_the_third_or_before_15_minutes() {
             "{row}"
         );
     }
+}
+
+#[test]
+fn row_exposes_flagged_and_held_in_jira_detects_blocked_status_or_flag() {
+    let mut ticket = Ticket::stub("PRJ-91".parse().unwrap());
+    ticket.flagged = true;
+    let flagged_row = super::row("https://j.test", ticket, None);
+    assert_eq!(flagged_row["flagged"], json!(true));
+    assert!(super::held_in_jira(&flagged_row));
+    assert!(!super::is_jira_blocked_status(&flagged_row));
+
+    for status in ["Blocked", "blocked", " BLOCKED "] {
+        let one = json!({"status": status, "flagged": false});
+        assert!(super::is_jira_blocked_status(&one), "{status}");
+        assert!(super::held_in_jira(&one), "{status}");
+    }
+
+    let open = json!({"status": "To Do", "flagged": false});
+    assert!(!super::is_jira_blocked_status(&open));
+    assert!(!super::held_in_jira(&open));
 }

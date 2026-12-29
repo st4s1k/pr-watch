@@ -25,7 +25,7 @@ use crate::failedstart::FailedStart;
 use crate::madeinchat::MadeInChat;
 use crate::order::Needs;
 use crate::rules::auto::{
-    AutoCategory, AutoFresh, AutoPlan, AutoRow, NeedsIdle, Planned, Ready, ReadyTicket,
+    AutoCategory, AutoFresh, AutoPlan, AutoRow, JiraHold, NeedsIdle, Planned, Ready, ReadyTicket,
 };
 use crate::step::Step;
 use crate::stoppedstarts::StoppedStarts;
@@ -118,6 +118,11 @@ impl Auto<'_> {
                     category,
                     active_sprint,
                     blockers: read::blockers(row).collect(),
+                    jira_hold: if read::held_in_jira(row) {
+                        JiraHold::Held
+                    } else {
+                        JiraHold::Clear
+                    },
                     freshness,
                     nobody_on_progress,
                 }

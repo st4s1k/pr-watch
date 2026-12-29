@@ -596,3 +596,56 @@ fn find_people_url_encodes_query_and_status_samples_escapes_jql_values() {
         r#"project = "PRJ\" OR 1=1 \\" AND status in ("In \"Progress\"\\QA") AND issuetype = "Bug\" AND project=\"X""#
     );
 }
+
+#[test]
+fn rest_board_discovers_requests_and_parses_flagged_custom_field() {
+    let fields = r#"[
+        {"id": "customfield_10020", "name": "Sprint"},
+        {"id": "customfield_10021", "name": "Flagged"}
+    ]"#;
+    let search = json!({
+        "issues": [
+            {
+                "key": "PRJ-1",
+                "fields": {
+                    "summary": "Flagged item",
+                    "status": {"name": "To Do", "statusCategory": {"key": "new"}},
+                    "customfield_10021": [{"id": "10019", "value": "Impediment"}]
+                }
+            },
+            {
+                "key": "PRJ-2",
+                "fields": {
+                    "summary": "Clear item",
+                    "status": {"name": "To Do", "statusCategory": {"key": "new"}},
+                    "customfield_10021": []
+                }
+            }
+        ],
+        "isLast": true
+    })
+    .to_string();
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/field", fields),
+        ("POST /rest/api/3/search/jql", &search),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+
+    let list = board.my_tickets(&[]).unwrap();
+
+    assert_eq!(list.tickets.len(), 2);
+    assert!(list.tickets[0].flagged);
+    assert!(!list.tickets[1].flagged);
+
+    let search_req = jira
+        .seen()
+        .into_iter()
+        .find(|req| req.path == "/rest/api/3/search/jql")
+        .expect("search request");
+    let body: Value = serde_json::from_str(&search_req.body).unwrap();
+    let requested = body["fields"].as_array().expect("fields list");
+    assert!(
+        requested.iter().any(|one| one == "customfield_10021"),
+        "{requested:?}"
+    );
+}

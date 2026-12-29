@@ -64,6 +64,7 @@ fn story_row(key: &str, updated: &str, description: &Value) -> Value {
         "assignee": "",
         "updated": updated,
         "mine": false,
+        "flagged": false,
         "components": null,
         "parent": null,
         "sprint": null,

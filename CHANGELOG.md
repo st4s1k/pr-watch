@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Skip blocked and flagged Jira tickets in automatic starts
+
+- **Fixed** `Plan by itself` and story `Start` now skip Jira tickets in the `Blocked` status or marked with a Jira `Flagged` impediment.
+  Before this fix, PR Watch started them on its own when they had no `is blocked by` link.
+
 ### Fixed git checkout, reset, and grep on Git 2.43
 
 - **Fixed** Git operations in PR Watch now work on Git 2.43.0 without failing on `--end-of-options`.

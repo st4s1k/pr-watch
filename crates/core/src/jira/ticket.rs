@@ -193,6 +193,7 @@ pub struct Ticket {
     pub components: Option<Vec<String>>,
     pub sprints: Option<Vec<Sprint>>,
     pub points: Option<f64>,
+    pub flagged: bool,
     pub description: Value,
     pub created: String,
     pub updated: String,
@@ -219,6 +220,7 @@ impl Ticket {
             components: None,
             sprints: None,
             points: None,
+            flagged: false,
             description: Value::Null,
             created: String::new(),
             updated: String::new(),
@@ -237,7 +239,24 @@ impl Ticket {
         points_fields: &[String],
         keep_raw: bool,
     ) -> Result<Self, Fail> {
-        Self::parse_rest(raw, None, sprint_field, points_fields, keep_raw)
+        Self::parse_rest(raw, None, sprint_field, points_fields, &[], keep_raw)
+    }
+
+    pub fn from_rest_with_flagged(
+        raw: Value,
+        sprint_field: Option<&str>,
+        points_fields: &[String],
+        flagged_fields: &[String],
+        keep_raw: bool,
+    ) -> Result<Self, Fail> {
+        Self::parse_rest(
+            raw,
+            None,
+            sprint_field,
+            points_fields,
+            flagged_fields,
+            keep_raw,
+        )
     }
 
     pub fn from_rest_for(
@@ -247,7 +266,7 @@ impl Ticket {
         points_fields: &[String],
         keep_raw: bool,
     ) -> Result<Self, Fail> {
-        Self::parse_rest(raw, Some(key), sprint_field, points_fields, keep_raw)
+        Self::parse_rest(raw, Some(key), sprint_field, points_fields, &[], keep_raw)
     }
 
     fn parse_rest(
@@ -255,18 +274,10 @@ impl Ticket {
         known_key: Option<&TicketKey>,
         sprint_field: Option<&str>,
         points_fields: &[String],
+        flagged_fields: &[String],
         keep_raw: bool,
     ) -> Result<Self, Fail> {
-        let key: TicketKey = match raw["key"].as_str().filter(|raw_key| !raw_key.is_empty()) {
-            Some(raw_key) => raw_key.parse().map_err(|_| Fail::Failed {
-                status: None,
-                line: format!("Jira answered with invalid ticket key: {raw_key}"),
-            })?,
-            None => known_key.cloned().ok_or_else(|| Fail::Failed {
-                status: None,
-                line: "Jira answered with no ticket key".into(),
-            })?,
-        };
+        let key = Self::parse_key(&raw, known_key)?;
         let fields = &mut raw["fields"];
         let raw_fields = if keep_raw {
             fields.clone()
@@ -277,17 +288,13 @@ impl Ticket {
             .get_mut("description")
             .map_or(Value::Null, Value::take);
         let fields = &*fields;
-        let sprints = sprint_field.map(|id| {
-            fields[id]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(Sprint::from_rest)
-                .collect()
-        });
+        let sprints = Self::parse_sprints(fields, sprint_field);
         let points = points_fields
             .iter()
             .find_map(|id| fields[id.as_str()].as_f64());
+        let flagged = flagged_fields
+            .iter()
+            .any(|id| Self::is_flagged_value(&fields[id.as_str()]));
         let components = fields["components"].as_array().map(|list| {
             list.iter()
                 .filter_map(|one| one["name"].as_str().map(String::from))
@@ -343,6 +350,7 @@ impl Ticket {
             components,
             sprints,
             points,
+            flagged,
             description,
             created: fields["created"].as_str().unwrap_or("").to_string(),
             updated: fields["updated"].as_str().unwrap_or("").to_string(),
@@ -357,6 +365,41 @@ impl Ticket {
 
     pub fn description_text(&self) -> String {
         adf::plain(&self.description)
+    }
+
+    fn parse_key(raw: &Value, known_key: Option<&TicketKey>) -> Result<TicketKey, Fail> {
+        match raw["key"].as_str().filter(|raw_key| !raw_key.is_empty()) {
+            Some(raw_key) => raw_key.parse().map_err(|_| Fail::Failed {
+                status: None,
+                line: format!("Jira answered with invalid ticket key: {raw_key}"),
+            }),
+            None => known_key.cloned().ok_or_else(|| Fail::Failed {
+                status: None,
+                line: "Jira answered with no ticket key".into(),
+            }),
+        }
+    }
+
+    fn parse_sprints(fields: &Value, sprint_field: Option<&str>) -> Option<Vec<Sprint>> {
+        sprint_field.map(|id| {
+            fields[id]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(Sprint::from_rest)
+                .collect()
+        })
+    }
+
+    fn is_flagged_value(value: &Value) -> bool {
+        match value {
+            Value::Null => false,
+            Value::Bool(flag) => *flag,
+            Value::Number(_) => true,
+            Value::String(text) => !text.trim().is_empty(),
+            Value::Array(items) => !items.is_empty(),
+            Value::Object(map) => !map.is_empty(),
+        }
     }
 
     fn parse_subtasks(fields: &Value) -> Vec<SubtaskRef> {

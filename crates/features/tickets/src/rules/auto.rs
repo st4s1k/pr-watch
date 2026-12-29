@@ -14,6 +14,12 @@ pub enum AutoFresh {
     SiblingBlocked,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JiraHold {
+    Clear,
+    Held,
+}
+
 pub struct AutoRow<'a> {
     pub key: &'a str,
     pub parent: Option<&'a str>,
@@ -22,6 +28,7 @@ pub struct AutoRow<'a> {
     pub category: AutoCategory,
     pub active_sprint: bool,
     pub blockers: Vec<&'a str>,
+    pub jira_hold: JiraHold,
     pub freshness: AutoFresh,
     pub nobody_on_progress: bool,
 }
@@ -70,6 +77,7 @@ impl AutoPlan<'_> {
         row.mine
             && matches!(row.category, AutoCategory::Todo | AutoCategory::Progress)
             && row.active_sprint
+            && row.jira_hold == JiraHold::Clear
             && !self.blocked_outside(row)
             && !self.rows.iter().any(|other| other.parent == Some(row.key))
     }

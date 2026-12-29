@@ -533,6 +533,44 @@ fn ticket_from_rest_takes_owned_value_and_moves_description() {
 }
 
 #[test]
+fn ticket_from_rest_with_flagged_parses_non_empty_flagged_field_values() {
+    let field = vec!["customfield_10021".to_string()];
+    let parse = |value: serde_json::Value| {
+        Ticket::from_rest_with_flagged(
+            json!({"key": "PRJ-88", "fields": {"customfield_10021": value}}),
+            None,
+            &[],
+            &field,
+            false,
+        )
+        .unwrap()
+        .flagged
+    };
+
+    assert!(parse(json!([{"id": "10019", "value": "Impediment"}])));
+    assert!(parse(json!(["Impediment"])));
+    assert!(parse(json!("Impediment")));
+    assert!(parse(json!(true)));
+    assert!(parse(json!({"value": "Impediment"})));
+
+    assert!(!parse(serde_json::Value::Null));
+    assert!(!parse(json!([])));
+    assert!(!parse(json!("")));
+    assert!(!parse(json!("   ")));
+    assert!(!parse(json!(false)));
+    assert!(!parse(json!({})));
+
+    let without_field = Ticket::from_rest(
+        json!({"key": "PRJ-88", "fields": {"customfield_10021": [{"value": "Impediment"}]}}),
+        None,
+        &[],
+        false,
+    )
+    .unwrap();
+    assert!(!without_field.flagged);
+}
+
+#[test]
 fn round_me_serializes_concurrent_me_calls() {
     use std::sync::Arc;
     use std::time::Duration;

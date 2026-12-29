@@ -40,9 +40,11 @@ impl StoryStart<'_> {
                     continue;
                 }
                 let open = children.row(key).is_some_and(|row| {
-                    read::blockers(row).all(|blocker| {
-                        unblocked.contains(blocker) || children.row(blocker).is_some_and(read::done)
-                    })
+                    !read::held_in_jira(row)
+                        && read::blockers(row).all(|blocker| {
+                            unblocked.contains(blocker)
+                                || children.row(blocker).is_some_and(read::done)
+                        })
                 });
                 if open {
                     unblocked.insert(key);

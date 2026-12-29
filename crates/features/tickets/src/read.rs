@@ -126,6 +126,7 @@ fn row(site: &str, ticket: Ticket, me: Option<&AccountId>) -> Value {
         "assignee": assignee,
         "updated": ticket.updated,
         "mine": mine,
+        "flagged": ticket.flagged,
         "components": ticket.components,
     });
     one["parent"] = parent.unwrap_or_default();
@@ -613,6 +614,16 @@ pub(crate) fn yours(rows: &[&Value], key: &str) -> bool {
 
 pub fn done(row: &Value) -> bool {
     row["category"] == DONE
+}
+
+pub fn is_jira_blocked_status(row: &Value) -> bool {
+    row["status"]
+        .as_str()
+        .is_some_and(|name| name.trim().eq_ignore_ascii_case("blocked"))
+}
+
+pub fn held_in_jira(row: &Value) -> bool {
+    is_jira_blocked_status(row) || row["flagged"] == true
 }
 
 #[cfg(test)]

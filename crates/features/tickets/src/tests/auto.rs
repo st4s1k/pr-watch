@@ -1547,6 +1547,84 @@ mod plan_by_itself {
     }
 }
 #[test]
+fn auto_queue_and_follow_skip_jira_blocked_status_and_flagged_tickets() {
+    let path = prw_types::fresh_dir("prw-auto-jira-held");
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    std::env::set_var("HOME", &path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let dir = StateDir::new(&path);
+    std::fs::write(
+        dir.config(),
+        json!({
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "working_hours": {"on": false},
+            "tickets": {"auto_plan": true, "auto_build": false, "at_once": 4}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+
+    let data = json!({
+        "rows": [
+            {
+                "key": "PRJ-31",
+                "title": "Blocked in Jira",
+                "mine": true,
+                "status": "Blocked",
+                "category": "new",
+                "flagged": false,
+                "sprint": {"state": "active"},
+                "components": []
+            },
+            {
+                "key": "PRJ-32",
+                "title": "Flagged in Jira",
+                "mine": true,
+                "status": "To Do",
+                "category": "new",
+                "flagged": true,
+                "sprint": {"state": "active"},
+                "components": []
+            },
+            {
+                "key": "PRJ-33",
+                "title": "Open task",
+                "mine": true,
+                "status": "To Do",
+                "category": "new",
+                "flagged": false,
+                "sprint": {"state": "active"},
+                "components": []
+            }
+        ]
+    });
+
+    let auto = Auto { state_dir: &dir };
+    let prs = TicketPrs::read(&conn);
+    assert_eq!(auto.queue(&conn, &prs, &data), vec!["PRJ-33"]);
+
+    let held_only = json!({
+        "rows": [data["rows"][0].clone(), data["rows"][1].clone()]
+    });
+    let parts = RunParts::new();
+    let run = parts.run(&dir, None);
+    let now = clock::parse("2026-11-02T09:00:00Z").unwrap();
+    assert_eq!(
+        auto.follow(&reg, &mut conn, &run, &held_only, now),
+        Vec::<String>::new()
+    );
+    assert_eq!(Ticket::of(&conn, "PRJ-31").kept_state(), None);
+    assert_eq!(Ticket::of(&conn, "PRJ-32").kept_state(), None);
+
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
 fn a_test_run_never_has_the_real_home_as_its_home() {
     testkit::RealHome::refuse_as_home();
 }

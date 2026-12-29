@@ -996,8 +996,7 @@
                   "priority": "= Medium",
                   "ptone": "medium",
                   "quiet": {
-                    "priority": true,
-                    "status": true
+                    "priority": true
                   },
                   "side": {
                     "assignee": "Me",

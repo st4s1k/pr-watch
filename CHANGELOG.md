@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Always show subtask status badges inside status-grouped stories
+
+- **Fixed** Every subtask inside an expanded story in **My tickets** now shows its status badge.
+  Before, a subtask matching the group's status hid its badge and left its status column blank.
+
 ### My PRs rows say "Review starts soon" instead of "Starts by itself"
 
 - **Fixed** A row on My PRs waiting for an automatic private review now says "Review starts soon" instead of

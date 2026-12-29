@@ -432,14 +432,14 @@ fn pending_fold(story: &Value, sub_status: &str) -> Value {
 }
 
 #[test]
-fn a_subtask_in_its_status_fold_leaves_the_status_out() {
+fn a_subtask_in_its_status_fold_keeps_its_status() {
     let sprint = json!({"id": 42, "name": "Sprint 42", "state": "active"});
     let story = json!({"key": "API-1", "status": "Pending", "category": "indeterminate", "mine": true,
         "sprint": sprint});
     let fold = pending_fold(&story, "Pending");
     let subtask = &fold["rows"][0]["subtasks"][0];
-    assert_eq!(subtask["quiet"]["status"], true);
-    assert_eq!(subtask["status"], "Pending", "the words stay for Expand");
+    assert!(subtask["quiet"].is_null());
+    assert_eq!(subtask["status"], "Pending");
 }
 
 #[test]

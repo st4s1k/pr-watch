@@ -230,11 +230,6 @@ impl Groups {
             let mut rows = Self::drawn_all(&same, lines);
             for row in &mut rows {
                 row.quiet.status = true;
-                for subtask in &mut row.subtasks {
-                    if path::plain(&subtask.status) == path::plain(&name) {
-                        subtask.quiet.status = true;
-                    }
-                }
             }
             let mut fold = Self::group(
                 &format!("status:{id}:{}", path::plain(&name)),

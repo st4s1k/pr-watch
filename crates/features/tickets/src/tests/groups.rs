@@ -286,3 +286,52 @@ fn a_subtask_listed_twice_is_drawn_and_counted_once_under_its_story() {
         .collect();
     assert_eq!(subtasks, ["T-2"]);
 }
+
+#[test]
+fn status_group_hides_story_status_but_keeps_subtask_status_badges() {
+    let sprint = json!({"id": 20, "name": "Sprint 20", "state": "active"});
+    let story = json!({"key": "T-1", "status": "Pending", "category": "new", "mine": true,
+        "sprint": sprint});
+    let same = json!({"key": "T-2", "status": "Pending", "category": "new", "mine": true,
+        "parent": {"key": "T-1"}});
+    let other = json!({"key": "T-3", "status": "Blocked", "category": "indeterminate", "mine": true,
+        "parent": {"key": "T-1"}});
+    let units = [Unit {
+        head: &story,
+        subtasks: vec![&same, &other],
+    }];
+    let lines: HashMap<String, TicketRow> = [
+        (
+            "T-1".to_string(),
+            Typed::of(json!({"key": "T-1", "status": "Pending"})),
+        ),
+        (
+            "T-2".to_string(),
+            Typed::of(json!({"key": "T-2", "status": "Pending"})),
+        ),
+        (
+            "T-3".to_string(),
+            Typed::of(json!({"key": "T-3", "status": "Blocked"})),
+        ),
+    ]
+    .into();
+
+    let shown = Groups::build(
+        &units,
+        lines,
+        &HashSet::new(),
+        &json!({"sprints": true}),
+        &Folds::none(),
+    );
+
+    let pending = shown[0]
+        .sprints
+        .iter()
+        .find(|group| group.id == "status:20:pending")
+        .expect("pending status group");
+    let row = &pending.rows[0];
+    assert!(row.quiet.status);
+    assert_eq!(row.subtasks.len(), 2);
+    assert!(!row.subtasks[0].quiet.status);
+    assert!(!row.subtasks[1].quiet.status);
+}

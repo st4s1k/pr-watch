@@ -9,34 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Updated docs and skills to match the app
-
-- **Changed** Nothing changes in the app, only the docs and the `prw-writing-std` skill. The docs sweep of
-  2026-12-29 updated 8 documentation pages, `states.svg`, and `skills-prw/prw-writing-std/SKILL.md`.
-- **Fixed** Updated `docs/using/` pages for `Check failed - <name>`, `Waiting for gate`, `Start <KEY>` on started
-  stories, and the `Gemini Hydrogen` Watch model default.
-- **Fixed** Updated `docs/install/README.md` for Ed25519 `.sha256.sig` checks, `docs/reviews/README.md` for
-  `Skills & hooks`, and `docs/configuration/tickets/README.md` for skipping Blocked and Flagged tickets.
-- **Fixed** Added `Waiting for gate` to `docs/how-it-works/ticket-states/states.svg` and documented unslop 34 tool
-  and AI self-mentions in `skills-prw/prw-writing-std/SKILL.md`.
-
-### Settle ticket-needed chat cards and waiting dots from ticket asks state
-
-- **Fixed** Pressing **Open a ticket…**, **Chat about it**, or **Not needed** now clears that card's buttons in the parent ticket chat.
-- **Fixed** The parent chat's waiting dot clears once no ticket-needed ask remains open, while other open asks stay active.
-- **Fixed** Ending a draft ticket chat re-opens only that ask's card and waiting dot.
-
-### Sandboxed reviews no longer record reference repo fetch warnings
-
-- **Fixed** Sandboxed Antigravity reviews no longer trigger false `reference repos` warnings in
-  Errors when reading reference repos.
-- **Fixed** `pr-watch read refs` skips automatic fetches inside sandboxed sessions
-  (`PRW_SANDBOX=1`) and reads the last commit the background check fetched.
-
 ## 2026-12
 
+- [v1.470.0](changelog/v1.470.0.md) · 2026-12-29 · Updated docs and skills to match the app; Settle ticket-needed chat cards and waiting dots from ticket asks state; Sandboxed reviews no longer record reference repo fetch warnings
 - [v1.469.0](changelog/v1.469.0.md) · 2026-12-29 · Start ready subtasks directly and see why held subtasks wait; Rejected blocked tool names in review plan commands and dismissed stuck review locks; Skip blocked and flagged Jira tickets in automatic starts; Fixed git checkout, reset, and grep on Git 2.43; Rerun and fix failing checks on app-created draft PRs; Deliver sandboxed review reports through PR Watch; Wrap narrow card footer actions instead of overlapping; Always show subtask status badges inside status-grouped stories; My PRs rows say "Review starts soon" instead of "Starts by itself"; Allow PR Watch git commands to read credentials inside agent sessions; Wait for database readers before removing files during uninstall; Move gated PRs on GitHub changes and keep the gated step when stopping; Offer Restart on open unmerged own-task or stale-done tickets; Open tickets with a draft pull request move to the start status; Keep step owner dropdowns visible; Failing required check name on My PRs rows; Shared tooltip behaviour across the app
 - [v1.468.0](changelog/v1.468.0.md) · 2026-12-29 · Default write switches to off in Settings; Fix My tickets story Start button, closed subtask lines, and Jira-blocked subtasks; Updated docs and skills to match the app; Split crates/adapters/src/gitcli.rs; One database connection per guard refusal; Allow Antigravity Google AI credits in Settings; Single running check label on My PRs; Stop spawning icacls on every Windows database open; A refused subscription no longer breaks reviews and chats, and a fresh resume keeps its context; Read CI job logs above 16 MB; Health waits for a running check round and limits repo checks; Block PR Watch and AI tool mentions on Jira and GitHub; Fixed signed developer edition downloads; Handle silent error drops in ui; Embedded the Ed25519 release checksum public key; Cut `Button::said` into smaller functions
 - [v1.467.0](changelog/v1.467.0.md) · 2026-12-28 · Waiting for gate state; A finished failing-check or conflict pass stops getting "open items" after another pass queues; Fixed AI pool fallback, ended Claude plans, and session Resume; Antigravity sessions can write to their own scratchpad; Plan sessions refused python3 now say build sessions run tracked scripts; Remove the unused dependency of `prw-app`; Handle silent error drops in window; Auto-pick models and effort in Settings; Fix Linux and Windows close, login item, updates, and uninstall flow; Fix CLI help, keyboard accessibility, chat shortcuts, settings search, and error versions; Clean package metadata, licenses, config example, app icons, and doc screenshots; Match app usage chart smoothing, Antigravity share, pace text, and hover; Harden default write flags, agent trust boundaries, and provider onboarding; Polish spacing, fold alignment, borders, and PR or ticket action feedback; Choose the Antigravity Orchestrator executor and read live model names; Fix theme contrast, dialog widths, scroll separation, and chat attachment height; Fix ticket session restarts, comment triage, session close, and review-lock counts; Harden glob traversal guard, JSON redaction, frame budgets, and release staging; Replace bare CLI commands in user docs and harden GitHub Actions CI; Signed release checksums and honest update verification status; Fix first-run repo setup, GitHub Enterprise hosts, and bundled review skills

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split crates/features/reviews/src/start.rs
+
+- **Changed** Nothing changes for you. `Start` now delegates holds, pre-locking, resume, and queue planning to helper types under `crates/features/reviews/src/start/`, cutting `start.rs` from 1448 to 635 lines.
+
 ### Warn on unused results and block new silent error drops
 
 - **Added** Nothing changes for you, only the internal build checks. `Cargo.toml` now enables

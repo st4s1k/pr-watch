@@ -133,13 +133,20 @@ impl OwnerLine<'_> {
     ) -> Option<Value> {
         let Self { state_dir, key, .. } = *self;
         let held = own || (step == Some("not_yours") && Question::asked(conn, key).is_none());
-        if let Some(blocker) = row
-            .filter(|row| held && !read::done(row))
-            .and_then(|row| Blockers::of_row(row, None))
-        {
-            return Some(
-                json!({"say": blocker["text"], "owner": NOT_YOU, "tone": "", "href": blocker["url"]}),
-            );
+        if let Some(row) = row.filter(|row| held && !read::done(row)) {
+            if let Some(blocker) = Blockers::of_row(row, None) {
+                return Some(
+                    json!({"say": blocker["text"], "owner": NOT_YOU, "tone": "", "href": blocker["url"]}),
+                );
+            }
+            if read::held_in_jira(row) {
+                let say = if read::is_jira_blocked_status(row) {
+                    "Jira: Blocked"
+                } else {
+                    "Jira: Flagged"
+                };
+                return Some(json!({"say": say, "owner": NOT_YOU, "tone": ""}));
+            }
         }
         if let Some(line) = own
             .then(|| Steps::left_line(state_dir, conn, key))

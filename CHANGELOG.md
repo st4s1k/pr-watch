@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Treat Jira `Blocked` and `Flagged` subtasks as blocked
+
+- **Fixed** Subtasks in Jira `Blocked` status or with `Flagged` set now count as blocked across **My tickets**.
+  They no longer pull their parent story into **Waiting for you** or copy `By hand` notes into the story's `For QA` comment.
+  Their row now shows `Jira: Blocked` or `Jira: Flagged` instead of `Yours` or `Your own task`.
+
 ### Tighten loose state folders and Windows parent folders on first open
 
 - **Fixed** Opening the database now tightens an existing state folder to owner-only permissions on Unix and Windows.

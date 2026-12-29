@@ -188,6 +188,43 @@ fn a_jira_blocked_subtask_never_lifts_its_owner_line_onto_the_story() {
     assert!(!lifted(true));
 }
 
+#[test]
+fn a_jira_blocked_status_or_flagged_subtask_never_lifts_onto_the_story() {
+    let story = json!({"key": "T-1", "category": "indeterminate", "mine": true});
+    let lifted = |sub: serde_json::Value| {
+        let units = [Unit {
+            head: &story,
+            subtasks: vec![&sub],
+        }];
+        let mut lines: HashMap<String, TicketRow> = [
+            ("T-1".to_string(), Typed::of(json!({"key": "T-1"}))),
+            (
+                "T-2".to_string(),
+                Typed::of(json!({"key": "T-2", "now": {"tone": "you", "text": "your own task"}})),
+            ),
+        ]
+        .into();
+        Groups::lift_owner(&units, &mut lines);
+        lines["T-1"].now.is_some()
+    };
+
+    assert!(!lifted(json!({
+        "key": "T-2",
+        "status": "Blocked",
+        "category": "indeterminate",
+        "mine": true,
+        "parent": {"key": "T-1"}
+    })));
+    assert!(!lifted(json!({
+        "key": "T-2",
+        "status": "In Progress",
+        "flagged": true,
+        "category": "indeterminate",
+        "mine": true,
+        "parent": {"key": "T-1"}
+    })));
+}
+
 fn lines_of(keys: &[&str]) -> HashMap<String, TicketRow> {
     keys.iter()
         .map(|key| (key.to_string(), Typed::of(json!({"key": key}))))

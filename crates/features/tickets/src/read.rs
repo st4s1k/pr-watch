@@ -585,7 +585,7 @@ impl Read {
     }
 
     pub(crate) fn blocked(row: &Value) -> bool {
-        blockers(row).next().is_some()
+        blockers(row).next().is_some() || held_in_jira(row)
     }
 
     pub fn kept_checked(conn: &Db) -> Result<Arc<Value>, Failure> {

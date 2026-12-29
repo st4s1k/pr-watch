@@ -296,7 +296,7 @@ fn follow_and_answer_in_wire_need_loop_carry_and_move() {
     let _ = fs::remove_dir_all(&state_dir);
 }
 
-fn carry_of_by_hand(name: &str, blocked: bool, merged: bool) -> bool {
+fn carry_of_by_hand(name: &str, merged: bool, patch: impl FnOnce(&mut Value)) -> bool {
     let (state_dir, mut conn, reg) = world(name, &json!({"me": "me"}));
     let work = state_dir.join("tickets/PRJ-3");
     fs::create_dir_all(&work).unwrap();
@@ -319,10 +319,7 @@ fn carry_of_by_hand(name: &str, blocked: bool, merged: bool) -> bool {
         false,
     );
     let mut subtask = issue_row("PRJ-3", "In Review", "indeterminate", Some("PRJ-9"));
-    if blocked {
-        subtask["blockedBy"] =
-            json!([{"key": "PRJ-8", "word": "is blocked by", "status": "To Do"}]);
-    }
+    patch(&mut subtask);
     let read = json!({"rows": [subtask, issue_row("PRJ-9", "In Progress", "indeterminate", None)]});
     Read::keep(&mut conn, Arc::new(read.clone()));
     let rows = StoryRows::of(&read);
@@ -344,9 +341,21 @@ fn carry_of_by_hand(name: &str, blocked: bool, merged: bool) -> bool {
 
 #[test]
 fn blocked_or_unmerged_subtask_never_carries_by_hand_into_for_qa() {
-    assert!(carry_of_by_hand("carry-open", false, true));
-    assert!(!carry_of_by_hand("carry-blocked", true, true));
-    assert!(!carry_of_by_hand("carry-unmerged", false, false));
+    assert!(carry_of_by_hand("carry-open", true, |_| {}));
+    assert!(!carry_of_by_hand("carry-blocked", true, |row| {
+        row["blockedBy"] = json!([{"key": "PRJ-8", "word": "is blocked by", "status": "To Do"}]);
+    }));
+    assert!(!carry_of_by_hand("carry-unmerged", false, |_| {}));
+}
+
+#[test]
+fn blocked_status_or_flagged_subtask_never_carries_by_hand_into_for_qa() {
+    assert!(!carry_of_by_hand("carry-blocked-status", true, |row| {
+        row["status"] = json!("Blocked");
+    }));
+    assert!(!carry_of_by_hand("carry-flagged", true, |row| {
+        row["flagged"] = json!(true);
+    }));
 }
 
 fn no_code_at_moving_jira(name: &str, key: &str, result: &str) -> (StateDir, Db, Registry) {

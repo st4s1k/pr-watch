@@ -731,15 +731,18 @@ fn row_exposes_flagged_and_held_in_jira_detects_blocked_status_or_flag() {
     let flagged_row = super::row("https://j.test", ticket, None);
     assert_eq!(flagged_row["flagged"], json!(true));
     assert!(super::held_in_jira(&flagged_row));
+    assert!(Read::blocked(&flagged_row));
     assert!(!super::is_jira_blocked_status(&flagged_row));
 
     for status in ["Blocked", "blocked", " BLOCKED "] {
         let one = json!({"status": status, "flagged": false});
         assert!(super::is_jira_blocked_status(&one), "{status}");
         assert!(super::held_in_jira(&one), "{status}");
+        assert!(Read::blocked(&one), "{status}");
     }
 
     let open = json!({"status": "To Do", "flagged": false});
     assert!(!super::is_jira_blocked_status(&open));
     assert!(!super::held_in_jira(&open));
+    assert!(!Read::blocked(&open));
 }

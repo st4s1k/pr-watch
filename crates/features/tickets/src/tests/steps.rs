@@ -221,6 +221,58 @@ fn a_jira_blocked_own_task_says_its_jira_blocker_and_stays_out_of_yours() {
     );
 }
 
+#[test]
+fn a_jira_blocked_status_or_flagged_own_task_stays_out_of_yours() {
+    let mut world = World::new("held-in-jira", THREE);
+    let mocks = RunParts::new();
+    let run = mocks.run(&world.dir, None);
+    run.claims()
+        .own(&world.reg, &mut world.conn, KEY, BY, WHY, T0 + 60)
+        .unwrap();
+    let plan = Plan::of(&world.dir, KEY);
+    let owner = OwnerLine {
+        state_dir: &world.dir,
+        key: KEY,
+        plan: &plan,
+        prs: &TicketPrs::default(),
+    };
+    let stage = Stage {
+        conn: &world.conn,
+        key: KEY,
+        prs: &TicketPrs::default(),
+    };
+
+    let blocked_status = json!({
+        "key": KEY,
+        "status": "Blocked",
+        "category": "indeterminate",
+        "flagged": false
+    });
+    let said = owner.of(&world.conn, Some(&blocked_status), None);
+    assert_eq!(said["say"], "Jira: Blocked");
+    assert_eq!(said["owner"], "Nothing for you now:");
+    assert_eq!(said["tone"], "");
+    assert_eq!(
+        stage.of(&world.dir, Some(&blocked_status), None, false, None),
+        None
+    );
+
+    let flagged = json!({
+        "key": KEY,
+        "status": "In Progress",
+        "category": "indeterminate",
+        "flagged": true
+    });
+    let said = owner.of(&world.conn, Some(&flagged), None);
+    assert_eq!(said["say"], "Jira: Flagged");
+    assert_eq!(said["owner"], "Nothing for you now:");
+    assert_eq!(said["tone"], "");
+    assert_eq!(
+        stage.of(&world.dir, Some(&flagged), None, false, None),
+        None
+    );
+}
+
 const MIXED: &str = "## Steps\n\n- Agent: Build the cap\n- You: Check the cap on staging\n";
 const CHECKED: &str =
     "## Steps\n\n- Agent: Build the cap\n- You: Check the cap on staging\n\n- [planned] The cap holds\n";

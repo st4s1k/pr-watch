@@ -42,8 +42,12 @@ fn only_a_ready_plan_offers_build_it() {
 }
 
 #[test]
-fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
-    let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+fn a_claimed_ticket_offers_red_claim_and_an_own_task_offers_restart_until_merged() {
+    use prw_core::session::Kind;
+    use prw_pr::engine::PR;
+    use prw_pr::picture::Picture;
+
+    let mut conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
     let row = json!({"key": "ABC-1", "mine": true, "category": "indeterminate"});
     keep::Keep::on(&conn)
         .note_put(
@@ -75,7 +79,8 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
                 .to_string(),
         )
         .unwrap();
-    let own = Button {
+    let restart = json!({"label": "Restart", "act": "start", "primary": false});
+    let own_nothing = Button {
         conn: &conn,
         key: "ABC-1",
     }
@@ -86,7 +91,220 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
         &TicketPrs::default(),
         ButtonFlags::default(),
     );
-    assert_eq!(own, Value::Null);
+    assert_eq!(own_nothing, restart);
+
+    let open_pic = Picture {
+        mine: true,
+        ticket: "ABC-1".parse().ok(),
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(
+            PR,
+            "orders#12",
+            100,
+            &serde_json::to_string(&open_pic).unwrap(),
+        )
+        .unwrap();
+    let open_prs = TicketPrs::read(&conn);
+    let own_open = Button {
+        conn: &conn,
+        key: "ABC-1",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &row,
+        Some("not_yours"),
+        &open_prs,
+        ButtonFlags::default(),
+    );
+    assert_eq!(own_open, restart);
+
+    let sid: prw_types::SessionId = "ABC-1-orders-plan".parse().unwrap();
+    let rec = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse("ABC-1"),
+        host: Some(sid.clone()),
+        began: 100,
+        since: 100,
+        ..Record::new(sid.clone())
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    let own_live = Button {
+        conn: &conn,
+        key: "ABC-1",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &row,
+        Some("not_yours"),
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(own_live, Value::Null);
+
+    Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
+    let own_after_ended = Button {
+        conn: &conn,
+        key: "ABC-1",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &row,
+        Some("not_yours"),
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(own_after_ended, restart);
+
+    let merged_pic = Picture {
+        mine: true,
+        ticket: "ABC-1".parse().ok(),
+        merged: true,
+        closed: true,
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(
+            PR,
+            "orders#12",
+            200,
+            &serde_json::to_string(&merged_pic).unwrap(),
+        )
+        .unwrap();
+    let merged_prs = TicketPrs::read(&conn);
+    let own_merged = Button {
+        conn: &conn,
+        key: "ABC-1",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &row,
+        Some("not_yours"),
+        &merged_prs,
+        ButtonFlags::default(),
+    );
+    assert_eq!(own_merged, Value::Null);
+}
+
+#[test]
+fn stale_done_without_pr_offers_restart_including_subtasks() {
+    use prw_core::session::Kind;
+    use prw_pr::engine::PR;
+    use prw_pr::picture::Picture;
+
+    let mut conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+    let open_row = json!({"key": "ABC-2", "mine": true, "category": "indeterminate"});
+    let done_row = json!({"key": "ABC-2", "mine": true, "category": "done"});
+    let restart = json!({"label": "Restart", "act": "start", "primary": false});
+
+    let lone = Button {
+        conn: &conn,
+        key: "ABC-2",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &open_row,
+        Some("done"),
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(lone, restart);
+
+    let nested = Button {
+        conn: &conn,
+        key: "ABC-2",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &open_row,
+        Some("done"),
+        &TicketPrs::default(),
+        ButtonFlags {
+            nested: true,
+            ..ButtonFlags::default()
+        },
+    );
+    assert_eq!(nested, restart);
+
+    let on_done_jira = Button {
+        conn: &conn,
+        key: "ABC-2",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &done_row,
+        Some("done"),
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(on_done_jira, Value::Null);
+
+    let sid: prw_types::SessionId = "ABC-2-orders-plan".parse().unwrap();
+    let rec = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse("ABC-2"),
+        host: Some(sid.clone()),
+        began: 100,
+        since: 100,
+        ..Record::new(sid.clone())
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    let with_live = Button {
+        conn: &conn,
+        key: "ABC-2",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &open_row,
+        Some("done"),
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(with_live, Value::Null);
+
+    Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
+    let with_ended = Button {
+        conn: &conn,
+        key: "ABC-2",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &open_row,
+        Some("done"),
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(with_ended, restart);
+
+    let merged_pic = Picture {
+        mine: true,
+        ticket: "ABC-2".parse().ok(),
+        merged: true,
+        closed: true,
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(
+            PR,
+            "orders#99",
+            200,
+            &serde_json::to_string(&merged_pic).unwrap(),
+        )
+        .unwrap();
+    let merged_prs = TicketPrs::read(&conn);
+    let with_merged_pr = Button {
+        conn: &conn,
+        key: "ABC-2",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &open_row,
+        Some("done"),
+        &merged_prs,
+        ButtonFlags::default(),
+    );
+    assert_eq!(with_merged_pr, Value::Null);
 }
 
 #[test]

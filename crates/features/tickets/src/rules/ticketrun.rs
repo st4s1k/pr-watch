@@ -26,6 +26,47 @@ pub enum RowGate {
     Refused(String),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TicketPrState {
+    Nothing,
+    Open,
+    Ended,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum RestartAction {
+    None,
+    ReleaseOwn,
+    RestartFresh,
+}
+
+pub struct RestartFacts<'a> {
+    pub you: bool,
+    pub jira_done: bool,
+    pub own_task: bool,
+    pub step_word: Option<&'a str>,
+    pub prs: TicketPrState,
+}
+
+impl RestartFacts<'_> {
+    pub fn decide(&self) -> RestartAction {
+        if !self.you || self.jira_done {
+            return RestartAction::None;
+        }
+        if self.own_task {
+            match self.prs {
+                TicketPrState::Open => RestartAction::ReleaseOwn,
+                TicketPrState::Nothing => RestartAction::RestartFresh,
+                TicketPrState::Ended => RestartAction::None,
+            }
+        } else if self.step_word == Some("done") && self.prs == TicketPrState::Nothing {
+            RestartAction::RestartFresh
+        } else {
+            RestartAction::None
+        }
+    }
+}
+
 pub struct StartPlan;
 
 impl StartPlan {

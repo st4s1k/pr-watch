@@ -201,3 +201,51 @@ fn a_plan_reopens_only_while_its_reopen_waits() {
         StepGate::Refused("PRJ-1 is already plan".into())
     );
 }
+
+#[test]
+fn restart_facts_pick_release_or_fresh_only_for_open_unmerged_own_task_or_stale_done() {
+    let decide = |you, jira_done, own_task, step_word, prs| {
+        RestartFacts {
+            you,
+            jira_done,
+            own_task,
+            step_word,
+            prs,
+        }
+        .decide()
+    };
+    assert_eq!(
+        decide(true, false, true, Some("not_yours"), TicketPrState::Nothing),
+        RestartAction::RestartFresh
+    );
+    assert_eq!(
+        decide(true, false, true, Some("not_yours"), TicketPrState::Open),
+        RestartAction::ReleaseOwn
+    );
+    assert_eq!(
+        decide(true, false, true, Some("not_yours"), TicketPrState::Ended),
+        RestartAction::None
+    );
+    assert_eq!(
+        decide(true, false, false, Some("done"), TicketPrState::Nothing),
+        RestartAction::RestartFresh
+    );
+    assert_eq!(
+        decide(true, false, false, Some("done"), TicketPrState::Ended),
+        RestartAction::None
+    );
+    assert_eq!(
+        decide(true, true, false, Some("done"), TicketPrState::Nothing),
+        RestartAction::None
+    );
+    assert_eq!(
+        decide(
+            false,
+            false,
+            true,
+            Some("not_yours"),
+            TicketPrState::Nothing
+        ),
+        RestartAction::None
+    );
+}

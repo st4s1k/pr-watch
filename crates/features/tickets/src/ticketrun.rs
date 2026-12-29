@@ -26,6 +26,7 @@ use prw_store::{keep, registry::Registry, store::Db};
 use prw_types::{statedir::StateDir, SessionId};
 use serde_json::Value;
 
+use crate::restartticket::{RestartCheck, TicketRestart};
 use crate::rules::owedword::OwedWord;
 use crate::rules::ticketrun::{
     BeginPlanGuard, BeginPlanOutcome, BuildPlan, PickUp, PrFilter, ResumeAt, RowGate, RowOwner,
@@ -57,13 +58,15 @@ struct Fresh {
     pinned: Option<i64>,
     work: Work,
     row: Value,
+    restart: Option<TicketRestart>,
 }
 
 enum Begun {
     Resume,
     Reopen,
     Ended,
-    Fresh(Fresh),
+    ReleaseOwn,
+    Fresh(Box<Fresh>),
 }
 
 pub struct TicketRun<'a> {
@@ -135,18 +138,38 @@ impl TicketRun<'_> {
         let word = ticket.step_word();
         let you = who == Who::You;
         let prs = TicketPrs::read(conn);
-        let reopen_waits =
-            word.as_deref() == Some("plan") && (Reopen { state_dir, key }).waits(conn, &prs);
-        let has_ended =
-            you && word.is_some() && (Ended { state_dir }).manual_of(conn, &prs, key).is_some();
-        match StartPlan::step_gate(key, word.as_deref(), you, reopen_waits, has_ended) {
-            StepGate::Continue => {}
-            StepGate::Resume => return Ok(Begun::Resume),
-            StepGate::Reopen => return Ok(Begun::Reopen),
-            StepGate::Ended => return Ok(Begun::Ended),
-            StepGate::Refused(line) => return Err(Error::Refused(line)),
-        }
-        let claim_held = Claims::held(conn, key);
+        let data = Read::kept(conn);
+        let rows = read::all(&data);
+        let row = rows.iter().find(|row| row["key"] == key).copied();
+        let owner = match row {
+            None => RowOwner::Missing,
+            Some(row) if row["mine"] == true => RowOwner::Mine,
+            Some(_) => RowOwner::NotMine,
+        };
+        let restart = match TicketRestart::check(conn, &ticket, &prs, row, owner, you)? {
+            RestartCheck::ReleaseOwn => return Ok(Begun::ReleaseOwn),
+            RestartCheck::Fresh(restart) => Some(restart),
+            RestartCheck::None => {
+                let reopen_waits = word.as_deref() == Some("plan")
+                    && (Reopen { state_dir, key }).waits(conn, &prs);
+                let has_ended = you
+                    && word.is_some()
+                    && (Ended { state_dir }).manual_of(conn, &prs, key).is_some();
+                match StartPlan::step_gate(key, word.as_deref(), you, reopen_waits, has_ended) {
+                    StepGate::Continue => {}
+                    StepGate::Resume => return Ok(Begun::Resume),
+                    StepGate::Reopen => return Ok(Begun::Reopen),
+                    StepGate::Ended => return Ok(Begun::Ended),
+                    StepGate::Refused(line) => return Err(Error::Refused(line)),
+                }
+                None
+            }
+        };
+        let claim_held = restart
+            .as_ref()
+            .is_none_or(TicketRestart::keeps_claim_check)
+            .then(|| Claims::held(conn, key))
+            .flatten();
         let pr_hold = ticket.pr_hold(conn);
         let teammate_pr = (OnTicket { prs: &prs, key }).teammate_pr();
         if let Some(line) = StartPlan::hold_gate(
@@ -156,14 +179,6 @@ impl TicketRun<'_> {
         ) {
             return Err(Error::Refused(line));
         }
-        let data = Read::kept(conn);
-        let rows = read::all(&data);
-        let row = rows.iter().find(|row| row["key"] == key);
-        let owner = match row {
-            None => RowOwner::Missing,
-            Some(row) if row["mine"] == true => RowOwner::Mine,
-            Some(_) => RowOwner::NotMine,
-        };
         let in_progress = row.is_some_and(|row| row["category"] == read::PROGRESS);
         let on_origin = if owner == RowOwner::Mine && you && in_progress {
             ticket.on_origin(state_dir, self.branches)?
@@ -179,11 +194,12 @@ impl TicketRun<'_> {
             return Err(Error::NotAmongYours(key.to_string()));
         };
         let work = Work::prepare(state_dir, conn, self.git, self.branches, self.reads, row)?;
-        Ok(Begun::Fresh(Fresh {
+        Ok(Begun::Fresh(Box::new(Fresh {
             pinned,
             work,
-            row: (*row).clone(),
-        }))
+            row: row.clone(),
+            restart,
+        })))
     }
 
     pub fn start_by_in(
@@ -200,22 +216,30 @@ impl TicketRun<'_> {
             Begun::Resume => return self.resume_in(reg, lane, key, version, now),
             Begun::Reopen => return (Reopen { state_dir, key }).start_in(lane, self),
             Begun::Ended => return (Ended { state_dir }).resume_in(lane, self, key),
-            Begun::Fresh(fresh) => fresh,
+            Begun::ReleaseOwn => return self.claims().release_in(lane, reg, key, now),
+            Begun::Fresh(fresh) => *fresh,
         };
         let launching = fresh.clone();
-        let (own, shared) = (key.to_string(), Arc::clone(reg));
+        let (own, shared, state) = (key.to_string(), Arc::clone(reg), state_dir.clone());
         lane.write(move |conn| {
-            Ticket::of(conn, &own).move_as(
+            Db::write_step_in(
                 conn,
-                &shared,
-                StepEvent::Read,
-                who,
-                fresh.pinned,
-                now,
-            )?;
-            fresh.work.keep(conn, &own)?;
-            Left::keep_sprint(conn, &fresh.row);
-            Ok::<_, Error>(())
+                |conn| conn,
+                |conn| {
+                    let p = TicketRestart::clear_before_start(
+                        fresh.restart.as_ref(),
+                        &state,
+                        conn,
+                        &own,
+                        fresh.pinned,
+                        version,
+                    )?;
+                    Ticket::of(conn, &own).move_as(conn, &shared, StepEvent::Read, who, p, now)?;
+                    fresh.work.keep(conn, &own)?;
+                    Left::keep_sprint(conn, &fresh.row);
+                    Ok::<_, Error>(())
+                },
+            )
         })??;
         let launcher = self.launcher_for(who == Who::You);
         let Fresh { mut work, row, .. } = launching;

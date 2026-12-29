@@ -59,6 +59,16 @@ impl Button<'_> {
         json!({"label": "Claim", "act": "unclaim", "primary": false, "title": hover})
     }
 
+    fn restart(&self, found: &Yours) -> Value {
+        if !Ticket::of(self.conn, self.key).has_no_session(self.conn) {
+            return Value::Null;
+        }
+        match found {
+            Yours::Open(_) | Yours::Nothing => Self::labeled("Restart"),
+            Yours::Ended => Value::Null,
+        }
+    }
+
     pub fn of(
         &self,
         state_dir: &StateDir,
@@ -76,10 +86,11 @@ impl Button<'_> {
             .ok()
             .and_then(|ticket| claimed::Claims(conn).note(&ticket).ok().flatten());
         if let Some(note) = note {
+            let found = Yours::of(prs, key);
             return if note.own() {
-                Value::Null
+                self.restart(&found)
             } else {
-                Self::claim(&Yours::of(prs, key))
+                Self::claim(&found)
             };
         }
         if flags.head {
@@ -92,6 +103,12 @@ impl Button<'_> {
             Some("plan") if (Reopen { state_dir, key }).waits(conn, prs) => Self::labeled("Start"),
             Some("plan_ready") if !flags.by_itself => {
                 json!({"label": "Build it", "act": "build", "primary": true})
+            }
+            Some("done")
+                if matches!(Yours::of(prs, key), Yours::Nothing)
+                    && Ticket::of(conn, key).has_no_session(conn) =>
+            {
+                Self::labeled("Restart")
             }
             None if startable && !flags.nested && self.nobody(prs, !prs.of(key).is_empty()) => {
                 Self::labeled("Start")

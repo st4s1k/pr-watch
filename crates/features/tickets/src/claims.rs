@@ -129,6 +129,15 @@ impl Claims<'_> {
         claimed::Claims(conn).kept(&ticket)?.own().map(String::from)
     }
 
+    pub(crate) fn own_note(conn: &Db, key: &str) -> Result<Option<claimed::Note>, Error> {
+        let Ok(ticket) = key.parse::<TicketKey>() else {
+            return Ok(None);
+        };
+        Ok(claimed::Claims(conn)
+            .note(&ticket)?
+            .filter(claimed::Note::own))
+    }
+
     pub fn list(
         notes: &[(TicketKey, claimed::Note)],
         records: &[Record],
@@ -630,7 +639,7 @@ impl Handing {
             ref reg,
             ref key,
             ref note,
-            by,
+            by: _,
             now,
             take,
         } = *self;
@@ -670,54 +679,103 @@ impl Handing {
         for pr in &open_prs {
             pr.back_to_fixing(&mut ctx, &ClaimMessage::claimed_why(key));
         }
-        let (mut kept_prs, mut plans) = (Vec::new(), Vec::new());
+        let mut handed = Handed {
+            open_prs,
+            kept_prs: Vec::new(),
+            plans: Vec::new(),
+        };
         for one in Claims::reach(conn, key) {
             let row = rows
                 .iter()
                 .find(|row| row["key"] == one.as_str() && row["mine"] == true);
-            let (Some(row), Some(ticket), true) = (
-                row,
-                steps.get(&one),
-                at_not_yours(&one) && Claims::held(conn, &one).is_none(),
-            ) else {
+            let (Some(row), Some(ticket)) = (row, steps.get(&one)) else {
                 continue;
             };
-            let yours = Yours::of(&prs, &one);
-            let open_num = match &yours {
-                Yours::Open(pr) => Some(pr.number),
-                Yours::Ended | Yours::Nothing => None,
-            };
-            match GiveBackPlan::hand_step(key, open_num, matches!(yours, Yours::Ended), by) {
-                HandStep::PrOpened(why) => {
-                    if let Ok(Moved::Moved { .. }) =
-                        ticket.advance(conn, reg, StepEvent::PrOpened, &why, by, now)
-                    {
-                        if let Some(number) = open_num {
-                            kept_prs.push(format!("#{number}"));
-                        }
-                    }
+            if Claims::held(conn, &one).is_some() {
+                continue;
+            }
+            if !at_not_yours(&one) {
+                self.clear_stale_done(conn, &prs, &one, row, ticket, &mut handed.kept_prs)?;
+                continue;
+            }
+            self.hand_not_yours(conn, &prs, &one, row, ticket, &mut handed)?;
+        }
+        Ok(handed)
+    }
+
+    fn clear_stale_done(
+        &self,
+        conn: &mut Db,
+        prs: &TicketPrs,
+        one: &str,
+        row: &Value,
+        ticket: &Ticket,
+        kept_prs: &mut Vec<String>,
+    ) -> Result<(), Error> {
+        if self.note.own() && ticket.id() == "done" && !read::done(row) {
+            let yours = Yours::of(prs, one);
+            if !matches!(yours, Yours::Ended) {
+                crate::restartticket::TicketRestart::clear_stale(&self.state_dir, conn, one, true)?;
+                if let Yours::Open(pr) = yours {
+                    kept_prs.push(format!("#{}", pr.number));
                 }
-                HandStep::BackOnIt(why) => {
-                    let owes_plan = Claiming::in_one_write(conn, |conn| {
-                        let moved = ticket.advance(conn, reg, StepEvent::BackOnIt, &why, by, now);
-                        let to_plan = matches!(moved, Ok(Moved::Moved { .. }));
-                        if to_plan {
-                            OwedPlans::owe(conn, &one)?;
-                        }
-                        Ok(to_plan)
-                    })?;
-                    if owes_plan {
-                        plans.push((one.clone(), (*row).clone()));
-                    }
-                }
-                HandStep::Skip => {}
             }
         }
-        Ok(Handed {
-            open_prs,
-            kept_prs,
-            plans,
-        })
+        Ok(())
+    }
+
+    fn hand_not_yours(
+        &self,
+        conn: &mut Db,
+        prs: &TicketPrs,
+        one: &str,
+        row: &Value,
+        ticket: &Ticket,
+        handed: &mut Handed,
+    ) -> Result<(), Error> {
+        let yours = Yours::of(prs, one);
+        let open_num = match &yours {
+            Yours::Open(pr) => Some(pr.number),
+            Yours::Ended | Yours::Nothing => None,
+        };
+        match GiveBackPlan::hand_step(&self.key, open_num, matches!(yours, Yours::Ended), self.by) {
+            HandStep::PrOpened(why) => {
+                if let Ok(Moved::Moved { .. }) = ticket.advance(
+                    conn,
+                    &self.reg,
+                    StepEvent::PrOpened,
+                    &why,
+                    self.by,
+                    self.now,
+                ) {
+                    if let Some(number) = open_num {
+                        handed.kept_prs.push(format!("#{number}"));
+                    }
+                }
+            }
+            HandStep::BackOnIt(why) => {
+                let owes_plan = Claiming::in_one_write(conn, |conn| {
+                    let moved = ticket.advance(
+                        conn,
+                        &self.reg,
+                        StepEvent::BackOnIt,
+                        &why,
+                        self.by,
+                        self.now,
+                    );
+                    let to_plan = matches!(moved, Ok(Moved::Moved { .. }));
+                    if to_plan {
+                        OwedPlans::owe(conn, one)?;
+                    }
+                    Ok(to_plan)
+                })?;
+                if owes_plan {
+                    handed.plans.push((one.to_string(), row.clone()));
+                }
+            }
+            HandStep::Skip => {}
+        }
+        Ok(())
     }
 }
 

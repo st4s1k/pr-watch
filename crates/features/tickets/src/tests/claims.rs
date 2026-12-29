@@ -180,9 +180,11 @@ mod list {
 
 mod own_task {
     use super::*;
+    use crate::runparts::{programs_with_claude, sessions_starting};
+    use crate::storystart::StoryStart;
 
     #[test]
-    fn an_own_task_has_no_button_and_a_plain_claim_gives_back() {
+    fn an_open_own_task_offers_restart_merged_has_no_button_and_a_plain_claim_gives_back() {
         let db = |holder| {
             let conn = store::open(std::path::Path::new(":memory:")).unwrap();
             let claim = Claim {
@@ -195,7 +197,7 @@ mod own_task {
             conn
         };
         let row = json!({"key": "ABC-101", "mine": true, "category": "indeterminate"});
-        let btn = |conn: &Db| {
+        let btn = |conn: &Db, prs: &TicketPrs| {
             crate::button::Button {
                 conn,
                 key: "ABC-101",
@@ -204,18 +206,219 @@ mod own_task {
                 &StateDir::new("/nowhere"),
                 &row,
                 Some("not_yours"),
-                &TicketPrs::default(),
+                prs,
                 crate::button::ButtonFlags::default(),
             )
         };
+        let own_db = db(Holder::Own {
+            by: "ORD-734".into(),
+            why: "DBA".into(),
+        });
         assert_eq!(
-            btn(&db(Holder::Own {
-                by: "ORD-734".into(),
-                why: "DBA".into()
-            })),
-            Value::Null
+            btn(&own_db, &TicketPrs::default()),
+            json!({"label": "Restart", "act": "start", "primary": false})
         );
-        assert_ne!(btn(&db(Holder::Terminal)), Value::Null);
+
+        let merged_pic = Picture {
+            mine: true,
+            ticket: "ABC-101".parse().ok(),
+            merged: true,
+            closed: true,
+            ..Picture::default()
+        };
+        keep::Keep::on(&own_db)
+            .put_picture(
+                PR,
+                "orders#50",
+                100,
+                &serde_json::to_string(&merged_pic).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(btn(&own_db, &TicketPrs::read(&own_db)), Value::Null);
+
+        let plain = btn(&db(Holder::Terminal), &TicketPrs::default());
+        assert_eq!(plain["label"], "Claim");
+        assert_eq!(plain["act"], "unclaim");
+    }
+
+    fn restart_env(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Registry) {
+        let path = prw_types::fresh_dir(&format!("prw-restart-{name}"));
+        let dir = StateDir::new(&path);
+        std::fs::write(dir.config(), json!({"me": "me", "repos": []}).to_string()).unwrap();
+        let skill = dir.session_skills().join("skills/prw-pr-implement");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+        let mut conn = store::open(&dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        prw_pr::register(&mut reg);
+        reg.add(table_of::<crate::step::Step>());
+        Read::keep(&mut conn, Arc::new(rows.clone()));
+        (path, dir, conn, reg)
+    }
+
+    fn press_restart(
+        dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Db,
+        key: &str,
+        starts: usize,
+    ) -> Result<String, Error> {
+        let parts = RunParts {
+            sessions: sessions_starting(starts, || Ok(())),
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
+        let reg = Arc::new(reg.clone());
+        let version = Some(prw_types::StateVersion::new(
+            Ticket::of(conn, key).version(),
+        ));
+        let run = parts.run(dir, None);
+        let said = StoryStart {
+            run: &run,
+            reg: &reg,
+            now: 1_000_100,
+        }
+        .start_in(&Direct::on(conn), key, version, None);
+        if starts > 0 {
+            said.as_ref().unwrap_or_else(|why| panic!("{key}: {why}"));
+        }
+        said
+    }
+
+    #[test]
+    fn restart_clears_own_task_claim_and_starts_without_ticking_steps() {
+        let rows = json!({"rows": [
+            {"key": "PRJ-41", "title": "Wait on sibling", "mine": true, "category": "new", "components": []}
+        ]});
+        let (path, dir, mut conn, reg) = restart_env("own-nothing", &rows);
+        go(&mut conn, &reg, "PRJ-41", &["read", "plan"]);
+        let work = dir.ticket_work_for("PRJ-41");
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(work.join("plan.md"), "## Steps\n\n- You: Verify staging\n").unwrap();
+        with_claims(&dir, 0, 0, |claims| {
+            claims
+                .own(
+                    &reg,
+                    &mut conn,
+                    "PRJ-41",
+                    "PRJ-41-plan",
+                    "Held until sibling subtasks merge",
+                    1_000_010,
+                )
+                .unwrap();
+        });
+        assert_eq!(Ticket::of(&conn, "PRJ-41").kept_state(), Some("not_yours"));
+        assert!(Claims::own_task(&conn, "PRJ-41").is_some());
+
+        let said = press_restart(&dir, &reg, &mut conn, "PRJ-41", 1).unwrap();
+        assert!(said.contains("PRJ-41"), "{said}");
+        assert_eq!(Claims::own_task(&conn, "PRJ-41"), None);
+        assert_eq!(Claims::held(&conn, "PRJ-41"), None);
+        assert_eq!(Ticket::of(&conn, "PRJ-41").kept_state(), Some("read"));
+        let steps = crate::steps::Steps::of(&dir, &conn, "PRJ-41");
+        assert!(!steps.done);
+        assert!(steps.list.iter().all(|step| !step.ticked));
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn restart_clears_stale_done_subtask_and_starts_fresh_plan() {
+        let rows = json!({"rows": [
+            {"key": "PRJ-50", "title": "Parent story", "mine": true, "category": "new", "components": []},
+            {"key": "PRJ-51", "title": "Stale subtask", "mine": true, "category": "new", "subtask": true, "parent": {"key": "PRJ-50"}, "components": []}
+        ]});
+        let (path, dir, mut conn, reg) = restart_env("stale-done", &rows);
+        go(
+            &mut conn,
+            &reg,
+            "PRJ-51",
+            &["plan", "by_hand", "worked", "in_jira"],
+        );
+        assert_eq!(Ticket::of(&conn, "PRJ-51").kept_state(), Some("done"));
+
+        let said = press_restart(&dir, &reg, &mut conn, "PRJ-51", 1).unwrap();
+        assert!(said.contains("PRJ-51"), "{said}");
+        assert_eq!(Ticket::of(&conn, "PRJ-51").kept_state(), Some("read"));
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn restart_on_own_task_with_open_pr_hands_pr_back_and_refuses_merged_pr() {
+        let rows = json!({"rows": [
+            {"key": "PRJ-61", "title": "Open PR own task", "mine": true, "category": "indeterminate", "components": []},
+            {"key": "PRJ-62", "title": "Merged PR own task", "mine": true, "category": "indeterminate", "components": []}
+        ]});
+        let (path, dir, mut conn, reg) = restart_env("own-pr", &rows);
+        go(&mut conn, &reg, "PRJ-61", &["read", "plan"]);
+        let open_pic = Picture {
+            mine: true,
+            ticket: "PRJ-61".parse().ok(),
+            ..Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(
+                PR,
+                "orders#301",
+                1_000_000,
+                &serde_json::to_string(&open_pic).unwrap(),
+            )
+            .unwrap();
+        with_claims(&dir, 0, 0, |claims| {
+            claims
+                .own(
+                    &reg,
+                    &mut conn,
+                    "PRJ-61",
+                    "PRJ-61-plan",
+                    "Paused for sibling",
+                    1_000_010,
+                )
+                .unwrap();
+        });
+        let said = press_restart(&dir, &reg, &mut conn, "PRJ-61", 0).unwrap();
+        assert!(said.contains("#301"), "{said}");
+        assert_eq!(Claims::own_task(&conn, "PRJ-61"), None);
+        assert_eq!(Ticket::of(&conn, "PRJ-61").kept_state(), Some("pr"));
+
+        go(&mut conn, &reg, "PRJ-62", &["read", "plan"]);
+        let merged_pic = Picture {
+            mine: true,
+            ticket: "PRJ-62".parse().ok(),
+            merged: true,
+            closed: true,
+            ..Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(
+                PR,
+                "orders#302",
+                1_000_000,
+                &serde_json::to_string(&merged_pic).unwrap(),
+            )
+            .unwrap();
+        with_claims(&dir, 0, 0, |claims| {
+            claims
+                .own(
+                    &reg,
+                    &mut conn,
+                    "PRJ-62",
+                    "PRJ-62-local",
+                    "Post-merge check",
+                    1_000_010,
+                )
+                .unwrap();
+        });
+        let refused = press_restart(&dir, &reg, &mut conn, "PRJ-62", 0);
+        assert!(refused.is_err(), "{refused:?}");
+        assert!(Claims::own_task(&conn, "PRJ-62").is_some());
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
     }
 }
 

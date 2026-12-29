@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Offer Restart on open unmerged own-task or stale-done tickets
+
+- **Fixed** Open tickets that are your own task without a merged pull request now show a `Restart` button on My tickets and in Detail.
+  Pressing `Restart` hands the ticket back to PR Watch without ticking manual steps.
+  Stale `done` tickets and subtasks that are still open in Jira with no pull request now offer `Restart` too.
+  Finished code pull requests with post-merge hand steps keep no `Restart` button.
+
 ### Open tickets with a draft pull request move to the start status
 
 - **Fixed** An open ticket with only a draft pull request now moves to your start Jira status.

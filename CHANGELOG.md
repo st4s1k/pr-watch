@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed git checkout, reset, and grep on Git 2.43
+
+- **Fixed** Git operations in PR Watch now work on Git 2.43.0 without failing on `--end-of-options`.
+- **Fixed** `checkout`, `reset`, and `grep` calls reject leading-dash arguments directly and pass `-e` for search patterns instead of `--end-of-options`.
+
 ### Rerun and fix failing checks on app-created draft PRs
 
 - **Fixed** PR Watch now reruns and fixes failing required checks on draft PRs it opened instead of leaving them stuck

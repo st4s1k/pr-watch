@@ -1070,6 +1070,38 @@ fn a_grep_at_a_commit_says_matched_and_no_match_says_not() {
 }
 
 #[test]
+fn grep_and_grep_at_search_leading_dash_patterns_and_reject_flag_revs() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let head = repos.commit(&work, "a.txt", "-needle here\n");
+    let found = git
+        .grep(&work, head.as_str(), "-needle", None)
+        .expect("grep");
+    assert_eq!(found, format!("{head}:a.txt:1:-needle here\n"));
+
+    let (hit, out) = git
+        .grep_at(
+            &work,
+            &["--".into(), "-needle".into()],
+            Some(head.to_string()),
+            &[],
+        )
+        .expect("grep_at");
+    assert!(hit);
+    assert_eq!(out, format!("{head}:a.txt:1:-needle here\n"));
+
+    assert!(git.grep(&work, "--no-index", "needle", None).is_err());
+    assert!(git
+        .grep_at(&work, &["needle".into()], Some("--all".into()), &[])
+        .is_err());
+    assert!(git.detach(&work, "--force").is_err());
+    assert!(git.force_detach(&work, "--force").is_err());
+    assert!(git.checkout_branch(&work, "-b", "origin/main").is_err());
+    assert!(git.checkout_branch(&work, "feat", "--track").is_err());
+    assert!(git.reset_hard_to(&work, "--merge").is_err());
+}
+
+#[test]
 fn a_grep_with_no_index_reads_a_plain_folder_and_skips_the_excluded_paths() {
     let repos = Repos::new();
     let git = &repos.git;

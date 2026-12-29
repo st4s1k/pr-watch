@@ -701,6 +701,100 @@ fn gitcli_command_disables_hooks_fsmonitor_and_external_diff_and_guards_fetch_an
 
 #[cfg(unix)]
 #[test]
+fn gitcli_rejects_leading_dash_in_checkout_reset_and_grep_and_avoids_end_of_options() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+    use std::time::Duration;
+
+    let dir = fresh_dir("prw-gitcli-243");
+    let log = dir.join("args.log");
+    let script = dir.join("git");
+    prw_types::program_file(
+        &script,
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"{}\"\nexit 0\n",
+            log.display()
+        ),
+    );
+    let git = GitCli::with_program(script, Duration::from_secs(10));
+
+    assert!(git.detach(&dir, "--force").is_err());
+    assert!(git.force_detach(&dir, "-b").is_err());
+    assert!(git.checkout_branch(&dir, "-b", "origin/main").is_err());
+    assert!(git.checkout_branch(&dir, "feat", "--track").is_err());
+    assert!(git.reset_hard_to(&dir, "--merge").is_err());
+    assert!(git.grep(&dir, "--no-index", "needle", None).is_err());
+    assert!(git
+        .grep_at(&dir, &["needle".into()], Some("--all".into()), &[])
+        .is_err());
+    assert!(!log.exists(), "rejected flag-like args must not invoke git");
+
+    git.detach(&dir, "origin/main").unwrap();
+    git.force_detach(&dir, "origin/main").unwrap();
+    git.checkout_branch(&dir, "feat/x", "origin/main").unwrap();
+    git.reset_hard_to(&dir, "HEAD~1").unwrap();
+    let _ = git
+        .grep(&dir, "HEAD", "-pattern", Some("a.rs".into()))
+        .unwrap();
+    let _ = git
+        .grep_at(
+            &dir,
+            &["--".into(), "-pattern".into()],
+            Some("HEAD".into()),
+            &["a.rs".into()],
+        )
+        .unwrap();
+    let _ = git
+        .grep_at(&dir, &["needle".into()], None, &[".".into()])
+        .unwrap();
+
+    let recorded = std::fs::read_to_string(&log).unwrap();
+    let lines: Vec<&str> = recorded.lines().collect();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(lines.len(), 7, "{recorded}");
+    for line in &lines {
+        assert!(!line.contains("--end-of-options"), "{line}");
+    }
+    assert!(
+        lines[0].ends_with("checkout --quiet --detach origin/main"),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        lines[1].ends_with("checkout --quiet --force --detach origin/main"),
+        "{}",
+        lines[1]
+    );
+    assert!(
+        lines[2].ends_with("checkout --quiet --no-track -B feat/x origin/main"),
+        "{}",
+        lines[2]
+    );
+    assert!(
+        lines[3].ends_with("reset --quiet --hard HEAD~1"),
+        "{}",
+        lines[3]
+    );
+    assert!(
+        lines[4].ends_with("grep -n -I -E --no-textconv -e -pattern HEAD -- a.rs"),
+        "{}",
+        lines[4]
+    );
+    assert!(
+        lines[5].ends_with("grep -n -I -E --no-textconv -e -pattern HEAD -- a.rs"),
+        "{}",
+        lines[5]
+    );
+    assert!(
+        lines[6].ends_with("grep -n -I -E --no-textconv --no-index -e needle -- ."),
+        "{}",
+        lines[6]
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn signed_git_and_clone_https_clear_agent_session_env() {
     use crate::gitcli::GitCli;
     use prw_core::git::Git;

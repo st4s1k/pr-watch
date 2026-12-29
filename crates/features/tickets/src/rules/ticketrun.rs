@@ -211,6 +211,7 @@ pub struct ResumeAt;
 impl ResumeAt {
     pub fn step(left: Option<Step>, has_conversation: bool) -> Step {
         match left {
+            Some(Step::Pr) => Step::Pr,
             Some(step @ (Step::Plan | Step::Build | Step::Test)) if has_conversation => step,
             _ => Step::Read,
         }

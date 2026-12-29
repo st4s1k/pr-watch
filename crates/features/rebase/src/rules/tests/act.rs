@@ -234,12 +234,11 @@ fn free_from_fixing_stays_put_for_each_reason_alone() {
     }
 }
 
-const HAS_NO_STEP_TO_BEHIND: [Pr; 7] = [
+const HAS_NO_STEP_TO_BEHIND: [Pr; 6] = [
     Pr::Draft,
     Pr::Staged,
     Pr::Held,
     Pr::Stopped,
-    Pr::WaitingForGate,
     Pr::Merged,
     Pr::Closed,
 ];
@@ -271,4 +270,20 @@ fn an_earlier_press_moves_no_pr_with_fixes_to_push_or_one_that_is_yours_to_answe
             "{state:?}"
         );
     }
+}
+
+#[test]
+fn a_gated_pr_may_fall_behind_and_move_by_an_earlier_press() {
+    let table = pr_table();
+    assert!(ActRule::may_fall_behind(Pr::WaitingForGate, &table));
+    assert!(ActRule::may_move_by_an_earlier_press(
+        Pr::WaitingForGate,
+        false,
+        &table
+    ));
+    assert!(!ActRule::may_move_by_an_earlier_press(
+        Pr::WaitingForGate,
+        true,
+        &table
+    ));
 }

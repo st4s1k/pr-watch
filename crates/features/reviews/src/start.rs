@@ -1394,16 +1394,17 @@ impl<'a> Start<'a> {
             Err(why) => {
                 if let Some(held) = why.gate_hold().cloned() {
                     let key_s = key.to_string();
-                    lane.write(move |ctx| {
+                    lane.write(move |ctx| -> Result<(), Failure> {
                         let hold = Hold {
                             reason: Reason::Usage,
                             since: ctx.now,
                             until: Some(held.until),
                             limit: Some(held.limit.to_string()),
                         };
-                        let _ = Hold::put(ctx.conn, &key_s, vec![hold.clone()]);
-                        let _ = Self::sync_gate(ctx, &key_s, Some(&hold));
+                        Hold::upsert(ctx.conn, &key_s, hold.clone())?;
+                        Self::sync_gate(ctx, &key_s, Some(&hold))
                     })
+                    .flatten()
                     .or_log("hold review for gate");
                     prw_core::log::action(&format!(
                         "{key}: {}",

@@ -341,6 +341,17 @@ impl CheckSession<'_> {
                     return Ok(());
                 }
                 Ok(None) => {
+                    let picture = ctx.picture(key)?;
+                    let still_failing = picture.checks.failing > 0
+                        && !picture.check_flags.main_red
+                        && !picture.merged
+                        && !picture.closed;
+                    if !still_failing {
+                        if let Some(next) = pr.moved_by(&picture) {
+                            pr.enter(ctx, next, Who::App, "usage gate reopened")?;
+                        }
+                        return Ok(());
+                    }
                     pr.enter(ctx, Pr::CheckFailing, Who::App, "usage gate reopened")?;
                     let Some(reloaded) = PullRequest::read(ctx, key)? else {
                         return Ok(());

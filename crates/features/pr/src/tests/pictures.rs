@@ -629,3 +629,177 @@ fn a_marked_draft_made_ready_on_github_leaves_the_ready_word_owed() {
     assert!(owed.is_some());
     assert!(hand.is_none());
 }
+
+#[test]
+fn waiting_for_gate_moves_when_github_resolves_or_supersedes_it() {
+    use crate::engine::{PrGate, RERUN};
+    use crate::picture::tests::approved;
+
+    let key = your_call_rebase::KEY;
+    let now = your_call_rebase::NOW;
+    let base_green = || {
+        let mut pic = approved(Picture {
+            key: key.into(),
+            mine: true,
+            head: "aaaa001".parse().ok(),
+            base: "main".into(),
+            main: "main".into(),
+            checks: crate::picture::Checks {
+                passed: 2,
+                total: 2,
+                ..Default::default()
+            },
+            reviews: vec![crate::picture::Review {
+                mine: true,
+                head: "aaaa001".parse().ok(),
+                ..Default::default()
+            }],
+            ..Picture::default()
+        });
+        pic.merge_flags.hold = false;
+        pic
+    };
+
+    for (tag, resume_to, still, resolved, expected) in [
+        (
+            "checks-green",
+            Pr::CheckFailing,
+            {
+                let mut p = base_green();
+                p.checks.failing = 1;
+                p
+            },
+            base_green(),
+            Pr::Merging,
+        ),
+        (
+            "conflicts-resolved",
+            Pr::ConflictsWithMain,
+            {
+                let mut p = base_green();
+                p.main_diff.conflicts = true;
+                p
+            },
+            base_green(),
+            Pr::Merging,
+        ),
+        (
+            "findings-closed",
+            Pr::Fixing,
+            {
+                let mut p = base_green();
+                p.findings = 1;
+                p
+            },
+            base_green(),
+            Pr::Merging,
+        ),
+        (
+            "fixing-superseded-by-red-check",
+            Pr::Fixing,
+            {
+                let mut p = base_green();
+                p.findings = 1;
+                p
+            },
+            {
+                let mut p = base_green();
+                p.findings = 1;
+                p.checks.failing = 1;
+                p
+            },
+            Pr::CheckFailing,
+        ),
+    ] {
+        let (path, mut conn, reg, state_dir) = your_call_rebase::setup(
+            &format!("gate-ext-{tag}"),
+            true,
+            true,
+            &[("seen_reviewed", "check", "seen")],
+        );
+        keep::Keep::on(&conn)
+            .note_put(RERUN, key, "aaaa001")
+            .unwrap();
+        {
+            let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
+            ctx.auto_branch.merge = true;
+            let pr = PullRequest::load(&ctx, key).unwrap();
+            pr.enter(&mut ctx, resume_to, Who::App, "enter").unwrap();
+            let pr = PullRequest::load(&ctx, key).unwrap();
+            pr.hold_for_gate(&mut ctx, resume_to, "5 h stop", now + 3600)
+                .unwrap();
+        }
+        {
+            let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now + 30);
+            ctx.auto_branch.merge = true;
+            Pictures::of(&[still]).apply(&mut ctx).unwrap();
+            let kept = PullRequest::load(&ctx, key).unwrap();
+            assert_eq!(kept.state(), Pr::WaitingForGate, "{tag} still gated");
+            assert!(PrGate::read(ctx.conn, key).unwrap().is_some(), "{tag}");
+        }
+        {
+            let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now + 60);
+            ctx.auto_branch.merge = true;
+            Pictures::of(&[resolved]).apply(&mut ctx).unwrap();
+            let kept = PullRequest::load(&ctx, key).unwrap();
+            assert_eq!(kept.state(), expected, "{tag} moved");
+            assert_eq!(PrGate::read(ctx.conn, key).unwrap(), None, "{tag} cleared");
+        }
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+}
+
+#[test]
+fn waiting_for_gate_stop_preserves_resume_to_and_resumes_back() {
+    use crate::engine::PrGate;
+
+    let key = your_call_rebase::KEY;
+    let now = your_call_rebase::NOW;
+    for resume_to in [
+        Pr::InReview,
+        Pr::Fixing,
+        Pr::ConflictsWithMain,
+        Pr::CheckFailing,
+    ] {
+        let (path, mut conn, reg, state_dir) = your_call_rebase::setup(
+            &format!("gate-stop-{}", resume_to.id()),
+            true,
+            true,
+            &[("seen_draft", "check", "seen"), ("new_head", "app", "new")],
+        );
+        {
+            let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
+            if resume_to != Pr::InReview {
+                let pr = PullRequest::load(&ctx, key).unwrap();
+                pr.enter(&mut ctx, resume_to, Who::App, "enter").unwrap();
+            }
+            let pr = PullRequest::load(&ctx, key).unwrap();
+            pr.hold_for_gate(&mut ctx, resume_to, "5 h stop", now + 3600)
+                .unwrap();
+        }
+        {
+            let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now + 30);
+            let gated = PullRequest::load(&ctx, key).unwrap();
+            assert_eq!(gated.state(), Pr::WaitingForGate, "{resume_to:?}");
+            assert_eq!(gated.stop(&mut ctx).unwrap(), Pr::Stopped, "{resume_to:?}");
+            let stopped = PullRequest::load(&ctx, key).unwrap();
+            assert_eq!(stopped.state(), Pr::Stopped, "{resume_to:?}");
+            assert_eq!(
+                stopped.left(&ctx).unwrap(),
+                Some(resume_to),
+                "{resume_to:?}"
+            );
+            assert_eq!(PrGate::read(ctx.conn, key).unwrap(), None, "{resume_to:?}");
+            let back = stopped.resume(&mut ctx).unwrap();
+            assert_eq!(back, resume_to, "{resume_to:?}");
+            assert_eq!(
+                PullRequest::load(&ctx, key).unwrap().state(),
+                resume_to,
+                "{resume_to:?}"
+            );
+        }
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+}

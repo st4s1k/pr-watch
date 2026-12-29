@@ -134,6 +134,7 @@ const STOPPED: &[Link<Step>] = &[
     link(StepEvent::ChangeAsked, Step::Build, RESUMERS),
     link(StepEvent::Plan, Step::Plan, RESUMERS).quiet(),
     link(StepEvent::Test, Step::Test, RESUMERS).quiet(),
+    link(StepEvent::PrOpened, Step::Pr, RESUMERS).quiet(),
 ];
 
 const APP: &[Who] = &[Who::App];

@@ -21,7 +21,7 @@ use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::{Looked, Owner};
 use prw_sessions::record::Record;
-use prw_sessions::sender::{Sender, Sent};
+use prw_sessions::sender::Sender;
 use prw_store::check::Round;
 use prw_store::checkouts::FIX_STARTED as STARTED;
 use prw_store::door::{self, Kept};
@@ -39,6 +39,7 @@ use crate::fixes::Fixes;
 use crate::holder::Held;
 use crate::message::Open;
 use crate::messageasks::MessageAsks;
+use crate::network::Network;
 use crate::nudge::Nudge;
 use crate::press::Press;
 use crate::rules::act::{
@@ -47,10 +48,9 @@ use crate::rules::act::{
     BLOCKED_LOG, FAILED_LOG,
 };
 use crate::stalled::Stalled;
-use crate::tell::{Listener, Tell};
+use crate::tell::Tell;
 use crate::{unblocked, Error};
 
-const NET_FAILED: &str = "net";
 const SKIPPED: &str = "fixoff";
 
 struct TurnInput<'a> {
@@ -89,7 +89,7 @@ impl Act<'_> {
         ran("message asks", asks.run(ctx));
         ran("fixing", Self::fixing(ctx, fixes));
         ran("merged", Self::merged(ctx, state_dir, sessions));
-        ran("network", Self::network(ctx, state_dir, sessions));
+        ran("network", Network::run(ctx, state_dir, sessions));
         ran("stalled", Stalled::run(ctx, state_dir, sessions));
         ran("held sends", Press::resend(ctx, state_dir, sessions));
         ran("ready words", DraftReady::run(ctx, fixes));
@@ -126,6 +126,15 @@ impl Act<'_> {
                         PrGate::keep(ctx.conn, key, &gate)?;
                     }
                     Ok(None) => {
+                        let picture = ctx.picture(key)?;
+                        let open = Open::read(ctx, key, &picture)?.unsaid(ctx, key);
+                        let has_open = !open.is_empty() && !open.only_already_there(ctx, key);
+                        if !has_open || picture.merged || picture.closed {
+                            if let Some(next) = pr.moved_by(&picture) {
+                                pr.enter(ctx, next, Who::App, "usage gate reopened")?;
+                            }
+                            return Ok(());
+                        }
                         pr.enter(ctx, Pr::Fixing, Who::App, "usage gate reopened")?;
                         if let Some(resumed) =
                             PullRequest::read(ctx, key)?.filter(PullRequest::is_fixing)
@@ -750,45 +759,6 @@ impl Act<'_> {
             .once(ctx.conn, ctx.now, &session, key, &open.heard(), &text)
             .map(drop)
             .map_err(usage)
-    }
-
-    fn network(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        sessions: &dyn Sessions,
-    ) -> Result<(), Failure> {
-        let notes: BTreeMap<String, String> = keep::Keep::on(ctx.conn)
-            .notes(NET_FAILED)?
-            .into_iter()
-            .collect();
-        let names: Vec<String> = notes.keys().cloned().collect();
-        PullRequest::each(ctx, &names, |ctx, name| {
-            Self::tell_network(ctx, state_dir, sessions, name, &notes[name])
-        })
-    }
-
-    fn tell_network(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        sessions: &dyn Sessions,
-        name: &str,
-        error: &str,
-    ) -> Result<(), Failure> {
-        let (key, step) = name.rsplit_once('/').unwrap_or((name, ""));
-        let seen = keep::Keep::on(ctx.conn).picture_at(PR, key)?;
-        if !ActRule::network_note_due(seen, ctx.now) {
-            return Ok(());
-        }
-        if let Listener::Hears(session) = Tell::listener(ctx.conn, key).map_err(Owner::unread)? {
-            let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
-            let sent = Sender::new(state_dir, sessions)
-                .send(&session, &text)
-                .map_err(|why| usage(format!("{} was not told: {why}", session.id)))?;
-            if let Sent::NotNow(_) = sent {
-                return Ok(());
-            }
-        }
-        keep::Keep::on(ctx.conn).note_del(NET_FAILED, name)
     }
 }
 

@@ -1176,12 +1176,29 @@ fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_store::store::Db,
         .send(&mut conn, &reg, 1_000)
         .unwrap();
     }
+    if state == Pr::WaitingForGate {
+        crate::engine::PrGate::keep(
+            &conn,
+            "acme-orders#901",
+            &crate::engine::PrGate {
+                resume_to: Pr::Fixing.id().into(),
+                limit: "5 h stop".into(),
+                until: 4_600,
+            },
+        )
+        .unwrap();
+    }
     (path, conn, reg)
 }
 
 #[test]
 fn stop_from_each_stoppable_state_leads_to_stopped() {
     for state in STOPPABLE {
+        let expected_left = if state == Pr::WaitingForGate {
+            Pr::Fixing
+        } else {
+            state
+        };
         let (path, mut conn, reg) = pr_world(&format!("stop-{}", state.id()), state);
         let dir = prw_types::statedir::StateDir::new(&path);
         let mut ctx = crate::engine::Ctx::at(&mut conn, &reg, &dir, 2_000);
@@ -1196,7 +1213,7 @@ fn stop_from_each_stoppable_state_leads_to_stopped() {
             .unwrap()
             .unwrap();
         assert!(stopped.is_stopped());
-        assert_eq!(stopped.left(&ctx).unwrap(), Some(state));
+        assert_eq!(stopped.left(&ctx).unwrap(), Some(expected_left));
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
     }
@@ -1218,7 +1235,9 @@ fn stop_from_any_other_state_is_refused() {
             .unwrap();
         let why = card.stop(&mut ctx).unwrap_err().line;
         assert!(
-            why.contains("only Fixing, Conflicts with main, Check failing and Reworking stop"),
+            why.contains(
+                "only Fixing, Conflicts with main, Check failing, Reworking and Waiting for gate stop"
+            ),
             "{state:?}: {why}"
         );
         drop(conn);
@@ -1229,6 +1248,11 @@ fn stop_from_any_other_state_is_refused() {
 #[test]
 fn resume_leads_back_to_the_state_it_left() {
     for state in STOPPABLE {
+        let expected = if state == Pr::WaitingForGate {
+            Pr::Fixing
+        } else {
+            state
+        };
         let (path, mut conn, reg) = pr_world(&format!("resume-{}", state.id()), state);
         let dir = prw_types::statedir::StateDir::new(&path);
         let mut ctx = crate::engine::Ctx::at(&mut conn, &reg, &dir, 2_000);
@@ -1242,12 +1266,12 @@ fn resume_leads_back_to_the_state_it_left() {
             .unwrap()
             .unwrap();
         let back = stopped.resume(&mut ctx).unwrap();
-        assert_eq!(back, state);
+        assert_eq!(back, expected);
         crate::request::PullRequest::forget_stopped(&mut ctx, "acme-orders#901").unwrap();
         let active = crate::request::PullRequest::read(&ctx, "acme-orders#901")
             .unwrap()
             .unwrap();
-        assert_eq!(active.kept().state, state.id());
+        assert_eq!(active.kept().state, expected.id());
         assert_eq!(active.left(&ctx).unwrap(), None);
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
@@ -1297,4 +1321,122 @@ fn your_call_for_a_pr_never_read_whole_ends_at_the_first_whole_read() {
         ..cut
     };
     assert_eq!(Pr::YourCall.moved_by(&whole), Some(Pr::Merging));
+}
+
+#[test]
+fn waiting_for_gate_answers_every_fact_and_stays_only_for_its_gated_work() {
+    for fact in Fact::ALL {
+        let expected = match fact {
+            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+            Fact::Conflicts | Fact::Behind => Answer::Twice,
+            Fact::StagedUnread
+            | Fact::StagedHeld
+            | Fact::StagedPush
+            | Fact::ChangeAsked
+            | Fact::ChecksRed
+            | Fact::Answered
+            | Fact::Findings
+            | Fact::Unreviewed
+            | Fact::ChecksRunning
+            | Fact::ReadyToMerge
+            | Fact::ReadyToMergeHeld
+            | Fact::WaitsForApproval => Answer::Take,
+        };
+        assert_eq!(Pr::WaitingForGate.answer(fact), expected, "{fact:?}");
+    }
+
+    let still_red = Picture {
+        checks: crate::picture::Checks {
+            failing: 1,
+            ..Default::default()
+        },
+        gate_resume: Some(Pr::CheckFailing),
+        ..mine()
+    };
+    assert_eq!(Pr::WaitingForGate.moved_by(&still_red), None);
+
+    let green_ready = Picture {
+        gate_resume: Some(Pr::CheckFailing),
+        ..approved(mine())
+    };
+    assert_eq!(Pr::WaitingForGate.moved_by(&green_ready), Some(Pr::Merging));
+
+    let still_conflict = Picture {
+        main_diff: MainDiff {
+            conflicts: true,
+            ..Default::default()
+        },
+        gate_resume: Some(Pr::ConflictsWithMain),
+        ..mine()
+    };
+    assert_eq!(Pr::WaitingForGate.moved_by(&still_conflict), None);
+    assert!(!Pr::WaitingForGate.awaits_second_check(&still_conflict));
+
+    let conflict_resolved_behind = Picture {
+        main_diff: MainDiff {
+            behind_main: true,
+            ..Default::default()
+        },
+        gate_resume: Some(Pr::ConflictsWithMain),
+        ..mine()
+    };
+    assert!(Pr::WaitingForGate.awaits_second_check(&conflict_resolved_behind));
+    assert_eq!(Pr::WaitingForGate.moved_by(&conflict_resolved_behind), None);
+    assert_eq!(
+        Pr::WaitingForGate.moved_by(&checked_twice(Fact::Behind, conflict_resolved_behind)),
+        Some(Pr::BehindMain)
+    );
+
+    let still_findings = Picture {
+        findings: 1,
+        gate_resume: Some(Pr::Fixing),
+        ..mine()
+    };
+    assert_eq!(Pr::WaitingForGate.moved_by(&still_findings), None);
+
+    let findings_closed = Picture {
+        gate_resume: Some(Pr::Fixing),
+        ..mine()
+    };
+    assert_eq!(
+        Pr::WaitingForGate.moved_by(&findings_closed),
+        Some(Pr::WaitsForApproval)
+    );
+
+    let active_review_pass = Picture {
+        gate_resume: Some(Pr::InReview),
+        pass: PassFlags {
+            active: true,
+            coming: true,
+        },
+        ..mine()
+    };
+    assert_eq!(Pr::WaitingForGate.moved_by(&active_review_pass), None);
+
+    let review_superseded_by_findings = Picture {
+        findings: 1,
+        ..active_review_pass
+    };
+    assert_eq!(
+        Pr::WaitingForGate.moved_by(&review_superseded_by_findings),
+        Some(Pr::Fixing)
+    );
+}
+
+#[test]
+fn waiting_for_gate_has_one_app_row_per_target() {
+    let table = table();
+    let app_rows: Vec<_> = table
+        .rows
+        .iter()
+        .filter(|row| row.from == Some(Pr::WaitingForGate.id()) && Who::App.is_among(row.by))
+        .collect();
+    for (idx, row) in app_rows.iter().enumerate() {
+        assert!(
+            app_rows[idx + 1..].iter().all(|other| other.to != row.to),
+            "waiting_for_gate has duplicate app rows to {}: {}",
+            row.to,
+            row.event
+        );
+    }
 }

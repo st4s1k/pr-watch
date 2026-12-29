@@ -799,3 +799,66 @@ fn resume_on_waiting_for_gate_in_review_starts_review_immediately() {
     assert_eq!(starters.calls.borrow().as_slice(), &["review"]);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn stop_then_resume_from_waiting_for_gate_keeps_resume_to_and_starts_its_worker() {
+    use prw_sessions::end::End;
+    use prw_types::prkey::PrKey;
+
+    let path = prw_types::fresh_dir("prw-prhold-stop-gated");
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let now = 1_762_074_000;
+    for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+        Call {
+            tbl: PR,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, now)
+        .unwrap();
+    }
+    {
+        let mut ctx = Ctx::at(&mut conn, &reg, &dir, now);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.hold_for_gate(&mut ctx, Pr::InReview, "5 h stop", now + 3600)
+            .unwrap();
+    }
+
+    let (sessions, programs) = mocks_ending(None);
+    let end = End::of(&dir, &sessions, &programs);
+    let pr_key: PrKey = KEY.parse().unwrap();
+    let (stopped_ok, stopped_msg) = {
+        let mut ctx = Ctx::at(&mut conn, &reg, &dir, now + 10);
+        PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr_key, &end)
+    };
+    assert!(stopped_ok, "{stopped_msg}");
+    {
+        let ctx = Ctx::at(&mut conn, &reg, &dir, now + 10);
+        let stopped = PullRequest::load(&ctx, KEY).unwrap();
+        assert_eq!(stopped.state(), Pr::Stopped);
+        assert_eq!(stopped.left(&ctx).unwrap(), Some(Pr::InReview));
+        assert_eq!(stopped.gate(&ctx).unwrap(), None);
+    }
+
+    let starters = FakeStarters::ok("review started");
+    let (ok, msg) = {
+        let mut ctx = Ctx::at(&mut conn, &reg, &dir, now + 20);
+        PrHold::resume_with(&prw_pr::lane::DirectCtx::on(&mut ctx), KEY, &starters)
+    };
+    assert!(ok, "{msg}");
+    assert_eq!(starters.calls.borrow().as_slice(), &["review"]);
+    assert_eq!(
+        PullRequest::load(&Ctx::at(&mut conn, &reg, &dir, now + 20), KEY)
+            .unwrap()
+            .state(),
+        Pr::InReview
+    );
+    let _ = std::fs::remove_dir_all(path);
+}

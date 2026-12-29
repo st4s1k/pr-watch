@@ -326,9 +326,14 @@ impl Ticket {
         now: i64,
     ) -> Result<Moved, Error> {
         let (event, who) = (advance.event(), advance.who());
-        let leaving = (event == StepEvent::Stop)
-            .then(|| Ticket::of(conn, self.key()).step())
-            .flatten();
+        let leaving = if event == StepEvent::Stop {
+            match Ticket::of(conn, self.key()).step() {
+                Some(Step::WaitingForGate) => self.gate(conn)?.and_then(|gate| gate.resume_step()),
+                other => other,
+            }
+        } else {
+            None
+        };
         let moved = advance.send(conn, reg, now).map_err(|failure| {
             if failure.is_stale() {
                 Error::Stale
@@ -445,10 +450,10 @@ impl Ticket {
             Step::Plan => StepEvent::Plan,
             Step::Build => StepEvent::ChangeAsked,
             Step::Test => StepEvent::Test,
+            Step::Pr => StepEvent::PrOpened,
             Step::Read
             | Step::Waits
             | Step::PlanReady
-            | Step::Pr
             | Step::Finishing
             | Step::Local
             | Step::MovingJira

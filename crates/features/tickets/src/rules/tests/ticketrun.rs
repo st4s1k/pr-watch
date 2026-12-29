@@ -249,3 +249,13 @@ fn restart_facts_pick_release_or_fresh_only_for_open_unmerged_own_task_or_stale_
         RestartAction::None
     );
 }
+
+#[test]
+fn resume_at_preserves_pr_and_conversation_backed_steps() {
+    assert_eq!(ResumeAt::step(Some(Step::Pr), false), Step::Pr);
+    assert_eq!(ResumeAt::step(Some(Step::Build), true), Step::Build);
+    assert_eq!(ResumeAt::step(Some(Step::Test), true), Step::Test);
+    assert_eq!(ResumeAt::step(Some(Step::Plan), true), Step::Plan);
+    assert_eq!(ResumeAt::step(Some(Step::Build), false), Step::Read);
+    assert_eq!(ResumeAt::step(Some(Step::WaitingForGate), true), Step::Read);
+}

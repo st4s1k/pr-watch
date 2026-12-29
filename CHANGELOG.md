@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Move gated PRs on GitHub changes and keep the gated step when stopping
+
+- **Fixed** A PR in `Waiting for gate` now moves on when checks pass, conflicts resolve, or findings close on GitHub.
+  Auto-merge no longer stalls behind a resolved gated state, and gate reopen checks skip work that is already gone.
+- **Fixed** Stopping a PR or ticket in `Waiting for gate` now works and keeps its gated step.
+  Resuming returns to that step instead of refusing to stop or resetting a ticket to `Reading`.
+- **Fixed** Recording a usage gate hold during review start now keeps existing non-usage holds and logs database write errors.
+
 ### Offer Restart on open unmerged own-task or stale-done tickets
 
 - **Fixed** Open tickets that are your own task without a merged pull request now show a `Restart` button on My tickets and in Detail.

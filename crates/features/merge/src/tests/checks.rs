@@ -481,3 +481,85 @@ fn begin_in_enters_waiting_for_gate_through_write_lane_on_read_only_read() {
     assert_eq!(gate.until, reopen);
     std::env::remove_var("PRW_NOW");
 }
+
+#[test]
+fn gate_reopen_skips_check_failing_when_checks_are_green() {
+    use prw_core::plan::Plan;
+    use prw_pr::engine::PrGate;
+    use prw_pr::picture::Review;
+
+    let mut world = World::new("check-gate-reopen-green");
+    let reopen = NOW + 3600;
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(NOW));
+    std::fs::write(
+        world.state_dir.config(),
+        serde_json::json!({
+            "me": "me",
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "auto_merge": {"on": true},
+            "sessions": {"cli": "claude", "usage_fallback": false},
+            "usage": {"read": true, "stop_window": 90}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    world.pr(KEY, Pr::CheckFailing, red(RUN));
+    {
+        let mut ctx = world.ctx(NOW);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.hold_for_gate(&mut ctx, Pr::CheckFailing, "5 h stop", reopen)
+            .unwrap();
+    }
+    let green = Picture {
+        key: KEY.into(),
+        mine: true,
+        head: "a000167".parse().ok(),
+        base: "main".into(),
+        main: "main".into(),
+        checks: Required {
+            passed: 2,
+            total: 2,
+            ..Required::default()
+        },
+        reviews: vec![
+            Review {
+                mine: true,
+                head: "a000167".parse().ok(),
+                ..Review::default()
+            },
+            Review {
+                by: "ann".into(),
+                state: "APPROVED".into(),
+                head: "a000167".parse().ok(),
+                by_a_person: true,
+                ..Review::default()
+            },
+        ],
+        merge_facts: prw_pr::picture::MergeFacts {
+            review_decision: "APPROVED".into(),
+            ..Default::default()
+        },
+        ..Picture::default()
+    };
+    world.picture(KEY, green);
+
+    let mut mocks = Mocks::default();
+    mocks.claude.expect_plan().returning(move || {
+        Ok(Plan {
+            week: 10.0,
+            week_reset: prw_types::clock::stamp(reopen),
+            window: Some(10.0),
+            window_reset: Some(prw_types::clock::stamp(reopen)),
+            kind: None,
+        })
+    });
+    mocks.sessions.expect_start().never();
+    let merge = mocks.merge();
+    let mut ctx = world.ctx(NOW + 60);
+    ctx.auto_branch.merge = true;
+    Checks::sessions(&mut ctx, &merge).unwrap();
+
+    assert_eq!(world.state(KEY), Pr::Merging);
+    assert_eq!(PrGate::read(&world.conn, KEY).unwrap(), None);
+    std::env::remove_var("PRW_NOW");
+}

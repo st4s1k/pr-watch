@@ -58,6 +58,13 @@ impl Hold {
         )
     }
 
+    pub fn upsert(conn: &mut Db, key: &str, hold: Hold) -> Result<(), Failure> {
+        let mut holds = Self::kept(conn, key)?;
+        holds.retain(|existing| existing.reason != hold.reason);
+        holds.push(hold);
+        Self::put(conn, key, holds)
+    }
+
     pub fn clear(conn: &mut Db, key: &str) -> Result<(), Failure> {
         Self::put(conn, key, Vec::new())
     }

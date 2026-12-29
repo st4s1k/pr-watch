@@ -717,3 +717,67 @@ fn an_unreadable_sessions_table_stops_rebase_at_once() {
     assert!(why.store, "{why:?}");
     assert!(said.is_empty(), "{said:?}");
 }
+
+#[test]
+fn gate_reopen_skips_conflicts_when_conflict_is_resolved() {
+    use prw_core::plan::Plan;
+    use prw_pr::engine::PrGate;
+    use prw_pr::picture::Review;
+
+    let mut world = World::new("rebase-gate-reopen-resolved");
+    let reopen = NOW + 3600;
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(NOW));
+    std::fs::write(
+        world.state_dir.config(),
+        serde_json::json!({
+            "me": "me",
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "auto_rebase": {"on": true},
+            "solve_conflicts": {"on": true},
+            "sessions": {"cli": "claude", "usage_fallback": false},
+            "usage": {"read": true, "stop_window": 90}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conflicted = picture("0000111");
+    conflicted.main_diff.conflicts = true;
+    world.pr(KEY, Pr::ConflictsWithMain, conflicted);
+    {
+        let mut ctx = world.ctx(NOW);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.hold_for_gate(&mut ctx, Pr::ConflictsWithMain, "5 h stop", reopen)
+            .unwrap();
+    }
+    let mut resolved = picture("0000111");
+    resolved.reviews.push(Review {
+        mine: true,
+        head: "0000111".parse().ok(),
+        ..Review::default()
+    });
+    prw_store::keep::Keep::on(&world.conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            KEY,
+            NOW + 30,
+            &serde_json::to_string(&resolved).unwrap(),
+        )
+        .unwrap();
+
+    let mut mocks = pushes_nothing();
+    mocks.claude.expect_plan().returning(move || {
+        Ok(Plan {
+            week: 10.0,
+            week_reset: prw_types::clock::stamp(reopen),
+            window: Some(10.0),
+            window_reset: Some(prw_types::clock::stamp(reopen)),
+            kind: None,
+        })
+    });
+    mocks.sessions.expect_start().never();
+    acted(&mut world, &mocks, NOW + 60);
+
+    assert_eq!(world.state(KEY), Pr::WaitsForApproval);
+    assert_eq!(PrGate::read(&world.conn, KEY).unwrap(), None);
+    std::env::remove_var("PRW_NOW");
+}

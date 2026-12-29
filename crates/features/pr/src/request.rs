@@ -193,9 +193,15 @@ impl PullRequest {
     }
 
     pub fn stop(&self, ctx: &mut Ctx) -> Result<Pr, Failure> {
+        let gate_resume = if self.state == Pr::WaitingForGate {
+            self.gate(ctx)?.and_then(|gate| gate.resume_state())
+        } else {
+            None
+        };
         let decision = RequestRule::stop(&StopSnap {
             key: self.key(),
             state: self.state,
+            gate_resume,
             version: self.version(),
             table: ctx.table()?,
         })?;

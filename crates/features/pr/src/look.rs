@@ -13,7 +13,7 @@ use crate::call;
 use crate::cutread::CutHold;
 use crate::debate::Debate;
 use crate::engine::{
-    main_key, PrivateHead, MAIN_RED, PASS_ENDED, PASS_MARK, PR, RERUN, STAGED_UNREAD,
+    main_key, PrGate, PrivateHead, MAIN_RED, PASS_ENDED, PASS_MARK, PR, RERUN, STAGED_UNREAD,
 };
 use crate::fact::{Fact, BEFORE_FACT, CALLED_FOR};
 use crate::items::{ItemRow, DETAIL};
@@ -220,6 +220,10 @@ impl<'a> Look<'a> {
             picture.last_fact = Fact::noted(self.conn, BEFORE_FACT, key, kept.since)?;
             let unnoted = call::for_open_work(&kept.why).then_some(Fact::Findings);
             picture.called_for = Fact::noted(self.conn, CALLED_FOR, key, kept.since)?.or(unnoted);
+            if Pr::parse(&kept.state) == Some(Pr::WaitingForGate) {
+                picture.gate_resume =
+                    PrGate::read(self.conn, key)?.and_then(|gate| gate.resume_state());
+            }
         }
         picture.merge_flags.hold = !(self.auto_branch.merge
             && keep::Keep::on(self.conn)

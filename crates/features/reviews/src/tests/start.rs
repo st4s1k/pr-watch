@@ -2835,4 +2835,104 @@ mod parts {
         );
         assert_eq!(PrGate::read(&w.conn, KEY).unwrap(), None);
     }
+
+    #[test]
+    fn start_one_gate_hold_preserves_non_usage_holds_and_logs_write_errors() {
+        use prw_core::plan::Plan;
+
+        let mut w = World::new("start-one-gate-holds");
+        setup_launch(&mut w, false);
+        let reopen = NOW + 3600;
+        std::env::set_var("PRW_NOW", clock::stamp(NOW));
+        Settings::put(
+            &w.state_dir(),
+            &["sessions", "cli"],
+            serde_json::json!("claude"),
+        )
+        .unwrap();
+        Settings::put(
+            &w.state_dir(),
+            &["sessions", "usage_fallback"],
+            serde_json::json!(false),
+        )
+        .unwrap();
+        Settings::put(&w.state_dir(), &["usage", "read"], serde_json::json!(true)).unwrap();
+        Settings::put(
+            &w.state_dir(),
+            &["usage", "stop_window"],
+            serde_json::json!(90),
+        )
+        .unwrap();
+        Entry {
+            at: NOW - 100,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        let existing = Hold {
+            reason: Reason::Hours,
+            since: NOW - 300,
+            until: Some(NOW + 1800),
+            limit: None,
+        };
+        Hold::put(&mut w.conn, KEY, vec![existing.clone()]).unwrap();
+        let mut mocks = Mocks::default();
+        fake_facts(&mut mocks.host);
+        mocks.notifier.expect_send().returning(|_, _| ());
+        mocks.claude.expect_plan().returning(move || {
+            Ok(Plan {
+                week: 95.0,
+                week_reset: clock::stamp(reopen),
+                window: Some(95.0),
+                window_reset: Some(clock::stamp(reopen)),
+                kind: None,
+            })
+        });
+        let started = w.ctx(|sd, sessions, programs, ctx| {
+            mocks
+                .reviews(sd, sessions, programs)
+                .start()
+                .start_one(ctx, KEY, false)
+        });
+        assert!(!started);
+        let holds = Hold::kept(&w.conn, KEY).unwrap();
+        assert!(
+            holds.iter().any(|h| h.reason == Reason::Hours),
+            "existing non-usage hold must be preserved: {holds:?}"
+        );
+        assert!(
+            holds.iter().any(|h| h.reason == Reason::Usage),
+            "usage hold must be added: {holds:?}"
+        );
+
+        prw_store::testhelp::TestDb::refuse_inserts_of(
+            &w.state_dir().db(),
+            "serve",
+            "note:review-gate:%",
+            "disk full",
+        )
+        .unwrap();
+        prw_store::testhelp::TestDb::refuse_updates_of(
+            &w.state_dir().db(),
+            "serve",
+            "note:review-gate:%",
+            "disk full",
+        )
+        .unwrap();
+        let (_, logged) = prw_core::log::captured(|| {
+            w.ctx(|sd, sessions, programs, ctx| {
+                mocks
+                    .reviews(sd, sessions, programs)
+                    .start()
+                    .start_one(ctx, KEY, false)
+            })
+        });
+        assert!(
+            logged
+                .iter()
+                .any(|line| line.contains("hold review for gate")),
+            "sync_gate write error must be logged: {logged:?}"
+        );
+        std::env::remove_var("PRW_NOW");
+    }
 }

@@ -1803,3 +1803,158 @@ fn stopped_ticket_resume_starts_fresh_agy_build_instead_of_resuming_claude_fallb
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn stopping_gated_ticket_preserves_resume_step_and_resumes_back() {
+    use prw_core::state::State;
+
+    let reopen = T0 + 3600;
+    let conv_id = "00000000-0000-0000-0000-000000000090";
+    for (resume_to, events) in [
+        (Step::Plan, &[("plan", "session:b")][..]),
+        (
+            Step::Build,
+            &[
+                ("plan", "session:b"),
+                ("written", "session:b"),
+                ("build_it", "you"),
+            ][..],
+        ),
+        (
+            Step::Test,
+            &[
+                ("plan", "session:b"),
+                ("written", "session:b"),
+                ("build_it", "you"),
+                ("test", "session:b"),
+            ][..],
+        ),
+        (
+            Step::Pr,
+            &[
+                ("plan", "session:b"),
+                ("written", "session:b"),
+                ("build_it", "you"),
+                ("test", "session:b"),
+                ("pr_opened", "session:b"),
+            ][..],
+        ),
+    ] {
+        let name = format!("stop-gated-{}", resume_to.def().id);
+        let (path, dir, mut conn, reg) = setup(&name, false);
+        let checkout = path.join("checkout");
+        std::fs::create_dir_all(&checkout).unwrap();
+        let prev_claude_dir = std::env::var_os("CLAUDE_CONFIG_DIR");
+        let claude_dir = path.join("claude");
+        let slug = checkout
+            .to_string_lossy()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect::<String>();
+        let conv_dir = claude_dir.join("projects").join(slug);
+        std::fs::create_dir_all(&conv_dir).unwrap();
+        std::fs::write(conv_dir.join(format!("{conv_id}.jsonl")), "{}\n").unwrap();
+        std::env::set_var("CLAUDE_CONFIG_DIR", &claude_dir);
+
+        let key = "PRJ-90";
+        Read::keep(
+            &mut conn,
+            Arc::new(json!({
+                "rows": [
+                    {"key": key, "title": "Gated task", "mine": true, "category": "indeterminate", "components": []}
+                ]
+            })),
+        );
+        for &(event, by) in events {
+            Call {
+                tbl: TABLE,
+                key,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, T0)
+            .unwrap();
+        }
+        let sid: prw_types::SessionId = format!("{key}-orders-build").parse().unwrap();
+        let rec = Record {
+            kind: if resume_to == Step::Plan {
+                Kind::Plan
+            } else {
+                Kind::Build
+            },
+            key: prw_sessions::SessionKey::parse(key),
+            folder: checkout.to_string_lossy().into_owned(),
+            conversation: conv_id.parse().ok(),
+            state: "ended".into(),
+            cli: prw_core::cli::Cli::Claude,
+            host: Some(sid.clone()),
+            ..Record::new(sid.clone())
+        };
+        Record::claim(&mut conn, &rec, false).unwrap();
+        Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
+        Work {
+            repo: "orders".into(),
+            folder: checkout.to_string_lossy().into_owned(),
+            branch: "PRJ-90-task".into(),
+        }
+        .keep(&mut conn, key)
+        .unwrap();
+
+        Ticket::of(&conn, key)
+            .hold_for_gate(
+                &mut conn,
+                &reg,
+                resume_to,
+                &prw_sessions::Held {
+                    limit: "5 h stop",
+                    until: reopen,
+                },
+                T0 + 10,
+            )
+            .unwrap();
+        assert_eq!(Ticket::of(&conn, key).step(), Some(Step::WaitingForGate));
+
+        let reg_arc = Arc::new(reg);
+        let mut parts = RunParts {
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
+        parts.sessions.expect_list().returning(Vec::new);
+        parts
+            .sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        if resume_to != Step::Pr {
+            parts
+                .sessions
+                .expect_start()
+                .times(1)
+                .returning(|_, _, _, _| Ok(()));
+        }
+        let run = parts.run(&dir, None);
+
+        run.stop_in(&reg_arc, &Direct::on(&mut conn), key, None, T0 + 20)
+            .unwrap();
+        let stopped = Ticket::of(&conn, key);
+        assert_eq!(stopped.step(), Some(Step::Stopped), "{resume_to:?}");
+        assert_eq!(stopped.left(&conn), Some(resume_to), "{resume_to:?}");
+        assert_eq!(stopped.gate(&conn).unwrap(), None, "{resume_to:?}");
+
+        let resumed = run.resume_in(&reg_arc, &Direct::on(&mut conn), key, None, T0 + 30);
+        match prev_claude_dir {
+            Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+            None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+        }
+        resumed.unwrap();
+        assert_eq!(
+            Ticket::of(&conn, key).step(),
+            Some(resume_to),
+            "{resume_to:?}"
+        );
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+}

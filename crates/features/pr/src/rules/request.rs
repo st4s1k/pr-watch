@@ -45,6 +45,7 @@ pub struct EnterSnap<'a> {
 pub struct StopSnap<'a> {
     pub key: &'a str,
     pub state: Pr,
+    pub gate_resume: Option<Pr>,
     pub version: i64,
     pub table: &'a TableDef,
 }
@@ -160,7 +161,7 @@ impl RequestRule {
     pub fn stop(snap: &StopSnap<'_>) -> Result<Decision<RequestAction>, Failure> {
         if !STOPPABLE.contains(&snap.state) {
             return Err(refused(format!(
-                "only Fixing, Conflicts with main, Check failing and Reworking stop; it is {}",
+                "only Fixing, Conflicts with main, Check failing, Reworking and Waiting for gate stop; it is {}",
                 def(snap.state).word
             )));
         }
@@ -173,14 +174,23 @@ impl RequestRule {
             version: snap.version,
             table: snap.table,
         });
-        decision.changes.insert(
-            0,
-            Change::NoteText {
+        let stopped_from = if snap.state == Pr::WaitingForGate {
+            snap.gate_resume
+        } else {
+            Some(snap.state)
+        };
+        let note = match stopped_from {
+            Some(from) => Change::NoteText {
                 kind: STOPPED_FROM,
                 key: snap.key.to_string(),
-                value: snap.state.id().to_string(),
+                value: from.id().to_string(),
             },
-        );
+            None => Change::Clear {
+                kind: STOPPED_FROM,
+                key: snap.key.to_string(),
+            },
+        };
+        decision.changes.insert(0, note);
         Ok(decision)
     }
 

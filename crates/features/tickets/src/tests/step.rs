@@ -242,6 +242,7 @@ fn a_stopped_ticket_goes_back_to_its_step_for_you_never_for_a_late_session_word(
         ("plan", "plan"),
         ("change_asked", "build"),
         ("test", "test"),
+        ("pr_opened", "pr"),
     ] {
         assert_eq!(to(event, Who::You).as_deref(), Some(back), "{event}");
         assert_eq!(to(event, Who::App).as_deref(), Some(back), "{event}");

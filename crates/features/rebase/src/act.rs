@@ -267,6 +267,52 @@ impl Act {
         Self::turn(ctx, rebases, key, &looks, By::Job)
     }
 
+    fn reopen_gate(
+        ctx: &mut Ctx,
+        rebases: Rebases,
+        key: &str,
+        pr: PullRequest,
+    ) -> Result<Option<PullRequest>, Failure> {
+        if !pr.is_waiting_for_gate()
+            || pr.gate(ctx)?.and_then(|gate| gate.resume_state()) != Some(Pr::ConflictsWithMain)
+        {
+            return Ok(Some(pr));
+        }
+        match Handover::gate_for(
+            ctx.conn,
+            rebases.state_dir,
+            Kind::Conflict,
+            ctx.now,
+            rebases.claude,
+            rebases.notifier,
+        ) {
+            Ok(Some(still_held)) => {
+                let gate = PrGate {
+                    resume_to: Pr::ConflictsWithMain.id().to_string(),
+                    limit: still_held.limit.to_string(),
+                    until: still_held.until,
+                };
+                PrGate::keep(ctx.conn, key, &gate)?;
+                Ok(None)
+            }
+            Ok(None) => {
+                let picture = ctx.picture(key)?;
+                if !picture.main_diff.conflicts || picture.merged || picture.closed {
+                    if let Some(next) = pr.moved_by(&picture) {
+                        pr.enter(ctx, next, Who::App, "usage gate reopened")?;
+                    }
+                    return Ok(None);
+                }
+                pr.enter(ctx, Pr::ConflictsWithMain, Who::App, "usage gate reopened")?;
+                PullRequest::read(ctx, key)
+            }
+            Err(why) => {
+                log::action(&format!("{key}: gate check failed: {why}"));
+                Ok(None)
+            }
+        }
+    }
+
     fn turn(
         ctx: &mut Ctx,
         rebases: Rebases,
@@ -274,42 +320,12 @@ impl Act {
         looks: &Looks,
         by: By,
     ) -> Result<(), Failure> {
-        let Some(mut pr) = PullRequest::read(ctx, key)? else {
+        let Some(pr) = PullRequest::read(ctx, key)? else {
             return Ok(());
         };
-        if pr.is_waiting_for_gate()
-            && pr.gate(ctx)?.and_then(|gate| gate.resume_state()) == Some(Pr::ConflictsWithMain)
-        {
-            match Handover::gate_for(
-                ctx.conn,
-                rebases.state_dir,
-                Kind::Conflict,
-                ctx.now,
-                rebases.claude,
-                rebases.notifier,
-            ) {
-                Ok(Some(still_held)) => {
-                    let gate = PrGate {
-                        resume_to: Pr::ConflictsWithMain.id().to_string(),
-                        limit: still_held.limit.to_string(),
-                        until: still_held.until,
-                    };
-                    PrGate::keep(ctx.conn, key, &gate)?;
-                    return Ok(());
-                }
-                Ok(None) => {
-                    pr.enter(ctx, Pr::ConflictsWithMain, Who::App, "usage gate reopened")?;
-                    let Some(reloaded) = PullRequest::read(ctx, key)? else {
-                        return Ok(());
-                    };
-                    pr = reloaded;
-                }
-                Err(why) => {
-                    log::action(&format!("{key}: gate check failed: {why}"));
-                    return Ok(());
-                }
-            }
-        }
+        let Some(mut pr) = Self::reopen_gate(ctx, rebases, key, pr)? else {
+            return Ok(());
+        };
         if let Some(moved) = Self::free_from_fixing(ctx, &pr)? {
             pr = moved;
         }

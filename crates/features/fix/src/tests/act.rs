@@ -752,3 +752,81 @@ fn pr_gate_hold_pauses_late_clock_auto_resumes_and_handles_overrides() {
     assert_eq!(PrGate::read(&world.conn, KEY).unwrap(), None);
     std::env::remove_var("PRW_NOW");
 }
+
+#[test]
+fn gate_reopen_skips_fixing_when_findings_are_closed() {
+    use prw_core::plan::Plan;
+    use prw_pr::engine::PrGate;
+    use prw_pr::picture::Review;
+
+    let mut world = World::holding("fix-gate-reopen-closed", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    let reopen = NOW + 3600;
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(NOW));
+    std::fs::write(
+        world.state_dir.config(),
+        serde_json::json!({
+            "me": "me",
+            "notifications": false,
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "auto_fix": {"on": true},
+            "sessions": {"cli": "claude", "usage_fallback": false},
+            "usage": {"read": true, "stop_window": 90}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    {
+        let mut ctx = world.ctx(NOW);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.hold_for_gate(&mut ctx, Pr::Fixing, "5 h stop", reopen)
+            .unwrap();
+    }
+    {
+        let mut ctx = world.ctx(NOW + 30);
+        PrItem::close_all(&mut ctx, KEY).unwrap();
+    }
+    let mut clean = picture();
+    clean.reviews.push(Review {
+        mine: true,
+        head: clean.head.clone(),
+        ..Review::default()
+    });
+    prw_store::keep::Keep::on(&world.conn)
+        .put_picture(PR, KEY, NOW + 30, &serde_json::to_string(&clean).unwrap())
+        .unwrap();
+
+    let mut mocks = Mocks::default();
+    mocks.claude.expect_plan().returning(move || {
+        Ok(Plan {
+            week: 10.0,
+            week_reset: prw_types::clock::stamp(reopen),
+            window: Some(10.0),
+            window_reset: Some(prw_types::clock::stamp(reopen)),
+            kind: None,
+        })
+    });
+    mocks.sessions.expect_start().never();
+    mocks.sessions.expect_list().returning(Vec::new);
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+
+    let state_dir = world.state_dir.clone();
+    let version_before = PullRequest::load(&world.ctx(NOW + 60), KEY)
+        .unwrap()
+        .version();
+    Act::each(&mut world.ctx(NOW + 60), mocks.fixes(&state_dir));
+
+    let after = PullRequest::load(&world.ctx(NOW + 60), KEY).unwrap();
+    assert_eq!(after.state(), Pr::WaitsForApproval);
+    assert_eq!(
+        after.version(),
+        version_before + 1,
+        "must leave WaitingForGate directly without re-entering Fixing"
+    );
+    assert_eq!(PrGate::read(&world.conn, KEY).unwrap(), None);
+    std::env::remove_var("PRW_NOW");
+}

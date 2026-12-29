@@ -601,7 +601,7 @@ impl TicketRun<'_> {
             } else {
                 ResumeAt::step(left, has_conversation)
             };
-            if !(was_gated && target == Step::Pr) {
+            if target != Step::Pr {
                 if let Some(line) = ticket.on_it(self.state_dir, conn, self.branches)? {
                     return Err(Error::Refused(line));
                 }
@@ -617,7 +617,7 @@ impl TicketRun<'_> {
                 ticket.resume_at(conn, &shared, target, pinned, now)
             }
         })??;
-        let resumed = if was_gated && target == Step::Pr {
+        let resumed = if target == Step::Pr {
             crate::parts::Parts { run: self }.resume_by_hand_in(lane, key)
         } else {
             match &session {

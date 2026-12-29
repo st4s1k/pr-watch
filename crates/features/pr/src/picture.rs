@@ -560,6 +560,8 @@ pub struct Picture {
     #[serde(skip)]
     pub called_for: Option<Fact>,
     #[serde(skip)]
+    pub gate_resume: Option<Pr>,
+    #[serde(skip)]
     pub merge_flags: MergeFlags,
     #[serde(skip)]
     pub held: Option<String>,

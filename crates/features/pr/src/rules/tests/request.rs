@@ -11,6 +11,7 @@ fn stop_pins_version_and_writes_stopped_from_plain_text_note() {
     let decision = RequestRule::stop(&StopSnap {
         key: "o#1",
         state: Pr::Fixing,
+        gate_resume: None,
         version: 7,
         table: &table,
     })
@@ -22,6 +23,23 @@ fn stop_pins_version_and_writes_stopped_from_plain_text_note() {
     assert!(matches!(
         decision.changes[1],
         Change::Move(ref m) if m.read == 7 && m.by == Who::You
+    ));
+
+    let gated = RequestRule::stop(&StopSnap {
+        key: "o#1",
+        state: Pr::WaitingForGate,
+        gate_resume: Some(Pr::CheckFailing),
+        version: 9,
+        table: &table,
+    })
+    .unwrap();
+    assert!(matches!(
+        gated.changes[0],
+        Change::NoteText { kind: STOPPED_FROM, ref value, .. } if value == "check_failing"
+    ));
+    assert!(matches!(
+        gated.changes[1],
+        Change::Move(ref m) if m.read == 9 && m.by == Who::You
     ));
 }
 

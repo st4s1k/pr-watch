@@ -138,11 +138,12 @@ const QUIET_FROM: [Pr; 4] = [
     Pr::ReadyToMerge,
 ];
 
-pub const STOPPABLE: [Pr; 4] = [
+pub const STOPPABLE: [Pr; 5] = [
     Pr::Fixing,
     Pr::ConflictsWithMain,
     Pr::CheckFailing,
     Pr::Reworking,
+    Pr::WaitingForGate,
 ];
 
 const GATE_FROM: [Pr; 4] = [
@@ -242,6 +243,7 @@ const REWORKING_LINKS: &[Link<Pr>] = &[
 ];
 
 const STOPPED_LINKS: &[Link<Pr>] = &[
+    link(PrEvent::ReviewAgain, Pr::InReview, YOU).quiet(),
     link(PrEvent::ResumeFixing, Pr::Fixing, YOU).quiet(),
     link(PrEvent::ResumeConflicts, Pr::ConflictsWithMain, YOU).quiet(),
     link(PrEvent::ResumeCheck, Pr::CheckFailing, YOU).quiet(),
@@ -253,7 +255,6 @@ const WAITING_FOR_GATE_LINKS: &[Link<Pr>] = &[
     link(PrEvent::ResumeFixing, Pr::Fixing, YOU_OR_APP).quiet(),
     link(PrEvent::ResumeConflicts, Pr::ConflictsWithMain, YOU_OR_APP).quiet(),
     link(PrEvent::ResumeCheck, Pr::CheckFailing, YOU_OR_APP).quiet(),
-    link(PrEvent::Stop, Pr::Stopped, YOU).quiet(),
 ];
 
 const MERGING_LINKS: &[Link<Pr>] = &[
@@ -351,7 +352,15 @@ impl State for Pr {
                     && !def(to).end
                     && !matches!(
                         (from, to),
-                        (Pr::MergeRefused, Pr::Merging) | (Pr::YourCall, Pr::BehindMain)
+                        (Pr::MergeRefused, Pr::Merging)
+                            | (Pr::YourCall, Pr::BehindMain)
+                            | (
+                                Pr::WaitingForGate,
+                                Pr::InReview
+                                    | Pr::Fixing
+                                    | Pr::ConflictsWithMain
+                                    | Pr::CheckFailing
+                            )
                     );
                 if wanted && allowed && !tos.contains(&to) {
                     tos.push(to);
@@ -421,177 +430,77 @@ impl Pr {
     }
 
     pub fn answer(self, fact: Fact) -> Answer {
+        if fact == Fact::Unsure {
+            return Answer::Wait;
+        }
         match self {
-            Pr::Fixing | Pr::Pushing | Pr::CheckFailing | Pr::Reworking | Pr::WaitingForGate => {
-                Self::answer_unless_unsure(fact, Answer::Owner)
+            Pr::Fixing | Pr::Pushing | Pr::CheckFailing | Pr::Reworking => Answer::Owner,
+            Pr::Draft | Pr::Held | Pr::Stopped => Answer::Yours,
+            Pr::Merged | Pr::Closed => Answer::Wait,
+            Pr::ChecksRunning
+            | Pr::WaitsForApproval
+            | Pr::ReadyToMerge
+            | Pr::Merging
+            | Pr::InReview
+            | Pr::BehindMain
+            | Pr::ConflictsWithMain
+            | Pr::Staged
+            | Pr::YourCall
+            | Pr::MergeRefused
+            | Pr::WaitingForGate => self.answer_open(fact),
+        }
+    }
+
+    fn answer_open(self, fact: Fact) -> Answer {
+        match fact {
+            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+            Fact::Conflicts => {
+                if matches!(self, Pr::BehindMain | Pr::ConflictsWithMain) {
+                    Answer::Owner
+                } else if self == Pr::Staged {
+                    Answer::Take
+                } else {
+                    Answer::Twice
+                }
             }
-            Pr::Draft | Pr::Held | Pr::Stopped => Self::answer_unless_unsure(fact, Answer::Yours),
-            Pr::Merged | Pr::Closed => Self::answer_unless_unsure(fact, Answer::Wait),
-            Pr::ChecksRunning | Pr::WaitsForApproval | Pr::ReadyToMerge => {
-                self.answer_waiting(fact)
+            Fact::Behind => {
+                if self == Pr::BehindMain {
+                    Answer::Owner
+                } else if self == Pr::Staged {
+                    Answer::Take
+                } else {
+                    Answer::Twice
+                }
             }
-            Pr::Merging => Self::answer_merging(fact),
-            Pr::InReview => Self::answer_in_review(fact),
-            Pr::BehindMain => Self::answer_behind_main(fact),
-            Pr::ConflictsWithMain => Self::answer_conflicts_with_main(fact),
-            Pr::Staged => Self::answer_staged(fact),
-            Pr::YourCall | Pr::MergeRefused => Self::answer_your_call(fact),
-        }
-    }
-
-    fn answer_unless_unsure(fact: Fact, other: Answer) -> Answer {
-        match fact {
-            Fact::Unsure => Answer::Wait,
-            Fact::Merged
-            | Fact::Closed
-            | Fact::Conflicts
-            | Fact::StagedUnread
-            | Fact::StagedHeld
-            | Fact::StagedPush
-            | Fact::Behind
-            | Fact::ChangeAsked
-            | Fact::ChecksRed
-            | Fact::Answered
-            | Fact::Findings
-            | Fact::Unreviewed
-            | Fact::ChecksRunning
-            | Fact::ReadyToMerge
-            | Fact::ReadyToMergeHeld
-            | Fact::WaitsForApproval => other,
-        }
-    }
-
-    fn answer_waiting(self, fact: Fact) -> Answer {
-        match fact {
-            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-            _ if fact.state() == self => Answer::Wait,
-            Fact::Conflicts | Fact::Behind => Answer::Twice,
-            Fact::StagedUnread
-            | Fact::StagedHeld
-            | Fact::StagedPush
-            | Fact::ChangeAsked
-            | Fact::ChecksRed
-            | Fact::Answered
-            | Fact::Findings
-            | Fact::Unreviewed
-            | Fact::ChecksRunning
-            | Fact::ReadyToMerge
-            | Fact::ReadyToMergeHeld
-            | Fact::WaitsForApproval => Answer::Take,
-        }
-    }
-
-    fn answer_merging(fact: Fact) -> Answer {
-        match fact {
-            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-            Fact::ReadyToMerge => Answer::Owner,
-            Fact::Conflicts | Fact::Behind => Answer::Twice,
-            Fact::StagedUnread
-            | Fact::StagedHeld
-            | Fact::StagedPush
-            | Fact::ChangeAsked
-            | Fact::ChecksRed
-            | Fact::Answered
-            | Fact::Findings
-            | Fact::Unreviewed
-            | Fact::ChecksRunning
-            | Fact::ReadyToMergeHeld
-            | Fact::WaitsForApproval => Answer::Take,
-        }
-    }
-
-    fn answer_in_review(fact: Fact) -> Answer {
-        match fact {
-            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-            Fact::Unreviewed | Fact::StagedUnread | Fact::Answered => Answer::Owner,
-            Fact::Conflicts | Fact::Behind => Answer::Twice,
-            Fact::StagedHeld
-            | Fact::StagedPush
-            | Fact::ChangeAsked
-            | Fact::ChecksRed
-            | Fact::Findings
-            | Fact::ChecksRunning
-            | Fact::ReadyToMerge
-            | Fact::ReadyToMergeHeld
-            | Fact::WaitsForApproval => Answer::Take,
-        }
-    }
-
-    fn answer_behind_main(fact: Fact) -> Answer {
-        match fact {
-            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-            Fact::Conflicts | Fact::Behind => Answer::Owner,
-            Fact::StagedUnread
-            | Fact::StagedHeld
-            | Fact::StagedPush
-            | Fact::ChangeAsked
-            | Fact::ChecksRed
-            | Fact::Answered
-            | Fact::Findings
-            | Fact::Unreviewed
-            | Fact::ChecksRunning
-            | Fact::ReadyToMerge
-            | Fact::ReadyToMergeHeld
-            | Fact::WaitsForApproval => Answer::Take,
-        }
-    }
-
-    fn answer_conflicts_with_main(fact: Fact) -> Answer {
-        match fact {
-            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-            Fact::Conflicts => Answer::Owner,
-            Fact::Behind => Answer::Twice,
-            Fact::StagedUnread
-            | Fact::StagedHeld
-            | Fact::StagedPush
-            | Fact::ChangeAsked
-            | Fact::ChecksRed
-            | Fact::Answered
-            | Fact::Findings
-            | Fact::Unreviewed
-            | Fact::ChecksRunning
-            | Fact::ReadyToMerge
-            | Fact::ReadyToMergeHeld
-            | Fact::WaitsForApproval => Answer::Take,
-        }
-    }
-
-    fn answer_staged(fact: Fact) -> Answer {
-        match fact {
-            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-            Fact::StagedHeld => Answer::Yours,
-            Fact::Conflicts
-            | Fact::StagedUnread
-            | Fact::StagedPush
-            | Fact::Behind
-            | Fact::ChangeAsked
-            | Fact::ChecksRed
-            | Fact::Answered
-            | Fact::Findings
-            | Fact::Unreviewed
-            | Fact::ChecksRunning
-            | Fact::ReadyToMerge
-            | Fact::ReadyToMergeHeld
-            | Fact::WaitsForApproval => Answer::Take,
-        }
-    }
-
-    fn answer_your_call(fact: Fact) -> Answer {
-        match fact {
-            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-            Fact::Conflicts | Fact::Behind => Answer::Twice,
-            Fact::StagedUnread
-            | Fact::StagedHeld
-            | Fact::StagedPush
-            | Fact::ChangeAsked
-            | Fact::ChecksRed
-            | Fact::Answered
-            | Fact::Findings
-            | Fact::Unreviewed
-            | Fact::ChecksRunning
-            | Fact::ReadyToMerge
-            | Fact::ReadyToMergeHeld
-            | Fact::WaitsForApproval => Answer::Take,
+            Fact::StagedHeld => {
+                if self == Pr::Staged {
+                    Answer::Yours
+                } else {
+                    Answer::Take
+                }
+            }
+            Fact::ReadyToMerge => {
+                if self == Pr::Merging {
+                    Answer::Owner
+                } else {
+                    Answer::Take
+                }
+            }
+            Fact::Unreviewed | Fact::StagedUnread | Fact::Answered => {
+                if self == Pr::InReview {
+                    Answer::Owner
+                } else {
+                    Answer::Take
+                }
+            }
+            Fact::ChecksRunning | Fact::ReadyToMergeHeld | Fact::WaitsForApproval => {
+                if fact.state() == self {
+                    Answer::Wait
+                } else {
+                    Answer::Take
+                }
+            }
+            Fact::StagedPush | Fact::ChangeAsked | Fact::ChecksRed | Fact::Findings => Answer::Take,
         }
     }
 
@@ -646,8 +555,32 @@ impl Pr {
         matches!(self, Pr::Fixing | Pr::CheckFailing | Pr::Reworking)
     }
 
+    fn gate_still_holds(picture: &Picture, fact: Fact) -> bool {
+        let Some(resume) = picture.gate_resume else {
+            return false;
+        };
+        if fact.state() == resume {
+            return true;
+        }
+        resume == Pr::InReview
+            && picture.pass.active
+            && matches!(
+                fact,
+                Fact::ChecksRunning
+                    | Fact::WaitsForApproval
+                    | Fact::ReadyToMerge
+                    | Fact::ReadyToMergeHeld
+            )
+    }
+
     fn answer_to(self, picture: &Picture, fact: Fact) -> Answer {
         let answer = self.answer(fact);
+        if self == Pr::WaitingForGate
+            && answer != Answer::Wait
+            && Self::gate_still_holds(picture, fact)
+        {
+            return Answer::Owner;
+        }
         if answer == Answer::Owner
             && picture.talk.owner_gone
             && self.ends_with_its_owner()

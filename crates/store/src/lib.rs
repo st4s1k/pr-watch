@@ -49,6 +49,7 @@ pub mod story;
 mod template;
 #[cfg(any(test, feature = "mocks"))]
 pub mod testhelp;
+pub mod ticketasks;
 mod tx;
 
 pub use applock::AppLock;
@@ -58,6 +59,7 @@ pub use change::DbChange;
 pub use chaterror::ChatError;
 pub use checkoutserror::CheckoutsError;
 pub use storeerror::StoreError;
+pub use ticketasks::TicketAsks;
 
 #[cfg(test)]
 #[path = "tests/error.rs"]

@@ -107,6 +107,7 @@ enum Doing {
     Act(ChatAct),
     Card,
     Needed(String),
+    NeededDismissed,
     Seen { n: i64, before: i64 },
     Clear,
     Widget(i64),
@@ -127,6 +128,7 @@ enum PressingAnswer {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChatEvent {
     Needed(String),
+    NeededDismissed,
     Seen,
 }
 
@@ -568,7 +570,7 @@ impl ChatState {
                 PressingAnswer::Unit(prw.ticket_build(build.clone())),
             ),
             "Not needed" => (
-                Doing::Card,
+                Doing::NeededDismissed,
                 PressingAnswer::Needed(prw.needed_press(AskPress::Dismiss {
                     id: message.fields.id.clone(),
                 })),
@@ -905,10 +907,18 @@ impl ChatState {
         let ok = result.is_ok();
         self.note = result.err().unwrap_or_default();
         self.read(prw);
-        if let Doing::Needed(ask) = doing {
-            ok.then_some(ChatEvent::Needed(ask))
-        } else {
-            None
+        match doing {
+            Doing::Needed(ask) => ok.then_some(ChatEvent::Needed(ask)),
+            Doing::NeededDismissed => ok.then_some(ChatEvent::NeededDismissed),
+            Doing::Open
+            | Doing::Send
+            | Doing::Say
+            | Doing::Act(_)
+            | Doing::Card
+            | Doing::Seen { .. }
+            | Doing::Clear
+            | Doing::Widget(_)
+            | Doing::Close(_) => None,
         }
     }
 
@@ -968,6 +978,11 @@ impl ChatState {
                 self.note = refusal(result);
                 self.read(prw);
                 result.is_ok().then_some(ChatEvent::Needed(ask))
+            }
+            Doing::NeededDismissed => {
+                self.note = refusal(result);
+                self.read(prw);
+                result.is_ok().then_some(ChatEvent::NeededDismissed)
             }
             Doing::Widget(n) => {
                 if let Some(shown) = self.surfaces.get_mut(&n) {

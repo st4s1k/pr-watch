@@ -14,6 +14,7 @@ pub struct TicketAsks {
     presses: Presses<Option<NeededOpened>>,
     outbox: Vec<AskPress>,
     opened: Vec<String>,
+    changed: bool,
     to_open: Vec<(String, PathBuf)>,
     files: BTreeMap<String, FileOpens>,
 }
@@ -21,6 +22,10 @@ pub struct TicketAsks {
 impl TicketAsks {
     pub fn take_opened(&mut self) -> Vec<String> {
         std::mem::take(&mut self.opened)
+    }
+
+    pub fn take_changed(&mut self) -> bool {
+        std::mem::take(&mut self.changed)
     }
 
     pub fn open_chat(&mut self, ask: String) {
@@ -123,6 +128,7 @@ impl TicketAsks {
             }
         }
         if went {
+            self.changed = true;
             self.read_needed(prw);
         }
         went

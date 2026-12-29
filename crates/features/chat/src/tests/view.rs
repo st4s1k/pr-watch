@@ -183,3 +183,113 @@ fn live_read_includes_turn_activity_while_busy_and_omits_it_when_idle() {
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+fn put_ask(conn: &mut Db, ask: &Value) {
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO ticket_asks (id, data) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET data = ?2",
+            prw_store::store::params![ask["id"].as_str().unwrap_or(""), ask.to_string()],
+        )
+    })
+    .unwrap();
+}
+
+#[test]
+fn ticket_needed_cards_and_waits_settle_from_ticket_asks_state() {
+    let dir = fresh_dir("prw-chat-view-ticket-needed");
+    let state_dir = StateDir::new(&dir);
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let chat = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
+    put_ask(
+        &mut conn,
+        &json!({"id": "ask1", "key": "PRJ-7", "state": "open", "chat": ""}),
+    );
+    put_ask(
+        &mut conn,
+        &json!({"id": "ask2", "key": "PRJ-7", "state": "open", "chat": ""}),
+    );
+    Chat::add(
+        &mut conn,
+        &chat.id,
+        "session",
+        "ticket-needed",
+        "First follow-up",
+        &json!({"id": "ask1", "what": "First follow-up"}),
+        200,
+    )
+    .unwrap();
+    Chat::add(
+        &mut conn,
+        &chat.id,
+        "session",
+        "ticket-needed",
+        "Second follow-up",
+        &json!({"id": "ask2", "what": "Second follow-up"}),
+        210,
+    )
+    .unwrap();
+    let board = board();
+    let read = |conn: &Db| View::of(&state_dir, conn, &board).read(&chat.id, 0, 300).1;
+    let ticket_waits = |conn: &Db| {
+        View::of(&state_dir, conn, &board).ticket_chats(&["PRJ-7"])["chats"]["PRJ-7"]["waits"]
+            .clone()
+    };
+
+    let buttons = json!(["Open a ticket\u{2026}", "Chat about it", "Not needed"]);
+    let both_open = read(&conn);
+    assert_eq!(both_open["waits"], json!(true));
+    assert_eq!(ticket_waits(&conn), json!(true));
+    assert_eq!(both_open["messages"][0]["settled"], json!(false));
+    assert_eq!(both_open["messages"][0]["buttons"], buttons);
+    assert_eq!(both_open["messages"][1]["settled"], json!(false));
+    assert_eq!(both_open["messages"][1]["buttons"], buttons);
+
+    let draft1 = Chat::open_record(&mut conn, &json!({"needed": "ask1"}), 220).unwrap();
+    put_ask(
+        &mut conn,
+        &json!({"id": "ask1", "key": "PRJ-7", "state": "chat", "chat": draft1.id}),
+    );
+    let one_open = read(&conn);
+    assert_eq!(one_open["waits"], json!(true));
+    assert_eq!(ticket_waits(&conn), json!(true));
+    assert_eq!(one_open["messages"][0]["settled"], json!(true));
+    assert_eq!(one_open["messages"][0]["buttons"], json!([]));
+    assert_eq!(one_open["messages"][1]["settled"], json!(false));
+    assert_eq!(one_open["messages"][1]["buttons"], buttons);
+
+    for state in ["created", "not needed", "withdrawn"] {
+        put_ask(
+            &mut conn,
+            &json!({"id": "ask2", "key": "PRJ-7", "state": state, "chat": ""}),
+        );
+        let settled = read(&conn);
+        assert_eq!(settled["waits"], json!(false), "{state}");
+        assert_eq!(ticket_waits(&conn), json!(false), "{state}");
+        assert_eq!(settled["messages"][0]["settled"], json!(true), "{state}");
+        assert_eq!(settled["messages"][1]["settled"], json!(true), "{state}");
+        assert_eq!(settled["messages"][1]["buttons"], json!([]), "{state}");
+    }
+
+    let draft2 = Chat::open_record(&mut conn, &json!({"needed": "ask2"}), 230).unwrap();
+    put_ask(
+        &mut conn,
+        &json!({"id": "ask2", "key": "PRJ-7", "state": "chat", "chat": draft2.id}),
+    );
+    let both_in_chat = read(&conn);
+    assert_eq!(both_in_chat["waits"], json!(false));
+    assert_eq!(ticket_waits(&conn), json!(false));
+    assert_eq!(both_in_chat["messages"][1]["settled"], json!(true));
+    assert_eq!(both_in_chat["messages"][1]["buttons"], json!([]));
+
+    Chat::set(&mut conn, &draft1.id, None, ENDED, "").unwrap();
+    let reopened = read(&conn);
+    assert_eq!(reopened["waits"], json!(true));
+    assert_eq!(ticket_waits(&conn), json!(true));
+    assert_eq!(reopened["messages"][0]["settled"], json!(false));
+    assert_eq!(reopened["messages"][0]["buttons"], buttons);
+    assert_eq!(reopened["messages"][1]["settled"], json!(true));
+    assert_eq!(reopened["messages"][1]["buttons"], json!([]));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

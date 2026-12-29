@@ -128,6 +128,7 @@ impl TicketsState {
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {
         if self.asks.poll(prw) {
+            self.chats.refresh();
             self.read(prw, TicketsRead::Kept);
         }
         let Some((_, receiver)) = &self.reading else {

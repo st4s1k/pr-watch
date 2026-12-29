@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settle ticket-needed chat cards and waiting dots from ticket asks state
+
+- **Fixed** Pressing **Open a ticket…**, **Chat about it**, or **Not needed** now clears that card's buttons in the parent ticket chat.
+- **Fixed** The parent chat's waiting dot clears once no ticket-needed ask remains open, while other open asks stay active.
+- **Fixed** Ending a draft ticket chat re-opens only that ask's card and waiting dot.
+
 ### Sandboxed reviews no longer record reference repo fetch warnings
 
 - **Fixed** Sandboxed Antigravity reviews no longer trigger false `reference repos` warnings in

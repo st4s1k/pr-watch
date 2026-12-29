@@ -704,6 +704,101 @@ fn a_card_that_asks_for_a_ticket_opens_the_new_ticket_chat_or_dismisses_it() {
 }
 
 #[test]
+fn ticket_needed_actions_refresh_asks_and_ticket_chats_from_chat_and_my_tickets() {
+    let ask = || {
+        thread(|body| {
+            body["chat"] = json!({"id": "cd34ef56", "spec": "Ticket", "state": "started", "hold": "", "view": "", "borrowed": false,
+                "buttons": {}, "settles": ["status"]});
+            body["messages"] = json!([{"n": 1, "at": "2026-11-23T14:30:00Z", "who": "session", "kind": "ticket-needed", "run": false,
+                "settled": false, "text": "A ticket is needed for the retry flag.", "fields": {"id": "ask1", "key": "PRJ-7"},
+                "buttons": ["Open a ticket\u{2026}", "Chat about it", "Not needed"]}]);
+        })
+    };
+    let count_reads = |seen: &Arc<Mutex<Seen>>, prefix: &str| {
+        seen.lock()
+            .unwrap()
+            .tool_reads
+            .iter()
+            .filter(|path| path.starts_with(prefix))
+            .count()
+    };
+
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_read_answers("/api/chat", vec![ask(); 8]);
+    let ctx = egui::Context::default();
+    let mut state = prw_window::state::State::new();
+
+    state.tickets.chats.poll(&prw, 1.0, true, "PRJ-7");
+    state.tickets.chats.poll(&prw, 1.5, true, "PRJ-7");
+    assert_eq!(count_reads(&seen, "/api/ticketchat"), 1);
+
+    state.chats.open(&prw, ChatUse::ticket("PRJ-7"));
+    for step in 0..4_u32 {
+        state.poll_chat(&ctx, &prw, 2.0 + f64::from(step) * 0.1, true, false);
+    }
+
+    let asks_before = count_reads(&seen, "/api/newticket/needed");
+    state
+        .chats
+        .current_mut()
+        .unwrap()
+        .card(&prw, 1, "Not needed");
+    state.poll_chat(&ctx, &prw, 2.5, true, false);
+    state.tickets.chats.poll(&prw, 2.5, true, "PRJ-7");
+    assert!(
+        count_reads(&seen, "/api/newticket/needed") > asks_before,
+        "dismissing from a chat tab refreshes tickets.asks"
+    );
+    assert_eq!(
+        count_reads(&seen, "/api/ticketchat"),
+        2,
+        "dismissing from a chat tab refreshes tickets.chats"
+    );
+    state.tickets.chats.poll(&prw, 2.6, true, "PRJ-7");
+    state.tickets.asks.poll(&prw);
+
+    let asks_before = count_reads(&seen, "/api/newticket/needed");
+    state
+        .chats
+        .current_mut()
+        .unwrap()
+        .card(&prw, 1, "Open a ticket\u{2026}");
+    state.poll_chat(&ctx, &prw, 3.0, true, false);
+    state.tickets.chats.poll(&prw, 3.0, true, "PRJ-7");
+    assert!(
+        count_reads(&seen, "/api/newticket/needed") > asks_before,
+        "opening from a chat tab refreshes tickets.asks"
+    );
+    assert_eq!(
+        count_reads(&seen, "/api/ticketchat"),
+        3,
+        "opening from a chat tab refreshes tickets.chats"
+    );
+    state.tickets.chats.poll(&prw, 3.1, true, "PRJ-7");
+
+    let chat_reads_before = count_reads(&seen, "/api/chat?id=");
+    state
+        .tickets
+        .asks
+        .press(prw_answers::newticket::AskPress::Dismiss {
+            id: "ask1".to_string(),
+        });
+    state.tickets.asks.flush(&prw);
+    state.tickets.poll(&prw, 3.5);
+    state.poll_chat(&ctx, &prw, 3.5, true, false);
+    state.tickets.chats.poll(&prw, 3.5, true, "PRJ-7");
+    assert_eq!(
+        count_reads(&seen, "/api/ticketchat"),
+        4,
+        "dismissing from My tickets refreshes tickets.chats"
+    );
+    assert!(
+        count_reads(&seen, "/api/chat?id=") > chat_reads_before,
+        "dismissing from My tickets refreshes open chat tabs"
+    );
+}
+
+#[test]
 fn a_session_that_did_not_answer_says_so_and_offers_its_terminal() {
     let (prw, seen) = Watching::new();
     let silent = thread(|body| {

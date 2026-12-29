@@ -4,9 +4,11 @@ use prw_core::ticketboard::TicketBoard;
 use prw_store::chat::{Chat, ENDED};
 use prw_store::claimed::{self, Claims};
 use prw_store::store::Db;
+use prw_store::TicketAsks;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 
 use crate::activity::TurnActivity;
 use crate::ask::Ask;
@@ -69,13 +71,16 @@ impl<'a> View<'a> {
             .collect()
     }
 
-    fn line_of(messages: &[Value]) -> (String, bool) {
+    fn line_of(messages: &[Value], asks: &BTreeMap<String, bool>) -> (String, bool) {
         for message in messages.iter().rev() {
             let kind = message["kind"].as_str().unwrap_or("");
             if message["who"] == "you" || ENDS.contains(&kind) {
                 break;
             }
             if ASKS.contains(&kind) {
+                if Thread::ask_open(message, asks) == Some(false) {
+                    continue;
+                }
                 return (Self::said(message), true);
             }
         }
@@ -118,8 +123,9 @@ impl<'a> View<'a> {
             |record| record.id.to_string(),
         );
         let public = Spec::public(&chat);
+        let asks = TicketAsks::open_states(self.conn);
         let mut all = Chat::messages(self.conn, &chat.id, 0);
-        Thread::worded(&public, &mut all);
+        Thread::worded(&public, &mut all, &asks);
         let working = Thread::working(
             &all,
             doing.as_ref().map_or("", |record| record.tool.as_str()),
@@ -130,7 +136,7 @@ impl<'a> View<'a> {
                     && clock::parse(last["at"].as_str().unwrap_or(""))
                         .is_some_and(|at| Ask::unanswered(at, now))
             });
-        let waits = Self::line_of(&all).1;
+        let waits = Self::line_of(&all, &asks).1;
         let unread = Self::unread(&all, chat.seen);
         let messages: Vec<Value> = all
             .into_iter()
@@ -177,6 +183,7 @@ impl<'a> View<'a> {
     }
 
     pub fn ticket_chats(&self, keys: &[&str]) -> Value {
+        let asks = TicketAsks::open_states(self.conn);
         let mut found = serde_json::Map::new();
         for chat in Chat::all(self.conn).unwrap_or_default() {
             let Some(key) = chat.ticket().filter(|key| keys.contains(key)) else {
@@ -186,7 +193,7 @@ impl<'a> View<'a> {
                 continue;
             }
             let messages = Chat::messages(self.conn, &chat.id, 0);
-            let (line, waits) = Self::line_of(&messages);
+            let (line, waits) = Self::line_of(&messages, &asks);
             found.insert(
                 key.to_string(),
                 json!({"id": chat.id, "on": ChatSession::live(self.conn, &chat).is_some(), "line": line, "waits": waits,

@@ -108,6 +108,12 @@ impl ChatTabs {
         ChatLook::of(at == self.picked, shown)
     }
 
+    pub fn read_all(&mut self, prw: &dyn Prw) {
+        for tab in &mut self.tabs {
+            tab.read(prw);
+        }
+    }
+
     pub fn poll(
         &mut self,
         prw: &dyn Prw,

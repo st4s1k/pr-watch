@@ -240,9 +240,21 @@ impl State {
         draft: bool,
     ) -> bool {
         match self.chats.poll(prw, now, chat, draft) {
-            Some(ChatEvent::Needed(ask)) => self.tickets.asks.open_chat(ask),
+            Some(ChatEvent::Needed(ask)) => {
+                self.tickets.asks.open_chat(ask);
+                self.tickets.asks.read_needed(prw);
+                self.tickets.chats.refresh();
+            }
+            Some(ChatEvent::NeededDismissed) => {
+                self.tickets.asks.read_needed(prw);
+                self.tickets.chats.refresh();
+            }
             Some(ChatEvent::Seen) => self.tickets.chats.refresh(),
             None => {}
+        }
+        if self.tickets.asks.take_changed() {
+            self.tickets.chats.refresh();
+            self.chats.read_all(prw);
         }
         let mut opened = false;
         for ask in self.tickets.asks.take_opened() {

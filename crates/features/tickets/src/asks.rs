@@ -1,6 +1,6 @@
 use crate::AsksError;
-use prw_store::chat::{Chat, ENDED};
 use prw_store::store::{params, AsRx, Db, SqlError};
+use prw_store::TicketAsks;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -33,19 +33,7 @@ impl Asks {
     }
 
     fn all_checked(conn: &impl AsRx) -> Result<Vec<Value>, SqlError> {
-        let rx = conn.as_rx();
-        let all = || {
-            rx.query_map("SELECT data FROM ticket_asks ORDER BY rowid", [], |row| {
-                row.get::<_, String>(0)
-            })
-            .map(|rows| {
-                rows.into_iter()
-                    .filter_map(|data| serde_json::from_str(&data).ok())
-                    .collect::<Vec<Value>>()
-            })
-        };
-        rx.shelved("ticket_asks", all, Vec::clone)
-            .unwrap_or_else(all)
+        TicketAsks::all_checked(conn)
     }
 
     pub fn get(conn: &impl AsRx, id: &str) -> Option<Value> {
@@ -68,15 +56,7 @@ impl Asks {
     }
 
     pub fn reads(conn: &impl AsRx, ask: &Value) -> Value {
-        let mut ask = ask.clone();
-        if ask["state"] == "chat" {
-            let ended = Chat::get(conn, ask["chat"].as_str().unwrap_or(""))
-                .is_none_or(|chat| chat.state == ENDED);
-            if ended {
-                ask["state"] = json!("open");
-            }
-        }
-        ask
+        TicketAsks::reads(conn, ask)
     }
 
     fn live(ask: &Value) -> bool {

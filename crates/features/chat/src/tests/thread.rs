@@ -11,8 +11,21 @@ fn chat() -> Value {
 }
 
 fn worded(chat: &Value, mut messages: Vec<Value>) -> Vec<Value> {
-    Thread::worded(chat, &mut messages);
+    Thread::worded(chat, &mut messages, &BTreeMap::new());
     messages
+}
+
+fn worded_with(
+    chat: &Value,
+    mut messages: Vec<Value>,
+    asks: &BTreeMap<String, bool>,
+) -> Vec<Value> {
+    Thread::worded(chat, &mut messages, asks);
+    messages
+}
+
+fn ticket_needed(n: i64, id: &str) -> Value {
+    json!({"n": n, "at": "2026-10-20T01:50:00Z", "who": "session", "kind": "ticket-needed", "text": "words", "fields": {"id": id}})
 }
 
 #[test]
@@ -102,4 +115,65 @@ fn the_working_line_says_the_sessions_own_last_words_else_what_its_log_shows() {
         "a working message that is not the last gives its words up; the log's first letter is up"
     );
     assert_eq!(Thread::working(&[], ""), "");
+}
+
+#[test]
+fn a_ticket_needed_card_settles_by_its_own_ask_state_independent_of_other_cards() {
+    let mut asks = BTreeMap::from([("ask1".to_string(), false), ("ask2".to_string(), true)]);
+    let thread = worded_with(
+        &chat(),
+        vec![
+            ticket_needed(1, "ask1"),
+            ticket_needed(2, "ask2"),
+            say(3, "2026-10-20T01:51:00Z", "you", "say"),
+        ],
+        &asks,
+    );
+    assert_eq!(thread[0]["settled"], json!(true));
+    assert_eq!(thread[0]["buttons"], json!([]));
+    assert_eq!(thread[1]["settled"], json!(false));
+    assert_eq!(
+        thread[1]["buttons"],
+        json!(["Open a ticket…", "Chat about it", "Not needed"])
+    );
+
+    asks.insert("ask1".to_string(), true);
+    asks.insert("ask2".to_string(), false);
+    let reopened = worded_with(
+        &chat(),
+        vec![ticket_needed(1, "ask1"), ticket_needed(2, "ask2")],
+        &asks,
+    );
+    assert_eq!(reopened[0]["settled"], json!(false));
+    assert_eq!(
+        reopened[0]["buttons"],
+        json!(["Open a ticket…", "Chat about it", "Not needed"])
+    );
+    assert_eq!(reopened[1]["settled"], json!(true));
+    assert_eq!(reopened[1]["buttons"], json!([]));
+}
+
+#[test]
+fn a_ticket_needed_card_without_a_known_ask_id_falls_back_to_later_messages() {
+    let asks = BTreeMap::from([("known".to_string(), false)]);
+    for id in ["", "missing"] {
+        let open = worded_with(&chat(), vec![ticket_needed(1, id)], &asks);
+        assert_eq!(open[0]["settled"], json!(false), "{id}");
+        assert_eq!(
+            open[0]["buttons"],
+            json!(["Open a ticket…", "Chat about it", "Not needed"]),
+            "{id}"
+        );
+
+        let settled = worded_with(
+            &chat(),
+            vec![
+                ticket_needed(1, id),
+                say(2, "2026-10-20T01:51:00Z", "you", "say"),
+            ],
+            &asks,
+        );
+        assert_eq!(settled[0]["settled"], json!(true), "{id}");
+        assert_eq!(settled[0]["buttons"], json!([]), "{id}");
+    }
 }

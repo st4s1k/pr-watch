@@ -1,5 +1,6 @@
 use prw_types::clock;
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 
 const RUN: i64 = 5 * 60;
 const NOT_A_BUBBLE: [&str; 6] = [
@@ -35,7 +36,25 @@ impl Thread {
             && apart.is_some_and(|apart| apart < RUN)
     }
 
-    fn settled(chat: &Value, messages: &[Value], message: &Value) -> bool {
+    pub(crate) fn ask_open(message: &Value, asks: &BTreeMap<String, bool>) -> Option<bool> {
+        if message["kind"] != "ticket-needed" {
+            return None;
+        }
+        let id = message["fields"]["id"]
+            .as_str()
+            .filter(|id| !id.is_empty())?;
+        asks.get(id).copied()
+    }
+
+    fn settled(
+        chat: &Value,
+        messages: &[Value],
+        message: &Value,
+        asks: &BTreeMap<String, bool>,
+    ) -> bool {
+        if let Some(open) = Self::ask_open(message, asks) {
+            return !open;
+        }
         let settles = chat["settles"].as_array().cloned().unwrap_or_default();
         let n = message["n"].as_i64().unwrap_or(0);
         messages.iter().any(|one| {
@@ -44,12 +63,12 @@ impl Thread {
         })
     }
 
-    pub fn worded(chat: &Value, messages: &mut [Value]) {
+    pub fn worded(chat: &Value, messages: &mut [Value], asks: &BTreeMap<String, bool>) {
         let elsewhere = chat["view"].as_str().is_some_and(|view| !view.is_empty());
         let words: Vec<(bool, bool, Value)> = (0..messages.len())
             .map(|at| {
                 let message = &messages[at];
-                let settled = Self::settled(chat, messages, message);
+                let settled = Self::settled(chat, messages, message, asks);
                 let buttons = chat["buttons"][message["kind"].as_str().unwrap_or("")].clone();
                 let shown = if settled || elsewhere || !buttons.is_array() {
                     json!([])

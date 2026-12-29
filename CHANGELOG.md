@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sandboxed reviews no longer record reference repo fetch warnings
+
+- **Fixed** Sandboxed Antigravity reviews no longer trigger false `reference repos` warnings in
+  Errors when reading reference repos.
+- **Fixed** `pr-watch read refs` skips automatic fetches inside sandboxed sessions
+  (`PRW_SANDBOX=1`) and reads the last commit the background check fetched.
+
 ### Start ready subtasks directly and see why held subtasks wait
 
 - **Added** Ready subtasks in **My tickets** now show a blue `Start` link on their row and a green `Start` button in **Detail**.

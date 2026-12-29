@@ -32,6 +32,7 @@ pub struct RefRead<'a> {
     state_dir: &'a StateDir,
     git: Option<&'a dyn Git>,
     board: Result<&'a dyn TicketBoard, SignedOut>,
+    sandboxed: bool,
 }
 
 impl<'a> RefRead<'a> {
@@ -40,6 +41,7 @@ impl<'a> RefRead<'a> {
             state_dir,
             git,
             board: Err(SignedOut::NothingSaved),
+            sandboxed: false,
         }
     }
 
@@ -47,6 +49,17 @@ impl<'a> RefRead<'a> {
     pub fn with_board(mut self, board: Result<&'a dyn TicketBoard, SignedOut>) -> Self {
         self.board = board;
         self
+    }
+
+    #[must_use]
+    pub fn with_sandboxed(mut self, sandboxed: bool) -> Self {
+        self.sandboxed = sandboxed;
+        self
+    }
+
+    pub fn in_sandbox() -> bool {
+        std::env::var("PRW_SANDBOX")
+            .is_ok_and(|value| !value.trim().is_empty() && value.trim() != "0")
     }
 
     fn page_id(record: &Value, path: &str) -> Result<String, (u8, String)> {
@@ -98,7 +111,7 @@ impl<'a> RefRead<'a> {
 
     fn reading(&self, key: &str) -> Result<(String, Value, String), (u8, String)> {
         let (path, name) = RefRepos::of(self.state_dir).find(key).map_err(Self::fail)?;
-        if Kind::at(&path, self.git).ok() == Some(Kind::Git) {
+        if !self.sandboxed && Kind::at(&path, self.git).ok() == Some(Kind::Git) {
             let stale = RefRepos::of(self.state_dir)
                 .saved()
                 .get(&path)

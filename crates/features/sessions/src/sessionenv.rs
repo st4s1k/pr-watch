@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::session::env::DockerEnv;
 use prw_core::session::Kind;
@@ -65,11 +66,16 @@ impl<'a> SessionEnv<'a> {
             .into_owned()
     }
 
+    pub(crate) fn sandboxed(cli: Cli, kind: Kind) -> bool {
+        cli.provider().info().supports_sandbox() && kind == Kind::Review
+    }
+
     pub(crate) fn vars(
         &self,
         prw: &Path,
         job: &Job,
         kind: Kind,
+        cli: Cli,
         id: &SessionId,
     ) -> Vec<(String, String)> {
         let state_dir = self.state_dir;
@@ -90,6 +96,9 @@ impl<'a> SessionEnv<'a> {
             ("GIT_CONFIG_VALUE_1".into(), helper),
             ("PATH".into(), Self::path(prw, docker.stand_in())),
         ];
+        if Self::sandboxed(cli, kind) {
+            env.push(("PRW_SANDBOX".into(), "1".into()));
+        }
         let host = Settings::of(state_dir)
             .watched()
             .into_iter()

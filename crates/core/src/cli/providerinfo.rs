@@ -15,6 +15,7 @@ pub const FLAG_LOCAL_USAGE_HOLD: u16 = 1 << 6;
 pub const FLAG_GUARD_MCP: u16 = 1 << 7;
 pub const FLAG_GUARD_REQUIRES_WHY: u16 = 1 << 8;
 pub const FLAG_CONVERSATION_BINDS_FOLDER: u16 = 1 << 9;
+pub const FLAG_SANDBOX: u16 = 1 << 10;
 
 pub struct ProviderInfo {
     pub id: Cli,
@@ -85,6 +86,10 @@ impl ProviderInfo {
 
     pub const fn conversation_binds_folder(&self) -> bool {
         self.flags & FLAG_CONVERSATION_BINDS_FOLDER != 0
+    }
+
+    pub const fn supports_sandbox(&self) -> bool {
+        self.flags & FLAG_SANDBOX != 0
     }
 
     pub fn is_logged_out_error(&self, why: &str) -> bool {

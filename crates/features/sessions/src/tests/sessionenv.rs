@@ -40,6 +40,7 @@ fn a_session_gets_the_full_path_of_a_state_folder_given_by_a_relative_one() {
         Path::new("/orders/bin/prw"),
         &job,
         job.kind,
+        Cli::Agy,
         &job.name().parse().unwrap(),
     );
 
@@ -49,4 +50,32 @@ fn a_session_gets_the_full_path_of_a_state_folder_given_by_a_relative_one() {
         .map(|(_, folder)| PathBuf::from(folder))
         .collect();
     assert_eq!(named, [std::env::current_dir().unwrap().join("state")]);
+}
+
+#[test]
+fn only_an_agy_review_session_gets_prw_sandbox() {
+    let state_dir = StateDir::new("/no/such/state");
+    let has_sandbox = |kind: Kind, cli: Cli| {
+        let job = Job {
+            kind,
+            repo: "acme-orders",
+            pr: "171",
+            ..Job::default()
+        };
+        SessionEnv::of(&state_dir)
+            .vars(
+                Path::new("/orders/bin/prw"),
+                &job,
+                kind,
+                cli,
+                &job.name().parse().unwrap(),
+            )
+            .contains(&("PRW_SANDBOX".to_string(), "1".to_string()))
+    };
+
+    assert!(has_sandbox(Kind::Review, Cli::Agy));
+    assert!(!has_sandbox(Kind::Review, Cli::Claude));
+    for kind in [Kind::Build, Kind::Fix, Kind::Chat] {
+        assert!(!has_sandbox(kind, Cli::Agy), "{kind:?}");
+    }
 }

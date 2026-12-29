@@ -582,6 +582,44 @@ fn failed_fetch_reads_last_commit_and_notes_error() {
 }
 
 #[test]
+fn sandboxed_stale_read_skips_fetch_and_keeps_refs_and_errors_clean() {
+    let _reset = ClockReset;
+    prw_types::clock::fix("2026-12-18T12:00:45Z");
+    let (world, folder) = orders_world("sandboxed-stale", "2026-12-18T12:00:00Z");
+    let dir = Path::new(&folder).to_path_buf();
+
+    let mut git = repo_git();
+    git.expect_origin_symrefs().times(0);
+    git.expect_fetch_ref().times(0);
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_show()
+        .with(eq(dir), eq("11111112222222"), eq("docs/guide.md"))
+        .returning(|_, _, _| Ok("old content\n".into()));
+
+    let out = RefRead::of(&world.state_dir, Some(&git))
+        .with_sandboxed(true)
+        .run(
+            false,
+            &Refs::Show {
+                repo: "orders-lib",
+                path: "docs/guide.md",
+            },
+        )
+        .unwrap();
+    assert_eq!(out, "old content\n");
+
+    let saved = crate::refs::RefRepos::of(&world.state_dir).saved();
+    let record = saved.get(&folder).expect("saved record");
+    assert_eq!(record["sha"], json!("11111112222222"));
+    assert!(record["error"].is_null(), "{record}");
+    if world.state_dir.db().exists() {
+        let conn = prw_store::store::open(&world.state_dir.db()).unwrap();
+        let open = prw_errors::Record::list(&conn, false).unwrap();
+        assert!(open.is_empty(), "{open:?}");
+    }
+}
+
+#[test]
 fn auto_fetch_updates_refs_json_for_changed() {
     let _reset = ClockReset;
     prw_types::clock::fix("2026-12-18T12:00:35Z");

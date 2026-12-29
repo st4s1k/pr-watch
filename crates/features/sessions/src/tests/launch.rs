@@ -237,6 +237,7 @@ fn a_session_s_environment_names_its_kind() {
             Path::new("/bin/prw"),
             &job,
             Kind::Review,
+            Cli::Claude,
             &"id".parse().unwrap(),
         )
     });
@@ -263,6 +264,7 @@ fn only_a_session_on_an_enterprise_repo_gets_that_repos_host_for_gh() {
                 Path::new("/bin/prw"),
                 &job,
                 Kind::Fix,
+                Cli::Claude,
                 &"fix-1".parse().unwrap(),
             )
         });
@@ -291,6 +293,7 @@ fn session_environment_sets_git_credential_helper_via_git_config_env() {
                 Path::new(prw),
                 &job,
                 Kind::Fix,
+                Cli::Claude,
                 &"orders-1-fix".parse().unwrap(),
             );
             for pair in [
@@ -547,6 +550,7 @@ fn chat_launch_keeps_the_event_hooks_and_the_mark() {
         Path::new("/bin/prw"),
         &job,
         Kind::Chat,
+        Cli::Claude,
         &"orders-chat".parse().unwrap(),
     );
     assert!(env.contains(&("PR_WATCH_BACKGROUND".to_string(), "orders-chat".to_string())));

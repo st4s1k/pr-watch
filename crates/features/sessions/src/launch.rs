@@ -472,7 +472,7 @@ impl<'a> Launcher<'a> {
             .collect();
         let setup = start::Setup {
             dir: Some(options.folder.clone()),
-            env: env.vars(&prw, job, options.words, id),
+            env: env.vars(&prw, job, options.words, session.cli, id),
             unset,
         };
         let label = start::Job {
@@ -601,9 +601,10 @@ impl<'a> Launcher<'a> {
         prw: &Path,
         job: &Job,
         kind: Kind,
+        cli: Cli,
         id: &SessionId,
     ) -> Vec<(String, String)> {
-        SessionEnv::of(self.state_dir).vars(prw, job, kind, id)
+        SessionEnv::of(self.state_dir).vars(prw, job, kind, cli, id)
     }
 
     #[cfg(test)]

@@ -36,7 +36,8 @@ use super::models::Models;
 use super::ownpath::OwnPath;
 use super::providererror::ProviderError;
 use super::providerinfo::{
-    ProviderInfo, FLAG_CONVERSATION_BINDS_FOLDER, FLAG_GUARD_READS_AGENTS, FLAG_SESSION_FOLDER,
+    ProviderInfo, FLAG_CONVERSATION_BINDS_FOLDER, FLAG_GUARD_READS_AGENTS, FLAG_SANDBOX,
+    FLAG_SESSION_FOLDER,
 };
 use super::runcommand::RunCommand;
 use super::runson::RunsOn;
@@ -108,7 +109,10 @@ const INFO: ProviderInfo = ProviderInfo {
     probe_url: None,
     probe_env: &[],
     login_probe_args: &["models"],
-    flags: FLAG_SESSION_FOLDER | FLAG_GUARD_READS_AGENTS | FLAG_CONVERSATION_BINDS_FOLDER,
+    flags: FLAG_SESSION_FOLDER
+        | FLAG_GUARD_READS_AGENTS
+        | FLAG_CONVERSATION_BINDS_FOLDER
+        | FLAG_SANDBOX,
     guard_denies: &[
         "command(git merge *)",
         "command(git push --force *)",

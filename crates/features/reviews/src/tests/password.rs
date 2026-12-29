@@ -388,3 +388,124 @@ fn a_repo_with_no_name_in_the_config_takes_it_from_the_store_not_from_github() {
     );
     assert!(status.is_ok(), "{status:?}");
 }
+
+#[test]
+fn review_plan_commands_refuse_blocked_tool_names_and_do_not_save() {
+    let mut w = World::new("plan-outward");
+    w.record_for(SESSION_ID, OWN_PR);
+    std::env::set_var("PR_WATCH_BACKGROUND", SESSION_ID);
+
+    let run_plan = |w: &mut World, word: prw_action::action::PlanWord<'_>| {
+        w.run(
+            Pass::OnPr {
+                repo: "orders",
+                pr: "301",
+                step: Ok(PassMove::Plan(Ok(word))),
+            },
+            &[],
+        )
+    };
+
+    let err = run_plan(
+        &mut w,
+        prw_action::action::PlanWord::Limit("skipped because pr-watch lacked a checkout"),
+    )
+    .unwrap_err();
+    assert_eq!(err.code, 1);
+    assert!(err.line.contains("pr-watch"), "{}", err.line);
+
+    let err = run_plan(
+        &mut w,
+        prw_action::action::PlanWord::Ask {
+            source: "PR Watch notes",
+            question: "Does it retry?",
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err.code, 1);
+    assert!(err.line.contains("PR Watch"), "{}", err.line);
+
+    let err = run_plan(
+        &mut w,
+        prw_action::action::PlanWord::Ask {
+            source: "diff",
+            question: "Did Claude check migrations?",
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err.code, 1);
+    assert!(err.line.contains("Claude"), "{}", err.line);
+
+    run_plan(
+        &mut w,
+        prw_action::action::PlanWord::Ask {
+            source: "diff",
+            question: "Does it retry?",
+        },
+    )
+    .unwrap();
+
+    let err = run_plan(
+        &mut w,
+        prw_action::action::PlanWord::Answer {
+            n: 1,
+            ok: true,
+            words: "Verified in Antigravity",
+            link: None,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err.code, 1);
+    assert!(err.line.contains("Antigravity"), "{}", err.line);
+
+    let err = run_plan(
+        &mut w,
+        prw_action::action::PlanWord::Searched {
+            files: 2,
+            lines: 40,
+            found: 0,
+            earlier: Some("Already noted by ticket-workflow"),
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err.code, 1);
+    assert!(err.line.contains("ticket-workflow"), "{}", err.line);
+
+    let saved = Plan::load(&w.conn, OWN_PR).unwrap();
+    assert_eq!(saved.limits, Vec::<String>::new());
+    assert!(saved.searched.is_none());
+    assert_eq!(saved.questions.len(), 1);
+    assert_eq!(saved.questions[0].ok, None);
+    assert_eq!(saved.questions[0].answer, "");
+    std::env::remove_var("PR_WATCH_BACKGROUND");
+}
+
+#[test]
+fn review_plan_commands_allow_pr_watch_names_on_pr_watch_repos() {
+    let mut w = World::new("plan-outward-self");
+    Settings::put(
+        &StateDir::new(&w.dir),
+        &["repos"],
+        serde_json::json!([
+            {"name": "pr-watch", "repo": "acme/pr-watch", "me": "me"}
+        ]),
+    )
+    .unwrap();
+    w.record_for("rev-prw-7", "pr-watch#7");
+    std::env::set_var("PR_WATCH_BACKGROUND", "rev-prw-7");
+
+    let out = w.run(
+        Pass::OnPr {
+            repo: "pr-watch",
+            pr: "7",
+            step: Ok(PassMove::Plan(Ok(prw_action::action::PlanWord::Limit(
+                "checked pr-watch lock handling",
+            )))),
+        },
+        &[],
+    );
+    assert!(out.is_ok(), "{out:?}");
+    let saved = Plan::load(&w.conn, "pr-watch#7").unwrap();
+    assert_eq!(saved.limits, vec!["checked pr-watch lock handling"]);
+    std::env::remove_var("PR_WATCH_BACKGROUND");
+}

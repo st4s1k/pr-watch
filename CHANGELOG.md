@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Rejected blocked tool names in review plan commands and dismissed stuck review locks
+
+- **Fixed** `pr-watch review ask`, `answer`, `searched`, and `limit` now refuse text that names PR Watch,
+  `ticket-workflow`, or AI tools before saving it. Repos whose name contains `pr-watch` stay allowed.
+- **Fixed** Review locks whose saved plan or text already contains a blocked name are still dismissed on
+  `end-pass`, `release`, and sweep. The lock omits the offending plan or skips the edit instead of staying
+  stuck as `CHANGES_REQUESTED`.
+
 ### Skip blocked and flagged Jira tickets in automatic starts
 
 - **Fixed** `Plan by itself` and story `Start` now skip Jira tickets in the `Blocked` status or marked with a Jira `Flagged` impediment.

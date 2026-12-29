@@ -3,12 +3,14 @@ use prw_core::githost::{ReviewEvent, Standing, Wrote};
 use prw_sessions::lane::{Direct, Lane};
 use prw_store::store::Db;
 use prw_types::commitsha::CommitSha;
+use prw_types::outward::Outward;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::approvalback::{ApprovalBack, Tried};
 use crate::lock::{Lock, Off, OFF};
+use crate::lockqa::Plan;
 use crate::runs::Runs;
 use crate::Error;
 
@@ -180,20 +182,46 @@ impl<'a> LockPost<'a> {
                 pr,
             ));
         }
-        let (key_s, lock_c, state_dir, off_c) = (
+        let (key_s, lock_c, state_dir, off_c, allows_outward) = (
             key.clone(),
             lock.clone(),
             self.state_dir.clone(),
             off.clone(),
+            Outward::allows_repo(repo.repo.name()),
         );
-        let (body, posted) = lane.read(|conn| -> Result<(String, usize), Error> {
+        let (body, posted) = lane.read(|conn| -> Result<(Option<String>, usize), Error> {
             let body = lock_c.finished(conn, &key_s, now, &state_dir, &off_c)?;
+            let body = if allows_outward || Outward::check(&body).is_ok() {
+                Some(body)
+            } else {
+                let plain = lock_c.finished_with_plan(
+                    conn,
+                    &key_s,
+                    now,
+                    &state_dir,
+                    &off_c,
+                    &Plan::default(),
+                )?;
+                if Outward::check(&plain).is_ok() {
+                    prw_core::log::action(&format!(
+                        "{key_s}: omitted stored review plan with blocked tool names before dismissing lock"
+                    ));
+                    Some(plain)
+                } else {
+                    prw_core::log::action(&format!(
+                        "{key_s}: skipped editing review lock before dismissing it because its text names blocked tools"
+                    ));
+                    None
+                }
+            };
             let posted = Runs::posted(conn, &key_s)?;
             Ok((body, posted))
         })??;
-        self.host
-            .edit_review(repo, pr.number(), &lock.id, &body)
-            .landed()?;
+        if let Some(body) = body {
+            self.host
+                .edit_review(repo, pr.number(), &lock.id, &body)
+                .landed()?;
+        }
         let (key_s, lock_c, off_c) = (key.clone(), lock.clone(), off.clone());
         lane.write(move |conn| ApprovalBack::of(&lock_c, &off_c, posted).keep(conn, &key_s))??;
         self.host

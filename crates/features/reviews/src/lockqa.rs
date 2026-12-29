@@ -3,7 +3,9 @@ use prw_settings::refs::{Kind, RefRepos};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::binary::Binary;
-use prw_types::failure::{usage, Failure};
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::outward::Outward;
+use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -107,18 +109,39 @@ impl Plan {
         keep::Keep::on(conn).note_del(keep::REVIEW_PLAN, key)
     }
 
-    pub fn command(conn: &mut Db, key: &str, said: Parsed<PlanWord>) -> Result<String, Failure> {
+    fn check_outward(repo: &Repo, text: &str) -> Result<(), Failure> {
+        if Outward::allows_repo(repo.repo.name()) {
+            return Ok(());
+        }
+        Outward::check(text).map_err(refused)
+    }
+
+    pub fn command(
+        conn: &mut Db,
+        repo: &Repo,
+        key: &str,
+        said: Parsed<PlanWord>,
+    ) -> Result<String, Failure> {
         let mut plan = Self::load(conn, key)?;
         let said = match said? {
             PlanWord::Ask { source, question } => {
+                let q = Self::plain(question);
+                let source = Self::plain(source);
+                Self::check_outward(repo, &source)?;
+                Self::check_outward(repo, &q)?;
                 plan.questions.push(Question {
-                    q: Self::plain(question),
-                    source: Self::plain(source),
+                    q,
+                    source,
                     ..Question::default()
                 });
                 format!("question {} asked", plan.questions.len())
             }
             PlanWord::Answer { n, ok, words, link } => {
+                let answer = Self::plain(words);
+                Self::check_outward(repo, &answer)?;
+                if let Some(url) = link {
+                    Self::check_outward(repo, url)?;
+                }
                 let question = n
                     .checked_sub(1)
                     .and_then(|at| plan.questions.get_mut(at))
@@ -129,7 +152,7 @@ impl Plan {
                         ))
                     })?;
                 question.ok = Some(ok);
-                question.answer = Self::plain(words);
+                question.answer = answer;
                 question.link = link.map(ToString::to_string);
                 format!("question {n} answered")
             }
@@ -139,16 +162,20 @@ impl Plan {
                 found,
                 earlier,
             } => {
+                let earlier = earlier.map(Self::plain).unwrap_or_default();
+                Self::check_outward(repo, &earlier)?;
                 plan.searched = Some(Searched {
                     files,
                     lines,
                     found,
-                    earlier: earlier.map(Self::plain).unwrap_or_default(),
+                    earlier,
                 });
                 "search noted".into()
             }
             PlanWord::Limit(words) => {
-                plan.limits.push(Self::plain(words));
+                let line = Self::plain(words);
+                Self::check_outward(repo, &line)?;
+                plan.limits.push(line);
                 "limit noted".into()
             }
         };

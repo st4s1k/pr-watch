@@ -179,6 +179,18 @@ impl Lock {
         off: &Off,
     ) -> Result<String, Error> {
         let plan = Plan::load(conn, key)?;
+        self.finished_with_plan(conn, key, now, state_dir, off, &plan)
+    }
+
+    pub(crate) fn finished_with_plan(
+        &self,
+        conn: &Db,
+        key: &str,
+        now: i64,
+        state_dir: &StateDir,
+        off: &Off,
+        plan: &Plan,
+    ) -> Result<String, Error> {
         let comments = Runs::counted(conn, key)?;
         let (stop, no_approval) = match off {
             Off::Early(stop) => (Some(*stop), None),
@@ -202,9 +214,9 @@ impl Lock {
         let repos = Source::listed(conn, key, &self.session, state_dir)?;
         Ok(match stop {
             Some(stop) => {
-                LockBody::stopped(self.step.clamp(1, 6) as usize, stop, &ended, &plan, &repos)
+                LockBody::stopped(self.step.clamp(1, 6) as usize, stop, &ended, plan, &repos)
             }
-            None => LockBody::finished(&ended, &plan, &repos),
+            None => LockBody::finished(&ended, plan, &repos),
         })
     }
 }

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed week chart label crashes in small plot frames
+
+- **Fixed** The week usage chart no longer crashes when its plot frame is very narrow or very short.
+- **Fixed** The spend band label now stays inside the left edge of the chart when shifted next to a vertical limit line.
+
 ### Cut GateControls::numeric into smaller functions
 
 - **Changed** Nothing changes for you, only the internal code layout. `GateControls::numeric` in

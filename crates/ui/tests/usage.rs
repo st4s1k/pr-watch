@@ -1966,3 +1966,92 @@ fn shared_usage_panel_renders_at_docked_width_with_daily_budget_optional_builds_
     h.run_steps(2);
     assert_eq!(picked_view.get(), Some(UsageChartView::Day));
 }
+
+#[test]
+fn week_chart_spend_label_does_not_panic_in_narrow_frames() {
+    for width in 60u16..=180 {
+        let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+            .with_size(vec2(f32::from(width), 260.0))
+            .build_ui(move |ui| {
+                let plot = WeekPlot {
+                    spend: Some(SpendBand {
+                        base: vec![[0.0, 0.0], [50.0, 40.0]],
+                        top: vec![[0.0, 10.0], [50.0, 50.0]],
+                        label: "+12.5 %".into(),
+                        end: None,
+                    }),
+                    used: vec![[0.0, 0.0], [50.0, 45.0]],
+                    ..blank_week("week-narrow-spend")
+                };
+                let _ = WeekChart::show(ui, &plot);
+            });
+        h.run_steps(2);
+    }
+}
+
+#[test]
+fn week_chart_shifted_spend_label_stays_inside_left_inset() {
+    let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+    let plot_rect_in = Rc::clone(&plot_rect);
+    let label = "Spend +12.5 %";
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(170.0, 260.0))
+        .build_ui(move |ui| {
+            let plot = WeekPlot {
+                spend: Some(SpendBand {
+                    base: vec![[0.0, 0.0], [60.0, 40.0]],
+                    top: vec![[0.0, 10.0], [60.0, 50.0]],
+                    label: label.into(),
+                    end: Some(RunOut {
+                        x: 55.0,
+                        label: "Thu 12:00".into(),
+                    }),
+                }),
+                used: vec![[0.0, 0.0], [55.0, 45.0]],
+                ..blank_week("week-shifted-spend")
+            };
+            let out = WeekChart::show(ui, &plot);
+            plot_rect_in.set(out.response.rect);
+        });
+    h.run_steps(2);
+    let frame = plot_rect.get();
+    let texts = painted_texts(&h, &[label]);
+    assert_eq!(texts.len(), 1, "expected spend label to be painted");
+    let (_, rect) = &texts[0];
+    assert!(
+        rect.left() >= frame.left() + 6.0 - 0.5,
+        "shifted spend label {rect:?} crossed left inset of {frame:?}"
+    );
+    assert!(
+        rect.right() <= frame.right() - 6.0 + 0.5,
+        "shifted spend label {rect:?} crossed right inset of {frame:?}"
+    );
+}
+
+#[test]
+fn week_chart_vline_label_does_not_panic_when_taller_than_frame() {
+    let tall_label = vec!["Sun 06:00"; 20].join("\n");
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 260.0))
+        .build_ui(move |ui| {
+            let plot = WeekPlot {
+                run_out: Some(RunOut {
+                    x: 80.0,
+                    label: tall_label.clone(),
+                }),
+                spend: Some(SpendBand {
+                    base: vec![[0.0, 0.0], [50.0, 40.0]],
+                    top: vec![[0.0, 10.0], [50.0, 50.0]],
+                    label: "+12.5 %".into(),
+                    end: Some(RunOut {
+                        x: 60.0,
+                        label: tall_label.clone(),
+                    }),
+                }),
+                used: vec![[0.0, 0.0], [50.0, 45.0]],
+                ..blank_week("week-short-frame")
+            };
+            let _ = WeekChart::show(ui, &plot);
+        });
+    h.run_steps(2);
+}

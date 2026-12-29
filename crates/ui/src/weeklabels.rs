@@ -69,6 +69,11 @@ impl WeekLabels {
             ui.painter()
                 .layout_no_wrap(label.words.to_string(), semibold(SMALL), label.colour);
         let size = galley.size();
+        let min_top = frame.top() + 2.0;
+        let max_top = frame.bottom() - size.y - 2.0;
+        if size.y + 4.0 > frame.height() || min_top > max_top {
+            return None;
+        }
         let anchor = shown.position_from_point(&PlotPoint::new(label.x, label.y));
         let left_of = anchor.x - LABEL_INSET - size.x;
         let right_of = anchor.x + LABEL_INSET;
@@ -91,7 +96,7 @@ impl WeekLabels {
         } else {
             anchor.y - size.y / 2.0
         };
-        let top = raw_top.clamp(frame.top() + 2.0, frame.bottom() - size.y - 2.0);
+        let top = raw_top.clamp(min_top, max_top);
         let rect = Rect::from_min_size(pos2(left, top), size);
         ui.painter()
             .with_clip_rect(frame)

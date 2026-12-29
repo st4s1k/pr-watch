@@ -739,24 +739,32 @@ impl WeekChart {
             .painter()
             .layout_no_wrap(spend.label.clone(), semibold(SMALL), t.amber);
         let size = galley.size();
-        if size.x + 8.0 > frame.width() || size.y + 4.0 > frame.height() {
+        let min_left = frame.left() + LABEL_INSET;
+        let max_left = frame.right() - size.x - LABEL_INSET;
+        let min_top = frame.top() + 2.0;
+        let max_top = frame.bottom() - size.y - 2.0;
+        if size.x + 2.0 * LABEL_INSET > frame.width()
+            || size.y + 4.0 > frame.height()
+            || min_left > max_left
+            || min_top > max_top
+        {
             return None;
         }
         let pos = shown.position_from_point(&PlotPoint::new(x, (y + 3.0).min(plot.top - 2.0)));
-        let most = frame.right() - size.x - LABEL_INSET;
-        let mut left = (pos.x - size.x / 2.0).clamp(frame.left() + LABEL_INSET, most);
+        let mut left = (pos.x - size.x / 2.0).clamp(min_left, max_left);
         if let Some(end) = &spend.end {
             let line = shown.position_from_point(&PlotPoint::new(end.x, y)).x;
             let after = line + LABEL_INSET;
             if left < after && line < left + size.x + LABEL_INSET {
-                left = if after <= most {
+                left = if after <= max_left {
                     after
                 } else {
                     line - size.x - LABEL_INSET
-                };
+                }
+                .clamp(min_left, max_left);
             }
         }
-        let top = (pos.y - size.y).clamp(frame.top() + 2.0, frame.bottom() - size.y - 2.0);
+        let top = (pos.y - size.y).clamp(min_top, max_top);
         let rect = Rect::from_min_size(pos2(left, top), size);
         if blocked.iter().any(|r| r.intersects(rect)) {
             return None;

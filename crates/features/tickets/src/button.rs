@@ -13,11 +13,44 @@ use crate::rules::storystart::StoryStartButton;
 use crate::ticket::Ticket;
 use crate::who::OnTicket;
 
+pub const BLOCKED_START_HOVER: &str =
+    "Jira is Blocked/Flagged with 0 open blockers; starts and moves to In Progress";
+
 #[derive(Clone, Copy, Default)]
-pub struct ButtonFlags {
+pub struct ButtonFlags<'a> {
     pub head: bool,
     pub nested: bool,
     pub by_itself: bool,
+    pub open_dependency: Option<&'a str>,
+    pub active_sibling: Option<&'a str>,
+}
+
+pub struct ButtonOffer {
+    pub button: Value,
+    pub start_held: Option<String>,
+}
+
+impl ButtonOffer {
+    fn none() -> Self {
+        Self {
+            button: Value::Null,
+            start_held: None,
+        }
+    }
+
+    fn button(button: Value) -> Self {
+        Self {
+            button,
+            start_held: None,
+        }
+    }
+
+    fn held(reason: String) -> Self {
+        Self {
+            button: Value::Null,
+            start_held: Some(reason),
+        }
+    }
 }
 
 pub struct Button<'a> {
@@ -27,7 +60,7 @@ pub struct Button<'a> {
 
 impl Button<'_> {
     pub(crate) fn labeled(label: &str) -> Value {
-        json!({"label": label, "act": "start", "primary": false})
+        json!({"label": label, "act": "start", "primary": true})
     }
 
     pub(crate) fn story_start(btn: &StoryStartButton) -> Value {
@@ -75,11 +108,22 @@ impl Button<'_> {
         row: &Value,
         step: Option<&str>,
         prs: &TicketPrs,
-        flags: ButtonFlags,
+        flags: ButtonFlags<'_>,
     ) -> Value {
+        self.resolve(state_dir, row, step, prs, flags).button
+    }
+
+    pub fn resolve(
+        &self,
+        state_dir: &StateDir,
+        row: &Value,
+        step: Option<&str>,
+        prs: &TicketPrs,
+        flags: ButtonFlags<'_>,
+    ) -> ButtonOffer {
         let Self { conn, key } = *self;
         if row["mine"] != true || read::done(row) {
-            return Value::Null;
+            return ButtonOffer::none();
         }
         let note = key
             .parse()
@@ -87,34 +131,61 @@ impl Button<'_> {
             .and_then(|ticket| claimed::Claims(conn).note(&ticket).ok().flatten());
         if let Some(note) = note {
             let found = Yours::of(prs, key);
-            return if note.own() {
+            let button = if note.own() {
                 self.restart(&found)
             } else {
                 Self::claim(&found)
             };
+            return ButtonOffer::button(button);
         }
         if flags.head {
-            return Value::Null;
+            return ButtonOffer::none();
         }
         let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
         match step {
-            Some(_) if self.stopped(state_dir, prs) => Self::labeled("Resume"),
-            Some("waiting_for_gate") => Self::labeled("Resume"),
-            Some("plan") if (Reopen { state_dir, key }).waits(conn, prs) => Self::labeled("Start"),
+            Some(_) if self.stopped(state_dir, prs) => ButtonOffer::button(Self::labeled("Resume")),
+            Some("waiting_for_gate") => ButtonOffer::button(Self::labeled("Resume")),
+            Some("plan") if (Reopen { state_dir, key }).waits(conn, prs) => {
+                ButtonOffer::button(Self::labeled("Start"))
+            }
             Some("plan_ready") if !flags.by_itself => {
-                json!({"label": "Build it", "act": "build", "primary": true})
+                ButtonOffer::button(json!({"label": "Build it", "act": "build", "primary": true}))
             }
             Some("done")
                 if matches!(Yours::of(prs, key), Yours::Nothing)
                     && Ticket::of(conn, key).has_no_session(conn) =>
             {
-                Self::labeled("Restart")
+                ButtonOffer::button(Self::labeled("Restart"))
             }
-            None if startable && !flags.nested && self.nobody(prs, !prs.of(key).is_empty()) => {
-                Self::labeled("Start")
+            None if startable && self.nobody(prs, !prs.of(key).is_empty()) => {
+                if flags.nested {
+                    self.nested_start(row, flags)
+                } else {
+                    ButtonOffer::button(Self::labeled("Start"))
+                }
             }
-            _ => Value::Null,
+            _ => ButtonOffer::none(),
         }
+    }
+
+    fn nested_start(&self, row: &Value, flags: ButtonFlags<'_>) -> ButtonOffer {
+        if let Some(dep) = flags.open_dependency {
+            return ButtonOffer::held(format!("Blocked by {dep}"));
+        }
+        if let Some(sibling) = flags.active_sibling {
+            return ButtonOffer::held(format!("{sibling} is building"));
+        }
+        let hover = if read::held_in_jira(row) {
+            BLOCKED_START_HOVER.to_string()
+        } else {
+            format!("Starts {} alone", self.key)
+        };
+        ButtonOffer::button(json!({
+            "label": "Start",
+            "act": "start",
+            "primary": false,
+            "title": hover,
+        }))
     }
 }
 

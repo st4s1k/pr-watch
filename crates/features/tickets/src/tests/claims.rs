@@ -216,7 +216,7 @@ mod own_task {
         });
         assert_eq!(
             btn(&own_db, &TicketPrs::default()),
-            json!({"label": "Restart", "act": "start", "primary": false})
+            json!({"label": "Restart", "act": "start", "primary": true})
         );
 
         let merged_pic = Picture {

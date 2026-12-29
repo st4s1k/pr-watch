@@ -1802,3 +1802,122 @@ fn switching_tickets_keeps_detail_scroll_position_separate() {
         "ticket B must start at top without inheriting ticket A scroll: second={second_y}, top={top_y}"
     );
 }
+
+#[test]
+fn ready_subtask_shows_tree_link_and_green_start_button_in_detail() {
+    use egui_kittest::kittest::NodeT;
+
+    let mut world = stages_world();
+    let story = ticket_row(&mut world, "API-212").expect("story");
+    story.subtasks.push(TicketRow {
+        key: "API-218".into(),
+        title: "Wire retry metric".into(),
+        url: "https://jira.example/browse/API-218".into(),
+        status: "To Do".into(),
+        tone: "todo".into(),
+        button: Some(
+            serde_json::from_value(json!({
+                "label": "Start",
+                "act": "start",
+                "primary": false,
+                "title": "Starts API-218 alone"
+            }))
+            .unwrap(),
+        ),
+        ..TicketRow::default()
+    });
+    let (mut harness, _, _) = window_answering("td-subtask-ready.json", vec![Ok(world)]);
+    let list_rect = harness
+        .state()
+        .pane_rect(Pane::Tickets)
+        .expect("Tickets is drawn");
+    pick(&mut harness, STORY);
+    pick(&mut harness, "Wire retry metric");
+    let det_rect = detail(&harness);
+
+    let tree_links: Vec<_> = harness
+        .query_all_by_role_and_label(egui::Role::Link, "Start")
+        .filter(|node| list_rect.contains_rect(node.rect()))
+        .collect();
+    assert_eq!(tree_links.len(), 1, "subtask Start is a calm link in tree");
+    let tree_buttons: Vec<_> = harness
+        .query_all_by_role_and_label(egui::Role::Button, "Start")
+        .filter(|node| list_rect.contains_rect(node.rect()))
+        .collect();
+    assert!(
+        tree_buttons.is_empty(),
+        "subtask Start is not a green box in tree"
+    );
+
+    let detail_start = harness
+        .query_all_by_role_and_label(egui::Role::Button, "Start")
+        .find(|node| det_rect.contains_rect(node.rect()))
+        .expect("Detail promotes subtask Start to main green button");
+    assert!(!detail_start.accesskit_node().is_disabled());
+
+    detail_start.click();
+    harness.run_steps(4);
+    harness.get_by_label("Start API-218");
+}
+
+#[test]
+fn held_subtask_shows_no_tree_start_and_disabled_detail_start_with_tooltip() {
+    use egui_kittest::kittest::NodeT;
+
+    let mut world = stages_world();
+    let story = ticket_row(&mut world, "API-212").expect("story");
+    story.subtasks.push(TicketRow {
+        key: "API-219".into(),
+        title: "Wait for upstream schema".into(),
+        url: "https://jira.example/browse/API-219".into(),
+        status: "To Do".into(),
+        tone: "todo".into(),
+        button: None,
+        start_held: Some("Blocked by API-99".into()),
+        ..TicketRow::default()
+    });
+    let (mut harness, _, handles) = window_answering("td-subtask-held.json", vec![Ok(world)]);
+    let list_rect = harness
+        .state()
+        .pane_rect(Pane::Tickets)
+        .expect("Tickets is drawn");
+    pick(&mut harness, STORY);
+    pick(&mut harness, "Wait for upstream schema");
+    let det_rect = detail(&harness);
+
+    assert!(
+        harness
+            .query_all_by_label("Start")
+            .all(|node| !list_rect.contains_rect(node.rect())),
+        "held subtask keeps tree clean without Start"
+    );
+
+    let detail_start = harness
+        .query_all_by_role_and_label(egui::Role::Button, "Start")
+        .find(|node| det_rect.contains_rect(node.rect()))
+        .expect("Detail renders disabled Start button");
+    assert!(detail_start.accesskit_node().is_disabled());
+    assert_eq!(
+        detail_start.accesskit_node().description().as_deref(),
+        Some("Blocked by API-99")
+    );
+
+    detail_start.hover();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("Blocked by API-99")
+            .next()
+            .is_some(),
+        "hovering disabled Start shows hold reason tooltip"
+    );
+
+    harness
+        .query_all_by_role_and_label(egui::Role::Button, "Start")
+        .find(|node| det_rect.contains_rect(node.rect()))
+        .unwrap()
+        .click();
+    harness.run_steps(4);
+    assert!(harness.query_by_label("Start API-219").is_none());
+    assert!(handles.actions.lock().unwrap().is_empty());
+}

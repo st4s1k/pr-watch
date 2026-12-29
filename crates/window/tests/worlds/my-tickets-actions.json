@@ -40,7 +40,7 @@
           "priority": "↑ High",
           "ptone": "high",
           "now": { "kind": "none", "tone": "", "label": "", "text": "No session on it" },
-          "button": { "label": "Start", "act": "start", "primary": false },
+          "button": { "label": "Start", "act": "start", "primary": true },
           "menu": [{ "label": "Start in my session", "act": "mine" }],
           "subtasks": []
         },
@@ -54,7 +54,7 @@
           "priority": "↑ High",
           "ptone": "high",
           "now": { "kind": "session", "tone": "you", "label": "You:", "text": "Its session ended" },
-          "button": { "label": "Resume", "act": "start", "primary": false },
+          "button": { "label": "Resume", "act": "start", "primary": true },
           "menu": [],
           "work": {
             "key": "API-202",
@@ -151,7 +151,7 @@
           "priority": "↑ High",
           "ptone": "high",
           "now": null,
-          "button": { "label": "Start", "act": "start", "primary": false },
+          "button": { "label": "Start", "act": "start", "primary": true },
           "jira": {
             "text": "Move API-206 to In Progress?",
             "hover": "",
@@ -173,7 +173,7 @@
           "priority": "= Medium",
           "ptone": "medium",
           "now": null,
-          "button": { "label": "Start", "act": "start", "primary": false },
+          "button": { "label": "Start", "act": "start", "primary": true },
           "subtasks": [
             {
               "key": "API-208",
@@ -185,7 +185,7 @@
               "priority": "= Medium",
               "ptone": "medium",
               "now": null,
-              "button": { "label": "Resume", "act": "start", "primary": false }
+              "button": { "label": "Resume", "act": "start", "primary": true }
             }
           ]
         },

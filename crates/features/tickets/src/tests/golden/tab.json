@@ -25,7 +25,7 @@
               "button": {
                 "act": "start",
                 "label": "Start",
-                "primary": false
+                "primary": true
               },
               "card": null,
               "hover": "Story",
@@ -117,7 +117,7 @@
               "button": {
                 "act": "start",
                 "label": "Start",
-                "primary": false
+                "primary": true
               },
               "card": null,
               "hover": "Story",
@@ -156,7 +156,7 @@
               "button": {
                 "act": "start",
                 "label": "Start",
-                "primary": false
+                "primary": true
               },
               "card": null,
               "hover": "Story",
@@ -947,6 +947,7 @@
                     "sprint": "Sprint 2",
                     "type": "Sub-task"
                   },
+                  "startHeld": "SHOP-3 is building",
                   "status": "Open",
                   "title": "Gift flag part SHOP-2",
                   "tone": "todo",
@@ -960,7 +961,7 @@
                   "button": {
                     "act": "start",
                     "label": "Start",
-                    "primary": false
+                    "primary": true
                   },
                   "card": {
                     "bothProviders": false,
@@ -1082,7 +1083,7 @@
           "button": {
             "act": "start",
             "label": "Start",
-            "primary": false
+            "primary": true
           },
           "card": null,
           "hover": "Story",
@@ -1125,7 +1126,7 @@
           "button": {
             "act": "start",
             "label": "Start",
-            "primary": false
+            "primary": true
           },
           "card": null,
           "hover": "Story",
@@ -1169,7 +1170,7 @@
           "button": {
             "act": "start",
             "label": "Start",
-            "primary": false
+            "primary": true
           },
           "card": null,
           "hover": "Story",

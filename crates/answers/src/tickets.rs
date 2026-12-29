@@ -266,6 +266,8 @@ pub struct TicketRow {
     #[serde(rename = "stopAsk", skip_serializing_if = "Option::is_none")]
     pub stop_ask: Option<StopAsk>,
     pub button: Option<RowButton>,
+    #[serde(rename = "startHeld", skip_serializing_if = "Option::is_none")]
+    pub start_held: Option<String>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub menu: Vec<RowButton>,
     pub jira: Option<JiraLine>,

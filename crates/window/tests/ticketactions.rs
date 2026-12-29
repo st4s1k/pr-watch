@@ -205,6 +205,49 @@ fn story_start_carries_hover_and_demotes_to_word_once_work_began() {
         start("Start API-209", false, "Starts API-209"),
         (Weight::Word, "Starts API-209".into(), Does::AskStart)
     );
+    assert_eq!(
+        start("Start", false, "Starts API-208 alone"),
+        (Weight::Word, "Starts API-208 alone".into(), Does::AskStart)
+    );
+}
+
+#[test]
+fn demoted_start_promotes_when_worded_unless_another_main_action_exists() {
+    let tickets = actions_world();
+    let mut sub = row_in(&tickets, "API-207").clone();
+    let button = sub.button.as_mut().expect("button");
+    button.label = "Start".into();
+    button.primary = Some(false);
+    button.title = "Starts API-208 alone".into();
+    let sub_actions = RowActions::of(&sub, prw_types::StateVersion::new(10));
+    let sub_start = sub_actions.iter().find(|a| a.label == "Start").unwrap();
+    assert_eq!(sub_start.weight, Weight::Word);
+    assert_eq!(sub_start.worded().weight, Weight::Main);
+
+    let mut story = row_in(&tickets, "API-207").clone();
+    let button = story.button.as_mut().expect("button");
+    button.label = "Start API-209".into();
+    button.primary = Some(false);
+    button.title = "Starts API-209".into();
+    let story_actions = RowActions::of(&story, prw_types::StateVersion::new(10));
+    let story_start = story_actions
+        .iter()
+        .find(|a| a.label == "Start API-209")
+        .unwrap();
+    assert_eq!(story_start.weight, Weight::Word);
+    assert_eq!(story_start.worded().weight, Weight::Main);
+
+    let mut with_move = row_in(&tickets, "API-206").clone();
+    with_move.button.as_mut().unwrap().primary = Some(false);
+    let move_actions = RowActions::of(&with_move, prw_types::StateVersion::new(10));
+    let main_count = move_actions
+        .iter()
+        .map(RowAction::worded)
+        .filter(|a| a.weight == Weight::Main)
+        .count();
+    assert_eq!(main_count, 1, "Move stays the single green box");
+    let moved_start = move_actions.iter().find(|a| a.label == "Start").unwrap();
+    assert_eq!(moved_start.worded().weight, Weight::Word);
 }
 
 #[test]

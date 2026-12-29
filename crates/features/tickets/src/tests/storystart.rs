@@ -345,7 +345,10 @@ fn with_run<R>(
     run: impl FnOnce(&TicketRun<'_>) -> R,
 ) -> R {
     let git = git_making(clone.map(PathBuf::as_path), worktrees);
-    let branches = MockGitHost::new();
+    let mut branches = MockGitHost::new();
+    branches
+        .expect_branches_named()
+        .returning(|_, _| Ok(Vec::new()));
     let mut sessions = MockSessions::new();
     sessions
         .expect_start()
@@ -1029,6 +1032,32 @@ fn story_start_skips_jira_blocked_status_and_flagged_subtasks() {
     assert!(
         refused.to_string().contains("no subtask of yours is open"),
         "{refused}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn stale_blocked_subtask_starts_alone_when_started_directly() {
+    let rows = json!({"rows": [
+        {"key": "PRJ-61", "title": "Story in orders", "mine": true, "status": "In Progress", "category": "indeterminate", "components": []},
+        {"key": "PRJ-62", "title": "Stale blocked in orders", "mine": true, "subtask": true, "status": "Blocked", "category": "indeterminate", "components": [], "parent": {"key": "PRJ-61"}},
+    ]});
+    let (path, dir, mut conn, reg) = setup("stale-blocked-subtask", &rows);
+    let clone = dir.checkouts().join(".repos").join("orders");
+
+    with_start(&dir, &reg, Some(&clone), 1, 0, |press| {
+        let said = press
+            .start_in(&Direct::on(&mut conn), "PRJ-62", None, Some(false))
+            .unwrap();
+        assert!(said.contains("PRJ-62"), "{said}");
+    });
+    assert_eq!(
+        door::Kept::read(&conn, TABLE, "PRJ-62")
+            .unwrap()
+            .unwrap()
+            .state,
+        "read"
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

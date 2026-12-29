@@ -7,7 +7,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::auto::{queued, refused};
-use crate::button::{Button, ButtonFlags};
+use crate::button::{Button, ButtonFlags, ButtonOffer};
 use crate::card::Card;
 use crate::ended::Ended;
 use crate::family::Family;
@@ -45,6 +45,8 @@ pub(crate) struct Kept<'a> {
     pub all_prs: &'a TicketPrs,
     pub prs: &'a [Pr],
     pub blocker: Option<&'a str>,
+    pub open_dependency: Option<&'a str>,
+    pub active_sibling: Option<&'a str>,
     pub by_itself: bool,
     pub queued: Option<(usize, usize)>,
     pub refused: Option<&'a str>,
@@ -247,12 +249,12 @@ impl Row {
         .join(" · ")
     }
 
-    fn button(row: &Value, key: &str, stage_state: Option<&str>, kept: &Kept) -> Value {
+    fn button_offer(row: &Value, key: &str, stage_state: Option<&str>, kept: &Kept) -> ButtonOffer {
         Button {
             conn: kept.conn,
             key,
         }
-        .of(
+        .resolve(
             kept.state_dir,
             row,
             stage_state,
@@ -261,6 +263,8 @@ impl Row {
                 head: kept.head,
                 nested: kept.nested && row["subtask"] == true,
                 by_itself: kept.by_itself,
+                open_dependency: kept.open_dependency,
+                active_sibling: kept.active_sibling,
             },
         )
     }
@@ -304,6 +308,7 @@ impl Row {
             key: kept.parent_key.unwrap_or(key),
         }
         .shown(kept.conn);
+        let offer = Self::button_offer(row, key, stage_state.as_deref(), kept);
         let mut drawn = TicketRow {
             key: key.to_string(),
             title: Self::text(&row["title"]),
@@ -336,7 +341,8 @@ impl Row {
             stop: card["stop"] == true,
             card: Typed::of(card),
             stop_ask: None,
-            button: Typed::of(Self::button(row, key, stage_state.as_deref(), kept)),
+            button: Typed::of(offer.button),
+            start_held: offer.start_held,
             menu: Typed::of(MySession::menu(kept.menu, row, kept.nested)),
             jira: said.map(Typed::of),
             map: kept.family.has_steps(kept.conn),

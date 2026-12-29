@@ -101,6 +101,8 @@ impl Page<'_> {
                     all_prs: prs,
                     prs: prs.of(&key),
                     blocker: needs.blocker(&children, self.steps, &key),
+                    open_dependency: needs.open_dependency(&children, self.steps, &key),
+                    active_sibling: Needs::active_sibling(&children, self.steps, &key),
                     by_itself: self.by_itself,
                     queued: queue
                         .iter()

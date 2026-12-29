@@ -99,6 +99,7 @@ pub struct RowAction<'a> {
     key: &'a str,
     version: StateVersion,
     act: Act<'a>,
+    promote: bool,
 }
 
 impl RowAction<'_> {
@@ -176,6 +177,9 @@ impl RowAction<'_> {
     #[must_use]
     pub fn worded(&self) -> Self {
         let mut action = self.clone();
+        if action.promote {
+            action.weight = Weight::Main;
+        }
         if let Weight::Chat { unread, .. } = action.weight {
             action.weight = Weight::Chat {
                 words: true,
@@ -243,6 +247,7 @@ impl<'a> Of<'a> {
             key: self.key,
             version: self.version,
             act,
+            promote: false,
         }
     }
 
@@ -285,12 +290,11 @@ impl<'a> Of<'a> {
 
     fn act(&self, button: &'a RowButton) -> Option<RowAction<'a>> {
         let (_, weight, act) = ACTS.iter().find(|(act, ..)| *act == button.act)?;
-        let weight = if button.act == "start" && button.label.starts_with("Start ") {
-            Weight::Word
-        } else {
-            *weight
-        };
-        Some(self.hovering(&button.label, &button.title, weight, act(button)?))
+        let demoted = button.act == "start" && button.primary == Some(false);
+        let weight = if demoted { Weight::Word } else { *weight };
+        let mut action = self.hovering(&button.label, &button.title, weight, act(button)?);
+        action.promote = demoted;
+        Some(action)
     }
 }
 
@@ -344,6 +348,15 @@ impl RowActions {
                     action.weight = Weight::Word;
                 }
                 boxed = true;
+            }
+        }
+        let mut promoted = boxed;
+        for action in &mut actions {
+            if action.promote {
+                if promoted {
+                    action.promote = false;
+                }
+                promoted = true;
             }
         }
         actions

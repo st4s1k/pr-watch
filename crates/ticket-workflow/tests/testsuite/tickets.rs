@@ -1178,7 +1178,7 @@ mod tickets_ended {
     const LATER: &str = "2026-11-02T09:06:00Z";
 
     fn resume() -> Value {
-        json!({"label": "Resume", "act": "start", "primary": false})
+        json!({"label": "Resume", "act": "start", "primary": true})
     }
 
     fn planning() -> (common::World, common::server::Server, FakeJira) {
@@ -3819,7 +3819,7 @@ mod tickets_my_session {
         );
         check(&w, "2026-11-02T09:10:00Z");
 
-        let start = json!({"label": "Start", "act": "start", "primary": false});
+        let start = json!({"label": "Start", "act": "start", "primary": true});
         assert_eq!(row(&w, "PRJ-1")["button"], start, "nobody is on it");
         let branch = row(&w, "PRJ-2");
         assert_eq!(branch["button"], Value::Null, "{branch}");
@@ -4428,7 +4428,7 @@ mod tickets_story_card {
         let (w, server) = ended_subtask();
         assert_eq!(
             row(&w, SUB)["button"],
-            json!({"label": "Resume", "act": "start", "primary": false}),
+            json!({"label": "Resume", "act": "start", "primary": true}),
             "the subtask's own button stays in its line"
         );
         assert_eq!(

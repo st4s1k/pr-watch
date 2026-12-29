@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Start ready subtasks directly and see why held subtasks wait
+
+- **Added** Ready subtasks in **My tickets** now show a blue `Start` link on their row and a green `Start` button in **Detail**.
+  You can start a ready subtask on its own without hunting for the parent story's `Start` button.
+- **Added** Held subtasks now show a disabled `Start` button in **Detail** with the hold reason on hover.
+  Subtasks wait only for real open blockers or an active sibling build, and free up once the sibling's PR opens.
+- **Changed** A subtask marked `Blocked` or `Flagged` in Jira with no open blockers still offers `Start` with a hover note.
+
 ### Rejected blocked tool names in review plan commands and dismissed stuck review locks
 
 - **Fixed** `pr-watch review ask`, `answer`, `searched`, and `limit` now refuse text that names PR Watch,

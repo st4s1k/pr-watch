@@ -79,7 +79,7 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_offers_restart_until_merged
                 .to_string(),
         )
         .unwrap();
-    let restart = json!({"label": "Restart", "act": "start", "primary": false});
+    let restart = json!({"label": "Restart", "act": "start", "primary": true});
     let own_nothing = Button {
         conn: &conn,
         key: "ABC-1",
@@ -196,7 +196,7 @@ fn stale_done_without_pr_offers_restart_including_subtasks() {
     let mut conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
     let open_row = json!({"key": "ABC-2", "mine": true, "category": "indeterminate"});
     let done_row = json!({"key": "ABC-2", "mine": true, "category": "done"});
-    let restart = json!({"label": "Restart", "act": "start", "primary": false});
+    let restart = json!({"label": "Restart", "act": "start", "primary": true});
 
     let lone = Button {
         conn: &conn,
@@ -469,7 +469,101 @@ fn parked_session_step_shows_why_in_stage_and_offers_resume_without_auto_resume(
         .of(&state_dir, &row, Some(step), &prs, ButtonFlags::default());
         assert_eq!(
             offered,
-            json!({"label": "Resume", "act": "start", "primary": false})
+            json!({"label": "Resume", "act": "start", "primary": true})
         );
     }
+}
+
+#[test]
+fn nested_subtask_resolve_covers_ready_stale_blocked_dependency_and_active_sibling() {
+    let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+    let state_dir = StateDir::new("/nowhere");
+    let prs = TicketPrs::default();
+    let btn = Button {
+        conn: &conn,
+        key: "SUB-2",
+    };
+
+    let open_row = json!({
+        "key": "SUB-2",
+        "mine": true,
+        "subtask": true,
+        "status": "To Do",
+        "category": "new"
+    });
+    let ready = btn.resolve(
+        &state_dir,
+        &open_row,
+        None,
+        &prs,
+        ButtonFlags {
+            nested: true,
+            ..ButtonFlags::default()
+        },
+    );
+    assert_eq!(
+        ready.button,
+        json!({"label": "Start", "act": "start", "primary": false, "title": "Starts SUB-2 alone"})
+    );
+    assert_eq!(ready.start_held, None);
+
+    for stale in [
+        json!({"key": "SUB-2", "mine": true, "subtask": true, "status": "Blocked", "category": "indeterminate"}),
+        json!({"key": "SUB-2", "mine": true, "subtask": true, "status": "To Do", "category": "new", "flagged": true}),
+    ] {
+        let offer = btn.resolve(
+            &state_dir,
+            &stale,
+            None,
+            &prs,
+            ButtonFlags {
+                nested: true,
+                ..ButtonFlags::default()
+            },
+        );
+        assert_eq!(
+            offer.button,
+            json!({"label": "Start", "act": "start", "primary": false, "title": BLOCKED_START_HOVER})
+        );
+        assert_eq!(offer.start_held, None);
+    }
+
+    let blocked = btn.resolve(
+        &state_dir,
+        &open_row,
+        None,
+        &prs,
+        ButtonFlags {
+            nested: true,
+            open_dependency: Some("PRJ-99"),
+            active_sibling: Some("SUB-1"),
+            ..ButtonFlags::default()
+        },
+    );
+    assert_eq!(blocked.button, Value::Null);
+    assert_eq!(blocked.start_held.as_deref(), Some("Blocked by PRJ-99"));
+
+    let sibling_busy = btn.resolve(
+        &state_dir,
+        &open_row,
+        None,
+        &prs,
+        ButtonFlags {
+            nested: true,
+            active_sibling: Some("SUB-1"),
+            ..ButtonFlags::default()
+        },
+    );
+    assert_eq!(sibling_busy.button, Value::Null);
+    assert_eq!(
+        sibling_busy.start_held.as_deref(),
+        Some("SUB-1 is building")
+    );
+
+    let lone = btn.resolve(&state_dir, &open_row, None, &prs, ButtonFlags::default());
+    assert_eq!(
+        lone.button,
+        json!({"label": "Start", "act": "start", "primary": true})
+    );
+    assert_eq!(lone.start_held, None);
 }

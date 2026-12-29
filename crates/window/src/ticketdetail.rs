@@ -185,6 +185,16 @@ impl TicketDetail<'_> {
         chats.mark(&mut actions, &row.key);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+            if row.button.is_none() {
+                if let Some(reason) = row
+                    .start_held
+                    .as_deref()
+                    .filter(|reason| !reason.is_empty())
+                {
+                    let drawn = ui.add_enabled_ui(false, |ui| widgets::main_button(ui, "Start"));
+                    widgets::disabled_tooltip(drawn.inner, reason);
+                }
+            }
             for action in &actions {
                 if action.worded().show(ui, outs.pending) {
                     Self::run(ui, row, version, start_full, action, outs);

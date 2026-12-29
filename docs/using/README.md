@@ -54,7 +54,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 
 - **Start modes.** **Start** asks whether to stop after opening the PR (**Build it, then I decide**) or turn on **Auto-fix** and **Auto-push** (**Fully automatic**). Each ticket also has its own **Fully automatic** switch in **Detail**.
 - **Repo choice and multi-repo.** PR Watch picks the repo from existing PRs, `[Tag]`, component, or matching symbols, and asks if unsure. Plans spanning a second watched repo start a second session there automatically.
-- **Subtasks and sorting.** Unassigned story subtasks sort into yours or teammates' automatically. Your subtasks run one at a time in dependency order and open draft PRs on `main` or a needed PR's branch. Work stops if Jira reassigns or closes the ticket.
+- **Subtasks and sorting.** Unassigned story subtasks sort into yours or teammates' automatically. Your subtasks run one at a time in dependency order and open draft PRs on `main` or a needed PR's branch. Ready subtasks also show **Start** directly, and held subtasks show a disabled **Start** with the reason in **Detail**. Work stops if Jira reassigns or closes the ticket.
 - **Automation switches.** Settings › Tickets offers **Plan by itself**, **Build by itself**, and **Fully automatic** inside working hours, and sets **Sessions at once** (1 to 4). **Your instructions** in Settings › AI provider adds repo rules.
 - **Claims.** Starting a ticket with **Start in my session** claims it and pauses PR Watch's automation until you take it back with **Claim**.
 

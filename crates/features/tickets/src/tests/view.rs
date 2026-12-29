@@ -1287,3 +1287,156 @@ fn a_failed_read_counts_only_for_its_own_site_and_shows_no_ticket_of_another() {
         assert_eq!(shown.count, 0, "{failed_site}");
     }
 }
+
+fn subtask_row(key: &str, parent: &str, status: &str, category: &str) -> Value {
+    json!({
+        "key": key,
+        "title": format!("Task {key}"),
+        "url": format!("https://jira.example/browse/{key}"),
+        "status": status,
+        "category": category,
+        "type": "Sub-task",
+        "mine": true,
+        "subtask": true,
+        "parent": {"key": parent, "title": "Main story"},
+        "sprint": {"id": 1, "name": "Sprint 1", "state": "active"},
+        "components": []
+    })
+}
+
+fn set_step(conn: &mut Db, key: &str, state: &str) {
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT OR REPLACE INTO states (tbl, key, state, version, since, \"by\", why) VALUES (?1, ?2, ?3, 1, 1, 'app', '')",
+            prw_store::store::params![crate::flow::TABLE, key, state],
+        )
+    })
+    .unwrap();
+}
+
+#[test]
+fn independent_subtasks_both_show_start_and_parent_story_keeps_its_start() {
+    let rows = vec![
+        open_row("PRJ-1", None),
+        subtask_row("PRJ-2", "PRJ-1", "To Do", "new"),
+        subtask_row("PRJ-3", "PRJ-1", "To Do", "new"),
+    ];
+    let (path, dir, conn) = menu_world("independent-subs", &rows);
+    let shown = Tab::tickets(&dir, &conn, &signed_in()).unwrap();
+
+    let story = shown.row("PRJ-1").expect("story");
+    let story_btn = story.button.as_ref().expect("story keeps Start");
+    assert_eq!(story_btn.label, "Start");
+    assert_eq!(story_btn.primary, Some(true));
+    assert_eq!(story_btn.title, "Starts PRJ-2 and queues 1 more");
+
+    for (key, hover) in [
+        ("PRJ-2", "Starts PRJ-2 alone"),
+        ("PRJ-3", "Starts PRJ-3 alone"),
+    ] {
+        let sub = shown.row(key).expect(key);
+        let btn = sub.button.as_ref().expect("independent subtask gets Start");
+        assert_eq!(btn.label, "Start");
+        assert_eq!(btn.act, "start");
+        assert_eq!(btn.primary, Some(false));
+        assert_eq!(btn.title, hover);
+        assert_eq!(sub.start_held, None);
+    }
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn subtask_hold_tracks_real_dependencies_and_active_sibling_until_pr() {
+    let mut blocked_ext = subtask_row("PRJ-3", "PRJ-1", "To Do", "new");
+    blocked_ext["blockedBy"] = json!([{
+        "key": "EXT-99",
+        "word": "is blocked by",
+        "status": "To Do",
+        "url": "https://jira.example/browse/EXT-99"
+    }]);
+    let mut blocked_done_sib = subtask_row("PRJ-6", "PRJ-1", "To Do", "new");
+    blocked_done_sib["blockedBy"] = json!([{
+        "key": "PRJ-7",
+        "word": "is blocked by",
+        "status": "Done",
+        "url": "https://jira.example/browse/PRJ-7"
+    }]);
+    let rows = vec![
+        open_row("PRJ-1", None),
+        subtask_row("PRJ-2", "PRJ-1", "Blocked", "indeterminate"),
+        blocked_ext,
+        subtask_row("PRJ-4", "PRJ-1", "To Do", "new"),
+        subtask_row("PRJ-5", "PRJ-1", "To Do", "new"),
+        blocked_done_sib,
+        subtask_row("PRJ-7", "PRJ-1", "Done", "done"),
+    ];
+    let (path, dir, mut conn) = menu_world("subtask-holds", &rows);
+    Triage::add_after(&mut conn, "PRJ-4", &["PRJ-2"], 100);
+
+    let initial = Tab::tickets(&dir, &conn, &signed_in()).unwrap();
+    let stale = initial.row("PRJ-2").unwrap();
+    let stale_btn = stale.button.as_ref().expect("stale Blocked can start");
+    assert_eq!(stale_btn.label, "Start");
+    assert_eq!(stale_btn.primary, Some(false));
+    assert_eq!(stale_btn.title, crate::button::BLOCKED_START_HOVER);
+    assert_eq!(stale.start_held, None);
+
+    let ext = initial.row("PRJ-3").unwrap();
+    assert_eq!(ext.button, None);
+    assert_eq!(ext.start_held.as_deref(), Some("Blocked by EXT-99"));
+
+    let after = initial.row("PRJ-4").unwrap();
+    assert_eq!(after.button, None);
+    assert_eq!(after.start_held.as_deref(), Some("Blocked by PRJ-2"));
+
+    let free = initial.row("PRJ-5").unwrap();
+    assert_eq!(free.button.as_ref().unwrap().title, "Starts PRJ-5 alone");
+    assert_eq!(free.start_held, None);
+
+    let done_dep = initial.row("PRJ-6").unwrap();
+    assert_eq!(
+        done_dep.button.as_ref().unwrap().title,
+        "Starts PRJ-6 alone"
+    );
+    assert_eq!(done_dep.start_held, None);
+
+    for active in crate::order::ACTIVE {
+        set_step(&mut conn, "PRJ-2", active);
+        let while_active = Tab::tickets(&dir, &conn, &signed_in()).unwrap();
+        let sub5 = while_active.row("PRJ-5").unwrap();
+        assert_eq!(sub5.button, None, "held during {active}");
+        assert_eq!(
+            sub5.start_held.as_deref(),
+            Some("PRJ-2 is building"),
+            "held during {active}"
+        );
+        let sub4 = while_active.row("PRJ-4").unwrap();
+        assert_eq!(
+            sub4.start_held.as_deref(),
+            Some("Blocked by PRJ-2"),
+            "dependency reason wins during {active}"
+        );
+    }
+
+    set_step(&mut conn, "PRJ-2", "pr");
+    let after_pr = Tab::tickets(&dir, &conn, &signed_in()).unwrap();
+    for key in ["PRJ-4", "PRJ-5"] {
+        let sub = after_pr.row(key).unwrap();
+        let btn = sub
+            .button
+            .as_ref()
+            .expect("released once sibling reaches pr");
+        assert_eq!(btn.label, "Start");
+        assert_eq!(btn.primary, Some(false));
+        assert_eq!(btn.title, format!("Starts {key} alone"));
+        assert_eq!(sub.start_held, None);
+    }
+    let ext_still = after_pr.row("PRJ-3").unwrap();
+    assert_eq!(ext_still.button, None);
+    assert_eq!(ext_still.start_held.as_deref(), Some("Blocked by EXT-99"));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

@@ -8,6 +8,15 @@ use crate::read;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
 
+pub const ACTIVE: [&str; 6] = [
+    "read",
+    "plan",
+    "plan_ready",
+    "build",
+    "test",
+    "waiting_for_gate",
+];
+
 pub const ENDED: [&str; 7] = [
     "pr",
     "finishing",
@@ -18,33 +27,85 @@ pub const ENDED: [&str; 7] = [
     "over",
 ];
 
-pub struct Needs(HashMap<String, Vec<String>>);
+pub struct Needs {
+    all: HashMap<String, Vec<String>>,
+    after: HashMap<String, Vec<String>>,
+}
 
 impl std::ops::Deref for Needs {
     type Target = HashMap<String, Vec<String>>;
 
     fn deref(&self) -> &Self::Target {
-        &self.0
+        &self.all
     }
 }
 
 impl Needs {
     pub fn of(conn: &Db, rows: &[&Value]) -> Self {
-        let mut after = Triage::after(conn);
-        Self(
-            rows.iter()
-                .filter_map(|row| {
-                    let key = row["key"].as_str()?;
-                    let mut list: Vec<String> = read::blockers(row).map(String::from).collect();
-                    for one in after.remove(key).unwrap_or_default() {
-                        if !list.contains(&one) {
-                            list.push(one);
-                        }
-                    }
-                    (!list.is_empty()).then(|| (key.to_string(), list))
-                })
-                .collect(),
-        )
+        let mut raw_after = Triage::after(conn);
+        let mut all = HashMap::new();
+        let mut after = HashMap::new();
+        for row in rows {
+            let Some(key) = row["key"].as_str() else {
+                continue;
+            };
+            let mut list: Vec<String> = read::blockers(row).map(String::from).collect();
+            let siblings = raw_after.remove(key).unwrap_or_default();
+            for one in &siblings {
+                if !list.contains(one) {
+                    list.push(one.clone());
+                }
+            }
+            if !siblings.is_empty() {
+                after.insert(key.to_string(), siblings);
+            }
+            if !list.is_empty() {
+                all.insert(key.to_string(), list);
+            }
+        }
+        Self { all, after }
+    }
+
+    pub fn open_dependency<'a>(
+        &'a self,
+        children: &Children<'a>,
+        steps: &HashMap<String, Ticket>,
+        key: &str,
+    ) -> Option<&'a str> {
+        let own = children.row(key)?;
+        if let Some(dep) = read::blockers(own)
+            .find(|dep| *dep != key && !children.row(dep).is_some_and(read::done))
+        {
+            return Some(dep);
+        }
+        self.after.get(key)?.iter().map(String::as_str).find(|dep| {
+            *dep != key
+                && children.row(dep).is_some_and(|row| !read::done(row))
+                && !steps
+                    .get(*dep)
+                    .is_some_and(|ticket| ENDED.contains(&ticket.id()))
+        })
+    }
+
+    pub fn active_sibling<'a>(
+        children: &Children<'a>,
+        steps: &HashMap<String, Ticket>,
+        key: &str,
+    ) -> Option<&'a str> {
+        let own = children.row(key)?;
+        let parent = prw_store::claimed::story_in(own)?;
+        children
+            .under(parent)
+            .iter()
+            .copied()
+            .filter(|row| row["subtask"] == true && !read::done(row))
+            .filter_map(|row| row["key"].as_str())
+            .find(|sibling| {
+                *sibling != key
+                    && steps
+                        .get(*sibling)
+                        .is_some_and(|ticket| ACTIVE.contains(&ticket.id()))
+            })
     }
 
     fn ordered<'a>(&self, keys: Vec<&'a str>) -> Vec<&'a str> {
@@ -102,7 +163,7 @@ impl Needs {
             if !seen.insert(one) {
                 continue;
             }
-            if let Some(deps) = self.0.get(one) {
+            if let Some(deps) = self.all.get(one) {
                 for dep in deps {
                     stack.push(dep.as_str());
                 }

@@ -19,6 +19,11 @@ filter = "test(a_control_the_window_has_presses_and_sends_what_its_line_names)"
 threads-required = 4
 slow-timeout = { period = "60s", terminate-after = 10 }
 
+# Spawns 20 concurrent CLI processes against one AppRuntime SQLite DB, so it takes four test slots.
+[[profile.default.overrides]]
+filter = "test(twenty_processes_write_and_ask_concurrently_without_sqlite_busy)"
+threads-required = 4
+
 # The release cut draws every docs picture in one test. It took 68 s on an idle Mac (2026-12-08), more under load.
 [[profile.default.overrides]]
 filter = "test(=docs::docs_pictures)"

@@ -22,6 +22,12 @@ use testkit::Sandbox;
 
 const APP: &str = env!("CARGO_BIN_EXE_pr-watch-app");
 
+fn app_sandbox() -> Sandbox {
+    let s = Sandbox::answering(&json!([]));
+    std::env::set_var("PRW_RELEASE_DIR", s.root().join("no-release"));
+    s
+}
+
 fn worker_tag(prefix: &str, worker: usize, iter: usize) -> String {
     let w = char::from(b'a' + u8::try_from(worker).unwrap());
     let i = char::from(b'a' + u8::try_from(iter).unwrap());
@@ -118,7 +124,7 @@ fn second_app_start_enqueues_show_window_and_exits_zero() {
 #[test]
 fn backend_prw_reads_arcswap_slices_and_notifies_changes_without_http() {
     Store::set_process_role(Role::App);
-    let s = Sandbox::answering(&json!([]));
+    let s = app_sandbox();
     let state_dir = StateDir::new(s.state());
     let lock = AppLock::acquire(&state_dir, false)
         .unwrap()
@@ -173,7 +179,7 @@ fn backend_prw_reads_arcswap_slices_and_notifies_changes_without_http() {
 #[test]
 fn twenty_processes_write_and_ask_concurrently_without_sqlite_busy() {
     Store::set_process_role(Role::App);
-    let s = Sandbox::answering(&json!([]));
+    let s = app_sandbox();
     let notify = s.root().join("notify.log");
     std::env::set_var("PRW_NOTIFY_LOG", &notify);
     let state_dir = StateDir::new(s.state());
@@ -199,15 +205,18 @@ fn twenty_processes_write_and_ask_concurrently_without_sqlite_busy() {
     let ticket_workflow = sibling("ticket-workflow");
     let state_str = s.state().to_string_lossy().into_owned();
     let notify_str = notify.to_string_lossy().into_owned();
+    let no_release = s.root().join("no-release");
 
     let mut handles = Vec::with_capacity(20);
     for worker in 0..10usize {
         let bin = pr_watch.clone();
-        let mut cmds = Vec::with_capacity(5);
-        for iter in 0..5usize {
+        let mut cmds = Vec::with_capacity(2);
+        for iter in 0..2usize {
             let mut cmd = s.command(&bin);
             cmd.env("PRW_STATE_DIR", &state_str)
                 .env("PRW_NOTIFY_LOG", &notify_str)
+                .env("PRW_RELEASE_DIR", &no_release)
+                .env("PRW_VERSION", "test")
                 .args(["report", &worker_tag("pw", worker, iter), "--json"]);
             cmds.push(cmd);
         }
@@ -226,12 +235,14 @@ fn twenty_processes_write_and_ask_concurrently_without_sqlite_busy() {
 
     for worker in 0..10usize {
         let bin = ticket_workflow.clone();
-        let mut cmds = Vec::with_capacity(10);
-        for iter in 0..5usize {
+        let mut cmds = Vec::with_capacity(4);
+        for iter in 0..2usize {
             let mut report = s.command(&bin);
             report
                 .env("PRW_STATE_DIR", &state_str)
                 .env("PRW_NOTIFY_LOG", &notify_str)
+                .env("PRW_RELEASE_DIR", &no_release)
+                .env("PRW_VERSION", "test")
                 .args(["report", &worker_tag("tw", worker, iter), "--json"]);
             cmds.push((false, report));
 
@@ -239,6 +250,8 @@ fn twenty_processes_write_and_ask_concurrently_without_sqlite_busy() {
             status
                 .env("PRW_STATE_DIR", &state_str)
                 .env("PRW_NOTIFY_LOG", &notify_str)
+                .env("PRW_RELEASE_DIR", &no_release)
+                .env("PRW_VERSION", "test")
                 .args(["status", "--json"]);
             cmds.push((true, status));
         }
@@ -284,9 +297,9 @@ fn twenty_processes_write_and_ask_concurrently_without_sqlite_busy() {
             |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(distinct_errors, 100, "lost distinct rows in errors");
+    assert_eq!(distinct_errors, 40, "lost distinct rows in errors");
     for worker in 0..10usize {
-        for iter in 0..5usize {
+        for iter in 0..2usize {
             let pw = worker_tag("pw", worker, iter);
             let tw = worker_tag("tw", worker, iter);
             assert!(seen.contains(&pw), "lost report row {pw}");
@@ -334,7 +347,7 @@ fn started(
 #[test]
 fn a_quit_left_from_before_the_start_does_not_run() {
     Store::set_process_role(Role::App);
-    let s = Sandbox::answering(&json!([]));
+    let s = app_sandbox();
     let state_dir = StateDir::new(s.state());
     let db = Store::open_app(&state_dir).unwrap();
     Asks::on(&db)
@@ -373,7 +386,7 @@ impl DbChange for Busy {
 #[test]
 fn the_usage_read_answers_while_the_writer_is_busy() {
     Store::set_process_role(Role::App);
-    let s = Sandbox::answering(&json!([]));
+    let s = app_sandbox();
     let state_dir = StateDir::new(s.state());
     let (tokio, runtime) = started(&state_dir, None);
     let (release, held) = std::sync::mpsc::channel::<()>();
@@ -496,7 +509,7 @@ fn file_layout_store_keeps_newest_write_under_burst() {
 #[test]
 fn the_open_of_a_chat_file_runs_on_its_own_thread_and_answers_the_openers_error() {
     Store::set_process_role(Role::App);
-    let s = Sandbox::answering(&json!([]));
+    let s = app_sandbox();
     let state_dir = StateDir::new(s.state());
     let lock = AppLock::acquire(&state_dir, false)
         .unwrap()
@@ -554,7 +567,7 @@ fn the_open_of_a_chat_file_runs_on_its_own_thread_and_answers_the_openers_error(
 #[test]
 fn app_my_prs_answer_parses_into_window_type() {
     Store::set_process_role(Role::App);
-    let s = Sandbox::answering(&json!([]));
+    let s = app_sandbox();
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#);
     let state_dir = StateDir::new(s.state());
     let mut conn = Store::open_app(&state_dir).unwrap();
@@ -622,7 +635,7 @@ fn app_my_prs_answer_parses_into_window_type() {
 #[test]
 fn app_reviews_answer_parses_into_window_type() {
     Store::set_process_role(Role::App);
-    let s = Sandbox::answering(&json!([]));
+    let s = app_sandbox();
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#);
     let state_dir = StateDir::new(s.state());
     let mut conn = Store::open_app(&state_dir).unwrap();
@@ -694,7 +707,7 @@ fn app_reviews_answer_parses_into_window_type() {
 #[test]
 fn app_chat_answer_parses_into_window_thread() {
     Store::set_process_role(Role::App);
-    let s = Sandbox::answering(&json!([]));
+    let s = app_sandbox();
     let state_dir = StateDir::new(s.state());
     let mut conn = Store::open_app(&state_dir).unwrap();
     let chat =

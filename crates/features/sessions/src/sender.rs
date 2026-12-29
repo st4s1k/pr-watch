@@ -121,9 +121,7 @@ impl<'a> Sender<'a> {
         let Some(ref host) = session.host else {
             return Err(Error::Stored(format!("{} has no running host", session.id)));
         };
-        self.sessions
-            .send(host, body)
-            .map_err(|why| Error::Stored(why.to_string()))?;
+        self.sessions.send(host, body)?;
         Ok(Sent::Typed)
     }
 

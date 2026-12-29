@@ -114,6 +114,14 @@ pub enum Error {
 }
 
 impl Error {
+    pub fn permission_denied(&self) -> bool {
+        matches!(
+            self,
+            Self::Client(prw_core::session::ClientError::Session { why, .. })
+                if why.kind() == std::io::ErrorKind::PermissionDenied
+        )
+    }
+
     pub fn gate_hold(&self) -> Option<&Held> {
         if let Self::Held(held) = self {
             held.gate.as_ref()

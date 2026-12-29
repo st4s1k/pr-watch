@@ -218,3 +218,107 @@ fn a_report_of_no_review_made_while_the_sessions_cannot_be_read_is_told_to_nobod
         Vec::new()
     );
 }
+
+fn permission_denied() -> ClientError {
+    ClientError::Session {
+        id: PLAN.into(),
+        why: std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "Operation not permitted",
+        ),
+    }
+}
+
+#[test]
+fn a_sandboxed_report_is_kept_without_an_error_and_told_once_by_sweep() {
+    let mut w = world(true);
+    let plan: prw_types::SessionId = PLAN.parse().unwrap();
+    let mut replies = vec![Ok(()), Err(permission_denied())];
+    w.sessions
+        .expect_send()
+        .with(
+            eq(plan),
+            eq("ORD-5 review of #301 reported: it broke (record r1)"),
+        )
+        .times(2)
+        .returning(move |_, _| replies.pop().unwrap());
+    let state_dir = w.state_dir();
+    let reported = Reported::of(&state_dir, &w.sessions);
+
+    let told = reported.told(&w.conn, REVIEW, "r1", "it broke");
+
+    assert_eq!(told, None);
+    assert!(prw_errors::Record::list(&w.conn, false).unwrap().is_empty());
+    assert!(keep::Keep::on(&w.conn)
+        .note_get("report-untold", "r1")
+        .unwrap()
+        .is_some());
+
+    reported.sweep(&w.conn);
+    reported.sweep(&w.conn);
+
+    assert_eq!(
+        keep::Keep::on(&w.conn)
+            .note_get("report-untold", "r1")
+            .unwrap(),
+        None
+    );
+    assert!(prw_errors::Record::list(&w.conn, false).unwrap().is_empty());
+}
+
+#[test]
+fn a_non_permission_send_error_in_told_records_a_warning_and_keeps_nothing() {
+    let mut w = world(true);
+    w.sessions.expect_send().times(1).returning(|host, _| {
+        Err(ClientError::Session {
+            id: host.to_string(),
+            why: std::io::Error::new(std::io::ErrorKind::TimedOut, "no answer"),
+        })
+    });
+    let state_dir = w.state_dir();
+    let reported = Reported::of(&state_dir, &w.sessions);
+
+    let told = reported.told(&w.conn, REVIEW, "r1", "it broke");
+    let errors = prw_errors::Record::list(&w.conn, false).unwrap();
+
+    assert_eq!(told, None);
+    assert_eq!(
+        keep::Keep::on(&w.conn)
+            .note_get("report-untold", "r1")
+            .unwrap(),
+        None
+    );
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].source, "report");
+    assert_eq!(errors[0].severity, "warning");
+    assert!(errors[0].message.contains("record r1"));
+}
+
+#[test]
+fn a_permission_error_during_sweep_records_a_warning_and_drops_the_kept_report() {
+    let mut w = world(true);
+    w.sessions
+        .expect_send()
+        .times(2)
+        .returning(|_, _| Err(permission_denied()));
+    let state_dir = w.state_dir();
+    let reported = Reported::of(&state_dir, &w.sessions);
+
+    reported.told(&w.conn, REVIEW, "r1", "it broke");
+    assert!(prw_errors::Record::list(&w.conn, false).unwrap().is_empty());
+
+    reported.sweep(&w.conn);
+    reported.sweep(&w.conn);
+
+    let errors = prw_errors::Record::list(&w.conn, false).unwrap();
+    assert_eq!(
+        keep::Keep::on(&w.conn)
+            .note_get("report-untold", "r1")
+            .unwrap(),
+        None
+    );
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].source, "report");
+    assert_eq!(errors[0].severity, "warning");
+    assert!(errors[0].message.contains("record r1"));
+}

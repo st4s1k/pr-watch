@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Deliver sandboxed review reports through PR Watch
+
+- **Fixed** A sandboxed Antigravity review now delivers its `pr-watch report` message to your story session
+  instead of dropping it. When the sandbox blocks the session socket, `pr-watch report` queues the report
+  so PR Watch delivers it on the next round.
+
 ### Wrap narrow card footer actions instead of overlapping
 
 - **Fixed** Narrow action cards no longer paint the `Chat about this` or `Dismiss` link on top of the last button.

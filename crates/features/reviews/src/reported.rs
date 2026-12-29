@@ -142,6 +142,13 @@ impl<'a> Reported<'a> {
         })
     }
 
+    fn keep_untold(conn: &Db, id: &str, ticket: &prw_types::TicketKey, said: &str) {
+        let held = format!("{ticket}\n{said}");
+        keep::Keep::on(conn)
+            .note_put(UNTOLD, id, &held)
+            .or_log("untold report note");
+    }
+
     fn tell(
         &self,
         conn: &Db,
@@ -167,10 +174,7 @@ impl<'a> Reported<'a> {
         Ok(
             match Sender::new(self.state_dir, self.sessions).send(&session, &said) {
                 Ok(Sent::NotNow(_)) => {
-                    let held = format!("{ticket}\n{said}");
-                    keep::Keep::on(conn)
-                        .note_put(UNTOLD, id, &held)
-                        .or_log("untold report note");
+                    Self::keep_untold(conn, id, ticket, &said);
                     None
                 }
                 Ok(Sent::Typed) => {
@@ -179,6 +183,14 @@ impl<'a> Reported<'a> {
                         review.story, review.number, session.id
                     ));
                     Some(session.id.to_string())
+                }
+                Err(why) if why.permission_denied() => {
+                    Self::keep_untold(conn, id, ticket, &said);
+                    log::action(&format!(
+                        "{}: review of #{} reported (record {id}): kept for PR Watch ({why})",
+                        review.story, review.number
+                    ));
+                    None
                 }
                 Err(why) => {
                     self.failed(id, session.id.as_str(), &why.to_string());

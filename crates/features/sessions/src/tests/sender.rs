@@ -255,14 +255,19 @@ fn the_first_message_to_an_agy_session_without_a_task_becomes_its_task() {
     );
 }
 
-#[test]
-fn a_first_message_whose_opening_line_was_not_typed_is_not_kept() {
-    let (dir, conn, session) = agy_world("wordless-failed", "");
+fn replies(mut answers: Vec<Result<(), ClientError>>) -> impl Sessions {
     let mut sessions = MockSessions::new();
     sessions
         .expect_send()
-        .times(1)
-        .returning(|host, _| Err(ClientError::NotRunning(host.to_string())));
+        .times(answers.len())
+        .returning(move |_, _| answers.pop().unwrap());
+    sessions
+}
+
+#[test]
+fn a_first_message_whose_opening_line_was_not_typed_is_not_kept() {
+    let (dir, conn, session) = agy_world("wordless-failed", "");
+    let sessions = replies(vec![Err(ClientError::NotRunning(session.id.to_string()))]);
 
     let sent = Sender::new(&dir, &sessions).send(&session, "Add the gift flag");
 
@@ -513,4 +518,37 @@ fn story_line_keeps_traversal_fallback_keys_inside_tickets_dir() {
         );
     }
     let _ = std::fs::remove_dir_all(&*dir);
+}
+
+#[test]
+fn send_preserves_client_permission_denied_and_distinguishes_other_errors() {
+    let (dir, _conn, session) = world("permission-denied");
+    let sessions = replies(vec![
+        Err(ClientError::NotRunning(session.id.to_string())),
+        Err(ClientError::Session {
+            id: session.id.to_string(),
+            why: std::io::Error::new(std::io::ErrorKind::TimedOut, "no answer"),
+        }),
+        Err(ClientError::Session {
+            id: session.id.to_string(),
+            why: std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "Operation not permitted",
+            ),
+        }),
+    ]);
+    let sender = Sender::new(&dir, &sessions);
+
+    assert!(sender
+        .send(&session, "go on")
+        .unwrap_err()
+        .permission_denied());
+    assert!(!sender
+        .send(&session, "go on")
+        .unwrap_err()
+        .permission_denied());
+    assert!(!sender
+        .send(&session, "go on")
+        .unwrap_err()
+        .permission_denied());
 }

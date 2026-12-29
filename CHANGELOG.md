@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut Action::forms into smaller functions
+
+- **Changed** Nothing changes for you, only the internal code layout. `Action::forms` in `crates/action/src/action.rs`
+  went from 111 lines to 9 lines, using `named_forms`, `bare_word`, and `NAMED_FORMS`.
+
 ### Updated docs and skills to match the app
 
 - **Changed** Nothing changes in the app, only the docs and the `prw-writing-std` skill. The docs sweep of

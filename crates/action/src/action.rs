@@ -413,117 +413,50 @@ impl<'a> Action<'a> {
     }
 
     pub fn forms(word: Word) -> &'static [&'static str] {
-        match word {
-            Word::Logs => &["rotate", "open <name>"],
-            Word::Events => &["--follow"],
-            Word::Libfile => &["<path> [<entry>]"],
-            Word::Report => &["<text> [<number>]"],
-            Word::Host | Word::Attach | Word::Screen => &["<id>"],
-            Word::Send => &["<id> <text>"],
-            Word::Sessions => &[
-                "",
-                "<chat id> list|read|tell ...",
-                "start <kind>",
-                "restart <id> <text>",
-                "tell <pr> <text>",
-            ],
-            Word::Event => &["<id> <word>"],
-            Word::Guard => &["words <kind>"],
-            Word::Checkout
-            | Word::CheckoutKeep
-            | Word::CheckoutThrow
-            | Word::FixesStaged
-            | Word::CheckStaged => &["<repo> <pr>"],
-            Word::Reply => &["<repo> <pr> <id> <text>", "<repo> <pr> <id> --drop"],
-            Word::PrEdit => &["<repo>#<pr>"],
-            Word::PrComment => &["<repo>#<pr> [<id>]"],
-            Word::PrCreate => &["<repo>"],
-            Word::PrBase => &["<repo>#<pr> <branch>"],
-            Word::CommentEdit | Word::CommentDelete => &["<repo> <id>"],
-            Word::Switch => &["<key> <name> <value>"],
-            Word::Switches => &["<repo> <number>"],
-            Word::Config => &["<name>"],
-            Word::Window => &["[--app]", "notify <json>", "icon <path> [--size <n>]"],
-            Word::Writing => &["check <path>..."],
-            Word::GitCredential => &["get", "store", "erase"],
-            Word::Version
-            | Word::Db
-            | Word::Paths
-            | Word::Tables
-            | Word::Check
-            | Word::Errors
-            | Word::Health
-            | Word::Daily
-            | Word::Serve
-            | Word::Quit
-            | Word::Status
-            | Word::Run
-            | Word::Shutdown
-            | Word::PowerOn
-            | Word::Reopen
-            | Word::Cards
-            | Word::SessionStart
-            | Word::MacWaits
-            | Word::WaitBuild
-            | Word::Tickets
-            | Word::Claims
-            | Word::NotifyTest
-            | Word::Rules
-            | Word::Install
-            | Word::Uninstall => &[""],
-            Word::State
-            | Word::Chat
-            | Word::TicketDraft
-            | Word::Read
-            | Word::ErrorsAck
-            | Word::Press
-            | Word::ConflictsSolved
-            | Word::ConflictsCall
-            | Word::Open
-            | Word::Ack
-            | Word::Settled
-            | Word::YourCall
-            | Word::Change
-            | Word::Claim
-            | Word::Unclaim
-            | Word::Now
-            | Word::NetFailed
-            | Word::PostReplies
-            | Word::Waiting
-            | Word::Threads
-            | Word::Resolve
-            | Word::NotMine
-            | Word::Comment
-            | Word::ChangeDone
-            | Word::ReviewNow
-            | Word::ReviewMine
-            | Word::ReviewStop
-            | Word::QueueOrder
-            | Word::Review
-            | Word::Wait
-            | Word::Unwait
-            | Word::CheckCall
-            | Word::MergeAfter
-            | Word::Jira
-            | Word::Step
-            | Word::PrStaged
-            | Word::Ask
-            | Word::Unask
-            | Word::Question
-            | Word::Decided
-            | Word::Decision
-            | Word::Repo
-            | Word::TicketNeeded
-            | Word::TicketNeededDone
-            | Word::TicketReopen
-            | Word::TicketStart
-            | Word::ClaimTicket
-            | Word::UnclaimTicket
-            | Word::Yield
-            | Word::AutoReviewHours
-            | Word::Watch
-            | Word::Update => &["..."],
+        if let Some(forms) = Self::named_forms(word) {
+            return forms;
         }
+        if Self::bare_word(word) {
+            return &[""];
+        }
+        &["..."]
+    }
+
+    fn named_forms(word: Word) -> Option<&'static [&'static str]> {
+        NAMED_FORMS
+            .iter()
+            .find_map(|(w, forms)| (*w == word).then_some(*forms))
+    }
+
+    fn bare_word(word: Word) -> bool {
+        matches!(
+            word,
+            Word::Version
+                | Word::Db
+                | Word::Paths
+                | Word::Tables
+                | Word::Check
+                | Word::Errors
+                | Word::Health
+                | Word::Daily
+                | Word::Serve
+                | Word::Quit
+                | Word::Status
+                | Word::Run
+                | Word::Shutdown
+                | Word::PowerOn
+                | Word::Reopen
+                | Word::Cards
+                | Word::SessionStart
+                | Word::MacWaits
+                | Word::WaitBuild
+                | Word::Tickets
+                | Word::Claims
+                | Word::NotifyTest
+                | Word::Rules
+                | Word::Install
+                | Word::Uninstall
+        )
     }
 
     pub fn not_written(binary: &str, word: Word) -> Failure {
@@ -563,6 +496,53 @@ impl<'a> Action<'a> {
         }
     }
 }
+
+const NAMED_FORMS: &[(Word, &[&str])] = &[
+    (Word::Logs, &["rotate", "open <name>"]),
+    (Word::Events, &["--follow"]),
+    (Word::Libfile, &["<path> [<entry>]"]),
+    (Word::Report, &["<text> [<number>]"]),
+    (Word::Host, &["<id>"]),
+    (Word::Attach, &["<id>"]),
+    (Word::Screen, &["<id>"]),
+    (Word::Send, &["<id> <text>"]),
+    (
+        Word::Sessions,
+        &[
+            "",
+            "<chat id> list|read|tell ...",
+            "start <kind>",
+            "restart <id> <text>",
+            "tell <pr> <text>",
+        ],
+    ),
+    (Word::Event, &["<id> <word>"]),
+    (Word::Guard, &["words <kind>"]),
+    (Word::Checkout, &["<repo> <pr>"]),
+    (Word::CheckoutKeep, &["<repo> <pr>"]),
+    (Word::CheckoutThrow, &["<repo> <pr>"]),
+    (Word::FixesStaged, &["<repo> <pr>"]),
+    (Word::CheckStaged, &["<repo> <pr>"]),
+    (
+        Word::Reply,
+        &["<repo> <pr> <id> <text>", "<repo> <pr> <id> --drop"],
+    ),
+    (Word::PrEdit, &["<repo>#<pr>"]),
+    (Word::PrComment, &["<repo>#<pr> [<id>]"]),
+    (Word::PrCreate, &["<repo>"]),
+    (Word::PrBase, &["<repo>#<pr> <branch>"]),
+    (Word::CommentEdit, &["<repo> <id>"]),
+    (Word::CommentDelete, &["<repo> <id>"]),
+    (Word::Switch, &["<key> <name> <value>"]),
+    (Word::Switches, &["<repo> <number>"]),
+    (Word::Config, &["<name>"]),
+    (
+        Word::Window,
+        &["[--app]", "notify <json>", "icon <path> [--size <n>]"],
+    ),
+    (Word::Writing, &["check <path>..."]),
+    (Word::GitCredential, &["get", "store", "erase"]),
+];
 
 fn press<'a>(rest: &'a [&'a str], args: &Args) -> Action<'a> {
     let on_ticket = rest.split_first().and_then(|(first, rest)| {

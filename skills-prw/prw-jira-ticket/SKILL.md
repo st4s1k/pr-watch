@@ -239,6 +239,7 @@ gives "<BLOCKER> blocks <BLOCKED>". The names read backwards: the blocker goes i
 both issues' `issuelinks` after the POST; a reversed link is fixed with `DELETE /rest/api/3/issueLink/<id>` and a new
 POST. Web links to PRs go through `POST /rest/api/3/issue/<KEY>/remotelink` with `{"globalId":<url>,"object":{"url":<url>,"title":"<repo> #<n>"}}`.
 **Why:** 2026-10-12, a "blocked by" link went in with the keys in the intuitive slots and came out reversed.
+Do not link subtasks of a squad slice ticket to the roll-up parent ticket, because the squad slice link is enough. **Why:** on 2026-12-29, the maintainer corrected this after sessions linked a slice's subtasks directly to the roll-up parent ticket.
 
 ## 4b2. Create a ticket (only when the user asks)
 

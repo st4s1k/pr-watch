@@ -27,7 +27,7 @@ impl HistoryRoutes {
     ) -> Result<HistoryAnswer, Refusal> {
         let now = clock::now();
         let open_keys: HashSet<String> = runtime
-            .and_then(|rt| rt.slices.load().mine_keys.clone())
+            .and_then(|rt| rt.fresh_slices()?.mine_keys.clone())
             .or_else(|| {
                 CardRoutes::read_state(state_dir, registry, parts, runtime)
                     .ok()

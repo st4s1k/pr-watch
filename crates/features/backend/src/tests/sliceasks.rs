@@ -137,6 +137,28 @@ impl World {
         Keep::on(&conn).serve_put("a-change", "1").unwrap();
     }
 
+    fn merge_mine(&self, key: &str) {
+        let now = clock::parse(NOW).unwrap();
+        let mut conn = store::open(&self.state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        prw_pr::register(&mut reg);
+        let pic = Picture {
+            key: key.into(),
+            mine: true,
+            merged: true,
+            author: "me".into(),
+            merged_by: "sam".into(),
+            ..Picture::default()
+        };
+        Keep::on(&conn)
+            .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        let mut ctx = Ctx::at(&mut conn, &reg, &self.state_dir, now);
+        let pr = PullRequest::load(&ctx, key).unwrap();
+        pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged")
+            .unwrap();
+    }
+
     async fn runtime(&self, parts: &Arc<dyn BackendParts>) -> Arc<AppRuntime> {
         let lock = AppLock::acquire(&self.state_dir, false).unwrap().unwrap();
         AppRuntime::start_idle(self.state_dir.clone(), Arc::clone(parts), lock)
@@ -610,6 +632,64 @@ async fn a_page_read_fills_all_of_slices() {
         assert!(slices.mine_keys.is_some());
         assert!(slices.update_line.is_some());
         assert!(slices.timeline.is_some());
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn owed_slices_bypass_the_cache_for_merged_recent_and_history() {
+    let world = World::build("owed-fresh");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here, asked) = (Arc::clone(&runtime), world.clone(), Arc::clone(&parts));
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        let sd = here.state_dir.clone();
+        here.seed();
+        rt.slices.store(Arc::new(Sent::read(&rt).unwrap()));
+
+        let ask = prw_answers::recent::RecentAsk::default();
+        let missing = StateDir::new(sd.join("no-database-here"));
+        let stale_merged =
+            CardRoutes::merged_typed(&missing, &rt.registry, &*asked, Some(&rt), None).unwrap();
+        let stale_recent =
+            CardRoutes::recent_typed(&missing, &rt.registry, &*asked, Some(&rt), &ask).unwrap();
+        Loads::reset();
+        let stale_history =
+            HistoryRoutes::history_typed(&sd, &rt.registry, &*asked, Some(&rt), false).unwrap();
+        assert_eq!(Loads::count(Load::State), 0, "clean slice serves history");
+        assert_eq!(stale_merged.mine.as_ref().map(|l| l.rows.len()), Some(1));
+        assert_eq!(stale_history.count, 1);
+
+        here.merge_mine("orders#1");
+        rt.owed.owe();
+
+        let fresh_merged =
+            CardRoutes::merged_typed(&sd, &rt.registry, &*asked, Some(&rt), None).unwrap();
+        let db_merged = CardRoutes::merged_typed(&sd, &rt.registry, &*asked, None, None).unwrap();
+        assert_eq!(fresh_merged, db_merged);
+        assert_ne!(fresh_merged, stale_merged);
+        assert_eq!(fresh_merged.mine.as_ref().map(|l| l.rows.len()), Some(2));
+
+        let fresh_recent =
+            CardRoutes::recent_typed(&sd, &rt.registry, &*asked, Some(&rt), &ask).unwrap();
+        let db_recent = CardRoutes::recent_typed(&sd, &rt.registry, &*asked, None, &ask).unwrap();
+        assert_eq!(fresh_recent, db_recent);
+        assert_ne!(fresh_recent, stale_recent);
+
+        let fresh_history =
+            HistoryRoutes::history_typed(&sd, &rt.registry, &*asked, Some(&rt), false).unwrap();
+        let db_history =
+            HistoryRoutes::history_typed(&sd, &rt.registry, &*asked, None, false).unwrap();
+        assert_eq!(fresh_history, db_history);
+        assert_ne!(fresh_history, stale_history);
+        assert_eq!(fresh_history.count, 2);
+
+        let my_prs = CardRoutes::my_prs_typed(&sd, &rt.registry, &*asked, Some(&rt)).unwrap();
+        assert!(my_prs.band.card("orders#1").is_none());
     })
     .await
     .unwrap();

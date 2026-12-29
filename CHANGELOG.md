@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Merged, recent, history, and queue panes stay in sync with My PRs
+
+- **Fixed** `Merged today`, `Recent`, `History`, and `Queue` now update together with `My PRs` when the window refreshes after background changes.
+  Previously, a newly merged PR could leave `My PRs` while those panes still showed the older state until a later refresh finished.
+
 ### Merged PRs show up in Merged today right away
 - **Fixed** A PR that PR Watch merges now moves straight into Merged today in the same check round.
   Before this fix, it disappeared from My PRs and stayed missing until the next check read GitHub.

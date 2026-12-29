@@ -143,7 +143,7 @@ impl Prw for BackendPrw {
 
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
         self.on_thread(|rt| {
-            if let Some(queue) = rt.slices.load().queue.clone() {
+            if let Some(queue) = rt.fresh_slices().and_then(|kept| kept.queue.clone()) {
                 return Ok(queue);
             }
             CardRoutes::queue_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt))

@@ -206,6 +206,7 @@ fn a_pr_that_came_while_the_window_was_out_of_sight_is_listed_before_a_frame_is_
 
     let mine = || prw.my_prs().recv().unwrap().unwrap();
     let reviews = || prw.reviews().recv().unwrap().unwrap();
+    let queue = || prw.queue().recv().unwrap().unwrap();
     assert!(
         comes_true(|| mine().band.card("orders#1").is_some()),
         "My PRs lists {:?}",
@@ -215,6 +216,11 @@ fn a_pr_that_came_while_the_window_was_out_of_sight_is_listed_before_a_frame_is_
         comes_true(|| reviews().row_of("orders#2").is_some()),
         "PR reviews lists {:?}",
         reviews().band
+    );
+    assert!(
+        comes_true(|| !queue().queues.is_empty()),
+        "Queue lists {:?}",
+        queue().queues
     );
     tokio.block_on(prw.runtime.shutdown("test"));
 }

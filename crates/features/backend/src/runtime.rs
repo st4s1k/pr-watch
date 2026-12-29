@@ -58,7 +58,7 @@ pub struct AppRuntime {
     pub parts: Arc<dyn BackendParts>,
     pub watcher: Arc<Watcher>,
     pub slices: Arc<ArcSwap<Slices>>,
-    owed: Arc<OwedRead>,
+    pub(crate) owed: Arc<OwedRead>,
     pub inflight: InFlight,
     pub(crate) history_tries: HistoryTries,
     jobs: PrJobs,

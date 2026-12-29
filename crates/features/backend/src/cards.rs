@@ -246,7 +246,7 @@ impl CardRoutes {
     ) -> Result<MergedAnswer, Refusal> {
         let now = clock::now();
         let repo = repo.filter(|repo| !repo.is_empty());
-        if let Some(merged) = runtime.and_then(|rt| rt.slices.load().merged_source.clone()) {
+        if let Some(merged) = runtime.and_then(|rt| rt.fresh_slices()?.merged_source.clone()) {
             return Ok(MergedLists::of_typed(&merged, repo, now));
         }
         let (_, state) = Self::read_state(state_dir, registry, parts, runtime)
@@ -262,8 +262,7 @@ impl CardRoutes {
         ask: &RecentAsk,
     ) -> Result<RecentAnswer, Refusal> {
         let repo = ask.repo.as_deref().filter(|repo| !repo.is_empty());
-        if let Some(rt) = runtime {
-            let slices = rt.slices.load();
+        if let Some(slices) = runtime.and_then(AppRuntime::fresh_slices) {
             if let Some(timeline) = slices.timeline.as_deref() {
                 return Ok(Recent::page(timeline, repo, ask.page));
             }

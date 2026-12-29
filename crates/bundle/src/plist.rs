@@ -1,5 +1,4 @@
 use crate::{BuildEnv, BuildRequest, BuildVersion, BundleError};
-use std::fmt::Write as _;
 use std::path::Path;
 
 pub struct InfoPlist;
@@ -32,16 +31,14 @@ impl InfoPlist {
             };
             let mut block = String::from("  <key>LSEnvironment</key>\n  <dict>\n");
             let escaped_repo = Self::escape_xml(&repo_dir.display().to_string());
-            let _ = writeln!(
-                block,
-                "    <key>PRW_RELEASE_DIR</key><string>{escaped_repo}</string>"
-            );
+            block.push_str("    <key>PRW_RELEASE_DIR</key><string>");
+            block.push_str(&escaped_repo);
+            block.push_str("</string>\n");
             if let Some(cfg) = env.custom_config() {
                 let escaped_cfg = Self::escape_xml(&cfg.display().to_string());
-                let _ = writeln!(
-                    block,
-                    "    <key>PR_WATCH_CONFIG</key><string>{escaped_cfg}</string>"
-                );
+                block.push_str("    <key>PR_WATCH_CONFIG</key><string>");
+                block.push_str(&escaped_cfg);
+                block.push_str("</string>\n");
             }
             block.push_str("  </dict>\n");
             rendered.insert_str(pos, &block);

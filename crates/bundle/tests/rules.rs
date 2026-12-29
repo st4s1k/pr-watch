@@ -1075,3 +1075,260 @@ fn cli_binary_signs_checksum_files_from_env() {
         .verify(b"cafebabe  PR-Watch-v2.0.0.zip\n", &sig_bytes)
         .expect("cli signature verifies");
 }
+
+#[test]
+fn arch_flag_rejects_empty_whitespace_and_duplicates() {
+    let empty = BuildRequest::parse(["--arch".into(), "   ".into()]).unwrap_err();
+    assert!(matches!(empty, BundleError::Usage(_)), "{empty:?}");
+    assert_eq!(empty.exit_code(), 2);
+
+    let dup = BuildRequest::parse(["--arch".into(), "arm64 arm64".into()]).unwrap_err();
+    assert!(matches!(dup, BundleError::Usage(_)), "{dup:?}");
+    assert_eq!(dup.exit_code(), 2);
+
+    let dup_mixed =
+        BuildRequest::parse(["--arch".into(), "x86_64 arm64 x86_64".into()]).unwrap_err();
+    assert!(matches!(dup_mixed, BundleError::Usage(_)), "{dup_mixed:?}");
+    assert_eq!(dup_mixed.exit_code(), 2);
+
+    let mut direct_empty = BuildRequest::parse(Vec::<String>::new()).unwrap();
+    direct_empty.archs.clear();
+    let direct_empty_err = direct_empty.resolved_archs().unwrap_err();
+    assert!(
+        matches!(direct_empty_err, BundleError::Usage(_)),
+        "{direct_empty_err:?}"
+    );
+
+    let mut direct_dup = BuildRequest::parse(Vec::<String>::new()).unwrap();
+    direct_dup.archs = vec!["arm64".into(), "arm64".into()];
+    let direct_dup_err = direct_dup.resolved_archs().unwrap_err();
+    assert!(
+        matches!(direct_dup_err, BundleError::Usage(_)),
+        "{direct_dup_err:?}"
+    );
+}
+
+#[cfg(unix)]
+struct RestoreMode {
+    path: PathBuf,
+    mode: u32,
+}
+
+#[cfg(unix)]
+impl Drop for RestoreMode {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt as _;
+        let _ = fs::set_permissions(&self.path, fs::Permissions::from_mode(self.mode));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn leak_check_propagates_unreadable_entries_as_errors() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let checker =
+        LeakCheck::with_user_and_home(Some("alice".into()), Some("/sandbox/home/alice".into()));
+
+    let work_app = TempDir::new("leak-unreadable-app");
+    let blocked_dir = work_app.path().join("PR Watch.app/Contents/Locked");
+    fs::create_dir_all(&blocked_dir).unwrap();
+    fs::write(blocked_dir.join("bin"), b"clean").unwrap();
+    fs::set_permissions(&blocked_dir, fs::Permissions::from_mode(0o000)).unwrap();
+    let _guard_app = RestoreMode {
+        path: blocked_dir.clone(),
+        mode: 0o755,
+    };
+    let err = checker.scan(work_app.path(), "PR Watch.app").unwrap_err();
+    assert!(matches!(err, BundleError::Failed(_)), "{err:?}");
+
+    let work_dsym = TempDir::new("leak-unreadable-dsym");
+    let blocked_dsym = work_dsym.path().join("dSYM-pr-watch");
+    fs::create_dir_all(&blocked_dsym).unwrap();
+    fs::write(blocked_dsym.join("dwarf"), b"clean").unwrap();
+    fs::set_permissions(&blocked_dsym, fs::Permissions::from_mode(0o000)).unwrap();
+    let _guard_dsym = RestoreMode {
+        path: blocked_dsym.clone(),
+        mode: 0o755,
+    };
+    let err = checker.scan(work_dsym.path(), "PR Watch.app").unwrap_err();
+    assert!(matches!(err, BundleError::Failed(_)), "{err:?}");
+
+    let work_unsearchable = TempDir::new("leak-unsearchable-work");
+    work_unsearchable.write("PR Watch.app/Contents/MacOS/PR Watch", b"clean");
+    fs::set_permissions(work_unsearchable.path(), fs::Permissions::from_mode(0o444)).unwrap();
+    let _guard_work = RestoreMode {
+        path: work_unsearchable.path().to_path_buf(),
+        mode: 0o755,
+    };
+    let err = checker
+        .scan(work_unsearchable.path(), "PR Watch.app")
+        .unwrap_err();
+    assert!(
+        err.to_string().contains("stat "),
+        "expected stat error on unsearchable work dir, got: {err}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn real_tools_symlink_and_draw_icon_propagate_errors() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = TempDir::new("real-tools-errors");
+    let target = dir.write("target.bin", b"bin");
+    let link_dir = dir.path().join("existing-dir-link");
+    fs::create_dir_all(link_dir.join("nested")).unwrap();
+
+    let mut tools = RealTools;
+    tools
+        .symlink(&target, &link_dir)
+        .expect("symlink should replace an existing directory via remove_if_exists");
+    assert!(fs::symlink_metadata(&link_dir)
+        .unwrap()
+        .file_type()
+        .is_symlink());
+
+    let locked_parent = dir.path().join("locked");
+    fs::create_dir_all(&locked_parent).unwrap();
+    let locked_link = locked_parent.join("prw");
+    fs::write(&locked_link, b"old").unwrap();
+    fs::set_permissions(&locked_parent, fs::Permissions::from_mode(0o555)).unwrap();
+    let _guard = RestoreMode {
+        path: locked_parent.clone(),
+        mode: 0o755,
+    };
+    let sym_err = tools.symlink(&target, &locked_link).unwrap_err();
+    assert!(
+        sym_err.to_string().contains("remove "),
+        "expected remove error, got: {sym_err}"
+    );
+
+    let missing_bin = dir.path().join("does-not-exist-app-bin");
+    let icns = dir.path().join("AppIcon.icns");
+    let icon_err = tools.draw_icon(&missing_bin, &icns).unwrap_err();
+    let icon_msg = icon_err.to_string();
+    assert!(
+        icon_msg.starts_with("pr-watch-app could not draw the app icon: "),
+        "expected spawn io::Error reason in draw_icon error, got: {icon_msg}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn bundler_hdiutil_verify_failure_reports_dmg_removal_error() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    struct ReadOnlyOutOnVerify {
+        inner: MockTools,
+        out_dir: PathBuf,
+    }
+
+    impl BundleTools for ReadOnlyOutOnVerify {
+        fn temp_dir(&self) -> PathBuf {
+            self.inner.temp_dir()
+        }
+        fn find_cargo(&self, env: &BuildEnv) -> Result<PathBuf, BundleError> {
+            self.inner.find_cargo(env)
+        }
+        fn run_cargo(&mut self, cargo: &Path, call: &CargoCall) -> Result<(), BundleError> {
+            self.inner.run_cargo(cargo, call)
+        }
+        fn ensure_macos(&self) -> Result<(), BundleError> {
+            self.inner.ensure_macos()
+        }
+        fn resolve_version(&self, explicit: Option<&str>, repo_dir: &Path) -> BuildVersion {
+            self.inner.resolve_version(explicit, repo_dir)
+        }
+        fn built_for(&self, repo_dir: &Path, linked: bool) -> String {
+            self.inner.built_for(repo_dir, linked)
+        }
+        fn release_files(&self, repo_dir: &Path) -> Result<ReleaseFiles, BundleError> {
+            self.inner.release_files(repo_dir)
+        }
+        fn origin_url(&self, repo_dir: &Path) -> Option<String> {
+            self.inner.origin_url(repo_dir)
+        }
+        fn leak_check(&self) -> LeakCheck {
+            self.inner.leak_check()
+        }
+        fn lipo(&mut self, inputs: &[PathBuf], output: &Path) -> Result<(), BundleError> {
+            self.inner.lipo(inputs, output)
+        }
+        fn ditto(&mut self, src: &Path, dst: &Path) -> Result<(), BundleError> {
+            self.inner.ditto(src, dst)
+        }
+        fn ditto_zip(
+            &mut self,
+            src: &Path,
+            dst: &Path,
+            keep_parent: bool,
+        ) -> Result<(), BundleError> {
+            self.inner.ditto_zip(src, dst, keep_parent)
+        }
+        fn plutil_lint(&mut self, plist: &Path) -> Result<(), BundleError> {
+            self.inner.plutil_lint(plist)
+        }
+        fn draw_icon(&mut self, app_bin: &Path, icns: &Path) -> Result<(), BundleError> {
+            self.inner.draw_icon(app_bin, icns)
+        }
+        fn codesign_adhoc(&mut self, targets: &[PathBuf]) -> Result<(), BundleError> {
+            self.inner.codesign_adhoc(targets)
+        }
+        fn codesign_verify(&mut self, app: &Path) -> Result<(), BundleError> {
+            self.inner.codesign_verify(app)
+        }
+        fn hdiutil_create(
+            &mut self,
+            volname: &str,
+            src_folder: &Path,
+            dmg: &Path,
+        ) -> Result<(), BundleError> {
+            self.inner.hdiutil_create(volname, src_folder, dmg)
+        }
+        fn hdiutil_verify(&mut self, dmg: &Path) -> Result<(), BundleError> {
+            fs::set_permissions(&self.out_dir, fs::Permissions::from_mode(0o555)).unwrap();
+            self.inner.hdiutil_verify(dmg)
+        }
+        fn symlink(&mut self, target: &Path, link: &Path) -> Result<(), BundleError> {
+            self.inner.symlink(target, link)
+        }
+        fn set_executable(&mut self, path: &Path) -> Result<(), BundleError> {
+            self.inner.set_executable(path)
+        }
+        fn say(&mut self, message: &str) {
+            self.inner.say(message);
+        }
+    }
+
+    let (repo, env) = setup_fake_repo("dmg-remove-fail");
+    let out = repo.path().join("out");
+    let req = BuildRequest::parse([
+        "--arch".into(),
+        "arm64".into(),
+        "--version".into(),
+        "v1.0.0".into(),
+        "--out".into(),
+        out.display().to_string(),
+    ])
+    .unwrap();
+    let _guard = RestoreMode {
+        path: out.clone(),
+        mode: 0o755,
+    };
+    let tools = ReadOnlyOutOnVerify {
+        inner: MockTools {
+            fail_verify_dmg: true,
+            ..MockTools::default()
+        },
+        out_dir: out,
+    };
+    let mut bundler = Bundler::new(tools);
+    let err = bundler.run(&req, repo.path(), &env).unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("the DMG is broken"), "{msg}");
+    assert!(
+        msg.contains("remove "),
+        "expected DMG removal error to be propagated, got: {msg}"
+    );
+}

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Validate arch flags and propagate filesystem errors in the Mac bundler
+
+- **Fixed** Nothing changes for you in the desktop app. `prw-bundle` now rejects empty or duplicate `--arch` values with exit code 2 instead of skipping builds or failing in `lipo`.
+- **Fixed** `prw-bundle` now fails on unreadable entries during the home-path leak check instead of skipping them. It also keeps the spawn error in `draw_icon` and reports symlink or DMG removal errors.
+
 ### Cut ChatSurface::drawn into smaller functions
 
 - **Changed** Nothing changes for you, only the internal code layout. `ChatSurface::drawn` in

@@ -1,6 +1,6 @@
 use crate::BundleError;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,11 +76,14 @@ impl LeakCheck {
         dir: &Path,
         needles: &[&[u8]],
     ) -> Result<Option<LeakHit>, BundleError> {
-        let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(dir)
             .map_err(|err| BundleError::Failed(format!("read {}: {err}", dir.display())))?
-            .filter_map(Result::ok)
-            .map(|entry| entry.path())
-            .collect();
+        {
+            let entry = entry
+                .map_err(|err| BundleError::Failed(format!("read {}: {err}", dir.display())))?;
+            entries.push(entry.path());
+        }
         entries.sort();
 
         for path in entries {
@@ -117,26 +120,39 @@ impl LeakCheck {
 
         let mut roots = Vec::new();
         let app = work.join(app_dir_name);
-        if fs::symlink_metadata(&app).is_ok_and(|meta| meta.file_type().is_dir()) {
-            roots.push(app);
+        match fs::symlink_metadata(&app) {
+            Ok(meta) if meta.file_type().is_dir() => roots.push(app),
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(BundleError::Failed(format!(
+                    "stat {}: {err}",
+                    app.display()
+                )));
+            }
         }
 
-        let mut dsyms: Vec<PathBuf> = fs::read_dir(work)
+        let mut dsyms = Vec::new();
+        for entry in fs::read_dir(work)
             .map_err(|err| BundleError::Failed(format!("read {}: {err}", work.display())))?
-            .filter_map(Result::ok)
-            .filter(|entry| {
-                entry
-                    .file_name()
-                    .to_str()
-                    .is_some_and(|name| name.starts_with("dSYM-"))
-            })
-            .filter(|entry| {
-                entry
-                    .file_type()
-                    .is_ok_and(|ft| ft.is_dir() && !ft.is_symlink())
-            })
-            .map(|entry| entry.path())
-            .collect();
+        {
+            let entry = entry
+                .map_err(|err| BundleError::Failed(format!("read {}: {err}", work.display())))?;
+            if !entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.starts_with("dSYM-"))
+            {
+                continue;
+            }
+            let path = entry.path();
+            let ft = entry
+                .file_type()
+                .map_err(|err| BundleError::Failed(format!("stat {}: {err}", path.display())))?;
+            if ft.is_dir() && !ft.is_symlink() {
+                dsyms.push(path);
+            }
+        }
         dsyms.sort();
         roots.extend(dsyms);
 

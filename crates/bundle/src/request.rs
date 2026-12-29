@@ -1,4 +1,5 @@
 use crate::BundleError;
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
@@ -168,6 +169,24 @@ Builds the desktop app and, for a release, its DMG.
         }
     }
 
+    fn parse_archs(raw: &str) -> Result<Vec<String>, BundleError> {
+        let parsed: Vec<String> = raw.split_whitespace().map(String::from).collect();
+        if parsed.is_empty() {
+            return Err(BundleError::Usage(
+                "--arch needs arm64, x86_64 or both".to_string(),
+            ));
+        }
+        let mut seen = HashSet::with_capacity(parsed.len());
+        for arch in &parsed {
+            if !seen.insert(arch.as_str()) {
+                return Err(BundleError::Usage(format!(
+                    "--arch lists {arch} more than once"
+                )));
+            }
+        }
+        Ok(parsed)
+    }
+
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self, BundleError> {
         let mut plus = false;
         let mut reviews_only = false;
@@ -201,7 +220,7 @@ Builds the desktop app and, for a release, its DMG.
                 }
                 Flag::Arch => {
                     let raw = Self::take_value(&mut iter, "--arch needs arm64, x86_64 or both")?;
-                    archs = raw.split_whitespace().map(String::from).collect();
+                    archs = Self::parse_archs(&raw)?;
                 }
                 Flag::NoDmg => dmg = false,
                 Flag::Link => {
@@ -293,7 +312,23 @@ Builds the desktop app and, for a release, its DMG.
         if self.link.is_some() {
             return Ok(vec![Arch::host()?]);
         }
-        self.archs.iter().map(|word| Arch::parse(word)).collect()
+        if self.archs.is_empty() {
+            return Err(BundleError::Usage(
+                "--arch needs arm64, x86_64 or both".to_string(),
+            ));
+        }
+        let mut out = Vec::with_capacity(self.archs.len());
+        for word in &self.archs {
+            let arch = Arch::parse(word)?;
+            if out.contains(&arch) {
+                return Err(BundleError::Usage(format!(
+                    "--arch lists {} more than once",
+                    arch.name()
+                )));
+            }
+            out.push(arch);
+        }
+        Ok(out)
     }
 
     pub fn wants_dmg(&self) -> bool {

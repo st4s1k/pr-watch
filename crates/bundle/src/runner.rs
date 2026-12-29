@@ -6,7 +6,6 @@ use prw_types::hostpath::HostPath;
 use prw_types::safefile::SafeFile;
 use prw_types::System;
 use sha2::{Digest as _, Sha256};
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -101,9 +100,29 @@ impl WorkDir {
     }
 }
 
+fn remove_if_exists(path: &Path) -> Result<(), BundleError> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) => if meta.file_type().is_dir() {
+            fs::remove_dir_all(path)
+        } else {
+            fs::remove_file(path)
+        }
+        .map_err(|err| BundleError::Failed(format!("remove {}: {err}", path.display()))),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(BundleError::Failed(format!(
+            "stat {}: {err}",
+            path.display()
+        ))),
+    }
+}
+
 impl Drop for WorkDir {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
+        if let Err(err) = fs::remove_dir_all(&self.path) {
+            if err.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("warning: remove {}: {err}", self.path.display());
+            }
+        }
     }
 }
 
@@ -304,15 +323,15 @@ impl BundleTools for RealTools {
             .args(["window", "icon"])
             .arg(icns)
             .status()
-            .map_err(|_| {
-                BundleError::Failed("pr-watch-app could not draw the app icon".to_string())
+            .map_err(|err| {
+                BundleError::Failed(format!("pr-watch-app could not draw the app icon: {err}"))
             })?;
         if status.success() {
             Ok(())
         } else {
-            Err(BundleError::Failed(
-                "pr-watch-app could not draw the app icon".to_string(),
-            ))
+            Err(BundleError::Failed(format!(
+                "pr-watch-app could not draw the app icon (status {status})"
+            )))
         }
     }
 
@@ -366,34 +385,30 @@ impl BundleTools for RealTools {
         }
     }
 
+    #[cfg(unix)]
     fn symlink(&mut self, target: &Path, link: &Path) -> Result<(), BundleError> {
-        let _ = fs::remove_file(link);
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink(target, link)
-                .map_err(|err| BundleError::Failed(format!("symlink {}: {err}", link.display())))
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = target;
-            Err(BundleError::Failed(
-                "symlinks require a Unix platform".to_string(),
-            ))
-        }
+        remove_if_exists(link)?;
+        std::os::unix::fs::symlink(target, link)
+            .map_err(|err| BundleError::Failed(format!("symlink {}: {err}", link.display())))
     }
 
+    #[cfg(not(unix))]
+    fn symlink(&mut self, _target: &Path, _link: &Path) -> Result<(), BundleError> {
+        Err(BundleError::Failed(
+            "symlinks require a Unix platform".to_string(),
+        ))
+    }
+
+    #[cfg(unix)]
     fn set_executable(&mut self, path: &Path) -> Result<(), BundleError> {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            fs::set_permissions(path, fs::Permissions::from_mode(0o755))
-                .map_err(|err| BundleError::Failed(format!("chmod {}: {err}", path.display())))
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = path;
-            Ok(())
-        }
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+            .map_err(|err| BundleError::Failed(format!("chmod {}: {err}", path.display())))
+    }
+
+    #[cfg(not(unix))]
+    fn set_executable(&mut self, _path: &Path) -> Result<(), BundleError> {
+        Ok(())
     }
 
     fn say(&mut self, message: &str) {
@@ -415,19 +430,7 @@ impl<T: BundleTools> Bundler<T> {
     }
 
     fn remove_if_exists(path: &Path) -> Result<(), BundleError> {
-        match fs::symlink_metadata(path) {
-            Ok(meta) => if meta.file_type().is_dir() {
-                fs::remove_dir_all(path)
-            } else {
-                fs::remove_file(path)
-            }
-            .map_err(|err| BundleError::Failed(format!("remove {}: {err}", path.display()))),
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(err) => Err(BundleError::Failed(format!(
-                "stat {}: {err}",
-                path.display()
-            ))),
-        }
+        remove_if_exists(path)
     }
 
     fn copy_file(src: &Path, dst: &Path) -> Result<(), BundleError> {
@@ -452,6 +455,7 @@ impl<T: BundleTools> Bundler<T> {
     }
 
     fn sha256_file(path: &Path) -> Result<String, BundleError> {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
         let mut file = File::open(path)
             .map_err(|err| BundleError::Failed(format!("read {}: {err}", path.display())))?;
         let mut hasher = Sha256::new();
@@ -468,7 +472,8 @@ impl<T: BundleTools> Bundler<T> {
         let digest = hasher.finalize();
         let mut hex = String::with_capacity(64);
         for byte in digest {
-            let _ = write!(hex, "{byte:02x}");
+            hex.push(HEX[(byte >> 4) as usize] as char);
+            hex.push(HEX[(byte & 0x0f) as usize] as char);
         }
         Ok(hex)
     }
@@ -591,9 +596,19 @@ impl<T: BundleTools> Bundler<T> {
         Self::remove_if_exists(&stage)?;
         Self::remove_if_exists(&old)?;
         self.tools.ditto(app, &stage)?;
-        if fs::symlink_metadata(link).is_ok() {
-            fs::rename(link, &old)
-                .map_err(|err| BundleError::Failed(format!("move {}: {err}", link.display())))?;
+        match fs::symlink_metadata(link) {
+            Ok(_) => {
+                fs::rename(link, &old).map_err(|err| {
+                    BundleError::Failed(format!("move {}: {err}", link.display()))
+                })?;
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(BundleError::Failed(format!(
+                    "stat {}: {err}",
+                    link.display()
+                )));
+            }
         }
         fs::rename(&stage, link)
             .map_err(|err| BundleError::Failed(format!("move {}: {err}", stage.display())))?;
@@ -688,11 +703,13 @@ impl<T: BundleTools> Bundler<T> {
         self.tools
             .hdiutil_create(request.edition.name(), &dmg_stage, dmg_path)?;
         if self.tools.hdiutil_verify(dmg_path).is_err() {
-            let _ = fs::remove_file(dmg_path);
-            return Err(BundleError::Failed(
-                "the DMG is broken (hdiutil verify, the lines above): no app could open it"
-                    .to_string(),
-            ));
+            let base = "the DMG is broken (hdiutil verify, the lines above): no app could open it";
+            return match Self::remove_if_exists(dmg_path) {
+                Ok(()) => Err(BundleError::Failed(base.to_string())),
+                Err(rm_err) => Err(BundleError::Failed(format!(
+                    "{base}; also failed to {rm_err}"
+                ))),
+            };
         }
         let dmg_hash = Self::write_checksum(dmg_path, dmg_sha)?;
         self.tools.say(&format!("dmg: {}", dmg_path.display()));

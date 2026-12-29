@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split crates/window/src/settings.rs
+
+- **Changed** Nothing changes for you. `SettingsState` and the settings enums now live under `crates/window/src/settings/`, cutting the largest file from 1429 to 669 lines.
+
 ### Handle silent error drops in store
 
 - **Changed** Nothing changes for you, only internal code. `crates/store` now logs or avoids all 34 silent error drops instead of discarding them.

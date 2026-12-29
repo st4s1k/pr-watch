@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My PRs rows say "Review starts soon" instead of "Starts by itself"
+
+- **Fixed** A row on My PRs waiting for an automatic private review now says "Review starts soon" instead of
+  "Starts by itself".
+
 ### Allow PR Watch git commands to read credentials inside agent sessions
 
 - **Fixed** `pr-watch read code` and other PR Watch git commands now authenticate over HTTPS inside agent sessions.

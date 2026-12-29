@@ -637,7 +637,7 @@ fn a_head_not_reviewed_says_so_or_starts_by_itself() {
         (&s["kind"], &s["word"], &s["colour"], &s["rank"], &s["when"]),
         (
             &json!("queued"),
-            &json!("Starts by itself"),
+            &json!("Review starts soon"),
             &json!("grey"),
             &json!(3),
             &json!("#12")

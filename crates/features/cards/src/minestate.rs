@@ -243,7 +243,7 @@ impl MineState {
         }
         if !pr.current() {
             let (kind, word, rank) = if pr.starts_by_itself {
-                (Kind::Queued, "Starts by itself", 3)
+                (Kind::Queued, "Review starts soon", 3)
             } else {
                 (Kind::Unreviewed, "Not reviewed yet", 4)
             };

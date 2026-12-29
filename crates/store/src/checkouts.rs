@@ -216,6 +216,14 @@ impl<'a> Checkouts<'a> {
         clone.with_file_name(format!("{}{HALF}{}", repo.name, std::process::id()))
     }
 
+    fn remove_dir_if_present(path: &Path) {
+        if let Err(why) = fs::remove_dir_all(path) {
+            if why.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!(path = %path.display(), %why, "could not remove checkout directory");
+            }
+        }
+    }
+
     fn sweep_half_made(repo: &Repo, clone: &Path) {
         let Some(Ok(entries)) = clone.parent().map(fs::read_dir) else {
             return;
@@ -223,28 +231,28 @@ impl<'a> Checkouts<'a> {
         let prefix = format!("{}{HALF}", repo.name);
         for entry in entries.filter_map(Result::ok) {
             if entry.file_name().to_string_lossy().starts_with(&prefix) {
-                let _ = fs::remove_dir_all(entry.path());
+                Self::remove_dir_if_present(&entry.path());
             }
         }
     }
 
     fn made_whole(&self, repo: &Repo, clone: &Path) -> Result<(), CheckoutsError> {
         let half = Self::half_made(clone, repo);
-        let _ = fs::remove_dir_all(&half);
+        Self::remove_dir_if_present(&half);
         let target = half.to_string_lossy().into_owned();
         let moved = self
             .branches
             .clone_repo(repo, &target)
             .map_err(|why| repo_said(repo.name.as_str(), why))
             .and_then(|()| {
-                let _ = fs::remove_dir_all(clone);
+                Self::remove_dir_if_present(clone);
                 fs::rename(&half, clone).map_err(|why| CheckoutsError::NotMade {
                     folder: clone.to_path_buf(),
                     why,
                 })
             });
         if moved.is_err() {
-            let _ = fs::remove_dir_all(&half);
+            Self::remove_dir_if_present(&half);
         }
         moved
     }
@@ -396,8 +404,7 @@ impl<'a> Checkouts<'a> {
         let (place, target) = self.held(repo, pr, branch, head)?;
         let broken = |why| repo_said(repo.name.as_str(), why);
         let name = format!("{}{}", leftovers_mark(pr), clock::stamp(now));
-        let _ = self
-            .git
+        self.git
             .set_aside(&place, SetAside::Named(name))
             .map_err(broken)?;
         self.git.force_detach(&place, &target).map_err(broken)?;

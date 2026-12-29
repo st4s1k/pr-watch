@@ -4,7 +4,6 @@ use prw_core::log::OrLog;
 use prw_types::chatid::ChatId;
 use prw_types::clock;
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 pub const ENDED: &str = "ended";
 pub const CHAT: &str = "Chat";
@@ -283,12 +282,15 @@ impl Chat {
 }
 
 fn new_id() -> Result<String, ChatError> {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut bytes = [0u8; 4];
     getrandom::fill(&mut bytes).map_err(ChatError::ChatId)?;
-    Ok(bytes.iter().fold(String::new(), |mut out, b| {
-        let _ = write!(out, "{b:02x}");
-        out
-    }))
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    Ok(out)
 }
 
 fn json_of(row: &Row) -> SqlResult<Value> {

@@ -42,17 +42,17 @@ impl AppLock {
         let acquired = match ready_rx.recv() {
             Ok(Ok(acquired)) => acquired,
             Ok(Err(why)) => {
-                let _ = thread.join();
+                Self::join_thread(thread);
                 return Err(why);
             }
             Err(_) => {
-                let _ = thread.join();
+                Self::join_thread(thread);
                 return Err(usage("app lock thread stopped unexpectedly"));
             }
         };
         if !acquired {
             drop(stop_tx);
-            let _ = thread.join();
+            Self::join_thread(thread);
             return Ok(None);
         }
         Ok(Some(AppLock {
@@ -104,6 +104,29 @@ impl AppLock {
         Ok(file)
     }
 
+    fn join_thread(thread: JoinHandle<()>) {
+        if thread.join().is_err() {
+            tracing::warn!("app lock thread panicked");
+        }
+    }
+
+    fn notify_ready(ready: &SyncSender<Result<bool, Failure>>, outcome: Result<bool, Failure>) {
+        if ready.send(outcome).is_err() {
+            tracing::debug!("app lock caller stopped waiting before lock thread replied");
+        }
+    }
+
+    fn write_pid(file: &mut File, pid: u32) {
+        let wrote = file
+            .set_len(0)
+            .and_then(|()| file.seek(SeekFrom::Start(0)))
+            .and_then(|_| writeln!(file, "{pid}"))
+            .and_then(|()| file.flush());
+        if let Err(why) = wrote {
+            tracing::warn!(%why, "could not write pid to app lock file");
+        }
+    }
+
     fn hold(
         path: &Path,
         pid: u32,
@@ -114,7 +137,7 @@ impl AppLock {
         let file = match Self::open_lock_file(path) {
             Ok(file) => file,
             Err(why) => {
-                let _ = ready.send(Err(why));
+                Self::notify_ready(ready, Err(why));
                 return;
             }
         };
@@ -123,24 +146,23 @@ impl AppLock {
         loop {
             match lock.try_write() {
                 Ok(mut guard) => {
-                    let _ = guard.set_len(0);
-                    let _ = guard.seek(SeekFrom::Start(0));
-                    let _ = writeln!(&mut *guard, "{pid}");
-                    let _ = guard.flush();
-                    let _ = ready.send(Ok(true));
-                    let _ = stop.recv();
+                    Self::write_pid(&mut guard, pid);
+                    Self::notify_ready(ready, Ok(true));
+                    if stop.recv().is_ok() {
+                        tracing::debug!("app lock stop signal received");
+                    }
                     drop(guard);
                     return;
                 }
                 Err(why) if why.kind() == ErrorKind::WouldBlock => {
                     if wait.is_none_or(|limit| began.elapsed() >= limit) {
-                        let _ = ready.send(Ok(false));
+                        Self::notify_ready(ready, Ok(false));
                         return;
                     }
                     std::thread::sleep(POLL);
                 }
                 Err(why) => {
-                    let _ = ready.send(Err(Self::lock_failed(&why)));
+                    Self::notify_ready(ready, Err(Self::lock_failed(&why)));
                     return;
                 }
             }
@@ -152,7 +174,7 @@ impl Drop for AppLock {
     fn drop(&mut self) {
         drop(self.stop.take());
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            Self::join_thread(thread);
         }
     }
 }

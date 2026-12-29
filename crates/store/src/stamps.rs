@@ -32,9 +32,22 @@ impl Stamps {
     }
 
     pub(crate) fn touch(&self, key: &str, at: SystemTime) {
-        let _ = fs::create_dir(&self.0);
-        if let Ok(stamp) = fs::File::create(self.file(key)) {
-            let _ = stamp.set_modified(at);
+        if let Err(why) = fs::create_dir(&self.0) {
+            if why.kind() != std::io::ErrorKind::AlreadyExists {
+                tracing::warn!(path = %self.0.display(), %why, "could not create fetch stamps directory");
+                return;
+            }
+        }
+        let path = self.file(key);
+        match fs::File::create(&path) {
+            Ok(stamp) => {
+                if let Err(why) = stamp.set_modified(at) {
+                    tracing::warn!(path = %path.display(), %why, "could not set fetch stamp mtime");
+                }
+            }
+            Err(why) => {
+                tracing::warn!(path = %path.display(), %why, "could not create fetch stamp");
+            }
         }
     }
 }

@@ -108,7 +108,7 @@ impl<'a> Asks<'a> {
     }
 
     pub fn list(&self) -> Result<Vec<AskRow>, Failure> {
-        let _ = self.drain_unknown()?;
+        self.drain_unknown()?;
         let rows: Vec<(i64, String, String, String)> = self
             .0
             .rx()

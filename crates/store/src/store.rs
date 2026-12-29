@@ -90,12 +90,18 @@ impl Db {
         Ok(())
     }
 
+    fn rollback(&self) {
+        if let Err(why) = self.conn.execute_batch("ROLLBACK") {
+            tracing::warn!(%why, "could not roll back sqlite transaction");
+        }
+    }
+
     fn commit_step_read(&self) -> SqlResult<()> {
         self.step_open.set(false);
         self.shelf.borrow_mut().drop_rows();
         if !self.conn.is_autocommit() {
             if let Err(err) = self.conn.execute_batch("COMMIT") {
-                let _ = self.conn.execute_batch("ROLLBACK");
+                self.rollback();
                 return Err(err);
             }
         }
@@ -118,7 +124,7 @@ impl Db {
             if !self.conn.is_autocommit() {
                 let sql = if commit { "COMMIT" } else { "ROLLBACK" };
                 if self.conn.execute_batch(sql).is_err() && commit {
-                    let _ = self.conn.execute_batch("ROLLBACK");
+                    self.rollback();
                 }
             }
         }
@@ -126,7 +132,9 @@ impl Db {
 
     pub fn end_read(&self) {
         if self.read_depth.get() == 0 && self.step_open.get() {
-            let _ = self.commit_step_read();
+            if let Err(why) = self.commit_step_read() {
+                tracing::warn!(%why, "could not commit sqlite read step");
+            }
         }
     }
 
@@ -175,11 +183,11 @@ impl Db {
         if outer && !self.conn.is_autocommit() {
             if commit {
                 if let Err(err) = self.conn.execute_batch("COMMIT") {
-                    let _ = self.conn.execute_batch("ROLLBACK");
+                    self.rollback();
                     return Err(err);
                 }
             } else {
-                let _ = self.conn.execute_batch("ROLLBACK");
+                self.rollback();
             }
         }
         Ok(())
@@ -198,11 +206,15 @@ impl Db {
                 Ok(out)
             }
             Ok(Err(err)) => {
-                let _ = db(ctx).leave_write_step(outer, false);
+                if let Err(why) = db(ctx).leave_write_step(outer, false) {
+                    tracing::warn!(%why, "could not roll back sqlite write step after error");
+                }
                 Err(err)
             }
             Err(payload) => {
-                let _ = db(ctx).leave_write_step(outer, false);
+                if let Err(why) = db(ctx).leave_write_step(outer, false) {
+                    tracing::warn!(%why, "could not roll back sqlite write step after panic");
+                }
                 std::panic::resume_unwind(payload);
             }
         }
@@ -542,7 +554,9 @@ pub struct Store;
 
 impl Store {
     pub fn set_process_role(role: Role) {
-        let _ = PROCESS_ROLE.set(role);
+        if let Err(attempted) = PROCESS_ROLE.set(role) {
+            tracing::debug!(?attempted, "process role already set");
+        }
     }
 
     pub fn process_role() -> Option<Role> {
@@ -738,11 +752,14 @@ pub(crate) fn set_private_file_mode(path: &Path) -> std::io::Result<()> {
 
 pub(crate) fn create_private_dir(folder: &Path) -> std::io::Result<()> {
     let temp = prw_types::hostpath::HostPath::canonical_or(&std::env::temp_dir());
-    let hardened = prw_types::safefile::SafeFile::create_private_dir_except(folder, Some(&temp))?;
     #[cfg(test)]
-    DIR_HARDENINGS.with(|runs| runs.set(runs.get() + hardened));
+    {
+        let hardened =
+            prw_types::safefile::SafeFile::create_private_dir_except(folder, Some(&temp))?;
+        DIR_HARDENINGS.with(|runs| runs.set(runs.get() + hardened));
+    }
     #[cfg(not(test))]
-    let _ = hardened;
+    prw_types::safefile::SafeFile::create_private_dir_except(folder, Some(&temp))?;
     Ok(())
 }
 

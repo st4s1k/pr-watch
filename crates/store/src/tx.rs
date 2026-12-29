@@ -165,9 +165,12 @@ impl<'a> NestedTx<'a> {
 impl Drop for NestedTx<'_> {
     fn drop(&mut self) {
         if !self.committed {
-            let _ = self
+            if let Err(why) = self
                 .conn
-                .execute_batch(&format!("ROLLBACK TO {}; RELEASE {}", self.name, self.name));
+                .execute_batch(&format!("ROLLBACK TO {}; RELEASE {}", self.name, self.name))
+            {
+                tracing::warn!(savepoint = %self.name, %why, "could not roll back nested sqlite savepoint");
+            }
         }
     }
 }

@@ -87,9 +87,11 @@ impl Authorizer {
         role: Role,
         classes: &'static [(&'static str, TableClass)],
     ) {
-        let _ = conn.authorizer(Some(move |ctx: AuthContext<'_>| {
+        if let Err(why) = conn.authorizer(Some(move |ctx: AuthContext<'_>| {
             Self::authorize(role, classes, ctx.action)
-        }));
+        })) {
+            tracing::warn!(?role, %why, "could not install sqlite authorizer");
+        }
     }
 
     fn authorize(

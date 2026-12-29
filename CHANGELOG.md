@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in store
+
+- **Changed** Nothing changes for you, only internal code. `crates/store` now logs or avoids all 34 silent error drops instead of discarding them.
+
 ### Follow safe HTTPS redirects when downloading Jira attachments
 
 - **Fixed** Downloading Jira attachments and ticket picture previews no longer fails with `HTTP 303`.

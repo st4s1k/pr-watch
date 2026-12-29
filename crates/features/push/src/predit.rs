@@ -53,27 +53,16 @@ pub struct Done {
     pub changes: Vec<Changed>,
 }
 
-pub fn asked(args: &Args) -> Result<(Edit, Reviewers), Failure> {
-    for flag in [
-        "--title",
-        "--body-file",
-        "--base",
-        "--add-reviewer",
-        "--remove-reviewer",
-    ] {
-        if args.has(flag) && args.flag(flag).is_none() {
-            return Err(usage(format!("{flag} needs a value")));
-        }
-    }
+pub fn asked(args: &Args) -> (Edit, Reviewers) {
     let value = |flag: &str| args.flag(flag).map(String::from);
-    Ok((
+    (
         Edit {
             title: value("--title"),
             body_file: value("--body-file"),
             base: value("--base"),
         },
         Reviewers::of(args),
-    ))
+    )
 }
 
 enum Asker {

@@ -475,7 +475,6 @@ impl<'a> Action<'a> {
             [] if !args.has("--size") => {
                 let relaunched = match args.flag("--relaunched") {
                     Some(word) => Some(prw_types::window::Window::from_word(word)?),
-                    None if args.has("--relaunched") => return None,
                     None => None,
                 };
                 Some(Action::Window {
@@ -485,11 +484,7 @@ impl<'a> Action<'a> {
             }
             ["notify", json] => Some(Action::WindowNotify(json)),
             ["icon", path] => {
-                let size = if args.has("--size") {
-                    Some(args.flag("--size")?.parse::<u32>().ok()?)
-                } else {
-                    None
-                };
+                let size = args.flag("--size").map(str::parse).transpose().ok()?;
                 Some(Action::WindowIcon { path, size })
             }
             _ => None,

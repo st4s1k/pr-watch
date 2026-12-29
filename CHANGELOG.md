@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refuse valued flags with no argument
+
+- **Fixed** Every command now refuses a valued flag that has no value after it, instead of treating the flag as omitted.
+  `--state-dir` still prints `--state-dir needs a folder`, and every other valued flag prints `<flag> needs a value`.
+
 ### Simplified DbWatch::run
 
 - **Changed** Nothing changes for you. `DbWatch::run` now runs its loop through a helper type with one method per event. Its cognitive complexity drops from 29 to 5.

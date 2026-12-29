@@ -4355,20 +4355,25 @@ mod tickets_round {
     }
 
     #[test]
-    fn a_flag_with_no_question_or_no_value_is_refused_with_the_usage_line() {
+    fn a_flag_with_no_question_or_no_value_is_refused() {
         let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the gift flag")]);
-        for words in [
-            vec!["ask", "PRJ-3001", "--recommended", "An answer"],
-            vec!["ask", "PRJ-3001", "A question?", "--why"],
-            vec!["ask", "PRJ-3001", "A question?", "--recommended"],
+        for (words, expected) in [
+            (
+                vec!["ask", "PRJ-3001", "--recommended", "An answer"],
+                "usage: ticket-workflow ask",
+            ),
+            (
+                vec!["ask", "PRJ-3001", "A question?", "--why"],
+                "--why needs a value",
+            ),
+            (
+                vec!["ask", "PRJ-3001", "A question?", "--recommended"],
+                "--recommended needs a value",
+            ),
         ] {
             let refused = say(&w, the_id(), &words);
             assert_eq!(refused.code, 2, "{words:?}: {}", refused.out);
-            assert!(
-                refused.err.contains("usage: ticket-workflow ask"),
-                "{words:?}: {}",
-                refused.err
-            );
+            assert!(refused.err.contains(expected), "{words:?}: {}", refused.err);
         }
     }
 }

@@ -210,7 +210,19 @@ impl Args {
                 words.push(arg.clone());
                 words.extend(args.by_ref().cloned());
             } else if VALUED.contains(&arg.as_str()) {
-                flags.push((arg.clone(), args.next().cloned()));
+                let value = match args.next() {
+                    Some(value) => Some(value.clone()),
+                    None if arg == "--note"
+                        && words.first().map(String::as_str) == Some("question") =>
+                    {
+                        None
+                    }
+                    None if arg == "--state-dir" => {
+                        return Err(usage("--state-dir needs a folder"));
+                    }
+                    None => return Err(usage(format!("{arg} needs a value"))),
+                };
+                flags.push((arg.clone(), value));
                 after.push(words.len());
             } else if PLAIN.contains(&arg.as_str()) {
                 flags.push((arg.clone(), None));
@@ -265,9 +277,8 @@ impl Args {
     }
 
     pub fn state_dir(&self) -> Result<StateDir, StateDirError> {
-        let given = self.has("--state-dir");
         match self.flag("--state-dir") {
-            None | Some("") if given => Err(StateDirError::FlagWithoutFolder),
+            Some("") => Err(StateDirError::FlagWithoutFolder),
             folder => StateDir::find(folder),
         }
     }

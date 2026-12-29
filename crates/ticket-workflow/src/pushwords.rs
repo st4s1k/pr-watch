@@ -121,7 +121,7 @@ impl PushWords<'_> {
 
     pub fn pr_edit(&self, pr: Parsed<PrKey>) -> Reply {
         let pr = self.app.as_watched(pr?);
-        let (edit, reviewers) = predit::asked(self.args)?;
+        let (edit, reviewers) = predit::asked(self.args);
         let mut conn = self.app.open()?;
         let caller = Caller::of(&conn);
         let mut ctx = self.app.ctx(&mut conn);

@@ -7,10 +7,42 @@ fn args(raw: &[&str]) -> Args {
 
 #[test]
 fn a_state_dir_flag_with_no_folder_after_it_is_refused_by_name() {
-    let refused = args(&["read", "--state-dir"])
-        .state_dir()
-        .expect_err("a bare --state-dir is refused");
-    assert_eq!(Failure::from(refused), usage("--state-dir needs a folder"));
+    let raw = ["read".to_string(), "--state-dir".to_string()];
+    let refused = Args::parse(&raw)
+        .err()
+        .expect("a bare --state-dir is refused");
+    assert_eq!(refused, usage("--state-dir needs a folder"));
+}
+
+#[test]
+fn every_valued_flag_with_no_argument_is_refused() {
+    for flag in VALUED {
+        let raw = ["read".to_string(), flag.to_string()];
+        let refused = Args::parse(&raw)
+            .err()
+            .unwrap_or_else(|| panic!("{flag} with no argument was accepted"));
+        let expected = if flag == "--state-dir" {
+            usage("--state-dir needs a folder")
+        } else {
+            usage(format!("{flag} needs a value"))
+        };
+        assert_eq!(refused, expected, "flag {flag}");
+    }
+}
+
+#[test]
+fn trailing_note_flag_is_still_allowed_on_question() {
+    let parsed = args(&[
+        "question",
+        "PRJ-1",
+        "--for",
+        "dev",
+        "--file",
+        "note.json",
+        "--note",
+    ]);
+    assert!(parsed.has("--note"));
+    assert_eq!(parsed.flag("--note"), None);
 }
 
 #[test]

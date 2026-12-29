@@ -182,6 +182,7 @@ await_holding_refcell_ref = "deny"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
+unused_must_use = "warn"
 
 [profile.dev]
 # No debug info (also the test profile, which inherits dev). On macOS, debug info keeps one .o file per code unit next to

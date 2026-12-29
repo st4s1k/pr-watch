@@ -623,12 +623,12 @@ mod shape_base {
         #[test]
         fn one_swallowed_read_more_than_base_is_red_fewer_or_moved_is_green() {
             let (planted, _) = based(&file_with(
-                "impl A { fn f(&self, conn: &Db) { let _ = Keep::on(conn).notes(\"a\").unwrap_or_default(); } }\n",
+                "impl A { fn f(&self, conn: &Db) { let a = Keep::on(conn).notes(\"a\").unwrap_or_default(); } }\n",
             ));
             planted.write(
                 "crates/x/src/a.rs",
                 &file_with(
-                    "impl A {\n    fn f(&self, conn: &Db) {\n        let _ = Keep::on(conn).notes(\"a\").unwrap_or_default();\n        let _ = Record::all(conn).ok();\n    }\n}\n",
+                    "impl A {\n    fn f(&self, conn: &Db) {\n        let a = Keep::on(conn).notes(\"a\").unwrap_or_default();\n        let b = Record::all(conn).unwrap_or_default();\n    }\n}\n",
                 ),
             );
             planted.commit("plus one");
@@ -655,11 +655,89 @@ mod shape_base {
 
             planted.write(
                 "crates/x/src/b.rs",
-                "pub struct B;\nimpl B { fn g(&self, conn: &Db) { let _ = Record::all(conn).unwrap_or_default(); } }\n",
+                "pub struct B;\nimpl B { fn g(&self, conn: &Db) { let a = Record::all(conn).unwrap_or_default(); } }\n",
             );
             planted.commit("moved");
             let moved = judged(&planted, None);
             assert!(moved.red.is_empty(), "{:?}", moved.red);
+        }
+
+        #[test]
+        fn one_silent_drop_more_than_base_is_red_and_tests_are_allowed() {
+            let (planted, _) = based(&file_with(
+                "impl A { fn f(&self) { let _ = old(); } }\n#[cfg(test)]\nmod tests {\n    fn base_test() {}\n}\n",
+            ));
+            planted.write(
+                "crates/x/src/a.rs",
+                &file_with(
+                    "impl A {\n    fn f(&self) {\n        let _ = old();\n        let _ = added();\n        work().ok();\n    }\n}\n#[cfg(test)]\nmod tests {\n    fn base_test() {}\n}\n",
+                ),
+            );
+            planted.commit("plus drops");
+            let plus = judged(&planted, None);
+            assert!(
+                plus.red
+                    .iter()
+                    .any(|line| line.contains("`x` has 3 `silent_drops`, base 1")
+                        && line.contains("crates/x/src/a.rs:5 silent drop")
+                        && line.contains("crates/x/src/a.rs:6 silent drop")),
+                "{:?}",
+                plus.red
+            );
+
+            planted.write(
+                "crates/x/src/a.rs",
+                &file_with(
+                    "impl A { fn f(&self) { let _ = old(); } }\n#[cfg(test)]\nmod tests {\n    fn base_test() {\n        let _ = in_cfg_test();\n        in_cfg_test().ok();\n    }\n}\n",
+                ),
+            );
+            planted.write(
+                "crates/x/tests/integration.rs",
+                "fn t() { let _ = a(); b().ok(); }\n",
+            );
+            planted.write(
+                "crates/x/src/tests/helper.rs",
+                "fn t() { let _ = a(); b().ok(); }\n",
+            );
+            planted.write(
+                "crates/x/src/tests.rs",
+                "fn t() { let _ = a(); b().ok(); }\n",
+            );
+            planted.write(
+                "crates/testkit/src/helper.rs",
+                "pub struct Helper;\nimpl Helper { fn t(&self) { let _ = a(); b().ok(); } }\n",
+            );
+            planted.write(
+                "crates/testprograms/src/helper.rs",
+                "pub struct Helper;\nimpl Helper { fn t(&self) { let _ = a(); b().ok(); } }\n",
+            );
+            planted.commit("allowed in tests");
+            let tests_only = judged(&planted, None);
+            assert!(tests_only.red.is_empty(), "{:?}", tests_only.red);
+
+            planted.write(
+                "crates/x/src/a.rs",
+                &file_with("impl A { fn f(&self) {} }\n"),
+            );
+            planted.commit("fewer drops");
+            let fewer = judged(&planted, None);
+            assert!(fewer.red.is_empty(), "{:?}", fewer.red);
+
+            planted.write(
+                "crates/y/src/b.rs",
+                "pub struct B;\nimpl B { fn g(&self) { let _x = fallible().ok(); } }\n",
+            );
+            planted.commit("new crate ok drop");
+            let new_crate = judged(&planted, None);
+            assert!(
+                new_crate
+                    .red
+                    .iter()
+                    .any(|line| line.contains("`y` has 1 `silent_drops`, base 0")
+                        && line.contains("crates/y/src/b.rs:2 silent drop")),
+                "{:?}",
+                new_crate.red
+            );
         }
 
         #[test]
@@ -1260,6 +1338,7 @@ mod code_shape {
         pub allow_lines: Vec<String>,
         pub unwraps: Vec<String>,
         pub swallowed_reads: Vec<String>,
+        pub silent_drops: Vec<String>,
         pub big_files: Vec<String>,
         pub long_lines: usize,
         pub long_places: Vec<String>,
@@ -1280,6 +1359,7 @@ mod code_shape {
                 "allow_lines" => &self.allow_lines,
                 "unwraps" => &self.unwraps,
                 "swallowed_reads" => &self.swallowed_reads,
+                "silent_drops" => &self.silent_drops,
                 "big_files" => &self.big_files,
                 "long_lines" => &self.long_places,
                 "near_same_lines" => &self.near_same_places,
@@ -1447,6 +1527,54 @@ mod code_shape {
             .filter(|(_, line)| line.contains(".unwrap()") || line.contains(".expect("))
             .map(|(at, _)| format!("{file}:{} unwrap", at + 1))
             .collect()
+    }
+
+    fn is_let_underscore_at(b: &[u8], i: usize) -> bool {
+        if !starts_word(b, i, "let") {
+            return false;
+        }
+        let under = skip_space(b, i + 3);
+        if b.get(under) != Some(&b'_') || b.get(under + 1).is_some_and(|&c| is_ident(c)) {
+            return false;
+        }
+        let eq = skip_space(b, under + 1);
+        b.get(eq) == Some(&b'=') && !matches!(b.get(eq + 1), Some(b'=' | b'>'))
+    }
+
+    fn is_ok_drop_at(b: &[u8], i: usize) -> bool {
+        if b[i] != b'.' || (i > 0 && b[i - 1] == b'.') {
+            return false;
+        }
+        let name_start = skip_space(b, i + 1);
+        if ident_at(b, name_start) != "ok" {
+            return false;
+        }
+        let open = skip_space(b, name_start + 2);
+        if b.get(open) != Some(&b'(') {
+            return false;
+        }
+        let close = skip_space(b, open + 1);
+        b.get(close) == Some(&b')')
+    }
+
+    fn silent_drop_lines(file: &str, code: &str) -> Vec<String> {
+        let b = code.as_bytes();
+        let mut found = Vec::new();
+        let mut line = 1usize;
+        for i in 0..b.len() {
+            if b[i] == b'\n' {
+                line += 1;
+                continue;
+            }
+            if is_let_underscore_at(b, i) {
+                found.push(format!("{file}:{line} silent drop"));
+            } else if is_ok_drop_at(b, i) {
+                let name_start = skip_space(b, i + 1);
+                let ok_line = line + code[i..name_start].bytes().filter(|&c| c == b'\n').count();
+                found.push(format!("{file}:{ok_line} silent drop"));
+            }
+        }
+        found
     }
 
     const DOT_READS: &[&str] = &[
@@ -1765,6 +1893,8 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
 
     pub(crate) const SWALLOWED_READ_RULE: &str = "A failed read is not an empty one: pass the error up with ?, or keep what is there and log one line. Code that only shows may take the default through one named function.";
 
+    pub(crate) const SILENT_DROPS_RULE: &str = "Handle every Result explicitly: propagate with ?, or match and log the error instead of dropping it with `let _ =` or `.ok()` (DECISIONS \"New code is written clean the first time\").";
+
     pub(crate) fn off_line(
         name: &str,
         what: &str,
@@ -1787,6 +1917,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
         allow: Vec<String>,
         unwraps: Vec<String>,
         swallowed_reads: Vec<String>,
+        silent_drops: Vec<String>,
         big_file: Option<String>,
         shape: Counts,
         declared: Option<Declared>,
@@ -1800,6 +1931,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                 allow: Vec::new(),
                 unwraps: Vec::new(),
                 swallowed_reads: Vec::new(),
+                silent_drops: Vec::new(),
                 big_file: None,
                 shape: Counts::default(),
                 declared: None,
@@ -1815,6 +1947,9 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                 seen.declared = Some(declared_in(text, &blanked));
                 if key != "board-window" {
                     seen.swallowed_reads = swallowed_read_lines(path, &blanked);
+                    if !is_test_crate(path) {
+                        seen.silent_drops = silent_drop_lines(path, &blanked);
+                    }
                     seen.shape = shape(path, &blanked);
                 }
             }
@@ -1907,6 +2042,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
             all.unwraps.extend(seen.unwraps.iter().cloned());
             all.swallowed_reads
                 .extend(seen.swallowed_reads.iter().cloned());
+            all.silent_drops.extend(seen.silent_drops.iter().cloned());
             if let Some(big) = &seen.big_file {
                 all.big_files.push(big.clone());
             }
@@ -1965,6 +2101,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                         ("allow_lines", c.allow_lines.len()),
                         ("unwraps", c.unwraps.len()),
                         ("swallowed_reads", c.swallowed_reads.len()),
+                        ("silent_drops", c.silent_drops.len()),
                         ("big_files", c.big_files.len()),
                         ("long_lines", c.long_lines),
                         ("near_same_lines", c.near_same_lines),
@@ -2135,13 +2272,78 @@ fn t(conn: &Db) {
     }
 
     #[test]
+    fn a_planted_silent_drop_is_counted_and_safe_forms_are_not() {
+        let text = r#"
+fn f() {
+    let _ = a();
+    let _ =
+        b();
+    c().ok();
+    let d = e().ok();
+    let f = g().ok()?;
+    let h = i()
+        .ok();
+    let _named = j();
+    let (_, right) = pair();
+    let ok1 = opt.ok_or("err");
+    let ok2 = opt.ok_or_else(|| "err");
+    let ok3 = res.is_ok();
+    let lit = "let _ = x(); y().ok();";
+    // let _ = x(); y().ok();
+}
+#[cfg(test)]
+mod t {
+    fn u() {
+        let _ = in_mod();
+        in_mod().ok();
+    }
+}
+#[cfg(test)]
+fn v() {
+    let _ = in_fn();
+    in_fn().ok();
+}
+"#;
+        assert_eq!(
+            silent_drop_lines("x.rs", &code(text)),
+            vec![
+                "x.rs:3 silent drop",
+                "x.rs:4 silent drop",
+                "x.rs:6 silent drop",
+                "x.rs:7 silent drop",
+                "x.rs:8 silent drop",
+                "x.rs:10 silent drop",
+            ]
+        );
+        for (key, path) in [
+            ("testkit", "crates/testkit/src/x.rs"),
+            ("testprograms", "crates/testprograms/src/x.rs"),
+            ("board-window", "dev/board-window/src/x.rs"),
+            ("ticketboard", "dev/ticketboard/crates/ticketboard/src/x.rs"),
+        ] {
+            let planted = (
+                key.to_string(),
+                path.to_string(),
+                "fn a() { let _ = x(); y().ok(); }\n".to_string(),
+            );
+            let row = count(&[planted], &Memo::default()).0;
+            let hits = row
+                .get(key)
+                .and_then(|cells| cells.get("silent_drops"))
+                .copied()
+                .unwrap_or(0);
+            assert_eq!(hits, 0, "{key} should not count silent_drops");
+        }
+    }
+
+    #[test]
     fn no_crate_has_more_strays_than_the_main_it_was_made_on() {
         let memo = Memo::default();
         let judged = Repo::here().judge(Repo::handed().as_deref(), |files| table(files, &memo));
         eprintln!("shape guard: {}", judged.note);
         assert!(
             judged.red.is_empty(),
-            "{}\n{NOBODY}\n{SWALLOWED_READ_RULE}\n{}\n{}",
+            "{}\n{NOBODY}\n{SWALLOWED_READ_RULE}\n{SILENT_DROPS_RULE}\n{}\n{}",
             judged.red.join("\n"),
             super::code_growth::RULE_TEXT,
             judged.note

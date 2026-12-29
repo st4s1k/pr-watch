@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Warn on unused results and block new silent error drops
+
+- **Added** Nothing changes for you, only the internal build checks. `Cargo.toml` now enables
+  `unused_must_use = "warn"` under `[workspace.lints.rust]`.
+- **Added** `crates/codeguard/tests/code.rs` now counts bare `let _ =` statements and `.ok()` calls
+  in shipped `src/` files. The guard compares each crate against `origin/main` so new code cannot
+  raise the count. Test folders, `tests.rs`, `#[cfg(test)]` blocks, and test crates stay excluded.
+
 ### Handle silent error drops in sessions
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/sessions` now logs or avoids all 34 silent error drops instead of discarding them.

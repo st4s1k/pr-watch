@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Allow absolute paths to mvnw and gradlew inside the session folder
+
+- **Fixed** Build sessions can now run `mvnw` and `gradlew` using a full path inside your checkout folder.
+  Previously, the guard refused full paths to wrappers in subfolders after telling sessions not to run `cd`.
+  Paths outside your checkout folder, paths with `..`, symlink escapes, and ship goals like `deploy` stay refused.
+
 ### Parallel review plan updates no longer drop questions
 
 - **Fixed** Running `pr-watch review ask` in parallel now keeps every question and gives each one its own number.

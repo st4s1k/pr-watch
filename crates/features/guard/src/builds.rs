@@ -25,14 +25,11 @@ const BUILDS: [(&str, &[&str]); 15] = [
 const NEVER: [&str; 3] = ["deploy", "publish", "release"];
 
 pub fn own_script(program: &str) -> bool {
-    if !program.contains('/')
-        || program.starts_with('/')
-        || program.starts_with('~')
-        || program.contains('\\')
-    {
+    if !program.contains('/') || program.starts_with('~') || program.contains('\\') {
         return false;
     }
-    let mut parts = program.split('/');
+    let rest = program.strip_prefix('/').unwrap_or(program);
+    let mut parts = rest.split('/');
     let Some(file) = parts.next_back() else {
         return false;
     };
@@ -149,8 +146,12 @@ impl BuildCall<'_> {
                 "cannot run build commands under .git".into(),
             )));
         }
-        let target = if own_script(program) { program } else { "." };
-        if !self.call.limits.may_write(target, &self.call.cwd) {
+        let allowed = if own_script(program) {
+            self.call.limits.in_own_folder(program, &self.call.cwd)
+        } else {
+            self.call.limits.may_write(".", &self.call.cwd)
+        };
+        if !allowed {
             return Err(Some(Error::Refused(format!(
                 "{program} runs only in your own folder"
             ))));

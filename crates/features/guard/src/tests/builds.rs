@@ -135,31 +135,74 @@ fn a_build_session_rm_of_a_tracked_file_stays_refused() {
 #[test]
 fn a_build_session_runs_mvnw_or_gradlew_inside_a_subfolder_and_refuses_escapes() {
     let (s, folder) = world();
+    let bash_folder = crate::world::bash_path(&folder);
+    let outside = crate::world::outside_dir();
+    let temp = crate::world::bash_path(&std::env::temp_dir().to_string_lossy());
     let build = limits("build", &folder, &[]);
     let run = |command: &str| bash(&s, &build, &folder, command);
     for command in [
-        "./mvnw test",
-        "./gradlew test",
-        "svc/mvnw -f svc/pom.xml test",
-        "./svc/mvnw test",
-        "a/b/gradlew check",
+        "./mvnw test".to_string(),
+        "./gradlew test".to_string(),
+        "svc/mvnw -f svc/pom.xml test".to_string(),
+        "./svc/mvnw test".to_string(),
+        "a/b/gradlew check".to_string(),
+        format!("{bash_folder}/mvnw test"),
+        format!("{bash_folder}/svc/mvnw -f {bash_folder}/svc/pom.xml test"),
+        format!("{bash_folder}/svc/gradlew check"),
     ] {
-        let said = run(command);
+        let said = run(&command);
         assert_eq!(said.code, 0, "{command}: {}", said.err);
     }
     for command in [
-        "../mvnw test",
-        "svc/../mvnw test",
-        "/tmp/mvnw test",
-        "~/mvnw test",
-        "svc//mvnw test",
-        "svc/mvnw deploy",
-        "svc/other test",
+        "../mvnw test".to_string(),
+        "svc/../mvnw test".to_string(),
+        format!("{bash_folder}/svc/../mvnw test"),
+        format!("{bash_folder}/svc/mvnw deploy"),
+        "/tmp/mvnw test".to_string(),
+        format!("{temp}/mvnw test"),
+        format!("{outside}/mvnw test"),
+        "~/mvnw test".to_string(),
+        "svc//mvnw test".to_string(),
+        "svc/mvnw deploy".to_string(),
+        "svc/other test".to_string(),
     ] {
-        assert!(refused(&run(command)), "{command}");
+        let said = run(&command);
+        assert!(refused(&said), "{command}: {}", said.err);
     }
-    let review = limits("review", &folder, &[]);
-    assert!(refused(&bash(&s, &review, &folder, "svc/mvnw test")));
+    let outside_said = run(&format!("{outside}/mvnw test"));
+    assert!(
+        outside_said.err.contains("runs only in your own folder"),
+        "{}",
+        outside_said.err
+    );
+    #[cfg(unix)]
+    {
+        let escape_dir = std::path::Path::new(&folder).join("escape");
+        std::fs::create_dir_all(&escape_dir).unwrap();
+        std::os::unix::fs::symlink(format!("{outside}/mvnw"), escape_dir.join("mvnw")).unwrap();
+        std::os::unix::fs::symlink(&outside, std::path::Path::new(&folder).join("outlink"))
+            .unwrap();
+        for command in [
+            format!("{bash_folder}/escape/mvnw test"),
+            format!("{bash_folder}/outlink/mvnw test"),
+            "escape/mvnw test".to_string(),
+        ] {
+            let said = run(&command);
+            assert!(refused(&said), "{command}: {}", said.err);
+        }
+    }
+    for kind in ["review", "plan"] {
+        let session = limits(kind, &folder, &[]);
+        for command in [
+            "svc/mvnw test".to_string(),
+            format!("{bash_folder}/svc/mvnw test"),
+        ] {
+            assert!(
+                refused(&bash(&s, &session, &folder, &command)),
+                "{kind}: {command}"
+            );
+        }
+    }
 }
 
 #[test]

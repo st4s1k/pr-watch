@@ -58,6 +58,7 @@ pub struct Limits {
     pub spec: &'static Spec,
     pub cli: Cli,
     pub orchestrator: bool,
+    own_folders: Vec<PathBuf>,
     folders: Vec<PathBuf>,
     readable: Vec<PathBuf>,
     memory: Option<PathBuf>,
@@ -86,17 +87,20 @@ impl Limits {
             || PathBuf::from("/"),
             |folder| HostPath::root_of(&expand(folder)),
         );
-        let folders: Vec<PathBuf> = raw
+        let own_folders: Vec<PathBuf> = raw
             .folders
             .iter()
-            .chain(std::iter::once(
-                &std::env::temp_dir().to_string_lossy().into_owned(),
-            ))
+            .map(|folder| resolve(&expand(folder), &anchor))
+            .collect();
+        let folders: Vec<PathBuf> = own_folders
+            .iter()
+            .cloned()
+            .chain(std::iter::once(resolve(&std::env::temp_dir(), &anchor)))
             .chain(
                 Some(&raw.tickets_dir)
-                    .filter(|dir| !dir.is_empty() && matches!(kind, Kind::Review)),
+                    .filter(|dir| !dir.is_empty() && matches!(kind, Kind::Review))
+                    .map(|folder| resolve(&expand(folder), &anchor)),
             )
-            .map(|folder| resolve(&expand(folder), &anchor))
             .collect();
         let readable = folders
             .iter()
@@ -129,6 +133,7 @@ impl Limits {
                 .first()
                 .and_then(|start| cli.provider().memory_folder(start))
                 .map(|path| resolve(&path, &anchor)),
+            own_folders,
             folders,
             readable,
             jira_keys: each_once(raw.jira_keys.into_iter().chain(lines_of(&raw.keys_file))),
@@ -140,15 +145,11 @@ impl Limits {
     }
 
     pub fn may_write(&self, path: &str, cwd: &Path) -> bool {
-        let resolved = resolve(&expand(path), cwd);
-        if resolved
-            .components()
-            .any(|part| part.as_os_str() == "session-agents")
-            || Claude::is_temp_root(&resolved)
-        {
-            return false;
-        }
-        inside(&resolved, &self.folders)
+        in_folders(path, cwd, &self.folders)
+    }
+
+    pub(crate) fn in_own_folder(&self, path: &str, cwd: &Path) -> bool {
+        in_folders(path, cwd, &self.own_folders)
     }
 
     pub fn owns_folder_under(&self, base: &Path, path: &Path) -> bool {
@@ -352,6 +353,18 @@ fn with_links(folder: &Path) -> Vec<PathBuf> {
         .filter(|entry| prw_core::sessionskills::SessionSkills::is_link(&entry.path()))
         .filter_map(|entry| prw_types::hostpath::HostPath::canonical(&entry.path()).ok());
     std::iter::once(folder.to_path_buf()).chain(links).collect()
+}
+
+fn in_folders(path: &str, cwd: &Path, folders: &[PathBuf]) -> bool {
+    let resolved = resolve(&expand(path), cwd);
+    if resolved
+        .components()
+        .any(|part| part.as_os_str() == "session-agents")
+        || Claude::is_temp_root(&resolved)
+    {
+        return false;
+    }
+    inside(&resolved, folders)
 }
 
 fn inside(path: &Path, folders: &[PathBuf]) -> bool {

@@ -802,6 +802,19 @@ impl Picture {
         })
     }
 
+    pub fn merged(ctx: &mut Ctx, key: &str, merged_by: &str) -> Result<(), Failure> {
+        Self::end_app_draft(ctx.conn, key, false)?;
+        keep::Keep::on(ctx.conn).note_del(crate::read::PR_SIGN, key)?;
+        Self::rewrite(ctx, key, |ctx, picture| {
+            picture.merged = true;
+            picture.merged_at = prw_types::clock::stamp(ctx.now);
+            if picture.merged_by.is_empty() && !merged_by.is_empty() {
+                picture.merged_by = merged_by.into();
+            }
+            Ok(true)
+        })
+    }
+
     pub fn set_base(ctx: &mut Ctx, key: &str, base: &str) -> Result<(), Failure> {
         Self::rewrite(ctx, key, |_, picture| {
             let changed = picture.base != base;

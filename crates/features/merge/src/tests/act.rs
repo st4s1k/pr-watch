@@ -214,3 +214,28 @@ fn a_pr_not_read_whole_holds_only_the_merges_of_its_repo() {
     assert_eq!(world.state("widgets#2"), Pr::Merged);
     assert_eq!(says_it_was_not_read_whole(&said), 1, "{said:?}");
 }
+
+#[test]
+fn act_syncs_merged_picture_into_round_found_in_the_same_round() {
+    let mut world = World::new("act-sync-found");
+    let mut pic = Picture::approved_at("a000167");
+    pic.key = APPROVED.into();
+    pic.mine = true;
+    world.pr(APPROVED, Pr::Merging, pic.clone());
+    let mocks = merges_the_approved_one_once();
+    let act = Act {
+        parts: Some(mocks.merge()),
+    };
+    let mut found = vec![pic];
+    let mut ctx = world.ctx(NOON);
+    let mut round = ctx.round(&[], &[], &mut found);
+
+    act.run(&mut round);
+
+    assert!(
+        found[0].merged,
+        "round.found picture must be marked merged in the same round"
+    );
+    assert_eq!(found[0].merged_by, "me");
+    assert_eq!(found[0].merged_at, prw_types::clock::stamp(NOON));
+}

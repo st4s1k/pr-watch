@@ -4830,6 +4830,7 @@ dependencies = [
 name = "prw-merge"
 version = "1.466.0"
 dependencies = [
+ "prw-cards",
  "prw-core",
  "prw-errors",
  "prw-pr",

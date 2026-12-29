@@ -22,6 +22,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+prw-cards.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
 prw-pr = { workspace = true, features = ["mocks"] }
 prw-sessions = { workspace = true, features = ["mocks"] }

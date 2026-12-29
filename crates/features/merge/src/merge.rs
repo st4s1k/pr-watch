@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::readat::ReadAt;
 use prw_pr::refusal::Refusal;
@@ -14,6 +15,7 @@ use prw_store::keep::Keep;
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
+use prw_types::GitLogin;
 
 use crate::rules::merge::{
     MergeAction, MergeOutcomeAction, MergeOutcomeSnap, MergeReadiness, MergeRule, MergeSnap,
@@ -25,6 +27,11 @@ enum Turn {
     Waits,
     NotDue,
     PressedBehind,
+}
+
+pub(crate) struct MergeRun {
+    pub merged: Vec<String>,
+    pub left_behind: Vec<String>,
 }
 
 pub struct Merge<'a> {
@@ -42,9 +49,14 @@ impl<'a> Merge<'a> {
     }
 
     pub fn run(&self, ctx: &mut Ctx, unread: &[String]) -> Result<Vec<String>, Failure> {
+        Ok(self.run_round(ctx, unread)?.left_behind)
+    }
+
+    pub(crate) fn run_round(&self, ctx: &mut Ctx, unread: &[String]) -> Result<MergeRun, Failure> {
         let working = Settings::of(ctx.state_dir).working_at(ctx.now);
         let mut over: HashSet<String> = unread.iter().cloned().collect();
         let mut merged: HashSet<String> = HashSet::new();
+        let mut merged_keys = Vec::new();
         let mut left_behind = Vec::new();
         let keys = PullRequest::free_keys(ctx)?;
         PullRequest::each(ctx, &keys, |ctx, key| {
@@ -60,6 +72,7 @@ impl<'a> Merge<'a> {
                 }
                 Ok(Turn::Merged) => {
                     merged.insert(name.to_string());
+                    merged_keys.push(key.to_string());
                     over.insert(name.to_string());
                 }
                 Ok(Turn::Waits) | Err(_) => {
@@ -74,7 +87,10 @@ impl<'a> Merge<'a> {
                 ..why
             })
         })?;
-        Ok(left_behind)
+        Ok(MergeRun {
+            merged: merged_keys,
+            left_behind,
+        })
     }
 
     fn turn(
@@ -212,6 +228,7 @@ impl<'a> Merge<'a> {
                 if let Err(why) = self.host.fold_notes_after_merge(&repo, number) {
                     log::action(&format!("{key}: old notes not hidden: {why}"));
                 }
+                Picture::merged(ctx, key, repo.me.as_ref().map_or("", GitLogin::as_str))?;
                 PullRequest::done(ctx, key, "merged", &job)?;
                 Ok(Turn::Merged)
             }

@@ -402,3 +402,51 @@ fn a_pr_nobody_pressed_that_is_left_behind_a_merge_is_not_reported() {
     assert!(left.is_empty(), "{left:?}");
     assert_eq!(world.state(NEXT), Pr::Merging);
 }
+
+#[test]
+fn merging_a_pr_updates_its_stored_picture_immediately_for_merged_today() {
+    let mut world = World::new("merge-updates-picture");
+    let mut pic = Picture::approved_at("a000167");
+    pic.branch = "feat/167".into();
+    pic.branch_state.branch_there = true;
+    world.pr(KEY, Pr::Merging, pic);
+    Keep::on(&world.conn)
+        .note_put(prw_pr::read::PR_SIGN, KEY, "stale-sign")
+        .unwrap();
+    let mut host = host();
+    merges(&mut host, 1);
+
+    Merge::of(&host).run(&mut world.ctx(NOON), &[]).unwrap();
+
+    let stored = Picture::kept(&world.conn, KEY).expect("stored picture");
+    assert!(stored.merged, "stored picture must be marked merged");
+    assert_eq!(stored.merged_at, prw_types::clock::stamp(NOON));
+    assert_eq!(stored.merged_by, "me");
+    assert!(
+        Keep::on(&world.conn)
+            .note_get(prw_pr::read::PR_SIGN, KEY)
+            .unwrap()
+            .is_none(),
+        "PR_SIGN must be cleared after merge"
+    );
+    assert!(
+        stored.branch_state.branch_there,
+        "branch_there stays true so the next check refreshes branch status"
+    );
+    let read_again = world.ctx(NOON).merged_to_read_again(86_400).unwrap();
+    assert!(
+        read_again.iter().any(|k| k == KEY),
+        "merged_to_read_again must still include {KEY}: {read_again:?}"
+    );
+
+    let page = prw_cards::Status::of(&world.state_dir, &world.conn, &world.reg)
+        .json(NOON, None, &|_| Vec::new())
+        .unwrap();
+    let merged_today = prw_cards::mergedlists::MergedLists::of_typed(&page.merged, None, NOON);
+    let mine = merged_today
+        .mine
+        .expect("Merged today must include the PR immediately without a second GitHub read");
+    assert_eq!(mine.heading, "Merged today");
+    assert_eq!(mine.rows.len(), 1);
+    assert_eq!(mine.rows[0].number, prw_types::PrNumber::new(167));
+}

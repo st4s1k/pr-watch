@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Merged PRs show up in Merged today right away
+- **Fixed** A PR that PR Watch merges now moves straight into Merged today in the same check round.
+  Before this fix, it disappeared from My PRs and stayed missing until the next check read GitHub.
+
 ### Treat Jira `Blocked` and `Flagged` subtasks as blocked
 
 - **Fixed** Subtasks in Jira `Blocked` status or with `Flagged` set now count as blocked across **My tickets**.

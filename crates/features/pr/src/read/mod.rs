@@ -12,6 +12,7 @@ mod servers;
 use logins::Login;
 pub use logins::Logins;
 pub use node::Node;
+pub use probe::PR_SIGN;
 pub use servers::Servers;
 
 use prw_core::config::Settings;
@@ -47,7 +48,7 @@ use serde::{Deserialize, Serialize};
 
 use self::batch::{Batch, BatchOut};
 use self::faillog::Faillog;
-use self::probe::{ProbeCache, RepoProbeCache, PR_SIGN, REPO_PROBE};
+use self::probe::{ProbeCache, RepoProbeCache, REPO_PROBE};
 use self::repo::{Got, Timed};
 
 pub const LIMIT_SECS: u64 = 12;

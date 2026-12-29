@@ -803,3 +803,69 @@ fn waiting_for_gate_stop_preserves_resume_to_and_resumes_back() {
         let _ = std::fs::remove_dir_all(path);
     }
 }
+
+#[test]
+fn picture_merged_marks_stored_picture_and_clears_draft_and_sign() {
+    let (path, mut conn, reg, state_dir) =
+        your_call_rebase::setup("picture-merged", false, true, &[]);
+    let key = your_call_rebase::KEY;
+    let now = your_call_rebase::NOW;
+    let initial = Picture {
+        key: key.into(),
+        mine: true,
+        branch: "feat/1".into(),
+        branch_state: crate::picture::BranchState {
+            branch_there: true,
+            branch_tip: "aaaa001".parse().ok(),
+            ..Default::default()
+        },
+        ..Picture::default()
+    };
+    let facts = serde_json::to_string(&initial).unwrap();
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, now - 60, &facts)
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(crate::engine::APP_DRAFT, key, "1")
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(crate::read::PR_SIGN, key, "fp-1")
+        .unwrap();
+
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
+    let _ = ctx.picture(key).unwrap();
+    Picture::merged(&mut ctx, key, "alice").unwrap();
+
+    let cached = ctx.picture(key).unwrap();
+    assert!(cached.merged);
+    assert_eq!(cached.merged_at, prw_types::clock::stamp(now));
+    assert_eq!(cached.merged_by, "alice");
+    assert_eq!(cached.branch_state, initial.branch_state);
+
+    let stored = Picture::kept(ctx.conn, key).expect("stored picture");
+    assert!(stored.merged);
+    assert_eq!(stored.merged_at, prw_types::clock::stamp(now));
+    assert_eq!(stored.merged_by, "alice");
+    assert_eq!(stored.branch_state, initial.branch_state);
+    assert!(keep::Keep::on(ctx.conn)
+        .note_get(crate::engine::APP_DRAFT, key)
+        .unwrap()
+        .is_none());
+    assert!(keep::Keep::on(ctx.conn)
+        .note_get(crate::engine::APP_READY, key)
+        .unwrap()
+        .is_none());
+    assert!(keep::Keep::on(ctx.conn)
+        .note_get(crate::read::PR_SIGN, key)
+        .unwrap()
+        .is_none());
+
+    Picture::merged(&mut ctx, key, "bob").unwrap();
+    assert_eq!(
+        Picture::kept(ctx.conn, key).unwrap().merged_by,
+        "alice",
+        "existing merged_by is preserved"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

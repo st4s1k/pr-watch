@@ -257,9 +257,12 @@ impl<'a, 'b> Resumer<'a, 'b> {
             Ok(program) => program,
             Err(why) => {
                 if placed {
-                    let _ = Record::remove(conn, &session.id);
-                } else {
-                    let _ = Record::set_state(conn, &session.id, Session::Ended);
+                    if let Err(remove_err) = Record::remove(conn, &session.id) {
+                        tracing::warn!(session = %session.id, why = %remove_err, "could not remove placed session after program error");
+                    }
+                } else if let Err(state_err) = Record::set_state(conn, &session.id, Session::Ended)
+                {
+                    tracing::warn!(session = %session.id, why = %state_err, "could not mark session ended after program error");
                 }
                 return Err(why.into());
             }
@@ -273,7 +276,9 @@ impl<'a, 'b> Resumer<'a, 'b> {
         };
         if let Err(why) = self.launcher.go(conn, &args) {
             if placed {
-                let _ = Record::remove(conn, &session.id);
+                if let Err(remove_err) = Record::remove(conn, &session.id) {
+                    tracing::warn!(session = %session.id, why = %remove_err, "could not remove placed session after launch error");
+                }
             }
             return Err(why);
         }

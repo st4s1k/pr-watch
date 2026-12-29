@@ -78,7 +78,14 @@ impl Instructions<'_> {
         let list = self.list_file();
         let before = list.with_extension("json.before-steps");
         if !before.exists() {
-            let _ = std::fs::copy(&list, &before);
+            if let Err(why) = std::fs::copy(&list, &before) {
+                tracing::warn!(
+                    from = %list.display(),
+                    to = %before.display(),
+                    %why,
+                    "could not back up instructions before migration"
+                );
+            }
         }
         for one in rows.iter_mut().filter(|one| one["step"].is_null()) {
             one["step"] = json!(StepKind::Build.key());
@@ -368,7 +375,12 @@ impl Instructions<'_> {
 
     pub(crate) fn forget(&self, item: &Value) {
         if item["kind"] == "text" {
-            let _ = std::fs::remove_file(self.text_path(item["value"].as_str().unwrap_or("")));
+            let path = self.text_path(item["value"].as_str().unwrap_or(""));
+            if let Err(why) = std::fs::remove_file(&path) {
+                if why.kind() != std::io::ErrorKind::NotFound {
+                    tracing::warn!(path = %path.display(), %why, "could not remove instruction text file");
+                }
+            }
         }
         Seen {
             state_dir: self.state_dir,

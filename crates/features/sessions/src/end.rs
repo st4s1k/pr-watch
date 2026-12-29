@@ -137,7 +137,13 @@ impl<'a> End<'a> {
     }
 
     pub fn finish_host(&self, session: &Hosted) {
-        let _ = Self::end_host(&RealHost(self), session);
+        Self::stop_host(&RealHost(self), session);
+    }
+
+    fn stop_host(host: &dyn Host, session: &Hosted) {
+        if Self::end_host(host, session) != Life::Gone {
+            tracing::debug!(session = %session.id, "session host did not exit before timeout");
+        }
     }
 
     fn end_host(host: &dyn Host, session: &Hosted) -> Life {
@@ -404,7 +410,7 @@ impl<'a> End<'a> {
                 if !Self::end_if_same(lane, &session, &why)? {
                     continue;
                 }
-                let _ = Self::end_host(host, &session.hosted());
+                Self::stop_host(host, &session.hosted());
                 Images::of(self.state_dir, self.programs).prune();
             } else if let Some(up) = up {
                 Self::open_again(lane, &session, host, up, now);
@@ -545,7 +551,7 @@ impl<'a> End<'a> {
         if !Self::end_if_same(lane, session, &ended_why)? {
             return Ok(false);
         }
-        let _ = Self::end_host(host, &session.hosted());
+        Self::stop_host(host, &session.hosted());
         Images::of(self.state_dir, self.programs).prune();
         if !matches!(session.kind, Kind::Mine | Kind::Watch)
             && session.continued_from.is_none()

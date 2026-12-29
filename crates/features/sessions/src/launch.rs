@@ -314,7 +314,9 @@ impl<'a> Launcher<'a> {
         };
         if let Err(failure) = self.go(&mut conn, &args) {
             if mode.drop_placed && placed {
-                let _ = Record::remove(&mut conn, &session.id);
+                if let Err(remove_err) = Record::remove(&mut conn, &session.id) {
+                    tracing::warn!(session = %session.id, why = %remove_err, "could not remove placed session after launch error");
+                }
             }
             return Err(self.told_with_look(failure, session.cli));
         }
@@ -525,8 +527,11 @@ impl<'a> Launcher<'a> {
                 .filter(|skill| !needs_folder || prw_types::paths::SESSION_ONLY.contains(skill))
                 .collect();
             if !skills.is_empty() {
-                let _ = prw_core::sessionskills::SessionSkills::new(self.state_dir)
-                    .link(&release, &skills);
+                if let Err(why) = prw_core::sessionskills::SessionSkills::new(self.state_dir)
+                    .link(&release, &skills)
+                {
+                    tracing::warn!(session = %session.id, %why, "could not link session skills");
+                }
             }
         }
         let Some(skill) = skillcheck::first_of(kind) else {

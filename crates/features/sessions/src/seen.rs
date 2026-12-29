@@ -1,4 +1,3 @@
-use std::fmt::Write;
 use std::path::PathBuf;
 
 use crate::atomicfile::{AtomicFile, LockScope};
@@ -29,13 +28,15 @@ impl Seen<'_> {
             .unwrap_or_else(|| json!({}))
     }
 
-    fn hash(bytes: &[u8]) -> String {
-        Sha256::digest(bytes)
-            .iter()
-            .fold(String::new(), |mut out, byte| {
-                let _ = write!(out, "{byte:02x}");
-                out
-            })
+    pub(crate) fn hash(bytes: &[u8]) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let digest = Sha256::digest(bytes);
+        let mut out = String::with_capacity(digest.len() * 2);
+        for byte in digest {
+            out.push(HEX[(byte >> 4) as usize] as char);
+            out.push(HEX[(byte & 0x0f) as usize] as char);
+        }
+        out
     }
 
     pub fn changed(&self, step: StepKind, id: &Value, bytes: &[u8]) -> bool {

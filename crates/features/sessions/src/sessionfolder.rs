@@ -61,10 +61,18 @@ impl SessionFolder {
         }
     }
 
+    fn remove_dir(path: &Path) {
+        if let Err(why) = fs::remove_dir_all(path) {
+            if why.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!(path = %path.display(), %why, "could not remove session folder");
+            }
+        }
+    }
+
     pub fn remove(state_dir: &StateDir, id: &prw_types::SessionId) {
         let path = state_dir.session_agents(id);
         if path.exists() {
-            let _ = fs::remove_dir_all(&path);
+            Self::remove_dir(&path);
         }
     }
 
@@ -79,7 +87,7 @@ impl SessionFolder {
         let agents = folder.root.join(".agents");
         let skills_dir = agents.join("skills");
         if folder.root.exists() {
-            let _ = fs::remove_dir_all(&folder.root);
+            Self::remove_dir(&folder.root);
         }
         fs::create_dir_all(&skills_dir).map_err(|why| Error::NotMade {
             folder: skills_dir.clone(),
@@ -164,7 +172,7 @@ impl SessionFolder {
                 Err(_) => true,
             };
             if remove {
-                let _ = fs::remove_dir_all(entry.path());
+                Self::remove_dir(&entry.path());
             }
         }
     }

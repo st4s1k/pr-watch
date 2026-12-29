@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in sessions
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/sessions` now logs or avoids all 34 silent error drops instead of discarding them.
+
 ### Validate arch flags and propagate filesystem errors in the Mac bundler
 
 - **Fixed** Nothing changes for you in the desktop app. `prw-bundle` now rejects empty or duplicate `--arch` values with exit code 2 instead of skipping builds or failing in `lipo`.

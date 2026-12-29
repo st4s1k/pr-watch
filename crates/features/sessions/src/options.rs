@@ -17,7 +17,6 @@ use crate::keepgoing::{self, Nudges};
 use crate::listfault::ListFault;
 use crate::InstructionsError;
 use prw_guard::StepKind;
-use std::fmt::Write;
 
 const PAGE: &str = "Your step's page is in your system prompt: follow it.";
 
@@ -198,7 +197,9 @@ impl Options {
                     .copied()
                     .unwrap_or("prw-writing-std"),
             );
-            let _ = write!(prompt, "Use the {skill} skill.");
+            prompt.push_str("Use the ");
+            prompt.push_str(&skill);
+            prompt.push_str(" skill.");
         }
         prompt.push('\n');
         if !job.input.is_empty() {

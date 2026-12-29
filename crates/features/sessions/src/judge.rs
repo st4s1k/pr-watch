@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::Error;
@@ -262,7 +261,8 @@ impl Judge<'_> {
             clock::stamp(session.began)
         );
         for line in WatchLog::read(self.conn, id).lines(clock::now()) {
-            let _ = writeln!(text, "{line}");
+            text.push_str(&line);
+            text.push('\n');
         }
         text.push_str("\nLast calls:\n");
         let calls = session
@@ -272,14 +272,13 @@ impl Judge<'_> {
             .map(|log| Call::calls_for(session.cli, log.path(), CALLS, session.began))
             .unwrap_or_default();
         if calls.is_empty() {
-            let _ = writeln!(
-                text,
-                "no call since its start at {}",
-                clock::local_time(session.began)
-            );
+            text.push_str("no call since its start at ");
+            text.push_str(&clock::local_time(session.began));
+            text.push('\n');
         }
         for call in &calls {
-            let _ = writeln!(text, "{}", call.line());
+            text.push_str(&call.line());
+            text.push('\n');
         }
         Ok(text)
     }
@@ -298,15 +297,22 @@ impl Judge<'_> {
             clock::stamp(kept.since)
         );
         for one in door::MoveRow::recent(self.conn, tbl, key, MOVES).unwrap_or_default() {
-            let _ = writeln!(
-                text,
-                "{} · {} -> {} · {} · {}",
-                one.at, one.from, one.to, one.by, one.why
-            );
+            text.push_str(&one.at);
+            text.push_str(" · ");
+            text.push_str(&one.from);
+            text.push_str(" -> ");
+            text.push_str(&one.to);
+            text.push_str(" · ");
+            text.push_str(&one.by);
+            text.push_str(" · ");
+            text.push_str(&one.why);
+            text.push('\n');
         }
         let found = Reread::said(self.conn, tbl, key, kept.since)
             .unwrap_or_else(|| "not read in this stay".into());
-        let _ = writeln!(text, "\nThe read found: {found}\n\nMoves:");
+        text.push_str("\nThe read found: ");
+        text.push_str(&found);
+        text.push_str("\n\nMoves:\n");
         let look = KeyLook {
             tbl,
             key,
@@ -314,7 +320,8 @@ impl Judge<'_> {
             found: &found,
         };
         for line in look.moves() {
-            let _ = writeln!(text, "{line}");
+            text.push_str(&line);
+            text.push('\n');
         }
         Ok(text)
     }

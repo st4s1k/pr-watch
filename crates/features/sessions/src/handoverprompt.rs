@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::path::Path;
 
 use prw_core::cli::log::SessionLog;
@@ -86,7 +85,9 @@ impl HandoverPrompt {
     fn build_prompt(record: &Record, entries: &[LogEntry], lead: &str) -> String {
         let mut out = format!("{lead}\n");
         if let Some(task) = Self::original_task(record, entries) {
-            let _ = write!(out, "\nOriginal task:\n{task}\n");
+            out.push_str("\nOriginal task:\n");
+            out.push_str(task);
+            out.push('\n');
         }
         let doing = if record.line.doing.is_empty() {
             record.now.as_str()
@@ -94,7 +95,9 @@ impl HandoverPrompt {
             record.line.doing.as_str()
         };
         if !doing.trim().is_empty() {
-            let _ = write!(out, "\nLast progress: {}\n", doing.trim());
+            out.push_str("\nLast progress: ");
+            out.push_str(doing.trim());
+            out.push('\n');
         }
         let turns: Vec<(&str, String)> = entries
             .iter()
@@ -113,7 +116,10 @@ impl HandoverPrompt {
         if !turns[start..].is_empty() {
             out.push_str("\nRecent turns:\n");
             for (who, text) in &turns[start..] {
-                let _ = writeln!(out, "{who}: {text}");
+                out.push_str(who);
+                out.push_str(": ");
+                out.push_str(text);
+                out.push('\n');
             }
         }
         out

@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::path::Path;
 
 use prw_core::cli::log::SessionLog;
@@ -45,12 +44,14 @@ impl History {
             })
             .collect();
         let from = all.len().saturating_sub(wanted);
-        all[from..]
-            .iter()
-            .fold(String::new(), |mut out, (who, text)| {
-                let _ = writeln!(out, "{who}: {text}");
-                out
-            })
+        let mut out = String::new();
+        for (who, text) in &all[from..] {
+            out.push_str(who);
+            out.push_str(": ");
+            out.push_str(text);
+            out.push('\n');
+        }
+        out
     }
 }
 

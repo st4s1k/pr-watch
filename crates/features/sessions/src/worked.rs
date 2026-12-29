@@ -291,7 +291,9 @@ impl<'a> Worked<'a> {
                     from: Some(owing.debt.from),
                     only: Some(key),
                 };
-                let _ = self.log_with(conn, board, &work);
+                if let Err(why) = self.log_with(conn, board, &work) {
+                    tracing::debug!(session = %session.id, key, %why, "live worklog attempt failed");
+                }
             }
         }
         for session in Record::live(conn).unwrap_or_default() {
@@ -304,7 +306,9 @@ impl<'a> Worked<'a> {
                     from: None,
                     only: Some(key),
                 };
-                let _ = self.log_with(conn, board, &work);
+                if let Err(why) = self.log_with(conn, board, &work) {
+                    tracing::debug!(session = %session.id, key, %why, "live worklog attempt failed");
+                }
             }
         }
     }

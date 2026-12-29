@@ -55,7 +55,11 @@ impl Keys<'_> {
         for entry in folder.flatten() {
             let path = entry.path();
             if path.extension().is_some_and(|ext| ext == "keys") && !wanted.contains(&path) {
-                let _ = fs::remove_file(path);
+                if let Err(why) = fs::remove_file(&path) {
+                    if why.kind() != std::io::ErrorKind::NotFound {
+                        tracing::warn!(path = %path.display(), %why, "could not remove stale session keys file");
+                    }
+                }
             }
         }
     }

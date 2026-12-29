@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 use std::time::Duration;
 
 use prw_core::cli::modelflags::ModelFlags;
@@ -19,7 +18,6 @@ use prw_types::outside::{Attr, Outside, RULE};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 
 use crate::handover::Handover;
 use crate::learned::{
@@ -76,12 +74,7 @@ impl LearnedPass {
     }
 
     fn sha256_hex(input: &str) -> String {
-        Sha256::digest(input.as_bytes())
-            .iter()
-            .fold(String::new(), |mut out, byte| {
-                let _ = write!(out, "{byte:02x}");
-                out
-            })
+        crate::seen::Seen::hash(input.as_bytes())
     }
 
     pub fn collect(conn: &Db, picture: &Picture) -> Result<Option<LearnedBatch>, Failure> {
@@ -162,12 +155,13 @@ impl LearnedPass {
         comments: &[LearnedComment],
     ) -> String {
         let mut out = String::new();
-        let _ = writeln!(
-            out,
-            "You extract short, reusable engineering rules from fixed PR review comments for repo `{}`.",
-            Outside::escape_attr(repo)
+        out.push_str(
+            "You extract short, reusable engineering rules from fixed PR review comments for repo `",
         );
-        let _ = writeln!(out, "{RULE}");
+        out.push_str(&Outside::escape_attr(repo));
+        out.push_str("`.\n");
+        out.push_str(RULE);
+        out.push('\n');
         out.push_str("Ignore typos, one-off ticket business logic, and non-reusable nitpicks.\n");
         out.push_str(
             "Output JSON only: {\"ops\": [...]} using these operations:\n\
@@ -191,7 +185,13 @@ impl LearnedPass {
                     }],
                     &rule.text,
                 );
-                let _ = writeln!(out, "- [{}] {} (hits: {})", rule.id, wrapped, rule.hits);
+                out.push_str("- [");
+                out.push_str(&rule.id);
+                out.push_str("] ");
+                out.push_str(&wrapped);
+                out.push_str(" (hits: ");
+                out.push_str(&rule.hits.to_string());
+                out.push_str(")\n");
             }
         }
         out.push_str("\nExisting Every-repo rules:\n");
@@ -207,7 +207,13 @@ impl LearnedPass {
                     }],
                     &rule.text,
                 );
-                let _ = writeln!(out, "- [{}] {} (hits: {})", rule.id, wrapped, rule.hits);
+                out.push_str("- [");
+                out.push_str(&rule.id);
+                out.push_str("] ");
+                out.push_str(&wrapped);
+                out.push_str(" (hits: ");
+                out.push_str(&rule.hits.to_string());
+                out.push_str(")\n");
             }
         }
         out.push_str("\nFixed collaborator comments:\n");
@@ -230,7 +236,8 @@ impl LearnedPass {
                 ],
                 &comment.body,
             );
-            let _ = writeln!(out, "{wrapped}");
+            out.push_str(&wrapped);
+            out.push('\n');
         }
         out
     }

@@ -255,6 +255,19 @@ impl DayChart {
             })
     }
 
+    fn value_axis(labels: Vec<(f64, String)>) -> AxisHints<'static> {
+        AxisHints::new_y()
+            .min_thickness(Y_AXIS)
+            .label_spacing(0.0..=Y_LABEL_FULL)
+            .formatter(move |m, _| {
+                labels
+                    .iter()
+                    .find(|(value, _)| (m.value - value).abs() < 1e-6)
+                    .map(|(_, label)| label.clone())
+                    .unwrap_or_default()
+            })
+    }
+
     pub fn show(ui: &mut Ui, plot: &DayPlot<'_>) -> DayOutcome {
         let t = theme::tokens(ui.ctx());
         let clicks = Self::nav(ui, t, plot);
@@ -263,10 +276,6 @@ impl DayChart {
         let extra_runs = DayScale::runs(plot.extra, g.floor, g.high);
         let step_runs = DayScale::runs(plot.steps, g.floor, g.high);
         Self::legend_row(ui, t, plot, &g, &zig_runs, &extra_runs, &step_runs);
-        let marks = DayScale::y_marks(plot.base, g.floor, g.high);
-        let labels = marks.clone();
-        let x_ticks = Self::x_ticks(plot, &g);
-        let hour_axis = Self::hour_axis(ui, x_ticks.clone(), &g);
         let active_5h_row = plot.active_5h.map(|_| {
             let row_h = ui.text_style_height(&egui::TextStyle::Small) + 6.0;
             ui.allocate_exact_size(
@@ -275,10 +284,43 @@ impl DayChart {
             )
             .0
         });
-        let (from, to, hour_x, tall) = (g.from, g.to, g.hour_x, g.tall);
         let prev_text = ui.visuals().override_text_color;
         ui.visuals_mut().override_text_color = Some(t.faint);
-        let shown = Plot::new(plot.id)
+        let shown = Self::build_plot(ui, t, plot, &g).show(ui, |p| {
+            Self::draw_plot(p, t, plot, &g, &step_runs, &zig_runs, &extra_runs)
+        });
+        ui.visuals_mut().override_text_color = prev_text;
+        let (y_floor_px, y_strip_px) =
+            Self::draw_overlays(ui, t, plot, &g, &shown.transform, active_5h_row);
+        let hover = shown.inner.filter(|at| (g.from..=g.to).contains(&at.x));
+        Self::attach_hover(plot, &g, &shown.response, hover);
+        if let Some(totals) = plot.totals {
+            ui.add_space(theme::SMALL_GAP);
+            totals.table(ui, plot);
+        }
+        if !plot.note.is_empty() {
+            ui.label(RichText::new(plot.note).color(t.faint));
+        }
+        DayOutcome {
+            response: shown.response,
+            hover,
+            y_max: shown.transform.bounds().max()[1],
+            y_floor_px,
+            y_strip_px,
+            prev_clicked: clicks.prev,
+            next_clicked: clicks.next,
+            back_clicked: clicks.back,
+        }
+    }
+
+    fn build_plot(ui: &Ui, t: &Palette, plot: &DayPlot<'_>, g: &DayGeom) -> Plot<'static> {
+        let marks = DayScale::y_marks(plot.base, g.floor, g.high);
+        let labels = marks.clone();
+        let x_ticks = Self::x_ticks(plot, g);
+        let hour_axis = Self::hour_axis(ui, x_ticks.clone(), g);
+        let value_axis = Self::value_axis(labels);
+        let (hour_x, tall) = (g.hour_x, g.tall);
+        Plot::new(plot.id)
             .width(ui.available_width().max(1.0))
             .height(CHART_HIGH)
             .show_background(false)
@@ -289,7 +331,7 @@ impl DayChart {
             .allow_double_click_reset(false)
             .show_crosshair(false)
             .grid_color(t.edge)
-            .default_x_bounds(from, to)
+            .default_x_bounds(g.from, g.to)
             .default_y_bounds(g.foot, g.top)
             .reset()
             .x_grid_spacer(move |_| {
@@ -316,50 +358,24 @@ impl DayChart {
                     .collect()
             })
             .custom_x_axes(vec![hour_axis])
-            .custom_y_axes(vec![AxisHints::new_y()
-                .min_thickness(Y_AXIS)
-                .label_spacing(0.0..=Y_LABEL_FULL)
-                .formatter(move |m, _| {
-                    labels
-                        .iter()
-                        .find(|(value, _)| (m.value - value).abs() < 1e-6)
-                        .map(|(_, label)| label.clone())
-                        .unwrap_or_default()
-                })])
-            .show(ui, |p| {
-                Self::draw_plot(p, t, plot, &g, &step_runs, &zig_runs, &extra_runs)
-            });
-        ui.visuals_mut().override_text_color = prev_text;
-        let (y_floor_px, y_strip_px) =
-            Self::draw_overlays(ui, t, plot, &g, &shown.transform, active_5h_row);
-        let hover = shown.inner.filter(|at| (from..=to).contains(&at.x));
+            .custom_y_axes(vec![value_axis])
+    }
+
+    fn attach_hover(
+        plot: &DayPlot<'_>,
+        g: &DayGeom,
+        response: &egui::Response,
+        hover: Option<PlotPoint>,
+    ) {
         if let Some(at) = hover {
-            let h =
-                Whole::count(((at.x - from) / hour_x).floor()).min(g.hours_count.saturating_sub(1));
+            let h = Whole::count(((at.x - g.from) / g.hour_x).floor())
+                .min(g.hours_count.saturating_sub(1));
             if let Some(row) = plot.hours.get(h) {
                 let (sh, sm) = (plot.start_hour % 24, plot.start_min % 60);
-                shown
-                    .response
+                response
                     .clone()
                     .on_hover_ui_at_pointer(|ui| Self::hover_tip(ui, sh, sm, row, g.has_builds));
             }
-        }
-        if let Some(totals) = plot.totals {
-            ui.add_space(theme::SMALL_GAP);
-            totals.table(ui, plot);
-        }
-        if !plot.note.is_empty() {
-            ui.label(RichText::new(plot.note).color(t.faint));
-        }
-        DayOutcome {
-            response: shown.response,
-            hover,
-            y_max: shown.transform.bounds().max()[1],
-            y_floor_px,
-            y_strip_px,
-            prev_clicked: clicks.prev,
-            next_clicked: clicks.next,
-            back_clicked: clicks.back,
         }
     }
 

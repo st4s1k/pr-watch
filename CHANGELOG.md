@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut DayChart::show into smaller functions
+
+- **Changed** Nothing changes for you, only the internal code layout. `DayChart::show` in
+  `crates/ui/src/daychart.rs` went from 105 lines to 44 lines, split into `value_axis`,
+  `build_plot`, and `attach_hover`.
+
 ### Cut Node::picture into smaller functions
 
 - **Changed** Nothing changes for you, only the internal code layout. `Node::picture` in

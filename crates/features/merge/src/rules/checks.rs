@@ -52,7 +52,7 @@ pub struct ChecksRule;
 impl ChecksRule {
     pub fn red(picture: &Picture) -> bool {
         picture.mine
-            && !picture.flags.draft
+            && !picture.your_draft()
             && !picture.merged
             && !picture.closed
             && picture.checks.failing > 0

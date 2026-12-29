@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Rerun and fix failing checks on app-created draft PRs
+
+- **Fixed** PR Watch now reruns and fixes failing required checks on draft PRs it opened instead of leaving them stuck
+  in `checks_running`. Draft PRs you opened yourself still stay untouched.
+
 ### Deliver sandboxed review reports through PR Watch
 
 - **Fixed** A sandboxed Antigravity review now delivers its `pr-watch report` message to your story session

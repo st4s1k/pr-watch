@@ -1,6 +1,6 @@
 use prw_core::githost::Why;
 use prw_core::reach::Reach;
-use prw_pr::picture::{Checks as Required, FailedCheck};
+use prw_pr::picture::{Checks as Required, Drafter, FailedCheck};
 use prw_types::CommitSha;
 
 use super::*;
@@ -254,4 +254,42 @@ fn a_rerun_press_on_a_merged_or_closed_pr_says_it_is_not_open_whatever_the_check
             .unwrap();
         assert!(msg.contains("is not one of your open PRs"), "{msg}");
     }
+}
+
+#[test]
+fn app_created_draft_is_red_and_reruns_while_user_opened_draft_is_skipped() {
+    let mut app_draft = red(RUN);
+    app_draft.flags.draft = true;
+    app_draft.drafter = Drafter::App;
+    assert!(ChecksRule::red(&app_draft));
+
+    let mut user_draft = red(RUN);
+    user_draft.flags.draft = true;
+    user_draft.drafter = Drafter::You;
+    assert!(!ChecksRule::red(&user_draft));
+
+    let read_of = |picture: Picture| {
+        ReadAt::of(
+            Some(sha("a000167")),
+            1,
+            RerunSnap {
+                key: "orders#167".into(),
+                picture,
+            },
+        )
+        .unwrap()
+    };
+
+    let app_decision = ChecksRule::decide_rerun(&read_of(app_draft), &[], &[], 100);
+    assert_eq!(
+        app_decision.changes,
+        vec![Change::NoteText {
+            kind: RERUN,
+            key: "orders#167".into(),
+            value: "a000167".into(),
+        }]
+    );
+
+    let user_decision = ChecksRule::decide_rerun(&read_of(user_draft), &[], &[], 100);
+    assert_eq!(user_decision.changes, Vec::new());
 }

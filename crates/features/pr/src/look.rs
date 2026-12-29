@@ -200,6 +200,7 @@ impl<'a> Look<'a> {
     fn merge_facts(&self, picture: &mut Picture) -> Result<(), Failure> {
         let key = picture.key.as_str();
         picture.check_flags.rerun_due = picture.checks.failing > 0
+            && !picture.your_draft()
             && keep::Keep::on(self.conn).note_get(RERUN, key)?.as_deref()
                 != Some(picture.head_str());
         picture.merge_flags.retry =

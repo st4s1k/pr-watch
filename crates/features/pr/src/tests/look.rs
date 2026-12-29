@@ -1,8 +1,8 @@
 use super::*;
 use crate::cutread::CutRead;
-use crate::engine::Ctx;
+use crate::engine::{Ctx, APP_DRAFT};
 use crate::event::PrEvent;
-use crate::picture::Thread;
+use crate::picture::{Checks, Thread};
 use crate::request::PullRequest;
 use prw_types::fresh_dir;
 use serde_json::json;
@@ -271,4 +271,43 @@ fn a_cut_read_holds_a_merging_pr_and_its_your_call_and_no_other_state() {
         holds,
         [CutHold::Nothing, waits, CutHold::Nothing, CutHold::CallOver]
     );
+}
+
+#[test]
+fn rerun_due_is_set_for_app_created_draft_and_clear_for_user_opened_draft() {
+    let app_key = "orders#20";
+    let user_key = "orders#21";
+    let failing_draft = |key: &str, head: &str| {
+        let mut pic = Picture {
+            checks: Checks {
+                failing: 1,
+                ..Checks::default()
+            },
+            ..picture(key, head)
+        };
+        pic.flags.draft = true;
+        pic
+    };
+    let shown = Shown::new(
+        "prw-look-draft-rerun",
+        &[
+            failing_draft(app_key, "aaaa020"),
+            failing_draft(user_key, "aaaa021"),
+        ],
+    );
+    keep::Keep::on(&shown.conn)
+        .note_put(APP_DRAFT, app_key, "1")
+        .unwrap();
+
+    let look = shown.look(&PictureShelf::new());
+    let app_pic = look.picture(app_key).unwrap();
+    let user_pic = look.picture(user_key).unwrap();
+
+    assert!(app_pic.flags.draft);
+    assert!(!app_pic.your_draft());
+    assert!(app_pic.check_flags.rerun_due);
+
+    assert!(user_pic.flags.draft);
+    assert!(user_pic.your_draft());
+    assert!(!user_pic.check_flags.rerun_due);
 }

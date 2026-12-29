@@ -598,3 +598,240 @@ fn jira_https_client_refuses_non_loopback_http() {
         .unwrap_err();
     assert!(err.is_builder(), "{err:?}");
 }
+
+#[test]
+fn jira_bytes_follows_303_and_relative_location() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let target = TcpListener::bind("127.0.0.1:0").unwrap();
+    let target_addr = target.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for mut stream in target.incoming().flatten() {
+            let _ = stream.read(&mut [0; 2048]);
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\nConnection: close\r\n\r\npng-bytes",
+            );
+        }
+    });
+
+    let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin_url = format!("http://{}", origin.local_addr().unwrap());
+    let final_url = format!("http://{target_addr}/file.png");
+    std::thread::spawn(move || {
+        for mut stream in origin.incoming().flatten() {
+            let mut buf = [0; 2048];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]);
+            let reply = if req.starts_with("GET /start ") {
+                "HTTP/1.1 303 See Other\r\nLocation: /step2\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    .to_string()
+            } else {
+                format!(
+                    "HTTP/1.1 303 See Other\r\nLocation: {final_url}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                )
+            };
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+
+    let jira = Jira::with_pool(
+        &origin_url,
+        Login {
+            email: "a@b.c".into(),
+            token: "secret-jira".into(),
+        },
+        Jira::pool_for(&origin_url),
+    )
+    .unwrap();
+    assert_eq!(jira.bytes("/start").unwrap(), b"png-bytes");
+}
+
+#[test]
+fn jira_bytes_strips_authorization_on_cross_origin_redirect() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Mutex;
+
+    let origin_req = Arc::new(Mutex::new(String::new()));
+    let cdn_req = Arc::new(Mutex::new(String::new()));
+
+    let cdn = TcpListener::bind("127.0.0.1:0").unwrap();
+    let cdn_addr = cdn.local_addr().unwrap();
+    let cdn_req_in = Arc::clone(&cdn_req);
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = cdn.accept() {
+            let mut buf = [0; 2048];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            *cdn_req_in.lock().unwrap() = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let _ = stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+        }
+    });
+
+    let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin_url = format!("http://{}", origin.local_addr().unwrap());
+    let location = format!("http://{cdn_addr}/signed");
+    let origin_req_in = Arc::clone(&origin_req);
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = origin.accept() {
+            let mut buf = [0; 2048];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            *origin_req_in.lock().unwrap() = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let reply = format!(
+                "HTTP/1.1 303 See Other\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+
+    let jira = Jira::with_pool(
+        &origin_url,
+        Login {
+            email: "a@b.c".into(),
+            token: "secret-jira".into(),
+        },
+        Jira::pool_for(&origin_url),
+    )
+    .unwrap();
+    assert_eq!(jira.bytes("/content/1").unwrap(), b"ok");
+
+    let origin_headers = origin_req.lock().unwrap().to_ascii_lowercase();
+    let cdn_headers = cdn_req.lock().unwrap().to_ascii_lowercase();
+    assert!(origin_headers.contains("authorization: basic "));
+    assert!(!cdn_headers.contains("authorization:"));
+}
+
+#[test]
+fn jira_bytes_rejects_remote_http_redirect() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin_url = format!("http://{}", origin.local_addr().unwrap());
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = origin.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let _ = stream.write_all(
+                b"HTTP/1.1 303 See Other\r\nLocation: http://192.0.2.1/file\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        }
+    });
+
+    let jira = Jira::with_pool(
+        &origin_url,
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::pool_for(&origin_url),
+    )
+    .unwrap();
+    let err = jira.bytes("/start").unwrap_err();
+    assert!(
+        matches!(
+            err,
+            Fail::Failed {
+                status: Some(303),
+                ref line,
+            } if line.contains("non-HTTPS")
+        ),
+        "{err:?}"
+    );
+}
+
+#[test]
+fn jira_bytes_rejects_redirect_loop() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin_url = format!("http://{}", origin.local_addr().unwrap());
+    let hits = Arc::new(AtomicUsize::new(0));
+    let hits_in = Arc::clone(&hits);
+    std::thread::spawn(move || {
+        for mut stream in origin.incoming().flatten() {
+            hits_in.fetch_add(1, Ordering::SeqCst);
+            let _ = stream.read(&mut [0; 2048]);
+            let _ = stream.write_all(
+                b"HTTP/1.1 303 See Other\r\nLocation: /loop\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        }
+    });
+
+    let jira = Jira::with_pool(
+        &origin_url,
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::pool_for(&origin_url),
+    )
+    .unwrap();
+    let err = jira.bytes("/loop").unwrap_err();
+    assert!(
+        matches!(
+            err,
+            Fail::Failed {
+                status: Some(303),
+                ref line,
+            } if line.contains("too many redirects")
+        ),
+        "{err:?}"
+    );
+    assert_eq!(hits.load(Ordering::SeqCst), MAX_REDIRECTS + 1);
+}
+
+#[test]
+fn jira_bytes_enforces_download_limit_on_redirected_body() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let target = TcpListener::bind("127.0.0.1:0").unwrap();
+    let target_addr = target.local_addr().unwrap();
+    let oversize = httpbody::DOWNLOAD_LIMIT + 1;
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = target.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {oversize}\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(head.as_bytes());
+        }
+    });
+
+    let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin_url = format!("http://{}", origin.local_addr().unwrap());
+    let location = format!("http://{target_addr}/huge");
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = origin.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let reply = format!(
+                "HTTP/1.1 303 See Other\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+
+    let jira = Jira::with_pool(
+        &origin_url,
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::pool_for(&origin_url),
+    )
+    .unwrap();
+    let err = jira.bytes("/big").unwrap_err();
+    assert!(
+        matches!(
+            err,
+            Fail::Failed {
+                status: Some(200),
+                ref line,
+            } if line.contains("exceeded")
+        ),
+        "{err:?}"
+    );
+}

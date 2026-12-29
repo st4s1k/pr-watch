@@ -23,6 +23,7 @@ pub use restboard::RestBoard;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const LONG: Duration = Duration::from_secs(60);
+const MAX_REDIRECTS: usize = 5;
 const SEARCH: &str = "/rest/api/3/search/jql";
 
 #[derive(Clone)]
@@ -42,6 +43,27 @@ struct Jira {
 struct JiraReply {
     status: u16,
     body: Vec<u8>,
+}
+
+enum Hop {
+    Reply(JiraReply),
+    Redirect { status: u16, location: String },
+}
+
+impl Hop {
+    fn into_reply(self) -> Result<JiraReply, JiraErr> {
+        match self {
+            Self::Reply(reply) => Ok(reply),
+            Self::Redirect { status, .. } => Err(JiraErr {
+                status: Some(status),
+                why: "http",
+                fail: Fail::Failed {
+                    status: Some(status),
+                    line: format!("HTTP {status}"),
+                },
+            }),
+        }
+    }
 }
 
 struct JiraErr {
@@ -230,19 +252,20 @@ impl Jira {
         Self::finish_bytes(call, self.read_answer(request, limit, httpbody::API_LIMIT))
     }
 
-    fn read_get(
+    fn read_get_hop(
         &self,
         build: impl Fn(&Client) -> RequestBuilder,
         limit: Duration,
         max_bytes: u64,
-    ) -> Result<JiraReply, JiraErr> {
+        follow_redirects: bool,
+    ) -> Result<Hop, JiraErr> {
         let client = self.http_client().map_err(|fail| JiraErr {
             status: None,
             why: "client",
             fail,
         })?;
-        match self.read_answer(build(&client), limit, max_bytes) {
-            Ok(reply) => Ok(reply),
+        match self.read_hop(build(&client), limit, max_bytes, follow_redirects) {
+            Ok(hop) => Ok(hop),
             Err(err) if matches!(err.why, "closed" | "timeout") => {
                 self.http.reset();
                 let fresh = self.http_client().map_err(|fail| JiraErr {
@@ -250,10 +273,20 @@ impl Jira {
                     why: "client",
                     fail,
                 })?;
-                self.read_answer(build(&fresh), limit, max_bytes)
+                self.read_hop(build(&fresh), limit, max_bytes, follow_redirects)
             }
             Err(err) => Err(err),
         }
+    }
+
+    fn read_get(
+        &self,
+        build: impl Fn(&Client) -> RequestBuilder,
+        limit: Duration,
+        max_bytes: u64,
+    ) -> Result<JiraReply, JiraErr> {
+        self.read_get_hop(build, limit, max_bytes, false)?
+            .into_reply()
     }
 
     fn answer_get(
@@ -297,6 +330,42 @@ impl Jira {
         limit: Duration,
         max_bytes: u64,
     ) -> Result<JiraReply, JiraErr> {
+        self.read_hop(request, limit, max_bytes, false)?
+            .into_reply()
+    }
+
+    fn redirect_location(
+        &self,
+        sent: &reqwest::blocking::Response,
+        code: u16,
+        follow_redirects: bool,
+    ) -> Result<Option<String>, JiraErr> {
+        if !follow_redirects || !is_redirect(code) {
+            return Ok(None);
+        }
+        let Some(value) = sent.headers().get(reqwest::header::LOCATION) else {
+            return Ok(None);
+        };
+        value
+            .to_str()
+            .map(|s| Some(s.to_owned()))
+            .map_err(|_| JiraErr {
+                status: Some(code),
+                why: "http",
+                fail: Fail::Failed {
+                    status: Some(code),
+                    line: format!("invalid redirect Location from {}", self.site),
+                },
+            })
+    }
+
+    fn read_hop(
+        &self,
+        request: RequestBuilder,
+        limit: Duration,
+        max_bytes: u64,
+        follow_redirects: bool,
+    ) -> Result<Hop, JiraErr> {
         let sent = request.timeout(Self::limit(limit)).send().map_err(|why| {
             if why.is_builder() {
                 return JiraErr {
@@ -327,6 +396,7 @@ impl Jira {
             }
         })?;
         let code = sent.status().as_u16();
+        let location = self.redirect_location(&sent, code, follow_redirects)?;
         let body = HttpBody::read_bytes(sent, max_bytes).map_err(|why| match why {
             BodyError::TooLarge { limit } => JiraErr {
                 status: Some(code),
@@ -354,26 +424,108 @@ impl Jira {
             },
         })?;
         if (200..300).contains(&code) {
-            return Ok(JiraReply { status: code, body });
+            return Ok(Hop::Reply(JiraReply { status: code, body }));
         }
-        let mut line = format!("HTTP {code}");
-        let detail = detail_of(&body);
-        if !detail.is_empty() {
-            line = format!("{line}: {detail}");
+        if let Some(location) = location {
+            return Ok(Hop::Redirect {
+                status: code,
+                location,
+            });
         }
-        let fail = if code == 401 {
-            Fail::Refused(format!("Jira refused the login ({line}): {LOGIN_HINT}"))
-        } else {
-            Fail::Failed {
-                status: Some(code),
-                line,
-            }
-        };
-        Err(JiraErr {
-            status: Some(code),
+        Err(http_error(code, &body))
+    }
+
+    fn resolve_redirect(
+        &self,
+        current: &reqwest::Url,
+        location: &str,
+        status: u16,
+    ) -> Result<reqwest::Url, JiraErr> {
+        let next = current.join(location).map_err(|_| JiraErr {
+            status: Some(status),
             why: "http",
-            fail,
-        })
+            fail: Fail::Failed {
+                status: Some(status),
+                line: format!("invalid redirect Location from {}", self.site),
+            },
+        })?;
+        let allowed = match next.scheme() {
+            "https" => next.host_str().is_some(),
+            "http" => {
+                HttpBody::is_loopback_http(&self.site) && HttpBody::is_loopback_http(next.as_str())
+            }
+            _ => false,
+        };
+        if !allowed {
+            return Err(JiraErr {
+                status: Some(status),
+                why: "http",
+                fail: Fail::Failed {
+                    status: Some(status),
+                    line: format!("refused redirect to non-HTTPS URL: {next}"),
+                },
+            });
+        }
+        Ok(next)
+    }
+
+    fn read_bytes_following(
+        &self,
+        path: &str,
+        limit: Duration,
+        max_bytes: u64,
+    ) -> Result<JiraReply, JiraErr> {
+        let site_url = reqwest::Url::parse(&self.site).map_err(|_| JiraErr {
+            status: None,
+            why: "http",
+            fail: Fail::Failed {
+                status: None,
+                line: format!("invalid Jira site URL: {}", self.site),
+            },
+        })?;
+        let mut current =
+            reqwest::Url::parse(&format!("{}{path}", self.site)).map_err(|_| JiraErr {
+                status: None,
+                why: "http",
+                fail: Fail::Failed {
+                    status: None,
+                    line: format!("invalid Jira URL: {}{path}", self.site),
+                },
+            })?;
+        let mut hops = 0;
+        loop {
+            let with_auth = same_origin(&site_url, &current);
+            let url = current.as_str().to_string();
+            match self.read_get_hop(
+                |client| {
+                    let req = client.get(&url);
+                    if with_auth {
+                        self.asking(req, "*/*")
+                    } else {
+                        req.header("Accept", "*/*")
+                    }
+                },
+                limit,
+                max_bytes,
+                true,
+            )? {
+                Hop::Reply(reply) => return Ok(reply),
+                Hop::Redirect { status, location } => {
+                    if hops >= MAX_REDIRECTS {
+                        return Err(JiraErr {
+                            status: Some(status),
+                            why: "http",
+                            fail: Fail::Failed {
+                                status: Some(status),
+                                line: format!("too many redirects from {}", self.site),
+                            },
+                        });
+                    }
+                    hops += 1;
+                    current = self.resolve_redirect(&current, &location, status)?;
+                }
+            }
+        }
     }
 
     fn json_of(body: &[u8]) -> Result<Value, Fail> {
@@ -407,12 +559,9 @@ impl Jira {
     }
 
     fn bytes(&self, path: &str) -> Result<Vec<u8>, Fail> {
-        let url = format!("{}{path}", self.site);
-        self.answer_get(
+        Self::finish_bytes(
             &JiraCall::of("GET", path),
-            |client| self.asking(client.get(&url), "*/*"),
-            LONG,
-            httpbody::DOWNLOAD_LIMIT,
+            self.read_bytes_following(path, LONG, httpbody::DOWNLOAD_LIMIT),
         )
     }
 
@@ -490,6 +639,37 @@ fn instant(text: &str) -> Option<i64> {
         digits.get(2..4)?.parse().ok()?,
     );
     Some(secs - sign * (hours * 3600 + minutes * 60))
+}
+
+fn http_error(code: u16, body: &[u8]) -> JiraErr {
+    let mut line = format!("HTTP {code}");
+    let detail = detail_of(body);
+    if !detail.is_empty() {
+        line = format!("{line}: {detail}");
+    }
+    let fail = if code == 401 {
+        Fail::Refused(format!("Jira refused the login ({line}): {LOGIN_HINT}"))
+    } else {
+        Fail::Failed {
+            status: Some(code),
+            line,
+        }
+    };
+    JiraErr {
+        status: Some(code),
+        why: "http",
+        fail,
+    }
+}
+
+fn is_redirect(code: u16) -> bool {
+    matches!(code, 301 | 302 | 303 | 307 | 308)
+}
+
+fn same_origin(a: &reqwest::Url, b: &reqwest::Url) -> bool {
+    a.scheme() == b.scheme()
+        && a.host() == b.host()
+        && a.port_or_known_default() == b.port_or_known_default()
 }
 
 fn short(text: &str) -> String {

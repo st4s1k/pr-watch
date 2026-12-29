@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Follow safe HTTPS redirects when downloading Jira attachments
+
+- **Fixed** Downloading Jira attachments and ticket picture previews no longer fails with `HTTP 303`.
+  `pr-watch jira attachments` now follows up to five HTTPS redirects for attachment downloads and drops the `Authorization` header on cross-origin hops.
+  Jira API requests still refuse redirects.
+
 ### Split crates/features/reviews/src/start.rs
 
 - **Changed** Nothing changes for you. `Start` now delegates holds, pre-locking, resume, and queue planning to helper types under `crates/features/reviews/src/start/`, cutting `start.rs` from 1448 to 635 lines.

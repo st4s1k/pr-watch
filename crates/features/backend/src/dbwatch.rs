@@ -306,23 +306,6 @@ impl DbWatch {
         !stop.is_cancelled()
     }
 
-    fn ask_read(
-        &self,
-        read: PageRead,
-        job: &mut Option<tokio::task::JoinHandle<Result<Slices, FailedRead>>>,
-        dirty: &mut Option<PageRead>,
-        faults: &mut ReadFaults,
-    ) {
-        if job.is_none() {
-            *job = Some(self.spawn_read(read, faults));
-        } else {
-            *dirty = Some(match *dirty {
-                Some(existing) => existing.merge(read),
-                None => read,
-            });
-        }
-    }
-
     fn looks_away(&self) -> bool {
         self.eyes.as_ref().is_some_and(|eyes| !eyes.is_seen())
     }
@@ -382,105 +365,197 @@ impl DbWatch {
             .watch_wal_file
             .then(|| Self::wal_watcher(&self.db_path, Arc::clone(&wake)))
             .flatten();
-        let mut seen = data.now();
-        let mut sent = Sent::default();
+        let seen = data.now();
         if !self.run_asks(&stop).await {
             return;
         }
-        let mut faults = ReadFaults::default();
-        let mut slice_job = Some(self.spawn_read(ReadKind::Full.by("start"), &mut faults));
-        let mut slice_dirty: Option<PageRead> = None;
-        let mut icon_at: Option<Instant> = None;
-        let mut quiet = QuietRead::default();
+        WatchLoop::start(self, stop, data, wake, seen)
+            .await
+            .drive()
+            .await;
+    }
+}
 
+struct WatchLoop {
+    watch: DbWatch,
+    stop: CancellationToken,
+    data: DataVersion,
+    wake: Arc<Notify>,
+    seen: i64,
+    sent: Sent,
+    faults: ReadFaults,
+    slice_job: Option<tokio::task::JoinHandle<Result<Slices, FailedRead>>>,
+    slice_dirty: Option<PageRead>,
+    icon_at: Option<Instant>,
+    quiet: QuietRead,
+    tick: tokio::time::Interval,
+}
+
+impl WatchLoop {
+    async fn start(
+        watch: DbWatch,
+        stop: CancellationToken,
+        data: DataVersion,
+        wake: Arc<Notify>,
+        seen: i64,
+    ) -> WatchLoop {
+        let mut faults = ReadFaults::default();
+        let slice_job = Some(watch.spawn_read(ReadKind::Full.by("start"), &mut faults));
         let mut tick = tokio::time::interval(POLL);
         tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         tick.tick().await;
-        loop {
-            let mut read: Option<PageRead> = None;
-            tokio::select! {
-                () = stop.cancelled() => break,
-                answer = Self::next_slice(&mut slice_job) => {
-                    if !self.answered(&mut sent, answer, &mut faults, &stop).await {
-                        break;
-                    }
-                    if let Some(next) = slice_dirty.take() {
-                        slice_job = Some(self.spawn_read(next, &mut faults));
-                    }
-                    continue;
-                }
-                () = Self::polled(&mut tick, &wake) => {
-                    let now = data.now();
-                    if now != seen {
-                        seen = now;
-                        if !self.run_asks(&stop).await {
-                            break;
-                        }
-                        self.changed(&mut icon_at, &mut quiet, "change");
-                    }
-                }
-                () = self.external_wake.notified() => {
-                    seen = data.now();
-                    if !self.run_asks(&stop).await {
-                        break;
-                    }
-                    icon_at = None;
-                    quiet.covered();
-                    read = Some(ReadKind::Full.by("nudge"));
-                }
-                () = self.news.notified() => {
-                    self.changed(&mut icon_at, &mut quiet, "news");
-                }
-                () = self.looked() => {
-                    if self.eyes.as_ref().is_some_and(Eyes::is_seen) && self.owed.waits_for_a_read() {
-                        icon_at = None;
-                        quiet.covered();
-                        read = Some(ReadKind::Full.by("looked"));
-                    }
-                }
-                () = Self::until(icon_at.map(|at| at + NET)) => {
-                    icon_at = None;
-                    if self.looks_away() && self.read_icon.is_some() {
-                        read = Some(ReadKind::Icon.by("net"));
-                    } else {
-                        quiet.covered();
-                        read = Some(ReadKind::Full.by("net"));
-                    }
-                }
-                () = Self::until(faults.due()) => {
-                    read = faults.fire().map(|kind| kind.by("retry"));
-                }
-                () = Self::until(quiet.due()) => {
-                    if self.looks_away() {
-                        quiet.covered();
-                        self.owe(&mut icon_at);
-                    } else {
-                        icon_at = None;
-                        read = Some(ReadKind::Full.by(quiet.read(Instant::now())));
-                    }
-                }
-            }
-            if let Some(next) = read {
-                self.ask_read(next, &mut slice_job, &mut slice_dirty, &mut faults);
-            }
+        WatchLoop {
+            watch,
+            stop,
+            data,
+            wake,
+            seen,
+            sent: Sent::default(),
+            faults,
+            slice_job,
+            slice_dirty: None,
+            icon_at: None,
+            quiet: QuietRead::default(),
+            tick,
         }
-        if let Some(job) = slice_job.take() {
+    }
+
+    async fn drive(mut self) {
+        while self.step().await {}
+        if let Some(job) = self.slice_job.take() {
             let _ = job.await;
         }
     }
 
-    fn changed(&self, icon_at: &mut Option<Instant>, quiet: &mut QuietRead, why: &'static str) {
-        if self.looks_away() {
-            self.owe(icon_at);
-        } else {
-            quiet.changed(Instant::now(), why);
+    async fn step(&mut self) -> bool {
+        let icon_due = self.icon_at.map(|at| at + NET);
+        let fault_due = self.faults.due();
+        let quiet_due = self.quiet.due();
+        tokio::select! {
+            () = self.stop.cancelled() => false,
+            answer = DbWatch::next_slice(&mut self.slice_job) => self.on_answer(answer).await,
+            () = DbWatch::polled(&mut self.tick, &self.wake) => self.on_poll().await,
+            () = self.watch.external_wake.notified() => self.on_nudge().await,
+            () = self.watch.news.notified() => {
+                self.changed("news");
+                true
+            }
+            () = self.watch.looked() => {
+                self.on_looked();
+                true
+            }
+            () = DbWatch::until(icon_due) => {
+                self.on_net();
+                true
+            }
+            () = DbWatch::until(fault_due) => {
+                self.on_retry();
+                true
+            }
+            () = DbWatch::until(quiet_due) => {
+                self.on_quiet();
+                true
+            }
         }
     }
 
-    fn owe(&self, icon_at: &mut Option<Instant>) {
-        self.owed.owe();
-        icon_at.get_or_insert_with(Instant::now);
-        (self.repaint)();
+    async fn on_answer(&mut self, answer: Result<Slices, FailedRead>) -> bool {
+        if !self
+            .watch
+            .answered(&mut self.sent, answer, &mut self.faults, &self.stop)
+            .await
+        {
+            return false;
+        }
+        if let Some(next) = self.slice_dirty.take() {
+            self.slice_job = Some(self.watch.spawn_read(next, &mut self.faults));
+        }
+        true
+    }
+
+    async fn on_poll(&mut self) -> bool {
+        let now = self.data.now();
+        if now != self.seen {
+            self.seen = now;
+            if !self.watch.run_asks(&self.stop).await {
+                return false;
+            }
+            self.changed("change");
+        }
+        true
+    }
+
+    async fn on_nudge(&mut self) -> bool {
+        self.seen = self.data.now();
+        if !self.watch.run_asks(&self.stop).await {
+            return false;
+        }
+        self.request_full("nudge");
+        true
+    }
+
+    fn on_looked(&mut self) {
+        if self.watch.eyes.as_ref().is_some_and(Eyes::is_seen) && self.watch.owed.waits_for_a_read()
+        {
+            self.request_full("looked");
+        }
+    }
+
+    fn on_net(&mut self) {
+        if self.watch.looks_away() && self.watch.read_icon.is_some() {
+            self.icon_at = None;
+            self.ask_read(ReadKind::Icon.by("net"));
+        } else {
+            self.request_full("net");
+        }
+    }
+
+    fn on_retry(&mut self) {
+        if let Some(kind) = self.faults.fire() {
+            self.ask_read(kind.by("retry"));
+        }
+    }
+
+    fn on_quiet(&mut self) {
+        if self.watch.looks_away() {
+            self.quiet.covered();
+            self.owe();
+        } else {
+            self.icon_at = None;
+            let why = self.quiet.read(Instant::now());
+            self.ask_read(ReadKind::Full.by(why));
+        }
+    }
+
+    fn request_full(&mut self, why: &'static str) {
+        self.icon_at = None;
+        self.quiet.covered();
+        self.ask_read(ReadKind::Full.by(why));
+    }
+
+    fn ask_read(&mut self, read: PageRead) {
+        if self.slice_job.is_none() {
+            self.slice_job = Some(self.watch.spawn_read(read, &mut self.faults));
+        } else {
+            self.slice_dirty = Some(match self.slice_dirty {
+                Some(existing) => existing.merge(read),
+                None => read,
+            });
+        }
+    }
+
+    fn changed(&mut self, why: &'static str) {
+        if self.watch.looks_away() {
+            self.owe();
+        } else {
+            self.quiet.changed(Instant::now(), why);
+        }
+    }
+
+    fn owe(&mut self) {
+        self.watch.owed.owe();
+        self.icon_at.get_or_insert_with(Instant::now);
+        (self.watch.repaint)();
     }
 }
 

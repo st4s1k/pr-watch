@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Simplified DbWatch::run
+
+- **Changed** Nothing changes for you. `DbWatch::run` now runs its loop through a helper type with one method per event. Its cognitive complexity drops from 29 to 5.
+
 ### Fixed week chart label crashes in small plot frames
 
 - **Fixed** The week usage chart no longer crashes when its plot frame is very narrow or very short.

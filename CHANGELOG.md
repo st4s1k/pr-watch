@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Tell the chat session when you close a widget
+
+- **Fixed** When you close a chat widget with **Chat about this** or **Dismiss**, your next message or button press now tells the chat session.
+  The session learns which widget closed and that its buttons are gone, so it sends a new widget to offer buttons again.
+  Closing a widget wakes no session on its own, and a restarted session sees closed widgets marked in the thread history.
+
 ### Updated bundle flags and CLI docs
 
 - **Changed** Nothing changes in the app, only the docs. Five documentation pages now match v1.474.0.

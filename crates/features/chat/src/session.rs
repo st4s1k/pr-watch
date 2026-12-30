@@ -67,6 +67,7 @@ pub enum PreparedTyping {
         before: i64,
         host: SessionId,
         typed: String,
+        closed_ns: Vec<i64>,
         session_id: SessionId,
     },
     Ask {
@@ -661,15 +662,18 @@ impl<'a> ChatSession<'a> {
                 n,
                 before,
                 typed,
+                closed_ns,
                 session_id,
                 ..
             } => match outcome {
                 Ok(Sent::Typed) => {
                     Self::mark_working(conn, &session_id, now);
+                    Kept::clear_closed(conn, id, &closed_ns);
                     Ok(())
                 }
                 Ok(Sent::NotNow(wait)) => {
                     Chat::mark(conn, id, n, UNTOLD, json!(typed));
+                    Kept::clear_closed(conn, id, &closed_ns);
                     Chat::status(conn, id, &Self::waits(wait), now);
                     Ok(())
                 }
@@ -717,15 +721,54 @@ impl<'a> ChatSession<'a> {
             });
         }
         Ok(match self.prepare_type_in(lane, typing.n, now)? {
-            Some(target) => PreparedTyping::Direct {
-                n: typing.n,
-                before,
-                host: target.host,
-                typed: typing.typed.clone(),
-                session_id: target.session_id,
-            },
+            Some(target) => {
+                let (closed_ns, typed) = self.with_closed_widgets(lane, &typing.typed)?;
+                PreparedTyping::Direct {
+                    n: typing.n,
+                    before,
+                    host: target.host,
+                    typed,
+                    closed_ns,
+                    session_id: target.session_id,
+                }
+            }
             None => PreparedTyping::Done,
         })
+    }
+
+    fn closed_widgets_notice(ids: &[String]) -> String {
+        match ids {
+            [] => String::new(),
+            [one] => format!(
+                "Closed widget {one} (its buttons are gone; send a new widget to offer buttons again)."
+            ),
+            many => format!(
+                "Closed widgets {} (their buttons are gone; send a new widget to offer buttons again).",
+                many.join(", ")
+            ),
+        }
+    }
+
+    fn with_closed_widgets(
+        &self,
+        lane: &impl Lane,
+        typed: &str,
+    ) -> Result<(Vec<i64>, String), Error> {
+        let id = &self.chat.id;
+        let closed = lane.read(|conn| Kept::closed_untold(conn, id))?;
+        if closed.is_empty() {
+            return Ok((Vec::new(), typed.to_string()));
+        }
+        let mut ns = Vec::with_capacity(closed.len());
+        let mut ids = Vec::new();
+        for (n, surface_id) in closed {
+            ns.push(n);
+            if !ids.contains(&surface_id) {
+                ids.push(surface_id);
+            }
+        }
+        let notice = Self::closed_widgets_notice(&ids);
+        Ok((ns, format!("{notice} {typed}")))
     }
 
     fn said_why(conn: &Db, id: &str, after: i64) -> bool {
@@ -815,18 +858,27 @@ impl<'a> ChatSession<'a> {
     ) -> Result<Vec<Value>, Error> {
         let id = &self.chat.id;
         if let Some(target) = self.prepare_type_in(lane, n, now)? {
+            let (closed_ns, typed) = self.with_closed_widgets(lane, typed)?;
             match self
                 .door()
-                .to_host(&target.host, typed)
+                .to_host(&target.host, &typed)
                 .inspect_err(|why| Self::not_taken(lane, id, why, now))?
             {
                 Sent::Typed => {
-                    let session_id = target.session_id;
-                    lane.write(move |conn| Self::mark_working(conn, &session_id, now))?;
+                    let (id, session_id) = (id.clone(), target.session_id);
+                    lane.write(move |conn| {
+                        Self::mark_working(conn, &session_id, now);
+                        Kept::clear_closed(conn, &id, &closed_ns);
+                    })?;
                 }
                 Sent::NotNow(wait) => {
-                    self.mark(lane, n, UNTOLD, json!(typed));
-                    self.say(lane, Self::waits(wait), now);
+                    let (id, line) = (id.clone(), Self::waits(wait));
+                    lane.write(move |conn| {
+                        Chat::mark(conn, &id, n, UNTOLD, json!(typed));
+                        Kept::clear_closed(conn, &id, &closed_ns);
+                        Chat::status(conn, &id, &line, now);
+                    })
+                    .or_log("chat untold action");
                 }
             }
         }

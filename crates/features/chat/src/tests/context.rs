@@ -262,6 +262,67 @@ fn the_thread_so_far_names_your_messages_it_holds_whole() {
 }
 
 #[test]
+fn the_thread_so_far_marks_closed_surfaces_and_gives_closed_untold_for_clearing() {
+    let thread = [
+        serde_json::json!({
+            "n": 1, "who": "session", "kind": "surface", "text": "Widget open-card",
+            "fields": {"surfaceId": "open-card"}
+        }),
+        serde_json::json!({
+            "n": 2, "who": "session", "kind": "surface", "text": "Widget deleted-card",
+            "fields": {"surfaceId": "deleted-card", "closed": true}
+        }),
+        serde_json::json!({
+            "n": 3, "who": "session", "kind": "surface", "text": "Widget draft",
+            "fields": {"surfaceId": "draft", "closed": true, "closed_untold": true}
+        }),
+    ];
+
+    let words = Context::so_far(&thread);
+
+    assert!(
+        words.text.contains("Session: Widget open-card\n"),
+        "{}",
+        words.text
+    );
+    assert!(
+        words
+            .text
+            .contains("Session: Widget deleted-card (closed; its buttons are gone)\n"),
+        "{}",
+        words.text
+    );
+    assert!(
+        words
+            .text
+            .contains("Session: Widget draft (closed; its buttons are gone)\n"),
+        "{}",
+        words.text
+    );
+    assert_eq!(words.gives, [3]);
+
+    let dir = prw_types::fresh_dir("prw-chat-clear-closed-untold");
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
+    let chat = Chat::open_record(&mut conn, &serde_json::json!({}), 100).unwrap();
+    let n = Chat::add(
+        &mut conn,
+        &chat.id,
+        "session",
+        "surface",
+        "Widget draft",
+        &serde_json::json!({"surfaceId": "draft", "closed": true, "closed_untold": true}),
+        100,
+    )
+    .unwrap();
+    Kept::clear(&mut conn, &chat.id, &[n]);
+    let rows = Chat::messages(&conn, &chat.id, 0);
+    assert_eq!(rows[0]["fields"]["closed"], true);
+    assert_eq!(rows[0]["fields"]["closed_untold"], Value::Null);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_clean_chats_first_message_gives_the_apps_basics_and_no_card() {
     let first = first_of(serde_json::json!({}), &[]);
     for text in [

@@ -76,15 +76,24 @@ impl Drop for World {
     }
 }
 
-pub(crate) fn hears(host: &str, text: &str, times: usize) -> MockSessions {
-    let (host, text) = (host.to_string(), text.to_string());
+pub(crate) fn hears_matching(
+    host: &str,
+    times: usize,
+    check: impl Fn(&str) -> bool + Send + 'static,
+) -> MockSessions {
+    let host = host.to_string();
     let mut sessions = MockSessions::new();
     sessions
         .expect_send()
-        .withf(move |id, said| id.as_str() == host && said.contains(&text))
+        .withf(move |id, said| id.as_str() == host && check(said))
         .times(times)
         .returning(|_, _| Ok(()));
     sessions
+}
+
+pub(crate) fn hears(host: &str, text: &str, times: usize) -> MockSessions {
+    let text = text.to_string();
+    hears_matching(host, times, move |said| said.contains(&text))
 }
 
 pub(crate) fn refuses(host: &str) -> MockSessions {

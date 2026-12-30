@@ -30,7 +30,7 @@ The chat started on {start}. That is where it began; it is not its limit, and yo
 Words of `ticket-workflow` that help, as advice:\n\
 - `ticket-workflow chat {id} say|ask|changed|working \"<text>\"`: `say` shows a message, `ask` a question your user answers in the chat, `changed` a line saying what you changed, `working` a line while you work. `ticket-workflow chat {id}` alone prints its flags.\n\
 - `ticket-workflow chat {id} say \"<text>\" --after-push <repo#n>` leaves a step with PR Watch for after its next push of that PR. When the push lands or fails, PR Watch tells you, and starts your session again if it ended. When you say a step comes later, leave it this way. A wait in your own session ends with the session. So end your turn, and PR Watch brings you back.\n\
-- `ticket-workflow chat {id} widget '<one A2UI line>'`, or `widget --file <file>` with one line each, puts a widget in the thread, such as a set of buttons or a dialog. `ticket-workflow chat {id} widget --catalog` prints its components and how to use them. The prw-chat-widgets skill says when a widget beats a message and holds ready lines. A widget closes by \"Chat about this\" or \"Dismiss\", and a press comes back to you as one `action` line.\n\
+- `ticket-workflow chat {id} widget '<one A2UI line>'`, or `widget --file <file>` with one line each, puts a widget in the thread, such as a set of buttons or a dialog. `ticket-workflow chat {id} widget --catalog` prints its components and how to use them. The prw-chat-widgets skill says when a widget beats a message and holds ready lines. A widget closes by \"Chat about this\" or \"Dismiss\", which removes its buttons (send a new widget to offer buttons again), and a press comes back to you as one `action` line.\n\
 - For the bird's eye view, `ticket-workflow read /api/summary` gives the cards of My PRs and how many wait, and `ticket-workflow read list` names every page of the app with what it holds. Dig where you need with `ticket-workflow read <address>`. `ticket-workflow read pr`, `prs`, `ticket`, `board`, `code`, `log` and `refs` read GitHub, Jira, the board and the repos.\n\
 - `ticket-workflow read session <id> [--last <n>]` reads the history of any session, live or ended, and `ticket-workflow sessions --all` lists them.\n\
 - `ticket-workflow read card <KEY|repo#n>` gives a card's whole text fresh. That is its Jira ticket, each PR as GitHub has it, PR Watch's view of it and its sessions with their state. A chat that started on a card has that text below, with the time it was read.\n\
@@ -199,12 +199,24 @@ impl<'a> Context<'a> {
                 one["fields"]["from"].as_str().unwrap_or("Session")
             };
             let said = match &one["fields"]["a2ui"] {
+                Value::Null if one["kind"] == "surface" && one["fields"]["closed"] == true => {
+                    match one["fields"]["surfaceId"]
+                        .as_str()
+                        .filter(|id| !id.is_empty())
+                    {
+                        Some(id) => format!("Widget {id} (closed; its buttons are gone)"),
+                        None => format!(
+                            "{} (closed; its buttons are gone)",
+                            one["text"].as_str().unwrap_or("")
+                        ),
+                    }
+                }
                 Value::Null => one["text"].as_str().unwrap_or("").to_string(),
                 action => action.to_string(),
             };
             let whole =
                 at + 1 == recent.len() || Kept::is(one) || said.chars().count() <= LONGEST_LINE;
-            if whole && yours {
+            if (whole && yours) || Kept::is_closed_untold(one) {
                 gives.extend(one["n"].as_i64());
             }
             let text = if whole {

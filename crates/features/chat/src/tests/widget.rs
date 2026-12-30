@@ -280,6 +280,39 @@ fn closing_a_widget_sends_nothing_and_twice_is_once() {
 }
 
 #[test]
+fn closing_a_widget_marks_closed_untold_once_and_delete_surface_does_not() {
+    let mut room = Room::new("close-untold");
+    room.keep(&[CREATE]).unwrap();
+
+    Widget::new(&mut room.conn, &room.chat, 200)
+        .close(1)
+        .unwrap();
+
+    let thread = room.thread();
+    assert_eq!(thread[0]["fields"]["closed"], true);
+    assert_eq!(thread[0]["fields"]["closed_untold"], true);
+    assert_eq!(Chat::get(&room.conn, &room.chat.id).unwrap().session, "");
+
+    Chat::mark(
+        &mut room.conn,
+        &room.chat.id,
+        1,
+        "closed_untold",
+        Value::Null,
+    );
+    Widget::new(&mut room.conn, &room.chat, 200)
+        .close(1)
+        .unwrap();
+    assert_eq!(room.thread()[0]["fields"]["closed_untold"], Value::Null);
+
+    room.keep(&[CREATE]).unwrap();
+    room.keep(&[DELETE]).unwrap();
+    let second = &room.thread()[1];
+    assert_eq!(second["fields"]["closed"], true);
+    assert_eq!(second["fields"]["closed_untold"], Value::Null);
+}
+
+#[test]
 fn an_action_on_a_closed_widget_or_an_unknown_component_is_refused() {
     let mut room = Room::new("refused");
     room.keep(&[CREATE]).unwrap();

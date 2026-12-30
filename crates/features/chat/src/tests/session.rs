@@ -1,6 +1,6 @@
 use super::*;
 use crate::after_push::AfterPush;
-use crate::world::{hears, refuses, World, MINE, NOW};
+use crate::world::{hears, hears_matching, refuses, World, MINE, NOW};
 use prw_answers::chat::{ChatSend, ChatTextAttach};
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
@@ -2011,4 +2011,152 @@ fn wake_with_propagates_untold_write_error_on_deliver_failure_and_not_now() {
     )
     .unwrap();
     assert!(err.is_err(), "{err:?}");
+}
+
+fn add_closed_widget(w: &mut World, surface_id: &str) -> i64 {
+    let n = Chat::add(
+        &mut w.conn,
+        &w.chat.id,
+        "session",
+        "surface",
+        &format!("Widget {surface_id}"),
+        &json!({"surfaceId": surface_id, "messages": []}),
+        NOW,
+    )
+    .unwrap();
+    crate::widget::Widget::new(&mut w.conn, &w.chat, NOW)
+        .close(n)
+        .unwrap();
+    n
+}
+
+#[test]
+fn closed_widget_notice_goes_once_on_next_say_and_not_again() {
+    let mut w = World::new("closed-widget-say");
+    w.live("chat", "idle");
+    let surface_n = add_closed_widget(&mut w, "draft");
+
+    let first_sessions = hears_matching(MINE, 1, |line| {
+        line.contains("draft")
+            && line.contains("buttons are gone")
+            && line.ends_with("Post it later")
+    });
+    on_chat(&mut w, &first_sessions, |session, conn| {
+        session.send_now(conn, "Post it later", NOW)
+    })
+    .unwrap();
+    assert_eq!(mark_of(&w, surface_n, "closed_untold"), Value::Null);
+
+    let second_sessions = hears_matching(MINE, 1, |line| line == "Second message");
+    on_chat(&mut w, &second_sessions, |session, conn| {
+        session.send_now(conn, "Second message", NOW + 10)
+    })
+    .unwrap();
+}
+
+#[test]
+fn closed_widget_notice_goes_once_on_next_widget_action() {
+    let mut w = World::new("closed-widget-action");
+    w.live("chat", "idle");
+    let surface_n = add_closed_widget(&mut w, "draft");
+    let action = UserAction {
+        name: "pick".into(),
+        surface_id: "other".into(),
+        source_component_id: "ok".into(),
+        timestamp: clock::stamp(NOW),
+        context: json!({}),
+    };
+
+    let first_sessions = hears_matching(MINE, 1, |line| {
+        line.contains("draft")
+            && line.contains("buttons are gone")
+            && line.contains(r#""surfaceId":"other""#)
+    });
+    on_chat(&mut w, &first_sessions, |session, conn| {
+        session
+            .act(&Direct::on(conn), "OK", &action, NOW)
+            .map(|_| ())
+    })
+    .unwrap();
+    assert_eq!(mark_of(&w, surface_n, "closed_untold"), Value::Null);
+
+    let second_sessions = hears_matching(MINE, 1, |line| {
+        !line.contains("draft") && line.contains(r#""surfaceId":"other""#)
+    });
+    on_chat(&mut w, &second_sessions, |session, conn| {
+        session
+            .act(&Direct::on(conn), "OK", &action, NOW + 10)
+            .map(|_| ())
+    })
+    .unwrap();
+}
+
+#[test]
+fn closed_widget_notice_clears_on_not_now_and_stays_on_err() {
+    let mut waiting = waiting_chat("closed-widget-not-now");
+    let surface_n = add_closed_widget(&mut waiting, "draft");
+    let held = hears_matching(MINE, 0, |_| true);
+    on_chat(&mut waiting, &held, |session, conn| {
+        session.send_now(conn, "Continue", NOW)
+    })
+    .unwrap();
+
+    assert_eq!(mark_of(&waiting, surface_n, "closed_untold"), Value::Null);
+    let say_row = waiting
+        .thread()
+        .into_iter()
+        .find(|one| one["kind"] == "say")
+        .unwrap();
+    let untold = say_row["fields"]["untold"].as_str().unwrap_or("");
+    assert!(
+        untold.contains("draft")
+            && untold.contains("buttons are gone")
+            && untold.ends_with("Continue"),
+        "{untold}"
+    );
+
+    waiting
+        .conn
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE]))
+        .unwrap();
+    let after = hears_matching(MINE, 1, |line| {
+        line.contains("draft") && line.contains("buttons are gone") && line.ends_with("Continue")
+    });
+    swept(&mut waiting, &after, NOW + 60);
+    swept(&mut waiting, &after, NOW + 120);
+
+    let mut failing = World::new("closed-widget-err");
+    failing.live("chat", "idle");
+    let surface_n = add_closed_widget(&mut failing, "draft");
+    let err = on_chat(&mut failing, &refuses(MINE), |session, conn| {
+        session.send_now(conn, "Continue", NOW)
+    });
+    assert!(err.is_err());
+    assert_eq!(mark_of(&failing, surface_n, "closed_untold"), true);
+}
+
+#[test]
+fn ask_reply_to_other_session_does_not_carry_or_consume_closed_untold() {
+    let mut w = World::new("closed-widget-ask");
+    w.live("chat", "idle");
+    w.session("PRJ-1-plan", "plan", "idle");
+    let surface_n = add_closed_widget(&mut w, "draft");
+    let asked = Ask {
+        chat: w.chat.id.clone(),
+        session: "PRJ-1-plan".into(),
+        n: 1,
+        at: NOW,
+        text: "Add it".into(),
+        state: "sent".into(),
+    };
+    assert!(asked.asked_back(&mut w.conn, NOW));
+    let mark = format!("[chat {} · ask 1] The second one", w.chat.id);
+    let sessions = hears("PRJ-1-plan", &mark, 1);
+
+    on_chat(&mut w, &sessions, |session, conn| {
+        session.send_now(conn, "The second one", NOW)
+    })
+    .unwrap();
+
+    assert_eq!(mark_of(&w, surface_n, "closed_untold"), true);
 }

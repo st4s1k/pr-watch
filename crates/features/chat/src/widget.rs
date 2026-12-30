@@ -10,6 +10,7 @@ use prw_types::failure::{refused, Failure};
 use serde_json::{json, Value};
 
 use crate::check::Check;
+use crate::kept::CLOSED_UNTOLD;
 use crate::session::ChatSession;
 
 const KIND: &str = "surface";
@@ -150,8 +151,11 @@ impl<'a> Widget<'a> {
     }
 
     pub fn close(&mut self, n: i64) -> Result<(), Failure> {
-        self.surface(n)?;
-        Chat::mark(self.conn, &self.chat.id, n, "closed", json!(true));
+        let shown = self.surface(n)?;
+        if shown["fields"]["closed"] != true {
+            Chat::mark(self.conn, &self.chat.id, n, "closed", json!(true));
+            Chat::mark(self.conn, &self.chat.id, n, CLOSED_UNTOLD, json!(true));
+        }
         Ok(())
     }
 

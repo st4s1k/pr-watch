@@ -11,7 +11,7 @@ For layout, use the Row and Column components to organize other components.
 
 ## In PR Watch's chat
 
-- A widget closes by one button, "Chat about this" when it offers a press, else "Dismiss". The window adds that button: send none.
+- A widget closes by one button, "Chat about this" when it offers a press, else "Dismiss". Closing removes its buttons; send a new widget to offer buttons again. The window adds that button: send none.
 - A press comes back to you as one `action` line. Put each value you need in the event's `context`, as `{"@path": "/form/title"}` for a value your user typed.
 - The event's `userMessage` is what your user's bubble says for the press. Without it, the bubble says the button's text.
 - PR Watch runs no function call from you and sends no data model: what you need comes in the action's `context`.

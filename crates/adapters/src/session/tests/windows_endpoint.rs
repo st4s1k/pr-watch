@@ -44,7 +44,12 @@ fn server_creates_first_pipe_instance() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
         let name = format!(r"\\.\pipe\pr-watch-test-server-{}", std::process::id());
-        let pipe = server(&name, true);
-        assert!(pipe.is_ok());
+        let pipe = server(&name, true).expect("first pipe instance");
+        let duplicate = server(&name, true);
+        assert!(
+            duplicate.is_err(),
+            "first_pipe_instance(true) must reject a duplicate server"
+        );
+        drop(pipe);
     });
 }

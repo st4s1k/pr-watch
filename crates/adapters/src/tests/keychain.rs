@@ -183,9 +183,22 @@ fn forget_deletes_the_item_and_clears_its_cached_copy() {
 
 #[test]
 fn forget_of_a_missing_item_succeeds() {
-    let _s = testkit::Sandbox::answering(&json!([]));
+    let s = testkit::Sandbox::answering(&json!([]));
 
-    Keychain::forget("absent.example.com").expect("missing item is done");
+    let result = Keychain::forget("absent.example.com");
+
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(
+        s.security_calls(),
+        vec![vec![
+            "delete-generic-password".to_string(),
+            "-s".into(),
+            "pr-watch-github".into(),
+            "-a".into(),
+            "absent.example.com".into(),
+        ]]
+    );
+    assert_eq!(Keychain::get("absent.example.com").unwrap(), None);
 }
 
 #[test]

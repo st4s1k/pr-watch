@@ -63,12 +63,28 @@ fn an_app_without_its_program_posts_nothing_and_logs_the_folder_it_looked_in() {
 #[cfg(unix)]
 #[test]
 fn run_system_times_out_on_hanging_notifier() {
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     let dir = prw_types::fresh_dir("prw-notify-timeout");
     let script = dir.join("hang");
-    prw_types::program_file(&script, "#!/bin/sh\nsleep 3600\n");
+    let marker = dir.join("args.txt");
+    prw_types::program_file(
+        &script,
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\nsleep 3600\n",
+            marker.display()
+        ),
+    );
 
-    run_system(&script, &json!({"title": "t"}), Duration::from_millis(100));
+    let start = Instant::now();
+    run_system(&script, &json!({"title": "t"}), Duration::from_millis(200));
+    let elapsed = start.elapsed();
+
+    let args = std::fs::read_to_string(&marker).unwrap_or_default();
     let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "notifier did not time out promptly: {elapsed:?}"
+    );
+    assert_eq!(args, "window\nnotify\n{\"title\":\"t\"}\n");
 }

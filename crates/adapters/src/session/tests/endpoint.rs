@@ -59,7 +59,14 @@ fn state_folders_that_differ_only_in_a_sign_get_pipes_of_their_own() {
 
 #[test]
 fn the_same_session_always_gets_the_same_pipe() {
-    assert_eq!(pipe("web_app-12-review"), pipe("web_app-12-review"));
+    let first = pipe("web_app-12-review");
+    let second = pipe("web_app-12-review");
+    assert_eq!(first, second);
+    let suffix = first
+        .strip_prefix(r"\\.\pipe\pr-watch-web-app-12-review-")
+        .expect("pipe name must sanitize id and keep prefix");
+    assert_eq!(suffix.len(), 16, "{first}");
+    assert!(suffix.bytes().all(|b| b.is_ascii_hexdigit()), "{first}");
 }
 
 #[test]

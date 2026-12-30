@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 
 use prw_core::cli::Cli;
 use prw_core::TurnError;
+#[cfg(unix)]
+use prw_types::computer::Computer;
 #[cfg(not(unix))]
 use prw_types::safefile::SafeFile;
 
@@ -74,7 +76,7 @@ impl AgyGuardDir {
         #[cfg(unix)]
         {
             use std::os::unix::fs::{MetadataExt, PermissionsExt};
-            let me = unsafe { libc::geteuid() };
+            let me = Computer::user_id();
             if meta.uid() != me {
                 return Err(TurnError::Said(format!(
                     "guard folder {} is not owned by the current user",
@@ -145,3 +147,7 @@ impl Drop for AgyGuardDir {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/agyguard.rs"]
+mod tests;

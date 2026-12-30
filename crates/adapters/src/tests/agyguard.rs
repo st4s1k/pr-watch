@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use super::AgyGuardDir;
 
 fn function_body<'a>(source: &'a str, name: &str) -> &'a str {
@@ -13,6 +15,17 @@ fn function_body<'a>(source: &'a str, name: &str) -> &'a str {
     &rest[..to]
 }
 
+fn unique_temp_dir(label: &str) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "prw-agyguard-{label}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ))
+}
+
 #[test]
 fn verify_owned_dir_avoids_unsafe_and_accepts_private_dir() {
     let source = include_str!("../agyguard.rs");
@@ -22,14 +35,7 @@ fn verify_owned_dir_avoids_unsafe_and_accepts_private_dir() {
         "verify_owned_dir must not use unsafe blocks"
     );
 
-    let dir = std::env::temp_dir().join(format!(
-        "prw-agyguard-part1-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos()
-    ));
+    let dir = unique_temp_dir("part1");
     AgyGuardDir::create_private_new_dir(&dir).expect("private dir created");
     AgyGuardDir::verify_owned_dir(&dir).expect("owned private dir verified");
     let _ = std::fs::remove_dir_all(&dir);
@@ -47,14 +53,7 @@ fn verify_owned_dir_rejects_permissive_dir_without_literal_0o777() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!(
-            "prw-agyguard-part2-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos()
-        ));
+        let dir = unique_temp_dir("part2");
         AgyGuardDir::create_private_new_dir(&dir).expect("private dir created");
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755))
             .expect("set permissive mode");
@@ -75,20 +74,43 @@ fn write_private_new_file_avoids_unsafe_and_writes_private_file() {
         "write_private_new_file must not use unsafe blocks"
     );
 
-    let dir = std::env::temp_dir().join(format!(
-        "prw-agyguard-part3-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos()
-    ));
+    let dir = unique_temp_dir("part3");
     AgyGuardDir::create_private_new_dir(&dir).expect("private dir created");
     let file = dir.join("hooks.json");
     AgyGuardDir::write_private_new_file(&file, b"{}").expect("private file written");
     assert_eq!(
         std::fs::read(&file).expect("read written file"),
         b"{}".as_slice()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn write_private_new_file_checks_mode_without_literal_0o777() {
+    let source = include_str!("../agyguard.rs");
+    let body = function_body(source, "write_private_new_file");
+    assert!(
+        !body.contains("0o777"),
+        "write_private_new_file must not contain literal 0o777"
+    );
+
+    let dir = unique_temp_dir("part4");
+    AgyGuardDir::create_private_new_dir(&dir).expect("private dir created");
+    let file = dir.join("hooks.json");
+    AgyGuardDir::write_private_new_file(&file, b"{}").expect("private file written");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::symlink_metadata(&file)
+            .expect("file metadata")
+            .permissions()
+            .mode()
+            & 0o0777;
+        assert_eq!(mode, 0o600);
+    }
+    assert!(
+        AgyGuardDir::write_private_new_file(&file, b"{}").is_err(),
+        "pre-existing file must be rejected"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

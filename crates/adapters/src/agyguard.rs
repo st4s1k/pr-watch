@@ -125,7 +125,7 @@ impl AgyGuardDir {
         {
             use std::os::unix::fs::{MetadataExt, PermissionsExt};
             let me = Computer::user_id();
-            if meta.uid() != me || meta.permissions().mode() & 0o777 != 0o600 {
+            if meta.uid() != me || meta.permissions().mode() & UNIX_RWX_BITS != 0o600 {
                 return Err(TurnError::Said(format!(
                     "guard hooks file {} is not a private file owned by the current user",
                     path.display()

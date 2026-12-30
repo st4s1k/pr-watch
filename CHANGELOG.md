@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed security scan hits in Antigravity guard folder checks
+
+- **Fixed** Nothing changes for you, only internal cleanup. `AgyGuardDir` now reads the current user ID through `Computer::user_id` instead of calling `unsafe` `libc::geteuid`.
+- **Changed** `AgyGuardDir` now masks Unix permission bits with `UNIX_RWX_BITS` instead of repeating raw `0o777` literals.
+
 ### Blocked cross-slash bracket traversal and escaped or short token globs
 
 - **Fixed** Session guards now split glob paths on slashes before parsing bracket expressions.

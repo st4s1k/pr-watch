@@ -206,3 +206,13 @@ fn cpu_used_has_no_unsafe_code() {
         "computer.rs must not reference libc::getrusage or libc::rusage"
     );
 }
+
+#[test]
+fn thread_cpu_used_has_no_unsafe_code() {
+    let source = include_str!("../computer.rs");
+    let slice = fn_slice(source, "fn thread_cpu_used()");
+    assert!(
+        !slice.lines().any(has_unsafe_token),
+        "thread_cpu_used must not use unsafe code"
+    );
+}

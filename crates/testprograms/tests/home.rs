@@ -87,3 +87,24 @@ fn accounthome_avoids_unsafe_zeroed_init() {
         assert!(real.is_dir(), "{}", real.display());
     }
 }
+
+#[test]
+fn accounthome_uses_safe_user_lookup_without_getpwuid_r() {
+    let source = include_str!("../src/accounthome.rs");
+    assert!(
+        !source.contains("getpwuid_r"),
+        "accounthome.rs must not call libc::getpwuid_r directly"
+    );
+    #[cfg(unix)]
+    {
+        use uzers::os::unix::UserExt;
+        let expected = uzers::get_user_by_uid(uzers::get_current_uid())
+            .expect("current unix user")
+            .home_dir()
+            .to_path_buf();
+        let real = AccountHome::path().expect("unix account home path");
+        assert_eq!(real, expected);
+        assert!(real.is_absolute(), "{}", real.display());
+        assert!(real.is_dir(), "{}", real.display());
+    }
+}

@@ -28,6 +28,7 @@ serde_json.workspace = true
 libc.workspace = true
 rustix.workspace = true
 signal-hook = { version = "0.3.18", default-features = false }
+uzers.workspace = true
 wait-timeout.workspace = true
 
 [[bin]]

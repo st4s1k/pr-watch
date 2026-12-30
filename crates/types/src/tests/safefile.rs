@@ -128,6 +128,29 @@ fn create_private_dir_sets_0700_and_tightens_existing_dir() {
     let _ = fs::remove_dir_all(&root);
 }
 
+#[cfg(unix)]
+#[test]
+fn create_private_dir_clears_special_mode_bits_to_0700() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = temp_dir("private-dir-special-bits");
+    let private = root.join("tokens");
+
+    SafeFile::create_private_dir(&private).unwrap();
+    fs::set_permissions(&private, fs::Permissions::from_mode(0o1700)).unwrap();
+    assert_eq!(
+        fs::metadata(&private).unwrap().permissions().mode() & 0o7_777,
+        0o1700
+    );
+
+    SafeFile::create_private_dir(&private).unwrap();
+    assert_eq!(
+        fs::metadata(&private).unwrap().permissions().mode() & 0o7_777,
+        0o700
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
 #[test]
 fn windows_acl_args_restrict_files_and_folders_to_owner() {
     let file = std::path::Path::new("C:\\Users\\ann\\.pr-watch\\tokens\\github.com");

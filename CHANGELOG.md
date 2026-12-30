@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clear special mode bits on private folders
+
+- **Fixed** Private folders created or checked by `SafeFile::create_private_dir` now clear sticky, setuid, and setgid bits down to `0o700`.
+
 ### Removed four unsafe blocks from the Mac menu-bar panel
 
 - **Changed** Nothing changes for you in how the menu-bar panel works. Four internal pointer casts and raw Objective-C calls in `macpanel.rs` now use safe `objc2` and `objc2-foundation` methods instead.

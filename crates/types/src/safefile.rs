@@ -159,7 +159,7 @@ impl SafeFile {
             if skip == Some(real.as_path()) {
                 continue;
             }
-            if fs::metadata(&real)?.permissions().mode() & 0o777 != 0o700 {
+            if fs::metadata(&real)?.permissions().mode() & 0o7_777 != 0o700 {
                 Self::set_private_dir_mode(&real)?;
                 count += 1;
             }

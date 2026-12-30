@@ -1608,8 +1608,7 @@ mod mac_panel {
     }
 
     fn raw_isa(obj: &NSObject) -> &'static AnyClass {
-        let ptr = std::ptr::from_ref::<NSObject>(obj).cast::<AnyObject>();
-        unsafe { (*ptr).class() }
+        AsRef::<AnyObject>::as_ref(obj).class()
     }
 
     fn observation_info(obj: &NSObject) -> *mut c_void {
@@ -2233,6 +2232,41 @@ mod mac_panel {
                 ],
             );
         }
+    }
+
+    #[test]
+    fn reclass_preserving_kvo_reads_raw_isa_without_unsafe_deref() {
+        let source = include_str!("../src/macpanel.rs");
+        assert!(
+            !source.contains("(*obj_ptr).class()"),
+            "macpanel.rs must read raw isa via safe AnyObject::class, not unsafe raw-pointer deref",
+        );
+
+        let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
+        let observer: Retained<PrwTestKvoObserver> =
+            unsafe { msg_send![PrwTestKvoObserver::class(), new] };
+        let key = ns_string!("self");
+        let context: *mut c_void = std::ptr::null_mut();
+        unsafe {
+            let () = msg_send![
+                &*obj,
+                addObserver: &*observer,
+                forKeyPath: key,
+                options: 0x03usize,
+                context: context
+            ];
+        }
+
+        assert!(!reclass_preserving_kvo(
+            &obj,
+            PrwTestKvoTarget::class(),
+            None
+        ));
+        assert!(!obj.isKindOfClass(PrwTestKvoTarget::class()));
+        assert_eq!(raw_isa(&obj).name(), c"NSKVONotifying_PrwTestKvoBase");
+
+        remove_observer_nounwind(&obj, &observer, key);
+        assert_eq!(raw_isa(&obj), PrwTestKvoBase::class());
     }
 }
 

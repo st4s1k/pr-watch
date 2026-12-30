@@ -81,14 +81,14 @@ pub fn reclass_preserving_kvo(
             (observer, key_path, options)
         })
     };
-    let obj_ptr = std::ptr::from_ref::<NSObject>(obj)
-        .cast::<AnyObject>()
-        .cast_mut();
-    let raw_isa = unsafe { (*obj_ptr).class() };
+    let raw_isa = AsRef::<AnyObject>::as_ref(obj).class();
     if observation_info(obj).is_null()
         && !raw_isa.name().to_bytes().starts_with(b"NSKVONotifying_")
         && target.instance_size() == raw_isa.instance_size()
     {
+        let obj_ptr = std::ptr::from_ref::<NSObject>(obj)
+            .cast::<AnyObject>()
+            .cast_mut();
         unsafe { object_setClass(obj_ptr, target) };
     }
     if let Some((observer, key_path, options)) = removed {

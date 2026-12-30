@@ -682,14 +682,18 @@ fn check_git_operands(
         .iter()
         .take_while(|arg| arg.text != "--")
         .any(|arg| arg.text == "--no-index");
+    for word in &summary.option_globs {
+        check_git_operand(call, sub, no_index, word, false)?;
+    }
     let mut skip_first_grep_pattern = sub == "grep" && !summary.has_explicit_pattern;
     let mut had_grep_path = false;
     for pos in &summary.positionals {
         if skip_first_grep_pattern {
             skip_first_grep_pattern = false;
-            if !pos.after_dashes && pos.word.glob_prefix.is_none() {
-                continue;
+            if pos.after_dashes || pos.word.glob_prefix.is_some() {
+                check_git_operand(call, sub, no_index, pos.word, pos.after_dashes)?;
             }
+            continue;
         }
         if sub == "grep" {
             had_grep_path = true;

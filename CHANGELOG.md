@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Block POSIX sub-bracket, pattern-slot, and option-value glob bypasses in the guard
+
+- **Fixed** The guard now blocks glob patterns that mix POSIX sub-brackets with backslashes to leave your worktree or reach saved tokens.
+- **Fixed** Recursive search checks now inspect the current folder when the first pattern uses a wildcard and reject unquoted wildcards on option values.
+
 ### Removed unsafe code from macOS login item management
 
 - **Fixed** Nothing changes for you. PR Watch now manages macOS Open at Login through `smappservice-rs` instead of raw `unsafe` calls in `crates/window/src/smlogin.rs`.

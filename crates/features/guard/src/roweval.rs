@@ -130,6 +130,7 @@ pub(crate) struct Positional<'a> {
 
 pub(crate) struct EvalSummary<'a> {
     pub positionals: Vec<Positional<'a>>,
+    pub option_globs: Vec<&'a ShellWord>,
     pub has_explicit_pattern: bool,
     pub has_quiet_flag: bool,
 }
@@ -159,6 +160,7 @@ enum InPlaceSuffix<'a> {
 struct ParsedArgs<'a> {
     positionals: Vec<Positional<'a>>,
     read_files: Vec<&'a ShellWord>,
+    pattern_globs: Vec<&'a ShellWord>,
     write_files: Vec<(&'a str, bool)>,
     in_place_suffix: InPlaceSuffix<'a>,
     script_mode: ScriptMode,
@@ -229,6 +231,15 @@ impl Row {
         }
         for file in &parsed.read_files {
             self.check_read_word(call, file)?;
+            if file.glob_prefix.is_some() && self.searches_recursively(&parsed) {
+                self.check_tree_word(call, file)?;
+            }
+        }
+        for word in &parsed.pattern_globs {
+            self.check_read_word(call, word)?;
+            if self.searches_recursively(&parsed) {
+                self.check_tree_word(call, word)?;
+            }
         }
         for &(path, has_glob) in &parsed.write_files {
             if has_glob {
@@ -240,8 +251,16 @@ impl Row {
             call.write(path)?;
         }
         self.check_operands(call, &parsed)?;
+        let mut option_globs = parsed.pattern_globs;
+        option_globs.extend(
+            parsed
+                .read_files
+                .into_iter()
+                .filter(|word| word.glob_prefix.is_some()),
+        );
         Ok(EvalSummary {
             positionals: parsed.positionals,
+            option_globs,
             has_explicit_pattern: parsed.has_explicit_pattern,
             has_quiet_flag: parsed.script_mode.has_quiet(),
         })
@@ -255,6 +274,7 @@ impl Row {
         let mut parsed = ParsedArgs {
             positionals: Vec::new(),
             read_files: Vec::new(),
+            pattern_globs: Vec::new(),
             write_files: Vec::new(),
             in_place_suffix: InPlaceSuffix::None,
             script_mode: ScriptMode::Default,
@@ -428,15 +448,12 @@ impl Row {
                 Ok(())
             }
             OptKind::OptionalValue(rule) => match attached {
+                Some(att) if att.has_glob() => Err(self.unquoted_wildcard_error(flag)),
                 Some(att) if !rule.accepts(att.value) => Err(self.unknown_option(flag)),
                 _ => Ok(()),
             },
             OptKind::Value(rule) => {
-                let Some((val, _)) = take_text_value(attached, iter) else {
-                    return Err(
-                        self.usage_error(&format!("{} option {flag} needs a value", self.program))
-                    );
-                };
+                let val = self.take_plain_value(flag, "value", attached, iter)?;
                 if rule.accepts(val) {
                     if self.program == "grep"
                         && flag == "-d"
@@ -460,6 +477,29 @@ impl Row {
                 self.consume_rich_opt(opt.kind, flag, attached, iter, call, parsed)
             }
         }
+    }
+
+    fn unquoted_wildcard_error(&self, flag: &str) -> Error {
+        self.usage_error(&format!(
+            "{} option {flag} cannot use an unquoted wildcard",
+            self.program
+        ))
+    }
+
+    fn take_plain_value<'a>(
+        &self,
+        flag: &str,
+        what: &str,
+        attached: Option<Attached<'a>>,
+        iter: &mut std::iter::Peekable<std::slice::Iter<'a, ShellWord>>,
+    ) -> Result<&'a str, Error> {
+        let Some((val, has_glob)) = take_text_value(attached, iter) else {
+            return Err(self.usage_error(&format!("{} option {flag} needs a {what}", self.program)));
+        };
+        if has_glob {
+            return Err(self.unquoted_wildcard_error(flag));
+        }
+        Ok(val)
     }
 
     fn consume_rich_opt<'a>(
@@ -518,19 +558,14 @@ impl Row {
                         )));
                     };
                     if word.glob_prefix.is_some() {
-                        self.check_read_word(call, word)?;
+                        parsed.pattern_globs.push(word);
                     }
                 }
                 parsed.has_explicit_pattern = true;
                 Ok(())
             }
             OptKind::Classpath => {
-                let Some((val, _)) = take_text_value(attached, iter) else {
-                    return Err(self.usage_error(&format!(
-                        "{} option {flag} needs a classpath",
-                        self.program
-                    )));
-                };
+                let val = self.take_plain_value(flag, "classpath", attached, iter)?;
                 if classpath_ok(val, call) {
                     Ok(())
                 } else {
@@ -541,11 +576,7 @@ impl Row {
                 }
             }
             OptKind::SedScript => {
-                let Some((val, _)) = take_text_value(attached, iter) else {
-                    return Err(
-                        self.usage_error(&format!("{} option {flag} needs a script", self.program))
-                    );
-                };
+                let val = self.take_plain_value(flag, "script", attached, iter)?;
                 if SedScript::is_read_only(val) {
                     parsed.has_explicit_pattern = true;
                     Ok(())
@@ -685,9 +716,13 @@ impl Row {
                 for pos in &parsed.positionals {
                     if skip_first {
                         skip_first = false;
-                        if pos.word.glob_prefix.is_none() {
-                            continue;
+                        if pos.word.glob_prefix.is_some() {
+                            self.check_read_word(call, pos.word)?;
+                            if self.searches_recursively(parsed) {
+                                self.check_tree_word(call, pos.word)?;
+                            }
                         }
+                        continue;
                     }
                     had_path = true;
                     self.check_read_word(call, pos.word)?;

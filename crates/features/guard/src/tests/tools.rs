@@ -1093,9 +1093,18 @@ fn ancestor_directory_searches_and_globs_cannot_read_tokens() {
     for cmd in [
         format!("rg . {dir}"),
         "rg .".into(),
+        "rg '.+|jobs/'z*".into(),
         format!("grep -r . {dir}"),
+        "grep -r -E '.+|jobs/'z*".into(),
         format!("grep -d recurse . {dir}"),
         format!("grep -drecurse . {dir}"),
+        format!("grep -r -e . -e {dir}/* {config_str}"),
+        format!("rg -e . -e {dir}/* {config_str}"),
+        format!("grep -r -e . -f {dir}/* {config_str}"),
+        "git grep --no-index -E '.+|jobs/'z*".into(),
+        "git grep --no-index -- ghp_".into(),
+        "git grep --no-index -e . -e * config.json".into(),
+        "git grep --no-index -e . -f * config.json".into(),
         format!("ls -R {dir}"),
         format!("find {dir} -type f"),
         format!("cat {dir}/*/*"),
@@ -1120,7 +1129,12 @@ fn worktree_symlink_cannot_escape_via_glob_or_follow_flags() {
     let (s, folder) = world();
     let lim = json!({"kind": "build", "folders": [&folder]}).to_string();
 
-    for cmd in ["ls -RL .", "find -H * -exec cat {} +", "rm -rf */*"] {
+    for cmd in [
+        "ls -RL .",
+        "find -H * -exec cat {} +",
+        "rm -rf */*",
+        "grep -e . --exclude */*",
+    ] {
         let out = bash(&s, &lim, &folder, cmd);
         assert!(
             refused(&out),
@@ -1128,6 +1142,13 @@ fn worktree_symlink_cannot_escape_via_glob_or_follow_flags() {
             out.err
         );
     }
+
+    let out = bash(&s, &lim, &folder, "grep -e . --exclude '*.tmp' a.txt");
+    assert_eq!(
+        out.code, 0,
+        "must allow quoted `--exclude '*.tmp'`: {}",
+        out.err
+    );
 
     #[cfg(unix)]
     {
@@ -1150,6 +1171,8 @@ fn worktree_symlink_cannot_escape_via_glob_or_follow_flags() {
             "cat *",
             "ls -RL .",
             "grep -r . .",
+            "grep -r -E '.+|sub/'z*",
+            "grep -e . --exclude */*",
             "grep -d recurse . .",
             "grep -drecurse . .",
             "find -H * -exec cat {} +",
@@ -1168,12 +1191,14 @@ fn worktree_symlink_cannot_escape_via_glob_or_follow_flags() {
 
         std::fs::remove_file(&escape_link).unwrap();
         std::fs::remove_file(&target_escape).unwrap();
-        let out = bash(&s, &lim, &folder, "cat */*");
-        assert!(
-            refused(&out),
-            "must refuse `cat */*` when work/tok points to tokens dir: {}",
-            out.err
-        );
+        for cmd in ["cat */*", "grep -e . --exclude */*"] {
+            let out = bash(&s, &lim, &folder, cmd);
+            assert!(
+                refused(&out),
+                "must refuse `{cmd}` when work/tok points to tokens dir: {}",
+                out.err
+            );
+        }
         std::fs::remove_file(&tok_link).unwrap();
 
         let sub = work.join("sub");

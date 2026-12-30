@@ -3,19 +3,21 @@ use crate::processtree::ProcessTree;
 pub struct ProcessGroup;
 
 impl ProcessGroup {
+    #[cfg(unix)]
     pub fn term(pid: u32) {
-        #[cfg(unix)]
         Self::signal(pid, libc::SIGTERM);
-        #[cfg(not(unix))]
-        let _ = pid;
     }
 
+    #[cfg(not(unix))]
+    pub fn term(_pid: u32) {}
+
+    #[cfg(unix)]
     pub fn force(pid: u32) {
-        #[cfg(unix)]
         Self::signal(pid, libc::SIGKILL);
-        #[cfg(not(unix))]
-        let _ = pid;
     }
+
+    #[cfg(not(unix))]
+    pub fn force(_pid: u32) {}
 
     pub fn stop(pid: Option<u32>, tree: Option<&ProcessTree>, kill: impl FnOnce()) {
         if let Some(pid) = pid {

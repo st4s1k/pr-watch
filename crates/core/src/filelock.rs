@@ -6,7 +6,7 @@ use crate::log::OrLog;
 use crate::safefile::SafeFile;
 
 pub struct FileLock {
-    held: File,
+    _held: File,
     path: PathBuf,
 }
 
@@ -15,7 +15,7 @@ impl FileLock {
         let file = Self::file(path)?;
         file.lock().map_err(FileLockError::NotLocked)?;
         Ok(FileLock {
-            held: file,
+            _held: file,
             path: path.to_path_buf(),
         })
     }
@@ -24,7 +24,7 @@ impl FileLock {
         let file = Self::file(path)?;
         match file.try_lock() {
             Ok(()) => Ok(Some(FileLock {
-                held: file,
+                _held: file,
                 path: path.to_path_buf(),
             })),
             Err(TryLockError::WouldBlock) => Ok(None),
@@ -33,10 +33,13 @@ impl FileLock {
     }
 
     pub fn name_owner(&mut self, owner: &str) {
-        let _ = &self.held;
         let path = Self::owner_path(&self.path);
         if owner.is_empty() {
-            let _ = std::fs::remove_file(path);
+            if let Err(why) = std::fs::remove_file(&path) {
+                if why.kind() != std::io::ErrorKind::NotFound {
+                    Err::<(), _>(why).or_log("lock owner");
+                }
+            }
         } else {
             SafeFile::write(&path, owner.as_bytes()).or_log("lock owner");
         }

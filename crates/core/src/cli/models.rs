@@ -282,7 +282,9 @@ impl Models {
             .and_then(|modified| SystemTime::now().duration_since(modified).ok())
             .is_some_and(|age| age < STALE_AFTER);
         if !fresh {
-            let _ = Self::refresh(state_dir);
+            if let Err(why) = Self::refresh(state_dir) {
+                tracing::debug!(%why, "could not refresh stale models cache");
+            }
         }
     }
 

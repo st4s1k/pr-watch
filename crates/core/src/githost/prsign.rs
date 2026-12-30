@@ -1,7 +1,9 @@
-use std::fmt::Write as _;
-
 use prw_types::PrNumber;
 use sha2::{Digest, Sha256};
+
+const HEX: [char; 16] = [
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
+];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ThreadSign {
@@ -104,7 +106,8 @@ impl HashWriter {
         let digest = self.0.finalize();
         let mut out = String::with_capacity(digest.len() * 2);
         for byte in digest {
-            let _ = write!(out, "{byte:02x}");
+            out.push(HEX[usize::from(byte >> 4)]);
+            out.push(HEX[usize::from(byte & 0x0f)]);
         }
         out
     }

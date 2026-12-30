@@ -1,5 +1,5 @@
 use std::cell::Cell;
-use std::io::Read;
+use std::io::{self, Read};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -205,8 +205,14 @@ impl Spawned {
         #[cfg(unix)]
         self.ask_to_end();
         self.end_group();
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Err(why) = self.child.kill() {
+            if why.kind() != io::ErrorKind::InvalidInput {
+                tracing::debug!(%why, "could not kill child process");
+            }
+        }
+        if let Err(why) = self.child.wait() {
+            tracing::debug!(%why, "could not wait on stopped child process");
+        }
     }
 }
 
@@ -374,9 +380,13 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> mpsc::Receiver<Vec<u8>> {
     thread::spawn(move || {
         let mut bytes = Vec::new();
         if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut bytes);
+            if let Err(why) = pipe.read_to_end(&mut bytes) {
+                tracing::debug!(%why, "could not drain child pipe");
+            }
         }
-        let _ = tx.send(bytes);
+        if tx.send(bytes).is_err() {
+            tracing::debug!("child pipe reader dropped before drain finished");
+        }
     });
     rx
 }

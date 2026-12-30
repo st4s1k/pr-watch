@@ -190,7 +190,9 @@ pub fn subscriber(path: &Path) -> impl Subscriber + Send + Sync {
 }
 
 pub fn start(path: &Path) {
-    let _ = tracing::subscriber::set_global_default(subscriber(path));
+    if tracing::subscriber::set_global_default(subscriber(path)).is_err() {
+        tracing::debug!("global tracing subscriber already set");
+    }
 }
 
 #[cfg(test)]

@@ -25,7 +25,9 @@ static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
 pub const READY: Duration = Duration::from_secs(60);
 
 pub fn use_program(path: PathBuf) {
-    let _ = PROGRAM.set(path);
+    if PROGRAM.set(path).is_err() {
+        tracing::debug!("session program path already set");
+    }
 }
 
 pub fn program() -> io::Result<PathBuf> {

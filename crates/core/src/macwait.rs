@@ -71,7 +71,15 @@ impl Held {
 
 impl Drop for Held {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.file);
+        remove_mark(&self.file);
+    }
+}
+
+fn remove_mark(path: &std::path::Path) {
+    if let Err(why) = fs::remove_file(path) {
+        if why.kind() != std::io::ErrorKind::NotFound {
+            tracing::debug!(path = %path.display(), %why, "could not remove wait mark");
+        }
     }
 }
 
@@ -158,7 +166,7 @@ impl<'a> Macwait<'a> {
                 let text = fs::read_to_string(entry.path()).ok()?;
                 let mark = serde_json::from_str::<Mark>(&text).ok()?;
                 if !Computer::alive(mark.pid) {
-                    let _ = fs::remove_file(entry.path());
+                    remove_mark(&entry.path());
                     return None;
                 }
                 Some(mark)

@@ -83,7 +83,9 @@ impl Spans {
     }
 
     pub fn over_budget_to(hook: OverHook) {
-        let _ = HOOK.set(hook);
+        if HOOK.set(hook).is_err() {
+            tracing::debug!("span over-budget hook already set");
+        }
     }
 
     pub fn layer<S: Subscriber + for<'a> LookupSpan<'a>>(self) -> impl Layer<S> {

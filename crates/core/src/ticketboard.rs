@@ -115,7 +115,10 @@ pub trait TicketBoard: Send + Sync {
     fn my_tickets(&self, testing_statuses: &[String]) -> Result<TicketList, Fail>;
     fn subtasks_of(&self, parent_keys: &[TicketKey]) -> Result<Vec<Ticket>, Fail>;
     fn descriptions(&self, keys: &[TicketKey]) -> Result<HashMap<TicketKey, Value>, Fail> {
-        let _ = keys;
+        tracing::debug!(
+            count = keys.len(),
+            "ticket board descriptions not implemented"
+        );
         Ok(HashMap::new())
     }
     fn search_text(&self, query: &str, max_results: usize) -> Result<Vec<Ticket>, Fail>;
@@ -139,11 +142,16 @@ pub trait TicketBoard: Send + Sync {
     ) -> Result<Vec<Ticket>, Fail>;
     fn export_xml(&self, key: &TicketKey) -> Result<String, Fail>;
     fn attachment_bytes(&self, id: &str) -> Result<Vec<u8>, Fail> {
-        let _ = id;
+        tracing::debug!(id, "ticket board attachment bytes unsupported");
         Err(Fail::Unsupported(Capability::Attachment))
     }
     fn attachment_thumb(&self, id: &str, width: u32, height: u32) -> Result<Vec<u8>, Fail> {
-        let _ = (id, width, height);
+        tracing::debug!(
+            id,
+            width,
+            height,
+            "ticket board attachment thumb unsupported"
+        );
         Err(Fail::Unsupported(Capability::Attachment))
     }
 
@@ -154,7 +162,7 @@ pub trait TicketBoard: Send + Sync {
     }
     fn comment_by_id(&self, key: &TicketKey, id: &str) -> Result<Comment, Fail>;
     fn changelog(&self, key: &TicketKey) -> Result<Vec<HistoryEntry>, Fail> {
-        let _ = key;
+        tracing::debug!(%key, "ticket board changelog unsupported");
         Err(Fail::Unsupported(Capability::Changelog))
     }
     fn find_people(&self, query: &str) -> Result<Vec<Person>, Fail>;
@@ -164,11 +172,11 @@ pub trait TicketBoard: Send + Sync {
     fn project_sprints(&self, project: &str) -> Result<Vec<Sprint>, Fail>;
     fn sprint_columns(&self, sprint: i64) -> Result<Vec<Vec<String>>, Fail>;
     fn issue_types(&self, project: &str) -> Result<Vec<IssueTypeSpec>, Fail> {
-        let _ = project;
+        tracing::debug!(project, "ticket board issue types unsupported");
         Err(Fail::Unsupported(Capability::Schema))
     }
     fn create_fields(&self, project: &str, type_id: &str) -> Result<Vec<FieldSpec>, Fail> {
-        let _ = (project, type_id);
+        tracing::debug!(project, type_id, "ticket board create fields unsupported");
         Err(Fail::Unsupported(Capability::Schema))
     }
     fn link_types(&self) -> Result<Vec<LinkTypeSpec>, Fail> {
@@ -200,11 +208,11 @@ pub trait TicketBoard: Send + Sync {
         outward_key: &TicketKey,
     ) -> Result<(), Fail>;
     fn log_work(&self, key: &TicketKey, work: &WorklogEntry) -> Result<Wrote, Fail> {
-        let _ = (key, work);
+        tracing::debug!(%key, ?work, "ticket board log work unsupported");
         Err(Fail::Unsupported(Capability::LogWork))
     }
     fn confluence_page(&self, page_id: &str) -> Result<ConfluencePage, Fail> {
-        let _ = page_id;
+        tracing::debug!(page_id, "ticket board confluence page unsupported");
         Err(Fail::Unsupported(Capability::Confluence))
     }
 }
@@ -240,7 +248,9 @@ impl RoundUpdated {
     }
 
     pub fn set(&self, updated: std::collections::HashMap<String, String>) {
-        let _ = self.0.set(updated);
+        if self.0.set(updated).is_err() {
+            tracing::debug!("round updated map already set");
+        }
     }
 
     pub fn get(&self) -> Option<&std::collections::HashMap<String, String>> {

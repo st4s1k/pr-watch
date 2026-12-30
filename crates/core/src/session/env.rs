@@ -1,8 +1,11 @@
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
+
+const HEX: [char; 16] = [
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
+];
 
 const DOCKER_LIMIT: Duration = Duration::from_secs(5);
 const READ_TRIES: u32 = 5;
@@ -77,10 +80,13 @@ pub fn new_claude_id() -> Result<ConversationId, EnvError> {
     getrandom::fill(&mut bytes)?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    let hex: String = bytes.iter().fold(String::new(), |mut out, byte| {
-        let _ = write!(out, "{byte:02x}");
-        out
-    });
+    let hex: String = bytes
+        .iter()
+        .fold(String::with_capacity(32), |mut out, byte| {
+            out.push(HEX[usize::from(byte >> 4)]);
+            out.push(HEX[usize::from(byte & 0x0f)]);
+            out
+        });
     Ok(format!(
         "{}-{}-{}-{}-{}",
         &hex[..8],

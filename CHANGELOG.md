@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in core
+
+- **Changed** Nothing changes for you, only internal code. `crates/core` now handles or avoids all 33 silent error drops instead of discarding them.
+
 ### Updated docs for status bar, Review queue, and AI credits
 
 - **Changed** Nothing changes in the app, only the docs. The docs sweep of 2026-12-30 updated three documentation

@@ -1,6 +1,5 @@
 use std::cell::RefCell;
 use std::fmt::Debug;
-use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -34,7 +33,9 @@ static SAVE_FAIL: OnceLock<SaveFailHook> = OnceLock::new();
 pub type SaveFailHook = fn(&StateDir, &str, &str);
 
 pub fn save_failed_to(hook: SaveFailHook) {
-    let _ = SAVE_FAIL.set(hook);
+    if SAVE_FAIL.set(hook).is_err() {
+        tracing::debug!("save fail hook already set");
+    }
 }
 
 pub trait OrLog {
@@ -83,7 +84,8 @@ impl Visit for Line {
         if field.name() == "message" {
             self.0.insert_str(0, &format!("{value:?}"));
         } else {
-            let _ = write!(self.0, " {}={value:?}", field.name());
+            let entry = format!(" {}={value:?}", field.name());
+            self.0.push_str(&entry);
         }
     }
 }
@@ -129,7 +131,9 @@ impl<'a> Logs<'a> {
         *ACTIVE_DIR
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(self.state.clone());
-        let _ = tracing::subscriber::set_global_default(self.subscriber());
+        if tracing::subscriber::set_global_default(self.subscriber()).is_err() {
+            tracing::debug!("global tracing subscriber already set");
+        }
     }
 
     pub fn silence(&self) {
@@ -233,12 +237,15 @@ pub(crate) fn append(path: &Path, line: &str) {
         if err.kind() == io::ErrorKind::NotFound {
             #[cfg(test)]
             FOLDER_MAKES.set(FOLDER_MAKES.get() + 1);
-            let _ = fs::create_dir_all(folder);
-            opened = open();
+            if fs::create_dir_all(folder).is_ok() {
+                opened = open();
+            }
         }
     }
     if let Ok(mut file) = opened {
-        let _ = file.write_all(line.as_bytes());
+        if let Err(why) = file.write_all(line.as_bytes()) {
+            eprintln!("pr-watch log write failed ({}): {why}", path.display());
+        }
     }
 }
 

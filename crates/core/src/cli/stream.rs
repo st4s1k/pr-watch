@@ -1,8 +1,10 @@
-use std::fmt::Write as _;
-
 use serde_json::{Map, Value};
 
 use super::streamusage::StreamUsage;
+
+const HEX: [char; 16] = [
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
+];
 
 const KIND: &[(&str, &str)] = &[
     ("Read", "read"),
@@ -185,7 +187,10 @@ impl StreamEvent {
                         _ => {
                             let mut units = [0u16; 2];
                             for u in c.encode_utf16(&mut units) {
-                                let _ = write!(out, "\\u{u:04x}");
+                                out.push_str("\\u");
+                                for shift in [12u32, 8, 4, 0] {
+                                    out.push(HEX[usize::from((*u >> shift) & 0x0f)]);
+                                }
                             }
                         }
                     }

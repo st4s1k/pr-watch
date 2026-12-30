@@ -1,3 +1,5 @@
+#[cfg(unix)]
+use rustix::process::getpid;
 #[cfg(windows)]
 use std::process::{Command, Stdio};
 
@@ -6,7 +8,7 @@ pub struct ProcessGroup(pub u32);
 impl ProcessGroup {
     #[cfg(unix)]
     pub fn kill(&self) {
-        let own = unsafe { libc::getpid() };
+        let own = getpid().as_raw_pid();
         let Some(pid) = libc::pid_t::try_from(self.0)
             .ok()
             .filter(|pid| *pid > 1 && *pid != own)

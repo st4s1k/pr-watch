@@ -73,3 +73,22 @@ fn smlogin_unregister_uses_safe_app_service_without_unsafe() {
         SystemError::Login(ServiceManagementError::JobNotFound.to_string()).to_string()
     );
 }
+
+#[test]
+fn smlogin_open_settings_is_safe_and_module_forbids_unsafe_code() {
+    let source = include_str!("../src/smlogin.rs");
+    assert!(
+        source.contains("#![forbid(unsafe_code)]"),
+        "smlogin.rs must forbid unsafe_code"
+    );
+    assert!(
+        !source.contains("objc2_service_management"),
+        "smlogin.rs must not import raw objc2_service_management"
+    );
+    let body = method_body(source, "fn open_settings(&self)");
+    assert!(
+        !body.contains("unsafe"),
+        "SmLogin::open_settings must not use unsafe: {body}"
+    );
+    assert!(body.contains("AppService::open_system_settings_login_items()"));
+}

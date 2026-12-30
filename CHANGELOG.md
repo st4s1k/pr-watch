@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from macOS login item management
+
+- **Fixed** Nothing changes for you. PR Watch now manages macOS Open at Login through `smappservice-rs` instead of raw `unsafe` calls in `crates/window/src/smlogin.rs`.
+- **Changed** `crates/window/src/smlogin.rs` now forbids `unsafe_code` at compile time, and `prw-window` drops its direct `objc2-service-management` dependency.
+
 ### Removed unsafe code from load readings
 
 - **Fixed** Nothing changes for you, only internal cleanup. Unix load readings now use `sysinfo::System::load_average` instead of an `unsafe` `libc::getloadavg` call.

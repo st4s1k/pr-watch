@@ -1,6 +1,7 @@
+#![forbid(unsafe_code)]
+
 use crate::loginitem::{LoginItem, LoginState};
 use crate::systemerror::SystemError;
-use objc2_service_management::SMAppService;
 use smappservice_rs::{AppService, ServiceManagementError, ServiceStatus, ServiceType};
 
 pub struct SmLogin;
@@ -31,6 +32,6 @@ impl LoginItem for SmLogin {
     }
 
     fn open_settings(&self) {
-        unsafe { SMAppService::openSystemSettingsLoginItems() };
+        AppService::open_system_settings_login_items();
     }
 }

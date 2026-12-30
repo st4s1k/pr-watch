@@ -419,18 +419,24 @@ impl Runner {
 
         if let Some(app) = here.app.clone() {
             tokio.spawn(async move {
-                let _ =
-                    tokio::task::spawn_blocking(move || AppRuntime::sweep_old_update(&app)).await;
+                if let Err(why) =
+                    tokio::task::spawn_blocking(move || AppRuntime::sweep_old_update(&app)).await
+                {
+                    tracing::debug!(%why, "sweep old update task failed");
+                }
             });
         }
 
         let left_dir = state_dir.clone();
         let left_parts = Arc::clone(&parts);
         tokio.spawn(async move {
-            let _ = tokio::task::spawn_blocking(move || {
+            if let Err(why) = tokio::task::spawn_blocking(move || {
                 Rogue::end_leftovers(&left_dir, left_parts.sessions());
             })
-            .await;
+            .await
+            {
+                tracing::debug!(%why, "end leftovers task failed");
+            }
         });
 
         let around = AppAround::new(

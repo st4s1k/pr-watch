@@ -794,7 +794,9 @@ impl Prw for BackendPrw {
         let (send, receive) = std::sync::mpsc::sync_channel(1);
         let wake = self.wake.clone();
         self.runtime.set_change_hook(Arc::new(move || {
-            let _ = send.try_send(());
+            if let Err(std::sync::mpsc::TrySendError::Disconnected(())) = send.try_send(()) {
+                tracing::debug!("changes hook: receiver disconnected");
+            }
             wake.now();
         }));
         Some(receive)

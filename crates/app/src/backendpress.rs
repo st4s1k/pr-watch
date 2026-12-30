@@ -464,7 +464,9 @@ impl BackendPress {
                 &format!("The window showed {key} {state} {gap_secs} s late"),
             );
             report.reporter = "PR Watch".into();
-            let _ = report.send(state_dir);
+            if report.send(state_dir).is_none() {
+                tracing::debug!("could not send draw lag report");
+            }
         }
     }
 

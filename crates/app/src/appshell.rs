@@ -35,7 +35,17 @@ impl AskedStore for FileAsked {
     }
 
     fn clear(&self) {
-        let _ = std::fs::remove_file(&self.0);
+        match std::fs::remove_file(&self.0) {
+            Ok(()) => {}
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => {}
+            Err(why) => {
+                tracing::debug!(
+                    path = %self.0.display(),
+                    %why,
+                    "could not remove login item asked marker"
+                );
+            }
+        }
     }
 }
 
@@ -86,7 +96,9 @@ impl AppAround {
             tokio.block_on(runtime.shutdown(&reason));
             Logs::new(&state_dir).line(DASHBOARD, &format!("Quit: app stopped ({reason})"));
             process::beside_the_check(|| then(&state_dir));
-            let _ = done.send("app stopped".into());
+            if let Err(why) = done.send("app stopped".into()) {
+                tracing::debug!(%why, "stop_then: receiver dropped before app stopped signal");
+            }
         });
         said
     }
@@ -94,7 +106,9 @@ impl AppAround {
     pub fn relaunch_failed(state_dir: &StateDir, why: &OpenError) {
         let said = format!("relaunch failed: {why}");
         Logs::new(state_dir).line(DASHBOARD, &said);
-        let _ = Report::new("app", "error", &said).send(state_dir);
+        if Report::new("app", "error", &said).send(state_dir).is_none() {
+            tracing::debug!("could not send relaunch failure report");
+        }
     }
 }
 
@@ -130,7 +144,9 @@ impl Around for AppAround {
         let mut error = Report::new("report", "error", message);
         error.detail = Some(detail.to_string()).filter(|detail| !detail.is_empty());
         error.reporter = "PR Watch".into();
-        let _ = error.send(&self.state_dir);
+        if error.send(&self.state_dir).is_none() {
+            tracing::debug!("could not send app report");
+        }
     }
 
     fn uninstalled(&self) {
@@ -153,7 +169,9 @@ impl Around for AppAround {
 
     fn wait_exit(&self, done: Option<Receiver<String>>, reason: &str) {
         let receiver = done.unwrap_or_else(|| self.stop_everything(reason));
-        let _ = receiver.recv();
+        if let Err(why) = receiver.recv() {
+            tracing::debug!(%why, "wait_exit: stop sender dropped before reply");
+        }
     }
 
     fn watch_swap(&self, program: PathBuf, every: Duration, wake: Context) -> Receiver<()> {
@@ -171,17 +189,16 @@ impl Around for AppAround {
         });
     }
 
+    #[cfg(target_os = "macos")]
     fn setup_notices(&self, heard: SyncSender<Heard>, ctx: Context, allow: bool) {
-        #[cfg(target_os = "macos")]
-        {
-            crate::notifier::Notifier::listen(heard, ctx);
-            if allow {
-                crate::notifier::Notifier::allow();
-            }
+        crate::notifier::Notifier::listen(heard, ctx);
+        if allow {
+            crate::notifier::Notifier::allow();
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = (heard, ctx, allow);
     }
+
+    #[cfg(not(target_os = "macos"))]
+    fn setup_notices(&self, _heard: SyncSender<Heard>, _ctx: Context, _allow: bool) {}
 
     fn login_asked(&self, path: PathBuf) -> Box<dyn AskedStore> {
         Box::new(FileAsked(path))

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in app
+
+- **Changed** Nothing changes for you, only internal code. `crates/app` now logs failed task joins, channel sends, file removals, and reports instead of discarding 14 results.
+
 ### Tell the chat session when you close a widget
 
 - **Fixed** When you close a chat widget with **Chat about this** or **Dismiss**, your next message or button press now tells the chat session.

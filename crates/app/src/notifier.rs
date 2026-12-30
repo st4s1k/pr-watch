@@ -55,7 +55,9 @@ impl Notifier {
         let sent = told.clone();
         let settings = RcBlock::new(move |settings: NonNull<UNNotificationSettings>| {
             let status = unsafe { settings.as_ref() }.authorizationStatus();
-            let _ = sent.try_send(status);
+            if let Err(why) = sent.try_send(status) {
+                tracing::debug!(%why, "notifier: settings receiver dropped before status");
+            }
         });
         center.getNotificationSettingsWithCompletionHandler(&settings);
         match answer.recv_timeout(WAIT) {
@@ -89,7 +91,9 @@ impl Notifier {
         );
         let (added, result) = sync_channel(1);
         let done = RcBlock::new(move |error: *mut NSError| {
-            let _ = added.try_send(error.is_null());
+            if let Err(why) = added.try_send(error.is_null()) {
+                tracing::debug!(%why, "notifier: add receiver dropped before result");
+            }
         });
         center.addNotificationRequest_withCompletionHandler(&request, Some(&done));
         match result.recv_timeout(WAIT) {
@@ -146,7 +150,9 @@ define_class!(
                 .targetContentIdentifier()
                 .map(|text| text.to_string());
             let tell = self.ivars();
-            let _ = tell.heard.try_send(Heard::of(target.as_deref()));
+            if let Err(why) = tell.heard.try_send(Heard::of(target.as_deref())) {
+                tracing::debug!(%why, "notifier: click channel full or closed");
+            }
             tell.wake.request_repaint();
             done.call(());
         }

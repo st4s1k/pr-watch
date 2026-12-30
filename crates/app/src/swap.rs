@@ -15,7 +15,9 @@ impl Swap {
             std::thread::sleep(every);
             match Self::stamp(&program) {
                 Some(now) if Some(&now) != first.as_ref() => {
-                    let _ = told.send(());
+                    if let Err(why) = told.send(()) {
+                        tracing::debug!(%why, "swap watch: receiver dropped before signal");
+                    }
                     wake.request_repaint();
                     return;
                 }

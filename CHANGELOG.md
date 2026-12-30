@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from system computer helpers
+
+- **Fixed** Nothing changes for you, only internal cleanup. `Computer` now uses `rustix`, `nix`, `libproc`, `sysinfo`, and `win-custody` instead of `unsafe` calls.
+- **Changed** `computer.rs` now forbids `unsafe_code` at compile time and adds regression tests for user ids, thread time, and system load.
+
 ### Removed unsafe code from Unix and macOS process ancestor lookups
 
 - **Fixed** Nothing changes for you, only internal cleanup. `Ancestors::parent` on macOS now reads parent process ids through `proc_pidinfo` instead of `unsafe` `libc` calls.

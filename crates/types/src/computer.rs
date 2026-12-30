@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use num_traits::ToPrimitive;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -138,7 +140,9 @@ impl Computer {
 
 #[cfg(unix)]
 fn cpu_used(who: nix::sys::resource::UsageWho) -> Option<Duration> {
-    let usage = nix::sys::resource::getrusage(who).ok()?;
+    let Ok(usage) = nix::sys::resource::getrusage(who) else {
+        return None;
+    };
     let spent = |time: nix::sys::time::TimeVal| {
         Duration::new(
             u64::try_from(time.tv_sec()).unwrap_or_default(),
@@ -192,13 +196,7 @@ fn footprint_bytes() -> Option<u64> {
 
 #[cfg(unix)]
 fn load_average() -> f64 {
-    let mut one = [0f64; 1];
-    let got = unsafe { libc::getloadavg(one.as_mut_ptr(), 1) };
-    if got < 1 {
-        0.0
-    } else {
-        one[0]
-    }
+    sysinfo::System::load_average().map_or(0.0, |avg| avg.one)
 }
 
 #[cfg(not(unix))]

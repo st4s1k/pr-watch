@@ -116,27 +116,6 @@ fn has_unsafe_token(line: &str) -> bool {
     false
 }
 
-fn fn_slice<'a>(source: &'a str, needle: &str) -> &'a str {
-    let Some(start) = source.find(needle) else {
-        panic!("missing {needle} in computer.rs");
-    };
-    let tail = &source[start..];
-    let mut depth = 0usize;
-    let mut opened = false;
-    for (idx, ch) in tail.char_indices() {
-        if ch == '{' {
-            depth += 1;
-            opened = true;
-        } else if ch == '}' {
-            depth -= 1;
-            if opened && depth == 0 {
-                return &tail[..=idx];
-            }
-        }
-    }
-    panic!("unclosed block for {needle} in computer.rs");
-}
-
 #[test]
 #[cfg(unix)]
 fn user_id_matches_current_user_uid() {
@@ -157,68 +136,6 @@ fn user_id_matches_current_user_uid() {
         panic!("remove temp file {}: {err}", path.display());
     }
     assert_eq!(Computer::user_id(), meta.uid());
-
-    let source = include_str!("../computer.rs");
-    let slice = fn_slice(source, "#[cfg(unix)]\n    pub fn user_id() -> u32");
-    assert!(
-        !slice.lines().any(has_unsafe_token),
-        "user_id must not use unsafe code"
-    );
-}
-
-#[test]
-fn unix_alive_has_no_unsafe_code() {
-    let source = include_str!("../computer.rs");
-    let slice = fn_slice(source, "#[cfg(unix)]\n    pub fn alive(pid: u32) -> bool");
-    assert!(
-        !slice.lines().any(has_unsafe_token),
-        "unix alive must not use unsafe code"
-    );
-}
-
-#[test]
-fn windows_alive_has_no_unsafe_code() {
-    let source = include_str!("../computer.rs");
-    let slice = fn_slice(
-        source,
-        "#[cfg(windows)]\n    pub fn alive(pid: u32) -> bool",
-    );
-    assert!(
-        !slice.lines().any(has_unsafe_token),
-        "windows alive must not use unsafe code"
-    );
-    assert!(
-        !source.contains("CloseHandle"),
-        "computer.rs must not call CloseHandle directly"
-    );
-}
-
-#[test]
-fn cpu_used_has_no_unsafe_code() {
-    let source = include_str!("../computer.rs");
-    let slice = fn_slice(source, "fn cpu_used(");
-    assert!(
-        !slice.lines().any(has_unsafe_token),
-        "cpu_used must not use unsafe code"
-    );
-    assert!(
-        !source.contains("libc::getrusage") && !source.contains("libc::rusage"),
-        "computer.rs must not reference libc::getrusage or libc::rusage"
-    );
-}
-
-#[test]
-fn thread_cpu_used_has_no_unsafe_code() {
-    let source = include_str!("../computer.rs");
-    let slice = fn_slice(source, "fn thread_cpu_used()");
-    assert!(
-        !slice.lines().any(has_unsafe_token),
-        "thread_cpu_used must not use unsafe code"
-    );
-    assert!(
-        !source.contains("libc::clock_gettime") && !source.contains("libc::timespec"),
-        "computer.rs must not reference libc::clock_gettime or libc::timespec"
-    );
 }
 
 #[test]
@@ -243,18 +160,26 @@ fn thread_cpu_grows_while_thread_works() {
 }
 
 #[test]
-fn footprint_bytes_has_no_unsafe_code() {
+fn load_returns_a_finite_non_negative_number() {
+    let load = Computer::load();
+    assert!(load.is_finite() && load >= 0.0, "unexpected load: {load}");
+}
+
+#[test]
+fn computer_has_no_unsafe_code_and_forbids_unsafe_code() {
     let source = include_str!("../computer.rs");
-    let slice = fn_slice(
-        source,
-        "#[cfg(target_os = \"macos\")]\nfn footprint_bytes()",
+    let hits: Vec<(usize, &str)> = source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| has_unsafe_token(line))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "computer.rs must have no unsafe blocks or functions, found: {hits:?}"
     );
     assert!(
-        !slice.lines().any(has_unsafe_token),
-        "footprint_bytes must not use unsafe code"
-    );
-    assert!(
-        !source.contains("libc::proc_pid_rusage") && !source.contains("libc::rusage_info_v2"),
-        "computer.rs must not reference libc::proc_pid_rusage or libc::rusage_info_v2"
+        source.contains("#![forbid(unsafe_code)]"),
+        "computer.rs must forbid unsafe_code"
     );
 }

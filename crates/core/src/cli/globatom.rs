@@ -107,7 +107,15 @@ impl GlobAtom {
         {
             return false;
         }
+        let mut trimmed = part;
+        while let [Self::Raw(b'*'), rest @ ..] = trimmed {
+            trimmed = rest;
+        }
+        if trimmed.is_empty() {
+            return false;
+        }
         Self::glob_atoms_match(part, b"tokens", true)
+            || Self::glob_atoms_match_prefix(trimmed, b"tokens", true)
     }
 
     fn split_segments(atoms: &[Self], split_backslash: bool) -> Vec<&[Self]> {
@@ -134,18 +142,30 @@ impl GlobAtom {
     }
 
     fn glob_atoms_match(pat: &[Self], target: &[u8], case_insensitive: bool) -> bool {
+        Self::match_atoms(pat, target, case_insensitive, false)
+    }
+
+    fn glob_atoms_match_prefix(pat: &[Self], target: &[u8], case_insensitive: bool) -> bool {
+        Self::match_atoms(pat, target, case_insensitive, true)
+    }
+
+    fn match_atoms(pat: &[Self], target: &[u8], case_insensitive: bool, prefix: bool) -> bool {
+        if prefix && target.is_empty() {
+            return true;
+        }
         match pat {
             [] => target.is_empty(),
             [Self::Raw(b'*'), Self::Raw(b'*'), ..] => {
-                Self::glob_atoms_match(&pat[1..], target, case_insensitive)
+                Self::match_atoms(&pat[1..], target, case_insensitive, prefix)
             }
             [Self::Raw(b'*'), rest @ ..] => {
-                Self::glob_atoms_match(rest, target, case_insensitive)
+                Self::match_atoms(rest, target, case_insensitive, prefix)
                     || (!target.is_empty()
-                        && Self::glob_atoms_match(pat, &target[1..], case_insensitive))
+                        && Self::match_atoms(pat, &target[1..], case_insensitive, prefix))
             }
             [Self::Raw(b'?'), rest @ ..] => {
-                !target.is_empty() && Self::glob_atoms_match(rest, &target[1..], case_insensitive)
+                !target.is_empty()
+                    && Self::match_atoms(rest, &target[1..], case_insensitive, prefix)
             }
             [Self::Raw(b'['), rest @ ..] => {
                 let Some((&ch, tail)) = target.split_first() else {
@@ -153,11 +173,11 @@ impl GlobAtom {
                 };
                 match Self::bracket_matches(rest, ch, case_insensitive) {
                     Some((matched, after)) => {
-                        matched && Self::glob_atoms_match(after, tail, case_insensitive)
+                        matched && Self::match_atoms(after, tail, case_insensitive, prefix)
                     }
                     None => {
                         Self::byte_matches(b'[', ch, case_insensitive)
-                            && Self::glob_atoms_match(rest, tail, case_insensitive)
+                            && Self::match_atoms(rest, tail, case_insensitive, prefix)
                     }
                 }
             }
@@ -165,7 +185,7 @@ impl GlobAtom {
                 target.split_first(),
                 Some((&ch, tail))
                     if Self::byte_matches(atom.byte(), ch, case_insensitive)
-                        && Self::glob_atoms_match(rest, tail, case_insensitive)
+                        && Self::match_atoms(rest, tail, case_insensitive, prefix)
             ),
         }
     }

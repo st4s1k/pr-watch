@@ -38,6 +38,13 @@ impl AgyGuardDir {
         &self.root
     }
 
+    pub fn verify(root: &Path) -> Result<(), TurnError> {
+        Self::verify_owned_dir(root)?;
+        let agents = root.join(".agents");
+        Self::verify_owned_dir(&agents)?;
+        Self::verify_owned_file(&agents.join("hooks.json"))
+    }
+
     fn random_name() -> Result<String, TurnError> {
         const HEX: &[u8; 16] = b"0123456789abcdef";
         let mut bytes = [0u8; 16];
@@ -68,32 +75,7 @@ impl AgyGuardDir {
     }
 
     fn verify_owned_dir(path: &Path) -> Result<(), TurnError> {
-        let meta =
-            std::fs::symlink_metadata(path).map_err(|why| TurnError::Said(why.to_string()))?;
-        if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
-            return Err(TurnError::Said(format!(
-                "guard folder {} is not a private directory",
-                path.display()
-            )));
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::{MetadataExt, PermissionsExt};
-            let me = Computer::user_id();
-            if meta.uid() != me {
-                return Err(TurnError::Said(format!(
-                    "guard folder {} is not owned by the current user",
-                    path.display()
-                )));
-            }
-            if meta.permissions().mode() & UNIX_RWX_BITS != 0o700 {
-                return Err(TurnError::Said(format!(
-                    "guard folder {} does not have 0700 permissions",
-                    path.display()
-                )));
-            }
-        }
-        Ok(())
+        Self::verify_owned_entry(path, true, "guard folder")
     }
 
     fn write_private_new_file(path: &Path, bytes: &[u8]) -> Result<(), TurnError> {
@@ -117,22 +99,40 @@ impl AgyGuardDir {
     }
 
     fn verify_owned_file(path: &Path) -> Result<(), TurnError> {
+        Self::verify_owned_entry(path, false, "guard hooks file")
+    }
+
+    fn verify_owned_entry(path: &Path, expect_dir: bool, label: &str) -> Result<(), TurnError> {
         let meta =
             std::fs::symlink_metadata(path).map_err(|why| TurnError::Said(why.to_string()))?;
-        if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+        let kind_ok = if expect_dir {
+            meta.file_type().is_dir()
+        } else {
+            meta.file_type().is_file()
+        };
+        if meta.file_type().is_symlink() || !kind_ok {
             return Err(TurnError::Said(format!(
-                "guard hooks file {} is not a private file",
-                path.display()
+                "{label} {} is not a private {}",
+                path.display(),
+                if expect_dir { "directory" } else { "file" }
             )));
         }
         #[cfg(unix)]
         {
             use std::os::unix::fs::{MetadataExt, PermissionsExt};
             let me = Computer::user_id();
-            if meta.uid() != me || meta.permissions().mode() & UNIX_RWX_BITS != 0o600 {
+            if meta.uid() != me {
                 return Err(TurnError::Said(format!(
-                    "guard hooks file {} is not a private file owned by the current user",
+                    "{label} {} is not owned by the current user",
                     path.display()
+                )));
+            }
+            let expected_mode = if expect_dir { 0o700 } else { 0o600 };
+            if meta.permissions().mode() & UNIX_RWX_BITS != expected_mode {
+                return Err(TurnError::Said(format!(
+                    "{label} {} does not have {:04o} permissions",
+                    path.display(),
+                    expected_mode
                 )));
             }
         }

@@ -32,8 +32,13 @@ pub(crate) struct SortTurn {
 
 impl SortTurn {
     fn is_tokens(path: &std::path::Path) -> bool {
-        path.components()
-            .any(|part| part.as_os_str().eq_ignore_ascii_case("tokens"))
+        path.components().any(|part| {
+            part.as_os_str()
+                .to_string_lossy()
+                .as_bytes()
+                .get(..6)
+                .is_some_and(|head| head.eq_ignore_ascii_case(b"tokens"))
+        })
     }
 
     fn run(&self, claude: &dyn Provider) -> Result<String, TurnError> {
@@ -134,3 +139,7 @@ impl Sorting {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/sorting.rs"]
+mod tests;

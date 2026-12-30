@@ -20,13 +20,17 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
         no_tools: false,
         use_credits: false,
     };
-    let args = agy_args(&turn, Some(Path::new("/work/guard")));
+    let guard = AgyGuardDir::create(&[]).unwrap();
+    let args = agy_args(&turn, Some(guard.path())).unwrap();
+    let guard_str = guard.path().display().to_string();
     assert!(args.windows(2).any(|w| w == ["-p", "sort PRJ-11"]));
     assert!(args.windows(2).any(|w| w == ["--output-format", "json"]));
     assert!(args.windows(2).any(|w| w == ["--print-timeout", "90s"]));
     assert!(args.contains(&"--disable-slash-commands".to_string()));
     assert!(args.contains(&"--sandbox".to_string()));
-    assert!(args.windows(2).any(|w| w == ["--add-dir", "/work/guard"]));
+    assert!(args
+        .windows(2)
+        .any(|w| w == ["--add-dir", guard_str.as_str()]));
     assert!(args.windows(2).any(|w| w == ["--model", "gemini-4-neon"]));
     assert!(!args.contains(&"--effort".to_string()));
     let pos = args.iter().position(|a| a == "--settings").unwrap();
@@ -38,7 +42,7 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
         .filter_map(Value::as_str)
         .collect();
     assert_eq!(trusted.first().copied(), Some("/work/state"));
-    assert!(trusted.contains(&"/work/guard"), "{trusted:?}");
+    assert!(trusted.contains(&guard_str.as_str()), "{trusted:?}");
     assert_eq!(settings["permissions"]["deny"], json!(AGY_READ_ONLY_DENY));
     assert_eq!(settings["orchestrator"]["enabled"], true);
     assert_eq!(settings["useG1Credits"], json!(false));
@@ -59,7 +63,8 @@ fn agy_turn_includes_reads_and_skills_and_claude_read_rule_formats_per_os() {
         no_tools: false,
         use_credits: false,
     };
-    let args = agy_args(&turn, None);
+    let guard = AgyGuardDir::create(&[]).unwrap();
+    let args = agy_args(&turn, Some(guard.path())).unwrap();
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     let trusted: Vec<&str> = settings["trustedWorkspaces"]
@@ -131,7 +136,7 @@ fn zero_tool_turn_passes_empty_tools_for_claude_and_deny_all_for_agy() {
         cli: Cli::Agy,
         ..claude_turn
     };
-    let args = agy_args(&agy_turn, None);
+    let args = agy_args(&agy_turn, None).unwrap();
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     assert!(settings.get("trustedWorkspaces").is_none());
@@ -142,7 +147,7 @@ fn zero_tool_turn_passes_empty_tools_for_claude_and_deny_all_for_agy() {
         use_credits: true,
         ..agy_turn
     };
-    let args = agy_args(&agy_credits_zero_tool, None);
+    let args = agy_args(&agy_credits_zero_tool, None).unwrap();
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     assert_eq!(settings["useG1Credits"], json!(true));
@@ -152,7 +157,8 @@ fn zero_tool_turn_passes_empty_tools_for_claude_and_deny_all_for_agy() {
         no_tools: false,
         ..agy_credits_zero_tool
     };
-    let args = agy_args(&agy_credits_tools, None);
+    let guard = AgyGuardDir::create(&[]).unwrap();
+    let args = agy_args(&agy_credits_tools, Some(guard.path())).unwrap();
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     assert_eq!(settings["useG1Credits"], json!(true));
@@ -182,7 +188,8 @@ fn agy_read_only_turn_denies_write_network_mcp_and_tokens() {
         no_tools: false,
         use_credits: false,
     };
-    let args = agy_args(&turn, None);
+    let guard = AgyGuardDir::create(&[]).unwrap();
+    let args = agy_args(&turn, Some(guard.path())).unwrap();
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     let denies: Vec<&str> = settings["permissions"]["deny"]
@@ -217,14 +224,9 @@ fn agy_read_only_turn_denies_write_network_mcp_and_tokens() {
     }
 }
 
-#[cfg(unix)]
 #[test]
-fn agy_args_does_not_trust_a_symlinked_guard_dir() {
+fn agy_args_refuses_missing_or_unverified_guard_dir() {
     let dir = testkit::Sandbox::answering(&json!([]));
-    let target = dir.root().join("real-target");
-    let link = dir.root().join("guard-link");
-    std::fs::create_dir_all(&target).unwrap();
-    std::os::unix::fs::symlink(&target, &link).unwrap();
     let flags = ModelFlags::default();
     let turn = Turn {
         cli: Cli::Agy,
@@ -237,25 +239,90 @@ fn agy_args_does_not_trust_a_symlinked_guard_dir() {
         no_tools: false,
         use_credits: false,
     };
-    let args = agy_args(&turn, Some(&link));
-    let pos = args.iter().position(|a| a == "--settings").unwrap();
-    let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
-    let trusted: Vec<&str> = settings["trustedWorkspaces"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(Value::as_str)
-        .collect();
-    let add_dirs: Vec<&str> = args
+
+    assert!(
+        agy_args(&turn, None).is_err(),
+        "tool-enabled agy turn must refuse missing guard_dir"
+    );
+    assert!(
+        agy_args(&turn, Some(&dir.root().join("missing-guard"))).is_err(),
+        "tool-enabled agy turn must refuse non-existent guard_dir"
+    );
+
+    let regular_file = dir.root().join("not-a-dir");
+    std::fs::write(&regular_file, b"{}").unwrap();
+    assert!(
+        agy_args(&turn, Some(&regular_file)).is_err(),
+        "tool-enabled agy turn must refuse regular file guard_dir"
+    );
+
+    let missing_hooks = AgyGuardDir::create_at(dir.root().join("missing-hooks"), &[]).unwrap();
+    std::fs::remove_file(missing_hooks.path().join(".agents").join("hooks.json")).unwrap();
+    assert!(
+        agy_args(&turn, Some(missing_hooks.path())).is_err(),
+        "tool-enabled agy turn must refuse missing .agents/hooks.json"
+    );
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        let target = dir.root().join("real-target");
+        let link = dir.root().join("guard-link");
+        std::fs::create_dir_all(&target).unwrap();
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        assert!(
+            agy_args(&turn, Some(&link)).is_err(),
+            "tool-enabled agy turn must refuse symlinked guard_dir"
+        );
+
+        let permissive_dir =
+            AgyGuardDir::create_at(dir.root().join("permissive-dir"), &[]).unwrap();
+        std::fs::set_permissions(
+            permissive_dir.path(),
+            std::fs::Permissions::from_mode(0o0777),
+        )
+        .unwrap();
+        assert!(
+            agy_args(&turn, Some(permissive_dir.path())).is_err(),
+            "tool-enabled agy turn must refuse 0o777 guard_dir"
+        );
+        std::fs::set_permissions(
+            permissive_dir.path(),
+            std::fs::Permissions::from_mode(0o700),
+        )
+        .unwrap();
+
+        let symlink_hooks = AgyGuardDir::create_at(dir.root().join("symlink-hooks"), &[]).unwrap();
+        let hooks_path = symlink_hooks.path().join(".agents").join("hooks.json");
+        let real_hooks = dir.root().join("other-hooks.json");
+        std::fs::write(&real_hooks, b"{}").unwrap();
+        std::fs::remove_file(&hooks_path).unwrap();
+        std::os::unix::fs::symlink(&real_hooks, &hooks_path).unwrap();
+        assert!(
+            agy_args(&turn, Some(symlink_hooks.path())).is_err(),
+            "tool-enabled agy turn must refuse symlinked .agents/hooks.json"
+        );
+
+        let permissive_hooks =
+            AgyGuardDir::create_at(dir.root().join("permissive-hooks"), &[]).unwrap();
+        std::fs::set_permissions(
+            permissive_hooks.path().join(".agents").join("hooks.json"),
+            std::fs::Permissions::from_mode(0o0644),
+        )
+        .unwrap();
+        assert!(
+            agy_args(&turn, Some(permissive_hooks.path())).is_err(),
+            "tool-enabled agy turn must refuse 0o644 .agents/hooks.json"
+        );
+    }
+
+    let valid = AgyGuardDir::create_at(dir.root().join("valid-guard"), &[]).unwrap();
+    let args = agy_args(&turn, Some(valid.path())).expect("valid guard_dir accepted");
+    let valid_str = valid.path().display().to_string();
+    assert!(args
         .windows(2)
-        .filter(|pair| pair[0] == "--add-dir")
-        .map(|pair| pair[1].as_str())
-        .collect();
-    let link_str = link.display().to_string();
-    let target_str = target.display().to_string();
-    assert!(!trusted.contains(&link_str.as_str()), "{trusted:?}");
-    assert!(!trusted.contains(&target_str.as_str()), "{trusted:?}");
-    assert!(!add_dirs.contains(&link_str.as_str()), "{add_dirs:?}");
+        .any(|pair| pair == ["--add-dir", valid_str.as_str()]));
 }
 
 #[cfg(target_os = "macos")]

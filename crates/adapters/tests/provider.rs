@@ -331,16 +331,36 @@ fn claude_sorting_turn_attaches_read_only_guard_hook_and_denies_token_globs() {
         .flatten()
         .filter_map(serde_json::Value::as_str)
         .collect();
+    assert_eq!(
+        settings["disableAllHooks"],
+        serde_json::json!(false),
+        "tool-enabled claude sorting turn must force disableAllHooks to false: {settings}"
+    );
     for expected in [
         "Read(**/tokens)",
         "Read(**/tokens*)",
         "Read(**/tokens/**)",
+        "Read(//**/tokens)",
+        "Read(//**/tokens*)",
+        "Read(//**/tokens/**)",
         "Grep(**/tokens)",
         "Grep(**/tokens*)",
         "Grep(**/tokens/**)",
+        "Grep(//**/tokens)",
+        "Grep(//**/tokens*)",
+        "Grep(//**/tokens/**)",
         "Glob(**/tokens)",
         "Glob(**/tokens*)",
         "Glob(**/tokens/**)",
+        "Glob(//**/tokens)",
+        "Glob(//**/tokens*)",
+        "Glob(//**/tokens/**)",
+        "LS(**/tokens)",
+        "LS(**/tokens*)",
+        "LS(**/tokens/**)",
+        "LS(//**/tokens)",
+        "LS(//**/tokens*)",
+        "LS(//**/tokens/**)",
     ] {
         assert!(
             denied.contains(&expected),

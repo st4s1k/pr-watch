@@ -768,3 +768,135 @@ fn shell_and_search_tools_refuse_cross_slash_brackets_posix_classes_and_escaped_
         assert_eq!(out.code, 0, "agy read_only must allow {ok}: {}", out.err);
     }
 }
+
+#[test]
+fn read_only_guard_refuses_tokens_prefix_files_symlinks_and_globs() {
+    let (s, folder) = world();
+    let tokens_file = std::path::Path::new(&folder).join("tokens.json");
+    std::fs::write(&tokens_file, "{}").unwrap();
+    let tokens_path = tokens_file.to_string_lossy().into_owned();
+    let read_only = json!({
+        "kind": "plan",
+        "read_only": true,
+        "folders": [],
+        "read": [&folder],
+    })
+    .to_string();
+    let review = json!({"kind": "review", "folders": [&folder]}).to_string();
+    let build = json!({"kind": "build", "folders": [&folder]}).to_string();
+
+    let agy_call = |tool: &str, args: serde_json::Value| {
+        json!({
+            "cwd": &folder,
+            "conversationId": "conv-1",
+            "toolCall": {"name": tool, "args": args},
+        })
+    };
+
+    let claude_read =
+        json!({"tool_name": "Read", "tool_input": {"file_path": &tokens_path}, "cwd": &folder});
+    let out = hook(&s, &read_only, &claude_read);
+    assert!(
+        refused(&out),
+        "claude read_only must refuse tokens.json: {}",
+        out.err
+    );
+    let agy_read = agy_call("read_file", json!({"Path": &tokens_path}));
+    let out = check_for(Cli::Agy, &s, &read_only, &agy_read);
+    assert!(
+        refused(&out),
+        "agy read_only must refuse tokens.json: {}",
+        out.err
+    );
+
+    #[cfg(unix)]
+    {
+        let link = std::path::Path::new(&folder).join("note.md");
+        std::os::unix::fs::symlink(&tokens_file, &link).unwrap();
+        let link_path = link.to_string_lossy().into_owned();
+        let claude_link =
+            json!({"tool_name": "Read", "tool_input": {"file_path": &link_path}, "cwd": &folder});
+        let out = hook(&s, &read_only, &claude_link);
+        assert!(
+            refused(&out),
+            "claude read_only must refuse symlink to tokens.json: {}",
+            out.err
+        );
+        let agy_link = agy_call("read_file", json!({"Path": &link_path}));
+        let out = check_for(Cli::Agy, &s, &read_only, &agy_link);
+        assert!(
+            refused(&out),
+            "agy read_only must refuse symlink to tokens.json: {}",
+            out.err
+        );
+    }
+
+    for pattern in [
+        "tokens.json",
+        "**/tokens.json",
+        "**/[t]okens.json",
+        "**/tokens-*",
+        "**/tokens?*",
+    ] {
+        for bad in [
+            json!({"tool_name": "Glob", "tool_input": {"pattern": pattern}, "cwd": &folder}),
+            json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": pattern}, "cwd": &folder}),
+        ] {
+            let out = hook(&s, &read_only, &bad);
+            assert!(
+                refused(&out),
+                "claude read_only must refuse {bad}: {}",
+                out.err
+            );
+        }
+        for bad in [
+            agy_call(
+                "find_by_name",
+                json!({"SearchDirectory": &folder, "Pattern": pattern}),
+            ),
+            agy_call(
+                "grep_search",
+                json!({"SearchPath": &folder, "Query": "secret", "Includes": [pattern]}),
+            ),
+        ] {
+            let out = check_for(Cli::Agy, &s, &read_only, &bad);
+            assert!(
+                refused(&out),
+                "agy read_only must refuse {bad}: {}",
+                out.err
+            );
+        }
+    }
+
+    for lim in [&review, &build] {
+        let out = hook(
+            &s,
+            lim,
+            &json!({"tool_name": "Glob", "tool_input": {"pattern": "**/tokens.rs"}, "cwd": &folder}),
+        );
+        assert_eq!(
+            out.code, 0,
+            "non-read_only session must allow Glob(\"**/tokens.rs\"): {}",
+            out.err
+        );
+    }
+
+    for ok in ["**/*.rs", "*.rs"] {
+        let out = hook(
+            &s,
+            &read_only,
+            &json!({"tool_name": "Glob", "tool_input": {"pattern": ok}, "cwd": &folder}),
+        );
+        assert_eq!(out.code, 0, "claude read_only must allow {ok}: {}", out.err);
+        let out = check_for(
+            Cli::Agy,
+            &s,
+            &read_only,
+            &agy_call(
+                "find_by_name",
+                json!({"SearchDirectory": &folder, "Pattern": ok}),
+            ),
+        );
+        assert_eq!(out.code, 0, "agy read_only must allow {ok}: {}", out.err);
+    }
+}

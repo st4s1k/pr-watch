@@ -118,15 +118,17 @@ fn write_private_new_file_checks_mode_without_literal_0o777() {
 #[test]
 fn verify_owned_file_rejects_permissive_or_symlinked_file_without_unsafe_or_0o777() {
     let source = include_str!("../agyguard.rs");
-    let body = function_body(source, "verify_owned_file");
-    assert!(
-        !body.contains("unsafe {"),
-        "verify_owned_file must not use unsafe blocks"
-    );
-    assert!(
-        !body.contains("0o777"),
-        "verify_owned_file must not contain literal 0o777"
-    );
+    for name in ["verify_owned_file", "verify_owned_entry"] {
+        let body = function_body(source, name);
+        assert!(
+            !body.contains("unsafe {"),
+            "{name} must not use unsafe blocks"
+        );
+        assert!(
+            !body.contains("0o777"),
+            "{name} must not contain literal 0o777"
+        );
+    }
 
     let dir = unique_temp_dir("part5");
     AgyGuardDir::create_private_new_dir(&dir).expect("private dir created");

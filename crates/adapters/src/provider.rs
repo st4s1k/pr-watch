@@ -21,16 +21,31 @@ use prw_types::clock;
 const MESSAGE_TOOLS: &str = "SendMessage,ToolSearch";
 const TOOLS: &str = "Read,Glob,Grep,Skill";
 const SKILLS: [&str; 2] = ["ticket-workflow", "prw-ticket-workflow"];
-const CLAUDE_TOKENS_DENY: [&str; 9] = [
+const CLAUDE_TOKENS_DENY: [&str; 24] = [
     "Read(**/tokens)",
     "Read(**/tokens*)",
     "Read(**/tokens/**)",
+    "Read(//**/tokens)",
+    "Read(//**/tokens*)",
+    "Read(//**/tokens/**)",
     "Grep(**/tokens)",
     "Grep(**/tokens*)",
     "Grep(**/tokens/**)",
+    "Grep(//**/tokens)",
+    "Grep(//**/tokens*)",
+    "Grep(//**/tokens/**)",
     "Glob(**/tokens)",
     "Glob(**/tokens*)",
     "Glob(**/tokens/**)",
+    "Glob(//**/tokens)",
+    "Glob(//**/tokens*)",
+    "Glob(//**/tokens/**)",
+    "LS(**/tokens)",
+    "LS(**/tokens*)",
+    "LS(**/tokens/**)",
+    "LS(//**/tokens)",
+    "LS(//**/tokens*)",
+    "LS(//**/tokens/**)",
 ];
 const AGY_READ_ONLY_DENY: [&str; 28] = [
     "command(*)",
@@ -149,6 +164,7 @@ impl HostProvider {
             }
         });
         if !turn.no_tools {
+            settings["disableAllHooks"] = json!(false);
             let command = Self::read_only_guard_command(Cli::Claude, &folders)?;
             let guard_settings: Value =
                 serde_json::from_str(&Hooks::claude_guard_settings(&command))
@@ -200,10 +216,9 @@ impl HostProvider {
         let guard_dir = (!turn.no_tools)
             .then(|| AgyGuardDir::create(&Self::folders(turn)))
             .transpose()?;
+        let args = agy_args(turn, guard_dir.as_ref().map(AgyGuardDir::path))?;
         let mut command = Command::new(agy);
-        env::quiet(&mut command)
-            .args(agy_args(turn, guard_dir.as_ref().map(AgyGuardDir::path)))
-            .current_dir(turn.folder);
+        env::quiet(&mut command).args(args).current_dir(turn.folder);
         match process::run(command, "agy", turn.limit) {
             Ok(reply) => Ok(agy_response(&reply.out)),
             Err(Failed::TimedOut) => Err(TurnError::TurnTimedOut(turn.name.to_string())),
@@ -234,7 +249,7 @@ fn agy_response(raw: &str) -> String {
         .unwrap_or_else(|| raw.to_string())
 }
 
-fn agy_args(turn: &Turn, guard_dir: Option<&Path>) -> Vec<String> {
+fn agy_args(turn: &Turn, guard_dir: Option<&Path>) -> Result<Vec<String>, TurnError> {
     let timeout = format!("{}s", turn.limit.as_secs().max(1));
     let mut settings = Map::new();
     let mut add_dirs = Vec::new();
@@ -251,24 +266,22 @@ fn agy_args(turn: &Turn, guard_dir: Option<&Path>) -> Vec<String> {
                 add_dirs.push(text);
             }
         }
-        if let Some(dir) = guard_dir {
-            let is_symlink =
-                std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.file_type().is_symlink());
-            if !is_symlink {
-                let text = dir.display().to_string();
-                if !trusted.contains(&text) {
-                    trusted.push(text.clone());
-                }
-                if let Ok(real) = prw_types::hostpath::HostPath::canonical(dir) {
-                    let real_text = real.display().to_string();
-                    if !trusted.contains(&real_text) {
-                        trusted.push(real_text);
-                    }
-                }
-                if !add_dirs.contains(&text) {
-                    add_dirs.push(text);
-                }
+        let dir = guard_dir.ok_or_else(|| {
+            TurnError::Said("read-only agy turn requires a verified guard folder".into())
+        })?;
+        AgyGuardDir::verify(dir)?;
+        let text = dir.display().to_string();
+        if !trusted.contains(&text) {
+            trusted.push(text.clone());
+        }
+        if let Ok(real) = prw_types::hostpath::HostPath::canonical(dir) {
+            let real_text = real.display().to_string();
+            if !trusted.contains(&real_text) {
+                trusted.push(real_text);
             }
+        }
+        if !add_dirs.contains(&text) {
+            add_dirs.push(text);
         }
         settings.insert("trustedWorkspaces".into(), json!(trusted));
         settings.insert("permissions".into(), json!({"deny": AGY_READ_ONLY_DENY}));
@@ -302,7 +315,7 @@ fn agy_args(turn: &Turn, guard_dir: Option<&Path>) -> Vec<String> {
             args.push(value.into());
         }
     }
-    args
+    Ok(args)
 }
 
 fn read() -> Result<Plan, PlanError> {

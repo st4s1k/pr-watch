@@ -297,9 +297,13 @@ impl Limits {
         [resolve(&expanded, cwd), clean(&expanded, cwd)]
             .iter()
             .any(|candidate| {
-                candidate
-                    .components()
-                    .any(|part| part.as_os_str().eq_ignore_ascii_case("tokens"))
+                candidate.components().any(|part| {
+                    part.as_os_str()
+                        .to_string_lossy()
+                        .as_bytes()
+                        .get(..6)
+                        .is_some_and(|head| head.eq_ignore_ascii_case(b"tokens"))
+                })
             })
     }
 

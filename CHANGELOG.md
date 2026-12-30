@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Hardened sorting-turn guard hooks and token-prefix checks
+
+- **Fixed** Claude sorting turns now set `disableAllHooks` to `false` so user or repo hook settings cannot disable the read-only guard.
+  Claude deny rules now also cover `LS` and filesystem-root `//**/tokens` paths across `Read`, `Grep`, `Glob`, and `LS`.
+- **Fixed** Antigravity sorting turns now refuse to start unless the guard folder, `.agents`, and `.agents/hooks.json` pass private ownership and permission checks.
+- **Fixed** Read-only sorting turns and guard checks now block `tokens*` files, symlinks, and wildcard patterns such as `**/tokens.json` and `**/[t]okens.json`.
+  Normal review and build sessions still allow reading `**/tokens.rs` inside your repository.
+
 ### Fixed security scan hits in Antigravity guard folder checks
 
 - **Fixed** Nothing changes for you, only internal cleanup. `AgyGuardDir` now reads the current user ID through `Computer::user_id` instead of calling `unsafe` `libc::geteuid`.

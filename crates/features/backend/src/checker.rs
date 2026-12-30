@@ -568,8 +568,58 @@ impl Checker {
         #[cfg(not(feature = "plus"))]
         let jira = JiraStep::skipped("reviews-only edition");
         round.run(Place::After);
-        let report = read.report(repos.len(), names, answers, jira);
+        let slack = self.read_slack(round.conn, &settings, round.now);
+        let mut report = read.report(repos.len(), names, answers, jira);
+        report.slack = slack;
         Ok(report)
+    }
+
+    fn read_slack(&self, conn: &Db, settings: &Settings, now: i64) -> JiraStep {
+        let cfg = settings.slack();
+        if !cfg.on {
+            return JiraStep::skipped("off");
+        }
+        let Some(slack) = self.parts.slack() else {
+            return JiraStep::skipped("not wired");
+        };
+        if let Ok(Some(last)) = prw_slack::kept::Kept::on(conn).last_read_at() {
+            let interval = i64::try_from(cfg.interval).unwrap_or(300);
+            if now - last < interval {
+                return JiraStep::skipped("waiting for interval");
+            }
+        }
+        let started = prw_types::clock::begin();
+        let watch = prw_slack::watch::Watch::new(cfg.channels);
+        let round = prw_slack::reads::Reads::run(slack, conn, &watch, now);
+        let seconds = started.elapsed().as_secs_f64();
+        let mut lines: Vec<Said> = round
+            .skipped
+            .iter()
+            .map(|skip| (format!("{}: {}", skip.channel, skip.line), true))
+            .collect();
+        match round.stopped {
+            Some(prw_core::slack::Fail::NoToken(line)) => JiraStep {
+                state: "skipped",
+                summary: line,
+                lines,
+                seconds,
+            },
+            Some(fail) => {
+                lines.push((fail.to_string(), true));
+                JiraStep {
+                    state: "failed",
+                    summary: fail.to_string(),
+                    lines,
+                    seconds,
+                }
+            }
+            None => JiraStep {
+                state: "done",
+                summary: format!("{} channels, {} messages", round.read, round.kept),
+                lines,
+                seconds,
+            },
+        }
     }
 
     fn read(

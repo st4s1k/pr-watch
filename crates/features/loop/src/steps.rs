@@ -12,10 +12,11 @@ use crate::events::Event;
 use crate::reads::Reads;
 use crate::schedule::Timing;
 
-const ORDER: [(&str, &str); 3] = [
+const ORDER: [(&str, &str); 4] = [
     ("github", "Read GitHub"),
     ("act", "Act on each PR"),
     ("jira", "Read Jira"),
+    ("slack", "Read Slack"),
 ];
 
 const JIRA_WAIT: i64 = 120;
@@ -265,11 +266,28 @@ impl<'a> Steps<'a> {
             &jira.summary,
             &lines,
             &json!({}),
+            Some("slack"),
+        );
+        let slack = &report.slack;
+        let slack_lines: Vec<Value> = slack
+            .lines
+            .iter()
+            .map(|(text, amber)| line(text, *amber))
+            .collect();
+        Self::advance(
+            &mut round,
+            "slack",
+            slack.state,
+            &slack.summary,
+            &slack_lines,
+            &json!({}),
             None,
         );
         for one in round["steps"].as_array_mut().into_iter().flatten() {
             if one["key"] == "jira" {
                 one["seconds"] = json!((jira.seconds * 10.0).round() / 10.0);
+            } else if one["key"] == "slack" {
+                one["seconds"] = json!((slack.seconds * 10.0).round() / 10.0);
             }
         }
         round["prs"] = Changes::of(report, events);

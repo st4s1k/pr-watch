@@ -660,6 +660,7 @@ impl Repos {
             found: self.found,
             before: self.before,
             jira,
+            slack: JiraStep::skipped("off"),
             main: self.main,
             gone_servers: self.gone_servers,
         }

@@ -39,6 +39,9 @@ pub const TABLE_CLASSES: &[(&str, TableClass)] = &[
     ("pr_links", TableClass::Delivery),
     ("asks", TableClass::Asks),
     ("ask_answers", TableClass::Asks),
+    ("slack_messages", TableClass::Shared),
+    ("slack_cursors", TableClass::Shared),
+    ("slack_links", TableClass::Shared),
 ];
 
 const ALLOWED_READ_PRAGMAS: &[&str] = &[

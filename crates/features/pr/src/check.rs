@@ -29,6 +29,7 @@ pub struct Report {
     pub found: Vec<Picture>,
     pub before: HashMap<String, Picture>,
     pub jira: JiraStep,
+    pub slack: JiraStep,
     pub main: Vec<Notice>,
     pub gone_servers: Vec<String>,
 }
@@ -41,6 +42,8 @@ impl Report {
             "slow": self.slow.iter().map(|(repo, why)| json!({"repo": repo, "why": why})).collect::<Vec<_>>(),
             "jira": {"state": self.jira.state, "summary": self.jira.summary,
                 "lines": self.jira.lines.iter().map(|(text, _)| text).collect::<Vec<_>>()},
+            "slack": {"state": self.slack.state, "summary": self.slack.summary,
+                "lines": self.slack.lines.iter().map(|(text, _)| text).collect::<Vec<_>>()},
             "prs": self.prs.iter().map(|(answer, ticket)| {
                 let mut pr = answer.json();
                 pr["ticket"] = json!(ticket);

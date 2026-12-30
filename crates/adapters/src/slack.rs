@@ -5,9 +5,13 @@ mod parse;
 use std::sync::{Mutex, PoisonError};
 
 use prw_core::slack::{Channel, Fail, Message, Person, Slack, SlackTs, Who};
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 
 use self::call::{SlackCall, SlackHttp};
+use self::oauth::SlackOAuth;
 use self::parse::SlackParse;
+use crate::keychain::Keychain;
 
 const NO_TOKEN: &str = "no Slack token saved: paste one in Settings › Accounts";
 const CHANNEL_TYPES: &str = "public_channel,private_channel,mpim,im";
@@ -22,6 +26,20 @@ pub struct RestSlack {
 }
 
 impl RestSlack {
+    pub fn in_dir(state_dir: &StateDir) -> Self {
+        let dir = state_dir.clone();
+        Self::with(oauth::DEFAULT_API_URL, move || {
+            let kc = Keychain::in_dir(&dir);
+            match SlackOAuth::refresh_if_due(oauth::DEFAULT_API_URL, &kc, clock::now()) {
+                Ok(token) => token,
+                Err(_) => match kc.get_slack() {
+                    Ok(token) => token,
+                    Err(_) => None,
+                },
+            }
+        })
+    }
+
     pub fn with(url: &str, token: impl Fn() -> Option<String> + Send + Sync + 'static) -> Self {
         Self {
             http: SlackHttp::new(url),

@@ -2357,6 +2357,30 @@ mod mac_panel {
             .downcast_ref::<PrwTestKvoTarget>()
             .is_some());
     }
+
+    #[test]
+    fn apply_config_downcasts_panel_without_unsafe_cast() {
+        let source = include_str!("../src/macpanel.rs");
+        let section = source
+            .split("fn apply_config(")
+            .nth(1)
+            .expect("macpanel.rs must define apply_config");
+        let hits: Vec<(usize, &str)> = section
+            .lines()
+            .enumerate()
+            .filter(|(_, line)| has_unsafe_token(line))
+            .map(|(idx, line)| (idx + 1, line.trim()))
+            .collect();
+        assert!(
+            hits.is_empty(),
+            "apply_config must downcast safely without unsafe cast, found: {hits:?}",
+        );
+
+        let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
+        assert!(AsRef::<AnyObject>::as_ref(&*obj)
+            .downcast_ref::<NSPanel>()
+            .is_none());
+    }
 }
 
 mod panel_handover {

@@ -433,10 +433,11 @@ fn apply_config(window: &NSWindow, config: MacPanelConfig) {
         .map(|observer| (observer, ns_string!("effectiveAppearance"), 0x03usize));
     if reclass_preserving_kvo(window, panel_class(), kvo) {
         window.setStyleMask(config.style_mask);
-        let panel = unsafe { &*std::ptr::from_ref::<NSWindow>(window).cast::<NSPanel>() };
-        panel.setFloatingPanel(config.floating_panel);
-        panel.setWorksWhenModal(config.works_when_modal);
-        panel.setBecomesKeyOnlyIfNeeded(false);
+        if let Some(panel) = AsRef::<AnyObject>::as_ref(window).downcast_ref::<PrwMenuPanel>() {
+            panel.setFloatingPanel(config.floating_panel);
+            panel.setWorksWhenModal(config.works_when_modal);
+            panel.setBecomesKeyOnlyIfNeeded(false);
+        }
     }
     window.setHidesOnDeactivate(config.hides_on_deactivate);
     window.setCollectionBehavior(config.collection_behavior);

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed four unsafe blocks from the Mac menu-bar panel
+
+- **Changed** Nothing changes for you in how the menu-bar panel works. Four internal pointer casts and raw Objective-C calls in `macpanel.rs` now use safe `objc2` and `objc2-foundation` methods instead.
+
 ### Removed unsafe code from testprograms process group kills
 
 - **Fixed** Nothing changes for you, only internal test cleanup. `ProcessGroup::kill` on Unix now reads process ids and sends `SIGKILL` through `rustix::process` instead of `unsafe` `libc` calls.

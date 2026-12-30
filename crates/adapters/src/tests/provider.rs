@@ -199,6 +199,7 @@ fn agy_read_only_turn_denies_write_network_mcp_and_tokens() {
         "mcp_*",
         "call_mcp_tool",
         "read_file(**/tokens)",
+        "read_file(**/tokens*)",
         "read_file(**/tokens/**)",
         "view_file(**/tokens*)",
         "view_file(**/tokens/**)",
@@ -214,6 +215,47 @@ fn agy_read_only_turn_denies_write_network_mcp_and_tokens() {
             "missing deny {expected} in {denies:?}"
         );
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn agy_args_does_not_trust_a_symlinked_guard_dir() {
+    let dir = testkit::Sandbox::answering(&json!([]));
+    let target = dir.root().join("real-target");
+    let link = dir.root().join("guard-link");
+    std::fs::create_dir_all(&target).unwrap();
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let flags = ModelFlags::default();
+    let turn = Turn {
+        cli: Cli::Agy,
+        name: "PR Watch · sorting subtasks",
+        prompt: "sort PRJ-11",
+        folder: dir.root(),
+        reads: &[],
+        flags: &flags,
+        limit: Duration::from_secs(90),
+        no_tools: false,
+        use_credits: false,
+    };
+    let args = agy_args(&turn, Some(&link));
+    let pos = args.iter().position(|a| a == "--settings").unwrap();
+    let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
+    let trusted: Vec<&str> = settings["trustedWorkspaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let add_dirs: Vec<&str> = args
+        .windows(2)
+        .filter(|pair| pair[0] == "--add-dir")
+        .map(|pair| pair[1].as_str())
+        .collect();
+    let link_str = link.display().to_string();
+    let target_str = target.display().to_string();
+    assert!(!trusted.contains(&link_str.as_str()), "{trusted:?}");
+    assert!(!trusted.contains(&target_str.as_str()), "{trusted:?}");
+    assert!(!add_dirs.contains(&link_str.as_str()), "{add_dirs:?}");
 }
 
 #[cfg(target_os = "macos")]

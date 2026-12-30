@@ -1,4 +1,4 @@
-pub(crate) mod agyguard;
+pub mod agyguard;
 pub mod gitcli;
 pub mod github;
 pub mod handles;

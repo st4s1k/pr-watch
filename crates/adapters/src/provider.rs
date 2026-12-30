@@ -8,11 +8,12 @@ use serde_json::{json, Map, Value};
 use crate::agyguard::AgyGuardDir;
 use crate::httpbody::{self, BodyError, HttpBody};
 use crate::testenv::TestEnv;
+use prw_core::cli::hooks::Hooks;
 use prw_core::cli::provider::{Provider, MESSAGE_LIMIT};
 use prw_core::cli::Cli;
 use prw_core::plan::{parse, Plan, LONGEST_WAIT, SHORTEST_WAIT};
 use prw_core::process::{self, Failed};
-use prw_core::session::env;
+use prw_core::session::{env, start, Tool};
 use prw_core::turn::Turn;
 use prw_core::{PlanError, TurnError};
 use prw_types::clock;
@@ -20,13 +21,18 @@ use prw_types::clock;
 const MESSAGE_TOOLS: &str = "SendMessage,ToolSearch";
 const TOOLS: &str = "Read,Glob,Grep,Skill";
 const SKILLS: [&str; 2] = ["ticket-workflow", "prw-ticket-workflow"];
-const CLAUDE_TOKENS_DENY: [&str; 4] = [
+const CLAUDE_TOKENS_DENY: [&str; 9] = [
     "Read(**/tokens)",
+    "Read(**/tokens*)",
     "Read(**/tokens/**)",
+    "Grep(**/tokens)",
+    "Grep(**/tokens*)",
     "Grep(**/tokens/**)",
+    "Glob(**/tokens)",
+    "Glob(**/tokens*)",
     "Glob(**/tokens/**)",
 ];
-const AGY_READ_ONLY_DENY: [&str; 27] = [
+const AGY_READ_ONLY_DENY: [&str; 28] = [
     "command(*)",
     "write_file",
     "edit_file",
@@ -45,6 +51,7 @@ const AGY_READ_ONLY_DENY: [&str; 27] = [
     "schedule",
     "generate_image",
     "read_file(**/tokens)",
+    "read_file(**/tokens*)",
     "read_file(**/tokens/**)",
     "view_file(**/tokens*)",
     "view_file(**/tokens/**)",
@@ -111,16 +118,45 @@ impl HostProvider {
         (TOOLS, folders, allow)
     }
 
+    pub(crate) fn read_only_guard_command(
+        cli: Cli,
+        readable: &[PathBuf],
+    ) -> Result<String, TurnError> {
+        let prw = start::tool(Tool::PrWatch)
+            .or_else(|_| start::program())
+            .map_err(|why| TurnError::Said(why.to_string()))?;
+        let read: Vec<String> = readable
+            .iter()
+            .map(|dir| dir.display().to_string())
+            .collect();
+        let limits = json!({
+            "kind": "plan",
+            "read_only": true,
+            "folders": [],
+            "read": read,
+        });
+        Ok(cli.provider().guard_command(&prw, &limits))
+    }
+
     fn claude_turn(turn: &Turn) -> Result<String, TurnError> {
         let claude = Cli::Claude.program().map_err(|_| TurnError::NoClaudeCode)?;
         let (tools, folders, allow) = Self::claude_scope(turn);
-        let settings = json!({
+        let mut settings = json!({
             "permissions": {
                 "blockReadsOutsideWorkingDirectories": true,
                 "allow": allow,
                 "deny": CLAUDE_TOKENS_DENY,
             }
         });
+        if !turn.no_tools {
+            let command = Self::read_only_guard_command(Cli::Claude, &folders)?;
+            let guard_settings: Value =
+                serde_json::from_str(&Hooks::claude_guard_settings(&command))
+                    .map_err(|why| TurnError::Said(why.to_string()))?;
+            if let Some(hooks) = guard_settings.get("hooks").cloned() {
+                settings["hooks"] = hooks;
+            }
+        }
         let mut command = Command::new(claude);
         env::quiet(&mut command)
             .args(["-p", turn.prompt, "--name", turn.name, "--tools", tools])
@@ -216,18 +252,22 @@ fn agy_args(turn: &Turn, guard_dir: Option<&Path>) -> Vec<String> {
             }
         }
         if let Some(dir) = guard_dir {
-            let text = dir.display().to_string();
-            if !trusted.contains(&text) {
-                trusted.push(text.clone());
-            }
-            if let Ok(real) = prw_types::hostpath::HostPath::canonical(dir) {
-                let real_text = real.display().to_string();
-                if !trusted.contains(&real_text) {
-                    trusted.push(real_text);
+            let is_symlink =
+                std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.file_type().is_symlink());
+            if !is_symlink {
+                let text = dir.display().to_string();
+                if !trusted.contains(&text) {
+                    trusted.push(text.clone());
                 }
-            }
-            if !add_dirs.contains(&text) {
-                add_dirs.push(text);
+                if let Ok(real) = prw_types::hostpath::HostPath::canonical(dir) {
+                    let real_text = real.display().to_string();
+                    if !trusted.contains(&real_text) {
+                        trusted.push(real_text);
+                    }
+                }
+                if !add_dirs.contains(&text) {
+                    add_dirs.push(text);
+                }
             }
         }
         settings.insert("trustedWorkspaces".into(), json!(trusted));

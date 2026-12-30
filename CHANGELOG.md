@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Hardened temporary Antigravity guard folders and guarded Claude sorting turns
+
+- **Fixed** Temporary Antigravity guard folders now use random names, private `0700` permissions, and atomic creation.
+  PR Watch now refuses pre-existing folders and symlinks instead of reusing or trusting them.
+- **Fixed** Background Claude sorting turns now attach a read-only `PreToolUse` guard hook.
+  The guard allows reads only inside the turn's folder, ticket folder, and two workflow skills.
+- **Fixed** Both Claude and Antigravity sorting turns now block `**/tokens*` and `**/tokens/**` across `Read`, `Grep`, `Glob`, and `read_file`.
+
 ### Blocked environment clearing and token reads in sessions
 
 - **Fixed** `jira credential` and `git-credential` now check parent processes for `pr-watch-session`, `claude`, and `agy`.

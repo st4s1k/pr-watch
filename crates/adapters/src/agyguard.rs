@@ -1,56 +1,141 @@
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use prw_core::cli::Cli;
-use prw_core::session::{start, Tool};
 use prw_core::TurnError;
+#[cfg(not(unix))]
 use prw_types::safefile::SafeFile;
-use serde_json::json;
 
-static COUNTER: AtomicU64 = AtomicU64::new(0);
+use crate::provider::HostProvider;
 
-pub(crate) struct AgyGuardDir {
+pub struct AgyGuardDir {
     root: PathBuf,
 }
 
 impl AgyGuardDir {
-    pub(crate) fn create(readable: &[PathBuf]) -> Result<Self, TurnError> {
-        let prw = start::tool(Tool::PrWatch)
-            .or_else(|_| start::program())
-            .map_err(|why| TurnError::Said(why.to_string()))?;
-        let read: Vec<String> = readable
-            .iter()
-            .map(|dir| dir.display().to_string())
-            .collect();
-        let limits = json!({
-            "kind": "plan",
-            "read_only": true,
-            "folders": [],
-            "read": read,
-        });
-        let command = Cli::Agy.provider().guard_command(&prw, &limits);
-        let hooks = Cli::Agy.provider().guard_hook_settings(&command);
-        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!("prw-agy-turn-{}-{id}", std::process::id()));
-        match std::fs::remove_dir_all(&root) {
-            Ok(()) => {}
-            Err(why) if why.kind() == std::io::ErrorKind::NotFound => {}
-            Err(why) => return Err(TurnError::Said(why.to_string())),
-        }
-        let agents = root.join(".agents");
-        SafeFile::create_private_dir(&agents).map_err(|why| TurnError::Said(why.to_string()))?;
-        SafeFile::write_private(&agents.join("hooks.json"), hooks.as_bytes())
-            .map_err(|why| TurnError::Said(why.to_string()))?;
-        Ok(Self { root })
+    pub fn create(readable: &[PathBuf]) -> Result<Self, TurnError> {
+        let root = std::env::temp_dir().join(Self::random_name()?);
+        Self::create_at(root, readable)
     }
 
-    pub(crate) fn path(&self) -> &Path {
+    pub fn create_at(root: PathBuf, readable: &[PathBuf]) -> Result<Self, TurnError> {
+        let command = HostProvider::read_only_guard_command(Cli::Agy, readable)?;
+        let hooks = Cli::Agy.provider().guard_hook_settings(&command);
+        Self::create_private_new_dir(&root)?;
+        let guard = Self { root };
+        let agents = guard.root.join(".agents");
+        Self::create_private_new_dir(&agents)?;
+        Self::write_private_new_file(&agents.join("hooks.json"), hooks.as_bytes())?;
+        Ok(guard)
+    }
+
+    pub fn path(&self) -> &Path {
         &self.root
+    }
+
+    fn random_name() -> Result<String, TurnError> {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut bytes = [0u8; 16];
+        getrandom4::fill(&mut bytes).map_err(|why| TurnError::Said(why.to_string()))?;
+        let mut hex = String::with_capacity(bytes.len() * 2);
+        for byte in bytes {
+            hex.push(HEX[usize::from(byte >> 4)] as char);
+            hex.push(HEX[usize::from(byte & 0x0f)] as char);
+        }
+        Ok(format!("prw-agy-turn-{}-{hex}", std::process::id()))
+    }
+
+    fn create_private_new_dir(path: &Path) -> Result<(), TurnError> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            std::fs::DirBuilder::new()
+                .mode(0o700)
+                .create(path)
+                .map_err(|why| TurnError::Said(why.to_string()))?;
+        }
+        #[cfg(not(unix))]
+        {
+            std::fs::create_dir(path).map_err(|why| TurnError::Said(why.to_string()))?;
+            SafeFile::set_private_dir_mode(path).map_err(|why| TurnError::Said(why.to_string()))?;
+        }
+        Self::verify_owned_dir(path)
+    }
+
+    fn verify_owned_dir(path: &Path) -> Result<(), TurnError> {
+        let meta =
+            std::fs::symlink_metadata(path).map_err(|why| TurnError::Said(why.to_string()))?;
+        if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+            return Err(TurnError::Said(format!(
+                "guard folder {} is not a private directory",
+                path.display()
+            )));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            let me = unsafe { libc::geteuid() };
+            if meta.uid() != me {
+                return Err(TurnError::Said(format!(
+                    "guard folder {} is not owned by the current user",
+                    path.display()
+                )));
+            }
+            if meta.permissions().mode() & 0o777 != 0o700 {
+                return Err(TurnError::Said(format!(
+                    "guard folder {} does not have 0700 permissions",
+                    path.display()
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    fn write_private_new_file(path: &Path, bytes: &[u8]) -> Result<(), TurnError> {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+        }
+        let mut file = options
+            .open(path)
+            .map_err(|why| TurnError::Said(why.to_string()))?;
+        file.write_all(bytes)
+            .and_then(|()| file.sync_all())
+            .map_err(|why| TurnError::Said(why.to_string()))?;
+        drop(file);
+        #[cfg(windows)]
+        SafeFile::set_private_file_mode(path).map_err(|why| TurnError::Said(why.to_string()))?;
+        let meta =
+            std::fs::symlink_metadata(path).map_err(|why| TurnError::Said(why.to_string()))?;
+        if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+            return Err(TurnError::Said(format!(
+                "guard hooks file {} is not a private file",
+                path.display()
+            )));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            let me = unsafe { libc::geteuid() };
+            if meta.uid() != me || meta.permissions().mode() & 0o777 != 0o600 {
+                return Err(TurnError::Said(format!(
+                    "guard hooks file {} is not a private file owned by the current user",
+                    path.display()
+                )));
+            }
+        }
+        Ok(())
     }
 }
 
 impl Drop for AgyGuardDir {
     fn drop(&mut self) {
+        if Self::verify_owned_dir(&self.root).is_err() {
+            return;
+        }
         match std::fs::remove_dir_all(&self.root) {
             Ok(()) => {}
             Err(why) if why.kind() == std::io::ErrorKind::NotFound => {}

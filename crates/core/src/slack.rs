@@ -2,6 +2,7 @@ use std::cmp::Ordering;
 use std::fmt;
 
 use crate::reach::Reach;
+use crate::tokens::TokenPlace;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fail {
@@ -108,12 +109,19 @@ impl SlackTs {
         if !frac_str.bytes().all(|b| b.is_ascii_digit()) {
             return None;
         }
-        let sec: u64 = sec_str.parse().ok()?;
+        let Ok(sec) = sec_str.parse::<u64>() else {
+            return None;
+        };
         let mut padded = [b'0'; 6];
         for (slot, byte) in padded.iter_mut().zip(frac_str.bytes()) {
             *slot = byte;
         }
-        let usec: u32 = std::str::from_utf8(&padded).ok()?.parse().ok()?;
+        let Ok(frac_text) = std::str::from_utf8(&padded) else {
+            return None;
+        };
+        let Ok(usec) = frac_text.parse::<u32>() else {
+            return None;
+        };
         Some(Self { sec, usec })
     }
 
@@ -160,6 +168,13 @@ impl SlackTs {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PkceInfo {
+    pub running: bool,
+    pub url: String,
+    pub error: String,
+}
+
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Slack: Send + Sync {
     fn check(&self, token: &str) -> Result<Who, Fail>;
@@ -169,4 +184,9 @@ pub trait Slack: Send + Sync {
     fn replies(&self, channel: &str, thread: &str, oldest: &str) -> Result<Vec<Message>, Fail>;
     fn search(&self, query: &str, oldest: &str) -> Result<Vec<Message>, Fail>;
     fn person(&self, user: &str) -> Result<Person, Fail>;
+    fn token_place(&self) -> TokenPlace;
+    fn save_token(&self, token: &str) -> Result<TokenPlace, Fail>;
+    fn start_pkce(&self, client_id: &str) -> Result<String, Fail>;
+    fn pkce_info(&self) -> PkceInfo;
+    fn cancel_pkce(&self);
 }

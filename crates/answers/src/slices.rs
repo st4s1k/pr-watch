@@ -10,6 +10,7 @@ use crate::panel::PanelAnswer;
 use crate::queue::QueueAnswer;
 use crate::recent::Doer;
 use crate::reviews::Reviews;
+use crate::slack::MentionsAnswer;
 use crate::updateline::UpdateLine;
 use crate::wire::NullDefault;
 
@@ -63,6 +64,7 @@ pub struct Slices {
     pub merged_source: Option<Arc<MergedSource>>,
     pub mine_keys: Option<Vec<String>>,
     pub update_line: Option<UpdateLine>,
+    pub mentions: Option<MentionsAnswer>,
 }
 
 impl Slices {
@@ -79,6 +81,7 @@ impl Slices {
             merged_source: self.merged_source.or_else(|| before.merged_source.clone()),
             mine_keys: self.mine_keys.or_else(|| before.mine_keys.clone()),
             update_line: self.update_line.or_else(|| before.update_line.clone()),
+            mentions: self.mentions.or_else(|| before.mentions.clone()),
         }
     }
 }

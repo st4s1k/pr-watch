@@ -624,8 +624,8 @@ fn every_config_key_remains_present_and_editable() {
         .flat_map(|s| s.parts)
         .filter(|p| p.kind.is_plain())
         .count();
-    assert_eq!(plain_count, 111);
-    assert_eq!(SETTINGS.len(), 89);
+    assert_eq!(plain_count, 115);
+    assert_eq!(SETTINGS.len(), 93);
     for field in &FIELDS {
         if field.key == "label" {
             continue;

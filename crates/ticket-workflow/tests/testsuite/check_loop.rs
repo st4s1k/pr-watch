@@ -150,7 +150,7 @@ fn interval_events_steps_and_the_daily_step() {
         .iter()
         .map(|step| step["key"].as_str().unwrap())
         .collect();
-    assert_eq!(keys, ["github", "act", "jira"]);
+    assert_eq!(keys, ["github", "act", "jira", "slack"]);
     for step in steps["steps"].as_array().unwrap() {
         assert!(
             step["seconds"].is_number() && step["lines"].is_array(),
@@ -160,6 +160,7 @@ fn interval_events_steps_and_the_daily_step() {
     assert_eq!(steps["steps"][0]["state"], "done");
     assert_eq!(steps["steps"][0]["summary"], "1 repo, 1 PRs");
     assert_eq!(steps["steps"][2]["state"], "skipped");
+    assert_eq!(steps["steps"][3]["state"], "skipped");
     whole_steps(&steps);
     assert!(steps["last"].is_object(), "the check before is kept");
 

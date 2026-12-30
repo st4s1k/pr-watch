@@ -17,6 +17,43 @@ pub enum TokenResult {
     Err(String),
 }
 
+impl TokenResult {
+    pub fn from_answer(answer: Result<String, String>) -> Self {
+        match answer {
+            Ok(message) => Self::Ok(message),
+            Err(why) => Self::Err(why),
+        }
+    }
+
+    pub fn poll_slot(
+        slot: &mut Option<Receiver<Result<String, String>>>,
+        doing: &str,
+    ) -> Option<Result<String, String>> {
+        let answer = slot.as_ref().and_then(|rx| Reading::recv(rx, doing))?;
+        *slot = None;
+        Some(answer)
+    }
+
+    pub fn show_feedback(
+        ui: &mut Ui,
+        busy_label: Option<&str>,
+        result: Option<&Self>,
+        t: &theme::Palette,
+    ) {
+        if let Some(label) = busy_label {
+            ui.add_space(theme::ROW_GAP);
+            Settings::busy(ui, label);
+        } else if let Some(result) = result {
+            ui.add_space(theme::ROW_GAP);
+            let (text, colour) = match result {
+                Self::Ok(text) => (text.as_str(), t.green),
+                Self::Err(text) => (text.as_str(), t.red),
+            };
+            ui.label(RichText::new(text).color(colour));
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct GithubTokens {
     drafts: BTreeMap<String, String>,

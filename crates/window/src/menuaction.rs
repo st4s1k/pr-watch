@@ -58,6 +58,7 @@ const PANE_IDS: &[(Pane, &str)] = &[
     (Pane::Settings, "view:show:settings"),
     (Pane::Welcome, "view:show:welcome"),
     (Pane::Tickets, "view:show:tickets"),
+    (Pane::Mentions, "view:show:mentions"),
     (Pane::Errors, "view:show:errors"),
     (Pane::Activity, "view:show:activity"),
     (Pane::Usage, "view:show:usage"),

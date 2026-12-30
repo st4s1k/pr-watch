@@ -10,6 +10,7 @@ use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::savequeue::SaveQueue;
 use crate::selfacting::SelfActing;
+use crate::slacksettings::SlackState;
 use crate::tokenrow::GithubTokens;
 use crate::toolparts;
 use crate::tools::Tools;
@@ -40,6 +41,7 @@ pub struct SettingsState {
     pub refusals: BTreeMap<String, String>,
     pub access: Option<Access>,
     pub jira: JiraState,
+    pub slack: SlackState,
     pub github_tokens: GithubTokens,
     pub keys: KeysState,
     pub appearance: AppearanceState,
@@ -140,6 +142,18 @@ impl SettingsState {
             }
             SettingsAsk::SaveJiraLogin { email, token } => {
                 self.jira.start_save(email, token, prw);
+            }
+            SettingsAsk::TestSlack { token } => {
+                self.slack.start_test(token, prw);
+            }
+            SettingsAsk::SaveSlackToken { token } => {
+                self.slack.start_save(token, prw);
+            }
+            SettingsAsk::StartSlackPkce { client_id } => {
+                self.slack.start_pkce(client_id, prw);
+            }
+            SettingsAsk::CancelSlackPkce => {
+                self.slack.cancel_pkce(prw);
             }
             SettingsAsk::SaveGithubToken { host, token } => {
                 self.github_tokens.start(host, token, prw);
@@ -356,6 +370,9 @@ impl SettingsState {
         if self.jira.poll(self.accounts.as_mut()) {
             reread = true;
         }
+        if self.slack.poll(self.accounts.as_mut()) {
+            reread = true;
+        }
         if self.github_tokens.poll() {
             reread = true;
         }
@@ -381,7 +398,8 @@ impl SettingsState {
         let any_pending = !self.sign_in_starting.is_empty()
             || !self.sign_in_sending.is_empty()
             || !self.sign_in_cancelling.is_empty()
-            || self.after_save.sign_in.is_some();
+            || self.after_save.sign_in.is_some()
+            || self.slack.is_pkce_busy();
         let any_active = self.accounts.as_ref().is_some_and(|a| {
             a.provider
                 .claude
@@ -393,6 +411,7 @@ impl SettingsState {
                     .as_ref()
                     .and_then(|agy| agy.sign_in.as_ref())
                     .is_some_and(crate::accounts::SignIn::running)
+                || a.slack.pkce.running
         });
         any_pending || any_active
     }
@@ -490,18 +509,23 @@ impl SettingsState {
         self.drafts.get(&part.key).unwrap_or(&part.value)
     }
 
-    pub(crate) fn saved_value(&self, key: &str) -> &str {
+    pub(crate) fn saved_value(&self, key: &str) -> Cow<'_, str> {
+        if let Some(accounts) = &self.accounts {
+            match key {
+                "jira_site" => return Cow::Borrowed(&accounts.jira.site),
+                "jira_team" => return Cow::Borrowed(&accounts.jira.team),
+                "slack.client_id" => return Cow::Borrowed(&accounts.slack.client_id),
+                "slack.channels" => return Cow::Owned(accounts.slack.channels.join(", ")),
+                "slack.interval" => {
+                    return Cow::Owned(accounts.slack.interval.max(60).to_string());
+                }
+                _ => {}
+            }
+        }
         if let Some(value) = self.fields.value(key) {
-            return value;
+            return Cow::Borrowed(value);
         }
-        let Some(accounts) = &self.accounts else {
-            return "";
-        };
-        match key {
-            "jira_site" => &accounts.jira.site,
-            "jira_team" => &accounts.jira.team,
-            _ => "",
-        }
+        Cow::Borrowed("")
     }
 
     fn set_saved_value(&mut self, key: &str, value: String) {
@@ -516,6 +540,22 @@ impl SettingsState {
                 accounts.jira.site = clean;
             }
             "jira_team" => accounts.jira.team = value,
+            "slack.on" => accounts.slack.on = value == "true",
+            "slack.client_id" => accounts.slack.client_id = value,
+            "slack.interval" => {
+                if let Ok(secs) = value.trim().parse::<u64>() {
+                    accounts.slack.interval = secs.max(60);
+                }
+            }
+            "slack.channels" => {
+                accounts.slack.channels = value
+                    .split([',', '\n'])
+                    .map(str::trim)
+                    .map(|entry| entry.strip_prefix('#').unwrap_or(entry).trim())
+                    .filter(|entry| !entry.is_empty())
+                    .map(String::from)
+                    .collect();
+            }
             _ => {}
         }
     }

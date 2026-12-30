@@ -851,6 +851,13 @@ fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
                 "-a".into(),
                 "jira".into(),
             ],
+            vec![
+                "delete-generic-password".to_string(),
+                "-s".into(),
+                "pr-watch-slack".into(),
+                "-a".into(),
+                "slack".into(),
+            ],
         ]
     );
     assert!(!jira_file.exists(), "old Jira login file should be removed");

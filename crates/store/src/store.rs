@@ -541,18 +541,9 @@ SET name = 'note:' || kind || ':' || substr(name, length('note:' || kind || ':' 
 FROM marks, looks
 WHERE name GLOB 'note:' || kind || ':' || look || '/*[0-9]';
 ", "
-CREATE TABLE slack_messages (
-    channel TEXT NOT NULL, ts TEXT NOT NULL, thread TEXT NOT NULL, user TEXT NOT NULL,
-    text TEXT NOT NULL, replies INTEGER NOT NULL, link TEXT NOT NULL,
-    mention INTEGER NOT NULL, unread INTEGER NOT NULL, at INTEGER NOT NULL,
-    PRIMARY KEY (channel, ts));
-CREATE TABLE slack_cursors (
-    channel TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL,
-    ts TEXT NOT NULL, read_at INTEGER NOT NULL);
-CREATE TABLE slack_links (
-    kind TEXT NOT NULL, target TEXT NOT NULL, channel TEXT NOT NULL,
-    ts TEXT NOT NULL, thread TEXT NOT NULL,
-    PRIMARY KEY (kind, target, channel, ts));
+CREATE TABLE slack_messages (channel TEXT NOT NULL, ts TEXT NOT NULL, thread TEXT NOT NULL, user TEXT NOT NULL, text TEXT NOT NULL, replies INTEGER NOT NULL, link TEXT NOT NULL, mention INTEGER NOT NULL, unread INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (channel, ts));
+CREATE TABLE slack_cursors (channel TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, ts TEXT NOT NULL, read_at INTEGER NOT NULL);
+CREATE TABLE slack_links (kind TEXT NOT NULL, target TEXT NOT NULL, channel TEXT NOT NULL, ts TEXT NOT NULL, thread TEXT NOT NULL, PRIMARY KEY (kind, target, channel, ts));
 CREATE INDEX slack_links_target ON slack_links (kind, target);
 "];
 

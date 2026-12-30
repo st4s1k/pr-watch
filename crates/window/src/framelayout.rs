@@ -353,6 +353,9 @@ impl FrameLayout {
         if pane == Pane::Tickets && self.view == MainView::MyTickets {
             self.view = MainView::MyPrs;
         }
+        if pane == Pane::Mentions && self.view == MainView::Mentions {
+            self.view = MainView::Reviews;
+        }
         if let Some(tool) = pane.tool() {
             for slot in Slot::ALL {
                 let state = self.slot_mut(slot);

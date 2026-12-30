@@ -1,5 +1,5 @@
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use prw_core::named::Named;
 use prw_core::slack::{Message, SlackTs};
@@ -101,7 +101,7 @@ impl<'a> Kept<'a> {
         let mut newest = cursor.ts.clone();
         for msg in messages {
             if newest.is_empty() || SlackTs::compare(&msg.ts, &newest) == Ordering::Greater {
-                newest = msg.ts.clone();
+                newest.clone_from(&msg.ts);
             }
         }
         let mention_needle = if me.is_empty() {
@@ -400,9 +400,11 @@ impl<'a> Kept<'a> {
     ) -> Result<Vec<LinkedThread>, Failure> {
         let mut seen = HashSet::new();
         let mut out = Vec::new();
-        for item in self.linked_by("pr", pr_target)? {
-            if seen.insert((item.channel.clone(), item.thread.clone())) {
-                out.push(item);
+        if !pr_target.is_empty() {
+            for item in self.linked_by("pr", pr_target)? {
+                if seen.insert((item.channel.clone(), item.thread.clone())) {
+                    out.push(item);
+                }
             }
         }
         for ticket in tickets {
@@ -420,15 +422,44 @@ impl<'a> Kept<'a> {
     }
 
     pub fn linked_for_ticket(&self, ticket: &str) -> Result<Vec<LinkedThread>, Failure> {
-        let mut seen = HashSet::new();
-        let mut out = Vec::new();
-        for item in self.linked_by("ticket", ticket)? {
-            if seen.insert((item.channel.clone(), item.thread.clone())) {
-                out.push(item);
-            }
+        self.linked_for_pr("", &[ticket.to_string()])
+    }
+
+    pub fn all_linked(&self) -> Result<HashMap<(String, String), Vec<LinkedThread>>, Failure> {
+        let rows = self
+            .conn
+            .rx()
+            .query_map(
+                "SELECT l.kind, l.target, l.channel, COALESCE(c.name, ''), m.ts, l.thread, m.user, m.text, m.replies, m.link, m.at
+                 FROM slack_links l
+                 JOIN slack_messages m ON m.channel = l.channel AND m.ts = l.ts
+                 LEFT JOIN slack_cursors c ON c.channel = l.channel",
+                [],
+                |row| {
+                    let replies: i64 = row.get(8)?;
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        LinkedThread {
+                            channel: row.get(2)?,
+                            channel_name: row.get(3)?,
+                            ts: row.get(4)?,
+                            thread: row.get(5)?,
+                            user: row.get(6)?,
+                            text: row.get(7)?,
+                            replies: u32::try_from(replies.max(0)).unwrap_or(0),
+                            link: row.get(9)?,
+                            at: row.get(10)?,
+                        },
+                    ))
+                },
+            )
+            .map_err(Failure::from)?;
+        let mut by_key: HashMap<(String, String), Vec<LinkedThread>> = HashMap::new();
+        for (kind, target, thread) in rows {
+            by_key.entry((kind, target)).or_default().push(thread);
         }
-        out.sort_by(|a, b| SlackTs::compare(&b.ts, &a.ts));
-        Ok(out)
+        Ok(by_key)
     }
 
     fn linked_by(&self, kind: &str, target: &str) -> Result<Vec<LinkedThread>, Failure> {

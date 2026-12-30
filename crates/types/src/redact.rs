@@ -109,7 +109,7 @@ impl Redact<'_> {
     }
 
     const TOKENS: &str =
-        "ghp_:16 gho_:16 ghu_:16 ghs_:16 ghr_:16 github_pat_:20 xoxe.xoxp-:10 xoxe.xoxb-:10 xoxe.xoxa-:10 xoxe-:10 xox:10 ATATT:16 ATCTT:16 sk-ant-:16 AIza:20";
+        "ghp_:16 gho_:16 ghu_:16 ghs_:16 ghr_:16 github_pat_:20 xox:10 ATATT:16 ATCTT:16 sk-ant-:16 AIza:20";
 
     fn tokens() -> impl Iterator<Item = (&'static str, usize)> {
         Self::TOKENS.split(' ').filter_map(|entry| {
@@ -340,9 +340,12 @@ impl Redact<'_> {
             while let Some(rel) = word[from..].find(start) {
                 let at = from + rel;
                 let tail = &word[at + start.len()..];
-                let run = tail
-                    .find(|c: char| !Self::token_char(c))
-                    .unwrap_or(tail.len());
+                let run = if start == "xox" {
+                    Self::xox_run(tail)
+                } else {
+                    tail.find(|c: char| !Self::token_char(c))
+                        .unwrap_or(tail.len())
+                };
                 if run < least {
                     from = at + start.len();
                     continue;
@@ -351,6 +354,20 @@ impl Redact<'_> {
                 from = at + Self::BLANK.len();
             }
         }
+    }
+
+    fn xox_run(tail: &str) -> usize {
+        let mut iter = tail.char_indices().peekable();
+        while let Some((idx, ch)) = iter.next() {
+            if Self::token_char(ch) {
+                continue;
+            }
+            if ch == '.' && iter.peek().is_some_and(|(_, next)| Self::token_char(*next)) {
+                continue;
+            }
+            return idx;
+        }
+        tail.len()
     }
 
     fn blank_jwts(word: &mut String) {

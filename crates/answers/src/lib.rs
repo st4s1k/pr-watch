@@ -30,6 +30,7 @@ pub mod reviews;
 pub mod said;
 pub mod sessions;
 pub mod settings;
+pub mod slack;
 pub mod slices;
 pub mod stages;
 pub mod ticketcard;

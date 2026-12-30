@@ -431,6 +431,41 @@ pub static SETTINGS: &[Setting] = &[
         "PR Watch keeps another team's tickets in a folder of their own. Optional."
     ),
     switch!(
+        "Read Slack",
+        "accounts",
+        false,
+        "slack.on",
+        "Read watched Slack channels, DMs and mentions.",
+        "Off by default. Read-only: PR Watch never posts to Slack."
+    ),
+    one!(
+        "Watched channels",
+        "accounts",
+        false,
+        "slack.channels",
+        Kind::Text,
+        "Slack channel names or IDs to watch.",
+        "Comma-separated channel names or IDs. Direct messages are always read when Slack is on."
+    ),
+    one!(
+        "Read Slack every",
+        "accounts",
+        false,
+        "slack.interval",
+        Kind::Time("slack"),
+        "How often to read Slack, at least 60 s.",
+        "Default is 5 minutes."
+    ),
+    one!(
+        "Slack Client ID",
+        "accounts",
+        false,
+        "slack.client_id",
+        Kind::Text,
+        "Internal Slack app Client ID for sign-in.",
+        "Needed for browser OAuth sign-in. Optional when pasting a user token."
+    ),
+    switch!(
         "Auto review",
         "reviews",
         false,

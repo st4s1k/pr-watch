@@ -18,6 +18,7 @@ pub enum Pane {
     Settings,
     Welcome,
     Tickets,
+    Mentions,
     Errors,
     Activity,
     Usage,
@@ -32,6 +33,7 @@ impl Pane {
         Pane::Reviews,
         Pane::Queue,
         Pane::Tickets,
+        Pane::Mentions,
         Pane::Detail,
         Pane::Recent,
         Pane::Terminal,
@@ -51,6 +53,7 @@ impl Pane {
             Pane::Reviews => Some(MainView::Reviews),
             Pane::List => Some(MainView::MyPrs),
             Pane::Tickets => Some(MainView::MyTickets),
+            Pane::Mentions => Some(MainView::Mentions),
             Pane::Sidebar
             | Pane::Queue
             | Pane::Detail
@@ -84,6 +87,7 @@ impl Pane {
             Pane::List
             | Pane::Reviews
             | Pane::Tickets
+            | Pane::Mentions
             | Pane::Settings
             | Pane::Welcome
             | Pane::Draft => None,
@@ -106,7 +110,7 @@ impl Pane {
 
     pub fn in_view_menu(self, jira: bool) -> bool {
         match self {
-            Pane::Welcome | Pane::Draft => false,
+            Pane::Welcome | Pane::Draft | Pane::Mentions => false,
             Pane::List => cfg!(feature = "plus"),
             Pane::Tickets => cfg!(feature = "plus") && jira,
             Pane::Sidebar
@@ -139,6 +143,7 @@ impl Pane {
             Pane::Settings => "Settings",
             Pane::Welcome => "Welcome",
             Pane::Tickets => "My tickets",
+            Pane::Mentions => "Mentions",
             Pane::Errors => "Errors",
             Pane::Activity => "Activity",
             Pane::Usage => "Usage",

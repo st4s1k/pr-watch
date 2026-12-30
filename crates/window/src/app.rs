@@ -292,6 +292,9 @@ impl App {
                 app.state.pending.listed(Listed::Sessions);
             }
         });
+        self.timed("poll_mentions", |app| {
+            app.state.mentions.poll(&*app.prw);
+        });
         self.poll_more_panes(ctx, now);
     }
 
@@ -430,7 +433,7 @@ impl App {
                 .reviews
                 .picked_row()
                 .map(|row| (row.repo.as_str(), Some(row.number))),
-            MainView::MyPrs | MainView::MyTickets => self
+            MainView::MyPrs | MainView::MyTickets | MainView::Mentions => self
                 .state
                 .selected
                 .as_deref()
@@ -594,11 +597,13 @@ impl App {
 
     pub fn read_my_prs(&mut self) {
         self.my_prs.read(&*self.prw, &mut self.state, &self.frame);
+        self.state.mentions.read(&*self.prw);
     }
 
     pub(crate) fn read_my_prs_fresh(&mut self) {
         self.my_prs
             .read_fresh(&*self.prw, &mut self.state, &self.frame);
+        self.state.mentions.read(&*self.prw);
     }
 
     pub fn on_screen(&self, pane: Pane) -> bool {
@@ -828,10 +833,14 @@ impl App {
             }
             if let Some(accounts) = &self.state.settings.accounts {
                 let signed_in = cfg!(feature = "plus") && accounts.jira.signed_in;
+                let slack_enabled = accounts.slack.on || accounts.slack.token_saved;
                 if !signed_in {
                     self.close_pane(Pane::Tickets);
                 }
                 refresh |= self.state.set_jira_signed_in(signed_in);
+                if slack_enabled != self.state.mentions.enabled() {
+                    self.state.mentions.read(&*self.prw);
+                }
             }
         }
         refresh |= std::mem::take(&mut self.state.settings.repos_changed);

@@ -166,6 +166,34 @@ const MERGED: &[Preset] = &[
     },
 ];
 
+const SLACK: &[Preset] = &[
+    Preset {
+        secs: 60,
+        label: "1 min",
+        words: "1 min between Slack reads",
+    },
+    Preset {
+        secs: 300,
+        label: "5 min",
+        words: "5 min between Slack reads",
+    },
+    Preset {
+        secs: 900,
+        label: "15 min",
+        words: "15 min between Slack reads",
+    },
+    Preset {
+        secs: 1800,
+        label: "30 min",
+        words: "30 min between Slack reads",
+    },
+    Preset {
+        secs: 3600,
+        label: "1 h",
+        words: "1 h between Slack reads",
+    },
+];
+
 pub struct Intervals;
 
 impl Intervals {
@@ -175,6 +203,7 @@ impl Intervals {
             "after" => AFTER,
             "wait" => WAIT,
             "update" => UPDATE,
+            "slack" => SLACK,
             _ => MERGED,
         }
     }
@@ -184,6 +213,19 @@ impl Intervals {
             .iter()
             .find(|one| one.secs == secs)
             .map_or_else(|| Self::spell(secs), |one| one.label.into())
+    }
+
+    pub fn choices(kind: &str, value: &str) -> Vec<[String; 2]> {
+        let mut all: Vec<[String; 2]> = Self::presets(kind)
+            .iter()
+            .map(|one| [one.secs.to_string(), one.label.into()])
+            .collect();
+        if let Ok(seconds) = value.parse::<i64>() {
+            if !Self::presets(kind).iter().any(|one| one.secs == seconds) {
+                all.push([value.to_string(), Self::say(kind, seconds)]);
+            }
+        }
+        all
     }
 
     fn spell(secs: i64) -> String {

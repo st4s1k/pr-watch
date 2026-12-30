@@ -21,6 +21,7 @@ use crate::reviewfold::ReviewSettled;
 use crate::rowactions::Show;
 use crate::rowtext::RowSpot;
 use crate::running::{PrOf, Running};
+use crate::slackthreads::SlackThreadsView;
 use crate::state::State;
 use crate::ticketdetail::TicketDetail;
 use eframe::egui::{
@@ -145,6 +146,10 @@ impl Detail<'_> {
                             if let Some(pressed) = Self::review(ui, card, review, &mut outs) {
                                 action = Some(pressed);
                             }
+                        }
+                        if !card.slack_threads.is_empty() {
+                            ui.add_space(theme::SECTION_GAP);
+                            SlackThreadsView::show(ui, outs.folds, &card.key, &card.slack_threads);
                         }
                         ui.add_space(theme::SECTION_GAP);
                         let auto_key = Folds::part(&card.key, parts::AUTO);

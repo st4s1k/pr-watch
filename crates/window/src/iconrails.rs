@@ -154,7 +154,11 @@ impl IconRails<'_> {
         let fold = Fold::of(ui, self.app.frame.left_labels);
         let labels = fold == Fold::Open;
         let dev_tools = self.app.frame.dev_tools_on();
-        let views = MainView::shown(self.app.state.jira_signed_in, dev_tools);
+        let views = MainView::shown_with(
+            self.app.state.jira_signed_in,
+            self.app.state.mentions.enabled(),
+            dev_tools,
+        );
         let left_top = self.visible_tools(Slot::LeftTop);
         let left_bottom = self.visible_tools(Slot::LeftBottom);
         let titles = views
@@ -175,7 +179,7 @@ impl IconRails<'_> {
                 }
                 ui.add_space(theme::SMALL_GAP);
                 for view in views {
-                    self.view_button(ui, *view, labels, button_width);
+                    self.view_button(ui, view, labels, button_width);
                 }
                 if !left_top.is_empty() {
                     ui.separator();
@@ -261,6 +265,7 @@ impl IconRails<'_> {
             MainView::Reviews => state.panel.answer.as_ref().map_or(0, |a| a.your_turn),
             MainView::MyPrs => state.my_prs.as_ref().map_or(0, |read| read.band.needing()),
             MainView::MyTickets => state.tickets.answer.as_ref().map_or(0, |a| a.waiting),
+            MainView::Mentions => state.mentions.unread(),
         }
     }
 

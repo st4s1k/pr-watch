@@ -38,6 +38,7 @@ pub mod rows;
 pub mod rules;
 pub mod rulesview;
 pub mod sectionview;
+pub mod slacklogin;
 pub mod switches;
 pub mod table;
 pub mod undo;

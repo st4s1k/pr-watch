@@ -6,4 +6,7 @@ pub trait Tokens: Send + Sync {
     fn forget_github(&self, host: &str) -> Result<(), Failed>;
     fn forget_jira(&self) -> Result<(), Failed>;
     fn forget_slack(&self) -> Result<(), Failed>;
+    fn slack_place(&self) -> TokenPlace {
+        TokenPlace::None
+    }
 }

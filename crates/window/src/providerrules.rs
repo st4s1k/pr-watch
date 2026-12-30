@@ -53,7 +53,7 @@ impl ProviderRulesSection<'_> {
     }
 
     fn saved(settings: &SettingsState) -> Value {
-        serde_json::from_str(settings.saved_value(KEY)).unwrap_or_default()
+        serde_json::from_str(settings.saved_value(KEY).as_ref()).unwrap_or_default()
     }
 
     fn rules(settings: &SettingsState) -> Vec<ProviderRule> {
@@ -399,8 +399,9 @@ impl ProviderRulesSection<'_> {
                 toolparts::pick_face(ui, "+ Add rule", "", "+ Add rule", &available_labels)
             {
                 if let Some(kind) = Kind::STARTED.into_iter().find(|k| k.label() == picked) {
-                    let saved_default = Cli::parse(self.settings.saved_value("sessions.cli"))
-                        .unwrap_or(Cli::Claude);
+                    let saved_default =
+                        Cli::parse(self.settings.saved_value("sessions.cli").as_ref())
+                            .unwrap_or(Cli::Claude);
                     rules.push(ProviderRule {
                         session: kind.word().into(),
                         cli: saved_default.other().word().into(),

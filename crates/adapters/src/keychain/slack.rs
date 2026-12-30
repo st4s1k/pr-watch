@@ -35,7 +35,9 @@ impl SlackTokenRecord {
             return None;
         }
         if trimmed.starts_with('{') {
-            let record: Self = serde_json::from_str(trimmed).ok()?;
+            let Ok(record) = serde_json::from_str::<Self>(trimmed) else {
+                return None;
+            };
             return (!record.access_token.trim().is_empty()).then_some(record);
         }
         Some(Self::plain(trimmed))

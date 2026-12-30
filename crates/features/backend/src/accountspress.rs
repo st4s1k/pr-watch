@@ -15,6 +15,7 @@ use prw_settings::file::ConfigFile;
 use prw_settings::githubtoken::GithubToken;
 use prw_settings::jiralogin::JiraLogin;
 use prw_settings::sectionview::SectionView;
+use prw_settings::slacklogin::SlackLogin;
 use prw_store::store::Store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -62,6 +63,7 @@ impl AccountRoutes {
             parts.programs(),
             parts.board(),
         )
+        .with_slack(parts.slack())
         .answer(&sign_ins);
         Refusal::from_json(raw)
     }
@@ -90,6 +92,9 @@ impl AccountRoutes {
     ) -> Result<SettingSaved, SettingRefused> {
         let done = Apply::of(&runtime.state_dir).set(key, value, "window: settings");
         if done["ok"] == json!(true) {
+            if key.starts_with("slack.") {
+                runtime.owed.owe();
+            }
             runtime.nudge();
             Ok(SettingSaved {
                 ok: true,
@@ -262,6 +267,90 @@ impl AccountRoutes {
         } else {
             Err(Refusal::bad_input(message))
         }
+    }
+
+    fn slack_action(
+        runtime: &AppRuntime,
+        owe: bool,
+        run: impl FnOnce(&dyn prw_core::slack::Slack) -> (bool, String),
+    ) -> Result<String, Refusal> {
+        let Some(slack) = runtime.parts.slack() else {
+            return Err(Refusal::bad_input("Slack is not available here."));
+        };
+        let (ok, message) = run(slack);
+        if ok {
+            if owe {
+                runtime.owed.owe();
+            }
+            runtime.nudge();
+            Ok(message)
+        } else {
+            Err(Refusal::bad_input(message))
+        }
+    }
+
+    pub fn slack_test_typed(runtime: &AppRuntime, token: &str) -> Result<String, Refusal> {
+        Self::slack_action(runtime, false, |slack| SlackLogin::test(slack, token))
+    }
+
+    pub fn slack_save_token_typed(runtime: &AppRuntime, token: &str) -> Result<String, Refusal> {
+        Self::slack_action(runtime, true, |slack| SlackLogin::save(slack, token))
+    }
+
+    pub fn slack_start_pkce_typed(
+        runtime: &AppRuntime,
+        client_id: &str,
+    ) -> Result<String, Refusal> {
+        Self::slack_action(runtime, true, |slack| {
+            SlackLogin::start_pkce(slack, client_id)
+        })
+    }
+
+    pub fn slack_cancel_pkce_typed(runtime: &AppRuntime) -> Result<String, Refusal> {
+        if let Some(slack) = runtime.parts.slack() {
+            SlackLogin::cancel_pkce(slack);
+        }
+        runtime.owed.owe();
+        runtime.nudge();
+        Ok("Cancelled.".into())
+    }
+
+    pub fn slack_mentions_typed(
+        runtime: &AppRuntime,
+    ) -> Result<prw_answers::slack::MentionsAnswer, Refusal> {
+        if let Some(cached) = runtime
+            .fresh_slices()
+            .and_then(|slices| slices.mentions.clone())
+        {
+            return Ok(cached);
+        }
+        let conn = runtime
+            .reader()
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        Ok(crate::slackslice::SlackSlice::read(
+            &runtime.state_dir,
+            &conn,
+            runtime.parts.slack(),
+        ))
+    }
+
+    pub fn slack_mark_read_typed(
+        runtime: &AppRuntime,
+        channel: &str,
+        upto_ts: &str,
+    ) -> Result<String, Refusal> {
+        let change = crate::keepwrites::SlackMarkedRead {
+            channel: channel.to_string(),
+            upto_ts: upto_ts.to_string(),
+        };
+        let wrote = runtime
+            .tokio
+            .block_on(runtime.write(change))
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        wrote.map_err(|why| Refusal::failed(why.to_string()))?;
+        runtime.owed.owe();
+        runtime.nudge();
+        Ok("Marked read.".into())
     }
 
     pub fn auto_pick_models_typed(runtime: &AppRuntime) -> Result<AutoPickResult, Refusal> {

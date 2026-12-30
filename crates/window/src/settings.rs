@@ -14,6 +14,7 @@ use crate::jirasettings::JiraSection;
 use crate::keysettings::KeysSection;
 use crate::longlist::LongList;
 use crate::settingrow::SettingRow;
+use crate::slacksettings::SlackSection;
 use crate::tokenrow::TokenRow;
 use crate::tools::ToolAsk;
 use crate::undodialog::UndoDialog;
@@ -370,6 +371,14 @@ impl Settings<'_> {
             }
             .ui(ui, asks);
         }
+        ui.add_space(theme::SECTION_BREAK);
+        ui.separator();
+        ui.add_space(theme::ROW_GAP);
+        Self::account_head(ui, "Slack");
+        SlackSection {
+            settings: self.state,
+        }
+        .ui(ui, asks);
     }
 
     fn general_page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) -> bool {

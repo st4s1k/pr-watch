@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Read Slack mentions and linked threads
+
+- **Added** PR Watch can now read Slack channels, direct messages, and mentions in read-only mode.
+  Enable it in Settings › Accounts using `Sign in to Slack` or a pasted `xoxp-` user token.
+- **Added** A new Mentions view lists your Slack mentions and unread messages from watched channels and direct messages.
+  Opening or marking a row read updates your local unread count without changing Slack.
+- **Added** Pull request detail panels and PR or ticket chats now include Slack threads that link to that pull request or Jira ticket key.
+
 ### Moved the rebase wait test to a unit test
 
 - **Changed** Nothing changes for you, only a test. The test `a_rebase_now_press_waits_while_the_watchers_rebase_runs` moved from `ticket-workflow` to a `prw-rebase` unit test. It now checks the rebase lock on every operating system in under 0.2 seconds instead of 26.8 seconds on macOS.

@@ -70,6 +70,7 @@
     "prw-chat -> prw-answers",
     "prw-chat -> prw-core",
     "prw-chat -> prw-sessions",
+    "prw-chat -> prw-slack",
     "prw-chat -> prw-store",
     "prw-chat -> prw-types",
     "prw-cli -> prw-action",

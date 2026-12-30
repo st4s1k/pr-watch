@@ -51,3 +51,16 @@ impl DbChange for MigrationDismissed {
         prw_updates::Migration::dismiss(db)
     }
 }
+
+pub(crate) struct SlackMarkedRead {
+    pub channel: String,
+    pub upto_ts: String,
+}
+
+impl DbChange for SlackMarkedRead {
+    type Answer = Result<usize, Failure>;
+
+    fn apply(self, db: &mut Db) -> Self::Answer {
+        prw_slack::kept::Kept::on(db).mark_read(&self.channel, &self.upto_ts)
+    }
+}

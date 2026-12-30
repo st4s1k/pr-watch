@@ -3,18 +3,14 @@ use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settingrow::SettingRow;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
-use crate::tokenrow::TokenField;
+use crate::tokenrow::{TokenField, TokenResult};
 use eframe::egui::{RichText, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
 use std::sync::mpsc::Receiver;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum JiraResult {
-    Ok(String),
-    Err(String),
-}
+pub type JiraResult = TokenResult;
 
 #[derive(Default)]
 pub struct JiraState {
@@ -56,20 +52,14 @@ impl JiraState {
 
     pub fn poll(&mut self, accounts: Option<&mut Accounts>) -> bool {
         let mut reread = false;
-        if let Some(rx) = &self.testing {
-            if let Some(result) = Reading::recv(rx, "Testing Jira") {
-                self.result = Some(match result {
-                    Ok(message) => JiraResult::Ok(message),
-                    Err(why) => JiraResult::Err(why),
-                });
-                self.testing = None;
-            }
+        if let Some(answer) = TokenResult::poll_slot(&mut self.testing, "Testing Jira") {
+            self.result = Some(TokenResult::from_answer(answer));
         }
         if let Some((saved_email, rx)) = &self.saving {
             if let Some(result) = Reading::recv(rx, "Saving Jira login") {
                 match result {
                     Ok(message) => {
-                        self.result = Some(JiraResult::Ok(message));
+                        self.result = Some(TokenResult::Ok(message));
                         self.token.clear();
                         self.email_draft = None;
                         if let Some(acc) = accounts {
@@ -80,7 +70,7 @@ impl JiraState {
                         reread = true;
                     }
                     Err(why) => {
-                        self.result = Some(JiraResult::Err(why));
+                        self.result = Some(TokenResult::Err(why));
                     }
                 }
                 self.saving = None;
@@ -255,20 +245,14 @@ impl JiraSection<'_> {
     }
 
     fn feedback(&self, ui: &mut Ui, t: &Palette) {
-        if self.settings.jira.is_testing() {
-            ui.add_space(theme::ROW_GAP);
-            Settings::busy(ui, "Testing Jira…");
+        let busy = if self.settings.jira.is_testing() {
+            Some("Testing Jira…")
         } else if self.settings.jira.is_saving() {
-            ui.add_space(theme::ROW_GAP);
-            Settings::busy(ui, "Saving Jira login…");
-        } else if let Some(result) = &self.settings.jira.result {
-            ui.add_space(theme::ROW_GAP);
-            let (text, colour) = match result {
-                JiraResult::Ok(text) => (text.as_str(), t.green),
-                JiraResult::Err(text) => (text.as_str(), t.red),
-            };
-            ui.label(RichText::new(text).color(colour));
-        }
+            Some("Saving Jira login…")
+        } else {
+            None
+        };
+        TokenResult::show_feedback(ui, busy, self.settings.jira.result.as_ref(), t);
     }
 }
 

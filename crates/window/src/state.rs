@@ -14,6 +14,7 @@ use crate::folds::Folds;
 use crate::framelayout::FrameLayout;
 use crate::historystate::HistoryState;
 use crate::logs::LogsState;
+use crate::mentions::MentionsState;
 use crate::mergedstate::{MergedSpot, MergedState};
 use crate::myprs::MyPrs;
 use crate::pane::Pane;
@@ -73,6 +74,7 @@ pub struct State {
     pub settings: SettingsState,
     pub welcome: WelcomeState,
     pub tickets: TicketsState,
+    pub mentions: MentionsState,
     pub errors: ErrorsState,
     pub activity: ActivityState,
     pub logs: LogsState,
@@ -131,6 +133,7 @@ impl State {
             settings: SettingsState::new(),
             welcome: WelcomeState::new(),
             tickets: TicketsState::new(),
+            mentions: MentionsState::default(),
             errors: ErrorsState::default(),
             activity: ActivityState::default(),
             logs: LogsState::default(),

@@ -4627,6 +4627,7 @@ dependencies = [
  "prw-answers",
  "prw-core",
  "prw-sessions",
+ "prw-slack",
  "prw-store",
  "prw-types",
  "serde_json",
@@ -5009,7 +5010,6 @@ dependencies = [
 name = "prw-slack"
 version = "1.466.0"
 dependencies = [
- "mockall",
  "prw-core",
  "prw-store",
  "prw-types",

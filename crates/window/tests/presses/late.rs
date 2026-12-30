@@ -10,6 +10,7 @@ use prw_answers::newticket::{
 use prw_answers::queue::QueueOutcome;
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_answers::settings::{AutoPickResult, ModelsSnapshot};
+use prw_answers::slack::MentionsAnswer;
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
@@ -254,6 +255,12 @@ hold_every_answer! {
     check_access() -> Access;
     test_jira(site: String, email: String, token: String) -> String = String::new();
     save_jira_login(email: String, token: String) -> String = String::new();
+    test_slack(token: String) -> String = String::new();
+    save_slack_token(token: String) -> String = String::new();
+    start_slack_pkce(client_id: String) -> String = String::new();
+    cancel_slack_pkce() -> String = String::new();
+    mentions() -> MentionsAnswer = MentionsAnswer::default();
+    mark_slack_read(channel: String, upto_ts: String) -> String = String::new();
     keys() -> BTreeMap<String, String>;
     keep_keys(keys: BTreeMap<String, String>) -> String = String::new();
     look() -> Appearance;

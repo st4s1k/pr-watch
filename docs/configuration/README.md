@@ -14,7 +14,7 @@ Settings has 8 sections in PR Watch Plus (6 in base PR Watch, where **My PRs** a
 | Section | What it holds |
 | --- | --- |
 | [General](general/README.md) | Appearance (**Mode**, **Dark theme**, **Light theme**, **Reduce animations**, **Chat tabs**), [checking interval, working hours, notifications](checking/README.md), [updates](updates/README.md); logs, merged-PR retention and checkout-only `Update from branch` under **Advanced**. |
-| **Accounts** | [GitHub](github/README.md) sign-in and access check, plus [Jira](jira/README.md) sign-in (Plus only). |
+| **Accounts** | [GitHub](github/README.md) sign-in and access check, [Jira](jira/README.md) sign-in (Plus only), and read-only Slack sign-in (browser OAuth PKCE or pasted token) and watched channels. |
 | [Repos & rules](repos-and-rules/README.md) | Sub-tabs **Repos** (with folded **Reference repos**), **Rules** (with folded **Effective settings**), and **Groups & presets**. |
 | [Reviews](reviews/README.md) | Teammates' PR switches (**Auto review**, **Approve when clear**), review level and line/day caps; workers, timeouts, conflicts and checks under **Advanced**. |
 | [My PRs](my-prs/README.md) *(Plus)* | Switches for your PRs (**Private review**, **Auto-fix**, **Auto-push**, **Auto-rebase**, **Auto-merge**) and merge method; workers, replies and conflicts under **Advanced**. |
@@ -60,6 +60,7 @@ in seconds.
 | --- | --- |
 | `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors`, `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval`, `merged_keep`, `keep_logs_days`, `update_branch` | [General](general/README.md) |
 | `jira_site`, `jira_team` | **Accounts** ([Jira](jira/README.md)) |
+| `slack` (`on`, `channels`, `interval`, `client_id`) | **Accounts** (Slack) |
 | `repos`, `reference_repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
 | `auto_review` (teammates' switch, limits, workers), `auto_approve`, `review_level`, `suggest_conflicts`, `investigate_checks` | [Reviews](reviews/README.md) |
 | `auto_review.mine`, `auto_review.at_once.mine`, `auto_fix`, `auto_push`, `auto_rebase`, `auto_merge`, `post_every_reply`, `ask_again`, `solve_conflicts`, `tickets.ask_reviewers` | [My PRs](my-prs/README.md) |

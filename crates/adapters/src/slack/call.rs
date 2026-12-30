@@ -32,19 +32,16 @@ impl SlackCall {
     }
 
     fn span(&self) -> EnteredSpan {
-        let span = tracing::info_span!(
+        tracing::info_span!(
             target: "spans",
             "slack.call",
             kind = self.kind,
-            page = tracing::field::Empty,
+            page = self.page.map(|n| n as u64),
             status = tracing::field::Empty,
             ok = tracing::field::Empty,
             why = tracing::field::Empty
-        );
-        if let Some(number) = self.page {
-            span.record("page", number as u64);
-        }
-        span.entered()
+        )
+        .entered()
     }
 }
 
@@ -136,11 +133,7 @@ impl SlackHttp {
                 }
             })?;
         let status = sent.status().as_u16();
-        let retry_after = sent
-            .headers()
-            .get(reqwest::header::RETRY_AFTER)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|text| text.trim().parse::<u64>().ok());
+        let retry_after = parse_retry_after(sent.headers());
         let body = HttpBody::read_bytes(sent, httpbody::API_LIMIT).map_err(|why| match why {
             BodyError::TooLarge { limit } => {
                 Self::record(&span, Some(status), false, Some("http"));
@@ -162,31 +155,37 @@ impl SlackHttp {
                 }
             }
         })?;
+        Self::parse_response(&span, status, retry_after, &body)
+    }
+
+    fn parse_response(
+        span: &EnteredSpan,
+        status: u16,
+        retry_after: Option<u64>,
+        body: &[u8],
+    ) -> Result<Value, Fail> {
         if status == 429 {
             let wait = retry_after.unwrap_or(DEFAULT_WAIT);
-            Self::record(&span, Some(status), false, Some("limited"));
+            Self::record(span, Some(status), false, Some("limited"));
             return Err(Fail::Limited {
                 wait,
                 line: format!("Slack rate limit reached: wait {wait} s"),
             });
         }
-        let parsed: Value = match serde_json::from_slice(&body) {
-            Ok(value) => value,
-            Err(_) => {
-                Self::record(&span, Some(status), false, Some("garbled"));
-                let line = if (200..300).contains(&status) {
-                    "Slack answer is not JSON".to_string()
-                } else {
-                    format!("Slack returned HTTP {status}")
-                };
-                return Err(Fail::Failed {
-                    code: String::new(),
-                    line,
-                });
-            }
+        let Ok(parsed) = serde_json::from_slice::<Value>(body) else {
+            Self::record(span, Some(status), false, Some("garbled"));
+            let line = if (200..300).contains(&status) {
+                "Slack answer is not JSON".to_string()
+            } else {
+                format!("Slack returned HTTP {status}")
+            };
+            return Err(Fail::Failed {
+                code: String::new(),
+                line,
+            });
         };
         let Some(ok) = parsed["ok"].as_bool() else {
-            Self::record(&span, Some(status), false, Some("garbled"));
+            Self::record(span, Some(status), false, Some("garbled"));
             return Err(Fail::Failed {
                 code: String::new(),
                 line: "Slack answer has no ok field".into(),
@@ -198,19 +197,19 @@ impl SlackHttp {
                 Fail::Limited { .. } => "limited",
                 Fail::Refused(_) => "refused",
                 Fail::Scope(_) => "scope",
-                _ => "slack",
+                Fail::NoToken(_) | Fail::Network { .. } | Fail::Failed { .. } => "slack",
             };
-            Self::record(&span, Some(status), false, Some(why));
+            Self::record(span, Some(status), false, Some(why));
             return Err(fail);
         }
         if !(200..300).contains(&status) {
-            Self::record(&span, Some(status), false, Some("http"));
+            Self::record(span, Some(status), false, Some("http"));
             return Err(Fail::Failed {
                 code: String::new(),
                 line: format!("Slack returned HTTP {status}"),
             });
         }
-        Self::record(&span, Some(status), true, None);
+        Self::record(span, Some(status), true, None);
         Ok(parsed)
     }
 
@@ -265,6 +264,17 @@ fn reqwest_why(why: &reqwest::Error) -> &'static str {
     } else {
         "closed"
     }
+}
+
+fn parse_retry_after(headers: &reqwest::header::HeaderMap) -> Option<u64> {
+    let value = headers.get(reqwest::header::RETRY_AFTER)?;
+    let Ok(text) = value.to_str() else {
+        return None;
+    };
+    let Ok(secs) = text.trim().parse::<u64>() else {
+        return None;
+    };
+    Some(secs)
 }
 
 fn short(text: &str) -> String {

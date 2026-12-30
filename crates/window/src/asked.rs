@@ -11,6 +11,7 @@ use crate::frames::Step;
 use crate::keys::Act;
 use crate::list::ListAction;
 use crate::logspane::LogsGo;
+use crate::mentions::MentionsGo;
 use crate::pane::Pane;
 use crate::prw::CardAction;
 use crate::queue::{QueueOpens, QueueOut};
@@ -38,6 +39,7 @@ pub struct Asked {
     pub go: Option<Go>,
     pub slowest: Option<Step>,
     pub tickets_read: Option<TicketsRead>,
+    pub mentions_go: Option<MentionsGo>,
     pub errors_ask: Option<ErrorsAsk>,
     pub activity_go: Option<ActivityGo>,
     pub logs_go: Option<LogsGo>,
@@ -130,6 +132,9 @@ impl Asked {
         }
         if let Some(read) = self.tickets_read.take() {
             app.state.tickets.read(&*app.prw, read);
+        }
+        if let Some(go) = self.mentions_go.take() {
+            app.state.mentions.go(go, &*app.prw);
         }
         app.state.settings.finish_frame(&mut self.settings_asks);
         for ask in self.settings_asks {

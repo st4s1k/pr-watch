@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize, Serializer};
 use crate::did::DidPanel;
 use crate::mineparts::{AutoReviewLine, BlockedLine, LastRead};
 use crate::myprs::{Cover, Run};
+use crate::slack::SlackThread;
 use crate::wire::NullDefault;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -275,6 +276,12 @@ pub struct ReviewCard {
     pub merge_after: Option<BlockedLine>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub stage: ReviewStage,
+    #[serde(
+        default,
+        rename = "slackThreads",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub slack_threads: Vec<SlackThread>,
 }
 
 impl ReviewCard {

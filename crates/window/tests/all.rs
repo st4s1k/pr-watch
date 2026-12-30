@@ -136,6 +136,7 @@ mod settingstypes;
 mod settingsuninstall;
 mod sheets;
 mod shell;
+mod slack;
 mod slottitle;
 #[cfg(feature = "plus")]
 mod stages;

@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use prw_core::slack::{Channel, Fail, Kind, Message, Person, Slack, Who};
+use prw_core::slack::{Channel, Fail, Kind, Message, Person, PkceInfo, Slack, Who};
+use prw_core::tokens::TokenPlace;
 use prw_store::store;
 use prw_store::testhelp::TestDb;
 use prw_types::fresh_dir;
@@ -133,6 +134,24 @@ impl Slack for FakeSlack {
     fn person(&self, _user: &str) -> Result<Person, Fail> {
         Err(Fail::NoToken("none".into()))
     }
+
+    fn token_place(&self) -> TokenPlace {
+        TokenPlace::Store
+    }
+
+    fn save_token(&self, _token: &str) -> Result<TokenPlace, Fail> {
+        Ok(TokenPlace::Store)
+    }
+
+    fn start_pkce(&self, _client_id: &str) -> Result<String, Fail> {
+        Ok(String::new())
+    }
+
+    fn pkce_info(&self) -> PkceInfo {
+        PkceInfo::default()
+    }
+
+    fn cancel_pkce(&self) {}
 }
 
 #[test]

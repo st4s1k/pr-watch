@@ -43,6 +43,7 @@ use prw_answers::newticket::{DraftPress, DraftRead, DraftSaid, NeededAnswer, Nee
 use prw_answers::queue::QueueOutcome;
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_answers::settings::{AutoPickResult, ModelsSnapshot};
+use prw_answers::slack::MentionsAnswer;
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::StatusesAnswer;
 pub use prw_answers::tickets::TicketPress;
@@ -432,6 +433,34 @@ pub trait Prw {
     }
 
     fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn test_slack(&self, _token: String) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn save_slack_token(&self, _token: String) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn start_slack_pkce(&self, _client_id: String) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn cancel_slack_pkce(&self) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn mentions(&self) -> Receiver<Result<MentionsAnswer, String>> {
+        never()
+    }
+
+    fn mark_slack_read(
+        &self,
+        _channel: String,
+        _upto_ts: String,
+    ) -> Receiver<Result<String, String>> {
         never()
     }
 

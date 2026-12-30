@@ -4,12 +4,13 @@ mod parse;
 
 use std::sync::{Mutex, PoisonError};
 
-use prw_core::slack::{Channel, Fail, Message, Person, Slack, SlackTs, Who};
+use prw_core::slack::{Channel, Fail, Message, Person, PkceInfo, Slack, SlackTs, Who};
+use prw_core::tokens::TokenPlace;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
 use self::call::{SlackCall, SlackHttp};
-use self::oauth::SlackOAuth;
+use self::oauth::{PkceState, SlackOAuth, SlackPkceLogin};
 use self::parse::SlackParse;
 use crate::keychain::Keychain;
 
@@ -22,28 +23,37 @@ type TokenSource = Box<dyn Fn() -> Option<String> + Send + Sync>;
 pub struct RestSlack {
     http: SlackHttp,
     token: TokenSource,
+    state_dir: Option<StateDir>,
+    pkce: Mutex<Option<SlackPkceLogin>>,
     workspace_url: Mutex<String>,
 }
 
 impl RestSlack {
     pub fn in_dir(state_dir: &StateDir) -> Self {
         let dir = state_dir.clone();
-        Self::with(oauth::DEFAULT_API_URL, move || {
+        let mut client = Self::with(oauth::DEFAULT_API_URL, move || {
             let kc = Keychain::in_dir(&dir);
             match SlackOAuth::refresh_if_due(oauth::DEFAULT_API_URL, &kc, clock::now()) {
                 Ok(token) => token,
-                Err(_) => match kc.get_slack() {
-                    Ok(token) => token,
-                    Err(_) => None,
-                },
+                Err(why) => {
+                    tracing::warn!(%why, "could not refresh Slack token");
+                    kc.get_slack().unwrap_or_else(|err| {
+                        tracing::warn!(%err, "could not read Slack token");
+                        None
+                    })
+                }
             }
-        })
+        });
+        client.state_dir = Some(state_dir.clone());
+        client
     }
 
     pub fn with(url: &str, token: impl Fn() -> Option<String> + Send + Sync + 'static) -> Self {
         Self {
             http: SlackHttp::new(url),
             token: Box::new(token),
+            state_dir: None,
+            pkce: Mutex::new(None),
             workspace_url: Mutex::new(String::new()),
         }
     }
@@ -79,7 +89,6 @@ impl RestSlack {
         }
         Ok(all)
     }
-
     fn read_messages(
         &self,
         kind: &'static str,
@@ -195,5 +204,74 @@ impl Slack for RestSlack {
             .http
             .get(&SlackCall::of("users.info"), &token, &[("user", user)])?;
         Ok(SlackParse::person(&body))
+    }
+
+    fn token_place(&self) -> TokenPlace {
+        match &self.state_dir {
+            Some(dir) => Keychain::in_dir(dir).slack_place(),
+            None => TokenPlace::None,
+        }
+    }
+
+    fn save_token(&self, token: &str) -> Result<TokenPlace, Fail> {
+        let Some(dir) = &self.state_dir else {
+            return Err(Fail::Failed {
+                code: String::new(),
+                line: "no state folder configured for Slack token".into(),
+            });
+        };
+        Keychain::in_dir(dir)
+            .put_slack(token)
+            .map_err(|why| Fail::Failed {
+                code: String::new(),
+                line: why.to_string(),
+            })
+    }
+
+    fn start_pkce(&self, client_id: &str) -> Result<String, Fail> {
+        let Some(dir) = &self.state_dir else {
+            return Err(Fail::Failed {
+                code: String::new(),
+                line: "no state folder configured for Slack sign-in".into(),
+            });
+        };
+        let login = SlackPkceLogin::start(client_id, dir)?;
+        let url = login.authorize_url().to_string();
+        let mut slot = self.pkce.lock().unwrap_or_else(PoisonError::into_inner);
+        *slot = Some(login);
+        Ok(url)
+    }
+
+    fn pkce_info(&self) -> PkceInfo {
+        let mut slot = self.pkce.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(login) = slot.as_ref() else {
+            return PkceInfo::default();
+        };
+        match login.poll() {
+            PkceState::Waiting => PkceInfo {
+                running: true,
+                url: login.authorize_url().to_string(),
+                error: String::new(),
+            },
+            PkceState::Done { .. } | PkceState::Cancelled => {
+                *slot = None;
+                PkceInfo::default()
+            }
+            PkceState::Failed(error) => {
+                *slot = None;
+                PkceInfo {
+                    running: false,
+                    url: String::new(),
+                    error,
+                }
+            }
+        }
+    }
+
+    fn cancel_pkce(&self) {
+        let mut slot = self.pkce.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(login) = slot.take() {
+            login.cancel();
+        }
     }
 }

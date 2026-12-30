@@ -267,19 +267,10 @@ impl<'a> SectionView<'a> {
     }
 
     fn times(kind: &str, value: &str) -> Vec<Value> {
-        let mut all: Vec<Value> = Intervals::presets(kind)
-            .iter()
-            .map(|one| json!([one.secs.to_string(), one.label]))
-            .collect();
-        if let Ok(seconds) = value.parse::<i64>() {
-            if !Intervals::presets(kind)
-                .iter()
-                .any(|one| one.secs == seconds)
-            {
-                all.push(json!([value, Intervals::say(kind, seconds)]));
-            }
-        }
-        all
+        Intervals::choices(kind, value)
+            .into_iter()
+            .map(|[secs, label]| json!([secs, label]))
+            .collect()
     }
 }
 

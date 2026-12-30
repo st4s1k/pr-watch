@@ -97,6 +97,7 @@ impl MyPrsRead {
         state.errors.read_round(prw, shown);
         state.queue.read_round(prw);
         state.update.read_round(prw);
+        state.mentions.read(prw);
         Self::read_merged(prw, state, frame);
         if frame.on_screen(Pane::Recent) {
             state.recent.read(prw);
@@ -170,6 +171,7 @@ impl MyPrsRead {
             .as_ref()
             .is_some_and(|changes| changes.try_iter().count() > 0);
         if changed {
+            state.mentions.read(prw);
             if frame.on_screen(Pane::Reviews) {
                 state.reviews.refresh(prw);
             }

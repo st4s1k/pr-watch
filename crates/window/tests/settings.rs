@@ -602,6 +602,7 @@ fn signed_out() -> Accounts {
             }],
         },
         jira: JiraAccount::default(),
+        slack: prw_answers::slack::SlackAccount::default(),
         provider: ProviderAccounts {
             claude: Login {
                 signed_in: true,

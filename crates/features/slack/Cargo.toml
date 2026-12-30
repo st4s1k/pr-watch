@@ -14,8 +14,6 @@ prw-core.workspace = true
 prw-store.workspace = true
 prw-types.workspace = true
 rusqlite.workspace = true
-serde.workspace = true
-serde_json.workspace = true
 
 [dev-dependencies]
 prw-store = { workspace = true, features = ["mocks"] }

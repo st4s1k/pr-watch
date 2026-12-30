@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Remove the unused dependencies of `prw-slack`
+
+- **Changed** Nothing changes for you, only an internal cleanup. `prw-slack` no longer declares the unused `serde` and `serde_json` dependencies.
+
 ### Handle silent error drops in updates
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/updates` now logs failed cleanups, rollbacks, and lock unlocks instead of discarding 17 results.

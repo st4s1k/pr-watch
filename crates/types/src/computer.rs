@@ -112,7 +112,7 @@ impl Computer {
 
     #[cfg(windows)]
     pub fn alive(pid: u32) -> bool {
-        use win_custody::{Process, ProcessAccess};
+        use win_custody::{wait, Process, ProcessAccess, WaitOutcome};
         use windows_sys::Win32::Foundation::ERROR_ACCESS_DENIED;
 
         if pid == 0 {
@@ -125,8 +125,8 @@ impl Computer {
             }
         };
         matches!(
-            win_custody::wait(&process, Some(Duration::ZERO)),
-            Ok(win_custody::WaitOutcome::TimedOut)
+            wait(&process, Some(Duration::ZERO)),
+            Ok(WaitOutcome::TimedOut)
         )
     }
 

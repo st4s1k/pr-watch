@@ -177,19 +177,18 @@ fn unix_alive_has_no_unsafe_code() {
 }
 
 #[test]
-fn windows_alive_has_no_open_process_unsafe() {
+fn windows_alive_has_no_unsafe_code() {
     let source = include_str!("../computer.rs");
-    assert!(
-        !source.contains("OpenProcess"),
-        "computer.rs must not call OpenProcess directly"
+    let slice = fn_slice(
+        source,
+        "#[cfg(windows)]\n    pub fn alive(pid: u32) -> bool",
     );
-}
-
-#[test]
-fn windows_alive_has_no_wait_unsafe() {
-    let source = include_str!("../computer.rs");
     assert!(
-        !source.contains("WaitForSingleObject"),
-        "computer.rs must not call WaitForSingleObject directly"
+        !slice.lines().any(has_unsafe_token),
+        "windows alive must not use unsafe code"
+    );
+    assert!(
+        !source.contains("CloseHandle"),
+        "computer.rs must not call CloseHandle directly"
     );
 }

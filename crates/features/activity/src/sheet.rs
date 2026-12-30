@@ -104,3 +104,7 @@ impl Sheet<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/sheet.rs"]
+mod tests;

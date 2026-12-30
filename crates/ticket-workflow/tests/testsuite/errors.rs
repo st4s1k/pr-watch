@@ -71,9 +71,8 @@ pub(crate) mod errors_health {
         server.api("GET", path, &json!({})).json()
     }
 
-    fn quiet_world(slow_ms: u64) -> String {
-        let mut list = open_list("acme/orders", &[167]);
-        list["sleep_ms"] = json!(slow_ms);
+    fn quiet_world() -> String {
+        let list = open_list("acme/orders", &[167]);
         let pr = node(167, "me", "ORD-5 Add the thing", &json!({}));
         json!({"answers": [
             list,
@@ -100,19 +99,6 @@ pub(crate) mod errors_health {
     }
 
     #[test]
-    fn errors_health_activity_and_logs_report_what_prw_did() {
-        reports_are_kept_as_quiet_warnings_and_come_back();
-        a_stopped_check_is_said_in_errors();
-        health_is_green_and_names_what_fails();
-        health_says_a_database_it_cannot_read();
-        health_answers_at_once_from_the_last_result();
-        a_new_run_says_which_checks_moved();
-        the_health_tab_gets_its_checks_and_claude_login();
-        activity_lists_the_old_kinds_and_not_the_checks_own_line();
-        logs_open_and_the_bundle_holds_no_token();
-        the_stream_prints_a_move_made_by_another_process();
-    }
-
     fn reports_are_kept_as_quiet_warnings_and_come_back() {
         let s = Sandbox::new(PRW);
         s.config(QUIET);
@@ -224,30 +210,7 @@ pub(crate) mod errors_health {
         server.stop();
     }
 
-    fn a_stopped_check_is_said_in_errors() {
-        let s = Sandbox::new(PRW);
-        s.config(QUIET);
-        s.world(&quiet_world(3000));
-        let server = serve(&s, &[("PRW_CHECK_LIMIT_SECS", "1")]);
-        let run = server
-            .press_button_async(prw_action::action::Button::Loop(
-                prw_action::action::LoopButton::Run,
-            ))
-            .json();
-        assert_eq!(run["ok"], false, "{run}");
-        let errors = get(&server, "/api/errors");
-        let record = &errors["errors"][0];
-        assert_eq!(record["source"], "watcher", "{errors}");
-        assert!(
-            record["message"]
-                .as_str()
-                .unwrap()
-                .contains("stopped after 1 s"),
-            "{record}"
-        );
-        server.stop();
-    }
-
+    #[test]
     fn health_is_green_and_names_what_fails() {
         let s = Sandbox::new(PRW);
         s.config(QUIET);
@@ -261,7 +224,6 @@ pub(crate) mod errors_health {
             (json!(1), json!(true))
         );
         assert_eq!(found["problems"], json!([]));
-        assert_eq!(s.prw(&["health"]).out, "PR Watch: green\n");
         assert_eq!(get(&server, "/api/health")["green"], true);
 
         s.world(&health_world(
@@ -278,142 +240,14 @@ pub(crate) mod errors_health {
             "{text}"
         );
         assert_eq!(get(&server, "/api/health?fresh=1")["green"], false);
-
-        s.world(&health_world((0, "me\n"), (1, "HTTP 404: Not Found")));
-        let text = s.prw(&["health"]).out;
-        assert!(text.contains("acme/orders"), "{text}");
-
-        s.config("{");
-        let broken = s.prw(&["health", "--json"]).json();
-        assert_eq!(broken["problems"].as_array().unwrap().len(), 1, "{broken}");
-        assert!(broken["problems"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("config.json"));
         server.stop();
     }
 
-    fn health_says_a_database_it_cannot_read() {
-        let s = Sandbox::without_db(PRW);
-        s.config(QUIET);
-        s.world(&health_world((0, "me\n"), (0, "acme/orders\n")));
-        std::fs::create_dir_all(s.state().join("pr-watch.db")).unwrap();
-        let red = s.prw(&["health"]);
-        assert_eq!(red.code, 1, "{}{}", red.out, red.err);
-        let line = red
-            .out
-            .lines()
-            .find(|line| line.starts_with("The database could not be read: "));
-        assert!(
-            line.is_some_and(|line| line.ends_with(" · app · database")),
-            "{}",
-            red.out
-        );
-        assert!(!red.out.contains("PR Watch: green"), "{}", red.out);
-    }
-
-    fn health_answers_at_once_from_the_last_result() {
-        let s = Sandbox::new(PRW);
-        s.config(QUIET);
-        s.world(&health_world((0, "me\n"), (0, "acme/orders\n")));
-        let server = serve(&s, &[]);
-        let first = get(&server, "/api/health");
-        assert_eq!(first["green"], true, "{first}");
-
-        let mut slow: Value =
-            serde_json::from_str(&health_world((0, "me\n"), (0, "acme/orders\n"))).unwrap();
-        slow["answers"][0]["sleep_ms"] = json!(4000);
-        s.world(&slow.to_string());
-        let plain = get(&server, "/api/health");
-        assert_eq!(plain["at"], first["at"], "{plain}");
-        server.stop();
-    }
-
-    fn a_new_run_says_which_checks_moved() {
-        let s = Sandbox::new(PRW);
-        s.config(QUIET);
-        s.world(&health_world((0, "me\n"), (0, "acme/orders\n")));
-        let server = serve(&s, &[]);
-        let first = get(&server, "/api/health?fresh=1");
-        assert!(
-            first.get("changed").is_none(),
-            "the first run has nothing to compare with: {first}"
-        );
-
-        s.world(&health_world(
-            (1, "HTTP 401: Bad credentials"),
-            (0, "acme/orders\n"),
-        ));
-        let second = get(&server, "/api/health?fresh=1");
-        let moved: Vec<&str> = second["changed"]
-            .as_array()
-            .unwrap_or_else(|| panic!("a new run names what moved: {second}"))
-            .iter()
-            .map(|check| check["name"].as_str().unwrap())
-            .collect();
-        assert_eq!(
-            moved,
-            ["GitHub login on github.com", "Repo orders"],
-            "the login turned red, the repo line went with it: {second}"
-        );
-        assert_eq!(second["changed"][0]["id"], "login:github.com");
-
-        let plain = get(&server, "/api/health");
-        assert!(plain.get("changed").is_none(), "{plain}");
-        assert_eq!(plain["at"], second["at"], "the last result, as it was");
-        let same = get(&server, "/api/health?fresh=1");
-        assert_eq!(same["changed"], json!([]), "{same}");
-        server.stop();
-    }
-
-    fn the_health_tab_gets_its_checks_and_claude_login() {
-        let s = Sandbox::new(PRW);
-        s.config(QUIET);
-        s.world(&health_world((0, "me\n"), (0, "acme/orders\n")));
-        let green = s.prw(&["health", "--json"]).json();
-        let checks = green["checks"].as_array().unwrap();
-        assert!(checks.len() >= 5, "{green}");
-        for check in checks {
-            assert_eq!(check["level"], "green", "{check}");
-            for key in ["id", "name", "text", "fix"] {
-                assert!(check[key].is_string(), "{key} in {check}");
-            }
-        }
-        assert!(checks.iter().any(|c| c["id"] == "background"), "{green}");
-
-        let (code, found) = {
-            let run = s.prw_with(
-                &[("FAKE_CLAUDE_LOGGED_OUT", "1")],
-                "",
-                &["health", "--json"],
-            );
-            (run.code, run.json())
-        };
-        assert_eq!(code, 1, "{found}");
-        let red: Vec<&Value> = found["checks"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|c| c["level"] == "red")
-            .collect();
-        assert_eq!(red.len(), 1, "{found}");
-        assert_eq!(red[0]["id"], "background");
-        assert!(red[0]["text"].as_str().unwrap().contains("not logged in"));
-        assert_ne!(red[0]["fix"].as_str().unwrap(), "");
-
-        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0, "auto_review": {"on": false}}"#);
-        let off = s.prw_with(
-            &[("FAKE_CLAUDE_LOGGED_OUT", "1")],
-            "",
-            &["health", "--json"],
-        );
-        assert_eq!(off.code, 0, "{}", off.out);
-    }
-
+    #[test]
     fn activity_lists_the_old_kinds_and_not_the_checks_own_line() {
         let s = Sandbox::new(PRW);
         s.config(QUIET);
-        s.world(&quiet_world(0));
+        s.world(&quiet_world());
         let server = serve(&s, &[]);
         assert_eq!(
             server
@@ -463,6 +297,7 @@ pub(crate) mod errors_health {
         server.stop();
     }
 
+    #[test]
     fn logs_open_and_the_bundle_holds_no_token() {
         let s = Sandbox::new(PRW);
         s.config(&format!(
@@ -541,6 +376,7 @@ pub(crate) mod errors_health {
         server.stop();
     }
 
+    #[test]
     fn the_stream_prints_a_move_made_by_another_process() {
         let s = Sandbox::new(PRW);
         s.config(QUIET);

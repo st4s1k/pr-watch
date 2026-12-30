@@ -1162,3 +1162,77 @@ fn a_pr_waiting_for_the_plans_reset_has_no_health_problem() {
 
     assert!(problems.is_empty());
 }
+
+#[test]
+fn answer_typed_reports_changed_checks_on_fresh_runs_and_clears_on_cache_or_repeat() {
+    let base = fresh_dir("prw-health-changed");
+    let state_dir = StateDir::new(base.join("state"));
+    fs::create_dir_all(&state_dir).unwrap();
+    fs::write(
+        state_dir.config(),
+        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0, "auto_review": {"on": false}}"#,
+    )
+    .unwrap();
+
+    let t0 = 1_797_500_000;
+    clock::fix(&clock::stamp(t0));
+    crate::health::Health::clear_cache();
+
+    let mut green_host = login_host(|_| Ok("me".parse().ok()));
+    green_host.expect_quick_repo().returning(|_, _| Ok(()));
+    let red_host = login_host(|_| Ok(None));
+    let sessions = hosts(&[]);
+    let reg = prw_store::registry::Registry::default();
+
+    let first = crate::health::Health::answer_typed(
+        &state_dir,
+        &reg,
+        Ok(&green_host),
+        &sessions,
+        |_| None,
+        true,
+    );
+    assert!(first.green);
+    assert!(first.health.changed.is_none());
+
+    clock::fix(&clock::stamp(t0 + 10));
+    let second = crate::health::Health::answer_typed(
+        &state_dir,
+        &reg,
+        Ok(&red_host),
+        &sessions,
+        |_| None,
+        true,
+    );
+    assert!(!second.green);
+    let moved = second.health.changed.as_ref().expect("changed populated");
+    let names: Vec<&str> = moved.iter().map(|check| check.name.as_str()).collect();
+    assert_eq!(names, ["GitHub login on github.com", "Repo orders"]);
+    assert_eq!(moved[0].id, "login:github.com");
+
+    clock::fix(&clock::stamp(t0 + 20));
+    let cached = crate::health::Health::answer_typed(
+        &state_dir,
+        &reg,
+        Ok(&red_host),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert!(cached.health.changed.is_none());
+    assert_eq!(cached.health.at, second.health.at);
+
+    clock::fix(&clock::stamp(t0 + 30));
+    let same = crate::health::Health::answer_typed(
+        &state_dir,
+        &reg,
+        Ok(&red_host),
+        &sessions,
+        |_| None,
+        true,
+    );
+    assert_eq!(same.health.changed, Some(Vec::new()));
+
+    crate::health::Health::clear_cache();
+    let _ = fs::remove_dir_all(&base);
+}

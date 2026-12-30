@@ -710,9 +710,15 @@ async fn a_stopped_check_that_ends_on_the_halt_restarts_nothing_and_the_next_che
     assert_eq!(checker.0.load(Ordering::SeqCst), 2);
     let said: Vec<_> = records(&dir)
         .into_iter()
-        .map(|record| record.message)
+        .map(|record| (record.source, record.message))
         .collect();
-    assert_eq!(said, ["check: stopped after 0 s, its limit"]);
+    assert_eq!(
+        said,
+        [(
+            "watcher".to_string(),
+            "check: stopped after 0 s, its limit".to_string()
+        )]
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

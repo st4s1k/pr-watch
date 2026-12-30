@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split the slow errors and health test
+
+- **Changed** Nothing changes for you, only tests. `errors_health_activity_and_logs_report_what_prw_did` ran ten sub-tests in one slot and took up to 36 s on macOS CI.
+- **Changed** The five doubled subprocess checks moved into fast unit tests in `prw-health`, `prw-loop`, and `prw-activity`. The five boundary checks now run in parallel.
+
 ### Split crates/ui/src/widgets.rs
 
 - **Changed** Nothing changes for you. Buttons, headers, and tooltips now live under `crates/ui/src/widgets/`, cutting `widgets.rs` from 1312 to 417 lines.

@@ -57,3 +57,19 @@ fn smlogin_register_uses_safe_app_service_without_unsafe() {
     );
     assert!(body.contains("AppService::new(ServiceType::MainApp).register()"));
 }
+
+#[test]
+fn smlogin_unregister_uses_safe_app_service_without_unsafe() {
+    let source = include_str!("../src/smlogin.rs");
+    let body = method_body(source, "fn unregister(&self) -> Result<(), SystemError>");
+    assert!(
+        !body.contains("unsafe"),
+        "SmLogin::unregister must not use unsafe: {body}"
+    );
+    assert!(body.contains("AppService::new(ServiceType::MainApp).unregister()"));
+    let err = map_service_result(Err(ServiceManagementError::JobNotFound)).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        SystemError::Login(ServiceManagementError::JobNotFound.to_string()).to_string()
+    );
+}

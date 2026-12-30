@@ -27,8 +27,7 @@ impl LoginItem for SmLogin {
     }
 
     fn unregister(&self) -> Result<(), SystemError> {
-        unsafe { SMAppService::mainAppService().unregisterAndReturnError() }
-            .map_err(|error| SystemError::Login(error.to_string()))
+        map_service_result(AppService::new(ServiceType::MainApp).unregister())
     }
 
     fn open_settings(&self) {

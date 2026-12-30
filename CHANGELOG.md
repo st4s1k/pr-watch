@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from launchd domain lookup
+
+- **Fixed** Nothing changes for you, only internal cleanup. `RealLaunchctl::domain` now reads the user id through `rustix::process::getuid` instead of an `unsafe` `libc::getuid` call.
+- **Changed** `launchd.rs` now forbids `unsafe_code` at compile time and adds regression tests for the domain format and the unsafe code guard.
+
 ### Removed unsafe code from Windows handle handling
 
 - **Fixed** Nothing changes for you, only internal cleanup. `Handles::uninherit_std` now clears `HANDLE_FLAG_INHERIT` through `win-handles-sys` instead of an `unsafe` FFI block.

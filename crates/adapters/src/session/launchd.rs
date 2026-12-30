@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -49,7 +51,7 @@ pub struct RealLaunchctl;
 impl RealLaunchctl {
     fn domain() -> String {
         #[cfg(unix)]
-        let uid = unsafe { libc::getuid() };
+        let uid = rustix::process::getuid().as_raw();
         #[cfg(not(unix))]
         let uid = 0;
         format!("gui/{uid}")

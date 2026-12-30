@@ -26,6 +26,7 @@ serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+signal-hook = { version = "0.3.18", default-features = false }
 
 [[bin]]
 name = "fake-security"

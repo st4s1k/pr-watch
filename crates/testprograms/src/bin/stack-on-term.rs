@@ -5,6 +5,7 @@ mod unix {
     use std::os::unix::process::CommandExt;
     use std::process::{Child, Command, Stdio};
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -12,23 +13,10 @@ mod unix {
     const TERM_WAIT: Duration = Duration::from_secs(2);
     const POLL_STEP: Duration = Duration::from_millis(25);
 
-    static TERM_SEEN: AtomicBool = AtomicBool::new(false);
-
-    extern "C" fn on_term(_sig: libc::c_int) {
-        TERM_SEEN.store(true, Ordering::SeqCst);
-    }
-
-    fn install_term_handler() -> io::Result<()> {
-        let mut action: libc::sigaction = unsafe { std::mem::zeroed() };
-        action.sa_sigaction = on_term as *const () as libc::sighandler_t;
-        action.sa_flags = 0;
-        unsafe {
-            libc::sigemptyset(&raw mut action.sa_mask);
-            if libc::sigaction(libc::SIGTERM, &raw const action, std::ptr::null_mut()) != 0 {
-                return Err(io::Error::last_os_error());
-            }
-        }
-        Ok(())
+    fn install_term_handler() -> io::Result<Arc<AtomicBool>> {
+        let term_seen = Arc::new(AtomicBool::new(false));
+        signal_hook::flag::register(libc::SIGTERM, Arc::clone(&term_seen))?;
+        Ok(term_seen)
     }
 
     fn spawn_drain(
@@ -223,10 +211,13 @@ mod unix {
             return 2;
         };
         let rest: Vec<_> = args.collect();
-        if let Err(why) = install_term_handler() {
-            eprintln!("stack-on-term: sigaction failed: {why}");
-            return 1;
-        }
+        let term_seen = match install_term_handler() {
+            Ok(term_seen) => term_seen,
+            Err(why) => {
+                eprintln!("stack-on-term: register SIGTERM failed: {why}");
+                return 1;
+            }
+        };
         let child = match spawn_child(&program, &rest) {
             Ok(child) => child,
             Err(why) => {
@@ -239,14 +230,18 @@ mod unix {
         };
         let mut status: libc::c_int = 0;
         loop {
-            if TERM_SEEN.load(Ordering::SeqCst) {
+            if term_seen.load(Ordering::SeqCst) {
                 dump_stacks(child_pid);
                 terminate_child(child_pid);
                 return 128 + libc::SIGTERM;
             }
-            let waited = unsafe { libc::waitpid(child_pid, &raw mut status, 0) };
+            let waited = unsafe { libc::waitpid(child_pid, &raw mut status, libc::WNOHANG) };
             if waited == child_pid {
                 return exit_code_from_status(status);
+            }
+            if waited == 0 {
+                thread::sleep(POLL_STEP);
+                continue;
             }
             if waited < 0 && io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
                 continue;

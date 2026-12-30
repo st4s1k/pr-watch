@@ -58,6 +58,59 @@ fn stack_tool_installed() -> bool {
 }
 
 #[test]
+#[ignore = "planted exit target for stack-on-term test"]
+fn planted_exit_42() {
+    std::process::exit(42);
+}
+
+fn function_body<'a>(source: &'a str, name: &str) -> &'a str {
+    let needle = format!("fn {name}(");
+    let start = source
+        .find(&needle)
+        .unwrap_or_else(|| panic!("missing `{needle}` in stack-on-term.rs"));
+    let rest = &source[start..];
+    let open = rest.find('{').expect("function opening brace");
+    let mut depth = 0usize;
+    for (offset, ch) in rest[open..].char_indices() {
+        match ch {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &rest[..=open + offset];
+                }
+            }
+            _ => {}
+        }
+    }
+    panic!("unclosed function `{name}`");
+}
+
+#[test]
+fn install_term_handler_avoids_unsafe_zeroed_and_forwards_exit_code() {
+    let source = include_str!("../src/bin/stack-on-term.rs");
+    assert!(
+        !source.contains("std::mem::zeroed"),
+        "stack-on-term.rs must not use std::mem::zeroed"
+    );
+    let body = function_body(source, "install_term_handler");
+    assert!(
+        !body.contains("unsafe {"),
+        "install_term_handler must not use unsafe blocks"
+    );
+
+    let current = std::env::current_exe().unwrap();
+    let status = Command::new(env!("CARGO_BIN_EXE_stack-on-term"))
+        .arg(&current)
+        .args(["--exact", "stack_on_term::planted_exit_42", "--ignored"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap_or_else(|why| panic!("run stack-on-term: {why}"));
+    assert_eq!(status.code(), Some(42));
+}
+
+#[test]
 fn wrapper_writes_all_thread_stacks_and_ends_child_on_sigterm() {
     let current = std::env::current_exe().unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));

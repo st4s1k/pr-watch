@@ -399,10 +399,9 @@ fn find_window(title: &str) -> Option<Retained<NSWindow>> {
 }
 
 fn is_window_configured(window: &NSWindow, config: MacPanelConfig) -> bool {
-    if !window.isKindOfClass(panel_class()) {
+    let Some(panel) = AsRef::<AnyObject>::as_ref(window).downcast_ref::<PrwMenuPanel>() else {
         return false;
-    }
-    let panel = unsafe { &*std::ptr::from_ref::<NSWindow>(window).cast::<NSPanel>() };
+    };
     window.styleMask().contains(config.style_mask)
         && window
             .collectionBehavior()

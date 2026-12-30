@@ -2298,6 +2298,65 @@ mod mac_panel {
         remove_observer_nounwind(&obj, &observer, key);
         assert!(obj.observationInfo().is_null());
     }
+
+    fn has_unsafe_token(line: &str) -> bool {
+        let mut rest = line;
+        while let Some(pos) = rest.find("unsafe") {
+            let before_ok = pos == 0
+                || !rest.as_bytes()[pos - 1].is_ascii_alphanumeric()
+                    && rest.as_bytes()[pos - 1] != b'_';
+            let after = &rest[pos + "unsafe".len()..];
+            let after_ok = after
+                .as_bytes()
+                .first()
+                .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_');
+            if before_ok && after_ok {
+                let trimmed_after = after.trim_start();
+                if trimmed_after.starts_with('{')
+                    || trimmed_after.starts_with("fn ")
+                    || trimmed_after.starts_with("impl ")
+                    || trimmed_after.starts_with("trait ")
+                {
+                    return true;
+                }
+            }
+            rest = after;
+        }
+        false
+    }
+
+    #[test]
+    fn is_window_configured_downcasts_panel_without_unsafe_cast() {
+        let source = include_str!("../src/macpanel.rs");
+        let section = source
+            .split("fn is_window_configured(")
+            .nth(1)
+            .and_then(|rest| rest.split("\nfn ").next())
+            .expect("macpanel.rs must define is_window_configured");
+        let hits: Vec<(usize, &str)> = section
+            .lines()
+            .enumerate()
+            .filter(|(_, line)| has_unsafe_token(line))
+            .map(|(idx, line)| (idx + 1, line.trim()))
+            .collect();
+        assert!(
+            hits.is_empty(),
+            "is_window_configured must downcast safely without unsafe cast, found: {hits:?}",
+        );
+
+        let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
+        assert!(AsRef::<AnyObject>::as_ref(&*obj)
+            .downcast_ref::<PrwTestKvoTarget>()
+            .is_none());
+        assert!(reclass_preserving_kvo(
+            &obj,
+            PrwTestKvoTarget::class(),
+            None
+        ));
+        assert!(AsRef::<AnyObject>::as_ref(&*obj)
+            .downcast_ref::<PrwTestKvoTarget>()
+            .is_some());
+    }
 }
 
 mod panel_handover {

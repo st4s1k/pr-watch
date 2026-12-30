@@ -79,3 +79,29 @@ fn only_an_agy_review_session_gets_prw_sandbox() {
         assert!(!has_sandbox(kind, Cli::Agy), "{kind:?}");
     }
 }
+
+#[test]
+fn every_session_exports_ticket_settle_disable_alongside_pr_watch_background() {
+    let state_dir = StateDir::new("/no/such/state");
+    for kind in [Kind::Review, Kind::Build, Kind::Fix, Kind::Chat] {
+        for cli in [Cli::Claude, Cli::Agy] {
+            let job = Job {
+                kind,
+                repo: "acme-orders",
+                pr: "171",
+                ..Job::default()
+            };
+            let id = job.name().parse().unwrap();
+            let vars =
+                SessionEnv::of(&state_dir).vars(Path::new("/orders/bin/prw"), &job, kind, cli, &id);
+            assert!(
+                vars.contains(&("PR_WATCH_BACKGROUND".to_string(), id.to_string())),
+                "{kind:?} {cli:?}"
+            );
+            assert!(
+                vars.contains(&("TICKET_SETTLE_DISABLE".to_string(), "1".to_string())),
+                "{kind:?} {cli:?}"
+            );
+        }
+    }
+}

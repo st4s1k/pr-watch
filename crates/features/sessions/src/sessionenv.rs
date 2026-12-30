@@ -86,6 +86,7 @@ impl<'a> SessionEnv<'a> {
         );
         let mut env = vec![
             ("PR_WATCH_BACKGROUND".to_string(), id.to_string()),
+            ("TICKET_SETTLE_DISABLE".to_string(), "1".to_string()),
             ("PRW_STATE_DIR".into(), state_dir.display().to_string()),
             ("PRW_SESSION_KIND".into(), kind.word().to_string()),
             ("GH_BROWSER".into(), "true".into()),

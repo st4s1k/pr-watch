@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Export TICKET_SETTLE_DISABLE=1 in session environments
+
+- **Changed** Every session started by PR Watch now sets `TICKET_SETTLE_DISABLE=1` alongside `PR_WATCH_BACKGROUND`.
+  This keeps the standalone `ticket-settle` plugin disabled inside background sessions.
+
 ### Read Slack mentions and linked threads
 
 - **Added** PR Watch can now read Slack channels, direct messages, and mentions in read-only mode.

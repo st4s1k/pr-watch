@@ -97,11 +97,17 @@ impl Computer {
 
     #[cfg(unix)]
     pub fn alive(pid: u32) -> bool {
-        let Some(pid) = i32::try_from(pid).ok().filter(|&p| p > 0) else {
+        let Some(pid) = i32::try_from(pid)
+            .ok()
+            .filter(|&p| p > 0)
+            .and_then(rustix::process::Pid::from_raw)
+        else {
             return false;
         };
-        let found = unsafe { libc::kill(pid, 0) };
-        found == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+        matches!(
+            rustix::process::test_kill_process(pid),
+            Ok(()) | Err(rustix::io::Errno::PERM)
+        )
     }
 
     #[cfg(windows)]

@@ -165,3 +165,13 @@ fn user_id_matches_current_user_uid() {
         "user_id must not use unsafe code"
     );
 }
+
+#[test]
+fn unix_alive_has_no_unsafe_code() {
+    let source = include_str!("../computer.rs");
+    let slice = fn_slice(source, "#[cfg(unix)]\n    pub fn alive(pid: u32) -> bool");
+    assert!(
+        !slice.lines().any(has_unsafe_token),
+        "unix alive must not use unsafe code"
+    );
+}

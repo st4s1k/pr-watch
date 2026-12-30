@@ -16,9 +16,18 @@ fn target_pgid_rejects_zero_one_overflow_and_own_pgrp_and_allows_other_valid_pgi
 
 #[test]
 fn force_ignores_zero_one_overflow_and_own_pgrp() {
-    let own = u32::try_from(unsafe { libc::getpgrp() }).unwrap();
+    let own = u32::try_from(rustix::process::getpgrp().as_raw_pid()).unwrap();
     ProcessGroup::force(0);
     ProcessGroup::force(1);
     ProcessGroup::force(u32::MAX);
     ProcessGroup::force(own);
+}
+
+#[test]
+fn processgroup_does_not_call_libc_getpgrp() {
+    let source = include_str!("../processgroup.rs");
+    assert!(
+        !source.contains("libc::getpgrp"),
+        "processgroup.rs must not call unsafe libc::getpgrp"
+    );
 }

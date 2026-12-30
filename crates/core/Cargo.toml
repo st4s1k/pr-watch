@@ -37,6 +37,7 @@ testkit = { path = "../testkit" }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+rustix.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 junction.workspace = true

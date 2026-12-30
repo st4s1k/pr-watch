@@ -39,7 +39,7 @@ impl ProcessGroup {
 
     #[cfg(unix)]
     fn signal(pid: u32, signal: libc::c_int) {
-        let own_pgrp = unsafe { libc::getpgrp() };
+        let own_pgrp = rustix::process::getpgrp().as_raw_pid();
         if let Some(pgid) = Self::target_pgid(pid, own_pgrp) {
             unsafe {
                 libc::kill(-pgid, signal);

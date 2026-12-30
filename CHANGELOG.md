@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in newticket
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/newticket` now builds strings with `push_str`, `format!`, and `Vec::concat` instead of discarding 10 `write!` and `writeln!` results.
+
 ### Removed unsafe code from session program wait
 
 - **Fixed** Nothing changes for you, only internal cleanup. `ended_and_not_reaped` now waits on child exit through `rustix::process::waitid` instead of an `unsafe` `libc::waitid` call.

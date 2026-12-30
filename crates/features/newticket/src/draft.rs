@@ -8,7 +8,6 @@ use prw_types::clock::LOCK_STUCK;
 use prw_types::computer::Computer;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 const WITH_WORDS: [&str; 3] = ["assignee", "sprint", "priority"];
 const KEYED: [&str; 3] = ["parent", "like", "looks-like"];
@@ -406,7 +405,7 @@ impl<'a> Draft<'a> {
         } else {
             "create".to_string()
         };
-        let mut out = format!("Draft {} · {mode}\n", draft["version"]);
+        let mut out = vec![format!("Draft {} · {mode}\n", draft["version"])];
         let custom = Self::custom(draft);
         for name in Self::FIELDS
             .into_iter()
@@ -417,28 +416,28 @@ impl<'a> Draft<'a> {
                 Value::String(text) => text.clone(),
                 _ => words.clone(),
             };
-            let _ = match (words.is_empty(), words == kept) {
-                (true, _) => writeln!(out, "{name}: (none)"),
-                (false, true) => writeln!(out, "{name}: {words}"),
-                (false, false) => writeln!(out, "{name}: {words} ({kept})"),
-            };
+            out.push(match (words.is_empty(), words == kept) {
+                (true, _) => format!("{name}: (none)\n"),
+                (false, true) => format!("{name}: {words}\n"),
+                (false, false) => format!("{name}: {words} ({kept})\n"),
+            });
         }
         let links = Self::links(draft);
-        let _ = writeln!(
-            out,
-            "links: {}",
+        out.push(format!(
+            "links: {}\n",
             if links.is_empty() {
                 "(none)".into()
             } else {
                 links.join(", ")
             }
-        );
+        ));
         let body = draft["body"].as_str().unwrap_or("");
-        out + &format!(
+        out.push(format!(
             "body: {} lines, {} criteria\n",
             body.lines().count(),
             Self::criteria(body)
-        )
+        ));
+        out.concat()
     }
 
     pub fn criteria(body: &str) -> usize {

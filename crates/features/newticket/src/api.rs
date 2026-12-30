@@ -13,7 +13,6 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 use crate::bodydiff::BodyDiff;
 use crate::create::Press;
@@ -171,10 +170,12 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
         }
         let mut first = text("type").to_string();
         if !text("project").is_empty() {
-            let _ = write!(first, " in {}", text("project"));
+            first.push_str(" in ");
+            first.push_str(text("project"));
         }
         if !text("parent").is_empty() {
-            let _ = write!(first, ", under {}", text("parent"));
+            first.push_str(", under ");
+            first.push_str(text("parent"));
         }
         let copied = plan["copied"]
             .as_array()
@@ -211,7 +212,9 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
                 .map(|name| format!("{name} {}", Draft::shown(found, name))),
         );
         if !own.is_empty() {
-            let _ = write!(second, " Set here: {}.", own.join(", "));
+            second.push_str(" Set here: ");
+            second.push_str(&own.join(", "));
+            second.push('.');
         }
         if text("assignee").is_empty() && text("sprint").is_empty() {
             second.push_str(" Assignee and sprint stay empty.");

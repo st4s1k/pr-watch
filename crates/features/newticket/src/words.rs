@@ -15,7 +15,6 @@ use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 use crate::api::NewTicketApi;
 use crate::draft::Draft;
@@ -127,19 +126,19 @@ impl DraftWords<'_> {
                 .join(", ")
         };
         let like = found["fields"]["like"].as_str().unwrap_or("");
-        let mut out = format!(
+        let mut out = vec![format!(
             "Create copies from {like}: {}\nCreate leaves: {}\n",
             list("copied"),
             list("left")
-        );
+        )];
         for (id, value) in plan["sends"].as_object().into_iter().flatten() {
-            let _ = writeln!(out, "Create sends: {id} = {value}");
+            out.push(format!("Create sends: {id} = {value}\n"));
         }
-        let _ = match list("missing") {
-            lacks if lacks.is_empty() => write!(out, "{NOTHING_MISSING}"),
-            lacks => writeln!(out, "missing: {lacks}"),
-        };
-        (out, Some(plan))
+        out.push(match list("missing") {
+            lacks if lacks.is_empty() => NOTHING_MISSING.to_string(),
+            lacks => format!("missing: {lacks}\n"),
+        });
+        (out.concat(), Some(plan))
     }
 
     fn open_draft(&mut self, chat: &str) -> Option<Value> {
@@ -254,16 +253,19 @@ impl DraftWords<'_> {
         if asked.is_empty() {
             return Ok(NOTHING_MISSING.into());
         }
-        Ok(asked.iter().fold(String::new(), |mut out, one| {
-            let values = Plan::allowed(one);
-            let tail = if values.is_empty() {
-                String::new()
-            } else {
-                format!(": {}", values.join(", "))
-            };
-            let _ = writeln!(out, "{} ({}){tail}", one.name, one.key);
-            out
-        }))
+        Ok(asked
+            .iter()
+            .map(|one| {
+                let values = Plan::allowed(one);
+                let tail = if values.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {}", values.join(", "))
+                };
+                format!("{} ({}){tail}\n", one.name, one.key)
+            })
+            .collect::<Vec<_>>()
+            .concat())
     }
 
     fn edit(&mut self, chat: &Chat, key: &str) -> Result<String, Failure> {

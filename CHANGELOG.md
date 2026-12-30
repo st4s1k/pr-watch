@@ -17,32 +17,9 @@ no line, or a file whose first heading differs from its line.
   The session learns which widget closed and that its buttons are gone, so it sends a new widget to offer buttons again.
   Closing a widget wakes no session on its own, and a restarted session sees closed widgets marked in the thread history.
 
-### Updated bundle flags and CLI docs
-
-- **Changed** Nothing changes in the app, only the docs. Five documentation pages now match v1.474.0.
-- **Fixed** Updated `README.md` to pass `--plus` instead of `--reviews-only` for Linux and Windows Plus bundles.
-- **Fixed** Updated `docs/install/README.md` to remove `bin/ticket-workflow` checkout commands and point setup, health, and updates to the app UI.
-- **Fixed** Updated `docs/using/README.md`, `docs/using/header/README.md`, and `docs/using/cards/README.md` to remove stale `bin/ticket-workflow` and `bin/pr-watch` commands.
-
-### Stop logging temp file paths in SafeFile
-
-- **Fixed** Nothing changes for you, only internal error logs. `SafeFile::remove_temp` no longer prints the temp file path to standard error when cleanup fails. This clears the `rust/cleartext-logging` CodeQL alert.
-
-### Reuse one harness in the kit render test
-
-- **Changed** Nothing changes for you, only internal test setup and font caching. `every_shown_state_renders_and_forced_hover_changes_pixels` now reuses one `Catalog` and one `egui_kittest::Harness` across all 204 shown states instead of creating 204 renderers.
-- **Changed** `SystemFont::bundled()` now caches its `FontDefinitions` in a `OnceLock` and `kit.rs::set_up` drops its duplicate theme install.
-
-### Handle silent error drops in types
-
-- **Changed** Nothing changes for you, only internal code. `crates/types` now handles or reports file, process, and channel errors and builds strings directly instead of dropping 16 results.
-
-### Handle silent error drops in settings
-
-- **Changed** Nothing changes for you, only internal code. `crates/features/settings` now logs failed broken-preset renames and builds strings directly instead of discarding 15 results.
-
 ## 2026-12
 
+- [v1.475.0](changelog/v1.475.0.md) · 2026-12-30 · Updated bundle flags and CLI docs; Stop logging temp file paths in SafeFile; Reuse one harness in the kit render test; Handle silent error drops in types; Handle silent error drops in settings
 - [v1.474.0](changelog/v1.474.0.md) · 2026-12-30 · Updated docs for Slack support and Jira credentials; Bundle both editions on Linux and Windows; Remove the unused dependencies of `prw-slack`; Handle silent error drops in updates; Stages labels, spacing, and row cues
 - [v1.473.0](changelog/v1.473.0.md) · 2026-12-30 · Mutation testing profile and gitignore rules; Export TICKET_SETTLE_DISABLE=1 in session environments; Read Slack mentions and linked threads; Moved the rebase wait test to a unit test; Handle silent error drops in tickets; Handle silent error drops in backend; Teammate PRs no longer stay stuck in Your call; Handle silent error drops in ticket-workflow; Handle silent error drops in jira; Guard Claude glob patterns, hook matchers, and unlisted tools; Split crates/features/reviews/src/press.rs; Enforce folder read bounds and token denies in Antigravity sorting turns; Upgraded tiny_http, zbus, and zvariant dependencies; Block read-only session writes to tickets and shared temp folders; Handle silent error drops in testprograms; Blocked credential reads inside agent sessions; Restrict clicked links to web addresses and safe local files; Unify PR row tooltips, live-line dot, and icon buttons; Split crates/ui/src/kitparts/data.rs; Split crates/features/sessions/src/record.rs; Handle silent error drops in reviews; Split the slow errors and health test; Split crates/ui/src/widgets.rs; Handle silent error drops in reads; Split crates/ui/src/theme.rs; Handle silent error drops in core
 - [v1.472.0](changelog/v1.472.0.md) · 2026-12-30 · Updated docs for status bar, Review queue, and AI credits; Split crates/window/src/settings.rs; Handle silent error drops in store; Follow safe HTTPS redirects when downloading Jira attachments; Split crates/features/reviews/src/start.rs

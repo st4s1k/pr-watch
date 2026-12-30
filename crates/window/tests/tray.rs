@@ -1477,7 +1477,7 @@ mod mac_panel {
         NSEventModifierFlags, NSEventType, NSFloatingWindowLevel, NSPanel, NSPopUpMenuWindowLevel,
         NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask,
     };
-    use objc2_foundation::{ns_string, NSString};
+    use objc2_foundation::{ns_string, NSObjectNSKeyValueObservingCustomization, NSString};
     use prw_window::macpanel::{
         classify_local_mouse, panel_class, reclass_preserving_kvo, LivePanelWindow,
         LocalMouseAction, MacPanel, MacPanelConfig, MonitoredWindows, PanelHost,
@@ -1612,7 +1612,7 @@ mod mac_panel {
     }
 
     fn observation_info(obj: &NSObject) -> *mut c_void {
-        unsafe { msg_send![obj, observationInfo] }
+        obj.observationInfo()
     }
 
     #[test]
@@ -2267,6 +2267,36 @@ mod mac_panel {
 
         remove_observer_nounwind(&obj, &observer, key);
         assert_eq!(raw_isa(&obj), PrwTestKvoBase::class());
+    }
+
+    #[test]
+    fn macpanel_reads_observation_info_without_unsafe_msg_send() {
+        let source = include_str!("../src/macpanel.rs");
+        assert!(
+            !source.contains("msg_send![obj, observationInfo]"),
+            "macpanel.rs must read observationInfo via safe NSObjectNSKeyValueObservingCustomization",
+        );
+
+        let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
+        let observer: Retained<PrwTestKvoObserver> =
+            unsafe { msg_send![PrwTestKvoObserver::class(), new] };
+        let key = ns_string!("self");
+        assert!(obj.observationInfo().is_null());
+
+        let context: *mut c_void = std::ptr::null_mut();
+        unsafe {
+            let () = msg_send![
+                &*obj,
+                addObserver: &*observer,
+                forKeyPath: key,
+                options: 0x03usize,
+                context: context
+            ];
+        }
+        assert!(!obj.observationInfo().is_null());
+
+        remove_observer_nounwind(&obj, &observer, key);
+        assert!(obj.observationInfo().is_null());
     }
 }
 

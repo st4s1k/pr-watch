@@ -8,7 +8,7 @@ use objc2_app_kit::{
     NSApplication, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSPanel,
     NSPopUpMenuWindowLevel, NSWindow, NSWindowCollectionBehavior, NSWindowLevel, NSWindowStyleMask,
 };
-use objc2_foundation::{ns_string, NSString};
+use objc2_foundation::{ns_string, NSObjectNSKeyValueObservingCustomization, NSString};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -71,7 +71,7 @@ pub fn reclass_preserving_kvo(
     if obj.isKindOfClass(target) {
         return true;
     }
-    let removed = if observation_info(obj).is_null() {
+    let removed = if obj.observationInfo().is_null() {
         None
     } else {
         kvo.map(|(observer, key_path, options)| {
@@ -82,7 +82,7 @@ pub fn reclass_preserving_kvo(
         })
     };
     let raw_isa = AsRef::<AnyObject>::as_ref(obj).class();
-    if observation_info(obj).is_null()
+    if obj.observationInfo().is_null()
         && !raw_isa.name().to_bytes().starts_with(b"NSKVONotifying_")
         && target.instance_size() == raw_isa.instance_size()
     {
@@ -104,10 +104,6 @@ pub fn reclass_preserving_kvo(
         }
     }
     obj.isKindOfClass(target)
-}
-
-fn observation_info(obj: &NSObject) -> *mut c_void {
-    unsafe { msg_send![obj, observationInfo] }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

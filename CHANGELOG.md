@@ -9,41 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Updated docs for Slack support and Jira credentials
-
-- **Changed** Nothing changes in the app, only the docs. The docs sweep of 2026-12-30 updated six documentation
-  pages and one skill to match v1.473.0.
-- **Fixed** Updated `README.md`, `docs/README.md`, and `docs/using/README.md` to list read-only Slack support,
-  the Slack account setting, and the **Mentions** view.
-- **Fixed** Updated `docs/using/header/README.md`, `docs/using/cards/README.md`, and `docs/using/my-prs/README.md`
-  to cover the **Read Slack** check step and **Slack threads** in **Detail**.
-- **Fixed** Updated `skills-prw/prw-jira-ticket/SKILL.md` to note that PR Watch refuses
-  `ticket-workflow jira credential` inside agent sessions.
-
-### Bundle both editions on Linux and Windows
-
-- **Added** Both `PR Watch` and `PR Watch Plus` now ship as release archives on Linux and Windows.
-- **Changed** `prw-bundle` now stages and packs Linux `.tar.gz` and Windows `.zip` archives, standalone CLI tools, and `.sha256` files in Rust.
-- **Changed** Auto-updates on Linux and Windows now match your installed edition, so `PR Watch` and `PR Watch Plus` never pull each other's archives.
-
-### Remove the unused dependencies of `prw-slack`
-
-- **Changed** Nothing changes for you, only an internal cleanup. `prw-slack` no longer declares the unused `serde` and `serde_json` dependencies.
-
-### Handle silent error drops in updates
-
-- **Changed** Nothing changes for you, only internal code. `crates/features/updates` now logs failed cleanups, rollbacks, and lock unlocks instead of discarding 17 results.
-
-### Stages labels, spacing, and row cues
-
-- **Fixed** Active subtask keys under boxes in Stages now sit on a solid backdrop plate, so crossing arrows stay behind the text.
-- **Fixed** The Stages summary strip now has vertical padding inside its horizontal rules, and a hairline divides the list from the diagram.
-- **Fixed** Expandable `Done` and `Now` rows in Stages now show a fold caret, and `Subtasks` rows show a right chevron.
-
 ## 2026-12
 
+- [v1.474.0](changelog/v1.474.0.md) · 2026-12-30 · Updated docs for Slack support and Jira credentials; Bundle both editions on Linux and Windows; Remove the unused dependencies of `prw-slack`; Handle silent error drops in updates; Stages labels, spacing, and row cues
 - [v1.473.0](changelog/v1.473.0.md) · 2026-12-30 · Mutation testing profile and gitignore rules; Export TICKET_SETTLE_DISABLE=1 in session environments; Read Slack mentions and linked threads; Moved the rebase wait test to a unit test; Handle silent error drops in tickets; Handle silent error drops in backend; Teammate PRs no longer stay stuck in Your call; Handle silent error drops in ticket-workflow; Handle silent error drops in jira; Guard Claude glob patterns, hook matchers, and unlisted tools; Split crates/features/reviews/src/press.rs; Enforce folder read bounds and token denies in Antigravity sorting turns; Upgraded tiny_http, zbus, and zvariant dependencies; Block read-only session writes to tickets and shared temp folders; Handle silent error drops in testprograms; Blocked credential reads inside agent sessions; Restrict clicked links to web addresses and safe local files; Unify PR row tooltips, live-line dot, and icon buttons; Split crates/ui/src/kitparts/data.rs; Split crates/features/sessions/src/record.rs; Handle silent error drops in reviews; Split the slow errors and health test; Split crates/ui/src/widgets.rs; Handle silent error drops in reads; Split crates/ui/src/theme.rs; Handle silent error drops in core
 - [v1.472.0](changelog/v1.472.0.md) · 2026-12-30 · Updated docs for status bar, Review queue, and AI credits; Split crates/window/src/settings.rs; Handle silent error drops in store; Follow safe HTTPS redirects when downloading Jira attachments; Split crates/features/reviews/src/start.rs
 - [v1.471.0](changelog/v1.471.0.md) · 2026-12-29 · Warn on unused results and block new silent error drops; Handle silent error drops in sessions; Validate arch flags and propagate filesystem errors in the Mac bundler; Cut ChatSurface::drawn into smaller functions; Cut DayChart::show into smaller functions; Cut Node::picture into smaller functions; Allow absolute paths to mvnw and gradlew inside the session folder; Parallel review plan updates no longer drop questions; Merged, recent, history, and queue panes stay in sync with My PRs; Merged PRs show up in Merged today right away; Treat Jira `Blocked` and `Flagged` subtasks as blocked; Tighten loose state folders and Windows parent folders on first open; Refuse valued flags with no argument; Simplified DbWatch::run; Fixed week chart label crashes in small plot frames; Cut GateControls::numeric into smaller functions; Cut Action::forms into smaller functions

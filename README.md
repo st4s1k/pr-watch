@@ -7,7 +7,7 @@
 **PR Watch** is a native Rust desktop app for watching GitHub pull requests and sorting them by whose turn is next.
 
 - **Platforms:** Pre-built releases ship for **macOS** (ad-hoc signed), **Linux**, and **Windows** in both editions ([latest release](https://github.com/st4s1k/pr-watch/releases/latest)). Menu-bar tray, desktop notifications, and Login Item are macOS-only.
-- **Supported tools:** **GitHub** (`github.com` and GitHub Enterprise), **Jira Cloud** (PR Watch Plus), and local **Claude Code** or **Antigravity** CLI.
+- **Supported tools:** **GitHub** (`github.com` and GitHub Enterprise), **Jira Cloud** (PR Watch Plus), and local **Claude Code** or **Antigravity** CLI. Both editions also support read-only **Slack** mentions and threads.
 
 ## Why PR Watch
 

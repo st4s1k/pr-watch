@@ -42,8 +42,8 @@ email and token in the system's password store (or a private file if there is no
 ticket-workflow jira login
 ```
 
-PR Watch's Settings › Accounts does the same and tests the token. Tools outside the app read the saved login with
-`ticket-workflow jira credential`. The site comes only from `jira_site` in the config.
+PR Watch's Settings › Accounts does the same and tests the token. Tools outside agent sessions read the saved login with
+`ticket-workflow jira credential`, which is refused inside agent sessions. The site comes only from `jira_site` in the config.
 
 If no login is saved, **stop and ask for it** — do not guess, do not fall back to scraping, and
 do not claim to know the ticket. Say that the Jira login is missing and share the URL to create the token.
@@ -218,10 +218,12 @@ QA result, a bug's expected result) is a reply under that comment. Before postin
 comments and pick the one it follows up; only a note that follows up no one's comment goes top-level. **Why:**
 on 2026-10-08, two notes telling QA that a decision reversed their test results went out top-level. Check skills and reply in-thread.
 **A comment of ours posted in the wrong place is deleted without asking**, once the right one is posted: a top-level
-duplicate of a reply, a note on the wrong ticket, a second copy. Check first that nobody replied under it, then
-`DELETE /rest/api/3/issue/<KEY>/comment/<id>` (credentials from `ticket-workflow jira credential`) and confirm with a GET
-that answers 404. Say the deleted ids in the reply. **Why:** on 2026-10-08, the maintainer asked to delete both
-top-level duplicates without asking first and make that the rule.
+duplicate of a reply, a note on the wrong ticket, a second copy. Check first that nobody replied under it. Outside an
+agent session, delete it with `DELETE /rest/api/3/issue/<KEY>/comment/<id>` using `ticket-workflow jira credential`,
+and confirm with a GET that answers 404. Inside an agent session, `ticket-workflow jira credential` is refused, so
+report the duplicate comment id for the user to delete in Jira instead. Say the deleted or duplicate ids in the reply.
+**Why:** on 2026-10-08, the maintainer asked to delete both top-level duplicates without asking first and make that the
+rule.
 Our own comment can be edited in place (`--update <id>`, or a PUT of its ADF), for example to add a
 mention or fix a word the user asks for. Leave as it is only a comment the reader has reacted to; a correction to
 that one goes as a short new reply to their comment, saying what changed. **Why:** on 2026-10-08, the maintainer noted

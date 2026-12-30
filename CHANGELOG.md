@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated docs for Slack support and Jira credentials
+
+- **Changed** Nothing changes in the app, only the docs. The docs sweep of 2026-12-30 updated six documentation
+  pages and one skill to match v1.473.0.
+- **Fixed** Updated `README.md`, `docs/README.md`, and `docs/using/README.md` to list read-only Slack support,
+  the Slack account setting, and the **Mentions** view.
+- **Fixed** Updated `docs/using/header/README.md`, `docs/using/cards/README.md`, and `docs/using/my-prs/README.md`
+  to cover the **Read Slack** check step and **Slack threads** in **Detail**.
+- **Fixed** Updated `skills-prw/prw-jira-ticket/SKILL.md` to note that PR Watch refuses
+  `ticket-workflow jira credential` inside agent sessions.
+
 ### Bundle both editions on Linux and Windows
 
 - **Added** Both `PR Watch` and `PR Watch Plus` now ship as release archives on Linux and Windows.

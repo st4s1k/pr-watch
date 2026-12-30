@@ -14,7 +14,7 @@ One folder per doc: its text and its pictures. Back to the [README](../README.md
     [Themes](using/themes/README.md) · [Updates](using/updates/README.md) ·
     [The ticket-workflow skill](using/ticket-workflow/README.md)
 - [Configuration](configuration/README.md): Settings and how it saves, with one page per section:
-  - [General](configuration/general/README.md) · **Accounts** ([GitHub](configuration/github/README.md), [Jira](configuration/jira/README.md)) ·
+  - [General](configuration/general/README.md) · **Accounts** ([GitHub](configuration/github/README.md), [Jira](configuration/jira/README.md) in Plus, and read-only Slack) ·
     [Repos & rules](configuration/repos-and-rules/README.md) · [Reviews](configuration/reviews/README.md) ·
     [My PRs](configuration/my-prs/README.md) · [Tickets](configuration/tickets/README.md) ·
     [AI provider](configuration/ai-provider/README.md) · [Shortcuts](configuration/shortcuts/README.md)

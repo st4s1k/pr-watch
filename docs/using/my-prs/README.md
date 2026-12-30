@@ -22,7 +22,7 @@ PRs group under the first Jira ticket key found in their branch or title. Groups
 
 ## A card
 
-Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for check - test** with a hollow ring. Failing required checks show **Check failed - \<name\>** or **N checks failed** with a red dot. Open a card in **Detail** to see its four steps and open **Not ready** items first. **Review** starts open when it has findings and folded when empty, while **Reviewers**, **Plan**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
+Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for check - test** with a hollow ring. Failing required checks show **Check failed - \<name\>** or **N checks failed** with a red dot. Open a card in **Detail** to see its four steps and open **Not ready** items first. **Review** starts open when it has findings and folded when empty, while **Reviewers**, **Plan**, and **Automation** start folded. A **Slack threads** fold also appears when linked Slack threads exist. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
 
 | Mark and color | Meaning |
 |---|---|

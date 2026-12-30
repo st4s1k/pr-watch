@@ -31,6 +31,22 @@ impl<'a> GitCredential<'a> {
         )
     }
 
+    #[cfg(test)]
+    pub(crate) fn run_for(
+        &self,
+        verb: Verb,
+        input: impl BufRead,
+        pid: u32,
+        peers: &[u32],
+        processes: &prw_core::session::env::Processes,
+    ) -> String {
+        self.run_in(
+            verb,
+            input,
+            prw_core::session::env::in_agent_session_for(pid, peers, processes),
+        )
+    }
+
     pub(crate) fn run_in(&self, verb: Verb, input: impl BufRead, in_agent_session: bool) -> String {
         if in_agent_session || !matches!(verb, Verb::Get) {
             return String::new();

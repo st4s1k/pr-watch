@@ -168,6 +168,18 @@ impl<'a> Word<'a> {
         self.credential_in(prw_core::session::env::in_agent_session_in(pid, processes))
     }
 
+    #[cfg(test)]
+    pub(crate) fn credential_for(
+        &self,
+        pid: u32,
+        peers: &[u32],
+        processes: &prw_core::session::env::Processes,
+    ) -> Reply {
+        self.credential_in(prw_core::session::env::in_agent_session_for(
+            pid, peers, processes,
+        ))
+    }
+
     fn credential_in(&self, in_agent_session: bool) -> Reply {
         if in_agent_session {
             return Err(refused(

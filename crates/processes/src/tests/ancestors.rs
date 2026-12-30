@@ -25,3 +25,13 @@ fn the_ancestors_start_with_the_parent_and_go_further_up() {
     assert_eq!(found.first(), Some(&std::process::id()));
     assert!(found.len() > 1, "{found:?}");
 }
+
+#[test]
+fn peer_pids_excludes_zero_and_self_without_duplicates() {
+    let own = std::process::id();
+    let peers = Ancestors::peer_pids(own);
+    assert!(!peers.contains(&0), "{peers:?}");
+    assert!(!peers.contains(&own), "{peers:?}");
+    let unique: std::collections::HashSet<u32> = peers.iter().copied().collect();
+    assert_eq!(unique.len(), peers.len(), "{peers:?}");
+}

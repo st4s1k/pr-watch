@@ -153,7 +153,11 @@ fn get_refuses_under_agent_or_session_ancestor_without_env_marks() {
     let host = unused_host();
     for ancestor in [
         "/Users/x/bin/pr-watch-session chat-1 --state-dir /Users/x/.pr-watch --job chat -- claude",
+        r#""C:\Program Files\PR Watch\pr-watch-session.exe" chat-1 --state-dir C:\s -- claude"#,
         "/Users/x/.local/bin/claude --permission-mode bypassPermissions",
+        "~/.local/share/claude/versions/2.1.358",
+        r#"node "C:\Program Files\nodejs\node_modules\@anthropic-ai\claude-code\cli.js""#,
+        "nodejs /usr/lib/node_modules/@google/antigravity-cli/index.js",
         "/Users/x/.local/bin/agy -p task",
     ] {
         let processes = Processes(vec![
@@ -181,4 +185,35 @@ fn get_refuses_under_agent_or_session_ancestor_without_env_marks() {
         );
         assert_eq!(out, "", "{ancestor}");
     }
+}
+
+#[test]
+fn get_refuses_for_double_forked_child_via_session_or_console_peer() {
+    clear_agent_session_marks();
+    let host = unused_host();
+    let orphaned = Processes(vec![
+        Process {
+            pid: 10,
+            ppid: 1,
+            command: "/Users/x/bin/pr-watch-session chat-1 --state-dir /s -- claude".into(),
+        },
+        Process {
+            pid: 20,
+            ppid: 10,
+            command: "/bin/zsh".into(),
+        },
+        Process {
+            pid: 40,
+            ppid: 99,
+            command: "ticket-workflow git-credential get".into(),
+        },
+    ]);
+    let out = GitCredential::new(Some(&host)).run_for(
+        Verb::Get,
+        Cursor::new("protocol=https\nhost=ghe.example.com\n\n"),
+        40,
+        &[20],
+        &orphaned,
+    );
+    assert_eq!(out, "");
 }

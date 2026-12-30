@@ -13,13 +13,14 @@ const READ_WAIT: Duration = Duration::from_millis(200);
 
 use serde_json::{json, Map, Value};
 
+use super::agentancestor::AgentAncestor;
+#[cfg(all(test, unix))]
+use super::agentancestor::{KernelRead, PathRead};
 use super::EnvError;
 use crate::cli::Cli;
 use crate::filelock::FileLock;
-use crate::processlist::ProcessList;
 use crate::safefile::SafeFile;
 use crate::sessionskills::SessionSkills;
-use prw_processes::{Ancestors, HostCommand};
 use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
 use prw_types::statedir::StateDir;
@@ -66,8 +67,6 @@ pub const AGENT_SESSION_MARKS: [&str; 11] = [
     "ANTIGRAVITY_TRAJECTORY_ID",
 ];
 
-const AGENT_PROGRAMS: [&str; 2] = ["claude", "agy"];
-const NODE_RUNNERS: [&str; 3] = ["node", "bun", "deno"];
 const TEST_IGNORE_ANCESTORS: &str = "PRW_TEST_IGNORE_AGENT_ANCESTORS";
 
 pub use prw_processes::{Process, Processes};
@@ -79,11 +78,19 @@ pub fn has_agent_session_mark() -> bool {
 }
 
 pub fn has_agent_ancestor_in(pid: u32, processes: &Processes) -> bool {
-    has_agent_ancestor_for(&[], pid, processes)
+    AgentAncestor::has_for(&[], &[], pid, processes)
+}
+
+pub fn has_agent_ancestor_in_with_peers(pid: u32, peers: &[u32], processes: &Processes) -> bool {
+    AgentAncestor::has_for(&[], peers, pid, processes)
 }
 
 pub fn in_agent_session_in(pid: u32, processes: &Processes) -> bool {
     has_agent_session_mark() || has_agent_ancestor_in(pid, processes)
+}
+
+pub fn in_agent_session_for(pid: u32, peers: &[u32], processes: &Processes) -> bool {
+    has_agent_session_mark() || has_agent_ancestor_in_with_peers(pid, peers, processes)
 }
 
 pub fn in_agent_session() -> bool {
@@ -102,134 +109,7 @@ fn has_agent_ancestor() -> bool {
     if ignore_agent_ancestors_in_test() {
         return false;
     }
-    let own = std::process::id();
-    let ancestors = Ancestors::of(own);
-    match ProcessList::read_system() {
-        Ok(processes) => has_agent_ancestor_for(&ancestors, own, &processes),
-        Err(why) => {
-            tracing::debug!(error = %why, "process list failed during agent ancestor check");
-            has_agent_ancestor_cmdline(&ancestors)
-        }
-    }
-}
-
-fn has_agent_ancestor_for(ancestors: &[u32], pid: u32, processes: &Processes) -> bool {
-    ancestors
-        .iter()
-        .copied()
-        .chain(processes.ancestors(pid))
-        .filter_map(|ancestor| processes.0.iter().find(|one| one.pid == ancestor))
-        .any(|process| is_agent_process(&process.command))
-}
-
-#[cfg(target_os = "linux")]
-fn has_agent_ancestor_cmdline(ancestors: &[u32]) -> bool {
-    ancestors
-        .iter()
-        .any(|pid| match fs::read(format!("/proc/{pid}/cmdline")) {
-            Ok(bytes) => {
-                let command = bytes
-                    .split(|byte| *byte == 0)
-                    .filter(|part| !part.is_empty())
-                    .map(|part| String::from_utf8_lossy(part).into_owned())
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                is_agent_process(&command)
-            }
-            Err(why) => {
-                tracing::debug!(pid, error = %why, "proc cmdline read failed");
-                false
-            }
-        })
-}
-
-#[cfg(not(target_os = "linux"))]
-fn has_agent_ancestor_cmdline(_ancestors: &[u32]) -> bool {
-    false
-}
-
-fn is_agent_process(command: &str) -> bool {
-    HostCommand::read(command).is_some()
-        || AGENT_PROGRAMS
-            .iter()
-            .any(|name| after_program_command(command, name).is_some())
-        || is_node_agent_command(command)
-}
-
-fn is_node_agent_command(command: &str) -> bool {
-    let Some(rest) = NODE_RUNNERS
-        .iter()
-        .find_map(|runner| after_program_command(command, runner))
-    else {
-        return false;
-    };
-    let Some(script) = rest.split_whitespace().find(|word| !word.starts_with('-')) else {
-        return false;
-    };
-    let script = script.trim_matches('"').to_ascii_lowercase();
-    script.contains("/claude-code/")
-        || script.contains("\\claude-code\\")
-        || AGENT_PROGRAMS
-            .iter()
-            .any(|name| script_name_is(&script, name))
-}
-
-fn after_program_command(command: &str, name: &str) -> Option<String> {
-    let trimmed = command.trim_start();
-    if let Some(quoted) = trimmed.strip_prefix('"') {
-        let (program, rest) = quoted.split_once('"')?;
-        return program_name_is(program, name).then(|| rest.to_string());
-    }
-    let lower = trimmed.to_ascii_lowercase();
-    for (at, _) in lower.match_indices(name) {
-        let (folder, rest) = (&lower[..at], &lower[at + name.len()..]);
-        let after_exe = rest.strip_prefix(".exe").unwrap_or(rest);
-        let is_whole_name = after_exe.is_empty() || after_exe.starts_with(char::is_whitespace);
-        if is_whole_name && is_program_folder(folder) {
-            let consumed = at + name.len() + (rest.len() - after_exe.len());
-            return Some(trimmed[consumed..].to_string());
-        }
-    }
-    None
-}
-
-fn is_program_folder(folder: &str) -> bool {
-    if folder.is_empty() {
-        return true;
-    }
-    if !folder.ends_with(['/', '\\']) || folder.contains(" /") || folder.contains(" -") {
-        return false;
-    }
-    if !folder.contains(char::is_whitespace) {
-        return true;
-    }
-    let bytes = folder.as_bytes();
-    folder.starts_with(['/', '\\', '~'])
-        || folder.starts_with("./")
-        || folder.starts_with("../")
-        || (bytes.len() >= 3
-            && bytes[0].is_ascii_alphabetic()
-            && bytes[1] == b':'
-            && matches!(bytes[2], b'/' | b'\\'))
-}
-
-fn program_name_is(program: &str, name: &str) -> bool {
-    let file = program
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(program)
-        .to_ascii_lowercase();
-    let stem = file.strip_suffix(".exe").unwrap_or(&file);
-    stem == name
-}
-
-fn script_name_is(script: &str, name: &str) -> bool {
-    let file = script.rsplit(['/', '\\']).next().unwrap_or(script);
-    let stem = [".exe", ".mjs", ".cjs", ".js"]
-        .into_iter()
-        .find_map(|ext| file.strip_suffix(ext))
-        .unwrap_or(file);
-    stem == name
+    AgentAncestor::current()
 }
 
 pub fn clear_agent_session_marks() {

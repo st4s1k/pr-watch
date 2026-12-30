@@ -123,6 +123,25 @@ impl<'a> Host<'a> {
         prw_core::here::Here::running_version(None)
     }
 
+    pub fn enable_child_subreaper() {
+        #[cfg(target_os = "linux")]
+        {
+            let rc = unsafe {
+                libc::prctl(
+                    libc::PR_SET_CHILD_SUBREAPER,
+                    libc::c_ulong::from(1u8),
+                    libc::c_ulong::from(0u8),
+                    libc::c_ulong::from(0u8),
+                    libc::c_ulong::from(0u8),
+                )
+            };
+            if rc != 0 {
+                let why = std::io::Error::last_os_error();
+                tracing::debug!(%why, "could not set PR_SET_CHILD_SUBREAPER");
+            }
+        }
+    }
+
     pub fn run(&self, start: &HostStart) -> ExitCode {
         let (Some(raw_id), false) = (start.id, start.command.is_empty()) else {
             eprintln!("pr-watch-session: needs an id and a command");

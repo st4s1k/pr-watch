@@ -524,6 +524,14 @@ fn in_agent_session_detects_agent_and_session_ancestors_without_env_marks() {
         "C:\\Users\\x\\AGY.EXE",
         "/opt/homebrew/bin/node /opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js",
         "node /usr/local/bin/claude --flag",
+        "~/.local/share/claude/versions/2.1.358",
+        "/Users/x/.local/share/claude/versions/2.1.358 --permission-mode bypassPermissions",
+        "'/Users/John - Work/.local/bin/claude' --flag",
+        "/Users/John - Work/.local/bin/claude --flag",
+        r#"node "C:\Program Files\nodejs\node_modules\@anthropic-ai\claude-code\cli.js""#,
+        "node -r ./preload.js /opt/claude-code/cli.js",
+        "nodejs /usr/lib/node_modules/@google/antigravity-cli/index.js",
+        r#""C:\Program Files\PR Watch\pr-watch-session.exe" chat-1 --state-dir C:\s -- claude"#,
     ] {
         let processes = super::Processes(vec![
             super::Process {
@@ -552,9 +560,13 @@ fn in_agent_session_detects_agent_and_session_ancestors_without_env_marks() {
         "/sbin/launchd",
         "/bin/zsh",
         "grep claude notes.txt",
+        "grep ~/.local/share/claude/versions/2.1.358 notes.txt",
         "git show foo/agy",
         "/Users/claude/bin/zsh",
         "/bin/zsh -c /x/pr-watch-session fix-1 --state-dir /s -- claude",
+        "'/bin/zsh' -c /x/pr-watch-session fix-1 --state-dir /s -- claude",
+        "node /Users/x/app/server.js --flag",
+        "node --version",
         "legacy --flag",
         "/usr/bin/git credential fill",
     ] {
@@ -581,11 +593,218 @@ fn in_agent_session_detects_agent_and_session_ancestors_without_env_marks() {
         ppid: 1,
         command: "/Users/x/.local/bin/claude".into(),
     }]);
-    assert!(super::has_agent_ancestor_for(&[10], 99, &direct));
-    assert!(!super::has_agent_ancestor_for(&[11], 99, &direct));
+    assert!(super::AgentAncestor::has_for(&[10], &[], 99, &direct));
+    assert!(!super::AgentAncestor::has_for(&[11], &[], 99, &direct));
 
     std::env::set_var("PRW_TEST_IGNORE_AGENT_ANCESTORS", "1");
     assert!(!super::ignore_agent_ancestors_when(false));
     assert!(super::ignore_agent_ancestors_when(true));
     std::env::remove_var("PRW_TEST_IGNORE_AGENT_ANCESTORS");
+}
+
+#[test]
+fn ancestor_check_fails_closed_when_process_list_or_fallback_cannot_clear_ancestors() {
+    assert!(super::AgentAncestor::check_with(
+        42,
+        &[],
+        &[],
+        |_| Vec::new(),
+        Some(super::Processes::default()),
+        |_| super::KernelRead::Benign,
+    ));
+
+    assert!(super::AgentAncestor::check_with(
+        42,
+        &[10, 1],
+        &[],
+        |_| Vec::new(),
+        None,
+        |pid| {
+            if pid == 10 {
+                super::KernelRead::Unreadable
+            } else {
+                super::KernelRead::Benign
+            }
+        },
+    ));
+
+    assert!(super::AgentAncestor::check_with(
+        42,
+        &[10, 1],
+        &[],
+        |_| Vec::new(),
+        None,
+        |pid| {
+            if pid == 10 {
+                super::KernelRead::Missing
+            } else {
+                super::KernelRead::Benign
+            }
+        },
+    ));
+
+    assert!(!super::AgentAncestor::check_with(
+        42,
+        &[10, 1],
+        &[10, 99],
+        |_| Vec::new(),
+        None,
+        |pid| match pid {
+            10 | 1 => super::KernelRead::Benign,
+            99 => super::KernelRead::Missing,
+            _ => super::KernelRead::Unreadable,
+        },
+    ));
+
+    assert!(super::AgentAncestor::check_with(
+        42,
+        &[10, 1],
+        &[20],
+        |_| Vec::new(),
+        None,
+        |pid| match pid {
+            10 | 1 => super::KernelRead::Benign,
+            20 => super::KernelRead::Agent,
+            _ => super::KernelRead::Unreadable,
+        },
+    ));
+}
+
+#[test]
+fn macos_kernel_fallback_parses_procargs2_and_classifies_process_paths() {
+    let mut raw = Vec::new();
+    raw.extend_from_slice(&2i32.to_ne_bytes());
+    raw.extend_from_slice(b"/opt/homebrew/bin/node\0\0\0");
+    raw.extend_from_slice(b"/opt/homebrew/bin/node\0");
+    raw.extend_from_slice(
+        b"/Users/John Doe/node_modules/@anthropic-ai/claude-code/cli.js\0HOME=/tmp\0",
+    );
+    let parsed = super::AgentAncestor::parse_kern_procargs2(&raw).unwrap();
+    assert!(super::AgentAncestor::is_agent_process(&parsed), "{parsed}");
+
+    assert_eq!(
+        super::AgentAncestor::classify_macos_process(
+            super::PathRead::Found("/sbin/launchd".into()),
+            None,
+        ),
+        super::KernelRead::Benign
+    );
+    assert_eq!(
+        super::AgentAncestor::classify_macos_process(
+            super::PathRead::Found("/Users/x/.local/share/claude/versions/2.1.358".into()),
+            None,
+        ),
+        super::KernelRead::Agent
+    );
+    assert_eq!(
+        super::AgentAncestor::classify_macos_process(
+            super::PathRead::Found("/opt/homebrew/bin/node".into()),
+            None,
+        ),
+        super::KernelRead::Unreadable
+    );
+    assert_eq!(
+        super::AgentAncestor::classify_macos_process(
+            super::PathRead::Found("/opt/homebrew/bin/node".into()),
+            Some("/opt/homebrew/bin/node /Users/x/server.js"),
+        ),
+        super::KernelRead::Benign
+    );
+    assert_eq!(
+        super::AgentAncestor::classify_macos_process(
+            super::PathRead::Found("/opt/homebrew/bin/node".into()),
+            Some(&parsed),
+        ),
+        super::KernelRead::Agent
+    );
+    assert_eq!(
+        super::AgentAncestor::classify_macos_process(super::PathRead::Missing, None),
+        super::KernelRead::Missing
+    );
+    assert_eq!(
+        super::AgentAncestor::classify_macos_process(super::PathRead::Unreadable, None),
+        super::KernelRead::Unreadable
+    );
+
+    #[cfg(target_os = "macos")]
+    {
+        assert!(matches!(
+            super::AgentAncestor::macos_proc_pidpath(1),
+            super::PathRead::Found(path) if path.contains("launchd")
+        ));
+        assert!(super::AgentAncestor::macos_kern_procargs2(std::process::id()).is_some());
+    }
+}
+
+#[test]
+fn double_forked_child_is_detected_through_session_group_or_console_peers() {
+    super::clear_agent_session_marks();
+    for leader_cmd in [
+        "/Users/x/.local/bin/claude --permission-mode bypassPermissions",
+        "/Users/x/.local/bin/agy -p task",
+        "/Users/x/bin/pr-watch-session chat-1 --state-dir /Users/x/.pr-watch --job chat -- claude",
+    ] {
+        let unix_orphan = super::Processes(vec![
+            super::Process {
+                pid: 1,
+                ppid: 0,
+                command: "/sbin/launchd".into(),
+            },
+            super::Process {
+                pid: 20,
+                ppid: 1,
+                command: leader_cmd.into(),
+            },
+            super::Process {
+                pid: 40,
+                ppid: 1,
+                command: "ticket-workflow jira credential".into(),
+            },
+        ]);
+        assert!(
+            super::in_agent_session_for(40, &[20], &unix_orphan),
+            "unix orphan must be detected via peer leader: {leader_cmd}"
+        );
+
+        let windows_orphan = super::Processes(vec![
+            super::Process {
+                pid: 10,
+                ppid: 1,
+                command: leader_cmd.into(),
+            },
+            super::Process {
+                pid: 25,
+                ppid: 10,
+                command: "cmd /c wrapper".into(),
+            },
+            super::Process {
+                pid: 40,
+                ppid: 35,
+                command: "ticket-workflow jira credential".into(),
+            },
+        ]);
+        assert!(
+            super::in_agent_session_for(40, &[25], &windows_orphan),
+            "windows orphan must be detected via console peer ancestor: {leader_cmd}"
+        );
+    }
+
+    let benign_orphan = super::Processes(vec![
+        super::Process {
+            pid: 1,
+            ppid: 0,
+            command: "/sbin/launchd".into(),
+        },
+        super::Process {
+            pid: 20,
+            ppid: 1,
+            command: "/bin/zsh".into(),
+        },
+        super::Process {
+            pid: 40,
+            ppid: 1,
+            command: "ticket-workflow jira credential".into(),
+        },
+    ]);
+    assert!(!super::in_agent_session_for(40, &[20], &benign_orphan));
 }

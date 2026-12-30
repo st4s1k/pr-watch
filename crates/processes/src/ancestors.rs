@@ -15,6 +15,55 @@ impl Ancestors {
         Processes::climb(pid, Self::parent)
     }
 
+    #[cfg(unix)]
+    pub fn peer_pids(own: u32) -> Vec<u32> {
+        let mut peers = Vec::new();
+        for raw in [unsafe { libc::getpgid(0) }, unsafe { libc::getsid(0) }] {
+            if let Ok(pid) = u32::try_from(raw) {
+                if pid > 0 && pid != own && !peers.contains(&pid) {
+                    peers.push(pid);
+                }
+            }
+        }
+        peers
+    }
+
+    #[cfg(windows)]
+    pub fn peer_pids(own: u32) -> Vec<u32> {
+        use windows_sys::Win32::System::Console::GetConsoleProcessList;
+
+        let mut list = vec![0u32; 64];
+        let mut count = unsafe {
+            GetConsoleProcessList(list.as_mut_ptr(), u32::try_from(list.len()).unwrap_or(64))
+        };
+        if count == 0 {
+            return Vec::new();
+        }
+        if usize::try_from(count).is_ok_and(|needed| needed > list.len()) {
+            let Ok(needed) = usize::try_from(count) else {
+                return Vec::new();
+            };
+            list.resize(needed, 0);
+            count = unsafe { GetConsoleProcessList(list.as_mut_ptr(), count) };
+            if count == 0 {
+                return Vec::new();
+            }
+        }
+        let filled = usize::try_from(count).unwrap_or(0).min(list.len());
+        let mut peers = Vec::new();
+        for pid in list.into_iter().take(filled) {
+            if pid > 0 && pid != own && !peers.contains(&pid) {
+                peers.push(pid);
+            }
+        }
+        peers
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    pub fn peer_pids(_own: u32) -> Vec<u32> {
+        Vec::new()
+    }
+
     #[cfg(target_os = "macos")]
     fn parent(pid: u32) -> Option<u32> {
         let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };

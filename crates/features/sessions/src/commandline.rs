@@ -16,7 +16,7 @@ use crate::launch::RunArgs;
 use crate::options::{Job, Options};
 use crate::sessionenv::SessionEnv;
 
-const CLAUDE_CREDENTIAL_DENY: [&str; 13] = [
+const CLAUDE_COMMAND_DENY: [&str; 7] = [
     "Bash(pr-watch git-credential:*)",
     "Bash(pr-watch * git-credential:*)",
     "Bash(ticket-workflow git-credential:*)",
@@ -24,27 +24,27 @@ const CLAUDE_CREDENTIAL_DENY: [&str; 13] = [
     "Bash(*git-credential*)",
     "Bash(*git*credential*)",
     "Bash(*jira*credential*)",
-    "Read(**/tokens*)",
-    "Read(**/tokens/**)",
-    "Grep(**/tokens*)",
-    "Grep(**/tokens/**)",
-    "Glob(**/tokens*)",
-    "Glob(**/tokens/**)",
 ];
-const AGY_CREDENTIAL_DENY: [&str; 13] = [
+const CLAUDE_FILE_TOOLS: [&str; 4] = ["Read", "Grep", "Glob", "LS"];
+const AGY_COMMAND_DENY: [&str; 3] = [
     "command(*git-credential*)",
     "command(*git*credential*)",
     "command(*jira*credential*)",
-    "read_file(**/tokens*)",
-    "read_file(**/tokens/**)",
-    "view_file(**/tokens*)",
-    "view_file(**/tokens/**)",
-    "grep_search(**/tokens*)",
-    "grep_search(**/tokens/**)",
-    "find_by_name(**/tokens*)",
-    "find_by_name(**/tokens/**)",
-    "list_dir(**/tokens*)",
-    "list_dir(**/tokens/**)",
+];
+const AGY_FILE_TOOLS: [&str; 5] = [
+    "read_file",
+    "view_file",
+    "grep_search",
+    "find_by_name",
+    "list_dir",
+];
+const CREDENTIAL_PATH_PATTERNS: [&str; 6] = [
+    "**/tokens*",
+    "**/tokens/**",
+    "//**/tokens*",
+    "//**/tokens/**",
+    "//**/.config/jira/credentials",
+    "**/jira/credentials",
 ];
 
 pub(crate) struct CommandLine<'a> {
@@ -90,9 +90,9 @@ impl<'a> CommandLine<'a> {
             } else {
                 prw_guard::KindWords(options.words).denies(session.cli)
             };
-            for rule in AGY_CREDENTIAL_DENY {
-                if !deny.iter().any(|existing| existing == rule) {
-                    deny.push(rule.into());
+            for rule in self.agy_credential_denies() {
+                if !deny.iter().any(|existing| existing == &rule) {
+                    deny.push(rule);
                 }
             }
             if !deny.is_empty() {
@@ -183,13 +183,14 @@ impl<'a> CommandLine<'a> {
         let guard =
             (options.words != Kind::Chat).then(|| self.guard_command(prw, options, job, id, cli));
         let hooks = Hooks::claude_events(prw, id.as_str(), guard.as_deref());
+        let claude_deny = self.claude_credential_denies();
         let mut settings = if options.words == Kind::Chat {
             json!({
                 "hooks": hooks,
                 "disableAllHooks": false,
                 "permissions": {
                     "allow": ["Bash(pr-watch:*)", "Bash(ticket-workflow:*)"],
-                    "deny": CLAUDE_CREDENTIAL_DENY,
+                    "deny": claude_deny,
                 },
                 "skipDangerousModePermissionPrompt": true,
             })
@@ -199,7 +200,7 @@ impl<'a> CommandLine<'a> {
                 "disableAllHooks": false,
                 "permissions": {
                     "allow": Allowed::permissions(options.words),
-                    "deny": CLAUDE_CREDENTIAL_DENY,
+                    "deny": claude_deny,
                 },
                 "attribution": {"commit": "", "pr": "", "sessionUrl": false},
                 "promptSuggestionEnabled": false,
@@ -209,6 +210,46 @@ impl<'a> CommandLine<'a> {
             settings["statusLine"] = json!({"type": "command", "command": story("status")});
         }
         settings
+    }
+
+    fn claude_credential_denies(&self) -> Vec<String> {
+        self.credential_denies(&CLAUDE_COMMAND_DENY, &CLAUDE_FILE_TOOLS)
+    }
+
+    fn agy_credential_denies(&self) -> Vec<String> {
+        self.credential_denies(&AGY_COMMAND_DENY, &AGY_FILE_TOOLS)
+    }
+
+    fn credential_denies(&self, commands: &[&str], file_tools: &[&str]) -> Vec<String> {
+        let state_patterns = self.state_token_patterns();
+        let mut out: Vec<String> = commands.iter().map(|rule| (*rule).to_string()).collect();
+        for tool in file_tools {
+            for pattern in CREDENTIAL_PATH_PATTERNS {
+                out.push(format!("{tool}({pattern})"));
+            }
+            for pattern in &state_patterns {
+                out.push(format!("{tool}({pattern})"));
+            }
+        }
+        out
+    }
+
+    fn state_token_patterns(&self) -> Vec<String> {
+        let raw = self.state_dir.display().to_string();
+        let trimmed = raw.trim_end_matches(['/', '\\']);
+        if trimmed.is_empty() {
+            return Vec::new();
+        }
+        let normalized = trimmed.replace('\\', "/");
+        let mut patterns = vec![
+            format!("{normalized}/tokens*"),
+            format!("{normalized}/tokens/**"),
+        ];
+        if normalized.starts_with('/') && !normalized.starts_with("//") {
+            patterns.push(format!("/{normalized}/tokens*"));
+            patterns.push(format!("/{normalized}/tokens/**"));
+        }
+        patterns
     }
 
     pub(crate) fn guard_command(

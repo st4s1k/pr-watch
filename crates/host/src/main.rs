@@ -54,5 +54,6 @@ fn main() -> ExitCode {
         pr: args.flag("--pr").unwrap_or_default(),
         command,
     };
+    Host::enable_child_subreaper();
     Host::new(&state_dir).run(&start)
 }

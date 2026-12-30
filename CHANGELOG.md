@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Hardened agent session credential checks
+
+- **Fixed** Agent sessions can no longer bypass credential refusals by blocking `ps`, spawning an
+  orphaned child, or running versioned binaries. The check now fails closed when process lookups
+  fail and inspects session, process group, and console peers.
+- **Fixed** Session deny lists now block `//**/tokens*`, `//**/tokens/**`, `LS` token reads,
+  explicit state token folders, and legacy `jira/credentials` files.
+
 ### Hardened sorting-turn guard hooks and token-prefix checks
 
 - **Fixed** Claude sorting turns now set `disableAllHooks` to `false` so user or repo hook settings cannot disable the read-only guard.

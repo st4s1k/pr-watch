@@ -70,7 +70,7 @@ counts as its busy worker, and the queued row says which session it waits for.
   and **Go first** still go to the very front.
 - A row that cannot start yet (it waits for its author) shows "–" in place of its number.
 - **Reset to automatic order**, under the queue, goes back.
-- From the app's `bin/` folder or a checkout, run `bin/ticket-workflow queue-order <repo>#<pr> ...` to set the order, or `bin/ticket-workflow queue-order --auto` to reset it.
+- **Move up** and **Move down** set the order; **Reset to automatic order** resets it.
 
 ## In the new window
 

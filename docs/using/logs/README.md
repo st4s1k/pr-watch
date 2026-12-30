@@ -32,7 +32,7 @@ The Support bundle is one zip of `config.json`, `logs/*.log`, `errors.json` and 
 
 `spans.log` in the same folder notes how long each GitHub and Jira call, check round, session start and end, queue step and slow window frame took, one line each. It is kept like every log, for [Keep logs for](../../configuration/general/README.md#keep-logs-for-days) days, and nothing in it leaves the Mac. A span that runs over its limit shows as one warning in Errors. A window frame that was slow only because the computer was busy shows none. A check round line also notes the CPU the round used, the CPU used while resting before it, the app's memory and the app version, and a slow window frame notes the version. A frame over its limit also notes the window's own work, the computer's load and whether the computer was busy.
 
-From the app's `bin/` folder or a checkout, run `bin/ticket-workflow events --follow` or `bin/ticket-workflow logs open events|actions`.
+The **Logs** panel shows the events live; **Show the file** opens a log file.
 
 ## In the new window
 

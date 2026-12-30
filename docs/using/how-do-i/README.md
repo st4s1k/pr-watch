@@ -74,4 +74,4 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   **Activity** is its own button there. [More](../logs/README.md)
 - **See every session it started, and any rogue one**: open **Sessions**, a button at the bottom of the left bar. A rogue one is red, with
   **End it**. [More](../activity/README.md#sessions)
-- **Report a PR Watch problem**: press **Report a bug** in **Errors**, or run `bin/ticket-workflow report "<what went wrong>"` from the app's `bin/` folder to add a Warning. [More](../errors/README.md)
+- **Report a PR Watch problem**: press **Report a bug** in **Errors**. [More](../errors/README.md)

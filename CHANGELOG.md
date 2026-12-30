@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs match the app: no terminal commands
+
+- **Changed** Nothing changes for you, only docs. Pages no longer tell you to run `bin/ticket-workflow`, which is
+  not on your path since v1.475.0. They name the panel buttons instead.
+
 ### Reject path traversal in Jira attachment IDs
 - **Fixed** Jira attachment reads now reject unsafe attachment IDs before building a request URL.
   Previously, an ID containing `../` or `/` could traverse to other paths on your Jira site.

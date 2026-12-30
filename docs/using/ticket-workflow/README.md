@@ -14,7 +14,7 @@ In PR Watch Plus, Settings › **AI provider** has the **Ticket-workflow skill**
   environment. The checkbox writes a small skill for you when you have none, and it loads `prw-ticket-workflow`.
   Without a `TEAM.md` the skill says which part is missing and asks. It needs Jira.
 
-In a terminal, run `ticket-workflow install --ticket-workflow`. `ticket-workflow install --check` lists it as optional.
+The **AI provider** checkbox in Settings turns it on; **Errors** › **Health** lists it as optional.
 
 PR Watch never reads, moves or removes your own `~/.claude/skills/ticket-workflow` folder. Ticking the checkbox installs
 `prw-ticket-workflow` and unticking it removes only that link. An update never installs the skill by itself.

@@ -31,7 +31,7 @@ Usage is not a section: it is a docked panel on the right rail (**Usage** button
 **Everything is editable in the window: the gear in the top bar** (also **Settings…** in the menu-bar panel).
 
 - It is in sections, picked on the left. **Search settings** at the top finds a field by its name, subtitle or tooltip, including fields inside folded sections.
-- Each row puts its label, short subtitle and optional `(i)` info tooltip on the left, and its control on the right.
+- Each row puts its name and optional `(i)` info tooltip on one line with its control on the right; the short subtitle sits under both.
 
 **Saving:**
 

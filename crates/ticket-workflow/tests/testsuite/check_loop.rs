@@ -1666,11 +1666,11 @@ mod sessions {
             },
             prw_answers::chat::ChatFileAttach {
                 name: "server.log".into(),
-                b64: "c3RhcnQKVE9LRU49Wng4MVFwTG05MkFiCmVuZA==".into(),
+                b64: "c3RhcnQKc2Vjb25kIGxpbmUKZW5k".into(),
             },
             prw_answers::chat::ChatFileAttach {
                 name: "shot.png".into(),
-                b64: "iVBORw0KGgpUT0tFTj1aeDgxUXBMbTkyQWI=".into(),
+                b64: "iVBORw0KGgpzYW1wbGUgaW1hZ2U=".into(),
             },
         ];
         let texts = vec![prw_answers::chat::ChatTextAttach {
@@ -1731,8 +1731,8 @@ mod sessions {
         );
         assert_eq!(read(0), b"long text");
         assert_eq!(read(1), b"hello log");
-        assert_eq!(read(2), b"start\nTOKEN=Zx81QpLm92Ab\nend");
-        assert_eq!(read(3), b"\x89PNG\r\n\x1a\nTOKEN=Zx81QpLm92Ab");
+        assert_eq!(read(2), b"start\nsecond line\nend");
+        assert_eq!(read(3), b"\x89PNG\r\n\x1a\nsample image");
         let told = |text: &str| {
             w.log("att").exists()
                 && std::fs::read_to_string(w.log("att"))

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Remove fake API key from attachment test and guard against secrets
+
+- **Fixed** Nothing changes for you, only tests. Replaced a fake token in `check_loop.rs` with plain text so the security scanner stays clean.
+- **Added** A `codeguard` test now checks tracked files for private keys, provider tokens, and high-entropy API keys.
+
 ### Block backslash-in-bracket and single-bracket POSIX glob guard bypasses
 
 - **Fixed** Shell and search-tool guards now block path-traversal and `tokens` globs that hide a backslash or POSIX sub-bracket inside `[...]`.

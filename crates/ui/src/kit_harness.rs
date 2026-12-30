@@ -32,5 +32,5 @@ pub fn builder<State>(
 }
 
 pub fn semibold_as_regular(ctx: &Context) {
-    ctx.set_fonts(SystemFont::bundled());
+    ctx.set_fonts(SystemFont::bundled().clone());
 }

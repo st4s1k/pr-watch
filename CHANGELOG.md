@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Reuse one harness in the kit render test
+
+- **Changed** Nothing changes for you, only internal test setup and font caching. `every_shown_state_renders_and_forced_hover_changes_pixels` now reuses one `Catalog` and one `egui_kittest::Harness` across all 204 shown states instead of creating 204 renderers.
+- **Changed** `SystemFont::bundled()` now caches its `FontDefinitions` in a `OnceLock` and `kit.rs::set_up` drops its duplicate theme install.
+
 ### Handle silent error drops in types
 
 - **Changed** Nothing changes for you, only internal code. `crates/types` now handles or reports file, process, and channel errors and builds strings directly instead of dropping 16 results.

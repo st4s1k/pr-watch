@@ -8,7 +8,6 @@ use std::fs;
 use std::path::Path;
 
 fn set_up(ctx: &Context) {
-    theme::install(ctx, &SPRING_NIGHT);
     prw_ui::kit_harness::semibold_as_regular(ctx);
     egui_extras::install_image_loaders(ctx);
 }
@@ -550,28 +549,95 @@ fn area_under_between_setting_switches_fill_mode() {
     );
 }
 
+struct ActivePart {
+    id: &'static str,
+    state: PartState,
+    fixture: Fixture,
+}
+
+struct KitRenderState {
+    catalog: Catalog,
+    active: Option<ActivePart>,
+}
+
+struct ShownPart {
+    id: &'static str,
+    states: Vec<(PartState, Fixture)>,
+}
+
 #[test]
 #[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn every_shown_state_renders_and_forced_hover_changes_pixels() {
     let catalog = Catalog::toolkit();
+    let shown_parts: Vec<ShownPart> = catalog
+        .parts()
+        .iter()
+        .map(|part| {
+            let settings = part.settings();
+            let states = part
+                .states()
+                .entries()
+                .into_iter()
+                .filter(|&(_, entry)| entry == StateEntry::Shown)
+                .map(|(state, _)| (state, Fixture::from_settings(&settings)))
+                .collect();
+            ShownPart {
+                id: part.id(),
+                states,
+            }
+        })
+        .collect();
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(460.0, 260.0))
+        .with_render_cursor(false)
+        .with_accessibility_check(true)
+        .build_ui_state(
+            |ui, render: &mut KitRenderState| {
+                let Some(active) = render.active.as_mut() else {
+                    return;
+                };
+                let part = render.catalog.by_id(active.id).unwrap();
+                egui::CentralPanel::default().show(ui, |ui| {
+                    ui.push_id((active.id, active.state), |ui| {
+                        Catalog::draw_state(part, ui, active.state, &mut active.fixture);
+                    });
+                });
+            },
+            KitRenderState {
+                catalog,
+                active: None,
+            },
+        );
     let mut unchanged_hover = Vec::new();
-    for part in catalog.parts() {
-        let id = part.id();
+    for shown in shown_parts {
         let mut normal = None;
         let mut hover = None;
-        for (state, entry) in part.states().entries() {
-            if entry == StateEntry::Shown {
-                let pixels = render_part_state(id, state);
-                match state {
-                    PartState::Normal => normal = Some(pixels),
-                    PartState::Hover => hover = Some(pixels),
-                    PartState::Disabled | PartState::Busy | PartState::Error => {}
-                }
+        for (state, fixture) in shown.states {
+            harness.state_mut().active = Some(ActivePart {
+                id: shown.id,
+                state,
+                fixture,
+            });
+            harness.run_steps(2);
+            let unnamed = harness.unnamed_widgets();
+            assert!(
+                unnamed.is_empty(),
+                "{} ({state:?}) has unnamed widgets: {unnamed:?}",
+                shown.id
+            );
+            let pixels = harness
+                .render()
+                .unwrap_or_else(|e| panic!("render {} ({state:?}): {e}", shown.id))
+                .into_raw();
+            match state {
+                PartState::Normal => normal = Some(pixels),
+                PartState::Hover => hover = Some(pixels),
+                PartState::Disabled | PartState::Busy | PartState::Error => {}
             }
         }
         if let (Some(normal_pixels), Some(hover_pixels)) = (normal, hover) {
             if normal_pixels == hover_pixels {
-                unchanged_hover.push(id);
+                unchanged_hover.push(shown.id);
             }
         }
     }
@@ -713,6 +779,7 @@ fn scroll_bar_part_paints_a_visible_bar() {
         let mut fixture = Fixture::from_settings(&part.settings());
         let ctx = Context::default();
         set_up(&ctx);
+        theme::install(&ctx, &SPRING_NIGHT);
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -764,6 +831,7 @@ fn web_link_paints_in_link_blue_in_light_and_dark_themes() {
     for (palette, name) in [(&SPRING_NIGHT, "dark"), (&prw_ui::themes::LIGHT, "light")] {
         let ctx = Context::default();
         set_up(&ctx);
+        theme::install(&ctx, &SPRING_NIGHT);
         theme::install(&ctx, palette);
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
@@ -894,4 +962,16 @@ fn scroll_bar_handle_holds_3_to_1_in_all_themes_at_rest_hover_and_drag() {
             }
         }
     }
+}
+
+#[test]
+fn bundled_fonts_are_cached_with_semibold_and_symbols() {
+    let first: &egui::FontDefinitions = prw_ui::fonts::SystemFont::bundled();
+    let second: &egui::FontDefinitions = prw_ui::fonts::SystemFont::bundled();
+    assert!(std::ptr::eq(first, second));
+    assert!(first
+        .families
+        .contains_key(&egui::FontFamily::Name(theme::SEMIBOLD.into())));
+    assert!(first.font_data.contains_key("symbols"));
+    assert!(first.font_data.contains_key("symbols 2"));
 }

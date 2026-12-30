@@ -27,12 +27,17 @@ impl SystemFont {
     }
 
     fn build_definitions() -> FontDefinitions {
-        let mut defs = Self::bundled();
+        let mut defs = Self::bundled().clone();
         Self::add(&mut defs);
         defs
     }
 
-    pub(crate) fn bundled() -> FontDefinitions {
+    pub fn bundled() -> &'static FontDefinitions {
+        static DEFS: OnceLock<FontDefinitions> = OnceLock::new();
+        DEFS.get_or_init(Self::build_bundled)
+    }
+
+    fn build_bundled() -> FontDefinitions {
         let mut defs = FontDefinitions::default();
         let regular = defs.families[&FontFamily::Proportional].clone();
         defs.families

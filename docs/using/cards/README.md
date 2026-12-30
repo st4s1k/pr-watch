@@ -164,7 +164,7 @@ on the session's row in the **Sessions** panel.
 - **End session**, on the session's row in **Sessions**, once the review is done (its session stays open for your
   questions): ends that session early. Nothing changes on GitHub.
 
-Press **Open terminal** to watch a background review in **Sessions**, or run `bin/ticket-workflow attach <id>` from the app's `bin/` folder.
+Press **Open terminal** to watch a background review in **Sessions**.
 More: [Reviews → Background review sessions](../../reviews/README.md#background-review-sessions).
 
 ## In the new window

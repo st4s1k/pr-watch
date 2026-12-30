@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated bundle flags and CLI docs
+
+- **Changed** Nothing changes in the app, only the docs. Five documentation pages now match v1.474.0.
+- **Fixed** Updated `README.md` to pass `--plus` instead of `--reviews-only` for Linux and Windows Plus bundles.
+- **Fixed** Updated `docs/install/README.md` to remove `bin/ticket-workflow` checkout commands and point setup, health, and updates to the app UI.
+- **Fixed** Updated `docs/using/README.md`, `docs/using/header/README.md`, and `docs/using/cards/README.md` to remove stale `bin/ticket-workflow` and `bin/pr-watch` commands.
+
 ### Stop logging temp file paths in SafeFile
 
 - **Fixed** Nothing changes for you, only internal error logs. `SafeFile::remove_temp` no longer prints the temp file path to standard error when cleanup fails. This clears the `rust/cleartext-logging` CodeQL alert.

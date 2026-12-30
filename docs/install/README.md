@@ -94,8 +94,7 @@ Then build the app from it with `cargo run --release -p prw-bundle -- --link ~/D
 
 - A row's button opens the right page of Settings, starts a sign-in or adds a repo.
 - The skills, Jira and the [permission rules](../reviews/README.md#permission-rules) are in Settings too.
-
-From a git checkout terminal, run `bin/ticket-workflow install` to set up. Run `bin/ticket-workflow install --check` to list missing items and fixes.
+- **Errors › Health** checks the full setup at any time and shows how to fix each missing item.
 
 ### Changing it later
 
@@ -138,8 +137,7 @@ runs at a time, with no local server or port.
 
 - The token needs the `repo`, `read:org` and `workflow` scopes. Settings › Accounts names a missing one when you save.
 - For its own clones, fetches, and pushes, git signs in through PR Watch's bundled credential helper with that token. Your `~/.gitconfig` stays unchanged.
-- **Welcome** and **Errors › Health** check all of this in one go. From a git checkout, `bin/ticket-workflow install --check` checks `config.json`, git, sign-in, configured AI providers, Docker, and skills.
-- It prints the fix with each missing item.
+- **Welcome** and **Errors › Health** check `config.json`, git, sign-in, configured AI providers, Docker, and skills in one go. Each missing item shows how to fix it.
 
 ### Jira credentials
 
@@ -171,7 +169,7 @@ release yet is never installed.
    release).
 2. Click it to read what changed: each release's notes from `changelog/vX.Y.Z.md` ([CHANGELOG.md](../../CHANGELOG.md)
    lists the releases), so two releases behind shows both. Then **Update now** (or **Cancel**).
-3. A checkout fast-forwards to that release and merges skills with your edits using `bin/ticket-workflow update skills`.
+3. A checkout fast-forwards to that release and merges bundled skills with your edits.
 4. The app downloads the release's platform archive (`.zip` on macOS, `.tar.gz` on Linux, or `-windows-x86_64.zip` on Windows), its `.sha256` file, and its `.sha256.sig` file. It verifies the Ed25519 signature against the embedded release key, checks the SHA-256, swaps itself in Applications or its app folder, and restarts within seconds in the background. Its window comes back only if it was open. While it installs, the dialog says "Installing the new version…". The watcher's next check runs the new version.
 5. **What's new** opens after each update by default (**Show What's new** in Settings › General), and when you click the version in the status bar.
 
@@ -201,7 +199,7 @@ Settings › **General**, looks right away.
 | Files in this copy have local changes | commit or revert them (`git status`), then update |
 | This copy has commits that are not in the new release | rebase them onto the release, or `git reset` to it |
 
-**By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && bin/ticket-workflow update skills` does the same (`bin/ticket-workflow install` without `--skills` skips skills).
+To update a checkout by hand, run `git fetch --tags && git merge --ff-only v1.2.0`. Then rebuild the app and manage skills in **Settings › AI provider**.
 
 How releases are made: [Development → Releases](../development/README.md#releases).
 
@@ -222,7 +220,7 @@ Claude Code permission rules PR Watch added, and the login item. One dialog says
 It ends with "Nothing of PR Watch is left running.", or with what still runs and why. Unless it was a second copy, the app then moves itself to
 the Trash and quits (a checkout's Desktop app is removed instead). Your own files stay: ticket notes, review records.
 
-If the app will not open, run the bundled command from a terminal, or run `bin/ticket-workflow` from a git checkout.
+If the app will not open, run the bundled command from a terminal.
 
 ```bash
 "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow" uninstall --keep     # keeps config.json, state folder, logs, and saved tokens

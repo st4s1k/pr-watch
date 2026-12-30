@@ -72,7 +72,7 @@ Requires the Rust toolchain (`cargo`).
 # macOS single-arch build (use x86_64 on Intel Macs; add --plus for PR Watch Plus)
 cargo run --release -p prw-bundle -- --arch arm64
 
-# Linux and Windows bundle (add --plus for PR Watch Plus)
+# Linux and Windows bundle (use --plus instead of --reviews-only for PR Watch Plus)
 cargo run --release -p prw-bundle -- --reviews-only
 ```
 

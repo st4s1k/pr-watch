@@ -101,9 +101,12 @@ impl<'a> ToolCall<'a> {
         if self.limits.read_only {
             return match &self.parsed.call {
                 Call::Read(path) => self.read(path).map(|()| Pass::Allowed),
+                Call::ReadMany(paths) => self.read_many(paths).map(|()| Pass::Allowed),
+                Call::Refused(why) => Err(Error::Refused(why.clone())),
                 Call::Shell(_)
                 | Call::Write(_)
                 | Call::Server(_)
+                | Call::WebFetch(_)
                 | Call::Asks
                 | Call::Task
                 | Call::Helper
@@ -126,8 +129,10 @@ impl<'a> ToolCall<'a> {
                 .check()
             }
             Call::Read(path) => self.read(path).map(|()| Pass::Allowed),
+            Call::ReadMany(paths) => self.read_many(paths).map(|()| Pass::Allowed),
             Call::Write(path) => self.write(path).map(|()| Pass::Allowed),
             Call::Server(name) => self.server(name).map(|()| Pass::Plain),
+            Call::WebFetch(url) => self.web_fetch(url).map(|()| Pass::Plain),
             Call::Asks | Call::Task => Ok(Pass::Plain),
             Call::Helper => {
                 if self
@@ -149,16 +154,11 @@ impl<'a> ToolCall<'a> {
                 "PR Watch's sessions do not use {}",
                 self.parsed.name
             ))),
-            Call::Other(_) => {
-                if self.limits.cli.provider().info().guard_allows_other() {
-                    Ok(Pass::Plain)
-                } else {
-                    Err(Error::Refused(format!(
-                        "PR Watch's sessions do not use {}",
-                        self.parsed.name
-                    )))
-                }
-            }
+            Call::Other(_) => Err(Error::Refused(format!(
+                "PR Watch's sessions do not use {}",
+                self.parsed.name
+            ))),
+            Call::Refused(why) => Err(Error::Refused(why.clone())),
         }
     }
 
@@ -195,6 +195,58 @@ impl<'a> ToolCall<'a> {
         } else {
             Err(limits.outside_read(path, cwd))
         }
+    }
+
+    fn read_many(&self, paths: &[String]) -> Result<(), Error> {
+        if paths.is_empty() {
+            return Err(Error::Refused(
+                "missing path; read only inside your folders".into(),
+            ));
+        }
+        for path in paths {
+            self.read(path)?;
+        }
+        Ok(())
+    }
+
+    fn web_fetch(&self, url: &str) -> Result<(), Error> {
+        if self.limits.spec.web.is_empty() {
+            return Err(Error::KeptOff(format!(
+                "PR Watch's sessions do not use {}",
+                self.parsed.name
+            )));
+        }
+        let Some(host) = Self::url_host(url) else {
+            return Err(Error::Refused(format!(
+                "WebFetch URL {url} is not on an allowed host"
+            )));
+        };
+        let host = host.to_ascii_lowercase();
+        let allowed = self
+            .limits
+            .spec
+            .web
+            .iter()
+            .any(|site| host == *site || host.ends_with(&format!(".{site}")));
+        if allowed {
+            Ok(())
+        } else {
+            Err(Error::Refused(format!(
+                "WebFetch host {host} is not allowed for this session"
+            )))
+        }
+    }
+
+    fn url_host(url: &str) -> Option<&str> {
+        let rest = url
+            .strip_prefix("https://")
+            .or_else(|| url.strip_prefix("http://"))?;
+        let authority = rest.split(['/', '?', '#']).next()?;
+        if authority.is_empty() || authority.contains('@') || authority.contains('\\') {
+            return None;
+        }
+        let host = authority.split(':').next()?;
+        (!host.is_empty()).then_some(host)
     }
 
     pub(crate) fn delete(&self, word: &ShellWord) -> Result<(), Error> {

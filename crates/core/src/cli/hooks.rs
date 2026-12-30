@@ -52,7 +52,7 @@ impl Hooks {
     pub fn claude_guard_settings(command: &str) -> String {
         let command = serde_json::to_string(command).unwrap_or_default();
         format!(
-            r#"{{"hooks":{{"PreToolUse":[{{"matcher":"Bash|Monitor","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#
+            r#"{{"hooks":{{"PreToolUse":[{{"matcher":"*","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#
         )
     }
 

@@ -1273,7 +1273,7 @@ fn nul_is_the_null_device_on_windows_only() {
 }
 
 #[test]
-fn claude_kept_off_tools_are_refused_even_when_other_tools_pass() {
+fn claude_kept_off_tools_are_refused_as_kept_off_and_unlisted_tools_are_refused() {
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
     let parsed = crate::limits::Limits::parse(
@@ -1284,7 +1284,6 @@ fn claude_kept_off_tools_are_refused_even_when_other_tools_pass() {
         crate::world::untracked,
     )
     .unwrap();
-    assert!(Cli::Claude.provider().info().guard_allows_other());
 
     for tool in ["CronCreate", "CronDelete", "ScheduleWakeup"] {
         let call = json!({"tool_name": tool, "tool_input": {}, "cwd": folder});
@@ -1294,6 +1293,13 @@ fn claude_kept_off_tools_are_refused_even_when_other_tools_pass() {
             .unwrap_or_else(|| panic!("{tool} should be refused"));
         assert!(matches!(err, crate::Error::KeptOff(_)), "{tool}: {err:?}");
     }
+
+    let unknown = json!({"tool_name": "UnknownTool", "tool_input": {}, "cwd": folder});
+    let err = crate::tools::ToolCall::of(&unknown, &parsed, Some(&s.state_dir))
+        .check()
+        .err()
+        .expect("unknown tool should be refused");
+    assert!(matches!(err, crate::Error::Refused(_)), "{err:?}");
 }
 
 #[test]

@@ -6,6 +6,8 @@ pub mod claude;
 mod claudesubscription;
 pub mod cliprovider;
 pub mod credits;
+mod globerror;
+mod globpattern;
 pub mod guardreply;
 pub mod guardverdict;
 pub mod headless;

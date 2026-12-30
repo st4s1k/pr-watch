@@ -1487,15 +1487,16 @@ fn build_rm_in_ticket_folder_names_scratchpad_and_is_info() {
 }
 
 #[test]
-fn on_claude_code_an_unknown_tool_still_passes() {
+fn on_claude_code_an_unknown_tool_is_refused() {
     let (s, folder) = world();
     let fix = limits("fix", &folder, &[]);
-    let other = hook(
-        &s,
-        &fix,
-        &json!({"tool_name": "WebSearch", "tool_input": {"query": "x"}, "cwd": folder}),
-    );
-    assert_eq!(other.code, 0, "{}", other.err);
+    for tool in [
+        json!({"tool_name": "WebSearch", "tool_input": {"query": "x"}, "cwd": folder}),
+        json!({"tool_name": "UnknownTool", "tool_input": {}, "cwd": folder}),
+    ] {
+        let other = hook(&s, &fix, &tool);
+        assert!(refused(&other), "{tool}: {}", other.err);
+    }
 }
 
 mod agy {

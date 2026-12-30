@@ -4,10 +4,23 @@ use serde_json::Value;
 
 use crate::cli::agy::Agy;
 use crate::cli::call::Call;
+use crate::cli::globpattern::GlobPattern;
 use crate::cli::Cli;
 
-const CLAUDE_READS: [&str; 4] = ["Read", "Glob", "Grep", "LS"];
 const CLAUDE_WRITES: [&str; 4] = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
+const CLAUDE_TASKS: [&str; 10] = [
+    "Skill",
+    "ToolSearch",
+    "TodoWrite",
+    "TaskCreate",
+    "TaskUpdate",
+    "TaskList",
+    "TaskGet",
+    "TaskOutput",
+    "TaskStop",
+    "ExitPlanMode",
+];
+const CLAUDE_HELPERS: [&str; 4] = ["Agent", "Task", "SendMessage", "EnterPlanMode"];
 
 const AGY_READS: [&str; 5] = [
     "read_file",
@@ -71,13 +84,23 @@ impl Tools {
                 Call::Shell(input["command"].as_str().unwrap_or_default().to_string())
             }
             "ScheduleWakeup" | "CronCreate" | "CronDelete" => Call::KeptOff,
-            t if CLAUDE_READS.contains(&t) => Call::Read(
+            "Read" => Call::Read(
                 input["file_path"]
                     .as_str()
                     .or(input["path"].as_str())
+                    .unwrap_or_default()
+                    .to_string(),
+            ),
+            "LS" => Call::Read(
+                input["path"]
+                    .as_str()
+                    .or(input["file_path"].as_str())
+                    .filter(|p| !p.is_empty())
                     .unwrap_or(".")
                     .to_string(),
             ),
+            "Glob" => GlobPattern::claude_read(input, true),
+            "Grep" => GlobPattern::claude_read(input, false),
             t if CLAUDE_WRITES.contains(&t) => Call::Write(
                 input["file_path"]
                     .as_str()
@@ -85,6 +108,10 @@ impl Tools {
                     .unwrap_or_default()
                     .to_string(),
             ),
+            "WebFetch" => Call::WebFetch(input["url"].as_str().unwrap_or_default().to_string()),
+            "AskUserQuestion" => Call::Asks,
+            t if CLAUDE_TASKS.contains(&t) => Call::Task,
+            t if CLAUDE_HELPERS.contains(&t) => Call::Helper,
             t if t.starts_with("mcp__") => Call::Server(t.to_string()),
             other => Call::Other(other.to_string()),
         };

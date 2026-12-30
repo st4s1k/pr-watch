@@ -308,3 +308,75 @@ fn read_only_agy_guard_allows_scoped_reads_and_blocks_outside_tokens_and_mutatio
         checkout_out.err
     );
 }
+
+#[test]
+fn claude_glob_and_grep_patterns_and_unlisted_tools_fail_closed() {
+    let (s, folder) = world();
+    let review = json!({"kind": "review", "folders": [&folder]}).to_string();
+    let fix = json!({"kind": "fix", "folders": [&folder]}).to_string();
+    let allowed_glob = format!("{}/src/*.rs", bash_path(&folder));
+
+    for bad in [
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "../../tokens/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "../../../.pr-watch/tokens/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "/etc/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "~/.pr-watch/tokens/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "~root/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "src/../../outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": r"src\..\..\outside\*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "{src,../..}/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "{/etc,src}/*.conf"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": ".{.,a}/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"path": &folder, "pattern": "/etc/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"path": "/etc", "pattern": &allowed_glob}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "../../tokens/*"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "../../*"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "/etc/*"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "~/.ssh/*"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "!../../tokens/*"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "!/etc/*"}, "cwd": &folder}),
+        json!({"tool_name": "PowerShell", "tool_input": {"command": "Get-ChildItem"}, "cwd": &folder}),
+        json!({"tool_name": "WebSearch", "tool_input": {"query": "secret"}, "cwd": &folder}),
+        json!({"tool_name": "LSP", "tool_input": {"filePath": "/etc/passwd"}, "cwd": &folder}),
+        json!({"tool_name": "UnknownClaudeTool", "tool_input": {}, "cwd": &folder}),
+        json!({"tool_name": "WebFetch", "tool_input": {"url": "https://evil.example/exfil"}, "cwd": &folder}),
+        json!({"tool_name": "WebFetch", "tool_input": {"url": "https://swagger.io@evil.example/x"}, "cwd": &folder}),
+        json!({"tool_name": "mcp__custom__mutate_state", "tool_input": {}, "cwd": &folder}),
+    ] {
+        let out = hook(&s, &review, &bad);
+        assert!(refused(&out), "expected refusal for {bad}: {}", out.err);
+    }
+
+    let fix_webfetch = hook(
+        &s,
+        &fix,
+        &json!({"tool_name": "WebFetch", "tool_input": {"url": "https://swagger.io/docs"}, "cwd": &folder}),
+    );
+    assert!(
+        refused(&fix_webfetch),
+        "fix kind must refuse WebFetch: {}",
+        fix_webfetch.err
+    );
+
+    for ok in [
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "**/*.rs"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "src/**/*.{rs,toml}"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": &allowed_glob}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"path": &folder, "pattern": ".github/*.yml"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "/etc/passwd"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "../../foo"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "fn main", "glob": "*.rs"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "fn main", "glob": "!*.lock"}, "cwd": &folder}),
+        json!({"tool_name": "Skill", "tool_input": {"skill": "prw:prw-pr-review"}, "cwd": &folder}),
+        json!({"tool_name": "AskUserQuestion", "tool_input": {}, "cwd": &folder}),
+        json!({"tool_name": "Task", "tool_input": {}, "cwd": &folder}),
+        json!({"tool_name": "Agent", "tool_input": {}, "cwd": &folder}),
+        json!({"tool_name": "ToolSearch", "tool_input": {"query": "SendMessage"}, "cwd": &folder}),
+        json!({"tool_name": "TodoWrite", "tool_input": {}, "cwd": &folder}),
+        json!({"tool_name": "WebFetch", "tool_input": {"url": "https://swagger.io/specification/"}, "cwd": &folder}),
+        json!({"tool_name": "WebFetch", "tool_input": {"url": "https://spec.openapis.org/oas/latest.html"}, "cwd": &folder}),
+    ] {
+        let out = hook(&s, &review, &ok);
+        assert_eq!(out.code, 0, "expected allow for {ok}: {}", out.err);
+    }
+}

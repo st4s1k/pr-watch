@@ -1930,3 +1930,65 @@ fn agy_launch_emits_use_g1_credits_in_settings_and_preserves_existing_keys() {
         json!({"deny": ["command(*git-credential*)"]})
     );
 }
+
+#[test]
+fn claude_guard_settings_matches_all_tools_and_glob_grep_patterns_are_not_flattened_to_cwd() {
+    use crate::cli::call::Call;
+    use crate::cli::hooks::Hooks;
+    use crate::cli::tools::Tools;
+
+    let raw = Hooks::claude_guard_settings("pr-watch guard '{}'");
+    let parsed: Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(parsed["hooks"]["PreToolUse"][0]["matcher"], "*");
+
+    let via_provider = Cli::Claude
+        .provider()
+        .guard_hook_settings("pr-watch guard '{}'");
+    let parsed_provider: Value = serde_json::from_str(&via_provider).unwrap();
+    assert_eq!(parsed_provider["hooks"]["PreToolUse"][0]["matcher"], "*");
+
+    for payload in [
+        json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "../../tokens/*"}}),
+        json!({"cwd": "/work/repo", "tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "../../tokens/*"}}),
+    ] {
+        let call = Tools::parse(Cli::Claude, &payload);
+        assert!(
+            matches!(call.call, Call::Refused(_)),
+            "{payload}: {:?}",
+            call.call
+        );
+    }
+
+    assert_eq!(
+        Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "/etc/*"}})
+        )
+        .call,
+        Call::Read("/etc/".into())
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "~/.pr-watch/tokens/*"}})
+        )
+        .call,
+        Call::Read("~/.pr-watch/tokens/".into())
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "/etc/*"}})
+        )
+        .call,
+        Call::ReadMany(vec![".".into(), "/etc/".into()])
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "UnknownTool", "tool_input": {}})
+        )
+        .call,
+        Call::Other("UnknownTool".into())
+    );
+}

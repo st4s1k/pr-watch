@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Guard Claude glob patterns, hook matchers, and unlisted tools
+
+- **Fixed** Guarded Claude sessions now check `Glob` `pattern` and `Grep` `glob` arguments against allowed folders.
+  The guard refuses patterns that traverse parent folders with `..` or point outside allowed folders.
+- **Fixed** `Hooks::claude_guard_settings` now sets the `PreToolUse` matcher to `*` instead of `Bash|Monitor`, so file and MCP tools pass through the guard.
+- **Fixed** The guard now refuses unlisted Claude tools while keeping known session tools and review `WebFetch` hosts working.
+
 ### Split crates/features/reviews/src/press.rs
 
 - **Changed** Nothing changes for you. Review press actions now live under `crates/features/reviews/src/press/`, cutting the largest file from 1141 to 404 lines.

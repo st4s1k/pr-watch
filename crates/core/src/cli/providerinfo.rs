@@ -8,7 +8,6 @@ use super::Cli;
 pub const FLAG_SESSION_FOLDER: u16 = 1 << 0;
 pub const FLAG_GUARD_READS_AGENTS: u16 = 1 << 1;
 pub const FLAG_GUARD_HELPER: u16 = 1 << 2;
-pub const FLAG_GUARD_OTHER: u16 = 1 << 3;
 pub const FLAG_SKILL_TOOL: u16 = 1 << 4;
 pub const FLAG_CLAUDE_MODEL_RULES: u16 = 1 << 5;
 pub const FLAG_LOCAL_USAGE_HOLD: u16 = 1 << 6;
@@ -58,10 +57,6 @@ impl ProviderInfo {
 
     pub const fn guard_allows_helper(&self, orchestrator: bool) -> bool {
         (self.flags & FLAG_GUARD_HELPER != 0) || orchestrator
-    }
-
-    pub const fn guard_allows_other(&self) -> bool {
-        self.flags & FLAG_GUARD_OTHER != 0
     }
 
     pub const fn has_skill_tool(&self) -> bool {

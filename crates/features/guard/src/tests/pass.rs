@@ -126,11 +126,11 @@ fn claude_guard_emits_allow_for_shell_read_and_write_and_silent_for_other_tools(
     for (lim, call) in [
         (
             review.as_str(),
-            claude_tool("PowerShell", "Get-ChildItem", &folder, ""),
+            json!({"tool_name": "Skill", "tool_input": {"skill": "prw:prw-pr-review"}, "cwd": folder}),
         ),
         (
             review.as_str(),
-            claude_tool("WebSearch", "rust docs", &folder, ""),
+            json!({"tool_name": "AskUserQuestion", "tool_input": {}, "cwd": folder}),
         ),
         (
             review.as_str(),
@@ -171,6 +171,8 @@ fn claude_guard_emits_allow_for_shell_read_and_write_and_silent_for_other_tools(
         claude_tool("Write", "/etc/hosts", &folder, ""),
         claude_tool("Bash", r"'C:\evil\ls'", &folder, ""),
         claude_tool("Bash", r"'C:\evil\git.exe' status", &folder, ""),
+        claude_tool("PowerShell", "Get-ChildItem", &folder, ""),
+        claude_tool("WebSearch", "rust docs", &folder, ""),
     ] {
         let mut body = std::io::Cursor::new(bad.to_string().into_bytes());
         let reply = raw_hook(Cli::Claude, &s, &review, &mut body);

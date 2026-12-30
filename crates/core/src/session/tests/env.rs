@@ -672,14 +672,11 @@ fn ancestor_check_fails_closed_when_process_list_or_fallback_cannot_clear_ancest
 
 #[test]
 fn macos_kernel_fallback_parses_procargs2_and_classifies_process_paths() {
-    let mut raw = Vec::new();
-    raw.extend_from_slice(&2i32.to_ne_bytes());
-    raw.extend_from_slice(b"/opt/homebrew/bin/node\0\0\0");
-    raw.extend_from_slice(b"/opt/homebrew/bin/node\0");
-    raw.extend_from_slice(
-        b"/Users/John Doe/node_modules/@anthropic-ai/claude-code/cli.js\0HOME=/tmp\0",
-    );
-    let parsed = super::AgentAncestor::parse_kern_procargs2(&raw).unwrap();
+    let parsed = super::AgentAncestor::format_macos_cmdline(&[
+        std::ffi::OsString::from("/opt/homebrew/bin/node"),
+        std::ffi::OsString::from("/Users/John Doe/node_modules/@anthropic-ai/claude-code/cli.js"),
+    ])
+    .unwrap();
     assert!(super::AgentAncestor::is_agent_process(&parsed), "{parsed}");
 
     assert_eq!(

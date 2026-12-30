@@ -219,67 +219,36 @@ impl AgentAncestor {
 
     #[cfg(target_os = "macos")]
     pub(crate) fn macos_kern_procargs2(pid: u32) -> Option<String> {
-        let Ok(pid_c) = libc::c_int::try_from(pid) else {
-            return None;
-        };
-        let mut mib = [libc::CTL_KERN, libc::KERN_PROCARGS2, pid_c];
-        let mut size: libc::size_t = 0;
-        let query = unsafe {
-            libc::sysctl(
-                mib.as_mut_ptr(),
-                3,
-                std::ptr::null_mut(),
-                &raw mut size,
-                std::ptr::null_mut(),
-                0,
-            )
-        };
-        if query != 0 || size == 0 {
+        if pid == 0 || i32::try_from(pid).is_err() {
             return None;
         }
-        let mut buf = vec![0u8; size];
-        let read = unsafe {
-            libc::sysctl(
-                mib.as_mut_ptr(),
-                3,
-                buf.as_mut_ptr().cast(),
-                &raw mut size,
-                std::ptr::null_mut(),
-                0,
-            )
+        let mut system = match sysinfo::System::new() {
+            Ok(system) => system,
+            Err(why) => {
+                tracing::debug!(pid, error = %why, "sysinfo system init failed");
+                return None;
+            }
         };
-        if read != 0 || size == 0 {
-            return None;
-        }
-        Self::parse_kern_procargs2(&buf[..size.min(buf.len())])
+        let target = sysinfo::Pid::from_u32(pid);
+        system.refresh_processes_specifics(
+            sysinfo::ProcessesToUpdate::Some(&[target]),
+            false,
+            sysinfo::ProcessRefreshKind::nothing().with_cmd(sysinfo::UpdateKind::Always),
+        );
+        let process = system.process(target)?;
+        Self::format_macos_cmdline(process.cmd())
     }
 
     #[cfg(any(target_os = "macos", all(test, unix)))]
-    pub(crate) fn parse_kern_procargs2(bytes: &[u8]) -> Option<String> {
-        let head = bytes.get(..4)?;
-        let Ok(argc_bytes) = <[u8; 4]>::try_from(head) else {
-            return None;
-        };
-        let Ok(argc) = usize::try_from(i32::from_ne_bytes(argc_bytes)) else {
-            return None;
-        };
-        let rest = &bytes[4..];
-        let nul = rest.iter().position(|byte| *byte == 0)?;
-        let mut cursor = nul;
-        while rest.get(cursor) == Some(&0) {
-            cursor += 1;
-        }
-        let mut args = Vec::with_capacity(argc.min(64));
-        for _ in 0..argc {
-            let slice = rest.get(cursor..)?;
-            let end = slice.iter().position(|byte| *byte == 0)?;
-            let part = String::from_utf8_lossy(&slice[..end]);
-            if !part.is_empty() {
-                args.push(Self::quote_arg_if_spaced(&part));
-            }
-            cursor += end + 1;
-        }
-        (!args.is_empty()).then(|| args.join(" "))
+    pub(crate) fn format_macos_cmdline(args: &[std::ffi::OsString]) -> Option<String> {
+        let parts: Vec<String> = args
+            .iter()
+            .filter_map(|arg| {
+                let text = arg.to_string_lossy();
+                (!text.is_empty()).then(|| Self::quote_arg_if_spaced(&text))
+            })
+            .collect();
+        (!parts.is_empty()).then(|| parts.join(" "))
     }
 
     #[cfg(any(target_os = "macos", target_os = "linux", all(test, unix)))]

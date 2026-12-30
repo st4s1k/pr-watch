@@ -107,3 +107,51 @@ fn macos_proc_pidpath_has_no_unsafe_code() {
         );
     }
 }
+
+#[test]
+fn macos_kern_procargs2_has_no_unsafe_sysctl() {
+    let source = include_str!("../agentancestor.rs");
+    let block = fn_block(source, "fn macos_kern_procargs2(");
+    let hits: Vec<(usize, &str)> = block
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| has_unsafe_token(line))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "macos_kern_procargs2 must have no unsafe blocks or functions, found: {hits:?}"
+    );
+    assert!(
+        !block.contains("libc::sysctl"),
+        "macos_kern_procargs2 must not call libc::sysctl directly"
+    );
+
+    #[cfg(unix)]
+    {
+        use std::ffi::OsString;
+
+        assert_eq!(AgentAncestor::format_macos_cmdline(&[]), None);
+        assert_eq!(
+            AgentAncestor::format_macos_cmdline(&[OsString::new(), OsString::from("")]),
+            None
+        );
+        assert_eq!(
+            AgentAncestor::format_macos_cmdline(&[
+                OsString::from("/opt/homebrew/bin/node"),
+                OsString::from("/Users/John Doe/node_modules/@anthropic-ai/claude-code/cli.js"),
+            ]),
+            Some(
+                "/opt/homebrew/bin/node \"/Users/John Doe/node_modules/@anthropic-ai/claude-code/cli.js\""
+                    .to_string()
+            )
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        assert!(AgentAncestor::macos_kern_procargs2(std::process::id()).is_some());
+        assert_eq!(AgentAncestor::macos_kern_procargs2(u32::MAX), None);
+        assert_eq!(AgentAncestor::macos_kern_procargs2(0), None);
+    }
+}

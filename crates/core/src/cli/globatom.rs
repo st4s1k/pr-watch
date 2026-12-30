@@ -35,6 +35,11 @@ impl GlobAtom {
         atoms
     }
 
+    pub fn text(atoms: &[Self]) -> String {
+        let bytes: Vec<u8> = atoms.iter().map(|atom| atom.byte()).collect();
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+
     pub fn has_traversal_glob(atoms: &[Self]) -> bool {
         Self::split_segments(atoms, true)
             .into_iter()
@@ -65,10 +70,6 @@ impl GlobAtom {
     }
 
     pub fn tokens_tail_suffix(pattern: &str) -> Option<String> {
-        let raw = Self::from_raw(pattern);
-        if let Some(suffix) = Self::tail_suffix_for_segments(&Self::split_segments(&raw, true)) {
-            return Some(suffix);
-        }
         if pattern.contains('\\') {
             let escaped = Self::from_escaped(pattern);
             if let Some(suffix) =
@@ -77,7 +78,8 @@ impl GlobAtom {
                 return Some(suffix);
             }
         }
-        None
+        let raw = Self::from_raw(pattern);
+        Self::tail_suffix_for_segments(&Self::split_segments(&raw, true))
     }
 
     fn tail_suffix_for_segments(segments: &[&[Self]]) -> Option<String> {
@@ -91,10 +93,9 @@ impl GlobAtom {
                 return Some(literal_prefix.join("/"));
             }
             if !seg.is_empty() && !seg.iter().copied().any(Self::is_raw_meta) {
-                let bytes: Vec<u8> = seg.iter().map(|atom| atom.byte()).collect();
-                let text = String::from_utf8_lossy(&bytes);
+                let text = Self::text(seg);
                 if text != "." {
-                    literal_prefix.push(text.into_owned());
+                    literal_prefix.push(text);
                 }
             }
         }
@@ -102,94 +103,17 @@ impl GlobAtom {
     }
 
     fn is_tokens_segment(part: &[Self]) -> bool {
-        if part.is_empty() {
-            return false;
-        }
-        let has_meta = part.iter().copied().any(Self::is_raw_meta);
-        if !has_meta {
-            return part.len() == 6
-                && part
-                    .iter()
-                    .zip(b"tokens")
-                    .all(|(atom, expected)| atom.byte().eq_ignore_ascii_case(expected));
-        }
-        let has_star = part.contains(&Self::Raw(b'*'));
-        let concrete = Self::concrete_positions(part);
-        if has_star {
-            if concrete < 3 {
-                return false;
-            }
-        } else if concrete == 0 {
+        if part.is_empty() || matches!(part, [Self::Raw(b'*')] | [Self::Raw(b'*'), Self::Raw(b'*')])
+        {
             return false;
         }
         Self::glob_atoms_match(part, b"tokens", true)
     }
 
-    fn concrete_positions(part: &[Self]) -> usize {
-        let mut count = 0;
-        let mut i = 0;
-        while i < part.len() {
-            match part[i] {
-                Self::Raw(b'*' | b'?') => i += 1,
-                Self::Raw(b'[') => {
-                    if let Some(end) = Self::bracket_end(&part[i + 1..]) {
-                        count += 1;
-                        i += 1 + end + 1;
-                    } else {
-                        count += 1;
-                        i += 1;
-                    }
-                }
-                Self::Literal(_) | Self::Raw(_) => {
-                    count += 1;
-                    i += 1;
-                }
-            }
-        }
-        count
-    }
-
     fn split_segments(atoms: &[Self], split_backslash: bool) -> Vec<&[Self]> {
-        let mut parts = Vec::new();
-        let mut start = 0;
-        let mut i = 0;
-        while i < atoms.len() {
-            if atoms[i] == Self::Raw(b'[') {
-                if let Some(end) = Self::bracket_end(&atoms[i + 1..]) {
-                    i += 1 + end + 1;
-                    continue;
-                }
-            }
-            let is_sep = atoms[i].byte() == b'/' || (split_backslash && atoms[i].byte() == b'\\');
-            if is_sep {
-                parts.push(&atoms[start..i]);
-                start = i + 1;
-            }
-            i += 1;
-        }
-        parts.push(&atoms[start..]);
-        parts
-    }
-
-    fn bracket_end(atoms: &[Self]) -> Option<usize> {
-        let start = match atoms.first() {
-            Some(Self::Raw(b'!' | b'^')) => 1,
-            _ => 0,
-        };
-        let mut i = start;
-        while i < atoms.len() {
-            if atoms[i] == Self::Raw(b']') && i > start {
-                return Some(i);
-            }
-            if atoms[i] == Self::Raw(b'[') && atoms.get(i + 1) == Some(&Self::Raw(b':')) {
-                if let Some(rel) = Self::find_posix_class_end(&atoms[i + 2..]) {
-                    i += 2 + rel + 2;
-                    continue;
-                }
-            }
-            i += 1;
-        }
-        None
+        atoms
+            .split(|atom| atom.byte() == b'/' || (split_backslash && atom.byte() == b'\\'))
+            .collect()
     }
 
     fn is_parent_segment(part: &[Self]) -> bool {
@@ -212,6 +136,9 @@ impl GlobAtom {
     fn glob_atoms_match(pat: &[Self], target: &[u8], case_insensitive: bool) -> bool {
         match pat {
             [] => target.is_empty(),
+            [Self::Raw(b'*'), Self::Raw(b'*'), ..] => {
+                Self::glob_atoms_match(&pat[1..], target, case_insensitive)
+            }
             [Self::Raw(b'*'), rest @ ..] => {
                 Self::glob_atoms_match(rest, target, case_insensitive)
                     || (!target.is_empty()
@@ -263,47 +190,91 @@ impl GlobAtom {
                 let matched = if negated { !hit } else { hit };
                 return Some((matched, &atoms[i + 1..]));
             }
-            if atoms[i] == Self::Raw(b'[') && atoms.get(i + 1) == Some(&Self::Raw(b':')) {
-                if let Some(rel) = Self::find_posix_class_end(&atoms[i + 2..]) {
-                    let class: Vec<u8> = atoms[i + 2..i + 2 + rel]
-                        .iter()
-                        .copied()
-                        .map(Self::byte)
-                        .collect();
-                    if Self::posix_class_matches(&class, ch, case_insensitive) {
+            if atoms[i].byte() == b'/' {
+                return None;
+            }
+            if let Some((lo, lo_len)) = Self::bracket_endpoint(&atoms[i..]) {
+                let dash = i + lo_len;
+                if atoms.get(dash) == Some(&Self::Raw(b'-'))
+                    && atoms
+                        .get(dash + 1)
+                        .is_some_and(|next| *next != Self::Raw(b']') && next.byte() != b'/')
+                {
+                    if let Some((hi, hi_len)) = Self::bracket_endpoint(&atoms[dash + 1..]) {
+                        let range = lo..=hi;
+                        if range.contains(&ch)
+                            || (case_insensitive
+                                && (range.contains(&ch.to_ascii_lowercase())
+                                    || range.contains(&ch.to_ascii_uppercase())))
+                        {
+                            hit = true;
+                        }
+                        i = dash + 1 + hi_len;
+                        continue;
+                    }
+                }
+                if Self::byte_matches(lo, ch, case_insensitive) {
+                    hit = true;
+                }
+                i += lo_len;
+                continue;
+            }
+            if let Some(&Self::Raw(delim @ (b':' | b'=' | b'.'))) = atoms.get(i + 1) {
+                if let Some(rel) = Self::find_posix_expr_end(&atoms[i + 2..], delim) {
+                    let inner = &atoms[i + 2..i + 2 + rel];
+                    let matched = if delim == b':' {
+                        let class: Vec<u8> = inner.iter().copied().map(Self::byte).collect();
+                        Self::posix_class_matches(&class, ch, case_insensitive)
+                    } else {
+                        Self::posix_symbol_matches(inner, ch, case_insensitive, negated)
+                    };
+                    if matched {
                         hit = true;
                     }
                     i += 2 + rel + 2;
                     continue;
                 }
             }
-            if i + 2 < atoms.len()
-                && atoms[i + 1] == Self::Raw(b'-')
-                && atoms[i + 2] != Self::Raw(b']')
-            {
-                let range = atoms[i].byte()..=atoms[i + 2].byte();
-                if range.contains(&ch)
-                    || (case_insensitive
-                        && (range.contains(&ch.to_ascii_lowercase())
-                            || range.contains(&ch.to_ascii_uppercase())))
-                {
-                    hit = true;
+            if Self::byte_matches(atoms[i].byte(), ch, case_insensitive) {
+                hit = true;
+            }
+            i += 1;
+        }
+        None
+    }
+
+    fn bracket_endpoint(atoms: &[Self]) -> Option<(u8, usize)> {
+        if atoms.first() == Some(&Self::Raw(b'[')) {
+            if let Some(&Self::Raw(delim @ (b':' | b'=' | b'.'))) = atoms.get(1) {
+                if let Some(rel) = Self::find_posix_expr_end(&atoms[2..], delim) {
+                    if delim == b'.' && rel == 1 {
+                        return Some((atoms[2].byte(), 5));
+                    }
+                    return None;
                 }
-                i += 3;
-            } else {
-                if Self::byte_matches(atoms[i].byte(), ch, case_insensitive) {
-                    hit = true;
-                }
-                i += 1;
+            }
+        }
+        atoms.first().map(|atom| (atom.byte(), 1))
+    }
+
+    fn find_posix_expr_end(atoms: &[Self], delim: u8) -> Option<usize> {
+        for (idx, pair) in atoms.windows(2).enumerate() {
+            if pair[0].byte() == b'/' {
+                return None;
+            }
+            if pair == [Self::Raw(delim), Self::Raw(b']')] {
+                return Some(idx);
             }
         }
         None
     }
 
-    fn find_posix_class_end(atoms: &[Self]) -> Option<usize> {
-        atoms
-            .windows(2)
-            .position(|pair| pair == [Self::Raw(b':'), Self::Raw(b']')])
+    fn posix_symbol_matches(inner: &[Self], ch: u8, case_insensitive: bool, negated: bool) -> bool {
+        match inner {
+            [] => false,
+            [atom] => Self::byte_matches(atom.byte(), ch, case_insensitive),
+            _ => !negated,
+        }
     }
 
     fn posix_class_matches(class: &[u8], ch: u8, case_insensitive: bool) -> bool {

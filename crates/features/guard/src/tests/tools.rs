@@ -591,3 +591,180 @@ fn claude_wildcard_traversal_and_token_globs_are_refused() {
         assert_eq!(out.code, 0, "read_only must allow {ro_ok}: {}", out.err);
     }
 }
+
+#[test]
+fn shell_and_search_tools_refuse_cross_slash_brackets_posix_classes_and_escaped_or_short_tokens() {
+    let (s, folder) = world();
+    let review = json!({"kind": "review", "folders": [&folder]}).to_string();
+    let build = json!({"kind": "build", "folders": [&folder]}).to_string();
+    let read_only = json!({
+        "kind": "plan",
+        "read_only": true,
+        "folders": [],
+        "read": [&folder],
+    })
+    .to_string();
+
+    let agy_call = |tool: &str, args: serde_json::Value, cwd: &str| {
+        json!({
+            "cwd": cwd,
+            "conversationId": "conv-1",
+            "toolCall": {"name": tool, "args": args},
+        })
+    };
+
+    for cmd in [
+        "cat [a/../../outside.tx[t]",
+        "cat [a/../../../.pr-watch/tokens/[a-z]*",
+        "cat .[[=.=]]/outside/*",
+        "cat .[[...]]/outside/*",
+    ] {
+        let claude_bash =
+            json!({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": &folder});
+        let agy_shell = agy_call("run_command", json!({"CommandLine": cmd}), &folder);
+        for lim in [&review, &build] {
+            let out = hook(&s, lim, &claude_bash);
+            assert!(refused(&out), "claude bash must refuse {cmd}: {}", out.err);
+            let out = check_for(Cli::Agy, &s, lim, &agy_shell);
+            assert!(refused(&out), "agy shell must refuse {cmd}: {}", out.err);
+        }
+    }
+
+    for traversal in [
+        "[a/../../outside.tx[t]",
+        "[a/../../../.pr-watch/tokens/[a-z]*",
+        ".[[=.=]]/outside/*",
+        ".[[...]]/outside/*",
+    ] {
+        for bad in [
+            json!({"tool_name": "Glob", "tool_input": {"pattern": traversal}, "cwd": &folder}),
+            json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": traversal}, "cwd": &folder}),
+        ] {
+            for lim in [&review, &read_only] {
+                let out = hook(&s, lim, &bad);
+                assert!(refused(&out), "claude must refuse {bad}: {}", out.err);
+            }
+        }
+        for bad in [
+            agy_call(
+                "find_by_name",
+                json!({"SearchDirectory": &folder, "Pattern": traversal}),
+                &folder,
+            ),
+            agy_call(
+                "grep_search",
+                json!({"SearchPath": &folder, "Query": "secret", "Includes": [traversal]}),
+                &folder,
+            ),
+        ] {
+            for lim in [&build, &read_only] {
+                let out = check_for(Cli::Agy, &s, lim, &bad);
+                assert!(refused(&out), "agy must refuse {bad}: {}", out.err);
+            }
+        }
+    }
+
+    let mut ro_token_patterns = vec![
+        "[a/**/tokens/[a-z]*",
+        r"**/.pr-w\atch/tokens/*",
+        "**/to*/*",
+        ".pr-watch/to*/*",
+        "**/??????/*",
+    ];
+    if !cfg!(windows) {
+        ro_token_patterns.push(r"t\okens/*");
+    }
+    for pattern in &ro_token_patterns {
+        for bad in [
+            json!({"tool_name": "Glob", "tool_input": {"pattern": pattern}, "cwd": &folder}),
+            json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": pattern}, "cwd": &folder}),
+        ] {
+            let out = hook(&s, &read_only, &bad);
+            assert!(
+                refused(&out),
+                "claude read_only must refuse {bad}: {}",
+                out.err
+            );
+        }
+        for bad in [
+            agy_call(
+                "find_by_name",
+                json!({"SearchDirectory": &folder, "Pattern": pattern}),
+                &folder,
+            ),
+            agy_call(
+                "grep_search",
+                json!({"SearchPath": &folder, "Query": "secret", "Includes": [pattern]}),
+                &folder,
+            ),
+        ] {
+            let out = check_for(Cli::Agy, &s, &read_only, &bad);
+            assert!(
+                refused(&out),
+                "agy read_only must refuse {bad}: {}",
+                out.err
+            );
+        }
+    }
+
+    let state_root = s.state_dir.join("").to_string_lossy().into_owned();
+    let state_parent = s
+        .state_dir
+        .join("")
+        .parent()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    for dir in [&state_root, &state_parent] {
+        let scoped = json!({"kind": "review", "folders": [dir]}).to_string();
+        for pattern in ["[a/**/tokens/[a-z]*", "**/to*/*", "**/??????/*"] {
+            let out = hook(
+                &s,
+                &scoped,
+                &json!({"tool_name": "Glob", "tool_input": {"pattern": pattern}, "cwd": dir}),
+            );
+            assert!(
+                refused(&out),
+                "state ancestor {dir} must refuse {pattern}: {}",
+                out.err
+            );
+        }
+    }
+    if !cfg!(windows) {
+        let scoped_root = json!({"kind": "review", "folders": [&state_root]}).to_string();
+        let out = hook(
+            &s,
+            &scoped_root,
+            &json!({"tool_name": "Glob", "tool_input": {"pattern": r"t\okens/*"}, "cwd": &state_root}),
+        );
+        assert!(
+            refused(&out),
+            "state_root must refuse escaped tokens glob: {}",
+            out.err
+        );
+    }
+    let home = crate::limits::expand("~").to_string_lossy().into_owned();
+    let scoped_home = json!({"kind": "review", "folders": [&home]}).to_string();
+    for pattern in [r"**/.pr-w\atch/tokens/*", ".pr-watch/to*/*"] {
+        let out = hook(
+            &s,
+            &scoped_home,
+            &json!({"tool_name": "Glob", "tool_input": {"pattern": pattern}, "cwd": &home}),
+        );
+        assert!(refused(&out), "home must refuse {pattern}: {}", out.err);
+    }
+
+    for ok in ["**/*.rs", "**/*.ts", "*.rs"] {
+        let claude_glob =
+            json!({"tool_name": "Glob", "tool_input": {"pattern": ok}, "cwd": &folder});
+        let out = hook(&s, &read_only, &claude_glob);
+        assert_eq!(out.code, 0, "claude read_only must allow {ok}: {}", out.err);
+        let agy_find = agy_call(
+            "find_by_name",
+            json!({"SearchDirectory": &folder, "Pattern": ok}),
+            &folder,
+        );
+        let out = check_for(Cli::Agy, &s, &read_only, &agy_find);
+        assert_eq!(out.code, 0, "agy read_only must allow {ok}: {}", out.err);
+    }
+}

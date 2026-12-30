@@ -209,7 +209,7 @@ fn escaped_and_quoted_bracket_traversal_globs_are_refused() {
         r"cat .[\!-.]/secret",
         r"cat .[\^.]/secret",
         r"cat .[!a\]x]/secret",
-        r"cat .[!!\-/]/secret",
+        r"cat .[!!\-0]/secret",
         r"cat .[\.]/secret",
         "cat .[']'.]/secret",
         r#"cat .["]".]/secret"#,
@@ -256,4 +256,32 @@ fn quoted_or_escaped_literal_segments_before_wildcards_are_allowed() {
 
     let parent = CommandLine::parse("cat '..'/foo*").unwrap();
     assert!(parent.parts[0].words[1].has_parent_or_glob_traversal());
+}
+
+#[test]
+fn cross_slash_bracket_and_posix_equivalence_or_collating_traversals_are_refused() {
+    for bad in [
+        "cat .[[=.=]]/outside/*",
+        "cat .[[...]]/outside/*",
+        "cat .[[=.=]]/.[[=.=]]/.[[=.=]]/.pr-watch/tokens/*",
+        "cat .[[.!.]-[.0.]]/outside/*",
+    ] {
+        let err = CommandLine::parse_for(bad, System::Mac).unwrap_err();
+        assert!(matches!(err, Error::Shell(_)), "{bad}: {err}");
+    }
+
+    for parent_glob in [
+        "cat [a/../../outside.tx[t]",
+        "cat [a/../../../.pr-watch/tokens/[a-z]*",
+    ] {
+        let parsed = CommandLine::parse_for(parent_glob, System::Mac).unwrap();
+        assert!(
+            parsed.parts[0].words[1].has_parent_or_glob_traversal(),
+            "{parent_glob}"
+        );
+    }
+
+    for ok in ["cat .[[=a=]]/foo*", "cat .[[.a.]]/foo*"] {
+        assert!(CommandLine::parse_for(ok, System::Mac).is_ok(), "{ok}");
+    }
 }

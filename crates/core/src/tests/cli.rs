@@ -2232,3 +2232,145 @@ fn claude_glob_and_grep_reject_wildcard_traversal_and_preserve_tokens_tail() {
         Call::Read("~/.pr-watch/tokens".into())
     );
 }
+
+#[test]
+fn claude_and_agy_globs_reject_cross_slash_brackets_posix_classes_and_escaped_or_short_tokens() {
+    use crate::cli::call::Call;
+    use crate::cli::tools::Tools;
+
+    for pattern in [
+        "[a/../../outside.tx[t]",
+        "[a/../../../.pr-watch/tokens/[a-z]*",
+        ".[[=.=]]/outside/*",
+        ".[[...]]/outside/*",
+        ".[[.!.]-[.0.]]/outside/*",
+    ] {
+        for payload in [
+            json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": pattern}}),
+            json!({"cwd": "/work/repo", "tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": pattern}}),
+        ] {
+            let parsed = Tools::parse(Cli::Claude, &payload);
+            assert!(
+                matches!(parsed.call, Call::Refused(_)),
+                "claude {pattern}: {:?}",
+                parsed.call
+            );
+        }
+        for payload in [
+            json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "find_by_name",
+                    "args": {"SearchDirectory": "/work/repo", "Pattern": pattern}
+                }
+            }),
+            json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "grep_search",
+                    "args": {"SearchPath": "/work/repo", "Query": "secret", "Includes": [pattern]}
+                }
+            }),
+        ] {
+            let parsed = Tools::parse(Cli::Agy, &payload);
+            assert!(
+                matches!(parsed.call, Call::Refused(_)),
+                "agy {pattern}: {:?}",
+                parsed.call
+            );
+        }
+    }
+
+    for (pattern, expected_claude, expected_agy) in [
+        ("[a/**/tokens/[a-z]*", "tokens", "/work/repo/tokens"),
+        (
+            r"**/.pr-w\atch/tokens/*",
+            ".pr-watch/tokens",
+            "/work/repo/.pr-watch/tokens",
+        ),
+        ("**/to*/*", "tokens", "/work/repo/tokens"),
+        (
+            ".pr-watch/to*/*",
+            ".pr-watch/tokens",
+            "/work/repo/.pr-watch/tokens",
+        ),
+        ("**/??????/*", "tokens", "/work/repo/tokens"),
+    ] {
+        assert_eq!(
+            Tools::parse(
+                Cli::Claude,
+                &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": pattern}})
+            )
+            .call,
+            Call::Read(expected_claude.into()),
+            "claude {pattern}"
+        );
+        assert_eq!(
+            Tools::parse(
+                Cli::Agy,
+                &json!({
+                    "cwd": "/work/repo",
+                    "toolCall": {
+                        "name": "find_by_name",
+                        "args": {"SearchDirectory": "/work/repo", "Pattern": pattern}
+                    }
+                })
+            )
+            .call,
+            Call::ReadMany(vec!["/work/repo".into(), expected_agy.into()]),
+            "agy {pattern}"
+        );
+    }
+
+    if !cfg!(windows) {
+        assert_eq!(
+            Tools::parse(
+                Cli::Claude,
+                &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": r"t\okens/*"}})
+            )
+            .call,
+            Call::Read("tokens/".into())
+        );
+        assert_eq!(
+            Tools::parse(
+                Cli::Agy,
+                &json!({
+                    "cwd": "/work/repo",
+                    "toolCall": {
+                        "name": "find_by_name",
+                        "args": {"SearchDirectory": "/work/repo", "Pattern": r"t\okens/*"}
+                    }
+                })
+            )
+            .call,
+            Call::ReadMany(vec!["/work/repo".into(), "/work/repo/tokens/".into()])
+        );
+    }
+
+    for ok in ["**/*.rs", "**/*.ts", "*.rs"] {
+        assert_eq!(
+            Tools::parse(
+                Cli::Claude,
+                &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": ok}})
+            )
+            .call,
+            Call::Read(".".into()),
+            "claude allow {ok}"
+        );
+        assert_eq!(
+            Tools::parse(
+                Cli::Agy,
+                &json!({
+                    "cwd": "/work/repo",
+                    "toolCall": {
+                        "name": "find_by_name",
+                        "args": {"SearchDirectory": "/work/repo", "Pattern": ok}
+                    }
+                })
+            )
+            .call,
+            Call::Read("/work/repo".into()),
+            "agy allow {ok}"
+        );
+    }
+}

@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Blocked cross-slash bracket traversal and escaped or short token globs
+
+- **Fixed** Session guards now split glob paths on slashes before parsing bracket expressions.
+  Patterns with `[` in one folder and `]` in a later folder can no longer hide `..` or `tokens` segments.
+- **Fixed** Shell and search guards now parse POSIX equivalence classes like `[=.=]` and collating symbols like `[...]` inside brackets.
+  They block patterns such as `.[[=.=]]/outside/*` and `.[[...]]/outside/*` that expand to `..` in POSIX shells.
+- **Fixed** Search guards now unescape backslash escapes on Unix before checking prefixes and evaluate escaped segments before splitting on backslashes.
+  Token checks also block short wildcard patterns such as `**/to*/*` and `**/??????/*` while keeping `**/*.rs` and `*.rs` allowed.
+
 ### Hardened temporary Antigravity guard folders and guarded Claude sorting turns
 
 - **Fixed** Temporary Antigravity guard folders now use random names, private `0700` permissions, and atomic creation.

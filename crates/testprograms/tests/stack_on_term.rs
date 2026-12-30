@@ -103,6 +103,12 @@ fn planted_print_pgid() {
     let _ = std::io::stdout().flush();
 }
 
+#[test]
+#[ignore = "planted signal-exit target for stack-on-term test"]
+fn planted_self_sigkill() {
+    let _ = rustix::process::kill_process(rustix::process::getpid(), rustix::process::Signal::KILL);
+}
+
 fn function_body<'a>(source: &'a str, name: &str) -> &'a str {
     let needle = format!("fn {name}(");
     let start = source
@@ -447,6 +453,65 @@ fn spawn_child_starts_own_process_group_without_unsafe_pre_exec() {
         child_pgid, wrapper_pid,
         "child process group must differ from wrapper pid"
     );
+}
+
+fn has_unsafe_token(line: &str) -> bool {
+    let mut rest = line;
+    while let Some(pos) = rest.find("unsafe") {
+        let before_ok = pos == 0
+            || !rest.as_bytes()[pos - 1].is_ascii_alphanumeric()
+                && rest.as_bytes()[pos - 1] != b'_';
+        let after = &rest[pos + "unsafe".len()..];
+        let after_ok = after
+            .as_bytes()
+            .first()
+            .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_');
+        if before_ok && after_ok {
+            let trimmed_after = after.trim_start();
+            if trimmed_after.starts_with('{')
+                || trimmed_after.starts_with("fn ")
+                || trimmed_after.starts_with("impl ")
+                || trimmed_after.starts_with("trait ")
+            {
+                return true;
+            }
+        }
+        rest = after;
+    }
+    false
+}
+
+#[test]
+fn stack_on_term_has_no_unsafe_code_and_forwards_child_signal_exit_code() {
+    let source = include_str!("../src/bin/stack-on-term.rs");
+    let hits: Vec<(usize, &str)> = source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| has_unsafe_token(line))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "stack-on-term.rs must have no unsafe blocks or functions, found: {hits:?}"
+    );
+    assert!(
+        source.contains("#![forbid(unsafe_code)]"),
+        "stack-on-term.rs must forbid unsafe_code"
+    );
+
+    let current = std::env::current_exe().unwrap();
+    let status = Command::new(env!("CARGO_BIN_EXE_stack-on-term"))
+        .arg(&current)
+        .args([
+            "--exact",
+            "stack_on_term::planted_self_sigkill",
+            "--ignored",
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap_or_else(|why| panic!("run stack-on-term: {why}"));
+    assert_eq!(status.code(), Some(128 + libc::SIGKILL));
 }
 
 #[test]

@@ -1,11 +1,13 @@
+#![forbid(unsafe_code)]
+
 #[cfg(unix)]
 mod unix {
     use rustix::io::Errno;
     use rustix::process::{kill_process_group, Pid, Signal};
     use std::env;
     use std::io::{self, Read, Write};
-    use std::os::unix::process::CommandExt;
-    use std::process::{Child, Command, Stdio};
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+    use std::process::{Child, Command, ExitStatus, Stdio};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
     use std::thread;
@@ -174,10 +176,7 @@ mod unix {
         }
     }
 
-    fn signal_process_group(child_pid: i32, signal: Signal, label: &str) {
-        let Some(pgid) = Pid::from_raw(child_pid) else {
-            return;
-        };
+    fn signal_process_group(pgid: Pid, signal: Signal, label: &str) {
         if let Err(why) = kill_process_group(pgid, signal) {
             if why != Errno::SRCH {
                 eprintln!("stack-on-term: killpg {label} failed: {why}");
@@ -185,24 +184,24 @@ mod unix {
         }
     }
 
-    fn terminate_child(child: &mut Child, child_pid: i32) {
-        signal_process_group(child_pid, Signal::TERM, "SIGTERM");
+    fn terminate_child(child: &mut Child, pgid: Pid) {
+        signal_process_group(pgid, Signal::TERM, "SIGTERM");
         match child.wait_timeout(TERM_WAIT) {
             Ok(Some(_)) => return,
             Ok(None) => {}
             Err(why) => eprintln!("stack-on-term: wait child failed: {why}"),
         }
-        signal_process_group(child_pid, Signal::KILL, "SIGKILL");
+        signal_process_group(pgid, Signal::KILL, "SIGKILL");
         if let Err(why) = child.wait() {
             eprintln!("stack-on-term: wait child after SIGKILL failed: {why}");
         }
     }
 
-    fn exit_code_from_status(status: libc::c_int) -> i32 {
-        if libc::WIFEXITED(status) {
-            libc::WEXITSTATUS(status)
-        } else if libc::WIFSIGNALED(status) {
-            128 + libc::WTERMSIG(status)
+    fn exit_code_from_status(status: ExitStatus) -> i32 {
+        if let Some(code) = status.code() {
+            code
+        } else if let Some(sig) = status.signal() {
+            128 + sig
         } else {
             1
         }
@@ -275,28 +274,21 @@ mod unix {
                 return 127;
             }
         };
-        let Ok(child_pid) = i32::try_from(child.id()) else {
-            return 1;
-        };
-        let mut status: libc::c_int = 0;
+        let child_pid = Pid::from_child(&child);
         loop {
             if term.seen() {
-                dump_stacks(child_pid);
+                dump_stacks(child_pid.as_raw_pid());
                 terminate_child(&mut child, child_pid);
                 return TermSignal::exit_code();
             }
-            let waited = unsafe { libc::waitpid(child_pid, &raw mut status, libc::WNOHANG) };
-            if waited == child_pid {
-                return exit_code_from_status(status);
+            match child.wait_timeout(POLL_STEP) {
+                Ok(Some(status)) => return exit_code_from_status(status),
+                Ok(None) => {}
+                Err(why) => {
+                    eprintln!("stack-on-term: wait child failed: {why}");
+                    return 1;
+                }
             }
-            if waited == 0 {
-                thread::sleep(POLL_STEP);
-                continue;
-            }
-            if waited < 0 && io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
-                continue;
-            }
-            return 1;
         }
     }
 }

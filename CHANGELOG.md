@@ -19,37 +19,9 @@ no line, or a file whose first heading differs from its line.
 
 - **Changed** Nothing changes for you, only internal code. `crates/core` now handles or avoids all 33 silent error drops instead of discarding them.
 
-### Updated docs for status bar, Review queue, and AI credits
-
-- **Changed** Nothing changes in the app, only the docs. The docs sweep of 2026-12-30 updated three documentation
-  pages to match the app.
-- **Fixed** Updated `docs/using/README.md` so the status bar description shows `Sessions: ...` without a `Builds:`
-  label.
-- **Fixed** Updated `docs/using/review-queue/README.md` so **Review queue** starts closed on fresh installs and
-  follows **Detail** when open.
-- **Fixed** Updated `docs/configuration/ai-provider/README.md` so **Use Google AI credits** shows only when
-  Antigravity is signed in.
-
-### Split crates/window/src/settings.rs
-
-- **Changed** Nothing changes for you. `SettingsState` and the settings enums now live under `crates/window/src/settings/`, cutting the largest file from 1429 to 669 lines.
-
-### Handle silent error drops in store
-
-- **Changed** Nothing changes for you, only internal code. `crates/store` now logs or avoids all 34 silent error drops instead of discarding them.
-
-### Follow safe HTTPS redirects when downloading Jira attachments
-
-- **Fixed** Downloading Jira attachments and ticket picture previews no longer fails with `HTTP 303`.
-  `pr-watch jira attachments` now follows up to five HTTPS redirects for attachment downloads and drops the `Authorization` header on cross-origin hops.
-  Jira API requests still refuse redirects.
-
-### Split crates/features/reviews/src/start.rs
-
-- **Changed** Nothing changes for you. `Start` now delegates holds, pre-locking, resume, and queue planning to helper types under `crates/features/reviews/src/start/`, cutting `start.rs` from 1448 to 635 lines.
-
 ## 2026-12
 
+- [v1.472.0](changelog/v1.472.0.md) · 2026-12-30 · Updated docs for status bar, Review queue, and AI credits; Split crates/window/src/settings.rs; Handle silent error drops in store; Follow safe HTTPS redirects when downloading Jira attachments; Split crates/features/reviews/src/start.rs
 - [v1.471.0](changelog/v1.471.0.md) · 2026-12-29 · Warn on unused results and block new silent error drops; Handle silent error drops in sessions; Validate arch flags and propagate filesystem errors in the Mac bundler; Cut ChatSurface::drawn into smaller functions; Cut DayChart::show into smaller functions; Cut Node::picture into smaller functions; Allow absolute paths to mvnw and gradlew inside the session folder; Parallel review plan updates no longer drop questions; Merged, recent, history, and queue panes stay in sync with My PRs; Merged PRs show up in Merged today right away; Treat Jira `Blocked` and `Flagged` subtasks as blocked; Tighten loose state folders and Windows parent folders on first open; Refuse valued flags with no argument; Simplified DbWatch::run; Fixed week chart label crashes in small plot frames; Cut GateControls::numeric into smaller functions; Cut Action::forms into smaller functions
 - [v1.470.0](changelog/v1.470.0.md) · 2026-12-29 · Updated docs and skills to match the app; Settle ticket-needed chat cards and waiting dots from ticket asks state; Sandboxed reviews no longer record reference repo fetch warnings
 - [v1.469.0](changelog/v1.469.0.md) · 2026-12-29 · Start ready subtasks directly and see why held subtasks wait; Rejected blocked tool names in review plan commands and dismissed stuck review locks; Skip blocked and flagged Jira tickets in automatic starts; Fixed git checkout, reset, and grep on Git 2.43; Rerun and fix failing checks on app-created draft PRs; Deliver sandboxed review reports through PR Watch; Wrap narrow card footer actions instead of overlapping; Always show subtask status badges inside status-grouped stories; My PRs rows say "Review starts soon" instead of "Starts by itself"; Allow PR Watch git commands to read credentials inside agent sessions; Wait for database readers before removing files during uninstall; Move gated PRs on GitHub changes and keep the gated step when stopping; Offer Restart on open unmerged own-task or stale-done tickets; Open tickets with a draft pull request move to the start status; Keep step owner dropdowns visible; Failing required check name on My PRs rows; Shared tooltip behaviour across the app

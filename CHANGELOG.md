@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from testprograms account home lookup
+
+- **Fixed** Nothing changes for you, only internal test cleanup. `AccountHome::path` now reads the Unix home directory through `uzers::get_user_by_uid` instead of `unsafe` `libc` calls.
+- **Changed** `accounthome.rs` now forbids `unsafe_code` at compile time and adds regression tests for the account home lookup and unsafe code guard.
+
 ### Removed unsafe code from system computer helpers
 
 - **Fixed** Nothing changes for you, only internal cleanup. `Computer` now uses `rustix`, `nix`, `libproc`, `sysinfo`, and `win-custody` instead of `unsafe` calls.

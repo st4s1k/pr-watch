@@ -108,3 +108,32 @@ fn accounthome_uses_safe_user_lookup_without_getpwuid_r() {
         assert!(real.is_dir(), "{}", real.display());
     }
 }
+
+#[test]
+fn accounthome_has_no_unsafe_code_or_raw_cstr_and_forbids_unsafe() {
+    let source = include_str!("../src/accounthome.rs");
+    assert!(
+        !source.contains("CStr::from_ptr"),
+        "accounthome.rs must not read raw CStr pointers"
+    );
+    let hits: Vec<(usize, &str)> = source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| has_unsafe_token(line))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "accounthome.rs must have no unsafe blocks or functions, found: {hits:?}"
+    );
+    assert!(
+        source.contains("#![forbid(unsafe_code)]"),
+        "accounthome.rs must forbid unsafe_code"
+    );
+    #[cfg(unix)]
+    {
+        let real = AccountHome::path().expect("unix account home path");
+        assert!(real.is_absolute(), "{}", real.display());
+        assert!(real.is_dir(), "{}", real.display());
+    }
+}

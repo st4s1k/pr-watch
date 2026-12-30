@@ -201,4 +201,8 @@ fn cpu_used_has_no_unsafe_code() {
         !slice.lines().any(has_unsafe_token),
         "cpu_used must not use unsafe code"
     );
+    assert!(
+        !source.contains("libc::getrusage") && !source.contains("libc::rusage"),
+        "computer.rs must not reference libc::getrusage or libc::rusage"
+    );
 }

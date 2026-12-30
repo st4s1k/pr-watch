@@ -4,6 +4,7 @@ use prw_pr::readat::ReadAt;
 use prw_store::check::LOOKS_AGAIN;
 use prw_store::decision::{Change, Decision};
 use prw_types::failure::{refused, Failure};
+use prw_types::outside::Outside;
 use prw_types::prkey::PrKey;
 use serde_json::json;
 
@@ -30,11 +31,12 @@ impl ConflictRule {
 
     pub fn brief(key: &PrKey, base: &str, files: &[String]) -> String {
         let (repo, number) = (key.repo(), key.number());
+        let base = Outside::wrap("PR base", None, base);
+        let files = Outside::wrap("PR files", None, &files.join(", "));
         format!(
-            "PR Watch rebased {key} on {base} and it stopped. These files conflict: {}. Solve each, keeping what both sides \
+            "PR Watch rebased {key} on {base} and it stopped. These files conflict: {files}. Solve each, keeping what both sides \
              meant, run the tests, `git add` them, then run `ticket-workflow conflicts-solved {repo} {number}`. If the code does not \
-             say which side wins, run `ticket-workflow conflicts-call {repo} {number} \"<why>\"`.",
-            files.join(", ")
+             say which side wins, run `ticket-workflow conflicts-call {repo} {number} \"<why>\"`."
         )
     }
 

@@ -7942,7 +7942,14 @@ mod short_passes {
         assert_eq!(refused_commands(&w), Vec::<String>::new());
         let start = session(&w, &["review", "checks-start", "orders", "167"]);
         assert_eq!(start.code, 0, "{}", start.err);
-        assert!(start.out.contains("=== test"), "{}", start.out);
+        assert!(
+            start.out.contains(&format!(
+                "=== {}",
+                prw_types::outside::Outside::wrap("check name", None, "test")
+            )),
+            "{}",
+            start.out
+        );
         assert!(
             start
                 .out

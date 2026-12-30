@@ -3,6 +3,7 @@ use std::path::Path;
 
 use prw_core::git::Git;
 use prw_store::{keep, store};
+use prw_types::outside::{Outside, RULE};
 use prw_types::settings;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -67,23 +68,30 @@ impl<'a> Yours<'a> {
             })
     }
 
-    fn waiting(prs: &[OpenPr], repo: &settings::Repo) -> String {
+    pub(crate) fn waiting(prs: &[OpenPr], repo: &settings::Repo) -> String {
         let mine: Vec<String> = prs
             .iter()
             .filter(|pr| pr.repo == repo.name.as_str() && pr.owner == "you")
-            .map(|pr| format!("  {} {} · {}\n", pr.key, pr.title, pr.word))
+            .map(|pr| {
+                format!(
+                    "  {} {} · {}\n",
+                    pr.key,
+                    Outside::wrap("PR title", None, &pr.title),
+                    pr.word
+                )
+            })
             .collect();
         match mine.len() {
             0 => String::new(),
             count => format!(
-                "PR Watch: {count} PR(s) of {} wait for you:\n{}",
+                "PR Watch: {count} PR(s) of {} wait for you:\n{}{RULE}\n",
                 repo.repo,
                 mine.concat()
             ),
         }
     }
 
-    fn findings(
+    pub(crate) fn findings(
         &self,
         conn: &mut store::Db,
         prs: &[OpenPr],
@@ -112,11 +120,11 @@ impl<'a> Yours<'a> {
             return String::new();
         }
         format!(
-            "PR Watch: {} ({}) has {} open finding(s) from the private review: {}. PR Watch's fix session works on them.\n",
+            "PR Watch: {} ({}) has {} open finding(s) from the private review: {}. PR Watch's fix session works on them.\n{RULE}\n",
             pr.key,
-            pr.title,
+            Outside::wrap("PR title", None, &pr.title),
             pr.findings.len(),
-            pr.findings.join(", ")
+            Outside::wrap("PR findings", None, &pr.findings.join(", "))
         )
     }
 

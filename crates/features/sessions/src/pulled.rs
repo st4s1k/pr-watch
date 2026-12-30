@@ -4,6 +4,7 @@ use prw_core::git::Git;
 use prw_core::log;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::outside::{Outside, RULE};
 use prw_types::SessionId;
 use serde_json::Value;
 
@@ -79,9 +80,9 @@ impl Pulled<'_> {
             return String::new();
         }
         format!(
-            "PR Watch pushed {} on {}: pull before you work. Its own session folded the fixes of {} #{} into the PR's commit, so your copy is behind.\n",
+            "PR Watch pushed {} on {}: pull before you work. Its own session folded the fixes of {} #{} into the PR's commit, so your copy is behind.\n{RULE}\n",
             &sha[..sha.len().min(7)],
-            branch,
+            Outside::wrap("PR branch", None, &branch),
             pr.repo,
             pr.number
         )

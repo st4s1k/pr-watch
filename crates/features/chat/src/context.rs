@@ -228,10 +228,15 @@ impl<'a> Context<'a> {
                 .as_array()
                 .map_or(&[][..], Vec::as_slice);
             let told = Offered::told(&text, attachments);
-            let told = if one["fields"]["from"] == "Jira" {
-                Outside::wrap("jira-comment", None, &told)
-            } else {
+            let told = if yours {
                 told
+            } else {
+                let kind = if one["fields"]["from"] == "Jira" {
+                    "jira-comment"
+                } else {
+                    "chat-turn"
+                };
+                Outside::wrap(kind, None, &told)
             };
             let who = Outside::escape_attr(who);
             lines.push(format!("{who}: {told}\n"));

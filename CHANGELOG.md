@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Wrap untrusted PR metadata and non-user chat turns in prompts
+
+- **Fixed** Session hooks now wrap PR titles, open findings, and branch names inside `<outside-text>` blocks with the
+  outside-text rule.
+- **Fixed** Chat prompts now wrap `Triage` and background session turns inside `<outside-text>` blocks so injected text
+  cannot forge a human turn.
+- **Fixed** Conflict and failing-check prompts now wrap base branches, file paths, check names, and check URLs inside
+  `<outside-text>` blocks.
+
 ### Removed four unsafe blocks from the Mac menu-bar panel
 
 - **Changed** Nothing changes for you in how the menu-bar panel works. Four internal pointer casts and raw Objective-C calls in `macpanel.rs` now use safe `objc2` and `objc2-foundation` methods instead.

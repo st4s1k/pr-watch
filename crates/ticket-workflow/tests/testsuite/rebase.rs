@@ -573,6 +573,7 @@ mod act_base_change {
     use common::ghworld::{mine, open_prs, open_prs_with, pr_list};
     use common::gitworld::{git, kept, remote, BRANCH, STACK};
     use common::{tag_env, World};
+    use prw_types::outside::Outside;
     use serde_json::Value;
     use testkit::Sandbox;
 
@@ -657,7 +658,10 @@ mod act_base_change {
             .as_str()
             .unwrap_or_default();
         assert!(
-            prompt.contains("PR Watch rebased orders#168 on main and it stopped"),
+            prompt.contains(&format!(
+                "PR Watch rebased orders#168 on {} and it stopped",
+                Outside::wrap("PR base", None, "main")
+            )),
             "{prompt}"
         );
         assert!(!prompt.contains(BRANCH), "{prompt}");
@@ -752,7 +756,10 @@ mod act_base_change {
             .as_str()
             .unwrap_or_default();
         assert!(
-            prompt.contains(&format!("on {BRANCH} and it stopped")),
+            prompt.contains(&format!(
+                "on {} and it stopped",
+                Outside::wrap("PR base", None, BRANCH)
+            )),
             "{prompt}"
         );
         let edits =
@@ -786,7 +793,10 @@ mod act_base_change {
             .as_str()
             .unwrap_or_default();
         assert!(
-            prompt.contains("PR Watch rebased orders#167 on main and it stopped"),
+            prompt.contains(&format!(
+                "PR Watch rebased orders#167 on {} and it stopped",
+                Outside::wrap("PR base", None, "main")
+            )),
             "{prompt}"
         );
         let folder = checkout_dir(&w.s);

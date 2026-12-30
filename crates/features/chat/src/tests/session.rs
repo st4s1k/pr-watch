@@ -812,7 +812,13 @@ fn a_restart_with_no_conversation_to_resume_asks_for_no_reply() {
 
     let command = started.lock().unwrap()[0].clone();
     let prompt = command.last().unwrap();
-    assert!(prompt.contains("Session: Hello."), "{prompt}");
+    assert!(
+        prompt.contains(&format!(
+            "Session: {}",
+            prw_types::outside::Outside::wrap("chat-turn", None, "Hello.")
+        )),
+        "{prompt}"
+    );
     assert!(prompt.ends_with("send no reply now."), "{prompt}");
 }
 

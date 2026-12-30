@@ -3,6 +3,7 @@ use prw_core::log::OrLog;
 use prw_pr::engine::Ctx;
 use prw_store::keep;
 use prw_types::failure::{refused, Failure};
+use prw_types::outside::Outside;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -73,7 +74,12 @@ impl ChecksPass {
         file.display()
     );
         for row in rows {
-            let line = format!("=== {}\nfailed at {}: {}\n", row.name, row.at, row.url);
+            let line = format!(
+                "=== {}\nfailed at {}: {}\n",
+                Outside::wrap("check name", None, &row.name),
+                Outside::escape_attr(&row.at),
+                Outside::wrap("check url", None, &row.url)
+            );
             out.push_str(&line);
             if let Some(run) = row.run() {
                 let log_line = format!(

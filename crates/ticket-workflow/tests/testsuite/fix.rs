@@ -3200,8 +3200,10 @@ mod leftovers_pull {
         pushed(&w, SHA, "fix-orders#13-1");
         let told = prompt(&w, "s1", &mine);
         assert!(
-            told.contains("PR Watch pushed a1b2c3d on feat-x: pull before you work")
-                && told.contains("orders #13"),
+            told.contains(&format!(
+                "PR Watch pushed a1b2c3d on {}: pull before you work",
+                prw_types::outside::Outside::wrap("PR branch", None, "feat-x")
+            )) && told.contains("orders #13"),
             "{told}"
         );
         assert_eq!(prompt(&w, "s1", &mine), "", "once to this session");

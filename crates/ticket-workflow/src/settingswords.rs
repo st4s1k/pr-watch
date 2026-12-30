@@ -11,7 +11,6 @@ use prw_settings::prswitches::PrSwitches;
 use prw_settings::switches::Switch;
 use prw_types::failure::{refused, usage, Reply};
 use prw_types::prkey::PrKey;
-use std::fmt::Write as _;
 
 use crate::app::App;
 
@@ -86,7 +85,8 @@ impl SettingsWords<'_> {
             prw_action::wire::json(serde_json::json!({"rules": rules}))
         } else {
             rules.iter().fold(String::new(), |mut out, rule| {
-                let _ = writeln!(out, "{rule}");
+                let line = format!("{rule}\n");
+                out.push_str(&line);
                 out
             })
         }

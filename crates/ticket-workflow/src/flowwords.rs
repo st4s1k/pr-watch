@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::io::Read;
 
 use prw_action::action::{Flow, Parsed};
@@ -72,19 +71,14 @@ impl FlowWords<'_> {
                     wire::json(json!({"items": rows}))
                 } else {
                     rows.iter().fold(String::new(), |mut out, r| {
-                        let _ = writeln!(
-                            out,
-                            "{} {}: {} v{}{}",
-                            r.item,
-                            r.kind,
-                            r.word,
-                            r.version,
-                            if r.parked {
-                                format!(" · PARKED: {}", r.why)
-                            } else {
-                                String::new()
-                            }
-                        );
+                        let parked = if r.parked {
+                            format!(" · PARKED: {}", r.why)
+                        } else {
+                            String::new()
+                        };
+                        let line =
+                            format!("{} {}: {} v{}{parked}\n", r.item, r.kind, r.word, r.version);
+                        out.push_str(&line);
                         out
                     })
                 })

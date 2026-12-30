@@ -9,7 +9,6 @@ use prw_store::store;
 use prw_types::failure::{usage, Reply};
 use prw_types::{clock, paths};
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 use crate::app::App;
 
@@ -74,24 +73,27 @@ impl Words<'_> {
         }
         let mut out = String::new();
         for table in registry.tables() {
-            let _ = writeln!(out, "{}", table.name);
+            out.push_str(table.name);
+            out.push('\n');
             for state in &table.states {
                 let limit = Self::limit_words(state, &settings);
                 let end = if state.end { " · end" } else { "" };
-                let _ = writeln!(
-                    out,
-                    "  {}: {} · {} · {limit}{end}",
+                let state_line = format!(
+                    "  {}: {} · {} · {limit}{end}\n",
                     state.id,
                     state.word,
                     state.owner.word()
                 );
+                out.push_str(&state_line);
                 for row in table.next_from(state.id) {
                     let by: Vec<&str> = row.by.iter().map(|who| who.word()).collect();
-                    let _ = writeln!(out, "    {} → {} ({})", row.event, row.to, by.join(", "));
+                    let row_line = format!("    {} → {} ({})\n", row.event, row.to, by.join(", "));
+                    out.push_str(&row_line);
                 }
             }
         }
-        let _ = writeln!(out, "Move log: {}", moves.display());
+        let log_line = format!("Move log: {}\n", moves.display());
+        out.push_str(&log_line);
         out
     }
 
@@ -143,12 +145,13 @@ impl Words<'_> {
         }
         let file = self.app.state_dir().log(name);
         if let Some(folder) = file.parent() {
-            let _ = std::fs::create_dir_all(folder);
+            std::fs::create_dir_all(folder).map_err(|why| usage(why.to_string()))?;
         }
-        let _ = std::fs::OpenOptions::new()
+        std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(&file);
+            .open(&file)
+            .map_err(|why| usage(why.to_string()))?;
         Target(&file).open().map_err(usage)?;
         Ok(format!("{}\n", file.display()))
     }
@@ -170,15 +173,16 @@ impl Words<'_> {
             .filter_map(|part| group[*part].as_str())
             .filter(|words| !words.is_empty())
             .collect();
-        let _ = writeln!(out, "{}", head.join(" · "));
+        out.push_str(&head.join(" · "));
+        out.push('\n');
         for row in group["rows"].as_array().into_iter().flatten() {
-            let _ = writeln!(
-                out,
-                "  {} {} · {}",
+            let line = format!(
+                "  {} {} · {}\n",
                 row["key"].as_str().unwrap_or(""),
                 row["status"].as_str().unwrap_or(""),
                 row["title"].as_str().unwrap_or("")
             );
+            out.push_str(&line);
         }
         for inner in group["sprints"].as_array().into_iter().flatten() {
             Self::ticket_group(out, inner);
@@ -197,14 +201,13 @@ impl Words<'_> {
             Self::ticket_group(&mut out, group);
         }
         if out.is_empty() {
-            let _ = writeln!(
-                out,
-                "{}",
+            out.push_str(
                 answer["note"]
                     .as_str()
                     .filter(|n| !n.is_empty())
-                    .unwrap_or("No tickets read yet: the check reads Jira.")
+                    .unwrap_or("No tickets read yet: the check reads Jira."),
             );
+            out.push('\n');
         }
         Ok(out)
     }

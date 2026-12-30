@@ -3,7 +3,6 @@ use prw_action::wire::{self, Args};
 use prw_store::door::{self, Call, Moved};
 use prw_types::clock;
 use prw_types::failure::{usage, Reply};
-use std::fmt::Write as _;
 
 use serde_json::json;
 
@@ -52,13 +51,14 @@ impl StateWords<'_> {
                             String::new()
                         };
                         if !s.waiting.is_empty() {
-                            let _ = write!(parked, " · {}", s.waiting);
+                            parked.push_str(" · ");
+                            parked.push_str(&s.waiting);
                         }
-                        let _ = writeln!(
-                            out,
-                            "{} {}: {} v{} · {} · by {}{parked}",
+                        let line = format!(
+                            "{} {}: {} v{} · {} · by {}{parked}\n",
                             s.tbl, s.key, s.word, s.version, s.owner, s.by
                         );
+                        out.push_str(&line);
                         out
                     })
                 })
@@ -76,11 +76,11 @@ impl StateWords<'_> {
                 } else {
                     moves.iter().fold(String::new(), |mut out, m| {
                         let refused = if m.refused { " (refused)" } else { "" };
-                        let _ = writeln!(
-                            out,
-                            "{} {} {} {}: {} → {} by {}{refused}",
+                        let line = format!(
+                            "{} {} {} {}: {} → {} by {}{refused}\n",
                             m.at, m.tbl, m.key, m.event, m.from, m.to, m.by
                         );
+                        out.push_str(&line);
                         out
                     })
                 })

@@ -43,7 +43,7 @@ impl<'a> AppClient<'a> {
         if !AppLock::is_running(self.0)? {
             return Ok("PR Watch is not running\n".into());
         }
-        let _ = self.send_quit(&json!({}))?;
+        self.send_quit(&json!({}))?;
         Self::wait_stopped(
             || AppLock::is_running(self.0),
             std::thread::sleep,
@@ -56,7 +56,7 @@ impl<'a> AppClient<'a> {
             return Ok(Self::login_item_not_running());
         }
         let answer = self.send_quit(&json!({"uninstall": true}))?;
-        let _ = Self::wait_stopped(
+        Self::wait_stopped(
             || AppLock::is_running(self.0),
             std::thread::sleep,
             |line| eprintln!("{line}"),

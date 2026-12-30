@@ -11,7 +11,6 @@ use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 use crate::app::App;
 
@@ -73,7 +72,8 @@ impl ButtonWords<'_> {
             (true, false) => Ok(Pressed::would(&body).into_iter().chain([message]).fold(
                 String::new(),
                 |mut out, line| {
-                    let _ = writeln!(out, "{line}");
+                    out.push_str(&line);
+                    out.push('\n');
                     out
                 },
             )),

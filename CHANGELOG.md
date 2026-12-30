@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in ticket-workflow
+
+- **Changed** Nothing changes for you, only internal code. `crates/ticket-workflow` now builds strings directly, logs hook read errors, and propagates log file errors instead of discarding 21 results.
+
 ### Handle silent error drops in jira
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/jira` now builds strings directly and propagates flush errors instead of discarding 29 results.

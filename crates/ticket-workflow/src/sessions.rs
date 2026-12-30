@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
 
@@ -76,7 +75,8 @@ impl SessionsWords<'_> {
         Ok(lines
             .filter_map(Value::as_str)
             .fold(String::new(), |mut out, line| {
-                let _ = writeln!(out, "{line}");
+                out.push_str(line);
+                out.push('\n');
                 out
             }))
     }
@@ -103,15 +103,15 @@ impl SessionsWords<'_> {
             } else {
                 "detached"
             };
-            let _ = writeln!(
-                out,
-                "{}  {}  {}  {}  {}  {attached}",
+            let line = format!(
+                "{}  {}  {}  {}  {}  {attached}\n",
                 field(session, "id"),
                 field(session, "job"),
                 field(session, "ticket"),
                 field(session, "pr"),
                 field(session, "since")
             );
+            out.push_str(&line);
             out
         }))
     }
@@ -279,7 +279,9 @@ impl SessionsWords<'_> {
     fn hook_input() -> String {
         let mut text = String::new();
         if !std::io::stdin().is_terminal() {
-            let _ = std::io::stdin().read_to_string(&mut text);
+            if let Err(why) = std::io::stdin().read_to_string(&mut text) {
+                prw_core::log::action(&format!("hook input read failed: {why}"));
+            }
         }
         text
     }

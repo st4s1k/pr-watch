@@ -4,7 +4,6 @@ use prw_install::uninstall::{Ask, Uninstall};
 use prw_install::Install;
 use prw_types::failure::{refused, Reply};
 use serde_json::json;
-use std::fmt::Write as _;
 
 use crate::app::App;
 
@@ -113,9 +112,11 @@ impl InstallWords<'_> {
         let mut out = Self::bullets(&done.lines);
         if !done.left.is_empty() {
             out.push_str("Still running:\n");
-            done.left.iter().for_each(|line| {
-                let _ = writeln!(out, "  {line}");
-            });
+            for line in &done.left {
+                out.push_str("  ");
+                out.push_str(line);
+                out.push('\n');
+            }
         }
         Ok(out)
     }

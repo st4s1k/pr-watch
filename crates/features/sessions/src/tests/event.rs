@@ -1149,11 +1149,11 @@ fn end_event_only_records_end_clears_asking_and_keeps_first_prompt() {
         .unwrap();
 
     let conn = store::open(&state_dir.db()).unwrap();
-    let rec = Record::get(&conn, &sid).unwrap().unwrap();
-    assert_eq!(rec.event, "end");
-    assert_eq!(rec.state, "starting");
-    assert!(!rec.restarted);
-    assert_eq!(rec.first, "review orders#11");
+    let after = Record::get(&conn, &sid).unwrap().unwrap();
+    assert_eq!(after.event, "end");
+    assert_eq!(after.state, "starting");
+    assert!(!after.restarted);
+    assert_eq!(after.first, "review orders#11");
     assert!(keep::Keep::on(&conn)
         .note_get(ASKING, sid.as_str())
         .unwrap()
@@ -1202,10 +1202,10 @@ fn claude_clear_keeps_session_live_and_tracks_new_conversation_id() {
             )
             .unwrap();
         let conn = store::open(&state_dir.db()).unwrap();
-        let rec = Record::get(&conn, &sid).unwrap().unwrap();
-        assert_eq!(rec.state, "working");
-        assert!(!rec.restarted);
-        assert_eq!(rec.conversation, new.parse().ok());
+        let after = Record::get(&conn, &sid).unwrap().unwrap();
+        assert_eq!(after.state, "working");
+        assert!(!after.restarted);
+        assert_eq!(after.conversation, new.parse().ok());
     }
 }
 

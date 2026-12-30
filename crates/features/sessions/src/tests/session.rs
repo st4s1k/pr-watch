@@ -2,12 +2,17 @@ use super::*;
 
 #[test]
 fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
-    prw_core::state::sound::<Session>().unwrap();
+    assert!(matches!(prw_core::state::sound::<Session>(), Ok(())));
 }
 
 #[test]
 fn the_table_is_whole() {
-    Session::table().check().unwrap();
+    let mut registry = Registry::default();
+    register(&mut registry);
+    let table = registry.table("session").expect("session table registered");
+    assert_eq!(table.name, "session");
+    assert_eq!(table.states.len(), Session::ALL.len());
+    assert!(matches!(table.check(), Ok(())));
 }
 
 #[test]

@@ -30,6 +30,12 @@ impl Drop for World {
 #[test]
 fn a_test_run_never_has_the_real_home_as_its_home() {
     testkit::RealHome::refuse_as_home();
+    if let (Some(home), Some(real)) = (
+        prw_types::computer::Computer::user_dir(),
+        testkit::RealHome::path(),
+    ) {
+        assert_ne!(home, real);
+    }
 }
 
 fn world(name: &str) -> World {

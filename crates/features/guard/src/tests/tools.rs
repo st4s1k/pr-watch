@@ -1301,3 +1301,126 @@ fn non_utf8_symlink_name_fails_closed() {
         }
     }
 }
+
+#[test]
+fn posix_sub_bracket_with_backslash_globs_are_refused() {
+    let (s, folder) = world();
+    let read_only = json!({
+        "kind": "plan",
+        "read_only": true,
+        "folders": [],
+        "read": [&folder],
+    })
+    .to_string();
+
+    let agy_call = |cwd: &str, tool: &str, args: serde_json::Value| {
+        json!({
+            "cwd": cwd,
+            "conversationId": "conv-1",
+            "toolCall": {"name": tool, "args": args},
+        })
+    };
+
+    for pattern in [
+        r".[![:digit:]\]\outside\*",
+        r".[![:digit:]\]\\outside\\*",
+        r".[![.a.]\]\outside\*",
+        r"sub\**\t[[:digit:]\]o]kens\*",
+        r"sub\t[[:digit:]\]o]kens\*",
+    ] {
+        for bad in [
+            json!({"tool_name": "Glob", "tool_input": {"pattern": pattern}, "cwd": &folder}),
+            json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": pattern}, "cwd": &folder}),
+        ] {
+            let out = hook(&s, &read_only, &bad);
+            assert!(
+                refused(&out),
+                "claude read_only must refuse {pattern}: {}",
+                out.err
+            );
+        }
+        for bad in [
+            agy_call(
+                &folder,
+                "find_by_name",
+                json!({"SearchDirectory": &folder, "Pattern": pattern}),
+            ),
+            agy_call(
+                &folder,
+                "grep_search",
+                json!({"SearchPath": &folder, "Query": "secret", "Includes": [pattern]}),
+            ),
+        ] {
+            let out = check_for(Cli::Agy, &s, &read_only, &bad);
+            assert!(
+                refused(&out),
+                "agy read_only must refuse {pattern}: {}",
+                out.err
+            );
+        }
+    }
+
+    let ok_claude =
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "**/*.rs"}, "cwd": &folder});
+    let out = hook(&s, &read_only, &ok_claude);
+    assert_eq!(
+        out.code, 0,
+        "claude read_only must allow **/*.rs: {}",
+        out.err
+    );
+    let ok_agy = agy_call(
+        &folder,
+        "find_by_name",
+        json!({"SearchDirectory": &folder, "Pattern": "**/*.rs"}),
+    );
+    let out = check_for(Cli::Agy, &s, &read_only, &ok_agy);
+    assert_eq!(out.code, 0, "agy read_only must allow **/*.rs: {}", out.err);
+
+    let tokens_dir = s.state_dir.tokens();
+    std::fs::create_dir_all(&tokens_dir).unwrap();
+    std::fs::write(tokens_dir.join("github"), "ghp_secret\n").unwrap();
+    let state_path = s.state_dir.join("");
+    let parent = state_path.parent().unwrap().to_string_lossy().into_owned();
+    let state_name = state_path
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let ancestor_lim = json!({"kind": "build", "folders": [&parent]}).to_string();
+
+    for pattern in [
+        format!(r"{state_name}\**\t[[:digit:]\]o]kens\*"),
+        format!(r"{state_name}\t[[:digit:]\]o]kens\*"),
+    ] {
+        for bad in [
+            json!({"tool_name": "Glob", "tool_input": {"pattern": &pattern}, "cwd": &parent}),
+            json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": &pattern}, "cwd": &parent}),
+        ] {
+            let out = hook(&s, &ancestor_lim, &bad);
+            assert!(
+                refused(&out),
+                "claude state ancestor must refuse {pattern}: {}",
+                out.err
+            );
+        }
+        for bad in [
+            agy_call(
+                &parent,
+                "find_by_name",
+                json!({"SearchDirectory": &parent, "Pattern": &pattern}),
+            ),
+            agy_call(
+                &parent,
+                "grep_search",
+                json!({"SearchPath": &parent, "Query": "secret", "Includes": [&pattern]}),
+            ),
+        ] {
+            let out = check_for(Cli::Agy, &s, &ancestor_lim, &bad);
+            assert!(
+                refused(&out),
+                "agy state ancestor must refuse {pattern}: {}",
+                out.err
+            );
+        }
+    }
+}

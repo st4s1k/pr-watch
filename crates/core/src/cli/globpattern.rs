@@ -139,40 +139,55 @@ impl GlobPattern {
         if GlobAtom::pattern_has_traversal(trimmed) {
             return Err(GlobError::ParentTraversal(branch.to_string()));
         }
-        let dir = Self::resolve_dir(trimmed, branch, base)?;
-        if let Some(suffix) = GlobAtom::tokens_tail_suffix(trimmed) {
+        let (dir, tail) = Self::resolve_dir(trimmed, branch, base)?;
+        if let Some(suffix) = GlobAtom::tokens_tail_suffix(tail) {
             return Ok(Self::join_path(&dir, &suffix));
         }
         Ok(dir)
     }
 
-    fn resolve_dir(trimmed: &str, branch: &str, base: &str) -> Result<String, GlobError> {
+    fn resolve_dir<'a>(
+        trimmed: &'a str,
+        branch: &str,
+        base: &str,
+    ) -> Result<(String, &'a str), GlobError> {
         if let Some(rest) = trimmed.strip_prefix('~') {
             if !rest.is_empty() && !rest.starts_with(['/', '\\']) {
                 return Err(GlobError::UserTilde(branch.to_string()));
             }
-            return Ok(Self::literal_dir(trimmed).unwrap_or_else(|| "~".to_string()));
+            return Ok(match Self::split_literal_dir(trimmed) {
+                (Some(dir), tail) => (dir, tail),
+                (None, _) => ("~".to_string(), rest.trim_start_matches(['/', '\\'])),
+            });
         }
         let bytes = trimmed.as_bytes();
         if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
             if !cfg!(windows) || !matches!(bytes.get(2), Some(b'/' | b'\\')) {
                 return Err(GlobError::DriveRooted(branch.to_string()));
             }
-            return Self::literal_dir(trimmed)
-                .ok_or_else(|| GlobError::DriveRooted(branch.to_string()));
+            return match Self::split_literal_dir(trimmed) {
+                (Some(dir), tail) => Ok((dir, tail)),
+                (None, _) => Err(GlobError::DriveRooted(branch.to_string())),
+            };
         }
         if trimmed.starts_with('\\') {
             if !cfg!(windows) {
                 return Err(GlobError::Rooted(branch.to_string()));
             }
-            return Ok(Self::literal_dir(trimmed).unwrap_or_else(|| "\\".to_string()));
+            return Ok(match Self::split_literal_dir(trimmed) {
+                (Some(dir), tail) => (dir, tail),
+                (None, _) => ("\\".to_string(), trimmed.trim_start_matches('\\')),
+            });
         }
         if trimmed.starts_with('/') {
-            return Ok(Self::literal_dir(trimmed).unwrap_or_else(|| "/".to_string()));
+            return Ok(match Self::split_literal_dir(trimmed) {
+                (Some(dir), tail) => (dir, tail),
+                (None, _) => ("/".to_string(), trimmed.trim_start_matches('/')),
+            });
         }
-        match Self::literal_dir(trimmed) {
-            Some(dir) if dir != "." => Ok(Self::join_path(base, &dir)),
-            _ => Ok(base.to_string()),
+        match Self::split_literal_dir(trimmed) {
+            (Some(dir), tail) if dir != "." => Ok((Self::join_path(base, &dir), tail)),
+            (_, tail) => Ok((base.to_string(), tail)),
         }
     }
 
@@ -186,30 +201,48 @@ impl GlobPattern {
         }
     }
 
-    fn literal_dir(pattern: &str) -> Option<String> {
+    fn split_literal_dir(pattern: &str) -> (Option<String>, &str) {
         if cfg!(windows) {
             let prefix = match pattern.find(['*', '?', '[']) {
                 Some(at) => &pattern[..at],
-                None => return Some(pattern.to_string()),
+                None => return (Some(pattern.to_string()), ""),
             };
-            let pos = prefix.rfind(['/', '\\'])?;
-            return if pos == 0 {
-                Some(prefix[..1].to_string())
+            let Some(pos) = prefix.rfind(['/', '\\']) else {
+                return (None, pattern);
+            };
+            let dir = if pos == 0 {
+                prefix[..1].to_string()
             } else {
-                Some(prefix[..=pos].to_string())
+                prefix[..=pos].to_string()
             };
+            return (Some(dir), &pattern[pos + 1..]);
         }
-        let atoms = GlobAtom::from_escaped(pattern);
+        let mut atoms = Vec::with_capacity(pattern.len());
+        let mut ends = Vec::with_capacity(pattern.len());
+        let bytes = pattern.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'\\' && i + 1 < bytes.len() {
+                atoms.push(GlobAtom::Literal(bytes[i + 1]));
+                i += 2;
+            } else {
+                atoms.push(GlobAtom::Raw(bytes[i]));
+                i += 1;
+            }
+            ends.push(i);
+        }
         let prefix = match atoms.iter().copied().position(GlobAtom::is_raw_meta) {
             Some(at) => &atoms[..at],
-            None => return Some(GlobAtom::text(&atoms)),
+            None => return (Some(GlobAtom::text(&atoms)), ""),
         };
-        let pos = prefix.iter().rposition(|atom| atom.byte() == b'/')?;
+        let Some(pos) = prefix.iter().rposition(|atom| atom.byte() == b'/') else {
+            return (None, pattern);
+        };
         let slice = if pos == 0 {
             &prefix[..1]
         } else {
             &prefix[..=pos]
         };
-        Some(GlobAtom::text(slice))
+        (Some(GlobAtom::text(slice)), &pattern[ends[pos]..])
     }
 }

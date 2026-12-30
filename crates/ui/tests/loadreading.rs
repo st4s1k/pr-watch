@@ -174,3 +174,20 @@ fn a_panel_with_programs_but_none_of_ours_says_so() {
     harness.get_by_label("All cores");
     assert!(harness.query_by_label("not read").is_none());
 }
+
+#[test]
+fn loadreading_has_no_unsafe_code_and_forbids_unsafe_code() {
+    crate::loadmeter::assert_no_unsafe_code(
+        "loadreading.rs",
+        include_str!("../src/loadreading.rs"),
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn read_with_reads_live_load_averages() {
+    let reading = Reading::read_with(|_, _| String::new(), None, None, |_| false);
+    assert!(reading.cores >= 1);
+    assert!(reading.limit > 0.0);
+    assert!(reading.load.iter().all(|v| v.is_finite() && *v >= 0.0));
+}

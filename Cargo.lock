@@ -5196,7 +5196,6 @@ dependencies = [
  "egui_kittest",
  "egui_plot",
  "fontique",
- "libc",
  "num-traits",
  "proptest",
  "prw-ui",

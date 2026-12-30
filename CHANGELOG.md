@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from load readings
+
+- **Fixed** Nothing changes for you, only internal cleanup. Unix load readings now use `sysinfo::System::load_average` instead of an `unsafe` `libc::getloadavg` call.
+- **Changed** `loadreading.rs` now forbids `unsafe_code` at compile time, drops the unused `libc` dependency from `prw-ui`, and adds regression tests.
+
 ### Removed unsafe code from Mac agent ancestor checks
 
 - **Fixed** Nothing changes for you, only internal cleanup. Mac process path and command-line fallbacks in `AgentAncestor` now use `libproc` and `sysinfo` instead of `unsafe` `libc` calls.

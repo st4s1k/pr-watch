@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::loadmeter;
 use crate::memory::Memory;
 use crate::procs::Procs;
@@ -38,9 +40,10 @@ pub struct Reading {
 
 #[cfg(unix)]
 fn load_avg() -> [f32; 3] {
-    let mut avg = [0f64; 3];
-    unsafe { libc::getloadavg(avg.as_mut_ptr(), 3) };
-    avg.map(|n| n.to_f32().unwrap_or_default())
+    let Ok(avg) = sysinfo::System::load_average() else {
+        return [0.0; 3];
+    };
+    [avg.one, avg.five, avg.fifteen].map(|n| n.to_f32().unwrap_or_default())
 }
 
 #[cfg(not(unix))]

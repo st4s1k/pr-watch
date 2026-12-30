@@ -286,9 +286,7 @@ fn has_unsafe_token(line: &str) -> bool {
     false
 }
 
-#[test]
-fn loadmeter_has_no_unsafe_code_and_forbids_unsafe_code() {
-    let source = include_str!("../src/loadmeter.rs");
+pub(crate) fn assert_no_unsafe_code(file: &str, source: &str) {
     let hits: Vec<(usize, &str)> = source
         .lines()
         .enumerate()
@@ -297,12 +295,17 @@ fn loadmeter_has_no_unsafe_code_and_forbids_unsafe_code() {
         .collect();
     assert!(
         hits.is_empty(),
-        "loadmeter.rs must have no unsafe blocks or functions, found: {hits:?}"
+        "{file} must have no unsafe blocks or functions, found: {hits:?}"
     );
     assert!(
         source.contains("#![forbid(unsafe_code)]"),
-        "loadmeter.rs must forbid unsafe_code"
+        "{file} must forbid unsafe_code"
     );
+}
+
+#[test]
+fn loadmeter_has_no_unsafe_code_and_forbids_unsafe_code() {
+    assert_no_unsafe_code("loadmeter.rs", include_str!("../src/loadmeter.rs"));
 }
 
 #[cfg(unix)]

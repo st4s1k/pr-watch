@@ -199,6 +199,7 @@ struct Plan<'a> {
     sleep_ms: Option<u64>,
     until: Option<&'a str>,
     cut_after_bytes: Option<usize>,
+    headers: Vec<(String, String)>,
     rest: &'a str,
 }
 
@@ -209,6 +210,7 @@ impl<'a> Plan<'a> {
             sleep_ms: None,
             until: None,
             cut_after_bytes: None,
+            headers: Vec::new(),
             rest: spec,
         };
         loop {
@@ -216,6 +218,16 @@ impl<'a> Plan<'a> {
                 plan.drop_conn = true;
                 plan.rest = "";
                 break;
+            }
+            if let Some(after) = plan.rest.strip_prefix("header ") {
+                let (token, tail) = after.split_once(' ').unwrap_or((after, ""));
+                if let Some((name, value)) = token.split_once(':') {
+                    if !name.is_empty() {
+                        plan.headers.push((name.to_string(), value.to_string()));
+                        plan.rest = tail.trim_start();
+                        continue;
+                    }
+                }
             }
             if let Some(after) = plan.rest.strip_prefix("sleep ") {
                 let (token, tail) = after.split_once(' ').unwrap_or((after, ""));
@@ -332,7 +344,7 @@ fn answer(
         &mut stream,
         &status,
         "application/json",
-        &[],
+        &plan.headers,
         body.as_bytes(),
         plan.cut_after_bytes,
     );

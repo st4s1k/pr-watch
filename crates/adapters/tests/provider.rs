@@ -128,6 +128,166 @@ fn the_sorting_turn_reads_only_its_state_its_tickets_and_its_two_skill_folders()
     }
 }
 
+#[test]
+fn the_agy_sorting_turn_sandboxes_denies_tokens_and_wires_a_read_only_guard_hook() {
+    let s = testkit::Sandbox::answering(&serde_json::json!([]));
+    let args_log = s.root().join("agy-args.txt");
+    let hooks_copy = s.root().join("captured-hooks.json");
+    let guard_path_log = s.root().join("guard-dir.txt");
+    let script = format!(
+        "#!/bin/sh\n\
+        : > '{args_log}'\n\
+        prev=''\n\
+        for arg in \"$@\"; do\n\
+          printf '%s\\n' \"$arg\" >> '{args_log}'\n\
+          if [ \"$prev\" = '--add-dir' ] && [ -f \"$arg/.agents/hooks.json\" ]; then\n\
+            cp \"$arg/.agents/hooks.json\" '{hooks_copy}'\n\
+            printf '%s' \"$arg\" > '{guard_path_log}'\n\
+          fi\n\
+          prev=\"$arg\"\n\
+        done\n\
+        printf '%s\\n' '{{\"response\":\"{{\\\"PRJ-11\\\":{{\\\"for\\\":\\\"you\\\"}}}}\"}}'\n",
+        args_log = args_log.display(),
+        hooks_copy = hooks_copy.display(),
+        guard_path_log = guard_path_log.display(),
+    );
+    prw_types::program_file(&s.bin().join("agy"), &script);
+    let folder = s.root().join("state");
+    let tickets = s.root().join("acme-tickets");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::create_dir_all(&tickets).unwrap();
+    let flags = ModelFlags::default();
+
+    let said = HostProvider
+        .turn(&Turn {
+            cli: Cli::Agy,
+            name: "PR Watch · sorting subtasks",
+            prompt: "sort PRJ-11",
+            folder: &folder,
+            reads: std::slice::from_ref(&tickets),
+            flags: &flags,
+            limit: Duration::from_secs(30),
+            no_tools: false,
+            use_credits: false,
+        })
+        .expect("an agy turn");
+    assert!(said.contains("PRJ-11"), "{said}");
+
+    let given: Vec<String> = std::fs::read_to_string(&args_log)
+        .unwrap()
+        .lines()
+        .map(String::from)
+        .collect();
+    assert!(
+        given.iter().any(|arg| arg == "--sandbox"),
+        "missing --sandbox in {given:?}"
+    );
+    let after = |flag: &str| -> Vec<&str> {
+        given
+            .windows(2)
+            .filter(|pair| pair[0] == flag)
+            .map(|pair| pair[1].as_str())
+            .collect()
+    };
+    let settings: serde_json::Value =
+        serde_json::from_str(after("--settings").first().expect("a --settings")).unwrap();
+    let denied: Vec<&str> = settings["permissions"]["deny"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    for expected in [
+        "read_file(**/tokens)",
+        "read_file(**/tokens/**)",
+        "grep_search(**/tokens*)",
+        "find_by_name(**/tokens*)",
+        "list_dir(**/tokens*)",
+    ] {
+        assert!(
+            denied.contains(&expected),
+            "missing deny {expected} in {denied:?}"
+        );
+    }
+
+    assert!(
+        hooks_copy.is_file(),
+        "no --add-dir carried .agents/hooks.json; add-dirs={:?}",
+        after("--add-dir")
+    );
+    let guard_dir = std::fs::read_to_string(&guard_path_log).unwrap();
+    assert!(
+        !std::path::Path::new(&guard_dir).exists(),
+        "guard dir {guard_dir} was not cleaned up"
+    );
+    let trusted: Vec<&str> = settings["trustedWorkspaces"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    assert!(
+        trusted.contains(&guard_dir.as_str()),
+        "guard dir {guard_dir} missing from trustedWorkspaces {trusted:?}"
+    );
+
+    let hooks: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&hooks_copy).unwrap()).unwrap();
+    let pre = hooks["prw"]["PreToolUse"]
+        .as_array()
+        .expect("PreToolUse hooks");
+    assert_eq!(pre.len(), 1, "{pre:?}");
+    assert_eq!(pre[0]["matcher"], "*");
+    let command = pre[0]["hooks"][0]["command"]
+        .as_str()
+        .expect("guard hook command");
+    assert!(command.contains(" guard --cli agy '"), "{command}");
+    let (_, rest) = command
+        .split_once(" guard --cli agy '")
+        .expect("limits payload");
+    let raw_limits = rest
+        .strip_suffix('\'')
+        .expect("closing quote")
+        .replace("'\\''", "'");
+    let limits: serde_json::Value = serde_json::from_str(&raw_limits).expect("limits json");
+    assert_eq!(limits["read_only"], true, "{limits}");
+    assert_eq!(limits["folders"], serde_json::json!([]), "{limits}");
+    let reads: Vec<&str> = limits["read"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    let folder_str = folder.display().to_string();
+    let tickets_str = tickets.display().to_string();
+    assert!(reads.contains(&folder_str.as_str()), "{reads:?}");
+    assert!(reads.contains(&tickets_str.as_str()), "{reads:?}");
+    let skills = s.home().join(".claude").join("skills");
+    for skill in ["ticket-workflow", "prw-ticket-workflow"] {
+        let skill_dir = skills.join(skill).display().to_string();
+        assert!(reads.contains(&skill_dir.as_str()), "{reads:?}");
+    }
+
+    let _ = std::fs::remove_file(&hooks_copy);
+    HostProvider
+        .turn(&Turn {
+            cli: Cli::Agy,
+            name: "PR Watch · sorting subtasks",
+            prompt: "sort PRJ-11",
+            folder: &folder,
+            reads: std::slice::from_ref(&tickets),
+            flags: &flags,
+            limit: Duration::from_secs(30),
+            no_tools: true,
+            use_credits: false,
+        })
+        .expect("zero-tool agy turn");
+    assert!(
+        !hooks_copy.is_file(),
+        "no_tools agy turn must not attach a guard hook folder"
+    );
+}
+
 fn body<'a>(text: &'a str, function: &str) -> &'a str {
     let from = text
         .find(&format!("fn {function}("))

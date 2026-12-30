@@ -98,6 +98,22 @@ impl<'a> ToolCall<'a> {
     }
 
     pub(crate) fn check(&self) -> Result<Pass, Error> {
+        if self.limits.read_only {
+            return match &self.parsed.call {
+                Call::Read(path) => self.read(path).map(|()| Pass::Allowed),
+                Call::Shell(_)
+                | Call::Write(_)
+                | Call::Server(_)
+                | Call::Asks
+                | Call::Task
+                | Call::Helper
+                | Call::KeptOff
+                | Call::Other(_) => Err(Error::KeptOff(format!(
+                    "PR Watch's read-only turns do not use {}",
+                    self.parsed.name
+                ))),
+            };
+        }
         match &self.parsed.call {
             Call::Shell(command) => {
                 let line =
@@ -166,7 +182,9 @@ impl<'a> ToolCall<'a> {
                 "missing path; read only inside your folders".into(),
             ));
         }
-        if Limits::is_tokens_path(path, cwd, self.state_dir) {
+        if Limits::is_tokens_path(path, cwd, self.state_dir)
+            || (limits.read_only && Limits::has_tokens_component(path, cwd))
+        {
             return Err(limits.outside_read(path, cwd));
         }
         if limits.may_read(path, cwd)

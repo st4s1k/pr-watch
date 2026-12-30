@@ -36,6 +36,8 @@ struct Raw {
     prw: String,
     #[serde(default)]
     orchestrator: bool,
+    #[serde(default)]
+    read_only: bool,
 }
 
 pub(crate) fn skills_dir() -> PathBuf {
@@ -58,6 +60,7 @@ pub struct Limits {
     pub spec: &'static Spec,
     pub cli: Cli,
     pub orchestrator: bool,
+    pub read_only: bool,
     folders: Vec<PathBuf>,
     readable: Vec<PathBuf>,
     memory: Option<PathBuf>,
@@ -82,29 +85,36 @@ impl Limits {
             names: kinds::names(),
         })?;
         let skills = skills_dir();
-        let anchor = raw.folders.first().map_or_else(
-            || PathBuf::from("/"),
-            |folder| HostPath::root_of(&expand(folder)),
-        );
-        let folders: Vec<PathBuf> = raw
+        let anchor = raw
             .folders
-            .iter()
-            .map(|folder| resolve(&expand(folder), &anchor))
-            .collect();
+            .first()
+            .or_else(|| raw.read.first())
+            .map_or_else(
+                || PathBuf::from("/"),
+                |folder| HostPath::root_of(&expand(folder)),
+            );
+        let folders: Vec<PathBuf> = if raw.read_only {
+            Vec::new()
+        } else {
+            raw.folders
+                .iter()
+                .map(|folder| resolve(&expand(folder), &anchor))
+                .collect()
+        };
         let readable = folders
             .iter()
             .cloned()
             .chain(
                 Some(&raw.tickets_dir)
-                    .filter(|dir| !dir.is_empty() && matches!(kind, Kind::Review))
+                    .filter(|dir| !raw.read_only && !dir.is_empty() && matches!(kind, Kind::Review))
                     .map(|folder| resolve(&expand(folder), &anchor)),
             )
             .chain(
-                matches!(kind, Kind::Review)
+                (!raw.read_only && matches!(kind, Kind::Review))
                     .then(|| resolve(&skills.join("prw-pr-review"), &anchor)),
             )
             .chain(
-                matches!(kind, Kind::Review)
+                (!raw.read_only && matches!(kind, Kind::Review))
                     .then(|| resolve(&skills.join("ticket-workflow/TEAM.md"), &anchor)),
             )
             .chain(
@@ -123,6 +133,7 @@ impl Limits {
             spec: kinds::spec(kind),
             cli,
             orchestrator: raw.orchestrator,
+            read_only: raw.read_only,
             memory: folders
                 .first()
                 .and_then(|start| cli.provider().memory_folder(start))
@@ -226,10 +237,15 @@ impl Limits {
                 }
                 Error::Refused(line)
             }
-            Some(Place::Checkouts) => Error::KeptOff(format!(
-                "{path} is outside your folders; it holds every session's checkout: work in your own folder, {}",
-                self.folders[0].display()
-            )),
+            Some(Place::Checkouts) => Error::KeptOff(match self.folders.first() {
+                Some(own) => format!(
+                    "{path} is outside your folders; it holds every session's checkout: work in your own folder, {}",
+                    own.display()
+                ),
+                None => format!(
+                    "{path} is outside your folders; it holds every session's checkout"
+                ),
+            }),
             Some(Place::TicketNotes) => Error::KeptOff(format!(
                 "{path} is outside your folders; it holds every ticket's notes: read only your own ticket's folder"
             )),
@@ -259,6 +275,17 @@ impl Limits {
             return true;
         }
         StateDir::find(None).is_ok_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), &anchor)]))
+    }
+
+    pub fn has_tokens_component(path: &str, cwd: &Path) -> bool {
+        let expanded = expand(path);
+        [resolve(&expanded, cwd), clean(&expanded, cwd)]
+            .iter()
+            .any(|candidate| {
+                candidate
+                    .components()
+                    .any(|part| part.as_os_str().eq_ignore_ascii_case("tokens"))
+            })
     }
 
     pub fn is_null_device(system: System, path: &str) -> bool {

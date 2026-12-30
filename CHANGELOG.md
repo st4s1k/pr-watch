@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Enforce folder read bounds and token denies in Antigravity sorting turns
+
+- **Fixed** Background Antigravity sorting turns now run with `--sandbox` and block `grep_search`, `find_by_name`, `list_dir`, and `view_file` on `tokens` paths.
+- **Fixed** Tool-enabled Antigravity sorting turns now attach a read-only `PreToolUse` guard hook.
+  The guard allows reads only inside the turn's folder, ticket folder, and two workflow skills.
+
 ### Upgraded tiny_http, zbus, and zvariant dependencies
 
 - **Fixed** Upgraded `tiny_http` to `0.12.2`, `zbus` to `5.19.2`, and `zvariant` to `5.15.2` in `Cargo.lock`.

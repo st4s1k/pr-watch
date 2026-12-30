@@ -210,3 +210,101 @@ fn shellcheck_refuses_external_sources_flags_and_allows_plain_checks() {
         }
     }
 }
+
+#[test]
+fn read_only_agy_guard_allows_scoped_reads_and_blocks_outside_tokens_and_mutations() {
+    let (s, folder) = world();
+    let tickets = s.work_dir().parent().unwrap().join("acme-tickets");
+    std::fs::create_dir_all(&tickets).unwrap();
+    let note = tickets.join("WORK.md");
+    std::fs::write(&note, "notes\n").unwrap();
+    let nested_tokens = s.work_dir().join("tokens");
+    std::fs::create_dir_all(&nested_tokens).unwrap();
+    std::fs::write(nested_tokens.join("gh"), "secret\n").unwrap();
+    let outside = s.work_dir().parent().unwrap().join("outside-docs");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("secret.txt"), "top-secret\n").unwrap();
+    let state_tokens = s.state_dir.tokens();
+    std::fs::create_dir_all(&state_tokens).unwrap();
+    std::fs::write(state_tokens.join("jira"), "token\n").unwrap();
+
+    let lim = json!({
+        "kind": "plan",
+        "read_only": true,
+        "folders": [],
+        "read": [&folder, tickets.to_string_lossy()],
+    })
+    .to_string();
+
+    let call = |tool: &str, args: serde_json::Value| {
+        json!({
+            "cwd": &folder,
+            "conversationId": "conv-1",
+            "toolCall": {"name": tool, "args": args},
+        })
+    };
+
+    for ok in [
+        call("read_file", json!({"Path": format!("{folder}/a.txt")})),
+        call("read_file", json!({"Path": note.to_string_lossy()})),
+        call(
+            "grep_search",
+            json!({"SearchPath": tickets.to_string_lossy()}),
+        ),
+        call(
+            "find_by_name",
+            json!({"SearchDirectory": tickets.to_string_lossy()}),
+        ),
+        call("list_dir", json!({"DirectoryPath": &folder})),
+    ] {
+        let out = check_for(Cli::Agy, &s, &lim, &ok);
+        assert_eq!(out.code, 0, "expected allow for {ok}: {}", out.err);
+    }
+
+    for bad in [
+        call("read_file", json!({"Path": "~/.ssh/id_rsa"})),
+        call("read_file", json!({"Path": "~/Documents/private.txt"})),
+        call(
+            "read_file",
+            json!({"Path": outside.join("secret.txt").to_string_lossy()}),
+        ),
+        call(
+            "grep_search",
+            json!({"SearchPath": state_tokens.to_string_lossy()}),
+        ),
+        call(
+            "find_by_name",
+            json!({"SearchDirectory": state_tokens.to_string_lossy()}),
+        ),
+        call(
+            "list_dir",
+            json!({"DirectoryPath": state_tokens.to_string_lossy()}),
+        ),
+        call(
+            "read_file",
+            json!({"Path": nested_tokens.join("gh").to_string_lossy()}),
+        ),
+        call(
+            "grep_search",
+            json!({"SearchPath": nested_tokens.to_string_lossy()}),
+        ),
+        call("grep_search", json!({})),
+        call("write_file", json!({"Path": format!("{folder}/a.txt")})),
+        call("edit_file", json!({"Path": format!("{folder}/a.txt")})),
+        call("run_command", json!({"CommandLine": "ls"})),
+        call("search_web", json!({"query": "test"})),
+        call("ask_question", json!({})),
+        call("manage_task", json!({})),
+    ] {
+        let out = check_for(Cli::Agy, &s, &lim, &bad);
+        assert!(refused(&out), "expected deny for {bad}: {}", out.err);
+    }
+
+    let checkout_call = call("read_file", json!({"Path": "/tmp/checkouts/repo/file.rs"}));
+    let checkout_out = crate::world::check_placed_agy(&s, &lim, &checkout_call);
+    assert!(
+        refused(&checkout_out),
+        "checkout read must refuse without panicking: {}",
+        checkout_out.err
+    );
+}

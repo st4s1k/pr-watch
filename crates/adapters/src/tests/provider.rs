@@ -20,11 +20,13 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
         no_tools: false,
         use_credits: false,
     };
-    let args = agy_args(&turn);
+    let args = agy_args(&turn, Some(Path::new("/work/guard")));
     assert!(args.windows(2).any(|w| w == ["-p", "sort PRJ-11"]));
     assert!(args.windows(2).any(|w| w == ["--output-format", "json"]));
     assert!(args.windows(2).any(|w| w == ["--print-timeout", "90s"]));
     assert!(args.contains(&"--disable-slash-commands".to_string()));
+    assert!(args.contains(&"--sandbox".to_string()));
+    assert!(args.windows(2).any(|w| w == ["--add-dir", "/work/guard"]));
     assert!(args.windows(2).any(|w| w == ["--model", "gemini-4-neon"]));
     assert!(!args.contains(&"--effort".to_string()));
     let pos = args.iter().position(|a| a == "--settings").unwrap();
@@ -36,6 +38,7 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
         .filter_map(Value::as_str)
         .collect();
     assert_eq!(trusted.first().copied(), Some("/work/state"));
+    assert!(trusted.contains(&"/work/guard"), "{trusted:?}");
     assert_eq!(settings["permissions"]["deny"], json!(AGY_READ_ONLY_DENY));
     assert_eq!(settings["orchestrator"]["enabled"], true);
     assert_eq!(settings["useG1Credits"], json!(false));
@@ -56,7 +59,7 @@ fn agy_turn_includes_reads_and_skills_and_claude_read_rule_formats_per_os() {
         no_tools: false,
         use_credits: false,
     };
-    let args = agy_args(&turn);
+    let args = agy_args(&turn, None);
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     let trusted: Vec<&str> = settings["trustedWorkspaces"]
@@ -128,7 +131,7 @@ fn zero_tool_turn_passes_empty_tools_for_claude_and_deny_all_for_agy() {
         cli: Cli::Agy,
         ..claude_turn
     };
-    let args = agy_args(&agy_turn);
+    let args = agy_args(&agy_turn, None);
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     assert!(settings.get("trustedWorkspaces").is_none());
@@ -139,7 +142,7 @@ fn zero_tool_turn_passes_empty_tools_for_claude_and_deny_all_for_agy() {
         use_credits: true,
         ..agy_turn
     };
-    let args = agy_args(&agy_credits_zero_tool);
+    let args = agy_args(&agy_credits_zero_tool, None);
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     assert_eq!(settings["useG1Credits"], json!(true));
@@ -149,7 +152,7 @@ fn zero_tool_turn_passes_empty_tools_for_claude_and_deny_all_for_agy() {
         no_tools: false,
         ..agy_credits_zero_tool
     };
-    let args = agy_args(&agy_credits_tools);
+    let args = agy_args(&agy_credits_tools, None);
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     assert_eq!(settings["useG1Credits"], json!(true));
@@ -179,7 +182,7 @@ fn agy_read_only_turn_denies_write_network_mcp_and_tokens() {
         no_tools: false,
         use_credits: false,
     };
-    let args = agy_args(&turn);
+    let args = agy_args(&turn, None);
     let pos = args.iter().position(|a| a == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&args[pos + 1]).unwrap();
     let denies: Vec<&str> = settings["permissions"]["deny"]
@@ -197,6 +200,14 @@ fn agy_read_only_turn_denies_write_network_mcp_and_tokens() {
         "call_mcp_tool",
         "read_file(**/tokens)",
         "read_file(**/tokens/**)",
+        "view_file(**/tokens*)",
+        "view_file(**/tokens/**)",
+        "grep_search(**/tokens*)",
+        "grep_search(**/tokens/**)",
+        "find_by_name(**/tokens*)",
+        "find_by_name(**/tokens/**)",
+        "list_dir(**/tokens*)",
+        "list_dir(**/tokens/**)",
     ] {
         assert!(
             denies.contains(&expected),

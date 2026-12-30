@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use reqwest::blocking::Client;
 use serde_json::{json, Map, Value};
 
+use crate::agyguard::AgyGuardDir;
 use crate::httpbody::{self, BodyError, HttpBody};
 use crate::testenv::TestEnv;
 use prw_core::cli::provider::{Provider, MESSAGE_LIMIT};
@@ -25,7 +26,7 @@ const CLAUDE_TOKENS_DENY: [&str; 4] = [
     "Grep(**/tokens/**)",
     "Glob(**/tokens/**)",
 ];
-const AGY_READ_ONLY_DENY: [&str; 19] = [
+const AGY_READ_ONLY_DENY: [&str; 27] = [
     "command(*)",
     "write_file",
     "edit_file",
@@ -45,6 +46,14 @@ const AGY_READ_ONLY_DENY: [&str; 19] = [
     "generate_image",
     "read_file(**/tokens)",
     "read_file(**/tokens/**)",
+    "view_file(**/tokens*)",
+    "view_file(**/tokens/**)",
+    "grep_search(**/tokens*)",
+    "grep_search(**/tokens/**)",
+    "find_by_name(**/tokens*)",
+    "find_by_name(**/tokens/**)",
+    "list_dir(**/tokens*)",
+    "list_dir(**/tokens/**)",
 ];
 const ENTRY: &str = "Claude Code-credentials";
 const ADDRESS: &str = "https://api.anthropic.com/api/oauth/usage";
@@ -152,9 +161,12 @@ impl HostProvider {
 
     fn agy_turn(turn: &Turn) -> Result<String, TurnError> {
         let agy = Cli::Agy.program().map_err(|_| TurnError::NoAgy)?;
+        let guard_dir = (!turn.no_tools)
+            .then(|| AgyGuardDir::create(&Self::folders(turn)))
+            .transpose()?;
         let mut command = Command::new(agy);
         env::quiet(&mut command)
-            .args(agy_args(turn))
+            .args(agy_args(turn, guard_dir.as_ref().map(AgyGuardDir::path)))
             .current_dir(turn.folder);
         match process::run(command, "agy", turn.limit) {
             Ok(reply) => Ok(agy_response(&reply.out)),
@@ -186,7 +198,7 @@ fn agy_response(raw: &str) -> String {
         .unwrap_or_else(|| raw.to_string())
 }
 
-fn agy_args(turn: &Turn) -> Vec<String> {
+fn agy_args(turn: &Turn, guard_dir: Option<&Path>) -> Vec<String> {
     let timeout = format!("{}s", turn.limit.as_secs().max(1));
     let mut settings = Map::new();
     let mut add_dirs = Vec::new();
@@ -200,6 +212,21 @@ fn agy_args(turn: &Turn) -> Vec<String> {
                 trusted.push(text.clone());
             }
             if index > 0 && !add_dirs.contains(&text) {
+                add_dirs.push(text);
+            }
+        }
+        if let Some(dir) = guard_dir {
+            let text = dir.display().to_string();
+            if !trusted.contains(&text) {
+                trusted.push(text.clone());
+            }
+            if let Ok(real) = prw_types::hostpath::HostPath::canonical(dir) {
+                let real_text = real.display().to_string();
+                if !trusted.contains(&real_text) {
+                    trusted.push(real_text);
+                }
+            }
+            if !add_dirs.contains(&text) {
                 add_dirs.push(text);
             }
         }
@@ -218,6 +245,7 @@ fn agy_args(turn: &Turn) -> Vec<String> {
         "--print-timeout".into(),
         timeout,
         "--disable-slash-commands".into(),
+        "--sandbox".into(),
         "--settings".into(),
         Value::Object(settings).to_string(),
     ];

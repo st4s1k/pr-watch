@@ -148,6 +148,10 @@ pub(crate) fn bash_placed(s: &World, limits: &str, folder: &str, command: &str) 
     hook_for(Cli::Claude, placed, s, limits, &bash_call(folder, command))
 }
 
+pub(crate) fn check_placed_agy(s: &World, limits: &str, call: &Value) -> Said {
+    hook_for(Cli::Agy, placed, s, limits, call)
+}
+
 pub(crate) fn bash_tracking(s: &World, limits: &str, folder: &str, command: &str) -> Said {
     let limits = Limits::parse(Cli::Claude, limits, no_cache, nowhere, tracked_only).unwrap();
     let call = bash_call(folder, command);

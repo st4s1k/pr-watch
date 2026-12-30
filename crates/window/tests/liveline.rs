@@ -247,3 +247,40 @@ fn a_doing_age_waits_until_its_text_changes() {
     };
     assert_eq!(none.shown_doing_age(now).1, None);
 }
+
+#[test]
+fn live_line_dot_uses_mark_colour_in_light_theme() {
+    use eframe::egui::epaint::Shape;
+    use prw_ui::themes::LIGHT;
+    use prw_window::cardouts::Outs;
+    use prw_window::liveline::LiveLine;
+
+    fn has_circle(shape: &Shape, colour: egui::Color32) -> bool {
+        match shape {
+            Shape::Circle(c) => c.fill == colour && (c.radius - 3.0).abs() < 0.1,
+            Shape::Vec(many) => many.iter().any(|one| has_circle(one, colour)),
+            _ => false,
+        }
+    }
+
+    assert_ne!(LIGHT.blue, LIGHT.blue_mark);
+    let steps = vec![active_fix_step("")];
+    let mut harness = prw_ui::kit_harness::builder(&LIGHT, |ctx| {
+        crate::common::setup(ctx);
+        theme::set_reduced_motion(ctx, true);
+    })
+    .with_size(egui::vec2(400.0, 80.0))
+    .build_ui(|ui| {
+        let mut state = prw_window::state::State::default();
+        let (_, mut outs) = Outs::of(&mut state);
+        LiveLine::show(ui, &steps, &mut outs);
+    });
+    harness.step();
+    let shapes = &harness.output().shapes;
+    assert!(
+        shapes
+            .iter()
+            .any(|clipped| has_circle(&clipped.shape, LIGHT.blue_mark)),
+        "live line dot must paint with light theme blue_mark, not dark-ink blue"
+    );
+}

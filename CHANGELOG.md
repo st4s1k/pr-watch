@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Unify PR row tooltips, live-line dot, and icon buttons
+- **Fixed** Review and queue row tooltips now avoid pane headers and close when you press Escape.
+- **Fixed** The live-line dot uses the light-theme mark colour, and detail and bare chat buttons show keyboard focus rings and theme hover fills.
+
 ### Split crates/ui/src/kitparts/data.rs
 
 - **Changed** Nothing changes for you. Chart, plot, and usage UI kit parts now live under `crates/ui/src/kitparts/data/`, cutting the largest file from 1162 to 360 lines.

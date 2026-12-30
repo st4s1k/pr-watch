@@ -101,11 +101,7 @@ impl ReviewRowView<'_> {
         if !row.words.is_empty() && !on_tag {
             hover_lines.push(row.words.clone());
         }
-        let response = if hover_lines.is_empty() {
-            response
-        } else {
-            response.on_hover_ui(|ui| hover_lines.iter().for_each(|text| _ = ui.label(text)))
-        };
+        let response = widgets::tooltip(response, &hover_lines.join("\n"));
         ReviewRowDrawn { response, detail }
     }
 

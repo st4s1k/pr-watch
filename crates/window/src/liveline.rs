@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use eframe::egui::{self, Pos2, RichText, Role, Sense, Stroke, Ui, WidgetInfo};
 use prw_types::clock;
 use prw_ui::controls;
@@ -79,16 +77,11 @@ impl LiveLine {
         let hovered = watch.is_some() && (response.hovered() || theme::forced_hover(ui.ctx()));
 
         let dot_cy = rect.top() + row1_h / 2.0;
-        let reduced = theme::reduced_motion(ui.ctx());
-        let alpha = controls::breath_alpha(ui.input(|i| i.time), reduced);
-        ui.painter().circle_filled(
-            Pos2::new(rect.left() + 4.0, dot_cy),
-            3.0,
-            t.blue.gamma_multiply(alpha),
+        controls::paint_breathing_dot(
+            ui,
+            Pos2::new(rect.left() + theme::DOT_BOX.x / 2.0, dot_cy),
+            t.blue,
         );
-        if !reduced && ui.is_rect_visible(rect) {
-            ui.ctx().request_repaint_after(Duration::from_millis(80));
-        }
 
         let action_pos = Pos2::new(rect.left() + DOT_COL, dot_cy - action_galley.size().y / 2.0);
         let action_w = action_galley.size().x;

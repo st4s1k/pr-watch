@@ -61,6 +61,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("controls.rs::line_dot", "status-dot"),
     ("controls.rs::raw_dot", "status-dot"),
     ("controls.rs::breathing_dot", "status-dot"),
+    ("controls.rs::paint_breathing_dot", "status-dot"),
     ("icons.rs::paint", "icon"),
     ("icons.rs::image", "icon"),
     ("inline.rs::draw", "inline-pieces"),

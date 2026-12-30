@@ -114,3 +114,43 @@ fn the_unread_dot_stands_on_the_worded_buttons_top_right_corner_whole() {
         icon.right_top()
     );
 }
+
+#[test]
+fn bare_chat_button_draws_focus_ring_when_focused() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    fn has_focus_stroke(shape: &Shape) -> bool {
+        match shape {
+            Shape::Rect(rect) => rect.stroke.color == SPRING_NIGHT.focus && rect.stroke.width > 0.0,
+            Shape::Vec(many) => many.iter().any(has_focus_stroke),
+            _ => false,
+        }
+    }
+
+    let id = Rc::new(Cell::new(None));
+    let id_set = Rc::clone(&id);
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(200.0, 80.0))
+        .build_ui(move |ui| {
+            let resp = ChatButton {
+                about: "API-31",
+                words: false,
+                unread: false,
+            }
+            .show(ui);
+            id_set.set(Some(resp.id));
+        });
+    harness.step();
+    let id = id.get().expect("button id");
+    harness.ctx.memory_mut(|m| m.request_focus(id));
+    harness.step();
+    assert!(
+        harness
+            .output()
+            .shapes
+            .iter()
+            .any(|clipped| has_focus_stroke(&clipped.shape)),
+        "focused bare ChatButton must paint a focus ring"
+    );
+}

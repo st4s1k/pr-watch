@@ -512,3 +512,61 @@ fn hover_text_guard_catches_scratch_file() {
         ]
     );
 }
+
+const KEPT_HOVER_UI: &[(&str, usize)] = &[
+    ("crates/ui/src/loadmeter.rs", 1),
+    ("crates/window/src/rulesection.rs", 2),
+];
+
+fn hover_ui_counts(root: &Path, dirs: &[&str]) -> Vec<(String, usize)> {
+    let mut files = vec![];
+    for dir in dirs {
+        board_sources(&root.join(dir), &mut files);
+    }
+    let mut counts = vec![];
+    for file in files {
+        let rel = rel_path(root, &file);
+        let text = fs::read_to_string(&file).unwrap();
+        let n = text
+            .lines()
+            .filter(|raw| {
+                let line = raw.split("//").next().unwrap_or("");
+                line.contains(".on_hover_ui(")
+            })
+            .count();
+        if n > 0 {
+            counts.push((rel, n));
+        }
+    }
+    counts.sort_by(|a, b| a.0.cmp(&b.0));
+    counts
+}
+
+#[test]
+fn no_raw_hover_ui_outside_allowed() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let now = hover_ui_counts(&root, &["crates/ui/src", "crates/window/src"]);
+    let kept: Vec<(String, usize)> = KEPT_HOVER_UI
+        .iter()
+        .map(|(f, n)| (f.to_string(), *n))
+        .collect();
+    assert_eq!(
+        now, kept,
+        "use prw_ui::widgets::tooltip instead of raw .on_hover_ui("
+    );
+}
+
+#[test]
+fn hover_ui_guard_catches_scratch_file() {
+    let dir = std::env::temp_dir().join(format!("prw-hover-ui-guard-{}", std::process::id()));
+    let win_src = dir.join("crates/window/src");
+    fs::create_dir_all(&win_src).unwrap();
+    fs::write(
+        win_src.join("sample.rs"),
+        "let _ = r.on_hover_ui(|ui| { ui.label(\"x\"); });\n",
+    )
+    .unwrap();
+    let found = hover_ui_counts(&dir, &["crates/window/src"]);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(found, vec![("crates/window/src/sample.rs".to_string(), 1)]);
+}

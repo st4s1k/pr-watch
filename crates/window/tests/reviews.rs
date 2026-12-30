@@ -1410,6 +1410,14 @@ fn a_shown_reviews_pane_draws_again_while_its_read_is_out() {
     assert_eq!(reviews.next_wait(0.0, false), None);
 }
 
+fn label_line_count(harness: &Harness<'_, App>, line: &str) -> usize {
+    harness
+        .query_all_by_role(egui::Role::Label)
+        .filter_map(|node| node.accesskit_node().value())
+        .filter(|text| text.lines().any(|one| one == line))
+        .count()
+}
+
 #[test]
 fn a_review_row_hover_does_not_repeat_the_row() {
     let first = reviews_world().band.bands[0].rows[0].clone();
@@ -1423,8 +1431,8 @@ fn a_review_row_hover_does_not_repeat_the_row() {
         let row = harness.get_by_label(&first.label()).rect();
         harness.hover_at(egui::pos2(row.center().x, row.top() + theme::ROW / 2.0));
         harness.run_steps(8);
-        let title = harness.query_all_by_label(&first.title).count();
-        let words = harness.query_all_by_label(&first.words).count();
+        let title = label_line_count(&harness, &first.title);
+        let words = label_line_count(&harness, &first.words);
         (title, words)
     };
     assert_eq!(
@@ -1582,12 +1590,14 @@ fn calm_review_row_is_52px_with_four_fields_max_one_blocker_and_hover_details() 
 
         harness.hover_at(rect.center());
         harness.run_steps(6);
-        assert!(
-            harness.query_by_label("64 lines").is_some(),
+        assert_eq!(
+            label_line_count(&harness, "64 lines"),
+            1,
             "hover tooltip surfaces line count"
         );
-        assert!(
-            harness.query_by_label(&row_conflict.words).is_some(),
+        assert_eq!(
+            label_line_count(&harness, &row_conflict.words),
+            1,
             "hover tooltip surfaces prose words"
         );
     }

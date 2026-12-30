@@ -104,7 +104,10 @@ fn a_review_row_that_leaves_words_out_says_them_on_hover() {
         let at = harness.get_by_label(&label).rect();
         harness.hover_at(egui::pos2(at.center().x, at.top() + theme::ROW / 2.0));
         harness.run_steps(8);
-        harness.query_all_by_label(&whole).count()
+        painted(&harness)
+            .iter()
+            .filter(|text| text.words.contains(&whole))
+            .count()
     };
     assert_eq!(hovers(420.0, world.clone()), 1);
     assert_eq!(hovers(1600.0, world), 0, "nothing is left out");
@@ -251,4 +254,70 @@ fn a_review_with_changes_asked_shows_changes_requested_nowhere() {
         .map(|text| text.words)
         .collect();
     assert!(wrong.is_empty(), "found Changes requested: {wrong:?}");
+}
+
+#[test]
+fn review_row_tooltip_closes_on_escape() {
+    let mut world = reviews_world();
+    let row = &mut world.band.bands[0].rows[0];
+    row.repo = LONG_REPO.into();
+    let whole = format!("{LONG_REPO} #{} \u{b7} {}", row.number, row.by().unwrap());
+    let label = row.label();
+    let mut harness = reviews_at("reviews-look-escape.json", egui::vec2(420.0, 700.0), world);
+    let at = harness.get_by_label(&label).rect();
+    harness.hover_at(egui::pos2(at.center().x, at.top() + theme::ROW / 2.0));
+    harness.run_steps(8);
+    assert!(
+        painted(&harness)
+            .iter()
+            .any(|text| text.words.contains(&whole)),
+        "tooltip should be open on hover"
+    );
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(4);
+    assert!(
+        !painted(&harness)
+            .iter()
+            .any(|text| text.words.contains(&whole)),
+        "tooltip should close on Escape"
+    );
+}
+
+#[test]
+fn detail_button_draws_focus_ring_when_focused() {
+    use eframe::egui::epaint::Shape;
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    fn has_focus_stroke(shape: &Shape) -> bool {
+        match shape {
+            Shape::Rect(rect) => {
+                rect.stroke.color == theme::SPRING_NIGHT.focus && rect.stroke.width > 0.0
+            }
+            Shape::Vec(many) => many.iter().any(has_focus_stroke),
+            _ => false,
+        }
+    }
+
+    let id = Rc::new(Cell::new(None));
+    let id_set = Rc::clone(&id);
+    let mut harness = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, crate::common::setup)
+        .with_size(egui::vec2(120.0, 60.0))
+        .build_ui(move |ui| {
+            id_set.set(Some(
+                prw_window::rowactions::detail_button(ui, "api#212").id,
+            ));
+        });
+    harness.step();
+    let id = id.get().expect("detail button id");
+    harness.ctx.memory_mut(|m| m.request_focus(id));
+    harness.step();
+    assert!(
+        harness
+            .output()
+            .shapes
+            .iter()
+            .any(|clipped| has_focus_stroke(&clipped.shape)),
+        "focused detail_button must paint a focus ring"
+    );
 }

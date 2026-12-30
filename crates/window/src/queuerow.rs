@@ -231,11 +231,7 @@ impl QueueRowView<'_> {
         let cut_title = title_cut.then_some(row.title.as_str());
         let no_room = what_left_out.then_some(row.what.as_str());
         let hover: Vec<&str> = cut_title.into_iter().chain(no_room).collect();
-        if !hover.is_empty() {
-            painted.response = painted
-                .response
-                .on_hover_ui(|ui| hover.iter().for_each(|text| _ = ui.label(*text)));
-        }
+        painted.response = widgets::tooltip(painted.response, &hover.join("\n"));
         if opens {
             painted.response = painted.response.on_hover_cursor(CursorIcon::PointingHand);
         }

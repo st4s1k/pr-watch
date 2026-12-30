@@ -1,26 +1,39 @@
+#![forbid(unsafe_code)]
+
 pub struct Handles;
 
 impl Handles {
     pub fn uninherit_std() {
         #[cfg(windows)]
         {
-            use std::os::windows::io::AsRawHandle;
-            use windows_sys::Win32::Foundation::{
-                SetHandleInformation, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE,
-            };
+            use std::os::windows::io::AsHandle;
 
-            let handles = [
-                std::io::stdin().as_raw_handle(),
-                std::io::stdout().as_raw_handle(),
-                std::io::stderr().as_raw_handle(),
-            ];
-            for handle in handles {
-                if !handle.is_null() && handle != INVALID_HANDLE_VALUE {
-                    unsafe {
-                        SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0);
-                    }
-                }
+            let stdin = std::io::stdin();
+            let stdout = std::io::stdout();
+            let stderr = std::io::stderr();
+            for handle in [stdin.as_handle(), stdout.as_handle(), stderr.as_handle()] {
+                Self::uninherit(handle);
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    fn uninherit(handle: std::os::windows::io::BorrowedHandle<'_>) {
+        use std::os::windows::io::AsRawHandle;
+        use win_handles_sys::{set_handle_information, HandleFlags};
+        use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+
+        let raw = handle.as_raw_handle();
+        if !raw.is_null() && raw != INVALID_HANDLE_VALUE {
+            if let Err(why) =
+                set_handle_information(handle, HandleFlags::INHERIT, HandleFlags::NONE)
+            {
+                tracing::debug!(%why, "could not clear inherit flag on std handle");
             }
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/handles.rs"]
+mod tests;

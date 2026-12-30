@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from Windows handle handling
+
+- **Fixed** Nothing changes for you, only internal cleanup. `Handles::uninherit_std` now clears `HANDLE_FLAG_INHERIT` through `win-handles-sys` instead of an `unsafe` FFI block.
+- **Changed** `handles.rs` now forbids `unsafe_code` at compile time and adds regression tests for handle inheritance.
+
 ### Removed unsafe code from stack-on-term test wrapper
 
 - **Fixed** Nothing changes for you, only internal test cleanup. `stack-on-term` now handles `SIGTERM`, process groups, and child waits without `unsafe` blocks.

@@ -44,6 +44,7 @@ crossbeam-utils.workspace = true
 libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+win-handles-sys.workspace = true
 windows-sys.workspace = true
 
 [dev-dependencies]

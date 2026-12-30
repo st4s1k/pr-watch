@@ -4497,6 +4497,7 @@ dependencies = [
  "tracing",
  "vt100",
  "which",
+ "win-handles-sys",
  "windows-sys 0.61.2",
 ]
 
@@ -7544,6 +7545,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bae2f2b2b816647a1cab1acc91f5bd20812d53cb344382635ec2181940c8034f"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "win-handles-sys"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6cc5af90e594f9bcafad8fbe66c5c254885b6e70aeff3d84d58479274cb2b4b"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

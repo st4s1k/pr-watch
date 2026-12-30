@@ -55,7 +55,7 @@ impl Computer {
     pub fn own_cpu() -> Option<Duration> {
         #[cfg(unix)]
         {
-            cpu_used(libc::RUSAGE_SELF)
+            cpu_used(nix::sys::resource::UsageWho::RUSAGE_SELF)
         }
         #[cfg(not(unix))]
         {
@@ -83,7 +83,7 @@ impl Computer {
     pub fn child_cpu() -> Option<Duration> {
         #[cfg(unix)]
         {
-            cpu_used(libc::RUSAGE_CHILDREN)
+            cpu_used(nix::sys::resource::UsageWho::RUSAGE_CHILDREN)
         }
         #[cfg(not(unix))]
         {
@@ -137,18 +137,17 @@ impl Computer {
 }
 
 #[cfg(unix)]
-fn cpu_used(who: libc::c_int) -> Option<Duration> {
-    let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
-    let got = unsafe { libc::getrusage(who, &raw mut usage) };
-    let spent = |time: libc::timeval| {
+fn cpu_used(who: nix::sys::resource::UsageWho) -> Option<Duration> {
+    let usage = nix::sys::resource::getrusage(who).ok()?;
+    let spent = |time: nix::sys::time::TimeVal| {
         Duration::new(
-            u64::try_from(time.tv_sec).unwrap_or_default(),
-            u32::try_from(time.tv_usec)
+            u64::try_from(time.tv_sec()).unwrap_or_default(),
+            u32::try_from(time.tv_usec())
                 .unwrap_or_default()
                 .saturating_mul(1000),
         )
     };
-    (got == 0).then(|| spent(usage.ru_utime) + spent(usage.ru_stime))
+    Some(spent(usage.user_time()) + spent(usage.system_time()))
 }
 
 #[cfg(unix)]

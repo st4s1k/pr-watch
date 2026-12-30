@@ -192,3 +192,13 @@ fn windows_alive_has_no_unsafe_code() {
         "computer.rs must not call CloseHandle directly"
     );
 }
+
+#[test]
+fn cpu_used_has_no_unsafe_code() {
+    let source = include_str!("../computer.rs");
+    let slice = fn_slice(source, "fn cpu_used(");
+    assert!(
+        !slice.lines().any(has_unsafe_token),
+        "cpu_used must not use unsafe code"
+    );
+}

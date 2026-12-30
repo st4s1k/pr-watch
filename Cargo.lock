@@ -6424,6 +6424,7 @@ dependencies = [
  "libc",
  "num-traits",
  "prw-processes",
+ "rustix 1.1.6",
  "serde_json",
  "signal-hook",
 ]

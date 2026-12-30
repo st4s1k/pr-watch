@@ -63,6 +63,27 @@ fn planted_exit_42() {
     std::process::exit(42);
 }
 
+#[test]
+#[ignore = "planted grandchild sleeper for stack-on-term test"]
+fn planted_sleeper() {
+    std::thread::sleep(Duration::from_secs(30));
+}
+
+#[test]
+#[ignore = "planted process group target for stack-on-term test"]
+fn planted_with_grandchild() {
+    let current = std::env::current_exe().unwrap();
+    let mut grand = Command::new(&current)
+        .args(["--exact", "stack_on_term::planted_sleeper", "--ignored"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    println!("READY {} {}", std::process::id(), grand.id());
+    let _ = std::io::stdout().flush();
+    let _ = grand.wait();
+}
+
 fn function_body<'a>(source: &'a str, name: &str) -> &'a str {
     let needle = format!("fn {name}(");
     let start = source
@@ -155,6 +176,114 @@ fn term_signal_uses_signal_hook_consts_and_returns_128_plus_sigterm() {
     assert_eq!(signaled, 0, "kill -SIGTERM -{wrapper_pgid} failed");
     let status = child.wait().unwrap();
     assert_eq!(status.code(), Some(128 + libc::SIGTERM));
+}
+
+fn wait_for_esrch(
+    mut probe: impl FnMut() -> Result<(), Option<i32>>,
+    timeout: Duration,
+) -> Result<(), String> {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        match probe() {
+            Err(Some(code)) if code == libc::ESRCH => return Ok(()),
+            Err(other) => return Err(format!("unexpected errno {other:?}")),
+            Ok(()) if std::time::Instant::now() >= deadline => {
+                return Err("process still alive past deadline".to_string());
+            }
+            Ok(()) => std::thread::sleep(Duration::from_millis(10)),
+        }
+    }
+}
+
+fn wait_until_gone(pid: i32) {
+    let result = wait_for_esrch(
+        || {
+            if unsafe { libc::kill(pid, 0) } == 0 {
+                Ok(())
+            } else {
+                Err(std::io::Error::last_os_error().raw_os_error())
+            }
+        },
+        Duration::from_secs(2),
+    );
+    assert!(
+        result.is_ok(),
+        "pid {pid} still alive after wrapper exit: {}",
+        result.unwrap_err()
+    );
+}
+
+#[test]
+fn wait_for_esrch_polls_until_process_is_reaped() {
+    let mut attempts = 0usize;
+    let res = wait_for_esrch(
+        || {
+            attempts += 1;
+            if attempts < 3 {
+                Ok(())
+            } else {
+                Err(Some(libc::ESRCH))
+            }
+        },
+        Duration::from_secs(1),
+    );
+    assert_eq!(res, Ok(()));
+    assert_eq!(attempts, 3);
+
+    let timed_out = wait_for_esrch(|| Ok(()), Duration::from_millis(20));
+    assert!(timed_out.is_err());
+}
+
+#[test]
+fn terminate_child_sends_sigterm_to_process_group_without_unsafe() {
+    let source = include_str!("../src/bin/stack-on-term.rs");
+    let body = function_body(source, "terminate_child");
+    assert!(
+        !body.contains("libc::SIGTERM"),
+        "terminate_child must not send SIGTERM through unsafe libc::kill"
+    );
+
+    let current = std::env::current_exe().unwrap();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));
+    cmd.arg(&current)
+        .args([
+            "--exact",
+            "stack_on_term::planted_with_grandchild",
+            "--ignored",
+            "--nocapture",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0);
+    let mut child = cmd
+        .spawn()
+        .unwrap_or_else(|why| panic!("spawn stack-on-term: {why}"));
+    let wrapper_pgid = i32::try_from(child.id()).unwrap();
+    let reader = BufReader::new(child.stdout.take().unwrap());
+    let mut pids: Option<(i32, i32)> = None;
+    for line in reader.lines() {
+        let line = line.unwrap();
+        if let Some(rest) = line.strip_prefix("READY ") {
+            let mut parts = rest.split_whitespace();
+            let first = parts.next().unwrap().parse().unwrap();
+            let second = parts.next().unwrap().parse().unwrap();
+            pids = Some((first, second));
+            break;
+        }
+    }
+    let (child_pid, grand_pid) = pids.expect("planted process group printed READY <pid> <grand>");
+    let signaled = unsafe { libc::kill(-wrapper_pgid, libc::SIGTERM) };
+    assert_eq!(signaled, 0, "kill -SIGTERM -{wrapper_pgid} failed");
+    let status = child.wait().unwrap();
+    assert!(!status.success(), "expected non-zero exit, got {status}");
+
+    let alive = unsafe { libc::kill(child_pid, 0) };
+    assert_eq!(alive, -1, "pid {child_pid} still alive after wrapper exit");
+    assert_eq!(
+        std::io::Error::last_os_error().raw_os_error(),
+        Some(libc::ESRCH)
+    );
+    wait_until_gone(grand_pid);
 }
 
 #[test]

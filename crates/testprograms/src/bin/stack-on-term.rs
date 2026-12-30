@@ -1,5 +1,7 @@
 #[cfg(unix)]
 mod unix {
+    use rustix::io::Errno;
+    use rustix::process::{kill_process_group, Pid, Signal};
     use std::env;
     use std::io::{self, Read, Write};
     use std::os::unix::process::CommandExt;
@@ -169,10 +171,19 @@ mod unix {
         }
     }
 
-    fn terminate_child(child_pid: i32) {
-        unsafe {
-            libc::kill(-child_pid, libc::SIGTERM);
+    fn signal_process_group(child_pid: i32, signal: Signal, label: &str) {
+        let Some(pgid) = Pid::from_raw(child_pid) else {
+            return;
+        };
+        if let Err(why) = kill_process_group(pgid, signal) {
+            if why != Errno::SRCH {
+                eprintln!("stack-on-term: killpg {label} failed: {why}");
+            }
         }
+    }
+
+    fn terminate_child(child_pid: i32) {
+        signal_process_group(child_pid, Signal::TERM, "SIGTERM");
         let deadline = Instant::now() + TERM_WAIT;
         let mut status: libc::c_int = 0;
         loop {

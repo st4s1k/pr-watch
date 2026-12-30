@@ -58,7 +58,7 @@ fn a_fix_does_not_start_beside_a_session_that_cannot_be_read() {
 #[test]
 fn a_damaged_session_of_another_ticket_leaves_the_start_alone() {
     let said = start_beside("other-unread", "ORD-9", 1);
-    assert!(said.is_ok(), "{said:?}");
+    assert_eq!(said.unwrap(), "ORD-5: started, session ORD-5-orders-plan");
 }
 
 #[test]

@@ -4,11 +4,12 @@ use crate::logrow::{self, LogRow};
 use crate::logs::{LogLine, LogName, LogsState, ALL, SCROLLED_DOWN};
 use crate::longlist::LongList;
 use crate::recent::{RecentKind, RecentKindUi};
-use eframe::egui::{self, Frame, IdSalt, Margin, OpenUrl, RichText, Ui};
+use eframe::egui::{self, Frame, IdSalt, Margin, RichText, Ui};
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
+use prw_ui::weburl::WebUrl;
 use prw_ui::widgets::{self, FoldNote};
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -248,7 +249,7 @@ impl LogsPane<'_> {
         }
         .show(ui);
         if let (true, Some(url)) = (row.clicked(), url) {
-            ui.ctx().open_url(OpenUrl::new_tab(url));
+            WebUrl::open(ui.ctx(), url);
         }
     }
 

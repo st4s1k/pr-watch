@@ -8,14 +8,15 @@ use crate::chattext::{ChatText, ChatView};
 use crate::picturedialog::PictureDialog;
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
-    Align, Color32, Context, CornerRadius, Frame, Layout, OpenUrl, OutputCommand, Plugin, Rect,
-    Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
+    Align, Color32, Context, CornerRadius, Frame, Layout, OutputCommand, Plugin, Rect, Response,
+    RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
 };
 use prw_ui::controls;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::surface::Held;
 use prw_ui::surfaceview::{SurfaceGo, SurfaceView};
 use prw_ui::theme::{self, Palette};
+use prw_ui::weburl::WebUrl;
 use prw_ui::widgets;
 use serde_json::Value;
 use std::cell::Cell;
@@ -398,10 +399,10 @@ impl MessageView<'_> {
                 if at + 2 < sources.len() {
                     ui.spacing_mut().item_spacing.x = theme::NO_GAP;
                 }
-                let web = source.link.starts_with("http://") || source.link.starts_with("https://");
+                let web = WebUrl::is_allowed(&source.link);
                 if web {
                     if widgets::link(ui, &source.label, true).clicked() {
-                        ui.ctx().open_url(OpenUrl::new_tab(&source.link));
+                        WebUrl::open(ui.ctx(), &source.link);
                     }
                 } else {
                     ui.label(RichText::new(&source.label).color(t.muted));

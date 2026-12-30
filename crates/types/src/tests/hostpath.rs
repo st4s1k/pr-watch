@@ -78,6 +78,34 @@ fn file_uri_round_trips_drive_share_unix_and_home() {
 }
 
 #[test]
+fn file_uri_matches_scheme_ascii_case_insensitively() {
+    assert_eq!(
+        HostPath::from_file_uri(System::Mac, "FILE:///Applications/Test.app").as_deref(),
+        Some("/Applications/Test.app")
+    );
+    assert_eq!(
+        HostPath::from_file_uri(System::Linux, "File:///tmp/report.md").as_deref(),
+        Some("/tmp/report.md")
+    );
+    assert_eq!(
+        HostPath::from_file_uri(System::Windows, "FILE:///C:/a/b").as_deref(),
+        Some(r"C:\a\b")
+    );
+    assert_eq!(
+        HostPath::from_file_uri(System::Mac, "FiLe://~/Team%20Notes.md").as_deref(),
+        Some("~/Team%20Notes.md")
+    );
+    for other in [
+        "https://example.com",
+        "smb://host/share",
+        "applescript://com.apple.scripteditor",
+        "file:/Applications/Test.app",
+    ] {
+        assert_eq!(HostPath::from_file_uri(System::Mac, other), None, "{other}");
+    }
+}
+
+#[test]
 fn windows_path_comparison_ignores_ascii_case_and_slash_direction() {
     assert!(HostPath::is_under_for(
         System::Windows,

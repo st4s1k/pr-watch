@@ -1,9 +1,10 @@
 use crate::myprs::Watched;
-use eframe::egui::{CursorIcon, OpenUrl, Pos2, Role, Sense, Stroke, Ui, WidgetInfo};
+use eframe::egui::{CursorIcon, Pos2, Role, Sense, Stroke, Ui, WidgetInfo};
 use prw_answers::logs::LogLine;
 pub use prw_answers::mineparts::{FailingCheck, MainCi, MainCiState, RunningCheck};
 use prw_types::clock;
 use prw_ui::theme;
+use prw_ui::weburl::WebUrl;
 use prw_ui::widgets;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,12 +43,20 @@ impl<'a> CiDot<'a> {
             DotLook::Red => ci
                 .failing
                 .iter()
-                .find_map(|check| non_empty(&check.url).map(ToString::to_string))
+                .find_map(|check| {
+                    non_empty(&check.url)
+                        .filter(|url| WebUrl::is_allowed(url))
+                        .map(ToString::to_string)
+                })
                 .or_else(|| self.commit_checks_url(ci)),
             DotLook::Running => ci
                 .going
                 .iter()
-                .find_map(|check| non_empty(&check.url).map(ToString::to_string))
+                .find_map(|check| {
+                    non_empty(&check.url)
+                        .filter(|url| WebUrl::is_allowed(url))
+                        .map(ToString::to_string)
+                })
                 .or_else(|| self.commit_checks_url(ci)),
             DotLook::Green => self.commit_checks_url(ci),
             DotLook::Error | DotLook::Grey => None,
@@ -130,8 +139,7 @@ impl<'a> CiDot<'a> {
         };
         let response = widgets::tooltip(response, &self.hover(clock::now()));
         if let Some(target) = url.filter(|_| response.clicked()) {
-            ui.ctx().open_url(OpenUrl::new_tab(target));
-            return true;
+            return WebUrl::open(ui.ctx(), &target);
         }
         false
     }

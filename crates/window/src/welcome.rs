@@ -4,11 +4,12 @@ use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settings::{Section, SettingsAsk};
 use crate::tokenrow::{GithubTokens, TokenRow};
-use eframe::egui::{Frame, OpenUrl, RichText, ScrollArea, Ui};
+use eframe::egui::{Frame, RichText, ScrollArea, Ui};
 pub use prw_answers::welcome::{Choice, MissingRow, Welcome};
 use prw_core::tokens::TokenPlace;
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
+use prw_ui::weburl::WebUrl;
 use prw_ui::{theme, widgets};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -257,7 +258,7 @@ impl WelcomePane<'_> {
                 .then_some(go)
         } else {
             if !row.link.is_empty() && widgets::link(ui, &row.button, true).clicked() {
-                ui.ctx().open_url(OpenUrl::new_tab(&row.link));
+                WebUrl::open(ui.ctx(), &row.link);
             }
             None
         };

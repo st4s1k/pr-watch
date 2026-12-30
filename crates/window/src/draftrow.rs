@@ -1,7 +1,8 @@
 use crate::draft::Draft;
 use crate::draftstate::DraftState;
-use eframe::egui::{OpenUrl, Ui};
+use eframe::egui::Ui;
 use prw_ui::draftrow::{DraftRow as Row, DraftRowGo};
+use prw_ui::weburl::WebUrl;
 use prw_ui::widgets;
 use std::path::PathBuf;
 
@@ -70,7 +71,7 @@ impl DraftRow<'_> {
                 link: &said.link,
             };
             if made.show(ui) == Some(DraftRowGo::Link) {
-                ui.ctx().open_url(OpenUrl::new_tab(&said.link));
+                WebUrl::open(ui.ctx(), &said.link);
             }
             return None;
         }

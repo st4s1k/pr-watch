@@ -16,6 +16,7 @@ use prw_ui::parts;
 use prw_ui::spin::Spin;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette, Tone};
+use prw_ui::weburl::WebUrl;
 use prw_ui::widgets::{self, FoldNote};
 
 const ALL: &str = "All";
@@ -86,8 +87,7 @@ impl ErrorsPane<'_> {
             )
             .clicked()
             {
-                ui.ctx()
-                    .open_url(egui::OpenUrl::new_tab(HelpLinks::current_bug_report_url()));
+                WebUrl::open(ui.ctx(), &HelpLinks::current_bug_report_url());
             }
         });
     }
@@ -538,7 +538,7 @@ impl ErrorsPane<'_> {
             if let Some(words) = row.link_words() {
                 let url = row.link.as_deref().unwrap_or_default();
                 if widgets::link(ui, words, true).clicked() {
-                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                    WebUrl::open(ui.ctx(), url);
                 }
             }
             let copy = CopyLink::words(ui, &row.id, "Copy details");

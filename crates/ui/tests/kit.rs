@@ -317,6 +317,8 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "whole.rs::count",
     "wholefacts.rs::of",
     "wholefacts.rs::first_width",
+    "weburl.rs::is_allowed",
+    "weburl.rs::open",
 ];
 
 fn public_fns_in_ui() -> BTreeSet<String> {

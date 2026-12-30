@@ -171,6 +171,72 @@ fn a_web_link_still_goes_to_the_browser() {
     let (log, urls) = logged("https://example.com/a", &dir);
     assert_eq!(log, "");
     assert_eq!(urls, ["https://example.com/a"]);
+    let (log, urls) = logged("http://example.com/b", &dir);
+    assert_eq!(log, "");
+    assert_eq!(urls, ["http://example.com/b"]);
+}
+
+#[test]
+fn an_uppercase_file_uri_resolves_as_a_local_path_and_blocks_bundles_and_scripts() {
+    let dir = sandbox("upper-file");
+    let app = folder(&dir, "Test.app");
+    let app_uri = format!(
+        "FILE://{}",
+        prw_types::hostpath::HostPath::to_file_uri(prw_types::System::current(), &app)
+            .strip_prefix("file://")
+            .unwrap()
+    );
+    let script = file(&dir, "payload.command");
+    let script_uri = format!(
+        "File://{}",
+        prw_types::hostpath::HostPath::to_file_uri(prw_types::System::current(), &script)
+            .strip_prefix("file://")
+            .unwrap()
+    );
+    let doc = file(&dir, "notes.md");
+    let doc_uri = format!(
+        "FILE://{}",
+        prw_types::hostpath::HostPath::to_file_uri(prw_types::System::current(), &doc)
+            .strip_prefix("file://")
+            .unwrap()
+    );
+
+    assert_eq!(ChatAddress(&app_uri).path(), Some(PathBuf::from(&app)));
+    assert!(!opens(&app_uri));
+    let (log, urls) = logged(&app_uri, &dir);
+    assert_eq!(what(&log), "reveal");
+    assert_eq!(urls, Vec::<String>::new());
+
+    assert_eq!(
+        ChatAddress(&script_uri).path(),
+        Some(PathBuf::from(&script))
+    );
+    assert!(!opens(&script_uri));
+    let (log, urls) = logged(&script_uri, &dir);
+    assert_eq!(what(&log), "reveal");
+    assert_eq!(urls, Vec::<String>::new());
+
+    let (log, urls) = logged(&doc_uri, &dir);
+    assert_eq!(what(&log), "open");
+    assert_eq!(urls, Vec::<String>::new());
+}
+
+#[test]
+fn non_http_schemes_are_rejected_before_open_url() {
+    let dir = sandbox("reject-schemes");
+    for address in [
+        "file:/Applications/Test.app",
+        "file://relative/path",
+        "FILE://relative/path",
+        "smb://host/share",
+        "applescript://com.apple.scripteditor",
+        "javascript:alert(1)",
+        "data:text/html,hello",
+    ] {
+        let (log, urls) = logged(address, &dir);
+        assert_eq!(log, "", "{address}");
+        assert_eq!(urls, Vec::<String>::new(), "{address}");
+    }
 }
 
 fn said_by_the_session(text: &str, activity: Option<Value>) -> Told {

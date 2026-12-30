@@ -27,7 +27,8 @@ use crate::tickets::TicketsRead;
 use crate::tool::Tool;
 use crate::usagepane::UsageGo;
 use crate::welcome::{Go, WelcomeOut};
-use eframe::egui::{self, Context};
+use eframe::egui::Context;
+use prw_ui::weburl::WebUrl;
 
 #[derive(Default)]
 pub struct Asked {
@@ -70,7 +71,9 @@ impl Asked {
             .take()
             .and_then(|g| app.state.activity.go(g, &*app.prw))
         {
-            Some(ActivityOut::Open(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+            Some(ActivityOut::Open(url)) => {
+                WebUrl::open(ctx, &url);
+            }
             Some(ActivityOut::Settings) => app.focus_pane(Pane::Settings),
             None => {}
         }
@@ -233,7 +236,9 @@ impl Asked {
             }
             Some(ChatOut::FocusDraft) => app.focus_pane(Pane::Draft),
             Some(ChatOut::CloseDraft) => app.close_pane(Pane::Draft),
-            Some(ChatOut::Url(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+            Some(ChatOut::Url(url)) => {
+                WebUrl::open(ctx, &url);
+            }
             Some(ChatOut::Ask(ask)) => app.state.asking = Some(ask),
             None => {}
         }

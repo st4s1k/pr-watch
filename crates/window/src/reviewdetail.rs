@@ -14,12 +14,11 @@ use crate::reviews::{
 use crate::reviewspane::ReviewsGo;
 use crate::reviewstages::ReviewStages;
 use crate::running::{PrOf, Running};
-use eframe::egui::{
-    self, containers::Sides, Frame, Margin, OpenUrl, RichText, ScrollArea, Stroke, Ui,
-};
+use eframe::egui::{self, containers::Sides, Frame, Margin, RichText, ScrollArea, Stroke, Ui};
 use prw_types::AskFor;
 use prw_ui::spin::Spin;
 use prw_ui::summaryfold::SummaryFold;
+use prw_ui::weburl::WebUrl;
 use prw_ui::widgets::{self, selectable};
 use prw_ui::{controls, parts, theme};
 
@@ -475,7 +474,7 @@ impl ReviewDetail<'_> {
     }
 
     fn pill(ui: &mut Ui, pill: &CardPill) {
-        let url = pill.url.as_deref().filter(|url| !url.is_empty());
+        let url = pill.url.as_deref().filter(|url| WebUrl::is_allowed(url));
         let drawn = match url {
             Some(_) => parts::pill_link(ui, &pill.words, pill.tone.pill(), pill.busy),
             None => parts::pill(ui, &pill.words, pill.tone.pill(), pill.busy),
@@ -486,7 +485,7 @@ impl ReviewDetail<'_> {
             widgets::tooltip(drawn, &pill.tip)
         };
         if let Some(url) = url.filter(|_| drawn.clicked()) {
-            ui.ctx().open_url(OpenUrl::new_tab(url));
+            WebUrl::open(ui.ctx(), url);
         }
     }
 

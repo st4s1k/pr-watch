@@ -18,6 +18,7 @@ use crate::traymenu::{Choice, TrayMenu};
 use crate::updateline::UpdateState;
 use eframe::egui::{self, Context};
 use prw_answers::uninstall::AppFate;
+use prw_ui::weburl::WebUrl;
 use std::path::Path;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
 use std::time::Duration;
@@ -451,7 +452,7 @@ impl ShellHost {
         match outside {
             Outside::CheckNow => Some(PanelEffect::CheckNow),
             Outside::Url(url) => {
-                ctx.open_url(egui::OpenUrl::new_tab(url));
+                WebUrl::open(ctx, &url);
                 None
             }
             Outside::Pane(pane) => {
@@ -571,7 +572,9 @@ impl ShellHost {
                     cards.push(key);
                     presence.show(ctx);
                 }
-                Told::Heard(Heard::Link(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+                Told::Heard(Heard::Link(url)) => {
+                    WebUrl::open(ctx, &url);
+                }
                 Told::Heard(Heard::Show) => presence.show(ctx),
             }
         }

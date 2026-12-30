@@ -25,4 +25,5 @@ mod tabrow;
 mod theme;
 mod themes;
 mod usage;
+mod weburl;
 mod wholefacts;

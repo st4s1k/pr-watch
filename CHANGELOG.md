@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Restrict clicked links to web addresses and safe local files
+
+- **Fixed** Clicked links in the window now open only `http://` and `https://` web addresses in your browser.
+  Mixed-case `file://` links now resolve as local paths and follow the file safety check.
+  Links with other schemes such as `smb://` or `applescript://` no longer open.
+
 ### Unify PR row tooltips, live-line dot, and icon buttons
 - **Fixed** Review and queue row tooltips now avoid pane headers and close when you press Escape.
 - **Fixed** The live-line dot uses the light-theme mark colour, and detail and bare chat buttons show keyboard focus rings and theme hover fills.

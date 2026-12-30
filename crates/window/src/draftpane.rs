@@ -10,8 +10,8 @@ use crate::textline::TextLine;
 use eframe::egui::emath::GuiRounding;
 use eframe::egui::epaint::RectShape;
 use eframe::egui::{
-    Align, Align2, Frame, Label, Margin, OpenUrl, Panel, Response, RichText, ScrollArea, Shape,
-    StrokeKind, TextEdit, TextStyle, Ui, Vec2,
+    Align, Align2, Frame, Label, Margin, Panel, Response, RichText, ScrollArea, Shape, StrokeKind,
+    TextEdit, TextStyle, Ui, Vec2,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
@@ -20,6 +20,7 @@ use prw_ui::factdot::FactDot;
 use prw_ui::icons::Icon;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
+use prw_ui::weburl::WebUrl;
 use prw_ui::widgets;
 
 const FIELDS: f32 = 280.0;
@@ -137,7 +138,7 @@ impl DraftPane<'_> {
                 prw_ui::controls::dot(ui, t.green, true);
                 ui.label(RichText::new(&said.message).color(t.text));
                 if !said.link.is_empty() && widgets::link(ui, "Open in Jira", true).clicked() {
-                    ui.ctx().open_url(OpenUrl::new_tab(&said.link));
+                    WebUrl::open(ui.ctx(), &said.link);
                 }
             });
             return;

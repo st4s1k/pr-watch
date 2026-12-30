@@ -30,6 +30,7 @@ use prw_ui::factdot::FactDot;
 use prw_ui::icons::Icon;
 use prw_ui::summaryfold::SummaryFold;
 use prw_ui::theme;
+use prw_ui::weburl::WebUrl;
 use prw_ui::widgets;
 
 pub const NONE_PICKED: &str = "Pick a ticket in My tickets";
@@ -256,7 +257,9 @@ impl TicketDetail<'_> {
                     *outs.asking = Some(ask);
                 }
             }
-            Does::Open(url) => ui.ctx().open_url(eframe::egui::OpenUrl::new_tab(url)),
+            Does::Open(url) => {
+                WebUrl::open(ui.ctx(), &url);
+            }
             Does::Watch(session) => *outs.watch = Some(session),
             Does::Show(show) => *outs.show = Some(show),
         }

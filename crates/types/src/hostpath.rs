@@ -190,7 +190,7 @@ impl HostPath {
     }
 
     pub fn from_file_uri(system: System, uri: &str) -> Option<String> {
-        let rest = uri.strip_prefix("file://")?;
+        let rest = Self::strip_file_scheme(uri)?;
         if rest.starts_with("~/") || (system == System::Windows && rest.starts_with("~\\")) {
             return Some(rest.to_string());
         }
@@ -211,6 +211,11 @@ impl HostPath {
                 Some(rest.to_string())
             }
         }
+    }
+
+    fn strip_file_scheme(uri: &str) -> Option<&str> {
+        let prefix = uri.get(..7)?;
+        prefix.eq_ignore_ascii_case("file://").then(|| &uri[7..])
     }
 
     pub fn root_of(path: &Path) -> PathBuf {

@@ -24,6 +24,7 @@ use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
 use eframe::egui::{self, text::LayoutJob, IdSalt, Rect, Stroke, TextFormat, Ui};
 use prw_types::StateVersion;
 use prw_ui::theme::{self, Palette};
+use prw_ui::weburl::WebUrl;
 use prw_ui::widgets::{self, FoldNote};
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
@@ -551,7 +552,9 @@ impl Opening<'_> {
                     *self.asking = Some(ask);
                 }
             }
-            Does::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
+            Does::Open(url) => {
+                WebUrl::open(ui.ctx(), &url);
+            }
             Does::Watch(session) => *self.watch = Some(session),
             Does::Show(show) => *self.show = Some(show),
         }

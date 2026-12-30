@@ -2,9 +2,10 @@ use crate::logrow::LogRow;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
 use crate::recent::{RecentItem, RecentItemUi, RecentKind, RecentKindUi, RecentState};
-use eframe::egui::{self, Frame, Margin, OpenUrl, ScrollArea, Ui};
+use eframe::egui::{self, Frame, Margin, ScrollArea, Ui};
 use prw_types::clock;
 use prw_ui::theme;
+use prw_ui::weburl::WebUrl;
 use std::borrow::Cow;
 
 const NOTHING_YET: &str = "Nothing yet. What happens on the PRs you watch shows here.";
@@ -87,7 +88,7 @@ impl RecentPane<'_> {
         }
         match url {
             Some(url) => {
-                ui.ctx().open_url(OpenUrl::new_tab(url));
+                WebUrl::open(ui.ctx(), url);
                 None
             }
             None => update.then_some(RecentGo::Update),

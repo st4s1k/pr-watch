@@ -366,3 +366,28 @@ fn clicking_a_dot_opens_its_checks_url_without_switching_repo_filter() {
     );
     assert_eq!(harness.state().repo_filter.as_deref(), Some("green-repo"));
 }
+
+#[test]
+fn non_http_check_urls_are_rejected_and_not_opened() {
+    for bad in [
+        "FILE:///Applications/Test.app",
+        "file:///Applications/Test.app",
+        "smb://host/share",
+        "applescript://com.apple.scripteditor",
+    ] {
+        let watched = repo(
+            "unsafe",
+            Some(MainCi {
+                state: MainCiState::Red,
+                failing: vec![FailingCheck {
+                    name: "build".into(),
+                    url: bad.into(),
+                    at: String::new(),
+                }],
+                ..Default::default()
+            }),
+            "",
+        );
+        assert_eq!(CiDot::of(&watched).url(), None, "{bad}");
+    }
+}

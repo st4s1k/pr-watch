@@ -744,7 +744,7 @@ pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
         text = text.underline();
     }
     if solid_when_disabled(ui, |ui| ui.link(text)).clicked() {
-        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+        crate::weburl::WebUrl::open(ui.ctx(), url);
     }
 }
 

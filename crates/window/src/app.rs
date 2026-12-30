@@ -664,7 +664,7 @@ impl App {
         }
         for action in actions {
             if let Some(url) = self.menu_action(action) {
-                ctx.open_url(egui::OpenUrl::new_tab(url));
+                prw_ui::weburl::WebUrl::open(ctx, &url);
             } else {
                 self.presence.show(ctx);
             }

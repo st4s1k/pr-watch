@@ -1,9 +1,10 @@
-use eframe::egui::{Context, OpenUrl};
+use eframe::egui::Context;
 use prw_core::open::Target;
 use prw_core::OpenError;
 use prw_types::computer::Computer;
 use prw_types::hostpath::HostPath;
 use prw_types::System;
+use prw_ui::weburl::WebUrl;
 use std::path::{Path, PathBuf};
 
 const PLAIN_TYPES: [&str; 15] = [
@@ -103,7 +104,7 @@ impl ChatAddress<'_> {
     pub fn click(&self, ctx: &Context) -> Option<PathBuf> {
         let path = self.path();
         if path.is_none() {
-            ctx.open_url(OpenUrl::new_tab(self.0));
+            WebUrl::open(ctx, self.0);
         }
         path
     }

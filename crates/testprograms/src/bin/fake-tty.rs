@@ -40,7 +40,9 @@ fn log_start(arguments: &[String]) {
         .collect();
     let line = serde_json::json!({"first": arguments.first(), "env": got});
     let starts = std::path::Path::new(&home).join("claude-starts.jsonl");
-    let _ = testprograms::LineLog::at(starts).append(line);
+    if let Err(why) = testprograms::LineLog::at(starts).append(line) {
+        eprintln!("fake tty: starts log write failed: {why}");
+    }
 }
 
 fn main() {
@@ -65,7 +67,9 @@ fn main() {
             "cwd": std::env::current_dir().ok(),
             "env": env,
         });
-        let _ = testprograms::LineLog::at(file).append(started);
+        if let Err(why) = testprograms::LineLog::at(file).append(started) {
+            eprintln!("fake tty: args log write failed: {why}");
+        }
     }
     if arguments.first().is_some_and(|word| word == "-p") {
         let answer = std::env::var_os("FAKE_CLAUDE_ANSWER")
@@ -117,9 +121,15 @@ fn hear_first_prompt(arguments: &[String]) {
         .spawn();
     if let Ok(mut child) = spawned {
         if let Some(mut stdin) = child.stdin.take() {
-            let _ = writeln!(stdin, "{}", serde_json::json!({"prompt": prompt}));
+            if let Err(why) = writeln!(stdin, "{}", serde_json::json!({"prompt": prompt})) {
+                if why.kind() != std::io::ErrorKind::BrokenPipe {
+                    eprintln!("fake tty: hook stdin write failed: {why}");
+                }
+            }
         }
-        let _ = child.wait();
+        if let Err(why) = child.wait() {
+            eprintln!("fake tty: hook wait failed: {why}");
+        }
     }
 }
 
@@ -127,5 +137,7 @@ fn log_line(line: &str) {
     let Some(log) = std::env::var_os("FAKE_TTY_LOG") else {
         return;
     };
-    let _ = testprograms::LineLog::at(log).append(line);
+    if let Err(why) = testprograms::LineLog::at(log).append(line) {
+        eprintln!("fake tty: line log write failed: {why}");
+    }
 }

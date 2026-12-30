@@ -1,5 +1,4 @@
-use std::fs::OpenOptions;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -16,7 +15,9 @@ fn main() -> ExitCode {
     let mut items = read(&store);
     if args.first().is_some_and(|word| word == "-i") {
         let mut input = String::new();
-        let _ = std::io::stdin().read_to_string(&mut input);
+        if let Err(why) = std::io::stdin().read_to_string(&mut input) {
+            eprintln!("fake security: stdin read failed: {why}");
+        }
         if let Some(why) = std::env::var("FAKE_SECURITY_FAIL")
             .ok()
             .filter(|text| !text.is_empty())
@@ -110,14 +111,16 @@ fn read(store: &PathBuf) -> Map<String, Value> {
 }
 
 fn write(store: &PathBuf, items: &Map<String, Value>) {
-    let _ = std::fs::write(store, Value::Object(items.clone()).to_string());
+    if let Err(why) = std::fs::write(store, Value::Object(items.clone()).to_string()) {
+        eprintln!("fake security: store write failed: {why}");
+    }
 }
 
 fn log(args: &[String]) {
     let Some(path) = std::env::var_os("FAKE_SECURITY_LOG") else {
         return;
     };
-    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
-        let _ = file.write_all(format!("{}\n", Value::from(args.to_vec())).as_bytes());
+    if let Err(why) = testprograms::LineLog::at(path).append(Value::from(args.to_vec())) {
+        eprintln!("fake security: log write failed: {why}");
     }
 }

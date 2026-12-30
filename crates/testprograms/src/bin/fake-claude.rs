@@ -38,7 +38,11 @@ fn main() -> ExitCode {
             .spawn()
             .unwrap_or_else(|why| panic!("prw starts: {why}"));
         if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(input.as_bytes());
+            if let Err(why) = stdin.write_all(input.as_bytes()) {
+                if why.kind() != std::io::ErrorKind::BrokenPipe {
+                    eprintln!("fake claude: stdin write failed: {why}");
+                }
+            }
         }
         let code = child
             .wait()

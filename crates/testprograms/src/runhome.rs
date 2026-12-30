@@ -19,7 +19,11 @@ impl RunHome {
 
     pub fn make(root: &Path, owner: u32) -> io::Result<RunHome> {
         let dir = root.join(format!("{}{owner}", Self::PREFIX));
-        let _ = fs::remove_dir_all(&dir);
+        if let Err(why) = fs::remove_dir_all(&dir) {
+            if why.kind() != io::ErrorKind::NotFound {
+                return Err(why);
+            }
+        }
         fs::create_dir_all(&dir)?;
         fs::write(
             dir.join(".gitconfig"),

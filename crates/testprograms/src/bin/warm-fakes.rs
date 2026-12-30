@@ -31,11 +31,21 @@ fn main() {
             .stderr(Stdio::null())
             .spawn()
         {
-            let _ = child.kill();
-            let _ = child.wait();
+            if let Err(why) = child.kill() {
+                if why.kind() != std::io::ErrorKind::InvalidInput {
+                    eprintln!("warm-fakes: kill failed: {why}");
+                }
+            }
+            if let Err(why) = child.wait() {
+                eprintln!("warm-fakes: wait failed: {why}");
+            }
             started += 1;
         }
     }
-    let _ = fs::remove_dir_all(&home);
+    if let Err(why) = fs::remove_dir_all(&home) {
+        if why.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("warm-fakes: remove temp home failed: {why}");
+        }
+    }
     println!("warmed {started} programs");
 }

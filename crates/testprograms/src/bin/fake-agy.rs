@@ -31,7 +31,9 @@ fn log_agy_call(arguments: &[String]) {
         let call: Vec<String> = std::iter::once(folder.display().to_string())
             .chain(arguments.iter().cloned())
             .collect();
-        let _ = testprograms::LineLog::at(log).append(serde_json::json!(call));
+        if let Err(why) = testprograms::LineLog::at(log).append(serde_json::json!(call)) {
+            eprintln!("fake agy: call log write failed: {why}");
+        }
     }
 }
 
@@ -47,7 +49,9 @@ fn log_tty_args(arguments: &[String]) {
             "cwd": std::env::current_dir().ok(),
             "env": env,
         });
-        let _ = testprograms::LineLog::at(file).append(started);
+        if let Err(why) = testprograms::LineLog::at(file).append(started) {
+            eprintln!("fake agy: args log write failed: {why}");
+        }
     }
 }
 
@@ -62,9 +66,13 @@ fn main() -> ExitCode {
         print!("Open this URL to sign in:\r\n");
         print!("https://accounts.google.com/o/oauth2/v2/auth?client_id=test-agy\r\n");
         print!("Paste verification code: ");
-        let _ = std::io::stdout().flush();
+        if let Err(why) = std::io::stdout().flush() {
+            eprintln!("fake agy: stdout flush failed: {why}");
+        }
         let mut line = String::new();
-        let _ = std::io::stdin().lock().read_line(&mut line);
+        if let Err(why) = std::io::stdin().lock().read_line(&mut line) {
+            eprintln!("fake agy: stdin read failed: {why}");
+        }
         if line.trim_end_matches(['\r', '\n']) == "agy-code-456" {
             print!("Signed in\r\n");
             return ExitCode::SUCCESS;
@@ -105,7 +113,9 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         if let Some(log) = std::env::var_os("FAKE_TTY_LOG") {
-            let _ = testprograms::LineLog::at(log).append(&line);
+            if let Err(why) = testprograms::LineLog::at(log).append(&line) {
+                eprintln!("fake agy: tty log write failed: {why}");
+            }
         }
         println!("got: {line}");
     }

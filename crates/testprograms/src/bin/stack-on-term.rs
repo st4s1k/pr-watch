@@ -31,6 +31,21 @@ mod unix {
         Ok(())
     }
 
+    fn spawn_drain(
+        pipe: Option<impl Read + Send + 'static>,
+        stream: &'static str,
+    ) -> Option<thread::JoinHandle<Vec<u8>>> {
+        pipe.map(|mut reader| {
+            thread::spawn(move || {
+                let mut buf = Vec::new();
+                if let Err(why) = reader.read_to_end(&mut buf) {
+                    eprintln!("stack-on-term: read {stream} failed: {why}");
+                }
+                buf
+            })
+        })
+    }
+
     fn run_tool(program: &str, args: &[&str]) -> io::Result<Vec<u8>> {
         let mut child = Command::new(program)
             .args(args)
@@ -39,20 +54,8 @@ mod unix {
             .stderr(Stdio::piped())
             .spawn()?;
 
-        let out_handle = child.stdout.take().map(|mut reader| {
-            thread::spawn(move || {
-                let mut buf = Vec::new();
-                let _ = reader.read_to_end(&mut buf);
-                buf
-            })
-        });
-        let err_handle = child.stderr.take().map(|mut reader| {
-            thread::spawn(move || {
-                let mut buf = Vec::new();
-                let _ = reader.read_to_end(&mut buf);
-                buf
-            })
-        });
+        let out_handle = spawn_drain(child.stdout.take(), "stdout");
+        let err_handle = spawn_drain(child.stderr.take(), "stderr");
 
         let deadline = Instant::now() + DUMP_TIMEOUT;
         let mut timed_out = false;
@@ -62,8 +65,14 @@ mod unix {
                 Ok(None) => {
                     if Instant::now() >= deadline {
                         timed_out = true;
-                        let _ = child.kill();
-                        let _ = child.wait();
+                        if let Err(why) = child.kill() {
+                            if why.kind() != io::ErrorKind::InvalidInput {
+                                eprintln!("stack-on-term: kill tool failed: {why}");
+                            }
+                        }
+                        if let Err(why) = child.wait() {
+                            eprintln!("stack-on-term: wait tool failed: {why}");
+                        }
                         break;
                     }
                     thread::sleep(POLL_STEP);
@@ -131,16 +140,27 @@ mod unix {
         b"stack-on-term: no stack tool configured for this OS\n".to_vec()
     }
 
+    fn write_stacks(out: &mut impl Write, pid: i32, output: &[u8]) -> io::Result<()> {
+        writeln!(out, "\n=== stack-on-term: pid {pid} ===")?;
+        out.write_all(output)?;
+        if !output.ends_with(b"\n") {
+            writeln!(out)?;
+        }
+        writeln!(out, "=== stack-on-term: end ===")?;
+        out.flush()
+    }
+
     fn dump_stacks(pid: i32) {
         let output = capture_stacks(pid);
-        let mut stderr = io::stderr().lock();
-        let _ = writeln!(stderr, "\n=== stack-on-term: pid {pid} ===");
-        let _ = stderr.write_all(&output);
-        if !output.ends_with(b"\n") {
-            let _ = writeln!(stderr);
+        let result = {
+            let mut stderr = io::stderr().lock();
+            write_stacks(&mut stderr, pid, &output)
+        };
+        if let Err(why) = result {
+            if why.kind() != io::ErrorKind::BrokenPipe {
+                eprintln!("stack-on-term: write stacks failed: {why}");
+            }
         }
-        let _ = writeln!(stderr, "=== stack-on-term: end ===");
-        let _ = stderr.flush();
     }
 
     fn terminate_child(child_pid: i32) {
@@ -188,7 +208,7 @@ mod unix {
                 }
                 #[cfg(target_os = "linux")]
                 {
-                    let _ = libc::prctl(libc::PR_SET_PTRACER, libc::PR_SET_PTRACER_ANY, 0, 0, 0);
+                    libc::prctl(libc::PR_SET_PTRACER, libc::PR_SET_PTRACER_ANY, 0, 0, 0);
                 }
                 Ok(())
             });

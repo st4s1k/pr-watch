@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in testprograms
+
+- **Changed** Nothing changes for you, only internal test helpers. `crates/testprograms` now handles or reports I/O and cleanup errors instead of discarding 30 results.
+
 ### Blocked credential reads inside agent sessions
 
 - **Fixed** `jira credential` and `git-credential` now refuse to print tokens inside any agent session, including chat sessions.

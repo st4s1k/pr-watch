@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed an unsafe transmute from the Mac Dock handler
+
+- **Changed** Nothing changes for you when you click the Dock icon or quit the app. `crates/window/src/dock.rs` now converts Objective-C callbacks through `MethodImplementation` instead of `unsafe` `std::mem::transmute`.
+
 ### Enforce private permissions on state files and Jira exports
 
 - **Fixed** Early state folders, logs, settings, session files, and exported Jira files now use private permissions from creation.

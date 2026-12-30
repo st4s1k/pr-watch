@@ -1,7 +1,7 @@
 use crate::presence::Knock;
 use eframe::egui::Context;
 use objc2::ffi::class_addMethod;
-use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
+use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, MethodImplementation, Sel};
 use objc2::{sel, Encode};
 use std::ffi::CString;
 use std::sync::mpsc::SyncSender;
@@ -15,8 +15,8 @@ pub struct Dock;
 
 impl Dock {
     pub fn listen(clicks: SyncSender<Knock>, wake: Context) -> bool {
-        type Reopen = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, Bool) -> Bool;
-        type Terminate = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> usize;
+        type Reopen = extern "C-unwind" fn(*const AnyObject, Sel, *const AnyObject, Bool) -> Bool;
+        type Terminate = extern "C-unwind" fn(*const AnyObject, Sel, *const AnyObject) -> usize;
         if CLICKS.set((clicks, wake)).is_err() {
             return false;
         }
@@ -30,12 +30,8 @@ impl Dock {
         let Ok(terminate_types) = CString::new(format!("{}@:@", usize::ENCODING)) else {
             return false;
         };
-        let (reopen, terminate): (Imp, Imp) = unsafe {
-            (
-                std::mem::transmute::<Reopen, Imp>(reopen),
-                std::mem::transmute::<Terminate, Imp>(terminate),
-            )
-        };
+        let reopen: Imp = (reopen as Reopen).__imp();
+        let terminate: Imp = (terminate as Terminate).__imp();
         let class = std::ptr::from_ref::<AnyClass>(class).cast_mut();
         unsafe {
             class_addMethod(
@@ -66,16 +62,20 @@ fn knock(knock: Knock) {
 }
 
 extern "C-unwind" fn reopen(
-    _this: &AnyObject,
+    _this: *const AnyObject,
     _cmd: Sel,
-    _app: &AnyObject,
+    _app: *const AnyObject,
     _visible: Bool,
 ) -> Bool {
     knock(Knock::Reopen);
     Bool::YES
 }
 
-extern "C-unwind" fn terminate(_this: &AnyObject, _cmd: Sel, _app: &AnyObject) -> usize {
+extern "C-unwind" fn terminate(
+    _this: *const AnyObject,
+    _cmd: Sel,
+    _app: *const AnyObject,
+) -> usize {
     knock(Knock::CmdQ);
     0
 }

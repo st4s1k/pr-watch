@@ -47,3 +47,26 @@ fn cmd_q_is_cancelled_in_the_delegate_and_sent_to_the_window_as_a_quit() {
     );
     assert_eq!(heard.try_recv(), Ok(Knock::CmdQ));
 }
+
+#[test]
+fn dock_listen_converts_callbacks_without_unsafe_transmute() {
+    let source = include_str!("../src/dock.rs");
+    assert!(
+        !source.contains("transmute"),
+        "dock.rs must convert callbacks via MethodImplementation without std::mem::transmute"
+    );
+    let before_add_method = source
+        .split("class_addMethod(")
+        .next()
+        .expect("dock.rs must call class_addMethod");
+    let unsafe_before_add_method: Vec<(usize, &str)> = before_add_method
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| line.contains("unsafe {") || line.contains("unsafe fn"))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        unsafe_before_add_method.len() <= 1,
+        "dock.rs must not have an unsafe block before class_addMethod, found: {unsafe_before_add_method:?}"
+    );
+}

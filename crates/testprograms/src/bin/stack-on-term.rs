@@ -190,10 +190,9 @@ mod unix {
             Ok(None) => {}
             Err(why) => eprintln!("stack-on-term: wait child failed: {why}"),
         }
-        let mut status: libc::c_int = 0;
-        unsafe {
-            libc::kill(-child_pid, libc::SIGKILL);
-            libc::waitpid(child_pid, &raw mut status, 0);
+        signal_process_group(child_pid, Signal::KILL, "SIGKILL");
+        if let Err(why) = child.wait() {
+            eprintln!("stack-on-term: wait child after SIGKILL failed: {why}");
         }
     }
 

@@ -84,6 +84,16 @@ fn planted_with_grandchild() {
     let _ = grand.wait();
 }
 
+#[test]
+#[ignore = "planted SIGTERM-ignoring target for stack-on-term test"]
+fn planted_ignore_sigterm() {
+    let ignored = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    signal_hook::flag::register(signal_hook::consts::SIGTERM, ignored).unwrap();
+    println!("READY {}", std::process::id());
+    let _ = std::io::stdout().flush();
+    std::thread::sleep(Duration::from_secs(30));
+}
+
 fn function_body<'a>(source: &'a str, name: &str) -> &'a str {
     let needle = format!("fn {name}(");
     let start = source
@@ -327,6 +337,56 @@ fn terminate_child_waits_for_sigterm_exit_without_unsafe_wnohang() {
     assert_eq!(status.code(), Some(128 + libc::SIGTERM));
     let alive = unsafe { libc::kill(child_pid, 0) };
     assert_eq!(alive, -1, "child pid {child_pid} still alive");
+}
+
+#[test]
+fn terminate_child_escalates_to_sigkill_without_unsafe() {
+    let source = include_str!("../src/bin/stack-on-term.rs");
+    let body = function_body(source, "terminate_child");
+    assert!(
+        !body.contains("unsafe {"),
+        "terminate_child must not contain any unsafe block"
+    );
+
+    let current = std::env::current_exe().unwrap();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));
+    cmd.arg(&current)
+        .args([
+            "--exact",
+            "stack_on_term::planted_ignore_sigterm",
+            "--ignored",
+            "--nocapture",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0);
+    let mut child = cmd
+        .spawn()
+        .unwrap_or_else(|why| panic!("spawn stack-on-term: {why}"));
+    let wrapper_pgid = i32::try_from(child.id()).unwrap();
+    let reader = BufReader::new(child.stdout.take().unwrap());
+    let mut child_pid: Option<i32> = None;
+    for line in reader.lines() {
+        let line = line.unwrap();
+        if let Some(rest) = line.strip_prefix("READY ") {
+            child_pid = Some(rest.trim().parse().unwrap());
+            break;
+        }
+    }
+    let child_pid = child_pid.expect("planted SIGTERM-ignoring child printed READY <pid>");
+    let signaled = unsafe { libc::kill(-wrapper_pgid, libc::SIGTERM) };
+    assert_eq!(signaled, 0, "kill -SIGTERM -{wrapper_pgid} failed");
+    let status = child.wait().unwrap();
+    assert_eq!(status.code(), Some(128 + libc::SIGTERM));
+    let alive = unsafe { libc::kill(child_pid, 0) };
+    assert_eq!(
+        alive, -1,
+        "SIGTERM-ignoring child pid {child_pid} still alive after SIGKILL escalation"
+    );
+    assert_eq!(
+        std::io::Error::last_os_error().raw_os_error(),
+        Some(libc::ESRCH)
+    );
 }
 
 #[test]

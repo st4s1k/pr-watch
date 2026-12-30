@@ -1,5 +1,5 @@
 #[cfg(unix)]
-use rustix::process::{getpgrp, getpid};
+use rustix::process::{getpgrp, getpid, kill_process_group, Pid, Signal};
 #[cfg(windows)]
 use std::process::{Command, Stdio};
 
@@ -8,18 +8,19 @@ pub struct ProcessGroup(pub u32);
 impl ProcessGroup {
     #[cfg(unix)]
     pub fn kill(&self) {
-        let own = getpid().as_raw_pid();
+        let own = getpid();
         let Some(pid) = libc::pid_t::try_from(self.0)
             .ok()
-            .filter(|pid| *pid > 1 && *pid != own)
+            .filter(|&raw| raw > 1)
+            .and_then(Pid::from_raw)
+            .filter(|&pid| pid != own)
         else {
             return;
         };
-        let own_group = getpgrp().as_raw_pid();
-        if pid != own_group {
-            unsafe { libc::kill(-pid, libc::SIGKILL) };
+        if pid != getpgrp() {
+            let _ = kill_process_group(pid, Signal::KILL);
         }
-        unsafe { libc::kill(pid, libc::SIGKILL) };
+        unsafe { libc::kill(pid.as_raw_pid(), libc::SIGKILL) };
     }
 
     #[cfg(windows)]

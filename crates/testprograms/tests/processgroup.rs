@@ -1,4 +1,8 @@
 #[cfg(unix)]
+use std::io::{BufRead, BufReader};
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
+#[cfg(unix)]
 use std::process::{Child, Command, Stdio};
 #[cfg(unix)]
 use std::time::{Duration, Instant};
@@ -97,5 +101,50 @@ fn processgroup_uses_safe_getpgrp_and_does_not_kill_own_group() {
         let _ = child.kill();
         let _ = child.wait();
         assert!(exited, "child in own group was killed without killing test");
+    }
+}
+
+#[test]
+fn processgroup_uses_safe_kill_process_group_for_child_group() {
+    let source = include_str!("../src/processgroup.rs");
+    assert!(
+        !source.contains("libc::kill(-"),
+        "processgroup.rs must not kill process groups through unsafe libc::kill"
+    );
+    #[cfg(unix)]
+    {
+        use rustix::io::Errno;
+        use rustix::process::{kill_process, test_kill_process, Pid, RawPid, Signal};
+
+        let mut leader = Command::new("sh")
+            .args(["-c", "sleep 60 & echo $!; wait"])
+            .process_group(0)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let stdout = leader.stdout.take().unwrap();
+        let mut line = String::new();
+        BufReader::new(stdout).read_line(&mut line).unwrap();
+        let grandchild_raw: RawPid = line.trim().parse().expect("grandchild pid");
+        let grandchild_pid = Pid::from_raw(grandchild_raw).expect("valid grandchild pid");
+
+        ProcessGroup(leader.id()).kill();
+        let leader_exited = wait_exit(&mut leader, Duration::from_secs(5));
+        let ends = Instant::now() + Duration::from_secs(5);
+        let mut grandchild_dead = false;
+        while Instant::now() < ends {
+            if matches!(test_kill_process(grandchild_pid), Err(Errno::SRCH)) {
+                grandchild_dead = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = kill_process(grandchild_pid, Signal::KILL);
+        let _ = leader.kill();
+        let _ = leader.wait();
+        assert!(leader_exited, "process group leader was killed");
+        assert!(grandchild_dead, "grandchild in process group was killed");
     }
 }

@@ -1,8 +1,8 @@
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::here::Here;
+use prw_core::log;
 use prw_core::programs::{Programs, SignatureFault};
 use prw_core::releasefeed::ReleaseFeed;
 use prw_types::clock;
@@ -16,7 +16,7 @@ use crate::between::Between;
 use crate::checksumsig::ChecksumTrust;
 use crate::releases::Release;
 use crate::saved::Saved;
-use crate::swapops::{Exchange, SwapOps, WinSwap, OLD_PREFIX};
+use crate::swapops::{log_remove_err, remove_dir_logged, Exchange, SwapOps, WinSwap, OLD_PREFIX};
 use crate::system::{System, UpdateSystem, Verified};
 use crate::unpackdir::UnpackDir;
 
@@ -59,9 +59,9 @@ struct Sweep(Vec<PathBuf>);
 
 impl Drop for Sweep {
     fn drop(&mut self) {
-        self.0.iter().for_each(|folder| {
-            let _ = fs::remove_dir_all(folder);
-        });
+        for folder in &self.0 {
+            remove_dir_logged(folder, "update staging folder");
+        }
     }
 }
 
@@ -203,7 +203,7 @@ impl AppSwap<'_> {
     pub(crate) fn sweep(state_dir: &StateDir) {
         for left in fs::read_dir(state_dir).into_iter().flatten().flatten() {
             if left.file_name().to_string_lossy().starts_with(WORK) {
-                let _ = fs::remove_dir_all(left.path());
+                remove_dir_logged(&left.path(), "leftover update folder");
             }
         }
     }
@@ -213,12 +213,16 @@ impl AppSwap<'_> {
     }
 
     pub(crate) fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
         Sha256::digest(bytes)
-            .iter()
-            .fold(String::new(), |mut out, byte| {
-                let _ = write!(out, "{byte:02x}");
-                out
+            .into_iter()
+            .flat_map(|b| {
+                [
+                    HEX[usize::from(b >> 4)] as char,
+                    HEX[usize::from(b & 0x0f)] as char,
+                ]
             })
+            .collect()
     }
 
     fn check_ready(&self, app: &Path, check_app_dir: bool) -> Result<(), Refusal> {
@@ -470,7 +474,7 @@ impl AppSwap<'_> {
         let target = app.with_file_name(target_name);
         let old = self.system.old_dir(&target);
         Self::swap_in(&target, &prepared.fresh, &old, self.ops)?;
-        let _ = fs::remove_dir_all(&old);
+        remove_dir_logged(&old, "previous app copy");
         Ok(InstalledBeside {
             path: target,
             verified,
@@ -484,7 +488,7 @@ impl AppSwap<'_> {
                 format!("{} is not changed: {why}", target.display()),
             )
         };
-        let _ = ops.remove_entry(old);
+        log_remove_err(old, "previous app copy", ops.remove_entry(old));
         if !target.exists() {
             ops.rename(fresh, target).map_err(not_changed)?;
             return Ok(());
@@ -492,13 +496,25 @@ impl AppSwap<'_> {
         match ops.exchange(target, fresh).map_err(not_changed)? {
             #[cfg(unix)]
             Exchange::Swapped => {
-                let _ = ops.rename(fresh, old);
+                if let Err(why) = ops.rename(fresh, old) {
+                    log::action(&format!(
+                        "moving previous app {} -> {}: {why}",
+                        fresh.display(),
+                        old.display()
+                    ));
+                }
                 Ok(())
             }
             Exchange::Unsupported => {
                 ops.rename(target, old).map_err(not_changed)?;
                 if let Err(why) = ops.rename(fresh, target) {
-                    let _ = ops.rename(old, target);
+                    if let Err(rollback) = ops.rename(old, target) {
+                        log::action(&format!(
+                            "rolling back app swap {} -> {}: {rollback}",
+                            old.display(),
+                            target.display()
+                        ));
+                    }
                     return Err(not_changed(why));
                 }
                 Ok(())

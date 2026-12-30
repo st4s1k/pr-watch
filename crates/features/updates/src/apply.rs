@@ -27,7 +27,7 @@ use crate::look::Look;
 use crate::noteedits::NoteEdits;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
-use crate::swapops::SwapOps;
+use crate::swapops::{remove_dir_logged, SwapOps};
 use crate::system::System;
 use crate::system::UpdateSystem;
 use crate::Error;
@@ -382,9 +382,7 @@ impl Apply<'_> {
         ];
         steps.push(self.skills_by_new_app(release));
         match swapped.old {
-            Some(old) => {
-                let _ = std::fs::remove_dir_all(old);
-            }
+            Some(old) => remove_dir_logged(&old, "previous app"),
             None => {
                 if let Some(app) = here.app.as_deref() {
                     AppSwap::sweep_old(app);

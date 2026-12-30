@@ -2,9 +2,22 @@ use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 
+use prw_core::log;
 use prw_types::clock;
 
 use crate::appswap::Refusal;
+
+pub(crate) fn log_remove_err(path: &Path, what: &str, result: std::io::Result<()>) {
+    if let Err(why) = result {
+        if why.kind() != std::io::ErrorKind::NotFound {
+            log::action(&format!("removing {what} {}: {why}", path.display()));
+        }
+    }
+}
+
+pub(crate) fn remove_dir_logged(path: &Path, what: &str) {
+    log_remove_err(path, what, fs::remove_dir_all(path));
+}
 
 pub(crate) const OLD_PREFIX: &str = ".prw-old-";
 const WRITE_PROBE_PREFIX: &str = ".prw-write-check-";
@@ -27,30 +40,28 @@ pub struct RealSwapOps;
 pub const REAL_OPS: RealSwapOps = RealSwapOps;
 
 impl SwapOps for RealSwapOps {
+    #[cfg(unix)]
     fn exchange(&self, target: &Path, fresh: &Path) -> Result<Exchange, std::io::Error> {
-        #[cfg(unix)]
-        {
-            use rustix::fs::{renameat_with, RenameFlags, CWD};
-            use rustix::io::Errno;
+        use rustix::fs::{renameat_with, RenameFlags, CWD};
+        use rustix::io::Errno;
 
-            match renameat_with(CWD, target, CWD, fresh, RenameFlags::EXCHANGE) {
-                Ok(()) => Ok(Exchange::Swapped),
-                Err(err)
-                    if err == Errno::INVAL
-                        || err == Errno::OPNOTSUPP
-                        || err == Errno::NOTSUP
-                        || err == Errno::NOSYS =>
-                {
-                    Ok(Exchange::Unsupported)
-                }
-                Err(err) => Err(std::io::Error::from(err)),
+        match renameat_with(CWD, target, CWD, fresh, RenameFlags::EXCHANGE) {
+            Ok(()) => Ok(Exchange::Swapped),
+            Err(err)
+                if err == Errno::INVAL
+                    || err == Errno::OPNOTSUPP
+                    || err == Errno::NOTSUP
+                    || err == Errno::NOSYS =>
+            {
+                Ok(Exchange::Unsupported)
             }
+            Err(err) => Err(std::io::Error::from(err)),
         }
-        #[cfg(not(unix))]
-        {
-            let _ = (target, fresh);
-            Ok(Exchange::Unsupported)
-        }
+    }
+
+    #[cfg(not(unix))]
+    fn exchange(&self, _target: &Path, _fresh: &Path) -> Result<Exchange, std::io::Error> {
+        Ok(Exchange::Unsupported)
     }
 
     fn rename(&self, from: &Path, to: &Path) -> Result<(), std::io::Error> {
@@ -76,7 +87,7 @@ impl SwapOps for RealSwapOps {
             .create_new(true)
             .open(&probe)?;
         drop(file);
-        let _ = fs::remove_file(&probe);
+        log_remove_err(&probe, "write probe", fs::remove_file(&probe));
         Ok(())
     }
 }
@@ -98,7 +109,13 @@ impl WinSwap<'_> {
         for name in names {
             if let Err(why) = self.swap_entry(target, fresh, &name, &mut moved) {
                 for step in moved.into_iter().rev() {
-                    let _ = self.ops.rename(&step.to, &step.from);
+                    if let Err(rollback) = self.ops.rename(&step.to, &step.from) {
+                        log::action(&format!(
+                            "rolling back swap {} -> {}: {rollback}",
+                            step.to.display(),
+                            step.from.display()
+                        ));
+                    }
                 }
                 return Err(Refusal::new(
                     "swap",
@@ -175,11 +192,12 @@ impl WinSwap<'_> {
             for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
                 if entry.file_name().to_string_lossy().starts_with(OLD_PREFIX) {
                     let path = entry.path();
-                    if path.is_dir() {
-                        let _ = fs::remove_dir_all(&path);
+                    let removed = if path.is_dir() {
+                        fs::remove_dir_all(&path)
                     } else {
-                        let _ = fs::remove_file(&path);
-                    }
+                        fs::remove_file(&path)
+                    };
+                    log_remove_err(&path, "old update entry", removed);
                 }
             }
         }

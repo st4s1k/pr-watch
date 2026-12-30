@@ -10,6 +10,7 @@ use prw_errors::Report;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
+use crate::swapops::remove_dir_logged;
 use crate::Error;
 
 pub(crate) struct NoteEdits<'a> {
@@ -66,7 +67,7 @@ impl NoteEdits<'_> {
                 .map_or(Ok(()), fs::create_dir_all)
                 .and_then(|()| fs::copy(&source, &target).map(|_| ()));
             if let Err(why) = done {
-                let _ = fs::remove_dir_all(&kept);
+                remove_dir_logged(&kept, "note edits backup");
                 return Err(Error::Copy(why));
             }
             copied += 1;

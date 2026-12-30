@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in updates
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/updates` now logs failed cleanups, rollbacks, and lock unlocks instead of discarding 17 results.
+
 ### Stages labels, spacing, and row cues
 
 - **Fixed** Active subtask keys under boxes in Stages now sit on a solid backdrop plate, so crossing arrows stay behind the text.

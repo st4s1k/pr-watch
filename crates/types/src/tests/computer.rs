@@ -253,4 +253,8 @@ fn footprint_bytes_has_no_unsafe_code() {
         !slice.lines().any(has_unsafe_token),
         "footprint_bytes must not use unsafe code"
     );
+    assert!(
+        !source.contains("libc::proc_pid_rusage") && !source.contains("libc::rusage_info_v2"),
+        "computer.rs must not reference libc::proc_pid_rusage or libc::rusage_info_v2"
+    );
 }

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clear special mode bits on private folders
+
+- **Fixed** Private folders created or checked by `SafeFile::create_private_dir` now clear sticky, setuid, and setgid bits down to `0o700`.
+
 ### Wrap untrusted PR metadata and non-user chat turns in prompts
 
 - **Fixed** Session hooks now wrap PR titles, open findings, and branch names inside `<outside-text>` blocks with the

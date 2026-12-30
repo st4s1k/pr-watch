@@ -140,6 +140,15 @@ impl<'a> PressNow<'a> {
                 ) {
                     return Err(Press::failed(toast, why.line));
                 }
+            } else if pr.is_your_call() || pr.is_stopped() {
+                let why = if pr.is_your_call() {
+                    "Review now on a PR in Your call"
+                } else {
+                    "Review now on a stopped PR"
+                };
+                if let Err(why) = pr.enter(ctx, prw_pr::pr::Pr::InReview, Who::You, why) {
+                    return Err(Press::failed(toast, why.line));
+                }
             }
         }
         let asked = (if on.picture.mine {

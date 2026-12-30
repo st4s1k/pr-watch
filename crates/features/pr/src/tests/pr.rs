@@ -130,6 +130,60 @@ fn your_call_by_the_check_session_leaves_once_its_checks_are_green() {
 }
 
 #[test]
+fn teammate_pr_stuck_in_your_call_without_call_reason_settles_to_waits_for_approval() {
+    let teammate = Picture {
+        mine: false,
+        ..mine()
+    };
+    assert_eq!(Fact::first(&teammate), Fact::WaitsForApproval);
+    assert_eq!(
+        Pr::YourCall.moved_by(&teammate),
+        Some(Pr::WaitsForApproval),
+        "teammate PR with no call reason and no active pass is not held in YourCall"
+    );
+
+    let pending = Picture {
+        checks: crate::picture::Checks {
+            pending: 1,
+            ..Default::default()
+        },
+        ..teammate.clone()
+    };
+    assert_eq!(Pr::YourCall.moved_by(&pending), Some(Pr::ChecksRunning));
+
+    let active_pass = Picture {
+        pass: PassFlags {
+            active: true,
+            ..Default::default()
+        },
+        ..teammate.clone()
+    };
+    assert_eq!(
+        Pr::YourCall.moved_by(&active_pass),
+        None,
+        "active review pass keeps holding YourCall"
+    );
+
+    let (path, mut conn, reg) = pr_world("teammate-your-call-settle", Pr::YourCall);
+    let dir = prw_types::statedir::StateDir::new(&path);
+    let mut ctx = crate::engine::Ctx::at(&mut conn, &reg, &dir, 2_000);
+    let pic = Picture {
+        key: "acme-orders#901".into(),
+        mine: false,
+        ..mine()
+    };
+    crate::pictures::Pictures::of(&[pic])
+        .apply(&mut ctx)
+        .unwrap();
+    let settled = crate::request::PullRequest::read(&ctx, "acme-orders#901")
+        .unwrap()
+        .unwrap();
+    assert_eq!(settled.state(), Pr::WaitsForApproval);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
 fn a_refused_merge_is_taken_back_to_merging_once_per_head() {
     let ready = Picture {
         merge_flags: MergeFlags {

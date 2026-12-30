@@ -1470,3 +1470,62 @@ fn review_now_after_an_edit_of_only_the_text_is_a_full_review() {
     assert!(said.ok, "{}", said.message);
     assert_eq!(picked(&w), prw_sessions::options::Pass::MineFirst);
 }
+
+#[test]
+fn review_now_advances_your_call_and_stopped_and_re_reviews_new_head() {
+    for (name, from_state) in [("now-your-call", "your_call"), ("now-stopped", "stopped")] {
+        let mut w = World::new(name);
+        w.watched();
+        w.picture(&Picture {
+            key: KEY.into(),
+            head: "abc1230".parse().ok(),
+            mine: false,
+            ..Picture::default()
+        });
+        w.opened();
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET state = ?1 WHERE tbl = 'pr' AND key = ?2",
+                    [from_state, KEY],
+                )
+            })
+            .unwrap();
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+
+        let said = pressed(&mut w, "now");
+        assert!(said.ok, "{name}: {}", said.message);
+        let pr_state = w.ctx(|_, _, _, ctx| PullRequest::load(ctx, KEY).unwrap().state());
+        assert_eq!(pr_state, prw_pr::pr::Pr::InReview, "{name}");
+
+        let sid = Record::last_of_pr(&w.conn, KEY, Kind::Review)
+            .unwrap()
+            .unwrap()
+            .id;
+        w.ctx(|_, _, _, ctx| {
+            ReviewPass::of(KEY)
+                .settle(ctx, sid.as_str(), "abc1230")
+                .unwrap();
+        });
+        let after_review = w.ctx(|_, _, _, ctx| PullRequest::load(ctx, KEY).unwrap().state());
+        assert_eq!(after_review, prw_pr::pr::Pr::WaitsForApproval, "{name}");
+
+        w.picture(&Picture {
+            key: KEY.into(),
+            head: "def4560".parse().ok(),
+            mine: false,
+            ..Picture::default()
+        });
+        let pass_after = w.ctx(|state_dir, sessions, programs, ctx| {
+            ctx.now = NOW + 60;
+            let close = crate::Close::of(state_dir, sessions, programs);
+            let hung = crate::hung::Hung::of(state_dir, sessions, programs);
+            crate::Act::discover(ctx, state_dir, &close, &hung, false).unwrap();
+            ReviewPass::of(KEY).state(ctx).unwrap()
+        });
+        assert_eq!(pass_after.as_deref(), Some("queued"), "{name}");
+    }
+}

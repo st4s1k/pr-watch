@@ -517,14 +517,13 @@ impl Pr {
                 if Fact::first(p) == Fact::ReadyToMerge && !p.merge_flags.retry {
                     return true;
                 }
-                match p.called_for {
-                    Some(noted) => {
-                        !(Fact::first(p).is_gone(noted)
-                            && p.last_fact.is_some_and(|last| last.is_gone(noted)))
-                    }
-                    None => {
-                        !(p.check_flags.called && p.checks.failing == 0 && p.checks.pending == 0)
-                    }
+                if let Some(noted) = p.called_for {
+                    !(Fact::first(p).is_gone(noted)
+                        && p.last_fact.is_some_and(|last| last.is_gone(noted)))
+                } else if !p.mine && !p.check_flags.called && !p.pass.active {
+                    false
+                } else {
+                    !(p.check_flags.called && p.checks.failing == 0 && p.checks.pending == 0)
                 }
             }
             Pr::MergeRefused => {

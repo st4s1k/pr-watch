@@ -203,3 +203,26 @@ fn only_a_session_over_before_the_end_of_your_pause_was_lost_in_it() {
         assert_eq!(lost_while_you_paused(name, moves, session), lost, "{name}");
     }
 }
+
+#[test]
+fn completing_a_review_pass_settles_a_teammate_pr_parked_in_your_call() {
+    let mut w = World::new("pass-settle-your-call");
+    w.picture(&with_words(false, &[]));
+    w.running("s1");
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE states SET state = 'your_call', why = ?1 WHERE tbl = 'pr' AND key = ?2",
+                [
+                    "read again at its limit: GitHub says Waits for approval",
+                    KEY,
+                ],
+            )
+        })
+        .unwrap();
+    w.ctx(|_, _, _, ctx| {
+        ReviewPass::of(KEY).settle(ctx, "s1", "abc1230").unwrap();
+    });
+    let state = w.ctx(|_, _, _, ctx| PullRequest::load(ctx, KEY).unwrap().state());
+    assert_eq!(state, prw_pr::pr::Pr::WaitsForApproval);
+}

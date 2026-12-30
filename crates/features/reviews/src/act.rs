@@ -441,7 +441,7 @@ impl Act {
         Ok(paused.max(left))
     }
 
-    fn discover(
+    pub(crate) fn discover(
         ctx: &mut Ctx,
         state_dir: &StateDir,
         close: &Close,

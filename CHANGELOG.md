@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Teammate PRs no longer stay stuck in Your call
+
+- **Fixed** Teammate PRs that hit a review reread limit now leave `Your call` on the next check instead of staying stuck there.
+  Pressing `Review now` on a PR in `Your call` or `Stopped` now moves it to `In review` cleanly.
+  Finishing a review pass on a teammate PR in `Your call` settles it back to its open state.
+  New commits then trigger auto-review again.
+
 ### Handle silent error drops in ticket-workflow
 
 - **Changed** Nothing changes for you, only internal code. `crates/ticket-workflow` now builds strings directly, logs hook read errors, and propagates log file errors instead of discarding 21 results.

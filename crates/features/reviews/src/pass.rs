@@ -560,6 +560,8 @@ impl ReviewPass<'_> {
             PassRule::review_over_word(pr.is_in_review(), &kept.job, mine, posted_count)
         {
             PullRequest::done(ctx, self.key(), word, &kept.job)?;
+        } else if pr.is_your_call() && !mine {
+            pr.leave_a_settled_call(ctx)?;
         }
         Ok(())
     }

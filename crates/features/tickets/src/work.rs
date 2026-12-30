@@ -3,7 +3,6 @@ use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
-use std::fmt::Write as _;
 use std::path::Path;
 
 use prw_core::jira::adf;
@@ -207,24 +206,31 @@ impl Work {
                 "No repo is picked yet: name the one it belongs to with `ticket-workflow repo`.\n",
             );
         } else {
-            let _ = writeln!(text, "Repo: {} (your folder: {})", self.repo, self.folder);
+            let line = format!("Repo: {} (your folder: {})\n", self.repo, self.folder);
+            text.push_str(&line);
         }
         let work_dir = state_dir.ticket_work_for(key);
-        let _ = writeln!(text, "The ticket's folder ($WORK): {}", work_dir.display());
+        let work_line = format!("The ticket's folder ($WORK): {}\n", work_dir.display());
+        text.push_str(&work_line);
         if at_plan {
-            let _ = writeln!(text, "{key} is already at Planning: skip `ticket-workflow step {key} read` (it is refused), start at the survey."
+            let plan_line = format!(
+                "{key} is already at Planning: skip `ticket-workflow step {key} read` (it is refused), start at the survey.\n"
             );
+            text.push_str(&plan_line);
         }
         if !self.branch.is_empty() {
-            let _ = writeln!(text, "Jira reopened {key} after its PR merged. Your PR goes on {}. Read its newest Jira comments first; any change a comment asks for follows the Jira-comment scope rule (only inside this ticket's scope; outside or unsure, ask with `ticket-workflow ask {key}`).",
+            let branch_line = format!(
+                "Jira reopened {key} after its PR merged. Your PR goes on {}. Read its newest Jira comments first; any change a comment asks for follows the Jira-comment scope rule (only inside this ticket's scope; outside or unsure, ask with `ticket-workflow ask {key}`).\n",
                 self.branch
             );
+            text.push_str(&branch_line);
         }
         if Ticket::finishes(state_dir) {
             text.push_str("Finish in Jira: on.\n");
         }
         if let Some(told) = Steps::of(state_dir, conn, key).told() {
-            let _ = writeln!(text, "{told}");
+            text.push_str(&told);
+            text.push('\n');
         }
         text
     }
@@ -358,26 +364,18 @@ impl Work {
         } else {
             merged.join(", ")
         };
-        let _ = writeln!(text, "Merged PRs: {merged}");
-        let _ = writeln!(text, "By hand: {hand}");
-        let _ = writeln!(
-            text,
-            "The ticket's folder (its WORK.md): {}",
-            folder.display()
+        let body = format!(
+            "Merged PRs: {merged}\n\
+             By hand: {hand}\n\
+             The ticket's folder (its WORK.md): {}\n\
+             Your notes folder ($WORK): {}\n\
+             Do each part you can on this Mac, as the prw-local-work skill says.\n\
+             Append your record to a `## Local work {key} <date>` section of WORK.md in the ticket's folder, and post the same text with `ticket-workflow jira comment {key} <file>`.\n\
+             Write `$WORK/local.json` as {{\"parts\": [{{\"part\": \"<what>\", \"result\": \"pass|fail|yours\", \"why\": \"<one line>\"}}]}}, then run `ticket-workflow step {key} worked`.\n",
+            folder.display(),
+            work.display(),
         );
-        let _ = writeln!(text, "Your notes folder ($WORK): {}", work.display());
-        let _ = writeln!(
-            text,
-            "Do each part you can on this Mac, as the prw-local-work skill says."
-        );
-        let _ = writeln!(
-            text,
-            "Append your record to a `## Local work {key} <date>` section of WORK.md in the ticket's folder, and post the same text with `ticket-workflow jira comment {key} <file>`."
-        );
-        let _ = writeln!(
-            text,
-            "Write `$WORK/local.json` as {{\"parts\": [{{\"part\": \"<what>\", \"result\": \"pass|fail|yours\", \"why\": \"<one line>\"}}]}}, then run `ticket-workflow step {key} worked`."
-        );
+        text.push_str(&body);
         text
     }
 }

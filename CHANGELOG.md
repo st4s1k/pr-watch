@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in tickets
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/tickets` now logs failed calls and builds text directly instead of discarding 21 results.
+
 ### Handle silent error drops in backend
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/backend` now logs failed task joins, channel sends, directory fallbacks, and reports instead of discarding 17 results.

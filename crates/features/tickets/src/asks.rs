@@ -2,7 +2,6 @@ use crate::AsksError;
 use prw_store::store::{params, AsRx, Db, SqlError};
 use prw_store::TicketAsks;
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 const MAX_LINE: usize = 300;
 
@@ -97,13 +96,10 @@ impl Asks {
             Self::put(conn, &found)?;
             return Ok((found, true));
         }
-        let id: String = {
+        let id = {
             let mut bytes = [0u8; 4];
             getrandom::fill(&mut bytes)?;
-            bytes.iter().fold(String::new(), |mut out, b| {
-                let _ = write!(out, "{b:02x}");
-                out
-            })
+            format!("{:08x}", u32::from_be_bytes(bytes))
         };
         let found = json!({"id": id, "key": key, "story": story, "what": what, "why": why, "session": session, "at": now,
             "count": 1, "state": "open", "chat": "", "how": "", "created": "", "told": false, "hidden": false});

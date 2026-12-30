@@ -100,7 +100,7 @@ impl OwedPlans<'_> {
                 let (own, reg, now) = (key.to_string(), self.reg.clone(), self.now);
                 let said = prw_sessions::Held::row_words(held.until, now);
                 lane.write(move |conn| {
-                    let _ = Self::clear(conn, &own);
+                    Self::clear(conn, &own).or_log("owed plan note");
                     Ticket::of(conn, &own)
                         .hold_for_gate(conn, &reg, Step::Plan, &held, now)
                         .or_log("hold ticket for gate");

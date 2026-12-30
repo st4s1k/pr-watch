@@ -446,7 +446,9 @@ impl Claiming {
             .filter_map(|one| steps.get(one))
             .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
         for ticket in at_work {
-            let _ = ticket.advance(conn, reg, StepEvent::Claimed, &why, BY, self.now);
+            ticket
+                .advance(conn, reg, StepEvent::Claimed, &why, BY, self.now)
+                .or_log("claim ticket");
         }
         let mut candidates = Vec::new();
         for one in &reached.keys {

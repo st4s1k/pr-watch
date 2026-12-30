@@ -101,7 +101,9 @@ impl Sorting {
             .spawn(move || {
                 tracing::dispatcher::with_default(&dispatch, || {
                     let got = process::beside_the_check(|| turn.run(&*claude));
-                    sent.send(got).ok();
+                    if sent.send(got).is_err() {
+                        tracing::debug!("sort turn receiver dropped before reply");
+                    }
                 });
             })?;
         *under = Some(Under { ask, reply });
@@ -125,7 +127,9 @@ impl Sorting {
         if let Some(one) = self.held().as_mut() {
             let got = one.reply.recv().unwrap_or_else(|_| Ok(String::new()));
             let (sent, reply) = mpsc::sync_channel(1);
-            sent.send(got).ok();
+            if sent.send(got).is_err() {
+                tracing::debug!("sort settle receiver dropped before reply");
+            }
             one.reply = reply;
         }
     }

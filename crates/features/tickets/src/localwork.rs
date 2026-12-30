@@ -53,7 +53,15 @@ impl LocalWork {
     }
 
     pub(crate) fn clear(state_dir: &StateDir, conn: &Db, key: &str) {
-        let _ = std::fs::remove_file(Self::file(state_dir, key));
+        let file = Self::file(state_dir, key);
+        if let Err(why) = std::fs::remove_file(&file) {
+            if why.kind() != std::io::ErrorKind::NotFound {
+                log::action(&format!(
+                    "removing local work file {}: {why}",
+                    file.display()
+                ));
+            }
+        }
         keep::Keep::on(conn)
             .note_del(NOTE, key)
             .or_log("local work note");

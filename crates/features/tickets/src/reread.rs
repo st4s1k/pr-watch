@@ -7,7 +7,6 @@ use prw_sessions::record::Record;
 use prw_store::door::{self, Moved};
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use std::fmt::Write as _;
 
 use crate::flow::TABLE;
 use crate::prs::TicketPrs;
@@ -90,15 +89,12 @@ impl Reread<'_> {
             ) {
                 (NextStep::Move, Some(event)) => {
                     let why = RereadPlan::move_why(&found.words);
-                    match ticket.advance(conn, reg, event, &why, Who::Check, now) {
-                        Ok(Moved::Moved { to, .. }) => {
-                            let _ = write!(line, ", moved to {to}");
-                        }
-                        Ok(Moved::Same { .. }) => {}
-                        Err(why) => {
-                            let _ = write!(line, ", not moved: {why}");
-                        }
-                    }
+                    let note = match ticket.advance(conn, reg, event, &why, Who::Check, now) {
+                        Ok(Moved::Moved { to, .. }) => format!(", moved to {to}"),
+                        Ok(Moved::Same { .. }) => String::new(),
+                        Err(why) => format!(", not moved: {why}"),
+                    };
+                    line.push_str(&note);
                 }
                 (NextStep::WakeWatch, _) => {
                     let look = KeyLook {
@@ -119,7 +115,8 @@ impl Reread<'_> {
                 Said::keep
             };
             if let Err(why) = keep(conn, TABLE, &one.key, kept.since, &found.words) {
-                let _ = write!(line, ", not kept: {}", why.line);
+                line.push_str(", not kept: ");
+                line.push_str(&why.line);
             }
             log::action(&line);
             lines.push(line);

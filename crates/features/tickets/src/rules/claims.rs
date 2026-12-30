@@ -1,7 +1,6 @@
 use prw_core::table::Who;
 use prw_types::prkey::PrNumber;
 use prw_types::TicketKey;
-use std::fmt::Write as _;
 
 pub struct ReachRow<'a> {
     pub key: &'a str,
@@ -108,7 +107,8 @@ impl ClaimList {
             } => {
                 let mut line = format!("{key}  {named}  since {since}  {state}");
                 if let Some(why) = own {
-                    let _ = write!(line, "  yielded: {why}");
+                    line.push_str("  yielded: ");
+                    line.push_str(why);
                 }
                 line.push('\n');
                 line

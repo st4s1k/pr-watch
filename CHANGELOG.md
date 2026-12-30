@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from testprograms process group kills
+
+- **Fixed** Nothing changes for you, only internal test cleanup. `ProcessGroup::kill` on Unix now reads process ids and sends `SIGKILL` through `rustix::process` instead of `unsafe` `libc` calls.
+- **Changed** `processgroup.rs` now forbids `unsafe_code` at compile time and adds regression tests for process group kills and the unsafe code guard.
+
 ### Removed unsafe code from process group signaling
 
 - **Fixed** Nothing changes for you, only internal cleanup. `ProcessGroup` now uses `rustix::process::getpgrp` and `rustix::process::kill_process_group` instead of `unsafe` `libc` calls.

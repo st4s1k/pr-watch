@@ -148,3 +148,41 @@ fn processgroup_uses_safe_kill_process_group_for_child_group() {
         assert!(grandchild_dead, "grandchild in process group was killed");
     }
 }
+
+#[test]
+fn processgroup_has_no_unsafe_code_and_forbids_unsafe() {
+    let source = include_str!("../src/processgroup.rs");
+    assert!(
+        !source.contains("libc::kill"),
+        "processgroup.rs must not call libc::kill"
+    );
+    let hits: Vec<(usize, &str)> = source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| has_unsafe_token(line))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "processgroup.rs must have no unsafe blocks or functions, found: {hits:?}"
+    );
+    assert!(
+        source.contains("#![forbid(unsafe_code)]"),
+        "processgroup.rs must forbid unsafe_code"
+    );
+    #[cfg(unix)]
+    {
+        let mut child = Command::new("sleep")
+            .arg("60")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        ProcessGroup(child.id()).kill();
+        let exited = wait_exit(&mut child, Duration::from_secs(5));
+        let _ = child.kill();
+        let _ = child.wait();
+        assert!(exited, "standalone child process was killed");
+    }
+}

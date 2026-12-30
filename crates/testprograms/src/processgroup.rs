@@ -1,5 +1,7 @@
+#![forbid(unsafe_code)]
+
 #[cfg(unix)]
-use rustix::process::{getpgrp, getpid, kill_process_group, Pid, Signal};
+use rustix::process::{getpgrp, getpid, kill_process, kill_process_group, Pid, RawPid, Signal};
 #[cfg(windows)]
 use std::process::{Command, Stdio};
 
@@ -9,7 +11,7 @@ impl ProcessGroup {
     #[cfg(unix)]
     pub fn kill(&self) {
         let own = getpid();
-        let Some(pid) = libc::pid_t::try_from(self.0)
+        let Some(pid) = RawPid::try_from(self.0)
             .ok()
             .filter(|&raw| raw > 1)
             .and_then(Pid::from_raw)
@@ -20,7 +22,7 @@ impl ProcessGroup {
         if pid != getpgrp() {
             let _ = kill_process_group(pid, Signal::KILL);
         }
-        unsafe { libc::kill(pid.as_raw_pid(), libc::SIGKILL) };
+        let _ = kill_process(pid, Signal::KILL);
     }
 
     #[cfg(windows)]

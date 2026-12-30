@@ -120,5 +120,50 @@ fn macos_parent_has_no_unsafe_code() {
             Some(&std::os::unix::process::parent_id())
         );
     }
-    assert!(Ancestors::of(u32::MAX).is_empty());
+    assert_eq!(Ancestors::of(u32::MAX), Vec::<u32>::new());
+}
+
+#[test]
+fn unix_peer_pids_has_no_unsafe_code_and_forbids_unsafe_on_non_windows() {
+    let source = include_str!("../ancestors.rs");
+    let unix_section = source
+        .split("#[cfg(unix)]")
+        .nth(1)
+        .and_then(|rest| rest.split("#[cfg(windows)]").next())
+        .expect("ancestors.rs must define #[cfg(unix)] peer_pids");
+    let hits: Vec<(usize, &str)> = unix_section
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| has_unsafe_token(line))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "unix peer_pids must have no unsafe code, found: {hits:?}"
+    );
+    assert!(
+        source.contains("#![cfg_attr(not(windows), forbid(unsafe_code))]"),
+        "ancestors.rs must forbid unsafe_code on non-Windows targets"
+    );
+    #[cfg(unix)]
+    {
+        let all = Ancestors::peer_pids(u32::MAX);
+        let pgid = u32::try_from(
+            rustix::process::getpgid(None)
+                .unwrap()
+                .as_raw_nonzero()
+                .get(),
+        )
+        .unwrap();
+        let sid = u32::try_from(
+            rustix::process::getsid(None)
+                .unwrap()
+                .as_raw_nonzero()
+                .get(),
+        )
+        .unwrap();
+        assert!(all.contains(&pgid), "{all:?} missing pgid {pgid}");
+        assert!(all.contains(&sid), "{all:?} missing sid {sid}");
+        assert!(!Ancestors::peer_pids(pgid).contains(&pgid));
+    }
 }

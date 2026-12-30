@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from Unix and macOS process ancestor lookups
+
+- **Fixed** Nothing changes for you, only internal cleanup. `Ancestors::parent` on macOS now reads parent process ids through `proc_pidinfo` instead of `unsafe` `libc` calls.
+- **Changed** `Ancestors::peer_pids` on Unix now reads process group and session ids through `rustix`, and `ancestors.rs` forbids `unsafe_code` on non-Windows targets.
+
 ### Handle silent error drops in newticket
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/newticket` now builds strings with `push_str`, `format!`, and `Vec::concat` instead of discarding 10 `write!` and `writeln!` results.

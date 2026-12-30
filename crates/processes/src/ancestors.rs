@@ -1,3 +1,5 @@
+#![cfg_attr(not(windows), forbid(unsafe_code))]
+
 use crate::processes::Processes;
 
 pub struct Ancestors;
@@ -18,8 +20,14 @@ impl Ancestors {
     #[cfg(unix)]
     pub fn peer_pids(own: u32) -> Vec<u32> {
         let mut peers = Vec::new();
-        for raw in [unsafe { libc::getpgid(0) }, unsafe { libc::getsid(0) }] {
-            if let Ok(pid) = u32::try_from(raw) {
+        for raw in [
+            rustix::process::getpgid(None),
+            rustix::process::getsid(None),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Ok(pid) = u32::try_from(raw.as_raw_nonzero().get()) {
                 if pid > 0 && pid != own && !peers.contains(&pid) {
                     peers.push(pid);
                 }
@@ -66,10 +74,10 @@ impl Ancestors {
 
     #[cfg(target_os = "macos")]
     fn parent(pid: u32) -> Option<u32> {
-        proc_pidinfo::proc_pidinfo::<proc_pidinfo::ProcBSDInfo>(proc_pidinfo::Pid(pid))
-            .ok()
-            .flatten()
-            .map(|info| info.pbi_ppid.0)
+        match proc_pidinfo::proc_pidinfo::<proc_pidinfo::ProcBSDInfo>(proc_pidinfo::Pid(pid)) {
+            Ok(Some(info)) => Some(info.pbi_ppid.0),
+            Ok(None) | Err(_) => None,
+        }
     }
 
     #[cfg(target_os = "linux")]

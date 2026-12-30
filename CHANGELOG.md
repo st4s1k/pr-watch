@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Blocked Windows network share paths in clicked chat links
+
+- **Fixed** Clicked chat links on Windows now block network share paths and remote `file://` addresses before PR Watch checks or opens them. Local drive paths like `file:///C:/work/plan.md` and `~/notes.md` still open as before.
+
 ### Blocked three guard bypasses for shadowed paths, wildcard traversal, and token globs
 
 - **Fixed** Session guards now check every path and glob argument in tool calls, including `Paths`, `Pattern`, and `Includes`.

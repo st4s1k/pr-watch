@@ -239,6 +239,81 @@ fn non_http_schemes_are_rejected_before_open_url() {
     }
 }
 
+#[test]
+fn windows_network_share_paths_and_remote_file_uris_are_rejected() {
+    let home = sandbox("win-shares");
+    std::env::set_var("HOME", &home);
+    std::env::set_var("USERPROFILE", &home);
+
+    for blocked in [
+        "file://attacker.example/share/note.md",
+        "FILE://relative/path",
+        "file:////attacker.example/share/note.md",
+        "file://localhost//attacker.example/share/note.md",
+        "file:///%2Fattacker.example/share/note.md",
+        "file:///%5C%5Cattacker.example/share/note.md",
+        r"\\attacker.example\share\note.md",
+        "//attacker.example/share/note.md",
+        r"\\?\UNC\attacker.example\share\note.md",
+        r"\\.\pipe\test",
+    ] {
+        assert_eq!(
+            ChatAddress::path_for(prw_types::System::Windows, blocked),
+            None,
+            "{blocked}"
+        );
+    }
+
+    assert_eq!(
+        ChatAddress::path_for(prw_types::System::Windows, "file:///C:/work/plan.md"),
+        Some(PathBuf::from(r"C:\work\plan.md"))
+    );
+    assert_eq!(
+        ChatAddress::path_for(prw_types::System::Windows, "FILE:///C:/work/plan.md"),
+        Some(PathBuf::from(r"C:\work\plan.md"))
+    );
+    assert_eq!(
+        ChatAddress::path_for(
+            prw_types::System::Windows,
+            "file://localhost/C:/work/plan.md"
+        ),
+        Some(PathBuf::from(r"C:\work\plan.md"))
+    );
+    assert_eq!(
+        ChatAddress::path_for(prw_types::System::Windows, "~/notes.md"),
+        Some(home.join("notes.md"))
+    );
+    assert_eq!(
+        ChatAddress::path_for(prw_types::System::Mac, "file://localhost/Users/me/plan.md"),
+        Some(PathBuf::from("/Users/me/plan.md"))
+    );
+}
+
+#[test]
+fn open_file_rejects_network_share_paths_before_running_opener() {
+    let dir = sandbox("open-file-shares");
+    let log = dir.join("open.log");
+    std::fs::remove_file(&log).ok();
+    std::env::set_var("PRW_OPEN_LOG", &log);
+
+    for blocked in [
+        r"\\attacker.example\share\note.md",
+        "//attacker.example/share/note.md",
+        r"\\?\UNC\attacker.example\share\note.md",
+        r"\\.\pipe\test",
+    ] {
+        let path = Path::new(blocked);
+        assert!(
+            matches!(
+                ChatAddress::open_file(path),
+                Err(OpenError::OpenerFailed(_))
+            ),
+            "{blocked}"
+        );
+    }
+    assert_eq!(std::fs::read_to_string(&log).unwrap_or_default(), "");
+}
+
 fn said_by_the_session(text: &str, activity: Option<Value>) -> Told {
     let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
     let mut fields = json!({});

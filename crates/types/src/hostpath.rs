@@ -1,4 +1,4 @@
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 
 use crate::computer::Computer;
 use crate::System;
@@ -211,6 +211,49 @@ impl HostPath {
                 Some(rest.to_string())
             }
         }
+    }
+
+    pub fn from_local_file_uri(system: System, uri: &str) -> Option<String> {
+        let rest = Self::strip_file_scheme(uri)?;
+        if rest.starts_with("~/") || (system == System::Windows && rest.starts_with("~\\")) {
+            return Some(rest.to_string());
+        }
+        let local = if rest.starts_with('/') {
+            rest
+        } else {
+            let tail = rest
+                .get(..9)
+                .filter(|head| head.eq_ignore_ascii_case("localhost"))
+                .map(|_| &rest[9..])?;
+            tail.starts_with('/').then_some(tail)?
+        };
+        if Self::is_network_share_text(local) {
+            return None;
+        }
+        match system {
+            System::Mac | System::Linux => Some(local.to_string()),
+            System::Windows => {
+                let after_slash = local.strip_prefix('/')?;
+                Self::has_drive(after_slash).then(|| after_slash.replace('/', "\\"))
+            }
+        }
+    }
+
+    pub fn is_network_share_text(path: &str) -> bool {
+        let bytes = path.as_bytes();
+        bytes.len() >= 2 && matches!(bytes[0], b'\\' | b'/') && matches!(bytes[1], b'\\' | b'/')
+    }
+
+    pub fn is_network_share_path(path: &Path) -> bool {
+        let has_share_prefix = matches!(
+            path.components().next(),
+            Some(Component::Prefix(prefix))
+                if matches!(
+                    prefix.kind(),
+                    Prefix::UNC(..) | Prefix::VerbatimUNC(..) | Prefix::DeviceNS(..)
+                )
+        );
+        has_share_prefix || Self::is_network_share_text(&path.to_string_lossy())
     }
 
     fn strip_file_scheme(uri: &str) -> Option<&str> {

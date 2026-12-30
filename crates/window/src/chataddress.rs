@@ -30,20 +30,30 @@ pub struct ChatAddress<'a>(pub &'a str);
 
 impl ChatAddress<'_> {
     pub fn path(&self) -> Option<PathBuf> {
-        let system = System::current();
+        Self::path_for(System::current(), self.0)
+    }
+
+    pub fn path_for(system: System, raw: &str) -> Option<PathBuf> {
         let decoded;
-        let address = match HostPath::from_file_uri(system, self.0) {
+        let address = match HostPath::from_local_file_uri(system, raw) {
             Some(rest) => {
                 decoded = Self::percent_decode(&rest);
                 decoded.as_str()
             }
-            None => self.0,
+            None => raw,
         };
         let address = Self::strip_line(address);
+        if HostPath::is_network_share_text(address) {
+            return None;
+        }
         if let Some(rest) = HostPath::strip_home(system, address) {
             return Computer::user_dir().map(|home| home.join(rest));
         }
-        HostPath::is_whole(system, address).then(|| PathBuf::from(address))
+        if !HostPath::is_whole(system, address) {
+            return None;
+        }
+        let path = PathBuf::from(address);
+        (!HostPath::is_network_share_path(&path)).then_some(path)
     }
 
     fn strip_line(address: &str) -> &str {
@@ -110,6 +120,9 @@ impl ChatAddress<'_> {
     }
 
     pub fn open_file(path: &Path) -> Result<(), OpenError> {
+        if HostPath::is_network_share_path(path) {
+            return Err(OpenError::OpenerFailed(path.to_path_buf()));
+        }
         if Self::opens_at(path) {
             Target(path).open()
         } else {
@@ -118,7 +131,8 @@ impl ChatAddress<'_> {
     }
 
     fn opens_at(path: &Path) -> bool {
-        HostPath::canonical(path).is_ok_and(|real| Self::plain(&real))
+        !HostPath::is_network_share_path(path)
+            && HostPath::canonical(path).is_ok_and(|real| Self::plain(&real))
     }
 
     fn plain(real: &Path) -> bool {

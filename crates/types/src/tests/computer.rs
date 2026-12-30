@@ -184,3 +184,12 @@ fn windows_alive_has_no_open_process_unsafe() {
         "computer.rs must not call OpenProcess directly"
     );
 }
+
+#[test]
+fn windows_alive_has_no_wait_unsafe() {
+    let source = include_str!("../computer.rs");
+    assert!(
+        !source.contains("WaitForSingleObject"),
+        "computer.rs must not call WaitForSingleObject directly"
+    );
+}

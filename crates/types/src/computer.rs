@@ -20,7 +20,7 @@ impl Computer {
 
     #[cfg(unix)]
     pub fn user_id() -> u32 {
-        unsafe { libc::getuid() }
+        rustix::process::getuid().as_raw()
     }
 
     #[cfg(not(unix))]

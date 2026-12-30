@@ -89,3 +89,79 @@ fn the_child_cpu_grows_after_a_child_program_works() {
 fn the_own_memory_is_there_and_not_nothing() {
     assert!(Computer::own_footprint().unwrap() > 0);
 }
+
+fn has_unsafe_token(line: &str) -> bool {
+    let mut rest = line;
+    while let Some(pos) = rest.find("unsafe") {
+        let before_ok = pos == 0
+            || !rest.as_bytes()[pos - 1].is_ascii_alphanumeric()
+                && rest.as_bytes()[pos - 1] != b'_';
+        let after = &rest[pos + "unsafe".len()..];
+        let after_ok = after
+            .as_bytes()
+            .first()
+            .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_');
+        if before_ok && after_ok {
+            let trimmed_after = after.trim_start();
+            if trimmed_after.starts_with('{')
+                || trimmed_after.starts_with("fn ")
+                || trimmed_after.starts_with("impl ")
+                || trimmed_after.starts_with("trait ")
+            {
+                return true;
+            }
+        }
+        rest = after;
+    }
+    false
+}
+
+fn fn_slice<'a>(source: &'a str, needle: &str) -> &'a str {
+    let Some(start) = source.find(needle) else {
+        panic!("missing {needle} in computer.rs");
+    };
+    let tail = &source[start..];
+    let mut depth = 0usize;
+    let mut opened = false;
+    for (idx, ch) in tail.char_indices() {
+        if ch == '{' {
+            depth += 1;
+            opened = true;
+        } else if ch == '}' {
+            depth -= 1;
+            if opened && depth == 0 {
+                return &tail[..=idx];
+            }
+        }
+    }
+    panic!("unclosed block for {needle} in computer.rs");
+}
+
+#[test]
+#[cfg(unix)]
+fn user_id_matches_current_user_uid() {
+    use std::os::unix::fs::MetadataExt;
+
+    let path = std::env::temp_dir().join(format!("prw-types-uid-{}", std::process::id()));
+    if let Err(err) = std::fs::File::create(&path) {
+        panic!("create temp file {}: {err}", path.display());
+    }
+    let meta = match std::fs::metadata(&path) {
+        Ok(meta) => meta,
+        Err(err) => {
+            let _ = std::fs::remove_file(&path);
+            panic!("metadata {}: {err}", path.display());
+        }
+    };
+    if let Err(err) = std::fs::remove_file(&path) {
+        panic!("remove temp file {}: {err}", path.display());
+    }
+    assert_eq!(Computer::user_id(), meta.uid());
+
+    let source = include_str!("../computer.rs");
+    let slice = fn_slice(source, "#[cfg(unix)]\n    pub fn user_id() -> u32");
+    assert!(
+        !slice.lines().any(has_unsafe_token),
+        "user_id must not use unsafe code"
+    );
+}

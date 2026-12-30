@@ -146,12 +146,8 @@ impl BuildCall<'_> {
                 "cannot run build commands under .git".into(),
             )));
         }
-        let allowed = if own_script(program) {
-            self.call.limits.in_own_folder(program, &self.call.cwd)
-        } else {
-            self.call.limits.may_write(".", &self.call.cwd)
-        };
-        if !allowed {
+        let target = if own_script(program) { program } else { "." };
+        if !self.call.limits.may_write(target, &self.call.cwd) {
             return Err(Some(Error::Refused(format!(
                 "{program} runs only in your own folder"
             ))));

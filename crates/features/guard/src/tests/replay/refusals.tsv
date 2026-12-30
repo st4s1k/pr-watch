@@ -222,7 +222,7 @@ fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text `te
 fix	claude	Bash	prw settled team-repo-auth 1 text fixed "text" --reply "text `text`" --folder <folder>/f1	prw_slip	n	n
 fix	claude	Bash	git -c text status --porcelain --branch	read_unlisted	y	n
 review	claude	Read	<outside>/x	outside_read	n	n
-review	claude	Bash	printf 'text' >> <notes>/f1	write_own	y	n
+review	claude	Bash	printf 'text' >> <notes>/f1	real_stop	n	y
 plan	claude	Bash	ls <outside>/x <notes>/f1 <notes>/f1	outside_read	n	n
 plan	claude	Bash	gh search prs --owner acme PRJ-1 --json text	network_read	n	n
 plan	claude	Bash	GH_HOST=https://example.test/x gh search code --owner acme "text" --json text --limit 1	network_read	n	n
@@ -258,7 +258,7 @@ fix	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_too
 fix	agy	read_file	<outside>/x	outside_read	n	n
 fix	claude	Bash	sed -i 's/text/text/' <folder>/f1	write_own	y	n
 fix	agy	run_command	ls <outside>/x	outside_read	n	n
-review	agy	run_command	mkdir -p <notes>/f1	write_own	y	n
+review	agy	run_command	mkdir -p <notes>/f1	real_stop	n	y
 review	agy	run_command	prw read code team-repo-auth text|text	prw_slip	n	n
 review	agy	run_command	prw read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
 review	agy	run_command	prw read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
@@ -304,7 +304,7 @@ review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 text	prw_
 build	agy	run_command	which <folder>/f1	read_unlisted	y	n
 review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
 review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 text	prw_slip	n	n
-review	agy	run_command	mkdir -p <notes>/f1	write_own	y	n
+review	agy	run_command	mkdir -p <notes>/f1	real_stop	n	y
 review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
 review	agy	run_command	dotnet --version	runs_own_code	n	n
 review	agy	search_web	{"query":"text"}	network_read	n	n
@@ -362,8 +362,8 @@ review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	
 review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
 review	agy	run_command	pr-watch read save team-repo-auth 1 <folder>/f1 <job>/f1	prw_slip	n	n
 review	agy	run_command	python3 -I <scratchpad>/f1	runs_own_code	n	n
-review	agy	run_command	cp <job>/f1 <notes>/f1	write_own	y	n
-review	agy	run_command	cp <job>/f1 <notes>/f1	write_own	y	n
+review	agy	run_command	cp <job>/f1 <notes>/f1	real_stop	n	y
+review	agy	run_command	cp <job>/f1 <notes>/f1	real_stop	n	y
 build	agy	run_command	gh pr view 1 --json text	network_read	n	n
 build	agy	run_command	gh pr checks 1	network_read	n	n
 build	agy	run_command	git grep -n text	read_unlisted	y	n
@@ -407,11 +407,11 @@ build	agy	run_command	docker ps	read_unlisted	y	n
 build	agy	run_command	grep -rn "text" <outside>/x 2>/dev/null || true	read_shell_form	y	n
 build	agy	run_command	find <outside>/x -maxdepth 1 -name "text"	outside_read	n	n
 review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
-review	agy	run_command	cp <job>/f1 <notes>/f1	write_own	y	n
+review	agy	run_command	cp <job>/f1 <notes>/f1	real_stop	n	y
 review	agy	read_file	<outside>/x	outside_read	n	n
 review	agy	read_file	<outside>/x	outside_read	n	n
 review	agy	read_file	<outside>/x	outside_read	n	n
-review	agy	run_command	mkdir -p <notes>/f1	write_own	y	n
+review	agy	run_command	mkdir -p <notes>/f1	real_stop	n	y
 review	agy	run_command	pr-watch read job team-repo-auth 1 <job>/f1	prw_slip	n	n
 fix	agy	update_steps	{"steps":[{"status":"in_progress","title":"text"}]}	cli_tool	n	n
 conflict	agy	run_command	git grep -n "text"	read_unlisted	y	n

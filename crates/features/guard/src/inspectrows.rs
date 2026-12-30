@@ -135,7 +135,7 @@ const FILE_OPTS: &[Opt] = &[Opt {
 
 const SHELLCHECK_OPTS: &[Opt] = &[
     Opt {
-        names: &["-x", "--external-sources", "-a", "--check-sourced"],
+        names: &["-a", "--check-sourced"],
         kind: OptKind::Flag,
     },
     Opt {

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Block read-only session writes to tickets and shared temp folders
+
+- **Fixed** Review sessions can no longer write to `tickets_dir`. They still read `tickets_dir`, and the guard blocks writes or redirects there.
+- **Fixed** Guarded sessions can no longer write to shared temporary folders such as `$TMPDIR`. Temporary files stay in each session's own scratchpad or job folder.
+- **Fixed** Review and watch sessions no longer receive pre-allowed `Write` and `Edit` permissions, and `shellcheck` no longer accepts `-x` or `--external-sources`.
+
 ### Handle silent error drops in testprograms
 
 - **Changed** Nothing changes for you, only internal test helpers. `crates/testprograms` now handles or reports I/O and cleanup errors instead of discarding 30 results.

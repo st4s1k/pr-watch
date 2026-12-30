@@ -673,15 +673,11 @@ mod passes {
         github(&w);
         check(&w, T1);
         let rules = allowed(&w);
-        for rule in [
-            "Skill(prw-pr-review)",
-            "Read",
-            "Write",
-            "Edit",
-            "Glob",
-            "Grep",
-        ] {
+        for rule in ["Skill(prw-pr-review)", "Read", "Glob", "Grep"] {
             assert!(rules.contains(&rule.to_string()), "{rule}: {rules:?}");
+        }
+        for rule in ["Write", "Edit"] {
+            assert!(!rules.contains(&rule.to_string()), "{rule}: {rules:?}");
         }
         assert!(
             rules

@@ -1949,11 +1949,24 @@ fn guarded_kinds_keep_read_write_skills_and_web_without_bash_rules() {
                 .all(|rule| rule != "Bash" && !rule.starts_with("Bash(")),
             "{kind:?}: {allowed:?}"
         );
-        for tool in ["Read", "Write", "Edit", "Glob", "Grep"] {
+        let expected_tools: &[&str] = if matches!(kind, Kind::Review | Kind::Watch) {
+            &["Read", "Glob", "Grep"]
+        } else {
+            &["Read", "Write", "Edit", "Glob", "Grep"]
+        };
+        for tool in expected_tools {
             assert!(
                 allowed.iter().any(|rule| rule == tool),
                 "{kind:?} missing {tool}: {allowed:?}"
             );
+        }
+        if matches!(kind, Kind::Review | Kind::Watch) {
+            for tool in ["Write", "Edit"] {
+                assert!(
+                    !allowed.iter().any(|rule| rule == tool),
+                    "{kind:?} must not allow {tool}: {allowed:?}"
+                );
+            }
         }
         let settings = settings_of(kind, "PRJ-1", "12");
         let rules: Vec<String> = settings["permissions"]["allow"]
@@ -1979,6 +1992,54 @@ fn guarded_kinds_keep_read_write_skills_and_web_without_bash_rules() {
             review.iter().any(|rule| rule == expected),
             "review missing {expected}: {review:?}"
         );
+    }
+}
+
+#[test]
+fn read_only_kinds_omit_write_and_edit_from_allowed_permissions() {
+    for kind in [Kind::Review, Kind::Watch] {
+        let allowed = Launcher::allowed(kind);
+        for tool in ["Read", "Glob", "Grep"] {
+            assert!(
+                allowed.iter().any(|rule| rule == tool),
+                "{kind:?} missing {tool}: {allowed:?}"
+            );
+        }
+        for tool in ["Write", "Edit"] {
+            assert!(
+                !allowed.iter().any(|rule| rule == tool),
+                "{kind:?} must not allow {tool}: {allowed:?}"
+            );
+        }
+        let settings = settings_of(kind, "PRJ-1", "12");
+        let rules: Vec<&str> = settings["permissions"]["allow"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        for tool in ["Write", "Edit"] {
+            assert!(
+                !rules.contains(&tool),
+                "{kind:?} settings must not allow {tool}: {rules:?}"
+            );
+        }
+    }
+    for kind in [
+        Kind::Plan,
+        Kind::Build,
+        Kind::Fix,
+        Kind::Conflict,
+        Kind::Check,
+        Kind::Local,
+    ] {
+        let allowed = Launcher::allowed(kind);
+        for tool in ["Read", "Write", "Edit", "Glob", "Grep"] {
+            assert!(
+                allowed.iter().any(|rule| rule == tool),
+                "{kind:?} missing {tool}: {allowed:?}"
+            );
+        }
     }
 }
 

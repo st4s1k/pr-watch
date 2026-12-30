@@ -522,3 +522,7 @@ impl<'a> ToolCall<'a> {
         words
     }
 }
+
+#[cfg(test)]
+#[path = "tests/tools.rs"]
+mod tests;

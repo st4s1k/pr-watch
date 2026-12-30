@@ -80,7 +80,10 @@ impl<'a> Allowed<'a> {
 
     pub(crate) fn permissions(kind: Kind) -> Vec<String> {
         let mut allow = prw_guard::KindWords(kind).permissions();
-        allow.extend(["Read", "Write", "Edit", "Glob", "Grep"].map(String::from));
+        allow.extend(["Read", "Glob", "Grep"].map(String::from));
+        if !matches!(kind, Kind::Review | Kind::Watch) {
+            allow.extend(["Write", "Edit"].map(String::from));
+        }
         allow
     }
 }

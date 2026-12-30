@@ -628,7 +628,6 @@ fn case_table_holds_across_kinds_and_clis() {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
 #[test]
 fn tmp_zz_cases_stay_refused() {
     let (s, _) = world();

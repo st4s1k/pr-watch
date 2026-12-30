@@ -310,22 +310,26 @@ fn a_heavy_build_waits_while_the_computer_is_loaded() {
 }
 
 #[test]
-fn a_review_may_write_in_the_tickets_folder_and_no_other_kind_may() {
+fn a_review_may_read_the_tickets_folder_but_may_not_write_there() {
     let (s, folder) = world();
     let tickets = s.home().join("t");
     fs::create_dir_all(tickets.join("X")).expect("a ticket folder");
     let limits =
         |kind: &str| json!({"kind": kind, "folders": [folder], "tickets_dir": "~/t"}).to_string();
-    let write = |kind: &str, path: &Path| {
-        let call = json!({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": folder});
+    let run = |kind: &str, tool: &str, path: &Path| {
+        let call = json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": folder});
         prw_apart(&s, &call.to_string(), &["guard", &limits(kind)])
     };
-    assert_eq!(write("review", &tickets.join("X/WORK.md")).code, 0);
-    assert!(refused(&write(
+    assert_eq!(run("review", "Read", &tickets.join("X/WORK.md")).code, 0);
+    assert!(refused(&run("review", "Write", &tickets.join("X/WORK.md"))));
+    assert!(refused(&run("review", "Edit", &tickets.join("X/WORK.md"))));
+    assert!(refused(&run(
         "review",
+        "Write",
         &s.home().join("t-beside/WORK.md")
     )));
-    assert!(refused(&write("fix", &tickets.join("X/WORK.md"))));
+    assert!(refused(&run("fix", "Read", &tickets.join("X/WORK.md"))));
+    assert!(refused(&run("fix", "Write", &tickets.join("X/WORK.md"))));
 }
 
 #[test]

@@ -58,7 +58,6 @@ pub struct Limits {
     pub spec: &'static Spec,
     pub cli: Cli,
     pub orchestrator: bool,
-    own_folders: Vec<PathBuf>,
     folders: Vec<PathBuf>,
     readable: Vec<PathBuf>,
     memory: Option<PathBuf>,
@@ -87,24 +86,19 @@ impl Limits {
             || PathBuf::from("/"),
             |folder| HostPath::root_of(&expand(folder)),
         );
-        let own_folders: Vec<PathBuf> = raw
+        let folders: Vec<PathBuf> = raw
             .folders
             .iter()
             .map(|folder| resolve(&expand(folder), &anchor))
             .collect();
-        let folders: Vec<PathBuf> = own_folders
+        let readable = folders
             .iter()
             .cloned()
-            .chain(std::iter::once(resolve(&std::env::temp_dir(), &anchor)))
             .chain(
                 Some(&raw.tickets_dir)
                     .filter(|dir| !dir.is_empty() && matches!(kind, Kind::Review))
                     .map(|folder| resolve(&expand(folder), &anchor)),
             )
-            .collect();
-        let readable = folders
-            .iter()
-            .cloned()
             .chain(
                 matches!(kind, Kind::Review)
                     .then(|| resolve(&skills.join("prw-pr-review"), &anchor)),
@@ -133,7 +127,6 @@ impl Limits {
                 .first()
                 .and_then(|start| cli.provider().memory_folder(start))
                 .map(|path| resolve(&path, &anchor)),
-            own_folders,
             folders,
             readable,
             jira_keys: each_once(raw.jira_keys.into_iter().chain(lines_of(&raw.keys_file))),
@@ -146,10 +139,6 @@ impl Limits {
 
     pub fn may_write(&self, path: &str, cwd: &Path) -> bool {
         in_folders(path, cwd, &self.folders)
-    }
-
-    pub(crate) fn in_own_folder(&self, path: &str, cwd: &Path) -> bool {
-        in_folders(path, cwd, &self.own_folders)
     }
 
     pub fn owns_folder_under(&self, base: &Path, path: &Path) -> bool {

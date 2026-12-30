@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split crates/features/reviews/src/press.rs
+
+- **Changed** Nothing changes for you. Review press actions now live under `crates/features/reviews/src/press/`, cutting the largest file from 1141 to 404 lines.
+
 ### Enforce folder read bounds and token denies in Antigravity sorting turns
 
 - **Fixed** Background Antigravity sorting turns now run with `--sandbox` and block `grep_search`, `find_by_name`, `list_dir`, and `view_file` on `tokens` paths.

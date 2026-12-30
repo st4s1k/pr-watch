@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop logging temp file paths in SafeFile
+
+- **Fixed** Nothing changes for you, only internal error logs. `SafeFile::remove_temp` no longer prints the temp file path to standard error when cleanup fails. This clears the `rust/cleartext-logging` CodeQL alert.
+
 ### Reuse one harness in the kit render test
 
 - **Changed** Nothing changes for you, only internal test setup and font caching. `every_shown_state_renders_and_forced_hover_changes_pixels` now reuses one `Catalog` and one `egui_kittest::Harness` across all 204 shown states instead of creating 204 renderers.

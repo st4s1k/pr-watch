@@ -343,10 +343,17 @@ impl SafeFile {
         result
     }
 
+    fn remove_temp_error(why: &std::io::Error) -> Option<String> {
+        if why.kind() == std::io::ErrorKind::NotFound {
+            return None;
+        }
+        Some(format!("safefile: removing temp file failed: {why}"))
+    }
+
     fn remove_temp(path: &Path) {
         if let Err(why) = fs::remove_file(path) {
-            if why.kind() != std::io::ErrorKind::NotFound {
-                eprintln!("safefile: removing temp {}: {why}", path.display());
+            if let Some(message) = Self::remove_temp_error(&why) {
+                eprintln!("{message}");
             }
         }
     }

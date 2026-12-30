@@ -256,3 +256,15 @@ fn harden_paths_once_hardens_missing_ancestors_and_pre_existing_dirs_once() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn remove_temp_error_skips_not_found_and_omits_paths() {
+    let missing = std::io::Error::new(std::io::ErrorKind::NotFound, "missing");
+    assert_eq!(SafeFile::remove_temp_error(&missing), None);
+
+    let denied = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "permission denied");
+    assert_eq!(
+        SafeFile::remove_temp_error(&denied).as_deref(),
+        Some("safefile: removing temp file failed: permission denied")
+    );
+}

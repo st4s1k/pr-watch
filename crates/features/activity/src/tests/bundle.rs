@@ -438,12 +438,14 @@ fn masks_reference_repo_urls_and_paths() {
 fn support_bundle_excludes_tokens_folder_and_token_secrets() {
     let state = scratch("tokens-excluded");
     fs::write(state.config(), "{}").unwrap();
+    let github_token = concat!("ghp-", "private-", "secret-123");
+    let jira_token = concat!("jira-", "private-", "secret-456");
     let tokens_dir = state.tokens();
     fs::create_dir_all(&tokens_dir).unwrap();
-    fs::write(tokens_dir.join("github.com"), "ghp-private-secret-123").unwrap();
+    fs::write(tokens_dir.join("github.com"), github_token).unwrap();
     fs::write(
         tokens_dir.join("jira"),
-        r#"{"email":"a@b.c","token":"jira-private-secret-456"}"#,
+        format!(r#"{{"email":"a@b.c","token":"{jira_token}"}}"#),
     )
     .unwrap();
 
@@ -458,13 +460,10 @@ fn support_bundle_excludes_tokens_folder_and_token_secrets() {
     for (name, body) in &entries {
         assert!(!name.starts_with("tokens/"), "tokens entry leaked: {name}");
         assert!(
-            !body.contains("ghp-private-secret-123"),
+            !body.contains(github_token),
             "github token leaked in {name}"
         );
-        assert!(
-            !body.contains("jira-private-secret-456"),
-            "jira token leaked in {name}"
-        );
+        assert!(!body.contains(jira_token), "jira token leaked in {name}");
     }
 }
 

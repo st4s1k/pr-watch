@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split crates/ui/src/kitparts/data.rs
+
+- **Changed** Nothing changes for you. Chart, plot, and usage UI kit parts now live under `crates/ui/src/kitparts/data/`, cutting the largest file from 1162 to 360 lines.
+
 ### Split crates/features/sessions/src/record.rs
 
 - **Changed** Nothing changes for you. Session record queries, claims, writes, and conversation helpers now live under `crates/features/sessions/src/record/`, cutting the largest file from 1190 to 362 lines.

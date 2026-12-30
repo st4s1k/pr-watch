@@ -34,3 +34,34 @@ fn verify_owned_dir_avoids_unsafe_and_accepts_private_dir() {
     AgyGuardDir::verify_owned_dir(&dir).expect("owned private dir verified");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn verify_owned_dir_rejects_permissive_dir_without_literal_0o777() {
+    let source = include_str!("../agyguard.rs");
+    let body = function_body(source, "verify_owned_dir");
+    assert!(
+        !body.contains("0o777"),
+        "verify_owned_dir must not contain literal 0o777"
+    );
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!(
+            "prw-agyguard-part2-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        AgyGuardDir::create_private_new_dir(&dir).expect("private dir created");
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755))
+            .expect("set permissive mode");
+        assert!(
+            AgyGuardDir::verify_owned_dir(&dir).is_err(),
+            "permissive directory must be rejected"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

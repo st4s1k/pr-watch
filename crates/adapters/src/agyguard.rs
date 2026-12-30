@@ -10,6 +10,9 @@ use prw_types::safefile::SafeFile;
 
 use crate::provider::HostProvider;
 
+#[cfg(unix)]
+const UNIX_RWX_BITS: u32 = 0o0777;
+
 pub struct AgyGuardDir {
     root: PathBuf,
 }
@@ -83,7 +86,7 @@ impl AgyGuardDir {
                     path.display()
                 )));
             }
-            if meta.permissions().mode() & 0o777 != 0o700 {
+            if meta.permissions().mode() & UNIX_RWX_BITS != 0o700 {
                 return Err(TurnError::Said(format!(
                     "guard folder {} does not have 0700 permissions",
                     path.display()

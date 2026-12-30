@@ -241,3 +241,16 @@ fn thread_cpu_grows_while_thread_works() {
     };
     assert!(now > before, "{sum}");
 }
+
+#[test]
+fn footprint_bytes_has_no_unsafe_code() {
+    let source = include_str!("../computer.rs");
+    let slice = fn_slice(
+        source,
+        "#[cfg(target_os = \"macos\")]\nfn footprint_bytes()",
+    );
+    assert!(
+        !slice.lines().any(has_unsafe_token),
+        "footprint_bytes must not use unsafe code"
+    );
+}

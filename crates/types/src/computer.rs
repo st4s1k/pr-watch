@@ -161,15 +161,12 @@ fn thread_cpu_used() -> Duration {
 
 #[cfg(target_os = "macos")]
 fn footprint_bytes() -> Option<u64> {
-    let mut info: libc::rusage_info_v2 = unsafe { std::mem::zeroed() };
-    let got = unsafe {
-        libc::proc_pid_rusage(
-            std::process::id().cast_signed(),
-            libc::RUSAGE_INFO_V2,
-            std::ptr::from_mut(&mut info).cast(),
-        )
-    };
-    (got == 0).then_some(info.ri_phys_footprint)
+    use libproc::libproc::pid_rusage::{pidrusage, RUsageInfoV2};
+
+    match pidrusage::<RUsageInfoV2>(std::process::id().cast_signed()) {
+        Ok(info) => Some(info.ri_phys_footprint),
+        Err(_) => None,
+    }
 }
 
 #[cfg(target_os = "linux")]

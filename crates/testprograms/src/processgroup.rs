@@ -1,5 +1,5 @@
 #[cfg(unix)]
-use rustix::process::getpid;
+use rustix::process::{getpgrp, getpid};
 #[cfg(windows)]
 use std::process::{Command, Stdio};
 
@@ -15,7 +15,7 @@ impl ProcessGroup {
         else {
             return;
         };
-        let own_group = unsafe { libc::getpgrp() };
+        let own_group = getpgrp().as_raw_pid();
         if pid != own_group {
             unsafe { libc::kill(-pid, libc::SIGKILL) };
         }

@@ -302,7 +302,9 @@ impl DbWatch {
 
     async fn run_asks(&self, stop: &CancellationToken) -> bool {
         let on_asks = Arc::clone(&self.on_asks);
-        let _ = tokio::task::spawn_blocking(move || on_asks()).await;
+        if let Err(why) = tokio::task::spawn_blocking(move || on_asks()).await {
+            tracing::debug!(%why, "page reader: asks task failed");
+        }
         !stop.is_cancelled()
     }
 
@@ -423,7 +425,13 @@ impl WatchLoop {
     async fn drive(mut self) {
         while self.step().await {}
         if let Some(job) = self.slice_job.take() {
-            let _ = job.await;
+            match job.await {
+                Ok(Ok(_)) => {}
+                Ok(Err(failed)) => {
+                    tracing::debug!(why = %failed.why, "page reader: final slice read failed");
+                }
+                Err(why) => tracing::debug!(%why, "page reader: final slice task failed"),
+            }
         }
     }
 

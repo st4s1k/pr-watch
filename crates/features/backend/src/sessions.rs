@@ -212,9 +212,12 @@ impl SessionRoutes {
                 () = tokio::time::sleep(every) => {}
             }
             let looking = Arc::clone(&runtime);
-            let _ = runtime
+            if let Err(why) = runtime
                 .spawn_beside(move || Self::tick_once(&looking))
-                .await;
+                .await
+            {
+                tracing::debug!(%why, "sessions tick task failed");
+            }
         }
     }
 

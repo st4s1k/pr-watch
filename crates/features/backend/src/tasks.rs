@@ -46,7 +46,12 @@ impl Tasks {
         let said = format!("{name} task panicked: {}", Self::panic_detail(ended));
         log::action(&said);
         if let Some(dir) = state_dir {
-            let _ = prw_errors::Report::new("task", "error", &said).send(dir);
+            if prw_errors::Report::new("task", "error", &said)
+                .send(dir)
+                .is_none()
+            {
+                tracing::debug!("could not send task panic report");
+            }
         }
     }
 

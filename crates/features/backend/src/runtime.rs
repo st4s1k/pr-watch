@@ -91,7 +91,13 @@ impl AppRuntime {
             .ok()
             .and_then(|exe| Some(exe.parent()?.parent()?.to_path_buf()));
         if let Some(own) = own {
-            let _ = std::env::set_current_dir(own);
+            if let Err(why) = std::env::set_current_dir(&own) {
+                tracing::debug!(
+                    path = %own.display(),
+                    %why,
+                    "could not set fallback working directory"
+                );
+            }
         }
     }
 
@@ -183,7 +189,9 @@ impl AppRuntime {
             on_change: Arc::clone(&on_change),
             stopped: AtomicBool::new(false),
         });
-        let _ = itself.set(Arc::downgrade(&runtime));
+        if itself.set(Arc::downgrade(&runtime)).is_err() {
+            tracing::debug!("runtime self-reference was already initialized");
+        }
 
         if spawn_tasks {
             let mut tasks = Tasks::new(cancel.clone()).with_state_dir(state_dir.clone());
@@ -398,7 +406,9 @@ impl AppRuntime {
             .as_ref()
             .cloned();
         if let Some(sender) = sender {
-            let _ = sender.try_send(());
+            if let Err(why) = sender.try_send(()) {
+                tracing::debug!(%why, "could not wake show window channel");
+            }
         }
     }
 
@@ -414,7 +424,9 @@ impl AppRuntime {
             .as_ref()
             .cloned();
         if let Some(sender) = sender {
-            let _ = sender.try_send(leave);
+            if let Err(why) = sender.try_send(leave) {
+                tracing::debug!(%why, "could not send leave signal to window");
+            }
             true
         } else {
             let rt = Arc::clone(self);

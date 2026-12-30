@@ -180,7 +180,7 @@ impl UpdatePress {
                 return;
             }
             let (dir, parts) = (runtime.state_dir.clone(), Arc::clone(&runtime.parts));
-            let _ = runtime
+            if let Err(why) = runtime
                 .spawn_beside(move || {
                     prw_updates::Updates::of(
                         &dir,
@@ -191,7 +191,10 @@ impl UpdatePress {
                     )
                     .tick()
                 })
-                .await;
+                .await
+            {
+                tracing::debug!(%why, "updates follow task failed");
+            }
             tokio::select! {
                 () = stop.cancelled() => return,
                 () = tokio::time::sleep(Self::turn_duration()) => {}

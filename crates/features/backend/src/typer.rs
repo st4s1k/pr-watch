@@ -27,7 +27,9 @@ impl Typer {
         std::thread::spawn(move || {
             let _running = running;
             for job in waiting {
-                let _ = catch_unwind(AssertUnwindSafe(|| process::beside_the_check(job)));
+                if catch_unwind(AssertUnwindSafe(|| process::beside_the_check(job))).is_err() {
+                    tracing::debug!("typer: a background job panicked; the worker goes on");
+                }
                 counted.fetch_sub(1, Ordering::SeqCst);
             }
         });

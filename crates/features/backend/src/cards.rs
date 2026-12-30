@@ -101,6 +101,27 @@ impl CardRoutes {
         answer["ui"] = ui;
     }
 
+    #[cfg(not(feature = "plus"))]
+    pub fn my_prs_from(
+        _state_dir: &StateDir,
+        _conn: &Db,
+        _board: &dyn TicketBoard,
+        header: &PageHeader,
+        repos: &[RepoState],
+        _my_prs: &[OwnCard],
+        now: i64,
+    ) -> MyPrs {
+        MyPrs {
+            band: Band::default(),
+            cover: prw_cards::cover::Cover::typed(header, repos, now),
+            watched: prw_cards::watched::Watched::typed(repos),
+            auto_review: header.auto_review.enabled,
+            jira_signed_in: false,
+            config_stamp: String::new(),
+        }
+    }
+
+    #[cfg(feature = "plus")]
     pub fn my_prs_from(
         state_dir: &StateDir,
         conn: &Db,
@@ -110,37 +131,22 @@ impl CardRoutes {
         my_prs: &[OwnCard],
         now: i64,
     ) -> MyPrs {
-        #[cfg(not(feature = "plus"))]
-        {
-            let _ = (state_dir, conn, board, my_prs);
-            return MyPrs {
-                band: Band::default(),
-                cover: prw_cards::cover::Cover::typed(header, repos, now),
-                watched: prw_cards::watched::Watched::typed(repos),
-                auto_review: header.auto_review.enabled,
-                jira_signed_in: false,
-                config_stamp: String::new(),
-            };
+        let mut band = MineBand::window(header, my_prs, now);
+        for card in &mut band.cards {
+            if let Some(ticket) = card.ticket.as_deref().filter(|t| !t.is_empty()) {
+                card.plan = prw_tickets::Card::plan_criteria(state_dir, ticket);
+            }
         }
-        #[cfg(feature = "plus")]
-        {
-            let mut band = MineBand::window(header, my_prs, now);
-            for card in &mut band.cards {
-                if let Some(ticket) = card.ticket.as_deref().filter(|t| !t.is_empty()) {
-                    card.plan = prw_tickets::Card::plan_criteria(state_dir, ticket);
-                }
-            }
-            let asked = Self::asked(state_dir, conn, &band, board);
-            MineGroups::stops(&mut band.cards, &asked);
-            band.groups = MineGroups::of(&band.cards, &asked);
-            MyPrs {
-                band,
-                cover: prw_cards::cover::Cover::typed(header, repos, now),
-                watched: prw_cards::watched::Watched::typed(repos),
-                auto_review: header.auto_review.enabled,
-                jira_signed_in: !board.nothing_saved(),
-                config_stamp: String::new(),
-            }
+        let asked = Self::asked(state_dir, conn, &band, board);
+        MineGroups::stops(&mut band.cards, &asked);
+        band.groups = MineGroups::of(&band.cards, &asked);
+        MyPrs {
+            band,
+            cover: prw_cards::cover::Cover::typed(header, repos, now),
+            watched: prw_cards::watched::Watched::typed(repos),
+            auto_review: header.auto_review.enabled,
+            jira_signed_in: !board.nothing_saved(),
+            config_stamp: String::new(),
         }
     }
 

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in backend
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/backend` now logs failed task joins, channel sends, directory fallbacks, and reports instead of discarding 17 results.
+
 ### Teammate PRs no longer stay stuck in Your call
 
 - **Fixed** Teammate PRs that hit a review reread limit now leave `Your call` on the next check instead of staying stuck there.

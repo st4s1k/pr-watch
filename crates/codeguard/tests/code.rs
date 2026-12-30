@@ -5213,7 +5213,7 @@ mod release_devboard_isolation {
         for pkg in ["ticket-workflow", "prw-app"] {
             let out = Command::new(&cargo)
                 .current_dir(root())
-                .args(["tree", "--offline", "-p", pkg, "--prefix", "none"])
+                .args(["tree", "--locked", "-p", pkg, "--prefix", "none"])
                 .output()
                 .expect("cargo tree runs");
             assert!(
@@ -5253,7 +5253,7 @@ mod release_devboard_isolation {
         for target in [None, Some("x86_64-unknown-linux-gnu")] {
             let mut test_args = vec![
                 "tree",
-                "--offline",
+                "--locked",
                 "-p",
                 "ticket-workflow",
                 "-p",
@@ -5267,7 +5267,7 @@ mod release_devboard_isolation {
             ];
             let mut prog_args = vec![
                 "tree",
-                "--offline",
+                "--locked",
                 "-p",
                 "prw-host",
                 "-p",

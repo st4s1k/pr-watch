@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Upgraded tiny_http, zbus, and zvariant dependencies
+
+- **Fixed** Upgraded `tiny_http` to `0.12.2`, `zbus` to `5.19.2`, and `zvariant` to `5.15.2` in `Cargo.lock`.
+  The upgrade resolves five RustSec security advisories, `RUSTSEC-2026-0724`, `RUSTSEC-2026-0729`, `RUSTSEC-2026-0730`,
+  `RUSTSEC-2026-0740`, and `RUSTSEC-2026-0741`.
+
 ### Block read-only session writes to tickets and shared temp folders
 
 - **Fixed** Review sessions can no longer write to `tickets_dir`. They still read `tickets_dir`, and the guard blocks writes or redirects there.

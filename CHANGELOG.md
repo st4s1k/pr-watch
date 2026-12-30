@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from session program wait
+
+- **Fixed** Nothing changes for you, only internal cleanup. `ended_and_not_reaped` now waits on child exit through `rustix::process::waitid` instead of an `unsafe` `libc::waitid` call.
+- **Changed** `program.rs` now forbids `unsafe_code` at compile time and adds regression tests for the zero-pid path and the unsafe code guard.
+
 ### Block ancestor token searches and git symlink escapes in the guard
 
 - **Fixed** Guarded sessions can no longer read saved tokens by searching an ancestor of PR Watch's

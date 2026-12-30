@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use portable_pty::{Child, ChildKiller};
 use prw_core::processgroup::ProcessGroup;
 use prw_core::processtree::ProcessTree;
@@ -61,21 +63,27 @@ impl Program {
 
 #[cfg(unix)]
 fn ended_and_not_reaped(pid: u32) -> bool {
-    loop {
-        let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
-        let waited = unsafe {
-            libc::waitid(
-                libc::P_PID,
-                pid,
-                info.as_mut_ptr(),
-                libc::WEXITED | libc::WNOWAIT,
-            )
-        };
-        if waited == 0 {
-            return true;
-        }
-        if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+    use rustix::io::Errno;
+    use rustix::process::{waitid, Pid, WaitId, WaitIdOptions};
+
+    let raw = match i32::try_from(pid) {
+        Ok(raw) => raw,
+        Err(why) => {
+            tracing::debug!(pid, %why, "session program pid out of range");
             return false;
+        }
+    };
+    let Some(pid) = Pid::from_raw(raw) else {
+        return false;
+    };
+    loop {
+        match waitid(
+            WaitId::Pid(pid),
+            WaitIdOptions::EXITED | WaitIdOptions::NOWAIT,
+        ) {
+            Ok(_) => return true,
+            Err(Errno::INTR) => {}
+            Err(_) => return false,
         }
     }
 }

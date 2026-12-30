@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split crates/ui/src/widgets.rs
+
+- **Changed** Nothing changes for you. Buttons, headers, and tooltips now live under `crates/ui/src/widgets/`, cutting `widgets.rs` from 1312 to 417 lines.
+
 ### Handle silent error drops in reads
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/reads` now builds strings directly instead of discarding 32 `write!` and `writeln!` results.

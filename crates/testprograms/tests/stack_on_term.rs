@@ -287,6 +287,49 @@ fn terminate_child_sends_sigterm_to_process_group_without_unsafe() {
 }
 
 #[test]
+fn terminate_child_waits_for_sigterm_exit_without_unsafe_wnohang() {
+    let source = include_str!("../src/bin/stack-on-term.rs");
+    let body = function_body(source, "terminate_child");
+    assert!(
+        !body.contains("libc::WNOHANG"),
+        "terminate_child must not poll child exit with unsafe WNOHANG waitpid"
+    );
+
+    let current = std::env::current_exe().unwrap();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));
+    cmd.arg(&current)
+        .args([
+            "--exact",
+            "stack_on_term::planted_child",
+            "--ignored",
+            "--nocapture",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0);
+    let mut child = cmd
+        .spawn()
+        .unwrap_or_else(|why| panic!("spawn stack-on-term: {why}"));
+    let wrapper_pgid = i32::try_from(child.id()).unwrap();
+    let reader = BufReader::new(child.stdout.take().unwrap());
+    let mut child_pid: Option<i32> = None;
+    for line in reader.lines() {
+        let line = line.unwrap();
+        if let Some(rest) = line.strip_prefix("READY ") {
+            child_pid = Some(rest.trim().parse().unwrap());
+            break;
+        }
+    }
+    let child_pid = child_pid.expect("planted child printed READY <pid>");
+    let signaled = unsafe { libc::kill(-wrapper_pgid, libc::SIGTERM) };
+    assert_eq!(signaled, 0, "kill -SIGTERM -{wrapper_pgid} failed");
+    let status = child.wait().unwrap();
+    assert_eq!(status.code(), Some(128 + libc::SIGTERM));
+    let alive = unsafe { libc::kill(child_pid, 0) };
+    assert_eq!(alive, -1, "child pid {child_pid} still alive");
+}
+
+#[test]
 fn wrapper_writes_all_thread_stacks_and_ends_child_on_sigterm() {
     let current = std::env::current_exe().unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));

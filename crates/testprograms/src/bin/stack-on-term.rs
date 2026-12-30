@@ -10,6 +10,7 @@ mod unix {
     use std::sync::Arc;
     use std::thread;
     use std::time::{Duration, Instant};
+    use wait_timeout::ChildExt;
 
     const DUMP_TIMEOUT: Duration = Duration::from_secs(25);
     const TERM_WAIT: Duration = Duration::from_secs(2);
@@ -182,20 +183,14 @@ mod unix {
         }
     }
 
-    fn terminate_child(child_pid: i32) {
+    fn terminate_child(child: &mut Child, child_pid: i32) {
         signal_process_group(child_pid, Signal::TERM, "SIGTERM");
-        let deadline = Instant::now() + TERM_WAIT;
-        let mut status: libc::c_int = 0;
-        loop {
-            let waited = unsafe { libc::waitpid(child_pid, &raw mut status, libc::WNOHANG) };
-            if waited == child_pid || waited < 0 {
-                return;
-            }
-            if Instant::now() >= deadline {
-                break;
-            }
-            thread::sleep(POLL_STEP);
+        match child.wait_timeout(TERM_WAIT) {
+            Ok(Some(_)) => return,
+            Ok(None) => {}
+            Err(why) => eprintln!("stack-on-term: wait child failed: {why}"),
         }
+        let mut status: libc::c_int = 0;
         unsafe {
             libc::kill(-child_pid, libc::SIGKILL);
             libc::waitpid(child_pid, &raw mut status, 0);
@@ -247,7 +242,7 @@ mod unix {
                 return 1;
             }
         };
-        let child = match spawn_child(&program, &rest) {
+        let mut child = match spawn_child(&program, &rest) {
             Ok(child) => child,
             Err(why) => {
                 eprintln!("stack-on-term: spawn {}: {why}", program.to_string_lossy());
@@ -261,7 +256,7 @@ mod unix {
         loop {
             if term.seen() {
                 dump_stacks(child_pid);
-                terminate_child(child_pid);
+                terminate_child(&mut child, child_pid);
                 return TermSignal::exit_code();
             }
             let waited = unsafe { libc::waitpid(child_pid, &raw mut status, libc::WNOHANG) };

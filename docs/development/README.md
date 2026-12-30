@@ -42,15 +42,9 @@ cargo test --doc                       # doctests (nextest runs none)
 
 ## Building the app
 
-`prw-bundle` (`cargo run --release -p prw-bundle --`) builds the macOS app and the DMG into `dist/` and prints the SHA-256. Use `--arch arm64` (or `x86_64`) for a single-arch local build; universal builds require both `aarch64-apple-darwin` and `x86_64-apple-darwin` targets. The app's program is `pr-watch-app`,
+`prw-bundle` (`cargo run --release -p prw-bundle --`) builds the desktop app and its release files into `dist/` and prints the archive SHA-256. On macOS, use `--arch arm64` (or `x86_64`) for a single-arch local build; universal builds require both `aarch64-apple-darwin` and `x86_64-apple-darwin` targets. On Linux and Windows, pass `--reviews-only` or `--plus` to pack the `.tar.gz` or `.zip` release archive, standalone CLI binaries, and `.sha256` checksums. The app's program is `pr-watch-app`,
 the egui window and in-process backend; it is built with cargo, with the session host. No Swift, no Xcode. The app carries `pr-watch-app`, `pr-watch`, `ticket-workflow`, the session host,
 `skills-prw/` and a few data files; no script and no Python and no web page.
-
-On Linux and Windows, build the binaries directly:
-
-```bash
-cargo build --release -p prw-app -p pr-watch -p ticket-workflow -p prw-host
-```
 
 Each release gets its desktop and CLI files:
 
@@ -58,9 +52,10 @@ Each release gets its desktop and CLI files:
 - `.github/workflows/release-build.yml` builds the same files on GitHub's Macs and publishes nothing. It starts only on a call
   with a version: by `bin/release.sh` while the repo variable `RELEASE_BUILDS` is `on`, or by hand. It compiles the editions
   side by side and leaves the files as the artifact `release-files` of its run for one day. Its head comment says how to try it.
-- Called with `others`, it also builds `PR-Watch-<version>-windows-x86_64.zip`, `PR-Watch-<version>-linux-x86_64.tar.gz`,
-  standalone CLI binaries and `.sha256` checksums on `windows-latest` and `ubuntu-latest`, as the artifacts
-  `release-files-windows` and `release-files-linux`.
+- Called with `others`, it also runs `prw-bundle` for `--reviews-only` and `--plus` on `windows-latest` and `ubuntu-latest`,
+  producing `PR-Watch-<version>-windows-x86_64.zip`, `PR-Watch-Plus-<version>-windows-x86_64.zip`,
+  `PR-Watch-<version>-linux-x86_64.tar.gz`, `PR-Watch-Plus-<version>-linux-x86_64.tar.gz`, standalone CLI binaries, and
+  `.sha256` checksums as the artifacts `release-files-windows` and `release-files-linux`.
 
 ## The changelog
 

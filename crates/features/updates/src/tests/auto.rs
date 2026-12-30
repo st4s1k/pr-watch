@@ -17,7 +17,7 @@ use crate::line::Line;
 use crate::releases::Edition;
 use crate::saved::Saved;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
-use crate::system::System;
+use crate::system::{System, UpdateSystem};
 use crate::world::{World, LIST_UNREAD};
 use crate::{apply::Apply, How};
 
@@ -520,6 +520,8 @@ fn refused_with(name: &str, config: &str, sends: usize) {
     let mut world = World::new(name);
     world.config(config);
     let here = world.linux_app("github.com/acme/pr-watch");
+    let archive_name = System::Linux.archive_name(Edition::for_app(here.app.as_deref()), "v1.1.0");
+    let sha_name = format!("{archive_name}.sha256");
     let entry = serde_json::json!([{
         "tag_name": "v1.1.0",
         "draft": false,
@@ -528,8 +530,8 @@ fn refused_with(name: &str, config: &str, sends: usize) {
         "body": "Notes",
         "html_url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
         "assets": [
-            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz"},
-            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256"}
+            {"name": archive_name},
+            {"name": sha_name}
         ]
     }])
     .to_string();

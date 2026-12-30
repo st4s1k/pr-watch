@@ -69,7 +69,10 @@ impl World {
     }
 
     pub fn linux_app(&self, upstream: &str) -> Here {
-        let app = self.folder.join("Apps/PR-Watch-v1.0.0-linux-x86_64");
+        let prefix = Edition::for_app(None).prefix();
+        let app = self
+            .folder
+            .join(format!("Apps/{prefix}-v1.0.0-linux-x86_64"));
         fs::create_dir_all(app.join("bin")).expect("a linux app");
         fs::write(app.join("pr-watch-app"), b"old-app").expect("app bin");
         fs::write(app.join("bin/pr-watch"), b"old-prw").expect("prw bin");
@@ -82,7 +85,10 @@ impl World {
     }
 
     pub fn windows_app(&self, upstream: &str) -> Here {
-        let app = self.folder.join("Apps/PR-Watch-v1.0.0-windows-x86_64");
+        let prefix = Edition::for_app(None).prefix();
+        let app = self
+            .folder
+            .join(format!("Apps/{prefix}-v1.0.0-windows-x86_64"));
         fs::create_dir_all(app.join("bin")).expect("a windows app");
         fs::write(app.join("pr-watch-app.exe"), b"old-app").expect("app exe");
         fs::write(app.join("bin/pr-watch.exe"), b"old-prw").expect("prw exe");
@@ -228,7 +234,11 @@ pub(crate) fn zipped(version: &str) -> Vec<u8> {
 }
 
 pub(crate) fn tarred_linux(version: &str) -> Vec<u8> {
-    let root = format!("PR-Watch-{version}-linux-x86_64");
+    tarred_linux_for(Edition::App, version)
+}
+
+pub(crate) fn tarred_linux_for(edition: Edition, version: &str) -> Vec<u8> {
+    let root = format!("{}-{version}-linux-x86_64", edition.prefix());
     let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
     let mut builder = tar::Builder::new(gz);
     for (rel, body, mode) in [
@@ -252,7 +262,11 @@ pub(crate) fn tarred_linux(version: &str) -> Vec<u8> {
 }
 
 pub(crate) fn zipped_windows(version: &str) -> Vec<u8> {
-    let root = format!("PR-Watch-{version}-windows-x86_64");
+    zipped_windows_for(Edition::App, version)
+}
+
+pub(crate) fn zipped_windows_for(edition: Edition, version: &str) -> Vec<u8> {
+    let root = format!("{}-{version}-windows-x86_64", edition.prefix());
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for (rel, body) in [
         ("pr-watch-app.exe", b"new-win-app".as_slice()),

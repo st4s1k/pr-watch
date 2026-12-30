@@ -1,4 +1,3 @@
-#[cfg(feature = "plus")]
 use std::path::Path;
 
 use prw_core::releasefeed::MockReleaseFeed;
@@ -93,25 +92,74 @@ fn each_system_picks_its_own_archive_from_a_mixed_release() {
             "PR-Watch-Plus-v1.2.0.zip.sha256",
             "PR-Watch-v1.2.0-linux-x86_64.tar.gz",
             "PR-Watch-v1.2.0-linux-x86_64.tar.gz.sha256",
+            "PR-Watch-Plus-v1.2.0-linux-x86_64.tar.gz",
+            "PR-Watch-Plus-v1.2.0-linux-x86_64.tar.gz.sha256",
+            "PR-Watch-v1.2.0-windows-x86_64.zip",
+            "PR-Watch-v1.2.0-windows-x86_64.zip.sha256",
+            "PR-Watch-Plus-v1.2.0-windows-x86_64.zip",
+            "PR-Watch-Plus-v1.2.0-windows-x86_64.zip.sha256",
+        ],
+    )];
+
+    let mac_app = Release::updates(&entries, Edition::App, System::Mac);
+    assert_eq!(mac_app.len(), 1);
+    assert_eq!(mac_app[0].archive, "PR-Watch-v1.2.0.zip");
+
+    let mac_plus = Release::updates(&entries, Edition::Plus, System::Mac);
+    assert_eq!(mac_plus.len(), 1);
+    assert_eq!(mac_plus[0].archive, "PR-Watch-Plus-v1.2.0.zip");
+
+    for (edition, prefix) in [(Edition::App, "PR-Watch"), (Edition::Plus, "PR-Watch-Plus")] {
+        let linux = Release::updates(&entries, edition, System::Linux);
+        assert_eq!(linux.len(), 1);
+        assert_eq!(
+            linux[0].archive,
+            format!("{prefix}-v1.2.0-linux-x86_64.tar.gz")
+        );
+        assert_eq!(
+            linux[0].sha,
+            format!("{prefix}-v1.2.0-linux-x86_64.tar.gz.sha256")
+        );
+
+        let windows = Release::updates(&entries, edition, System::Windows);
+        assert_eq!(windows.len(), 1);
+        assert_eq!(
+            windows[0].archive,
+            format!("{prefix}-v1.2.0-windows-x86_64.zip")
+        );
+        assert_eq!(
+            windows[0].sha,
+            format!("{prefix}-v1.2.0-windows-x86_64.zip.sha256")
+        );
+    }
+}
+
+#[test]
+fn linux_and_windows_skip_releases_without_their_own_edition() {
+    let plain_only = [release_entry(
+        "v1.2.0",
+        &[
+            "PR-Watch-v1.2.0-linux-x86_64.tar.gz",
+            "PR-Watch-v1.2.0-linux-x86_64.tar.gz.sha256",
             "PR-Watch-v1.2.0-windows-x86_64.zip",
             "PR-Watch-v1.2.0-windows-x86_64.zip.sha256",
         ],
     )];
+    let plus_only = [release_entry(
+        "v1.2.0",
+        &[
+            "PR-Watch-Plus-v1.2.0-linux-x86_64.tar.gz",
+            "PR-Watch-Plus-v1.2.0-linux-x86_64.tar.gz.sha256",
+            "PR-Watch-Plus-v1.2.0-windows-x86_64.zip",
+            "PR-Watch-Plus-v1.2.0-windows-x86_64.zip.sha256",
+        ],
+    )];
 
-    let mac = Release::updates(&entries, Edition::Plus, System::Mac);
-    assert_eq!(mac.len(), 1);
-    assert_eq!(mac[0].archive, "PR-Watch-Plus-v1.2.0.zip");
-
-    for edition in [Edition::App, Edition::Plus] {
-        let linux = Release::updates(&entries, edition, System::Linux);
-        assert_eq!(linux.len(), 1);
-        assert_eq!(linux[0].archive, "PR-Watch-v1.2.0-linux-x86_64.tar.gz");
-        assert_eq!(linux[0].sha, "PR-Watch-v1.2.0-linux-x86_64.tar.gz.sha256");
-
-        let windows = Release::updates(&entries, edition, System::Windows);
-        assert_eq!(windows.len(), 1);
-        assert_eq!(windows[0].archive, "PR-Watch-v1.2.0-windows-x86_64.zip");
-        assert_eq!(windows[0].sha, "PR-Watch-v1.2.0-windows-x86_64.zip.sha256");
+    for system in [System::Linux, System::Windows] {
+        assert!(Release::updates(&plain_only, Edition::Plus, system).is_empty());
+        assert!(Release::updates(&plus_only, Edition::App, system).is_empty());
+        assert_eq!(Release::updates(&plain_only, Edition::App, system).len(), 1);
+        assert_eq!(Release::updates(&plus_only, Edition::Plus, system).len(), 1);
     }
 }
 
@@ -138,7 +186,34 @@ fn the_folder_of_a_full_app_says_which_archive_it_takes() {
 
     assert_eq!(edition(Some("/Apps/PR Watch.app")), Edition::App);
     assert_eq!(edition(Some("/Apps/PR Watch Plus.app")), Edition::Plus);
+    assert_eq!(
+        edition(Some("/opt/PR-Watch-Plus-v1.0.0-linux-x86_64")),
+        Edition::Plus
+    );
+    assert_eq!(
+        edition(Some("/opt/PR-Watch-v1.0.0-linux-x86_64")),
+        Edition::Plus
+    );
+    assert_eq!(edition(Some("/opt/pr-watch")), Edition::Plus);
     assert_eq!(edition(None), Edition::Plus);
+}
+
+#[cfg(not(feature = "plus"))]
+#[test]
+fn a_reviews_only_build_always_picks_the_app_edition() {
+    let edition = |app: Option<&str>| Edition::for_app(app.map(Path::new));
+
+    assert_eq!(edition(Some("/Apps/PR Watch.app")), Edition::App);
+    assert_eq!(edition(Some("/Apps/PR Watch Plus.app")), Edition::App);
+    assert_eq!(
+        edition(Some("/opt/PR-Watch-Plus-v1.0.0-linux-x86_64")),
+        Edition::App
+    );
+    assert_eq!(
+        edition(Some("/opt/PR-Watch-v1.0.0-linux-x86_64")),
+        Edition::App
+    );
+    assert_eq!(edition(None), Edition::App);
 }
 
 #[test]

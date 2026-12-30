@@ -27,18 +27,19 @@ impl Edition {
         }
     }
 
-    pub fn zip_name(self, tag: &str) -> String {
+    pub fn prefix(self) -> &'static str {
         match self {
-            Self::App => format!("PR-Watch-{tag}.zip"),
-            Self::Plus => format!("PR-Watch-Plus-{tag}.zip"),
+            Self::App => "PR-Watch",
+            Self::Plus => "PR-Watch-Plus",
         }
     }
 
+    pub fn zip_name(self, tag: &str) -> String {
+        format!("{}-{tag}.zip", self.prefix())
+    }
+
     pub fn dmg_name(self, tag: &str) -> String {
-        match self {
-            Self::App => format!("PR-Watch-{tag}.dmg"),
-            Self::Plus => format!("PR-Watch-Plus-{tag}.dmg"),
-        }
+        format!("{}-{tag}.dmg", self.prefix())
     }
 }
 

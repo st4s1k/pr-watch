@@ -17,8 +17,8 @@ use crate::checksumsig::{ChecksumKey, ChecksumTrust};
 use crate::releases::Edition;
 use crate::saved::Saved;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
-use crate::system::System;
-use crate::world::{tarred_linux, write_asset, zipped, World, INSIDE, LIST_UNREAD, NEWEST};
+use crate::system::{System, UpdateSystem};
+use crate::world::{tarred_linux_for, write_asset, zipped, World, INSIDE, LIST_UNREAD, NEWEST};
 use crate::How;
 
 fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
@@ -374,6 +374,9 @@ impl SwapOps for ReadOnlySwapOps {
 fn linux_install_reports_sha256_checked_without_signature() {
     let mut world = World::new("apply-linux-step");
     let here = world.linux_app("github.com/acme/pr-watch");
+    let edition = Edition::for_app(here.app.as_deref());
+    let archive_name = System::Linux.archive_name(edition, "v1.1.0");
+    let sha_name = format!("{archive_name}.sha256");
     let entry = json!([{
         "tag_name": "v1.1.0",
         "draft": false,
@@ -382,8 +385,8 @@ fn linux_install_reports_sha256_checked_without_signature() {
         "body": "Notes",
         "html_url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
         "assets": [
-            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz"},
-            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256"}
+            {"name": archive_name},
+            {"name": sha_name}
         ]
     }])
     .to_string();
@@ -391,7 +394,7 @@ fn linux_install_reports_sha256_checked_without_signature() {
         .feed
         .expect_list()
         .returning(move |_, _| Ok(entry.clone()));
-    let archive = tarred_linux("v1.1.0");
+    let archive = tarred_linux_for(edition, "v1.1.0");
     let digest = AppSwap::sha256_hex(&archive);
     world
         .feed
@@ -418,6 +421,8 @@ fn unwritable_folder_returns_link_and_no_retry_without_downloading() {
     let mut world = World::new("apply-unwritable");
     let here = world.linux_app("github.com/acme/pr-watch");
     let url = "https://github.com/acme/pr-watch/releases/tag/v1.1.0";
+    let archive_name = System::Linux.archive_name(Edition::for_app(here.app.as_deref()), "v1.1.0");
+    let sha_name = format!("{archive_name}.sha256");
     let entry = json!([{
         "tag_name": "v1.1.0",
         "draft": false,
@@ -426,8 +431,8 @@ fn unwritable_folder_returns_link_and_no_retry_without_downloading() {
         "body": "Notes",
         "html_url": url,
         "assets": [
-            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz"},
-            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256"}
+            {"name": archive_name},
+            {"name": sha_name}
         ]
     }])
     .to_string();
@@ -537,9 +542,15 @@ fn signed_adhoc_mac_and_linux_installs_report_exact_verification_status() {
         ))
     );
 
-    let linux_archive = tarred_linux("v1.1.0");
+    let mut linux_world = World::new("apply-linux-signed");
+    let linux_here = linux_world.linux_app("github.com/acme/pr-watch");
+    let linux_edition = Edition::for_app(linux_here.app.as_deref());
+    let linux_archive_name = System::Linux.archive_name(linux_edition, "v1.1.0");
+    let linux_sha_name = format!("{linux_archive_name}.sha256");
+    let linux_sig_name = format!("{linux_sha_name}.sig");
+    let linux_archive = tarred_linux_for(linux_edition, "v1.1.0");
     let linux_sha = format!(
-        "{}  PR-Watch-v1.1.0-linux-x86_64.tar.gz\n",
+        "{}  {linux_archive_name}\n",
         AppSwap::sha256_hex(&linux_archive)
     )
     .into_bytes();
@@ -552,15 +563,12 @@ fn signed_adhoc_mac_and_linux_installs_report_exact_verification_status() {
         "body": "Notes",
         "html_url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
         "assets": [
-            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz"},
-            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256"},
-            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256.sig"}
+            {"name": linux_archive_name},
+            {"name": linux_sha_name},
+            {"name": linux_sig_name}
         ]
     }])
     .to_string();
-
-    let mut linux_world = World::new("apply-linux-signed");
-    let linux_here = linux_world.linux_app("github.com/acme/pr-watch");
     linux_world
         .feed
         .expect_list()

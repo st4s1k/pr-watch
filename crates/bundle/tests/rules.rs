@@ -3,14 +3,21 @@ use base64::Engine as _;
 use prw_bundle::{
     Action, Arch, BuildEnv, BuildRequest, BuildVersion, BundleError, BundleTools, Bundler,
     CargoCall, CargoPlan, ChecksumSigner, Edition, InfoPlist, LeakCheck, Outputs, RealTools,
-    ReleaseFiles, Upstream, SIGN_KEY_ENV,
+    ReleaseFiles, System, Upstream, SIGN_KEY_ENV,
 };
 use ring::signature::{self, UnparsedPublicKey};
+use sha2::{Digest as _, Sha256};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+fn parse_mac(args: impl IntoIterator<Item = String>) -> Result<BuildRequest, BundleError> {
+    BuildRequest::parse_for(args, System::Mac)
+}
 
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
@@ -97,7 +104,7 @@ fn edition_names_ids_and_features() {
 
 #[test]
 fn cli_parsing_and_errors() {
-    let plain = BuildRequest::parse(Vec::<String>::new()).unwrap();
+    let plain = parse_mac(Vec::<String>::new()).unwrap();
     assert_eq!(plain.edition, Edition::Plain);
     assert_eq!(plain.action, Action::Build);
     assert!(plain.wants_dmg());
@@ -106,25 +113,38 @@ fn cli_parsing_and_errors() {
         vec![Arch::Arm64, Arch::X86_64]
     );
 
-    let reviews_only = BuildRequest::parse(["--reviews-only".into()]).unwrap();
+    let reviews_only = parse_mac(["--reviews-only".into()]).unwrap();
     assert_eq!(reviews_only.edition, Edition::Plain);
 
-    let link =
-        BuildRequest::parse(["--link".into(), "/Users/a/Desktop/My App.app".into()]).unwrap();
+    let link = parse_mac(["--link".into(), "/Users/a/Desktop/My App.app".into()]).unwrap();
     assert_eq!(link.title(), "My App");
     assert_eq!(link.executable(), "PR Watch");
     assert_eq!(link.bundle_id(), "dev.prwatch.checkout");
     assert!(!link.wants_dmg());
 
-    let unknown = BuildRequest::parse(["--bogus".into()]).unwrap_err();
+    let unknown = parse_mac(["--bogus".into()]).unwrap_err();
     assert_eq!(unknown.exit_code(), 2);
 
-    let err = BuildRequest::parse(["--plus".into(), "--reviews-only".into()]).unwrap_err();
+    let err = parse_mac(["--plus".into(), "--reviews-only".into()]).unwrap_err();
     assert_eq!(err.exit_code(), 2);
 
-    let bad_arch = BuildRequest::parse(["--arch".into(), "mips".into()]).unwrap();
+    let bad_arch = parse_mac(["--arch".into(), "mips".into()]).unwrap();
     let arch_err = bad_arch.resolved_archs().unwrap_err();
     assert_eq!(arch_err.to_string(), "no Rust target for mips");
+
+    for system in [System::Linux, System::Windows] {
+        let req = BuildRequest::parse_for(Vec::<String>::new(), system).unwrap();
+        assert_eq!(req.resolved_archs().unwrap(), vec![Arch::X86_64]);
+        assert!(!req.wants_dmg());
+
+        let two_archs =
+            BuildRequest::parse_for(["--arch".into(), "arm64 x86_64".into()], system).unwrap();
+        assert_eq!(two_archs.resolved_archs().unwrap_err().exit_code(), 2);
+
+        let link_err =
+            BuildRequest::parse_for(["--link".into(), "/tmp/App.app".into()], system).unwrap_err();
+        assert_eq!(link_err.exit_code(), 2);
+    }
 }
 
 #[test]
@@ -173,7 +193,7 @@ fn info_plist_for_plain_and_link_with_ampersand() {
     let home = PathBuf::from("/home/dev");
     let version = BuildVersion::from_raw("v1.9.0+2");
 
-    let plain_req = BuildRequest::parse(Vec::<String>::new()).unwrap();
+    let plain_req = parse_mac(Vec::<String>::new()).unwrap();
     let env = BuildEnv {
         home: home.clone(),
         ..BuildEnv::default()
@@ -187,7 +207,7 @@ fn info_plist_for_plain_and_link_with_ampersand() {
     assert!(plain_plist.contains("<key>CFBundleVersion</key><string>1.9.0</string>"));
     assert!(!plain_plist.contains("LSEnvironment"));
 
-    let link_req = BuildRequest::parse(["--link".into(), "/Apps/A & B <dev>.app".into()]).unwrap();
+    let link_req = parse_mac(["--link".into(), "/Apps/A & B <dev>.app".into()]).unwrap();
     let default_cfg_env = BuildEnv {
         home: home.clone(),
         pr_watch_config: Some(home.join(".pr-watch/config.json")),
@@ -281,9 +301,9 @@ fn output_names_and_checksum_line() {
     let repo = PathBuf::from("/repo");
     let version = BuildVersion::from_raw("v1.2.0");
 
-    let plain_req = BuildRequest::parse(["--out".into(), "/dist".into()]).unwrap();
+    let plain_req = parse_mac(["--out".into(), "/dist".into()]).unwrap();
     let plain = Outputs::for_request(&plain_req, &version, &repo);
-    assert_eq!(plain.app, PathBuf::from("/dist/PR Watch.app"));
+    assert_eq!(plain.app, Some(PathBuf::from("/dist/PR Watch.app")));
     assert_eq!(plain.tools.len(), 2);
     assert_eq!(
         plain.tools[0].binary,
@@ -295,15 +315,18 @@ fn output_names_and_checksum_line() {
     );
     assert_eq!(
         plain.tools[0].dsym_zip,
-        PathBuf::from("/dist/pr-watch-v1.2.0.dSYM.zip")
+        Some(PathBuf::from("/dist/pr-watch-v1.2.0.dSYM.zip"))
     );
     assert_eq!(
         plain.tools[1].binary,
         PathBuf::from("/dist/ticket-workflow-v1.2.0")
     );
-    assert_eq!(plain.zip, Some(PathBuf::from("/dist/PR-Watch-v1.2.0.zip")));
     assert_eq!(
-        plain.zip_sha256,
+        plain.archive,
+        Some(PathBuf::from("/dist/PR-Watch-v1.2.0.zip"))
+    );
+    assert_eq!(
+        plain.archive_sha256,
         Some(PathBuf::from("/dist/PR-Watch-v1.2.0.zip.sha256"))
     );
     assert_eq!(plain.dmg, Some(PathBuf::from("/dist/PR-Watch-v1.2.0.dmg")));
@@ -312,7 +335,7 @@ fn output_names_and_checksum_line() {
         Some(PathBuf::from("/dist/PR-Watch-v1.2.0.dmg.sha256"))
     );
 
-    let plus_req = BuildRequest::parse([
+    let plus_req = parse_mac([
         "--plus".into(),
         "--no-dmg".into(),
         "--out".into(),
@@ -320,10 +343,10 @@ fn output_names_and_checksum_line() {
     ])
     .unwrap();
     let plus = Outputs::for_request(&plus_req, &version, &repo);
-    assert_eq!(plus.app, PathBuf::from("/dist/PR Watch Plus.app"));
+    assert_eq!(plus.app, Some(PathBuf::from("/dist/PR Watch Plus.app")));
     assert_eq!(plus.tools.len(), 2);
     assert_eq!(
-        plus.zip,
+        plus.archive,
         Some(PathBuf::from("/dist/PR-Watch-Plus-v1.2.0.zip"))
     );
     assert_eq!(plus.dmg, None);
@@ -388,7 +411,7 @@ fn cargo_plan_remaps_and_edition_feature_flags() {
             Some("--no-default-features"),
         ),
     ] {
-        let req = BuildRequest::parse(args.clone()).unwrap();
+        let req = parse_mac(args.clone()).unwrap();
         let plan = CargoPlan::for_request(&req, &repo, &env, "v1.2.3").unwrap();
         let expected_calls = if req.link.is_some() { 1 } else { 2 };
         assert_eq!(plan.calls.len(), expected_calls);
@@ -515,11 +538,13 @@ impl BundleTools for MockTools {
     fn run_cargo(&mut self, _cargo: &Path, call: &CargoCall) -> Result<(), BundleError> {
         self.cargo_calls.push(call.clone());
         self.events.push(format!("cargo:{}", call.arch.name()));
-        let rel = call
-            .cargo_target_dir
-            .join(call.arch.triple())
-            .join("release");
+        let rel = call.cargo_target_dir.join(call.triple()).join("release");
         fs::create_dir_all(&rel).unwrap();
+        let ext = if call.system == System::Windows {
+            ".exe"
+        } else {
+            ""
+        };
         for name in [
             "pr-watch-app",
             "pr-watch",
@@ -532,8 +557,11 @@ impl BundleTools for MockTools {
                     body.push_str(leak);
                 }
             }
-            fs::write(rel.join(name), body.as_bytes()).unwrap();
-            if self.create_dsym && (name == "pr-watch" || name == "ticket-workflow") {
+            fs::write(rel.join(format!("{name}{ext}")), body.as_bytes()).unwrap();
+            if call.system == System::Mac
+                && self.create_dsym
+                && (name == "pr-watch" || name == "ticket-workflow")
+            {
                 let dwarf = rel.join(format!("{name}.dSYM/Contents/Resources/DWARF"));
                 fs::create_dir_all(&dwarf).unwrap();
                 fs::write(dwarf.join(name), b"clean-dwarf").unwrap();
@@ -658,7 +686,15 @@ impl BundleTools for MockTools {
         Ok(())
     }
 
-    fn set_executable(&mut self, _path: &Path) -> Result<(), BundleError> {
+    fn set_executable(&mut self, path: &Path) -> Result<(), BundleError> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+                .map_err(|err| BundleError::Failed(format!("chmod {}: {err}", path.display())))?;
+        }
+        #[cfg(not(unix))]
+        let _ = path;
         Ok(())
     }
 
@@ -686,7 +722,7 @@ fn setup_fake_repo(tag: &str) -> (TempDir, BuildEnv) {
 #[test]
 fn bundler_compile_only_stops_after_cargo_calls() {
     let (repo, env) = setup_fake_repo("compile");
-    let req = BuildRequest::parse([
+    let req = parse_mac([
         "--compile".into(),
         "--plus".into(),
         "--arch".into(),
@@ -705,7 +741,7 @@ fn bundler_compile_only_stops_after_cargo_calls() {
 fn bundler_plain_full_build_packs_app_tools_symbols_zip_and_dmg() {
     let (repo, env) = setup_fake_repo("plain-full");
     let out = repo.path().join("out");
-    let req = BuildRequest::parse([
+    let req = parse_mac([
         "--version".into(),
         "v1.2.3".into(),
         "--out".into(),
@@ -759,7 +795,7 @@ fn bundler_plain_full_build_packs_app_tools_symbols_zip_and_dmg() {
 fn bundler_plus_single_arch_no_dmg_skips_lipo_and_dmg() {
     let (repo, env) = setup_fake_repo("plus-no-dmg");
     let out = repo.path().join("out");
-    let req = BuildRequest::parse([
+    let req = parse_mac([
         "--plus".into(),
         "--arch".into(),
         "arm64".into(),
@@ -785,7 +821,7 @@ fn bundler_plus_single_arch_no_dmg_skips_lipo_and_dmg() {
 fn bundler_leak_check_aborts_before_codesign_and_output() {
     let (repo, env) = setup_fake_repo("leak-abort");
     let out = repo.path().join("out");
-    let req = BuildRequest::parse([
+    let req = parse_mac([
         "--arch".into(),
         "arm64".into(),
         "--no-dmg".into(),
@@ -813,7 +849,7 @@ fn bundler_leak_check_aborts_before_codesign_and_output() {
 fn bundler_hdiutil_verify_failure_removes_dmg() {
     let (repo, env) = setup_fake_repo("dmg-verify-fail");
     let out = repo.path().join("out");
-    let req = BuildRequest::parse([
+    let req = parse_mac([
         "--arch".into(),
         "arm64".into(),
         "--version".into(),
@@ -844,7 +880,7 @@ fn bundler_link_swaps_app_and_installs_repo_bins() {
     fs::create_dir_all(&link).unwrap();
     fs::write(link.join("stale.txt"), b"old").unwrap();
 
-    let req = BuildRequest::parse(["--link".into(), link.display().to_string()]).unwrap();
+    let req = parse_mac(["--link".into(), link.display().to_string()]).unwrap();
     let mut bundler = Bundler::new(MockTools::default());
     let sha = bundler.run(&req, repo.path(), &env).unwrap();
     assert_eq!(sha, None);
@@ -871,7 +907,7 @@ fn bundler_stages_work_dir_in_tools_temp_dir() {
     let custom_temp = repo.path().join("custom-temp-root");
     fs::create_dir_all(&custom_temp).unwrap();
     let out = repo.path().join("out");
-    let req = BuildRequest::parse([
+    let req = parse_mac([
         "--plus".into(),
         "--arch".into(),
         "arm64".into(),
@@ -1091,7 +1127,7 @@ fn arch_flag_rejects_empty_whitespace_and_duplicates() {
     assert!(matches!(dup_mixed, BundleError::Usage(_)), "{dup_mixed:?}");
     assert_eq!(dup_mixed.exit_code(), 2);
 
-    let mut direct_empty = BuildRequest::parse(Vec::<String>::new()).unwrap();
+    let mut direct_empty = parse_mac(Vec::<String>::new()).unwrap();
     direct_empty.archs.clear();
     let direct_empty_err = direct_empty.resolved_archs().unwrap_err();
     assert!(
@@ -1099,7 +1135,7 @@ fn arch_flag_rejects_empty_whitespace_and_duplicates() {
         "{direct_empty_err:?}"
     );
 
-    let mut direct_dup = BuildRequest::parse(Vec::<String>::new()).unwrap();
+    let mut direct_dup = parse_mac(Vec::<String>::new()).unwrap();
     direct_dup.archs = vec!["arm64".into(), "arm64".into()];
     let direct_dup_err = direct_dup.resolved_archs().unwrap_err();
     assert!(
@@ -1303,7 +1339,7 @@ fn bundler_hdiutil_verify_failure_reports_dmg_removal_error() {
 
     let (repo, env) = setup_fake_repo("dmg-remove-fail");
     let out = repo.path().join("out");
-    let req = BuildRequest::parse([
+    let req = parse_mac([
         "--arch".into(),
         "arm64".into(),
         "--version".into(),
@@ -1331,4 +1367,354 @@ fn bundler_hdiutil_verify_failure_reports_dmg_removal_error() {
         msg.contains("remove "),
         "expected DMG removal error to be propagated, got: {msg}"
     );
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .fold(String::new(), |mut out, byte| {
+            let _ = write!(out, "{byte:02x}");
+            out
+        })
+}
+
+#[test]
+fn linux_and_windows_outputs_match_edition_and_os() {
+    let repo = PathBuf::from("/repo");
+    let version = BuildVersion::from_raw("v1.2.0");
+
+    for (flag, prefix) in [("--reviews-only", "PR-Watch"), ("--plus", "PR-Watch-Plus")] {
+        let linux_req =
+            BuildRequest::parse_for([flag.into(), "--out".into(), "/dist".into()], System::Linux)
+                .unwrap();
+        let linux = Outputs::for_request(&linux_req, &version, &repo);
+        assert_eq!(linux.app, None);
+        assert_eq!(linux.stage_name, format!("{prefix}-v1.2.0-linux-x86_64"));
+        assert_eq!(
+            linux.archive,
+            Some(PathBuf::from(format!(
+                "/dist/{prefix}-v1.2.0-linux-x86_64.tar.gz"
+            )))
+        );
+        assert_eq!(
+            linux.archive_sha256,
+            Some(PathBuf::from(format!(
+                "/dist/{prefix}-v1.2.0-linux-x86_64.tar.gz.sha256"
+            )))
+        );
+        assert_eq!(linux.dmg, None);
+        assert_eq!(linux.dmg_sha256, None);
+        assert_eq!(linux.tools.len(), 2);
+        assert_eq!(
+            linux.tools[0].binary,
+            PathBuf::from("/dist/pr-watch-v1.2.0-linux-x86_64")
+        );
+        assert_eq!(
+            linux.tools[0].sha256,
+            PathBuf::from("/dist/pr-watch-v1.2.0-linux-x86_64.sha256")
+        );
+        assert_eq!(linux.tools[0].dsym_zip, None);
+        assert_eq!(
+            linux.tools[1].binary,
+            PathBuf::from("/dist/ticket-workflow-v1.2.0-linux-x86_64")
+        );
+        assert_eq!(
+            linux.tools[1].sha256,
+            PathBuf::from("/dist/ticket-workflow-v1.2.0-linux-x86_64.sha256")
+        );
+
+        let win_req = BuildRequest::parse_for(
+            [flag.into(), "--out".into(), "/dist".into()],
+            System::Windows,
+        )
+        .unwrap();
+        let win = Outputs::for_request(&win_req, &version, &repo);
+        assert_eq!(win.app, None);
+        assert_eq!(win.stage_name, format!("{prefix}-v1.2.0-windows-x86_64"));
+        assert_eq!(
+            win.archive,
+            Some(PathBuf::from(format!(
+                "/dist/{prefix}-v1.2.0-windows-x86_64.zip"
+            )))
+        );
+        assert_eq!(
+            win.archive_sha256,
+            Some(PathBuf::from(format!(
+                "/dist/{prefix}-v1.2.0-windows-x86_64.zip.sha256"
+            )))
+        );
+        assert_eq!(win.dmg, None);
+        assert_eq!(win.dmg_sha256, None);
+        assert_eq!(win.tools.len(), 2);
+        assert_eq!(
+            win.tools[0].binary,
+            PathBuf::from("/dist/pr-watch-v1.2.0-windows-x86_64.exe")
+        );
+        assert_eq!(
+            win.tools[0].sha256,
+            PathBuf::from("/dist/pr-watch-v1.2.0-windows-x86_64.exe.sha256")
+        );
+        assert_eq!(win.tools[0].dsym_zip, None);
+        assert_eq!(
+            win.tools[1].binary,
+            PathBuf::from("/dist/ticket-workflow-v1.2.0-windows-x86_64.exe")
+        );
+        assert_eq!(
+            win.tools[1].sha256,
+            PathBuf::from("/dist/ticket-workflow-v1.2.0-windows-x86_64.exe.sha256")
+        );
+    }
+}
+
+#[test]
+fn bundler_linux_plain_and_plus_pack_tar_gz_with_exec_bits_and_checksums() {
+    for (flag, prefix, wants_no_default) in [
+        ("--reviews-only", "PR-Watch", true),
+        ("--plus", "PR-Watch-Plus", false),
+    ] {
+        let (repo, env) = setup_fake_repo(&format!("linux-{prefix}"));
+        let out = repo.path().join("out");
+        let req = BuildRequest::parse_for(
+            [
+                flag.into(),
+                "--version".into(),
+                "v2.3.4".into(),
+                "--out".into(),
+                out.display().to_string(),
+            ],
+            System::Linux,
+        )
+        .unwrap();
+        let mut bundler = Bundler::new(MockTools::default());
+        let sha = bundler
+            .run(&req, repo.path(), &env)
+            .unwrap()
+            .expect("archive sha");
+        let tools = bundler.into_tools();
+
+        assert_eq!(tools.cargo_calls.len(), 1);
+        assert!(tools.cargo_calls[0]
+            .args
+            .contains(&"x86_64-unknown-linux-gnu".to_string()));
+        assert_eq!(
+            tools.cargo_calls[0]
+                .args
+                .contains(&"--no-default-features".to_string()),
+            wants_no_default
+        );
+        assert!(!tools.events.iter().any(|e| e.starts_with("codesign")));
+        assert!(!tools.events.iter().any(|e| e.starts_with("hdiutil")));
+
+        let stem = format!("{prefix}-v2.3.4-linux-x86_64");
+        let archive_name = format!("{stem}.tar.gz");
+        let archive_path = out.join(&archive_name);
+        let archive_bytes = fs::read(&archive_path).unwrap();
+        assert_eq!(sha, sha256_hex(&archive_bytes));
+        assert_eq!(
+            fs::read_to_string(out.join(format!("{archive_name}.sha256"))).unwrap(),
+            format!("{sha}  {archive_name}\n")
+        );
+
+        let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive_bytes.as_slice()));
+        let mut entries = BTreeMap::new();
+        for entry in tar.entries().unwrap() {
+            let mut entry = entry.unwrap();
+            assert!(!entry.header().entry_type().is_symlink());
+            assert!(!entry.header().entry_type().is_hard_link());
+            let path = entry.path().unwrap().to_string_lossy().into_owned();
+            let mode = entry.header().mode().unwrap();
+            let mut body = Vec::new();
+            entry.read_to_end(&mut body).unwrap();
+            entries.insert(path, (mode, body));
+        }
+
+        for exec in [
+            format!("{stem}/pr-watch-app"),
+            format!("{stem}/bin/pr-watch"),
+            format!("{stem}/bin/ticket-workflow"),
+            format!("{stem}/bin/pr-watch-session"),
+        ] {
+            let (mode, _) = entries.get(&exec).unwrap_or_else(|| {
+                panic!("missing {exec} in {:?}", entries.keys().collect::<Vec<_>>())
+            });
+            assert_ne!(
+                mode & 0o111,
+                0,
+                "{exec} must keep exec bits (mode {mode:o})"
+            );
+        }
+        assert_eq!(
+            entries.get(&format!("{stem}/VERSION")).unwrap().1,
+            b"v2.3.4\n"
+        );
+        assert_eq!(
+            entries.get(&format!("{stem}/UPSTREAM")).unwrap().1,
+            b"github.com/example/pr-watch\n"
+        );
+        assert!(entries.contains_key(&format!("{stem}/CHANGELOG.md")));
+        assert!(entries.contains_key(&format!("{stem}/skills-prw/prw-tests/SKILL.md")));
+        assert!(!entries.contains_key(&format!("{stem}/bin/prw")));
+
+        for tool in ["pr-watch", "ticket-workflow"] {
+            let tool_name = format!("{tool}-v2.3.4-linux-x86_64");
+            let tool_bytes = fs::read(out.join(&tool_name)).unwrap();
+            assert_eq!(
+                fs::read_to_string(out.join(format!("{tool_name}.sha256"))).unwrap(),
+                format!("{}  {tool_name}\n", sha256_hex(&tool_bytes))
+            );
+        }
+        let mut actual_out: Vec<String> = fs::read_dir(&out)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        actual_out.sort();
+        let mut expected_out = vec![
+            archive_name,
+            format!("{stem}.tar.gz.sha256"),
+            "pr-watch-v2.3.4-linux-x86_64".to_string(),
+            "pr-watch-v2.3.4-linux-x86_64.sha256".to_string(),
+            "ticket-workflow-v2.3.4-linux-x86_64".to_string(),
+            "ticket-workflow-v2.3.4-linux-x86_64.sha256".to_string(),
+        ];
+        expected_out.sort();
+        assert_eq!(actual_out, expected_out);
+    }
+}
+
+#[test]
+fn bundler_windows_plain_and_plus_pack_zip_with_exe_tools_and_checksums() {
+    for (flag, prefix, wants_no_default) in [
+        ("--reviews-only", "PR-Watch", true),
+        ("--plus", "PR-Watch-Plus", false),
+    ] {
+        let (repo, env) = setup_fake_repo(&format!("win-{prefix}"));
+        let out = repo.path().join("out");
+        let req = BuildRequest::parse_for(
+            [
+                flag.into(),
+                "--version".into(),
+                "v2.3.4".into(),
+                "--out".into(),
+                out.display().to_string(),
+            ],
+            System::Windows,
+        )
+        .unwrap();
+        let mut bundler = Bundler::new(MockTools::default());
+        let sha = bundler
+            .run(&req, repo.path(), &env)
+            .unwrap()
+            .expect("archive sha");
+        let tools = bundler.into_tools();
+
+        assert_eq!(tools.cargo_calls.len(), 1);
+        assert!(tools.cargo_calls[0]
+            .args
+            .contains(&"x86_64-pc-windows-msvc".to_string()));
+        assert_eq!(
+            tools.cargo_calls[0]
+                .args
+                .contains(&"--no-default-features".to_string()),
+            wants_no_default
+        );
+        assert!(!tools.cargo_calls[0].cflags.contains("-ffile-prefix-map"));
+
+        let stem = format!("{prefix}-v2.3.4-windows-x86_64");
+        let archive_name = format!("{stem}.zip");
+        let archive_path = out.join(&archive_name);
+        let archive_bytes = fs::read(&archive_path).unwrap();
+        assert_eq!(sha, sha256_hex(&archive_bytes));
+        assert_eq!(
+            fs::read_to_string(out.join(format!("{archive_name}.sha256"))).unwrap(),
+            format!("{sha}  {archive_name}\n")
+        );
+
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(archive_bytes)).unwrap();
+        let mut entries = BTreeMap::new();
+        for idx in 0..zip.len() {
+            let mut file = zip.by_index(idx).unwrap();
+            let mut body = Vec::new();
+            file.read_to_end(&mut body).unwrap();
+            let name = file.name().unwrap().into_owned();
+            entries.insert(name, body);
+        }
+
+        for expected in [
+            format!("{stem}/pr-watch-app.exe"),
+            format!("{stem}/bin/pr-watch.exe"),
+            format!("{stem}/bin/ticket-workflow.exe"),
+            format!("{stem}/bin/pr-watch-session.exe"),
+            format!("{stem}/CHANGELOG.md"),
+            format!("{stem}/skills-prw/prw-tests/SKILL.md"),
+        ] {
+            assert!(
+                entries.contains_key(&expected),
+                "missing {expected} in {:?}",
+                entries.keys().collect::<Vec<_>>()
+            );
+        }
+        assert_eq!(
+            entries.get(&format!("{stem}/VERSION")).unwrap(),
+            b"v2.3.4\n"
+        );
+        assert_eq!(
+            entries.get(&format!("{stem}/UPSTREAM")).unwrap(),
+            b"github.com/example/pr-watch\n"
+        );
+
+        for tool in ["pr-watch", "ticket-workflow"] {
+            let tool_name = format!("{tool}-v2.3.4-windows-x86_64.exe");
+            let tool_bytes = fs::read(out.join(&tool_name)).unwrap();
+            assert_eq!(
+                fs::read_to_string(out.join(format!("{tool_name}.sha256"))).unwrap(),
+                format!("{}  {tool_name}\n", sha256_hex(&tool_bytes))
+            );
+        }
+        let mut actual_out: Vec<String> = fs::read_dir(&out)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        actual_out.sort();
+        let mut expected_out = vec![
+            archive_name,
+            format!("{stem}.zip.sha256"),
+            "pr-watch-v2.3.4-windows-x86_64.exe".to_string(),
+            "pr-watch-v2.3.4-windows-x86_64.exe.sha256".to_string(),
+            "ticket-workflow-v2.3.4-windows-x86_64.exe".to_string(),
+            "ticket-workflow-v2.3.4-windows-x86_64.exe.sha256".to_string(),
+        ];
+        expected_out.sort();
+        assert_eq!(actual_out, expected_out);
+    }
+}
+
+#[test]
+fn bundler_linux_and_windows_leak_check_aborts_before_output() {
+    for system in [System::Linux, System::Windows] {
+        let (repo, env) = setup_fake_repo(&format!("leak-{system:?}"));
+        let out = repo.path().join("out");
+        let req = BuildRequest::parse_for(
+            [
+                "--plus".into(),
+                "--version".into(),
+                "v1.0.0".into(),
+                "--out".into(),
+                out.display().to_string(),
+            ],
+            system,
+        )
+        .unwrap();
+        let mock = MockTools {
+            leak_into_binary: Some("/Users/alice/secret".into()),
+            ..MockTools::default()
+        };
+        let mut bundler = Bundler::new(mock);
+        let err = bundler.run(&req, repo.path(), &env).unwrap_err();
+        assert_eq!(err.exit_code(), 1);
+        assert!(
+            err.to_string().contains("holds a home folder path"),
+            "{err}"
+        );
+        assert!(!out.exists());
+    }
 }

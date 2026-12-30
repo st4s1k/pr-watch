@@ -4588,9 +4588,12 @@ name = "prw-bundle"
 version = "1.466.0"
 dependencies = [
  "base64 0.23.1",
+ "flate2",
  "prw-types",
  "ring",
  "sha2",
+ "tar",
+ "zip",
 ]
 
 [[package]]

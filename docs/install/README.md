@@ -7,14 +7,16 @@ Back to the [README](../../README.md).
 
 A small native desktop app for macOS, Linux, and Windows.
 
+**Downloads by edition**
+
+| Edition | macOS | Linux | Windows | Scope |
+|---|---|---|---|---|
+| **PR Watch** (`dev.prwatch.app`) | `PR-Watch-vX.Y.Z.dmg` | `PR-Watch-vX.Y.Z-linux-x86_64.tar.gz` | `PR-Watch-vX.Y.Z-windows-x86_64.zip` | PR reviews, queue, repos, detail, chat, sessions, logs, errors, usage |
+| **PR Watch Plus** (`dev.prwatch.plus`) | `PR-Watch-Plus-vX.Y.Z.dmg` | `PR-Watch-Plus-vX.Y.Z-linux-x86_64.tar.gz` | `PR-Watch-Plus-vX.Y.Z-windows-x86_64.zip` | Full workflow: PR reviews, My PRs, My tickets, Jira, Auto-fix, Auto-push |
+
 **macOS**
 
-| Edition | Download | Bundle ID | Scope |
-|---|---|---|---|
-| **PR Watch** | `PR-Watch-vX.Y.Z.dmg` | `dev.prwatch.app` | PR reviews, queue, repos, detail, chat, sessions, logs, errors, usage |
-| **PR Watch Plus** | `PR-Watch-Plus-vX.Y.Z.dmg` | `dev.prwatch.plus` | Full workflow: PR reviews, My PRs, My tickets, Jira, Auto-fix, Auto-push |
-
-1. Download the `.dmg` you want and verify it: `shasum -a 256 PR-Watch-*.dmg`.
+1. Download the `.dmg` you want and verify it: `shasum -a 256 -c PR-Watch-*.dmg.sha256`.
 2. Open it, drag the app onto **Applications**, and open it from Applications.
 3. The first launch is blocked once, because the app is not signed: see [The app is not signed](#the-app-is-not-signed).
 4. Existing Plus users keep `~/.pr-watch/config.json` and `pr-watch.db` untouched; the updater switches you to `PR Watch Plus.app` without losing data.
@@ -22,15 +24,15 @@ A small native desktop app for macOS, Linux, and Windows.
 
 **Linux**
 
-1. Download **`PR-Watch-vX.Y.Z-linux-x86_64.tar.gz`** from the newest release and verify it with `sha256sum -c PR-Watch-vX.Y.Z-linux-x86_64.tar.gz.sha256`.
+1. Download **`PR-Watch-vX.Y.Z-linux-x86_64.tar.gz`** (PR Watch) or **`PR-Watch-Plus-vX.Y.Z-linux-x86_64.tar.gz`** (PR Watch Plus) from the newest release and verify it with `sha256sum -c PR-Watch-*-linux-x86_64.tar.gz.sha256`.
 2. Extract the archive and run `pr-watch-app` inside the extracted folder.
-3. Updates install themselves from the app, or automatically when enabled. If you cannot write to the app's folder, PR Watch links the release page instead.
+3. Updates install themselves from the app, or automatically when enabled, matching your installed edition. If you cannot write to the app's folder, PR Watch links the release page instead.
 
 **Windows**
 
-1. Download **`PR-Watch-vX.Y.Z-windows-x86_64.zip`** from the newest release and verify it with `Get-FileHash -Algorithm SHA256 PR-Watch-vX.Y.Z-windows-x86_64.zip` against its `.sha256` file.
+1. Download **`PR-Watch-vX.Y.Z-windows-x86_64.zip`** (PR Watch) or **`PR-Watch-Plus-vX.Y.Z-windows-x86_64.zip`** (PR Watch Plus) from the newest release and verify it with `Get-FileHash -Algorithm SHA256 PR-Watch-*-windows-x86_64.zip` against its `.sha256` file.
 2. Extract the archive and run `pr-watch-app.exe` inside the extracted folder.
-3. Updates install themselves from the app, or automatically when enabled. If you cannot write to the app's folder, PR Watch links the release page instead.
+3. Updates install themselves from the app, or automatically when enabled, matching your installed edition. If you cannot write to the app's folder, PR Watch links the release page instead.
 4. Claude Code and Antigravity sessions work on Windows (they start, hear prompts, and end).
 
 Welcome has one row for each thing that is missing, with what to do:

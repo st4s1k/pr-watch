@@ -226,30 +226,25 @@ jobs:
       - *upstream
       - *rust
 
-      - &build
-        name: Build
-        run: cargo build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host -p prw-bundle
+      - &bundler
+        name: Build bundler
+        run: cargo build --release --locked -p prw-bundle
 
+      # In the order of pack: reviews-only first, then plus so standalone tools are Plus.
       - name: Bundle
         run: |
-          STAGE="stage/PR-Watch-$VERSION-windows-x86_64"
-          mkdir -p dist "$STAGE/bin"
-          cp "target/release/pr-watch-app.exe" "$STAGE/pr-watch-app.exe"
-          cp "target/release/pr-watch.exe" "$STAGE/bin/pr-watch.exe"
-          cp "target/release/ticket-workflow.exe" "$STAGE/bin/ticket-workflow.exe"
-          cp "target/release/pr-watch-session.exe" "$STAGE/bin/pr-watch-session.exe"
-          target/release/prw-bundle --list > stage/files.txt
-          tar -T stage/files.txt -cf stage/files.tar
-          tar -C "$STAGE" -xf stage/files.tar
-          printf '%s\n' "$VERSION" > "$STAGE/VERSION"
-          printf '%s\n' "$PR_WATCH_UPSTREAM" > "$STAGE/UPSTREAM"
-          powershell -NoProfile -Command "Compress-Archive -Path '$STAGE' -DestinationPath 'dist/PR-Watch-$VERSION-windows-x86_64.zip' -Force"
-          cp "target/release/pr-watch.exe" "dist/pr-watch-$VERSION-windows-x86_64.exe"
-          cp "target/release/ticket-workflow.exe" "dist/ticket-workflow-$VERSION-windows-x86_64.exe"
-          cd dist
-          sha256sum "PR-Watch-$VERSION-windows-x86_64.zip" > "PR-Watch-$VERSION-windows-x86_64.zip.sha256"
-          sha256sum "pr-watch-$VERSION-windows-x86_64.exe" > "pr-watch-$VERSION-windows-x86_64.exe.sha256"
-          sha256sum "ticket-workflow-$VERSION-windows-x86_64.exe" > "ticket-workflow-$VERSION-windows-x86_64.exe.sha256"
+          for edition in reviews-only plus; do
+            target/release/prw-bundle.exe "--$edition" --version "$VERSION" --out dist
+          done
+
+      - name: Every file is there
+        run: |
+          for f in "PR-Watch-$VERSION-windows-x86_64.zip" "PR-Watch-$VERSION-windows-x86_64.zip.sha256" \
+                   "PR-Watch-Plus-$VERSION-windows-x86_64.zip" "PR-Watch-Plus-$VERSION-windows-x86_64.zip.sha256" \
+                   "pr-watch-$VERSION-windows-x86_64.exe" "pr-watch-$VERSION-windows-x86_64.exe.sha256" \
+                   "ticket-workflow-$VERSION-windows-x86_64.exe" "ticket-workflow-$VERSION-windows-x86_64.exe.sha256"; do
+            [ -s "dist/$f" ] || { echo "the build made no $f"; exit 1; }
+          done
 
       - name: Upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -278,28 +273,23 @@ jobs:
           echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
 
       - *rust
-      - *build
+      - *bundler
 
+      # In the order of pack: reviews-only first, then plus so standalone tools are Plus.
       - name: Bundle
         run: |
-          STAGE="stage/PR-Watch-$VERSION-linux-x86_64"
-          mkdir -p dist "$STAGE/bin"
-          install -m 755 "target/release/pr-watch-app" "$STAGE/pr-watch-app"
-          install -m 755 "target/release/pr-watch" "$STAGE/bin/pr-watch"
-          install -m 755 "target/release/ticket-workflow" "$STAGE/bin/ticket-workflow"
-          install -m 755 "target/release/pr-watch-session" "$STAGE/bin/pr-watch-session"
-          target/release/prw-bundle --list > stage/files.txt
-          tar -T stage/files.txt -cf stage/files.tar
-          tar -C "$STAGE" -xf stage/files.tar
-          printf '%s\n' "$VERSION" > "$STAGE/VERSION"
-          printf '%s\n' "$PR_WATCH_UPSTREAM" > "$STAGE/UPSTREAM"
-          tar -C stage -czf "dist/PR-Watch-$VERSION-linux-x86_64.tar.gz" "PR-Watch-$VERSION-linux-x86_64"
-          install -m 755 "target/release/pr-watch" "dist/pr-watch-$VERSION-linux-x86_64"
-          install -m 755 "target/release/ticket-workflow" "dist/ticket-workflow-$VERSION-linux-x86_64"
-          cd dist
-          sha256sum "PR-Watch-$VERSION-linux-x86_64.tar.gz" > "PR-Watch-$VERSION-linux-x86_64.tar.gz.sha256"
-          sha256sum "pr-watch-$VERSION-linux-x86_64" > "pr-watch-$VERSION-linux-x86_64.sha256"
-          sha256sum "ticket-workflow-$VERSION-linux-x86_64" > "ticket-workflow-$VERSION-linux-x86_64.sha256"
+          for edition in reviews-only plus; do
+            target/release/prw-bundle "--$edition" --version "$VERSION" --out dist
+          done
+
+      - name: Every file is there
+        run: |
+          for f in "PR-Watch-$VERSION-linux-x86_64.tar.gz" "PR-Watch-$VERSION-linux-x86_64.tar.gz.sha256" \
+                   "PR-Watch-Plus-$VERSION-linux-x86_64.tar.gz" "PR-Watch-Plus-$VERSION-linux-x86_64.tar.gz.sha256" \
+                   "pr-watch-$VERSION-linux-x86_64" "pr-watch-$VERSION-linux-x86_64.sha256" \
+                   "ticket-workflow-$VERSION-linux-x86_64" "ticket-workflow-$VERSION-linux-x86_64.sha256"; do
+            [ -s "dist/$f" ] || { echo "the build made no $f"; exit 1; }
+          done
 
       - name: Upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

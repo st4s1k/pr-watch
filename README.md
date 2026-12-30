@@ -6,7 +6,7 @@
 
 **PR Watch** is a native Rust desktop app for watching GitHub pull requests and sorting them by whose turn is next.
 
-- **Platforms:** Pre-built releases ship for **macOS** (ad-hoc signed; [latest release](https://github.com/st4s1k/pr-watch/releases/latest)). **Linux and Windows** are experimental and build-from-source only (no pre-built release archives yet; menu-bar tray, desktop notifications, and Login Item are macOS-only).
+- **Platforms:** Pre-built releases ship for **macOS** (ad-hoc signed), **Linux**, and **Windows** in both editions ([latest release](https://github.com/st4s1k/pr-watch/releases/latest)). Menu-bar tray, desktop notifications, and Login Item are macOS-only.
 - **Supported tools:** **GitHub** (`github.com` and GitHub Enterprise), **Jira Cloud** (PR Watch Plus), and local **Claude Code** or **Antigravity** CLI.
 
 ## Why PR Watch
@@ -36,13 +36,13 @@ Both editions share `~/.pr-watch`, so switching between them keeps your settings
 
 ### <img src="crates/window/assets/icon.svg" width="64" align="absmiddle" alt="PR Watch icon, a white radar P with an amber ping on a blue tile"> PR Watch
 
-Watch and review teammates' pull requests with queue, repos, detail, chat, sessions, logs, errors, and usage. Download `PR-Watch-vX.Y.Z.dmg` from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest) on macOS.
+Watch and review teammates' pull requests with queue, repos, detail, chat, sessions, logs, errors, and usage. Download `PR-Watch-vX.Y.Z.dmg` (macOS), `PR-Watch-vX.Y.Z-linux-x86_64.tar.gz` (Linux), or `PR-Watch-vX.Y.Z-windows-x86_64.zip` (Windows) from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest).
 
 ![PR Watch in Spring Night showing PR reviews on the left and the docked Usage pace chart on the right](docs/using/pr-watch-standard.png)
 
 ### <img src="crates/window/assets/icon-plus.svg" width="64" align="absmiddle" alt="PR Watch Plus icon, a white radar P with an amber plus on a purple tile"> PR Watch Plus
 
-Everything in PR Watch, plus **My PRs**, **My tickets** (Jira Cloud), Jira ticket drafting and Jira quick chips in **Chat**, `Auto-fix`, and `Auto-push`. Download `PR-Watch-Plus-vX.Y.Z.dmg` from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest) on macOS.
+Everything in PR Watch, plus **My PRs**, **My tickets** (Jira Cloud), Jira ticket drafting and Jira quick chips in **Chat**, `Auto-fix`, and `Auto-push`. Download `PR-Watch-Plus-vX.Y.Z.dmg` (macOS), `PR-Watch-Plus-vX.Y.Z-linux-x86_64.tar.gz` (Linux), or `PR-Watch-Plus-vX.Y.Z-windows-x86_64.zip` (Windows) from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest).
 
 ![PR Watch Plus in Spring Night showing My PRs on the left and PR details on the right](docs/using/dashboard-all.png)
 
@@ -50,33 +50,33 @@ Everything in PR Watch, plus **My PRs**, **My tickets** (Jira Cloud), Jira ticke
 
 PR Watch requires `git` and a GitHub personal access token with `repo`, `read:org`, and `workflow` scopes. Without Claude Code or Antigravity, it still tracks PR turns and CI checks. Jira Cloud credentials and Docker are optional.
 
-### macOS (pre-built)
+### Pre-built releases
 
-1. Pick your edition from [Editions](#editions) and download its `.dmg` and `.sha256` from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest).
-2. Verify the download with `shasum -a 256 -c PR-Watch-*.dmg.sha256` (on Linux use `sha256sum -c`, on Windows use `Get-FileHash -Algorithm SHA256`).
-3. Open the `.dmg` and drag the app into **Applications**.
-4. Releases are ad-hoc signed (no Apple Developer ID). Open the app once and click **Done** on the Gatekeeper warning. Then open **System Settings**, go to **Privacy & Security**, and click **Open Anyway**. You can also run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"` (or `"/Applications/PR Watch Plus.app"` for PR Watch Plus).
+Pick **PR Watch** or **PR Watch Plus** from the [latest release](https://github.com/st4s1k/pr-watch/releases/latest) and download its archive and `.sha256` file.
+
+| Platform | PR Watch | PR Watch Plus | Verify SHA-256 |
+|---|---|---|---|
+| **macOS** | `PR-Watch-vX.Y.Z.dmg` | `PR-Watch-Plus-vX.Y.Z.dmg` | `shasum -a 256 -c PR-Watch-*.dmg.sha256` |
+| **Linux** | `PR-Watch-vX.Y.Z-linux-x86_64.tar.gz` | `PR-Watch-Plus-vX.Y.Z-linux-x86_64.tar.gz` | `sha256sum -c PR-Watch-*-linux-x86_64.tar.gz.sha256` |
+| **Windows** | `PR-Watch-vX.Y.Z-windows-x86_64.zip` | `PR-Watch-Plus-vX.Y.Z-windows-x86_64.zip` | `Get-FileHash -Algorithm SHA256 PR-Watch-*-windows-x86_64.zip` |
+
+- **macOS:** Open the `.dmg` and drag the app into **Applications**. Releases are ad-hoc signed. Open the app once, click **Done**, then click **Open Anyway** under **System Settings › Privacy & Security** (or run `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"` or `"/Applications/PR Watch Plus.app"`).
+- **Linux:** Extract the `.tar.gz` and run `pr-watch-app` inside the extracted folder.
+- **Windows:** Extract the `.zip` and run `pr-watch-app.exe` inside the extracted folder.
 
 ### Build from source
 
 Requires the Rust toolchain (`cargo`).
 
-**macOS app bundle:**
-
 ```bash
-# Single-arch local build (use x86_64 on Intel Macs; add --plus for PR Watch Plus)
+# macOS single-arch build (use x86_64 on Intel Macs; add --plus for PR Watch Plus)
 cargo run --release -p prw-bundle -- --arch arm64
+
+# Linux and Windows bundle (add --plus for PR Watch Plus)
+cargo run --release -p prw-bundle -- --reviews-only
 ```
 
-Universal builds (`--arch "arm64 x86_64"`, the default) require both `aarch64-apple-darwin` and `x86_64-apple-darwin` Rust targets installed.
-
-**Linux and Windows (experimental):**
-
-```bash
-cargo build --release -p prw-app -p pr-watch -p ticket-workflow -p prw-host
-```
-
-Run `target/release/pr-watch-app` (`pr-watch-app.exe` on Windows). Menu-bar tray, desktop notifications, and Login Item are macOS-only; Claude Code and Antigravity sessions work on Linux and Windows.
+Universal macOS builds (`--arch "arm64 x86_64"`, the default on macOS) require both `aarch64-apple-darwin` and `x86_64-apple-darwin` Rust targets installed. Menu-bar tray, desktop notifications, and Login Item are macOS-only; Claude Code and Antigravity sessions work on Linux and Windows.
 
 The first launch opens **Welcome**, checks what is missing, and guides you through adding your first repo. See [Install, update, uninstall](docs/install/README.md).
 

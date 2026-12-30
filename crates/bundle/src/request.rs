@@ -1,4 +1,5 @@
 use crate::BundleError;
+use prw_types::System;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -77,9 +78,17 @@ impl Arch {
     }
 
     pub fn triple(self) -> &'static str {
-        match self {
-            Self::Arm64 => "aarch64-apple-darwin",
-            Self::X86_64 => "x86_64-apple-darwin",
+        self.triple_for(System::Mac)
+    }
+
+    pub fn triple_for(self, system: System) -> &'static str {
+        match (self, system) {
+            (Self::Arm64, System::Mac) => "aarch64-apple-darwin",
+            (Self::X86_64, System::Mac) => "x86_64-apple-darwin",
+            (Self::Arm64, System::Linux) => "aarch64-unknown-linux-gnu",
+            (Self::X86_64, System::Linux) => "x86_64-unknown-linux-gnu",
+            (Self::Arm64, System::Windows) => "aarch64-pc-windows-msvc",
+            (Self::X86_64, System::Windows) => "x86_64-pc-windows-msvc",
         }
     }
 
@@ -137,6 +146,7 @@ impl Flag {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BuildRequest {
+    pub system: System,
     pub edition: Edition,
     pub version: Option<String>,
     pub out: Option<PathBuf>,
@@ -150,7 +160,7 @@ pub struct BuildRequest {
 
 impl BuildRequest {
     const HELP: &'static str = "\
-Builds the desktop app and, for a release, its DMG.
+Builds the desktop app and its release files.
   prw-bundle [--plus | --reviews-only] [--version vX.Y.Z] [--out DIR] [--arch \"arm64 x86_64\"] [--no-dmg]
   prw-bundle --link <path>.app
   prw-bundle --list
@@ -158,6 +168,13 @@ Builds the desktop app and, for a release, its DMG.
   prw-bundle --compile [--plus | --reviews-only] [--version vX.Y.Z] [--arch \"arm64 x86_64\"]
   prw-bundle --help
 ";
+
+    pub fn default_archs(system: System) -> Vec<String> {
+        match system {
+            System::Mac => vec!["arm64".to_string(), "x86_64".to_string()],
+            System::Linux | System::Windows => vec!["x86_64".to_string()],
+        }
+    }
 
     fn take_value(
         iter: &mut impl Iterator<Item = String>,
@@ -187,13 +204,35 @@ Builds the desktop app and, for a release, its DMG.
         Ok(parsed)
     }
 
+    fn help_request(system: System) -> Self {
+        Self {
+            system,
+            edition: Edition::Plain,
+            version: None,
+            out: None,
+            archs: Self::default_archs(system),
+            dmg: system == System::Mac,
+            link: None,
+            compile_only: false,
+            sign_files: Vec::new(),
+            action: Action::Help,
+        }
+    }
+
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self, BundleError> {
+        Self::parse_for(args, System::current())
+    }
+
+    pub fn parse_for(
+        args: impl IntoIterator<Item = String>,
+        system: System,
+    ) -> Result<Self, BundleError> {
         let mut plus = false;
         let mut reviews_only = false;
         let mut version = None;
         let mut out = None;
-        let mut archs = vec!["arm64".to_string(), "x86_64".to_string()];
-        let mut dmg = true;
+        let mut archs = Self::default_archs(system);
+        let mut dmg = system == System::Mac;
         let mut link = None;
         let mut list = false;
         let mut sign = false;
@@ -232,19 +271,7 @@ Builds the desktop app and, for a release, its DMG.
                 Flag::List => list = true,
                 Flag::Sign => sign = true,
                 Flag::Compile => compile_only = true,
-                Flag::Help => {
-                    return Ok(Self {
-                        edition: Edition::Plain,
-                        version: None,
-                        out: None,
-                        archs: vec!["arm64".to_string(), "x86_64".to_string()],
-                        dmg: true,
-                        link: None,
-                        compile_only: false,
-                        sign_files: Vec::new(),
-                        action: Action::Help,
-                    });
-                }
+                Flag::Help => return Ok(Self::help_request(system)),
             }
         }
 
@@ -252,6 +279,10 @@ Builds the desktop app and, for a release, its DMG.
             return Err(BundleError::Usage(
                 "choose at most one of --plus or --reviews-only".to_string(),
             ));
+        }
+
+        if link.is_some() && system != System::Mac {
+            return Err(BundleError::Usage("--link requires macOS".to_string()));
         }
 
         if sign && sign_files.is_empty() {
@@ -271,6 +302,7 @@ Builds the desktop app and, for a release, its DMG.
         };
 
         Ok(Self {
+            system,
             edition,
             version,
             out,
@@ -281,6 +313,17 @@ Builds the desktop app and, for a release, its DMG.
             sign_files,
             action,
         })
+    }
+
+    pub fn binary_name(&self, base: &str) -> String {
+        match self.system {
+            System::Windows => format!("{base}.exe"),
+            System::Mac | System::Linux => base.to_string(),
+        }
+    }
+
+    pub fn primary_arch_name(&self) -> &str {
+        self.archs.first().map_or("x86_64", String::as_str)
     }
 
     pub fn title(&self) -> String {
@@ -328,11 +371,16 @@ Builds the desktop app and, for a release, its DMG.
             }
             out.push(arch);
         }
+        if self.system != System::Mac && out.len() > 1 {
+            return Err(BundleError::Usage(
+                "Linux and Windows builds take one --arch".to_string(),
+            ));
+        }
         Ok(out)
     }
 
     pub fn wants_dmg(&self) -> bool {
-        self.link.is_none() && self.dmg
+        self.system == System::Mac && self.link.is_none() && self.dmg
     }
 
     pub fn out_dir(&self, repo_dir: &Path) -> PathBuf {

@@ -1,3 +1,4 @@
+use crate::tree::FileTree;
 use crate::BundleError;
 use std::fs;
 use std::path::Path;
@@ -21,19 +22,31 @@ pub struct LeakCheck {
 }
 
 impl LeakCheck {
+    fn non_empty_var(key: &str) -> Option<String> {
+        std::env::var(key).ok().filter(|val| !val.is_empty())
+    }
+
     fn current_user() -> Option<String> {
-        let out = Command::new("id").arg("-un").output().ok()?;
-        if !out.status.success() {
-            return None;
+        if let Ok(out) = Command::new("id").arg("-un").output() {
+            if out.status.success() {
+                let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !name.is_empty() {
+                    return Some(name);
+                }
+            }
         }
-        let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        (!name.is_empty()).then_some(name)
+        Self::non_empty_var("USERNAME")
     }
 
     pub fn for_process() -> Self {
+        let home = if cfg!(windows) {
+            Self::non_empty_var("USERPROFILE").or_else(|| Self::non_empty_var("HOME"))
+        } else {
+            Self::non_empty_var("HOME").or_else(|| Self::non_empty_var("USERPROFILE"))
+        };
         Self {
             user: Self::current_user(),
-            home: std::env::var("HOME").ok().filter(|val| !val.is_empty()),
+            home,
         }
     }
 
@@ -63,52 +76,22 @@ impl LeakCheck {
         })
     }
 
-    fn relative_slash(work: &Path, path: &Path) -> String {
-        let rel = path.strip_prefix(work).unwrap_or(path);
-        rel.components()
-            .map(|part| part.as_os_str().to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join("/")
-    }
-
-    fn walk_dir(
+    fn scan_root(
         work: &Path,
-        dir: &Path,
+        root: &Path,
         needles: &[&[u8]],
     ) -> Result<Option<LeakHit>, BundleError> {
-        let mut entries = Vec::new();
-        for entry in fs::read_dir(dir)
-            .map_err(|err| BundleError::Failed(format!("read {}: {err}", dir.display())))?
-        {
-            let entry = entry
-                .map_err(|err| BundleError::Failed(format!("read {}: {err}", dir.display())))?;
-            entries.push(entry.path());
-        }
-        entries.sort();
-
-        for path in entries {
-            let meta = fs::symlink_metadata(&path)
-                .map_err(|err| BundleError::Failed(format!("stat {}: {err}", path.display())))?;
-            let ft = meta.file_type();
-            if ft.is_symlink() {
-                continue;
+        FileTree::skipping_symlinks().find(root, &mut |path| {
+            let bytes = fs::read(path)
+                .map_err(|err| BundleError::Failed(format!("read {}: {err}", path.display())))?;
+            if Self::contains_any(&bytes, needles) {
+                let rel = path.strip_prefix(work).unwrap_or(path);
+                return Ok(Some(LeakHit {
+                    relative_path: FileTree::slash_path(rel),
+                }));
             }
-            if ft.is_dir() {
-                if let Some(hit) = Self::walk_dir(work, &path, needles)? {
-                    return Ok(Some(hit));
-                }
-            } else if ft.is_file() {
-                let bytes = fs::read(&path).map_err(|err| {
-                    BundleError::Failed(format!("read {}: {err}", path.display()))
-                })?;
-                if Self::contains_any(&bytes, needles) {
-                    return Ok(Some(LeakHit {
-                        relative_path: Self::relative_slash(work, &path),
-                    }));
-                }
-            }
-        }
-        Ok(None)
+            Ok(None)
+        })
     }
 
     pub fn scan(&self, work: &Path, app_dir_name: &str) -> Result<Option<LeakHit>, BundleError> {
@@ -157,7 +140,7 @@ impl LeakCheck {
         roots.extend(dsyms);
 
         for root in roots {
-            if let Some(hit) = Self::walk_dir(work, &root, &needles)? {
+            if let Some(hit) = Self::scan_root(work, &root, &needles)? {
                 return Ok(Some(hit));
             }
         }

@@ -46,10 +46,11 @@ impl UpdateSystem for System {
     }
 
     fn archive_name(self, edition: Edition, tag: &str) -> String {
+        let prefix = edition.prefix();
         match self {
             Self::Mac => edition.zip_name(tag),
-            Self::Linux => format!("PR-Watch-{tag}-linux-x86_64.tar.gz"),
-            Self::Windows => format!("PR-Watch-{tag}-windows-x86_64.zip"),
+            Self::Linux => format!("{prefix}-{tag}-linux-x86_64.tar.gz"),
+            Self::Windows => format!("{prefix}-{tag}-windows-x86_64.zip"),
         }
     }
 

@@ -10,10 +10,13 @@ use ring::signature::{Ed25519KeyPair, KeyPair};
 
 use super::{download_verified, AppSwap};
 use crate::checksumsig::{ChecksumKey, ChecksumTrust};
-use crate::releases::Release;
+use crate::releases::{Edition, Release};
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, WinSwap, OLD_PREFIX, REAL_OPS};
-use crate::system::{System, Verified};
-use crate::world::{tarred_linux, tarred_without_app, write_asset, zipped, zipped_windows, World};
+use crate::system::{System, UpdateSystem, Verified};
+use crate::world::{
+    tarred_linux, tarred_linux_for, tarred_without_app, write_asset, zipped, zipped_windows,
+    zipped_windows_for, World,
+};
 
 fn release() -> Release {
     Release {
@@ -671,6 +674,45 @@ fn windows_archive_installs_new_version_in_same_folder() {
         fs::read(here.dir.join("bin/pr-watch.exe")).unwrap(),
         b"new-win-prw"
     );
+}
+
+fn edition_release(system: System, edition: Edition, version: &str) -> Release {
+    let archive = system.archive_name(edition, version);
+    let sha = format!("{archive}.sha256");
+    Release {
+        version: version.into(),
+        date: String::new(),
+        notes: String::new(),
+        url: format!("https://github.com/acme/pr-watch/releases/tag/{version}"),
+        archive,
+        sha,
+        sig: None,
+        beta: false,
+    }
+}
+
+#[test]
+fn plus_linux_and_windows_archives_install_new_version() {
+    let mut linux_world = World::new("linux-plus-install");
+    let linux_here = linux_world.linux_app("github.com/acme/pr-watch");
+    linux_world.serves(|tag| tarred_linux_for(Edition::Plus, tag));
+    let linux_rel = edition_release(System::Linux, Edition::Plus, "v1.1.0");
+    assert_eq!(
+        linux_rel.archive,
+        "PR-Watch-Plus-v1.1.0-linux-x86_64.tar.gz"
+    );
+    let old = installed(&linux_world, &linux_here, System::Linux, &linux_rel);
+    assert!(old.is_some());
+    assert_eq!(version(&linux_here), "v1.1.0");
+
+    let mut win_world = World::new("win-plus-install");
+    let win_here = win_world.windows_app("github.com/acme/pr-watch");
+    win_world.serves(|tag| zipped_windows_for(Edition::Plus, tag));
+    let win_rel = edition_release(System::Windows, Edition::Plus, "v1.1.0");
+    assert_eq!(win_rel.archive, "PR-Watch-Plus-v1.1.0-windows-x86_64.zip");
+    let old = installed(&win_world, &win_here, System::Windows, &win_rel);
+    assert!(old.is_none());
+    assert_eq!(version(&win_here), "v1.1.0");
 }
 
 #[test]

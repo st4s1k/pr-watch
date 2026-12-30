@@ -1533,7 +1533,7 @@ mod release_cut {
                 "arm64".into(),
                 "--no-dmg".into(),
             ]);
-            let req = prw_bundle::BuildRequest::parse(args).unwrap();
+            let req = prw_bundle::BuildRequest::parse_for(args, prw_bundle::System::Mac).unwrap();
             let plan = prw_bundle::CargoPlan::for_request(&req, repo, &env, "").unwrap();
             plan.calls[0].args.join(" ")
         };
@@ -1577,7 +1577,7 @@ mod build_app_compile {
         let plan_for = |words: &[&str]| {
             let mut args: Vec<String> = words.iter().map(|s| (*s).to_string()).collect();
             args.extend(["--version".into(), "v1.1.0".into()]);
-            let req = prw_bundle::BuildRequest::parse(args).unwrap();
+            let req = prw_bundle::BuildRequest::parse_for(args, prw_bundle::System::Mac).unwrap();
             prw_bundle::CargoPlan::for_request(&req, repo, &env, "").unwrap()
         };
         for edition in [&[][..], &["--plus"]] {

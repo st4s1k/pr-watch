@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Bundle both editions on Linux and Windows
+
+- **Added** Both `PR Watch` and `PR Watch Plus` now ship as release archives on Linux and Windows.
+- **Changed** `prw-bundle` now stages and packs Linux `.tar.gz` and Windows `.zip` archives, standalone CLI tools, and `.sha256` files in Rust.
+- **Changed** Auto-updates on Linux and Windows now match your installed edition, so `PR Watch` and `PR Watch Plus` never pull each other's archives.
+
 ### Remove the unused dependencies of `prw-slack`
 
 - **Changed** Nothing changes for you, only an internal cleanup. `prw-slack` no longer declares the unused `serde` and `serde_json` dependencies.

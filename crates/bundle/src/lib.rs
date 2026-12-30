@@ -1,3 +1,4 @@
+pub mod archive;
 pub mod cargo;
 pub mod cli;
 pub mod error;
@@ -8,8 +9,11 @@ pub mod plist;
 pub mod request;
 pub mod runner;
 pub mod signer;
+pub mod tools;
+mod tree;
 pub mod version;
 
+pub use archive::ArchivePacker;
 pub use cargo::{BuildEnv, CargoCall, CargoPlan};
 pub use cli::Cli;
 pub use error::BundleError;
@@ -17,7 +21,9 @@ pub use files::ReleaseFiles;
 pub use leak::{LeakCheck, LeakHit};
 pub use outputs::{Outputs, ToolArtifact};
 pub use plist::InfoPlist;
+pub use prw_types::System;
 pub use request::{Action, Arch, BuildRequest, Edition};
-pub use runner::{BundleTools, Bundler, RealTools, Upstream};
+pub use runner::{Bundler, Upstream};
 pub use signer::{ChecksumSigner, SIGN_KEY_ENV};
+pub use tools::{BundleTools, RealTools};
 pub use version::BuildVersion;

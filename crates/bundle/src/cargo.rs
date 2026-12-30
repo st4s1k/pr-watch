@@ -1,4 +1,5 @@
 use crate::{Arch, BuildRequest, BundleError};
+use prw_types::System;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -21,8 +22,14 @@ impl BuildEnv {
     }
 
     pub fn from_process() -> Self {
+        let home = if cfg!(windows) {
+            Self::non_empty_var("USERPROFILE").or_else(|| Self::non_empty_var("HOME"))
+        } else {
+            Self::non_empty_var("HOME").or_else(|| Self::non_empty_var("USERPROFILE"))
+        }
+        .map_or_else(PathBuf::new, PathBuf::from);
         Self {
-            home: Self::non_empty_var("HOME").map_or_else(PathBuf::new, PathBuf::from),
+            home,
             cargo_home: Self::non_empty_var("CARGO_HOME").map(PathBuf::from),
             rustup_home: Self::non_empty_var("RUSTUP_HOME").map(PathBuf::from),
             cargo_target_dir: Self::non_empty_var("CARGO_TARGET_DIR").map(PathBuf::from),
@@ -62,6 +69,7 @@ impl BuildEnv {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CargoCall {
+    pub system: System,
     pub arch: Arch,
     pub args: Vec<String>,
     pub rustflags: String,
@@ -69,6 +77,12 @@ pub struct CargoCall {
     pub cargo_encoded_rustflags: Option<String>,
     pub prw_built_for: String,
     pub cargo_target_dir: PathBuf,
+}
+
+impl CargoCall {
+    pub fn triple(&self) -> &'static str {
+        self.arch.triple_for(self.system)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,14 +111,18 @@ impl CargoPlan {
             Some(prev) => format!("{prev} {remaps_joined}"),
             None => remaps_joined,
         };
-        let c_remaps = format!(
-            "-ffile-prefix-map={}=/pr-watch -ffile-prefix-map={}=/cargo",
-            repo_dir.display(),
-            cargo_home.display()
-        );
-        let cflags = match env.cflags.as_deref().filter(|s| !s.is_empty()) {
-            Some(prev) => format!("{prev} {c_remaps}"),
-            None => c_remaps,
+        let cflags = if request.system == System::Windows {
+            env.cflags.clone().unwrap_or_default()
+        } else {
+            let c_remaps = format!(
+                "-ffile-prefix-map={}=/pr-watch -ffile-prefix-map={}=/cargo",
+                repo_dir.display(),
+                cargo_home.display()
+            );
+            match env.cflags.as_deref().filter(|s| !s.is_empty()) {
+                Some(prev) => format!("{prev} {c_remaps}"),
+                None => c_remaps,
+            }
         };
         let cargo_encoded_rustflags = env
             .cargo_encoded_rustflags
@@ -137,11 +155,12 @@ impl CargoPlan {
             args.extend(feature_args.iter().map(|flag| (*flag).to_string()));
             args.extend([
                 "--target".to_string(),
-                arch.triple().to_string(),
+                arch.triple_for(request.system).to_string(),
                 "--manifest-path".to_string(),
                 manifest.clone(),
             ]);
             calls.push(CargoCall {
+                system: request.system,
                 arch,
                 args,
                 rustflags: rustflags.clone(),

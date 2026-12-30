@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::path::Path;
 
 use prw_action::action::{GrepWords, Refs};
@@ -242,7 +241,11 @@ impl<'a> RefRead<'a> {
         Ok(entries
             .into_iter()
             .fold(String::new(), |mut out, (name, is_dir)| {
-                let _ = writeln!(out, "{name}{}", if is_dir { "/" } else { "" });
+                out.push_str(&name);
+                if is_dir {
+                    out.push('/');
+                }
+                out.push('\n');
                 out
             }))
     }
@@ -306,7 +309,10 @@ impl<'a> RefRead<'a> {
 
     fn headed(paths: &[&str], text: impl Fn(&str) -> String) -> String {
         paths.iter().fold(String::new(), |mut out, one| {
-            let _ = write!(out, "== {one}\n{}", text(one));
+            out.push_str("== ");
+            out.push_str(one);
+            out.push('\n');
+            out.push_str(&text(one));
             out
         })
     }
@@ -378,12 +384,13 @@ impl<'a> RefRead<'a> {
         for row in found.lines() {
             match row.strip_prefix(prefix.as_str()) {
                 Some(rest) => {
-                    let _ = writeln!(out, "{who}:{rest}");
+                    out.push_str(who);
+                    out.push(':');
+                    out.push_str(rest);
                 }
-                None => {
-                    let _ = writeln!(out, "{row}");
-                }
+                None => out.push_str(row),
             }
+            out.push('\n');
         }
         for one in Self::grepped(&found, &prefix, query.options) {
             let at = match kind {
@@ -566,11 +573,12 @@ impl<'a> RefRead<'a> {
                     "not a line or a range of lines: {lines}"
                 )));
             }
-            let _ = write!(
-                url,
-                "#L{first}{}",
-                last.map_or(String::new(), |l| format!("-L{l}"))
-            );
+            url.push_str("#L");
+            url.push_str(first);
+            if let Some(l) = last {
+                url.push_str("-L");
+                url.push_str(l);
+            }
         }
         Ok(format!("{url}\n"))
     }

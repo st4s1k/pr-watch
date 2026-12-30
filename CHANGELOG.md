@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in settings
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/settings` now logs failed broken-preset renames and builds strings directly instead of discarding 15 results.
+
 ### Updated docs for Slack support and Jira credentials
 
 - **Changed** Nothing changes in the app, only the docs. The docs sweep of 2026-12-30 updated six documentation

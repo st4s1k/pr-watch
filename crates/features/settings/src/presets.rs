@@ -154,7 +154,16 @@ impl<'a> Presets<'a> {
         }
         let file = state_dir.join(LOCAL);
         if broke {
-            let _ = fs::rename(&file, state_dir.join(format!("{LOCAL}.broken")));
+            let backup = state_dir.join(format!("{LOCAL}.broken"));
+            if let Err(why) = fs::rename(&file, &backup) {
+                if why.kind() != std::io::ErrorKind::NotFound {
+                    log::action(&format!(
+                        "renaming broken {LOCAL} {} -> {}: {why}",
+                        file.display(),
+                        backup.display()
+                    ));
+                }
+            }
             answer["message"] = json!(format!(
                 "{}. {LOCAL} could not be read: kept as {LOCAL}.broken",
                 answer["message"].as_str().unwrap_or("")

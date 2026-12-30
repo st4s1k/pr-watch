@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::time::Duration;
 
 use prw_answers::settings::{AutoPickResult, ModelsSnapshot};
@@ -125,11 +124,9 @@ impl AutoPick {
 
     fn prompt(cli: Cli, models: &Models, slots: &[ModelKindRow]) -> String {
         let mut out = String::new();
-        let _ = writeln!(
-            out,
-            "Choose the best model and effort for each PR Watch session kind on {}.",
-            cli.name()
-        );
+        out.push_str("Choose the best model and effort for each PR Watch session kind on ");
+        out.push_str(cli.name());
+        out.push_str(".\n");
         out.push_str("\nAvailable models (use exact id and supported efforts only):\n");
         for model in models.items() {
             let efforts = model.efforts.join(", ");
@@ -138,24 +135,30 @@ impl AutoPick {
             } else {
                 ""
             };
-            let _ = writeln!(
-                out,
-                "- {} ({}){tag}: efforts=[{efforts}]",
-                model.id, model.name
-            );
+            out.push_str("- ");
+            out.push_str(&model.id);
+            out.push_str(" (");
+            out.push_str(&model.name);
+            out.push(')');
+            out.push_str(tag);
+            out.push_str(": efforts=[");
+            out.push_str(&efforts);
+            out.push_str("]\n");
         }
         let executors = models.executor_choices();
         if models.has_any_orchestrator() && !executors.is_empty() {
             let names: Vec<&str> = executors.iter().map(|(id, _)| id.as_str()).collect();
-            let _ = writeln!(
-                out,
-                "\nOptional executor ids for orchestrator models: {}",
-                names.join(", ")
-            );
+            out.push_str("\nOptional executor ids for orchestrator models: ");
+            out.push_str(&names.join(", "));
+            out.push('\n');
         }
         out.push_str("\nSession kinds to assign:\n");
         for row in slots {
-            let _ = writeln!(out, "- {}: {}", row.kind, row.label);
+            out.push_str("- ");
+            out.push_str(row.kind);
+            out.push_str(": ");
+            out.push_str(row.label);
+            out.push('\n');
         }
         out.push_str(
             "\nGuidance:\n\

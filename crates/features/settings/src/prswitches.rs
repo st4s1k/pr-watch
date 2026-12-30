@@ -5,7 +5,6 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, settings};
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 use crate::file::ConfigFile;
 use crate::workinghours::WorkingHours;
@@ -141,7 +140,8 @@ impl<'a> PrSwitches<'a> {
         ]
         .iter()
         .fold(String::new(), |mut out, key| {
-            let _ = writeln!(out, "{}", shown[key]["words"].as_str().unwrap_or(""));
+            out.push_str(shown[key]["words"].as_str().unwrap_or(""));
+            out.push('\n');
             out
         })
     }

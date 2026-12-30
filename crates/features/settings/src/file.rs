@@ -1,5 +1,4 @@
 use std::collections::hash_map::DefaultHasher;
-use std::fmt::Write as _;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
@@ -418,7 +417,8 @@ impl<'a> ConfigFile<'a> {
                 .flatten()
                 .filter(|repo| repo["repo"].as_str().is_some())
                 .fold(String::new(), |mut out, repo| {
-                    let _ = writeln!(out, "{}", crate::repos::shown_name(repo));
+                    out.push_str(&crate::repos::shown_name(repo));
+                    out.push('\n');
                     out
                 }));
         }
@@ -451,7 +451,8 @@ impl<'a> ConfigFile<'a> {
                 .iter()
                 .filter_map(Value::as_str)
                 .fold(String::new(), |mut out, item| {
-                    let _ = writeln!(out, "{item}");
+                    out.push_str(item);
+                    out.push('\n');
                     out
                 }),
             Value::String(text)

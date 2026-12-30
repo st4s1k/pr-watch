@@ -94,6 +94,15 @@ fn planted_ignore_sigterm() {
     std::thread::sleep(Duration::from_secs(30));
 }
 
+#[test]
+#[ignore = "planted pgid target for stack-on-term test"]
+fn planted_print_pgid() {
+    let pid = std::process::id();
+    let pgid = rustix::process::getpgrp().as_raw_pid();
+    println!("PGID {pid} {pgid}");
+    let _ = std::io::stdout().flush();
+}
+
 fn function_body<'a>(source: &'a str, name: &str) -> &'a str {
     let needle = format!("fn {name}(");
     let start = source
@@ -386,6 +395,57 @@ fn terminate_child_escalates_to_sigkill_without_unsafe() {
     assert_eq!(
         std::io::Error::last_os_error().raw_os_error(),
         Some(libc::ESRCH)
+    );
+}
+
+#[test]
+fn spawn_child_starts_own_process_group_without_unsafe_pre_exec() {
+    let source = include_str!("../src/bin/stack-on-term.rs");
+    assert!(
+        !source.contains("pre_exec"),
+        "stack-on-term.rs must not use unsafe CommandExt::pre_exec"
+    );
+    let body = function_body(source, "spawn_child");
+    assert!(
+        !body.contains("unsafe {"),
+        "spawn_child must not contain any unsafe block"
+    );
+    assert!(
+        !body.contains("match env::current_exe()"),
+        "spawn_child must use if let Ok(self_exe) = env::current_exe() to satisfy clippy::single_match_else"
+    );
+
+    let current = std::env::current_exe().unwrap();
+    let child = Command::new(env!("CARGO_BIN_EXE_stack-on-term"))
+        .arg(&current)
+        .args([
+            "--exact",
+            "stack_on_term::planted_print_pgid",
+            "--ignored",
+            "--nocapture",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap_or_else(|why| panic!("spawn stack-on-term: {why}"));
+    let wrapper_pid = i32::try_from(child.id()).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let line = stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("PGID "))
+        .unwrap_or_else(|| panic!("expected PGID line in stdout:\n{stdout}"));
+    let mut parts = line.split_whitespace();
+    let child_pid: i32 = parts.next().unwrap().parse().unwrap();
+    let child_pgid: i32 = parts.next().unwrap().parse().unwrap();
+    assert_eq!(
+        child_pgid, child_pid,
+        "child must lead its own process group"
+    );
+    assert_ne!(
+        child_pgid, wrapper_pid,
+        "child process group must differ from wrapper pid"
     );
 }
 

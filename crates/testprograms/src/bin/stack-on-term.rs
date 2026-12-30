@@ -15,6 +15,8 @@ mod unix {
     const DUMP_TIMEOUT: Duration = Duration::from_secs(25);
     const TERM_WAIT: Duration = Duration::from_secs(2);
     const POLL_STEP: Duration = Duration::from_millis(25);
+    #[cfg(target_os = "linux")]
+    const EXEC_ENV: &str = "PRW_STACK_ON_TERM_EXEC";
 
     struct TermSignal {
         seen: Arc<AtomicBool>,
@@ -206,24 +208,45 @@ mod unix {
         }
     }
 
-    fn spawn_child(program: &std::ffi::OsStr, args: &[std::ffi::OsString]) -> io::Result<Child> {
-        let mut cmd = Command::new(program);
-        cmd.args(args)
+    #[cfg(target_os = "linux")]
+    fn exec_trampoline(program: &std::ffi::OsStr, args: &[std::ffi::OsString]) -> i32 {
+        if let Err(why) = rustix::process::set_ptracer(rustix::process::PTracer::Any) {
+            if why != Errno::INVAL && why != Errno::PERM {
+                eprintln!("stack-on-term: set_ptracer failed: {why}");
+            }
+        }
+        let err = Command::new(program)
+            .args(args)
+            .env_remove(EXEC_ENV)
             .stdin(Stdio::inherit())
             .stdout(Stdio::inherit())
-            .stderr(Stdio::inherit());
-        unsafe {
-            cmd.pre_exec(|| {
-                if libc::setpgid(0, 0) != 0 {
-                    return Err(io::Error::last_os_error());
-                }
-                #[cfg(target_os = "linux")]
-                {
-                    libc::prctl(libc::PR_SET_PTRACER, libc::PR_SET_PTRACER_ANY, 0, 0, 0);
-                }
-                Ok(())
-            });
-        }
+            .stderr(Stdio::inherit())
+            .exec();
+        eprintln!("stack-on-term: spawn {}: {err}", program.to_string_lossy());
+        127
+    }
+
+    fn spawn_child(program: &std::ffi::OsStr, args: &[std::ffi::OsString]) -> io::Result<Child> {
+        #[cfg(target_os = "linux")]
+        let mut cmd = if let Ok(self_exe) = env::current_exe() {
+            let mut cmd = Command::new(self_exe);
+            cmd.arg(program).args(args).env(EXEC_ENV, "1");
+            cmd
+        } else {
+            let mut cmd = Command::new(program);
+            cmd.args(args);
+            cmd
+        };
+        #[cfg(not(target_os = "linux"))]
+        let mut cmd = {
+            let mut cmd = Command::new(program);
+            cmd.args(args);
+            cmd
+        };
+        cmd.stdin(Stdio::inherit())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit())
+            .process_group(0);
         cmd.spawn()
     }
 
@@ -234,6 +257,10 @@ mod unix {
             return 2;
         };
         let rest: Vec<_> = args.collect();
+        #[cfg(target_os = "linux")]
+        if env::var_os(EXEC_ENV).is_some() {
+            return exec_trampoline(&program, &rest);
+        }
         let term = match install_term_handler() {
             Ok(term) => term,
             Err(why) => {

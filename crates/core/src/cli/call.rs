@@ -4,6 +4,7 @@ pub enum Call {
     Read(String),
     ReadMany(Vec<String>),
     Write(String),
+    WriteMany(Vec<String>),
     Server(String),
     WebFetch(String),
     Asks,

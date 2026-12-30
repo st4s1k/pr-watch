@@ -267,14 +267,29 @@ impl Limits {
     pub fn is_tokens_path(path: &str, cwd: &Path, state_dir: Option<&StateDir>) -> bool {
         let resolved = resolve(&expand(path), cwd);
         let anchor = HostPath::root_of(cwd);
-        let default_tokens = resolve(&expand("~/.pr-watch/tokens"), &anchor);
-        if inside(&resolved, &[default_tokens]) {
+        let mut tokens_dirs = vec![resolve(&expand("~/.pr-watch/tokens"), &anchor)];
+        if let Some(dir) = state_dir {
+            tokens_dirs.push(resolve(&dir.tokens(), &anchor));
+        }
+        if let Ok(dir) = StateDir::find(None) {
+            tokens_dirs.push(resolve(&dir.tokens(), &anchor));
+        }
+        if inside(&resolved, &tokens_dirs) {
             return true;
         }
-        if state_dir.is_some_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), &anchor)])) {
-            return true;
+        let mut prefix = PathBuf::new();
+        for part in resolved.components() {
+            if part.as_os_str().eq_ignore_ascii_case("tokens")
+                && !prefix.as_os_str().is_empty()
+                && tokens_dirs
+                    .iter()
+                    .any(|dir| HostPath::is_under(dir, &prefix))
+            {
+                return true;
+            }
+            prefix.push(part);
         }
-        StateDir::find(None).is_ok_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), &anchor)]))
+        false
     }
 
     pub fn has_tokens_component(path: &str, cwd: &Path) -> bool {

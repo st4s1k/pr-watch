@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::cli::agy::Agy;
 use crate::cli::call::Call;
+use crate::cli::globerror::GlobError;
 use crate::cli::globpattern::GlobPattern;
 use crate::cli::Cli;
 
@@ -29,6 +30,7 @@ const AGY_READS: [&str; 5] = [
     "grep_search",
     "find_by_name",
 ];
+const AGY_GLOB_READS: [&str; 2] = ["grep_search", "find_by_name"];
 const AGY_WRITES: [&str; 6] = [
     "write_file",
     "edit_file",
@@ -84,30 +86,13 @@ impl Tools {
                 Call::Shell(input["command"].as_str().unwrap_or_default().to_string())
             }
             "ScheduleWakeup" | "CronCreate" | "CronDelete" => Call::KeptOff,
-            "Read" => Call::Read(
-                input["file_path"]
-                    .as_str()
-                    .or(input["path"].as_str())
-                    .unwrap_or_default()
-                    .to_string(),
-            ),
-            "LS" => Call::Read(
-                input["path"]
-                    .as_str()
-                    .or(input["file_path"].as_str())
-                    .filter(|p| !p.is_empty())
-                    .unwrap_or(".")
-                    .to_string(),
-            ),
+            "Read" => Self::read_keys(input, &["file_path", "path"], None),
+            "LS" => Self::read_keys(input, &["path", "file_path"], Some(".")),
             "Glob" => GlobPattern::claude_read(input, true),
             "Grep" => GlobPattern::claude_read(input, false),
-            t if CLAUDE_WRITES.contains(&t) => Call::Write(
-                input["file_path"]
-                    .as_str()
-                    .or(input["notebook_path"].as_str())
-                    .unwrap_or_default()
-                    .to_string(),
-            ),
+            t if CLAUDE_WRITES.contains(&t) => {
+                Self::write_keys(input, &["file_path", "notebook_path"])
+            }
             "WebFetch" => Call::WebFetch(input["url"].as_str().unwrap_or_default().to_string()),
             "AskUserQuestion" => Call::Asks,
             t if CLAUDE_TASKS.contains(&t) => Call::Task,
@@ -131,12 +116,8 @@ impl Tools {
             "run_command" => {
                 Call::Shell(args["CommandLine"].as_str().unwrap_or_default().to_string())
             }
-            t if AGY_READS.contains(&t) => {
-                Call::Read(Self::agy_path(args).unwrap_or_default().to_string())
-            }
-            t if AGY_WRITES.contains(&t) => {
-                Call::Write(Self::agy_path(args).unwrap_or_default().to_string())
-            }
+            t if AGY_READS.contains(&t) => Self::agy_read(t, args),
+            t if AGY_WRITES.contains(&t) => Self::agy_write(args),
             "call_mcp_tool" => {
                 let server = args["ServerName"].as_str().unwrap_or_default();
                 let tool_name = args["ToolName"].as_str().unwrap_or_default();
@@ -157,10 +138,136 @@ impl Tools {
         }
     }
 
-    fn agy_path(args: &Value) -> Option<&str> {
-        AGY_PATH_KEYS
-            .iter()
-            .find_map(|key| args[*key].as_str())
-            .filter(|path| !path.is_empty())
+    fn read_keys(args: &Value, keys: &[&'static str], fallback: Option<&str>) -> Call {
+        match Self::collect_keys(args, keys) {
+            Ok(paths) => Self::read_call(paths, fallback),
+            Err(err) => Call::Refused(err.to_string()),
+        }
+    }
+
+    fn write_keys(args: &Value, keys: &[&'static str]) -> Call {
+        match Self::collect_keys(args, keys) {
+            Ok(paths) => Self::write_call(paths),
+            Err(err) => Call::Refused(err.to_string()),
+        }
+    }
+
+    fn agy_read(tool: &str, args: &Value) -> Call {
+        let base_paths = match Self::collect_agy_paths(args) {
+            Ok(paths) => paths,
+            Err(err) => return Call::Refused(err.to_string()),
+        };
+        let mut targets = base_paths.clone();
+        if AGY_GLOB_READS.contains(&tool) {
+            let globs = match Self::collect_agy_globs(args) {
+                Ok(globs) => globs,
+                Err(err) => return Call::Refused(err.to_string()),
+            };
+            if base_paths.is_empty() {
+                for raw in &globs {
+                    if let Err(err) = GlobPattern::expand_against(raw, ".") {
+                        return Call::Refused(err.to_string());
+                    }
+                }
+                return Call::Read(String::new());
+            }
+            for raw in &globs {
+                for base in &base_paths {
+                    let expanded = match GlobPattern::expand_against(raw, base) {
+                        Ok(expanded) => expanded,
+                        Err(err) => return Call::Refused(err.to_string()),
+                    };
+                    for target in expanded {
+                        Self::push_unique(&mut targets, target);
+                    }
+                }
+            }
+        }
+        Self::read_call(targets, None)
+    }
+
+    fn agy_write(args: &Value) -> Call {
+        match Self::collect_agy_paths(args) {
+            Ok(paths) => Self::write_call(paths),
+            Err(err) => Call::Refused(err.to_string()),
+        }
+    }
+
+    fn collect_agy_paths(args: &Value) -> Result<Vec<String>, GlobError> {
+        let mut paths = Self::collect_keys(args, &AGY_PATH_KEYS)?;
+        for path in Self::collect_string_or_list(args, "Paths")? {
+            Self::push_unique(&mut paths, path);
+        }
+        Ok(paths)
+    }
+
+    fn collect_agy_globs(args: &Value) -> Result<Vec<String>, GlobError> {
+        let mut globs = Self::collect_keys(args, &["Pattern"])?;
+        for glob in Self::collect_string_or_list(args, "Includes")? {
+            Self::push_unique(&mut globs, glob);
+        }
+        Ok(globs)
+    }
+
+    fn collect_keys(args: &Value, keys: &[&'static str]) -> Result<Vec<String>, GlobError> {
+        let mut out = Vec::new();
+        for &key in keys {
+            let value = &args[key];
+            if value.is_null() {
+                continue;
+            }
+            let raw = value.as_str().ok_or(GlobError::NotString(key))?;
+            if !raw.is_empty() {
+                Self::push_unique(&mut out, raw.to_string());
+            }
+        }
+        Ok(out)
+    }
+
+    fn collect_string_or_list(args: &Value, key: &'static str) -> Result<Vec<String>, GlobError> {
+        let value = &args[key];
+        match value {
+            Value::Null => Ok(Vec::new()),
+            Value::String(raw) => {
+                if raw.is_empty() {
+                    Ok(Vec::new())
+                } else {
+                    Ok(vec![raw.clone()])
+                }
+            }
+            Value::Array(items) => {
+                let mut out = Vec::new();
+                for item in items {
+                    let raw = item.as_str().ok_or(GlobError::NotStrings(key))?;
+                    if !raw.is_empty() {
+                        Self::push_unique(&mut out, raw.to_string());
+                    }
+                }
+                Ok(out)
+            }
+            _ => Err(GlobError::NotStrings(key)),
+        }
+    }
+
+    fn read_call(mut paths: Vec<String>, fallback: Option<&str>) -> Call {
+        match paths.len() {
+            0 => Call::Read(fallback.unwrap_or_default().to_string()),
+            1 => Call::Read(paths.pop().unwrap_or_default()),
+            _ => Call::ReadMany(paths),
+        }
+    }
+
+    fn write_call(mut paths: Vec<String>) -> Call {
+        match paths.len() {
+            0 => Call::Write(String::new()),
+            1 => Call::Write(paths.pop().unwrap_or_default()),
+            _ => Call::WriteMany(paths),
+        }
+    }
+
+    fn push_unique(out: &mut Vec<String>, item: String) {
+        if !out.contains(&item) {
+            out.push(item);
+        }
     }
 }

@@ -105,6 +105,7 @@ impl<'a> ToolCall<'a> {
                 Call::Refused(why) => Err(Error::Refused(why.clone())),
                 Call::Shell(_)
                 | Call::Write(_)
+                | Call::WriteMany(_)
                 | Call::Server(_)
                 | Call::WebFetch(_)
                 | Call::Asks
@@ -131,6 +132,7 @@ impl<'a> ToolCall<'a> {
             Call::Read(path) => self.read(path).map(|()| Pass::Allowed),
             Call::ReadMany(paths) => self.read_many(paths).map(|()| Pass::Allowed),
             Call::Write(path) => self.write(path).map(|()| Pass::Allowed),
+            Call::WriteMany(paths) => self.write_many(paths).map(|()| Pass::Allowed),
             Call::Server(name) => self.server(name).map(|()| Pass::Plain),
             Call::WebFetch(url) => self.web_fetch(url).map(|()| Pass::Plain),
             Call::Asks | Call::Task => Ok(Pass::Plain),
@@ -205,6 +207,18 @@ impl<'a> ToolCall<'a> {
         }
         for path in paths {
             self.read(path)?;
+        }
+        Ok(())
+    }
+
+    fn write_many(&self, paths: &[String]) -> Result<(), Error> {
+        if paths.is_empty() {
+            return Err(Error::Refused(
+                "missing path; write only inside your folders".into(),
+            ));
+        }
+        for path in paths {
+            self.write(path)?;
         }
         Ok(())
     }

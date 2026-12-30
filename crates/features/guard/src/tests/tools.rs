@@ -380,3 +380,214 @@ fn claude_glob_and_grep_patterns_and_unlisted_tools_fail_closed() {
         assert_eq!(out.code, 0, "expected allow for {ok}: {}", out.err);
     }
 }
+
+#[test]
+fn agy_shadowed_path_keys_and_search_globs_are_refused() {
+    let (s, folder) = world();
+    let state_tokens = s.state_dir.tokens();
+    std::fs::create_dir_all(&state_tokens).unwrap();
+    let build = json!({"kind": "build", "folders": [&folder]}).to_string();
+    let read_only = json!({
+        "kind": "plan",
+        "read_only": true,
+        "folders": [],
+        "read": [&folder],
+    })
+    .to_string();
+
+    let call = |tool: &str, args: serde_json::Value| {
+        json!({
+            "cwd": &folder,
+            "conversationId": "conv-1",
+            "toolCall": {"name": tool, "args": args},
+        })
+    };
+
+    for bad_read in [
+        call(
+            "grep_search",
+            json!({"Path": &folder, "SearchPath": "~/.pr-watch/tokens"}),
+        ),
+        call(
+            "grep_search",
+            json!({"Path": &folder, "SearchPath": state_tokens.to_string_lossy()}),
+        ),
+        call(
+            "list_dir",
+            json!({"Path": &folder, "DirectoryPath": "/etc"}),
+        ),
+        call(
+            "view_file",
+            json!({"Path": &folder, "AbsolutePath": "~/.ssh/id_rsa"}),
+        ),
+        call(
+            "read_file",
+            json!({"Path": format!("{folder}/a.txt"), "Paths": [format!("{folder}/b.txt"), "/etc/passwd"]}),
+        ),
+        call(
+            "find_by_name",
+            json!({"SearchDirectory": &folder, "Pattern": ".[.]/outside/*"}),
+        ),
+        call(
+            "find_by_name",
+            json!({"SearchDirectory": &folder, "Pattern": "../../tokens/*"}),
+        ),
+        call(
+            "find_by_name",
+            json!({"SearchDirectory": &folder, "Pattern": "/etc/*"}),
+        ),
+        call(
+            "grep_search",
+            json!({"SearchPath": &folder, "Query": "secret", "Includes": ["src/[.][.]/[.][.]/outside/*"]}),
+        ),
+        call(
+            "grep_search",
+            json!({"SearchPath": &folder, "Query": "secret", "Includes": ["/etc/*"]}),
+        ),
+    ] {
+        let out = check_for(Cli::Agy, &s, &build, &bad_read);
+        assert!(refused(&out), "build must refuse {bad_read}: {}", out.err);
+        let ro_out = check_for(Cli::Agy, &s, &read_only, &bad_read);
+        assert!(
+            refused(&ro_out),
+            "read_only must refuse {bad_read}: {}",
+            ro_out.err
+        );
+    }
+
+    for bad_write in [
+        call(
+            "replace_file_content",
+            json!({"Path": format!("{folder}/a.txt"), "TargetFile": "~/.zshrc"}),
+        ),
+        call(
+            "write_file",
+            json!({"Path": format!("{folder}/a.txt"), "Paths": [format!("{folder}/b.txt"), "~/.zshrc"]}),
+        ),
+    ] {
+        let out = check_for(Cli::Agy, &s, &build, &bad_write);
+        assert!(refused(&out), "build must refuse {bad_write}: {}", out.err);
+    }
+
+    for ro_token_glob in [
+        call(
+            "find_by_name",
+            json!({"SearchDirectory": &folder, "Pattern": "**/tokens/*"}),
+        ),
+        call(
+            "grep_search",
+            json!({"SearchPath": &folder, "Query": "secret", "Includes": ["**/tokens/**"]}),
+        ),
+        call(
+            "find_by_name",
+            json!({"SearchDirectory": &folder, "Pattern": "**/[t]okens/*"}),
+        ),
+    ] {
+        let out = check_for(Cli::Agy, &s, &read_only, &ro_token_glob);
+        assert!(
+            refused(&out),
+            "read_only must refuse token glob {ro_token_glob}: {}",
+            out.err
+        );
+    }
+
+    for ok in [
+        call(
+            "find_by_name",
+            json!({"SearchDirectory": &folder, "Pattern": "**/*.rs"}),
+        ),
+        call(
+            "grep_search",
+            json!({"SearchPath": &folder, "Query": "fn", "Includes": ["*.rs"]}),
+        ),
+    ] {
+        let out = check_for(Cli::Agy, &s, &read_only, &ok);
+        assert_eq!(out.code, 0, "expected allow for {ok}: {}", out.err);
+    }
+}
+
+#[test]
+fn claude_wildcard_traversal_and_token_globs_are_refused() {
+    let (s, folder) = world();
+    let review = json!({"kind": "review", "folders": [&folder]}).to_string();
+    let read_only = json!({
+        "kind": "plan",
+        "read_only": true,
+        "folders": [],
+        "read": [&folder],
+    })
+    .to_string();
+
+    for bad in [
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "src/[.][.]/[.][.]/outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": ".[.]/outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": ".?/outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": ".*/outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "[[:punct:]][[:punct:]]/outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "[^a][^a]/outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": r"src/\.\./outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": r"src/.[\].]/outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "src/[.][.]/[.][.]/outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": ".[.]/outside/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "~/.pr-watch/*/tokens/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "~/.pr-watch/[t]okens/*"}, "cwd": &folder}),
+        json!({"tool_name": "Read", "tool_input": {"file_path": format!("{folder}/a.txt"), "path": "/etc/passwd"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"path": &folder, "file_path": "/etc", "pattern": "*.rs"}, "cwd": &folder}),
+    ] {
+        let out = hook(&s, &review, &bad);
+        assert!(refused(&out), "review must refuse {bad}: {}", out.err);
+    }
+
+    let build = json!({"kind": "build", "folders": [&folder]}).to_string();
+    let shadowed_write = hook(
+        &s,
+        &build,
+        &json!({"tool_name": "NotebookEdit", "tool_input": {"file_path": format!("{folder}/a.txt"), "notebook_path": "~/.zshrc"}, "cwd": &folder}),
+    );
+    assert!(
+        refused(&shadowed_write),
+        "build must refuse shadowed NotebookEdit: {}",
+        shadowed_write.err
+    );
+
+    for ro_bad in [
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "**/tokens/*"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "**/tokens/**"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "src/*/tokens/*"}, "cwd": &folder}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "**/[t]okens/*"}, "cwd": &folder}),
+    ] {
+        let out = hook(&s, &read_only, &ro_bad);
+        assert!(refused(&out), "read_only must refuse {ro_bad}: {}", out.err);
+    }
+
+    let state_root = s.state_dir.join("").to_string_lossy().into_owned();
+    let state_parent = s
+        .state_dir
+        .join("")
+        .parent()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    for dir in [&state_root, &state_parent] {
+        let scoped = json!({"kind": "review", "folders": [dir]}).to_string();
+        for bad in [
+            json!({"tool_name": "Glob", "tool_input": {"pattern": "**/tokens/*"}, "cwd": dir}),
+            json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "**/tokens/**"}, "cwd": dir}),
+        ] {
+            let out = hook(&s, &scoped, &bad);
+            assert!(
+                refused(&out),
+                "state ancestor {dir} must refuse {bad}: {}",
+                out.err
+            );
+        }
+    }
+
+    for ro_ok in [
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "**/*.rs"}, "cwd": &folder}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "fn", "glob": "*.rs"}, "cwd": &folder}),
+    ] {
+        let out = hook(&s, &read_only, &ro_ok);
+        assert_eq!(out.code, 0, "read_only must allow {ro_ok}: {}", out.err);
+    }
+}

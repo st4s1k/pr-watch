@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Blocked three guard bypasses for shadowed paths, wildcard traversal, and token globs
+
+- **Fixed** Session guards now check every path and glob argument in tool calls, including `Paths`, `Pattern`, and `Includes`.
+  Before this change, a second path key could bypass folder bounds when `Path` held an allowed folder.
+- **Fixed** `Glob` and `Grep` patterns now reject wildcard or bracket segments that match `.` or `..`.
+  Token checks also block patterns that hide a `tokens` folder behind wildcards.
+
 ### Handle silent error drops in fix
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/fix` now builds strings with `push_str` and `Vec::concat` instead of discarding 13 `write!` and `writeln!` results.

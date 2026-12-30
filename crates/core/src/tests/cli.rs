@@ -1992,3 +1992,243 @@ fn claude_guard_settings_matches_all_tools_and_glob_grep_patterns_are_not_flatte
         Call::Other("UnknownTool".into())
     );
 }
+
+#[test]
+fn agy_tools_collect_shadowed_path_keys_paths_arrays_and_search_globs() {
+    use crate::cli::call::Call;
+    use crate::cli::tools::Tools;
+
+    assert_eq!(
+        Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "grep_search",
+                    "args": {"Path": "/work/repo", "SearchPath": "~/.pr-watch/tokens"}
+                }
+            }),
+        )
+        .call,
+        Call::ReadMany(vec!["/work/repo".into(), "~/.pr-watch/tokens".into()])
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "list_dir",
+                    "args": {"Path": "/work/repo", "DirectoryPath": "/etc"}
+                }
+            }),
+        )
+        .call,
+        Call::ReadMany(vec!["/work/repo".into(), "/etc".into()])
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "view_file",
+                    "args": {"Path": "/work/repo", "AbsolutePath": "~/.ssh/id_rsa"}
+                }
+            }),
+        )
+        .call,
+        Call::ReadMany(vec!["/work/repo".into(), "~/.ssh/id_rsa".into()])
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "read_file",
+                    "args": {"Path": "/work/repo/a.txt", "Paths": ["/work/repo/b.txt", "/etc/passwd"]}
+                }
+            }),
+        )
+        .call,
+        Call::ReadMany(vec![
+            "/work/repo/a.txt".into(),
+            "/work/repo/b.txt".into(),
+            "/etc/passwd".into(),
+        ])
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "replace_file_content",
+                    "args": {"Path": "/work/repo/a.txt", "TargetFile": "~/.zshrc"}
+                }
+            }),
+        )
+        .call,
+        Call::WriteMany(vec!["/work/repo/a.txt".into(), "~/.zshrc".into()])
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "write_file",
+                    "args": {"Paths": ["/work/repo/a.txt", "~/.zshrc"]}
+                }
+            }),
+        )
+        .call,
+        Call::WriteMany(vec!["/work/repo/a.txt".into(), "~/.zshrc".into()])
+    );
+
+    for bad in [
+        json!({
+            "cwd": "/work/repo",
+            "toolCall": {
+                "name": "find_by_name",
+                "args": {"SearchDirectory": "/work/repo", "Pattern": "../../tokens/*"}
+            }
+        }),
+        json!({
+            "cwd": "/work/repo",
+            "toolCall": {
+                "name": "find_by_name",
+                "args": {"SearchDirectory": "/work/repo", "Pattern": "src/[.][.]/[.][.]/outside/*"}
+            }
+        }),
+        json!({
+            "cwd": "/work/repo",
+            "toolCall": {
+                "name": "grep_search",
+                "args": {"SearchPath": "/work/repo", "Query": "secret", "Includes": ["*.rs", "../../tokens/*"]}
+            }
+        }),
+        json!({
+            "cwd": "/work/repo",
+            "toolCall": {
+                "name": "grep_search",
+                "args": {"Path": "/work/repo", "SearchPath": 123}
+            }
+        }),
+    ] {
+        let parsed = Tools::parse(Cli::Agy, &bad);
+        assert!(
+            matches!(parsed.call, Call::Refused(_)),
+            "{bad}: {:?}",
+            parsed.call
+        );
+    }
+
+    assert_eq!(
+        Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "find_by_name",
+                    "args": {"SearchDirectory": "/work/repo", "Pattern": "**/tokens/*"}
+                }
+            }),
+        )
+        .call,
+        Call::ReadMany(vec!["/work/repo".into(), "/work/repo/tokens".into()])
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "grep_search",
+                    "args": {"SearchPath": "/work/repo", "Query": "secret", "Includes": ["**/tokens/**"]}
+                }
+            }),
+        )
+        .call,
+        Call::ReadMany(vec!["/work/repo".into(), "/work/repo/tokens".into()])
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Agy,
+            &json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "grep_search",
+                    "args": {"SearchPath": "/work/repo", "Query": "fn", "Includes": ["*.rs"]}
+                }
+            }),
+        )
+        .call,
+        Call::Read("/work/repo".into())
+    );
+}
+
+#[test]
+fn claude_glob_and_grep_reject_wildcard_traversal_and_preserve_tokens_tail() {
+    use crate::cli::call::Call;
+    use crate::cli::tools::Tools;
+
+    for payload in [
+        json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "src/[.][.]/[.][.]/outside/*"}}),
+        json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": ".[.]/outside/*"}}),
+        json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": ".?/outside/*"}}),
+        json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "[[:punct:]][[:punct:]]/outside/*"}}),
+        json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": r"src/\.\./outside/*"}}),
+        json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": r"src/.[\].]/outside/*"}}),
+        json!({"cwd": "/work/repo", "tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": ".[.]/outside/*"}}),
+    ] {
+        let parsed = Tools::parse(Cli::Claude, &payload);
+        assert!(
+            matches!(parsed.call, Call::Refused(_)),
+            "{payload}: {:?}",
+            parsed.call
+        );
+    }
+
+    assert_eq!(
+        Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "**/tokens/*"}})
+        )
+        .call,
+        Call::Read("tokens".into())
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": "**/tokens/**"}})
+        )
+        .call,
+        Call::ReadMany(vec![".".into(), "tokens".into()])
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "~/.pr-watch/*/tokens/*"}})
+        )
+        .call,
+        Call::Read("~/.pr-watch/tokens".into())
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "**/.pr-watch/tokens/*"}})
+        )
+        .call,
+        Call::Read(".pr-watch/tokens".into())
+    );
+    assert_eq!(
+        Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "~/.pr-watch/[t]okens/*"}})
+        )
+        .call,
+        Call::Read("~/.pr-watch/tokens".into())
+    );
+}

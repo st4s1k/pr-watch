@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use crate::cli::call::Call;
+use crate::cli::globatom::GlobAtom;
 use crate::cli::globerror::GlobError;
 
 const MAX_BRACE_EXPANSIONS: usize = 64;
@@ -19,20 +20,42 @@ impl GlobPattern {
         }
     }
 
+    pub(crate) fn expand_against(pattern: &str, base: &str) -> Result<Vec<String>, GlobError> {
+        let mut out = Vec::new();
+        for branch in Self::expand_braces(pattern)? {
+            let target = Self::branch_target(&branch, base)?;
+            if !out.contains(&target) {
+                out.push(target);
+            }
+        }
+        Ok(out)
+    }
+
     fn collect_targets(input: &Value, is_glob: bool) -> Result<Vec<String>, GlobError> {
-        let explicit_path = input["path"]
-            .as_str()
-            .or(input["file_path"].as_str())
-            .filter(|p| !p.is_empty());
-        let base = explicit_path.unwrap_or(".");
+        let mut explicit_paths = Vec::new();
+        for key in ["path", "file_path"] {
+            let value = &input[key];
+            if value.is_null() {
+                continue;
+            }
+            let raw = value.as_str().ok_or(GlobError::NotString(key))?;
+            if !raw.is_empty() && !explicit_paths.iter().any(|existing| existing == raw) {
+                explicit_paths.push(raw.to_string());
+            }
+        }
+        let bases = if explicit_paths.is_empty() {
+            vec![".".to_string()]
+        } else {
+            explicit_paths.clone()
+        };
         let keys: &[&str] = if is_glob {
             &["pattern", "glob"]
         } else {
             &["glob"]
         };
         let mut paths = Vec::new();
-        if explicit_path.is_some() || !is_glob {
-            paths.push(base.to_string());
+        if !explicit_paths.is_empty() || !is_glob {
+            paths.extend(bases.iter().cloned());
         }
         for key in keys {
             let value = &input[*key];
@@ -43,15 +66,16 @@ impl GlobPattern {
             if raw.is_empty() {
                 continue;
             }
-            for branch in Self::expand_braces(raw)? {
-                let target = Self::branch_target(&branch, base)?;
-                if !paths.contains(&target) {
-                    paths.push(target);
+            for base in &bases {
+                for target in Self::expand_against(raw, base)? {
+                    if !paths.contains(&target) {
+                        paths.push(target);
+                    }
                 }
             }
         }
         if paths.is_empty() {
-            paths.push(base.to_string());
+            paths.extend(bases);
         }
         Ok(paths)
     }
@@ -112,9 +136,17 @@ impl GlobPattern {
         if trimmed.is_empty() {
             return Ok(base.to_string());
         }
-        if trimmed.split(['/', '\\']).any(|seg| seg == "..") {
+        if GlobAtom::pattern_has_traversal(trimmed) {
             return Err(GlobError::ParentTraversal(branch.to_string()));
         }
+        let dir = Self::resolve_dir(trimmed, branch, base)?;
+        if let Some(suffix) = GlobAtom::tokens_tail_suffix(trimmed) {
+            return Ok(Self::join_path(&dir, &suffix));
+        }
+        Ok(dir)
+    }
+
+    fn resolve_dir(trimmed: &str, branch: &str, base: &str) -> Result<String, GlobError> {
         if let Some(rest) = trimmed.strip_prefix('~') {
             if !rest.is_empty() && !rest.starts_with(['/', '\\']) {
                 return Err(GlobError::UserTilde(branch.to_string()));
@@ -140,15 +172,18 @@ impl GlobPattern {
             return Ok(Self::literal_dir(trimmed).unwrap_or("/").to_string());
         }
         match Self::literal_dir(trimmed) {
-            Some(dir) if dir != "." => {
-                let target = if base == "." {
-                    dir.to_string()
-                } else {
-                    format!("{}/{dir}", base.trim_end_matches(['/', '\\']))
-                };
-                Ok(target)
-            }
+            Some(dir) if dir != "." => Ok(Self::join_path(base, dir)),
             _ => Ok(base.to_string()),
+        }
+    }
+
+    fn join_path(dir: &str, suffix: &str) -> String {
+        if dir == "." {
+            suffix.to_string()
+        } else if dir.ends_with(['/', '\\']) {
+            format!("{dir}{suffix}")
+        } else {
+            format!("{dir}/{suffix}")
         }
     }
 

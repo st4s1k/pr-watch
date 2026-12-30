@@ -4,6 +4,7 @@ use brush_parser::ast::{
 };
 use brush_parser::word::{self, WordPiece};
 use brush_parser::{ParseError, ParserOptions, Token, TokenizerError};
+use prw_core::cli::globatom::GlobAtom;
 use prw_types::System;
 
 use crate::Error;
@@ -12,24 +13,6 @@ pub const PLAIN: &str = "only lists, pipelines, redirects, and plain arguments a
 
 pub(crate) const WINDOWS_BACKSLASH_HINT: &str =
     "backslash in command on Windows changes between bash and PowerShell: use / or single quotes";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum GlobAtom {
-    Literal(u8),
-    Raw(u8),
-}
-
-impl GlobAtom {
-    fn byte(self) -> u8 {
-        match self {
-            Self::Literal(b) | Self::Raw(b) => b,
-        }
-    }
-
-    fn is_raw_meta(self) -> bool {
-        matches!(self, Self::Raw(b'*' | b'?' | b'['))
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ShellWord {
@@ -50,15 +33,15 @@ impl ShellWord {
     }
 
     pub(crate) fn has_traversal_glob(&self) -> bool {
-        atoms_have_traversal_glob(&self.atoms)
+        GlobAtom::has_traversal_glob(&self.atoms)
     }
 
     pub(crate) fn has_parent_or_glob_traversal(&self) -> bool {
-        atoms_have_parent_or_glob_traversal(&self.atoms)
+        GlobAtom::has_parent_or_glob_traversal(&self.atoms)
     }
 
     pub(crate) fn has_parent_or_glob_traversal_from(&self, offset: usize) -> bool {
-        atoms_have_parent_or_glob_traversal(&self.atoms[offset..])
+        GlobAtom::has_parent_or_glob_traversal(&self.atoms[offset..])
     }
 
     pub(crate) fn replace_placeholder(&self, needle: &str, with: &ShellWord) -> ShellWord {
@@ -363,172 +346,6 @@ fn extract_file_redirect(
         },
         _ => Err(Error::Shell(PLAIN.into())),
     }
-}
-
-fn split_segments(atoms: &[GlobAtom]) -> Vec<&[GlobAtom]> {
-    let mut parts = Vec::new();
-    let mut start = 0;
-    let mut i = 0;
-    while i < atoms.len() {
-        if atoms[i] == GlobAtom::Raw(b'[') {
-            if let Some(end) = bracket_end(&atoms[i + 1..]) {
-                i += 1 + end + 1;
-                continue;
-            }
-        }
-        if matches!(atoms[i].byte(), b'/' | b'\\') {
-            parts.push(&atoms[start..i]);
-            start = i + 1;
-        }
-        i += 1;
-    }
-    parts.push(&atoms[start..]);
-    parts
-}
-
-fn bracket_end(atoms: &[GlobAtom]) -> Option<usize> {
-    let start = match atoms.first() {
-        Some(GlobAtom::Raw(b'!' | b'^')) => 1,
-        _ => 0,
-    };
-    let mut i = start;
-    while i < atoms.len() {
-        if atoms[i] == GlobAtom::Raw(b']') && i > start {
-            return Some(i);
-        }
-        if atoms[i] == GlobAtom::Raw(b'[') && atoms.get(i + 1) == Some(&GlobAtom::Raw(b':')) {
-            if let Some(rel) = find_posix_class_end(&atoms[i + 2..]) {
-                i += 2 + rel + 2;
-                continue;
-            }
-        }
-        i += 1;
-    }
-    None
-}
-
-fn atoms_have_traversal_glob(atoms: &[GlobAtom]) -> bool {
-    split_segments(atoms)
-        .into_iter()
-        .any(is_traversal_glob_segment)
-}
-
-fn atoms_have_parent_or_glob_traversal(atoms: &[GlobAtom]) -> bool {
-    split_segments(atoms)
-        .into_iter()
-        .any(|part| is_parent_segment(part) || is_traversal_glob_segment(part))
-}
-
-fn is_parent_segment(part: &[GlobAtom]) -> bool {
-    part.len() == 2 && part[0].byte() == b'.' && part[1].byte() == b'.'
-}
-
-fn is_traversal_glob_segment(part: &[GlobAtom]) -> bool {
-    if !part.iter().copied().any(GlobAtom::is_raw_meta) {
-        return false;
-    }
-    let starts_dot = part.first().is_some_and(|atom| atom.byte() == b'.');
-    let ends_dot = part.last().is_some_and(|atom| atom.byte() == b'.');
-    let has_bracket = part.contains(&GlobAtom::Raw(b'['));
-    if !(starts_dot || ends_dot || has_bracket) {
-        return false;
-    }
-    glob_atoms_match(part, b".") || glob_atoms_match(part, b"..")
-}
-
-fn glob_atoms_match(pat: &[GlobAtom], target: &[u8]) -> bool {
-    match pat {
-        [] => target.is_empty(),
-        [GlobAtom::Raw(b'*'), rest @ ..] => {
-            glob_atoms_match(rest, target)
-                || (!target.is_empty() && glob_atoms_match(pat, &target[1..]))
-        }
-        [GlobAtom::Raw(b'?'), rest @ ..] => {
-            !target.is_empty() && glob_atoms_match(rest, &target[1..])
-        }
-        [GlobAtom::Raw(b'['), rest @ ..] => {
-            let Some((&ch, tail)) = target.split_first() else {
-                return false;
-            };
-            match bracket_matches(rest, ch) {
-                Some((matched, after)) => matched && glob_atoms_match(after, tail),
-                None => ch == b'[' && glob_atoms_match(rest, tail),
-            }
-        }
-        [atom, rest @ ..] => matches!(
-            target.split_first(),
-            Some((&ch, tail)) if ch == atom.byte() && glob_atoms_match(rest, tail)
-        ),
-    }
-}
-
-fn bracket_matches(atoms: &[GlobAtom], ch: u8) -> Option<(bool, &[GlobAtom])> {
-    let (negated, mut i) = match atoms.first() {
-        Some(GlobAtom::Raw(b'!' | b'^')) => (true, 1),
-        _ => (false, 0),
-    };
-    let start = i;
-    let mut hit = false;
-    while i < atoms.len() {
-        if atoms[i] == GlobAtom::Raw(b']') && i > start {
-            let matched = if negated { !hit } else { hit };
-            return Some((matched, &atoms[i + 1..]));
-        }
-        if atoms[i] == GlobAtom::Raw(b'[') && atoms.get(i + 1) == Some(&GlobAtom::Raw(b':')) {
-            if let Some(rel) = find_posix_class_end(&atoms[i + 2..]) {
-                let class: Vec<u8> = atoms[i + 2..i + 2 + rel]
-                    .iter()
-                    .copied()
-                    .map(GlobAtom::byte)
-                    .collect();
-                if posix_class_matches_dot(&class, ch) {
-                    hit = true;
-                }
-                i += 2 + rel + 2;
-                continue;
-            }
-        }
-        if i + 2 < atoms.len()
-            && atoms[i + 1] == GlobAtom::Raw(b'-')
-            && atoms[i + 2] != GlobAtom::Raw(b']')
-        {
-            if (atoms[i].byte()..=atoms[i + 2].byte()).contains(&ch) {
-                hit = true;
-            }
-            i += 3;
-        } else {
-            if atoms[i].byte() == ch {
-                hit = true;
-            }
-            i += 1;
-        }
-    }
-    None
-}
-
-fn find_posix_class_end(atoms: &[GlobAtom]) -> Option<usize> {
-    atoms
-        .windows(2)
-        .position(|pair| pair == [GlobAtom::Raw(b':'), GlobAtom::Raw(b']')])
-}
-
-fn posix_class_matches_dot(class: &[u8], ch: u8) -> bool {
-    if ch != b'.' {
-        return true;
-    }
-    !matches!(
-        class,
-        b"alnum"
-            | b"alpha"
-            | b"blank"
-            | b"cntrl"
-            | b"digit"
-            | b"lower"
-            | b"space"
-            | b"upper"
-            | b"xdigit"
-            | b"word"
-    )
 }
 
 pub(crate) fn glob_dir(prefix: &str) -> Option<&str> {

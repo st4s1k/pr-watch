@@ -4,6 +4,8 @@ use thiserror::Error;
 pub(crate) enum GlobError {
     #[error("{0} must be a string")]
     NotString(&'static str),
+    #[error("{0} must be a string or list of strings")]
+    NotStrings(&'static str),
     #[error("{0} has unmatched braces")]
     UnmatchedBraces(String),
     #[error("{0} has too many brace alternatives")]

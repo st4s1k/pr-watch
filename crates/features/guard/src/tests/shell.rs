@@ -285,3 +285,20 @@ fn cross_slash_bracket_and_posix_equivalence_or_collating_traversals_are_refused
         assert!(CommandLine::parse_for(ok, System::Mac).is_ok(), "{ok}");
     }
 }
+
+#[test]
+fn backslash_in_bracket_and_single_bracket_posix_traversals_are_refused() {
+    for bad in [
+        r"cat */.[!\\]/.[!\\]/outside/*",
+        r"cat */.[!'\']/.[!'\']/outside/*",
+        r"rm -rf target/*/.[!\\]/.[!\\]/.[!\\]/outside/*",
+        "cat .[.[.a.]/outside/*",
+        "cat .[.[=a=]/outside/*",
+        "cat .[.[:alpha:]/outside/*",
+        "cat .[[..]/outside/*",
+        "cat [a[.][.]/outside/*",
+    ] {
+        let err = CommandLine::parse_for(bad, System::Mac).unwrap_err();
+        assert!(matches!(err, Error::Shell(_)), "{bad}: {err}");
+    }
+}

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Block backslash-in-bracket and single-bracket POSIX glob guard bypasses
+
+- **Fixed** Shell and search-tool guards now block path-traversal and `tokens` globs that hide a backslash or POSIX sub-bracket inside `[...]`.
+  Patterns like `.[!\\]`, `.[!\]\outside\*`, `.[.[.a.]`, and `**/t[o\]kens/*` are refused while normal `**/*.rs` and `*.rs` globs stay allowed.
+
 ### Hardened agent session credential checks
 
 - **Fixed** Agent sessions can no longer bypass credential refusals by blocking `ps`, spawning an

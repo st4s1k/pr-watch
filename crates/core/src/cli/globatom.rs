@@ -4,6 +4,25 @@ pub enum GlobAtom {
     Raw(u8),
 }
 
+#[derive(Clone, Copy)]
+enum SplitMode {
+    SlashOnly,
+    SlashAndBackslash,
+    BracketAwareBackslash,
+}
+
+const SLASH_ONLY_MODES: &[SplitMode] = &[SplitMode::SlashOnly];
+const ALL_SPLIT_MODES: &[SplitMode] = &[
+    SplitMode::SlashOnly,
+    SplitMode::SlashAndBackslash,
+    SplitMode::BracketAwareBackslash,
+];
+const RAW_TAIL_MODES: &[SplitMode] = &[
+    SplitMode::SlashAndBackslash,
+    SplitMode::BracketAwareBackslash,
+    SplitMode::SlashOnly,
+];
+
 impl GlobAtom {
     pub fn byte(self) -> u8 {
         match self {
@@ -41,15 +60,25 @@ impl GlobAtom {
     }
 
     pub fn has_traversal_glob(atoms: &[Self]) -> bool {
-        Self::split_segments(atoms, true)
-            .into_iter()
-            .any(Self::is_traversal_glob_segment)
+        Self::split_modes(atoms, ALL_SPLIT_MODES)
+            .iter()
+            .copied()
+            .any(|mode| {
+                Self::split_segments(atoms, mode)
+                    .into_iter()
+                    .any(Self::is_traversal_glob_segment)
+            })
     }
 
     pub fn has_parent_or_glob_traversal(atoms: &[Self]) -> bool {
-        Self::split_segments(atoms, true)
-            .into_iter()
-            .any(|part| Self::is_parent_segment(part) || Self::is_traversal_glob_segment(part))
+        Self::split_modes(atoms, ALL_SPLIT_MODES)
+            .iter()
+            .copied()
+            .any(|mode| {
+                Self::split_segments(atoms, mode).into_iter().any(|part| {
+                    Self::is_parent_segment(part) || Self::is_traversal_glob_segment(part)
+                })
+            })
     }
 
     pub fn pattern_has_traversal(pattern: &str) -> bool {
@@ -59,10 +88,7 @@ impl GlobAtom {
         }
         if pattern.contains('\\') {
             let escaped = Self::from_escaped(pattern);
-            if Self::split_segments(&escaped, false)
-                .into_iter()
-                .any(|part| Self::is_parent_segment(part) || Self::is_traversal_glob_segment(part))
-            {
+            if Self::has_parent_or_glob_traversal(&escaped) {
                 return true;
             }
         }
@@ -72,14 +98,27 @@ impl GlobAtom {
     pub fn tokens_tail_suffix(pattern: &str) -> Option<String> {
         if pattern.contains('\\') {
             let escaped = Self::from_escaped(pattern);
-            if let Some(suffix) =
-                Self::tail_suffix_for_segments(&Self::split_segments(&escaped, false))
-            {
+            if let Some(suffix) = Self::tail_suffix_across_modes(&escaped, ALL_SPLIT_MODES) {
                 return Some(suffix);
             }
         }
         let raw = Self::from_raw(pattern);
-        Self::tail_suffix_for_segments(&Self::split_segments(&raw, true))
+        Self::tail_suffix_across_modes(&raw, RAW_TAIL_MODES)
+    }
+
+    fn tail_suffix_across_modes(atoms: &[Self], modes: &'static [SplitMode]) -> Option<String> {
+        Self::split_modes(atoms, modes)
+            .iter()
+            .copied()
+            .find_map(|mode| Self::tail_suffix_for_segments(&Self::split_segments(atoms, mode)))
+    }
+
+    fn split_modes(atoms: &[Self], modes: &'static [SplitMode]) -> &'static [SplitMode] {
+        if atoms.iter().any(|atom| atom.byte() == b'\\') {
+            modes
+        } else {
+            SLASH_ONLY_MODES
+        }
     }
 
     fn tail_suffix_for_segments(segments: &[&[Self]]) -> Option<String> {
@@ -118,10 +157,62 @@ impl GlobAtom {
             || Self::glob_atoms_match_prefix(trimmed, b"tokens", true)
     }
 
-    fn split_segments(atoms: &[Self], split_backslash: bool) -> Vec<&[Self]> {
-        atoms
-            .split(|atom| atom.byte() == b'/' || (split_backslash && atom.byte() == b'\\'))
-            .collect()
+    fn split_segments(atoms: &[Self], mode: SplitMode) -> Vec<&[Self]> {
+        match mode {
+            SplitMode::SlashOnly => atoms.split(|atom| atom.byte() == b'/').collect(),
+            SplitMode::SlashAndBackslash => atoms
+                .split(|atom| matches!(atom.byte(), b'/' | b'\\'))
+                .collect(),
+            SplitMode::BracketAwareBackslash => Self::split_segments_bracket_aware(atoms),
+        }
+    }
+
+    fn split_segments_bracket_aware(atoms: &[Self]) -> Vec<&[Self]> {
+        let mut out = Vec::new();
+        let mut seg_start = 0;
+        let mut i = 0;
+        while i < atoms.len() {
+            let byte = atoms[i].byte();
+            if byte == b'/' {
+                out.push(&atoms[seg_start..i]);
+                i += 1;
+                seg_start = i;
+                continue;
+            }
+            if atoms[i] == Self::Raw(b'[') {
+                if let Some(close) = Self::find_bracket_close(atoms, i) {
+                    i = close + 1;
+                    continue;
+                }
+            }
+            if byte == b'\\' {
+                out.push(&atoms[seg_start..i]);
+                i += 1;
+                seg_start = i;
+                continue;
+            }
+            i += 1;
+        }
+        out.push(&atoms[seg_start..]);
+        out
+    }
+
+    fn find_bracket_close(atoms: &[Self], open: usize) -> Option<usize> {
+        let start = match atoms.get(open + 1) {
+            Some(Self::Raw(b'!' | b'^')) => open + 2,
+            _ => open + 1,
+        };
+        let mut j = start;
+        while j < atoms.len() {
+            if atoms[j].byte() == b'/' {
+                return None;
+            }
+            if atoms[j] == Self::Raw(b']') && j > start {
+                return Some(j);
+            }
+            j += 1;
+        }
+        None
     }
 
     fn is_parent_segment(part: &[Self]) -> bool {
@@ -171,15 +262,22 @@ impl GlobAtom {
                 let Some((&ch, tail)) = target.split_first() else {
                     return false;
                 };
-                match Self::bracket_matches(rest, ch, case_insensitive) {
-                    Some((matched, after)) => {
-                        matched && Self::match_atoms(after, tail, case_insensitive, prefix)
-                    }
-                    None => {
-                        Self::byte_matches(b'[', ch, case_insensitive)
-                            && Self::match_atoms(rest, tail, case_insensitive, prefix)
-                    }
+                let posix = Self::bracket_matches(rest, ch, case_insensitive, true);
+                let plain = Self::bracket_matches(rest, ch, case_insensitive, false);
+                let matched = |res: Option<(bool, &[Self])>| {
+                    matches!(
+                        res,
+                        Some((true, after))
+                            if Self::match_atoms(after, tail, case_insensitive, prefix)
+                    )
+                };
+                if matched(posix) || matched(plain) {
+                    return true;
                 }
+                posix.is_none()
+                    && plain.is_none()
+                    && Self::byte_matches(b'[', ch, case_insensitive)
+                    && Self::match_atoms(rest, tail, case_insensitive, prefix)
             }
             [atom, rest @ ..] => matches!(
                 target.split_first(),
@@ -198,7 +296,12 @@ impl GlobAtom {
         }
     }
 
-    fn bracket_matches(atoms: &[Self], ch: u8, case_insensitive: bool) -> Option<(bool, &[Self])> {
+    fn bracket_matches(
+        atoms: &[Self],
+        ch: u8,
+        case_insensitive: bool,
+        allow_posix: bool,
+    ) -> Option<(bool, &[Self])> {
         let (negated, mut i) = match atoms.first() {
             Some(Self::Raw(b'!' | b'^')) => (true, 1),
             _ => (false, 0),
@@ -213,14 +316,16 @@ impl GlobAtom {
             if atoms[i].byte() == b'/' {
                 return None;
             }
-            if let Some((lo, lo_len)) = Self::bracket_endpoint(&atoms[i..]) {
+            if let Some((lo, lo_len)) = Self::bracket_endpoint(&atoms[i..], allow_posix) {
                 let dash = i + lo_len;
                 if atoms.get(dash) == Some(&Self::Raw(b'-'))
                     && atoms
                         .get(dash + 1)
                         .is_some_and(|next| *next != Self::Raw(b']') && next.byte() != b'/')
                 {
-                    if let Some((hi, hi_len)) = Self::bracket_endpoint(&atoms[dash + 1..]) {
+                    if let Some((hi, hi_len)) =
+                        Self::bracket_endpoint(&atoms[dash + 1..], allow_posix)
+                    {
                         let range = lo..=hi;
                         if range.contains(&ch)
                             || (case_insensitive
@@ -239,20 +344,22 @@ impl GlobAtom {
                 i += lo_len;
                 continue;
             }
-            if let Some(&Self::Raw(delim @ (b':' | b'=' | b'.'))) = atoms.get(i + 1) {
-                if let Some(rel) = Self::find_posix_expr_end(&atoms[i + 2..], delim) {
-                    let inner = &atoms[i + 2..i + 2 + rel];
-                    let matched = if delim == b':' {
-                        let class: Vec<u8> = inner.iter().copied().map(Self::byte).collect();
-                        Self::posix_class_matches(&class, ch, case_insensitive)
-                    } else {
-                        Self::posix_symbol_matches(inner, ch, case_insensitive, negated)
-                    };
-                    if matched {
-                        hit = true;
+            if allow_posix && atoms[i] == Self::Raw(b'[') {
+                if let Some(&Self::Raw(delim @ (b':' | b'=' | b'.'))) = atoms.get(i + 1) {
+                    if let Some(rel) = Self::find_posix_expr_end(&atoms[i + 2..], delim) {
+                        let inner = &atoms[i + 2..i + 2 + rel];
+                        let matched = if delim == b':' {
+                            let class: Vec<u8> = inner.iter().copied().map(Self::byte).collect();
+                            Self::posix_class_matches(&class, ch, case_insensitive)
+                        } else {
+                            Self::posix_symbol_matches(inner, ch, case_insensitive, negated)
+                        };
+                        if matched {
+                            hit = true;
+                        }
+                        i += 2 + rel + 2;
+                        continue;
                     }
-                    i += 2 + rel + 2;
-                    continue;
                 }
             }
             if Self::byte_matches(atoms[i].byte(), ch, case_insensitive) {
@@ -263,8 +370,8 @@ impl GlobAtom {
         None
     }
 
-    fn bracket_endpoint(atoms: &[Self]) -> Option<(u8, usize)> {
-        if atoms.first() == Some(&Self::Raw(b'[')) {
+    fn bracket_endpoint(atoms: &[Self], allow_posix: bool) -> Option<(u8, usize)> {
+        if allow_posix && atoms.first() == Some(&Self::Raw(b'[')) {
             if let Some(&Self::Raw(delim @ (b':' | b'=' | b'.'))) = atoms.get(1) {
                 if let Some(rel) = Self::find_posix_expr_end(&atoms[2..], delim) {
                     if delim == b'.' && rel == 1 {
@@ -283,7 +390,7 @@ impl GlobAtom {
                 return None;
             }
             if pair == [Self::Raw(delim), Self::Raw(b']')] {
-                return Some(idx);
+                return (idx > 0).then_some(idx);
             }
         }
         None

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split crates/ui/src/theme.rs
+
+- **Changed** Nothing changes for you. Theme shapes, contrast math, and palette builders now live under `crates/ui/src/theme/`, cutting `theme.rs` from 1340 to 733 lines.
+
 ### Handle silent error drops in core
 
 - **Changed** Nothing changes for you, only internal code. `crates/core` now handles or avoids all 33 silent error drops instead of discarding them.

@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -144,23 +143,27 @@ impl Changes<'_> {
                         item.from.as_deref().unwrap_or(""),
                         item.to.as_deref().unwrap_or(""),
                     );
-                    let _ = if diff.is_empty() {
-                        writeln!(out, "{head}: whitespace or formatting only")
+                    if diff.is_empty() {
+                        out.push_str(&head);
+                        out.push_str(": whitespace or formatting only\n");
                     } else {
-                        writeln!(out, "{head}:\n{diff}")
-                    };
+                        out.push_str(&head);
+                        out.push_str(":\n");
+                        out.push_str(&diff);
+                        out.push('\n');
+                    }
                 } else {
                     let word = |text: Option<&str>| {
                         text.filter(|text| !text.is_empty())
                             .unwrap_or("-")
                             .to_string()
                     };
-                    let _ = writeln!(
-                        out,
-                        "{head}: {} -> {}",
+                    let line = format!(
+                        "{head}: {} -> {}\n",
                         word(item.from.as_deref()),
                         word(item.to.as_deref())
                     );
+                    out.push_str(&line);
                 }
             }
         }
@@ -197,7 +200,8 @@ impl Changes<'_> {
                 Err(fail) => return Err(failure(fail)),
             };
             let Some(ticket) = found else {
-                let _ = writeln!(out, "{key}  not found or no access");
+                let line = format!("{key}  not found or no access\n");
+                out.push_str(&line);
                 continue;
             };
             let updated = moment(&ticket.updated);
@@ -211,11 +215,11 @@ impl Changes<'_> {
             };
             if let (Some(base), Some(now)) = (baseline, updated) {
                 if now <= base {
-                    let _ = writeln!(
-                        out,
-                        "{key}  unchanged since {}Z ({source}) · {status}",
+                    let line = format!(
+                        "{key}  unchanged since {}Z ({source}) · {status}\n",
                         Self::utc(base)
                     );
+                    out.push_str(&line);
                     continue;
                 }
             }
@@ -223,7 +227,8 @@ impl Changes<'_> {
                 format!("{}Z ({source})", Self::utc(base))
             });
             let title: String = ticket.summary.chars().take(70).collect();
-            let _ = writeln!(out, "{key}  CHANGED since {since} · now {status} · {title}");
+            let changed_line = format!("{key}  CHANGED since {since} · now {status} · {title}\n");
+            out.push_str(&changed_line);
             out.push_str(&self.changelog(&key, baseline, me.as_ref())?);
             let comments = self.board.recent_comments(&key, 50).map_err(failure)?;
             for comment in &comments {
@@ -236,11 +241,11 @@ impl Changes<'_> {
                 let stamp = when.map_or(String::new(), |when| {
                     when.format("%Y-%m-%d %H:%M").to_string()
                 });
-                let _ = writeln!(
-                    out,
-                    "  {stamp}Z  {}  comment",
+                let comment_line = format!(
+                    "  {stamp}Z  {}  comment\n",
                     Self::who(&comment.author, me.as_ref())
                 );
+                out.push_str(&comment_line);
             }
             if self.mark {
                 seen.insert(key.to_string(), ticket.updated);

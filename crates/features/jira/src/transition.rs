@@ -2,7 +2,6 @@ use prw_core::jira::ticket::TicketStatus;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{Failure, Reply};
 use prw_types::TicketKey;
-use std::fmt::Write as _;
 
 use crate::given::Given;
 use crate::movedwords::MovedWords;
@@ -42,9 +41,11 @@ impl Transition<'_> {
         let issue = board
             .read_ticket(&key, TicketScope::Status)
             .map_err(failure)?;
-        let _ = writeln!(out, "{key} status: {}", issue.status.name);
+        let status_line = format!("{key} status: {}\n", issue.status.name);
+        out.push_str(&status_line);
         for one in board.transitions(&key).map_err(failure)? {
-            let _ = writeln!(out, "  {}: {} -> {}", one.id, one.name, one.to_name);
+            let line = format!("  {}: {} -> {}\n", one.id, one.name, one.to_name);
+            out.push_str(&line);
         }
         Ok((out, issue.status))
     }

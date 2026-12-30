@@ -1,6 +1,5 @@
 use prw_types::binary::Binary;
 use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -87,7 +86,8 @@ impl<'a> Export<'a> {
                 }
                 note = format!("(parent {parent} is {parent_kind})");
             }
-            let _ = writeln!(out, "{key:<10} {kind:<10} -> {root:<10} {note}");
+            let line = format!("{key:<10} {kind:<10} -> {root:<10} {note}\n");
+            out.push_str(&line);
         }
         Ok(out)
     }
@@ -186,13 +186,13 @@ impl<'a> Export<'a> {
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let _ = writeln!(
-                out,
-                "  {name:<12} {:<10} {:<12} {}",
+            let line = format!(
+                "  {name:<12} {:<10} {:<12} {}\n",
                 Self::value(&text, "type"),
                 Self::value(&text, "status"),
                 Self::value(&text, "summary")
             );
+            out.push_str(&line);
         }
         if !dir.join("WORK.md").is_file() {
             out.push_str(
@@ -215,36 +215,38 @@ impl<'a> Export<'a> {
                 .read_ticket(&parsed, TicketScope::Text)
                 .map_err(failure)?;
             let description = ticket.description_text();
-            let _ = writeln!(
-                out,
-                "===== {} | {} | {}",
+            let header = format!(
+                "===== {} | {} | {}\n",
                 ticket.key, ticket.status.name, ticket.summary
             );
-            let _ = writeln!(
-                out,
-                "description chars: {}",
+            out.push_str(&header);
+            let chars = format!(
+                "description chars: {}\n",
                 description.trim().chars().count()
             );
-            let _ = writeln!(out, "{}", Self::clip(description.trim(), 3000));
+            out.push_str(&chars);
+            out.push_str(&Self::clip(description.trim(), 3000));
+            out.push('\n');
             let total = ticket
                 .comment_total
                 .map_or_else(|| "null".to_string(), |n| n.to_string());
-            let _ = writeln!(out, "comments: {total}");
+            let comments_line = format!("comments: {total}\n");
+            out.push_str(&comments_line);
             for comment in &ticket.comments {
                 let reply = comment
                     .parent_id
                     .as_deref()
                     .map(|parent| format!(", reply to {parent}"))
                     .unwrap_or_default();
-                let _ = writeln!(
-                    out,
-                    "--- comment {} by {} {}{}\n{}",
+                let entry = format!(
+                    "--- comment {} by {} {}{}\n{}\n",
                     comment.id,
                     comment.author.display_name,
                     comment.created,
                     reply,
                     Self::clip(comment.text().trim(), 2000)
                 );
+                out.push_str(&entry);
             }
         }
         Ok(out)

@@ -1,5 +1,4 @@
 use prw_types::binary::Binary;
-use std::fmt::Write as _;
 
 use prw_action::wire::Args;
 use prw_core::jira::adf;
@@ -286,22 +285,21 @@ impl Create<'_> {
         );
         if self.dry_run {
             let shown = serde_json::to_string_pretty(&fields["description"]).unwrap_or_default();
-            let _ = writeln!(out, "{}", shown.chars().take(4000).collect::<String>());
+            out.push_str(&shown.chars().take(4000).collect::<String>());
+            out.push('\n');
             return Ok(out);
         }
         let made = MadeAlready::new(self.board)
             .find(project, parent.as_ref(), summary, LookBack::JustNow)
             .map_err(failure)?;
         if let Some(key) = made {
-            let _ = writeln!(
-                out,
-                "Already there {key} {}/browse/{key}",
-                self.board.site()
-            );
+            let line = format!("Already there {key} {}/browse/{key}\n", self.board.site());
+            out.push_str(&line);
             let missing = related.missing(self.board, &key)?;
             missing.link(self.board, &key)?;
             if !missing.is_empty() {
-                let _ = writeln!(out, "linked: {missing}");
+                let linked = format!("linked: {missing}\n");
+                out.push_str(&linked);
             }
             return Ok(out);
         }
@@ -310,7 +308,8 @@ impl Create<'_> {
             .create_ticket(&TicketFields::from(fields))
             .map_err(failure)?;
         related.link(self.board, &key)?;
-        let _ = writeln!(out, "created {key} {}/browse/{key}", self.board.site());
+        let line = format!("created {key} {}/browse/{key}\n", self.board.site());
+        out.push_str(&line);
         Ok(out)
     }
 }

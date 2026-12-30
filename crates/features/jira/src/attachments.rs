@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -104,14 +103,14 @@ impl Attachments<'_> {
                 fs::write(&path, bytes)
                     .map_err(|why| usage(format!("{}: {why}", path.display())))?;
             }
-            let _ = writeln!(
-                out,
-                "{} {} {} {}",
+            let line = format!(
+                "{} {} {} {}\n",
                 path.display(),
                 file.size,
                 file.author,
                 file.created
             );
+            out.push_str(&line);
         }
         Ok(out)
     }

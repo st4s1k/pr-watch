@@ -129,7 +129,9 @@ impl<'a> Word<'a> {
 
     fn ask(question: &str) -> Result<String, Failure> {
         print!("{question} ");
-        let _ = io::stdout().flush();
+        io::stdout()
+            .flush()
+            .map_err(|why| usage(format!("prompt could not be written: {why}")))?;
         let mut line = String::new();
         io::stdin()
             .lock()

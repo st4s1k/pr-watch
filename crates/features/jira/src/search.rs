@@ -1,6 +1,5 @@
 use prw_core::ticketboard::TicketBoard;
 use prw_types::failure::Reply;
-use std::fmt::Write as _;
 
 use crate::{failure, Word};
 
@@ -20,11 +19,11 @@ impl Search<'_> {
     fn found(&self) -> Reply {
         let found = self.board.search_text(self.text, MOST).map_err(failure)?;
         let lines: String = found.into_iter().fold(String::new(), |mut out, issue| {
-            let _ = writeln!(
-                out,
-                "{} · {} · {}",
+            let line = format!(
+                "{} · {} · {}\n",
                 issue.key, issue.status.name, issue.summary
             );
+            out.push_str(&line);
             out
         });
         Ok(if lines.is_empty() {

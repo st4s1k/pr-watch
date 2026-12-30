@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in jira
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/jira` now builds strings directly and propagates flush errors instead of discarding 29 results.
+
 ### Guard Claude glob patterns, hook matchers, and unlisted tools
 
 - **Fixed** Guarded Claude sessions now check `Glob` `pattern` and `Grep` `glob` arguments against allowed folders.

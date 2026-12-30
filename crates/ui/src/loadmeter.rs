@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::loadpanel::{LoadFor, LoadPanel};
 use crate::loadreading::Reading;
 use crate::theme::{self, regular, semibold, Palette, Tone, BODY};
@@ -140,11 +142,12 @@ pub fn limit_from(limit: Option<f32>, cores: usize) -> f32 {
 
 #[cfg(unix)]
 fn read(limit: Option<f32>) -> Option<Meter> {
-    let mut one = [0f64; 1];
-    let got = unsafe { libc::getloadavg(one.as_mut_ptr(), 1) };
+    let Ok(avg) = sysinfo::System::load_average() else {
+        return None;
+    };
     let cores = std::thread::available_parallelism().ok()?.get();
-    (got >= 1).then(|| Meter {
-        load: one[0].to_f32().unwrap_or_default(),
+    Some(Meter {
+        load: avg.one.to_f32().unwrap_or_default(),
         cores,
         limit: limit_from(limit, cores),
     })

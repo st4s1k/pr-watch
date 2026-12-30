@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from the load meter
+
+- **Fixed** Nothing changes for you, only internal cleanup. The Unix load meter now reads the 1-minute load average through `sysinfo::System::load_average` instead of an `unsafe` `libc::getloadavg` call.
+- **Changed** `loadmeter.rs` now forbids `unsafe_code` at compile time and adds regression tests for live Unix readings.
+
 ### Removed an unsafe transmute from the Mac Dock handler
 
 - **Changed** Nothing changes for you when you click the Dock icon or quit the app. `crates/window/src/dock.rs` now converts Objective-C callbacks through `MethodImplementation` instead of `unsafe` `std::mem::transmute`.

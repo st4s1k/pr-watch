@@ -5198,6 +5198,7 @@ dependencies = [
  "num-traits",
  "proptest",
  "prw-ui",
+ "sysinfo",
  "testkit",
 ]
 

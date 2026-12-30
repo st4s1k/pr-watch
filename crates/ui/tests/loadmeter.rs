@@ -259,3 +259,83 @@ fn a_load_of_nothing_is_a_plain_zero() {
     let h = opened(LoadPanel::without_builds(read_a_list_that_names_no_program));
     h.get_by_label("0\u{a0}%");
 }
+
+fn has_unsafe_token(line: &str) -> bool {
+    let mut rest = line;
+    while let Some(pos) = rest.find("unsafe") {
+        let before_ok = pos == 0
+            || !rest.as_bytes()[pos - 1].is_ascii_alphanumeric()
+                && rest.as_bytes()[pos - 1] != b'_';
+        let after = &rest[pos + "unsafe".len()..];
+        let after_ok = after
+            .as_bytes()
+            .first()
+            .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_');
+        if before_ok && after_ok {
+            let trimmed_after = after.trim_start();
+            if trimmed_after.starts_with('{')
+                || trimmed_after.starts_with("fn ")
+                || trimmed_after.starts_with("impl ")
+                || trimmed_after.starts_with("trait ")
+            {
+                return true;
+            }
+        }
+        rest = after;
+    }
+    false
+}
+
+#[test]
+fn loadmeter_has_no_unsafe_code_and_forbids_unsafe_code() {
+    let source = include_str!("../src/loadmeter.rs");
+    let hits: Vec<(usize, &str)> = source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| has_unsafe_token(line))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "loadmeter.rs must have no unsafe blocks or functions, found: {hits:?}"
+    );
+    assert!(
+        source.contains("#![forbid(unsafe_code)]"),
+        "loadmeter.rs must forbid unsafe_code"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn show_with_reads_live_load_without_fixed_reading() {
+    use prw_ui::loadmeter::{show_with, MeterColours, MeterShow, MeterSource};
+    use prw_ui::loadpanel::LoadFor;
+
+    let mut h = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size(vec2(300.0, 40.0))
+        .build_ui(|ui| {
+            let colours = MeterColours::from_palette(prw_ui::theme::tokens(ui.ctx()));
+            show_with(
+                ui,
+                MeterShow {
+                    cores: true,
+                    cells: true,
+                },
+                colours,
+                MeterSource {
+                    about: LoadFor::Reviews,
+                    limit: None,
+                    read_reading: read_main_only,
+                    run_command: |_, _| String::new(),
+                },
+            );
+        });
+    h.run_steps(2);
+    assert!(
+        h.query_by_label("Load -").is_none(),
+        "live Unix loadmeter should read system load instead of falling back to Load -"
+    );
+    h.get_by_label("Load");
+    h.get_by_label_contains("cores");
+}

@@ -114,3 +114,48 @@ fn write_private_new_file_checks_mode_without_literal_0o777() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn verify_owned_file_rejects_permissive_or_symlinked_file_without_unsafe_or_0o777() {
+    let source = include_str!("../agyguard.rs");
+    let body = function_body(source, "verify_owned_file");
+    assert!(
+        !body.contains("unsafe {"),
+        "verify_owned_file must not use unsafe blocks"
+    );
+    assert!(
+        !body.contains("0o777"),
+        "verify_owned_file must not contain literal 0o777"
+    );
+
+    let dir = unique_temp_dir("part5");
+    AgyGuardDir::create_private_new_dir(&dir).expect("private dir created");
+    let file = dir.join("hooks.json");
+    AgyGuardDir::write_private_new_file(&file, b"{}").expect("private file written");
+    AgyGuardDir::verify_owned_file(&file).expect("private file verified");
+    assert!(
+        AgyGuardDir::verify_owned_file(&dir).is_err(),
+        "directory must be rejected as a file"
+    );
+    assert!(
+        AgyGuardDir::verify_owned_file(&dir.join("missing.json")).is_err(),
+        "missing file must be rejected"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let link = dir.join("hooks-link.json");
+        std::os::unix::fs::symlink(&file, &link).expect("create symlink");
+        assert!(
+            AgyGuardDir::verify_owned_file(&link).is_err(),
+            "symlinked file must be rejected"
+        );
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o0644))
+            .expect("set permissive mode");
+        assert!(
+            AgyGuardDir::verify_owned_file(&file).is_err(),
+            "permissive file must be rejected"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

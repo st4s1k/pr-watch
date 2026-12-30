@@ -113,6 +113,10 @@ impl AgyGuardDir {
         drop(file);
         #[cfg(windows)]
         SafeFile::set_private_file_mode(path).map_err(|why| TurnError::Said(why.to_string()))?;
+        Self::verify_owned_file(path)
+    }
+
+    fn verify_owned_file(path: &Path) -> Result<(), TurnError> {
         let meta =
             std::fs::symlink_metadata(path).map_err(|why| TurnError::Said(why.to_string()))?;
         if meta.file_type().is_symlink() || !meta.file_type().is_file() {

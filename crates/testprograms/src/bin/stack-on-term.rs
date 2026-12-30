@@ -13,10 +13,28 @@ mod unix {
     const TERM_WAIT: Duration = Duration::from_secs(2);
     const POLL_STEP: Duration = Duration::from_millis(25);
 
-    fn install_term_handler() -> io::Result<Arc<AtomicBool>> {
-        let term_seen = Arc::new(AtomicBool::new(false));
-        signal_hook::flag::register(libc::SIGTERM, Arc::clone(&term_seen))?;
-        Ok(term_seen)
+    struct TermSignal {
+        seen: Arc<AtomicBool>,
+    }
+
+    impl TermSignal {
+        fn install() -> io::Result<Self> {
+            let seen = Arc::new(AtomicBool::new(false));
+            signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&seen))?;
+            Ok(Self { seen })
+        }
+
+        fn seen(&self) -> bool {
+            self.seen.load(Ordering::SeqCst)
+        }
+
+        fn exit_code() -> i32 {
+            128 + signal_hook::consts::SIGTERM
+        }
+    }
+
+    fn install_term_handler() -> io::Result<TermSignal> {
+        TermSignal::install()
     }
 
     fn spawn_drain(
@@ -211,8 +229,8 @@ mod unix {
             return 2;
         };
         let rest: Vec<_> = args.collect();
-        let term_seen = match install_term_handler() {
-            Ok(term_seen) => term_seen,
+        let term = match install_term_handler() {
+            Ok(term) => term,
             Err(why) => {
                 eprintln!("stack-on-term: register SIGTERM failed: {why}");
                 return 1;
@@ -230,10 +248,10 @@ mod unix {
         };
         let mut status: libc::c_int = 0;
         loop {
-            if term_seen.load(Ordering::SeqCst) {
+            if term.seen() {
                 dump_stacks(child_pid);
                 terminate_child(child_pid);
-                return 128 + libc::SIGTERM;
+                return TermSignal::exit_code();
             }
             let waited = unsafe { libc::waitpid(child_pid, &raw mut status, libc::WNOHANG) };
             if waited == child_pid {

@@ -111,6 +111,53 @@ fn install_term_handler_avoids_unsafe_zeroed_and_forwards_exit_code() {
 }
 
 #[test]
+fn term_signal_uses_signal_hook_consts_and_returns_128_plus_sigterm() {
+    let source = include_str!("../src/bin/stack-on-term.rs");
+    for forbidden in ["libc::sigaction", "libc::sigemptyset", "extern \"C\""] {
+        assert!(
+            !source.contains(forbidden),
+            "stack-on-term.rs must not contain `{forbidden}`"
+        );
+    }
+    let body = function_body(source, "install_term_handler");
+    assert!(
+        !body.contains("libc::SIGTERM"),
+        "install_term_handler must use signal_hook::consts::SIGTERM, not libc::SIGTERM"
+    );
+    assert!(
+        source.contains("signal_hook::consts::SIGTERM"),
+        "stack-on-term.rs must reference signal_hook::consts::SIGTERM"
+    );
+
+    let current = std::env::current_exe().unwrap();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));
+    cmd.arg(&current)
+        .args([
+            "--exact",
+            "stack_on_term::planted_child",
+            "--ignored",
+            "--nocapture",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0);
+    let mut child = cmd
+        .spawn()
+        .unwrap_or_else(|why| panic!("spawn stack-on-term: {why}"));
+    let wrapper_pgid = i32::try_from(child.id()).unwrap();
+    let reader = BufReader::new(child.stdout.take().unwrap());
+    for line in reader.lines() {
+        if line.unwrap().starts_with("READY ") {
+            break;
+        }
+    }
+    let signaled = unsafe { libc::kill(-wrapper_pgid, libc::SIGTERM) };
+    assert_eq!(signaled, 0, "kill -SIGTERM -{wrapper_pgid} failed");
+    let status = child.wait().unwrap();
+    assert_eq!(status.code(), Some(128 + libc::SIGTERM));
+}
+
+#[test]
 fn wrapper_writes_all_thread_stacks_and_ends_child_on_sigterm() {
     let current = std::env::current_exe().unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));

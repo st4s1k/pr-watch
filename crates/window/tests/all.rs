@@ -138,6 +138,8 @@ mod sheets;
 mod shell;
 mod slack;
 mod slottitle;
+#[cfg(target_os = "macos")]
+mod smlogin;
 #[cfg(feature = "plus")]
 mod stages;
 mod stagetags;

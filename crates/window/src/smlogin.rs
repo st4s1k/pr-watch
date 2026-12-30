@@ -1,17 +1,21 @@
 use crate::loginitem::{LoginItem, LoginState};
 use crate::systemerror::SystemError;
-use objc2_service_management::{SMAppService, SMAppServiceStatus};
+use objc2_service_management::SMAppService;
+use smappservice_rs::{AppService, ServiceStatus, ServiceType};
 
 pub struct SmLogin;
 
+pub fn login_state(status: ServiceStatus) -> LoginState {
+    match status {
+        ServiceStatus::Enabled => LoginState::On,
+        ServiceStatus::RequiresApproval => LoginState::NeedsApproval,
+        ServiceStatus::NotRegistered | ServiceStatus::NotFound => LoginState::Off,
+    }
+}
+
 impl LoginItem for SmLogin {
     fn state(&self) -> LoginState {
-        let status = unsafe { SMAppService::mainAppService().status() };
-        match status {
-            SMAppServiceStatus::Enabled => LoginState::On,
-            SMAppServiceStatus::RequiresApproval => LoginState::NeedsApproval,
-            _ => LoginState::Off,
-        }
+        login_state(AppService::new(ServiceType::MainApp).status())
     }
 
     fn register(&self) -> Result<(), SystemError> {

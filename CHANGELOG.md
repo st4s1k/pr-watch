@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from process group signaling
+
+- **Fixed** Nothing changes for you, only internal cleanup. `ProcessGroup` now uses `rustix::process::getpgrp` and `rustix::process::kill_process_group` instead of `unsafe` `libc` calls.
+- **Changed** `processgroup.rs` now forbids `unsafe_code` at compile time and adds regression tests for signaling a child process group.
+
 ### Removed unsafe code from testprograms account home lookup
 
 - **Fixed** Nothing changes for you, only internal test cleanup. `AccountHome::path` now reads the Unix home directory through `uzers::get_user_by_uid` instead of `unsafe` `libc` calls.

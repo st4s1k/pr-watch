@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Moved the rebase wait test to a unit test
+
+- **Changed** Nothing changes for you, only a test. The test `a_rebase_now_press_waits_while_the_watchers_rebase_runs` moved from `ticket-workflow` to a `prw-rebase` unit test. It now checks the rebase lock on every operating system in under 0.2 seconds instead of 26.8 seconds on macOS.
+
 ### Handle silent error drops in tickets
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/tickets` now logs failed calls and builds text directly instead of discarding 21 results.

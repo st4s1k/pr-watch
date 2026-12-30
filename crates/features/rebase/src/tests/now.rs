@@ -768,3 +768,40 @@ fn a_press_whose_push_lost_its_lease_says_someone_pushed_meanwhile() {
         "{said}"
     );
 }
+
+#[test]
+fn a_rebase_now_press_waits_while_the_watchers_rebase_runs() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let mut world = behind("press-turn-wait", Pr::BehindMain, true);
+    let released = Arc::new(AtomicBool::new(false));
+    let started = Arc::new(AtomicBool::new(false));
+    let seen_released = Arc::clone(&released);
+    let seen_started = Arc::clone(&started);
+    let mut mocks = Mocks::default();
+    mocks.rebases_and_lands_with(None, "Rebased on main", move || {
+        seen_started.store(true, Ordering::SeqCst);
+        assert!(
+            seen_released.load(Ordering::SeqCst),
+            "rebase_onto ran while another rebase held rebase.lock"
+        );
+    });
+    let state_dir = world.state_dir.clone();
+    let another = crate::turn::Turn::take(&state_dir, "orders#168", By::Job).unwrap();
+    let (told, hears) = std::sync::mpsc::sync_channel(1);
+    let (ok, done) = std::thread::scope(|scope| {
+        let pressed = scope.spawn(|| {
+            told.send(()).unwrap();
+            press(&mut world, &mocks, &[KEY], false)
+        });
+        hears.recv().unwrap();
+        assert!(!started.load(Ordering::SeqCst));
+        released.store(true, Ordering::SeqCst);
+        drop(another);
+        pressed.join().unwrap()
+    });
+    assert!(ok, "{done}");
+    assert_eq!(message(&done), "Rebased orders #167");
+    assert_eq!(world.state(KEY), Pr::InReview);
+}

@@ -122,6 +122,15 @@ impl Mocks {
     }
 
     pub fn rebases_and_lands(&mut self, since: Option<&'static str>, said: &'static str) {
+        self.rebases_and_lands_with(since, said, || {});
+    }
+
+    pub fn rebases_and_lands_with(
+        &mut self,
+        since: Option<&'static str>,
+        said: &'static str,
+        on_rebase: impl Fn() + Send + Sync + 'static,
+    ) {
         let rebased = Arc::new(AtomicBool::new(false));
         let seen = Arc::clone(&rebased);
         self.git.expect_head().returning(move |_| {
@@ -133,6 +142,7 @@ impl Mocks {
             .withf(move |_, upstream, onto| upstream == UPSTREAM && onto.as_deref() == since)
             .times(1)
             .returning(move |_, _, _| {
+                on_rebase();
                 rebased.store(true, Ordering::SeqCst);
                 Ok(())
             });

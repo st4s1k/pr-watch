@@ -1589,9 +1589,6 @@ mod pushes {
     mod rebase {
         use crate::common;
 
-        #[cfg(unix)]
-        use std::path::Path;
-
         use common::ghworld::{base_tip, mine, open_prs, open_prs_with};
         use common::gitworld::{git, kept, remote, Remote, BRANCH};
         use common::server::Server;
@@ -1602,9 +1599,6 @@ mod pushes {
 
         const OFF: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
         const ON: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
-    "auto_rebase": {"on": true}}"#;
-        #[cfg(unix)]
-        const SERVING: &str = r#"{"me": "me", "check_interval": 60, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
         const OTHER: &str = "feature/z-169";
 
@@ -1762,53 +1756,6 @@ mod pushes {
                 "the plan session of ORD-5 heard: {:?}",
                 heard()
             );
-        }
-
-        #[cfg(unix)]
-        fn slow_rebase(s: &Sandbox) -> std::path::PathBuf {
-            use std::os::unix::fs::PermissionsExt;
-            let trace = s.home().join("rebase-trace.log");
-            let script = format!(
-        "#!/bin/sh\nfor a in \"$@\"; do if [ \"$a\" = rebase ]; then echo start >> {t}; sleep 1; /usr/bin/git \"$@\"; c=$?; echo end >> {t}; exit $c; fi; done\nexec /usr/bin/git \"$@\"\n",
-        t = trace.display()
-    );
-            let wrapper = s.bin().join("git");
-            std::fs::write(&wrapper, script).unwrap();
-            std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
-            trace
-        }
-
-        #[cfg(unix)]
-        fn most_at_once(trace: &Path) -> i32 {
-            let (mut open, mut most) = (0, 0);
-            for line in std::fs::read_to_string(trace).unwrap_or_default().lines() {
-                open += if line == "start" { 1 } else { -1 };
-                most = most.max(open);
-            }
-            most
-        }
-
-        #[cfg(unix)]
-        #[test]
-        fn a_rebase_now_press_waits_while_the_watchers_rebase_runs() {
-            let s = Sandbox::new(PRW);
-            s.config(SERVING);
-            let (remote, other) = two_behind(&s);
-            check(&s);
-            let trace = slow_rebase(&s);
-            let server = Server::start(&s, &[]);
-            assert!(wait(|| trace.exists()), "the watcher's rebase started");
-            let go = server.press_button(prw_action::action::Button::RebaseNow {
-                keys: vec!["orders#169"],
-                ask: false,
-            });
-            assert!(wait(|| remote.head_of(&s, OTHER) != other), "{}", go.body);
-            assert!(
-                wait(|| remote.branch_head(&s) != remote.head),
-                "the watcher's rebase finished"
-            );
-            assert_eq!(most_at_once(&trace), 1, "two git rebase runs side by side");
-            server.stop();
         }
     }
     mod replay {

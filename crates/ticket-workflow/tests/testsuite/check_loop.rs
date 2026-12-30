@@ -100,25 +100,6 @@ fn quiet_for(secs: f64) {
 }
 
 #[test]
-fn the_check_loop_runs_by_its_rules_and_reports_what_changed() {
-    let worlds: [fn(); 6] = [
-        interval_events_steps_and_the_daily_step,
-        manual_and_check_now,
-        github_unreachable,
-        github_rate_limited,
-        claude_unreachable,
-        shut_down_and_power_on,
-    ];
-    std::thread::scope(|scope| {
-        let running: Vec<_> = worlds.into_iter().map(|world| scope.spawn(world)).collect();
-        for handle in running {
-            if let Err(panic) = handle.join() {
-                std::panic::resume_unwind(panic);
-            }
-        }
-    });
-}
-
 fn interval_events_steps_and_the_daily_step() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));
@@ -239,6 +220,7 @@ fn whole_steps(steps: &Value) {
     assert!(["first look", "no change"].contains(&said), "{said}");
 }
 
+#[test]
 fn manual_and_check_now() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 0"#));
@@ -307,6 +289,7 @@ fn a_check_asked_from_the_command_line_leaves_status_answered_while_it_runs() {
     server.stop();
 }
 
+#[test]
 fn github_unreachable() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));
@@ -346,6 +329,7 @@ fn github_unreachable() {
     server.stop();
 }
 
+#[test]
 fn github_rate_limited() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));
@@ -403,6 +387,7 @@ fn github_rate_limited() {
     server.stop();
 }
 
+#[test]
 fn claude_unreachable() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));
@@ -454,6 +439,7 @@ fn claude_unreachable() {
     server.stop();
 }
 
+#[test]
 fn shut_down_and_power_on() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));

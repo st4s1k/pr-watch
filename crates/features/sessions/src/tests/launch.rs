@@ -533,7 +533,17 @@ fn session_deny_rules_cover_wildcard_git_credential_and_jira_credential() {
             .iter()
             .filter_map(Value::as_str)
             .collect();
-        for expected in ["Bash(*git-credential*)", "Bash(*jira*credential*)"] {
+        for expected in [
+            "Bash(*git-credential*)",
+            "Bash(*git*credential*)",
+            "Bash(*jira*credential*)",
+            "Read(**/tokens*)",
+            "Read(**/tokens/**)",
+            "Grep(**/tokens*)",
+            "Grep(**/tokens/**)",
+            "Glob(**/tokens*)",
+            "Glob(**/tokens/**)",
+        ] {
             assert!(
                 claude_deny.contains(&expected),
                 "{kind:?} claude: {claude_deny:?}"
@@ -564,7 +574,21 @@ fn session_deny_rules_cover_wildcard_git_credential_and_jira_credential() {
             .iter()
             .filter_map(Value::as_str)
             .collect();
-        for expected in ["command(*git-credential*)", "command(*jira*credential*)"] {
+        for expected in [
+            "command(*git-credential*)",
+            "command(*git*credential*)",
+            "command(*jira*credential*)",
+            "read_file(**/tokens*)",
+            "read_file(**/tokens/**)",
+            "view_file(**/tokens*)",
+            "view_file(**/tokens/**)",
+            "grep_search(**/tokens*)",
+            "grep_search(**/tokens/**)",
+            "find_by_name(**/tokens*)",
+            "find_by_name(**/tokens/**)",
+            "list_dir(**/tokens*)",
+            "list_dir(**/tokens/**)",
+        ] {
             assert!(agy_deny.contains(&expected), "{kind:?} agy: {agy_deny:?}");
         }
     }

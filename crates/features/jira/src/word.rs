@@ -156,7 +156,20 @@ impl<'a> Word<'a> {
     }
 
     fn credential(&self) -> Reply {
-        if prw_core::session::env::in_agent_session() {
+        self.credential_in(prw_core::session::env::in_agent_session())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn credential_with(
+        &self,
+        pid: u32,
+        processes: &prw_core::session::env::Processes,
+    ) -> Reply {
+        self.credential_in(prw_core::session::env::in_agent_session_in(pid, processes))
+    }
+
+    fn credential_in(&self, in_agent_session: bool) -> Reply {
+        if in_agent_session {
             return Err(refused(
                 "jira credential is refused inside an agent session",
             ));

@@ -38,4 +38,5 @@ fn the_list_holds_this_process_and_a_child_with_its_parent_and_its_words() {
         listed.command
     );
     assert_eq!(all.ancestors(child.id()).first(), Some(&own));
+    assert!(ProcessList::read_system().unwrap().has(own));
 }

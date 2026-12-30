@@ -479,9 +479,10 @@ fn docker_env_creates_private_dir_and_config_file() {
 
 #[test]
 fn in_agent_session_detects_session_and_cli_markers_but_ignores_tmux() {
+    let clean = super::Processes::default();
     super::clear_agent_session_marks();
     std::env::set_var("TMUX", "/tmp/tmux-1000/default,123,0");
-    assert!(!super::in_agent_session());
+    assert!(!super::in_agent_session_in(40, &clean));
 
     for (key, value) in [
         ("PR_WATCH_BACKGROUND", "session-1"),
@@ -493,10 +494,98 @@ fn in_agent_session_detects_session_and_cli_markers_but_ignores_tmux() {
     ] {
         super::clear_agent_session_marks();
         std::env::set_var(key, "   ");
-        assert!(!super::in_agent_session(), "blank {key} must not match");
+        assert!(
+            !super::in_agent_session_in(40, &clean),
+            "blank {key} must not match"
+        );
         std::env::set_var(key, value);
-        assert!(super::in_agent_session(), "{key}={value} must match");
+        assert!(
+            super::in_agent_session_in(40, &clean),
+            "{key}={value} must match"
+        );
     }
     super::clear_agent_session_marks();
     std::env::remove_var("TMUX");
+}
+
+#[test]
+fn in_agent_session_detects_agent_and_session_ancestors_without_env_marks() {
+    super::clear_agent_session_marks();
+    for ancestor in [
+        "/Users/x/bin/pr-watch-session chat-1 --state-dir /Users/x/.pr-watch --job chat -- claude",
+        "/Applications/PR Watch.app/Contents/Resources/bin/pr-watch-session fix-1 --state-dir /s -- claude",
+        "pr-watch-session fix-1 --state-dir /s -- agy",
+        "claude --permission-mode bypassPermissions",
+        "/Users/x/.local/bin/claude",
+        "/Users/claude/bin/claude --flag",
+        "\"C:\\Program Files\\Claude\\claude.exe\" --flag",
+        "agy -p task --dangerously-skip-permissions",
+        "/Users/x/.local/bin/agy --mode auto",
+        "C:\\Users\\x\\AGY.EXE",
+        "/opt/homebrew/bin/node /opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js",
+        "node /usr/local/bin/claude --flag",
+    ] {
+        let processes = super::Processes(vec![
+            super::Process {
+                pid: 10,
+                ppid: 1,
+                command: ancestor.into(),
+            },
+            super::Process {
+                pid: 20,
+                ppid: 10,
+                command: "/bin/zsh -c env -i ticket-workflow jira credential".into(),
+            },
+            super::Process {
+                pid: 30,
+                ppid: 20,
+                command: "ticket-workflow jira credential".into(),
+            },
+        ]);
+        assert!(
+            super::in_agent_session_in(30, &processes),
+            "ancestor must be detected: {ancestor}"
+        );
+    }
+
+    for benign in [
+        "/sbin/launchd",
+        "/bin/zsh",
+        "grep claude notes.txt",
+        "git show foo/agy",
+        "/Users/claude/bin/zsh",
+        "/bin/zsh -c /x/pr-watch-session fix-1 --state-dir /s -- claude",
+        "legacy --flag",
+        "/usr/bin/git credential fill",
+    ] {
+        let processes = super::Processes(vec![
+            super::Process {
+                pid: 10,
+                ppid: 1,
+                command: benign.into(),
+            },
+            super::Process {
+                pid: 20,
+                ppid: 10,
+                command: "ticket-workflow jira credential".into(),
+            },
+        ]);
+        assert!(
+            !super::in_agent_session_in(20, &processes),
+            "benign ancestor must not match: {benign}"
+        );
+    }
+
+    let direct = super::Processes(vec![super::Process {
+        pid: 10,
+        ppid: 1,
+        command: "/Users/x/.local/bin/claude".into(),
+    }]);
+    assert!(super::has_agent_ancestor_for(&[10], 99, &direct));
+    assert!(!super::has_agent_ancestor_for(&[11], 99, &direct));
+
+    std::env::set_var("PRW_TEST_IGNORE_AGENT_ANCESTORS", "1");
+    assert!(!super::ignore_agent_ancestors_when(false));
+    assert!(super::ignore_agent_ancestors_when(true));
+    std::env::remove_var("PRW_TEST_IGNORE_AGENT_ANCESTORS");
 }

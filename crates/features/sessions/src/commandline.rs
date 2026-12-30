@@ -16,15 +16,36 @@ use crate::launch::RunArgs;
 use crate::options::{Job, Options};
 use crate::sessionenv::SessionEnv;
 
-const CLAUDE_CREDENTIAL_DENY: [&str; 6] = [
+const CLAUDE_CREDENTIAL_DENY: [&str; 13] = [
     "Bash(pr-watch git-credential:*)",
     "Bash(pr-watch * git-credential:*)",
     "Bash(ticket-workflow git-credential:*)",
     "Bash(ticket-workflow * git-credential:*)",
     "Bash(*git-credential*)",
+    "Bash(*git*credential*)",
     "Bash(*jira*credential*)",
+    "Read(**/tokens*)",
+    "Read(**/tokens/**)",
+    "Grep(**/tokens*)",
+    "Grep(**/tokens/**)",
+    "Glob(**/tokens*)",
+    "Glob(**/tokens/**)",
 ];
-const AGY_CREDENTIAL_DENY: [&str; 2] = ["command(*git-credential*)", "command(*jira*credential*)"];
+const AGY_CREDENTIAL_DENY: [&str; 13] = [
+    "command(*git-credential*)",
+    "command(*git*credential*)",
+    "command(*jira*credential*)",
+    "read_file(**/tokens*)",
+    "read_file(**/tokens/**)",
+    "view_file(**/tokens*)",
+    "view_file(**/tokens/**)",
+    "grep_search(**/tokens*)",
+    "grep_search(**/tokens/**)",
+    "find_by_name(**/tokens*)",
+    "find_by_name(**/tokens/**)",
+    "list_dir(**/tokens*)",
+    "list_dir(**/tokens/**)",
+];
 
 pub(crate) struct CommandLine<'a> {
     state_dir: &'a StateDir,

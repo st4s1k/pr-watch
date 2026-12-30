@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Blocked environment clearing and token reads in sessions
+
+- **Fixed** `jira credential` and `git-credential` now check parent processes for `pr-watch-session`, `claude`, and `agy`.
+  Clearing environment variables with `env -i` no longer prints stored credentials inside an agent session.
+- **Fixed** Session permission rules now block `*git*credential*` commands in every session kind, including chat sessions.
+  They also block file reads, searches, and globs under `**/tokens*` and `**/tokens/**`.
+
 ### Blocked Windows network share paths in clicked chat links
 
 - **Fixed** Clicked chat links on Windows now block network share paths and remote `file://` addresses before PR Watch checks or opens them. Local drive paths like `file:///C:/work/plan.md` and `~/notes.md` still open as before.

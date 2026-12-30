@@ -4126,7 +4126,7 @@ let d = foo::MockBoard::new();
             .expect("prw-processes is in the workspace");
         let wrong: Vec<&String> = deps
             .iter()
-            .filter(|dep| !["libc", "windows-sys"].contains(&dep.as_str()))
+            .filter(|dep| !["libc", "proc_pidinfo", "windows-sys"].contains(&dep.as_str()))
             .collect();
         assert!(
             wrong.is_empty(),

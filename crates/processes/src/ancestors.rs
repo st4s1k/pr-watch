@@ -66,18 +66,10 @@ impl Ancestors {
 
     #[cfg(target_os = "macos")]
     fn parent(pid: u32) -> Option<u32> {
-        let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::zeroed();
-        let size = libc::c_int::try_from(std::mem::size_of::<libc::proc_bsdinfo>()).ok()?;
-        unsafe {
-            let got = libc::proc_pidinfo(
-                pid.cast_signed(),
-                libc::PROC_PIDTBSDINFO,
-                0,
-                info.as_mut_ptr().cast(),
-                size,
-            );
-            (got == size).then(|| info.assume_init().pbi_ppid)
-        }
+        proc_pidinfo::proc_pidinfo::<proc_pidinfo::ProcBSDInfo>(proc_pidinfo::Pid(pid))
+            .ok()
+            .flatten()
+            .map(|info| info.pbi_ppid.0)
     }
 
     #[cfg(target_os = "linux")]

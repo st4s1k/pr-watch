@@ -1,9 +1,9 @@
-use std::fs;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use prw_types::statedir::StateDir;
 
 use crate::filelock::FileLock;
+use crate::safefile::SafeFile;
 
 static LOCK: Mutex<()> = Mutex::new(());
 
@@ -30,7 +30,7 @@ impl ConfigLock {
             hook();
         }
         let thread = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-        fs::create_dir_all(state)?;
+        SafeFile::create_private_dir(state)?;
         let path = state.config_lock();
         let file = FileLock::wait(&path).map_err(|why| std::io::Error::other(why.to_string()))?;
         Ok(ConfigLock {

@@ -20,7 +20,11 @@ impl Keys<'_> {
         let file = self.state_dir.session_keys(&session.id);
         let text = keys.join("\n") + "\n";
         if fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
-            prw_core::safefile::SafeFile::write(&file, text.as_bytes()).or_log("session keys");
+            if let Some(folder) = file.parent() {
+                prw_core::safefile::SafeFile::create_private_dir(folder).or_log("session keys");
+            }
+            prw_core::safefile::SafeFile::write_private(&file, text.as_bytes())
+                .or_log("session keys");
         }
         Some(file)
     }

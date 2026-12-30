@@ -291,3 +291,79 @@ fn remove_temp_error_skips_not_found_and_omits_paths() {
         Some("safefile: removing temp file failed: permission denied")
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn open_private_append_creates_0600_and_tightens_existing_looser_file() {
+    use std::io::Write;
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = temp_dir("private-append");
+    let fresh = dir.join("fresh.log");
+    {
+        let mut file = SafeFile::open_private_append(&fresh).unwrap();
+        file.write_all(b"one\n").unwrap();
+    }
+    assert_eq!(
+        fs::metadata(&fresh).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+
+    let loose = dir.join("loose.log");
+    fs::write(&loose, b"before\n").unwrap();
+    fs::set_permissions(&loose, fs::Permissions::from_mode(0o644)).unwrap();
+    {
+        let mut file = SafeFile::open_private_append(&loose).unwrap();
+        file.write_all(b"after\n").unwrap();
+    }
+    assert_eq!(
+        fs::metadata(&loose).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(fs::read_to_string(&loose).unwrap(), "before\nafter\n");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn write_private_creates_missing_parents_0700_without_tightening_existing_parent() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = temp_dir("private-parents");
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let direct = root.join("existing-parent.json");
+    SafeFile::write_private(&direct, b"ok").unwrap();
+    assert_eq!(
+        fs::metadata(&root).unwrap().permissions().mode() & 0o777,
+        0o755
+    );
+    assert_eq!(
+        fs::metadata(&direct).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+
+    let nested = root.join("nested").join("sessions").join("a.screen");
+    SafeFile::write_private(&nested, b"screen").unwrap();
+    assert_eq!(
+        fs::metadata(root.join("nested"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    assert_eq!(
+        fs::metadata(root.join("nested").join("sessions"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    assert_eq!(
+        fs::metadata(&nested).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let _ = fs::remove_dir_all(&root);
+}

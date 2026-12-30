@@ -1,6 +1,5 @@
 use std::cell::RefCell;
 use std::fmt::Debug;
-use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -16,6 +15,7 @@ use tracing_subscriber::Registry;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
+use crate::safefile::SafeFile;
 use crate::spans::Spans;
 
 pub const ACTIONS: &str = "actions";
@@ -231,13 +231,13 @@ pub(crate) fn append(path: &Path, line: &str) {
     if is_silenced(path) {
         return;
     }
-    let open = || OpenOptions::new().create(true).append(true).open(path);
+    let open = || SafeFile::open_private_append(path);
     let mut opened = open();
     if let (Err(err), Some(folder)) = (&opened, path.parent()) {
         if err.kind() == io::ErrorKind::NotFound {
             #[cfg(test)]
             FOLDER_MAKES.set(FOLDER_MAKES.get() + 1);
-            if fs::create_dir_all(folder).is_ok() {
+            if SafeFile::create_private_dir(folder).is_ok() {
                 opened = open();
             }
         }

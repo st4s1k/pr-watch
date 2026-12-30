@@ -1,8 +1,10 @@
 use std::fs;
+use std::path::Path;
 
 use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Reply};
+use prw_types::safefile::SafeFile;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
@@ -41,7 +43,7 @@ impl Description<'_> {
             .board
             .read_ticket(&key, TicketScope::Description)
             .map_err(failure)?;
-        fs::write(file, Word::pretty(&issue.description))
+        SafeFile::write_private(Path::new(file), Word::pretty(&issue.description).as_bytes())
             .map_err(|why| usage(format!("{file}: {why}")))?;
         Ok(format!("saved {key} description to {file}\n"))
     }

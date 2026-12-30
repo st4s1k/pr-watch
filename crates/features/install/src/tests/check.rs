@@ -92,7 +92,7 @@ fn tools_on_path() -> MockPrograms {
     programs
 }
 
-fn tools_found() -> MockPrograms {
+pub(crate) fn tools_found() -> MockPrograms {
     let mut programs = tools_on_path();
     programs
         .expect_sign_in()

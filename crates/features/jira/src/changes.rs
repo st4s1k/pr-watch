@@ -254,7 +254,9 @@ impl Changes<'_> {
         if self.mark {
             let text = serde_json::to_string_pretty(&seen).unwrap_or_default();
             let path = Self::seen_file(tickets);
-            prw_core::safefile::SafeFile::write(&path, text.as_bytes())
+            prw_core::safefile::SafeFile::create_private_dir(tickets)
+                .map_err(|why| usage(format!("{}: {why}", tickets.display())))?;
+            prw_core::safefile::SafeFile::write_private(&path, text.as_bytes())
                 .map_err(|why| usage(format!("{}: {why}", path.display())))?;
         }
         Ok(out)

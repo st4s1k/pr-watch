@@ -21,7 +21,11 @@ impl<'a> LastScreens<'a> {
         last["ended"] = clock::stamp(ended).into();
         last["how"] = how.into();
         let file = self.state.session_screen(id);
-        crate::safefile::SafeFile::write(&file, last.to_string().as_bytes()).or_log("last screen");
+        if let Some(folder) = file.parent() {
+            crate::safefile::SafeFile::create_private_dir(folder).or_log("last screen");
+        }
+        crate::safefile::SafeFile::write_private(&file, last.to_string().as_bytes())
+            .or_log("last screen");
     }
 
     pub fn of(&self, id: &SessionId) -> Option<Value> {

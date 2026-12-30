@@ -3,6 +3,7 @@ use std::path::{Component, Path, PathBuf};
 
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Failure, Reply};
+use prw_types::safefile::SafeFile;
 use prw_types::TicketKey;
 
 use crate::{failure, Word};
@@ -80,7 +81,8 @@ impl Attachments<'_> {
         if files.is_empty() {
             return Ok(format!("{key}: no attachments\n"));
         }
-        fs::create_dir_all(dir).map_err(|why| usage(format!("{dir}: {why}")))?;
+        SafeFile::create_private_dir(Path::new(dir))
+            .map_err(|why| usage(format!("{dir}: {why}")))?;
         let names: Vec<String> = files.iter().map(|file| file.filename.clone()).collect();
         files.sort_by_key(|file| (file.filename.clone(), file.created.clone()));
         let mut out = String::new();
@@ -100,7 +102,7 @@ impl Attachments<'_> {
             let path = Self::inside(Path::new(dir), &kept)?;
             if fs::metadata(&path).map_or(true, |meta| meta.len() != file.size) {
                 let bytes = self.board.attachment_bytes(id).map_err(failure)?;
-                fs::write(&path, bytes)
+                SafeFile::write_private(&path, &bytes)
                     .map_err(|why| usage(format!("{}: {why}", path.display())))?;
             }
             let line = format!(

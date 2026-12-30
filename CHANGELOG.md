@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Enforce private permissions on state files and Jira exports
+
+- **Fixed** Early state folders, logs, settings, session files, and exported Jira files now use private permissions from creation.
+  The app creates new `~/.pr-watch`, `logs`, `sessions`, and `tickets_dir` folders with `0o700` permissions on Unix and owner-only ACLs on Windows.
+- **Fixed** `config.json`, log files, session `.meta.json`, `.screen`, and `.keys` files, and exported Jira XML, attachment, description, and `.jira-seen.json` files now use `0o600` permissions.
+
 ### Removed unsafe code from awake clock
 
 - **Fixed** Nothing changes for you, only internal cleanup. `AwakeClock::now` on Windows now calls `winsafe::QueryUnbiasedInterruptTime` instead of an `unsafe` `windows_sys` call.

@@ -338,7 +338,7 @@ impl<'a> ConfigFile<'a> {
         if backup && file.exists() {
             let target = if old.is_ok() { "bak" } else { "broken" };
             let bytes = fs::read(&file).map_err(Error::NoBackup)?;
-            SafeFile::write(&file.with_extension(format!("json.{target}")), &bytes)
+            SafeFile::write_private(&file.with_extension(format!("json.{target}")), &bytes)
                 .map_err(Error::NoBackup)?;
         }
         let mut written = clean.clone();
@@ -349,9 +349,11 @@ impl<'a> ConfigFile<'a> {
             step: "settings are not saved",
             why,
         })?;
-        SafeFile::write(&file, format!("{text}\n").as_bytes()).map_err(|why| Error::NotSaved {
-            path: file.clone(),
-            why,
+        SafeFile::write_private(&file, format!("{text}\n").as_bytes()).map_err(|why| {
+            Error::NotSaved {
+                path: file.clone(),
+                why,
+            }
         })?;
         if let Ok(Some(old)) = old {
             let said = Changes::between(&old, clean).said();

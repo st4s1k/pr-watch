@@ -81,7 +81,7 @@ impl Settings {
             step: "config is not saved",
             why,
         })?;
-        SafeFile::write(&file, format!("{text}\n").as_bytes())
+        SafeFile::write_private(&file, format!("{text}\n").as_bytes())
             .map_err(|why| ConfigError::NotSaved { path: file, why })
     }
 

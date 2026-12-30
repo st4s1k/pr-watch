@@ -8,6 +8,7 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Failure, Reply};
+use prw_types::safefile::SafeFile;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 
@@ -55,11 +56,12 @@ impl<'a> Export<'a> {
     }
 
     fn write(file: &Path, text: &str) -> Result<(), Failure> {
-        if let Some(folder) = file.parent() {
-            fs::create_dir_all(folder)
+        if let Some(folder) = file.parent().filter(|p| !p.as_os_str().is_empty()) {
+            SafeFile::create_private_dir(folder)
                 .map_err(|why| usage(format!("{}: {why}", folder.display())))?;
         }
-        fs::write(file, text).map_err(|why| usage(format!("{}: {why}", file.display())))
+        SafeFile::write_private(file, text.as_bytes())
+            .map_err(|why| usage(format!("{}: {why}", file.display())))
     }
 
     pub fn fetch(&self, key: &str, file: Option<&str>) -> Reply {
@@ -160,6 +162,8 @@ impl<'a> Export<'a> {
         if filing.is_external(&dir) {
             eprintln!("{}", Filing::why_external(&service, &root, &team, our_team));
         }
+        SafeFile::create_private_dir(filing.dir())
+            .map_err(|why| usage(format!("{}: {why}", filing.dir().display())))?;
         if !epic.is_empty()
             && dir
                 .parent()

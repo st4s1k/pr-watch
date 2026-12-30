@@ -19,6 +19,36 @@ fn a_viewer_too_slow_for_its_frames_is_let_go_so_it_attaches_again() {
 
 #[cfg(unix)]
 #[test]
+fn host_write_meta_uses_private_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = prw_types::fresh_dir("prw-host-meta-private");
+    let state = StateDir::new(root.join("state"));
+    let host = Host::new(&state);
+    host.write_meta("meta-priv", Some(42));
+    let meta = host.meta_path("meta-priv");
+
+    assert_eq!(
+        std::fs::metadata(&*state).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(meta.parent().unwrap())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(&meta).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(unix)]
+#[test]
 fn host_kills_pgid_and_writes_meta_json() {
     use crate::session::client::Client;
     use crate::session::hoststart::HostStart;

@@ -270,3 +270,43 @@ fn a_form_saved_over_a_half_edit_is_refused_and_the_edit_stays() {
 fn a_form_saved_over_a_list_is_refused_and_the_list_stays() {
     a_form_saved_over_what_is_no_config_is_refused("list", "[]");
 }
+
+#[cfg(unix)]
+#[test]
+fn save_merged_writes_config_and_backup_with_private_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = fresh_dir("prw-file-private-perms");
+    let state_dir = StateDir::new(root.join("state"));
+    let first = json!({"me": "ann", "jira_team": "platform"});
+    let second = json!({"me": "ann", "jira_team": "billing"});
+
+    ConfigFile::of(&state_dir)
+        .save_merged(None, &first, true, "test")
+        .unwrap();
+    ConfigFile::of(&state_dir)
+        .save_merged(Some(&first), &second, true, "test")
+        .unwrap();
+
+    assert_eq!(
+        fs::metadata(&*state_dir).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(
+        fs::metadata(state_dir.config())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+    assert_eq!(
+        fs::metadata(state_dir.config().with_extension("json.bak"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+    let _ = fs::remove_dir_all(&root);
+}

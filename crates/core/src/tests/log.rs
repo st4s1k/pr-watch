@@ -131,3 +131,83 @@ fn silenced_state_dir_does_not_recreate_logs_after_purge() {
     assert!(!state.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn jira_exports_and_early_logs_use_private_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = prw_types::fresh_dir("prw-early-private-perms");
+    let log_state = StateDir::new(root.join("log-state"));
+    Logs::new(&log_state).line(ACTIONS, "early boot line");
+    assert_eq!(
+        std::fs::metadata(&*log_state).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(log_state.logs())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(log_state.log(ACTIONS))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+
+    let cfg_state = StateDir::new(root.join("cfg-state"));
+    crate::config::Settings::put(&cfg_state, &["check_interval"], serde_json::json!(60)).unwrap();
+    assert_eq!(
+        std::fs::metadata(&*cfg_state).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(cfg_state.config())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+
+    let screen_state = StateDir::new(root.join("screen-state"));
+    let id: prw_types::sessionid::SessionId = "build-ord-1".parse().unwrap();
+    crate::session::last::LastScreens::new(&screen_state).keep(
+        &id,
+        &serde_json::json!({"text": "secret scrollback"}),
+        "done",
+        100,
+    );
+    assert_eq!(
+        std::fs::metadata(&*screen_state)
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(screen_state.join("sessions"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(screen_state.session_screen(&id))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -7665,9 +7665,6 @@ mod safe_file_writes {
         ("crates/core/src/sessionskills.rs", 1),
         ("crates/features/chat/src/attach.rs", 1),
         ("crates/features/install/src/merge.rs", 2),
-        ("crates/features/jira/src/attachments.rs", 1),
-        ("crates/features/jira/src/description.rs", 1),
-        ("crates/features/jira/src/export.rs", 1),
         ("crates/features/reads/src/prtext.rs", 2),
         ("crates/features/sessions/src/compose.rs", 1),
     ];

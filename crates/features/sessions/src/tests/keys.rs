@@ -100,3 +100,39 @@ fn a_task_under_an_epic_leaves_the_epic_and_its_other_tasks_out() {
     });
     assert_eq!(Keys::keys_of("ORD-1", &data), ["ORD-1"]);
 }
+
+#[cfg(unix)]
+#[test]
+fn session_keys_are_written_with_private_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = fresh_dir("prw-keys-private-perms");
+    let state_dir = StateDir::new(root.join("state"));
+    let conn = store::open(&state_dir.db()).unwrap();
+    let record = Record {
+        kind: Kind::Build,
+        key: SessionKey::parse("ORD-5"),
+        ..Record::new("build-ord-5".parse().unwrap())
+    };
+
+    Keys {
+        state_dir: &state_dir,
+        conn: &conn,
+    }
+    .at_launch(&record);
+
+    let file = state_dir.session_keys(&record.id);
+    assert_eq!(
+        fs::metadata(file.parent().unwrap())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    assert_eq!(
+        fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let _ = fs::remove_dir_all(&root);
+}

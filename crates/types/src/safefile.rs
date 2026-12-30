@@ -64,6 +64,45 @@ impl SafeFile {
         Self::write_inner(path, bytes, WriteMode::Private)
     }
 
+    pub fn open_private_append(path: &Path) -> std::io::Result<fs::File> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+            let file = OpenOptions::new()
+                .create(true)
+                .append(true)
+                .mode(0o600)
+                .open(path)?;
+            if file.metadata()?.permissions().mode() & 0o7_777 != 0o600 {
+                file.set_permissions(fs::Permissions::from_mode(0o600))?;
+            }
+            Ok(file)
+        }
+        #[cfg(windows)]
+        {
+            match OpenOptions::new().append(true).open(path) {
+                Ok(file) => Ok(file),
+                Err(why) if why.kind() == std::io::ErrorKind::NotFound => {
+                    match OpenOptions::new().create_new(true).append(true).open(path) {
+                        Ok(file) => {
+                            Self::set_owner_only_acl(path, false)?;
+                            Ok(file)
+                        }
+                        Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists => {
+                            OpenOptions::new().append(true).open(path)
+                        }
+                        Err(why) => Err(why),
+                    }
+                }
+                Err(why) => Err(why),
+            }
+        }
+        #[cfg(all(not(unix), not(windows)))]
+        {
+            OpenOptions::new().create(true).append(true).open(path)
+        }
+    }
+
     pub fn create_missing_dirs(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
         let clean: PathBuf = dir.components().collect();
         let mut missing = Vec::new();
@@ -136,7 +175,8 @@ impl SafeFile {
     }
 
     pub fn create_private_dir(dir: &Path) -> std::io::Result<()> {
-        Self::create_private_dir_except(dir, None).map(|_| ())
+        let temp = HostPath::canonical_or(&std::env::temp_dir());
+        Self::create_private_dir_except(dir, Some(&temp)).map(|_| ())
     }
 
     pub fn create_private_dir_except(dir: &Path, skip: Option<&Path>) -> std::io::Result<usize> {
@@ -296,17 +336,18 @@ impl SafeFile {
     }
 
     fn write_inner(path: &Path, bytes: &[u8], mode: WriteMode) -> std::io::Result<()> {
-        Self::place(path, |temp| {
+        let private = matches!(mode, WriteMode::Private);
+        Self::place_with_mode(path, private, |temp| {
             let mut options = OpenOptions::new();
             options.write(true).create_new(true);
             #[cfg(unix)]
-            if matches!(mode, WriteMode::Private) {
+            if private {
                 use std::os::unix::fs::OpenOptionsExt;
                 options.mode(0o600);
             }
             let mut file = options.open(temp)?;
             #[cfg(unix)]
-            if matches!(mode, WriteMode::Private) {
+            if private {
                 use std::os::unix::fs::PermissionsExt;
                 file.set_permissions(fs::Permissions::from_mode(0o600))?;
             }
@@ -314,7 +355,7 @@ impl SafeFile {
             file.sync_all()?;
             drop(file);
             #[cfg(windows)]
-            if matches!(mode, WriteMode::Private) {
+            if private {
                 Self::set_owner_only_acl(temp, false)?;
             }
             if matches!(mode, WriteMode::KeepExisting) {
@@ -330,8 +371,25 @@ impl SafeFile {
         path: &Path,
         make: impl FnOnce(&Path) -> std::io::Result<()>,
     ) -> std::io::Result<()> {
+        Self::place_with_mode(path, false, make)
+    }
+
+    fn place_with_mode(
+        path: &Path,
+        private: bool,
+        make: impl FnOnce(&Path) -> std::io::Result<()>,
+    ) -> std::io::Result<()> {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            fs::create_dir_all(parent)?;
+            if private {
+                let created = Self::create_missing_dirs(parent)?;
+                if !created.is_empty() {
+                    let clean: PathBuf = parent.components().collect();
+                    let temp = HostPath::canonical_or(&std::env::temp_dir());
+                    Self::harden_created_dirs(&created, &clean, Some(&temp))?;
+                }
+            } else {
+                fs::create_dir_all(parent)?;
+            }
         }
         let temp = Self::temp_path(path);
         let result = make(&temp).and_then(|()| fs::rename(&temp, path));

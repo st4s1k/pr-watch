@@ -352,7 +352,10 @@ impl<'a> Host<'a> {
         let host_pid = std::process::id();
         let pid = child_pid.unwrap_or(host_pid);
         let body = json!({"name": id, "pid": pid, "host_pid": host_pid}).to_string();
-        prw_core::safefile::SafeFile::write(&path, body.as_bytes()).or_log("session meta");
+        if let Some(folder) = path.parent() {
+            prw_core::safefile::SafeFile::create_private_dir(folder).or_log("session meta");
+        }
+        prw_core::safefile::SafeFile::write_private(&path, body.as_bytes()).or_log("session meta");
     }
 
     fn remove_meta(&self, id: &str) {

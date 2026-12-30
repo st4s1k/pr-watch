@@ -93,3 +93,73 @@ fn attachments_reject_traversal_ids_and_filenames() {
     }
     let _ = fs::remove_dir_all(folder);
 }
+
+#[cfg(unix)]
+#[test]
+fn jira_exports_and_early_logs_use_private_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use crate::export::Export;
+    use crate::Filing;
+    use prw_types::statedir::StateDir;
+
+    let root = prw_types::fresh_dir("prw-jira-private-perms");
+    let state_dir = StateDir::new(root.join("state"));
+    let tickets_dir = root.join("tickets");
+    prw_core::config::Settings::put(
+        &state_dir,
+        &["tickets_dir"],
+        json!(tickets_dir.to_string_lossy().into_owned()),
+    )
+    .unwrap();
+    prw_core::config::Settings::put(&state_dir, &["jira_team"], json!("Mine")).unwrap();
+    prw_core::config::Settings::put(
+        &state_dir,
+        &["repos"],
+        json!([{"repo": "acme/acme-orders", "name": "orders"}]),
+    )
+    .unwrap();
+
+    let mut board = board_with_attachments(
+        json!([{"id": "5",
+            "filename": "spec.txt", "size": 6, "created": "2026-10-28",
+            "author": {"displayName": "Ann"}}]),
+        Some(("5", b"secret")),
+    );
+    board.expect_export_xml().returning(|key| {
+        Ok(if key.as_str() == "PRJ-100" {
+            "<rss><channel><item><key id=\"1\">PRJ-100</key><type id=\"5\">Epic</type></item></channel></rss>".into()
+        } else {
+            "<rss><channel><item><key id=\"1\">PRJ-1</key><type id=\"5\">Story</type><parent id=\"9\">PRJ-100</parent></item></channel></rss>".into()
+        })
+    });
+    let filing = Filing::of(&state_dir).unwrap();
+    Export::new(&board, None, &state_dir)
+        .sync(&filing, "PRJ-1", Some("acme-orders"))
+        .unwrap();
+
+    let epic_dir = tickets_dir.join("acme-orders").join("PRJ-100");
+    let story_dir = epic_dir.join("PRJ-1");
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+
+    assert_eq!(mode(&tickets_dir), 0o700);
+    assert_eq!(mode(&tickets_dir.join("acme-orders")), 0o700);
+    assert_eq!(mode(&epic_dir), 0o700);
+    assert_eq!(mode(&story_dir), 0o700);
+    assert_eq!(mode(&epic_dir.join("PRJ-100.xml")), 0o600);
+    assert_eq!(mode(&story_dir.join("PRJ-1.xml")), 0o600);
+
+    let att_dir = story_dir.join("attachments");
+    let att_dir_str = att_dir.to_string_lossy().into_owned();
+    Attachments {
+        board: &board,
+        key: "PRJ-1",
+        dir: &att_dir_str,
+    }
+    .save()
+    .unwrap();
+    assert_eq!(mode(&att_dir), 0o700);
+    assert_eq!(mode(&att_dir.join("spec.txt")), 0o600);
+
+    let _ = fs::remove_dir_all(&root);
+}

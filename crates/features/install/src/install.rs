@@ -1,9 +1,9 @@
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
-use std::fs;
 
 use prw_core::programs::Programs;
+use prw_types::safefile::SafeFile;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
@@ -42,7 +42,7 @@ impl Install<'_> {
     ) -> Result<Vec<String>, Error> {
         let mut lines = Vec::new();
         if !self.dry {
-            fs::create_dir_all(state_dir).map_err(|why| Error::NotMade {
+            SafeFile::create_private_dir(state_dir).map_err(|why| Error::NotMade {
                 path: state_dir.to_path_buf(),
                 why,
             })?;

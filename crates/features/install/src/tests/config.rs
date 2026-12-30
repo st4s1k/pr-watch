@@ -87,3 +87,37 @@ fn broken_config_propagates_parse_error_without_overwriting_file() {
     assert_eq!(std::fs::read_to_string(state_dir.config()).unwrap(), broken);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn install_run_creates_private_state_dir_and_config_file() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = fresh_dir("prw-install-private-perms");
+    let state_dir = StateDir::new(root.join("state"));
+    let programs = crate::check::tests::tools_found();
+    let account = crate::check::tests::signed_in();
+
+    let install = crate::install::Install {
+        host: "github.com",
+        repos: &["acme/api"],
+        ..crate::install::Install::default()
+    };
+    install
+        .run(&state_dir, &programs, None, Ok(&account))
+        .unwrap();
+
+    assert_eq!(
+        std::fs::metadata(&*state_dir).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(state_dir.config())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

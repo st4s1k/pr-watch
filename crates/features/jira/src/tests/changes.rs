@@ -203,6 +203,29 @@ fn changes_prints_utc_times_and_skips_403_keys() {
     let _ = fs::remove_dir_all(tickets);
 }
 
+#[cfg(unix)]
+#[test]
+fn changes_mark_uses_private_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tickets = prw_types::fresh_dir("prw-changes-private-perms").join("tickets");
+    let _ = report(&board("2026-10-28T10:00:00.000+0000"), &tickets, true);
+
+    assert_eq!(
+        fs::metadata(&tickets).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(
+        fs::metadata(tickets.join(".jira-seen.json"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+    let _ = fs::remove_dir_all(tickets.parent().unwrap());
+}
+
 mod random_texts {
     use proptest::prelude::*;
     use testkit::Texts;

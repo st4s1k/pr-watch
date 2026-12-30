@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::time::Duration;
 
 pub struct AwakeClock;
@@ -11,17 +13,7 @@ impl AwakeClock {
 
     #[cfg(windows)]
     pub fn now() -> Duration {
-        let mut ticks: u64 = 0;
-        let ok = unsafe {
-            windows_sys::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime(
-                &raw mut ticks,
-            )
-        };
-        if ok != 0 {
-            Self::from_100ns(ticks)
-        } else {
-            Duration::ZERO
-        }
+        winsafe::QueryUnbiasedInterruptTime().map_or(Duration::ZERO, Self::from_100ns)
     }
 
     #[cfg(not(windows))]
@@ -33,3 +25,7 @@ impl AwakeClock {
         ORIGIN.get_or_init(Instant::now).elapsed()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/awakeclock.rs"]
+mod tests;

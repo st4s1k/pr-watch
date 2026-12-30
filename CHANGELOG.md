@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from awake clock
+
+- **Fixed** Nothing changes for you, only internal cleanup. `AwakeClock::now` on Windows now calls `winsafe::QueryUnbiasedInterruptTime` instead of an `unsafe` `windows_sys` call.
+- **Changed** `awakeclock.rs` now forbids `unsafe_code` at compile time and adds regression tests for monotonic readings and tick conversion.
+
 ### Clear special mode bits on private folders
 
 - **Fixed** Private folders created or checked by `SafeFile::create_private_dir` now clear sticky, setuid, and setgid bits down to `0o700`.

@@ -33,6 +33,7 @@ libproc.workspace = true
 [target.'cfg(windows)'.dependencies]
 win-custody.workspace = true
 windows-sys.workspace = true
+winsafe.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

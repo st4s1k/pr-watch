@@ -40,3 +40,50 @@ fn a_run_home_sets_home_and_keeps_the_toolchain_homes_of_the_real_one() {
     assert_eq!(get("RUSTUP_HOME"), Some("/set/rustup".into()));
     let _ = fs::remove_dir_all(&temp);
 }
+
+fn has_unsafe_token(line: &str) -> bool {
+    let mut rest = line;
+    while let Some(pos) = rest.find("unsafe") {
+        let before_ok = pos == 0
+            || !rest.as_bytes()[pos - 1].is_ascii_alphanumeric()
+                && rest.as_bytes()[pos - 1] != b'_';
+        let after = &rest[pos + "unsafe".len()..];
+        let after_ok = after
+            .as_bytes()
+            .first()
+            .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_');
+        if before_ok && after_ok {
+            let trimmed_after = after.trim_start();
+            if trimmed_after.starts_with('{')
+                || trimmed_after.starts_with("fn ")
+                || trimmed_after.starts_with("impl ")
+                || trimmed_after.starts_with("trait ")
+            {
+                return true;
+            }
+        }
+        rest = after;
+    }
+    false
+}
+
+#[test]
+fn accounthome_avoids_unsafe_zeroed_init() {
+    let source = include_str!("../src/accounthome.rs");
+    let hits: Vec<(usize, &str)> = source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| line.contains("mem::zeroed") && has_unsafe_token(line))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "accounthome.rs must not use unsafe std::mem::zeroed, found: {hits:?}"
+    );
+    #[cfg(unix)]
+    {
+        let real = AccountHome::path().expect("unix account home path");
+        assert!(real.is_absolute(), "{}", real.display());
+        assert!(real.is_dir(), "{}", real.display());
+    }
+}

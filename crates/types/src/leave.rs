@@ -10,7 +10,9 @@ impl LoginReply {
     }
 
     pub fn send(&self, outcome: Option<Result<(), String>>) {
-        let _ = self.0.try_send(outcome);
+        if let Err(why) = self.0.try_send(outcome) {
+            eprintln!("leave: sending login reply failed: {why}");
+        }
     }
 }
 

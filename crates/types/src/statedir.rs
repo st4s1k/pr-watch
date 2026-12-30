@@ -309,7 +309,9 @@ impl StateDir {
 
     pub fn turn_scratch(&self) -> PathBuf {
         let dir = self.join("scratch");
-        let _ = std::fs::create_dir_all(&dir);
+        if let Err(why) = std::fs::create_dir_all(&dir) {
+            eprintln!("statedir: creating {}: {why}", dir.display());
+        }
         dir
     }
 }
@@ -353,7 +355,14 @@ pub fn fresh_dir(stem: &str) -> PathBuf {
         .map(|c| if r#"<>:"/\|?*"#.contains(c) { '-' } else { c })
         .collect();
     let dir = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(err) = std::fs::remove_dir_all(&dir) {
+        assert_eq!(
+            err.kind(),
+            std::io::ErrorKind::NotFound,
+            "{}: {err}",
+            dir.display()
+        );
+    }
     std::fs::create_dir_all(&dir).unwrap_or_else(|err| panic!("{}: {err}", dir.display()));
     dir
 }

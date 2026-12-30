@@ -50,12 +50,13 @@ thread_local! {
 pub struct Loads;
 
 impl Loads {
+    #[cfg(any(test, feature = "mocks"))]
     pub fn note(load: Load) {
-        #[cfg(any(test, feature = "mocks"))]
         COUNTS.with(|counts| counts[load as usize].set(counts[load as usize].get() + 1));
-        #[cfg(not(any(test, feature = "mocks")))]
-        let _ = load;
     }
+
+    #[cfg(not(any(test, feature = "mocks")))]
+    pub fn note(_load: Load) {}
 
     #[cfg(any(test, feature = "mocks"))]
     pub fn reset() {

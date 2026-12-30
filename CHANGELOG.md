@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in types
+
+- **Changed** Nothing changes for you, only internal code. `crates/types` now handles or reports file, process, and channel errors and builds strings directly instead of dropping 16 results.
+
 ### Handle silent error drops in settings
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/settings` now logs failed broken-preset renames and builds strings directly instead of discarding 15 results.

@@ -142,34 +142,48 @@ impl SafeFile {
     pub fn create_private_dir_except(dir: &Path, skip: Option<&Path>) -> std::io::Result<usize> {
         let clean: PathBuf = dir.components().collect();
         let created = Self::create_missing_dirs(&clean)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mut count = 0;
-            let extra = (created.last().map(PathBuf::as_path) != Some(clean.as_path()))
-                .then_some(clean.as_path());
-            for path in created.iter().map(PathBuf::as_path).chain(extra) {
-                let real = HostPath::canonical(path)?;
-                if skip == Some(real.as_path()) {
-                    continue;
-                }
-                if fs::metadata(&real)?.permissions().mode() & 0o777 != 0o700 {
-                    Self::set_private_dir_mode(&real)?;
-                    count += 1;
-                }
+        Self::harden_created_dirs(&created, &clean, skip)
+    }
+
+    #[cfg(unix)]
+    fn harden_created_dirs(
+        created: &[PathBuf],
+        clean: &Path,
+        skip: Option<&Path>,
+    ) -> std::io::Result<usize> {
+        use std::os::unix::fs::PermissionsExt;
+        let mut count = 0;
+        let extra = (created.last().map(PathBuf::as_path) != Some(clean)).then_some(clean);
+        for path in created.iter().map(PathBuf::as_path).chain(extra) {
+            let real = HostPath::canonical(path)?;
+            if skip == Some(real.as_path()) {
+                continue;
             }
-            Ok(count)
+            if fs::metadata(&real)?.permissions().mode() & 0o777 != 0o700 {
+                Self::set_private_dir_mode(&real)?;
+                count += 1;
+            }
         }
-        #[cfg(windows)]
-        {
-            let hardened = HARDENED_DIRS.get_or_init(|| Mutex::new(HashSet::new()));
-            Self::harden_paths_once(hardened, &created, &clean, skip, Self::set_private_dir_mode)
-        }
-        #[cfg(all(not(unix), not(windows)))]
-        {
-            let _ = (created, skip);
-            Ok(0)
-        }
+        Ok(count)
+    }
+
+    #[cfg(windows)]
+    fn harden_created_dirs(
+        created: &[PathBuf],
+        clean: &Path,
+        skip: Option<&Path>,
+    ) -> std::io::Result<usize> {
+        let hardened = HARDENED_DIRS.get_or_init(|| Mutex::new(HashSet::new()));
+        Self::harden_paths_once(hardened, created, clean, skip, Self::set_private_dir_mode)
+    }
+
+    #[cfg(all(not(unix), not(windows)))]
+    fn harden_created_dirs(
+        _created: &[PathBuf],
+        _clean: &Path,
+        _skip: Option<&Path>,
+    ) -> std::io::Result<usize> {
+        Ok(0)
     }
 
     pub fn set_private_file_mode(path: &Path) -> std::io::Result<()> {
@@ -180,22 +194,21 @@ impl SafeFile {
         Self::set_private_mode(dir, true)
     }
 
+    #[cfg(unix)]
     fn set_private_mode(path: &Path, directory: bool) -> std::io::Result<()> {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = if directory { 0o700 } else { 0o600 };
-            fs::set_permissions(path, fs::Permissions::from_mode(mode))
-        }
-        #[cfg(windows)]
-        {
-            Self::set_owner_only_acl(path, directory)
-        }
-        #[cfg(all(not(unix), not(windows)))]
-        {
-            let _ = (path, directory);
-            Ok(())
-        }
+        use std::os::unix::fs::PermissionsExt;
+        let mode = if directory { 0o700 } else { 0o600 };
+        fs::set_permissions(path, fs::Permissions::from_mode(mode))
+    }
+
+    #[cfg(windows)]
+    fn set_private_mode(path: &Path, directory: bool) -> std::io::Result<()> {
+        Self::set_owner_only_acl(path, directory)
+    }
+
+    #[cfg(all(not(unix), not(windows)))]
+    fn set_private_mode(_path: &Path, _directory: bool) -> std::io::Result<()> {
+        Ok(())
     }
 
     pub fn windows_acl_args(path: &Path, owner: &str, directory: bool) -> Vec<OsString> {
@@ -250,8 +263,14 @@ impl SafeFile {
                 break status;
             }
             if Instant::now() >= deadline {
-                let _ = child.kill();
-                let _ = child.wait();
+                if let Err(why) = child.kill() {
+                    if why.kind() != std::io::ErrorKind::InvalidInput {
+                        eprintln!("safefile: killing timed-out icacls failed: {why}");
+                    }
+                }
+                if let Err(why) = child.wait() {
+                    eprintln!("safefile: waiting for timed-out icacls failed: {why}");
+                }
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::TimedOut,
                     "icacls timed out",
@@ -317,11 +336,19 @@ impl SafeFile {
         let temp = Self::temp_path(path);
         let result = make(&temp).and_then(|()| fs::rename(&temp, path));
         if result.is_err() {
-            let _ = fs::remove_file(&temp);
+            Self::remove_temp(&temp);
         } else {
             Self::sweep_dead_temps(path);
         }
         result
+    }
+
+    fn remove_temp(path: &Path) {
+        if let Err(why) = fs::remove_file(path) {
+            if why.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("safefile: removing temp {}: {why}", path.display());
+            }
+        }
     }
 
     fn sweep_dead_temps(path: &Path) {
@@ -341,7 +368,7 @@ impl SafeFile {
                 continue;
             };
             if temp.of == name && !Computer::alive(temp.pid) {
-                let _ = fs::remove_file(entry.path());
+                Self::remove_temp(&entry.path());
             }
         }
     }

@@ -112,8 +112,13 @@ impl Spans {
             last_look: Some(now),
             spans: self.done.clone(),
         };
-        if let Ok(bytes) = serde_json::to_vec(&saved) {
-            let _ = SafeFile::write(path, &bytes);
+        match serde_json::to_vec(&saved) {
+            Ok(bytes) => {
+                if let Err(why) = SafeFile::write(path, &bytes) {
+                    eprintln!("uncounted: saving {}: {why}", path.display());
+                }
+            }
+            Err(why) => eprintln!("uncounted: encoding {}: {why}", path.display()),
         }
         self.saved_at = Some(now);
     }
@@ -169,7 +174,11 @@ pub fn tick_at(wall: i64, awake: Duration) {
 pub fn reset() {
     let Ok(mut spans) = SPANS.lock() else { return };
     if let Some(path) = spans.kept_in.take() {
-        let _ = fs::remove_file(path);
+        if let Err(why) = fs::remove_file(&path) {
+            if why.kind() != io::ErrorKind::NotFound {
+                eprintln!("uncounted: removing {}: {why}", path.display());
+            }
+        }
     }
     *spans = Spans::default();
 }

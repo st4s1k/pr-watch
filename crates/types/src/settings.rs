@@ -1,5 +1,3 @@
-use std::fmt::Write as _;
-
 use crate::clock;
 use crate::computer::Computer;
 use crate::gitlogin::GitLogin;
@@ -99,12 +97,15 @@ impl Repo {
     }
 
     pub fn blob_url(&self, head: &str, file: &str, line: Option<u32>) -> String {
+        const HEX: &[u8; 16] = b"0123456789ABCDEF";
         let mut path = String::new();
         for byte in file.bytes() {
             if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
                 path.push(char::from(byte));
             } else {
-                let _ = write!(path, "%{byte:02X}");
+                path.push('%');
+                path.push(char::from(HEX[usize::from(byte >> 4)]));
+                path.push(char::from(HEX[usize::from(byte & 0x0F)]));
             }
         }
         let at = line.map(|line| format!("#L{line}")).unwrap_or_default();

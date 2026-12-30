@@ -6,7 +6,7 @@ pub struct Binary;
 
 impl Binary {
     pub fn set(name: &'static str) {
-        let _ = NAME.set(name);
+        NAME.get_or_init(|| name);
     }
 
     pub fn name() -> &'static str {

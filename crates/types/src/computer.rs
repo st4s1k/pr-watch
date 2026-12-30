@@ -95,46 +95,45 @@ impl Computer {
         footprint_bytes()
     }
 
+    #[cfg(unix)]
     pub fn alive(pid: u32) -> bool {
-        #[cfg(unix)]
-        {
-            let Some(pid) = i32::try_from(pid).ok().filter(|&p| p > 0) else {
-                return false;
-            };
-            let found = unsafe { libc::kill(pid, 0) };
-            found == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
-        }
-        #[cfg(windows)]
-        {
-            use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, WAIT_TIMEOUT};
-            use windows_sys::Win32::System::Threading::{
-                OpenProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION,
-                PROCESS_SYNCHRONIZE,
-            };
+        let Some(pid) = i32::try_from(pid).ok().filter(|&p| p > 0) else {
+            return false;
+        };
+        let found = unsafe { libc::kill(pid, 0) };
+        found == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+    }
 
-            if pid == 0 {
-                return false;
-            }
-            let handle = unsafe {
-                OpenProcess(
-                    PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
-                    0,
-                    pid,
-                )
-            };
-            if handle.is_null() {
-                return std::io::Error::last_os_error().raw_os_error()
-                    == i32::try_from(ERROR_ACCESS_DENIED).ok();
-            }
-            let status = unsafe { WaitForSingleObject(handle, 0) };
-            unsafe { CloseHandle(handle) };
-            status == WAIT_TIMEOUT
+    #[cfg(windows)]
+    pub fn alive(pid: u32) -> bool {
+        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, WAIT_TIMEOUT};
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION,
+            PROCESS_SYNCHRONIZE,
+        };
+
+        if pid == 0 {
+            return false;
         }
-        #[cfg(not(any(unix, windows)))]
-        {
-            let _ = pid;
-            true
+        let handle = unsafe {
+            OpenProcess(
+                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
+                0,
+                pid,
+            )
+        };
+        if handle.is_null() {
+            return std::io::Error::last_os_error().raw_os_error()
+                == i32::try_from(ERROR_ACCESS_DENIED).ok();
         }
+        let status = unsafe { WaitForSingleObject(handle, 0) };
+        unsafe { CloseHandle(handle) };
+        status == WAIT_TIMEOUT
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    pub fn alive(_pid: u32) -> bool {
+        true
     }
 }
 

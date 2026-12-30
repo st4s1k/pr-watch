@@ -22,7 +22,7 @@ use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
 use prw_types::statedir::StateDir;
 
-pub const MARKS: [&str; 24] = [
+pub const MARKS: [&str; 25] = [
     "CLAUDECODE",
     "CLAUDE_PID",
     "CLAUDE_EFFORT",
@@ -30,6 +30,7 @@ pub const MARKS: [&str; 24] = [
     "ANTIGRAVITY_AGENT",
     "ANTIGRAVITY_AGENTAPI_EXE",
     "ANTIGRAVITY_APP_DATA_DIR",
+    "ANTIGRAVITY_CLI_ALIAS",
     "ANTIGRAVITY_CONVERSATION_ID",
     "ANTIGRAVITY_CSRF_TOKEN",
     "ANTIGRAVITY_LS_ADDRESS",
@@ -48,6 +49,32 @@ pub const MARKS: [&str; 24] = [
     "TMUX",
     "TMUX_PANE",
 ];
+
+pub const AGENT_SESSION_MARKS: [&str; 11] = [
+    "PR_WATCH_BACKGROUND",
+    "PRW_SESSION_KIND",
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "AI_AGENT",
+    "ANTIGRAVITY_AGENT",
+    "ANTIGRAVITY_CLI_ALIAS",
+    "ANTIGRAVITY_CONVERSATION_ID",
+    "ANTIGRAVITY_TRAJECTORY_ID",
+];
+
+pub fn in_agent_session() -> bool {
+    AGENT_SESSION_MARKS
+        .iter()
+        .any(|name| std::env::var(name).is_ok_and(|value| !value.trim().is_empty()))
+}
+
+pub fn clear_agent_session_marks() {
+    for key in AGENT_SESSION_MARKS {
+        std::env::remove_var(key);
+    }
+}
 
 pub fn clear_marks() {
     for key in MARKS {

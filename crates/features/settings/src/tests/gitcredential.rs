@@ -2,11 +2,13 @@ use std::io::Cursor;
 
 use prw_action::action::GitCredential as Verb;
 use prw_core::githost::MockGitHost;
+use prw_core::session::env::clear_agent_session_marks;
 
 use super::GitCredential;
 
 #[test]
 fn get_prints_username_and_password_for_a_host_with_a_token() {
+    clear_agent_session_marks();
     let mut host = MockGitHost::new();
     host.expect_credential()
         .withf(|name| name == "ghe.example.com")
@@ -21,6 +23,7 @@ fn get_prints_username_and_password_for_a_host_with_a_token() {
 
 #[test]
 fn get_prints_nothing_without_a_token_or_host() {
+    clear_agent_session_marks();
     let mut host = MockGitHost::new();
     host.expect_credential().returning(|_| None);
     let out = GitCredential::new(Some(&host))
@@ -33,6 +36,7 @@ fn get_prints_nothing_without_a_token_or_host() {
 
 #[test]
 fn get_prints_nothing_unless_protocol_is_https() {
+    clear_agent_session_marks();
     let host = MockGitHost::new();
     for input in [
         "protocol=http\nhost=ghe.example.com\n\n",
@@ -45,6 +49,7 @@ fn get_prints_nothing_unless_protocol_is_https() {
 
 #[test]
 fn store_and_erase_print_nothing_and_do_not_read_keychain() {
+    clear_agent_session_marks();
     let host = MockGitHost::new();
     for verb in [Verb::Store, Verb::Erase] {
         let out = GitCredential::new(Some(&host)).run(verb, Cursor::new("host=github.com\n"));
@@ -68,8 +73,7 @@ fn get_refuses_inside_agent_sessions_without_reading_keychain() {
         (None, Some("review")),
         (Some("session-1"), Some("review")),
     ] {
-        std::env::remove_var("PR_WATCH_BACKGROUND");
-        std::env::remove_var("PRW_SESSION_KIND");
+        clear_agent_session_marks();
         if let Some(value) = bg {
             std::env::set_var("PR_WATCH_BACKGROUND", value);
         }
@@ -82,6 +86,18 @@ fn get_refuses_inside_agent_sessions_without_reading_keychain() {
         );
         assert_eq!(out, "", "bg={bg:?} kind={kind:?}");
     }
-    std::env::remove_var("PR_WATCH_BACKGROUND");
-    std::env::remove_var("PRW_SESSION_KIND");
+    for (key, value) in [
+        ("CLAUDECODE", "1"),
+        ("CLAUDE_CODE_ENTRYPOINT", "cli"),
+        ("ANTIGRAVITY_CLI_ALIAS", "agy"),
+    ] {
+        clear_agent_session_marks();
+        std::env::set_var(key, value);
+        let out = GitCredential::new(Some(&host)).run(
+            Verb::Get,
+            Cursor::new("protocol=https\nhost=ghe.example.com\n\n"),
+        );
+        assert_eq!(out, "", "{key}={value}");
+    }
+    clear_agent_session_marks();
 }

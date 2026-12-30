@@ -475,6 +475,8 @@ fn chat_launch_has_no_guard_only_prw_allow_and_bypass_mode() {
     for expected in [
         "Bash(pr-watch git-credential:*)",
         "Bash(ticket-workflow git-credential:*)",
+        "Bash(*git-credential*)",
+        "Bash(*jira*credential*)",
     ] {
         assert!(chat_deny.contains(&expected), "{chat_deny:?}");
     }
@@ -517,6 +519,55 @@ fn chat_launch_has_no_guard_only_prw_allow_and_bypass_mode() {
         .windows(2)
         .any(|w| w == ["--permission-mode", "dontAsk"]));
     assert!(plan["permissions"]["allow"].as_array().unwrap().len() > 1);
+}
+
+#[test]
+fn session_deny_rules_cover_wildcard_git_credential_and_jira_credential() {
+    let state = StateDir::new("/no/such/state");
+    let commandline = CommandLine::of(&state);
+    for kind in [Kind::Chat, Kind::Review] {
+        let claude = settings_of(kind, "API-8120", "");
+        let claude_deny: Vec<&str> = claude["permissions"]["deny"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        for expected in ["Bash(*git-credential*)", "Bash(*jira*credential*)"] {
+            assert!(
+                claude_deny.contains(&expected),
+                "{kind:?} claude: {claude_deny:?}"
+            );
+        }
+
+        let job = job_of(kind, "API-8120", "201");
+        let pick = Pick::plain(Cli::Agy);
+        let session = Record {
+            kind,
+            cli: Cli::Agy,
+            ..Record::new("orders-201-cred".parse().unwrap())
+        };
+        let options = Options::of(&job, &state, session.id.as_str(), &pick);
+        let args = RunArgs {
+            job: &job,
+            session: &session,
+            program: Path::new("/bin/agy"),
+            resume: false,
+            pick: &pick,
+        };
+        let cmd = commandline.build(&args, &options, Path::new("/bin/prw"));
+        let at = cmd.iter().position(|arg| arg == "--settings").unwrap();
+        let agy: Value = serde_json::from_str(&cmd[at + 1]).unwrap();
+        let agy_deny: Vec<&str> = agy["permissions"]["deny"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        for expected in ["command(*git-credential*)", "command(*jira*credential*)"] {
+            assert!(agy_deny.contains(&expected), "{kind:?} agy: {agy_deny:?}");
+        }
+    }
 }
 
 #[test]

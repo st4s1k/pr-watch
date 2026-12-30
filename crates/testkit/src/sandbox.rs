@@ -369,6 +369,21 @@ impl Sandbox {
         for (name, _) in QuietStart::ENV {
             command.env_remove(name);
         }
+        for name in [
+            "PR_WATCH_BACKGROUND",
+            "PRW_SESSION_KIND",
+            "CLAUDECODE",
+            "CLAUDE_CODE_ENTRYPOINT",
+            "CLAUDE_CODE_SESSION_ID",
+            "CLAUDE_CODE_CHILD_SESSION",
+            "AI_AGENT",
+            "ANTIGRAVITY_AGENT",
+            "ANTIGRAVITY_CLI_ALIAS",
+            "ANTIGRAVITY_CONVERSATION_ID",
+            "ANTIGRAVITY_TRAJECTORY_ID",
+        ] {
+            command.env_remove(name);
+        }
         command
     }
 

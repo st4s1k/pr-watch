@@ -16,13 +16,15 @@ use crate::launch::RunArgs;
 use crate::options::{Job, Options};
 use crate::sessionenv::SessionEnv;
 
-const CLAUDE_CREDENTIAL_DENY: [&str; 4] = [
+const CLAUDE_CREDENTIAL_DENY: [&str; 6] = [
     "Bash(pr-watch git-credential:*)",
     "Bash(pr-watch * git-credential:*)",
     "Bash(ticket-workflow git-credential:*)",
     "Bash(ticket-workflow * git-credential:*)",
+    "Bash(*git-credential*)",
+    "Bash(*jira*credential*)",
 ];
-const AGY_CREDENTIAL_DENY: &str = "command(*git-credential*)";
+const AGY_CREDENTIAL_DENY: [&str; 2] = ["command(*git-credential*)", "command(*jira*credential*)"];
 
 pub(crate) struct CommandLine<'a> {
     state_dir: &'a StateDir,
@@ -67,8 +69,10 @@ impl<'a> CommandLine<'a> {
             } else {
                 prw_guard::KindWords(options.words).denies(session.cli)
             };
-            if !deny.iter().any(|rule| rule == AGY_CREDENTIAL_DENY) {
-                deny.push(AGY_CREDENTIAL_DENY.into());
+            for rule in AGY_CREDENTIAL_DENY {
+                if !deny.iter().any(|existing| existing == rule) {
+                    deny.push(rule.into());
+                }
             }
             if !deny.is_empty() {
                 settings.insert("permissions".into(), json!({"deny": deny}));

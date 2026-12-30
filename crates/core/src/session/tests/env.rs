@@ -476,3 +476,27 @@ fn docker_env_creates_private_dir_and_config_file() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn in_agent_session_detects_session_and_cli_markers_but_ignores_tmux() {
+    super::clear_agent_session_marks();
+    std::env::set_var("TMUX", "/tmp/tmux-1000/default,123,0");
+    assert!(!super::in_agent_session());
+
+    for (key, value) in [
+        ("PR_WATCH_BACKGROUND", "session-1"),
+        ("PRW_SESSION_KIND", "chat"),
+        ("CLAUDECODE", "1"),
+        ("CLAUDE_CODE_ENTRYPOINT", "cli"),
+        ("ANTIGRAVITY_CLI_ALIAS", "agy"),
+        ("ANTIGRAVITY_AGENT", "1"),
+    ] {
+        super::clear_agent_session_marks();
+        std::env::set_var(key, "   ");
+        assert!(!super::in_agent_session(), "blank {key} must not match");
+        std::env::set_var(key, value);
+        assert!(super::in_agent_session(), "{key}={value} must match");
+    }
+    super::clear_agent_session_marks();
+    std::env::remove_var("TMUX");
+}

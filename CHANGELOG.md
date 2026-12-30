@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Blocked credential reads inside agent sessions
+
+- **Fixed** `jira credential` and `git-credential` now refuse to print tokens inside any agent session, including chat sessions.
+  They check both PR Watch session variables and Claude or Antigravity session markers before reading stored credentials.
+- **Fixed** Session permission deny rules now block wildcard `git-credential` and `jira credential` calls even when prefixed
+  with `env` or another wrapper.
+
 ### Restrict clicked links to web addresses and safe local files
 
 - **Fixed** Clicked links in the window now open only `http://` and `https://` web addresses in your browser.

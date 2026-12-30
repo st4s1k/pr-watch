@@ -154,6 +154,11 @@ impl<'a> Word<'a> {
     }
 
     fn credential(&self) -> Reply {
+        if prw_core::session::env::in_agent_session() {
+            return Err(refused(
+                "jira credential is refused inside an agent session",
+            ));
+        }
         let cred = self.board.credential().map_err(failure)?;
         let out = format!(
             "JIRA_SITE={}\nJIRA_EMAIL={}\nJIRA_TOKEN={}\n",
@@ -163,3 +168,7 @@ impl<'a> Word<'a> {
         Ok(String::new())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/word.rs"]
+mod tests;

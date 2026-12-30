@@ -124,7 +124,11 @@ impl<'a> ConflictPass<'a> {
         if let Some(folder) = file.parent() {
             std::fs::create_dir_all(folder).or_log("conflict folder");
         }
-        let _ = std::fs::remove_file(&file);
+        if let Err(why) = std::fs::remove_file(&file) {
+            if why.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!(file = %file.display(), %why, "could not remove stale conflict file");
+            }
+        }
         let diffs = Self::collect_diffs(git, &clone, &tree, base.as_str(), head, &main, &files)?;
         let resolved = git.resolve(&clone, &main);
         Ok(ConflictPassRule::format_start_output(&ConflictStartSnap {

@@ -137,7 +137,9 @@ impl PlanLimit {
                 );
                 match Handover::continue_on_other(launcher, ctx.conn, &session, ctx.now) {
                     Continued::As(next_id) => {
-                        let _ = Record::end_as(ctx.conn, &session.id, &ended_why);
+                        if let Err(why) = Record::end_as(ctx.conn, &session.id, &ended_why) {
+                            tracing::warn!(session = %session.id, %why, "could not mark session ended");
+                        }
                         ReviewPass::of(&key).set_session(ctx, next_id.as_str())?;
                         SessionWords::rebind_start(
                             ctx.conn,
@@ -160,7 +162,9 @@ impl PlanLimit {
                     }
                     Continued::NotPossible => {}
                 }
-                let _ = Record::end_as(ctx.conn, &session.id, &ended_why);
+                if let Err(why) = Record::end_as(ctx.conn, &session.id, &ended_why) {
+                    tracing::warn!(session = %session.id, %why, "could not mark session ended");
+                }
                 Self::stop(ctx, hung, &key, ctx.now + 3600)?;
                 continue;
             }

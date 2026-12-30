@@ -288,7 +288,13 @@ impl<'a> StartQueue<'a> {
     }
 
     pub(super) fn start_one_in(&self, lane: &impl CtxLane, key: &str, resuming: bool) -> bool {
-        let _ = lane.read(|ctx| ctx.conn.end_read());
+        if let Err(why) = lane.read(|ctx| ctx.conn.end_read()) {
+            tracing::debug!(
+                key,
+                why = %why.line,
+                "could not end read transaction before starting review"
+            );
+        }
         let started = if resuming {
             self.start.begin_resuming_in(lane, key)
         } else {

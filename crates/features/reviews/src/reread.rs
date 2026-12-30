@@ -12,7 +12,6 @@ use prw_store::check::Round;
 use prw_store::door;
 use prw_store::pass::Pass;
 use prw_types::failure::Failure;
-use std::fmt::Write as _;
 
 use crate::holds::{Hold, Reason};
 use crate::pass::ReviewPass;
@@ -62,7 +61,8 @@ impl Reread {
         };
         let mut line = format!("{key}: read again at its limit: {}", found.words);
         if let Some(to) = found.to {
-            let _ = write!(line, ", moved to {}", ctx.word(to));
+            let moved = format!(", moved to {}", ctx.word(to));
+            line.push_str(&moved);
         }
         Said::keep(ctx.conn, tbl, key, kept.since, &found.words)?;
         log::action(&line);

@@ -6,7 +6,6 @@ use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::outside::Outside;
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 use crate::findings::Found;
 use crate::readscope::{ChangedSince, ReadScope};
@@ -90,17 +89,17 @@ impl TextPass {
         if shown.is_empty() {
             said.push_str("description: (empty)\n");
         } else {
-            let _ = writeln!(
-                said,
-                "description:\n{}",
+            let desc = format!(
+                "description:\n{}\n",
                 Outside::wrap("PR description", None, &shown)
             );
+            said.push_str(&desc);
         }
         if body.chars().count() > LONGEST {
-            let _ = writeln!(
-                said,
-                "… cut at {LONGEST} characters: `pr-watch read pr <repo> <pr>` shows the rest"
+            let cut = format!(
+                "… cut at {LONGEST} characters: `pr-watch read pr <repo> <pr>` shows the rest\n"
             );
+            said.push_str(&cut);
         }
         let (mut text, mut code) = (Vec::new(), Vec::new());
         for row in earlier {
@@ -113,18 +112,20 @@ impl TextPass {
         }
         let head = &picture.head_str()[..picture.head_str().len().min(7)];
         if code.is_empty() {
-            let _ = writeln!(said, "the code, reviewed at {head}: no findings");
+            let line = format!("the code, reviewed at {head}: no findings\n");
+            said.push_str(&line);
         } else {
-            let _ = writeln!(said, "the code, reviewed at {head}: its findings stay as they are (pr-watch keeps them; for reference, never name them):\n{}", code.join("\n"));
+            let line = format!(
+                "the code, reviewed at {head}: its findings stay as they are (pr-watch keeps them; for reference, never name them):\n{}\n",
+                code.join("\n")
+            );
+            said.push_str(&line);
         }
         if text.is_empty() {
             said.push_str("earlier findings about the text: none\n");
         } else {
-            let _ = writeln!(
-                said,
-                "earlier findings about the text:\n{}",
-                text.join("\n")
-            );
+            let line = format!("earlier findings about the text:\n{}\n", text.join("\n"));
+            said.push_str(&line);
         }
         Ok(said)
     }

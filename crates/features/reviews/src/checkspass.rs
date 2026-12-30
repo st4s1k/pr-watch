@@ -6,7 +6,6 @@ use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
-use std::fmt::Write as _;
 
 use crate::short::{Kind, CHECKS};
 use crate::shortpost::ShortPost;
@@ -61,7 +60,11 @@ impl ChecksPass {
         if let Some(folder) = file.parent() {
             std::fs::create_dir_all(folder).or_log("checks folder");
         }
-        let _ = std::fs::remove_file(&file);
+        if let Err(why) = std::fs::remove_file(&file) {
+            if why.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!(file = %file.display(), %why, "could not remove stale checks file");
+            }
+        }
         let mut out = format!(
         "PR {number} of {}: head {}, {} failing required check(s).\nWrite the findings to: {}\n\n",
         repo.repo,
@@ -70,13 +73,14 @@ impl ChecksPass {
         file.display()
     );
         for row in rows {
-            let _ = writeln!(out, "=== {}\nfailed at {}: {}", row.name, row.at, row.url);
+            let line = format!("=== {}\nfailed at {}: {}\n", row.name, row.at, row.url);
+            out.push_str(&line);
             if let Some(run) = row.run() {
-                let _ = writeln!(
-                    out,
-                    "its logs: `pr-watch read run-log {} {run} <scratchpad>/{run}.log`",
+                let log_line = format!(
+                    "its logs: `pr-watch read run-log {} {run} <scratchpad>/{run}.log`\n",
                     repo.name
                 );
+                out.push_str(&log_line);
             }
             out.push('\n');
         }

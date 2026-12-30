@@ -1,5 +1,3 @@
-use std::fmt::Write as _;
-
 use prw_action::action::{Parsed, ReviewQueue};
 use prw_pr::engine::Ctx;
 use prw_types::failure::{refused, Reply};
@@ -38,7 +36,8 @@ impl<'a> QueueWord<'a> {
                     .listed(ctx)
                     .iter()
                     .fold(String::new(), |mut out, key| {
-                        let _ = writeln!(out, "{key}");
+                        out.push_str(key);
+                        out.push('\n');
                         out
                     }))
             }

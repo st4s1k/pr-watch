@@ -3,7 +3,6 @@ use prw_settings::refs::Kind;
 use prw_types::clock;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::fmt::Write as _;
 
 use crate::lock::STEPS;
 use crate::lockqa::{Plan, Source};
@@ -191,11 +190,8 @@ impl Running<'_> {
         );
         let mut line = words.join(" · ");
         if !self.waiting.is_empty() {
-            let _ = write!(
-                line,
-                "  \n⏳ **Waiting for:** {}",
-                Plan::plain(self.waiting)
-            );
+            line.push_str("  \n⏳ **Waiting for:** ");
+            line.push_str(&Plan::plain(self.waiting));
         }
         line
     }

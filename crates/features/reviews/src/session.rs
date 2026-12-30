@@ -13,7 +13,6 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
-use std::fmt::Write as _;
 
 use crate::act::Act;
 use crate::approvalback::{ApprovalBack, Tried};
@@ -412,13 +411,13 @@ impl<'a> SessionWords<'a> {
             } else {
                 format!(" {}", thread.link)
             };
-            let _ = writeln!(
-                out,
-                "{} {state}{outdated}{link} {} {began}: {first}",
+            let head_line = format!(
+                "{} {state}{outdated}{link} {} {began}: {first}\n",
                 thread.id, thread.place
             );
+            out.push_str(&head_line);
             for (author, body) in thread.comments.iter().skip(1) {
-                let _ = writeln!(out, "  {author}: {body}");
+                out.extend(["  ", author.as_str(), ": ", body.as_str(), "\n"]);
             }
         }
         Ok(out)

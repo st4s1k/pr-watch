@@ -9,7 +9,6 @@ use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 
 use crate::refschange::RefsChange;
 
@@ -32,7 +31,9 @@ impl Question {
         let now = if checking_now { " · checking now" } else { "" };
         let mut said = self.answer.clone();
         if let (Some(false), Some(link)) = (self.ok, &self.link) {
-            let _ = write!(said, " [See the comment]({link}).");
+            said.push_str(" [See the comment](");
+            said.push_str(link);
+            said.push_str(").");
         }
         let first = format!("{mark} **{}** · {}{now}", self.q, self.source);
         if said.is_empty() {

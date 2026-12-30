@@ -2,7 +2,6 @@ use prw_types::TicketKey;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::fmt::Write as _;
 
 pub struct DuePr {
     pub key: String,
@@ -35,7 +34,8 @@ impl TicketPrintRule {
     pub fn short_hash(value: &Value) -> String {
         let sum = Sha256::digest(value.to_string().as_bytes());
         sum.iter().take(6).fold(String::new(), |mut out, byte| {
-            let _ = write!(out, "{byte:02x}");
+            let hex = format!("{byte:02x}");
+            out.push_str(&hex);
             out
         })
     }

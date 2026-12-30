@@ -1,5 +1,4 @@
 use prw_types::PrNumber;
-use std::fmt::Write as _;
 
 pub struct RebaselineRule;
 
@@ -31,7 +30,9 @@ impl RebaselineRule {
     fn lines(head: &str, pairs: &[(char, String)], show: impl Fn(char) -> bool) -> String {
         let mut out = format!("{head}\n");
         for (_, line) in pairs.iter().filter(|(mark, _)| show(*mark)) {
-            let _ = writeln!(out, "  {line}");
+            out.push_str("  ");
+            out.push_str(line);
+            out.push('\n');
         }
         out
     }

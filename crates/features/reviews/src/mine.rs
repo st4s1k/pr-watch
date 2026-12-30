@@ -2,7 +2,6 @@ use prw_core::config::Settings;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
-use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::said;
@@ -242,7 +241,8 @@ impl<'a> PrivateReview<'a> {
                 });
             let (change, cut) = self.change_in(&place, base);
             whole &= !cut;
-            let _ = writeln!(said, "staged work in {place}:\n{change}");
+            let line = format!("staged work in {place}:\n{change}\n");
+            said.push_str(&line);
         }
         match self.parts.git {
             Some(git) => TreeRead::begin(ctx, git, ask.key, ask.head, whole),
@@ -296,7 +296,7 @@ impl<'a> PrivateReview<'a> {
                     &scope,
                     !earlier.is_empty() || marks.any(),
                 ) {
-                    let _ = writeln!(said, "{line}");
+                    said.extend([line.as_str(), "\n"]);
                 }
             }
             let again = marks
@@ -304,11 +304,11 @@ impl<'a> PrivateReview<'a> {
                 .as_ref()
                 .is_some_and(|mark| mark.why == Why::Edited);
             for line in Criteria::start_lines(ctx, key, ticket, again) {
-                let _ = writeln!(said, "{line}");
+                said.extend([line.as_str(), "\n"]);
             }
         }
         for line in ticket_lines(ctx.conn, ticket, pr_key.repo()) {
-            let _ = writeln!(said, "{line}");
+            said.extend([line.as_str(), "\n"]);
         }
         if let Some(mark) = marks.ticket {
             let line = match mark.why {
@@ -318,27 +318,27 @@ impl<'a> PrivateReview<'a> {
             said.push_str(&format!("{line}\n").replace("{say}", &mark.said));
         }
         if let Some(line) = refs_line.as_ref().filter(|_| short) {
-            let _ = writeln!(said, "{line}");
+            said.extend([line.as_str(), "\n"]);
         }
         if scope == ReadScope::TextOnly {
             said.push_str(&TextPass::start_lines(ctx, key, &earlier)?);
         } else if short {
-            let _ = writeln!(
-                said,
-                "earlier findings: {} stay as they are; name none of them \"earlier\" or \"fixed\"",
+            let line = format!(
+                "earlier findings: {} stay as they are; name none of them \"earlier\" or \"fixed\"\n",
                 earlier.len()
             );
+            said.push_str(&line);
         } else if earlier.is_empty() {
             said.push_str("earlier findings: none\n");
         } else {
             said.push_str("earlier findings:\n");
             for row in earlier {
-                let _ = writeln!(said, "{}", Found::line(ctx, key, row)?);
+                said.extend([Found::line(ctx, key, row)?.as_str(), "\n"]);
             }
         }
         said.push_str(&Found::debating_lines(ctx, key)?);
         if let Some(line) = refs_line.filter(|_| !short) {
-            let _ = writeln!(said, "{line}");
+            said.extend([line.as_str(), "\n"]);
         }
         self.append_staged(
             ctx,

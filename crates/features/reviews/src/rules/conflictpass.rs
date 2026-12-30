@@ -3,7 +3,6 @@ use prw_store::decision::{Change, Decision};
 use prw_types::failure::{refused, Failure};
 use prw_types::PrNumber;
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 
 pub const CONFLICT_FILES: &str = "conflict-files";
 pub const CONFLICT_BASE: &str = "conflict-base";
@@ -127,9 +126,8 @@ impl ConflictPassRule {
             } else {
                 Self::cut(&hunk)
             };
-            let _ = writeln!(
-                out,
-                "=== {}\n--- the PR's change (git diff {}..{})\n{}\n--- {}'s change since the PR's base (git diff {}..{})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n",
+            let block = format!(
+                "=== {}\n--- the PR's change (git diff {}..{})\n{}\n--- {}'s change since the PR's base (git diff {}..{})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n\n",
                 file.name,
                 snap.base_short,
                 snap.head_short,
@@ -140,6 +138,7 @@ impl ConflictPassRule {
                 Self::or_none(Self::cut(&file.ours)),
                 merged_text,
             );
+            out.push_str(&block);
         }
         out
     }

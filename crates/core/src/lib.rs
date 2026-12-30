@@ -57,6 +57,7 @@ pub mod sessions;
 pub mod sessionskills;
 pub mod skillfolder;
 pub mod slack;
+pub mod slackkeys;
 pub mod spanday;
 pub mod spans;
 pub mod standin;

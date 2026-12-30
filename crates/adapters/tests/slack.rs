@@ -311,3 +311,180 @@ fn timestamps_order_as_whole_seconds_and_micros() {
     assert!(SlackTs::is_after("1766300000.000000", "999999999.000001"));
     assert!(!SlackTs::is_after("999999999.000001", "1766300000.000000"));
 }
+
+#[test]
+fn pkce_code_exchange_and_refresh_save_oauth_record() {
+    let _s = testkit::Sandbox::answering(&serde_json::json!([]));
+    let fake = FakeJira::start(&[
+        (
+            "POST /oauth.v2.access ~code=AUTH-CODE-1",
+            r#"{"ok":true,"team":{"name":"Example Team"},"authed_user":{"id":"U0TEST01","access_token":"xoxe.xoxp-1-initial-token","refresh_token":"xoxe-1-refresh-one","expires_in":3600}}"#,
+        ),
+        (
+            "POST /oauth.v2.access ~grant_type=refresh_token",
+            r#"{"ok":true,"access_token":"xoxe.xoxp-1-rotated-token","refresh_token":"xoxe-1-refresh-two","expires_in":7200}"#,
+        ),
+    ]);
+    let dir = fresh_dir("prw-slack-pkce");
+    let state = StateDir::new(&dir);
+    let login = prw_adapters::slack::oauth::SlackPkceLogin::start_with(
+        "https://slack.com/oauth/v2/authorize",
+        &fake.url,
+        "1234.5678",
+        &state,
+    )
+    .unwrap();
+    let url = reqwest::Url::parse(login.authorize_url()).unwrap();
+    let mut oauth_state = String::new();
+    let mut challenge_method = String::new();
+    let mut scopes = String::new();
+    for (k, v) in url.query_pairs() {
+        match k.as_ref() {
+            "state" => oauth_state = v.into_owned(),
+            "code_challenge_method" => challenge_method = v.into_owned(),
+            "user_scope" => scopes = v.into_owned(),
+            _ => {}
+        }
+    }
+    assert_eq!(challenge_method, "S256");
+    assert_eq!(scopes, prw_adapters::slack::oauth::USER_SCOPES);
+
+    let callback = format!(
+        "{}?code=AUTH-CODE-1&state={oauth_state}",
+        login.redirect_uri()
+    );
+    let resp = reqwest::blocking::get(&callback).unwrap();
+    assert_eq!(resp.status().as_u16(), 200);
+
+    let mut done = None;
+    for _ in 0..50 {
+        let current = login.poll();
+        if !matches!(current, prw_adapters::slack::oauth::PkceState::Waiting) {
+            done = Some(current);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(
+        done,
+        Some(prw_adapters::slack::oauth::PkceState::Done {
+            user_id: "U0TEST01".into(),
+            team: "Example Team".into(),
+        })
+    );
+
+    let kc = prw_adapters::keychain::Keychain::in_dir(&state);
+    let kept = kc.get_slack_record().unwrap().unwrap();
+    assert_eq!(kept.record.access_token, "xoxe.xoxp-1-initial-token");
+    assert_eq!(kept.record.refresh_token, "xoxe-1-refresh-one");
+    assert_eq!(kept.record.client_id, "1234.5678");
+
+    let still_fresh = prw_adapters::slack::oauth::SlackOAuth::refresh_if_due(
+        &fake.url,
+        &kc,
+        kept.record.expires_at - 600,
+    )
+    .unwrap();
+    assert_eq!(still_fresh.as_deref(), Some("xoxe.xoxp-1-initial-token"));
+    assert_eq!(fake.seen().len(), 1);
+
+    let refreshed = prw_adapters::slack::oauth::SlackOAuth::refresh_if_due(
+        &fake.url,
+        &kc,
+        kept.record.expires_at - 100,
+    )
+    .unwrap();
+    assert_eq!(refreshed.as_deref(), Some("xoxe.xoxp-1-rotated-token"));
+    let updated = kc.get_slack_record().unwrap().unwrap();
+    assert_eq!(updated.record.refresh_token, "xoxe-1-refresh-two");
+
+    let leaked = prw_types::redact::Redact::redact(
+        "token=xoxe.xoxp-1-rotated-token&refresh_token=xoxe-1-refresh-two&code_verifier=secretverifier123",
+    );
+    assert!(!leaked.contains("rotated-token"), "{leaked}");
+    assert!(!leaked.contains("refresh-two"), "{leaked}");
+    assert!(!leaked.contains("secretverifier123"), "{leaked}");
+}
+
+#[test]
+fn pkce_ignores_empty_preconnect_and_favicon_before_callback() {
+    let _s = testkit::Sandbox::answering(&serde_json::json!([]));
+    let fake = FakeJira::start(&[(
+        "POST /oauth.v2.access ~code=AUTH-CODE-2",
+        r#"{"ok":true,"team":{"name":"Example Team"},"authed_user":{"id":"U0TEST02","access_token":"xoxe.xoxp-2-token","refresh_token":"xoxe-2-refresh","expires_in":3600}}"#,
+    )]);
+    let dir = fresh_dir("prw-slack-pkce-stray");
+    let state = StateDir::new(&dir);
+    let login = prw_adapters::slack::oauth::SlackPkceLogin::start_with(
+        "https://slack.com/oauth/v2/authorize",
+        &fake.url,
+        "1234.5678",
+        &state,
+    )
+    .unwrap();
+    let auth_url = reqwest::Url::parse(login.authorize_url()).unwrap();
+    let oauth_state = auth_url
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.into_owned())
+        .unwrap();
+    let redirect = reqwest::Url::parse(login.redirect_uri()).unwrap();
+    let host_port = format!(
+        "{}:{}",
+        redirect.host_str().unwrap(),
+        redirect.port().unwrap()
+    );
+
+    drop(std::net::TcpStream::connect(&host_port).unwrap());
+    let favicon_url = format!("http://{host_port}/favicon.ico");
+    let favicon_resp = reqwest::blocking::get(&favicon_url).unwrap();
+    assert_eq!(favicon_resp.status().as_u16(), 404);
+
+    let callback = format!(
+        "{}?code=AUTH-CODE-2&state={oauth_state}",
+        login.redirect_uri()
+    );
+    let resp = reqwest::blocking::get(&callback).unwrap();
+    assert_eq!(resp.status().as_u16(), 200);
+
+    let mut done = None;
+    for _ in 0..50 {
+        let current = login.poll();
+        if !matches!(current, prw_adapters::slack::oauth::PkceState::Waiting) {
+            done = Some(current);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(
+        done,
+        Some(prw_adapters::slack::oauth::PkceState::Done {
+            user_id: "U0TEST02".into(),
+            team: "Example Team".into(),
+        })
+    );
+
+    let timed_out = prw_adapters::slack::oauth::SlackPkceLogin::start_with_timeout(
+        "https://slack.com/oauth/v2/authorize",
+        &fake.url,
+        "1234.5678",
+        &state,
+        std::time::Duration::from_millis(50),
+    )
+    .unwrap();
+    let mut final_state = None;
+    for _ in 0..50 {
+        let current = timed_out.poll();
+        if !matches!(current, prw_adapters::slack::oauth::PkceState::Waiting) {
+            final_state = Some(current);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(
+        final_state,
+        Some(prw_adapters::slack::oauth::PkceState::Failed(
+            "Slack sign-in timed out".into()
+        ))
+    );
+}

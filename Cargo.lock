@@ -4475,6 +4475,7 @@ name = "prw-adapters"
 version = "1.466.0"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
  "chrono",
  "crossbeam-utils",
  "crossterm",
@@ -4489,6 +4490,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "testkit",
  "thiserror 2.0.21",
  "tokio",

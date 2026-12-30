@@ -11,6 +11,7 @@ use crate::githost::GitHost;
 use crate::login::LoginCache;
 use crate::rulescope::RuleScope;
 use crate::safefile::SafeFile;
+use crate::slackkeys::SlackKeys;
 use prw_types::clock;
 
 use crate::cli::runson::RunsOn;
@@ -555,6 +556,10 @@ impl Settings {
 
     pub fn tells_at(&self, now: i64) -> bool {
         self.notifications_on() && self.working_at(now)
+    }
+
+    pub fn slack(&self) -> SlackKeys {
+        SlackKeys::from_config(&self.0)
     }
 }
 

@@ -11,10 +11,12 @@ use prw_types::statedir::StateDir;
 
 mod file;
 pub mod jira;
+pub mod slack;
 mod store;
 
 use file::PrivateFiles;
 use jira::{JiraLoginData, KeptJira, ACCOUNT_JIRA, SERVICE_JIRA};
+use slack::{KeptSlack, SlackTokenRecord, ACCOUNT_SLACK, SERVICE_SLACK};
 use store::{SecretStore, SystemStore};
 
 const SERVICE_GITHUB: &str = "pr-watch-github";
@@ -325,12 +327,47 @@ impl<S: SecretStore> TokenStore<S> {
                 }
                 continue;
             }
+            if name == ACCOUNT_SLACK || entry.account == ACCOUNT_SLACK {
+                if let Err(why) =
+                    self.put_item(SERVICE_SLACK, ACCOUNT_SLACK, ACCOUNT_SLACK, &entry.value)
+                {
+                    tracing::warn!(%why, "could not promote Slack token from private file");
+                }
+                continue;
+            }
             if let Err(why) =
                 self.put_item(SERVICE_GITHUB, &entry.account, &entry.account, &entry.value)
             {
                 tracing::warn!(account = %entry.account, %why, "could not promote token from private file");
             }
         }
+    }
+
+    pub(crate) fn put_slack(&self, token: &str) -> Result<TokenPlace, Failed> {
+        self.put_item(SERVICE_SLACK, ACCOUNT_SLACK, ACCOUNT_SLACK, token.trim())
+    }
+
+    pub(crate) fn put_slack_record(&self, record: &SlackTokenRecord) -> Result<TokenPlace, Failed> {
+        let body = record.encode()?;
+        self.put_item(SERVICE_SLACK, ACCOUNT_SLACK, ACCOUNT_SLACK, &body)
+    }
+
+    pub(crate) fn get_slack_record(&self) -> Result<Option<KeptSlack>, Failed> {
+        let kept = self.get_item(SERVICE_SLACK, ACCOUNT_SLACK, ACCOUNT_SLACK)?;
+        Ok(kept.and_then(|kept| {
+            SlackTokenRecord::parse(&kept.value).map(|record| KeptSlack {
+                record,
+                place: kept.place,
+            })
+        }))
+    }
+
+    pub(crate) fn slack_place(&self) -> TokenPlace {
+        self.place_of(SERVICE_SLACK, ACCOUNT_SLACK, ACCOUNT_SLACK)
+    }
+
+    pub(crate) fn forget_slack(&self) -> Result<(), Failed> {
+        self.forget_item(SERVICE_SLACK, ACCOUNT_SLACK, ACCOUNT_SLACK)
     }
 
     pub(crate) fn put_jira(&self, email: &str, token: &str) -> Result<TokenPlace, Failed> {
@@ -498,6 +535,32 @@ impl Keychain {
     pub fn forget_jira(&self) -> Result<(), Failed> {
         self.store()
             .forget_jira_with_old(jira::old_credentials_file().as_deref())
+    }
+
+    pub fn get_slack(&self) -> Result<Option<String>, Failed> {
+        Ok(self
+            .get_slack_record()?
+            .map(|kept| kept.record.access_token))
+    }
+
+    pub fn get_slack_record(&self) -> Result<Option<KeptSlack>, Failed> {
+        self.store().get_slack_record()
+    }
+
+    pub fn put_slack(&self, token: &str) -> Result<TokenPlace, Failed> {
+        self.store().put_slack(token)
+    }
+
+    pub fn put_slack_record(&self, record: &SlackTokenRecord) -> Result<TokenPlace, Failed> {
+        self.store().put_slack_record(record)
+    }
+
+    pub fn slack_place(&self) -> TokenPlace {
+        self.store().slack_place()
+    }
+
+    pub fn forget_slack(&self) -> Result<(), Failed> {
+        self.store().forget_slack()
     }
 
     pub fn get(host: &str) -> Result<Option<String>, Failed> {

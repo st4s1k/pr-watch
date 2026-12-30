@@ -109,7 +109,7 @@ impl Redact<'_> {
     }
 
     const TOKENS: &str =
-        "ghp_:16 gho_:16 ghu_:16 ghs_:16 ghr_:16 github_pat_:20 xox:10 ATATT:16 ATCTT:16 sk-ant-:16 AIza:20";
+        "ghp_:16 gho_:16 ghu_:16 ghs_:16 ghr_:16 github_pat_:20 xoxe.xoxp-:10 xoxe.xoxb-:10 xoxe.xoxa-:10 xoxe-:10 xox:10 ATATT:16 ATCTT:16 sk-ant-:16 AIza:20";
 
     fn tokens() -> impl Iterator<Item = (&'static str, usize)> {
         Self::TOKENS.split(' ').filter_map(|entry| {
@@ -118,7 +118,7 @@ impl Redact<'_> {
         })
     }
 
-    const SECRET_KEYS: [&str; 17] = [
+    const SECRET_KEYS: [&str; 18] = [
         "password",
         "passwd",
         "secret",
@@ -136,12 +136,15 @@ impl Redact<'_> {
         "authorization",
         "cookie",
         "credential",
+        "code_verifier",
     ];
 
-    const SECRET_PARAMS: [&str; 7] = [
+    const SECRET_PARAMS: [&str; 9] = [
         "t",
         "token",
         "access_token",
+        "refresh_token",
+        "code_verifier",
         "key",
         "password",
         "secret",

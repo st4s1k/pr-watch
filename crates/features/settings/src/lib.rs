@@ -55,3 +55,7 @@ mod refworld;
 #[cfg(test)]
 #[path = "tests/standins.rs"]
 mod standins;
+
+#[cfg(test)]
+#[path = "tests/slack.rs"]
+mod slack_tests;

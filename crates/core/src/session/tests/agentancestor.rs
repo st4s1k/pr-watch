@@ -155,3 +155,22 @@ fn macos_kern_procargs2_has_no_unsafe_sysctl() {
         assert_eq!(AgentAncestor::macos_kern_procargs2(0), None);
     }
 }
+
+#[test]
+fn agentancestor_has_no_unsafe_code_and_forbids_unsafe_code() {
+    let source = include_str!("../agentancestor.rs");
+    let hits: Vec<(usize, &str)> = source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| has_unsafe_token(line))
+        .map(|(idx, line)| (idx + 1, line.trim()))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "agentancestor.rs must have no unsafe blocks or functions, found: {hits:?}"
+    );
+    assert!(
+        source.contains("#![forbid(unsafe_code)]"),
+        "agentancestor.rs must forbid unsafe_code"
+    );
+}

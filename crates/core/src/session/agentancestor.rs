@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(target_os = "linux")]
 use std::fs;
 

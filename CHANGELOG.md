@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unsafe code from Mac agent ancestor checks
+
+- **Fixed** Nothing changes for you, only internal cleanup. Mac process path and command-line fallbacks in `AgentAncestor` now use `libproc` and `sysinfo` instead of `unsafe` `libc` calls.
+- **Changed** `agentancestor.rs` now forbids `unsafe_code` at compile time with regression tests.
+
 ### Removed unsafe code from the load meter
 
 - **Fixed** Nothing changes for you, only internal cleanup. The Unix load meter now reads the 1-minute load average through `sysinfo::System::load_average` instead of an `unsafe` `libc::getloadavg` call.

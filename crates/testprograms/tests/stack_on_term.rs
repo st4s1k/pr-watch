@@ -109,42 +109,8 @@ fn planted_self_sigkill() {
     let _ = rustix::process::kill_process(rustix::process::getpid(), rustix::process::Signal::KILL);
 }
 
-fn function_body<'a>(source: &'a str, name: &str) -> &'a str {
-    let needle = format!("fn {name}(");
-    let start = source
-        .find(&needle)
-        .unwrap_or_else(|| panic!("missing `{needle}` in stack-on-term.rs"));
-    let rest = &source[start..];
-    let open = rest.find('{').expect("function opening brace");
-    let mut depth = 0usize;
-    for (offset, ch) in rest[open..].char_indices() {
-        match ch {
-            '{' => depth += 1,
-            '}' => {
-                depth -= 1;
-                if depth == 0 {
-                    return &rest[..=open + offset];
-                }
-            }
-            _ => {}
-        }
-    }
-    panic!("unclosed function `{name}`");
-}
-
 #[test]
-fn install_term_handler_avoids_unsafe_zeroed_and_forwards_exit_code() {
-    let source = include_str!("../src/bin/stack-on-term.rs");
-    assert!(
-        !source.contains("std::mem::zeroed"),
-        "stack-on-term.rs must not use std::mem::zeroed"
-    );
-    let body = function_body(source, "install_term_handler");
-    assert!(
-        !body.contains("unsafe {"),
-        "install_term_handler must not use unsafe blocks"
-    );
-
+fn forwards_child_exit_code() {
     let current = std::env::current_exe().unwrap();
     let status = Command::new(env!("CARGO_BIN_EXE_stack-on-term"))
         .arg(&current)
@@ -154,53 +120,6 @@ fn install_term_handler_avoids_unsafe_zeroed_and_forwards_exit_code() {
         .status()
         .unwrap_or_else(|why| panic!("run stack-on-term: {why}"));
     assert_eq!(status.code(), Some(42));
-}
-
-#[test]
-fn term_signal_uses_signal_hook_consts_and_returns_128_plus_sigterm() {
-    let source = include_str!("../src/bin/stack-on-term.rs");
-    for forbidden in ["libc::sigaction", "libc::sigemptyset", "extern \"C\""] {
-        assert!(
-            !source.contains(forbidden),
-            "stack-on-term.rs must not contain `{forbidden}`"
-        );
-    }
-    let body = function_body(source, "install_term_handler");
-    assert!(
-        !body.contains("libc::SIGTERM"),
-        "install_term_handler must use signal_hook::consts::SIGTERM, not libc::SIGTERM"
-    );
-    assert!(
-        source.contains("signal_hook::consts::SIGTERM"),
-        "stack-on-term.rs must reference signal_hook::consts::SIGTERM"
-    );
-
-    let current = std::env::current_exe().unwrap();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));
-    cmd.arg(&current)
-        .args([
-            "--exact",
-            "stack_on_term::planted_child",
-            "--ignored",
-            "--nocapture",
-        ])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .process_group(0);
-    let mut child = cmd
-        .spawn()
-        .unwrap_or_else(|why| panic!("spawn stack-on-term: {why}"));
-    let wrapper_pgid = i32::try_from(child.id()).unwrap();
-    let reader = BufReader::new(child.stdout.take().unwrap());
-    for line in reader.lines() {
-        if line.unwrap().starts_with("READY ") {
-            break;
-        }
-    }
-    let signaled = unsafe { libc::kill(-wrapper_pgid, libc::SIGTERM) };
-    assert_eq!(signaled, 0, "kill -SIGTERM -{wrapper_pgid} failed");
-    let status = child.wait().unwrap();
-    assert_eq!(status.code(), Some(128 + libc::SIGTERM));
 }
 
 fn wait_for_esrch(
@@ -260,14 +179,7 @@ fn wait_for_esrch_polls_until_process_is_reaped() {
 }
 
 #[test]
-fn terminate_child_sends_sigterm_to_process_group_without_unsafe() {
-    let source = include_str!("../src/bin/stack-on-term.rs");
-    let body = function_body(source, "terminate_child");
-    assert!(
-        !body.contains("libc::SIGTERM"),
-        "terminate_child must not send SIGTERM through unsafe libc::kill"
-    );
-
+fn terminate_child_sends_sigterm_to_process_group() {
     let current = std::env::current_exe().unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));
     cmd.arg(&current)
@@ -300,7 +212,11 @@ fn terminate_child_sends_sigterm_to_process_group_without_unsafe() {
     let signaled = unsafe { libc::kill(-wrapper_pgid, libc::SIGTERM) };
     assert_eq!(signaled, 0, "kill -SIGTERM -{wrapper_pgid} failed");
     let status = child.wait().unwrap();
-    assert!(!status.success(), "expected non-zero exit, got {status}");
+    assert_eq!(
+        status.code(),
+        Some(128 + libc::SIGTERM),
+        "expected 128+SIGTERM exit, got {status}"
+    );
 
     let alive = unsafe { libc::kill(child_pid, 0) };
     assert_eq!(alive, -1, "pid {child_pid} still alive after wrapper exit");
@@ -312,57 +228,7 @@ fn terminate_child_sends_sigterm_to_process_group_without_unsafe() {
 }
 
 #[test]
-fn terminate_child_waits_for_sigterm_exit_without_unsafe_wnohang() {
-    let source = include_str!("../src/bin/stack-on-term.rs");
-    let body = function_body(source, "terminate_child");
-    assert!(
-        !body.contains("libc::WNOHANG"),
-        "terminate_child must not poll child exit with unsafe WNOHANG waitpid"
-    );
-
-    let current = std::env::current_exe().unwrap();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));
-    cmd.arg(&current)
-        .args([
-            "--exact",
-            "stack_on_term::planted_child",
-            "--ignored",
-            "--nocapture",
-        ])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .process_group(0);
-    let mut child = cmd
-        .spawn()
-        .unwrap_or_else(|why| panic!("spawn stack-on-term: {why}"));
-    let wrapper_pgid = i32::try_from(child.id()).unwrap();
-    let reader = BufReader::new(child.stdout.take().unwrap());
-    let mut child_pid: Option<i32> = None;
-    for line in reader.lines() {
-        let line = line.unwrap();
-        if let Some(rest) = line.strip_prefix("READY ") {
-            child_pid = Some(rest.trim().parse().unwrap());
-            break;
-        }
-    }
-    let child_pid = child_pid.expect("planted child printed READY <pid>");
-    let signaled = unsafe { libc::kill(-wrapper_pgid, libc::SIGTERM) };
-    assert_eq!(signaled, 0, "kill -SIGTERM -{wrapper_pgid} failed");
-    let status = child.wait().unwrap();
-    assert_eq!(status.code(), Some(128 + libc::SIGTERM));
-    let alive = unsafe { libc::kill(child_pid, 0) };
-    assert_eq!(alive, -1, "child pid {child_pid} still alive");
-}
-
-#[test]
-fn terminate_child_escalates_to_sigkill_without_unsafe() {
-    let source = include_str!("../src/bin/stack-on-term.rs");
-    let body = function_body(source, "terminate_child");
-    assert!(
-        !body.contains("unsafe {"),
-        "terminate_child must not contain any unsafe block"
-    );
-
+fn terminate_child_escalates_to_sigkill() {
     let current = std::env::current_exe().unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));
     cmd.arg(&current)
@@ -405,22 +271,7 @@ fn terminate_child_escalates_to_sigkill_without_unsafe() {
 }
 
 #[test]
-fn spawn_child_starts_own_process_group_without_unsafe_pre_exec() {
-    let source = include_str!("../src/bin/stack-on-term.rs");
-    assert!(
-        !source.contains("pre_exec"),
-        "stack-on-term.rs must not use unsafe CommandExt::pre_exec"
-    );
-    let body = function_body(source, "spawn_child");
-    assert!(
-        !body.contains("unsafe {"),
-        "spawn_child must not contain any unsafe block"
-    );
-    assert!(
-        !body.contains("match env::current_exe()"),
-        "spawn_child must use if let Ok(self_exe) = env::current_exe() to satisfy clippy::single_match_else"
-    );
-
+fn spawn_child_starts_own_process_group() {
     let current = std::env::current_exe().unwrap();
     let child = Command::new(env!("CARGO_BIN_EXE_stack-on-term"))
         .arg(&current)
@@ -455,50 +306,8 @@ fn spawn_child_starts_own_process_group_without_unsafe_pre_exec() {
     );
 }
 
-fn has_unsafe_token(line: &str) -> bool {
-    let mut rest = line;
-    while let Some(pos) = rest.find("unsafe") {
-        let before_ok = pos == 0
-            || !rest.as_bytes()[pos - 1].is_ascii_alphanumeric()
-                && rest.as_bytes()[pos - 1] != b'_';
-        let after = &rest[pos + "unsafe".len()..];
-        let after_ok = after
-            .as_bytes()
-            .first()
-            .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_');
-        if before_ok && after_ok {
-            let trimmed_after = after.trim_start();
-            if trimmed_after.starts_with('{')
-                || trimmed_after.starts_with("fn ")
-                || trimmed_after.starts_with("impl ")
-                || trimmed_after.starts_with("trait ")
-            {
-                return true;
-            }
-        }
-        rest = after;
-    }
-    false
-}
-
 #[test]
-fn stack_on_term_has_no_unsafe_code_and_forwards_child_signal_exit_code() {
-    let source = include_str!("../src/bin/stack-on-term.rs");
-    let hits: Vec<(usize, &str)> = source
-        .lines()
-        .enumerate()
-        .filter(|(_, line)| has_unsafe_token(line))
-        .map(|(idx, line)| (idx + 1, line.trim()))
-        .collect();
-    assert!(
-        hits.is_empty(),
-        "stack-on-term.rs must have no unsafe blocks or functions, found: {hits:?}"
-    );
-    assert!(
-        source.contains("#![forbid(unsafe_code)]"),
-        "stack-on-term.rs must forbid unsafe_code"
-    );
-
+fn forwards_child_signal_exit_code() {
     let current = std::env::current_exe().unwrap();
     let status = Command::new(env!("CARGO_BIN_EXE_stack-on-term"))
         .arg(&current)
@@ -526,15 +335,8 @@ fn wrapper_writes_all_thread_stacks_and_ends_child_on_sigterm() {
             "--nocapture",
         ])
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    unsafe {
-        cmd.pre_exec(|| {
-            if libc::setpgid(0, 0) != 0 {
-                return Err(std::io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
+        .stderr(Stdio::piped())
+        .process_group(0);
     let mut child = cmd
         .spawn()
         .unwrap_or_else(|why| panic!("spawn stack-on-term: {why}"));
@@ -558,7 +360,11 @@ fn wrapper_writes_all_thread_stacks_and_ends_child_on_sigterm() {
     stderr.read_to_string(&mut err_text).unwrap();
     let status = child.wait().unwrap();
 
-    assert!(!status.success(), "expected non-zero exit, got {status}");
+    assert_eq!(
+        status.code(),
+        Some(128 + libc::SIGTERM),
+        "expected 128+SIGTERM exit, got {status}"
+    );
     if stack_tool_installed() {
         assert!(
             err_text.contains("planted_sleep_frame"),

@@ -1,6 +1,7 @@
 use prw_window::loginitem::{LoginItem, LoginState};
-use prw_window::smlogin::{login_state, SmLogin};
-use smappservice_rs::ServiceStatus;
+use prw_window::smlogin::{login_state, map_service_result, SmLogin};
+use prw_window::systemerror::SystemError;
+use smappservice_rs::{ServiceManagementError, ServiceStatus};
 
 fn method_body<'a>(source: &'a str, signature: &str) -> &'a str {
     let start = source
@@ -34,4 +35,25 @@ fn smlogin_state_reads_main_app_status_without_unsafe() {
         "SmLogin::state must not use unsafe: {body}"
     );
     assert_eq!(SmLogin.state(), LoginState::Off);
+}
+
+#[test]
+fn map_service_result_turns_service_errors_into_login_errors() {
+    assert!(map_service_result(Ok(())).is_ok());
+    let err = map_service_result(Err(ServiceManagementError::InvalidSignature)).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        SystemError::Login(ServiceManagementError::InvalidSignature.to_string()).to_string()
+    );
+}
+
+#[test]
+fn smlogin_register_uses_safe_app_service_without_unsafe() {
+    let source = include_str!("../src/smlogin.rs");
+    let body = method_body(source, "fn register(&self) -> Result<(), SystemError>");
+    assert!(
+        !body.contains("unsafe"),
+        "SmLogin::register must not use unsafe: {body}"
+    );
+    assert!(body.contains("AppService::new(ServiceType::MainApp).register()"));
 }

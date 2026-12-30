@@ -1,7 +1,7 @@
 use crate::loginitem::{LoginItem, LoginState};
 use crate::systemerror::SystemError;
 use objc2_service_management::SMAppService;
-use smappservice_rs::{AppService, ServiceStatus, ServiceType};
+use smappservice_rs::{AppService, ServiceManagementError, ServiceStatus, ServiceType};
 
 pub struct SmLogin;
 
@@ -13,14 +13,17 @@ pub fn login_state(status: ServiceStatus) -> LoginState {
     }
 }
 
+pub fn map_service_result(result: Result<(), ServiceManagementError>) -> Result<(), SystemError> {
+    result.map_err(|error| SystemError::Login(error.to_string()))
+}
+
 impl LoginItem for SmLogin {
     fn state(&self) -> LoginState {
         login_state(AppService::new(ServiceType::MainApp).status())
     }
 
     fn register(&self) -> Result<(), SystemError> {
-        unsafe { SMAppService::mainAppService().registerAndReturnError() }
-            .map_err(|error| SystemError::Login(error.to_string()))
+        map_service_result(AppService::new(ServiceType::MainApp).register())
     }
 
     fn unregister(&self) -> Result<(), SystemError> {

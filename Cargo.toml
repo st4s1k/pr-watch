@@ -186,6 +186,11 @@ await_holding_refcell_ref = "deny"
 unsafe_op_in_unsafe_fn = "warn"
 unused_must_use = "warn"
 
+[profile.mutants]
+inherits = "test"
+debug = "none"
+opt-level = 0
+
 [profile.dev]
 # No debug info (also the test profile, which inherits dev). On macOS, debug info keeps one .o file per code unit next to
 # each program and cargo never deletes the old ones: on 2026-11-05 rust-fix/rust/target/debug/deps held 870,634 files

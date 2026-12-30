@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Mutation testing profile and gitignore rules
+
+- **Fixed** Nothing changes for you, only local test tooling. `Cargo.toml` now defines `[profile.mutants]` so `cargo mutants --profile mutants` works on app crates.
+- **Changed** `.gitignore` now ignores `mutants.out/` and `mutants.out.old/` so local mutation test runs leave no untracked folders.
+
 ### Export TICKET_SETTLE_DISABLE=1 in session environments
 
 - **Changed** Every session started by PR Watch now sets `TICKET_SETTLE_DISABLE=1` alongside `PR_WATCH_BACKGROUND`.

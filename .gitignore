@@ -29,3 +29,6 @@ target.gone/
 
 # Real names for mockups, never in git (named by dev/pictures/neutral-words.txt)
 dev/pictures/neutral-words.local.txt
+
+mutants.out/
+mutants.out.old/

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split crates/features/sessions/src/record.rs
+
+- **Changed** Nothing changes for you. Session record queries, claims, writes, and conversation helpers now live under `crates/features/sessions/src/record/`, cutting the largest file from 1190 to 362 lines.
+
 ### Handle silent error drops in reviews
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/reviews` now builds strings directly and logs cleanup or session-end errors instead of discarding 32 results.

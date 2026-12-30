@@ -168,6 +168,7 @@ Text
 - `log-box`: a scrollable monospace log area with a drag handle below it.
 - `facts`: a row of facts.
 - `facts-grid`: a grid of names and values.
+- `label-plate`: a panel-filled backdrop behind diagram labels so crossing lines stay behind text.
 
 Charts
 

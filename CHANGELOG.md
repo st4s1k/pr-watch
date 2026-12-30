@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stages labels, spacing, and row cues
+
+- **Fixed** Active subtask keys under boxes in Stages now sit on a solid backdrop plate, so crossing arrows stay behind the text.
+- **Fixed** The Stages summary strip now has vertical padding inside its horizontal rules, and a hairline divides the list from the diagram.
+- **Fixed** Expandable `Done` and `Now` rows in Stages now show a fold caret, and `Subtasks` rows show a right chevron.
+
 ### Mutation testing profile and gitignore rules
 
 - **Fixed** Nothing changes for you, only local test tooling. `Cargo.toml` now defines `[profile.mutants]` so `cargo mutants --profile mutants` works on app crates.

@@ -3,6 +3,7 @@ use crate::controls;
 use crate::icons::Icon;
 use crate::inline::{InlineText, Piece};
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
+use crate::labelplate::LabelPlate;
 use crate::parts;
 use crate::spin::Spin;
 use crate::stepbar::{step_bar, Seg};
@@ -30,6 +31,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(CodeBlockPart),
         Box::new(StepBarPart),
         Box::new(ChatTabPart),
+        Box::new(LabelPlatePart),
     ]
 }
 
@@ -903,5 +905,68 @@ impl Part for StatusPart {
                     });
                 });
         }
+    }
+}
+
+pub struct LabelPlatePart;
+
+impl Part for LabelPlatePart {
+    fn id(&self) -> &'static str {
+        "label-plate"
+    }
+
+    fn places(&self) -> &'static [&'static str] {
+        &["Stages"]
+    }
+
+    fn title(&self) -> &'static str {
+        "Label plate"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "Panel-filled rounded backdrop behind diagram labels so crossing lines stay behind text."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text(
+            "words",
+            "API-214",
+            "Short key painted on the backdrop plate.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. A diagram label plate is painted and non-interactive."),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A diagram label plate has no busy state."),
+            error: StateEntry::Lacks("None. A diagram label plate uses panel ground and text ink."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let (rect, _) =
+            ui.allocate_exact_size(egui::vec2(theme::KIT_CUT_WIDTH, theme::ROW), Sense::hover());
+        ui.painter().hline(
+            rect.x_range(),
+            rect.center().y,
+            egui::Stroke::new(theme::KIT_STROKE, t.hair),
+        );
+        let galley = ui.painter().layout_no_wrap(
+            fixture.text("words").to_string(),
+            theme::semibold(theme::MAP_KEY),
+            t.text,
+        );
+        let pos = egui::Pos2::new(
+            rect.center().x - galley.size().x / 2.0,
+            rect.center().y - galley.size().y / 2.0,
+        );
+        LabelPlate::paint(ui.painter(), t, pos, galley, t.text);
     }
 }

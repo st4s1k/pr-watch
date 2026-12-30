@@ -625,3 +625,278 @@ fn waiting_for_gate_renders_in_all_three_stages_maps() {
         "pr Waiting for gate renders cleanly: {gate_pr:?}"
     );
 }
+
+#[test]
+fn stages_diagram_paints_panel_backdrop_plate_behind_subtask_keys() {
+    use prw_ui::theme;
+    use prw_window::stages::Zoom;
+    use prw_window::stagesdiagram::Diagram;
+
+    let picture = serde_json::from_str::<StagesAnswer>(STAGES_STORY)
+        .unwrap()
+        .picture;
+    let mut harness = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(1100.0, 700.0))
+        .build_ui(move |ui| {
+            let mut zoom = Zoom::default();
+            let _ = Diagram {
+                picture: &picture,
+                zoom: &mut zoom,
+            }
+            .ui(ui);
+        });
+    harness.run_steps(4);
+
+    let shapes = &harness.output().shapes;
+    let last_arrow = shapes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, clipped)| match &clipped.shape {
+            egui::Shape::Path(path) if path.points.len() >= 2 => Some(i),
+            _ => None,
+        })
+        .max()
+        .expect("diagram paints arrows");
+
+    let want_corner = egui::CornerRadius::same(theme::CONTROL_CORNER);
+    for key in ["API-213", "API-214", "API-215", "API-217"] {
+        let (text_idx, text_rect) = shapes
+            .iter()
+            .enumerate()
+            .find_map(|(i, clipped)| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text() == key => {
+                    Some((i, egui::Rect::from_min_size(text.pos, text.galley.size())))
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("key {key} painted"));
+
+        let plate_idx = shapes[..text_idx]
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(i, clipped)| match &clipped.shape {
+                egui::Shape::Rect(rect)
+                    if rect.fill == theme::SPRING_NIGHT.panel
+                        && rect.corner_radius == want_corner
+                        && rect.rect.contains_rect(text_rect)
+                        && (rect.rect.left() - (text_rect.left() - theme::ROW_GAP)).abs()
+                            <= 0.5
+                        && (rect.rect.right() - (text_rect.right() + theme::ROW_GAP)).abs()
+                            <= 0.5 =>
+                {
+                    Some(i)
+                }
+                _ => None,
+            });
+        let plate_idx = plate_idx.unwrap_or_else(|| {
+            panic!("key {key} ({text_rect:?}) missing t.panel backdrop plate before text")
+        });
+        assert!(
+            plate_idx > last_arrow,
+            "key {key} backdrop plate ({plate_idx}) must paint after arrows ({last_arrow})"
+        );
+    }
+}
+
+#[test]
+fn stages_dialog_pads_summary_strip_and_draws_vertical_column_divider() {
+    use prw_ui::theme;
+
+    let (mut harness, _) = window("stages-dialog-layout.json");
+    stages_of_the_story(&mut harness);
+    press(&mut harness, "API-214");
+
+    let ticket: StagesAnswer = serde_json::from_str(STAGES_TICKET).unwrap();
+    let summary_text: String = ticket.line.iter().map(|piece| piece.t.as_str()).collect();
+    let shapes = &harness.output().shapes;
+    let summary_rect = shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == summary_text => {
+                Some(egui::Rect::from_min_size(text.pos, text.galley.size()))
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("summary strip text `{summary_text}` painted"));
+
+    let mut hlines: Vec<f32> = Vec::new();
+    let mut vlines: Vec<(f32, f32, f32)> = Vec::new();
+    for clipped in shapes {
+        if let egui::Shape::LineSegment { points, stroke } = &clipped.shape {
+            if stroke.color == theme::SPRING_NIGHT.hair {
+                let dx = (points[0].x - points[1].x).abs();
+                let dy = (points[0].y - points[1].y).abs();
+                if dy <= 0.5 && dx > 400.0 {
+                    hlines.push(points[0].y);
+                }
+                if dx <= 0.5 && dy > 200.0 && (stroke.width - theme::KIT_STROKE).abs() <= 0.1 {
+                    vlines.push((
+                        points[0].x,
+                        points[0].y.min(points[1].y),
+                        points[0].y.max(points[1].y),
+                    ));
+                }
+            }
+        }
+    }
+
+    let above = hlines
+        .iter()
+        .copied()
+        .filter(|y| *y < summary_rect.top())
+        .fold(f32::NEG_INFINITY, f32::max);
+    let below = hlines
+        .iter()
+        .copied()
+        .filter(|y| *y > summary_rect.bottom())
+        .fold(f32::INFINITY, f32::min);
+    assert!(
+        above.is_finite() && below.is_finite(),
+        "summary strip must sit between two hair rules (above={above}, below={below})"
+    );
+    let min_gap = 6.0 + theme::ROW_GAP - 0.5;
+    assert!(
+        summary_rect.top() - above >= min_gap,
+        "summary top gap {} must include ROW_GAP padding (>= {min_gap})",
+        summary_rect.top() - above
+    );
+    assert!(
+        below - summary_rect.bottom() >= min_gap,
+        "summary bottom gap {} must include ROW_GAP padding (>= {min_gap})",
+        below - summary_rect.bottom()
+    );
+
+    let list_row = harness
+        .get_by_role_and_label(egui::Role::Button, "Reading")
+        .rect();
+    let diagram_box = harness.get_by_label("Stage Reading").rect();
+    let has_divider = vlines
+        .iter()
+        .any(|(x, _, _)| (*x - list_row.right()).abs() <= 2.0 && *x < diagram_box.left());
+    assert!(
+        has_divider,
+        "expected 1 px t.hair vertical divider at list right edge ({}) before diagram ({}); found {vlines:?}",
+        list_row.right(),
+        diagram_box.left()
+    );
+}
+
+#[test]
+fn stages_list_paints_caret_on_expandable_rows_and_chevron_on_subtask_rows() {
+    use prw_ui::theme;
+    use prw_window::stageslist::List as StagesList;
+    use std::collections::HashSet;
+
+    let ticket: StagesAnswer = serde_json::from_str(STAGES_TICKET).unwrap();
+    let done_label = ticket.done[0].label.clone();
+    let done_key = ticket.done[0].key.clone();
+    let now_label = ticket.now.as_ref().expect("now row").label.clone();
+    let to_go_label = ticket.to_go[0].label.clone();
+
+    let caret_in = |harness: &Harness<'static, ()>, row: egui::Rect| -> Option<Vec<egui::Pos2>> {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Path(path)
+                    if path.points.len() == 3
+                        && path.points.iter().all(|p| row.contains(*p))
+                        && (path.stroke.width - 1.4).abs() < 0.1 =>
+                {
+                    Some(path.points.clone())
+                }
+                _ => None,
+            })
+    };
+
+    let ticket_closed = ticket.clone();
+    let mut closed_h = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(theme::STAGES_LIST, 480.0))
+        .build_ui(move |ui| {
+            let shown = HashSet::new();
+            let _ = StagesList {
+                answer: &ticket_closed,
+                shown: &shown,
+            }
+            .ui(ui);
+        });
+    closed_h.run_steps(3);
+
+    let done_rect = closed_h
+        .get_by_role_and_label(egui::Role::Button, &done_label)
+        .rect();
+    let now_rect = closed_h
+        .get_by_role_and_label(egui::Role::Button, &now_label)
+        .rect();
+    let to_go_rect = closed_h
+        .get_by_role_and_label(egui::Role::Label, &to_go_label)
+        .rect();
+
+    let done_closed_pts = caret_in(&closed_h, done_rect).expect("Done row paints fold caret");
+    assert!(
+        done_closed_pts[1].x > done_closed_pts[0].x,
+        "closed Done caret points right: {done_closed_pts:?}"
+    );
+    assert!(
+        caret_in(&closed_h, now_rect).is_some(),
+        "Now row paints fold caret"
+    );
+    assert!(
+        caret_in(&closed_h, to_go_rect).is_none(),
+        "To go row paints no fold caret"
+    );
+
+    let mut open_h = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(theme::STAGES_LIST, 480.0))
+        .build_ui(move |ui| {
+            let shown = HashSet::from([done_key.clone()]);
+            let _ = StagesList {
+                answer: &ticket,
+                shown: &shown,
+            }
+            .ui(ui);
+        });
+    open_h.run_steps(3);
+    let done_open_rect = open_h
+        .get_by_role_and_label(egui::Role::Button, &done_label)
+        .rect();
+    let done_open_pts = caret_in(&open_h, done_open_rect).expect("open Done row paints fold caret");
+    assert!(
+        done_open_pts[1].y > done_open_pts[0].y,
+        "open Done caret points down: {done_open_pts:?}"
+    );
+
+    let story: StagesAnswer = serde_json::from_str(STAGES_STORY).unwrap();
+    let sub_key = story.subtasks[0].key.clone();
+    let mut story_h = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(theme::STAGES_LIST, 480.0))
+        .build_ui(move |ui| {
+            let shown = HashSet::new();
+            let _ = StagesList {
+                answer: &story,
+                shown: &shown,
+            }
+            .ui(ui);
+        });
+    story_h.run_steps(4);
+
+    let sub_rect = story_h
+        .get_by_role_and_label(egui::Role::Button, &sub_key)
+        .rect();
+    let expected_x = sub_rect.right() - f32::from(theme::PANE_PAD) - theme::CARET / 2.0;
+    let has_chevron = story_h.output().shapes.iter().any(|clipped| {
+        let bounds = match &clipped.shape {
+            egui::Shape::Rect(rect) if rect.brush.is_some() => Some(rect.rect),
+            egui::Shape::Mesh(mesh) => Some(mesh.calc_bounds()),
+            _ => None,
+        };
+        bounds
+            .is_some_and(|b| sub_rect.contains_rect(b) && (b.center().x - expected_x).abs() <= 2.0)
+    });
+    assert!(
+        has_chevron,
+        "Subtasks row {sub_key} ({sub_rect:?}) must paint right-aligned chevron near x={expected_x}"
+    );
+}

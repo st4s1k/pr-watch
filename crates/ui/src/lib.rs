@@ -22,6 +22,7 @@ pub mod kit;
 #[cfg(feature = "kittest")]
 pub mod kit_harness;
 pub mod kitparts;
+pub mod labelplate;
 pub mod loadmeter;
 pub mod loadpanel;
 pub mod loadreading;

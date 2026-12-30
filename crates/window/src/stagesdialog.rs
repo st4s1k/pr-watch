@@ -6,7 +6,7 @@ use crate::stageslist::{List, ListGo};
 use crate::toolparts;
 use eframe::egui::{
     containers::Sides, text::LayoutJob, CentralPanel, Context, Frame, Id, Panel, RichText,
-    ScrollArea, TextFormat, Ui,
+    ScrollArea, Stroke, TextFormat, Ui,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
@@ -145,7 +145,9 @@ impl StagesDialog {
         }
         job.wrap.max_width = ui.available_width();
         ui.separator();
+        ui.add_space(theme::ROW_GAP);
         ui.label(job);
+        ui.add_space(theme::ROW_GAP);
         ui.separator();
     }
 
@@ -168,13 +170,26 @@ impl StagesDialog {
             go = list(ui, area.auto_shrink([false, true]));
             return go.or(Self::picture(ui, answer, zoom));
         }
+        let t = theme::tokens(ui.ctx());
+        let outer = ui.painter().clone();
+        let mut list_rect = None;
         StripBuilder::new(ui)
             .size(Size::exact(theme::STAGES_LIST))
             .size(Size::remainder())
             .horizontal(|mut strip| {
-                strip.cell(|ui| go = list(ui, ScrollArea::vertical().auto_shrink([false, false])));
+                strip.cell(|ui| {
+                    list_rect = Some(ui.max_rect());
+                    go = list(ui, ScrollArea::vertical().auto_shrink([false, false]));
+                });
                 strip.cell(|ui| go = go.take().or(Self::picture(ui, answer, zoom)));
             });
+        if let Some(rect) = list_rect {
+            outer.vline(
+                rect.right(),
+                rect.y_range(),
+                Stroke::new(theme::KIT_STROKE, t.hair),
+            );
+        }
         go
     }
 

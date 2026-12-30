@@ -22,6 +22,70 @@ enum Sign {
     Ring,
 }
 
+#[derive(Clone, Copy)]
+enum RowAction {
+    Fold(bool),
+    DrillIn,
+    Static,
+}
+
+impl RowAction {
+    fn clickable(self) -> bool {
+        !matches!(self, RowAction::Static)
+    }
+
+    fn caret_slot(self) -> f32 {
+        match self {
+            RowAction::Fold(_) | RowAction::Static => theme::TREE_STEP,
+            RowAction::DrillIn => theme::NO_GAP,
+        }
+    }
+
+    fn trailing(self) -> f32 {
+        match self {
+            RowAction::DrillIn => theme::CARET + theme::SMALL_GAP,
+            RowAction::Fold(_) | RowAction::Static => theme::NO_GAP,
+        }
+    }
+
+    fn describe(self, response: egui::Response, label: &str) -> egui::Response {
+        match self {
+            RowAction::Fold(open) => {
+                response.widget_info(|| WidgetInfo::selected(Role::Button, true, open, label));
+                response.on_hover_cursor(egui::CursorIcon::PointingHand)
+            }
+            RowAction::DrillIn => {
+                response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
+                response.on_hover_cursor(egui::CursorIcon::PointingHand)
+            }
+            RowAction::Static => {
+                response.widget_info(|| WidgetInfo::labeled(Role::Label, true, label));
+                response
+            }
+        }
+    }
+
+    fn paint_affordance(self, ui: &Ui, t: &Palette, rect: Rect, pad: f32, first: f32) {
+        match self {
+            RowAction::Fold(open) => {
+                widgets::caret(
+                    ui,
+                    Pos2::new(rect.left() + pad + theme::CARET / 2.0, first),
+                    open,
+                );
+            }
+            RowAction::DrillIn => {
+                let arrow = Rect::from_center_size(
+                    Pos2::new(rect.right() - pad - theme::CARET / 2.0, first),
+                    Vec2::splat(theme::CARET),
+                );
+                Icon::Right.paint(ui, arrow, t.muted);
+            }
+            RowAction::Static => {}
+        }
+    }
+}
+
 struct Entry<'a> {
     sign: Sign,
     name: &'a str,
@@ -116,7 +180,8 @@ impl List<'_> {
             quiet: false,
             tone,
         };
-        let mut go = Self::entry(ui, &entry, Some(open)).then(|| ListGo::Flip(row.key.clone()));
+        let mut go =
+            Self::entry(ui, &entry, RowAction::Fold(open)).then(|| ListGo::Flip(row.key.clone()));
         if open {
             for link in &row.links {
                 go = go.or(Self::link(ui, link));
@@ -137,7 +202,7 @@ impl List<'_> {
             quiet: true,
             tone: None,
         };
-        Self::entry(ui, &entry, None);
+        Self::entry(ui, &entry, RowAction::Static);
     }
 
     fn subtask(ui: &mut Ui, one: &SubRow) -> bool {
@@ -159,14 +224,16 @@ impl List<'_> {
             quiet: false,
             tone: None,
         };
-        Self::entry(ui, &entry, None)
+        Self::entry(ui, &entry, RowAction::DrillIn)
     }
 
     fn link(ui: &mut Ui, link: &PrLink) -> Option<ListGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.horizontal(|ui| {
-            ui.add_space(f32::from(theme::PANE_PAD) + theme::MARK_BOX + theme::WIDE_GAP);
+            ui.add_space(
+                f32::from(theme::PANE_PAD) + theme::TREE_STEP + theme::MARK_BOX + theme::SMALL_GAP,
+            );
             if widgets::link(ui, &link.pr.replace('#', " #"), false).clicked() {
                 go = Some(ListGo::Open(link.pr.clone()));
             }
@@ -175,12 +242,14 @@ impl List<'_> {
         go
     }
 
-    fn entry(ui: &mut Ui, entry: &Entry, press: Option<bool>) -> bool {
+    fn entry(ui: &mut Ui, entry: &Entry, action: RowAction) -> bool {
         let t = theme::tokens(ui.ctx());
         let pad = f32::from(theme::PANE_PAD);
         let width = ui.available_width();
-        let text_x = pad + theme::MARK_BOX + theme::SMALL_GAP;
-        let room = (width - text_x - pad).max(0.0);
+        let caret_slot = action.caret_slot();
+        let trailing = action.trailing();
+        let text_x = pad + caret_slot + theme::MARK_BOX + theme::SMALL_GAP;
+        let room = (width - text_x - pad - trailing).max(0.0);
         let name_ink = if entry.quiet {
             t.muted
         } else {
@@ -194,6 +263,11 @@ impl List<'_> {
             )
         });
         let time_width = time.as_ref().map_or(0.0, |galley| galley.size().x);
+        let time_gap = if time.is_some() {
+            theme::WIDE_GAP
+        } else {
+            theme::NO_GAP
+        };
         let name = widgets::truncated(
             ui,
             entry.name,
@@ -203,7 +277,7 @@ impl List<'_> {
                 theme::semibold(theme::BODY)
             },
             name_ink,
-            (room - time_width - theme::WIDE_GAP).max(0.0),
+            (room - time_width - time_gap).max(0.0),
         );
         let words =
             (!entry.words.is_empty()).then(|| Self::wrapped(ui, entry.words, t.muted, room));
@@ -224,29 +298,25 @@ impl List<'_> {
                 .as_ref()
                 .map_or(0.0, |galley| galley.size().y + theme::TIGHT_GAP)
             + theme::ROW_GAP;
-        let clickable = press.is_some() || (entry.tone.is_none() && !entry.quiet);
+        let clickable = action.clickable();
         let sense = if clickable {
             Sense::click()
         } else {
             Sense::hover()
         };
         let (rect, response) = ui.allocate_exact_size(egui::vec2(width, high), sense);
-        let response = if clickable {
-            response.widget_info(|| {
-                WidgetInfo::selected(Role::Button, true, press.unwrap_or(false), entry.label)
-            });
-            response.on_hover_cursor(egui::CursorIcon::PointingHand)
-        } else {
-            response.widget_info(|| WidgetInfo::labeled(Role::Label, true, entry.label));
-            response
-        };
+        let response = action.describe(response, entry.label);
         Self::ground(ui, t, entry, rect, response.hovered() && clickable);
         let first = rect.top() + theme::ROW / 2.0;
+        action.paint_affordance(ui, t, rect, pad, first);
         Self::sign(
             ui,
             t,
             entry.sign,
-            Pos2::new(rect.left() + pad + theme::MARK_BOX / 2.0, first),
+            Pos2::new(
+                rect.left() + pad + caret_slot + theme::MARK_BOX / 2.0,
+                first,
+            ),
         );
         let left = rect.left() + text_x;
         let mut top = rect.top() + (theme::ROW - name.size().y) / 2.0;
@@ -254,14 +324,13 @@ impl List<'_> {
         if let Some(time) = time {
             let time_top = rect.top() + (theme::ROW - time.size().y) / 2.0;
             ui.painter().galley(
-                Pos2::new(rect.right() - pad - time_width, time_top),
+                Pos2::new(rect.right() - pad - trailing - time_width, time_top),
                 time,
                 t.muted,
             );
         }
         top = rect.top() + theme::ROW;
-        let lines = words.into_iter().chain(rounds).chain(detail);
-        for galley in lines {
+        for galley in words.into_iter().chain(rounds).chain(detail) {
             let next = top + galley.size().y + theme::TIGHT_GAP;
             ui.painter().galley(Pos2::new(left, top), galley, t.muted);
             top = next;

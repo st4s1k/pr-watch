@@ -8,6 +8,7 @@ mod controls;
 mod foldhead;
 mod icons;
 mod kit;
+mod labelplate;
 mod loadmeter;
 mod loadreading;
 mod parts;

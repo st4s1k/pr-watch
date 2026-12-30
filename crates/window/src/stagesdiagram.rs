@@ -5,6 +5,7 @@ use eframe::egui::{
 };
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
+use prw_ui::labelplate::LabelPlate;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 use std::f32::consts::FRAC_PI_2;
@@ -394,24 +395,36 @@ impl Diagram<'_> {
             };
             tag.paint(ui, painter, place, one.x + one.w - TAG_X, one.y + y);
         }
-        for (n, key) in one.keys.iter().enumerate() {
-            let galley = painter.layout_no_wrap(
-                key.clone(),
-                theme::semibold(place.len(theme::MAP_KEY)),
-                t.text,
-            );
-            let y = one.y + one.h + KEY_DROP + Self::stacked(KEY_LINE, n);
-            let at = place.at(one.x + one.w / 2.0, y);
-            painter.galley(
-                Pos2::new(
+        Self::draw_keys(painter, place, t, one);
+        cut_title
+    }
+
+    fn draw_keys(painter: &egui::Painter, place: &Place, t: &Palette, one: &MapBox) {
+        let keys: Vec<(Pos2, Arc<Galley>)> = one
+            .keys
+            .iter()
+            .enumerate()
+            .map(|(n, key)| {
+                let galley = painter.layout_no_wrap(
+                    key.clone(),
+                    theme::semibold(place.len(theme::MAP_KEY)),
+                    t.text,
+                );
+                let y = one.y + one.h + KEY_DROP + Self::stacked(KEY_LINE, n);
+                let at = place.at(one.x + one.w / 2.0, y);
+                let pos = Pos2::new(
                     at.x - galley.size().x / 2.0,
                     at.y - galley.size().y * BASELINE,
-                ),
-                galley,
-                t.text,
-            );
+                );
+                (pos, galley)
+            })
+            .collect();
+        for (pos, galley) in &keys {
+            LabelPlate::backdrop(painter, t, LabelPlate::bounds(*pos, galley.size()));
         }
-        cut_title
+        for (pos, galley) in keys {
+            painter.galley(pos, galley, t.text);
+        }
     }
 
     fn stacked(line: f32, n: usize) -> f32 {

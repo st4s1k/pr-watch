@@ -175,3 +175,12 @@ fn unix_alive_has_no_unsafe_code() {
         "unix alive must not use unsafe code"
     );
 }
+
+#[test]
+fn windows_alive_has_no_open_process_unsafe() {
+    let source = include_str!("../computer.rs");
+    assert!(
+        !source.contains("OpenProcess"),
+        "computer.rs must not call OpenProcess directly"
+    );
+}

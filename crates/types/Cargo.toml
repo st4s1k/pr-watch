@@ -27,6 +27,7 @@ libc.workspace = true
 rustix.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+win-custody.workspace = true
 windows-sys.workspace = true
 
 [dev-dependencies]

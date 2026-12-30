@@ -112,28 +112,21 @@ impl Computer {
 
     #[cfg(windows)]
     pub fn alive(pid: u32) -> bool {
-        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, WAIT_TIMEOUT};
-        use windows_sys::Win32::System::Threading::{
-            OpenProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION,
-            PROCESS_SYNCHRONIZE,
-        };
+        use std::os::windows::io::{AsHandle, AsRawHandle};
+        use win_custody::{Process, ProcessAccess};
+        use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, WAIT_TIMEOUT};
+        use windows_sys::Win32::System::Threading::WaitForSingleObject;
 
         if pid == 0 {
             return false;
         }
-        let handle = unsafe {
-            OpenProcess(
-                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
-                0,
-                pid,
-            )
+        let process = match Process::open(pid, ProcessAccess::QueryLimitedAndSynchronize) {
+            Ok(process) => process,
+            Err(err) => {
+                return err.raw_os_error() == i32::try_from(ERROR_ACCESS_DENIED).ok();
+            }
         };
-        if handle.is_null() {
-            return std::io::Error::last_os_error().raw_os_error()
-                == i32::try_from(ERROR_ACCESS_DENIED).ok();
-        }
-        let status = unsafe { WaitForSingleObject(handle, 0) };
-        unsafe { CloseHandle(handle) };
+        let status = unsafe { WaitForSingleObject(process.as_handle().as_raw_handle(), 0) };
         status == WAIT_TIMEOUT
     }
 

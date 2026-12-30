@@ -4,7 +4,6 @@ use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
-use std::fmt::Write as _;
 
 pub struct JiraRead<'a> {
     pub state_dir: &'a StateDir,
@@ -41,11 +40,8 @@ impl JiraRead<'_> {
                 .map(|person| person.display_name.as_str())
                 .filter(|name| !name.is_empty())
                 .unwrap_or("-");
-            let _ = writeln!(
-                out,
-                "{} · {} · {} · {assignee}",
-                one.key, one.summary, status
-            );
+            let line = format!("{} · {} · {} · {assignee}\n", one.key, one.summary, status);
+            out.push_str(&line);
             out
         }))
     }
@@ -64,11 +60,13 @@ impl JiraRead<'_> {
         );
         out.push_str("\nsubtasks:\n");
         for sub in &ticket.subtasks {
-            let _ = writeln!(out, "  {} · {}", sub.key, sub.summary);
+            let line = format!("  {} · {}\n", sub.key, sub.summary);
+            out.push_str(&line);
         }
         out.push_str("\nlinks:\n");
         for link in &ticket.links {
-            let _ = writeln!(out, "  {} {}", link.relation, link.key);
+            let line = format!("  {} {}\n", link.relation, link.key);
+            out.push_str(&line);
         }
         out
     }
@@ -91,12 +89,12 @@ impl JiraRead<'_> {
         let mut out = Self::facts_of(&key, &ticket);
         out.push_str("\ncomments:\n");
         for comment in &ticket.comments {
-            let _ = writeln!(
-                out,
-                "  {}: {}",
+            let line = format!(
+                "  {}: {}\n",
                 comment.author.display_name,
                 comment.text().trim()
             );
+            out.push_str(&line);
         }
         Ok(out)
     }

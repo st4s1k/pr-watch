@@ -2,7 +2,6 @@ use prw_answers::myprs::{Card, MyPrs};
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
-use std::fmt::Write as _;
 
 use crate::cardparts::CardParts;
 use crate::cardsubject::Subject;
@@ -53,7 +52,9 @@ impl<'a> CardText<'a> {
             return "lately: nothing today\n".to_string();
         }
         let lines: String = newest.iter().fold(String::new(), |mut out, line| {
-            let _ = writeln!(out, "  {line}");
+            out.push_str("  ");
+            out.push_str(line);
+            out.push('\n');
             out
         });
         format!("lately:\n{lines}")
@@ -90,14 +91,17 @@ impl<'a> CardText<'a> {
         for (pr, card) in &prs {
             let facts = self.parts.pr(pr);
             out.push_str(&Self::section(&format!("PR {pr}"), facts));
-            let _ = write!(out, "\n{}", Self::view(&band, *card));
+            out.push('\n');
+            out.push_str(&Self::view(&band, *card));
             if let Some(queue) = &queue {
                 out.push_str(&CardWaits(queue).text(pr));
             }
             out.push_str(&Self::lately(pr, &actions));
         }
         if let (Err(why), true) = (&band, prs.is_empty()) {
-            let _ = writeln!(out, "\nPR Watch: not read: {}", why.line);
+            out.push_str("\nPR Watch: not read: ");
+            out.push_str(&why.line);
+            out.push('\n');
         }
         let keys: Vec<String> = prs.iter().map(|(pr, _)| pr.to_string()).collect();
         let sessions = self

@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
@@ -227,15 +226,13 @@ impl CodeText<'_> {
             .iter()
             .take(FOUND)
             .fold(String::new(), |mut out, line| {
-                let _ = writeln!(
-                    out,
-                    "{}",
-                    line.strip_prefix(prefix.as_str()).unwrap_or(line)
-                );
+                out.push_str(line.strip_prefix(prefix.as_str()).unwrap_or(line));
+                out.push('\n');
                 out
             });
         if lines.len() > FOUND {
-            let _ = writeln!(shown, "[cut at {FOUND} of {} matches]", lines.len());
+            let cut = format!("[cut at {FOUND} of {} matches]\n", lines.len());
+            shown.push_str(&cut);
         }
         if shown.is_empty() {
             shown.push_str("no match\n");

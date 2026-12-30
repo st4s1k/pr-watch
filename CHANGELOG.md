@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in reads
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/reads` now builds strings directly instead of discarding 32 `write!` and `writeln!` results.
+
 ### Split crates/ui/src/theme.rs
 
 - **Changed** Nothing changes for you. Theme shapes, contrast math, and palette builders now live under `crates/ui/src/theme/`, cutting `theme.rs` from 1340 to 733 lines.

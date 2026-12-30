@@ -1,7 +1,6 @@
 use prw_answers::queue::{QueueAnswer, QueueMark};
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
-use std::fmt::Write as _;
 
 pub struct CardWaits<'a>(pub &'a Result<QueueAnswer, Failure>);
 
@@ -27,7 +26,8 @@ impl CardWaits<'_> {
             Err(why) => vec![format!("review waits: not read: {}", why.line)],
         };
         lines.iter().fold(String::new(), |mut out, line| {
-            let _ = writeln!(out, "{line}");
+            out.push_str(line);
+            out.push('\n');
             out
         })
     }

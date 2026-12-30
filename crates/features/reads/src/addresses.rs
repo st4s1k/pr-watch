@@ -1,5 +1,4 @@
 use prw_types::failure::{usage, Failure};
-use std::fmt::Write as _;
 
 use crate::cut::Cut;
 
@@ -274,7 +273,10 @@ impl Address<'_> {
         ADDRESSES
             .iter()
             .fold(String::new(), |mut out, (address, what)| {
-                let _ = writeln!(out, "{address}  {what}");
+                out.push_str(address);
+                out.push_str("  ");
+                out.push_str(what);
+                out.push('\n');
                 out
             })
     }

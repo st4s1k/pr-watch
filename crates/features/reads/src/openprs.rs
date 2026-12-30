@@ -1,7 +1,6 @@
 use prw_core::githost::GitHost;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
-use std::fmt::Write as _;
 
 pub(crate) struct OpenPrs<'a> {
     pub(crate) branches: &'a dyn GitHost,
@@ -34,11 +33,11 @@ impl OpenPrs<'_> {
                 } else {
                     String::new()
                 };
-                let _ = writeln!(
-                    out,
-                    "{} #{} · {} · {} · {}{base_tag}{state_tag}",
+                let line = format!(
+                    "{} #{} · {} · {} · {}{base_tag}{state_tag}\n",
                     one.name, pr.number, pr.title, pr.by, pr.head
                 );
+                out.push_str(&line);
             }
         }
         Ok(out)

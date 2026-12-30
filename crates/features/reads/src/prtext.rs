@@ -2,7 +2,6 @@ use prw_core::githost::{Check, Detail, LineComment, RunFilter};
 use prw_core::session::Tool;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
-use std::fmt::Write as _;
 use std::time::Duration;
 
 use crate::arg::Arg;
@@ -36,17 +35,21 @@ impl PrText<'_> {
             meta.push(format!("merged: {merged_at}"));
         }
         if !meta.is_empty() {
-            let _ = writeln!(out, "{}", meta.join(" · "));
+            out.push_str(&meta.join(" · "));
+            out.push('\n');
         }
         if !pr.url.is_empty() {
-            let _ = writeln!(out, "url: {}", pr.url);
+            out.push_str("url: ");
+            out.push_str(&pr.url);
+            out.push('\n');
         }
         out
     }
 
     fn files(pr: &Detail) -> String {
         let lines: String = pr.files.iter().fold(String::new(), |mut out, file| {
-            let _ = writeln!(out, "  {} +{} -{}", file.path, file.added, file.removed);
+            let line = format!("  {} +{} -{}\n", file.path, file.added, file.removed);
+            out.push_str(&line);
             out
         });
         let listed = pr.files.len() as u64;
@@ -94,30 +97,32 @@ impl PrText<'_> {
         let pr = self.detail(n)?;
         let lines = self.line_comments(n);
         let mut out = self.head(&pr, n);
-        let _ = writeln!(out, "\n{}", pr.summary.body.trim());
+        out.push('\n');
+        out.push_str(pr.summary.body.trim());
+        out.push('\n');
         out.push_str(&Self::files(&pr));
         out.push_str(&Self::failing_checks(&pr));
         out.push_str("\ndiff:\n");
         match self.reads.diff(self.repo, n) {
             Ok(diff) => out.push_str(&self.page(&diff, 1, n)),
             Err(why) => {
-                let _ = writeln!(
-                    out,
-                    "  the diff was not read: {why}\n  read a changed file with `{} read pr {} {n} file <path>`",
+                let line = format!(
+                    "  the diff was not read: {why}\n  read a changed file with `{} read pr {} {n} file <path>`\n",
                     self.tool.binary(),
                     self.name
                 );
+                out.push_str(&line);
             }
         }
         out.push_str("\ncomments:\n");
         for comment in &pr.comments {
-            let _ = writeln!(
-                out,
-                "  {}{}: {}",
+            let line = format!(
+                "  {}{}: {}\n",
                 Self::id_prefix(comment.id),
                 comment.by,
                 comment.body.trim()
             );
+            out.push_str(&line);
         }
         let reviews: Vec<_> = pr
             .reviews
@@ -125,32 +130,33 @@ impl PrText<'_> {
             .filter(|one| !one.body.is_empty())
             .collect();
         for review in &reviews {
-            let _ = writeln!(
-                out,
-                "  {}{} ({}): {}",
+            let line = format!(
+                "  {}{} ({}): {}\n",
                 Self::id_prefix(review.id),
                 review.by,
                 review.state,
                 review.body.trim()
             );
+            out.push_str(&line);
         }
         out.push_str("\nthreads:\n");
         match &lines {
             Ok(lines) => {
                 for line in lines {
-                    let _ = writeln!(
-                        out,
-                        "  {}{}:{} {}: {}",
+                    let entry = format!(
+                        "  {}{}:{} {}: {}\n",
                         Self::id_prefix(line.id),
                         line.path,
                         line.line,
                         line.by,
                         line.body.trim()
                     );
+                    out.push_str(&entry);
                 }
             }
             Err(why) => {
-                let _ = writeln!(out, "  the line comments were not read: {why}");
+                let line = format!("  the line comments were not read: {why}\n");
+                out.push_str(&line);
             }
         }
         let words = pr
@@ -171,17 +177,20 @@ impl PrText<'_> {
         out.push_str(&Self::failing_checks(&pr));
         out.push_str("\nreviews:\n");
         for review in &pr.reviews {
-            let _ = writeln!(out, "  {} ({})", review.by, review.state);
+            let line = format!("  {} ({})\n", review.by, review.state);
+            out.push_str(&line);
         }
         out.push_str("\nthreads:\n");
         match self.line_comments(n) {
             Ok(lines) => {
                 for line in lines {
-                    let _ = writeln!(out, "  {}:{} {}", line.path, line.line, line.by);
+                    let entry = format!("  {}:{} {}\n", line.path, line.line, line.by);
+                    out.push_str(&entry);
                 }
             }
             Err(why) => {
-                let _ = writeln!(out, "  the line comments were not read: {why}");
+                let line = format!("  the line comments were not read: {why}\n");
+                out.push_str(&line);
             }
         }
         Ok(out)
@@ -196,20 +205,22 @@ impl PrText<'_> {
                 .skip(from - 1)
                 .take(DIFF_LINES)
                 .fold(String::new(), |mut out, line| {
-                    let _ = writeln!(out, "{line}");
+                    out.push_str(line);
+                    out.push('\n');
                     out
                 });
         let next = from + DIFF_LINES;
         if lines.len() >= next {
-            let _ = writeln!(
-                out,
-                "[cut at {} of {} lines; read the rest with `{} read pr {name} {n} diff {next}`]",
+            let cut = format!(
+                "[cut at {} of {} lines; read the rest with `{} read pr {name} {n} diff {next}`]\n",
                 next - 1,
                 lines.len(),
                 self.tool.binary()
             );
+            out.push_str(&cut);
         } else if from > 1 {
-            let _ = writeln!(out, "[end of the diff ({} lines)]", lines.len());
+            let end = format!("[end of the diff ({} lines)]\n", lines.len());
+            out.push_str(&end);
         }
         out
     }
@@ -267,7 +278,8 @@ impl PrText<'_> {
             } else {
                 format!(" · {}", check.url)
             };
-            let _ = writeln!(out, "{}: {state}{req}{url}", check.name);
+            let line = format!("{}: {state}{req}{url}\n", check.name);
+            out.push_str(&line);
         }
         if out.is_empty() {
             out.push_str("none\n");
@@ -287,11 +299,11 @@ impl PrText<'_> {
             } else {
                 run.conclusion.as_str()
             };
-            let _ = writeln!(
-                out,
-                "{} · {} · {result} · attempt {} · {} · {} · {}",
+            let line = format!(
+                "{} · {} · {result} · attempt {} · {} · {} · {}\n",
                 run.id, run.name, run.attempt, run.event, run.head_sha, run.base_sha
             );
+            out.push_str(&line);
         }
         if out.is_empty() {
             out.push_str("none\n");
@@ -307,14 +319,14 @@ impl PrText<'_> {
             .map_err(|e| usage(e.to_string()))?;
         let mut out = String::new();
         for job in jobs {
-            let _ = writeln!(
-                out,
-                "{} · {} · {} · attempt {}",
+            let line = format!(
+                "{} · {} · {} · attempt {}\n",
                 job.id,
                 job.name,
                 job.result(),
                 job.attempt
             );
+            out.push_str(&line);
         }
         if out.is_empty() {
             out.push_str("none\n");
@@ -356,7 +368,8 @@ impl PrText<'_> {
                 .reads
                 .job_log(self.repo, &job.id)
                 .map_err(|e| usage(e.to_string()))?;
-            let _ = writeln!(combined, "=== {} ({})", job.name, job.id);
+            let header = format!("=== {} ({})\n", job.name, job.id);
+            combined.push_str(&header);
             combined.push_str(&log);
             if !log.ends_with('\n') {
                 combined.push('\n');
@@ -396,14 +409,14 @@ impl PrText<'_> {
         let mut out = String::new();
         for line in lines {
             let body: String = line.body.trim().chars().take(300).collect();
-            let _ = writeln!(
-                out,
-                "{}{}:{} {}: {body}",
+            let entry = format!(
+                "{}{}:{} {}: {body}\n",
                 Self::id_prefix(line.id),
                 line.path,
                 line.line,
                 line.by
             );
+            out.push_str(&entry);
         }
         if out.is_empty() {
             out.push_str("none\n");

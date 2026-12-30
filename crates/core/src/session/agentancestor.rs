@@ -18,6 +18,7 @@ pub(crate) enum KernelRead {
 }
 
 #[cfg(any(target_os = "macos", all(test, unix)))]
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) enum PathRead {
     Found(String),
     Missing,
@@ -194,35 +195,25 @@ impl AgentAncestor {
         }
     }
 
+    #[cfg(any(target_os = "macos", all(test, unix)))]
+    pub(crate) fn classify_pidpath_error(why: &str) -> PathRead {
+        let srch = format!("errno = {},", rustix::io::Errno::SRCH.raw_os_error());
+        if why.contains(&srch) {
+            PathRead::Missing
+        } else {
+            PathRead::Unreadable
+        }
+    }
+
     #[cfg(target_os = "macos")]
     pub(crate) fn macos_proc_pidpath(pid: u32) -> PathRead {
-        let Ok(pid_c) = libc::c_int::try_from(pid) else {
+        let Ok(pid_c) = i32::try_from(pid) else {
             return PathRead::Unreadable;
         };
-        let Ok(max_len) = usize::try_from(libc::PROC_PIDPATHINFO_MAXSIZE) else {
-            return PathRead::Unreadable;
-        };
-        let Ok(buf_size) = u32::try_from(max_len) else {
-            return PathRead::Unreadable;
-        };
-        let mut buf = vec![0u8; max_len];
-        let len = unsafe { libc::proc_pidpath(pid_c, buf.as_mut_ptr().cast(), buf_size) };
-        if len <= 0 {
-            let missing = std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH);
-            return if missing {
-                PathRead::Missing
-            } else {
-                PathRead::Unreadable
-            };
-        }
-        let Ok(len) = usize::try_from(len) else {
-            return PathRead::Unreadable;
-        };
-        let text = String::from_utf8_lossy(&buf[..len.min(buf.len())]).into_owned();
-        if text.is_empty() {
-            PathRead::Unreadable
-        } else {
-            PathRead::Found(text)
+        match libproc::libproc::proc_pid::pidpath(pid_c) {
+            Ok(text) if !text.is_empty() => PathRead::Found(text),
+            Ok(_) => PathRead::Unreadable,
+            Err(why) => Self::classify_pidpath_error(&why),
         }
     }
 
@@ -474,3 +465,7 @@ impl AgentAncestor {
         stem == name
     }
 }
+
+#[cfg(test)]
+#[path = "tests/agentancestor.rs"]
+mod tests;

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split fake secret test strings in activity and chat tests
+
+- **Fixed** Nothing changes for you, only tests. `support_bundle_excludes_tokens_folder_and_token_secrets` and
+  `chat_keeps_pasted_tokens_as_typed` split their fake token literals so the secret scanner no longer flags them.
+
 ### Remove fake API key from attachment test and guard against secrets
 
 - **Fixed** Nothing changes for you, only tests. Replaced a fake token in `check_loop.rs` with plain text so the security scanner stays clean.

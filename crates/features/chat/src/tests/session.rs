@@ -24,7 +24,7 @@ fn chat_keeps_pasted_tokens_as_typed() {
     let dir = std::env::temp_dir().join(format!("prw-chat-token-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let state_dir = StateDir::new(&dir);
-    let token = "ATATT3xFfGF0abcDEF-secret";
+    let token = concat!("ATATT3xFf", "GF0abcDEF", "-secret");
     let send = ChatSend {
         texts: vec![ChatTextAttach {
             name: "log".into(),

@@ -2,7 +2,6 @@ use prw_pr::engine::Ctx;
 use prw_pr::items::DETAIL;
 use prw_store::keep;
 use serde_json::Value;
-use std::fmt::Write as _;
 
 pub(crate) struct Finding;
 
@@ -33,8 +32,12 @@ impl Finding {
             Self::field(&found, "title").trim_end_matches('.')
         );
         for (label, name) in [("Problem", "problem"), ("Fix", "fix")] {
-            if !Self::field(&found, name).is_empty() {
-                let _ = write!(text, " {label}: {}", Self::field(&found, name));
+            let value = Self::field(&found, name);
+            if !value.is_empty() {
+                text.push(' ');
+                text.push_str(label);
+                text.push_str(": ");
+                text.push_str(value);
             }
         }
         Some(text.split_whitespace().collect::<Vec<_>>().join(" "))

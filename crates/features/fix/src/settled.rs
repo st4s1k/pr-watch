@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::path::Path;
 
 use prw_core::git::Git;
@@ -172,7 +171,12 @@ impl Settled {
             match action {
                 SettleAction::EditUsed => self.edit_used = true,
                 SettleAction::ClosedRider(rider) => {
-                    let _ = writeln!(self.rider_lines, "{key}: {rider} closed with {id}");
+                    self.rider_lines.push_str(key);
+                    self.rider_lines.push_str(": ");
+                    self.rider_lines.push_str(&rider);
+                    self.rider_lines.push_str(" closed with ");
+                    self.rider_lines.push_str(id);
+                    self.rider_lines.push('\n');
                     self.ids.push(rider);
                 }
             }

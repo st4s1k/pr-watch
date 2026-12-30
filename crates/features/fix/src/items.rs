@@ -1,5 +1,4 @@
 use prw_types::prkey::PrKey;
-use std::fmt::Write as _;
 
 use prw_core::state::State;
 use prw_pr::engine::Ctx;
@@ -41,40 +40,42 @@ impl Items {
     pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
         let kept = PullRequest::load(ctx, key)?.into_kept();
         let picture = ctx.picture(key)?;
-        let mut lines = String::new();
+        let mut lines = Vec::new();
         for row in ItemRow::list(ctx, key)? {
             let state = Item::parse(&row.state);
             if SettledRule::is_answerable(state) || state == Some(Item::YourCall) {
-                let _ = writeln!(lines, "{} {} {}", row.item, row.kind, row.word);
+                lines.push(format!("{} {} {}\n", row.item, row.kind, row.word));
                 if let Some(text) =
                     Finding::text(ctx, key, &row.item).filter(|_| row.kind == "finding")
                 {
-                    let _ = writeln!(lines, "  {text}");
+                    lines.push(format!("  {text}\n"));
                 }
             }
         }
         for thread in &Open::unanswered(&picture.threads) {
-            let _ = writeln!(
-                lines,
-                "{} comment by {} at {} on {}:{}: {}",
+            lines.push(format!(
+                "{} comment by {} at {} on {}:{}: {}\n",
                 thread.id,
                 Open::author(thread),
                 thread.at,
                 thread.path,
                 thread.line,
                 Open::fold(&thread.body)
-            );
+            ));
             for later in Open::later(thread) {
-                let _ = writeln!(lines, "  {later}");
+                lines.push(format!("  {later}\n"));
             }
             if let Some(draft) = keep::Replies::on(ctx.conn).draft(key, &thread.id)? {
-                let _ = writeln!(lines, "  Your drafted reply: {}", Self::cut(&draft.body));
+                lines.push(format!(
+                    "  Your drafted reply: {}\n",
+                    Self::cut(&draft.body)
+                ));
             }
         }
         if lines.is_empty() {
-            lines = format!("{key}: nothing open ({})\n", ctx.word(&kept.state));
+            return Ok(format!("{key}: nothing open ({})\n", ctx.word(&kept.state)));
         }
-        Ok(lines)
+        Ok(lines.concat())
     }
 
     pub fn ack(ctx: &mut Ctx, key: &str, ids: &[&str]) -> Result<String, Failure> {

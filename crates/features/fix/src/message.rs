@@ -8,7 +8,6 @@ use prw_store::keep;
 use prw_store::story::Story;
 use prw_types::failure::Failure;
 use prw_types::outside::Outside;
-use std::fmt::Write as _;
 
 use prw_pr::items::{ItemRow, PrItem};
 
@@ -154,7 +153,8 @@ impl Open {
             )
         );
         for later in Self::later(thread) {
-            let _ = write!(line, "; then {later}");
+            line.push_str("; then ");
+            line.push_str(&later);
         }
         line
     }
@@ -174,7 +174,9 @@ impl Open {
             Outside::wrap("PR title", None, &picture.title)
         );
         if let Some(folder) = folder {
-            let _ = write!(text, " Work in {folder}.");
+            text.push_str(" Work in ");
+            text.push_str(folder);
+            text.push('.');
         }
         for (kind, label) in [
             ("finding", "Findings"),
@@ -195,12 +197,18 @@ impl Open {
                 })
                 .collect();
             if !of_kind.is_empty() {
-                let _ = write!(text, " {label}: {}.", of_kind.join(", "));
+                text.push(' ');
+                text.push_str(label);
+                text.push_str(": ");
+                text.push_str(&of_kind.join(", "));
+                text.push('.');
             }
         }
         if !self.threads.is_empty() {
             let comments: Vec<String> = self.threads.iter().map(Self::comment).collect();
-            let _ = write!(text, " Teammates' comments: {}.", comments.join("; "));
+            text.push_str(" Teammates' comments: ");
+            text.push_str(&comments.join("; "));
+            text.push('.');
         }
         text
     }
@@ -222,11 +230,9 @@ impl Open {
         if !decisions.is_empty() {
             match picture.ticket.as_ref() {
                 Some(ticket) => {
-                    let _ = write!(
-                        text,
-                        "\nThe story's decisions (notes folder: {}): work by each, never against one:\n",
-                        ctx.state_dir.ticket_work(ticket).display()
-                    );
+                    text.push_str("\nThe story's decisions (notes folder: ");
+                    text.push_str(&ctx.state_dir.ticket_work(ticket).display().to_string());
+                    text.push_str("): work by each, never against one:\n");
                 }
                 None => {
                     text.push_str("\nThe story's decisions: work by each, never against one:\n");
@@ -236,7 +242,9 @@ impl Open {
         }
         match Self::answers_to(ctx, key, picture, git) {
             Ok(Some(name)) => {
-                let _ = write!(text, "\nYou answer to {name}.");
+                text.push_str("\nYou answer to ");
+                text.push_str(&name);
+                text.push('.');
             }
             Ok(None) => {}
             Err(why) => log::action(&format!(

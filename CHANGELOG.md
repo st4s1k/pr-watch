@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in fix
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/fix` now builds strings with `push_str` and `Vec::concat` instead of discarding 13 `write!` and `writeln!` results.
+
 ### Handle silent error drops in app
 
 - **Changed** Nothing changes for you, only internal code. `crates/app` now logs failed task joins, channel sends, file removals, and reports instead of discarding 14 results.

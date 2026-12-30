@@ -649,3 +649,25 @@ fn rest_board_discovers_requests_and_parses_flagged_custom_field() {
         "{requested:?}"
     );
 }
+
+#[test]
+fn rest_board_rejects_attachment_id_traversal_without_sending_requests() {
+    let jira = FakeJira::start(&[("GET /rest/api/3/myself", r#"{"accountId": "me"}"#)]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+
+    for bad in ["../../myself", "10/20", ""] {
+        let bytes_err = board.attachment_bytes(bad).unwrap_err();
+        assert!(
+            matches!(bytes_err, Fail::Failed { status: None, .. }),
+            "attachment_bytes({bad:?}): {bytes_err:?}"
+        );
+        let thumb_err = board.attachment_thumb(bad, 480, 240).unwrap_err();
+        assert!(
+            matches!(thumb_err, Fail::Failed { status: None, .. }),
+            "attachment_thumb({bad:?}): {thumb_err:?}"
+        );
+    }
+
+    assert!(jira.seen().is_empty(), "{:?}", jira.seen());
+    assert!(!board.client_started());
+}

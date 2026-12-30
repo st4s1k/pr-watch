@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use prw_core::jira::ticket::Attachment;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Failure, Reply};
 use prw_types::safefile::SafeFile;
@@ -16,11 +17,7 @@ pub(crate) struct Attachments<'a> {
 
 impl Attachments<'_> {
     fn safe_id(id: &str) -> Result<&str, Failure> {
-        if id.is_empty()
-            || !id
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-        {
+        if !Attachment::is_safe_id(id) {
             return Err(usage(format!("invalid attachment id: {id}")));
         }
         Ok(id)

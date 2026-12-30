@@ -6,6 +6,8 @@ pub enum PicturesError {
     #[error("That is not a Jira key.")]
     NotAKey,
     #[error("Can't read Jira pictures: {0}")]
+    Refused(String),
+    #[error("Can't read Jira pictures: {0}")]
     SignedOut(SignedOut),
     #[error("Can't read Jira pictures: {0}")]
     Board(Fail),

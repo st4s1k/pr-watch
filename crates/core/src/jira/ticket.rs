@@ -179,6 +179,15 @@ pub struct Attachment {
     pub created: String,
 }
 
+impl Attachment {
+    pub fn is_safe_id(id: &str) -> bool {
+        !id.is_empty()
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ticket {
     pub key: TicketKey,

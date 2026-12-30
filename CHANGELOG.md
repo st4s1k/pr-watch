@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Reject path traversal in Jira attachment IDs
+- **Fixed** Jira attachment reads now reject unsafe attachment IDs before building a request URL.
+  Previously, an ID containing `../` or `/` could traverse to other paths on your Jira site.
+  Both `Pictures::bytes` and `RestBoard` now allow only ASCII letters, digits, `-`, and `_`.
+
 ### Block POSIX sub-bracket, pattern-slot, and option-value glob bypasses in the guard
 
 - **Fixed** The guard now blocks glob patterns that mix POSIX sub-brackets with backslashes to leave your worktree or reach saved tokens.

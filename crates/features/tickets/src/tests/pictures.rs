@@ -145,3 +145,22 @@ fn each_read_asks_jira_for_its_own_part_and_a_failed_one_says_the_reason() {
         "Can't read Jira pictures: 403"
     );
 }
+
+#[test]
+fn attachment_id_with_traversal_is_refused_before_calling_board() {
+    let board = mock_board();
+    let pictures = Pictures { board: Ok(&board) };
+    for bad in ["../../myself", "10/20", ""] {
+        for size in [PictureSize::Thumb, PictureSize::Full] {
+            let err = pictures.bytes(bad, size).unwrap_err();
+            assert!(
+                matches!(err, PicturesError::Refused(_)),
+                "bad={bad:?} size={size:?} err={err:?}"
+            );
+            assert!(
+                err.to_string().contains("invalid attachment id"),
+                "bad={bad:?} size={size:?} err={err:?}"
+            );
+        }
+    }
+}

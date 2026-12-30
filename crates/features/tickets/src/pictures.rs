@@ -34,6 +34,11 @@ impl Pictures<'_> {
     }
 
     pub fn bytes(&self, id: &str, size: PictureSize) -> Result<Vec<u8>, PicturesError> {
+        if !Attachment::is_safe_id(id) {
+            return Err(PicturesError::Refused(format!(
+                "invalid attachment id: {id}"
+            )));
+        }
         let board = self.board.clone()?;
         Ok(match size {
             PictureSize::Thumb => match board.attachment_thumb(

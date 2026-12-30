@@ -14,7 +14,7 @@ use prw_core::jira::metadata::{
     BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, JiraCredential, LinkTypeSpec, StatusSpec,
     Transition,
 };
-use prw_core::jira::ticket::{Comment, Person, Sprint, Ticket, TicketList};
+use prw_core::jira::ticket::{Attachment, Comment, Person, Sprint, Ticket, TicketList};
 use prw_core::jira::{Fail, WorklogEntry, Wrote};
 use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::ticketfields::TicketFields;
@@ -747,11 +747,13 @@ impl TicketBoard for RestBoard {
     }
 
     fn attachment_bytes(&self, id: &str) -> Result<Vec<u8>, Fail> {
+        let id = safe_attachment_id(id)?;
         self.jira()?
             .bytes(&format!("/rest/api/3/attachment/content/{id}"))
     }
 
     fn attachment_thumb(&self, id: &str, width: u32, height: u32) -> Result<Vec<u8>, Fail> {
+        let id = safe_attachment_id(id)?;
         self.jira()?.bytes(&format!(
             "/rest/api/3/attachment/thumbnail/{id}?width={width}&height={height}&fallbackToDefault=false"
         ))
@@ -1069,6 +1071,16 @@ impl TicketBoard for RestBoard {
         ))?;
         parse_page_json(&value)
     }
+}
+
+fn safe_attachment_id(id: &str) -> Result<&str, Fail> {
+    if !Attachment::is_safe_id(id) {
+        return Err(Fail::Failed {
+            status: None,
+            line: format!("invalid attachment id: {id}"),
+        });
+    }
+    Ok(id)
 }
 
 fn quote_jql(value: &str) -> String {

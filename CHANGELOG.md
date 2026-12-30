@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated docs for status bar, Review queue, and AI credits
+
+- **Changed** Nothing changes in the app, only the docs. The docs sweep of 2026-12-30 updated three documentation
+  pages to match the app.
+- **Fixed** Updated `docs/using/README.md` so the status bar description shows `Sessions: ...` without a `Builds:`
+  label.
+- **Fixed** Updated `docs/using/review-queue/README.md` so **Review queue** starts closed on fresh installs and
+  follows **Detail** when open.
+- **Fixed** Updated `docs/configuration/ai-provider/README.md` so **Use Google AI credits** shows only when
+  Antigravity is signed in.
+
 ### Split crates/window/src/settings.rs
 
 - **Changed** Nothing changes for you. `SettingsState` and the settings enums now live under `crates/window/src/settings/`, cutting the largest file from 1429 to 669 lines.

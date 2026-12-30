@@ -40,7 +40,7 @@ Key `sessions.usage_fallback`, default `true`.
 
 ### Use Google AI credits when quota runs out
 
-Shown when Antigravity is available or used, off by default. Turn it on to let Antigravity sessions spend your Google
+Shown only when Antigravity is signed in, off by default. Turn it on to let Antigravity sessions spend your Google
 AI credits after subscription quota ends. PR Watch passes this per session and never edits
 `~/.gemini/antigravity-cli/settings.json`.
 

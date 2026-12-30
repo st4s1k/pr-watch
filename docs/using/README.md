@@ -11,7 +11,7 @@ What you see when you open PR Watch, and where each part lives. Back to the [REA
 | **Top bar** | Check status, **Every** picker, **Check now**, **Update**, **Load**, **Status**, theme, notifications bell, Settings, and **Power**. |
 | **Icon bars** | Left bar switches views (**PR reviews** in base; **My PRs** and **My tickets** in PR Watch Plus). Other buttons open 11 panels (**Repos**, **Detail**, **Review queue**, **Chat**, **Usage** on the right rail, **Sessions**, **Logs**, **Activity**, **Errors**, **Recent**, **Terminal**). |
 | **Main view** | The active view in the center. **PR reviews** groups PRs into **Review requested**, **In review**, **Approved**, **Draft**, and **Not reviewed**. |
-| **Status bar** | Left shows active waits or failures until cleared. Right shows active CLI (`Sessions: ...`, plus `Builds:` in developer builds, hover for details) and version. |
+| **Status bar** | Left shows active waits or failures until cleared. Right shows the active CLI (`Sessions: ...`, hover for details) and version. |
 
 ## My tickets
 

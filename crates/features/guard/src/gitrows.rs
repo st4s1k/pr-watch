@@ -683,51 +683,78 @@ fn check_git_operands(
         .take_while(|arg| arg.text != "--")
         .any(|arg| arg.text == "--no-index");
     let mut skip_first_grep_pattern = sub == "grep" && !summary.has_explicit_pattern;
+    let mut had_grep_path = false;
     for pos in &summary.positionals {
-        let word = pos.word;
-        let arg = word.text.as_str();
         if skip_first_grep_pattern {
             skip_first_grep_pattern = false;
-            if !pos.after_dashes && word.glob_prefix.is_none() {
+            if !pos.after_dashes && pos.word.glob_prefix.is_none() {
                 continue;
             }
         }
-        let target = match &word.glob_prefix {
-            Some(prefix) => {
-                if word.has_parent_or_glob_traversal() {
-                    return Err(call.limits.outside_read(arg, &call.cwd));
-                }
-                match glob_dir(prefix) {
-                    Some(dir) => dir,
-                    None => return Err(call.limits.outside_read(arg, &call.cwd)),
-                }
-            }
-            None => arg,
-        };
-        let far = word.glob_prefix.is_some()
-            || arg.starts_with(['/', '~'])
-            || std::path::Path::new(arg).is_absolute()
-            || arg.split(['/', '\\']).any(|part| part == "..");
-        let on_disk = call
-            .cwd
-            .join(crate::limits::expand(target))
-            .symlink_metadata()
-            .is_ok();
-        let check = no_index
-            || sub == "hash-object"
-            || far
-            || ((pos.after_dashes || sub == "diff" || sub == "grep") && on_disk);
-        if check
-            && !call.limits.may_read(target, &call.cwd)
-            && !call
-                .limits
-                .is_own_tool_output(target, &call.cwd, call.session.as_ref())
-            && !call
-                .limits
-                .is_own_scratchpad(target, &call.cwd, call.session.as_ref())
-        {
-            return Err(call.limits.outside_read(arg, &call.cwd));
+        if sub == "grep" {
+            had_grep_path = true;
         }
+        check_git_operand(call, sub, no_index, pos.word, pos.after_dashes)?;
+    }
+    if sub == "grep"
+        && !had_grep_path
+        && crate::limits::Limits::contains_tokens_dir(".", &call.cwd, call.state_dir)
+    {
+        return Err(call.limits.outside_read(".", &call.cwd));
+    }
+    Ok(())
+}
+
+fn check_git_operand(
+    call: &ToolCall<'_>,
+    sub: &str,
+    no_index: bool,
+    word: &ShellWord,
+    after_dashes: bool,
+) -> Result<(), Error> {
+    let arg = word.text.as_str();
+    let target = match &word.glob_prefix {
+        Some(prefix) => {
+            if word.has_parent_or_glob_traversal() {
+                return Err(call.limits.outside_read(arg, &call.cwd));
+            }
+            match glob_dir(prefix) {
+                Some(dir) => dir,
+                None => return Err(call.limits.outside_read(arg, &call.cwd)),
+            }
+        }
+        None => arg,
+    };
+    let blocks_tokens =
+        (word.glob_prefix.is_some() && word.is_multi_segment_glob()) || no_index || sub == "grep";
+    if blocks_tokens
+        && crate::limits::Limits::contains_tokens_dir(target, &call.cwd, call.state_dir)
+    {
+        return Err(call.limits.outside_read(arg, &call.cwd));
+    }
+    let far = word.glob_prefix.is_some()
+        || arg.starts_with(['/', '~'])
+        || std::path::Path::new(arg).is_absolute()
+        || arg.split(['/', '\\']).any(|part| part == "..");
+    let on_disk = call
+        .cwd
+        .join(crate::limits::expand(target))
+        .symlink_metadata()
+        .is_ok();
+    let check = no_index
+        || sub == "hash-object"
+        || far
+        || ((after_dashes || sub == "diff" || sub == "grep") && on_disk);
+    if check
+        && !call.may_read(target)
+        && !call
+            .limits
+            .is_own_tool_output(target, &call.cwd, call.session.as_ref())
+        && !call
+            .limits
+            .is_own_scratchpad(target, &call.cwd, call.session.as_ref())
+    {
+        return Err(call.limits.outside_read(arg, &call.cwd));
     }
     Ok(())
 }

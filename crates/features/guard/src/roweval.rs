@@ -203,7 +203,7 @@ impl Row {
         match self.cwd_access {
             CwdAccess::Any => {}
             CwdAccess::MustRead | CwdAccess::MustReadLookOnly => {
-                if !call.limits.may_read(".", &call.cwd) {
+                if !call.may_read(".") {
                     return Err(Error::Refused(format!(
                         "{} runs only in your own folders",
                         self.program
@@ -392,6 +392,10 @@ impl Row {
                         "--no-dereference" => parsed.no_dereference = true,
                         _ => {}
                     }
+                } else if self.program == "grep" && matches!(flag, "-r" | "--recursive") {
+                    parsed.is_recursive = true;
+                } else if self.program == "ls" && matches!(flag, "-R" | "--recursive") {
+                    parsed.is_recursive = true;
                 }
                 Ok(())
             }
@@ -434,6 +438,12 @@ impl Row {
                     );
                 };
                 if rule.accepts(val) {
+                    if self.program == "grep"
+                        && flag == "-d"
+                        && !matches!(val.to_ascii_lowercase().as_str(), "read" | "skip")
+                    {
+                        parsed.is_recursive = true;
+                    }
                     Ok(())
                 } else {
                     Err(self.usage_error(&format!(
@@ -551,6 +561,28 @@ impl Row {
         }
     }
 
+    fn searches_recursively(&self, parsed: &ParsedArgs<'_>) -> bool {
+        parsed.is_recursive || matches!(self.program, "rg" | "find" | "tree")
+    }
+
+    fn check_tree_word(&self, call: &ToolCall<'_>, word: &ShellWord) -> Result<(), Error> {
+        let target = match &word.glob_prefix {
+            Some(prefix) => match glob_dir(prefix) {
+                Some(dir) => dir,
+                None => return Err(call.limits.outside_read(&word.text, &call.cwd)),
+            },
+            None => word.text.as_str(),
+        };
+        self.check_tree_target(call, target, &word.text)
+    }
+
+    fn check_tree_target(&self, call: &ToolCall<'_>, target: &str, raw: &str) -> Result<(), Error> {
+        if crate::limits::Limits::contains_tokens_dir(target, &call.cwd, call.state_dir) {
+            return Err(call.limits.outside_read(raw, &call.cwd));
+        }
+        Ok(())
+    }
+
     pub(crate) fn check_read_word(
         &self,
         call: &ToolCall<'_>,
@@ -563,6 +595,11 @@ impl Row {
             let Some(target) = glob_dir(prefix) else {
                 return Err(call.limits.outside_read(&word.text, &call.cwd));
             };
+            if (word.is_multi_segment_glob() || self.program == "ls")
+                && crate::limits::Limits::contains_tokens_dir(target, &call.cwd, call.state_dir)
+            {
+                return Err(call.limits.outside_read(&word.text, &call.cwd));
+            }
             self.check_read_path(call, target)
         } else {
             self.check_read_path(call, &word.text)
@@ -576,6 +613,9 @@ impl Row {
             session,
             ..
         } = call;
+        if crate::limits::Limits::is_tokens_path(arg, cwd, call.state_dir) {
+            return Err(limits.outside_read(arg, cwd));
+        }
         let far = arg.starts_with(['/', '~'])
             || Path::new(arg).is_absolute()
             || arg.split(['/', '\\']).any(|part| part == "..");
@@ -583,10 +623,10 @@ impl Row {
         let look = limits.spec.builds
             && self.cwd_access == CwdAccess::MustReadLookOnly
             && LOOK_ONLY.iter().any(|path| expand(path) == expand(arg));
-        let cwd_outside = !limits.may_read(".", cwd);
+        let cwd_outside = !call.may_read(".");
         if (far || on_disk || cwd_outside)
             && !look
-            && !limits.may_read(arg, cwd)
+            && !call.may_read(arg)
             && !limits.is_own_tool_output(arg, cwd, session.as_ref())
             && !limits.is_own_scratchpad(arg, cwd, session.as_ref())
         {
@@ -608,17 +648,36 @@ impl Row {
 
     fn check_operands(&self, call: &ToolCall<'_>, parsed: &ParsedArgs<'_>) -> Result<(), Error> {
         match self.operands {
-            Operands::ReadPaths => self.check_all_read_paths(call, &parsed.positionals),
+            Operands::ReadPaths => {
+                self.check_all_read_paths(call, &parsed.positionals)?;
+                if self.searches_recursively(parsed) {
+                    if parsed.positionals.is_empty() {
+                        self.check_tree_target(call, ".", ".")?;
+                    } else {
+                        for pos in &parsed.positionals {
+                            self.check_tree_word(call, pos.word)?;
+                        }
+                    }
+                }
+                Ok(())
+            }
             Operands::ReadPathsOneRequired => {
                 if parsed.positionals.is_empty() {
                     return Err(
                         self.usage_error(&format!("{} needs at least one file", self.program))
                     );
                 }
-                self.check_all_read_paths(call, &parsed.positionals)
+                self.check_all_read_paths(call, &parsed.positionals)?;
+                if self.searches_recursively(parsed) {
+                    for pos in &parsed.positionals {
+                        self.check_tree_word(call, pos.word)?;
+                    }
+                }
+                Ok(())
             }
             Operands::PatternThenReadPaths => {
                 let mut skip_first = !parsed.has_explicit_pattern;
+                let mut had_path = false;
                 for pos in &parsed.positionals {
                     if skip_first {
                         skip_first = false;
@@ -626,7 +685,14 @@ impl Row {
                             continue;
                         }
                     }
+                    had_path = true;
                     self.check_read_word(call, pos.word)?;
+                    if self.searches_recursively(parsed) {
+                        self.check_tree_word(call, pos.word)?;
+                    }
+                }
+                if self.searches_recursively(parsed) && !had_path {
+                    self.check_tree_target(call, ".", ".")?;
                 }
                 Ok(())
             }
@@ -737,6 +803,9 @@ impl Row {
         }
         for src in sources {
             self.check_read_word(call, src.word)?;
+            if parsed.is_recursive {
+                self.check_tree_word(call, src.word)?;
+            }
             call.write_from(&dest.word.text, src.word, parsed.is_recursive)?;
         }
         Ok(())
@@ -822,7 +891,7 @@ impl Row {
                 if pos.word.glob_prefix.is_none()
                     && !pos.word.text.starts_with('-')
                     && !pos.word.text.split(['/', '\\']).any(|part| part == "..")
-                    && (call.limits.may_read(&pos.word.text, &call.cwd)
+                    && (call.may_read(&pos.word.text)
                         || call.limits.is_own_scratchpad(
                             &pos.word.text,
                             &call.cwd,
@@ -874,7 +943,7 @@ impl Row {
             && !dir.contains("://")
             && !dir.contains("git::")
             && !dir.split(['/', '\\']).any(|part| part == "..")
-            && call.limits.may_read(dir, &call.cwd)
+            && call.may_read(dir)
         {
             Ok(())
         } else {
@@ -892,6 +961,9 @@ impl Row {
                 continue;
             }
             self.check_read_word(call, pos.word)?;
+            if self.searches_recursively(parsed) {
+                self.check_tree_word(call, pos.word)?;
+            }
         }
         Ok(())
     }
@@ -913,7 +985,7 @@ fn classpath_ok(value: &str, call: &ToolCall<'_>) -> bool {
         && value.split(':').all(|entry| {
             !entry.is_empty()
                 && !entry.split(['/', '\\']).any(|part| part == "..")
-                && (call.limits.may_read(entry, &call.cwd)
+                && (call.may_read(entry)
                     || (Path::new(entry)
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("jar"))

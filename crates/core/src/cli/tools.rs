@@ -65,6 +65,13 @@ pub struct Tools {
 }
 
 impl Tools {
+    pub fn is_tree_search(&self) -> bool {
+        matches!(
+            self.name.as_str(),
+            "Grep" | "Glob" | "grep_search" | "find_by_name"
+        )
+    }
+
     pub fn parse(cli: Cli, payload: &Value) -> Tools {
         let cwd = payload["cwd"]
             .as_str()

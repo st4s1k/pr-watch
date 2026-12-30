@@ -264,16 +264,21 @@ impl Limits {
         }
     }
 
-    pub fn is_tokens_path(path: &str, cwd: &Path, state_dir: Option<&StateDir>) -> bool {
-        let resolved = resolve(&expand(path), cwd);
+    fn tokens_dirs(cwd: &Path, state_dir: Option<&StateDir>) -> Vec<PathBuf> {
         let anchor = HostPath::root_of(cwd);
-        let mut tokens_dirs = vec![resolve(&expand("~/.pr-watch/tokens"), &anchor)];
+        let mut dirs = vec![resolve(&expand("~/.pr-watch/tokens"), &anchor)];
         if let Some(dir) = state_dir {
-            tokens_dirs.push(resolve(&dir.tokens(), &anchor));
+            dirs.push(resolve(&dir.tokens(), &anchor));
         }
         if let Ok(dir) = StateDir::find(None) {
-            tokens_dirs.push(resolve(&dir.tokens(), &anchor));
+            dirs.push(resolve(&dir.tokens(), &anchor));
         }
+        dirs
+    }
+
+    pub fn is_tokens_path(path: &str, cwd: &Path, state_dir: Option<&StateDir>) -> bool {
+        let resolved = resolve(&expand(path), cwd);
+        let tokens_dirs = Self::tokens_dirs(cwd, state_dir);
         if inside(&resolved, &tokens_dirs) {
             return true;
         }
@@ -290,6 +295,13 @@ impl Limits {
             prefix.push(part);
         }
         false
+    }
+
+    pub fn contains_tokens_dir(path: &str, cwd: &Path, state_dir: Option<&StateDir>) -> bool {
+        let resolved = resolve(&expand(path), cwd);
+        Self::tokens_dirs(cwd, state_dir)
+            .iter()
+            .any(|dir| HostPath::is_under(dir, &resolved))
     }
 
     pub fn has_tokens_component(path: &str, cwd: &Path) -> bool {
@@ -311,8 +323,8 @@ impl Limits {
         path == "/dev/null" || (system == System::Windows && path.eq_ignore_ascii_case("nul"))
     }
 
-    pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
-        if Self::is_tokens_path(path, cwd, None) {
+    pub fn may_read_in(&self, path: &str, cwd: &Path, state_dir: Option<&StateDir>) -> bool {
+        if Self::is_tokens_path(path, cwd, state_dir) {
             return false;
         }
         if Self::is_null_device(System::current(), path) {
@@ -320,6 +332,11 @@ impl Limits {
         }
         let path = resolve(&expand(path), cwd);
         !Claude::is_temp_root(&path) && inside(&path, &self.readable)
+    }
+
+    #[cfg(test)]
+    pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
+        self.may_read_in(path, cwd, None)
     }
 }
 

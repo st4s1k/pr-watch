@@ -32,6 +32,12 @@ impl ShellWord {
         }
     }
 
+    pub(crate) fn is_multi_segment_glob(&self) -> bool {
+        self.glob_prefix
+            .as_ref()
+            .is_some_and(|prefix| self.text[prefix.len()..].contains(['/', '\\']))
+    }
+
     pub(crate) fn has_traversal_glob(&self) -> bool {
         GlobAtom::has_traversal_glob(&self.atoms)
     }

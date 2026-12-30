@@ -68,7 +68,7 @@ impl FindCall {
         args: &[ShellWord],
         depth: usize,
     ) -> Result<(), Error> {
-        if !call.limits.may_read(".", &call.cwd) {
+        if !call.may_read(".") {
             return Err(Error::Refused("find runs only in your own folders".into()));
         }
         let (pre_flags, starts, rest) = split_starts(args);

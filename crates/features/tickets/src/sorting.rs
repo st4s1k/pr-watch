@@ -10,6 +10,9 @@ use prw_core::cli::Cli;
 use prw_core::process;
 use prw_core::turn::Turn;
 use prw_core::TurnError;
+use prw_types::computer::Computer;
+use prw_types::hostpath::HostPath;
+use prw_types::statedir::StateDir;
 
 const NAME: &str = "PR Watch · sorting subtasks";
 const LIMIT: Duration = Duration::from_secs(180);
@@ -31,21 +34,45 @@ pub(crate) struct SortTurn {
 }
 
 impl SortTurn {
+    #[cfg(test)]
     fn is_tokens(path: &std::path::Path) -> bool {
-        path.components().any(|part| {
+        Self::is_tokens_in(path, None)
+    }
+
+    fn is_tokens_in(path: &std::path::Path, extra_tokens: Option<&std::path::Path>) -> bool {
+        let has_tokens_part = path.components().any(|part| {
             part.as_os_str()
                 .to_string_lossy()
                 .as_bytes()
                 .get(..6)
                 .is_some_and(|head| head.eq_ignore_ascii_case(b"tokens"))
-        })
+        });
+        if has_tokens_part {
+            return true;
+        }
+        let expanded = Computer::expand_home(&path.to_string_lossy());
+        if expanded == std::path::Path::new("/") {
+            return true;
+        }
+        if !expanded.is_absolute() {
+            return false;
+        }
+        let mut dirs = vec![Computer::expand_home("~/.pr-watch/tokens")];
+        if let Ok(state_dir) = StateDir::find(None) {
+            dirs.push(state_dir.tokens());
+        }
+        if let Some(extra) = extra_tokens {
+            dirs.push(extra.to_path_buf());
+        }
+        dirs.iter().any(|dir| HostPath::is_under(dir, &expanded))
     }
 
     fn run(&self, claude: &dyn Provider) -> Result<String, TurnError> {
+        let extra = self.folder.parent().map(|dir| dir.join("tokens"));
         let reads: Vec<PathBuf> = self
             .reads
             .iter()
-            .filter(|dir| !Self::is_tokens(dir))
+            .filter(|dir| !Self::is_tokens_in(dir, extra.as_deref()))
             .cloned()
             .collect();
         claude.turn(&Turn {

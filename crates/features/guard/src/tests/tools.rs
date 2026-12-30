@@ -1,7 +1,9 @@
 use prw_core::cli::Cli;
 use serde_json::json;
 
-use crate::world::{bash_path, check_for, claude_tool, hook, refused, tool_call_for, world, World};
+use crate::world::{
+    bash, bash_path, check_for, claude_tool, hook, refused, tool_call_for, world, World,
+};
 
 #[test]
 fn review_reads_tickets_dir_but_refuses_writes_and_redirects_there() {
@@ -1053,4 +1055,60 @@ fn read_only_guard_refuses_tokens_prefix_files_symlinks_and_globs() {
         );
         assert_eq!(out.code, 0, "agy read_only must allow {ok}: {}", out.err);
     }
+}
+
+#[test]
+fn ancestor_directory_searches_and_globs_cannot_read_tokens() {
+    let (s, _) = world();
+    let tokens_dir = s.state_dir.tokens();
+    std::fs::create_dir_all(&tokens_dir).unwrap();
+    std::fs::write(tokens_dir.join("github"), "ghp_secret\n").unwrap();
+    let job_dir = s.state_dir.join("jobs").join("job-1");
+    std::fs::create_dir_all(&job_dir).unwrap();
+    let dir = bash_path(&s.state_dir.join("").to_string_lossy());
+    let job_str = bash_path(&job_dir.to_string_lossy());
+    let config_str = bash_path(&s.state_dir.config().to_string_lossy());
+    let lim = json!({"kind": "build", "folders": [&dir]}).to_string();
+
+    for call in [
+        json!({"tool_name": "Grep", "tool_input": {"pattern": ".", "path": &dir}, "cwd": &dir}),
+        json!({"tool_name": "Grep", "tool_input": {"pattern": "."}, "cwd": &dir}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "**/*", "path": &dir}, "cwd": &dir}),
+        json!({"tool_name": "Glob", "tool_input": {"pattern": "**/*"}, "cwd": &dir}),
+    ] {
+        let out = hook(&s, &lim, &call);
+        assert!(refused(&out), "claude must refuse {call}: {}", out.err);
+    }
+
+    for call in [
+        json!({"toolCall": {"name": "grep_search", "args": {"SearchPath": &dir, "Query": "."}}, "cwd": &dir}),
+        json!({"toolCall": {"name": "find_by_name", "args": {"SearchDirectory": &dir, "Pattern": "**/*"}}, "cwd": &dir}),
+    ] {
+        let out = check_for(Cli::Agy, &s, &lim, &call);
+        assert!(refused(&out), "agy must refuse {call}: {}", out.err);
+    }
+
+    for cmd in [
+        format!("rg . {dir}"),
+        "rg .".into(),
+        format!("grep -r . {dir}"),
+        format!("grep -d recurse . {dir}"),
+        format!("grep -drecurse . {dir}"),
+        format!("ls -R {dir}"),
+        format!("find {dir} -type f"),
+        format!("cat {dir}/*/*"),
+        format!("cat {dir}/tokens/github"),
+    ] {
+        let out = bash(&s, &lim, &dir, &cmd);
+        assert!(refused(&out), "bash must refuse `{cmd}`: {}", out.err);
+    }
+
+    let read_config =
+        json!({"tool_name": "Read", "tool_input": {"file_path": &config_str}, "cwd": &dir});
+    let out = hook(&s, &lim, &read_config);
+    assert_eq!(out.code, 0, "must allow Read(config.json): {}", out.err);
+
+    let glob_job = json!({"tool_name": "Glob", "tool_input": {"pattern": "**/*", "path": &job_str}, "cwd": &dir});
+    let out = hook(&s, &lim, &glob_job);
+    assert_eq!(out.code, 0, "must allow Glob in jobs/job-1: {}", out.err);
 }

@@ -177,6 +177,10 @@ impl<'a> ToolCall<'a> {
         }
     }
 
+    pub(crate) fn may_read(&self, path: &str) -> bool {
+        self.limits.may_read_in(path, &self.cwd, self.state_dir)
+    }
+
     pub(crate) fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
         if path.is_empty() {
@@ -186,10 +190,12 @@ impl<'a> ToolCall<'a> {
         }
         if Limits::is_tokens_path(path, cwd, self.state_dir)
             || (limits.read_only && Limits::has_tokens_component(path, cwd))
+            || (self.parsed.is_tree_search()
+                && Limits::contains_tokens_dir(path, cwd, self.state_dir))
         {
             return Err(limits.outside_read(path, cwd));
         }
-        if limits.may_read(path, cwd)
+        if self.may_read(path)
             || limits.is_own_tool_output(path, cwd, self.session.as_ref())
             || limits.is_own_scratchpad(path, cwd, self.session.as_ref())
         {
@@ -433,7 +439,7 @@ impl<'a> ToolCall<'a> {
             || limits.is_own_memory(path, cwd)
         {
             Ok(())
-        } else if limits.may_read(path, cwd) {
+        } else if self.may_read(path) {
             Err(Error::KeptOff(format!(
                 "{path} is read-only for this session; write only inside your folders"
             )))

@@ -143,7 +143,7 @@ impl<'a> GitCall<'a> {
         let folder = self.folder.to_string_lossy();
         let scoped = call.in_dir(self.folder);
         if is_read {
-            if !call.limits.may_read(&folder, &call.cwd) {
+            if !call.may_read(&folder) {
                 return Err(call.limits.outside_read(&folder, &call.cwd));
             }
             GitRows::eval_read(&scoped, sub, &args[1..])?;

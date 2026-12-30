@@ -756,5 +756,8 @@ fn check_git_operand(
     {
         return Err(call.limits.outside_read(arg, &call.cwd));
     }
+    if word.glob_prefix.is_some() {
+        call.check_read_symlinks_under(target, arg, word.is_multi_segment_glob())?;
+    }
     Ok(())
 }

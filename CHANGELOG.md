@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Block ancestor token searches and git symlink escapes in the guard
+
+- **Fixed** Guarded sessions can no longer read saved tokens by searching an ancestor of PR Watch's
+  state folder. They also cannot follow worktree symlinks outside allowed folders through wildcards
+  or recursive flags.
+
 ### Removed unsafe code from launchd domain lookup
 
 - **Fixed** Nothing changes for you, only internal cleanup. `RealLaunchctl::domain` now reads the user id through `rustix::process::getuid` instead of an `unsafe` `libc::getuid` call.

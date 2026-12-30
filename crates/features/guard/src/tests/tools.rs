@@ -1,6 +1,8 @@
 use prw_core::cli::Cli;
 use serde_json::json;
 
+#[cfg(unix)]
+use crate::world::outside_dir;
 use crate::world::{
     bash, bash_path, check_for, claude_tool, hook, refused, tool_call_for, world, World,
 };
@@ -1111,4 +1113,191 @@ fn ancestor_directory_searches_and_globs_cannot_read_tokens() {
     let glob_job = json!({"tool_name": "Glob", "tool_input": {"pattern": "**/*", "path": &job_str}, "cwd": &dir});
     let out = hook(&s, &lim, &glob_job);
     assert_eq!(out.code, 0, "must allow Glob in jobs/job-1: {}", out.err);
+}
+
+#[test]
+fn worktree_symlink_cannot_escape_via_glob_or_follow_flags() {
+    let (s, folder) = world();
+    let lim = json!({"kind": "build", "folders": [&folder]}).to_string();
+
+    for cmd in ["ls -RL .", "find -H * -exec cat {} +", "rm -rf */*"] {
+        let out = bash(&s, &lim, &folder, cmd);
+        assert!(
+            refused(&out),
+            "must refuse `{cmd}` on all OSes: {}",
+            out.err
+        );
+    }
+
+    #[cfg(unix)]
+    {
+        let work = s.work_dir();
+        let target_dir = work.join("target");
+        std::fs::create_dir_all(&target_dir).unwrap();
+        let tokens_dir = s.state_dir.tokens();
+        std::fs::create_dir_all(&tokens_dir).unwrap();
+        std::fs::write(tokens_dir.join("github"), "ghp_secret\n").unwrap();
+
+        let escape_link = work.join("escape");
+        let tok_link = work.join("tok");
+        let target_escape = target_dir.join("escape");
+        std::os::unix::fs::symlink(outside_dir(), &escape_link).unwrap();
+        std::os::unix::fs::symlink(&tokens_dir, &tok_link).unwrap();
+        std::os::unix::fs::symlink(outside_dir(), &target_escape).unwrap();
+
+        for cmd in [
+            "cat */*",
+            "cat *",
+            "ls -RL .",
+            "grep -r . .",
+            "grep -d recurse . .",
+            "grep -drecurse . .",
+            "find -H * -exec cat {} +",
+            "find . -exec cat {} +",
+            "git diff --no-index a.txt */*",
+            "rm -rf */*",
+            "rm -rf target/*/*",
+        ] {
+            let out = bash(&s, &lim, &folder, cmd);
+            assert!(
+                refused(&out),
+                "must refuse `{cmd}` with escaping symlinks: {}",
+                out.err
+            );
+        }
+
+        std::fs::remove_file(&escape_link).unwrap();
+        std::fs::remove_file(&target_escape).unwrap();
+        let out = bash(&s, &lim, &folder, "cat */*");
+        assert!(
+            refused(&out),
+            "must refuse `cat */*` when work/tok points to tokens dir: {}",
+            out.err
+        );
+        std::fs::remove_file(&tok_link).unwrap();
+
+        let sub = work.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("ok.txt"), "ok\n").unwrap();
+        std::os::unix::fs::symlink(&sub, work.join("in_link")).unwrap();
+
+        for cmd in ["cat */*", "grep -r . .", "rm -rf target/*"] {
+            let out = bash(&s, &lim, &folder, cmd);
+            assert_eq!(
+                out.code, 0,
+                "must allow `{cmd}` with in-worktree symlink: {}",
+                out.err
+            );
+        }
+    }
+}
+
+#[test]
+fn unallowed_glob_root_is_rejected_before_symlink_walk() {
+    let (s, folder) = world();
+    let forbidden = s.work_dir().parent().unwrap().join("forbidden");
+    std::fs::create_dir_all(&forbidden).unwrap();
+    std::fs::write(forbidden.join("secret.txt"), "secret\n").unwrap();
+    let forbidden_str = bash_path(&forbidden.to_string_lossy());
+    let lim = json!({"kind": "build", "folders": [&folder]}).to_string();
+
+    for cmd in [
+        format!("cat {forbidden_str}/*"),
+        format!("git diff --no-index a.txt {forbidden_str}/*"),
+    ] {
+        super::reset_symlink_walks();
+        let out = bash(&s, &lim, &folder, &cmd);
+        assert!(refused(&out), "must refuse `{cmd}`: {}", out.err);
+        assert_eq!(
+            super::symlink_walks(),
+            0,
+            "`{cmd}` must reject forbidden root before walking symlinks"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn single_segment_glob_ignores_nested_external_symlinks() {
+    let (s, folder) = world();
+    let lim = json!({"kind": "build", "folders": [&folder]}).to_string();
+    let work = s.work_dir();
+    let nested = work.join(".venv").join("bin");
+    let target_nested = work.join("target").join("sub");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::create_dir_all(&target_nested).unwrap();
+    std::os::unix::fs::symlink(outside_dir(), nested.join("python")).unwrap();
+    std::os::unix::fs::symlink(outside_dir(), target_nested.join("escape")).unwrap();
+
+    for cmd in [
+        "cat *",
+        "cat *.txt",
+        "ls *.txt",
+        "git diff --no-index a.txt *.txt",
+        "rm -rf target/*",
+    ] {
+        let out = bash(&s, &lim, &folder, cmd);
+        assert_eq!(
+            out.code, 0,
+            "single-segment glob `{cmd}` must allow nested external symlinks: {}",
+            out.err
+        );
+    }
+
+    for cmd in [
+        "cat */*",
+        "grep -r . .",
+        "find . -exec cat {} +",
+        "git diff --no-index a.txt */*",
+        "rm -rf target/*/*",
+    ] {
+        let out = bash(&s, &lim, &folder, cmd);
+        assert!(
+            refused(&out),
+            "recursive or multi-segment `{cmd}` must still refuse nested external symlink: {}",
+            out.err
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn non_utf8_symlink_name_fails_closed() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let (s, folder) = world();
+    let lim = json!({"kind": "build", "folders": [&folder]}).to_string();
+    let parsed = crate::limits::Limits::parse(
+        Cli::Claude,
+        &lim,
+        crate::world::no_cache,
+        crate::world::nowhere,
+        crate::world::untracked,
+    )
+    .unwrap();
+    let call_json =
+        json!({"tool_name": "Bash", "tool_input": {"command": "cat *"}, "cwd": &folder});
+    let call = super::ToolCall::of(&call_json, &parsed, Some(&s.state_dir));
+    let bad = s.work_dir().join(OsStr::from_bytes(b"bad-\xff"));
+
+    assert!(
+        call.check_read_link_path(&bad, "*").is_err(),
+        "non-UTF-8 symlink path must fail closed on read"
+    );
+    assert!(
+        call.check_delete_link_path(&bad, None, "target/*").is_err(),
+        "non-UTF-8 symlink path must fail closed on delete"
+    );
+
+    if std::os::unix::fs::symlink(outside_dir(), &bad).is_ok() {
+        for cmd in ["cat *", "grep -r . ."] {
+            let out = bash(&s, &lim, &folder, cmd);
+            assert!(
+                refused(&out),
+                "non-UTF-8 symlink on disk must be refused for `{cmd}`: {}",
+                out.err
+            );
+        }
+    }
 }

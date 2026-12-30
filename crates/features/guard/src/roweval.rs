@@ -392,9 +392,9 @@ impl Row {
                         "--no-dereference" => parsed.no_dereference = true,
                         _ => {}
                     }
-                } else if self.program == "grep" && matches!(flag, "-r" | "--recursive") {
-                    parsed.is_recursive = true;
-                } else if self.program == "ls" && matches!(flag, "-R" | "--recursive") {
+                } else if (self.program == "grep" && matches!(flag, "-r" | "--recursive"))
+                    || (self.program == "ls" && matches!(flag, "-R" | "--recursive"))
+                {
                     parsed.is_recursive = true;
                 }
                 Ok(())
@@ -580,6 +580,9 @@ impl Row {
         if crate::limits::Limits::contains_tokens_dir(target, &call.cwd, call.state_dir) {
             return Err(call.limits.outside_read(raw, &call.cwd));
         }
+        if matches!(self.program, "grep" | "find") {
+            call.check_read_symlinks_under(target, raw, true)?;
+        }
         Ok(())
     }
 
@@ -600,7 +603,8 @@ impl Row {
             {
                 return Err(call.limits.outside_read(&word.text, &call.cwd));
             }
-            self.check_read_path(call, target)
+            self.check_read_path(call, target)?;
+            call.check_read_symlinks_under(target, &word.text, word.is_multi_segment_glob())
         } else {
             self.check_read_path(call, &word.text)
         }

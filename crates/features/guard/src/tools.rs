@@ -1,8 +1,10 @@
+use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
 use prw_action::action::Word;
 use prw_core::cli::call::Call;
 use prw_core::cli::tools::Tools;
+use prw_core::sessionskills::SessionSkills;
 use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 use prw_types::ConversationId;
@@ -304,18 +306,30 @@ impl<'a> ToolCall<'a> {
             None => path,
         };
         self.write(target_str)?;
+        let resolved = crate::limits::resolve(&crate::limits::expand(target_str), &self.cwd);
+        if !self.may_delete_resolved(target_str, &resolved, glob_prefix.is_some()) {
+            return Err(Error::KeptOff(format!(
+                "{path} cannot be deleted here; delete only inside your scratchpad, own job folder, or under a target/ folder"
+            )));
+        }
+        if glob_prefix.is_some() {
+            self.check_delete_symlinks_under(target_str, path, word.is_multi_segment_glob())?;
+        }
+        Ok(())
+    }
+
+    fn may_delete_resolved(&self, target_str: &str, resolved: &Path, is_glob: bool) -> bool {
         let cwd = &self.cwd;
         if self
             .limits
             .is_own_scratchpad(target_str, cwd, self.session.as_ref())
         {
-            return Ok(());
+            return true;
         }
-        let resolved = crate::limits::resolve(&crate::limits::expand(target_str), cwd);
         if let Some(state_dir) = self.state_dir {
             let jobs = crate::limits::resolve(&state_dir.join("jobs"), cwd);
-            if self.limits.owns_folder_under(&jobs, &resolved) {
-                return Ok(());
+            if self.limits.owns_folder_under(&jobs, resolved) {
+                return true;
             }
         }
         let mut names: Vec<&str> = resolved
@@ -325,19 +339,119 @@ impl<'a> ToolCall<'a> {
                 _ => None,
             })
             .collect();
-        if glob_prefix.is_none() {
+        if !is_glob {
             names.pop();
         }
-        if self.limits.spec.builds
+        self.limits.spec.builds
             && names.contains(&"target")
             && self.limits.may_write(target_str, cwd)
-        {
-            Ok(())
-        } else {
-            Err(Error::KeptOff(format!(
-                "{path} cannot be deleted here; delete only inside your scratchpad, own job folder, or under a target/ folder"
-            )))
+    }
+
+    fn walk_symlinks_under(
+        &self,
+        dir_str: &str,
+        recursive: bool,
+        mut on_link: impl FnMut(&Path, Option<&Path>) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        #[cfg(test)]
+        SYMLINK_WALKS.with(|count| count.set(count.get() + 1));
+        let root = crate::limits::resolve(&crate::limits::expand(dir_str), &self.cwd);
+        if !root.is_dir() {
+            return Ok(());
         }
+        let mut visited = HashSet::from([root.clone()]);
+        let mut stack = vec![root];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let Ok(kind) = entry.file_type() else {
+                    continue;
+                };
+                let path = entry.path();
+                if kind.is_symlink() || SessionSkills::is_link(&path) {
+                    let resolved = path
+                        .to_str()
+                        .map(|s| crate::limits::resolve(&crate::limits::expand(s), &self.cwd));
+                    on_link(&path, resolved.as_deref())?;
+                    if recursive {
+                        if let Some(target) = resolved.filter(|t| t.is_dir()) {
+                            if visited.insert(target.clone()) {
+                                stack.push(target);
+                            }
+                        }
+                    }
+                } else if recursive
+                    && kind.is_dir()
+                    && !entry
+                        .file_name()
+                        .to_str()
+                        .is_some_and(|name| name.eq_ignore_ascii_case(".git"))
+                    && visited.insert(path.clone())
+                {
+                    stack.push(path);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn check_read_link_path(&self, path: &Path, raw_arg: &str) -> Result<(), Error> {
+        let Some(link_str) = path.to_str() else {
+            return Err(self.limits.outside_read(raw_arg, &self.cwd));
+        };
+        if Limits::contains_tokens_dir(link_str, &self.cwd, self.state_dir)
+            || self.read(link_str).is_err()
+        {
+            return Err(self.limits.outside_read(raw_arg, &self.cwd));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn check_read_symlinks_under(
+        &self,
+        dir_str: &str,
+        raw_arg: &str,
+        recursive: bool,
+    ) -> Result<(), Error> {
+        self.walk_symlinks_under(dir_str, recursive, |path, _| {
+            self.check_read_link_path(path, raw_arg)
+        })
+    }
+
+    pub(crate) fn check_delete_link_path(
+        &self,
+        path: &Path,
+        resolved: Option<&Path>,
+        raw_arg: &str,
+    ) -> Result<(), Error> {
+        let Some((link_str, resolved)) = path.to_str().zip(resolved) else {
+            return Err(Error::KeptOff(format!(
+                "{raw_arg} reaches a symlink that cannot be deleted here"
+            )));
+        };
+        if Limits::is_tokens_path(link_str, &self.cwd, self.state_dir)
+            || Limits::contains_tokens_dir(link_str, &self.cwd, self.state_dir)
+            || self.write(link_str).is_err()
+            || !self.may_delete_resolved(link_str, resolved, true)
+        {
+            return Err(Error::KeptOff(format!(
+                "{raw_arg} reaches a symlink that cannot be deleted here"
+            )));
+        }
+        Ok(())
+    }
+
+    fn check_delete_symlinks_under(
+        &self,
+        dir_str: &str,
+        raw_arg: &str,
+        recursive: bool,
+    ) -> Result<(), Error> {
+        self.walk_symlinks_under(dir_str, recursive, |path, resolved| {
+            self.check_delete_link_path(path, resolved, raw_arg)
+        })
     }
 
     pub(crate) fn write_from(
@@ -611,6 +725,21 @@ impl<'a> ToolCall<'a> {
         }
         words
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    static SYMLINK_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn reset_symlink_walks() {
+    SYMLINK_WALKS.with(|count| count.set(0));
+}
+
+#[cfg(test)]
+fn symlink_walks() -> usize {
+    SYMLINK_WALKS.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]

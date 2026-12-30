@@ -24,8 +24,6 @@ const LS_OPTS: &[Opt] = &[
             "-1",
             "-F",
             "-p",
-            "-L",
-            "-H",
             "-n",
             "-g",
             "-G",
@@ -331,7 +329,7 @@ const DIFF_OPTS: &[Opt] = &[
 const FIND_OPTS: &[Opt] = &[
     Opt {
         names: &[
-            "-H", "-P", "-E", "-d", "-depth", "-delete", "-not", "-o", "-a", "-print", "-print0",
+            "-P", "-E", "-d", "-depth", "-delete", "-not", "-o", "-a", "-print", "-print0",
             "-prune", "-empty",
         ],
         kind: OptKind::Flag,

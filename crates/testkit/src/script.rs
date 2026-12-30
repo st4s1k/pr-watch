@@ -23,7 +23,12 @@ impl Script {
                 return 2;
             };
             if let Some(mut stdin) = child.stdin.take() {
-                let _ = stdin.write_all(input.as_bytes());
+                match stdin.write_all(input.as_bytes()) {
+                    Err(why) if why.kind() != std::io::ErrorKind::BrokenPipe => {
+                        eprintln!("{who}: stdin write failed: {why}");
+                    }
+                    _ => {}
+                }
             }
             let code = child
                 .wait()

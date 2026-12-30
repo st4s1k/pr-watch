@@ -168,8 +168,15 @@ impl Sandbox {
                 && stem.is_some_and(|part| !part.contains('.'))
             {
                 let to = folder.join(&name);
-                let _ = fs::hard_link(one.path(), &to)
-                    .or_else(|_| fs::copy(one.path(), &to).map(|_| ()));
+                if let Err(why) = fs::hard_link(one.path(), &to)
+                    .or_else(|_| fs::copy(one.path(), &to).map(|_| ()))
+                {
+                    eprintln!(
+                        "testkit: copy {} to {}: {why}",
+                        one.path().display(),
+                        to.display()
+                    );
+                }
             }
         }
         sandbox.prw = folder.join(file_name);
@@ -241,7 +248,7 @@ impl Sandbox {
     }
 
     pub fn first_look(&self) {
-        let _ = fs::remove_file(self.state().join("looked-repos.json"));
+        remove_if_present(&self.state().join("looked-repos.json"));
     }
 
     pub fn jira_login(&self) {
@@ -330,7 +337,7 @@ impl Sandbox {
     }
 
     pub fn remove(&self, name: &str) {
-        let _ = fs::remove_file(self.bin().join(exe(name)));
+        remove_if_present(&self.bin().join(exe(name)));
     }
 
     pub fn root(&self) -> &Path {
@@ -483,7 +490,12 @@ impl Sandbox {
 impl Drop for Sandbox {
     fn drop(&mut self) {
         self.end_sessions();
-        let _ = fs::remove_dir_all(&self.root);
+        match fs::remove_dir_all(&self.root) {
+            Err(why) if why.kind() != std::io::ErrorKind::NotFound => {
+                eprintln!("testkit: remove {}: {why}", self.root.display());
+            }
+            _ => {}
+        }
     }
 }
 
@@ -596,8 +608,18 @@ fn repo() -> PathBuf {
     fs::canonicalize(&repo).unwrap_or_else(|why| panic!("the repo at {}: {why}", repo.display()))
 }
 
+fn remove_if_present(path: &Path) {
+    if let Err(why) = fs::remove_file(path) {
+        assert!(
+            why.kind() == std::io::ErrorKind::NotFound,
+            "remove {}: {why}",
+            path.display()
+        );
+    }
+}
+
 fn put(fake: &Path, to: &Path) {
-    let _ = fs::remove_file(to);
+    remove_if_present(to);
     #[cfg(unix)]
     std::os::unix::fs::symlink(fake, to).unwrap_or_else(|why| panic!("a fake in bin: {why}"));
     #[cfg(not(unix))]

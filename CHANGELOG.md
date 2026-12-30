@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in testkit
+
+- **Changed** Nothing changes for you, only internal code. `crates/testkit` now handles or logs 13 previously discarded I/O, thread join, and format results.
+
 ### Split fake secret test strings in activity and chat tests
 
 - **Fixed** Nothing changes for you, only tests. `support_bundle_excludes_tokens_folder_and_token_secrets` and

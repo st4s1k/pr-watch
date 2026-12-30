@@ -352,10 +352,6 @@ fn answer(
 
 impl Drop for FakeJira {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
-        let _ = TcpStream::connect(self.url.trim_start_matches("http://"));
-        if let Some(server) = self.server.take() {
-            let _ = server.join();
-        }
+        HttpReply::stop_server("fake jira", &self.url, &self.stop, self.server.take());
     }
 }

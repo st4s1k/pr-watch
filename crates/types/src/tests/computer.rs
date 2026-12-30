@@ -215,4 +215,29 @@ fn thread_cpu_used_has_no_unsafe_code() {
         !slice.lines().any(has_unsafe_token),
         "thread_cpu_used must not use unsafe code"
     );
+    assert!(
+        !source.contains("libc::clock_gettime") && !source.contains("libc::timespec"),
+        "computer.rs must not reference libc::clock_gettime or libc::timespec"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn thread_cpu_grows_while_thread_works() {
+    let Some(before) = Computer::thread_cpu() else {
+        panic!("thread_cpu returned None on unix");
+    };
+    let mut sum = 0u64;
+    let now = loop {
+        for step in 0..100_000u64 {
+            sum = std::hint::black_box(sum.wrapping_add(step));
+        }
+        let Some(current) = Computer::thread_cpu() else {
+            panic!("thread_cpu returned None on unix");
+        };
+        if current > before {
+            break current;
+        }
+    };
+    assert!(now > before, "{sum}");
 }

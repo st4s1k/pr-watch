@@ -124,7 +124,7 @@ impl AgyGuardDir {
         #[cfg(unix)]
         {
             use std::os::unix::fs::{MetadataExt, PermissionsExt};
-            let me = unsafe { libc::geteuid() };
+            let me = Computer::user_id();
             if meta.uid() != me || meta.permissions().mode() & 0o777 != 0o600 {
                 return Err(TurnError::Said(format!(
                     "guard hooks file {} is not a private file owned by the current user",

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refuse symlinks and harden Windows log files in private append
+
+- **Fixed** Log file appends on Unix now open with `O_NOFOLLOW` and require a regular file so symlinks cannot redirect log writes or permission changes.
+- **Fixed** Log file appends on Windows now stage new files with owner-only ACLs before linking them into place.
+  They also harden existing log files once per process.
+
 ### Wrap non-user chat turns in live replies-since-you prompts
 
 - **Fixed** Live chat sessions now wrap unread `Jira`, `Triage`, and background session replies inside `<outside-text>` before sending your next message.

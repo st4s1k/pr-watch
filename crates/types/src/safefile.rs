@@ -16,6 +16,8 @@ use crate::hostpath::HostPath;
 static SEQ: AtomicU64 = AtomicU64::new(0);
 #[cfg(windows)]
 static HARDENED_DIRS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
+#[cfg(windows)]
+static HARDENED_FILES: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
 
 pub struct SafeFile;
 
@@ -72,34 +74,108 @@ impl SafeFile {
                 .create(true)
                 .append(true)
                 .mode(0o600)
+                .custom_flags(nix::libc::O_NOFOLLOW)
                 .open(path)?;
-            if file.metadata()?.permissions().mode() & 0o7_777 != 0o600 {
+            let meta = file.metadata()?;
+            if !meta.file_type().is_file() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "refusing non-regular file for private append",
+                ));
+            }
+            if meta.permissions().mode() & 0o7_777 != 0o600 {
                 file.set_permissions(fs::Permissions::from_mode(0o600))?;
             }
             Ok(file)
         }
         #[cfg(windows)]
         {
-            match OpenOptions::new().append(true).open(path) {
-                Ok(file) => Ok(file),
-                Err(why) if why.kind() == std::io::ErrorKind::NotFound => {
-                    match OpenOptions::new().create_new(true).append(true).open(path) {
-                        Ok(file) => {
-                            Self::set_owner_only_acl(path, false)?;
-                            Ok(file)
-                        }
-                        Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists => {
-                            OpenOptions::new().append(true).open(path)
-                        }
-                        Err(why) => Err(why),
-                    }
-                }
-                Err(why) => Err(why),
-            }
+            let hardened = HARDENED_FILES.get_or_init(|| Mutex::new(HashSet::new()));
+            Self::open_staged_private_append(path, hardened, |target| {
+                Self::set_owner_only_acl(target, false)
+            })
         }
         #[cfg(all(not(unix), not(windows)))]
         {
             OpenOptions::new().create(true).append(true).open(path)
+        }
+    }
+
+    #[cfg(any(windows, test))]
+    fn harden_file_once(
+        target: &Path,
+        hardened: &Mutex<HashSet<PathBuf>>,
+        harden: &mut impl FnMut(&Path) -> std::io::Result<()>,
+    ) -> std::io::Result<()> {
+        let real = HostPath::canonical(target)?;
+        let already = hardened
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&real);
+        if !already {
+            harden(&real)?;
+            hardened
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(real);
+        }
+        Ok(())
+    }
+
+    #[cfg(any(windows, test))]
+    fn open_staged_private_append(
+        path: &Path,
+        hardened: &Mutex<HashSet<PathBuf>>,
+        mut harden: impl FnMut(&Path) -> std::io::Result<()>,
+    ) -> std::io::Result<fs::File> {
+        match fs::symlink_metadata(path) {
+            Ok(meta) => {
+                if !meta.file_type().is_file() {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        "refusing non-regular file for private append",
+                    ));
+                }
+                Self::harden_file_once(path, hardened, &mut harden)?;
+                OpenOptions::new().append(true).open(path)
+            }
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => {
+                let temp = Self::temp_path(path);
+                let created = OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&temp)?;
+                drop(created);
+                if let Err(why) = harden(&temp) {
+                    Self::remove_temp(&temp);
+                    return Err(why);
+                }
+                let linked = fs::hard_link(&temp, path);
+                Self::remove_temp(&temp);
+                match linked {
+                    Ok(()) => {
+                        let real = HostPath::canonical(path)?;
+                        hardened
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .insert(real);
+                        OpenOptions::new().append(true).open(path)
+                    }
+                    Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists => {
+                        let meta = fs::symlink_metadata(path)?;
+                        if !meta.file_type().is_file() {
+                            return Err(std::io::Error::new(
+                                std::io::ErrorKind::InvalidInput,
+                                "refusing non-regular file for private append",
+                            ));
+                        }
+                        Self::harden_file_once(path, hardened, &mut harden)?;
+                        OpenOptions::new().append(true).open(path)
+                    }
+                    Err(why) => Err(why),
+                }
+            }
+            Err(why) => Err(why),
         }
     }
 

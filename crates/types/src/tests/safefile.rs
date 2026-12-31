@@ -367,3 +367,102 @@ fn write_private_creates_missing_parents_0700_without_tightening_existing_parent
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[cfg(unix)]
+#[test]
+fn open_private_append_refuses_symlinks_without_touching_target() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+
+    let dir = temp_dir("private-append-symlink");
+    let target = dir.join("target.txt");
+    fs::write(&target, b"keep\n").unwrap();
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+    let link = dir.join("app.log");
+    symlink(&target, &link).unwrap();
+
+    assert!(SafeFile::open_private_append(&link).is_err());
+    assert_eq!(fs::read_to_string(&target).unwrap(), "keep\n");
+    assert_eq!(
+        fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+        0o644
+    );
+
+    let missing_target = dir.join("missing.txt");
+    let dangling = dir.join("dangling.log");
+    symlink(&missing_target, &dangling).unwrap();
+    assert!(SafeFile::open_private_append(&dangling).is_err());
+    assert!(!missing_target.exists());
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn open_private_append_stages_new_file_acl_and_hardens_existing_once() {
+    use std::collections::HashSet;
+    use std::io::Write;
+    use std::sync::Mutex;
+
+    use crate::hostpath::HostPath;
+
+    let dir = temp_dir("private-append-staged");
+    let hardened = Mutex::new(HashSet::new());
+
+    let failed_path = dir.join("failed.log");
+    let failed = SafeFile::open_staged_private_append(&failed_path, &hardened, |temp| {
+        assert!(!failed_path.exists());
+        assert_ne!(temp, failed_path);
+        Err(std::io::Error::other("acl failed"))
+    });
+    assert!(failed.is_err());
+    assert!(!failed_path.exists());
+    assert!(temps_in(&dir).is_empty(), "{:?}", temps_in(&dir));
+
+    let fresh = dir.join("fresh.log");
+    let mut fresh_calls = 0usize;
+    {
+        let mut file = SafeFile::open_staged_private_append(&fresh, &hardened, |temp| {
+            fresh_calls += 1;
+            assert!(!fresh.exists());
+            assert_ne!(temp, fresh);
+            Ok(())
+        })
+        .unwrap();
+        file.write_all(b"first\n").unwrap();
+    }
+    assert_eq!(fresh_calls, 1);
+    assert!(temps_in(&dir).is_empty(), "{:?}", temps_in(&dir));
+    {
+        let mut file = SafeFile::open_staged_private_append(&fresh, &hardened, |_| {
+            fresh_calls += 1;
+            Ok(())
+        })
+        .unwrap();
+        file.write_all(b"second\n").unwrap();
+    }
+    assert_eq!(fresh_calls, 1);
+    assert_eq!(fs::read_to_string(&fresh).unwrap(), "first\nsecond\n");
+
+    let existing = dir.join("existing.log");
+    fs::write(&existing, b"old\n").unwrap();
+    let mut seen = Vec::new();
+    {
+        let mut file = SafeFile::open_staged_private_append(&existing, &hardened, |target| {
+            seen.push(target.to_path_buf());
+            Ok(())
+        })
+        .unwrap();
+        file.write_all(b"one\n").unwrap();
+    }
+    {
+        let mut file = SafeFile::open_staged_private_append(&existing, &hardened, |target| {
+            seen.push(target.to_path_buf());
+            Ok(())
+        })
+        .unwrap();
+        file.write_all(b"two\n").unwrap();
+    }
+    assert_eq!(seen, vec![HostPath::canonical(&existing).unwrap()]);
+    assert_eq!(fs::read_to_string(&existing).unwrap(), "old\none\ntwo\n");
+
+    let _ = fs::remove_dir_all(&dir);
+}

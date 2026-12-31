@@ -126,17 +126,8 @@ impl<'a> Host<'a> {
     pub fn enable_child_subreaper() {
         #[cfg(target_os = "linux")]
         {
-            let rc = unsafe {
-                libc::prctl(
-                    libc::PR_SET_CHILD_SUBREAPER,
-                    libc::c_ulong::from(1u8),
-                    libc::c_ulong::from(0u8),
-                    libc::c_ulong::from(0u8),
-                    libc::c_ulong::from(0u8),
-                )
-            };
-            if rc != 0 {
-                let why = std::io::Error::last_os_error();
+            if let Err(why) = rustix::process::set_child_subreaper(Some(rustix::process::getpid()))
+            {
                 tracing::debug!(%why, "could not set PR_SET_CHILD_SUBREAPER");
             }
         }

@@ -1303,3 +1303,12 @@ fn a_child_sees_the_hosts_path_before_the_registry() {
         "child PATH={child_path}"
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn enabling_the_child_subreaper_marks_this_process_without_unsafe() {
+    Host::enable_child_subreaper();
+
+    let marked = rustix::process::child_subreaper().unwrap();
+    assert!(marked.is_some(), "{marked:?}");
+}

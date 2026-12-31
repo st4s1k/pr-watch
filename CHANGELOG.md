@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Safe child-subreaper call in the session host
+- **Changed** Nothing changes for you. The session host now sets the Linux child-subreaper flag through `rustix`
+  instead of an `unsafe` `libc::prctl` call.
+
 ### Refused credentials for processes cut off from their session
 
 - **Fixed** A command that detached itself from an agent session could still ask for your GitHub or Jira token.

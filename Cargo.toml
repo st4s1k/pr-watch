@@ -192,6 +192,7 @@ await_holding_lock = "deny"
 await_holding_refcell_ref = "deny"
 
 [workspace.lints.rust]
+unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "warn"
 unused_must_use = "warn"
 

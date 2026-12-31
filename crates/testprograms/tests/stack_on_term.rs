@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 #![cfg(unix)]
 
 use std::io::{BufRead, BufReader, Read, Write};

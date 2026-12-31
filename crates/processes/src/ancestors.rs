@@ -1,3 +1,4 @@
+#![cfg_attr(windows, allow(unsafe_code))]
 #![cfg_attr(not(windows), forbid(unsafe_code))]
 
 use crate::processes::Processes;

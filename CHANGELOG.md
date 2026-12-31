@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Denied unsafe code across the workspace
+
+- **Changed** Nothing changes for you, only the build checks. `Cargo.toml` now denies `unsafe_code`.
+  A new `unsafe` block fails to compile unless its file is on the audited list in `crates/codeguard/tests/code.rs`.
+
 ### Safe child-subreaper call in the session host
 - **Changed** Nothing changes for you. The session host now sets the Linux child-subreaper flag through `rustix`
   instead of an `unsafe` `libc::prctl` call.

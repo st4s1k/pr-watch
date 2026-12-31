@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 use std::ffi::c_int;
 
 unsafe extern "C" {

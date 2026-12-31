@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 use prw_types::statedir::StateDir;
 use std::ffi::c_void;
 use std::io;

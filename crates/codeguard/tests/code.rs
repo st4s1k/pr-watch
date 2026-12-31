@@ -1517,6 +1517,7 @@ mod code_shape {
         code.lines()
             .enumerate()
             .filter(|(_, line)| line.contains("#[allow(") || line.contains("#![allow("))
+            .filter(|(_, line)| !line.contains("allow(unsafe_code)"))
             .map(|(at, _)| format!("{file}:{} allow", at + 1))
             .collect()
     }
@@ -2146,6 +2147,7 @@ fn i(from: &mut (impl AsyncRead + Unpin)) {}
         let text = r##"
 #[allow(dead_code)]
 #![allow(unused)]
+#![allow(unsafe_code)]
 let s = "#[allow(x)]";
 // #[allow(x)]
 "##;
@@ -8045,5 +8047,168 @@ mod github_workflows {
             .lines()
             .any(|line| line.trim() == "pull_request:");
         assert!(has_pr, "linux-check.yml must trigger on pull_request");
+    }
+}
+
+mod unsafe_ratchet {
+    use super::code_shape::{blank_literals, root, tracked};
+    use std::path::Path;
+
+    const AUDITED: [&str; 22] = [
+        "crates/adapters/src/session/endpoint/windows.rs",
+        "crates/adapters/src/session/host.rs",
+        "crates/adapters/src/session/tests/host.rs",
+        "crates/adapters/src/session/tests/launch.rs",
+        "crates/adapters/src/session/tests/windows_endpoint.rs",
+        "crates/adapters/src/tests/pid.rs",
+        "crates/adapters/tests/localpty.rs",
+        "crates/app/src/notifier.rs",
+        "crates/core/src/processtree.rs",
+        "crates/core/src/tests/providers.rs",
+        "crates/features/tickets/src/tests/teammate.rs",
+        "crates/processes/src/ancestors.rs",
+        "crates/processes/src/processsnapshot.rs",
+        "crates/processes/src/responsible.rs",
+        "crates/store/src/tests/claimed.rs",
+        "crates/testprograms/tests/stack_on_term.rs",
+        "crates/window/src/dock.rs",
+        "crates/window/src/macpanel.rs",
+        "crates/window/tests/dock.rs",
+        "crates/window/tests/profile/allocs.rs",
+        "crates/window/tests/profile/clock.rs",
+        "crates/window/tests/tray.rs",
+    ];
+
+    fn is_word_byte(byte: u8) -> bool {
+        byte.is_ascii_alphanumeric() || byte == b'_'
+    }
+
+    fn opens_unsafe_item(after: &str) -> bool {
+        let rest = after.trim_start();
+        rest.starts_with(['{', '('])
+            || ["fn", "impl", "extern", "trait"].iter().any(|word| {
+                rest.strip_prefix(word)
+                    .is_some_and(|tail| !tail.bytes().next().is_some_and(is_word_byte))
+            })
+    }
+
+    fn has_unsafe(source: &str) -> bool {
+        let code = blank_literals(source);
+        if code.contains("allow(unsafe_code)") {
+            return true;
+        }
+        code.match_indices("unsafe").any(|(at, word)| {
+            let before = code[..at].bytes().next_back();
+            let after = &code[at + word.len()..];
+            !before.is_some_and(is_word_byte)
+                && !after.bytes().next().is_some_and(is_word_byte)
+                && opens_unsafe_item(after)
+        })
+    }
+
+    fn is_crate_source(path: &str) -> bool {
+        path.starts_with("crates/") && Path::new(path).extension().is_some_and(|e| e == "rs")
+    }
+
+    fn unreviewed(files: &[(String, String)], audited: &[&str]) -> Vec<String> {
+        files
+            .iter()
+            .filter(|(path, source)| has_unsafe(source) && !audited.contains(&path.as_str()))
+            .map(|(path, _)| format!("{path}: unsafe outside the audited list"))
+            .collect()
+    }
+
+    fn stale(files: &[(String, String)], audited: &[&str]) -> Vec<String> {
+        audited
+            .iter()
+            .filter(|entry| {
+                !files
+                    .iter()
+                    .any(|(path, source)| path == *entry && has_unsafe(source))
+            })
+            .map(|entry| format!("{entry}: listed, but holds no unsafe"))
+            .collect()
+    }
+
+    fn file(path: &str, source: &str) -> Vec<(String, String)> {
+        vec![(path.to_string(), source.to_string())]
+    }
+
+    #[test]
+    fn a_planted_unsafe_outside_the_list_fails() {
+        for source in [
+            "#[allow(unsafe_code)]\nfn a() {}",
+            "fn a() { unsafe { b() } }",
+            "unsafe extern \"C\" { fn b(); }",
+            "unsafe impl Send for A {}",
+            "#[unsafe(method(a))]\nfn a() {}",
+            "unsafe fn a() {}",
+            "unsafe trait A {}",
+        ] {
+            let found = unreviewed(&file("crates/x/src/a.rs", source), &[]);
+            assert_eq!(found.len(), 1, "{source}");
+        }
+    }
+
+    #[test]
+    fn unsafe_in_a_string_or_comment_is_no_hit() {
+        for source in [
+            "let a = \"unsafe { b() }\";",
+            "// unsafe impl Send for A {}\nfn a() {}",
+            "/* unsafe fn a() {} */",
+            "#![forbid(unsafe_code)]\nfn unsafe_a() {}\nlet unsafe_op_in_unsafe_fn = 1;",
+        ] {
+            let found = unreviewed(&file("crates/x/src/a.rs", source), &[]);
+            assert!(found.is_empty(), "{source}: {found:?}");
+        }
+    }
+
+    #[test]
+    fn an_audited_file_with_unsafe_passes_and_one_without_is_stale() {
+        let with = file("crates/x/src/a.rs", "fn a() { unsafe { b() } }");
+        assert_eq!(
+            unreviewed(&with, &["crates/x/src/a.rs"]),
+            Vec::<String>::new()
+        );
+        assert_eq!(stale(&with, &["crates/x/src/a.rs"]), Vec::<String>::new());
+        let without = file("crates/x/src/a.rs", "fn a() {}");
+        assert_eq!(stale(&without, &["crates/x/src/a.rs"]).len(), 1);
+        assert_eq!(stale(&[], &["crates/x/src/gone.rs"]).len(), 1);
+    }
+
+    #[test]
+    fn the_audited_list_is_sorted() {
+        assert!(AUDITED.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn the_workspace_denies_unsafe_code() {
+        let manifest = std::fs::read_to_string(root().join("Cargo.toml")).expect("Cargo.toml");
+        let lints = manifest
+            .split("[workspace.lints.rust]")
+            .nth(1)
+            .and_then(|tail| tail.split("\n[").next())
+            .expect("[workspace.lints.rust]");
+        assert!(
+            lints
+                .lines()
+                .any(|line| line.trim() == "unsafe_code = \"deny\""),
+            "[workspace.lints.rust] must hold unsafe_code = \"deny\""
+        );
+    }
+
+    #[test]
+    fn unsafe_is_only_in_the_audited_files() {
+        let files: Vec<(String, String)> = tracked()
+            .into_iter()
+            .filter(|path| is_crate_source(path))
+            .filter_map(|path| {
+                let source = std::fs::read_to_string(root().join(&path)).ok()?;
+                Some((path, source))
+            })
+            .collect();
+        let mut found = unreviewed(&files, &AUDITED);
+        found.extend(stale(&files, &AUDITED));
+        assert!(found.is_empty(), "{found:#?}");
     }
 }

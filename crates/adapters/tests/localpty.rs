@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 #![cfg(unix)]
 
 use prw_adapters::session::localpty::LocalPty;

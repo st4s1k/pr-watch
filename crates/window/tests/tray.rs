@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 mod status_item {
     use eframe::egui::Context;
     use prw_window::appmenu::AppMenu;

@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 use crate::presence::Knock;
 use eframe::egui::Context;
 use objc2::ffi::class_addMethod;

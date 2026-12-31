@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 use block2::RcBlock;
 use eframe::egui::{Context, ViewportId};
 use objc2::ffi::object_setClass;

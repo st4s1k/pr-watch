@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 use block2::RcBlock;
 use eframe::egui::Context;
 use objc2::rc::Retained;

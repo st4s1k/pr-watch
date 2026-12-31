@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 use std::collections::HashMap;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};

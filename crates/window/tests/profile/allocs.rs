@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 use crate::screen::{Shown, FRAMES};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;

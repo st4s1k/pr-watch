@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 pub fn kill_pid(pid: u32) {
     #[cfg(unix)]
     if let Ok(raw) = i32::try_from(pid) {

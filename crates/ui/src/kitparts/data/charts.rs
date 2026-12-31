@@ -102,7 +102,11 @@ impl Part for WeekChartPart {
         let plot = WeekPlot {
             id,
             top: 104.0,
-            week_colour: if show_run_out { t.red } else { t.green },
+            week_colour: if show_run_out {
+                t.red_mark
+            } else {
+                t.green_mark
+            },
             day_marks: vec![(0.0, "Mon"), (50.0, "Thu"), (100.0, "Mon")],
             lit_day: None,
             staircase: vec![[0.0, 15.0], [50.0, 55.0], [100.0, 100.0]],
@@ -128,7 +132,11 @@ impl Part for WeekChartPart {
             lit_line: None,
             tags: vec![AxisTag {
                 words: format!("{used_pct:.0} %"),
-                colour: if show_run_out { t.red } else { t.green },
+                colour: if show_run_out {
+                    t.red_mark
+                } else {
+                    t.green_mark
+                },
                 y: used_pct,
             }],
         };

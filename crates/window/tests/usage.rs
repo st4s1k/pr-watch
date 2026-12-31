@@ -758,24 +758,54 @@ fn gap_uses_stepper_with_default_when_unset() {
 
 #[test]
 fn light_week_legend_and_plot_use_mark_and_guide_colours() {
+    use eframe::egui::epaint::ColorMode;
+    use eframe::egui::Color32;
     use prw_ui::themes::LIGHT;
     use prw_window::usage::UsageDrawCache;
     use prw_window::usagechart::SourceChartView;
     use std::cell::RefCell;
 
-    for (tone, want) in [
-        ("green", LIGHT.green_mark),
-        ("amber", LIGHT.amber_mark),
-        ("red", LIGHT.red_mark),
+    struct Tone {
+        name: &'static str,
+        mark: Color32,
+        ink: Color32,
+    }
+
+    fn has_mark(shape: &Shape, colour: Color32) -> bool {
+        match shape {
+            Shape::Vec(list) => list.iter().any(|child| has_mark(child, colour)),
+            Shape::Path(path) => path.stroke.color == ColorMode::Solid(colour),
+            Shape::LineSegment { stroke, .. } => stroke.color == colour,
+            Shape::Circle(circle) => circle.fill == colour,
+            _ => false,
+        }
+    }
+
+    for tone in [
+        Tone {
+            name: "green",
+            mark: LIGHT.green_mark,
+            ink: LIGHT.green,
+        },
+        Tone {
+            name: "amber",
+            mark: LIGHT.amber_mark,
+            ink: LIGHT.amber,
+        },
+        Tone {
+            name: "red",
+            mark: LIGHT.red_mark,
+            ink: LIGHT.red,
+        },
     ] {
         let mut src = usage_world().sources[0].clone();
-        src.week.week_tone = tone.into();
+        src.week.week_tone = tone.name.into();
         src.week.steps = vec![[0.0, 20.0], [100.0, 20.0]];
         src.week.week_line = vec![[40.0, 37.0], [100.0, 100.0]];
         src.week.zig = vec![[40.0, 37.0], [100.0, 90.0]];
         src.week.tags = vec![prw_window::usage::AxisTagRow {
             words: "37 %".into(),
-            tone: tone.into(),
+            tone: tone.name.into(),
             y: 37.0,
         }];
         let mut got = None;
@@ -804,12 +834,23 @@ fn light_week_legend_and_plot_use_mark_and_guide_colours() {
                     .job
                     .sections
                     .iter()
-                    .any(|s| s.format.color == want),
+                    .any(|s| s.format.color == tone.ink),
                 _ => false,
             });
         assert!(
             tag_coloured,
-            "tone={tone}: 37 % axis tag must use mark colour {want:?}"
+            "tone={}: 37 % axis tag must use text ink {:?}",
+            tone.name, tone.ink
+        );
+        let line_coloured = h
+            .output()
+            .shapes
+            .iter()
+            .any(|clipped| has_mark(&clipped.shape, tone.mark));
+        assert!(
+            line_coloured,
+            "tone={}: week plot must use mark colour {:?}",
+            tone.name, tone.mark
         );
         drop(h);
         let swatches = got.unwrap();
@@ -819,8 +860,18 @@ fn light_week_legend_and_plot_use_mark_and_guide_colours() {
                 .find(|s| s.name == name)
                 .map_or_else(|| panic!("missing swatch {name}"), |s| s.colour)
         };
-        assert_eq!(colour("Week used"), want, "tone={tone}: Week used");
-        assert_eq!(colour("At this pace"), want, "tone={tone}: At this pace");
+        assert_eq!(
+            colour("Week used"),
+            tone.mark,
+            "tone={}: Week used",
+            tone.name
+        );
+        assert_eq!(
+            colour("At this pace"),
+            tone.mark,
+            "tone={}: At this pace",
+            tone.name
+        );
         assert_eq!(colour("Calendar"), LIGHT.guide);
         assert_eq!(colour("Pause"), LIGHT.violet_mark);
         assert_eq!(colour("Go on"), LIGHT.green_mark);

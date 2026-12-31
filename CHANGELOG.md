@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Readable weekly chart axis tags and hover pills in light themes
+
+- **Fixed** Axis tags and hover pill values on the weekly usage chart are now darker in light themes so you can read them easily. Chart lines and pill borders keep their bright colours while text uses matching high-contrast inks.
+
 ### Refuse double-backslash token globs on Unix in guard
 
 - **Fixed** The tool guard on Unix now normalizes double-backslash glob patterns like `sub\\tokens/*` and `sub/tokens\\github` into slash-separated `tokens` paths and refuses them.

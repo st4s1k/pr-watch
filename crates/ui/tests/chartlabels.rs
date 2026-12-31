@@ -657,3 +657,86 @@ fn narrow_week_chart_keeps_run_out_and_spend_end_labels_clear_of_lines() {
         );
     }
 }
+
+#[test]
+fn week_chart_axis_tags_and_hover_pill_read_in_every_theme() {
+    let mut short = Vec::new();
+    for scheme in prw_ui::themes::Scheme::ALL {
+        let p = scheme.palette;
+        let marks = [
+            ("amber_mark", p.amber_mark, 80.0),
+            ("green_mark", p.green_mark, 60.0),
+            ("red_mark", p.red_mark, 40.0),
+            ("violet_mark", p.violet_mark, 20.0),
+        ];
+        let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+        let seen = Rc::clone(&plot_rect);
+        let mut h = prw_ui::kit_harness::builder(p, |ctx| {
+            prw_ui::kit_harness::semibold_as_regular(ctx);
+            egui_extras::install_image_loaders(ctx);
+        })
+        .with_size(vec2(NARROW, HIGH))
+        .build_ui(move |ui| {
+            let mut plot = week("week-contrast");
+            plot.week_colour = p.amber_mark;
+            plot.tags = marks
+                .iter()
+                .map(|(name, colour, y)| prw_ui::weekchart::AxisTag {
+                    words: (*name).into(),
+                    colour: *colour,
+                    y: *y,
+                })
+                .collect();
+            seen.set(WeekChart::show(ui, &plot).response.rect);
+        });
+        h.run_steps(2);
+        h.hover_at(plot_rect.get().center());
+        h.run_steps(2);
+
+        for (name, _, _) in marks {
+            let (_, ink) = shown(&h, name);
+            let got = prw_ui::theme::contrast(ink, p.bg);
+            if got < 4.5 {
+                short.push(format!(
+                    "{}: axis tag {name} on bg is {got:.2}:1 (< 4.5:1)",
+                    scheme.name
+                ));
+            }
+        }
+
+        let pill_rect = h
+            .output()
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                Shape::Rect(r) if r.fill == p.raised && r.stroke.color == p.amber_mark => {
+                    Some(r.rect)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "{}: expected hover pill with raised fill and amber_mark border",
+                    scheme.name
+                )
+            });
+
+        let pill_ink = words(&h)
+            .into_iter()
+            .find_map(|(_, r, ink)| pill_rect.intersects(r).then_some(ink))
+            .unwrap_or_else(|| {
+                panic!(
+                    "{}: expected hover pill text inside {pill_rect:?}",
+                    scheme.name
+                )
+            });
+        let got = prw_ui::theme::contrast(pill_ink, p.raised);
+        if got < 4.5 {
+            short.push(format!(
+                "{}: hover pill text on raised is {got:.2}:1 (< 4.5:1)",
+                scheme.name
+            ));
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}

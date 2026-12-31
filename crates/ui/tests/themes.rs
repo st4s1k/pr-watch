@@ -1426,3 +1426,39 @@ fn amber_badge_and_chart_washes_hold_contrast_in_every_theme() {
         }
     }
 }
+
+#[test]
+fn text_ink_maps_every_mark_to_readable_ink_in_every_theme() {
+    let mut short = vec![];
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for (name, mark, want) in [
+            ("blue_mark", p.blue_mark, p.blue),
+            ("amber_mark", p.amber_mark, p.amber),
+            ("green_mark", p.green_mark, p.green),
+            ("red_mark", p.red_mark, p.red),
+            ("violet_mark", p.violet_mark, p.violet),
+            ("prwatch_mark", p.prwatch_mark, p.prwatch),
+            ("sessions_mark", p.sessions_mark, p.sessions),
+        ] {
+            let ink = p.text_ink(mark);
+            assert_eq!(ink, want, "{}: text_ink({name})", scheme.name);
+            for (ground_name, ground) in [("bg", p.bg), ("raised", p.raised)] {
+                let got = theme::contrast(ink, ground);
+                if got < 4.5 {
+                    short.push(format!(
+                        "{}: text_ink({name}) on {ground_name} is {got:.2}:1 (< 4.5:1)",
+                        scheme.name
+                    ));
+                }
+            }
+        }
+        assert_eq!(
+            p.text_ink(p.muted),
+            p.muted,
+            "{}: non-mark colour passes through",
+            scheme.name
+        );
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}

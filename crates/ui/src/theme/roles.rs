@@ -455,4 +455,19 @@ impl Palette {
         .find(|(from, _)| *from == ink)
         .map_or(ink, |(_, to)| to)
     }
+
+    pub fn text_ink(&self, colour: Color32) -> Color32 {
+        [
+            (self.blue_mark, self.blue),
+            (self.amber_mark, self.amber),
+            (self.green_mark, self.green),
+            (self.red_mark, self.red),
+            (self.violet_mark, self.violet),
+            (self.prwatch_mark, self.prwatch),
+            (self.sessions_mark, self.sessions),
+        ]
+        .into_iter()
+        .find(|(from, _)| *from == colour)
+        .map_or(colour, |(_, to)| to)
+    }
 }

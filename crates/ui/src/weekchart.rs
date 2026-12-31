@@ -523,8 +523,9 @@ impl WeekChart {
         inside: bool,
     ) -> Rect {
         let t = theme::tokens(ui.ctx());
+        let ink = t.text_ink(colour);
         let paint = ui.painter();
-        let galley = paint.layout_no_wrap(words.to_string(), semibold(SMALL), colour);
+        let galley = paint.layout_no_wrap(words.to_string(), semibold(SMALL), ink);
         let size = galley.size() + vec2(8.0, 2.0);
         let left = if inside {
             chart.left() + 4.0
@@ -539,7 +540,7 @@ impl WeekChart {
             Stroke::new(1.0, colour),
             StrokeKind::Inside,
         );
-        paint.galley(tag.min + vec2(4.0, 1.0), galley, colour);
+        paint.galley(tag.min + vec2(4.0, 1.0), galley, ink);
         tag
     }
 
@@ -646,6 +647,7 @@ impl WeekChart {
         all: &[AxisTag],
         pinned: Option<PinnedHover>,
     ) -> Vec<Rect> {
+        let t = theme::tokens(ui.ctx());
         let frame = *shown.frame();
         let mut rects = Vec::new();
         let pinned_item = pinned.and_then(|pin| {
@@ -660,23 +662,24 @@ impl WeekChart {
                 high: rect.height(),
             })
         });
-        let mut visible: Vec<(&AxisTag, f32, std::sync::Arc<egui::Galley>)> = all
+        let mut visible: Vec<(&AxisTag, f32, Color32, std::sync::Arc<egui::Galley>)> = all
             .iter()
             .filter_map(|tag| {
                 let target = shown.position_from_point_y(tag.y);
                 if !(frame.top()..=frame.bottom()).contains(&target) {
                     return None;
                 }
-                let galley =
-                    ui.painter()
-                        .layout_no_wrap(tag.words.clone(), semibold(SMALL), tag.colour);
-                Some((tag, target, galley))
+                let ink = t.text_ink(tag.colour);
+                let galley = ui
+                    .painter()
+                    .layout_no_wrap(tag.words.clone(), semibold(SMALL), ink);
+                Some((tag, target, ink, galley))
             })
             .collect();
         visible.sort_by(|a, b| b.0.y.total_cmp(&a.0.y));
         let items: Vec<StackItem> = visible
             .iter()
-            .map(|(_, target, galley)| StackItem {
+            .map(|(_, target, _, galley)| StackItem {
                 target: *target,
                 high: galley.size().y,
             })
@@ -686,14 +689,14 @@ impl WeekChart {
             bottom: frame.bottom(),
         };
         let centers = Self::stack_centers(&items, band, pinned_item);
-        for ((tag, _, galley), center_y) in visible.into_iter().zip(centers) {
+        for ((_, _, ink, galley), center_y) in visible.into_iter().zip(centers) {
             let size = galley.size();
             let at = pos2(
                 (frame.left() - size.x - 4.0).max(min_left),
                 center_y - size.y / 2.0,
             );
             rects.push(Rect::from_min_size(at, size));
-            ui.painter().galley(at, galley, tag.colour);
+            ui.painter().galley(at, galley, ink);
         }
         rects
     }

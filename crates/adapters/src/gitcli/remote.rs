@@ -1,8 +1,12 @@
 use std::path::Path;
+use std::process::Command;
+use std::time::Duration;
 
-use super::{parse_sha, GitCli};
+use super::httpsauth::HttpsAuth;
+use super::{parse_sha, GitCli, CLEAR_ENV, SAFE_CONFIG};
 use prw_core::git::Failed;
 use prw_types::commitsha::CommitSha;
+use prw_types::statedir::StateDir;
 
 const REF_MOVED: &str = "cannot lock ref";
 const FETCH_TRIES: usize = 3;
@@ -20,6 +24,69 @@ pub(super) struct GitRemote<'a> {
 }
 
 impl GitRemote<'_> {
+    pub(super) fn clone_https(
+        program: Option<&Path>,
+        url: &str,
+        target: &str,
+        limit: Duration,
+        state_dir: Option<&StateDir>,
+    ) -> Result<(), Failed> {
+        let span = tracing::info_span!(
+            target: "spans",
+            "git.call",
+            what = "clone",
+            ok = tracing::field::Empty,
+            why = tracing::field::Empty
+        )
+        .entered();
+        let result = Self::run_clone_https(program, url, target, limit, state_dir);
+        span.record("ok", result.is_ok());
+        if let Err(ref failed) = result {
+            span.record("why", GitCli::git_why(failed));
+        }
+        result
+    }
+
+    fn run_clone_https(
+        program: Option<&Path>,
+        url: &str,
+        target: &str,
+        limit: Duration,
+        state_dir: Option<&StateDir>,
+    ) -> Result<(), Failed> {
+        let program = match program {
+            Some(path) => path.to_path_buf(),
+            None => GitCli::locate().map_err(|why| Failed::Said(why.to_string()))?,
+        };
+        let auth = HttpsAuth::for_url(url, state_dir);
+        let mut command = Command::new(program);
+        command
+            .args(SAFE_CONFIG)
+            .args([
+                "clone",
+                "--quiet",
+                "--no-checkout",
+                "--end-of-options",
+                url,
+                target,
+            ])
+            .env("GIT_TERMINAL_PROMPT", "0");
+        let target_path = Path::new(target);
+        if let Some(parent) = target_path
+            .parent()
+            .filter(|parent| target_path.is_absolute() && parent.is_dir())
+        {
+            command.current_dir(parent);
+        }
+        for name in CLEAR_ENV {
+            command.env_remove(name);
+        }
+        auth.apply(&mut command);
+        prw_core::process::run(command, "git", limit)
+            .map(drop)
+            .map_err(|failed| GitCli::classify(auth.scrub_failed(failed)))
+    }
+
     fn fetched(&self, dir: &Path, remote: &str, args: &[&str]) -> Result<(), Failed> {
         let mut done = self.git.done_signed(dir, remote, args);
         for _ in 1..FETCH_TRIES {

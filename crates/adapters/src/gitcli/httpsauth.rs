@@ -9,6 +9,18 @@ use prw_types::statedir::StateDir;
 
 use crate::keychain::Keychain;
 
+#[cfg(windows)]
+const SYSTEM_PATH: &str =
+    r"C:\Program Files\Git\cmd;C:\Program Files\Git\usr\bin;C:\Windows\System32;C:\Windows";
+#[cfg(not(windows))]
+const SYSTEM_PATH: &str =
+    "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/home/linuxbrew/.linuxbrew/bin";
+
+#[cfg(windows)]
+const NULL_CONFIG: &str = "NUL";
+#[cfg(not(windows))]
+const NULL_CONFIG: &str = "/dev/null";
+
 struct Header {
     key: String,
     value: String,
@@ -79,26 +91,66 @@ impl HttpsAuth {
         })
     }
 
-    fn is_git_config_env(name: &str) -> bool {
+    fn is_blocked_env(name: &str, in_agent: bool) -> bool {
         let upper = name.to_ascii_uppercase();
-        matches!(upper.as_str(), "GIT_CONFIG_COUNT" | "GIT_CONFIG_PARAMETERS")
-            || upper.starts_with("GIT_CONFIG_KEY_")
+        let always = matches!(
+            upper.as_str(),
+            "GIT_CONFIG_COUNT"
+                | "GIT_CONFIG_PARAMETERS"
+                | "GIT_CURL_VERBOSE"
+                | "GIT_EXEC_PATH"
+                | "GIT_TEMPLATE_DIR"
+                | "GIT_CONFIG"
+                | "GIT_CONFIG_GLOBAL"
+                | "GIT_CONFIG_SYSTEM"
+                | "GIT_CONFIG_NOSYSTEM"
+                | "GIT_PROXY_COMMAND"
+                | "GIT_ASKPASS"
+                | "SSH_ASKPASS"
+                | "GIT_EXTERNAL_DIFF"
+                | "CURL_CA_BUNDLE"
+        ) || upper.starts_with("GIT_CONFIG_KEY_")
             || upper.starts_with("GIT_CONFIG_VALUE_")
+            || upper.starts_with("GIT_TRACE")
+            || upper.starts_with("GIT_SSH")
+            || upper.starts_with("GIT_SSL_")
+            || upper.starts_with("SSL_CERT_")
+            || upper.starts_with("DYLD_")
+            || upper.starts_with("LD_");
+        if always {
+            return true;
+        }
+        in_agent
+            && matches!(
+                upper.as_str(),
+                "HTTP_PROXY" | "HTTPS_PROXY" | "ALL_PROXY" | "NO_PROXY" | "PATH"
+            )
     }
 
     pub(super) fn apply(&self, command: &mut Command) {
+        let in_agent = prw_core::session::env::in_agent_session();
         for (name, _) in std::env::vars_os() {
-            if name.to_str().is_some_and(Self::is_git_config_env) {
+            if name
+                .to_str()
+                .is_some_and(|text| Self::is_blocked_env(text, in_agent))
+            {
                 command.env_remove(name);
             }
+        }
+        if in_agent {
+            command.env("PATH", SYSTEM_PATH);
+            command.env("GIT_CONFIG_NOSYSTEM", "1");
+            command.env("GIT_CONFIG_GLOBAL", NULL_CONFIG);
         }
         command.env("GIT_CONFIG_KEY_0", "credential.helper");
         command.env("GIT_CONFIG_VALUE_0", "");
         match &self.header {
             Some(header) => {
-                command.env("GIT_CONFIG_COUNT", "2");
+                command.env("GIT_CONFIG_COUNT", "3");
                 command.env("GIT_CONFIG_KEY_1", &header.key);
                 command.env("GIT_CONFIG_VALUE_1", &header.value);
+                command.env("GIT_CONFIG_KEY_2", "http.sslVerify");
+                command.env("GIT_CONFIG_VALUE_2", "true");
             }
             None => {
                 command.env("GIT_CONFIG_COUNT", "1");

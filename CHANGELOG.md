@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Pin git binary and scrub environment on HTTPS auth calls
+
+- **Fixed** PR Watch now pins `git` to fixed system paths during agent sessions, so a modified `PATH` cannot intercept HTTPS credentials.
+- **Fixed** HTTPS `git` calls now clear dangerous tracing, proxy, SSL, config, and loader variables from the child environment and enforce `http.sslVerify=true`.
+- **Fixed** `git` commands now pass `-c protocol.ext.allow=never`, and remote command output redacts credentials on both stdout and stderr.
+
 ### Remove unsafe allow in session host and close bypasses in codeguard
 
 - **Fixed** Nothing changes for you, only internal safety checks.

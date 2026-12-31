@@ -1318,7 +1318,7 @@ fn a_push_and_a_fetch_are_signed() {
     let log = s.root().join("git-args.log");
     let fake_git = s.bin().join("git");
     let script = format!(
-        "#!/bin/sh\nif [ \"$PWD\" = \"{work}\" ] || [ \"$PWD\" = \"{canon}\" ]; then\n  case \" $* \" in\n    *\" remote get-url \"*)\n      echo 'https://ghe.example.test/acme/orders.git'\n      exit 0\n      ;;\n  esac\n  printf 'ENV=%s|%s|%s|%s|%s\\n' \"${{GIT_CONFIG_COUNT:-<unset>}}\" \"${{GIT_CONFIG_KEY_0:-<unset>}}\" \"${{GIT_CONFIG_VALUE_0-<unset>}}\" \"${{GIT_CONFIG_KEY_1:-<unset>}}\" \"${{GIT_CONFIG_VALUE_1-<unset>}}\" >> \"{log}\"\n  printf '%s\\n' \"$@\" >> \"{log}\"\n  printf '%s\\n' '---' >> \"{log}\"\n  exit 0\nfi\nexec \"{real}\" \"$@\"\n",
+        "#!/bin/sh\nif [ \"$PWD\" = \"{work}\" ] || [ \"$PWD\" = \"{canon}\" ]; then\n  case \" $* \" in\n    *\" remote get-url \"*)\n      echo 'https://ghe.example.test/acme/orders.git'\n      exit 0\n      ;;\n  esac\n  printf 'ENV=%s|%s|%s|%s|%s|%s|%s\\n' \"${{GIT_CONFIG_COUNT:-<unset>}}\" \"${{GIT_CONFIG_KEY_0:-<unset>}}\" \"${{GIT_CONFIG_VALUE_0-<unset>}}\" \"${{GIT_CONFIG_KEY_1:-<unset>}}\" \"${{GIT_CONFIG_VALUE_1-<unset>}}\" \"${{GIT_CONFIG_KEY_2:-<unset>}}\" \"${{GIT_CONFIG_VALUE_2-<unset>}}\" >> \"{log}\"\n  printf '%s\\n' \"$@\" >> \"{log}\"\n  printf '%s\\n' '---' >> \"{log}\"\n  exit 0\nfi\nexec \"{real}\" \"$@\"\n",
         work = work.display(),
         canon = prw_types::hostpath::HostPath::canonical_or(&work).display(),
         log = log.display(),
@@ -1352,7 +1352,7 @@ fn a_push_and_a_fetch_are_signed() {
     assert_eq!(calls.len(), 9, "{calls:?}");
     let expected_b64 = STANDARD.encode("x-access-token:signed-secret-token");
     let expected_env = format!(
-        "ENV=2|credential.helper||http.https://ghe.example.test/.extraHeader|Authorization: Basic {expected_b64}"
+        "ENV=3|credential.helper||http.https://ghe.example.test/.extraHeader|Authorization: Basic {expected_b64}|http.sslVerify|true"
     );
     for (call, verb) in calls.iter().zip([
         "push",
@@ -1372,7 +1372,9 @@ fn a_push_and_a_fetch_are_signed() {
         assert_eq!(call[4], "core.fsmonitor=false", "{call:?}");
         assert_eq!(call[5], "-c", "{call:?}");
         assert_eq!(call[6], "diff.external=", "{call:?}");
-        assert_eq!(call[7], verb, "{call:?}");
+        assert_eq!(call[7], "-c", "{call:?}");
+        assert_eq!(call[8], "protocol.ext.allow=never", "{call:?}");
+        assert_eq!(call[9], verb, "{call:?}");
         for arg in &call[1..] {
             assert!(!arg.contains("git-credential"), "{call:?}");
             assert!(!arg.contains("credential.helper"), "{call:?}");

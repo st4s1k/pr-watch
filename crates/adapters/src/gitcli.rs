@@ -38,9 +38,10 @@ pub(super) fn reject_flag(what: &str, value: &str) -> Result<(), Failed> {
     Ok(())
 }
 
-const PLACES: [&str; 4] = [
+const PLACES: [&str; 5] = [
     "/opt/homebrew/bin/git",
     "/usr/local/bin/git",
+    "/usr/bin/git",
     "/home/linuxbrew/.linuxbrew/bin/git",
     "C:\\Program Files\\Git\\cmd\\git.exe",
 ];
@@ -50,15 +51,17 @@ const LOCAL_LIMIT: Duration = Duration::from_secs(60);
 
 pub(super) const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
 
-const CLEAR_ENV: [&str; 3] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
+pub(super) const CLEAR_ENV: [&str; 3] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 
-const SAFE_CONFIG: [&str; 6] = [
+pub(super) const SAFE_CONFIG: [&str; 8] = [
     "-c",
     "core.hooksPath=/dev/null",
     "-c",
     "core.fsmonitor=false",
     "-c",
     "diff.external=",
+    "-c",
+    "protocol.ext.allow=never",
 ];
 
 pub struct GitCli {
@@ -68,15 +71,20 @@ pub struct GitCli {
 }
 
 impl GitCli {
-    fn locate() -> Result<PathBuf, GitError> {
+    fn locate_fixed() -> Option<PathBuf> {
+        PLACES
+            .iter()
+            .map(PathBuf::from)
+            .find(|place| place.is_file())
+    }
+
+    pub(super) fn locate() -> Result<PathBuf, GitError> {
+        if prw_core::session::env::in_agent_session() {
+            return Self::locate_fixed().ok_or(GitError::NoGit);
+        }
         which::which("git")
             .ok()
-            .or_else(|| {
-                PLACES
-                    .iter()
-                    .map(PathBuf::from)
-                    .find(|place| place.is_file())
-            })
+            .or_else(Self::locate_fixed)
             .ok_or(GitError::NoGit)
     }
 
@@ -112,7 +120,7 @@ impl GitCli {
         }
     }
 
-    fn git_why(failed: &Failed) -> &'static str {
+    pub(super) fn git_why(failed: &Failed) -> &'static str {
         match failed {
             Failed::TimedOut => "timeout",
             Failed::Halted(_) => "halted",
@@ -135,62 +143,24 @@ impl GitCli {
         self
     }
 
+    #[cfg(all(test, unix))]
+    pub(crate) fn clone_https_with(
+        program: &Path,
+        url: &str,
+        target: &str,
+        limit: Duration,
+        state_dir: Option<&StateDir>,
+    ) -> Result<(), Failed> {
+        GitRemote::clone_https(Some(program), url, target, limit, state_dir)
+    }
+
     pub(crate) fn clone_https(
         url: &str,
         target: &str,
         limit: Duration,
         state_dir: Option<&StateDir>,
     ) -> Result<(), Failed> {
-        let span = tracing::info_span!(
-            target: "spans",
-            "git.call",
-            what = "clone",
-            ok = tracing::field::Empty,
-            why = tracing::field::Empty
-        )
-        .entered();
-        let result = Self::run_clone_https(url, target, limit, state_dir);
-        span.record("ok", result.is_ok());
-        if let Err(ref failed) = result {
-            span.record("why", Self::git_why(failed));
-        }
-        result
-    }
-
-    fn run_clone_https(
-        url: &str,
-        target: &str,
-        limit: Duration,
-        state_dir: Option<&StateDir>,
-    ) -> Result<(), Failed> {
-        let program = Self::locate().map_err(|why| Failed::Said(why.to_string()))?;
-        let auth = HttpsAuth::for_url(url, state_dir);
-        let mut command = Command::new(program);
-        command
-            .args(SAFE_CONFIG)
-            .args([
-                "clone",
-                "--quiet",
-                "--no-checkout",
-                "--end-of-options",
-                url,
-                target,
-            ])
-            .env("GIT_TERMINAL_PROMPT", "0");
-        let target_path = Path::new(target);
-        if let Some(parent) = target_path
-            .parent()
-            .filter(|parent| target_path.is_absolute() && parent.is_dir())
-        {
-            command.current_dir(parent);
-        }
-        for name in CLEAR_ENV {
-            command.env_remove(name);
-        }
-        auth.apply(&mut command);
-        prw_core::process::run(command, "git", limit)
-            .map(drop)
-            .map_err(|failed| Self::classify(auth.scrub_failed(failed)))
+        GitRemote::clone_https(None, url, target, limit, state_dir)
     }
 
     pub(super) fn command(&self, dir: &Path, args: &[&str]) -> Command {
@@ -271,7 +241,7 @@ impl GitCli {
         let mut command = self.command(dir, args);
         auth.apply(&mut command);
         let result = prw_core::process::run(command, "git", LIMIT)
-            .map(|reply| reply.out.trim().to_string())
+            .map(|reply| auth.scrub(reply.out.trim()))
             .map_err(|failed| Self::classify(auth.scrub_failed(failed)));
         span.record("ok", result.is_ok());
         if let Err(ref failed) = result {

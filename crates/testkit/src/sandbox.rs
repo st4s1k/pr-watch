@@ -139,8 +139,9 @@ impl Sandbox {
         let sandbox = Sandbox::new("");
         sandbox.world(&serde_json::json!({ "answers": answers }).to_string());
         for (name, value) in sandbox.command(Path::new("git")).get_envs() {
-            if let Some(value) = value {
-                env::set_var(name, value);
+            match value {
+                Some(value) => env::set_var(name, value),
+                None => env::remove_var(name),
             }
         }
         sandbox

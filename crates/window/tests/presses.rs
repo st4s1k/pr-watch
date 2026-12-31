@@ -4,9 +4,10 @@ mod listed;
 mod row;
 mod runner;
 
+use late::Turn;
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::{RngSeed, TestCaseError, TestRunner};
-use row::{row_strategy, Answer, Step, TargetPane};
+use row::{row_strategy, Answer, Outcome, Step, TargetPane};
 use runner::{Fault, Rule, Runner};
 use std::cell::Cell;
 
@@ -177,6 +178,27 @@ fn a_chat_of_a_ticket_that_failed_to_open_opens_on_the_next_press() {
         TargetPane::Tickets,
         "Chat about API-201",
     );
+    assert_eq!(played, Ok(()));
+}
+
+#[test]
+fn recent_older_pressed_twice_before_error_stays_free_after_error() {
+    let steps = [
+        Step::Tab(TargetPane::Recent),
+        Step::Answer(Answer::NEXT),
+        Step::Press(12),
+        Step::Press(0),
+        Step::Answer(Answer {
+            turn: Turn::Oldest,
+            outcome: Outcome::Error,
+        }),
+    ];
+    let played = Runner::open(
+        "presses-recent-older-error",
+        Rule::ErrorFreesButton,
+        Fault::None,
+    )
+    .play(&steps);
     assert_eq!(played, Ok(()));
 }
 

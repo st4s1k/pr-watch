@@ -57,6 +57,10 @@ impl<T> Reading<T> {
         self.again = false;
     }
 
+    pub fn clear_failed(&mut self) {
+        self.failed = None;
+    }
+
     pub fn mark_again(&mut self) {
         self.again = true;
     }

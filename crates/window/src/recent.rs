@@ -92,10 +92,11 @@ impl RecentState {
 
     pub fn page(&mut self, prw: &dyn Prw, page: usize) {
         let page = page.max(1);
-        if self.reading.is_reading() && self.ask.page == page {
+        if self.reading.is_reading() && self.reading.failed().is_none() && self.ask.page == page {
             return;
         }
         self.ask.page = page;
+        self.reading.clear_failed();
         self.reading
             .replace_as("Reading Recent", prw.recent(self.ask.clone()));
     }

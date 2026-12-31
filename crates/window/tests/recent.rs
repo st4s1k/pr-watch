@@ -345,6 +345,34 @@ fn older_pressed_twice_before_its_answer_sends_one_read() {
 }
 
 #[test]
+fn older_after_an_error_with_a_queued_refresh_still_reads_once() {
+    let prw = HoldRecent::new();
+    let mut state = prw_window::recent::RecentState::default();
+
+    state.page(&prw, 2);
+    state.read(&prw);
+    let first_tx = prw.asks.lock().unwrap()[0].1.clone();
+    first_tx.send(Err("server error".into())).unwrap();
+    state.poll(&prw);
+
+    assert_eq!(state.failed(), Some("server error"));
+    assert_eq!(prw.asks.lock().unwrap().len(), 2);
+
+    state.page(&prw, 2);
+    assert_eq!(state.failed(), None);
+    state.page(&prw, 2);
+
+    let pages: Vec<usize> = prw
+        .asks
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(ask, _)| ask.page)
+        .collect();
+    assert_eq!(pages, [2, 2, 2]);
+}
+
+#[test]
 fn recent_url_rows_mark_arrow_and_update_without_url_does_not() {
     fn collect_text(shape: &eframe::egui::Shape, out: &mut Vec<String>) {
         match shape {

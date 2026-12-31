@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Retry paging in Recent after a failed read
+
+- **Fixed** Pressing `Older` or `Newer` in the `Recent` pane after an error now retries the page even when a background refresh is running.
+
 ### Pin git binary and scrub environment on HTTPS auth calls
 
 - **Fixed** PR Watch now pins `git` to fixed system paths during agent sessions, so a modified `PATH` cannot intercept HTTPS credentials.

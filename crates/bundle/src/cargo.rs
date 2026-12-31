@@ -11,6 +11,7 @@ pub struct BuildEnv {
     pub cargo_target_dir: Option<PathBuf>,
     pub rustflags: Option<String>,
     pub cflags: Option<String>,
+    pub cxxflags: Option<String>,
     pub cargo_encoded_rustflags: Option<String>,
     pub pr_watch_config: Option<PathBuf>,
     pub pr_watch_upstream: Option<String>,
@@ -35,6 +36,7 @@ impl BuildEnv {
             cargo_target_dir: Self::non_empty_var("CARGO_TARGET_DIR").map(PathBuf::from),
             rustflags: Self::non_empty_var("RUSTFLAGS"),
             cflags: Self::non_empty_var("CFLAGS"),
+            cxxflags: Self::non_empty_var("CXXFLAGS"),
             cargo_encoded_rustflags: Self::non_empty_var("CARGO_ENCODED_RUSTFLAGS"),
             pr_watch_config: Self::non_empty_var("PR_WATCH_CONFIG").map(PathBuf::from),
             pr_watch_upstream: Self::non_empty_var("PR_WATCH_UPSTREAM"),
@@ -74,6 +76,7 @@ pub struct CargoCall {
     pub args: Vec<String>,
     pub rustflags: String,
     pub cflags: String,
+    pub cxxflags: String,
     pub cargo_encoded_rustflags: Option<String>,
     pub prw_built_for: String,
     pub cargo_target_dir: PathBuf,
@@ -91,6 +94,96 @@ pub struct CargoPlan {
 }
 
 impl CargoPlan {
+    fn join_flags(prev: Option<&str>, extra: &str) -> String {
+        match (prev.filter(|s| !s.is_empty()), extra.is_empty()) {
+            (Some(prev), false) => format!("{prev} {extra}"),
+            (Some(prev), true) => prev.to_string(),
+            (None, false) => extra.to_string(),
+            (None, true) => String::new(),
+        }
+    }
+
+    fn is_remappable_prefix(path: &Path) -> bool {
+        let text = path.to_string_lossy();
+        !text.is_empty() && text != "/" && text != "\\"
+    }
+
+    fn push_windows_remap(args: &mut Vec<String>, path: &Path, to: &str) {
+        let raw = path.display().to_string();
+        if raw.is_empty() {
+            return;
+        }
+        let backslash = raw.replace('/', "\\");
+        let slash = raw.replace('\\', "/");
+        for variant in [backslash, slash] {
+            let flag = format!("--remap-path-prefix={variant}={to}");
+            if !args.contains(&flag) {
+                args.push(flag);
+            }
+        }
+    }
+
+    fn windows_trim_prefix(env: &BuildEnv, cargo_home: &Path) -> Option<String> {
+        let chosen = if Self::is_remappable_prefix(&env.home) {
+            env.home.as_path()
+        } else if Self::is_remappable_prefix(cargo_home) {
+            cargo_home
+        } else {
+            return None;
+        };
+        let normalized = chosen.display().to_string().replace('/', "\\");
+        let trimmed = if normalized.len() > 3 {
+            normalized.trim_end_matches('\\')
+        } else {
+            normalized.as_str()
+        };
+        (!trimmed.is_empty()).then(|| trimmed.to_string())
+    }
+
+    fn rust_args(
+        system: System,
+        repo_dir: &Path,
+        env: &BuildEnv,
+        cargo_home: &Path,
+        rustup_home: &Path,
+    ) -> Vec<String> {
+        if system == System::Windows {
+            let mut args = Vec::new();
+            if Self::is_remappable_prefix(&env.home) {
+                Self::push_windows_remap(&mut args, &env.home, "/home");
+            }
+            Self::push_windows_remap(&mut args, repo_dir, "/pr-watch");
+            Self::push_windows_remap(&mut args, cargo_home, "/cargo");
+            Self::push_windows_remap(&mut args, rustup_home, "/rustup");
+            args.push("-C".to_string());
+            args.push("link-arg=/PDBALTPATH:%_PDB%".to_string());
+            args.push("-C".to_string());
+            args.push("link-arg=/Brepro".to_string());
+            args
+        } else {
+            vec![
+                format!("--remap-path-prefix={}=/pr-watch", repo_dir.display()),
+                format!("--remap-path-prefix={}=/cargo", cargo_home.display()),
+                format!("--remap-path-prefix={}=/rustup", rustup_home.display()),
+            ]
+        }
+    }
+
+    fn c_extra_flags(system: System, repo_dir: &Path, env: &BuildEnv, cargo_home: &Path) -> String {
+        if system == System::Windows {
+            match Self::windows_trim_prefix(env, cargo_home) {
+                Some(prefix) => format!("/d1trimfile:{prefix} /Brepro"),
+                None => "/Brepro".to_string(),
+            }
+        } else {
+            format!(
+                "-ffile-prefix-map={}=/pr-watch -ffile-prefix-map={}=/cargo",
+                repo_dir.display(),
+                cargo_home.display()
+            )
+        }
+    }
+
     pub fn for_request(
         request: &BuildRequest,
         repo_dir: &Path,
@@ -101,34 +194,18 @@ impl CargoPlan {
         let rustup_home = env.rustup_home_dir();
         let target_dir = env.target_dir(repo_dir);
 
-        let remaps = [
-            format!("--remap-path-prefix={}=/pr-watch", repo_dir.display()),
-            format!("--remap-path-prefix={}=/cargo", cargo_home.display()),
-            format!("--remap-path-prefix={}=/rustup", rustup_home.display()),
-        ];
-        let remaps_joined = remaps.join(" ");
-        let rustflags = match env.rustflags.as_deref().filter(|s| !s.is_empty()) {
-            Some(prev) => format!("{prev} {remaps_joined}"),
-            None => remaps_joined,
-        };
-        let cflags = if request.system == System::Windows {
-            env.cflags.clone().unwrap_or_default()
-        } else {
-            let c_remaps = format!(
-                "-ffile-prefix-map={}=/pr-watch -ffile-prefix-map={}=/cargo",
-                repo_dir.display(),
-                cargo_home.display()
-            );
-            match env.cflags.as_deref().filter(|s| !s.is_empty()) {
-                Some(prev) => format!("{prev} {c_remaps}"),
-                None => c_remaps,
-            }
-        };
+        let rust_args = Self::rust_args(request.system, repo_dir, env, &cargo_home, &rustup_home);
+        let rust_extra = rust_args.join(" ");
+        let rustflags = Self::join_flags(env.rustflags.as_deref(), &rust_extra);
         let cargo_encoded_rustflags = env
             .cargo_encoded_rustflags
             .as_deref()
             .filter(|s| !s.is_empty())
-            .map(|prev| format!("{prev}\x1f{}\x1f{}\x1f{}", remaps[0], remaps[1], remaps[2]));
+            .map(|prev| format!("{prev}\x1f{}", rust_args.join("\x1f")));
+
+        let c_extra = Self::c_extra_flags(request.system, repo_dir, env, &cargo_home);
+        let cflags = Self::join_flags(env.cflags.as_deref(), &c_extra);
+        let cxxflags = Self::join_flags(env.cxxflags.as_deref(), &c_extra);
 
         let linked = request.link.is_some();
         let feature_args = request.edition.feature_args(linked);
@@ -165,6 +242,7 @@ impl CargoPlan {
                 args,
                 rustflags: rustflags.clone(),
                 cflags: cflags.clone(),
+                cxxflags: cxxflags.clone(),
                 cargo_encoded_rustflags: cargo_encoded_rustflags.clone(),
                 prw_built_for: built_for.to_string(),
                 cargo_target_dir: target_dir.clone(),

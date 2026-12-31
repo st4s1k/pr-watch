@@ -217,6 +217,7 @@ impl<T: BundleTools> Bundler<T> {
             } else {
                 self.tools.lipo(&built, &dest)?;
             }
+            self.tools.strip_debug(&dest)?;
         }
         Ok(())
     }

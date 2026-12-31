@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop Windows and macOS release bundles leaking home folder paths
+
+- **Fixed** Windows release bundles no longer fail the leak check with builder home paths.
+  `prw-bundle` now remaps `USERPROFILE` with both slash forms and passes `/PDBALTPATH:%_PDB%` and `/Brepro` to the MSVC linker.
+  It also trims home paths in C and C++ builds with `/d1trimfile` and `/Brepro` through `CFLAGS` and `CXXFLAGS`.
+- **Fixed** Local macOS release builds no longer fail the leak check on `N_OSO` debug paths.
+  `prw-bundle` now runs `strip -S` on staged macOS binaries before signing and keeps `.dSYM` bundles intact.
+
 ### Polished top bar, row selection, rail toggle, Usage, and inline code
 - **Changed** The top bar stays calm at rest so alerts stand out. `Check now` uses a neutral outline, and `Power` turns red only on hover while running.
 - **Changed** Selected rows use a neutral tint across all themes so status bars and labels stay clear.

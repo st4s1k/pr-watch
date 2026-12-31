@@ -36,6 +36,7 @@ pub trait BundleTools {
     fn origin_url(&self, repo_dir: &Path) -> Option<String>;
     fn leak_check(&self) -> LeakCheck;
     fn lipo(&mut self, inputs: &[PathBuf], output: &Path) -> Result<(), BundleError>;
+    fn strip_debug(&mut self, path: &Path) -> Result<(), BundleError>;
     fn ditto(&mut self, src: &Path, dst: &Path) -> Result<(), BundleError>;
     fn ditto_zip(&mut self, src: &Path, dst: &Path, keep_parent: bool) -> Result<(), BundleError>;
     fn pack_tar_gz(
@@ -141,6 +142,9 @@ impl BundleTools for RealTools {
         if !call.cflags.is_empty() {
             cmd.env("CFLAGS", &call.cflags);
         }
+        if !call.cxxflags.is_empty() {
+            cmd.env("CXXFLAGS", &call.cxxflags);
+        }
         if let Some(encoded) = &call.cargo_encoded_rustflags {
             cmd.env("CARGO_ENCODED_RUSTFLAGS", encoded);
         }
@@ -213,6 +217,12 @@ impl BundleTools for RealTools {
         let mut cmd = Command::new("lipo");
         cmd.arg("-create").arg("-output").arg(output).args(inputs);
         Self::run_checked(&mut cmd, "lipo")
+    }
+
+    fn strip_debug(&mut self, path: &Path) -> Result<(), BundleError> {
+        let mut cmd = Command::new("strip");
+        cmd.arg("-S").arg(path);
+        Self::run_checked(&mut cmd, "strip")
     }
 
     fn ditto(&mut self, src: &Path, dst: &Path) -> Result<(), BundleError> {

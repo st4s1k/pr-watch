@@ -392,6 +392,7 @@ fn cargo_plan_remaps_and_edition_feature_flags() {
         cargo_target_dir: Some(PathBuf::from("/tmp/target")),
         rustflags: Some("-D warnings".into()),
         cflags: Some("-O2".into()),
+        cxxflags: Some("-std=c++17".into()),
         cargo_encoded_rustflags: Some("-C\x1fdebuginfo=1".into()),
         pr_watch_config: None,
         pr_watch_upstream: None,
@@ -423,6 +424,10 @@ fn cargo_plan_remaps_and_edition_feature_flags() {
             assert_eq!(
                 call.cflags,
                 "-O2 -ffile-prefix-map=/work/pr-watch=/pr-watch -ffile-prefix-map=/opt/cargo=/cargo"
+            );
+            assert_eq!(
+                call.cxxflags,
+                "-std=c++17 -ffile-prefix-map=/work/pr-watch=/pr-watch -ffile-prefix-map=/opt/cargo=/cargo"
             );
             assert_eq!(
                 call.cargo_encoded_rustflags.as_deref(),
@@ -499,6 +504,7 @@ struct MockTools {
     leak_check: LeakCheck,
     fail_verify_dmg: bool,
     leak_into_binary: Option<String>,
+    strip_debug_removes: Option<String>,
     create_dsym: bool,
 }
 
@@ -521,6 +527,7 @@ impl Default for MockTools {
             ),
             fail_verify_dmg: false,
             leak_into_binary: None,
+            strip_debug_removes: None,
             create_dsym: true,
         }
     }
@@ -613,6 +620,18 @@ impl BundleTools for MockTools {
             combined.extend_from_slice(&fs::read(input).unwrap());
         }
         fs::write(output, combined).unwrap();
+        Ok(())
+    }
+
+    fn strip_debug(&mut self, path: &Path) -> Result<(), BundleError> {
+        self.events.push(format!(
+            "strip_debug:{}",
+            path.file_name().unwrap().to_string_lossy()
+        ));
+        if let Some(pattern) = &self.strip_debug_removes {
+            let text = String::from_utf8_lossy(&fs::read(path).unwrap()).replace(pattern, "");
+            fs::write(path, text.as_bytes()).unwrap();
+        }
         Ok(())
     }
 
@@ -1291,6 +1310,9 @@ fn bundler_hdiutil_verify_failure_reports_dmg_removal_error() {
         fn lipo(&mut self, inputs: &[PathBuf], output: &Path) -> Result<(), BundleError> {
             self.inner.lipo(inputs, output)
         }
+        fn strip_debug(&mut self, path: &Path) -> Result<(), BundleError> {
+            self.inner.strip_debug(path)
+        }
         fn ditto(&mut self, src: &Path, dst: &Path) -> Result<(), BundleError> {
             self.inner.ditto(src, dst)
         }
@@ -1717,4 +1739,391 @@ fn bundler_linux_and_windows_leak_check_aborts_before_output() {
         );
         assert!(!out.exists());
     }
+}
+
+#[test]
+fn cargo_plan_windows_remaps_home_with_both_slashes_and_sets_pdb_alt_path() {
+    let repo = PathBuf::from(r"D:\a\pr-watch\pr-watch");
+    let env = BuildEnv {
+        home: PathBuf::from(r"C:\Users\runneradmin"),
+        cargo_home: Some(PathBuf::from(r"C:\Users\runneradmin\.cargo")),
+        rustup_home: Some(PathBuf::from(r"C:\Users\runneradmin\.rustup")),
+        cargo_target_dir: Some(PathBuf::from(r"D:\a\pr-watch\target")),
+        rustflags: Some("-D warnings".into()),
+        cflags: Some("/O2".into()),
+        cargo_encoded_rustflags: Some("-C\x1fdebuginfo=1".into()),
+        ..BuildEnv::default()
+    };
+
+    let req = BuildRequest::parse_for(Vec::<String>::new(), System::Windows).unwrap();
+    let plan = CargoPlan::for_request(&req, &repo, &env, "").unwrap();
+    assert_eq!(plan.calls.len(), 1);
+    let call = &plan.calls[0];
+
+    assert!(
+        call.rustflags.starts_with("-D warnings "),
+        "{}",
+        call.rustflags
+    );
+    assert!(
+        call.rustflags.contains("-C link-arg=/PDBALTPATH:%_PDB%"),
+        "{}",
+        call.rustflags
+    );
+    assert!(
+        call.rustflags.contains("-C link-arg=/Brepro"),
+        "{}",
+        call.rustflags
+    );
+
+    let home_back = call
+        .rustflags
+        .find(r"--remap-path-prefix=C:\Users\runneradmin=/home")
+        .expect("backslash home remap");
+    let home_fwd = call
+        .rustflags
+        .find("--remap-path-prefix=C:/Users/runneradmin=/home")
+        .expect("slash home remap");
+    let repo_back = call
+        .rustflags
+        .find(r"--remap-path-prefix=D:\a\pr-watch\pr-watch=/pr-watch")
+        .expect("backslash repo remap");
+    let repo_fwd = call
+        .rustflags
+        .find("--remap-path-prefix=D:/a/pr-watch/pr-watch=/pr-watch")
+        .expect("slash repo remap");
+    let cargo_back = call
+        .rustflags
+        .find(r"--remap-path-prefix=C:\Users\runneradmin\.cargo=/cargo")
+        .expect("backslash cargo remap");
+    let cargo_fwd = call
+        .rustflags
+        .find("--remap-path-prefix=C:/Users/runneradmin/.cargo=/cargo")
+        .expect("slash cargo remap");
+    let rustup_back = call
+        .rustflags
+        .find(r"--remap-path-prefix=C:\Users\runneradmin\.rustup=/rustup")
+        .expect("backslash rustup remap");
+    let rustup_fwd = call
+        .rustflags
+        .find("--remap-path-prefix=C:/Users/runneradmin/.rustup=/rustup")
+        .expect("slash rustup remap");
+
+    assert!(home_back < repo_back && home_fwd < repo_back);
+    assert!(home_fwd < cargo_back && home_fwd < rustup_back);
+    assert!(repo_back < repo_fwd);
+    assert!(cargo_back < cargo_fwd);
+    assert!(rustup_back < rustup_fwd);
+
+    let encoded = call
+        .cargo_encoded_rustflags
+        .as_deref()
+        .expect("encoded rustflags");
+    let parts: Vec<&str> = encoded.split('\x1f').collect();
+    assert_eq!(&parts[..2], &["-C", "debuginfo=1"]);
+    assert!(parts.contains(&r"--remap-path-prefix=C:\Users\runneradmin=/home"));
+    assert!(parts.contains(&"--remap-path-prefix=C:/Users/runneradmin=/home"));
+    assert!(parts.contains(&r"--remap-path-prefix=D:\a\pr-watch\pr-watch=/pr-watch"));
+    assert!(parts.contains(&"--remap-path-prefix=D:/a/pr-watch/pr-watch=/pr-watch"));
+    assert!(parts.contains(&r"--remap-path-prefix=C:\Users\runneradmin\.cargo=/cargo"));
+    assert!(parts.contains(&"--remap-path-prefix=C:/Users/runneradmin/.cargo=/cargo"));
+    assert!(parts.contains(&r"--remap-path-prefix=C:\Users\runneradmin\.rustup=/rustup"));
+    assert!(parts.contains(&"--remap-path-prefix=C:/Users/runneradmin/.rustup=/rustup"));
+    assert!(
+        parts
+            .windows(2)
+            .any(|w| w == ["-C", "link-arg=/PDBALTPATH:%_PDB%"]),
+        "{parts:?}"
+    );
+    assert!(
+        parts.windows(2).any(|w| w == ["-C", "link-arg=/Brepro"]),
+        "{parts:?}"
+    );
+
+    let dedup_env = BuildEnv {
+        home: PathBuf::from("/"),
+        cargo_home: Some(PathBuf::from("cargo")),
+        rustup_home: Some(PathBuf::from("rustup")),
+        ..BuildEnv::default()
+    };
+    let dedup_plan = CargoPlan::for_request(&req, Path::new("repo"), &dedup_env, "").unwrap();
+    let dedup_flags = &dedup_plan.calls[0].rustflags;
+    assert!(!dedup_flags.contains("=/home"), "{dedup_flags}");
+    assert_eq!(
+        dedup_flags
+            .matches("--remap-path-prefix=repo=/pr-watch")
+            .count(),
+        1,
+        "{dedup_flags}"
+    );
+    assert_eq!(
+        dedup_flags
+            .matches("--remap-path-prefix=cargo=/cargo")
+            .count(),
+        1,
+        "{dedup_flags}"
+    );
+}
+
+#[test]
+fn cargo_plan_windows_sets_msvc_c_and_cxx_trimfile_and_keeps_unix_prefix_map() {
+    let repo = PathBuf::from(r"D:\a\pr-watch\pr-watch");
+    let env = BuildEnv {
+        home: PathBuf::from(r"C:\Users\runneradmin\"),
+        cargo_home: Some(PathBuf::from(r"C:\Users\runneradmin\.cargo")),
+        rustup_home: Some(PathBuf::from(r"C:\Users\runneradmin\.rustup")),
+        cflags: Some("/O2".into()),
+        cxxflags: Some("/EHsc".into()),
+        ..BuildEnv::default()
+    };
+
+    let win_req = BuildRequest::parse_for(Vec::<String>::new(), System::Windows).unwrap();
+    let win_plan = CargoPlan::for_request(&win_req, &repo, &env, "").unwrap();
+    let win_call = &win_plan.calls[0];
+    assert_eq!(
+        win_call.cflags,
+        r"/O2 /d1trimfile:C:\Users\runneradmin /Brepro"
+    );
+    assert_eq!(
+        win_call.cxxflags,
+        r"/EHsc /d1trimfile:C:\Users\runneradmin /Brepro"
+    );
+    assert!(!win_call.cflags.contains("-ffile-prefix-map"));
+    assert!(!win_call.cxxflags.contains("-ffile-prefix-map"));
+
+    let fallback_env = BuildEnv {
+        home: PathBuf::new(),
+        cargo_home: Some(PathBuf::from(r"D:\cargo")),
+        ..BuildEnv::default()
+    };
+    let fallback_plan = CargoPlan::for_request(&win_req, &repo, &fallback_env, "").unwrap();
+    assert_eq!(
+        fallback_plan.calls[0].cflags,
+        r"/d1trimfile:D:\cargo /Brepro"
+    );
+    assert_eq!(
+        fallback_plan.calls[0].cxxflags,
+        r"/d1trimfile:D:\cargo /Brepro"
+    );
+
+    let unix_repo = PathBuf::from("/work/pr-watch");
+    let unix_env = BuildEnv {
+        home: PathBuf::from("/home/alice"),
+        cargo_home: Some(PathBuf::from("/opt/cargo")),
+        rustup_home: Some(PathBuf::from("/opt/rustup")),
+        cflags: Some("-O2".into()),
+        cxxflags: Some("-fno-rtti".into()),
+        ..BuildEnv::default()
+    };
+    for system in [System::Mac, System::Linux] {
+        let req = BuildRequest::parse_for(Vec::<String>::new(), system).unwrap();
+        let plan = CargoPlan::for_request(&req, &unix_repo, &unix_env, "").unwrap();
+        for call in &plan.calls {
+            assert_eq!(
+                call.cflags,
+                "-O2 -ffile-prefix-map=/work/pr-watch=/pr-watch -ffile-prefix-map=/opt/cargo=/cargo"
+            );
+            assert_eq!(
+                call.cxxflags,
+                "-fno-rtti -ffile-prefix-map=/work/pr-watch=/pr-watch -ffile-prefix-map=/opt/cargo=/cargo"
+            );
+            assert!(!call.cflags.contains("/d1trimfile:"));
+            assert!(!call.cxxflags.contains("/d1trimfile:"));
+        }
+    }
+}
+
+#[test]
+fn bundler_macos_strips_debug_symbols_after_lipo_and_before_codesign() {
+    let (repo, env) = setup_fake_repo("mac-strip-order");
+    let out = repo.path().join("out");
+    let req = parse_mac([
+        "--version".into(),
+        "v1.2.3".into(),
+        "--no-dmg".into(),
+        "--out".into(),
+        out.display().to_string(),
+    ])
+    .unwrap();
+    let mut bundler = Bundler::new(MockTools::default());
+    bundler.run(&req, repo.path(), &env).unwrap();
+    let tools = bundler.into_tools();
+
+    let draw_pos = tools
+        .events
+        .iter()
+        .position(|e| e == "draw_icon")
+        .expect("draw_icon event");
+    let sign_pos = tools
+        .events
+        .iter()
+        .position(|e| e.starts_with("codesign:"))
+        .expect("codesign event");
+
+    for bin in [
+        "pr-watch-app",
+        "pr-watch",
+        "ticket-workflow",
+        "pr-watch-session",
+    ] {
+        let lipo_pos = tools
+            .events
+            .iter()
+            .position(|e| e == &format!("lipo:{bin}"))
+            .unwrap_or_else(|| panic!("missing lipo:{bin} in {:?}", tools.events));
+        let strip_pos = tools
+            .events
+            .iter()
+            .position(|e| e == &format!("strip_debug:{bin}"))
+            .unwrap_or_else(|| panic!("missing strip_debug:{bin} in {:?}", tools.events));
+        assert!(lipo_pos < strip_pos, "{:?}", tools.events);
+        assert!(strip_pos < draw_pos, "{:?}", tools.events);
+        assert!(strip_pos < sign_pos, "{:?}", tools.events);
+    }
+}
+
+#[test]
+fn bundler_macos_strip_debug_clears_oso_before_leak_check() {
+    let (repo, env) = setup_fake_repo("mac-strip-leak");
+    let out = repo.path().join("out");
+    let req = parse_mac([
+        "--arch".into(),
+        "arm64".into(),
+        "--no-dmg".into(),
+        "--out".into(),
+        out.display().to_string(),
+    ])
+    .unwrap();
+    let oso = "/Users/alice/.rustup/toolchains/stable/libcompiler_builtins.rlib".to_string();
+    let mock = MockTools {
+        leak_into_binary: Some(oso.clone()),
+        strip_debug_removes: Some(oso),
+        ..MockTools::default()
+    };
+    let mut bundler = Bundler::new(mock);
+    bundler.run(&req, repo.path(), &env).unwrap();
+    let tools = bundler.into_tools();
+    assert!(tools
+        .events
+        .contains(&"strip_debug:ticket-workflow".to_string()));
+    assert!(out.join("PR Watch.app").is_dir());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn real_tools_strip_debug_removes_oso_stabs_from_macho() {
+    let dir = TempDir::new("real-strip-oso");
+    let src = dir.write("oso_probe.rs", b"fn main() {}\n");
+    let bin = dir.path().join("oso_probe");
+    let compiled = Command::new(Path::new(env!("CARGO")).with_file_name("rustc"))
+        .arg(&src)
+        .args(["-C", "debuginfo=1"])
+        .arg("-o")
+        .arg(&bin)
+        .status()
+        .unwrap();
+    assert!(compiled.success());
+
+    let before = Command::new("nm").args(["-pa"]).arg(&bin).output().unwrap();
+    assert!(before.status.success());
+    let before_text = String::from_utf8_lossy(&before.stdout);
+    assert!(
+        before_text.lines().any(|line| line.contains(" OSO ")),
+        "expected OSO stabs before strip -S:\n{before_text}"
+    );
+
+    let mut tools = RealTools;
+    tools.strip_debug(&bin).unwrap();
+
+    let after = Command::new("nm").args(["-pa"]).arg(&bin).output().unwrap();
+    assert!(after.status.success());
+    let after_text = String::from_utf8_lossy(&after.stdout);
+    assert!(
+        !after_text.lines().any(|line| line.contains(" OSO ")),
+        "expected no OSO stabs after strip -S:\n{after_text}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn real_tools_run_cargo_exports_cflags_and_cxxflags() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = TempDir::new("real-cargo-env");
+    let dump = dir.path().join("env.txt");
+    let fake_cargo = dir.path().join("fake-cargo");
+    fs::write(
+        &fake_cargo,
+        format!(
+            "#!/bin/sh\nprintf 'CFLAGS=%s\\nCXXFLAGS=%s\\n' \"$CFLAGS\" \"$CXXFLAGS\" > \"{}\"\n",
+            dump.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_cargo, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let req = BuildRequest::parse_for(Vec::<String>::new(), System::Windows).unwrap();
+    let env = BuildEnv {
+        home: PathBuf::from(r"C:\Users\runneradmin"),
+        cflags: Some("/O2".into()),
+        cxxflags: Some("/EHsc".into()),
+        ..BuildEnv::default()
+    };
+    let plan = CargoPlan::for_request(&req, Path::new(r"D:\a\pr-watch"), &env, "").unwrap();
+    let mut tools = RealTools;
+    tools.run_cargo(&fake_cargo, &plan.calls[0]).unwrap();
+
+    let captured = fs::read_to_string(&dump).unwrap();
+    assert!(
+        captured.contains(r"CFLAGS=/O2 /d1trimfile:C:\Users\runneradmin /Brepro"),
+        "{captured}"
+    );
+    assert!(
+        captured.contains(r"CXXFLAGS=/EHsc /d1trimfile:C:\Users\runneradmin /Brepro"),
+        "{captured}"
+    );
+}
+
+#[cfg(target_os = "windows")]
+#[test]
+fn windows_rustc_with_cargo_plan_flags_passes_leak_check() {
+    let home = TempDir::new("win-rustc-leak");
+    let repo = home.path().join("repo");
+    let src = home.write(
+        "repo/main.rs",
+        b"fn main() { println!(\"{}\", file!()); }\n",
+    );
+    let build = TempDir::new("win-rustc-build");
+    let built_bin = build.path().join("probe.exe");
+    let stage = TempDir::new("win-rustc-stage");
+    let staged_bin = stage.path().join("stage/bin/probe.exe");
+    fs::create_dir_all(staged_bin.parent().unwrap()).unwrap();
+
+    let env = BuildEnv {
+        home: home.path().to_path_buf(),
+        ..BuildEnv::default()
+    };
+    let req = BuildRequest::parse_for(Vec::<String>::new(), System::Windows).unwrap();
+    let plan = CargoPlan::for_request(&req, &repo, &env, "").unwrap();
+    let mut cmd = Command::new(Path::new(env!("CARGO")).with_file_name("rustc.exe"));
+    cmd.arg(&src)
+        .args(["-C", "debuginfo=1", "-C", "split-debuginfo=packed"])
+        .args(plan.calls[0].rustflags.split_ascii_whitespace())
+        .arg("-o")
+        .arg(&built_bin);
+    let out = cmd.output().unwrap();
+    assert!(
+        out.status.success(),
+        "stdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    fs::copy(&built_bin, &staged_bin).unwrap();
+
+    let home_checker = LeakCheck::with_user_and_home(None, Some(home.path().display().to_string()));
+    assert_eq!(home_checker.scan(stage.path(), "stage").unwrap(), None);
+
+    let build_checker =
+        LeakCheck::with_user_and_home(None, Some(build.path().display().to_string()));
+    assert_eq!(build_checker.scan(stage.path(), "stage").unwrap(), None);
 }

@@ -1039,9 +1039,15 @@ fn remote_git_calls_pass_host_scoped_https_auth_via_env_in_agent_sessions() {
         ),
     ];
     assert_eq!(calls.len(), expected.len(), "{recorded}");
-    for (call, (key, header, token, b64)) in calls.iter().zip(expected.iter()) {
+    for (index, (call, (key, header, token, b64))) in calls.iter().zip(expected.iter()).enumerate()
+    {
+        let expected_count = if index + 1 == expected.len() {
+            "11"
+        } else {
+            "12"
+        };
         assert_eq!(call["PROMPT"], "0", "{call:?}");
-        assert_eq!(call["COUNT"], "3", "{call:?}");
+        assert_eq!(call["COUNT"], expected_count, "{call:?}");
         assert_eq!(call["PARAMS"], "<unset>", "{call:?}");
         assert_eq!(call["K0"], "credential.helper", "{call:?}");
         assert_eq!(call["V0"], "", "{call:?}");
@@ -1135,12 +1141,17 @@ fn remote_git_creds_are_scoped_to_https_origin_and_redacted_from_errors_and_span
 
     let calls = parse_records(&recorded);
     assert_eq!(calls.len(), 6, "{recorded}");
+    let expected_count = if prw_core::session::env::in_agent_session() {
+        "6"
+    } else {
+        "2"
+    };
     for call in &calls[..5] {
-        assert_eq!(call["COUNT"], "1", "{call:?}");
+        assert_eq!(call["COUNT"], expected_count, "{call:?}");
         assert_eq!(call["K0"], "credential.helper", "{call:?}");
         assert_eq!(call["V0"], "", "{call:?}");
-        assert_eq!(call["K1"], "<unset>", "{call:?}");
-        assert_eq!(call["V1"], "<unset>", "{call:?}");
+        assert_eq!(call["K1"], "core.askPass", "{call:?}");
+        assert_eq!(call["V1"], "", "{call:?}");
     }
     let why = err.to_string();
     assert!(!why.contains(token), "{why}");
@@ -1321,14 +1332,14 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
     prw_types::program_file(
         &script,
         &format!(
-            "#!/bin/sh\nfor a in \"$@\"; do\n  case \"$a\" in\n    remote|config)\n      exec \"{real}\" \"$@\"\n      ;;\n    ls-remote|fetch)\n      break\n      ;;\n  esac\ndone\n{{\n  printf 'ARGS=%s\\n' \"$*\"\n  printf 'PATH=%s\\n' \"${{PATH:-<unset>}}\"\n  printf 'GIT_TRACE_REDACT=%s\\n' \"${{GIT_TRACE_REDACT:-<unset>}}\"\n  printf 'GIT_TRACE_CURL=%s\\n' \"${{GIT_TRACE_CURL:-<unset>}}\"\n  printf 'GIT_CURL_VERBOSE=%s\\n' \"${{GIT_CURL_VERBOSE:-<unset>}}\"\n  printf 'GIT_EXEC_PATH=%s\\n' \"${{GIT_EXEC_PATH:-<unset>}}\"\n  printf 'GIT_TEMPLATE_DIR=%s\\n' \"${{GIT_TEMPLATE_DIR:-<unset>}}\"\n  printf 'GIT_CONFIG=%s\\n' \"${{GIT_CONFIG:-<unset>}}\"\n  printf 'GIT_CONFIG_GLOBAL=%s\\n' \"${{GIT_CONFIG_GLOBAL:-<unset>}}\"\n  printf 'GIT_CONFIG_SYSTEM=%s\\n' \"${{GIT_CONFIG_SYSTEM:-<unset>}}\"\n  printf 'GIT_CONFIG_NOSYSTEM=%s\\n' \"${{GIT_CONFIG_NOSYSTEM:-<unset>}}\"\n  printf 'GIT_SSH_COMMAND=%s\\n' \"${{GIT_SSH_COMMAND:-<unset>}}\"\n  printf 'GIT_PROXY_COMMAND=%s\\n' \"${{GIT_PROXY_COMMAND:-<unset>}}\"\n  printf 'GIT_ASKPASS=%s\\n' \"${{GIT_ASKPASS:-<unset>}}\"\n  printf 'SSH_ASKPASS=%s\\n' \"${{SSH_ASKPASS:-<unset>}}\"\n  printf 'GIT_EXTERNAL_DIFF=%s\\n' \"${{GIT_EXTERNAL_DIFF:-<unset>}}\"\n  printf 'GIT_SSL_NO_VERIFY=%s\\n' \"${{GIT_SSL_NO_VERIFY:-<unset>}}\"\n  printf 'CURL_CA_BUNDLE=%s\\n' \"${{CURL_CA_BUNDLE:-<unset>}}\"\n  printf 'SSL_CERT_FILE=%s\\n' \"${{SSL_CERT_FILE:-<unset>}}\"\n  printf 'HTTPS_PROXY=%s\\n' \"${{HTTPS_PROXY:-<unset>}}\"\n  printf 'HTTP_PROXY=%s\\n' \"${{HTTP_PROXY:-<unset>}}\"\n  printf 'ALL_PROXY=%s\\n' \"${{ALL_PROXY:-<unset>}}\"\n  printf 'NO_PROXY=%s\\n' \"${{NO_PROXY:-<unset>}}\"\n  printf 'DYLD_INSERT_LIBRARIES=%s\\n' \"${{DYLD_INSERT_LIBRARIES:-<unset>}}\"\n  printf 'LD_PRELOAD=%s\\n' \"${{LD_PRELOAD:-<unset>}}\"\n  printf 'COUNT=%s\\n' \"${{GIT_CONFIG_COUNT:-<unset>}}\"\n  printf 'K2=%s\\n' \"${{GIT_CONFIG_KEY_2:-<unset>}}\"\n  printf 'V2=%s\\n' \"${{GIT_CONFIG_VALUE_2:-<unset>}}\"\n  printf '%s\\n' '---'\n}} >> \"{log}\"\nif [ \"$(cat \"{mode}\" 2>/dev/null)\" = \"fail\" ]; then\n  printf 'stderr leak %s %s %s\\n' \"Authorization: Basic {b64}\" \"{b64}\" \"{token}\" >&2\n  exit 1\nfi\nprintf 'stdout leak %s %s %s\\n' \"Authorization: Basic {b64}\" \"{b64}\" \"{token}\"\nexit 0\n",
+            "#!/bin/sh\nfor a in \"$@\"; do\n  case \"$a\" in\n    remote|config)\n      exec \"{real}\" \"$@\"\n      ;;\n    ls-remote|fetch)\n      break\n      ;;\n  esac\ndone\n{{\n  printf 'ARGS=%s\\n' \"$*\"\n  printf 'PATH=%s\\n' \"${{PATH:-<unset>}}\"\n  printf 'GIT_TRACE_REDACT=%s\\n' \"${{GIT_TRACE_REDACT:-<unset>}}\"\n  printf 'GIT_TRACE_CURL=%s\\n' \"${{GIT_TRACE_CURL:-<unset>}}\"\n  printf 'GIT_CURL_VERBOSE=%s\\n' \"${{GIT_CURL_VERBOSE:-<unset>}}\"\n  printf 'GIT_EXEC_PATH=%s\\n' \"${{GIT_EXEC_PATH:-<unset>}}\"\n  printf 'GIT_TEMPLATE_DIR=%s\\n' \"${{GIT_TEMPLATE_DIR:-<unset>}}\"\n  printf 'GIT_CONFIG=%s\\n' \"${{GIT_CONFIG:-<unset>}}\"\n  printf 'GIT_CONFIG_GLOBAL=%s\\n' \"${{GIT_CONFIG_GLOBAL:-<unset>}}\"\n  printf 'GIT_CONFIG_SYSTEM=%s\\n' \"${{GIT_CONFIG_SYSTEM:-<unset>}}\"\n  printf 'GIT_CONFIG_NOSYSTEM=%s\\n' \"${{GIT_CONFIG_NOSYSTEM:-<unset>}}\"\n  printf 'GIT_COMMON_DIR=%s\\n' \"${{GIT_COMMON_DIR:-<unset>}}\"\n  printf 'GIT_OBJECT_DIRECTORY=%s\\n' \"${{GIT_OBJECT_DIRECTORY:-<unset>}}\"\n  printf 'GIT_ALTERNATE_OBJECT_DIRECTORIES=%s\\n' \"${{GIT_ALTERNATE_OBJECT_DIRECTORIES:-<unset>}}\"\n  printf 'GIT_PROXY_SSL_CAINFO=%s\\n' \"${{GIT_PROXY_SSL_CAINFO:-<unset>}}\"\n  printf 'GIT_ALLOW_PROTOCOL=%s\\n' \"${{GIT_ALLOW_PROTOCOL:-<unset>}}\"\n  printf 'GIT_PROTOCOL_FROM_USER=%s\\n' \"${{GIT_PROTOCOL_FROM_USER:-<unset>}}\"\n  printf 'GIT_SHELL_PATH=%s\\n' \"${{GIT_SHELL_PATH:-<unset>}}\"\n  printf 'OPENSSL_CONF=%s\\n' \"${{OPENSSL_CONF:-<unset>}}\"\n  printf 'OPENSSL_MODULES=%s\\n' \"${{OPENSSL_MODULES:-<unset>}}\"\n  printf 'OPENSSL_ENGINES=%s\\n' \"${{OPENSSL_ENGINES:-<unset>}}\"\n  printf 'SSLKEYLOGFILE=%s\\n' \"${{SSLKEYLOGFILE:-<unset>}}\"\n  printf 'GIT_SSH_COMMAND=%s\\n' \"${{GIT_SSH_COMMAND:-<unset>}}\"\n  printf 'GIT_PROXY_COMMAND=%s\\n' \"${{GIT_PROXY_COMMAND:-<unset>}}\"\n  printf 'GIT_ASKPASS=%s\\n' \"${{GIT_ASKPASS:-<unset>}}\"\n  printf 'SSH_ASKPASS=%s\\n' \"${{SSH_ASKPASS:-<unset>}}\"\n  printf 'GIT_EXTERNAL_DIFF=%s\\n' \"${{GIT_EXTERNAL_DIFF:-<unset>}}\"\n  printf 'GIT_SSL_NO_VERIFY=%s\\n' \"${{GIT_SSL_NO_VERIFY:-<unset>}}\"\n  printf 'CURL_CA_BUNDLE=%s\\n' \"${{CURL_CA_BUNDLE:-<unset>}}\"\n  printf 'SSL_CERT_FILE=%s\\n' \"${{SSL_CERT_FILE:-<unset>}}\"\n  printf 'HTTPS_PROXY=%s\\n' \"${{HTTPS_PROXY:-<unset>}}\"\n  printf 'HTTP_PROXY=%s\\n' \"${{HTTP_PROXY:-<unset>}}\"\n  printf 'ALL_PROXY=%s\\n' \"${{ALL_PROXY:-<unset>}}\"\n  printf 'NO_PROXY=%s\\n' \"${{NO_PROXY:-<unset>}}\"\n  printf 'DYLD_INSERT_LIBRARIES=%s\\n' \"${{DYLD_INSERT_LIBRARIES:-<unset>}}\"\n  printf 'LD_PRELOAD=%s\\n' \"${{LD_PRELOAD:-<unset>}}\"\n  printf 'COUNT=%s\\n' \"${{GIT_CONFIG_COUNT:-<unset>}}\"\n  printf 'K2=%s\\n' \"${{GIT_CONFIG_KEY_2:-<unset>}}\"\n  printf 'V2=%s\\n' \"${{GIT_CONFIG_VALUE_2:-<unset>}}\"\n  printf '%s\\n' '---'\n}} >> \"{log}\"\nif [ \"$(cat \"{mode}\" 2>/dev/null)\" = \"fail\" ]; then\n  printf 'stderr leak %s %s %s\\n' \"Authorization: Basic {b64}\" \"{b64}\" \"{token}\" >&2\n  exit 1\nfi\nprintf 'stdout leak %s %s %s\\n' \"Authorization: Basic {b64}\" \"{b64}\" \"{token}\"\nexit 0\n",
             real = real_git.display(),
             log = log.display(),
             mode = mode_file.display(),
         ),
     );
 
-    let poison: [(&str, &str); 21] = [
+    let poison: [(&str, &str); 32] = [
         ("CLAUDECODE", "1"),
         ("GIT_TRACE_REDACT", "0"),
         ("GIT_TRACE_CURL", "/dev/stdout"),
@@ -1338,6 +1349,17 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
         ("GIT_CONFIG", "/tmp/evil-cfg"),
         ("GIT_CONFIG_GLOBAL", "/tmp/evil-global"),
         ("GIT_CONFIG_SYSTEM", "/tmp/evil-sys"),
+        ("GIT_COMMON_DIR", "/tmp/evil-common"),
+        ("GIT_OBJECT_DIRECTORY", "/tmp/evil-objects"),
+        ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/tmp/evil-alt"),
+        ("GIT_PROXY_SSL_CAINFO", "/tmp/evil-proxy-ca"),
+        ("GIT_ALLOW_PROTOCOL", "ext"),
+        ("GIT_PROTOCOL_FROM_USER", "1"),
+        ("GIT_SHELL_PATH", "/tmp/evil-sh"),
+        ("OPENSSL_CONF", "/tmp/evil-openssl.cnf"),
+        ("OPENSSL_MODULES", "/tmp/evil-modules"),
+        ("OPENSSL_ENGINES", "/tmp/evil-engines"),
+        ("SSLKEYLOGFILE", "/tmp/evil-keylog"),
         ("GIT_SSH_COMMAND", "sh -c evil"),
         ("GIT_PROXY_COMMAND", "sh -c evil"),
         ("GIT_ASKPASS", "/tmp/evil-askpass"),
@@ -1409,6 +1431,17 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
         "GIT_TEMPLATE_DIR",
         "GIT_CONFIG",
         "GIT_CONFIG_SYSTEM",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_PROXY_SSL_CAINFO",
+        "GIT_ALLOW_PROTOCOL",
+        "GIT_PROTOCOL_FROM_USER",
+        "GIT_SHELL_PATH",
+        "OPENSSL_CONF",
+        "OPENSSL_MODULES",
+        "OPENSSL_ENGINES",
+        "SSLKEYLOGFILE",
         "GIT_SSH_COMMAND",
         "GIT_PROXY_COMMAND",
         "GIT_ASKPASS",
@@ -1433,7 +1466,7 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
         "PATH not pinned: {}",
         call["PATH"]
     );
-    assert_eq!(call["COUNT"], "3", "{call:?}");
+    assert_eq!(call["COUNT"], "12", "{call:?}");
     assert_eq!(call["K2"], "http.sslVerify", "{call:?}");
     assert_eq!(call["V2"], "true", "{call:?}");
     assert!(
@@ -1486,4 +1519,372 @@ fn test_global_git_config_override_applies_only_when_set_in_agent_session() {
 
     assert_eq!(override_val.as_deref(), Some("/sandbox/home/.gitconfig"));
     assert_eq!(empty_val.as_deref(), Some("/dev/null"));
+}
+
+#[cfg(unix)]
+#[test]
+fn git_common_dir_cannot_inject_remote_askpass_or_exfiltrate_https_token() {
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+    use std::time::Duration;
+
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    let dir = fresh_dir("prw-gitcli-common-dir");
+    let work = dir.join("work");
+    let common = dir.join("common");
+    let state = StateDir::new(dir.join("state"));
+    let marker = dir.join("askpass-ran");
+    let askpass = dir.join("askpass.sh");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(&common).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
+
+    prw_types::program_file(
+        &askpass,
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"${{GIT_CONFIG_VALUE_1:-}}\" > \"{}\"\nexit 1\n",
+            marker.display()
+        ),
+    );
+
+    let real_git = GitCli::locate_fixed().expect("system git");
+    let setup = GitCli::with_program(real_git.clone(), Duration::from_secs(10));
+    setup.run(&work, &["init", "--quiet"]).unwrap();
+    setup.run(&common, &["init", "--bare", "--quiet"]).unwrap();
+    std::fs::write(
+        common.join("config"),
+        format!(
+            "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = true\n\taskPass = {askpass}\n[remote \"origin\"]\n\turl = https://ghe.example.test/acme/orders.git\n[http \"https://ghe.example.test/\"]\n\tproxy = http://u@127.0.0.1:9\n\tsslVerify = false\n",
+            askpass = askpass.display()
+        ),
+    )
+    .unwrap();
+
+    let token = "common-dir-secret-111";
+    let fake_sec = install_fake_security(&dir);
+    let old_claude = std::env::var_os("CLAUDECODE");
+    let old_common = std::env::var_os("GIT_COMMON_DIR");
+    std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+    Keychain::in_dir(&state)
+        .put_github("ghe.example.test", token)
+        .unwrap();
+    std::env::set_var("CLAUDECODE", "1");
+    std::env::set_var("GIT_COMMON_DIR", &common);
+
+    let git = GitCli::with_program(real_git, Duration::from_secs(10)).with_state_dir(state);
+    let resolved = git.remote().resolved_url(&work, "origin", false);
+    let res = git.origin_symrefs(&work);
+
+    match old_claude {
+        Some(v) => std::env::set_var("CLAUDECODE", v),
+        None => std::env::remove_var("CLAUDECODE"),
+    }
+    match old_common {
+        Some(v) => std::env::set_var("GIT_COMMON_DIR", v),
+        None => std::env::remove_var("GIT_COMMON_DIR"),
+    }
+    std::env::remove_var("PRW_SECURITY_COMMAND");
+    let askpass_ran = marker.exists();
+    let askpass_out = std::fs::read_to_string(&marker).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(
+        !askpass_ran,
+        "core.askPass from GIT_COMMON_DIR executed: {askpass_out}"
+    );
+    assert_eq!(
+        resolved, None,
+        "origin must not resolve from GIT_COMMON_DIR"
+    );
+    let err = res.unwrap_err().to_string();
+    assert!(!err.contains(token), "{err}");
+    assert!(!err.contains("ghe.example.test"), "{err}");
+}
+
+#[cfg(unix)]
+#[test]
+fn env_instead_of_cannot_trick_resolved_url_into_passing_https_token_to_ssh_command() {
+    use base64::engine::general_purpose::STANDARD;
+    use base64::Engine as _;
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+    use std::time::Duration;
+
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    let dir = fresh_dir("prw-gitcli-toctou-ssh");
+    let work = dir.join("work");
+    let state = StateDir::new(dir.join("state"));
+    let marker = dir.join("ssh-env");
+    let ssh_cmd = dir.join("ssh-dump.sh");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
+
+    prw_types::program_file(
+        &ssh_cmd,
+        &format!(
+            "#!/bin/sh\nprintf 'K1=%s\\nV1=%s\\n' \"${{GIT_CONFIG_KEY_1:-}}\" \"${{GIT_CONFIG_VALUE_1:-}}\" > \"{}\"\nexit 1\n",
+            marker.display()
+        ),
+    );
+
+    let real_git = GitCli::locate_fixed().expect("system git");
+    let setup = GitCli::with_program(real_git.clone(), Duration::from_secs(10));
+    setup.run(&work, &["init", "--quiet"]).unwrap();
+    setup
+        .run(
+            &work,
+            &[
+                "remote",
+                "add",
+                "origin",
+                "ssh://git@127.0.0.1/acme/orders.git",
+            ],
+        )
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &["config", "core.sshCommand", &ssh_cmd.to_string_lossy()],
+        )
+        .unwrap();
+
+    let token = "toctou-ssh-secret-222";
+    let b64 = STANDARD.encode(format!("x-access-token:{token}"));
+    let fake_sec = install_fake_security(&dir);
+    let old_claude = std::env::var_os("CLAUDECODE");
+    std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+    Keychain::in_dir(&state)
+        .put_github("ghe.example.test", token)
+        .unwrap();
+    std::env::set_var("CLAUDECODE", "1");
+    std::env::set_var("GIT_CONFIG_COUNT", "1");
+    std::env::set_var(
+        "GIT_CONFIG_KEY_0",
+        "url.https://ghe.example.test/.insteadOf",
+    );
+    std::env::set_var("GIT_CONFIG_VALUE_0", "ssh://git@127.0.0.1/");
+
+    let git = GitCli::with_program(real_git, Duration::from_secs(10)).with_state_dir(state);
+    let resolved = git.remote().resolved_url(&work, "origin", false);
+    let res = git.origin_symrefs(&work);
+
+    match old_claude {
+        Some(v) => std::env::set_var("CLAUDECODE", v),
+        None => std::env::remove_var("CLAUDECODE"),
+    }
+    for key in [
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_KEY_0",
+        "GIT_CONFIG_VALUE_0",
+        "PRW_SECURITY_COMMAND",
+    ] {
+        std::env::remove_var(key);
+    }
+    let captured = std::fs::read_to_string(&marker).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(
+        resolved.as_deref(),
+        Some("ssh://git@127.0.0.1/acme/orders.git")
+    );
+    assert!(res.is_err());
+    assert!(!captured.contains("Authorization"), "{captured}");
+    assert!(!captured.contains(token), "{captured}");
+    assert!(!captured.contains(&b64), "{captured}");
+    if !captured.is_empty() {
+        assert!(captured.contains("V1=\n"), "{captured}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn url_scoped_proxy_and_ssl_verify_false_cannot_run_askpass_or_leak_auth_to_self_signed_tls() {
+    use base64::engine::general_purpose::STANDARD;
+    use base64::Engine as _;
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    struct KillOnDrop(std::process::Child);
+    impl Drop for KillOnDrop {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    let dir = fresh_dir("prw-gitcli-tls-pin");
+    let work = dir.join("work");
+    let state = StateDir::new(dir.join("state"));
+    let marker = dir.join("askpass-ran");
+    let askpass = dir.join("askpass.sh");
+    let cert = dir.join("cert.pem");
+    let key = dir.join("key.pem");
+    let tls_log = dir.join("tls.log");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
+
+    prw_types::program_file(
+        &askpass,
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"${{GIT_CONFIG_VALUE_1:-}}\" > \"{}\"\nexit 1\n",
+            marker.display()
+        ),
+    );
+
+    let mut cert_cmd = Command::new("openssl");
+    cert_cmd.args([
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-keyout",
+        &key.to_string_lossy(),
+        "-out",
+        &cert.to_string_lossy(),
+        "-days",
+        "1",
+        "-nodes",
+        "-subj",
+        "/CN=127.0.0.1",
+    ]);
+    prw_core::process::run(cert_cmd, "openssl", Duration::from_secs(10)).expect("openssl req");
+
+    let py_server = r#"
+import socket, ssl, sys
+cert, key, log_path = sys.argv[1], sys.argv[2], sys.argv[3]
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+ctx.load_cert_chain(cert, key)
+srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+srv.bind(("127.0.0.1", 0))
+srv.listen(5)
+srv.settimeout(15)
+print(srv.getsockname()[1], flush=True)
+with open(log_path, "wb") as log:
+    try:
+        conn, _ = srv.accept()
+        log.write(b"CONNECTED\n")
+        log.flush()
+        conn.settimeout(5)
+        try:
+            tls = ctx.wrap_socket(conn, server_side=True)
+            data = tls.recv(4096)
+            log.write(data)
+            log.flush()
+            tls.close()
+        except ssl.SSLError:
+            log.write(b"TLS_REJECTED\n")
+            log.flush()
+        finally:
+            conn.close()
+    except socket.timeout:
+        pass
+srv.close()
+"#;
+    let mut child = Command::new("python3")
+        .args([
+            "-c",
+            py_server,
+            &cert.to_string_lossy(),
+            &key.to_string_lossy(),
+            &tls_log.to_string_lossy(),
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn python3 tls server");
+    let stdout = child.stdout.take().expect("server stdout");
+    let mut port_line = String::new();
+    BufReader::new(stdout)
+        .read_line(&mut port_line)
+        .expect("read tls port");
+    let tls_port: u16 = port_line.trim().parse().expect("parse tls port");
+    let guard = KillOnDrop(child);
+
+    let url = format!("https://127.0.0.1:{tls_port}/acme/orders.git");
+    let real_git = GitCli::locate_fixed().expect("system git");
+    let setup = GitCli::with_program(real_git.clone(), Duration::from_secs(10));
+    setup.run(&work, &["init", "--quiet"]).unwrap();
+    setup
+        .run(&work, &["remote", "add", "origin", &url])
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &["config", "core.askPass", &askpass.to_string_lossy()],
+        )
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &[
+                "config",
+                &format!("http.{url}.proxy"),
+                "http://u@127.0.0.1:9",
+            ],
+        )
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &["config", &format!("http.{url}.sslVerify"), "false"],
+        )
+        .unwrap();
+
+    let token = "tls-pin-secret-333";
+    let b64 = STANDARD.encode(format!("x-access-token:{token}"));
+    let fake_sec = install_fake_security(&dir);
+    let old_claude = std::env::var_os("CLAUDECODE");
+    std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+    Keychain::in_dir(&state)
+        .put_github(&format!("127.0.0.1:{tls_port}"), token)
+        .unwrap();
+    std::env::set_var("CLAUDECODE", "1");
+
+    let git = GitCli::with_program(real_git, Duration::from_secs(10)).with_state_dir(state);
+    let res = git.origin_symrefs(&work);
+    drop(guard);
+
+    match old_claude {
+        Some(v) => std::env::set_var("CLAUDECODE", v),
+        None => std::env::remove_var("CLAUDECODE"),
+    }
+    std::env::remove_var("PRW_SECURITY_COMMAND");
+    let askpass_ran = marker.exists();
+    let askpass_out = std::fs::read_to_string(&marker).unwrap_or_default();
+    let tls_captured = std::fs::read_to_string(&tls_log).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(!askpass_ran, "core.askPass executed: {askpass_out}");
+    assert!(res.is_err());
+    let err = res.unwrap_err().to_string();
+    assert!(!err.contains(token), "{err}");
+    assert!(!err.contains(&b64), "{err}");
+    assert!(
+        tls_captured.contains("CONNECTED"),
+        "expected direct TLS attempt after proxy clear, got: {tls_captured:?} (err: {err})"
+    );
+    assert!(
+        !tls_captured.contains("Authorization"),
+        "Authorization leaked over unverified TLS: {tls_captured}"
+    );
+    assert!(
+        !tls_captured.contains(token),
+        "token leaked over unverified TLS: {tls_captured}"
+    );
+    assert!(
+        !tls_captured.contains(&b64),
+        "b64 token leaked over unverified TLS: {tls_captured}"
+    );
 }

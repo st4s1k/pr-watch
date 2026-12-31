@@ -33,19 +33,46 @@ struct Header {
 
 pub(super) struct HttpsAuth {
     header: Option<Header>,
+    url: Option<String>,
+    remote: Option<String>,
 }
 
 impl fmt::Debug for HttpsAuth {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("HttpsAuth")
             .field("configured", &self.header.is_some())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 impl HttpsAuth {
     pub(super) fn none() -> Self {
-        Self { header: None }
+        Self {
+            header: None,
+            url: None,
+            remote: None,
+        }
+    }
+
+    fn trimmed_url(url: &str) -> Option<String> {
+        let trimmed = url.trim().trim_end_matches('/');
+        if trimmed.is_empty() || trimmed.contains(['\n', '\r']) {
+            None
+        } else {
+            Some(trimmed.to_string())
+        }
+    }
+
+    pub(super) fn with_remote(mut self, remote: &str) -> Self {
+        let trimmed = remote.trim();
+        if !trimmed.is_empty()
+            && !trimmed.contains("://")
+            && !trimmed.starts_with('-')
+            && !trimmed.contains(['\n', '\r'])
+        {
+            self.remote = Some(trimmed.to_string());
+        }
+        self
     }
 
     pub(super) fn for_url(url: &str, state_dir: Option<&StateDir>) -> Self {
@@ -61,11 +88,20 @@ impl HttpsAuth {
     }
 
     pub(super) fn for_url_with(url: &str, lookup: impl FnOnce(&str) -> Option<String>) -> Self {
+        let trimmed = Self::trimmed_url(url);
         let Some(authority) = Self::https_authority(url) else {
-            return Self::none();
+            return Self {
+                header: None,
+                url: trimmed,
+                remote: None,
+            };
         };
         let Some(token) = lookup(&authority).filter(|token| !token.is_empty()) else {
-            return Self::none();
+            return Self {
+                header: None,
+                url: trimmed,
+                remote: None,
+            };
         };
         let encoded = STANDARD.encode(format!("x-access-token:{token}"));
         let key = format!("http.https://{authority}/.extraHeader");
@@ -77,6 +113,8 @@ impl HttpsAuth {
                 encoded,
                 token,
             }),
+            url: trimmed,
+            remote: None,
         }
     }
 
@@ -107,16 +145,27 @@ impl HttpsAuth {
                 | "GIT_CONFIG_GLOBAL"
                 | "GIT_CONFIG_SYSTEM"
                 | "GIT_CONFIG_NOSYSTEM"
+                | "GIT_COMMON_DIR"
+                | "GIT_OBJECT_DIRECTORY"
+                | "GIT_ALTERNATE_OBJECT_DIRECTORIES"
+                | "GIT_ALLOW_PROTOCOL"
+                | "GIT_PROTOCOL_FROM_USER"
+                | "GIT_SHELL_PATH"
                 | "GIT_PROXY_COMMAND"
                 | "GIT_ASKPASS"
                 | "SSH_ASKPASS"
                 | "GIT_EXTERNAL_DIFF"
                 | "CURL_CA_BUNDLE"
+                | "OPENSSL_CONF"
+                | "OPENSSL_MODULES"
+                | "OPENSSL_ENGINES"
+                | "SSLKEYLOGFILE"
         ) || upper.starts_with("GIT_CONFIG_KEY_")
             || upper.starts_with("GIT_CONFIG_VALUE_")
             || upper.starts_with("GIT_TRACE")
             || upper.starts_with("GIT_SSH")
             || upper.starts_with("GIT_SSL_")
+            || upper.starts_with("GIT_PROXY_SSL_")
             || upper.starts_with("SSL_CERT_")
             || upper.starts_with("DYLD_")
             || upper.starts_with("LD_");
@@ -149,19 +198,35 @@ impl HttpsAuth {
                 global.as_deref().unwrap_or(NULL_CONFIG),
             );
         }
-        command.env("GIT_CONFIG_KEY_0", "credential.helper");
-        command.env("GIT_CONFIG_VALUE_0", "");
-        match &self.header {
-            Some(header) => {
-                command.env("GIT_CONFIG_COUNT", "3");
-                command.env("GIT_CONFIG_KEY_1", &header.key);
-                command.env("GIT_CONFIG_VALUE_1", &header.value);
-                command.env("GIT_CONFIG_KEY_2", "http.sslVerify");
-                command.env("GIT_CONFIG_VALUE_2", "true");
+        let mut configs: Vec<(String, String)> = Vec::new();
+        configs.push(("credential.helper".to_string(), String::new()));
+        if let Some(header) = &self.header {
+            configs.push((header.key.clone(), header.value.clone()));
+            configs.push(("http.sslVerify".to_string(), "true".to_string()));
+        }
+        configs.push(("core.askPass".to_string(), String::new()));
+        if self.header.is_some() {
+            configs.push(("core.sshCommand".to_string(), String::new()));
+            configs.push(("core.gitProxy".to_string(), String::new()));
+            if let Some(url) = &self.url {
+                configs.push((format!("http.{url}.sslVerify"), "true".to_string()));
+                configs.push((format!("http.{url}/.sslVerify"), "true".to_string()));
             }
-            None => {
-                command.env("GIT_CONFIG_COUNT", "1");
+        }
+        if in_agent {
+            configs.push(("http.proxy".to_string(), String::new()));
+            if let Some(url) = &self.url {
+                configs.push((format!("http.{url}.proxy"), String::new()));
+                configs.push((format!("http.{url}/.proxy"), String::new()));
             }
+            if let Some(remote) = &self.remote {
+                configs.push((format!("remote.{remote}.proxy"), String::new()));
+            }
+        }
+        command.env("GIT_CONFIG_COUNT", configs.len().to_string());
+        for (index, (key, value)) in configs.into_iter().enumerate() {
+            command.env(format!("GIT_CONFIG_KEY_{index}"), key);
+            command.env(format!("GIT_CONFIG_VALUE_{index}"), value);
         }
     }
 

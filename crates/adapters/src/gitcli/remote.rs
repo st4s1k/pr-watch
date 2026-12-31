@@ -225,6 +225,12 @@ impl GitRemote<'_> {
         self.git.run(dir, &["remote", "get-url", "origin"]).ok()
     }
 
+    fn run_scrubbed(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+        let mut command = self.git.command(dir, args);
+        HttpsAuth::none().apply(&mut command);
+        GitCli::run_output(command)
+    }
+
     pub(super) fn resolved_url(&self, dir: &Path, remote: &str, is_push: bool) -> Option<String> {
         if remote.is_empty() {
             return None;
@@ -237,7 +243,7 @@ impl GitRemote<'_> {
         } else {
             &["remote", "get-url", "--", remote]
         };
-        match self.git.run(dir, args) {
+        match self.run_scrubbed(dir, args) {
             Ok(url) if !url.is_empty() => Some(url),
             Ok(_) => None,
             Err(_) => {
@@ -245,7 +251,7 @@ impl GitRemote<'_> {
                     return None;
                 }
                 let key = format!("remote.{remote}.url");
-                match self.git.run(dir, &["config", "--get", &key]) {
+                match self.run_scrubbed(dir, &["config", "--get", &key]) {
                     Ok(url) if !url.is_empty() => Some(url),
                     Ok(_) | Err(_) => None,
                 }

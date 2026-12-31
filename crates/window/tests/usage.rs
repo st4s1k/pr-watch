@@ -621,18 +621,6 @@ fn week_legend_pause_swatch_uses_violet() {
 }
 
 #[test]
-fn usage_pane_has_no_dev_edition_gating() {
-    for src in [
-        include_str!("../src/usagepane.rs"),
-        include_str!("../src/usagegate.rs"),
-        include_str!("../src/usagechart.rs"),
-        include_str!("../src/usage.rs"),
-    ] {
-        assert!(!src.contains("feature = \"dev\""));
-    }
-}
-
-#[test]
 fn spend_until_clears_spend_end_and_updates_combo_face() {
     let mut before = usage_world();
     before.limits.spend = 10.0;

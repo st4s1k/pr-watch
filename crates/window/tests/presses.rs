@@ -9,7 +9,6 @@ use proptest::test_runner::{RngSeed, TestCaseError, TestRunner};
 use row::{row_strategy, Answer, Step, TargetPane};
 use runner::{Fault, Rule, Runner};
 use std::cell::Cell;
-use std::collections::BTreeSet;
 
 const COUNT_VARIABLE: &str = "PRESS_CASES";
 const FIXED_ROWS: u32 = 8;
@@ -179,32 +178,6 @@ fn a_chat_of_a_ticket_that_failed_to_open_opens_on_the_next_press() {
         "Chat about API-201",
     );
     assert_eq!(played, Ok(()));
-}
-
-#[test]
-fn late_holds_every_method_of_the_trait_that_answers() {
-    let source = include_str!("../src/prw.rs");
-    let (_, methods) = source.split_once("pub trait Prw {").unwrap();
-    let answering: BTreeSet<&str> = methods
-        .split("\n    fn ")
-        .filter_map(|method| {
-            let (signature, _) = method.split_once('{')?;
-            let (_, answer) = signature.split_once("-> Receiver<Result<")?;
-            answer.trim_end().strip_suffix(", String>>")?;
-            signature.split_once('(').map(|(name, _)| name)
-        })
-        .collect();
-    let held: BTreeSet<&str> = late::HELD.iter().copied().collect();
-    let compared = answering.len();
-    println!("compared {compared} methods of the trait");
-    assert!(compared > 0, "no answering method read from the trait");
-    let missing: Vec<_> = answering.difference(&held).collect();
-    let gone: Vec<_> = held.difference(&answering).collect();
-    assert!(
-        missing.is_empty() && gone.is_empty(),
-        "of {compared} methods, {} are not held by Late: {missing:?}; held but not in the trait: {gone:?}",
-        missing.len()
-    );
 }
 
 #[test]

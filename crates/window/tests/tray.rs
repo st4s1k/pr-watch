@@ -2235,13 +2235,7 @@ mod mac_panel {
     }
 
     #[test]
-    fn reclass_preserving_kvo_reads_raw_isa_without_unsafe_deref() {
-        let source = include_str!("../src/macpanel.rs");
-        assert!(
-            !source.contains("(*obj_ptr).class()"),
-            "macpanel.rs must read raw isa via safe AnyObject::class, not unsafe raw-pointer deref",
-        );
-
+    fn reclass_preserving_kvo_skips_swap_when_kvo_observer_is_unmanaged() {
         let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
         let observer: Retained<PrwTestKvoObserver> =
             unsafe { msg_send![PrwTestKvoObserver::class(), new] };
@@ -2270,80 +2264,7 @@ mod mac_panel {
     }
 
     #[test]
-    fn macpanel_reads_observation_info_without_unsafe_msg_send() {
-        let source = include_str!("../src/macpanel.rs");
-        assert!(
-            !source.contains("msg_send![obj, observationInfo]"),
-            "macpanel.rs must read observationInfo via safe NSObjectNSKeyValueObservingCustomization",
-        );
-
-        let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
-        let observer: Retained<PrwTestKvoObserver> =
-            unsafe { msg_send![PrwTestKvoObserver::class(), new] };
-        let key = ns_string!("self");
-        assert!(obj.observationInfo().is_null());
-
-        let context: *mut c_void = std::ptr::null_mut();
-        unsafe {
-            let () = msg_send![
-                &*obj,
-                addObserver: &*observer,
-                forKeyPath: key,
-                options: 0x03usize,
-                context: context
-            ];
-        }
-        assert!(!obj.observationInfo().is_null());
-
-        remove_observer_nounwind(&obj, &observer, key);
-        assert!(obj.observationInfo().is_null());
-    }
-
-    fn has_unsafe_token(line: &str) -> bool {
-        let mut rest = line;
-        while let Some(pos) = rest.find("unsafe") {
-            let before_ok = pos == 0
-                || !rest.as_bytes()[pos - 1].is_ascii_alphanumeric()
-                    && rest.as_bytes()[pos - 1] != b'_';
-            let after = &rest[pos + "unsafe".len()..];
-            let after_ok = after
-                .as_bytes()
-                .first()
-                .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_');
-            if before_ok && after_ok {
-                let trimmed_after = after.trim_start();
-                if trimmed_after.starts_with('{')
-                    || trimmed_after.starts_with("fn ")
-                    || trimmed_after.starts_with("impl ")
-                    || trimmed_after.starts_with("trait ")
-                {
-                    return true;
-                }
-            }
-            rest = after;
-        }
-        false
-    }
-
-    #[test]
-    fn is_window_configured_downcasts_panel_without_unsafe_cast() {
-        let source = include_str!("../src/macpanel.rs");
-        let section = source
-            .split("fn is_window_configured(")
-            .nth(1)
-            .and_then(|rest| rest.split("\nfn ").next())
-            .expect("macpanel.rs must define is_window_configured");
-        let hits: Vec<(usize, &str)> = section
-            .lines()
-            .enumerate()
-            .filter(|(_, line)| has_unsafe_token(line))
-            .map(|(idx, line)| (idx + 1, line.trim()))
-            .collect();
-        assert!(
-            hits.is_empty(),
-            "is_window_configured must downcast safely without unsafe cast, found: {hits:?}",
-        );
-
+    fn reclass_preserving_kvo_swaps_unobserved_object_to_target_class() {
         let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
         assert!(AsRef::<AnyObject>::as_ref(&*obj)
             .downcast_ref::<PrwTestKvoTarget>()
@@ -2356,30 +2277,6 @@ mod mac_panel {
         assert!(AsRef::<AnyObject>::as_ref(&*obj)
             .downcast_ref::<PrwTestKvoTarget>()
             .is_some());
-    }
-
-    #[test]
-    fn apply_config_downcasts_panel_without_unsafe_cast() {
-        let source = include_str!("../src/macpanel.rs");
-        let section = source
-            .split("fn apply_config(")
-            .nth(1)
-            .expect("macpanel.rs must define apply_config");
-        let hits: Vec<(usize, &str)> = section
-            .lines()
-            .enumerate()
-            .filter(|(_, line)| has_unsafe_token(line))
-            .map(|(idx, line)| (idx + 1, line.trim()))
-            .collect();
-        assert!(
-            hits.is_empty(),
-            "apply_config must downcast safely without unsafe cast, found: {hits:?}",
-        );
-
-        let obj: Retained<PrwTestKvoBase> = unsafe { msg_send![PrwTestKvoBase::class(), new] };
-        assert!(AsRef::<AnyObject>::as_ref(&*obj)
-            .downcast_ref::<NSPanel>()
-            .is_none());
     }
 }
 

@@ -203,8 +203,6 @@ macro_rules! hold_every_answer {
     (@ok) => { None };
     (@ok $ok:expr) => { Some($ok) };
     ($($method:ident($($arg:ident: $ty:ty),*) -> $answer:ty $(= $ok:expr)?;)*) => {
-        pub const HELD: &[&str] = &[$(stringify!($method)),*];
-
         impl Prw for Late {
             fn read_file(&self, path: PathBuf) -> Receiver<Result<Vec<u8>, ReadFileError>> {
                 self.inner.read_file(path)

@@ -64,6 +64,7 @@ impl CommentSeen<'_> {
             category,
             status,
             in_testing,
+            held: row.is_some_and(crate::read::held_in_jira),
             state,
             comment: comment.as_ref(),
             pending_id: pending_id.as_deref(),

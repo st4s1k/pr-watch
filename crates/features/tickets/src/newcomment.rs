@@ -1,4 +1,4 @@
-use crate::read::Read;
+use crate::read::{self, Read};
 use crate::remind::Remind;
 use crate::rules::newcomments::{CommentLine, CommentTriage, TriageDue};
 use crate::testing::Testing;
@@ -183,6 +183,7 @@ impl NewComment {
                 category,
                 status,
                 in_testing: testing.named(status),
+                held: read::held_in_jira(row),
                 state: machine.state(),
                 comment: comment.as_ref(),
                 pending_id: pending.as_deref(),

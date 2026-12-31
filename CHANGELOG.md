@@ -11,6 +11,19 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Tickets Jira left blocked now unblock themselves
+
+- **Added** PR Watch now notices when a Blocked or Flagged ticket of yours is free again. It looks for four signs.
+  Its linked blockers are done or delivered. A blocker's PR merged. A subtask of a blocked story is free.
+  Or you cleared the hold in Jira. Each unblock gives one desktop notification. The ticket moves to Waiting for you
+  with a `You:` line naming the reason.
+- **Added** An `Unblock` button on such a ticket clears `Flagged` in Jira and moves it out of `Blocked` to `To Do`.
+  `Start` on a ticket with no open blockers now also clears `Flagged` on it and on its story.
+- **Changed** With Plan by itself on, a ticket in the active sprint whose blockers are done is unflagged and
+  planned without a press. A merged blocker PR alone never writes to Jira.
+- **Changed** A new Jira comment on a Blocked or Flagged ticket makes the Chat triage check if it unblocks the
+  ticket. It then offers to do it.
+
 ### Pass git HTTPS tokens directly instead of calling git-credential
 
 - **Fixed** Review and fix sessions can fetch from HTTPS remotes again when running `pr-watch read` commands.

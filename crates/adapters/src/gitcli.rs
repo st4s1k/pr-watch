@@ -51,7 +51,14 @@ const LOCAL_LIMIT: Duration = Duration::from_secs(60);
 
 pub(super) const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
 
-pub(super) const CLEAR_ENV: [&str; 3] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
+pub(super) const CLEAR_ENV: [&str; 6] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+];
 
 pub(super) const SAFE_CONFIG: [&str; 8] = [
     "-c",
@@ -243,7 +250,8 @@ impl GitCli {
             .resolved_url(dir, remote, is_push)
             .map_or_else(HttpsAuth::none, |url| {
                 HttpsAuth::for_url(&url, self.state_dir.as_ref())
-            });
+            })
+            .with_remote(remote);
         let mut command = self.command(dir, args);
         auth.apply(&mut command);
         let result = prw_core::process::run(command, "git", LIMIT)

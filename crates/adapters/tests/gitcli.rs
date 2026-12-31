@@ -1352,7 +1352,7 @@ fn a_push_and_a_fetch_are_signed() {
     assert_eq!(calls.len(), 9, "{calls:?}");
     let expected_b64 = STANDARD.encode("x-access-token:signed-secret-token");
     let expected_env = format!(
-        "ENV=3|credential.helper||http.https://ghe.example.test/.extraHeader|Authorization: Basic {expected_b64}|http.sslVerify|true"
+        "ENV=8|credential.helper||http.https://ghe.example.test/.extraHeader|Authorization: Basic {expected_b64}|http.sslVerify|true"
     );
     for (call, verb) in calls.iter().zip([
         "push",

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Close git HTTPS auth config and environment bypasses
+
+- **Fixed** `git` commands now clear `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, OpenSSL loader variables, and `GIT_PROXY_SSL_*` variables from the child environment.
+- **Fixed** Remote URL lookups now scrub the environment before checking credentials, so caller `GIT_CONFIG_*` overrides cannot pass HTTPS tokens to SSH commands.
+- **Fixed** HTTPS `git` calls now clear `core.askPass`, pin URL-scoped `sslVerify` to `true`, and clear config proxies during agent sessions.
+
 ### Drop the Slack integration
 
 - **Changed** PR Watch drops its Slack integration and connects only to GitHub and Jira with pasted tokens.

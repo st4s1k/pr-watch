@@ -684,7 +684,7 @@ impl GitHost for GithubApi {
 
     fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed> {
         let url = format!("https://{}/{}.git", repo.host_or_default(), repo.repo);
-        crate::gitcli::GitCli::clone_https(&url, target, CLONE)
+        crate::gitcli::GitCli::clone_https(&url, target, CLONE, self.api.state_dir())
     }
 
     fn file_since(

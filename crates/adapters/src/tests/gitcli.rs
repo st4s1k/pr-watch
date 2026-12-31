@@ -1,39 +1,50 @@
-use super::signed_with;
+use super::httpsauth::HttpsAuth;
 use prw_types::fresh_dir;
+#[cfg(unix)]
 use std::path::Path;
 
 #[test]
-fn the_https_retry_asks_prw_for_the_login() {
+fn https_authority_parses_https_urls_and_rejects_other_schemes() {
     assert_eq!(
-        signed_with(
-            Path::new("/usr/local/bin/prw"),
-            &["fetch", "--quiet", "origin"]
-        ),
-        [
-            "-c",
-            "credential.helper=",
-            "-c",
-            "credential.helper=!'/usr/local/bin/prw' git-credential",
-            "fetch",
-            "--quiet",
-            "origin"
-        ]
+        HttpsAuth::https_authority("https://github.com/acme/orders.git").as_deref(),
+        Some("github.com")
     );
     assert_eq!(
-        signed_with(
-            Path::new("/Applications/PR Watch's/prw"),
-            &["push", "--quiet", "origin"]
-        ),
-        [
-            "-c",
-            "credential.helper=",
-            "-c",
-            "credential.helper=!'/Applications/PR Watch'\\''s/prw' git-credential",
-            "push",
-            "--quiet",
-            "origin"
-        ]
+        HttpsAuth::https_authority("https://github.com/acme/orders").as_deref(),
+        Some("github.com")
     );
+    assert_eq!(
+        HttpsAuth::https_authority("https://GitHub.COM:443/acme/orders.git").as_deref(),
+        Some("github.com")
+    );
+    assert_eq!(
+        HttpsAuth::https_authority("https://user:pass@ghe.example.test:8443/acme/orders")
+            .as_deref(),
+        Some("ghe.example.test:8443")
+    );
+    assert_eq!(
+        HttpsAuth::https_authority("https://ghe.example.test").as_deref(),
+        Some("ghe.example.test")
+    );
+    assert_eq!(
+        HttpsAuth::https_authority("http://ghe.example.test/acme/orders.git"),
+        None
+    );
+    assert_eq!(
+        HttpsAuth::https_authority("ssh://git@ghe.example.test/acme/orders.git"),
+        None
+    );
+    assert_eq!(
+        HttpsAuth::https_authority("git@ghe.example.test:acme/orders.git"),
+        None
+    );
+    assert_eq!(HttpsAuth::https_authority("/local/path/repo"), None);
+    assert_eq!(HttpsAuth::https_authority("file:///local/path/repo"), None);
+    let auth = HttpsAuth::for_url_with("https://ghe.example.test/a/b.git", |_| {
+        Some("tok-debug-secret".into())
+    });
+    let debug = format!("{auth:?}");
+    assert!(!debug.contains("tok-debug-secret"), "{debug}");
 }
 
 #[test]
@@ -132,6 +143,7 @@ fn clone_https_clones_a_relative_and_an_absolute_target() {
         &origin.to_string_lossy(),
         "rel/sub/orders",
         Duration::from_secs(30),
+        None,
     );
     let _ = std::env::set_current_dir(&before);
     assert!(rel.is_ok(), "{rel:?}");
@@ -142,6 +154,7 @@ fn clone_https_clones_a_relative_and_an_absolute_target() {
         &origin.to_string_lossy(),
         &root.join("abs/orders").to_string_lossy(),
         Duration::from_secs(30),
+        None,
     )
     .unwrap();
     assert!(root.join("abs/orders/.git").is_dir());
@@ -194,6 +207,7 @@ fn git_call_span_covers_remote_only_and_hides_credentials() {
             secret_url,
             &clone_target.to_string_lossy(),
             Duration::from_secs(5),
+            Some(&state),
         )
         .unwrap();
     });
@@ -670,7 +684,7 @@ fn gitcli_command_disables_hooks_fsmonitor_and_external_diff_and_guards_fetch_an
     let lines: Vec<&str> = recorded.lines().collect();
     let _ = std::fs::remove_dir_all(&dir);
 
-    assert_eq!(lines.len(), 4, "{recorded}");
+    assert_eq!(lines.len(), 5, "{recorded}");
     for line in &lines {
         assert!(
             line.contains("-c core.hooksPath=/dev/null -c core.fsmonitor=false -c diff.external="),
@@ -678,24 +692,29 @@ fn gitcli_command_disables_hooks_fsmonitor_and_external_diff_and_guards_fetch_an
         );
     }
     assert!(
-        lines[0].contains("fetch --quiet --end-of-options origin --upload-pack=sh -f"),
+        lines[0].contains("remote get-url -- origin"),
         "{}",
         lines[0]
     );
     assert!(
-        lines[1].contains("grep -n -I -E --no-textconv -i -C 2 -e hit abc1234 -- docs/a.md"),
+        lines[1].contains("fetch --quiet --end-of-options origin --upload-pack=sh -f"),
         "{}",
         lines[1]
     );
     assert!(
-        lines[2].contains("diff --no-ext-diff --no-textconv --end-of-options old new -- a.rs"),
+        lines[2].contains("grep -n -I -E --no-textconv -i -C 2 -e hit abc1234 -- docs/a.md"),
         "{}",
         lines[2]
     );
     assert!(
-        lines[3].contains("show --no-ext-diff --no-textconv --end-of-options HEAD:a.rs"),
+        lines[3].contains("diff --no-ext-diff --no-textconv --end-of-options old new -- a.rs"),
         "{}",
         lines[3]
+    );
+    assert!(
+        lines[4].contains("show --no-ext-diff --no-textconv --end-of-options HEAD:a.rs"),
+        "{}",
+        lines[4]
     );
 }
 
@@ -794,56 +813,393 @@ fn gitcli_rejects_leading_dash_in_checkout_reset_and_grep_and_avoids_end_of_opti
 }
 
 #[cfg(unix)]
+fn install_fake_security(dir: &Path) -> std::path::PathBuf {
+    let script = dir.join("fake-security");
+    prw_types::program_file(
+        &script,
+        "#!/bin/sh\nif [ \"$1\" = \"find-generic-password\" ]; then exit 44; fi\nexit 1\n",
+    );
+    script
+}
+
+#[cfg(unix)]
+fn install_recording_git(
+    bin: &Path,
+    real_git: &Path,
+    log: &Path,
+    fail_with_secret: Option<&Path>,
+) -> std::path::PathBuf {
+    let script = bin.join("git");
+    let fail_block = match fail_with_secret {
+        Some(secret_file) => format!(
+            "if [ -f \"{file}\" ]; then\n  cat \"{file}\" >&2\n  exit 1\nfi\n",
+            file = secret_file.display()
+        ),
+        None => String::new(),
+    };
+    let body = format!(
+        "#!/bin/sh\nfor a in \"$@\"; do\n  case \"$a\" in\n    remote|config|init|add|commit|status|rev-parse|symbolic-ref|diff)\n      exec \"{real}\" \"$@\"\n      ;;\n    fetch|ls-remote|push|clone)\n      break\n      ;;\n  esac\ndone\n{{\n  printf 'ARGS=%s\\n' \"$*\"\n  printf 'PROMPT=%s\\n' \"${{GIT_TERMINAL_PROMPT:-<unset>}}\"\n  printf 'COUNT=%s\\n' \"${{GIT_CONFIG_COUNT:-<unset>}}\"\n  printf 'PARAMS=%s\\n' \"${{GIT_CONFIG_PARAMETERS:-<unset>}}\"\n  printf 'K0=%s\\n' \"${{GIT_CONFIG_KEY_0:-<unset>}}\"\n  printf 'V0=%s\\n' \"${{GIT_CONFIG_VALUE_0-<unset>}}\"\n  printf 'K1=%s\\n' \"${{GIT_CONFIG_KEY_1:-<unset>}}\"\n  printf 'V1=%s\\n' \"${{GIT_CONFIG_VALUE_1-<unset>}}\"\n  printf 'K2=%s\\n' \"${{GIT_CONFIG_KEY_2:-<unset>}}\"\n  printf 'V2=%s\\n' \"${{GIT_CONFIG_VALUE_2-<unset>}}\"\n  printf '%s\\n' '---'\n}} >> \"{log}\"\n{fail_block}exit 0\n",
+        real = real_git.display(),
+        log = log.display(),
+    );
+    prw_types::program_file(&script, &body);
+    script
+}
+
+#[cfg(unix)]
+fn parse_records(text: &str) -> Vec<std::collections::HashMap<String, String>> {
+    text.split("---\n")
+        .filter(|chunk| !chunk.trim().is_empty())
+        .map(|chunk| {
+            chunk
+                .lines()
+                .filter_map(|line| {
+                    let (key, value) = line.split_once('=')?;
+                    Some((key.to_string(), value.to_string()))
+                })
+                .collect()
+        })
+        .collect()
+}
+
+#[cfg(unix)]
 #[test]
-fn signed_git_and_clone_https_clear_agent_session_env() {
-    use crate::gitcli::GitCli;
+fn remote_git_calls_pass_host_scoped_https_auth_via_env_in_agent_sessions() {
+    use base64::engine::general_purpose::STANDARD;
+    use base64::Engine as _;
     use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
     use std::time::Duration;
 
-    let dir = fresh_dir("prw-gitcli-agent-env");
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    let dir = fresh_dir("prw-gitcli-https-auth");
     let bin = dir.join("bin");
     let work = dir.join("work");
-    let log = dir.join("env.log");
+    let state = StateDir::new(dir.join("state"));
+    let log = dir.join("calls.log");
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
 
-    let fake_git = bin.join("git");
-    prw_types::program_file(
-        &fake_git,
-        &format!(
-            "#!/bin/sh\nprintf '%s|%s\\n' \"${{PR_WATCH_BACKGROUND:-<unset>}}\" \"${{PRW_SESSION_KIND:-<unset>}}\" >> \"{}\"\nexit 0\n",
-            log.display()
-        ),
-    );
+    let real_git = GitCli::locate().unwrap();
+    let real_cli = GitCli::find().unwrap();
+    real_cli.run(&work, &["init", "--quiet"]).unwrap();
+    real_cli
+        .run(
+            &work,
+            &[
+                "remote",
+                "add",
+                "origin",
+                "https://ghe.example.test/acme/orders.git",
+            ],
+        )
+        .unwrap();
+    real_cli
+        .run(
+            &work,
+            &[
+                "remote",
+                "add",
+                "upstream",
+                "https://alice@upstream.example.test:8443/acme/orders",
+            ],
+        )
+        .unwrap();
+    real_cli
+        .run(
+            &work,
+            &[
+                "config",
+                "url.https://ghe.example.test/.insteadOf",
+                "git@corp:",
+            ],
+        )
+        .unwrap();
+    real_cli
+        .run(
+            &work,
+            &["remote", "add", "rewritten", "git@corp:acme/orders.git"],
+        )
+        .unwrap();
 
+    let origin_secret = "origin-cred-123";
+    let upstream_secret = "upstream-cred-456";
+    let fake_sec = install_fake_security(&dir);
+    std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+    Keychain::in_dir(&state)
+        .put_github("ghe.example.test", origin_secret)
+        .unwrap();
+    Keychain::in_dir(&state)
+        .put_github("upstream.example.test:8443", upstream_secret)
+        .unwrap();
+
+    let fake_git = install_recording_git(&bin, &real_git, &log, None);
     let old_path = std::env::var_os("PATH").unwrap_or_default();
     let mut joined = bin.as_os_str().to_os_string();
     joined.push(":");
     joined.push(&old_path);
     std::env::set_var("PATH", &joined);
+
     std::env::set_var("PR_WATCH_BACKGROUND", "session-1");
     std::env::set_var("PRW_SESSION_KIND", "review");
+    std::env::set_var("CLAUDECODE", "1");
+    std::env::set_var("GIT_CONFIG_COUNT", "3");
+    std::env::set_var("GIT_CONFIG_KEY_0", "credential.helper");
+    std::env::set_var("GIT_CONFIG_VALUE_0", "");
+    std::env::set_var("GIT_CONFIG_KEY_1", "credential.helper");
+    std::env::set_var("GIT_CONFIG_VALUE_1", "!'/nonexistent/prw' git-credential");
+    std::env::set_var("GIT_CONFIG_KEY_2", "credential.helper");
+    std::env::set_var("GIT_CONFIG_VALUE_2", "!'/stale/prw' git-credential");
+    std::env::set_var("GIT_CONFIG_PARAMETERS", "'credential.helper=stale'");
 
-    let git = GitCli::find().unwrap();
-    let fetch = git.fetch_branch(&work, "main");
-    let clone = GitCli::clone_https(
-        "https://example.test/acme/orders.git",
+    let git = GitCli::with_program(fake_git, Duration::from_secs(10)).with_state_dir(state.clone());
+    git.fetch(&work, &["+refs/heads/main:refs/remotes/origin/main".into()])
+        .unwrap();
+    git.fetch_from(
+        &work,
+        "upstream",
+        &["+refs/heads/main:refs/remotes/upstream/main".into()],
+    )
+    .unwrap();
+    git.fetch_from(
+        &work,
+        "rewritten",
+        &["+refs/heads/main:refs/remotes/rewritten/main".into()],
+    )
+    .unwrap();
+    let _ = git.remote_head(&work, "main").unwrap();
+    git.push_branch(&work, "feat/auth").unwrap();
+    GitCli::clone_https(
+        "https://ghe.example.test/acme/orders.git",
         &dir.join("cloned").to_string_lossy(),
-        Duration::from_secs(5),
-    );
-    let still_bg = std::env::var("PR_WATCH_BACKGROUND").ok();
-    let still_kind = std::env::var("PRW_SESSION_KIND").ok();
+        Duration::from_secs(10),
+        Some(&state),
+    )
+    .unwrap();
 
-    std::env::remove_var("PR_WATCH_BACKGROUND");
-    std::env::remove_var("PRW_SESSION_KIND");
+    for key in [
+        "PR_WATCH_BACKGROUND",
+        "PRW_SESSION_KIND",
+        "CLAUDECODE",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_KEY_0",
+        "GIT_CONFIG_VALUE_0",
+        "GIT_CONFIG_KEY_1",
+        "GIT_CONFIG_VALUE_1",
+        "GIT_CONFIG_KEY_2",
+        "GIT_CONFIG_VALUE_2",
+        "GIT_CONFIG_PARAMETERS",
+        "PRW_SECURITY_COMMAND",
+        "PRW_STATE_DIR",
+    ] {
+        std::env::remove_var(key);
+    }
     std::env::set_var("PATH", old_path);
     let recorded = std::fs::read_to_string(&log).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 
-    assert!(fetch.is_ok(), "{fetch:?}");
-    assert!(clone.is_ok(), "{clone:?}");
-    assert_eq!(still_bg.as_deref(), Some("session-1"));
-    assert_eq!(still_kind.as_deref(), Some("review"));
-    let lines: Vec<&str> = recorded.lines().collect();
-    assert_eq!(lines, ["<unset>|<unset>", "<unset>|<unset>"], "{recorded}");
+    let calls = parse_records(&recorded);
+    let origin_b64 = STANDARD.encode(format!("x-access-token:{origin_secret}"));
+    let upstream_b64 = STANDARD.encode(format!("x-access-token:{upstream_secret}"));
+    let expected = [
+        (
+            "http.https://ghe.example.test/.extraHeader",
+            format!("Authorization: Basic {origin_b64}"),
+            origin_secret,
+            origin_b64.as_str(),
+        ),
+        (
+            "http.https://upstream.example.test:8443/.extraHeader",
+            format!("Authorization: Basic {upstream_b64}"),
+            upstream_secret,
+            upstream_b64.as_str(),
+        ),
+        (
+            "http.https://ghe.example.test/.extraHeader",
+            format!("Authorization: Basic {origin_b64}"),
+            origin_secret,
+            origin_b64.as_str(),
+        ),
+        (
+            "http.https://ghe.example.test/.extraHeader",
+            format!("Authorization: Basic {origin_b64}"),
+            origin_secret,
+            origin_b64.as_str(),
+        ),
+        (
+            "http.https://ghe.example.test/.extraHeader",
+            format!("Authorization: Basic {origin_b64}"),
+            origin_secret,
+            origin_b64.as_str(),
+        ),
+        (
+            "http.https://ghe.example.test/.extraHeader",
+            format!("Authorization: Basic {origin_b64}"),
+            origin_secret,
+            origin_b64.as_str(),
+        ),
+    ];
+    assert_eq!(calls.len(), expected.len(), "{recorded}");
+    for (call, (key, header, token, b64)) in calls.iter().zip(expected.iter()) {
+        assert_eq!(call["PROMPT"], "0", "{call:?}");
+        assert_eq!(call["COUNT"], "2", "{call:?}");
+        assert_eq!(call["PARAMS"], "<unset>", "{call:?}");
+        assert_eq!(call["K0"], "credential.helper", "{call:?}");
+        assert_eq!(call["V0"], "", "{call:?}");
+        assert_eq!(call["K1"], *key, "{call:?}");
+        assert_eq!(call["V1"], *header, "{call:?}");
+        assert_eq!(call["K2"], "<unset>", "{call:?}");
+        assert_eq!(call["V2"], "<unset>", "{call:?}");
+        let args = &call["ARGS"];
+        assert!(!args.contains("git-credential"), "{args}");
+        assert!(!args.contains("credential.helper"), "{args}");
+        assert!(!args.contains("extraHeader"), "{args}");
+        assert!(!args.contains(token), "{args}");
+        assert!(!args.contains(b64), "{args}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn remote_git_creds_are_scoped_to_https_origin_and_redacted_from_errors_and_spans() {
+    use base64::engine::general_purpose::STANDARD;
+    use base64::Engine as _;
+    use prw_core::git::Git;
+    use prw_core::spans::Spans;
+    use prw_types::statedir::StateDir;
+    use std::time::Duration;
+
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    let dir = fresh_dir("prw-gitcli-scope-redact");
+    let bin = dir.join("bin");
+    let work = dir.join("work");
+    let state = StateDir::new(dir.join("state"));
+    let log = dir.join("calls.log");
+    let fail_file = dir.join("fail.stderr");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
+    std::fs::create_dir_all(state.logs()).unwrap();
+
+    let real_git = GitCli::locate().unwrap();
+    let real_cli = GitCli::find().unwrap();
+    real_cli.run(&work, &["init", "--quiet"]).unwrap();
+    for (name, url) in [
+        ("origin", "https://ghe.example.test/acme/orders.git"),
+        ("plainhttp", "http://ghe.example.test/acme/orders.git"),
+        ("sshremote", "git@ghe.example.test:acme/orders.git"),
+        ("localremote", "/tmp/local-repo"),
+        ("otherhost", "https://other.example.test/acme/orders.git"),
+        ("otherport", "https://ghe.example.test:9443/acme/orders.git"),
+    ] {
+        real_cli.run(&work, &["remote", "add", name, url]).unwrap();
+    }
+
+    let token = "plain-secret-999";
+    let b64 = STANDARD.encode(format!("x-access-token:{token}"));
+    let fake_sec = install_fake_security(&dir);
+    std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+    std::env::set_var("PRW_STATE_DIR", state.as_os_str());
+    Keychain::in_dir(&state)
+        .put_github("ghe.example.test", token)
+        .unwrap();
+
+    let fake_git = install_recording_git(&bin, &real_git, &log, Some(&fail_file));
+    let git = GitCli::with_program(fake_git, Duration::from_secs(10)).with_state_dir(state.clone());
+
+    for remote in [
+        "plainhttp",
+        "sshremote",
+        "localremote",
+        "otherhost",
+        "otherport",
+    ] {
+        git.fetch_from(&work, remote, &["main".into()]).unwrap();
+    }
+
+    std::fs::write(
+        &fail_file,
+        format!(
+            "fatal: Authorization: Basic {b64} failed for https://u:pass99@ghe.example.test/a/b.git ({b64} / {token})\n"
+        ),
+    )
+    .unwrap();
+    let (err, spans) = Spans::caught(&state, || git.fetch_branch(&work, "main").unwrap_err());
+
+    std::env::remove_var("PRW_SECURITY_COMMAND");
+    std::env::remove_var("PRW_STATE_DIR");
+    let recorded = std::fs::read_to_string(&log).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let calls = parse_records(&recorded);
+    assert_eq!(calls.len(), 6, "{recorded}");
+    for call in &calls[..5] {
+        assert_eq!(call["COUNT"], "1", "{call:?}");
+        assert_eq!(call["K0"], "credential.helper", "{call:?}");
+        assert_eq!(call["V0"], "", "{call:?}");
+        assert_eq!(call["K1"], "<unset>", "{call:?}");
+        assert_eq!(call["V1"], "<unset>", "{call:?}");
+    }
+    let why = err.to_string();
+    assert!(!why.contains(token), "{why}");
+    assert!(!why.contains(&b64), "{why}");
+    assert!(!why.contains("pass99"), "{why}");
+    let spans_raw = serde_json::to_string(&spans).unwrap();
+    assert!(!spans_raw.contains(token), "{spans_raw}");
+    assert!(!spans_raw.contains(&b64), "{spans_raw}");
+    assert!(!spans_raw.contains("pass99"), "{spans_raw}");
+}
+
+#[cfg(unix)]
+#[test]
+fn non_remote_git_calls_receive_no_auth_git_config_entries() {
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+    use std::time::Duration;
+
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    let dir = fresh_dir("prw-gitcli-non-remote");
+    let work = dir.join("work");
+    let state = StateDir::new(dir.join("state"));
+    let log = dir.join("env.log");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
+
+    let fake_sec = install_fake_security(&dir);
+    std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+    std::env::set_var("PRW_STATE_DIR", state.as_os_str());
+    Keychain::in_dir(&state)
+        .put_github("ghe.example.test", "tok-local-777")
+        .unwrap();
+
+    let script = dir.join("git");
+    prw_types::program_file(
+        &script,
+        &format!(
+            "#!/bin/sh\nprintf '%s|%s|%s|%s\\n' \"$*\" \"${{GIT_CONFIG_COUNT:-<unset>}}\" \"${{GIT_CONFIG_KEY_0:-<unset>}}\" \"${{GIT_CONFIG_KEY_1:-<unset>}}\" >> \"{}\"\necho '0123456789abcdef0123456789abcdef01234567'\n",
+            log.display()
+        ),
+    );
+    let git = GitCli::with_program(script, Duration::from_secs(10));
+    let _ = git.head(&work).unwrap();
+    let _ = git.current_branch(&work);
+
+    std::env::remove_var("PRW_SECURITY_COMMAND");
+    std::env::remove_var("PRW_STATE_DIR");
+    let recorded = std::fs::read_to_string(&log).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    for line in recorded.lines() {
+        assert!(!line.contains("extraHeader"), "{line}");
+        assert!(!line.contains("credential.helper"), "{line}");
+        assert!(!line.contains("tok-local-777"), "{line}");
+        assert!(line.ends_with("|<unset>|<unset>|<unset>"), "{line}");
+    }
 }

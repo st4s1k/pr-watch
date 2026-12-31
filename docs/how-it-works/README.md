@@ -23,7 +23,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 ```
 
 - **The watcher** runs in-process inside the desktop app. It checks by itself; there is no LaunchAgent (the old one is removed). It talks
-  to GitHub's API with your token for reads and writes. For fetches, pushes and clones, git signs in through PR Watch (`ticket-workflow git-credential`), leaving your `~/.gitconfig` unchanged. A quiet check sends one light GraphQL probe per repo and reads only changed items in full.
+  to GitHub's API with your token for reads and writes. For HTTPS fetches, pushes, and clones, PR Watch passes a host-scoped auth header through git environment variables and leaves your `~/.gitconfig` unchanged. A quiet check sends one light GraphQL probe per repo and reads only changed items in full.
 - **The window** is native. One desktop app process runs the window and watcher in-process with no local HTTP server.
 - **The app** is a small native Rust desktop app for macOS, Linux, and Windows: on macOS it includes the window, menu-bar icon and panel, notifications, and login item; Linux and Windows run the window only.
 

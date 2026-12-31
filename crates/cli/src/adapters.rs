@@ -47,7 +47,8 @@ pub struct Adapters {
 
 impl Adapters {
     pub fn new(state_dir: &StateDir) -> Adapters {
-        Self::with_finders(state_dir, Box::new(GitCli::find))
+        let dir = state_dir.clone();
+        Self::with_finders(state_dir, Box::new(move || GitCli::in_dir(&dir)))
     }
 
     pub fn init_notices() {

@@ -20,13 +20,13 @@ pub(super) struct GitRemote<'a> {
 }
 
 impl GitRemote<'_> {
-    fn fetched(&self, dir: &Path, args: &[&str]) -> Result<(), Failed> {
-        let mut done = self.git.done_signed(dir, args);
+    fn fetched(&self, dir: &Path, remote: &str, args: &[&str]) -> Result<(), Failed> {
+        let mut done = self.git.done_signed(dir, remote, args);
         for _ in 1..FETCH_TRIES {
             if !matches!(&done, Err(Failed::Said(why)) if why.contains(REF_MOVED)) {
                 break;
             }
-            done = self.git.done_signed(dir, args);
+            done = self.git.done_signed(dir, remote, args);
         }
         done
     }
@@ -41,6 +41,7 @@ impl GitRemote<'_> {
         let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
         self.git.done_signed(
             dir,
+            "origin",
             &[
                 "push",
                 "--quiet",
@@ -56,6 +57,7 @@ impl GitRemote<'_> {
         let target = format!("{branch}:{branch}");
         self.git.done_signed(
             dir,
+            "origin",
             &[
                 "push",
                 "--quiet",
@@ -73,9 +75,11 @@ impl GitRemote<'_> {
         branch: &str,
     ) -> Result<Option<CommitSha>, Failed> {
         let remote = format!("refs/heads/{branch}");
-        let listed = self
-            .git
-            .run_signed(dir, &["ls-remote", "--end-of-options", "origin", &remote])?;
+        let listed = self.git.run_signed(
+            dir,
+            "origin",
+            &["ls-remote", "--end-of-options", "origin", &remote],
+        )?;
         listed.split_whitespace().next().map(parse_sha).transpose()
     }
 
@@ -84,13 +88,14 @@ impl GitRemote<'_> {
             .into_iter()
             .chain(refs.iter().map(String::as_str))
             .collect();
-        self.fetched(dir, &args)
+        self.fetched(dir, "origin", &args)
     }
 
     pub(super) fn fetch_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
         let remote = format!("refs/heads/{branch}");
         self.fetched(
             dir,
+            "origin",
             &[
                 "fetch",
                 "--quiet",
@@ -112,23 +117,24 @@ impl GitRemote<'_> {
             .into_iter()
             .chain(refs.iter().map(String::as_str))
             .collect();
-        self.fetched(dir, &args)
+        self.fetched(dir, remote, &args)
     }
 
     pub(super) fn fetch_ref(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
         let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
         let mut args = FETCH.to_vec();
         args.extend(["--end-of-options", "origin", &spec]);
-        self.fetched(dir, &args)
+        self.fetched(dir, "origin", &args)
     }
 
     pub(super) fn fetch_prune(&self, dir: &Path) -> Result<(), Failed> {
-        self.fetched(dir, &["fetch", "--quiet", "--prune", "origin"])
+        self.fetched(dir, "origin", &["fetch", "--quiet", "--prune", "origin"])
     }
 
     pub(super) fn origin_symrefs(&self, dir: &Path) -> Result<String, Failed> {
         self.git.run_signed(
             dir,
+            "origin",
             &[
                 "ls-remote",
                 "--symref",
@@ -150,5 +156,33 @@ impl GitRemote<'_> {
 
     pub(super) fn expanded_url(&self, dir: &Path) -> Option<String> {
         self.git.run(dir, &["remote", "get-url", "origin"]).ok()
+    }
+
+    pub(super) fn resolved_url(&self, dir: &Path, remote: &str, is_push: bool) -> Option<String> {
+        if remote.is_empty() {
+            return None;
+        }
+        if remote.contains("://") {
+            return Some(remote.to_string());
+        }
+        let args: &[&str] = if is_push {
+            &["remote", "get-url", "--push", "--", remote]
+        } else {
+            &["remote", "get-url", "--", remote]
+        };
+        match self.git.run(dir, args) {
+            Ok(url) if !url.is_empty() => Some(url),
+            Ok(_) => None,
+            Err(_) => {
+                if remote.starts_with('-') {
+                    return None;
+                }
+                let key = format!("remote.{remote}.url");
+                match self.git.run(dir, &["config", "--get", &key]) {
+                    Ok(url) if !url.is_empty() => Some(url),
+                    Ok(_) | Err(_) => None,
+                }
+            }
+        }
     }
 }

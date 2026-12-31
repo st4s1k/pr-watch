@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Pass git HTTPS tokens directly instead of calling git-credential
+
+- **Fixed** Review and fix sessions can fetch from HTTPS remotes again when running `pr-watch read` commands.
+  Previously, `git fetch` called `pr-watch git-credential`, which refused calls inside agent sessions and aborted reviews.
+- **Changed** Remote git fetches, clones, and pushes now pass a host-scoped `Authorization` header through `GIT_CONFIG_*` environment variables and clear `credential.helper`.
+  `pr-watch git-credential` still refuses agent sessions so agents cannot read your saved tokens.
+
 ### Show focus rings only for keyboard use and dim background windows
 
 - **Changed** Focus rings on buttons, tabs, switches, and menu rows now appear only when navigating with the keyboard.

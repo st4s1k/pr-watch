@@ -6,9 +6,11 @@ use prw_core::git::{Aside, Failed, Files, Git, SetAside};
 use prw_core::reach;
 use prw_core::GitError;
 use prw_types::commitsha::{BadCommitSha, CommitSha};
+use prw_types::statedir::StateDir;
 
 mod diff;
 mod history;
+mod httpsauth;
 mod rebase;
 mod remote;
 mod stash;
@@ -17,6 +19,7 @@ mod worktree;
 
 use diff::GitDiff;
 use history::GitHistory;
+use httpsauth::HttpsAuth;
 use rebase::GitRebase;
 use remote::GitRemote;
 use stash::GitStash;
@@ -48,7 +51,6 @@ const LOCAL_LIMIT: Duration = Duration::from_secs(60);
 pub(super) const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
 
 const CLEAR_ENV: [&str; 3] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
-const CLEAR_SESSION_ENV: [&str; 2] = ["PR_WATCH_BACKGROUND", "PRW_SESSION_KIND"];
 
 const SAFE_CONFIG: [&str; 6] = [
     "-c",
@@ -59,31 +61,10 @@ const SAFE_CONFIG: [&str; 6] = [
     "diff.external=",
 ];
 
-fn helper_value(program: &Path) -> String {
-    let quoted = program.to_string_lossy().replace('\'', "'\\''");
-    format!("!'{quoted}' git-credential")
-}
-
-fn signed_with(program: &Path, args: &[&str]) -> Vec<String> {
-    [
-        "-c".to_string(),
-        "credential.helper=".to_string(),
-        "-c".to_string(),
-        format!("credential.helper={}", helper_value(program)),
-    ]
-    .into_iter()
-    .chain(args.iter().copied().map(String::from))
-    .collect()
-}
-
-fn signed(args: &[&str]) -> Vec<String> {
-    let program = prw_core::session::start::program().unwrap_or_else(|_| PathBuf::from("prw"));
-    signed_with(&program, args)
-}
-
 pub struct GitCli {
     program: PathBuf,
     pub(super) local_limit: Duration,
+    state_dir: Option<StateDir>,
 }
 
 impl GitCli {
@@ -103,6 +84,15 @@ impl GitCli {
         Ok(GitCli {
             program: Self::locate()?,
             local_limit: LOCAL_LIMIT,
+            state_dir: None,
+        })
+    }
+
+    pub fn in_dir(state_dir: &StateDir) -> Result<GitCli, GitError> {
+        Ok(GitCli {
+            program: Self::locate()?,
+            local_limit: LOCAL_LIMIT,
+            state_dir: Some(state_dir.clone()),
         })
     }
 
@@ -135,10 +125,22 @@ impl GitCli {
         GitCli {
             program,
             local_limit,
+            state_dir: None,
         }
     }
 
-    pub(crate) fn clone_https(url: &str, target: &str, limit: Duration) -> Result<(), Failed> {
+    #[cfg(all(test, unix))]
+    pub(crate) fn with_state_dir(mut self, state_dir: StateDir) -> GitCli {
+        self.state_dir = Some(state_dir);
+        self
+    }
+
+    pub(crate) fn clone_https(
+        url: &str,
+        target: &str,
+        limit: Duration,
+        state_dir: Option<&StateDir>,
+    ) -> Result<(), Failed> {
         let span = tracing::info_span!(
             target: "spans",
             "git.call",
@@ -147,7 +149,7 @@ impl GitCli {
             why = tracing::field::Empty
         )
         .entered();
-        let result = Self::run_clone_https(url, target, limit);
+        let result = Self::run_clone_https(url, target, limit, state_dir);
         span.record("ok", result.is_ok());
         if let Err(ref failed) = result {
             span.record("why", Self::git_why(failed));
@@ -155,20 +157,25 @@ impl GitCli {
         result
     }
 
-    fn run_clone_https(url: &str, target: &str, limit: Duration) -> Result<(), Failed> {
+    fn run_clone_https(
+        url: &str,
+        target: &str,
+        limit: Duration,
+        state_dir: Option<&StateDir>,
+    ) -> Result<(), Failed> {
         let program = Self::locate().map_err(|why| Failed::Said(why.to_string()))?;
-        let args = signed(&[
-            "clone",
-            "--quiet",
-            "--no-checkout",
-            "--end-of-options",
-            url,
-            target,
-        ]);
+        let auth = HttpsAuth::for_url(url, state_dir);
         let mut command = Command::new(program);
         command
             .args(SAFE_CONFIG)
-            .args(&args)
+            .args([
+                "clone",
+                "--quiet",
+                "--no-checkout",
+                "--end-of-options",
+                url,
+                target,
+            ])
             .env("GIT_TERMINAL_PROMPT", "0");
         let target_path = Path::new(target);
         if let Some(parent) = target_path
@@ -177,12 +184,13 @@ impl GitCli {
         {
             command.current_dir(parent);
         }
-        for name in CLEAR_ENV.into_iter().chain(CLEAR_SESSION_ENV) {
+        for name in CLEAR_ENV {
             command.env_remove(name);
         }
+        auth.apply(&mut command);
         prw_core::process::run(command, "git", limit)
             .map(drop)
-            .map_err(Self::classify)
+            .map_err(|failed| Self::classify(auth.scrub_failed(failed)))
     }
 
     pub(super) fn command(&self, dir: &Path, args: &[&str]) -> Command {
@@ -239,7 +247,12 @@ impl GitCli {
         )))
     }
 
-    pub(super) fn run_signed(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+    pub(super) fn run_signed(
+        &self,
+        dir: &Path,
+        remote: &str,
+        args: &[&str],
+    ) -> Result<String, Failed> {
         let span = tracing::info_span!(
             target: "spans",
             "git.call",
@@ -248,13 +261,18 @@ impl GitCli {
             why = tracing::field::Empty
         )
         .entered();
-        let owned = signed(args);
-        let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
-        let mut command = self.command(dir, &refs);
-        for name in CLEAR_SESSION_ENV {
-            command.env_remove(name);
-        }
-        let result = Self::run_output(command);
+        let is_push = args.first().copied() == Some("push");
+        let auth = self
+            .remote()
+            .resolved_url(dir, remote, is_push)
+            .map_or_else(HttpsAuth::none, |url| {
+                HttpsAuth::for_url(&url, self.state_dir.as_ref())
+            });
+        let mut command = self.command(dir, args);
+        auth.apply(&mut command);
+        let result = prw_core::process::run(command, "git", LIMIT)
+            .map(|reply| reply.out.trim().to_string())
+            .map_err(|failed| Self::classify(auth.scrub_failed(failed)));
         span.record("ok", result.is_ok());
         if let Err(ref failed) = result {
             span.record("why", Self::git_why(failed));
@@ -262,8 +280,13 @@ impl GitCli {
         result
     }
 
-    pub(super) fn done_signed(&self, dir: &Path, args: &[&str]) -> Result<(), Failed> {
-        self.run_signed(dir, args).map(drop)
+    pub(super) fn done_signed(
+        &self,
+        dir: &Path,
+        remote: &str,
+        args: &[&str],
+    ) -> Result<(), Failed> {
+        self.run_signed(dir, remote, args).map(drop)
     }
 
     pub(super) fn ask(&self, dir: &Path, args: &[&str]) -> Option<String> {

@@ -1307,19 +1307,22 @@ fn tree_of_returns_only_the_tree_sha_and_rejects_flag_names() {
 #[cfg(unix)]
 #[test]
 fn a_push_and_a_fetch_are_signed() {
+    use base64::engine::general_purpose::STANDARD;
+    use base64::Engine as _;
+
     let real_git = which::which("git").expect("real git");
     let s = testkit::Sandbox::answering(&json!([]));
+    s.github_token("ghe.example.test", Some("signed-secret-token"));
     let work = s.root().join("signed-work");
     std::fs::create_dir_all(&work).expect("work dir");
     let log = s.root().join("git-args.log");
     let fake_git = s.bin().join("git");
     let script = format!(
-        "#!/bin/sh\nif [ \"$PWD\" = \"{}\" ] || [ \"$PWD\" = \"{}\" ]; then\n  printf '%s\\n' \"$@\" >> \"{}\"\n  printf '%s\\n' '---' >> \"{}\"\n  exit 0\nfi\nexec \"{}\" \"$@\"\n",
-        work.display(),
-        prw_types::hostpath::HostPath::canonical_or(&work).display(),
-        log.display(),
-        log.display(),
-        real_git.display(),
+        "#!/bin/sh\nif [ \"$PWD\" = \"{work}\" ] || [ \"$PWD\" = \"{canon}\" ]; then\n  case \" $* \" in\n    *\" remote get-url \"*)\n      echo 'https://ghe.example.test/acme/orders.git'\n      exit 0\n      ;;\n  esac\n  printf 'ENV=%s|%s|%s|%s|%s\\n' \"${{GIT_CONFIG_COUNT:-<unset>}}\" \"${{GIT_CONFIG_KEY_0:-<unset>}}\" \"${{GIT_CONFIG_VALUE_0-<unset>}}\" \"${{GIT_CONFIG_KEY_1:-<unset>}}\" \"${{GIT_CONFIG_VALUE_1-<unset>}}\" >> \"{log}\"\n  printf '%s\\n' \"$@\" >> \"{log}\"\n  printf '%s\\n' '---' >> \"{log}\"\n  exit 0\nfi\nexec \"{real}\" \"$@\"\n",
+        work = work.display(),
+        canon = prw_types::hostpath::HostPath::canonical_or(&work).display(),
+        log = log.display(),
+        real = real_git.display(),
     );
     prw_types::program_file(&fake_git, &script);
     let git = GitCli::find().expect("fake git");
@@ -1347,10 +1350,9 @@ fn a_push_and_a_fetch_are_signed() {
         .map(|chunk| chunk.lines().collect())
         .collect();
     assert_eq!(calls.len(), 9, "{calls:?}");
-    let expected_program = prw_core::session::start::program().expect("program");
-    let expected_helper = format!(
-        "credential.helper=!'{}' git-credential",
-        expected_program.to_string_lossy().replace('\'', "'\\''")
+    let expected_b64 = STANDARD.encode("x-access-token:signed-secret-token");
+    let expected_env = format!(
+        "ENV=2|credential.helper||http.https://ghe.example.test/.extraHeader|Authorization: Basic {expected_b64}"
     );
     for (call, verb) in calls.iter().zip([
         "push",
@@ -1363,17 +1365,20 @@ fn a_push_and_a_fetch_are_signed() {
         "fetch",
         "push",
     ]) {
-        assert_eq!(call[0], "-c", "{call:?}");
-        assert_eq!(call[1], "core.hooksPath=/dev/null", "{call:?}");
-        assert_eq!(call[2], "-c", "{call:?}");
-        assert_eq!(call[3], "core.fsmonitor=false", "{call:?}");
-        assert_eq!(call[4], "-c", "{call:?}");
-        assert_eq!(call[5], "diff.external=", "{call:?}");
-        assert_eq!(call[6], "-c", "{call:?}");
-        assert_eq!(call[7], "credential.helper=", "{call:?}");
-        assert_eq!(call[8], "-c", "{call:?}");
-        assert_eq!(call[9], expected_helper, "{call:?}");
-        assert_eq!(call[10], verb, "{call:?}");
+        assert_eq!(call[0], expected_env, "{call:?}");
+        assert_eq!(call[1], "-c", "{call:?}");
+        assert_eq!(call[2], "core.hooksPath=/dev/null", "{call:?}");
+        assert_eq!(call[3], "-c", "{call:?}");
+        assert_eq!(call[4], "core.fsmonitor=false", "{call:?}");
+        assert_eq!(call[5], "-c", "{call:?}");
+        assert_eq!(call[6], "diff.external=", "{call:?}");
+        assert_eq!(call[7], verb, "{call:?}");
+        for arg in &call[1..] {
+            assert!(!arg.contains("git-credential"), "{call:?}");
+            assert!(!arg.contains("credential.helper"), "{call:?}");
+            assert!(!arg.contains("signed-secret-token"), "{call:?}");
+            assert!(!arg.contains(&expected_b64), "{call:?}");
+        }
     }
 }
 

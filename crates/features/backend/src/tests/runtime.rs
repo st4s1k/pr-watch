@@ -1247,7 +1247,7 @@ impl Lean {
         fs::write(state_dir.config(), "{}").unwrap();
         Logs::new(&state_dir).init();
         let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
-        let runtime = AppRuntime::start(state_dir.clone(), Arc::new(parts), lock, None, None)
+        let runtime = AppRuntime::start_idle(state_dir.clone(), Arc::new(parts), lock)
             .await
             .unwrap();
         Lean {

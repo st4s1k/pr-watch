@@ -18,29 +18,57 @@ impl Ancestors {
         Processes::climb(pid, Self::parent)
     }
 
-    #[cfg(unix)]
-    pub fn peer_pids(own: u32) -> Vec<u32> {
-        let mut candidates = Vec::new();
-        for raw in [
-            rustix::process::getpgid(None),
-            rustix::process::getsid(None),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            if let Ok(pid) = u32::try_from(raw.as_raw_nonzero().get()) {
-                candidates.push(pid);
-            }
-        }
-        #[cfg(target_os = "macos")]
-        candidates.extend(crate::responsible::Responsible::of(own));
+    #[cfg(any(target_os = "linux", test))]
+    pub(crate) fn peer_pids_from_proc_stat(own: u32, stat: &str) -> Vec<u32> {
+        let Some((_, after_name)) = stat.rsplit_once(')') else {
+            return Vec::new();
+        };
+        let mut fields = after_name.split_whitespace();
+        let pgrp = fields.nth(2);
+        let session = fields.next();
         let mut peers = Vec::new();
-        for pid in candidates {
-            if pid > 0 && pid != own && !peers.contains(&pid) {
-                peers.push(pid);
+        for raw in [pgrp, session].into_iter().flatten() {
+            if let Ok(pid) = raw.parse::<u32>() {
+                if pid > 0 && pid != own && !peers.contains(&pid) {
+                    peers.push(pid);
+                }
             }
         }
         peers
+    }
+
+    #[cfg(unix)]
+    pub fn peer_pids(own: u32) -> Vec<u32> {
+        #[cfg(target_os = "linux")]
+        {
+            std::fs::read_to_string("/proc/self/stat")
+                .map(|stat| Self::peer_pids_from_proc_stat(own, &stat))
+                .unwrap_or_default()
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let mut candidates = Vec::new();
+            for raw in [
+                rustix::process::getpgid(None),
+                rustix::process::getsid(None),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if let Ok(pid) = u32::try_from(raw.as_raw_nonzero().get()) {
+                    candidates.push(pid);
+                }
+            }
+            #[cfg(target_os = "macos")]
+            candidates.extend(crate::responsible::Responsible::of(own));
+            let mut peers = Vec::new();
+            for pid in candidates {
+                if pid > 0 && pid != own && !peers.contains(&pid) {
+                    peers.push(pid);
+                }
+            }
+            peers
+        }
     }
 
     #[cfg(windows)]

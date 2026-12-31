@@ -145,7 +145,7 @@ fn unix_peer_pids_has_no_unsafe_code_and_forbids_unsafe_on_non_windows() {
         source.contains("#![cfg_attr(not(windows), forbid(unsafe_code))]"),
         "ancestors.rs must forbid unsafe_code on non-Windows targets"
     );
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "linux")))]
     {
         let all = Ancestors::peer_pids(u32::MAX);
         let pgid = u32::try_from(
@@ -165,6 +165,62 @@ fn unix_peer_pids_has_no_unsafe_code_and_forbids_unsafe_on_non_windows() {
         assert!(all.contains(&pgid), "{all:?} missing pgid {pgid}");
         assert!(all.contains(&sid), "{all:?} missing sid {sid}");
         assert!(!Ancestors::peer_pids(pgid).contains(&pgid));
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "the child of linux_peer_pids_handles_zero_namespace_ids_without_rustix_ub"]
+fn linux_peer_pids_in_namespace_child() {
+    let peers = Ancestors::peer_pids(std::process::id());
+    assert!(!peers.contains(&0), "{peers:?}");
+}
+
+#[test]
+#[allow(clippy::disallowed_methods)]
+fn linux_peer_pids_handles_zero_namespace_ids_without_rustix_ub() {
+    assert_eq!(
+        Ancestors::peer_pids_from_proc_stat(1, "1 (pr-watch) R 0 0 0 0 -1\n"),
+        Vec::<u32>::new()
+    );
+    assert_eq!(
+        Ancestors::peer_pids_from_proc_stat(42, "42 (a) b) S 10 20 30 0 -1\n"),
+        vec![20, 30]
+    );
+    assert_eq!(
+        Ancestors::peer_pids_from_proc_stat(20, "42 (a) b) S 10 20 30 0 -1\n"),
+        vec![30]
+    );
+    assert_eq!(
+        Ancestors::peer_pids_from_proc_stat(42, "42 (a) b) S 10 20 20 0 -1\n"),
+        vec![20]
+    );
+
+    #[cfg(target_os = "linux")]
+    {
+        let probe = std::process::Command::new("unshare")
+            .args(["-Urpf", "true"])
+            .output();
+        if let Ok(out) = probe {
+            if out.status.success() {
+                let exe = std::env::current_exe().unwrap();
+                let child = std::process::Command::new("unshare")
+                    .arg("-Urpf")
+                    .arg(&exe)
+                    .args([
+                        "ancestors::tests::linux_peer_pids_in_namespace_child",
+                        "--exact",
+                        "--ignored",
+                    ])
+                    .output()
+                    .unwrap();
+                assert!(
+                    child.status.success(),
+                    "unshare child failed: {}",
+                    String::from_utf8_lossy(&child.stderr)
+                );
+            }
+        }
     }
 }
 

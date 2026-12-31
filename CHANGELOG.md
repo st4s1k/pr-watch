@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Read Linux peer process ids from procfs instead of rustix
+
+- **Fixed** Credential commands on Linux no longer panic or trigger undefined behavior inside child PID namespaces where `getpgid` or `getsid` returns zero.
+- **Changed** Linux peer process id lookup now parses `/proc/self/stat` directly instead of calling `rustix` wrappers that require nonzero process ids.
+
 ### Tickets Jira left blocked now unblock themselves
 
 - **Added** PR Watch now notices when a Blocked or Flagged ticket of yours is free again. It looks for four signs.

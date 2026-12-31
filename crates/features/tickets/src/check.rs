@@ -45,6 +45,7 @@ use crate::strays::Strays;
 use crate::testing::Testing;
 use crate::ticketrun::TicketRun;
 use crate::triage::Triage;
+use crate::unblocking::Unblocking;
 use crate::wordswait::WordsWait;
 
 #[derive(Default)]
@@ -330,6 +331,9 @@ impl Check<'_> {
         lines.extend(
             Self::part("new_comments")
                 .in_scope(|| NewComments { board, data, now }.follow(reg, conn)),
+        );
+        lines.extend(
+            Self::part("unblocks").in_scope(|| Unblocking { run, data }.follow_on(conn, shelf)),
         );
         Self::part("merge_afters").in_scope(|| MergeAfters { board }.follow(conn));
         lines.extend(Self::part("remind").in_scope(|| Remind { run }.run(reg, conn, shelf, now)));

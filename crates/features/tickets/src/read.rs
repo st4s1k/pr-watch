@@ -69,18 +69,33 @@ const NEEDS_FIRST: [(LinkSide, &str); 2] = [
     (LinkSide::Outward, "depends on"),
 ];
 
-fn blocked_by(site: &str, ticket: &Ticket) -> Vec<Value> {
-    ticket
-        .links
-        .iter()
-        .filter(|link| link.status_category != DONE)
-        .filter_map(|link| {
-            NEEDS_FIRST.iter().find_map(|(side, words)| {
-                (link.side == *side && link.relation.eq_ignore_ascii_case(words)).then(|| {
-                    json!({"key": link.key, "word": words.strip_prefix("is ").unwrap_or(words),
-                        "status": link.status, "url": format!("{site}/browse/{}", link.key)})
-                })
+fn blocker_links<'a>(
+    site: &'a str,
+    ticket: &'a Ticket,
+) -> impl Iterator<Item = (bool, Value)> + 'a {
+    ticket.links.iter().filter_map(move |link| {
+        NEEDS_FIRST.iter().find_map(|(side, words)| {
+            (link.side == *side && link.relation.eq_ignore_ascii_case(words)).then(|| {
+                let one = json!({"key": link.key, "word": words.strip_prefix("is ").unwrap_or(words),
+                    "status": link.status, "url": format!("{site}/browse/{}", link.key)});
+                (link.status_category == DONE, one)
             })
+        })
+    })
+}
+
+fn blocked_by(site: &str, ticket: &Ticket) -> Vec<Value> {
+    blocker_links(site, ticket)
+        .filter(|(done, _)| !done)
+        .map(|(_, one)| one)
+        .collect()
+}
+
+fn every_blocker(site: &str, ticket: &Ticket) -> Vec<Value> {
+    blocker_links(site, ticket)
+        .map(|(done, mut one)| {
+            one["done"] = json!(done);
+            one
         })
         .collect()
 }
@@ -106,6 +121,7 @@ fn row(site: &str, ticket: Ticket, me: Option<&AccountId>) -> Value {
     let active_sprint = sprint(sprints);
     let past_sprint = past(sprints);
     let blocked = blocked_by(site, &ticket);
+    let every = every_blocker(site, &ticket);
     let mine = assigned_to(&ticket, me);
     let assignee = ticket
         .assignee
@@ -133,6 +149,7 @@ fn row(site: &str, ticket: Ticket, me: Option<&AccountId>) -> Value {
     one["sprint"] = active_sprint.unwrap_or_default();
     one["past"] = past_sprint.unwrap_or_default();
     one["blockedBy"] = Value::Array(blocked);
+    one["blockerLinks"] = Value::Array(every);
     one["descriptionDoc"] = ticket.description;
     one
 }

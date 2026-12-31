@@ -1360,6 +1360,9 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
         r"sub\tokens/*",
         r"sub\tokens\github",
         r"sub/t\okens/*",
+        r"sub\\tokens/*",
+        r"sub\\tokens\\github",
+        r"sub/tokens\\github",
     ] {
         for bad in [
             json!({"tool_name": "Glob", "tool_input": {"pattern": pattern}, "cwd": &folder}),
@@ -1428,6 +1431,9 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
         format!(r"{state_name}\tokens/*"),
         format!(r"{state_name}\tokens\github"),
         format!(r"{state_name}/t\okens/*"),
+        format!(r"{state_name}\\tokens/*"),
+        format!(r"{state_name}\\tokens\\github"),
+        format!(r"{state_name}/tokens\\github"),
     ] {
         for bad in [
             json!({"tool_name": "Glob", "tool_input": {"pattern": &pattern}, "cwd": &parent}),

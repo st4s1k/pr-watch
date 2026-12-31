@@ -1391,6 +1391,7 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
     std::env::set_var("DYLD_INSERT_LIBRARIES", "/tmp/evil.dylib");
     std::env::set_var("LD_PRELOAD", "/tmp/evil.so");
     std::env::remove_var("PRW_TEST_GIT_CONFIG_GLOBAL");
+    std::env::remove_var("PRW_TEST_GIT_ALLOW_PROTOCOL");
 
     let auth = HttpsAuth::for_url_with("https://ghe.example.test/acme/orders.git", |_| {
         Some(token.to_string())
@@ -1526,6 +1527,51 @@ fn test_global_git_config_override_applies_only_when_set_in_agent_session() {
 
     assert_eq!(override_val.as_deref(), Some("/sandbox/home/.gitconfig"));
     assert_eq!(empty_val.as_deref(), Some("/dev/null"));
+}
+
+#[test]
+fn test_allow_protocol_override_applies_only_when_non_empty() {
+    let old_allow = std::env::var_os("GIT_ALLOW_PROTOCOL");
+    let old_override = std::env::var_os("PRW_TEST_GIT_ALLOW_PROTOCOL");
+    std::env::set_var("GIT_ALLOW_PROTOCOL", "ext");
+    let auth = HttpsAuth::none();
+
+    std::env::set_var("PRW_TEST_GIT_ALLOW_PROTOCOL", "file");
+    let mut with_override = std::process::Command::new("git");
+    auth.apply(&mut with_override);
+    let override_val = with_override
+        .get_envs()
+        .find(|(k, _)| *k == "GIT_ALLOW_PROTOCOL")
+        .map(|(_, v)| v.and_then(|val| val.to_str()).map(String::from));
+
+    std::env::set_var("PRW_TEST_GIT_ALLOW_PROTOCOL", "");
+    let mut with_empty = std::process::Command::new("git");
+    auth.apply(&mut with_empty);
+    let empty_val = with_empty
+        .get_envs()
+        .find(|(k, _)| *k == "GIT_ALLOW_PROTOCOL")
+        .map(|(_, v)| v.and_then(|val| val.to_str()).map(String::from));
+
+    std::env::remove_var("PRW_TEST_GIT_ALLOW_PROTOCOL");
+    let mut with_unset = std::process::Command::new("git");
+    auth.apply(&mut with_unset);
+    let unset_val = with_unset
+        .get_envs()
+        .find(|(k, _)| *k == "GIT_ALLOW_PROTOCOL")
+        .map(|(_, v)| v.and_then(|val| val.to_str()).map(String::from));
+
+    match old_allow {
+        Some(v) => std::env::set_var("GIT_ALLOW_PROTOCOL", v),
+        None => std::env::remove_var("GIT_ALLOW_PROTOCOL"),
+    }
+    match old_override {
+        Some(v) => std::env::set_var("PRW_TEST_GIT_ALLOW_PROTOCOL", v),
+        None => std::env::remove_var("PRW_TEST_GIT_ALLOW_PROTOCOL"),
+    }
+
+    assert_eq!(override_val, Some(Some("file".to_string())));
+    assert_eq!(empty_val, Some(None));
+    assert_eq!(unset_val, Some(None));
 }
 
 #[cfg(unix)]

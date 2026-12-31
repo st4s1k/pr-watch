@@ -2329,7 +2329,7 @@ fn claude_and_agy_globs_reject_cross_slash_brackets_posix_classes_and_escaped_or
                 &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": r"t\okens/*"}})
             )
             .call,
-            Call::Read("tokens/".into())
+            Call::Read("tokens".into())
         );
         assert_eq!(
             Tools::parse(
@@ -2343,7 +2343,7 @@ fn claude_and_agy_globs_reject_cross_slash_brackets_posix_classes_and_escaped_or
                 })
             )
             .call,
-            Call::ReadMany(vec!["/work/repo".into(), "/work/repo/tokens/".into()])
+            Call::ReadMany(vec!["/work/repo".into(), "/work/repo/tokens".into()])
         );
     }
 
@@ -2575,16 +2575,29 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
     }
 
     let is_tokens_target = |path: &str, prefix: &str| {
-        path.starts_with(prefix)
-            && path
-                .split(['/', '\\'])
-                .any(|part| part.eq_ignore_ascii_case("tokens"))
+        let Some(rest) = path.strip_prefix(prefix) else {
+            return false;
+        };
+        if cfg!(windows) {
+            rest.starts_with(['/', '\\'])
+                && rest
+                    .split(['/', '\\'])
+                    .any(|part| part.eq_ignore_ascii_case("tokens"))
+        } else {
+            rest.starts_with('/')
+                && rest
+                    .split('/')
+                    .any(|part| part.eq_ignore_ascii_case("tokens"))
+        }
     };
     for pattern in [
         r"sub\tokens\*",
         r"sub\tokens/*",
         r"sub\tokens\github",
         r"sub/t\okens/*",
+        r"sub\\tokens/*",
+        r"sub\\tokens\\github",
+        r"sub/tokens\\github",
     ] {
         match Tools::parse(
             Cli::Claude,
@@ -2636,6 +2649,57 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
                     "agy {pattern}: {targets:?}"
                 ),
                 other => panic!("agy {pattern}: {other:?}"),
+            }
+        }
+    }
+
+    for pattern in [r"sub\tokens/*", r"sub\tokens\github"] {
+        for payload in [
+            json!({
+                "cwd": "/work/tokens/repo",
+                "tool_name": "Glob",
+                "tool_input": {"path": "/work/tokens/repo", "pattern": pattern}
+            }),
+            json!({
+                "cwd": "/work/tokens/repo",
+                "tool_name": "Grep",
+                "tool_input": {"path": "/work/tokens/repo", "pattern": "secret", "glob": pattern}
+            }),
+        ] {
+            match Tools::parse(Cli::Claude, &payload).call {
+                Call::ReadMany(targets) => assert!(
+                    targets
+                        .iter()
+                        .any(|target| is_tokens_target(target, "/work/tokens/repo/sub")),
+                    "claude tokens base {pattern}: {targets:?}"
+                ),
+                other => panic!("claude tokens base {pattern}: {other:?}"),
+            }
+        }
+        for payload in [
+            json!({
+                "cwd": "/work/tokens/repo",
+                "toolCall": {
+                    "name": "find_by_name",
+                    "args": {"SearchDirectory": "/work/tokens/repo", "Pattern": pattern}
+                }
+            }),
+            json!({
+                "cwd": "/work/tokens/repo",
+                "toolCall": {
+                    "name": "grep_search",
+                    "args": {"SearchPath": "/work/tokens/repo", "Query": "secret", "Includes": [pattern]}
+                }
+            }),
+        ] {
+            match Tools::parse(Cli::Agy, &payload).call {
+                Call::ReadMany(targets) => assert!(
+                    targets
+                        .iter()
+                        .any(|target| is_tokens_target(target, "/work/tokens/repo/sub")),
+                    "agy tokens base {pattern}: {targets:?}"
+                ),
+                other => panic!("agy tokens base {pattern}: {other:?}"),
             }
         }
     }

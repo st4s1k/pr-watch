@@ -21,6 +21,7 @@ use crate::step::{self, Step};
 use crate::steps::Steps;
 use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
+use crate::unblocking::Unblocking;
 use crate::wordswait::WordsWait;
 
 const YOU: &str = "You:";
@@ -124,6 +125,19 @@ impl OwnerLine<'_> {
             .flatten()
     }
 
+    fn unblocked_line(conn: &Db, key: &str, row: &Value) -> Option<Value> {
+        if row["mine"] != true || read::done(row) || !read::held_in_jira(row) {
+            return None;
+        }
+        let seen = Unblocking::seen(conn);
+        let why = seen.unblocked(key)?;
+        Some(json!({
+            "say": format!("unblocked: {why}. Unblock it, or Start."),
+            "owner": YOURS,
+            "tone": "you",
+        }))
+    }
+
     fn own_line(
         &self,
         conn: &Db,
@@ -132,6 +146,9 @@ impl OwnerLine<'_> {
         own: bool,
     ) -> Option<Value> {
         let Self { state_dir, key, .. } = *self;
+        if let Some(line) = row.and_then(|row| Self::unblocked_line(conn, key, row)) {
+            return Some(line);
+        }
         let held = own || (step == Some("not_yours") && Question::asked(conn, key).is_none());
         if let Some(row) = row.filter(|row| held && !read::done(row)) {
             if let Some(blocker) = Blockers::of_row(row, None) {

@@ -292,7 +292,7 @@ impl<'a> Of<'a> {
 
 type Doing = for<'a> fn(&'a RowButton) -> Option<Act<'a>>;
 
-const ACTS: [(&str, Weight, Doing); 5] = [
+const ACTS: [(&str, Weight, Doing); 6] = [
     ("build", Weight::Main, |_| {
         Some(Act::Send(TicketPress::Build))
     }),
@@ -302,6 +302,9 @@ const ACTS: [(&str, Weight, Doing); 5] = [
         } else {
             Act::Send(TicketPress::Start { full: None })
         })
+    }),
+    ("unblock", Weight::Main, |_| {
+        Some(Act::Send(TicketPress::Unblock))
     }),
     ("unclaim", Weight::Danger, |_| Some(Act::AskClaim)),
     ("mine", Weight::Word, |_| Some(Act::Send(TicketPress::Mine))),

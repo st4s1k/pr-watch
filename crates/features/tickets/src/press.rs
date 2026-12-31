@@ -9,6 +9,7 @@ use prw_types::StateVersion;
 use crate::standing::Slot;
 use crate::steps::Steps;
 use crate::ticketrun::TicketRun;
+use crate::unblockpress::UnblockPress;
 use crate::{
     Answer, AutoFix, CommentSeen, Dialog, Error, Moves, MySession, Others, Round, StoryStart,
 };
@@ -46,6 +47,7 @@ impl Press<'_> {
             TicketButton::Start { key, full } => story.start_in(lane, key, version, full),
             TicketButton::Build(key) => story.build_it_in(lane, key, version),
             TicketButton::Mine(key) => MySession { run }.start_in(lane, reg, key, now),
+            TicketButton::Unblock(key) => UnblockPress { board: board_ok }.run(key),
             TicketButton::Unclaim(key) => claims.unclaim_in(lane, reg, key, now),
             TicketButton::Auto { key, on } => {
                 let key = key.to_string();

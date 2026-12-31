@@ -27,7 +27,7 @@ impl Unblocking<'_> {
             .unwrap_or_default()
     }
 
-    fn keep(conn: &Db, seen: &Seen) {
+    pub(crate) fn keep(conn: &Db, seen: &Seen) {
         match serde_json::to_string(seen) {
             Ok(text) => keep::Keep::on(conn)
                 .serve_put(KEPT, &text)

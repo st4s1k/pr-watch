@@ -195,6 +195,7 @@ pub enum TicketPress {
     },
     Unclaim,
     Mine,
+    Unblock,
     JiraMove {
         point: String,
         yes: bool,

@@ -11,10 +11,13 @@ use crate::read;
 use crate::reopen::Reopen;
 use crate::rules::storystart::StoryStartButton;
 use crate::ticket::Ticket;
+use crate::unblocking::Unblocking;
 use crate::who::OnTicket;
 
 pub const BLOCKED_START_HOVER: &str =
     "Jira is Blocked/Flagged with 0 open blockers; starts and moves to In Progress";
+
+const UNBLOCK_HOVER: &str = "Clears Flagged in Jira and moves it out of Blocked to To Do";
 
 #[derive(Clone, Copy, Default)]
 pub struct ButtonFlags<'a> {
@@ -124,6 +127,14 @@ impl Button<'_> {
         let Self { conn, key } = *self;
         if row["mine"] != true || read::done(row) {
             return ButtonOffer::none();
+        }
+        if read::held_in_jira(row) && Unblocking::seen(conn).unblocked(key).is_some() {
+            return ButtonOffer::button(json!({
+                "label": "Unblock",
+                "act": "unblock",
+                "primary": true,
+                "title": UNBLOCK_HOVER,
+            }));
         }
         let note = key
             .parse()

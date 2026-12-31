@@ -183,6 +183,10 @@ impl Steer {
                 "`ticket-workflow press mine <KEY>`",
                 "Start in my session: your user's own session opens on the ticket.",
             ),),
+            TicketWord::Unblock => Ok(Steer::new(
+                "`ticket-workflow press unblock <KEY>`",
+                "Unblock: clears the ticket's Flagged mark in Jira and moves it out of Blocked to To Do.",
+            ),),
             TicketWord::Auto => Ok(Steer::new(
                 "`ticket-workflow press auto <KEY> on|off`",
                 "The row's Fully automatic switch, for the ticket's open PRs and the ones that come.",

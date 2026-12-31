@@ -195,3 +195,45 @@ fn an_unreadable_ended_session_says_resume_starts_a_new_one() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn an_unblocked_ticket_says_you_and_names_the_cleared_blocker() {
+    use crate::rules::unblock::{BlockerLink, Seen, UnblockRow, Unblocks};
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let rows = [UnblockRow {
+        key: KEY,
+        parent: None,
+        done: false,
+        held: true,
+        links: vec![BlockerLink {
+            key: "PRJ-9",
+            cleared: true,
+            pr_merged: false,
+        }],
+    }];
+    crate::unblocking::Unblocking::keep(
+        &conn,
+        &Unblocks { rows: &rows }.step(&Seen::default()).seen,
+    );
+    let row =
+        json!({"key": KEY, "mine": true, "category": "new", "status": "Blocked", "flagged": true});
+    let state_dir = StateDir::new("/nowhere");
+    let line = OwnerLine {
+        state_dir: &state_dir,
+        key: KEY,
+        plan: &Plan::of(&state_dir, KEY),
+        prs: &TicketPrs::default(),
+    }
+    .of(&conn, Some(&row), None);
+    assert_eq!(line["tone"], "you");
+    assert!(line["say"].as_str().unwrap().contains("PRJ-9"));
+    let quiet = json!({"key": KEY, "mine": true, "category": "new", "status": "To Do"});
+    let line = OwnerLine {
+        state_dir: &state_dir,
+        key: KEY,
+        plan: &Plan::of(&state_dir, KEY),
+        prs: &TicketPrs::default(),
+    }
+    .of(&conn, Some(&quiet), None);
+    assert!(!line["say"].as_str().unwrap_or("").contains("unblocked"));
+}

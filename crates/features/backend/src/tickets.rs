@@ -240,6 +240,7 @@ impl TicketRoutes {
             TicketPress::Start { full } => TicketButton::Start { key, full: *full },
             TicketPress::Unclaim => TicketButton::Unclaim(key),
             TicketPress::Mine => TicketButton::Mine(key),
+            TicketPress::Unblock => TicketButton::Unblock(key),
             TicketPress::JiraMove { point, yes } => TicketButton::JiraMove {
                 key,
                 point,

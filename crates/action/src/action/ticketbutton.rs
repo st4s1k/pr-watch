@@ -8,6 +8,7 @@ prw_types::worded! {
         Start = "start",
         Build = "build",
         Mine = "mine",
+        Unblock = "unblock",
         Auto = "auto",
         JiraMove = "jiramove",
         Answer = "answer",
@@ -32,6 +33,7 @@ pub enum TicketButton<'a> {
     },
     Build(&'a str),
     Mine(&'a str),
+    Unblock(&'a str),
     Auto {
         key: &'a str,
         on: bool,
@@ -89,6 +91,7 @@ impl<'a> TicketButton<'a> {
             },
             TicketWord::Build => TicketButton::Build(key),
             TicketWord::Mine => TicketButton::Mine(key),
+            TicketWord::Unblock => TicketButton::Unblock(key),
             TicketWord::Auto => TicketButton::Auto {
                 key,
                 on: yes(request, "on"),
@@ -153,6 +156,7 @@ impl<'a> TicketButton<'a> {
             }),
             (TicketWord::Build, [key]) => Ok(TicketButton::Build(key)),
             (TicketWord::Mine, [key]) => Ok(TicketButton::Mine(key)),
+            (TicketWord::Unblock, [key]) => Ok(TicketButton::Unblock(key)),
             (TicketWord::Auto, [key, on]) => Ok(TicketButton::Auto {
                 key,
                 on: on_off(on)?,
@@ -204,6 +208,7 @@ impl<'a> TicketButton<'a> {
             TicketButton::Start { .. } => TicketWord::Start,
             TicketButton::Build(_) => TicketWord::Build,
             TicketButton::Mine(_) => TicketWord::Mine,
+            TicketButton::Unblock(_) => TicketWord::Unblock,
             TicketButton::Auto { .. } => TicketWord::Auto,
             TicketButton::JiraMove { .. } => TicketWord::JiraMove,
             TicketButton::Answer { .. } => TicketWord::Answer,
@@ -224,6 +229,7 @@ impl<'a> TicketButton<'a> {
         match self {
             TicketButton::Build(key)
             | TicketButton::Mine(key)
+            | TicketButton::Unblock(key)
             | TicketButton::Unclaim(key)
             | TicketButton::Stop(key)
             | TicketButton::Resume(key)

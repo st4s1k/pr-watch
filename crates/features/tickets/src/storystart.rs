@@ -23,6 +23,7 @@ use crate::rules::storystart::{
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::typed::Typed;
+use crate::unblockpress::UnblockPress;
 
 pub struct StoryStart<'a> {
     pub run: &'a TicketRun<'a>,
@@ -119,12 +120,14 @@ impl StoryStart<'_> {
             StoryStartChoice::LoneTicket | StoryStartChoice::NoOpenSubtask => {
                 let said = run.start_by_in(reg, lane, key, version, Who::You, now)?;
                 self.chosen(lane, key, full)?;
+                self.unflag(lane, key);
                 return Ok(said);
             }
             StoryStartChoice::FirstAndWaiting { first, waiting } => (first, waiting),
         };
         let said = run.start_by_in(reg, lane, &first, None, Who::You, now)?;
         self.chosen(lane, &first, full)?;
+        self.unflag(lane, &first);
         if !waiting.is_empty() {
             let shared = Arc::clone(reg);
             lane.write(move |conn| {
@@ -134,6 +137,22 @@ impl StoryStart<'_> {
             })?;
         }
         Ok(said)
+    }
+
+    fn unflag(&self, lane: &impl Lane, started: &str) {
+        let Ok(data) = lane.read(Read::kept) else {
+            return;
+        };
+        let rows = read::all(&data);
+        let press = UnblockPress {
+            board: self.run.jira,
+        };
+        let own = rows.iter().find(|row| row["key"] == started);
+        let story = own.and_then(|row| row["parent"]["key"].as_str());
+        let story = story.and_then(|key| rows.iter().find(|row| row["key"] == key));
+        for row in own.into_iter().chain(story) {
+            press.unflag_free(row);
+        }
     }
 
     fn chosen(&self, lane: &impl Lane, key: &str, full: Option<bool>) -> Result<(), Error> {

@@ -567,3 +567,58 @@ fn nested_subtask_resolve_covers_ready_stale_blocked_dependency_and_active_sibli
     );
     assert_eq!(lone.start_held, None);
 }
+
+fn told_unblocked(conn: &Db, key: &str) {
+    use crate::rules::unblock::{BlockerLink, Seen, UnblockRow, Unblocks};
+    let rows = [UnblockRow {
+        key,
+        parent: None,
+        done: false,
+        held: true,
+        links: vec![BlockerLink {
+            key: "ABC-9",
+            cleared: true,
+            pr_merged: false,
+        }],
+    }];
+    let step = Unblocks { rows: &rows }.step(&Seen::default());
+    crate::unblocking::Unblocking::keep(conn, &step.seen);
+}
+
+#[test]
+fn a_held_ticket_whose_blockers_cleared_offers_unblock() {
+    let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+    told_unblocked(&conn, "ABC-1");
+    let row = json!({"key": "ABC-1", "mine": true, "category": "new", "status": "Blocked"});
+    let offered = Button {
+        conn: &conn,
+        key: "ABC-1",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &row,
+        None,
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(offered["act"], "unblock");
+    assert_eq!(offered["label"], "Unblock");
+}
+
+#[test]
+fn a_held_ticket_not_told_unblocked_offers_no_unblock() {
+    let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+    let row = json!({"key": "ABC-1", "mine": true, "category": "new", "status": "Blocked"});
+    let offered = Button {
+        conn: &conn,
+        key: "ABC-1",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &row,
+        None,
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_ne!(offered["act"], "unblock");
+}

@@ -1361,6 +1361,7 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
     }
     std::env::set_var("DYLD_INSERT_LIBRARIES", "/tmp/evil.dylib");
     std::env::set_var("LD_PRELOAD", "/tmp/evil.so");
+    std::env::remove_var("PRW_TEST_GIT_CONFIG_GLOBAL");
 
     let auth = HttpsAuth::for_url_with("https://ghe.example.test/acme/orders.git", |_| {
         Some(token.to_string())
@@ -1444,4 +1445,45 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
     assert!(!stdout.contains(&b64), "{stdout}");
     assert!(!stderr.contains(token), "{stderr}");
     assert!(!stderr.contains(&b64), "{stderr}");
+}
+
+#[cfg(unix)]
+#[test]
+fn test_global_git_config_override_applies_only_when_set_in_agent_session() {
+    let old_claude = std::env::var_os("CLAUDECODE");
+    let old_override = std::env::var_os("PRW_TEST_GIT_CONFIG_GLOBAL");
+    std::env::set_var("CLAUDECODE", "1");
+    let auth = HttpsAuth::none();
+
+    std::env::set_var("PRW_TEST_GIT_CONFIG_GLOBAL", "/sandbox/home/.gitconfig");
+    let mut with_override = std::process::Command::new("git");
+    auth.apply(&mut with_override);
+    let override_val = with_override
+        .get_envs()
+        .find(|(k, _)| *k == "GIT_CONFIG_GLOBAL")
+        .and_then(|(_, v)| v)
+        .and_then(|v| v.to_str())
+        .map(String::from);
+
+    std::env::set_var("PRW_TEST_GIT_CONFIG_GLOBAL", "");
+    let mut with_empty = std::process::Command::new("git");
+    auth.apply(&mut with_empty);
+    let empty_val = with_empty
+        .get_envs()
+        .find(|(k, _)| *k == "GIT_CONFIG_GLOBAL")
+        .and_then(|(_, v)| v)
+        .and_then(|v| v.to_str())
+        .map(String::from);
+
+    match old_claude {
+        Some(v) => std::env::set_var("CLAUDECODE", v),
+        None => std::env::remove_var("CLAUDECODE"),
+    }
+    match old_override {
+        Some(v) => std::env::set_var("PRW_TEST_GIT_CONFIG_GLOBAL", v),
+        None => std::env::remove_var("PRW_TEST_GIT_CONFIG_GLOBAL"),
+    }
+
+    assert_eq!(override_val.as_deref(), Some("/sandbox/home/.gitconfig"));
+    assert_eq!(empty_val.as_deref(), Some("/dev/null"));
 }

@@ -269,6 +269,14 @@ fn windows_network_share_paths_and_remote_file_uris_are_rejected() {
         Some(PathBuf::from(r"C:\work\plan.md"))
     );
     assert_eq!(
+        ChatAddress::path_for(prw_types::System::Windows, r"file://C:\work\plan.md"),
+        Some(PathBuf::from(r"C:\work\plan.md"))
+    );
+    assert_eq!(
+        ChatAddress::path_for(prw_types::System::Windows, "file://C:/work/plan.md"),
+        Some(PathBuf::from(r"C:\work\plan.md"))
+    );
+    assert_eq!(
         ChatAddress::path_for(prw_types::System::Windows, "FILE:///C:/work/plan.md"),
         Some(PathBuf::from(r"C:\work\plan.md"))
     );

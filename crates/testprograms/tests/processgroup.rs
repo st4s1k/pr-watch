@@ -52,9 +52,18 @@ fn processgroup_uses_safe_getpid_and_ignores_own_pid() {
         !source.contains("libc::getpid"),
         "processgroup.rs must not call libc::getpid"
     );
+    assert!(
+        source.contains("self.targets_other(std::process::id())"),
+        "windows kill must ignore pid 0, 1, and own pid before taskkill"
+    );
+    let own = std::process::id();
+    assert!(!ProcessGroup(0).targets_other(own));
+    assert!(!ProcessGroup(1).targets_other(own));
+    assert!(!ProcessGroup(own).targets_other(own));
+    assert!(ProcessGroup(own.wrapping_add(1).max(2)).targets_other(own));
     ProcessGroup(0).kill();
     ProcessGroup(1).kill();
-    ProcessGroup(std::process::id()).kill();
+    ProcessGroup(own).kill();
 }
 
 #[cfg(unix)]

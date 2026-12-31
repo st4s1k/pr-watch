@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Open local Windows drive file links in chat and notes
+
+- **Fixed** Clicking a local Windows drive link like `file://C:\work\plan.md` in chat, drafts, or release notes now opens the file while network shares stay blocked.
+
 ### Retry paging in Recent after a failed read
 
 - **Fixed** Pressing `Older` or `Newer` in the `Recent` pane after an error now retries the page even when a background refresh is running.

@@ -218,6 +218,9 @@ impl HostPath {
         if rest.starts_with("~/") || (system == System::Windows && rest.starts_with("~\\")) {
             return Some(rest.to_string());
         }
+        if system == System::Windows && Self::has_drive(rest) {
+            return Some(rest.replace('/', "\\"));
+        }
         let local = if rest.starts_with('/') {
             rest
         } else {

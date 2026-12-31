@@ -8,6 +8,10 @@ use std::process::{Command, Stdio};
 pub struct ProcessGroup(pub u32);
 
 impl ProcessGroup {
+    pub fn targets_other(&self, own: u32) -> bool {
+        self.0 > 1 && self.0 != own
+    }
+
     #[cfg(unix)]
     pub fn kill(&self) {
         let own = getpid();
@@ -27,6 +31,9 @@ impl ProcessGroup {
 
     #[cfg(windows)]
     pub fn kill(&self) {
+        if !self.targets_other(std::process::id()) {
+            return;
+        }
         if let Err(why) = Command::new("taskkill")
             .args(["/F", "/T", "/PID", &self.0.to_string()])
             .stdout(Stdio::null())

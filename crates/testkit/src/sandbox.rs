@@ -393,6 +393,7 @@ impl Sandbox {
             command.env_remove(name);
         }
         command.env("PRW_TEST_IGNORE_AGENT_ANCESTORS", "1");
+        command.env("PRW_TEST_GIT_CONFIG_GLOBAL", self.home().join(".gitconfig"));
         command
     }
 

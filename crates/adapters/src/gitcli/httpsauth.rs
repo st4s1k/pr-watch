@@ -8,6 +8,9 @@ use prw_types::redact::Redact;
 use prw_types::statedir::StateDir;
 
 use crate::keychain::Keychain;
+use crate::testenv::TestEnv;
+
+const TEST_GLOBAL_CONFIG: &str = "PRW_TEST_GIT_CONFIG_GLOBAL";
 
 #[cfg(windows)]
 const SYSTEM_PATH: &str =
@@ -140,7 +143,11 @@ impl HttpsAuth {
         if in_agent {
             command.env("PATH", SYSTEM_PATH);
             command.env("GIT_CONFIG_NOSYSTEM", "1");
-            command.env("GIT_CONFIG_GLOBAL", NULL_CONFIG);
+            let global = TestEnv::var(TEST_GLOBAL_CONFIG).filter(|path| !path.is_empty());
+            command.env(
+                "GIT_CONFIG_GLOBAL",
+                global.as_deref().unwrap_or(NULL_CONFIG),
+            );
         }
         command.env("GIT_CONFIG_KEY_0", "credential.helper");
         command.env("GIT_CONFIG_VALUE_0", "");

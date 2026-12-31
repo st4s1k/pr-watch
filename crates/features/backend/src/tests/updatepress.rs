@@ -51,7 +51,7 @@ impl Updated {
         fs::write(state_dir.config(), config).unwrap();
         let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
         let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
-        let runtime = AppRuntime::start(state_dir, parts, lock, None, None)
+        let runtime = AppRuntime::start_idle(state_dir, parts, lock)
             .await
             .unwrap();
         Updated {
@@ -108,8 +108,14 @@ impl Updated {
     }
 
     async fn end(self) {
-        self.runtime.shutdown("test").await;
-        let _ = fs::remove_dir_all(&self.dir);
+        let Updated {
+            dir,
+            runtime,
+            _release_dir,
+        } = self;
+        runtime.shutdown("test").await;
+        drop(runtime);
+        let _ = fs::remove_dir_all(&dir);
     }
 }
 

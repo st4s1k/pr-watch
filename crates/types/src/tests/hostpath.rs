@@ -106,6 +106,39 @@ fn file_uri_matches_scheme_ascii_case_insensitively() {
 }
 
 #[test]
+fn from_local_file_uri_accepts_windows_drive_uris_and_blocks_shares() {
+    for (uri, want) in [
+        (r"file://C:\work\plan.md", r"C:\work\plan.md"),
+        ("file://C:/work/plan.md", r"C:\work\plan.md"),
+        (r"FILE://C:\work\plan.md", r"C:\work\plan.md"),
+        ("file:///C:/work/plan.md", r"C:\work\plan.md"),
+        ("file://localhost/C:/work/plan.md", r"C:\work\plan.md"),
+    ] {
+        assert_eq!(
+            HostPath::from_local_file_uri(System::Windows, uri).as_deref(),
+            Some(want),
+            "{uri}"
+        );
+    }
+    for blocked in [
+        "file://attacker.example/share/note.md",
+        "file:////attacker.example/share/note.md",
+        "file://localhost//attacker.example/share/note.md",
+        "file://c:relative.md",
+    ] {
+        assert_eq!(
+            HostPath::from_local_file_uri(System::Windows, blocked),
+            None,
+            "{blocked}"
+        );
+    }
+    assert_eq!(
+        HostPath::from_local_file_uri(System::Mac, r"file://C:\work\plan.md"),
+        None
+    );
+}
+
+#[test]
 fn windows_path_comparison_ignores_ascii_case_and_slash_direction() {
     assert!(HostPath::is_under_for(
         System::Windows,

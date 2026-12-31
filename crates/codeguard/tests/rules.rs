@@ -570,3 +570,157 @@ fn hover_ui_guard_catches_scratch_file() {
     let _ = fs::remove_dir_all(&dir);
     assert_eq!(found, vec![("crates/window/src/sample.rs".to_string(), 1)]);
 }
+
+const PROCESS_KILL_SYMBOLS: [&str; 6] = [
+    "kill_process_group",
+    "kill_process",
+    "test_kill_process",
+    "killpg",
+    "libc::kill",
+    "taskkill",
+];
+
+fn non_test_crate_sources(dir: &Path, found: &mut Vec<PathBuf>) {
+    for e in fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        let name = e.file_name().to_string_lossy().to_string();
+        if path.is_dir() {
+            if name != "tests" && name != "target" {
+                non_test_crate_sources(&path, found);
+            }
+        } else if path.extension().is_some_and(|ext| ext == "rs") && name != "tests.rs" {
+            found.push(path);
+        }
+    }
+}
+
+fn contains_symbol(line: &str, symbol: &str) -> bool {
+    for (at, _) in line.match_indices(symbol) {
+        let before = line[..at].chars().next_back();
+        let after = line[at + symbol.len()..].chars().next();
+        if !before.is_some_and(is_word) && !after.is_some_and(is_word) {
+            return true;
+        }
+    }
+    false
+}
+
+fn mutants_exclude_globs(root: &Path) -> Vec<String> {
+    let Ok(text) = fs::read_to_string(root.join(".cargo/mutants.toml")) else {
+        return vec![];
+    };
+    let mut in_array = false;
+    let mut globs = vec![];
+    for raw in text.lines() {
+        let line = raw.split('#').next().unwrap_or("").trim();
+        let rest = if in_array {
+            line
+        } else if let Some(after_key) = line.strip_prefix("exclude_globs") {
+            let after_key = after_key.trim_start();
+            let Some(after_eq) = after_key.strip_prefix('=') else {
+                continue;
+            };
+            let Some(after_open) = after_eq.trim_start().strip_prefix('[') else {
+                continue;
+            };
+            in_array = true;
+            after_open
+        } else {
+            continue;
+        };
+        let (segment, closed) = match rest.split_once(']') {
+            Some((before, _)) => (before, true),
+            None => (rest, false),
+        };
+        let mut chars = segment.chars();
+        while let Some(ch) = chars.next() {
+            if ch == '"' || ch == '\'' {
+                let mut item = String::new();
+                for inner in chars.by_ref() {
+                    if inner == ch {
+                        break;
+                    }
+                    item.push(inner);
+                }
+                if !item.is_empty() {
+                    globs.push(item.replace('\\', "/"));
+                }
+            }
+        }
+        if closed {
+            break;
+        }
+    }
+    globs
+}
+
+fn unexcluded_process_kill_files(root: &Path) -> Vec<String> {
+    let excluded = mutants_exclude_globs(root);
+    let mut files = vec![];
+    let crates_dir = root.join("crates");
+    if crates_dir.is_dir() {
+        non_test_crate_sources(&crates_dir, &mut files);
+    }
+    let mut hits = vec![];
+    for file in files {
+        let rel = rel_path(root, &file);
+        if excluded.iter().any(|entry| entry == &rel) {
+            continue;
+        }
+        let text = fs::read_to_string(&file).unwrap();
+        let calls_kill = text.lines().any(|raw| {
+            let line = raw.split("//").next().unwrap_or("");
+            PROCESS_KILL_SYMBOLS
+                .iter()
+                .any(|sym| contains_symbol(line, sym))
+        });
+        if calls_kill {
+            hits.push(rel);
+        }
+    }
+    hits.sort();
+    hits
+}
+
+#[test]
+fn process_kill_files_are_excluded_from_cargo_mutants() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let hits = unexcluded_process_kill_files(&root);
+    assert!(
+        hits.is_empty(),
+        "list every non-test file calling OS process-signaling syscalls in .cargo/mutants.toml exclude_globs:\n{}",
+        hits.join("\n")
+    );
+}
+
+#[test]
+fn process_kill_guard_catches_scratch_file() {
+    let dir = std::env::temp_dir().join(format!("prw-process-kill-guard-{}", std::process::id()));
+    let cargo_dir = dir.join(".cargo");
+    let src = dir.join("crates/demo/src");
+    let tests_dir = dir.join("crates/demo/tests");
+    fs::create_dir_all(&cargo_dir).unwrap();
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir_all(&tests_dir).unwrap();
+    fs::write(
+        cargo_dir.join("mutants.toml"),
+        "exclude_globs = [\n    \"crates/demo/src/excluded.rs\",\n]\n",
+    )
+    .unwrap();
+    fs::write(
+        src.join("excluded.rs"),
+        "let _ = kill_process_group(pid, sig);\n",
+    )
+    .unwrap();
+    fs::write(
+        src.join("comment_only.rs"),
+        "// kill_process_group(pid, sig);\nlet _ = 1;\n",
+    )
+    .unwrap();
+    fs::write(src.join("unexcluded.rs"), "let _ = libc::kill(pid, 9);\n").unwrap();
+    fs::write(src.join("tests.rs"), "let _ = kill_process(pid, sig);\n").unwrap();
+    fs::write(tests_dir.join("it.rs"), "Command::new(\"taskkill\");\n").unwrap();
+    let found = unexcluded_process_kill_files(&dir);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(found, vec!["crates/demo/src/unexcluded.rs"]);
+}

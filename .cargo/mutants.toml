@@ -1,0 +1,6 @@
+exclude_globs = [
+    "crates/core/src/processgroup.rs",
+    "crates/testprograms/src/bin/stack-on-term.rs",
+    "crates/testprograms/src/processgroup.rs",
+    "crates/types/src/computer.rs",
+]

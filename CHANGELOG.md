@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Skip process kill files in mutation tests
+
+- **Fixed** Nothing changes for you, only tests. `.cargo/mutants.toml` now skips
+  the four process-signaling source files during `cargo mutants` runs.
+- **Added** `codeguard` now fails if any non-test source file under `crates/`
+  calls a process-signaling syscall without an entry in `.cargo/mutants.toml`.
+
 ### Brightened dark theme muted text and added APCA contrast checks
 
 - **Changed** Muted text in `GitHub Dark` and `Spring Night` is slightly brighter so it stays easy to read on dark panels.

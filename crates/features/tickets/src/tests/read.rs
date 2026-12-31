@@ -198,6 +198,7 @@ fn fetch_builds_golden_rows_and_family_from_owned_tickets() {
         "mine": true,
         "flagged": false,
         "blockedBy": [{"key": "PRJ-2", "word": "blocked by", "status": "Open", "url": "https://j.test/browse/PRJ-2"}],
+        "blockerLinks": [{"key": "PRJ-2", "word": "blocked by", "status": "Open", "url": "https://j.test/browse/PRJ-2", "done": false}],
         "descriptionDoc": story_doc,
         "components": ["api"]
     });

@@ -328,15 +328,35 @@ impl Check<'_> {
             }
             .end(conn)
         }));
-        lines.extend(
-            Self::part("new_comments")
-                .in_scope(|| NewComments { board, data, now }.follow(reg, conn)),
-        );
+        lines.extend(self.comment_followers(reg, conn, board, data, shelf));
+        Self::part("merge_afters").in_scope(|| MergeAfters { board }.follow(conn));
+        lines.extend(Self::part("remind").in_scope(|| Remind { run }.run(reg, conn, shelf, now)));
+        lines
+    }
+
+    fn comment_followers(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        data: &Value,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
+        let run = &TicketRun {
+            jira: Some(board),
+            ..*self.run
+        };
+        let mut lines = Self::part("new_comments").in_scope(|| {
+            NewComments {
+                board,
+                data,
+                now: self.now,
+            }
+            .follow(reg, conn)
+        });
         lines.extend(
             Self::part("unblocks").in_scope(|| Unblocking { run, data }.follow_on(conn, shelf)),
         );
-        Self::part("merge_afters").in_scope(|| MergeAfters { board }.follow(conn));
-        lines.extend(Self::part("remind").in_scope(|| Remind { run }.run(reg, conn, shelf, now)));
         lines
     }
 

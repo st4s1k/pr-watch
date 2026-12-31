@@ -290,6 +290,7 @@ impl Fixed {
                     TicketPress::Start { .. } => "start",
                     TicketPress::Unclaim => "unclaim",
                     TicketPress::Mine => "mine",
+                    TicketPress::Unblock => "unblock",
                     TicketPress::JiraMove { .. } => "jiramove",
                     TicketPress::Auto { .. } => "auto",
                     TicketPress::Build => "build",

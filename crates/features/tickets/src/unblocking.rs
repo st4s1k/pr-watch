@@ -4,7 +4,7 @@ use prw_store::keep;
 use prw_store::store::Db;
 use serde_json::Value;
 
-use crate::prs::TicketPrs;
+use crate::prs::{Pr, TicketPrs};
 use crate::read;
 use crate::rules::unblock::{BlockerLink, Seen, UnblockRow, Unblocks};
 use crate::testing::Testing;
@@ -19,12 +19,21 @@ pub struct Unblocking<'a> {
 
 impl Unblocking<'_> {
     pub fn seen(conn: &Db) -> Seen {
-        keep::Keep::on(conn)
-            .serve_get(KEPT)
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        let text = match keep::Keep::on(conn).serve_get(KEPT) {
+            Ok(Some(text)) => text,
+            Ok(None) => return Seen::default(),
+            Err(why) => {
+                log::action(&format!("unblock marks not read: {why}"));
+                return Seen::default();
+            }
+        };
+        match serde_json::from_str(&text) {
+            Ok(seen) => seen,
+            Err(why) => {
+                log::action(&format!("unblock marks unreadable: {why}"));
+                Seen::default()
+            }
+        }
     }
 
     pub(crate) fn keep(conn: &Db, seen: &Seen) {
@@ -56,13 +65,13 @@ impl Unblocking<'_> {
                             key,
                             cleared: link["done"] == true || testing.delivered(status),
                             pr_merged: here.iter().any(|pr| pr.merged)
-                                && !here.iter().any(|pr| pr.open()),
+                                && !here.iter().any(Pr::open),
                         })
                     })
                     .collect();
                 Some(UnblockRow {
                     key: row["key"].as_str()?,
-                    parent: row["parent"]["key"].as_str(),
+                    parent: prw_store::claimed::story_in(row),
                     done: read::done(row),
                     held: read::held_in_jira(row),
                     links,

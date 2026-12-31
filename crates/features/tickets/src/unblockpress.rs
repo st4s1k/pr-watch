@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use prw_core::jira::Fail;
 use prw_core::log;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
@@ -37,10 +39,32 @@ impl UnblockPress<'_> {
             .map_err(refused)
     }
 
+    pub(crate) fn unflag_released(
+        &self,
+        rows: &[&Value],
+        released: &HashSet<String>,
+    ) -> Vec<String> {
+        rows.iter()
+            .filter(|row| {
+                row["key"]
+                    .as_str()
+                    .is_some_and(|key| released.contains(key))
+            })
+            .filter_map(|row| self.clear_flag(row))
+            .collect()
+    }
+
     pub(crate) fn unflag_free(&self, row: &Value) -> Option<String> {
+        if read::blockers(row).next().is_some() {
+            return None;
+        }
+        self.clear_flag(row)
+    }
+
+    fn clear_flag(&self, row: &Value) -> Option<String> {
         let board = self.board?;
         let key = row["key"].as_str()?;
-        if row["flagged"] != true || read::blockers(row).next().is_some() {
+        if row["flagged"] != true {
             return None;
         }
         let line = match parse_key(key).and_then(|ticket_key| board.clear_flagged(&ticket_key)) {

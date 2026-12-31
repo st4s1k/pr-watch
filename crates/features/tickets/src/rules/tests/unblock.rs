@@ -138,10 +138,10 @@ fn signal_4_fires_when_a_held_ticket_loses_both_holds_with_no_open_blocker() {
 #[test]
 fn a_ticket_never_seen_held_does_not_fire_signal_4() {
     let rows = [row("PRJ-1", false, Vec::new())];
-    assert!(Unblocks { rows: &rows }
-        .step(&Seen::default())
-        .told
-        .is_empty());
+    assert_eq!(
+        Unblocks { rows: &rows }.step(&Seen::default()).told,
+        Vec::new()
+    );
 }
 
 #[test]
@@ -152,7 +152,7 @@ fn repeated_polls_tell_one_unblock_once() {
     assert_eq!(first.told.len(), 1);
     assert_eq!(first.seen.unblocked("PRJ-1"), Some("blocker PRJ-9 is done"));
     let second = unblocks.step(&first.seen);
-    assert!(second.told.is_empty());
+    assert_eq!(second.told, Vec::new());
     assert_eq!(second.seen, first.seen);
 }
 
@@ -173,7 +173,7 @@ fn a_cleared_ticket_that_loses_its_hold_after_the_tell_stays_quiet() {
     let told = Unblocks { rows: &cleared }.step(&Seen::default()).seen;
     let free = [row("PRJ-1", false, vec![link("PRJ-9", true, false)])];
     let step = Unblocks { rows: &free }.step(&told);
-    assert!(step.told.is_empty());
+    assert_eq!(step.told, Vec::new());
     assert_eq!(step.seen, Seen::default());
 }
 

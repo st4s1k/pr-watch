@@ -27,7 +27,6 @@ mod tables {
     use prw_pr::picture::Picture;
     use prw_sessions::Session;
     use prw_store::store;
-    use std::sync::{Arc, Mutex};
 
     const SINCE: i64 = 1_700_000_000;
 
@@ -35,8 +34,7 @@ mod tables {
         state_dir: StateDir,
         conn: Db,
         reg: Registry,
-        notifier: prw_core::notifier::MockNotifier,
-        notices: Arc<Mutex<Vec<Notice>>>,
+        notifier: prw_core::notifier::KeptNotices,
     }
 
     impl World {
@@ -50,18 +48,12 @@ mod tables {
             prw_pr::register(&mut reg);
             crate::register(&mut reg);
             prw_sessions::register(&mut reg);
-            let notices = Arc::new(Mutex::new(Vec::new()));
-            let kept = Arc::clone(&notices);
-            let mut notifier = prw_core::notifier::MockNotifier::new();
-            notifier
-                .expect_send()
-                .returning(move |_, notice| kept.lock().unwrap().push(notice.clone()));
+            let notifier = prw_core::notifier::KeptNotices::default();
             World {
                 state_dir,
                 conn,
                 reg,
                 notifier,
-                notices,
             }
         }
 
@@ -108,15 +100,15 @@ mod tables {
         }
 
         fn told(&self) -> usize {
-            self.notices.lock().unwrap().len()
+            self.notifier.all().len()
         }
 
         fn message(&self) -> String {
-            self.notices.lock().unwrap()[0].message.clone()
+            self.notifier.all()[0].1.message.clone()
         }
 
         fn card(&self) -> String {
-            self.notices.lock().unwrap()[0].card.clone()
+            self.notifier.all()[0].1.card.clone()
         }
 
         fn reminds_at_four_hours_and_not_before(&mut self) {
@@ -152,7 +144,7 @@ mod tables {
                 lines,
                 [format!("step PRJ-2: reminded in over after {words}")]
             );
-            let message = world.notices.lock().unwrap()[0].message.clone();
+            let message = world.notifier.all()[0].1.message.clone();
             assert!(message.ends_with(&format!(" for {words}.")), "{message}");
         }
     }

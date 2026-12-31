@@ -925,6 +925,7 @@ fn a_check_logs_how_long_each_part_of_its_jira_step_took_once_and_in_order() {
             "reread",
             "strays",
             "new_comments",
+            "unblocks",
             "merge_afters",
             "remind",
             "jira_follow",

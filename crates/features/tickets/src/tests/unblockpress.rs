@@ -75,7 +75,7 @@ fn unblock_without_jira_is_refused() {
 
 #[test]
 fn start_clears_flagged_only_when_no_blocker_is_open() {
-    let mut board = MockTicketBoard::new();
+    let mut board = board_in("Blocked");
     board
         .expect_clear_flagged()
         .with(eq(key()))
@@ -90,4 +90,28 @@ fn start_clears_flagged_only_when_no_blocker_is_open() {
     assert!(press.unflag_free(&blocked).is_none());
     let plain = json!({"key": "PRJ-3", "flagged": false, "blockedBy": []});
     assert!(press.unflag_free(&plain).is_none());
+}
+
+#[test]
+fn plan_by_itself_clears_flagged_only_for_a_released_ticket() {
+    let mut board = board_in("Blocked");
+    board
+        .expect_clear_flagged()
+        .with(eq(key()))
+        .times(1)
+        .returning(|_| Ok(()));
+    let press = UnblockPress {
+        board: Some(&board),
+    };
+    let rows = [
+        json!({"key": "PRJ-1", "flagged": true}),
+        json!({"key": "PRJ-2", "flagged": true}),
+    ];
+    let rows: Vec<&serde_json::Value> = rows.iter().collect();
+    let released: std::collections::HashSet<String> = ["PRJ-1".to_string()].into();
+    assert_eq!(press.unflag_released(&rows, &released).len(), 1);
+    assert_eq!(
+        press.unflag_released(&rows, &std::collections::HashSet::new()),
+        Vec::<String>::new()
+    );
 }

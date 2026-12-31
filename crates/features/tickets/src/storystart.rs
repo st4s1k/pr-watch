@@ -140,15 +140,19 @@ impl StoryStart<'_> {
     }
 
     fn unflag(&self, lane: &impl Lane, started: &str) {
-        let Ok(data) = lane.read(Read::kept) else {
-            return;
+        let data = match lane.read(Read::kept) {
+            Ok(data) => data,
+            Err(why) => {
+                prw_core::log::action(&format!("{started}: Flagged not checked on start: {why}"));
+                return;
+            }
         };
         let rows = read::all(&data);
         let press = UnblockPress {
             board: self.run.jira,
         };
         let own = rows.iter().find(|row| row["key"] == started);
-        let story = own.and_then(|row| row["parent"]["key"].as_str());
+        let story = own.and_then(|row| prw_store::claimed::story_in(row));
         let story = story.and_then(|key| rows.iter().find(|row| row["key"] == key));
         for row in own.into_iter().chain(story) {
             press.unflag_free(row);

@@ -1,6 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use prw_core::log::{self, OrLog};
@@ -27,11 +27,15 @@ use crate::order::Needs;
 use crate::rules::auto::{
     AutoCategory, AutoFresh, AutoPlan, AutoRow, JiraHold, NeedsIdle, Planned, Ready, ReadyTicket,
 };
+use crate::rules::unblock::Unblocks;
 use crate::step::Step;
 use crate::stoppedstarts::StoppedStarts;
+use crate::testing::Testing;
 use crate::ticket::{Ticket, TicketGate};
 use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
+use crate::unblocking::Unblocking;
+use crate::unblockpress::UnblockPress;
 use crate::unread::Unread;
 use crate::who::OnTicket;
 use crate::{prs::TicketPrs, read};
@@ -72,6 +76,7 @@ struct AutoReads<'a> {
     claims: &'a TicketClaims,
     made_in_chat: &'a MadeInChat,
     check_nobody: bool,
+    released: &'a HashSet<String>,
 }
 
 impl Auto<'_> {
@@ -118,7 +123,7 @@ impl Auto<'_> {
                     category,
                     active_sprint,
                     blockers: read::blockers(row).collect(),
-                    jira_hold: if read::held_in_jira(row) {
+                    jira_hold: if read::held_in_jira(row) && !reads.released.contains(key) {
                         JiraHold::Held
                     } else {
                         JiraHold::Clear
@@ -189,6 +194,7 @@ impl Auto<'_> {
         else {
             return Vec::new();
         };
+        let released = self.released(data, prs);
         let reads = AutoReads {
             conn,
             steps: &steps,
@@ -198,9 +204,35 @@ impl Auto<'_> {
             claims: &claims,
             made_in_chat: &made_in_chat,
             check_nobody: true,
+            released: &released,
         };
         let snapshots = Self::rows_of(&reads, &rows);
         AutoPlan { rows: &snapshots }.queue()
+    }
+
+    pub(crate) fn released(&self, data: &Value, prs: &TicketPrs) -> HashSet<String> {
+        if !self.switch("auto_plan") {
+            return HashSet::new();
+        }
+        let testing = Testing::given(self.state_dir);
+        let rows = Unblocking::rows_of(data, &testing, prs);
+        let unblocks = Unblocks { rows: &rows };
+        let cleared: HashSet<&str> = rows
+            .iter()
+            .filter(|row| {
+                unblocks
+                    .signal(row)
+                    .is_some_and(|signal| signal.clears_by_itself())
+            })
+            .map(|row| row.key)
+            .collect();
+        read::all(data)
+            .into_iter()
+            .filter(|row| row["mine"] == true && row["sprint"]["state"] == "active")
+            .filter_map(|row| row["key"].as_str())
+            .filter(|key| cleared.contains(key))
+            .map(String::from)
+            .collect()
     }
 
     fn plan(
@@ -224,6 +256,7 @@ impl Auto<'_> {
             .filter(|ticket| AutoPlan::is_busy(ticket.id()))
             .count();
         let mut room = AutoPlan::room(self.most(), busy);
+        let released = self.released(data, &prs);
         let reads = AutoReads {
             conn,
             steps: &steps,
@@ -233,10 +266,11 @@ impl Auto<'_> {
             claims: &claims,
             made_in_chat: &made_in_chat,
             check_nobody: false,
+            released: &released,
         };
         let snapshots = Self::rows_of(&reads, &rows);
         let plan = AutoPlan { rows: &snapshots };
-        let mut lines = Vec::new();
+        let mut lines = UnblockPress { board: run.jira }.unflag_released(&rows, &released);
         for row in snapshots.iter().filter(|row| plan.plannable(row)) {
             let mut planned = Planned {
                 key: row.key,

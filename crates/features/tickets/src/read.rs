@@ -149,7 +149,9 @@ fn row(site: &str, ticket: Ticket, me: Option<&AccountId>) -> Value {
     one["sprint"] = active_sprint.unwrap_or_default();
     one["past"] = past_sprint.unwrap_or_default();
     one["blockedBy"] = Value::Array(blocked);
-    one["blockerLinks"] = Value::Array(every);
+    if !every.is_empty() {
+        one["blockerLinks"] = Value::Array(every);
+    }
     one["descriptionDoc"] = ticket.description;
     one
 }

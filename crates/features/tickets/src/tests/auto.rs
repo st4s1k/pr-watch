@@ -1628,3 +1628,66 @@ fn auto_queue_and_follow_skip_jira_blocked_status_and_flagged_tickets() {
 fn a_test_run_never_has_the_real_home_as_its_home() {
     testkit::RealHome::refuse_as_home();
 }
+
+mod released {
+    use super::*;
+
+    fn cleared_blocked_row() -> Value {
+        json!({"rows": [{
+            "key": "PRJ-1", "title": "Orders", "status": "Blocked", "category": "new",
+            "mine": true, "flagged": true, "sprint": {"state": "active"},
+            "blockedBy": [],
+            "blockerLinks": [{"key": "PRJ-9", "status": "Done", "done": true}],
+        }]})
+    }
+
+    fn auto_in(name: &str, plan_on: bool) -> (StateDir, Db) {
+        let path = prw_types::fresh_dir(name);
+        let dir = StateDir::new(&path);
+        std::fs::write(
+            dir.config(),
+            json!({"tickets": {"auto_plan": plan_on}}).to_string(),
+        )
+        .unwrap();
+        let conn = store::open(&dir.db()).unwrap();
+        (dir, conn)
+    }
+
+    #[test]
+    fn plan_by_itself_releases_a_ticket_whose_blockers_are_done() {
+        let (dir, conn) = auto_in("prw-auto-released-on", true);
+        let data = cleared_blocked_row();
+        let auto = Auto { state_dir: &dir };
+        let released = auto.released(&data, &TicketPrs::default());
+        assert!(released.contains("PRJ-1"));
+        assert_eq!(auto.queue(&conn, &TicketPrs::default(), &data), ["PRJ-1"]);
+    }
+
+    #[test]
+    fn plan_by_itself_off_releases_nothing_and_queues_nothing() {
+        let (dir, conn) = auto_in("prw-auto-released-off", false);
+        let data = cleared_blocked_row();
+        let auto = Auto { state_dir: &dir };
+        assert_eq!(
+            auto.released(&data, &TicketPrs::default()),
+            HashSet::<String>::new()
+        );
+        assert_eq!(
+            auto.queue(&conn, &TicketPrs::default(), &data),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_ticket_with_an_open_blocker_is_not_released() {
+        let (dir, _conn) = auto_in("prw-auto-released-open", true);
+        let mut data = cleared_blocked_row();
+        data["rows"][0]["blockerLinks"][0]["done"] = json!(false);
+        data["rows"][0]["blockerLinks"][0]["status"] = json!("In Progress");
+        let auto = Auto { state_dir: &dir };
+        assert_eq!(
+            auto.released(&data, &TicketPrs::default()),
+            HashSet::<String>::new()
+        );
+    }
+}

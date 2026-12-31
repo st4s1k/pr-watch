@@ -179,32 +179,31 @@ fn detail_steps_stack_one_per_line_under_compact() {
             );
     harness.run();
 
-    let rects: Vec<_> = step_names
+    let step_labels = ["Review (2)", "Fix (0/2)", "Push", "Merge"];
+    let rects: Vec<_> = step_labels
         .iter()
-        .map(|name| (name.as_str(), harness.get_by_label(name).rect()))
+        .map(|name| (*name, harness.get_by_label(name).rect()))
         .collect();
 
     for (name, rect) in &rects {
         let longest = name
             .split_whitespace()
-            .map(|word| text_width(&harness.ctx, word, theme::semibold(theme::BODY)))
+            .map(|word| text_width(&harness.ctx, word, theme::regular(theme::MAP_SMALL)))
             .fold(0.0_f32, f32::max);
         assert!(
             rect.width() + 0.5 >= longest,
             "step '{name}' rect {rect:?} narrower than longest word ({longest})"
         );
-    }
-
-    for pair in rects.windows(2) {
         assert!(
-            pair[1].1.top() >= pair[0].1.bottom() - 0.5,
-            "step '{}' {:?} did not stack below '{}' {:?}",
-            pair[1].0,
-            pair[1].1,
-            pair[0].0,
-            pair[0].1
+            rect.right() <= 320.0,
+            "step '{name}' rect {rect:?} overflows compact 320 px width"
         );
     }
+    prw_ui::collision::assert_no_collisions(
+        &harness.ctx,
+        &harness.output().shapes,
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(320.0, 600.0)),
+    );
 }
 
 #[test]
@@ -618,22 +617,17 @@ fn a_narrow_my_prs_row_puts_state_and_link_on_line_two() {
 
         let row = harness.get_by_label(title).rect();
         let link = harness.get_by_label_contains("#221 \u{2197}").rect();
+        assert!(
+            link.top() >= row.top() + theme::ROW - 1.0,
+            "{width}: link {link:?} is not on line 2 of row {row:?}"
+        );
         if width < 560.0 {
-            assert!(
-                link.top() >= row.top() + theme::ROW - 1.0,
-                "{width}: link {link:?} is not on line 2 of row {row:?}"
-            );
             harness.get_by_label(title).hover();
             harness.run_steps(4);
             assert_eq!(
                 harness.get_all_by_label(title).count(),
                 1,
                 "{width}: the title is cut, so a tooltip repeats it"
-            );
-        } else {
-            assert!(
-                (link.center().y - row.center().y).abs() < 1.0,
-                "{width}: link {link:?} left the middle of row {row:?}"
             );
         }
     }

@@ -10,7 +10,7 @@ use crate::myprs::{Band, Card, CardUi, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
 use crate::prlines::{PrLine, PrLines};
-use crate::rowactions::{detail_button, Show};
+use crate::rowactions::{allocate_detail, paint_detail, Show};
 use crate::rowlines::{RowLines, RowStand};
 use crate::rowtext::{RowLink, RowSpot};
 use crate::state::State;
@@ -24,7 +24,7 @@ use prw_ui::icons::Icon;
 use prw_ui::parts;
 use prw_ui::spin::Spin;
 use prw_ui::theme::{self, Palette, Tone};
-use prw_ui::widgets::{self, FoldNote};
+use prw_ui::widgets::{self, FoldNote, IconSlot};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ListAction {
@@ -51,7 +51,7 @@ impl Picks<'_> {
         *self.clicked = None;
     }
 
-    fn chat(&mut self, ui: &mut Ui, cell: Rect, about: &str, using: impl FnOnce() -> ChatUse) {
+    fn allocate_chat<'a>(ui: &mut Ui, cell: Rect, about: &'a str) -> (ChatButton<'a>, IconSlot) {
         let button = ChatButton {
             about,
             words: false,
@@ -62,18 +62,45 @@ impl Picks<'_> {
                 .max_rect(cell)
                 .id_salt(("chat-cell", about)),
         );
-        if button.show(&mut child).clicked() {
+        let slot = button.allocate_bare(&mut child);
+        (button, slot)
+    }
+
+    fn paint_chat(
+        &mut self,
+        ui: &mut Ui,
+        cell: Rect,
+        button: &ChatButton<'_>,
+        slot: IconSlot,
+        shown: bool,
+        using: impl FnOnce() -> ChatUse,
+    ) {
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(cell)
+                .id_salt(("chat-paint", button.about)),
+        );
+        if button.paint_bare(&mut child, slot, shown).clicked() {
             *self.show = Some(Show::Chat(using()));
         }
     }
 
-    fn detail(&mut self, ui: &mut Ui, cell: Rect, key: &str) {
+    fn allocate_detail(ui: &mut Ui, cell: Rect, key: &str) -> IconSlot {
         let mut child = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(cell)
                 .id_salt(("detail-cell", key)),
         );
-        if detail_button(&mut child, key).clicked() {
+        allocate_detail(&mut child, key)
+    }
+
+    fn paint_detail(&mut self, ui: &mut Ui, cell: Rect, slot: IconSlot, key: &str, shown: bool) {
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(cell)
+                .id_salt(("detail-paint", key)),
+        );
+        if paint_detail(&mut child, slot, key, shown).clicked() {
             self.pick(key);
             *self.show = Some(Show::Detail);
         }
@@ -360,7 +387,6 @@ impl List<'_> {
     }
 
     fn band(ui: &mut Ui, band: &Band, picks: &mut Picks, folds: &mut Folds, pending: &Pending) {
-        let num_w = Self::number_width(ui, band);
         let lines = PrLines::of(band, picks.repo_filter, folds);
         let origin = ui.cursor().min;
         LongList::new("my_prs", "My PRs", "PR")
@@ -375,17 +401,10 @@ impl List<'_> {
                     PrLine::Subtask { sub, open, .. } => {
                         Self::sub_line(ui, sub, open, picks, folds);
                     }
-                    PrLine::Pr { card, level } => Self::row(ui, card, num_w, picks, pending, level),
+                    PrLine::Pr { card, level } => Self::row(ui, card, picks, pending, level),
                 },
             );
         lines.paint_branches(ui, origin);
-    }
-
-    fn number_width(ui: &Ui, band: &Band) -> f32 {
-        band.cards
-            .iter()
-            .map(|card| RowLines::number_width(ui, card))
-            .fold(0.0, f32::max)
     }
 
     fn story(ui: &mut Ui, group: &Group, open: bool, picks: &mut Picks, folds: &mut Folds) {
@@ -400,7 +419,12 @@ impl List<'_> {
         let mut shown = open;
         let head = widgets::story_header(ui, &group.title, &group.count, note, link, &mut shown);
         let cell = Picks::cell(head.room.right() - theme::PAD, head.room.center().y);
-        picks.chat(ui, cell, &group.key, || ChatUse::ticket(&group.key));
+        let (chat, slot) = Picks::allocate_chat(ui, cell, &group.key);
+        let reveal =
+            ui.rect_contains_pointer(head.room) || theme::forced_hover(ui.ctx()) || slot.focused();
+        picks.paint_chat(ui, cell, &chat, slot, reveal, || {
+            ChatUse::ticket(&group.key)
+        });
         if shown != open {
             Self::keep_fold(ui, folds, &group.key, shown);
         }
@@ -446,7 +470,13 @@ impl List<'_> {
             );
         }
         let cell = Picks::cell(rect.right() - theme::PAD, rect.center().y);
-        picks.chat(ui, cell, &sub.key, || ChatUse::ticket(&sub.key));
+        let (chat, slot) = Picks::allocate_chat(ui, cell, &sub.key);
+        let reveal = response.hovered()
+            || ui.rect_contains_pointer(rect)
+            || theme::forced_hover(ui.ctx())
+            || response.has_focus()
+            || slot.focused();
+        picks.paint_chat(ui, cell, &chat, slot, reveal, || ChatUse::ticket(&sub.key));
         let left = caret + theme::TREE_STEP;
         let max_right = (cell.left() - theme::WIDE_GAP).max(left);
         let cy = rect.center().y;
@@ -464,7 +494,7 @@ impl List<'_> {
         }
     }
 
-    fn row(ui: &mut Ui, card: &Card, num_w: f32, picks: &mut Picks, pending: &Pending, level: u8) {
+    fn row(ui: &mut Ui, card: &Card, picks: &mut Picks, pending: &Pending, level: u8) {
         let t = theme::tokens(ui.ctx());
         let is_selected = picks.selected.as_deref() == Some(card.key.as_str());
         let (rect, response) = ui.allocate_exact_size(
@@ -490,20 +520,25 @@ impl List<'_> {
         Self::edge(ui, rect, card);
 
         let cy = rect.center().y;
+        let first = cy - theme::ROW / 2.0;
         let mark_x =
             rect.left() + theme::PAD + f32::from(level) * theme::TREE_STEP + theme::CARET / 2.0;
         if is_selected {
-            widgets::raw_mark(ui, Pos2::new(mark_x, cy), card.mark());
+            widgets::raw_mark(ui, Pos2::new(mark_x, first), card.mark());
         } else {
-            widgets::mark(ui, Pos2::new(mark_x, cy), card.mark());
+            widgets::mark(ui, Pos2::new(mark_x, first), card.mark());
         }
 
-        let chat_cell = Picks::cell(rect.right() - theme::PAD, cy);
-        picks.chat(ui, chat_cell, &card.key, || {
-            ChatUse::pr(&card.key, card.ticket.as_deref())
-        });
-        let detail_cell = Picks::cell(chat_cell.left() - theme::ICON_BAR_GAP, cy);
-        picks.detail(ui, detail_cell, &card.key);
+        let row_hovered =
+            response.hovered() || ui.rect_contains_pointer(rect) || theme::forced_hover(ui.ctx());
+        let detail_left = Self::row_icons(
+            ui,
+            rect,
+            cy,
+            card,
+            is_selected || row_hovered || response.has_focus(),
+            picks,
+        );
         let rebase = InPlace::at(pending, Control::Rebase, card.key.as_str());
         let (words, colour) = match rebase.words() {
             Some(words) if rebase.waits() => (words, t.blue.gamma_multiply(theme::BUSY_OPACITY)),
@@ -518,13 +553,13 @@ impl List<'_> {
                 spins: card.icon.as_deref() == Some("spinner"),
             },
             left: rect.left() + theme::HEAD_TEXT + f32::from(level) * theme::TREE_STEP,
-            right: detail_cell.left() - theme::WIDE_GAP,
+            right: detail_left - theme::WIDE_GAP,
             cy,
             in_group: level > 0,
         };
         let room = (lines.right - lines.left).max(theme::NO_GAP);
-        let drawn = if rect.width() >= theme::ROW_BREAK && RowLines::fits_wide(room, num_w) {
-            lines.wide(ui, num_w)
+        let drawn = if rect.width() >= theme::ROW_BREAK && RowLines::fits_wide(room) {
+            lines.wide(ui)
         } else {
             lines.narrow(ui)
         };
@@ -535,17 +570,30 @@ impl List<'_> {
                 prw_ui::widgets::picked_shape_in(ui, rect, theme::NO_GAP)
             };
             ui.painter().set(bg_slot, bg);
-        } else if response.hovered() || drawn.link_hovered {
+        } else if row_hovered || drawn.link_hovered {
             ui.painter()
                 .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.hover));
         }
 
+        Self::stand_tooltip(ui, card, words, drawn.stand_rect, drawn.stand_cut);
+        if drawn.title_cut {
+            widgets::tooltip(response, card.title.as_str());
+        }
+    }
+
+    fn stand_tooltip(
+        ui: &mut Ui,
+        card: &Card,
+        words: &str,
+        stand_rect: Option<Rect>,
+        stand_cut: bool,
+    ) {
         let stand_tip = card
             .tip
             .as_deref()
             .filter(|tip| !tip.is_empty())
-            .or_else(|| (drawn.stand_cut && !words.is_empty()).then_some(words));
-        if let (Some(stand_rect), Some(tip)) = (drawn.stand_rect, stand_tip) {
+            .or_else(|| (stand_cut && !words.is_empty()).then_some(words));
+        if let (Some(stand_rect), Some(tip)) = (stand_rect, stand_tip) {
             let stand = ui.interact(
                 stand_rect,
                 ui.scope_id().with(("stand-tip", &card.key)),
@@ -556,9 +604,26 @@ impl List<'_> {
             });
             widgets::tooltip(stand, tip);
         }
-        if drawn.title_cut {
-            widgets::tooltip(response, card.title.as_str());
-        }
+    }
+
+    fn row_icons(
+        ui: &mut Ui,
+        rect: Rect,
+        cy: f32,
+        card: &Card,
+        row_reveal: bool,
+        picks: &mut Picks,
+    ) -> f32 {
+        let chat_cell = Picks::cell(rect.right() - theme::PAD, cy);
+        let detail_cell = Picks::cell(chat_cell.left() - theme::ICON_BAR_GAP, cy);
+        let (chat_btn, chat_slot) = Picks::allocate_chat(ui, chat_cell, &card.key);
+        let detail_slot = Picks::allocate_detail(ui, detail_cell, &card.key);
+        let reveal = row_reveal || chat_slot.focused() || detail_slot.focused();
+        picks.paint_chat(ui, chat_cell, &chat_btn, chat_slot, reveal, || {
+            ChatUse::pr(&card.key, card.ticket.as_deref())
+        });
+        picks.paint_detail(ui, detail_cell, detail_slot, &card.key, reveal);
+        detail_cell.left()
     }
 
     fn has_edge(card: &Card) -> bool {

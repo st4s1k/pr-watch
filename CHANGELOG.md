@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Calm PR and ticket rows with hover actions and a compact Detail stage strip
+
+- **Changed** Row **Detail** and **Chat** buttons on **My PRs**, **PR reviews**, and **My tickets** stay hidden at
+  rest. They appear on hover, selection, or keyboard focus without shifting status columns.
+- **Changed** Ticket rows with unread chat keep a quiet **Chat** icon and blue dot anchored in place at rest. Status,
+  points, and priority sit together on the right with no blank gap.
+- **Changed** **PR reviews** rows show status as bare colored text while keeping red **Conflict** and **CI failed**
+  blocker chips. **My PRs** rows place the repo and PR number on line two so titles align.
+- **Changed** **My PRs** **Detail** uses a compact full-width horizontal four-stage strip with one summary line below.
+  Hovering each stage shows its full details, and **Automation** fits at 720 px window height.
+
 ### Readable weekly chart axis tags and hover pills in light themes
 
 - **Fixed** Axis tags and hover pill values on the weekly usage chart are now darker in light themes so you can read them easily. Chart lines and pill borders keep their bright colours while text uses matching high-contrast inks.

@@ -127,6 +127,7 @@ pub mod minepress;
 pub mod modalhost;
 pub mod myprs;
 pub mod myprsread;
+pub mod mystages;
 pub mod neededcard;
 pub mod noprw;
 pub mod notesview;

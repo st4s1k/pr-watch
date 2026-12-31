@@ -125,10 +125,13 @@ fn buttons_never_lie_over_a_rows_key_or_leave_its_title_no_room() {
     }
     let first = harness.get_by_label("Open Detail for API-203").rect();
     assert!(
-        statuses
-            .iter()
-            .all(|left| (left - first.left()).abs() < 1.0),
-        "the icons keep one column: {statuses:?} and {first:?}"
+        statuses.iter().all(|left| (left - statuses[0]).abs() < 1.0),
+        "rows with equal status keep one column: {statuses:?}"
+    );
+    assert!(
+        first.left() > statuses[0],
+        "shorter status packs right without blank status gap: {first:?} vs {}",
+        statuses[0]
     );
 }
 
@@ -175,10 +178,10 @@ fn an_opened_rows_detail_button_stays_in_its_column() {
                 .left()
         };
         assert!(
-            (left("API-202") - left("API-201")).abs() < 1.0,
+            (left("API-202") - left("API-203")).abs() < 1.0,
             "at {width}: {} and {}",
             left("API-202"),
-            left("API-201")
+            left("API-203")
         );
     }
 }

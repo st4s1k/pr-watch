@@ -97,6 +97,55 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
     }
 }
 
+pub struct IconSlot {
+    pub rect: Rect,
+    pub response: Response,
+}
+
+impl IconSlot {
+    pub fn allocate(ui: &mut Ui, name: &str, size: egui::Vec2) -> Self {
+        let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+        Self { rect, response }
+    }
+
+    pub fn focused(&self) -> bool {
+        self.response.has_focus()
+    }
+
+    pub fn hovered(&self) -> bool {
+        self.response.hovered() || theme::forced_hover(&self.response.ctx)
+    }
+
+    pub fn paint(self, ui: &mut Ui, icon: Icon, tip: &str, on: bool, shown: bool) -> Response {
+        let hovered = self.hovered();
+        if !shown && !hovered && !self.focused() {
+            return self.response;
+        }
+        let t = theme::tokens(ui.ctx());
+        if on || hovered {
+            let fill = if on {
+                ui.visuals().widgets.open.bg_fill
+            } else {
+                ui.visuals().widgets.hovered.bg_fill
+            };
+            ui.painter().rect_filled(self.rect, theme::corner(), fill);
+        }
+        let colour = if on {
+            ui.visuals().override_text_color.unwrap_or(t.text)
+        } else {
+            ui.visuals().weak_text_color()
+        };
+        icon.paint(
+            ui,
+            Rect::from_center_size(self.rect.center(), egui::Vec2::splat(theme::ICON)),
+            colour,
+        );
+        focus_if(ui, &self.response, self.rect, theme::corner());
+        tooltip(self.response, tip)
+    }
+}
+
 pub fn icon_button(ui: &mut Ui, icon: Icon, name: &str, on: bool) -> Response {
     icon_button_tip(ui, icon, name, name, on)
 }
@@ -113,30 +162,7 @@ pub fn icon_button_sized(
     size: egui::Vec2,
     on: bool,
 ) -> Response {
-    let t = theme::tokens(ui.ctx());
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
-    let hovered = response.hovered() || theme::forced_hover(ui.ctx());
-    if on || hovered {
-        let fill = if on {
-            ui.visuals().widgets.open.bg_fill
-        } else {
-            ui.visuals().widgets.hovered.bg_fill
-        };
-        ui.painter().rect_filled(rect, theme::corner(), fill);
-    }
-    let colour = if on {
-        ui.visuals().override_text_color.unwrap_or(t.text)
-    } else {
-        ui.visuals().weak_text_color()
-    };
-    icon.paint(
-        ui,
-        Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
-        colour,
-    );
-    focus_if(ui, &response, rect, theme::corner());
-    tooltip(response, tip)
+    IconSlot::allocate(ui, name, size).paint(ui, icon, tip, on, true)
 }
 
 pub struct ChromeLook {

@@ -46,7 +46,7 @@ In **Detail**, a PR in **Review requested** or **In review** leads with its revi
 
 ## A card
 
-- Line 1: a mark, the title, a green tick or red cross when checks pass or fail, one status pill, and a **Detail** button. An amber dot needs you,
+- Line 1: a mark, the title, a green tick or red cross when checks pass or fail, bare colored status text, and a **Detail** button on hover, selection, or focus. An amber dot needs you,
   a blue one is being reviewed, a red diamond waits for the author to fix, a hollow ring waits.
 - Line 2, grey: the repo, the number (a click opens the PR on GitHub), the author, how long ago it last moved ("48
   min"), and at most one blocker badge (**Conflict** or **CI failed**). Line counts and status notes sit on hover and in **Detail**. When a repo does not answer in time, the line ends with how old its cards are ("read 12 min ago").
@@ -174,7 +174,7 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - The header shows how many PRs of others are open. **Refresh PR reviews**, the round arrow at the right, reads again.
 - The sections stand in the order above: **Review requested**, **In review**, **Approved**, **Draft**, **Not reviewed**, and **Merged today**. Empty sections are left out, except **Review requested**, which says *"Nobody asks you for a review right now"*. Each section sorts newest first, and **In review** puts cards that need you first.
 - A section folds at its heading. The window keeps it as you left it across restarts. **In review** shows **N need you** while any card needs you. **Approved**, **Draft**, and **Not reviewed** start folded.
-- Each PR is two lines. Line 1 holds the mark, the title, the checks mark, and any state tag pill at the right. Line 2 in grey holds the repo, `#N ↗`, author, age (amber after 3 h), and at most one **Conflict** or **CI failed** badge. Line count and status note sit on hover and in **Detail**. Titles that do not fit end in `"…"` and show in full on hover. If a repo was slow or failed to read, line 2 ends with how old its data is ("read 12 min ago").
+- Each PR is two lines. Line 1 holds the mark, the title, the checks mark, and any bare colored status text at the right, with the **Detail** button appearing on hover, selection, or focus. Line 2 in grey holds the repo, `#N ↗`, author, age (amber after 3 h), and at most one **Conflict** or **CI failed** badge. Line count and status note sit on hover and in **Detail**. Titles that do not fit end in `"…"` and show in full on hover. If a repo was slow or failed to read, line 2 ends with how old its data is ("read 12 min ago").
 - The mark says whose move it is. An amber dot needs you. A blue dot runs a review. A red diamond waits on a fix or a stopped review. A hollow ring waits.
 - A running review says *"Reviewing"*. After 5 quiet minutes it says *"Reviewing · no update 6 min"* in amber. After 10 it says *"Lock stuck: no update for 12 min"* in red. A paused one says *"Paused · goes on next"* in amber.
 - When PR Watch cannot reach GitHub, a red cover with **Retry** sits over the list, as on My PRs. The last rows stay underneath.

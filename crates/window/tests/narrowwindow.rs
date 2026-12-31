@@ -41,12 +41,7 @@ fn detail_steps_have_no_overlap_at_480_and_520_window() {
             vec2(width, HEIGHT),
         );
         let data = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
-        let step_names: Vec<String> = data.band.cards[0]
-            .steps
-            .iter()
-            .map(|s| s.name.clone())
-            .collect();
-        assert_eq!(step_names.len(), 4);
+        assert_eq!(data.band.cards[0].steps.len(), 4);
         harness.state_mut().state.selected = data.band.cards.first().map(|c| c.key.clone());
         harness.state_mut().state.my_prs = Some(data);
         harness.state_mut().focus_pane(Pane::Detail);
@@ -54,21 +49,26 @@ fn detail_steps_have_no_overlap_at_480_and_520_window() {
 
         assert_clean(&harness, width);
 
-        let rects: Vec<Rect> = step_names
-            .iter()
-            .map(|name| harness.get_by_role_and_label(Role::Label, name).rect())
-            .collect();
-        if harness
+        let pane = harness
             .state()
             .pane_rect(Pane::Detail)
-            .is_some_and(|r| r.width() < theme::COMPACT)
-        {
-            for pair in rects.windows(2) {
+            .expect("Detail pane rect");
+        let step_labels = ["Review (2)", "Fix (0/2)", "Push", "Merge"];
+        let rects: Vec<Rect> = step_labels
+            .iter()
+            .map(|label| harness.get_by_role_and_label(Role::Label, label).rect())
+            .collect();
+        for (label, rect) in step_labels.iter().zip(&rects) {
+            assert!(
+                rect.left() >= pane.left() - 0.5 && rect.right() <= pane.right() + 0.5,
+                "step '{label}' {rect:?} overflows Detail pane {pane:?} at {width}"
+            );
+        }
+        for (i, a) in rects.iter().enumerate() {
+            for b in &rects[i + 1..] {
                 assert!(
-                    pair[1].top() >= pair[0].bottom() - 0.5,
-                    "step {:?} did not stack below {:?} at {width}",
-                    pair[1],
-                    pair[0]
+                    !a.intersects(*b),
+                    "steps {a:?} and {b:?} overlap in Detail pane at {width}"
                 );
             }
         }

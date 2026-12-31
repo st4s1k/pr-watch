@@ -18,7 +18,7 @@ use prw_ui::icons::Icon;
 use prw_ui::parts::text_width;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
-use prw_ui::widgets;
+use prw_ui::widgets::{self, IconSlot};
 
 pub fn stop_confirm(row: &TicketRow, version: StateVersion) -> Option<Ask> {
     let ask = row.stop_ask.as_ref()?;
@@ -37,8 +37,18 @@ pub fn stages_button(ui: &mut Ui, tip: &str) -> Response {
 }
 
 pub fn detail_button(ui: &mut Ui, key: &str) -> Response {
+    let slot = allocate_detail(ui, key);
+    paint_detail(ui, slot, key, true)
+}
+
+pub fn allocate_detail(ui: &mut Ui, key: &str) -> IconSlot {
     let name = format!("Open Detail for {key}");
-    widgets::icon_button(ui, Icon::Detail, &name, false)
+    IconSlot::allocate(ui, &name, theme::ICON_BUTTON)
+}
+
+pub fn paint_detail(ui: &mut Ui, slot: IconSlot, key: &str, shown: bool) -> Response {
+    let name = format!("Open Detail for {key}");
+    slot.paint(ui, Icon::Detail, &name, false, shown)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,6 +134,20 @@ impl RowAction<'_> {
 
     pub fn is_chat(&self) -> bool {
         matches!(self.weight, Weight::Chat { .. })
+    }
+
+    pub fn bare_chat(&self) -> Option<ChatButton<'_>> {
+        match self.weight {
+            Weight::Chat {
+                words: false,
+                unread,
+            } => Some(ChatButton {
+                about: self.key,
+                words: false,
+                unread,
+            }),
+            Weight::Main | Weight::Word | Weight::Danger | Weight::Chat { words: true, .. } => None,
+        }
     }
 
     pub fn width(&self, ui: &Ui) -> f32 {

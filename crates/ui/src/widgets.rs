@@ -14,7 +14,7 @@ use std::f32::consts::FRAC_PI_2;
 pub use buttons::{
     back_link, chip, chrome_button_high, chrome_icon_button, icon_button, icon_button_ready,
     icon_button_sized, icon_button_tip, link, link_words, main_button, main_button_high,
-    muted_link, stop_link, switch, switch_on_chrome, ChromeLook, SWITCH_WIDTH,
+    muted_link, stop_link, switch, switch_on_chrome, ChromeLook, IconSlot, SWITCH_WIDTH,
 };
 pub use headers::{
     fold_header, group_fold, head_ground, setting_fold, story_band, story_header, FoldNote,

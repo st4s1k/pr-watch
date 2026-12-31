@@ -60,27 +60,23 @@ pub struct RowLines<'a> {
 }
 
 impl RowLines<'_> {
-    pub fn number_width(ui: &Ui, card: &Card) -> f32 {
+    fn number_width(ui: &Ui, card: &Card) -> f32 {
         SplitRow::label_w(ui, card.link_words())
     }
 
-    pub fn fits_wide(room: f32, num_w: f32) -> bool {
-        (room - num_w - theme::SMALL_GAP) / 2.0 >= theme::PR_TITLE_MIN
+    pub fn fits_wide(room: f32) -> bool {
+        room / 2.0 >= theme::PR_TITLE_MIN
     }
 
-    pub fn wide(&self, ui: &mut Ui, num_w: f32) -> RowDrawn {
+    pub fn wide(&self, ui: &mut Ui) -> RowDrawn {
         let t = theme::tokens(ui.ctx());
-        let link_hovered = self
-            .number(ui, self.card.link_words(), self.left, self.cy)
-            .0;
-        let text_left = self.left + num_w + theme::SMALL_GAP;
         let calls_full = self.calls(ui);
         let state_full = self.stand.full(ui);
         let calls_w = calls_full.as_ref().map_or(0.0, |full| full.size().x);
         let state_w = state_full.size().x;
         let spin_w = self.stand.spin_width();
         let split = RowRoom {
-            left: text_left,
+            left: self.left,
             right: self.right,
             calls: calls_w,
             state: state_w,
@@ -116,15 +112,40 @@ impl RowLines<'_> {
 
         let room = split.title.span();
         let half = theme::ROW / 2.0;
-        let title_cut = if room > 0.0 {
-            let cut = self.title(ui, text_left, self.cy - half, room);
+        let (title_cut, link_hovered) = if room > 0.0 {
+            let cut = self.title(ui, self.left, self.cy - half, room);
+            let cy2 = self.cy + half;
             let facts = RowFacts::of(self.card, self.in_group);
-            let fit = facts.fit(ui, &FitSlots::only(room));
-            let spot = Pos2::new(text_left, self.cy + half);
-            self.facts(ui, spot, room, &facts, fit);
-            cut
+            let mut link = self.card.link_words();
+            let mut slots = FitSlots {
+                room,
+                link: SplitRow::label_w(ui, link.as_str()),
+                ..FitSlots::default()
+            };
+            let mut fit = facts.fit(ui, &slots);
+            if slots.link + facts.least_age(ui) > room {
+                link = self.card.number_words();
+                slots.link = SplitRow::label_w(ui, link.as_str());
+                fit = facts.fit(ui, &slots);
+            }
+            let (hovered, mut x) = self.number_within(ui, link, self.left, cy2, room);
+            if fit.kept_facts > 0 || facts.age.is_some() {
+                let dot = ui.painter().layout_no_wrap(
+                    BETWEEN.to_string(),
+                    theme::regular(theme::BODY),
+                    t.muted,
+                );
+                let dot_w = dot.size().x;
+                if x + dot_w < self.left + room {
+                    Self::paint(ui, dot, x, cy2, t.muted);
+                    x += dot_w;
+                    let left_room = (self.left + room - x).max(0.0);
+                    self.facts(ui, Pos2::new(x, cy2), left_room, &facts, fit);
+                }
+            }
+            (cut, hovered)
         } else {
-            true
+            (true, false)
         };
         RowDrawn {
             link_hovered,
@@ -249,11 +270,23 @@ impl RowLines<'_> {
     }
 
     fn number(&self, ui: &mut Ui, words: String, left: f32, cy: f32) -> (bool, f32) {
-        let rect = RowLink::show_words(
+        self.number_within(ui, words, left, cy, f32::INFINITY)
+    }
+
+    fn number_within(
+        &self,
+        ui: &mut Ui,
+        words: String,
+        left: f32,
+        cy: f32,
+        max_width: f32,
+    ) -> (bool, f32) {
+        let rect = RowLink::show_words_within(
             ui,
             words,
             &self.card.url,
             RowSpot { left, cy },
+            max_width,
             ("pr-link", &self.card.key),
         );
         (
@@ -384,13 +417,4 @@ struct FitSlots {
     state: f32,
     spin: f32,
     link: f32,
-}
-
-impl FitSlots {
-    fn only(room: f32) -> Self {
-        Self {
-            room,
-            ..Self::default()
-        }
-    }
 }

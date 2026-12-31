@@ -1,9 +1,9 @@
 use crate::lastread::{fit_review_row, KeptAge, LastReadUi, ReviewRowWidths};
 use crate::metaline::Line;
 use crate::reviews::{CardToneUi, Checks, ReviewRow, RowKindUi, Said};
-use crate::rowactions::detail_button;
+use crate::rowactions::{allocate_detail, paint_detail};
 use eframe::egui::{
-    self, Align, Layout, Pos2, Rect, Response, Role, Sense, Stroke, Ui, UiBuilder, Vec2, WidgetInfo,
+    self, Pos2, Rect, Response, Role, Sense, Stroke, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
@@ -50,10 +50,12 @@ impl ReviewRowView<'_> {
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, self.picked, row.label()));
+        let row_hovered =
+            response.hovered() || ui.rect_contains_pointer(rect) || theme::forced_hover(ui.ctx());
         if self.picked {
             ui.painter()
                 .add(prw_ui::widgets::picked_shape_in(ui, rect, theme::NO_GAP));
-        } else if response.hovered() {
+        } else if row_hovered {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }
         ui.painter().hline(
@@ -74,12 +76,23 @@ impl ReviewRowView<'_> {
             ),
             theme::ICON_BUTTON,
         );
-        let mut child = ui.new_child(
-            UiBuilder::new()
-                .max_rect(detail_cell)
-                .id_salt(("review-detail", &row.key)),
-        );
-        let detail = detail_button(&mut child, &row.key).clicked();
+        let detail_slot = {
+            let mut child = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(detail_cell)
+                    .id_salt(("review-detail", &row.key)),
+            );
+            allocate_detail(&mut child, &row.key)
+        };
+        let reveal = self.picked || row_hovered || response.has_focus() || detail_slot.focused();
+        let detail = {
+            let mut child = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(detail_cell)
+                    .id_salt(("review-detail-paint", &row.key)),
+            );
+            paint_detail(&mut child, detail_slot, &row.key, reveal).clicked()
+        };
         let right = detail_cell.left() - theme::WIDE_GAP;
         let title_right = self.tag_strip(ui, left, right, first);
         let title_cut = self.title(ui, left, title_right, first);
@@ -120,21 +133,35 @@ impl ReviewRowView<'_> {
         let Some(tag) = Self::tag(self.row) else {
             return right;
         };
-        let half = theme::ROW / 2.0;
-        let strip = Rect::from_min_max(
-            Pos2::new(left.min(right), cy - half),
-            Pos2::new(right, cy + half),
+        let room = (right - left).max(0.0);
+        if room <= 0.0 {
+            return right;
+        }
+        let t = theme::tokens(ui.ctx());
+        let colour = tag.tone.tone().colour(t);
+        let galley = widgets::truncated(ui, &tag.words, theme::semibold(theme::BODY), colour, room);
+        let size = galley.size();
+        let cut = galley.elided;
+        let x = (right - size.x).max(left);
+        let rect = Rect::from_min_size(Pos2::new(x, cy - size.y / 2.0), size);
+        ui.painter().galley(rect.min, galley, colour);
+        let resp = ui.interact(
+            rect,
+            ui.scope_id().with(("review-tag", &self.row.key)),
+            Sense::hover(),
         );
-        let mut child = ui.new_child(
-            UiBuilder::new()
-                .max_rect(strip)
-                .layout(Layout::right_to_left(Align::Center))
-                .id_salt(("review-tag", &self.row.key)),
-        );
-        child.set_clip_rect(strip.intersect(ui.clip_rect()));
-        child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-        Self::tag_pill(&mut child, tag);
-        child.min_rect().left() - theme::WIDE_GAP
+        resp.widget_info(|| WidgetInfo::labeled(Role::Label, ui.is_enabled(), tag.words.as_str()));
+        let tip = if !tag.tip.is_empty() {
+            Some(tag.tip.as_str())
+        } else if cut {
+            Some(tag.words.as_str())
+        } else {
+            None
+        };
+        if let Some(tip) = tip {
+            widgets::tooltip(resp, tip);
+        }
+        (x - theme::WIDE_GAP).max(left)
     }
 
     fn title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {

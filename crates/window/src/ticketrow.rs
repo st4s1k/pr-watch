@@ -1,5 +1,5 @@
 use crate::pending::Pending;
-use crate::rowactions::{detail_button, RowAction};
+use crate::rowactions::{allocate_detail, paint_detail, RowAction};
 use crate::rowtext::{RowLink, RowSpot};
 use crate::ticketbranch::Kid;
 use crate::ticketcolumns::Columns;
@@ -9,11 +9,12 @@ use eframe::egui::{
     self, Align, Align2, Color32, FontId, Layout, Pos2, Rect, Response, Role, Sense, Ui, UiBuilder,
     WidgetInfo,
 };
+use prw_ui::chatbutton::ChatButton;
 use prw_ui::density::Density;
 use prw_ui::parts::text_width;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette};
-use prw_ui::widgets;
+use prw_ui::widgets::{self, IconSlot};
 
 type Ink = fn(&Palette) -> Color32;
 
@@ -95,6 +96,13 @@ struct Head {
     buttons_left: f32,
 }
 
+struct PendingChat<'a> {
+    index: usize,
+    slot: IconSlot,
+    chat: ChatButton<'a>,
+    hover: &'a str,
+}
+
 impl RowView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Painted {
         let t = theme::tokens(ui.ctx());
@@ -118,7 +126,9 @@ impl RowView<'_> {
         response.widget_info(|| {
             WidgetInfo::selected(Role::Button, true, self.look.flags.open, row.title.as_str())
         });
-        let hovered = response.hovered() || theme::forced_hover(ui.ctx());
+        let hovered =
+            response.hovered() || ui.rect_contains_pointer(rect) || theme::forced_hover(ui.ctx());
+        let row_reveal = self.look.flags.picked || hovered || response.has_focus();
         if self.look.flags.picked {
             ui.painter()
                 .add(prw_ui::widgets::picked_shape_in(ui, rect, theme::NO_GAP));
@@ -136,12 +146,12 @@ impl RowView<'_> {
             );
         }
         let head = match shape {
-            HeadShape::OneLine => self.wide_head(ui, rect, left, first, first),
+            HeadShape::OneLine => self.wide_head(ui, rect, left, first, first, row_reveal),
             HeadShape::ButtonsBelow => {
-                self.wide_head(ui, rect, left, first, Self::second_line(rect))
+                self.wide_head(ui, rect, left, first, Self::second_line(rect), row_reveal)
             }
             HeadShape::FactsBelow | HeadShape::BesideUnder => {
-                self.narrow_head(ui, rect, left, first)
+                self.narrow_head(ui, rect, left, first, row_reveal)
             }
         };
         let mut top = rect.top() + head_high;
@@ -197,7 +207,7 @@ impl RowView<'_> {
             - key_w
             - theme::SMALL_GAP
             - self.buttons_width(ui)
-            - self.look.columns.wide();
+            - self.meta_width(ui);
         let (font, _) = self.title_look(theme::tokens(ui.ctx()));
         if title_room >= theme::TICKET_TITLE_MIN
             || title_room >= text_width(ui.ctx(), &self.row.title, font)
@@ -218,6 +228,20 @@ impl RowView<'_> {
 
     fn shows_points(&self) -> bool {
         !self.row.points.is_empty()
+    }
+
+    fn meta_width(&self, ui: &Ui) -> f32 {
+        let status = if self.shows_status() {
+            let wide = widgets::status_width(ui, &self.row.status);
+            if wide > 0.0 {
+                wide + theme::WIDE_GAP
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        self.look.columns.wide() + status
     }
 
     fn icons_fit_beside(&self, ui: &Ui, line: Option<&TicketUnder<'_>>, room: f32) -> bool {
@@ -253,7 +277,15 @@ impl RowView<'_> {
             .filter(|(_, action)| !self.look.flags.foot_shown || action.is_chat())
     }
 
-    fn wide_head(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32, buttons_cy: f32) -> Head {
+    fn wide_head(
+        &self,
+        ui: &mut Ui,
+        rect: Rect,
+        left: f32,
+        cy: f32,
+        buttons_cy: f32,
+        row_reveal: bool,
+    ) -> Head {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
@@ -273,7 +305,10 @@ impl RowView<'_> {
         };
         let priority = column(columns.priority);
         let points = column(columns.points);
-        let status = column(columns.status);
+        let status = self
+            .shows_status()
+            .then(|| widgets::status_width(ui, &row.status))
+            .and_then(column);
         let tint = |colour: Color32| if calm { t.muted } else { colour };
         if let Some(spot) = priority.filter(|_| self.shows_priority()) {
             let colour = tint(ink(&PRIORITY, &row.ptone, t).unwrap_or(t.muted));
@@ -283,11 +318,11 @@ impl RowView<'_> {
         if let Some(spot) = points.filter(|_| self.shows_points()) {
             self.points(ui, spot);
         }
-        if let Some(spot) = status.filter(|_| self.shows_status()) {
+        if let Some(spot) = status {
             let colour = tint(ink(&STATUS, &row.tone, t).unwrap_or(t.muted));
             widgets::status_in(ui, spot, &row.status, colour, calm || row.tone == "done");
         }
-        let (pressed, detail, buttons_left) = self.buttons(ui, left, right, buttons_cy);
+        let (pressed, detail, buttons_left) = self.buttons(ui, left, right, buttons_cy, row_reveal);
         let title_right = if buttons_cy > cy { right } else { buttons_left };
         let cut = self.key_and_title(ui, left, title_right, cy);
         Head {
@@ -298,14 +333,14 @@ impl RowView<'_> {
         }
     }
 
-    fn narrow_head(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> Head {
+    fn narrow_head(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32, row_reveal: bool) -> Head {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
         let right = (rect.right() - theme::PAD).max(left);
         let cut = self.key_and_title(ui, left, right, cy);
         let cy2 = Self::second_line(rect);
-        let (pressed, detail, buttons_left) = self.buttons(ui, left, right, cy2);
+        let (pressed, detail, buttons_left) = self.buttons(ui, left, right, cy2, row_reveal);
         let meta_right = (buttons_left + theme::WIDE_GAP - theme::SMALL_GAP).max(left);
         let tint = |colour: Color32| if calm { t.muted } else { colour };
         let mut x = left;
@@ -406,7 +441,14 @@ impl RowView<'_> {
         widgets::tooltip(response, words);
     }
 
-    fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, bool, f32) {
+    fn buttons(
+        &self,
+        ui: &mut Ui,
+        left: f32,
+        right: f32,
+        cy: f32,
+        row_reveal: bool,
+    ) -> (Option<usize>, bool, f32) {
         let half = theme::ICON_BUTTON.y / 2.0;
         let strip = Rect::from_min_max(
             Pos2::new(left.min(right), cy - half),
@@ -421,22 +463,49 @@ impl RowView<'_> {
         child.set_clip_rect(strip.intersect(ui.clip_rect()));
         let mut pressed = None;
         let mut detail = false;
-        let mut drew_detail = false;
+        let mut detail_slot: Option<IconSlot> = None;
+        let mut chat_slot: Option<PendingChat<'_>> = None;
         for (n, action) in self.head_actions().rev() {
             child.spacing_mut().item_spacing.x = Self::gap_after(action);
             if self.look.flags.foot_shown {
                 child.allocate_space(theme::ICON_BUTTON);
+            } else if let Some(chat) = action.bare_chat() {
+                let slot = chat.allocate_bare(&mut child);
+                chat_slot = Some(PendingChat {
+                    index: n,
+                    slot,
+                    chat,
+                    hover: action.hover,
+                });
             } else if action.show(&mut child, self.pending) {
                 pressed = Some(n);
             }
-            if action.is_chat() && !drew_detail {
+            if action.is_chat() && detail_slot.is_none() {
                 child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-                detail = detail_button(&mut child, &self.row.key).clicked();
-                drew_detail = true;
+                detail_slot = Some(allocate_detail(&mut child, &self.row.key));
             }
         }
-        if !drew_detail {
-            detail = detail_button(&mut child, &self.row.key).clicked();
+        if detail_slot.is_none() {
+            detail_slot = Some(allocate_detail(&mut child, &self.row.key));
+        }
+        let reveal = row_reveal
+            || detail_slot.as_ref().is_some_and(IconSlot::focused)
+            || chat_slot.as_ref().is_some_and(|c| c.slot.focused());
+        if let Some(slot) = detail_slot {
+            detail = paint_detail(&mut child, slot, &self.row.key, reveal).clicked();
+        }
+        if let Some(pending_chat) = chat_slot {
+            let response = pending_chat
+                .chat
+                .paint_bare(&mut child, pending_chat.slot, reveal);
+            let response = if pending_chat.hover.is_empty() {
+                response
+            } else {
+                widgets::tooltip(response, pending_chat.hover)
+            };
+            if response.clicked() {
+                pressed = Some(pending_chat.index);
+            }
         }
         (pressed, detail, child.min_rect().left() - theme::WIDE_GAP)
     }

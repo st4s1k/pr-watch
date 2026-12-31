@@ -1,6 +1,7 @@
 use crate::controls::{self, Kind};
 use crate::icons::Icon;
 use crate::theme;
+use crate::widgets::IconSlot;
 use egui::{Pos2, Rect, Response, Role, Ui, Vec2, WidgetInfo};
 
 pub struct ChatButton<'a> {
@@ -19,12 +20,34 @@ impl ChatButton<'_> {
     }
 
     pub fn show(&self, ui: &mut Ui) -> Response {
-        let name = self.name();
-        let (response, anchor) = if self.words {
-            Self::worded(ui, &name)
+        self.show_when(ui, true)
+    }
+
+    pub fn show_when(&self, ui: &mut Ui, shown: bool) -> Response {
+        if self.words {
+            let name = self.name();
+            let (response, anchor) = Self::worded(ui, &name);
+            self.paint_dot(ui, &response, anchor);
+            response
         } else {
-            Self::bare(ui, &name)
-        };
+            let slot = self.allocate_bare(ui);
+            self.paint_bare(ui, slot, shown)
+        }
+    }
+
+    pub fn allocate_bare(&self, ui: &mut Ui) -> IconSlot {
+        IconSlot::allocate(ui, &self.name(), theme::ICON_BUTTON)
+    }
+
+    pub fn paint_bare(&self, ui: &mut Ui, slot: IconSlot, shown: bool) -> Response {
+        let name = self.name();
+        let response = slot.paint(ui, Icon::Comment, &name, false, shown || self.unread);
+        let anchor = Rect::from_center_size(response.rect.center(), Vec2::splat(theme::ICON));
+        self.paint_dot(ui, &response, anchor);
+        response
+    }
+
+    fn paint_dot(&self, ui: &Ui, response: &Response, anchor: Rect) {
         if self.unread && ui.is_rect_visible(response.rect) {
             let t = theme::tokens(ui.ctx());
             let center = Pos2::new(anchor.right(), anchor.top());
@@ -34,13 +57,6 @@ impl ChatButton<'_> {
                 .with_clip_rect(ui.clip_rect().union(dot_box))
                 .circle_filled(center, theme::UNREAD_DOT, t.blue);
         }
-        response
-    }
-
-    fn bare(ui: &mut Ui, name: &str) -> (Response, Rect) {
-        let response = crate::widgets::icon_button(ui, Icon::Comment, name, false);
-        let icon = Rect::from_center_size(response.rect.center(), Vec2::splat(theme::ICON));
-        (response, icon)
     }
 
     fn worded(ui: &mut Ui, name: &str) -> (Response, Rect) {

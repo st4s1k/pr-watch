@@ -3,19 +3,17 @@ use crate::tickets::{TicketGroup, TicketRow};
 use eframe::egui::Ui;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
-use prw_ui::widgets;
 use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Columns {
     pub priority: f32,
     pub points: f32,
-    pub status: f32,
 }
 
 impl Columns {
     pub fn wide(&self) -> f32 {
-        [self.priority, self.points, self.status]
+        [self.priority, self.points]
             .into_iter()
             .filter(|wide| *wide > 0.0)
             .map(|wide| wide + theme::WIDE_GAP)
@@ -58,15 +56,6 @@ impl Columns {
                     .map(TicketRow::points_number)
                     .collect(),
                 |ui, word| SplitRow::label_w(ui, word),
-            ),
-            status: widest(
-                shown
-                    .iter()
-                    .copied()
-                    .filter(|row| !row.quiet.status)
-                    .map(|row| row.status.as_str())
-                    .collect(),
-                widgets::status_width,
             ),
         }
     }

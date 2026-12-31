@@ -371,7 +371,8 @@ fn closed_story_subtask_status_takes_no_title_room_until_opened() {
         "closed story changed title room: without {w_without:.2} vs closed {w_closed:.2}"
     );
     assert!(
-        w_open < w_closed - 20.0,
-        "opening story should shrink title room: closed {w_closed:.2} vs open {w_open:.2}"
+        (w_open - w_closed).abs() <= 0.5,
+        "statusless row keeps full title room when another row shows status: closed {w_closed:.2} vs open {w_open:.2}"
     );
+    starting(&h_open, "Waiting for shared environment");
 }

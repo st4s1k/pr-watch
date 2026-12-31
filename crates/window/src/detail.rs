@@ -7,12 +7,12 @@ use crate::foldbody::FoldBody;
 use crate::folds::Folds;
 use crate::handsteps::HandView;
 use crate::inplace::InPlace;
-use crate::liveline::LiveLine;
 use crate::mainview::MainView;
 use crate::myprs::{
-    parts, Card, CardFold, CardReview, CardStep, CardUi, FoldLine, FoldRow, PieceView,
-    PlanCriterion, ReviewCriteria, RowMarkUi,
+    parts, Card, CardFold, CardReview, CardUi, FoldLine, FoldRow, PieceView, PlanCriterion,
+    ReviewCriteria, RowMarkUi,
 };
+use crate::mystages::MyStages;
 use crate::offer::OwnerOffer;
 use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
@@ -28,7 +28,6 @@ use eframe::egui::{
     RichText, Role, ScrollArea, Sense, Stroke, Ui, UiBuilder, WidgetInfo,
 };
 use prw_ui::controls;
-use prw_ui::density::Density;
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::spin::Spin;
 use prw_ui::splitrow::SplitRow;
@@ -116,7 +115,7 @@ impl Detail<'_> {
                         ui.add_space(theme::SECTION_GAP);
                         Self::claim(ui, card);
                         if !card.steps.is_empty() {
-                            Self::steps(ui, &card.steps, &mut outs);
+                            MyStages { steps: &card.steps }.show(ui, &mut outs);
                             ui.add_space(theme::SECTION_GAP);
                         }
                         if let Some(pressed) = CardBar::offers(ui, card, &mut outs) {
@@ -301,59 +300,6 @@ impl Detail<'_> {
                 widgets::refused(ui, why);
             }
         }
-    }
-
-    fn steps(ui: &mut Ui, steps: &[CardStep], outs: &mut Outs) {
-        let t = theme::tokens(ui.ctx());
-        Frame::new()
-            .fill(t.card)
-            .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
-            .corner_radius(theme::corner())
-            .inner_margin(Margin::symmetric(theme::PANE_PAD, theme::PAD_MARGIN))
-            .show(ui, |ui| {
-                if Density::of_ui(ui).is_compact() {
-                    for (at, step) in steps.iter().enumerate() {
-                        if at > 0 {
-                            ui.add_space(theme::ROW_GAP);
-                        }
-                        Self::step_cell(ui, step, outs);
-                    }
-                } else {
-                    Self::step_row(ui, steps, steps.len(), outs);
-                }
-            });
-        LiveLine::show(ui, steps, outs);
-    }
-
-    fn step_row(ui: &mut Ui, steps: &[CardStep], columns: usize, outs: &mut Outs) {
-        ui.columns(columns, |cols| {
-            for (col, step) in cols.iter_mut().zip(steps) {
-                col.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
-                    Self::step_cell(ui, step, outs);
-                });
-            }
-        });
-    }
-
-    fn step_cell(ui: &mut Ui, step: &CardStep, outs: &mut Outs) {
-        let t = theme::tokens(ui.ctx());
-        let (dot_colour, filled) = match step.state.as_str() {
-            "done" => (t.green, true),
-            "stuck" => (t.red, true),
-            "run" => (t.blue, true),
-            "you" => (t.amber, true),
-            "waits" => (t.amber, false),
-            _ => (t.muted, false),
-        };
-        ui.horizontal(|ui| {
-            if step.is_active() {
-                controls::breathing_dot(ui, dot_colour);
-            } else {
-                controls::dot(ui, dot_colour, filled);
-            }
-            ui.label(RichText::new(&step.name).font(theme::semibold(theme::BODY)));
-        });
-        LiveLine::step_fact(ui, step, outs);
     }
 
     fn fold(ui: &mut Ui, card: &Card, fold: &CardFold, outs: &mut Outs) -> Option<CardAction> {

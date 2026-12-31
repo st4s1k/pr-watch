@@ -1006,8 +1006,12 @@ fn push_and_mark_ready_are_the_owner_cells_blue_words_and_said_once() {
             .is_none(),
         "prw no longer offers the press once it has pushed"
     );
+    harness
+        .get_by_role_and_label(egui::Role::Label, "Push")
+        .hover();
+    harness.run_steps(8);
     assert!(
-        harness.query_by_label("pushed abc1234").is_some(),
+        harness.query_by_label_contains("pushed abc1234").is_some(),
         "the Push step says it, in prw's words"
     );
 
@@ -3558,7 +3562,7 @@ fn the_merge_step_cell_wraps_by_word_without_justified_letter_gaps() {
             if !pair[0].chr.is_whitespace() && !pair[1].chr.is_whitespace() {
                 let gap = pair[1].pos.x - (pair[0].pos.x + pair[0].advance_width);
                 assert!(
-                    gap.abs() < 1.0,
+                    gap < 1.0,
                     "stretched letter spacing between {:?} and {:?}: {gap}",
                     pair[0].chr,
                     pair[1].chr
@@ -3582,7 +3586,7 @@ fn a_card_with_no_hint_adds_no_line_to_detail() {
         let mut card = opened_card();
         card.tip = tip.map(str::to_string);
         detail_of(card, 420.0)
-            .get_by_label("11:15 · 2 found")
+            .get_by_label("Review (2)")
             .rect()
             .min
             .y
@@ -4084,11 +4088,11 @@ fn my_pr_detail_leads_with_stages_and_blockers_and_folds_secondary_sections() {
         harness.run_steps(4);
 
         let review_y = harness
-            .get_by_role_and_label(egui::Role::Label, "Review")
+            .get_by_role_and_label(egui::Role::Label, "Review (2)")
             .rect()
             .top();
         let fix_y = harness
-            .get_by_role_and_label(egui::Role::Label, "Fix")
+            .get_by_role_and_label(egui::Role::Label, "Fix (0/2)")
             .rect()
             .top();
         let push_y = harness

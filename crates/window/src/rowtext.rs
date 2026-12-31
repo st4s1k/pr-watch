@@ -114,8 +114,19 @@ impl<'a> RowLink<'a> {
         spot: RowSpot,
         salt: impl Hash + Debug,
     ) -> Rect {
+        Self::show_words_within(ui, words, url, spot, f32::INFINITY, salt)
+    }
+
+    pub fn show_words_within(
+        ui: &mut Ui,
+        words: String,
+        url: &str,
+        spot: RowSpot,
+        max_width: f32,
+        salt: impl Hash + Debug,
+    ) -> Rect {
         let ink = theme::tokens(ui.ctx()).blue;
-        Self::paint_words(ui, words, url, ink, spot, f32::INFINITY, salt)
+        Self::paint_words(ui, words, url, ink, spot, max_width, salt)
     }
 
     fn paint_words(

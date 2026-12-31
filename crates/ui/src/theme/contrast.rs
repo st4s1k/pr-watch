@@ -130,6 +130,39 @@ pub fn contrast(a: Color32, b: Color32) -> f32 {
     ((hi + 0.05) / (lo + 0.05)).to_f32().unwrap_or(1.0)
 }
 
+fn apca_y(c: Color32) -> f64 {
+    let ch = |v: u8| (f64::from(v) / 255.0).powf(2.4);
+    let y = 0.2126729 * ch(c.r()) + 0.7151522 * ch(c.g()) + 0.0721750 * ch(c.b());
+    if y < 0.022 {
+        y + (0.022 - y).powf(1.414)
+    } else {
+        y
+    }
+}
+
+pub fn apca_lc(fg: Color32, bg: Color32) -> f64 {
+    let yt = apca_y(fg);
+    let yb = apca_y(bg);
+    if (yb - yt).abs() < 0.0005 {
+        return 0.0;
+    }
+    if yb > yt {
+        let sapc = (yb.powf(0.56) - yt.powf(0.57)) * 1.14;
+        if sapc < 0.1 {
+            0.0
+        } else {
+            (sapc - 0.027) * 100.0
+        }
+    } else {
+        let sapc = (yb.powf(0.65) - yt.powf(0.62)) * 1.14;
+        if sapc > -0.1 {
+            0.0
+        } else {
+            (sapc + 0.027) * 100.0
+        }
+    }
+}
+
 pub fn ink_on(bg: Color32) -> Color32 {
     on_const(bg)
 }

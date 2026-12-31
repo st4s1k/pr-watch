@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Brightened dark theme muted text and added APCA contrast checks
+
+- **Changed** Muted text in `GitHub Dark` and `Spring Night` is slightly brighter so it stays easy to read on dark panels.
+- **Added** Dark theme tests now check APCA contrast floors and keep a clear step between primary, muted, and faint text.
+
 ### Denied unsafe code across the workspace
 
 - **Changed** Nothing changes for you, only the build checks. `Cargo.toml` now denies `unsafe_code`.

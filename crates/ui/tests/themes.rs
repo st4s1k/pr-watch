@@ -511,39 +511,6 @@ fn oklab_dist_100(a: Color32, b: Color32) -> f64 {
     100.0 * ((l1 - l2).powi(2) + (a1 - a2).powi(2) + (b1 - b2).powi(2)).sqrt()
 }
 
-fn apca_y(c: Color32) -> f64 {
-    let ch = |v: u8| (f64::from(v) / 255.0).powf(2.4);
-    let y = 0.2126729 * ch(c.r()) + 0.7151522 * ch(c.g()) + 0.0721750 * ch(c.b());
-    if y < 0.022 {
-        y + (0.022 - y).powf(1.414)
-    } else {
-        y
-    }
-}
-
-fn apca_lc(fg: Color32, bg: Color32) -> f64 {
-    let yt = apca_y(fg);
-    let yb = apca_y(bg);
-    if (yb - yt).abs() < 0.0005 {
-        return 0.0;
-    }
-    if yb > yt {
-        let sapc = (yb.powf(0.56) - yt.powf(0.57)) * 1.14;
-        if sapc < 0.1 {
-            0.0
-        } else {
-            (sapc - 0.027) * 100.0
-        }
-    } else {
-        let sapc = (yb.powf(0.65) - yt.powf(0.62)) * 1.14;
-        if sapc > -0.1 {
-            0.0
-        } else {
-            -(sapc + 0.027) * 100.0
-        }
-    }
-}
-
 type TokenSnap = (&'static str, [u8; 3]);
 type ThemeSnap = (&'static str, &'static [TokenSnap]);
 
@@ -567,7 +534,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("selected", [45, 62, 47]),
             ("hover", [38, 43, 47]),
             ("text", [232, 237, 237]),
-            ("muted", [173, 184, 187]),
+            ("muted", [175, 186, 189]),
             ("faint", [162, 173, 175]),
             ("dim", [94, 103, 106]),
             ("blue", [108, 184, 255]),
@@ -588,7 +555,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("active_fill", [60, 69, 75]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [232, 237, 237]),
-            ("on_chrome_muted", [173, 184, 187]),
+            ("on_chrome_muted", [175, 186, 189]),
             ("chrome_hover", [38, 43, 47]),
             ("chrome_active", [43, 50, 55]),
             ("guide", [117, 127, 129]),
@@ -705,7 +672,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("selected", [23, 43, 69]),
             ("hover", [45, 50, 57]),
             ("text", [230, 237, 243]),
-            ("muted", [163, 172, 183]),
+            ("muted", [172, 181, 192]),
             ("faint", [151, 160, 171]),
             ("dim", [89, 94, 100]),
             ("blue", [114, 182, 255]),
@@ -726,7 +693,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("active_fill", [55, 60, 67]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [230, 237, 243]),
-            ("on_chrome_muted", [163, 172, 183]),
+            ("on_chrome_muted", [172, 181, 192]),
             ("chrome_hover", [15, 18, 23]),
             ("chrome_active", [28, 32, 37]),
             ("guide", [110, 118, 127]),
@@ -1101,7 +1068,7 @@ fn light_hover_is_nearer_bg_than_selected() {
 fn light_muted_steps_under_text() {
     for scheme in Scheme::of_side(false) {
         let p = scheme.palette;
-        let step = apca_lc(p.text, p.bg) - apca_lc(p.muted, p.bg);
+        let step = theme::apca_lc(p.text, p.bg).abs() - theme::apca_lc(p.muted, p.bg).abs();
         let least = if scheme.id == "gruvboxlight" {
             5.0
         } else {
@@ -1113,6 +1080,74 @@ fn light_muted_steps_under_text() {
             scheme.name
         );
     }
+}
+
+#[test]
+fn apca_lc_matches_apca_w3_reference_pairs() {
+    let dark_on_light = theme::apca_lc(Color32::BLACK, Color32::WHITE);
+    assert!(
+        (dark_on_light - 106.04).abs() < 0.1,
+        "black on white: got {dark_on_light:.2}"
+    );
+    let light_on_dark = theme::apca_lc(Color32::WHITE, Color32::BLACK);
+    assert!(
+        (light_on_dark - (-107.88)).abs() < 0.1,
+        "white on black: got {light_on_dark:.2}"
+    );
+    assert_eq!(theme::apca_lc(Color32::BLACK, Color32::BLACK), 0.0);
+    assert_eq!(theme::apca_lc(Color32::WHITE, Color32::WHITE), 0.0);
+    assert_eq!(
+        theme::apca_lc(theme::hex(0x23292d), theme::hex(0x23292d)),
+        0.0
+    );
+}
+
+#[test]
+fn dark_themes_meet_tiered_apca_floors_and_separation() {
+    let mut short = vec![];
+    for scheme in Scheme::of_side(true) {
+        let p = scheme.palette;
+        for (ground_name, ground) in [("bg", p.bg), ("panel", p.panel)] {
+            let text_lc = theme::apca_lc(p.text, ground);
+            let muted_lc = theme::apca_lc(p.muted, ground);
+            let faint_lc = theme::apca_lc(p.faint, ground);
+            let text_abs = text_lc.abs();
+            let muted_abs = muted_lc.abs();
+            let faint_abs = faint_lc.abs();
+            if text_lc >= 0.0 || text_abs < 75.0 {
+                short.push(format!(
+                    "{}: text on {ground_name} is {text_lc:.2} Lc (need <= -75.0)",
+                    scheme.name
+                ));
+            }
+            if muted_lc >= 0.0 || muted_abs < 60.0 {
+                short.push(format!(
+                    "{}: muted on {ground_name} is {muted_lc:.2} Lc (need <= -60.0)",
+                    scheme.name
+                ));
+            }
+            if faint_lc >= 0.0 || faint_abs < 48.0 {
+                short.push(format!(
+                    "{}: faint on {ground_name} is {faint_lc:.2} Lc (need <= -48.0)",
+                    scheme.name
+                ));
+            }
+            if text_abs <= muted_abs {
+                short.push(format!(
+                    "{}: text ({text_abs:.2}) must exceed muted ({muted_abs:.2}) on {ground_name}",
+                    scheme.name
+                ));
+            }
+            if muted_abs - faint_abs < 5.0 {
+                short.push(format!(
+                    "{}: muted ({muted_abs:.2}) - faint ({faint_abs:.2}) on {ground_name} is {:.2} (< 5.0)",
+                    scheme.name,
+                    muted_abs - faint_abs
+                ));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
 }
 
 #[test]

@@ -8,7 +8,7 @@ use egui::{
 };
 use num_traits::ToPrimitive;
 
-pub use contrast::{contrast, ink_on, off_ink, OFF_INK_PCT};
+pub use contrast::{apca_lc, contrast, ink_on, off_ink, OFF_INK_PCT};
 pub use roles::{Marks, Roles};
 pub use shapes::{
     ChipStyle, ChosenMark, HeadLine, PanelHead, PickedRow, RadioInk, Shapes, SwitchKnob,
@@ -103,7 +103,7 @@ pub const SPRING_NIGHT: Palette = Palette {
     selected: Color32::from_rgb(0x2d, 0x3e, 0x2f),
     hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
     text: Color32::from_rgb(0xe8, 0xed, 0xed),
-    muted: Color32::from_rgb(0xad, 0xb8, 0xbb),
+    muted: Color32::from_rgb(0xaf, 0xba, 0xbd),
     faint: Color32::from_rgb(0xa2, 0xad, 0xaf),
     dim: Color32::from_rgb(0x5e, 0x67, 0x6a),
     blue: Color32::from_rgb(0x6c, 0xb8, 0xff),
@@ -124,7 +124,7 @@ pub const SPRING_NIGHT: Palette = Palette {
     active_fill: Color32::from_rgb(0x3c, 0x45, 0x4b),
     knob: Color32::from_rgb(0xff, 0xff, 0xff),
     on_chrome: Color32::from_rgb(0xe8, 0xed, 0xed),
-    on_chrome_muted: Color32::from_rgb(0xad, 0xb8, 0xbb),
+    on_chrome_muted: Color32::from_rgb(0xaf, 0xba, 0xbd),
     chrome_hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
     chrome_active: Color32::from_rgb(0x2b, 0x32, 0x37),
     guide: Color32::from_rgb(0x75, 0x7f, 0x81),
@@ -152,7 +152,7 @@ pub const SPRING_NIGHT: Palette = Palette {
     power_fill: Color32::from_rgb(0x3b, 0x1c, 0x1b),
     power_edge: Color32::from_rgb(0x8a, 0x4a, 0x47),
     chip_fill: Color32::from_rgb(0x2b, 0x32, 0x37),
-    rail_ink: Color32::from_rgb(0xad, 0xb8, 0xbb),
+    rail_ink: Color32::from_rgb(0xaf, 0xba, 0xbd),
     shapes: Shapes::DEFAULT,
 };
 

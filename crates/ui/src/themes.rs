@@ -144,7 +144,7 @@ pub const GITHUB_DARK: Palette = Palette::from_roles(Roles {
     line: hex(0x30363d),
     selected: hex(0x172b45),
     text: hex(0xe6edf3),
-    muted: hex(0xa3acb7),
+    muted: hex(0xacb5c0),
     faint: hex(0x97a0ab),
     blue: hex(0x72b6ff),
     amber: hex(0xe0a832),

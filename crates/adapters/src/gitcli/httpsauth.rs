@@ -11,6 +11,7 @@ use crate::keychain::Keychain;
 use crate::testenv::TestEnv;
 
 const TEST_GLOBAL_CONFIG: &str = "PRW_TEST_GIT_CONFIG_GLOBAL";
+const TEST_ALLOW_PROTOCOL: &str = "PRW_TEST_GIT_ALLOW_PROTOCOL";
 
 #[cfg(windows)]
 const SYSTEM_PATH: &str =
@@ -188,6 +189,10 @@ impl HttpsAuth {
             {
                 command.env_remove(name);
             }
+        }
+        if let Some(protocol) = TestEnv::var(TEST_ALLOW_PROTOCOL).filter(|value| !value.is_empty())
+        {
+            command.env("GIT_ALLOW_PROTOCOL", protocol);
         }
         if in_agent {
             command.env("PATH", SYSTEM_PATH);

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refuse double-backslash token globs on Unix in guard
+
+- **Fixed** The tool guard on Unix now normalizes double-backslash glob patterns like `sub\\tokens/*` and `sub/tokens\\github` into slash-separated `tokens` paths and refuses them.
+- **Fixed** The tool guard now normalizes backslash `tokens` globs even when the search base path already contains a `tokens` folder.
+
 ### Close git HTTPS auth config and environment bypasses
 
 - **Fixed** `git` commands now clear `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, OpenSSL loader variables, and `GIT_PROXY_SSL_*` variables from the child environment.

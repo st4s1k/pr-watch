@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Remove unsafe allow in session host and close bypasses in codeguard
+
+- **Fixed** Nothing changes for you, only internal safety checks.
+  `crates/adapters/src/session/host.rs` no longer allows `unsafe` code, and `codeguard` now catches stale `allow(unsafe_code)` files, `expect(unsafe_code)` attributes, and mixed `allow` lines.
+
 ### Refuse symlinks and harden Windows log files in private append
 
 - **Fixed** Log file appends on Unix now open with `O_NOFOLLOW` and require a regular file so symlinks cannot redirect log writes or permission changes.

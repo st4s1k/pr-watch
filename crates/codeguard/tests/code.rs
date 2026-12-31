@@ -1516,8 +1516,19 @@ mod code_shape {
     fn allow_lines(file: &str, code: &str) -> Vec<String> {
         code.lines()
             .enumerate()
-            .filter(|(_, line)| line.contains("#[allow(") || line.contains("#![allow("))
-            .filter(|(_, line)| !line.contains("allow(unsafe_code)"))
+            .filter(|(_, line)| {
+                line.contains("#[allow(")
+                    || line.contains("#![allow(")
+                    || line.contains("#[expect(")
+                    || line.contains("#![expect(")
+            })
+            .filter(|(_, line)| {
+                !(super::unsafe_ratchet::is_audited(file)
+                    && matches!(
+                        line.trim(),
+                        "#[allow(unsafe_code)]" | "#![allow(unsafe_code)]"
+                    ))
+            })
             .map(|(at, _)| format!("{file}:{} allow", at + 1))
             .collect()
     }
@@ -2153,7 +2164,28 @@ let s = "#[allow(x)]";
 "##;
         assert_eq!(
             allow_lines("x.rs", &code(text)),
-            vec!["x.rs:2 allow", "x.rs:3 allow"]
+            vec!["x.rs:2 allow", "x.rs:3 allow", "x.rs:4 allow"]
+        );
+        assert_eq!(
+            allow_lines(
+                "dev/board-window/src/x.rs",
+                &code("#![allow(unsafe_code)]\nfn a() {}\n")
+            ),
+            vec!["dev/board-window/src/x.rs:1 allow"]
+        );
+        let audited = "crates/window/src/dock.rs";
+        assert_eq!(
+            allow_lines(audited, &code("#![allow(unsafe_code)]\nfn a() {}\n")),
+            Vec::<String>::new()
+        );
+        let combined = "\n#![allow(unsafe_code)] #[allow(dead_code)]\n#[allow(unsafe_code, dead_code)]\n#[expect(dead_code)]\n";
+        assert_eq!(
+            allow_lines(audited, &code(combined)),
+            vec![
+                "crates/window/src/dock.rs:2 allow",
+                "crates/window/src/dock.rs:3 allow",
+                "crates/window/src/dock.rs:4 allow",
+            ]
         );
     }
 
@@ -8051,12 +8083,13 @@ mod github_workflows {
 }
 
 mod unsafe_ratchet {
-    use super::code_shape::{blank_literals, root, tracked};
+    use super::code_shape::{
+        blank_literals, ident_at, parens, root, skip_space, top_level_split, tracked,
+    };
     use std::path::Path;
 
-    const AUDITED: [&str; 22] = [
+    const AUDITED: [&str; 21] = [
         "crates/adapters/src/session/endpoint/windows.rs",
-        "crates/adapters/src/session/host.rs",
         "crates/adapters/src/session/tests/host.rs",
         "crates/adapters/src/session/tests/launch.rs",
         "crates/adapters/src/session/tests/windows_endpoint.rs",
@@ -8079,6 +8112,10 @@ mod unsafe_ratchet {
         "crates/window/tests/tray.rs",
     ];
 
+    pub(super) fn is_audited(path: &str) -> bool {
+        AUDITED.contains(&path)
+    }
+
     fn is_word_byte(byte: u8) -> bool {
         byte.is_ascii_alphanumeric() || byte == b'_'
     }
@@ -8092,11 +8129,7 @@ mod unsafe_ratchet {
             })
     }
 
-    fn has_unsafe(source: &str) -> bool {
-        let code = blank_literals(source);
-        if code.contains("allow(unsafe_code)") {
-            return true;
-        }
+    fn has_unsafe_item(code: &str) -> bool {
         code.match_indices("unsafe").any(|(at, word)| {
             let before = code[..at].bytes().next_back();
             let after = &code[at + word.len()..];
@@ -8106,6 +8139,79 @@ mod unsafe_ratchet {
         })
     }
 
+    fn contains_unsafe_code_ident(args: &str) -> bool {
+        let b = args.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            let word = ident_at(b, i);
+            if word.is_empty() {
+                i += 1;
+            } else {
+                if word == "unsafe_code" {
+                    return true;
+                }
+                i += word.len();
+            }
+        }
+        false
+    }
+
+    fn attr_allows_unsafe_code(meta: &str) -> bool {
+        let b = meta.as_bytes();
+        let mut i = skip_space(b, 0);
+        while i < b.len() {
+            let name = ident_at(b, i);
+            if name.is_empty() {
+                i += 1;
+                continue;
+            }
+            i += name.len();
+            let after_space = skip_space(b, i);
+            if b.get(after_space) == Some(&b'(') {
+                let (inner, next) = parens(b, after_space);
+                match name {
+                    "allow" | "expect" if contains_unsafe_code_ident(inner) => return true,
+                    "cfg_attr"
+                        if top_level_split(inner, b',')
+                            .into_iter()
+                            .skip(1)
+                            .any(attr_allows_unsafe_code) =>
+                    {
+                        return true;
+                    }
+                    _ => {}
+                }
+                i = next;
+            } else {
+                i = after_space;
+            }
+        }
+        false
+    }
+
+    fn has_unsafe_lint_override(code: &str) -> bool {
+        let b = code.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if b[i] == b'#' {
+                let mut j = skip_space(b, i + 1);
+                if b.get(j) == Some(&b'!') {
+                    j = skip_space(b, j + 1);
+                }
+                if b.get(j) == Some(&b'[') {
+                    let (inner, after) = parens(b, j);
+                    if attr_allows_unsafe_code(inner) {
+                        return true;
+                    }
+                    i = after;
+                    continue;
+                }
+            }
+            i += 1;
+        }
+        false
+    }
+
     fn is_crate_source(path: &str) -> bool {
         path.starts_with("crates/") && Path::new(path).extension().is_some_and(|e| e == "rs")
     }
@@ -8113,7 +8219,11 @@ mod unsafe_ratchet {
     fn unreviewed(files: &[(String, String)], audited: &[&str]) -> Vec<String> {
         files
             .iter()
-            .filter(|(path, source)| has_unsafe(source) && !audited.contains(&path.as_str()))
+            .filter(|(path, source)| {
+                let code = blank_literals(source);
+                (has_unsafe_item(&code) || has_unsafe_lint_override(&code))
+                    && !audited.contains(&path.as_str())
+            })
             .map(|(path, _)| format!("{path}: unsafe outside the audited list"))
             .collect()
     }
@@ -8122,9 +8232,9 @@ mod unsafe_ratchet {
         audited
             .iter()
             .filter(|entry| {
-                !files
-                    .iter()
-                    .any(|(path, source)| path == *entry && has_unsafe(source))
+                !files.iter().any(|(path, source)| {
+                    path == *entry && has_unsafe_item(&blank_literals(source))
+                })
             })
             .map(|entry| format!("{entry}: listed, but holds no unsafe"))
             .collect()
@@ -8138,6 +8248,11 @@ mod unsafe_ratchet {
     fn a_planted_unsafe_outside_the_list_fails() {
         for source in [
             "#[allow(unsafe_code)]\nfn a() {}",
+            "#![expect(unsafe_code)]\nfn a() {}",
+            "#[allow( unsafe_code )]\nfn a() {}",
+            "#[allow(dead_code, unsafe_code)]\nfn a() {}",
+            "#[allow(rust::unsafe_code)]\nfn a() {}",
+            "#![cfg_attr(unix, expect(unsafe_code))]\nfn a() {}",
             "fn a() { unsafe { b() } }",
             "unsafe extern \"C\" { fn b(); }",
             "unsafe impl Send for A {}",
@@ -8173,6 +8288,8 @@ mod unsafe_ratchet {
         assert_eq!(stale(&with, &["crates/x/src/a.rs"]), Vec::<String>::new());
         let without = file("crates/x/src/a.rs", "fn a() {}");
         assert_eq!(stale(&without, &["crates/x/src/a.rs"]).len(), 1);
+        let allow_only = file("crates/x/src/a.rs", "#![allow(unsafe_code)]\nfn a() {}");
+        assert_eq!(stale(&allow_only, &["crates/x/src/a.rs"]).len(), 1);
         assert_eq!(stale(&[], &["crates/x/src/gone.rs"]).len(), 1);
     }
 

@@ -180,6 +180,12 @@ impl GitCli {
         self.run_env(dir, args, &[])
     }
 
+    pub(super) fn run_scrubbed(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+        let mut command = self.command(dir, args);
+        HttpsAuth::scrub_env(&mut command);
+        Self::run_output(command)
+    }
+
     fn run_output(command: Command) -> Result<String, Failed> {
         prw_core::process::run(command, "git", LIMIT)
             .map(|reply| reply.out.trim().to_string())

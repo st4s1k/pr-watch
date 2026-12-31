@@ -237,7 +237,7 @@ impl GitRemote<'_> {
         } else {
             &["remote", "get-url", "--", remote]
         };
-        match self.git.run(dir, args) {
+        match self.git.run_scrubbed(dir, args) {
             Ok(url) if !url.is_empty() => Some(url),
             Ok(_) => None,
             Err(_) => {
@@ -245,7 +245,7 @@ impl GitRemote<'_> {
                     return None;
                 }
                 let key = format!("remote.{remote}.url");
-                match self.git.run(dir, &["config", "--get", &key]) {
+                match self.git.run_scrubbed(dir, &["config", "--get", &key]) {
                     Ok(url) if !url.is_empty() => Some(url),
                     Ok(_) | Err(_) => None,
                 }

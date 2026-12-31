@@ -130,7 +130,7 @@ impl HttpsAuth {
             )
     }
 
-    pub(super) fn apply(&self, command: &mut Command) {
+    pub(super) fn scrub_env(command: &mut Command) {
         let in_agent = prw_core::session::env::in_agent_session();
         for (name, _) in std::env::vars_os() {
             if name
@@ -149,6 +149,10 @@ impl HttpsAuth {
                 global.as_deref().unwrap_or(NULL_CONFIG),
             );
         }
+    }
+
+    pub(super) fn apply(&self, command: &mut Command) {
+        Self::scrub_env(command);
         command.env("GIT_CONFIG_KEY_0", "credential.helper");
         command.env("GIT_CONFIG_VALUE_0", "");
         match &self.header {

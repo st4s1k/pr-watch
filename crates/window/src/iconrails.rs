@@ -80,11 +80,13 @@ impl IconRails<'_> {
             Fold::Open | Fold::Closed => (true, Sense::click()),
             Fold::NoRoom => (false, Sense::hover()),
         };
-        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, theme::TOOL_BUTTON), sense);
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(width, theme::RAIL_FOLD_HEIGHT), sense);
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ready, name));
+        let visual = rect.shrink2(Vec2::new(theme::NO_GAP, theme::RAIL_FOLD_HIT_PAD_Y));
         let lit = ready && response.hovered();
         if lit {
-            ui.painter().rect_filled(rect, theme::corner(), t.hover);
+            ui.painter().rect_filled(visual, theme::corner(), t.hover);
         }
         let ink = if lit {
             t.text
@@ -93,17 +95,19 @@ impl IconRails<'_> {
         } else {
             t.faint
         };
-        let icon_box = Rect::from_min_size(rect.min, Vec2::splat(theme::TOOL_BUTTON));
+        let icon_box = Rect::from_min_size(rect.min, Vec2::new(theme::TOOL_BUTTON, rect.height()));
         icon.paint(
             ui,
-            Rect::from_center_size(icon_box.center(), Vec2::splat(theme::TOOL_ICON)),
+            Rect::from_center_size(icon_box.center(), Vec2::splat(theme::RAIL_FOLD_ICON)),
             ink,
         );
         match fold {
             Fold::Open => {
-                let galley =
-                    ui.painter()
-                        .layout_no_wrap(name.to_owned(), theme::regular(theme::BODY), ink);
+                let galley = ui.painter().layout_no_wrap(
+                    name.to_owned(),
+                    theme::regular(theme::RAIL_FOLD_TEXT),
+                    ink,
+                );
                 let pos = Pos2::new(
                     icon_box.right() + theme::STRIPE_LABEL_LEFT,
                     rect.center().y - galley.size().y / 2.0,
@@ -117,6 +121,17 @@ impl IconRails<'_> {
                 false
             }
         }
+    }
+
+    fn draw_fold_separator(ui: &mut Ui, width: f32) {
+        let t = theme::tokens(ui.ctx());
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, theme::KIT_STROKE), Sense::hover());
+        let y = rect.center().y;
+        ui.painter().line_segment(
+            [Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)],
+            egui::Stroke::new(theme::KIT_STROKE, t.hair),
+        );
+        ui.add_space(theme::ROW_GAP);
     }
 
     fn tool_groups(
@@ -177,7 +192,7 @@ impl IconRails<'_> {
                 if Self::draw_fold_button(ui, true, fold, button_width) {
                     self.app.frame.left_labels = !self.app.frame.left_labels;
                 }
-                ui.add_space(theme::SMALL_GAP);
+                Self::draw_fold_separator(ui, button_width);
                 for view in views {
                     self.view_button(ui, view, labels, button_width);
                 }
@@ -212,7 +227,7 @@ impl IconRails<'_> {
                 if Self::draw_fold_button(ui, false, fold, button_width) {
                     self.app.frame.right_labels = !self.app.frame.right_labels;
                 }
-                ui.add_space(theme::SMALL_GAP);
+                Self::draw_fold_separator(ui, button_width);
                 self.tool_groups(ui, Slot::RightTop, Slot::RightBottom, labels, button_width);
             });
         self.app

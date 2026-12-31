@@ -1,7 +1,10 @@
 use egui::{vec2, Color32, Painter, Pos2, Rect, Ui};
 use egui_kittest::Harness;
-use prw_ui::codespan::{CodeBox, Coded, Laid};
-use prw_ui::theme::{regular, BODY, INLINE_CODE_LINE_EXTRA, INLINE_CODE_SIZE, SPRING_NIGHT};
+use prw_ui::codespan::{CodeBox, CodeJob, Coded, Laid};
+use prw_ui::inline::{InlineText, Piece};
+use prw_ui::theme::{
+    regular, BODY, CODE_GAP_X, CODE_PAD_X, INLINE_CODE_LINE_EXTRA, INLINE_CODE_SIZE, SPRING_NIGHT,
+};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -220,4 +223,158 @@ fn rows_outside_the_clip_give_no_box_and_the_visible_ones_are_the_same() {
     assert_eq!(none.len(), 0);
     assert!(expected.len() >= 2);
     assert_eq!(kept, expected);
+}
+
+#[test]
+fn inline_code_omits_outer_gap_against_punctuation_and_delimiters() {
+    let glyph_at = |laid: &Laid, index: usize| {
+        let g = &laid.galley.rows[0].row.glyphs[index];
+        (g.pos.x, g.pos.x + g.advance_width)
+    };
+    let (
+        trailing_lead,
+        trailing_gap,
+        trailing_inner_pad,
+        open_lead,
+        close_lead,
+        open_gap,
+        close_gap,
+        paren_inner_pad,
+        list_leads,
+        word_leads,
+        adjacent_lead,
+        adjacent_gap,
+        inline_leads,
+    ) = in_a_ui(600.0, move |ui| {
+        let trailing = laid(ui, "In `src/upload.rs:42`, next", 600.0);
+        let trailing_boxes = all_boxes(ui, &trailing);
+        let comma_idx = trailing.galley.text().find(',').unwrap();
+        let (comma_left, _) = glyph_at(&trailing, comma_idx);
+        let (_, code_end_right) = glyph_at(&trailing, comma_idx - 1);
+        let trailing_lead = trailing.galley.job.sections[2].leading_space;
+        let trailing_gap = comma_left - trailing_boxes[0].rect.max.x;
+        let trailing_inner_pad = trailing_boxes[0].rect.max.x - code_end_right;
+
+        let parens = laid(ui, "enforcing (`MAX_RETRIES`) across", 600.0);
+        let paren_boxes = all_boxes(ui, &parens);
+        let open_idx = parens.galley.text().find('(').unwrap();
+        let close_idx = parens.galley.text().find(')').unwrap();
+        let (_, open_right) = glyph_at(&parens, open_idx);
+        let (close_left, _) = glyph_at(&parens, close_idx);
+        let (first_code_left, _) = glyph_at(&parens, open_idx + 1);
+        let open_lead = parens.galley.job.sections[1].leading_space;
+        let close_lead = parens.galley.job.sections[2].leading_space;
+        let open_gap = paren_boxes[0].rect.min.x - open_right;
+        let close_gap = close_left - paren_boxes[0].rect.max.x;
+        let paren_inner_pad = first_code_left - paren_boxes[0].rect.min.x;
+
+        let list = laid(ui, "(e.g. `502`, `503`, `504`)", 600.0);
+        let list_boxes = all_boxes(ui, &list);
+        assert_eq!(list_boxes.len(), 3);
+        let list_leads: Vec<f32> = list
+            .galley
+            .job
+            .sections
+            .iter()
+            .skip(1)
+            .map(|s| s.leading_space)
+            .collect();
+
+        let words = laid(ui, "a `b` c", 600.0);
+        let word_leads = (
+            words.galley.job.sections[1].leading_space,
+            words.galley.job.sections[2].leading_space,
+        );
+
+        let adjacent = laid(ui, "`one``two`", 600.0);
+        let adj_boxes = all_boxes(ui, &adjacent);
+        let adjacent_lead = adjacent.galley.job.sections[1].leading_space;
+        let adjacent_gap = adj_boxes[1].rect.min.x - adj_boxes[0].rect.max.x;
+
+        let mut job = CodeJob::new(regular(BODY), INLINE_CODE_SIZE);
+        let fmt = egui::TextFormat::simple(regular(BODY), Color32::WHITE);
+        job.plain("(", fmt.clone());
+        job.code(ui, "MAX_RETRIES", fmt.clone());
+        job.plain("),", fmt);
+        let inline_laid = job.finish().layout(ui, 600.0);
+        let inline_leads = (
+            inline_laid.galley.job.sections[1].leading_space,
+            inline_laid.galley.job.sections[2].leading_space,
+        );
+
+        let _ = InlineText::draw(
+            ui,
+            &[
+                Piece::Text("(".into()),
+                Piece::Code("MAX_RETRIES".into()),
+                Piece::Text(")".into()),
+            ],
+            Color32::WHITE,
+        );
+
+        (
+            trailing_lead,
+            trailing_gap,
+            trailing_inner_pad,
+            open_lead,
+            close_lead,
+            open_gap,
+            close_gap,
+            paren_inner_pad,
+            list_leads,
+            word_leads,
+            adjacent_lead,
+            adjacent_gap,
+            inline_leads,
+        )
+    });
+
+    assert_eq!(trailing_lead, CODE_PAD_X, "trailing comma omits CODE_GAP_X");
+    assert!(
+        trailing_gap.abs() < 0.25,
+        "trailing comma sits flush against code chip, got gap {trailing_gap}"
+    );
+    assert!(
+        (trailing_inner_pad - CODE_PAD_X).abs() < 0.05,
+        "inner trailing chip pad {trailing_inner_pad} must remain {CODE_PAD_X}"
+    );
+    assert_eq!(open_lead, CODE_PAD_X, "opening paren omits CODE_GAP_X");
+    assert_eq!(close_lead, CODE_PAD_X, "closing paren omits CODE_GAP_X");
+    assert!(
+        open_gap < CODE_GAP_X * 0.5,
+        "opening paren sits tight against code chip (< half CODE_GAP_X), got gap {open_gap}"
+    );
+    assert!(
+        close_gap.abs() < 0.25,
+        "closing paren sits flush against code chip, got gap {close_gap}"
+    );
+    assert!(
+        (paren_inner_pad - CODE_PAD_X).abs() < 0.05,
+        "inner leading chip pad {paren_inner_pad} must remain {CODE_PAD_X}"
+    );
+    let spaced = CODE_PAD_X + CODE_GAP_X;
+    assert_eq!(
+        list_leads,
+        vec![spaced, CODE_PAD_X, spaced, CODE_PAD_X, spaced, CODE_PAD_X],
+        "comma-separated list inside parens keeps leading space gap and omits gap before comma/paren"
+    );
+    assert_eq!(
+        word_leads,
+        (spaced, spaced),
+        "plain words keep CODE_GAP_X on both sides"
+    );
+    assert_eq!(
+        adjacent_lead,
+        2.0 * spaced,
+        "adjacent chips keep full inter-chip spacing"
+    );
+    assert!(
+        adjacent_gap > CODE_GAP_X,
+        "adjacent chips stay separated by inter-chip gap, got {adjacent_gap}"
+    );
+    assert_eq!(
+        inline_leads,
+        (CODE_PAD_X, CODE_PAD_X),
+        "CodeJob direct calls omit outer gaps against delimiters"
+    );
 }

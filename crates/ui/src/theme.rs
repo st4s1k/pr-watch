@@ -57,6 +57,7 @@ pub struct Palette {
     pub on_chrome_muted: Color32,
     pub chrome_hover: Color32,
     pub chrome_active: Color32,
+    pub chrome_edge: Color32,
     pub guide: Color32,
     pub band_hover: Color32,
     pub picked: Color32,
@@ -100,7 +101,7 @@ pub const SPRING_NIGHT: Palette = Palette {
     edge: Color32::from_rgb(0x2c, 0x33, 0x37),
     hair: Color32::from_rgb(0x30, 0x38, 0x3c),
     raised_edge: Color32::from_rgb(0x7c, 0x87, 0x8c),
-    selected: Color32::from_rgb(0x2d, 0x3e, 0x2f),
+    selected: Color32::from_rgb(0x2c, 0x33, 0x3a),
     hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
     text: Color32::from_rgb(0xe8, 0xed, 0xed),
     muted: Color32::from_rgb(0xaf, 0xba, 0xbd),
@@ -127,6 +128,10 @@ pub const SPRING_NIGHT: Palette = Palette {
     on_chrome_muted: Color32::from_rgb(0xaf, 0xba, 0xbd),
     chrome_hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
     chrome_active: Color32::from_rgb(0x2b, 0x32, 0x37),
+    chrome_edge: contrast::derive_chrome_edge(
+        Color32::from_rgb(0x12, 0x14, 0x17),
+        Color32::from_rgb(0xe8, 0xed, 0xed),
+    ),
     guide: Color32::from_rgb(0x75, 0x7f, 0x81),
     band_hover: Color32::from_rgb(0x34, 0x3c, 0x42),
     picked: Color32::from_rgb(0x2b, 0x32, 0x37),
@@ -292,6 +297,10 @@ pub const BOTTOM_MIN: f32 = 140.0;
 pub const BOTTOM_HALF: f32 = 600.0;
 pub const TOOL_BUTTON: f32 = 30.0;
 pub const TOOL_ICON: f32 = 17.0;
+pub const RAIL_FOLD_HEIGHT: f32 = 24.0;
+pub const RAIL_FOLD_HIT_PAD_Y: f32 = 1.0;
+pub const RAIL_FOLD_ICON: f32 = 13.0;
+pub const RAIL_FOLD_TEXT: f32 = MAP_SMALL;
 pub const BAR_PAD_X: i8 = 10;
 pub const BAR_PAD_Y: i8 = 0;
 pub const ICON_BAR_PAD_X: i8 = 5;

@@ -169,6 +169,14 @@ fn each_palettes_text_reads_on_its_ground() {
                 );
             }
         }
+        check(
+            &mut short,
+            scheme.name,
+            "chrome_edge on chrome",
+            p.chrome_edge,
+            p.chrome,
+            3.0,
+        );
         for (ground_name, ground) in [
             ("chrome", p.chrome),
             ("chrome_hover", p.chrome_hover),
@@ -531,7 +539,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [44, 51, 55]),
             ("hair", [48, 56, 60]),
             ("raised_edge", [124, 135, 140]),
-            ("selected", [45, 62, 47]),
+            ("selected", [44, 51, 58]),
             ("hover", [38, 43, 47]),
             ("text", [232, 237, 237]),
             ("muted", [175, 186, 189]),
@@ -577,7 +585,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [78, 82, 84]),
             ("hair", [78, 82, 84]),
             ("raised_edge", [140, 142, 143]),
-            ("selected", [35, 59, 82]),
+            ("selected", [58, 62, 66]),
             ("hover", [69, 72, 74]),
             ("text", [216, 216, 216]),
             ("muted", [192, 196, 201]),
@@ -623,7 +631,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [84, 77, 72]),
             ("hair", [84, 77, 72]),
             ("raised_edge", [152, 141, 120]),
-            ("selected", [47, 62, 56]),
+            ("selected", [63, 59, 56]),
             ("hover", [76, 70, 65]),
             ("text", [235, 219, 178]),
             ("muted", [210, 195, 170]),
@@ -669,7 +677,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [48, 54, 61]),
             ("hair", [48, 54, 61]),
             ("raised_edge", [112, 118, 125]),
-            ("selected", [23, 43, 69]),
+            ("selected", [35, 41, 49]),
             ("hover", [45, 50, 57]),
             ("text", [230, 237, 243]),
             ("muted", [172, 181, 192]),
@@ -715,7 +723,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [82, 88, 112]),
             ("hair", [82, 88, 112]),
             ("raised_edge", [141, 148, 176]),
-            ("selected", [45, 59, 87]),
+            ("selected", [62, 67, 88]),
             ("hover", [73, 78, 100]),
             ("text", [213, 222, 254]),
             ("muted", [200, 209, 239]),
@@ -761,7 +769,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [76, 81, 106]),
             ("hair", [76, 81, 106]),
             ("raised_edge", [138, 144, 172]),
-            ("selected", [40, 55, 84]),
+            ("selected", [56, 60, 82]),
             ("hover", [67, 72, 94]),
             ("text", [213, 222, 253]),
             ("muted", [197, 206, 239]),
@@ -807,7 +815,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [73, 76, 97]),
             ("hair", [73, 76, 97]),
             ("raised_edge", [126, 131, 156]),
-            ("selected", [36, 51, 80]),
+            ("selected", [52, 54, 73]),
             ("hover", [63, 65, 85]),
             ("text", [205, 214, 244]),
             ("muted", [190, 198, 226]),
@@ -853,7 +861,7 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [50, 63, 80]),
             ("hair", [50, 63, 80]),
             ("raised_edge", [120, 130, 143]),
-            ("selected", [22, 51, 72]),
+            ("selected", [40, 51, 64]),
             ("hover", [48, 58, 72]),
             ("text", [224, 230, 237]),
             ("muted", [180, 194, 201]),
@@ -958,7 +966,7 @@ fn spring_matches_d2_values_and_shapes() {
     assert_eq!(spring.bg, spring.panel);
     assert_eq!(spring.side, spring.panel);
     assert_eq!(spring.edge, theme::hex(0xd9e9e9));
-    assert_eq!(spring.selected, theme::hex(0xf1f6f9));
+    assert_eq!(spring.selected, theme::hex(0xebf1f4));
     assert_eq!(spring.brand, theme::hex(0x6db33f));
     assert_eq!(spring.brand_edge, theme::hex(0x4f941c));
     assert_eq!(spring.chip_fill, theme::hex(0x80ea6e));

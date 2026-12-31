@@ -54,6 +54,7 @@ impl UsagePane<'_> {
                         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
                         self.body(ui, &mut go);
                     });
+                ui.add_space(theme::SECTION_BREAK);
             });
         go
     }

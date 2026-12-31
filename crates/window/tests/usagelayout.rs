@@ -261,3 +261,55 @@ fn other_active_sources_heading_shows_only_when_other_sources_exist() {
         "heading {heading:?} should sit above other source row {other_row:?}"
     );
 }
+
+#[test]
+fn usage_pane_scroll_content_keeps_bottom_breathing_room_with_and_without_kinds() {
+    let want = f32::from(prw_ui::theme::PANE_PAD) + prw_ui::theme::SECTION_BREAK;
+    for (with_kinds, final_label) in [
+        (true, "Model per review ›"),
+        (
+            false,
+            "Counts everything: your sessions, the web, the phone. A pass starts only if it fits under each.",
+        ),
+    ] {
+        let mut answer = usage_world();
+        if !with_kinds {
+            answer.kinds.clear();
+        }
+        let mut state = prw_window::usage::UsageState::default();
+        state.set_answer(Some(answer));
+        let mut folds = prw_window::folds::Folds::default();
+        let pane_bottom = std::rc::Rc::new(std::cell::Cell::new(0.0_f32));
+        let pane_bottom_in = std::rc::Rc::clone(&pane_bottom);
+        let mut pane =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(eframe::egui::vec2(520.0, 320.0))
+                .build_ui(move |ui| {
+                    pane_bottom_in.set(ui.available_rect_before_wrap().bottom());
+                    let _ = prw_window::usagepane::UsagePane {
+                        state: &state,
+                        folds: &mut folds,
+                    }
+                    .ui(ui);
+                });
+        pane.run_steps(2);
+        let center = eframe::egui::pos2(260.0, 160.0);
+        pane.hover_at(center);
+        for _ in 0..8 {
+            pane.event(eframe::egui::Event::MouseWheel {
+                unit: eframe::egui::MouseWheelUnit::Point,
+                delta: eframe::egui::vec2(0.0, -400.0),
+                phase: eframe::egui::TouchPhase::Move,
+                modifiers: eframe::egui::Modifiers::NONE,
+                source: eframe::egui::MouseWheelSource::Unknown,
+            });
+            pane.run_steps(2);
+        }
+        let last = pane.get_by_label(final_label).rect();
+        let margin = pane_bottom.get() - last.bottom();
+        assert!(
+            (margin - want).abs() <= 1.5,
+            "with_kinds={with_kinds}: bottom margin after final control ({margin:.2}) should equal PANE_PAD + SECTION_BREAK ({want:.2})"
+        );
+    }
+}

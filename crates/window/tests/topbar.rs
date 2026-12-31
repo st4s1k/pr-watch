@@ -529,6 +529,18 @@ fn top_fill(harness: &Harness<'static, App>, button: egui::Rect) -> Option<egui:
         .next_back()
 }
 
+fn top_stroke(harness: &Harness<'static, App>, button: egui::Rect) -> Option<egui::Stroke> {
+    rect_shapes(harness)
+        .iter()
+        .filter(|one| one.brush.is_none() && one.stroke.width > 0.0)
+        .filter(|one| {
+            one.rect.center().distance(button.center()) < 2.0
+                && (one.rect.size() - button.size()).length() < 6.0
+        })
+        .map(|one| one.stroke)
+        .next_back()
+}
+
 pub(crate) fn icon_ink(
     harness: &Harness<'static, App>,
     button: egui::Rect,
@@ -579,50 +591,95 @@ pub(crate) fn open_in(scheme: &Scheme, world: &str) -> Harness<'static, App> {
 }
 
 #[test]
-fn top_bar_buttons_hover_for_the_chrome_and_power_is_green_off_red_on() {
-    for name in ["Ocean Breeze Light", "Spring Night"] {
-        let scheme = Scheme::ALL.iter().find(|one| one.name == name).unwrap();
-        for (world, power, tone) in [
-            (WORLD, "Shut down", Tone::Red),
-            (OFF, "Power on", Tone::Green),
-        ] {
-            let mut harness = open_in(scheme, world);
-            let t = theme::tokens(&harness.ctx);
-            assert_eq!(t.chrome, scheme.palette.chrome, "{name} is the look");
-            let (ink, ground) = if tone == Tone::Red {
-                (t.red, t.power_fill)
-            } else {
-                (t.on_chrome_tone(tone), t.chrome)
-            };
-            assert!(theme::contrast(ink, ground) >= 3.0, "{name} {power}");
-            assert!(
-                theme::contrast(ink, t.chrome).max(theme::contrast(ground, t.chrome)) >= 3.0,
-                "{name} {power} stands out on the top bar"
-            );
-            let rect = button(&harness, power, false).rect();
-            assert_eq!(icon_ink(&harness, rect), Some(ink), "{name} {power}");
-            let mut hovered = vec![power];
-            if tone == Tone::Red {
-                hovered.push("Check now");
-            }
-            for label in hovered {
-                let rect = button(&harness, label, false).rect();
-                let before = top_fill(&harness, rect);
-                button(&harness, label, false).hover();
-                harness.run_steps(4);
-                assert_ne!(top_fill(&harness, rect), before, "{name} {label}");
-                let shown = if label == "Check now" {
-                    crate::common::painted::words_ink_in(&harness, label, egui::Rect::EVERYTHING)
-                } else {
-                    icon_ink(&harness, rect)
-                };
-                let (shown, under) = (shown.unwrap(), top_fill(&harness, rect).unwrap());
-                assert!(
-                    theme::contrast(shown, under) >= 3.0,
-                    "{name} {label} reads while hovered"
-                );
-            }
-        }
+fn top_bar_buttons_hover_for_the_chrome_and_power_is_neutral_at_rest_red_on_hover() {
+    for scheme in Scheme::ALL {
+        let name = scheme.name;
+        let mut on = open_in(scheme, WORLD);
+        let t = theme::tokens(&on.ctx);
+        assert_eq!(t.chrome, scheme.palette.chrome, "{name} is the look");
+        let rect = button(&on, "Shut down", false).rect();
+        assert_eq!(
+            top_fill(&on, rect),
+            None,
+            "{name} Shut down neutral fill at rest"
+        );
+        assert_eq!(
+            top_stroke(&on, rect),
+            Some(egui::Stroke::new(theme::KIT_STROKE, t.chrome_edge)),
+            "{name} Shut down chrome_edge outline at rest"
+        );
+        assert_eq!(
+            icon_ink(&on, rect),
+            Some(t.on_chrome),
+            "{name} Shut down neutral icon at rest"
+        );
+        assert!(
+            theme::contrast(t.chrome_edge, t.chrome) >= 3.0,
+            "{name} Shut down rest border >= 3:1"
+        );
+        assert!(
+            theme::contrast(t.on_chrome, t.chrome) >= 3.0,
+            "{name} Shut down rest icon >= 3:1"
+        );
+
+        button(&on, "Shut down", false).hover();
+        on.run_steps(4);
+        assert_eq!(
+            top_fill(&on, rect),
+            Some(t.power_fill),
+            "{name} Shut down soft red fill on hover"
+        );
+        assert_eq!(
+            top_stroke(&on, rect),
+            Some(egui::Stroke::new(theme::KIT_STROKE, t.power_edge)),
+            "{name} Shut down red border on hover"
+        );
+        assert_eq!(
+            icon_ink(&on, rect),
+            Some(t.red),
+            "{name} Shut down red icon on hover"
+        );
+        assert!(
+            theme::contrast(t.red, t.power_fill) >= 3.0,
+            "{name} Shut down hover icon reads on power_fill"
+        );
+        assert!(
+            theme::contrast(t.red, t.chrome)
+                .max(theme::contrast(t.power_fill, t.chrome))
+                .max(theme::contrast(t.power_edge, t.chrome))
+                >= 3.0,
+            "{name} Shut down hover stands out on chrome"
+        );
+
+        let mut off = open_in(scheme, OFF);
+        let green = t.on_chrome_tone(Tone::Green);
+        let off_rect = button(&off, "Power on", false).rect();
+        assert_eq!(top_fill(&off, off_rect), None, "{name} Power on rest fill");
+        assert_eq!(
+            icon_ink(&off, off_rect),
+            Some(green),
+            "{name} Power on stays green"
+        );
+        assert!(
+            theme::contrast(green, t.chrome) >= 3.0,
+            "{name} Power on stands out on chrome"
+        );
+        button(&off, "Power on", false).hover();
+        off.run_steps(4);
+        assert_eq!(
+            top_fill(&off, off_rect),
+            Some(t.chrome_hover),
+            "{name} Power on hover fill"
+        );
+        assert_eq!(
+            icon_ink(&off, off_rect),
+            Some(green),
+            "{name} Power on hover icon"
+        );
+        assert!(
+            theme::contrast(green, t.chrome_hover) >= 3.0,
+            "{name} Power on reads while hovered"
+        );
     }
 }
 
@@ -849,35 +906,60 @@ fn interval_arrow_uses_on_chrome_ink() {
 }
 
 #[test]
-fn check_now_uses_main_button_in_top_bar_and_steps_popup_across_themes() {
+fn check_now_is_outlined_in_top_bar_and_keeps_main_button_in_steps_popup_across_themes() {
     for scheme in Scheme::ALL {
         let mut harness = open_in(scheme, WORLD);
         let t = theme::tokens(&harness.ctx);
         let rect = button(&harness, "Check now", false).rect();
         assert_eq!(
             top_fill(&harness, rect),
-            Some(t.main_fill),
-            "{}",
+            None,
+            "{}: top-bar Check now must not use solid main_fill",
+            scheme.name
+        );
+        assert_eq!(
+            top_stroke(&harness, rect),
+            Some(egui::Stroke::new(theme::KIT_STROKE, t.chrome_edge)),
+            "{}: top-bar Check now uses chrome_edge outline",
             scheme.name
         );
         assert_eq!(
             crate::common::words_ink_in(&harness, "Check now", rect),
-            Some(t.main_ink),
-            "{}",
+            Some(t.on_chrome),
+            "{}: top-bar Check now uses on_chrome ink",
+            scheme.name
+        );
+        assert!(
+            theme::contrast(t.chrome_edge, t.chrome) >= 3.0,
+            "{}: Check now edge >= 3:1",
+            scheme.name
+        );
+        assert!(
+            theme::contrast(t.on_chrome, t.chrome) >= 4.5,
+            "{}: Check now ink >= 4.5:1",
             scheme.name
         );
         button(&harness, "Check now", false).hover();
         harness.run_steps(4);
         assert_eq!(
             top_fill(&harness, rect),
-            Some(t.main_hover),
-            "{}",
+            Some(t.chrome_hover),
+            "{}: top-bar Check now hover fill",
+            scheme.name
+        );
+        assert!(
+            theme::contrast(t.on_chrome, t.chrome_hover) >= 4.5,
+            "{}: Check now ink on hover >= 4.5:1",
             scheme.name
         );
 
         harness.get_by_label_contains("2 min ago").click();
         harness.run_steps(4);
-        let popup_rect = button(&harness, "Check now", true).rect();
+        let popup_rect = harness
+            .get_all_by_role_and_label(Role::Button, "Check now")
+            .find(|node| node.rect().top() > theme::BAR)
+            .unwrap_or_else(|| panic!("{} popup Check now", scheme.name))
+            .rect();
         assert_eq!(
             top_fill(&harness, popup_rect),
             Some(t.main_fill),

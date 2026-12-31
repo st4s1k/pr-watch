@@ -224,7 +224,7 @@ impl TopBar<'_> {
 
     fn check_now(&mut self, ui: &mut Ui) -> Response {
         let response = self.check_press().show(ui, |ui, words| {
-            widgets::main_button_high(ui, words, theme::STATUS)
+            widgets::chrome_button_high(ui, words, theme::STATUS)
         });
         if response.clicked() {
             self.app.act(Act::CheckNow);
@@ -251,13 +251,17 @@ impl TopBar<'_> {
                 fill: Color32::TRANSPARENT,
                 edge: green,
                 hover_ink: green,
+                hover_fill: t.chrome_hover,
+                hover_edge: green,
             }
         } else {
             ChromeLook {
-                ink: t.red,
-                fill: t.power_fill,
-                edge: t.power_edge,
-                hover_ink: t.on_chrome_tone(Tone::Red),
+                ink: t.on_chrome,
+                fill: Color32::TRANSPARENT,
+                edge: t.chrome_edge,
+                hover_ink: t.red,
+                hover_fill: t.power_fill,
+                hover_edge: t.power_edge,
             }
         }
     }

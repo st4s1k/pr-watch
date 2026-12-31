@@ -11,11 +11,20 @@ use std::sync::Arc;
 pub struct CodeJob {
     job: LayoutJob,
     code: Vec<bool>,
-    owed: f32,
+    after_code: bool,
+    after_opener: bool,
     plain_font: FontId,
     code_size: f32,
     line: Option<f32>,
     row_height: Option<f32>,
+}
+
+fn is_opening_delim(c: char) -> bool {
+    matches!(c, '(' | '[' | '{' | '"' | '\'')
+}
+
+fn is_closing_punct(c: char) -> bool {
+    matches!(c, ',' | '.' | ';' | ':' | '!' | '?' | ')' | ']' | '}')
 }
 
 pub struct Coded {
@@ -40,7 +49,8 @@ impl CodeJob {
         Self {
             job: LayoutJob::default(),
             code: Vec::new(),
-            owed: 0.0,
+            after_code: false,
+            after_opener: false,
             plain_font,
             code_size,
             line: None,
@@ -80,8 +90,18 @@ impl CodeJob {
         if text.is_empty() {
             return self;
         }
-        let lead = std::mem::take(&mut self.owed);
+        let lead = if self.after_code {
+            if text.chars().next().is_some_and(is_closing_punct) {
+                theme::CODE_PAD_X
+            } else {
+                theme::CODE_PAD_X + theme::CODE_GAP_X
+            }
+        } else {
+            0.0
+        };
         self.push(text, lead, format, false);
+        self.after_code = false;
+        self.after_opener = text.chars().last().is_some_and(is_opening_delim);
         self
     }
 
@@ -98,9 +118,16 @@ impl CodeJob {
             valign: Align::Max,
             ..format
         };
-        let lead = std::mem::take(&mut self.owed) + theme::CODE_GAP_X + theme::CODE_PAD_X;
+        let lead = if self.after_code {
+            2.0 * (theme::CODE_PAD_X + theme::CODE_GAP_X)
+        } else if self.after_opener {
+            theme::CODE_PAD_X
+        } else {
+            theme::CODE_GAP_X + theme::CODE_PAD_X
+        };
         self.push(text, lead, format, true);
-        self.owed = theme::CODE_PAD_X + theme::CODE_GAP_X;
+        self.after_code = true;
+        self.after_opener = false;
         self
     }
 
@@ -117,10 +144,10 @@ impl CodeJob {
     }
 
     pub fn finish(mut self) -> Coded {
-        if self.owed > 0.0 {
+        if self.after_code {
             let format = TextFormat::simple(self.plain_font.clone(), Color32::TRANSPARENT);
-            let owed = std::mem::take(&mut self.owed);
-            self.push("", owed, format, false);
+            self.after_code = false;
+            self.push("", theme::CODE_PAD_X + theme::CODE_GAP_X, format, false);
         }
         if let Some(row_height) = self.row_height {
             for (section, is_code) in self.job.sections.iter_mut().zip(&self.code) {

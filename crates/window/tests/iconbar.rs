@@ -558,8 +558,16 @@ fn standard_build_has_no_dev_tools_switch_lanes_or_dev_separators() {
         harness.state().frame.right_bottom.tools.is_empty(),
         "standard build has no dev tools"
     );
-    let left_bar = button_rect(&harness, "My PRs").expand2(vec2(40.0, 400.0));
-    let right_bar = button_rect(&harness, "Repos").expand2(vec2(40.0, 400.0));
+    let my_prs = button_rect(&harness, "My PRs");
+    let repos = button_rect(&harness, "Repos");
+    let left_bar = Rect::from_min_max(
+        pos2(my_prs.left() - 40.0, my_prs.top()),
+        pos2(my_prs.right() + 40.0, my_prs.bottom() + 400.0),
+    );
+    let right_bar = Rect::from_min_max(
+        pos2(repos.left() - 40.0, repos.top()),
+        pos2(repos.right() + 40.0, repos.bottom() + 400.0),
+    );
     let has_separator = |bar: eframe::egui::Rect| {
         harness
             .output()
@@ -576,6 +584,86 @@ fn standard_build_has_no_dev_tools_switch_lanes_or_dev_separators() {
     };
     assert!(!has_separator(right_bar), "no separator in right stripe");
     assert!(!has_separator(left_bar), "no separator in left stripe");
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn hide_labels_renders_quiet_chrome_with_24px_hit_target_and_hairline() {
+    let harness = open();
+    let t = theme::tokens(&harness.ctx);
+    let hide = harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
+        .rect();
+    assert!(
+        (hide.height() - 24.0).abs() < 0.01,
+        "Hide labels hit rect height must be 24 px, got {}",
+        hide.height()
+    );
+    let text_shape = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text() == "Hide labels" => Some(text),
+            _ => None,
+        })
+        .expect("Hide labels text painted");
+    let section = &text_shape.galley.job.sections[0];
+    assert!(
+        (section.format.font_id.size - theme::MAP_SMALL).abs() < 0.01,
+        "Hide labels text size must be 11.5 px, got {}",
+        section.format.font_id.size
+    );
+    let ink = if section.format.color == eframe::egui::Color32::PLACEHOLDER {
+        text_shape
+            .override_text_color
+            .unwrap_or(eframe::egui::Color32::TRANSPARENT)
+    } else {
+        section.format.color
+    };
+    assert_eq!(ink, t.muted, "Hide labels uses muted ink at rest");
+
+    let reviews = button_rect(&harness, "PR reviews");
+    let left_gap = Rect::from_min_max(
+        pos2(hide.left() - 2.0, hide.bottom()),
+        pos2(hide.right() + 2.0, reviews.top()),
+    );
+    let has_hairline = |zone: Rect| {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .any(|clipped| match &clipped.shape {
+                Shape::LineSegment { points, .. } => {
+                    (points[0].y - points[1].y).abs() < 1.0
+                        && zone.contains(points[0])
+                        && zone.contains(points[1])
+                }
+                _ => false,
+            })
+    };
+    assert!(
+        has_hairline(left_gap),
+        "left rail must draw hairline separator between Hide labels ({hide:?}) and PR reviews ({reviews:?})"
+    );
+
+    let show = harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Show labels")
+        .rect();
+    assert!(
+        (show.height() - 24.0).abs() < 0.01,
+        "Show labels hit rect height must be 24 px, got {}",
+        show.height()
+    );
+    let repos = button_rect(&harness, "Repos");
+    let right_gap = Rect::from_min_max(
+        pos2(show.left() - 2.0, show.bottom()),
+        pos2(show.right() + 2.0, repos.top()),
+    );
+    assert!(
+        has_hairline(right_gap),
+        "right rail must draw hairline separator between Show labels ({show:?}) and Repos ({repos:?})"
+    );
 }
 
 #[cfg(feature = "plus")]

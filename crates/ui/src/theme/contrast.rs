@@ -123,6 +123,18 @@ pub(super) const fn derive_light_red_edge(
     red
 }
 
+pub(super) const fn derive_chrome_edge(chrome: Color32, on_chrome: Color32) -> Color32 {
+    let mut pct = 1;
+    while pct <= 100 {
+        let cand = mix(chrome, on_chrome, pct);
+        if contrast_at_least(cand, chrome, 305) {
+            return cand;
+        }
+        pct += 1;
+    }
+    on_chrome
+}
+
 pub fn contrast(a: Color32, b: Color32) -> f32 {
     let la = lum_millionths(a).to_f64().unwrap_or(1_000_000.0) / 1_000_000.0;
     let lb = lum_millionths(b).to_f64().unwrap_or(1_000_000.0) / 1_000_000.0;

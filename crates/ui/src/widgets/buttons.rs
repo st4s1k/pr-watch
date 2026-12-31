@@ -144,15 +144,16 @@ pub struct ChromeLook {
     pub fill: Color32,
     pub edge: Color32,
     pub hover_ink: Color32,
+    pub hover_fill: Color32,
+    pub hover_edge: Color32,
 }
 
 pub fn chrome_icon_button(ui: &mut Ui, icon: Icon, name: &str, look: &ChromeLook) -> Response {
-    let t = theme::tokens(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(theme::ICON_BUTTON, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
     let hovered = response.hovered() || theme::forced_hover(ui.ctx());
     let (ink, fill, edge) = if hovered {
-        (look.hover_ink, t.chrome_hover, look.hover_ink)
+        (look.hover_ink, look.hover_fill, look.hover_edge)
     } else {
         (look.ink, look.fill, look.edge)
     };
@@ -254,6 +255,54 @@ fn paint_chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
         ink,
     );
     focus_if(ui, &response, rect, theme::corner());
+    if enabled {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    }
+}
+
+pub fn chrome_button_high(ui: &mut Ui, words: &str, height: f32) -> Response {
+    solid_when_disabled(ui, |ui| paint_chrome_button(ui, words, height))
+}
+
+fn paint_chrome_button(ui: &mut Ui, words: &str, height: f32) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let enabled = ui.is_enabled();
+    let disabled = disabled_look(t);
+    let ink = if enabled { t.on_chrome } else { disabled.ink };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(words.to_owned(), theme::semibold(theme::BODY), ink);
+    let size = egui::vec2(galley.size().x + theme::SMALL_GAP * 2.0, height);
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(size, sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, words));
+    let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
+    let fill = match (enabled, hovered) {
+        (false, _) => disabled.fill,
+        (true, true) => t.chrome_hover,
+        (true, false) => Color32::TRANSPARENT,
+    };
+    let edge = match (enabled, hovered) {
+        (false, _) => disabled.edge,
+        (true, true) => t.on_chrome,
+        (true, false) => t.chrome_edge,
+    };
+    ui.painter().rect(
+        rect,
+        theme::corner(),
+        fill,
+        Stroke::new(theme::KIT_STROKE, edge),
+        egui::StrokeKind::Inside,
+    );
+    focus_if(ui, &response, rect, theme::corner());
+    let at = rect.center() - galley.size() / 2.0;
+    ui.painter().galley(at, galley, ink);
     if enabled {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {

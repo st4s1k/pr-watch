@@ -192,7 +192,12 @@ fn wears_power_fill<S>(harness: &Harness<'static, S>, name: &str) {
 
 #[test]
 fn danger_press_wears_power_fill() {
-    wears_power_fill(&panel("fill-power.json", PANEL), "Shut down");
+    let mut power = panel("fill-power.json", PANEL);
+    power
+        .get_by_role_and_label(Role::Button, "Shut down")
+        .hover();
+    power.run_steps(4);
+    wears_power_fill(&power, "Shut down");
     wears_power_fill(&shut_down("fill-shut-down.json"), "Shut down");
     wears_power_fill(&uninstall("fill-uninstall.json"), "Uninstall");
 }

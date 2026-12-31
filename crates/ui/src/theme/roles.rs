@@ -1,7 +1,8 @@
 use egui::Color32;
 
 use super::contrast::{
-    derive_light_raised_edge, derive_light_red_edge, derive_raised_edge, on_const,
+    derive_chrome_edge, derive_light_raised_edge, derive_light_red_edge, derive_raised_edge,
+    on_const,
 };
 use super::{
     hex, is_dark, luma, mix, ChipStyle, ChosenMark, HeadLine, Palette, PanelHead, PickedRow,
@@ -90,6 +91,7 @@ impl Palette {
             ("on_chrome_muted", self.on_chrome_muted),
             ("chrome_hover", self.chrome_hover),
             ("chrome_active", self.chrome_active),
+            ("chrome_edge", self.chrome_edge),
             ("guide", self.guide),
         ]
     }
@@ -231,6 +233,7 @@ impl Palette {
         p.on_chrome_muted = on_chrome_muted;
         p.chrome_hover = chrome_hover;
         p.chrome_active = chrome_active;
+        p.chrome_edge = derive_chrome_edge(r.chrome, on_chrome);
         p.guide = mix(r.line, r.faint, if dark { 60 } else { 62 });
         p.band_hover = fill;
         p.picked = r.raised;
@@ -305,7 +308,7 @@ impl Palette {
         p.code_bg = third;
         p.well = hex(0xf8fbfc);
         p.stripe = hex(0xfafcfd);
-        p.selected = hex(0xf1f6f9);
+        p.selected = hex(0xebf1f4);
         p.picked = p.selected;
         p.hover = hex(0xf7fafb);
         p.band_hover = p.hover;
@@ -322,6 +325,7 @@ impl Palette {
         p.faint = hex(0x5f6d6a);
         p.on_chrome = p.text;
         p.on_chrome_muted = p.muted;
+        p.chrome_edge = derive_chrome_edge(p.chrome, p.on_chrome);
         p.dim = mix(hex(0xf6f9f9), p.text, 35);
         p.blue = hex(0x086dc3);
         p.builds = p.blue;

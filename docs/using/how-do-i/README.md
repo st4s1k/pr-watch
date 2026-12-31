@@ -13,7 +13,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   often inside and outside them. [More](../../configuration/checking/README.md)
 - **Stop the PR checks for a while**: pick **Manual** in the same menu, so only **Check now** checks. Updates still
   run. [More](../header/README.md#how-often-it-checks-the-picker)
-- **Turn the watcher off**: press the red power button, **Shut down**. No checks, reviews or updates run, even after
+- **Turn the watcher off**: press the power button, **Shut down**. No checks, reviews or updates run, even after
   a restart, until you press **Power on**. [More](../header/README.md#check-now-and-power)
 - **Know when a repo does not read**: look at the dot before each repo in **Repos**. Red means `main`'s checks failed or the read failed.
   [More](../repos/README.md)

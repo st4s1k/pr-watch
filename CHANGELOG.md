@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Polished top bar, row selection, rail toggle, Usage, and inline code
+- **Changed** The top bar stays calm at rest so alerts stand out. `Check now` uses a neutral outline, and `Power` turns red only on hover while running.
+- **Changed** Selected rows use a neutral tint across all themes so status bars and labels stay clear.
+- **Changed** The `Hide labels` rail toggle uses smaller muted text, a hairline divider, and a 24 px click target.
+- **Changed** The `Usage` pane adds bottom space so the last control sits cleanly above the footer.
+- **Fixed** Inline code chips sit flush beside punctuation and brackets instead of leaving extra space.
+
 ### Open local Windows drive file links in chat and notes
 
 - **Fixed** Clicking a local Windows drive link like `file://C:\work\plan.md` in chat, drafts, or release notes now opens the file while network shares stay blocked.

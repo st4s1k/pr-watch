@@ -228,7 +228,9 @@ ticket-workflow jira create <body.md> --project <KEY> --type Task --like <recent
   those are planning choices, say so. A field the screen lacks is left to Jira's default.
 - `--dry-run` first: check the summary, the copied fields, and the unwrapped text.
 - After: re-read the issue (fields, links, criteria line breaks), move the body to `<service>/<EPIC>/<ROOT>/<KEY>.md` (section 8), fetch the
-  XML there, and link the key where the work came from (the review thread, WORK.md).
+  XML there, and link the key where the work came from (the review thread, WORK.md). When the new ticket has an
+  `is blocked by` link, transition its status to `Blocked` right after creation (e.g. `ticket-workflow jira transition <KEY> 23`),
+  because a blocked ticket left in `Open` looks ready to pick up on the board (the maintainer, 2026-12-31).
 - A later change to the body of a ticket that exists: follow `jira-ticket` §4d, which says what may be edited and how.
 
 ## In PR Watch's New ticket chat
@@ -253,7 +255,8 @@ or asks you in chat. Never run `ticket-workflow jira create` or `ticket-workflow
 - `... edit <KEY>` when your user asks to rewrite a ticket that exists: its summary and body then show before and after.
   An edit takes the summary, body and sprint only.
 - `... create` (or `... create anyway` when a similar ticket exists) and `... update`: create or update the ticket in
-  Jira when your user asks in chat.
+  Jira when your user asks in chat. Right after creation, if the ticket has an `is blocked by` link, run
+  `ticket-workflow jira transition <KEY> 23` so its status is `Blocked` (the maintainer, 2026-12-31).
 
 Why: on 2026-10-17, seeing too many fields, the maintainer asked to rely on `write-ticket` to fill values automatically.
 

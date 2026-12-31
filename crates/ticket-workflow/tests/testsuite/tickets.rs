@@ -4325,8 +4325,9 @@ mod tickets_round {
         );
         assert_eq!(all["ok"], true, "{all}");
         let typed = || std::fs::read_to_string(w.log("round")).unwrap_or_default();
-        assert!(common::wait(|| typed().contains("round of questions")));
+        assert!(common::wait(|| typed().contains("Go on with PRJ-3001")));
         let told = typed();
+        assert!(told.contains("round of questions"), "{told}");
         assert!(
             told.contains("Their answer: mine"),
             "a written answer stays: {told}"

@@ -1031,3 +1031,47 @@ fn promote_private_files_drops_leftover_slack_file_without_promoting_to_github()
     );
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
 }
+
+#[test]
+fn startup_cleanup_removes_leftover_slack_from_store_and_keeps_github_and_jira() {
+    let dir = temp_tokens_dir("leftover-slack-startup");
+    let mock = FakeSecretStore::new(StoreRule::Working);
+    mock.seed("pr-watch-slack", "slack", "xoxp-leftover-token");
+    mock.seed("pr-watch-github", "github.com", "ghp-real-token");
+    mock.seed(
+        "pr-watch-jira",
+        "jira",
+        r#"{"email":"me@example.test","token":"jira-token"}"#,
+    );
+    let store = TokenStore::with_local_cache(mock, Some(dir.clone()));
+
+    store.run_startup_cleanup(None);
+
+    assert_eq!(
+        store.get_item("pr-watch-slack", "slack", "slack").unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .get_item("pr-watch-github", "github.com", "github.com")
+            .unwrap()
+            .unwrap()
+            .value,
+        "ghp-real-token"
+    );
+    assert_eq!(
+        store.get_jira_owner_only().unwrap().unwrap().login.token,
+        "jira-token"
+    );
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+#[test]
+fn startup_cleanup_ignores_store_errors_when_forgetting_leftover_slack() {
+    let store = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::FailAll("keychain locked")),
+        None,
+    );
+
+    store.run_startup_cleanup(None);
+}

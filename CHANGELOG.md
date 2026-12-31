@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Remove leftover Slack credentials from the password store
+
+- **Fixed** PR Watch now removes any leftover `pr-watch-slack` credential from your password store on startup.
+  A full `pr-watch uninstall` without `--keep` also deletes it and stays quiet when no Slack credential exists.
+
 ### Calm PR and ticket rows with hover actions and a compact Detail stage strip
 
 - **Changed** Row **Detail** and **Chat** buttons on **My PRs**, **PR reviews**, and **My tickets** stay hidden at

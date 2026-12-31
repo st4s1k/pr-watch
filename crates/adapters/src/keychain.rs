@@ -18,6 +18,8 @@ use jira::{JiraLoginData, KeptJira, ACCOUNT_JIRA, SERVICE_JIRA};
 use store::{SecretStore, SystemStore};
 
 const SERVICE_GITHUB: &str = "pr-watch-github";
+const LEGACY_SERVICE_SLACK: &str = "pr-watch-slack";
+const LEGACY_ACCOUNT_SLACK: &str = "slack";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct CacheKey {
@@ -325,7 +327,7 @@ impl<S: SecretStore> TokenStore<S> {
                 }
                 continue;
             }
-            if name == "slack" || entry.account == "slack" {
+            if name == LEGACY_ACCOUNT_SLACK || entry.account == LEGACY_ACCOUNT_SLACK {
                 if let Err(why) = files.remove(&name) {
                     tracing::warn!(%why, "could not remove leftover Slack private token file");
                 }
@@ -336,6 +338,24 @@ impl<S: SecretStore> TokenStore<S> {
             {
                 tracing::warn!(account = %entry.account, %why, "could not promote token from private file");
             }
+        }
+    }
+
+    pub(crate) fn forget_legacy_slack(&self) -> Result<(), Failed> {
+        self.forget_item(
+            LEGACY_SERVICE_SLACK,
+            LEGACY_ACCOUNT_SLACK,
+            LEGACY_ACCOUNT_SLACK,
+        )
+    }
+
+    pub(crate) fn run_startup_cleanup(&self, old_jira_file: Option<&Path>) {
+        if let Some(old_file) = old_jira_file {
+            self.migrate_old_jira_from(old_file);
+        }
+        self.promote_private_files();
+        if let Err(why) = self.forget_legacy_slack() {
+            tracing::warn!(%why, "could not remove leftover Slack credential");
         }
     }
 
@@ -485,11 +505,12 @@ impl Keychain {
     }
 
     pub fn on_start(&self) {
-        let store = self.store();
-        if let Some(old_file) = jira::old_credentials_file() {
-            store.migrate_old_jira_from(&old_file);
-        }
-        store.promote_private_files();
+        self.store()
+            .run_startup_cleanup(jira::old_credentials_file().as_deref());
+    }
+
+    pub fn forget_legacy_slack(&self) -> Result<(), Failed> {
+        self.store().forget_legacy_slack()
     }
 
     pub fn get_jira(&self) -> Result<Option<KeptJira>, Failed> {

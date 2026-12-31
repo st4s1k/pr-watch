@@ -24,4 +24,8 @@ impl Tokens for HostTokens {
     fn forget_jira(&self) -> Result<(), Failed> {
         Keychain::in_dir(&self.state_dir).forget_jira()
     }
+
+    fn clean_legacy_slack(&self) -> Result<(), Failed> {
+        Keychain::in_dir(&self.state_dir).forget_legacy_slack()
+    }
 }

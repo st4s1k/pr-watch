@@ -152,4 +152,8 @@ impl Tokens for NoTokens {
     fn forget_jira(&self) -> Result<(), prw_core::process::Failed> {
         Ok(())
     }
+
+    fn clean_legacy_slack(&self) -> Result<(), prw_core::process::Failed> {
+        Ok(())
+    }
 }

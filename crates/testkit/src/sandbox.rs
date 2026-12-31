@@ -253,11 +253,16 @@ impl Sandbox {
     }
 
     pub fn jira_login(&self) {
-        let mut items = self.github_tokens();
-        items.insert(
-            "pr-watch-jira/jira".into(),
-            json!(r#"{"email":"me@example.test","token":"secret-token"}"#),
+        self.security_item(
+            "pr-watch-jira",
+            "jira",
+            r#"{"email":"me@example.test","token":"secret-token"}"#,
         );
+    }
+
+    pub fn security_item(&self, service: &str, account: &str, value: &str) {
+        let mut items = self.github_tokens();
+        items.insert(format!("{service}/{account}"), json!(value));
         fs::write(self.security_store(), Value::Object(items).to_string())
             .unwrap_or_else(|why| panic!("the keychain store: {why}"));
     }

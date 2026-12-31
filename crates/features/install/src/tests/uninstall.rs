@@ -89,9 +89,11 @@ impl Sessions for Untouched {
 struct FakeTokens {
     github_calls: Mutex<Vec<String>>,
     jira_calls: Mutex<usize>,
+    legacy_slack_calls: Mutex<usize>,
     require_exists: Option<PathBuf>,
     fail_github: HashMap<String, String>,
     fail_jira: Option<String>,
+    fail_legacy_slack: Option<String>,
 }
 
 impl FakeTokens {
@@ -101,6 +103,10 @@ impl FakeTokens {
 
     fn jira_calls(&self) -> usize {
         *self.jira_calls.lock().unwrap()
+    }
+
+    fn legacy_slack_calls(&self) -> usize {
+        *self.legacy_slack_calls.lock().unwrap()
     }
 }
 
@@ -128,6 +134,20 @@ impl Tokens for FakeTokens {
         }
         *self.jira_calls.lock().unwrap() += 1;
         if let Some(why) = &self.fail_jira {
+            return Err(Failed::Said(why.clone()));
+        }
+        Ok(())
+    }
+
+    fn clean_legacy_slack(&self) -> Result<(), Failed> {
+        if let Some(path) = &self.require_exists {
+            assert!(
+                path.exists(),
+                "config must still exist when forgetting leftover Slack"
+            );
+        }
+        *self.legacy_slack_calls.lock().unwrap() += 1;
+        if let Some(why) = &self.fail_legacy_slack {
             return Err(Failed::Said(why.clone()));
         }
         Ok(())
@@ -238,6 +258,12 @@ fn keep_off_forgets_each_host_and_jira_before_removing_config() {
 
     assert_eq!(tokens.github_calls(), ["ghe.corp.example", "github.com"]);
     assert_eq!(tokens.jira_calls(), 1);
+    assert_eq!(tokens.legacy_slack_calls(), 1);
+    assert!(
+        !done.lines.iter().any(|line| line.contains("Slack")),
+        "{:?}",
+        done.lines
+    );
     assert!(
         done.lines
             .iter()
@@ -283,9 +309,13 @@ fn keep_on_leaves_tokens_untouched_and_unmentioned() {
 
     assert_eq!(tokens.github_calls(), Vec::<String>::new());
     assert_eq!(tokens.jira_calls(), 0);
+    assert_eq!(tokens.legacy_slack_calls(), 0);
     assert!(
         !done.lines.iter().any(|line| {
-            line.contains("GitHub token") || line.contains("Jira login") || line.contains("revoke")
+            line.contains("GitHub token")
+                || line.contains("Jira login")
+                || line.contains("Slack")
+                || line.contains("revoke")
         }),
         "{:?}",
         done.lines
@@ -312,6 +342,12 @@ fn dry_run_with_keep_off_lists_tokens_and_deletes_nothing() {
 
     assert_eq!(tokens.github_calls(), Vec::<String>::new());
     assert_eq!(tokens.jira_calls(), 0);
+    assert_eq!(tokens.legacy_slack_calls(), 0);
+    assert!(
+        !done.lines.iter().any(|line| line.contains("Slack")),
+        "{:?}",
+        done.lines
+    );
     assert!(
         done.lines
             .iter()
@@ -338,6 +374,37 @@ fn dry_run_with_keep_off_lists_tokens_and_deletes_nothing() {
 }
 
 #[test]
+fn a_failing_legacy_slack_delete_is_reported_without_blocking_uninstall() {
+    let (home, _) = home("uninstall-tokens-slack-fail");
+    let state = default_folder(&home);
+    write_hosts_config(&state);
+    let tokens = FakeTokens {
+        fail_legacy_slack: Some("keychain locked".into()),
+        ..FakeTokens::default()
+    };
+    let ask = Ask {
+        keep: false,
+        dry: false,
+        leave_app: false,
+    };
+
+    let done = Uninstall::new(&state, &NO_SESSIONS, &tokens, &ask)
+        .run()
+        .unwrap();
+
+    assert_eq!(tokens.legacy_slack_calls(), 1);
+    assert!(
+        done.lines
+            .iter()
+            .any(|line| line == "Slack token: not removed: keychain locked"),
+        "{:?}",
+        done.lines
+    );
+    assert!(!state.exists());
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
 fn a_failing_token_delete_is_reported_and_the_rest_still_goes() {
     let (home, _) = home("uninstall-tokens-fail");
     let state = default_folder(&home);
@@ -359,6 +426,12 @@ fn a_failing_token_delete_is_reported_and_the_rest_still_goes() {
 
     assert_eq!(tokens.github_calls(), ["ghe.corp.example", "github.com"]);
     assert_eq!(tokens.jira_calls(), 1);
+    assert_eq!(tokens.legacy_slack_calls(), 1);
+    assert!(
+        !done.lines.iter().any(|line| line.contains("Slack")),
+        "{:?}",
+        done.lines
+    );
     assert!(
         done.lines
             .iter()

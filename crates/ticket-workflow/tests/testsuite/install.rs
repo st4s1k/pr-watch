@@ -804,6 +804,7 @@ fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
     w.s.github_token("github.com", Some("tok-gh"));
     w.s.github_token("ghe.corp.example", Some("tok-ghe"));
     w.s.jira_login();
+    w.s.security_item("pr-watch-slack", "slack", "xoxp-leftover-slack");
     let private_gh = state.join("tokens").join("ghe.corp.example");
     fs::create_dir_all(private_gh.parent().unwrap()).unwrap();
     fs::write(&private_gh, "tok-priv").unwrap();
@@ -851,7 +852,23 @@ fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
                 "-a".into(),
                 "jira".into(),
             ],
+            vec![
+                "delete-generic-password".to_string(),
+                "-s".into(),
+                "pr-watch-slack".into(),
+                "-a".into(),
+                "slack".into(),
+            ],
         ]
+    );
+    assert!(
+        !w.s.github_tokens().contains_key("pr-watch-slack/slack"),
+        "leftover Slack secret should be removed"
+    );
+    assert!(
+        !gone.out.contains("Slack token: removed"),
+        "uninstall should not print Slack noise on success: {}",
+        gone.out
     );
     assert!(!jira_file.exists(), "old Jira login file should be removed");
     assert!(

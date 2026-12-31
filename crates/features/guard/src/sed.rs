@@ -72,7 +72,10 @@ fn parse_addr(bytes: &[u8], start: usize) -> Option<(usize, bool)> {
 
 fn parse_substitute(bytes: &[u8], start: usize) -> Option<usize> {
     let delim = *bytes.get(start)?;
-    if matches!(delim, b'\n' | b'\r' | b'\\' | b'[' | b']' | b';') {
+    if matches!(
+        delim,
+        b'\n' | b'\r' | b'\\' | b'[' | b']' | b';' | b'*' | b'?'
+    ) {
         return None;
     }
     let after_pat = scan_regex(bytes, start + 1, delim, true)?;

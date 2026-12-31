@@ -1099,11 +1099,15 @@ fn ancestor_directory_searches_and_globs_cannot_read_tokens() {
         format!("grep -d recurse . {dir}"),
         format!("grep -drecurse . {dir}"),
         format!("grep -r -e . -e {dir}/* {config_str}"),
+        format!("grep -r -e . -e{dir}/* {config_str}"),
+        format!("grep -r -e . --regexp={dir}/* {config_str}"),
         format!("rg -e . -e {dir}/* {config_str}"),
+        format!("rg -e . -e{dir}/* {config_str}"),
         format!("grep -r -e . -f {dir}/* {config_str}"),
         "git grep --no-index -E '.+|jobs/'z*".into(),
         "git grep --no-index -- ghp_".into(),
         "git grep --no-index -e . -e * config.json".into(),
+        "git grep --no-index -e . --regexp=* config.json".into(),
         "git grep --no-index -e . -f * config.json".into(),
         format!("ls -R {dir}"),
         format!("find {dir} -type f"),
@@ -1352,6 +1356,10 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
         r".[![.a.]\]\outside\*",
         r"sub\**\t[[:digit:]\]o]kens\*",
         r"sub\t[[:digit:]\]o]kens\*",
+        r"sub\tokens\*",
+        r"sub\tokens/*",
+        r"sub\tokens\github",
+        r"sub/t\okens/*",
     ] {
         for bad in [
             json!({"tool_name": "Glob", "tool_input": {"pattern": pattern}, "cwd": &folder}),
@@ -1416,6 +1424,10 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
     for pattern in [
         format!(r"{state_name}\**\t[[:digit:]\]o]kens\*"),
         format!(r"{state_name}\t[[:digit:]\]o]kens\*"),
+        format!(r"{state_name}\tokens\*"),
+        format!(r"{state_name}\tokens/*"),
+        format!(r"{state_name}\tokens\github"),
+        format!(r"{state_name}/t\okens/*"),
     ] {
         for bad in [
             json!({"tool_name": "Glob", "tool_input": {"pattern": &pattern}, "cwd": &parent}),
@@ -1447,5 +1459,28 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
                 out.err
             );
         }
+    }
+}
+
+#[test]
+fn sed_and_attached_pattern_option_unquoted_wildcards_are_refused() {
+    let (s, folder) = world();
+    let lim = json!({"kind": "build", "folders": [&folder]}).to_string();
+
+    for cmd in [
+        "sed s*/*/*",
+        "sed s*/**",
+        "sed s***",
+        "sed -i* 's/a/b/' a.txt",
+        "pgrep *",
+        "grep -e . -e*/* a.txt",
+    ] {
+        let out = bash(&s, &lim, &folder, cmd);
+        assert!(refused(&out), "bash must refuse `{cmd}`: {}", out.err);
+    }
+
+    for cmd in ["sed -n 's/a.*/b/p' a.txt", "grep -e 'a.*' a.txt"] {
+        let out = bash(&s, &lim, &folder, cmd);
+        assert_eq!(out.code, 0, "bash must allow `{cmd}`: {}", out.err);
     }
 }

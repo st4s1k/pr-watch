@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Block backslash token globs and unquoted sed/option wildcards in guard
+
+- **Fixed** The tool guard now refuses backslash glob patterns that target `tokens` folders, including mixed separators and escaped letters in `tokens`.
+- **Fixed** The tool guard now refuses unquoted wildcards in positional `sed` scripts, `sed -i` suffixes, `pgrep` patterns, and attached `-e` or `--regexp=` options.
+- **Changed** `sed` substitute scripts no longer accept `*` or `?` as delimiters.
+
 ### Read Linux peer process ids from procfs instead of rustix
 
 - **Fixed** Credential commands on Linux no longer panic or trigger undefined behavior inside child PID namespaces where `getpgid` or `getsid` returns zero.

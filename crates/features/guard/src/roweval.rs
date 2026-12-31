@@ -142,10 +142,6 @@ struct Attached<'a> {
 }
 
 impl Attached<'_> {
-    fn offset(self) -> usize {
-        self.word.text.len() - self.value.len()
-    }
-
     fn has_glob(self) -> bool {
         self.word.glob_prefix.is_some()
     }
@@ -429,6 +425,9 @@ impl Row {
             OptKind::InPlace => {
                 parsed.script_mode = parsed.script_mode.with_in_place();
                 if let Some(att) = attached {
+                    if att.has_glob() {
+                        return Err(self.unquoted_wildcard_error(flag));
+                    }
                     let ext = att.value;
                     if ext.contains(['/', '\\']) || ext.contains("..") {
                         return Err(self.usage_error("sed backup suffix cannot cross folders"));
@@ -545,10 +544,7 @@ impl Row {
             OptKind::Pattern => {
                 if let Some(att) = attached {
                     if att.has_glob() {
-                        if att.word.has_parent_or_glob_traversal_from(att.offset()) {
-                            return Err(call.limits.outside_read(att.value, &call.cwd));
-                        }
-                        self.check_read_path(call, att.value)?;
+                        return Err(self.unquoted_wildcard_error(flag));
                     }
                 } else {
                     let Some(word) = iter.next() else {
@@ -756,6 +752,10 @@ impl Row {
             }
             Operands::ClassNames => self.check_class_names(parsed),
             Operands::SinglePattern => match parsed.positionals.as_slice() {
+                [pat] if pat.word.glob_prefix.is_some() => Err(self.usage_error(&format!(
+                    "{} pattern cannot use an unquoted wildcard",
+                    self.program
+                ))),
                 [_] => Ok(()),
                 _ => Err(self.usage_error(&format!("{} takes one pattern", self.program))),
             },
@@ -860,6 +860,9 @@ impl Row {
             let Some((script, tail)) = rest.split_first() else {
                 return Err(self.usage_error("sed needs a script"));
             };
+            if script.word.glob_prefix.is_some() {
+                return Err(self.usage_error("sed script cannot use an unquoted wildcard"));
+            }
             if !SedScript::is_read_only(&script.word.text) {
                 return Err(self.usage_error(&format!(
                     "sed script `{}` uses an unlisted command",

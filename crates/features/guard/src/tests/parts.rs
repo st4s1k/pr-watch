@@ -581,7 +581,7 @@ fn glob_traversal_segments_are_refused_for_reads_deletes_and_git_paths() {
         "cat '.*'/foo*".to_string(),
         r#"cat ".*"/foo*"#.to_string(),
         "git diff -- '.*'/foo*".to_string(),
-        "grep --regexp='.*'/foo* a.txt".to_string(),
+        "grep --regexp='.*/foo*' a.txt".to_string(),
     ] {
         let out = bash_sess(&s, &build, &work, &ok);
         assert_eq!(out.code, 0, "harmless glob '{ok}': {}", out.err);

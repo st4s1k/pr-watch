@@ -129,21 +129,28 @@ impl GlobAtom {
     }
 
     pub fn tokens_tail_suffix(pattern: &str) -> Option<String> {
-        if pattern.contains('\\') {
+        let has_backslash = pattern.contains('\\');
+        if has_backslash {
             let escaped = Self::from_escaped(pattern);
-            if let Some(suffix) = Self::tail_suffix_across_modes(&escaped, ALL_SPLIT_MODES) {
+            if let Some(suffix) = Self::tail_suffix_across_modes(&escaped, ALL_SPLIT_MODES, true) {
                 return Some(suffix);
             }
         }
         let raw = Self::from_raw(pattern);
-        Self::tail_suffix_across_modes(&raw, RAW_TAIL_MODES)
+        Self::tail_suffix_across_modes(&raw, RAW_TAIL_MODES, has_backslash)
     }
 
-    fn tail_suffix_across_modes(atoms: &[Self], modes: &'static [SplitMode]) -> Option<String> {
+    fn tail_suffix_across_modes(
+        atoms: &[Self],
+        modes: &'static [SplitMode],
+        allow_literal: bool,
+    ) -> Option<String> {
         Self::split_modes(atoms, modes)
             .iter()
             .copied()
-            .find_map(|mode| Self::tail_suffix_for_segments(&Self::split_segments(atoms, mode)))
+            .find_map(|mode| {
+                Self::tail_suffix_for_segments(&Self::split_segments(atoms, mode), allow_literal)
+            })
     }
 
     fn split_modes(atoms: &[Self], modes: &'static [SplitMode]) -> &'static [SplitMode] {
@@ -154,16 +161,21 @@ impl GlobAtom {
         }
     }
 
-    fn tail_suffix_for_segments(segments: &[&[Self]]) -> Option<String> {
-        if !segments
+    fn tail_suffix_for_segments(segments: &[&[Self]], allow_literal: bool) -> Option<String> {
+        let has_meta = segments
             .iter()
-            .any(|seg| seg.iter().copied().any(Self::is_raw_meta))
-        {
+            .any(|seg| seg.iter().copied().any(Self::is_raw_meta));
+        if !has_meta && !allow_literal {
             return None;
         }
         let mut literal_prefix: Vec<String> = Vec::new();
         for seg in segments {
-            if Self::is_tokens_segment(seg) {
+            let matched = if has_meta {
+                Self::is_tokens_segment(seg)
+            } else {
+                Self::glob_atoms_match(seg, b"tokens", true)
+            };
+            if matched {
                 literal_prefix.push("tokens".to_string());
                 return Some(literal_prefix.join("/"));
             }

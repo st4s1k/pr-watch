@@ -140,10 +140,55 @@ impl GlobPattern {
             return Err(GlobError::ParentTraversal(branch.to_string()));
         }
         let (dir, tail) = Self::resolve_dir(trimmed, branch, base)?;
+        if !Self::has_tokens_segment(&dir) {
+            let prefix_raw = &trimmed[..trimmed.len() - tail.len()];
+            if let Some(target) = Self::full_tokens_target(prefix_raw, base) {
+                return Ok(target);
+            }
+        }
         if let Some(suffix) = GlobAtom::tokens_tail_suffix(tail) {
             return Ok(Self::join_path(&dir, &suffix));
         }
+        if !Self::has_tokens_segment(&dir) {
+            if let Some(target) = Self::full_tokens_target(trimmed, base) {
+                return Ok(target);
+            }
+        }
         Ok(dir)
+    }
+
+    fn has_tokens_segment(path: &str) -> bool {
+        path.split(['/', '\\'])
+            .any(|part| part.eq_ignore_ascii_case("tokens"))
+    }
+
+    fn split_root<'a>(trimmed: &'a str, base: &'a str) -> (&'a str, &'a str) {
+        if let Some(rest) = trimmed.strip_prefix('~') {
+            return ("~", rest.trim_start_matches(['/', '\\']));
+        }
+        let bytes = trimmed.as_bytes();
+        if bytes.len() >= 2
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes.get(2), Some(b'/' | b'\\'))
+        {
+            return (&trimmed[..3], trimmed[3..].trim_start_matches(['/', '\\']));
+        }
+        if trimmed.starts_with('\\') {
+            return ("\\", trimmed.trim_start_matches('\\'));
+        }
+        if trimmed.starts_with('/') {
+            return ("/", trimmed.trim_start_matches('/'));
+        }
+        (base, trimmed)
+    }
+
+    fn full_tokens_target(pattern: &str, base: &str) -> Option<String> {
+        if !pattern.contains('\\') {
+            return None;
+        }
+        let (root, rest) = Self::split_root(pattern, base);
+        GlobAtom::tokens_tail_suffix(rest).map(|suffix| Self::join_path(root, &suffix))
     }
 
     fn resolve_dir<'a>(

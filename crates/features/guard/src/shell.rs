@@ -46,10 +46,6 @@ impl ShellWord {
         GlobAtom::has_parent_or_glob_traversal(&self.atoms)
     }
 
-    pub(crate) fn has_parent_or_glob_traversal_from(&self, offset: usize) -> bool {
-        GlobAtom::has_parent_or_glob_traversal(&self.atoms[offset..])
-    }
-
     pub(crate) fn replace_placeholder(&self, needle: &str, with: &ShellWord) -> ShellWord {
         let mut text = String::new();
         let mut atoms = Vec::new();

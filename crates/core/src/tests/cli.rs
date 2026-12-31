@@ -2573,4 +2573,70 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
             "agy {pattern}"
         );
     }
+
+    let is_tokens_target = |path: &str, prefix: &str| {
+        path.starts_with(prefix)
+            && path
+                .split(['/', '\\'])
+                .any(|part| part.eq_ignore_ascii_case("tokens"))
+    };
+    for pattern in [
+        r"sub\tokens\*",
+        r"sub\tokens/*",
+        r"sub\tokens\github",
+        r"sub/t\okens/*",
+    ] {
+        match Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": pattern}}),
+        )
+        .call
+        {
+            Call::Read(target) => assert!(
+                is_tokens_target(&target, "sub"),
+                "claude glob {pattern}: {target}"
+            ),
+            other => panic!("claude glob {pattern}: {other:?}"),
+        }
+        match Tools::parse(
+            Cli::Claude,
+            &json!({"cwd": "/work/repo", "tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": pattern}}),
+        )
+        .call
+        {
+            Call::ReadMany(targets) => assert!(
+                targets
+                    .iter()
+                    .any(|target| is_tokens_target(target, "sub")),
+                "claude grep {pattern}: {targets:?}"
+            ),
+            other => panic!("claude grep {pattern}: {other:?}"),
+        }
+        for payload in [
+            json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "find_by_name",
+                    "args": {"SearchDirectory": "/work/repo", "Pattern": pattern}
+                }
+            }),
+            json!({
+                "cwd": "/work/repo",
+                "toolCall": {
+                    "name": "grep_search",
+                    "args": {"SearchPath": "/work/repo", "Query": "secret", "Includes": [pattern]}
+                }
+            }),
+        ] {
+            match Tools::parse(Cli::Agy, &payload).call {
+                Call::ReadMany(targets) => assert!(
+                    targets
+                        .iter()
+                        .any(|target| is_tokens_target(target, "/work/repo/sub")),
+                    "agy {pattern}: {targets:?}"
+                ),
+                other => panic!("agy {pattern}: {other:?}"),
+            }
+        }
+    }
 }

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refused credentials for processes cut off from their session
+
+- **Fixed** A command that detached itself from an agent session could still ask for your GitHub or Jira token.
+  The check now refuses when a parent or session leader has left the process list and cannot be read as harmless.
+- **Fixed** On macOS the check now also looks at the process that started the command, which survives `setsid`.
+
 ### Handle silent error drops in guard
 
 - **Changed** Nothing changes for you, only internal code. `crates/features/guard` now builds strings directly and uses `Peekable::next_if` instead of discarding 9 results with `let _ =`.

@@ -19,7 +19,7 @@ impl Ancestors {
 
     #[cfg(unix)]
     pub fn peer_pids(own: u32) -> Vec<u32> {
-        let mut peers = Vec::new();
+        let mut candidates = Vec::new();
         for raw in [
             rustix::process::getpgid(None),
             rustix::process::getsid(None),
@@ -28,9 +28,15 @@ impl Ancestors {
         .flatten()
         {
             if let Ok(pid) = u32::try_from(raw.as_raw_nonzero().get()) {
-                if pid > 0 && pid != own && !peers.contains(&pid) {
-                    peers.push(pid);
-                }
+                candidates.push(pid);
+            }
+        }
+        #[cfg(target_os = "macos")]
+        candidates.extend(crate::responsible::Responsible::of(own));
+        let mut peers = Vec::new();
+        for pid in candidates {
+            if pid > 0 && pid != own && !peers.contains(&pid) {
+                peers.push(pid);
             }
         }
         peers

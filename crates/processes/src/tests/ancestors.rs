@@ -167,3 +167,12 @@ fn unix_peer_pids_has_no_unsafe_code_and_forbids_unsafe_on_non_windows() {
         assert!(!Ancestors::peer_pids(pgid).contains(&pgid));
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_responsible_process_is_found_for_a_live_process() {
+    let own = std::process::id();
+    let responsible = crate::responsible::Responsible::of(own);
+    assert!(responsible.is_some(), "no responsible process for {own}");
+    assert_eq!(crate::responsible::Responsible::of(u32::MAX), None);
+}

@@ -61,6 +61,7 @@ impl AgentAncestor {
                 return true;
             };
             Self::check_with_processes(own, &own_ancestors, &peers, Ancestors::of, &processes)
+                || !Self::unresolved(own, &own_ancestors, &peers, &processes).is_empty()
         }
     }
 
@@ -79,6 +80,9 @@ impl AgentAncestor {
         match processes {
             Some(processes) => {
                 Self::check_with_processes(own, own_ancestors, peers, peer_ancestors, &processes)
+                    || Self::unresolved(own, own_ancestors, peers, &processes)
+                        .into_iter()
+                        .any(|pid| read_kernel(pid) != KernelRead::Benign)
             }
             None => Self::fallback(own_ancestors, peers, peer_ancestors, &mut read_kernel),
         }
@@ -103,6 +107,21 @@ impl AgentAncestor {
             }
         }
         Self::has_for(&all_ancestors, peers, own, processes)
+    }
+
+    fn unresolved(
+        own: u32,
+        own_ancestors: &[u32],
+        peers: &[u32],
+        processes: &Processes,
+    ) -> Vec<u32> {
+        let mut missing = Vec::new();
+        for &pid in own_ancestors.iter().chain(peers) {
+            if pid != 0 && pid != own && !processes.has(pid) && !missing.contains(&pid) {
+                missing.push(pid);
+            }
+        }
+        missing
     }
 
     pub(crate) fn has_for(
@@ -153,8 +172,9 @@ impl AgentAncestor {
                 checked.push(peer);
                 match read_kernel(peer) {
                     KernelRead::Benign => {}
-                    KernelRead::Missing => continue,
-                    KernelRead::Agent | KernelRead::Unreadable => return true,
+                    KernelRead::Missing | KernelRead::Agent | KernelRead::Unreadable => {
+                        return true
+                    }
                 }
             }
             for ancestor in peer_ancestors(peer) {

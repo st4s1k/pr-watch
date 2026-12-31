@@ -643,7 +643,7 @@ fn ancestor_check_fails_closed_when_process_list_or_fallback_cannot_clear_ancest
         },
     ));
 
-    assert!(!super::AgentAncestor::check_with(
+    assert!(super::AgentAncestor::check_with(
         42,
         &[10, 1],
         &[10, 99],
@@ -667,6 +667,71 @@ fn ancestor_check_fails_closed_when_process_list_or_fallback_cannot_clear_ancest
             20 => super::KernelRead::Agent,
             _ => super::KernelRead::Unreadable,
         },
+    ));
+}
+
+#[test]
+fn orphaned_child_with_dead_session_leader_missing_ps_ancestor_or_detached_setsid_fails_closed() {
+    let benign_except = |bad: u32, read: super::KernelRead| {
+        move |pid: u32| {
+            if pid == bad {
+                read
+            } else {
+                super::KernelRead::Benign
+            }
+        }
+    };
+    let listed = |pids: &[u32]| {
+        super::Processes(
+            pids.iter()
+                .map(|&pid| super::Process {
+                    pid,
+                    ppid: 1,
+                    command: "/bin/sh".into(),
+                })
+                .collect(),
+        )
+    };
+
+    assert!(super::AgentAncestor::check_with(
+        42,
+        &[10, 1],
+        &[],
+        |_| Vec::new(),
+        Some(super::Processes::default()),
+        benign_except(10, super::KernelRead::Missing),
+    ));
+    assert!(!super::AgentAncestor::check_with(
+        42,
+        &[10, 1],
+        &[],
+        |_| Vec::new(),
+        Some(super::Processes::default()),
+        |_| super::KernelRead::Benign,
+    ));
+    assert!(super::AgentAncestor::check_with(
+        42,
+        &[10, 1],
+        &[20],
+        |_| Vec::new(),
+        Some(listed(&[10, 1])),
+        benign_except(20, super::KernelRead::Missing),
+    ));
+    assert!(!super::AgentAncestor::check_with(
+        42,
+        &[10, 1],
+        &[20],
+        |_| Vec::new(),
+        Some(listed(&[10, 1, 20])),
+        |_| super::KernelRead::Benign,
+    ));
+    assert!(super::AgentAncestor::check_with(
+        42,
+        &[10, 1],
+        &[20],
+        |_| Vec::new(),
+        None,
+        benign_except(20, super::KernelRead::Missing),
     ));
 }
 

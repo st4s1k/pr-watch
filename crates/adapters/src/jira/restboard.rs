@@ -1035,6 +1035,24 @@ impl TicketBoard for RestBoard {
         Ok(())
     }
 
+    fn clear_flagged(&self, key: &TicketKey) -> Result<(), Fail> {
+        let jira = self.jira()?;
+        let ids = self.field_ids(&jira)?;
+        if ids.flagged.is_empty() {
+            return Ok(());
+        }
+        let cleared: serde_json::Map<String, Value> = ids
+            .flagged
+            .iter()
+            .map(|id| (id.clone(), json!([])))
+            .collect();
+        jira.put(
+            &format!("/rest/api/3/issue/{key}"),
+            &json!({"fields": cleared}),
+        )?;
+        Ok(())
+    }
+
     fn set_sprint(&self, key: &TicketKey, sprint_id: i64) -> Result<(), Fail> {
         self.jira()?.post(
             &format!("/rest/agile/1.0/sprint/{sprint_id}/issue"),

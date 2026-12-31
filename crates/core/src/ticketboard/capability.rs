@@ -7,6 +7,7 @@ pub enum Capability {
     Changelog,
     Schema,
     Confluence,
+    Unflag,
 }
 
 impl fmt::Display for Capability {
@@ -17,6 +18,7 @@ impl fmt::Display for Capability {
             Capability::Changelog => "read a ticket's changelog",
             Capability::Schema => "read its ticket types and fields",
             Capability::Confluence => "read a Confluence page",
+            Capability::Unflag => "clear a ticket's Flagged mark",
         })
     }
 }

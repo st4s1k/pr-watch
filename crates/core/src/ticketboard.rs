@@ -207,6 +207,10 @@ pub trait TicketBoard: Send + Sync {
         inward_key: &TicketKey,
         outward_key: &TicketKey,
     ) -> Result<(), Fail>;
+    fn clear_flagged(&self, key: &TicketKey) -> Result<(), Fail> {
+        tracing::debug!(%key, "ticket board clear flagged unsupported");
+        Err(Fail::Unsupported(Capability::Unflag))
+    }
     fn log_work(&self, key: &TicketKey, work: &WorklogEntry) -> Result<Wrote, Fail> {
         tracing::debug!(%key, ?work, "ticket board log work unsupported");
         Err(Fail::Unsupported(Capability::LogWork))

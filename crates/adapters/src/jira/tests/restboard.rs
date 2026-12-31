@@ -42,6 +42,46 @@ fn rest_board_set_sprint_posts_issue_to_agile_sprint_endpoint() {
 }
 
 #[test]
+fn rest_board_clear_flagged_puts_an_empty_list_for_each_flagged_field() {
+    let fields = r#"[
+        {"id": "customfield_10021", "name": "Flagged"},
+        {"id": "customfield_10022", "name": "Flagged"},
+        {"id": "customfield_10020", "name": "Sprint"}
+    ]"#;
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/field", fields),
+        ("PUT /rest/api/3/issue/PRJ-12", ""),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let key: TicketKey = "PRJ-12".parse().unwrap();
+
+    board.clear_flagged(&key).unwrap();
+
+    let writes = jira.writes();
+    assert_eq!(writes.len(), 1);
+    assert_eq!(writes[0].method, "PUT");
+    let body: Value = serde_json::from_str(&writes[0].body).unwrap();
+    assert_eq!(
+        body,
+        json!({"fields": {"customfield_10021": [], "customfield_10022": []}})
+    );
+}
+
+#[test]
+fn rest_board_clear_flagged_writes_nothing_when_jira_has_no_flagged_field() {
+    let jira = FakeJira::start(&[(
+        "GET /rest/api/3/field",
+        r#"[{"id": "customfield_10020", "name": "Sprint"}]"#,
+    )]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let key: TicketKey = "PRJ-12".parse().unwrap();
+
+    board.clear_flagged(&key).unwrap();
+
+    assert!(jira.writes().is_empty());
+}
+
+#[test]
 fn rest_board_project_sprints_lists_deduplicated_active_and_future_sprints() {
     let jira = FakeJira::start(&[
         (

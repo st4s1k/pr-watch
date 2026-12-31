@@ -18,12 +18,11 @@ use crate::table::{Kind, Part};
 use crate::usagekeys::UsageKey;
 use crate::Error;
 
-const TOP: [&str; 5] = [
+const TOP: [&str; 4] = [
     "groups",
     "default_reviewer_group",
     "rules",
     "reference_repos",
-    "slack",
 ];
 
 const REPO: [&str; 10] = [
@@ -288,16 +287,9 @@ impl<'a> Apply<'a> {
                 });
             }
         }
-        let kept = if key == "slack.channels" {
-            match Self::typed_channels(value) {
-                Ok(kept) => kept,
-                Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
-            }
-        } else {
-            match self.typed(part.kind, value) {
-                Ok(kept) => kept,
-                Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
-            }
+        let kept = match self.typed(part.kind, value) {
+            Ok(kept) => kept,
+            Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
         };
         let path: Vec<&str> = key.split('.').collect();
         self.written(by, |merged| {
@@ -422,40 +414,6 @@ impl<'a> Apply<'a> {
             return Err(Cow::Owned(message));
         }
         serde_json::to_value(&rules).map_err(|_| Cow::Borrowed("a JSON list of provider rules"))
-    }
-
-    fn typed_channels(value: &Value) -> Result<Value, Cow<'static, str>> {
-        let mut raw_items: Vec<String> = Vec::new();
-        match value {
-            Value::Null => return Ok(Value::Null),
-            Value::String(text) => {
-                for entry in text.split([',', '\n']) {
-                    raw_items.push(entry.to_string());
-                }
-            }
-            Value::Array(items) => {
-                for item in items {
-                    let Some(text) = item.as_str() else {
-                        return Err(Cow::Borrowed("a list of Slack channels"));
-                    };
-                    raw_items.push(text.to_string());
-                }
-            }
-            _ => return Err(Cow::Borrowed("a list of Slack channels")),
-        }
-        let mut out: Vec<String> = Vec::new();
-        for entry in raw_items {
-            let trimmed = entry.trim();
-            let clean = trimmed.strip_prefix('#').unwrap_or(trimmed).trim();
-            if !clean.is_empty() && !out.iter().any(|one| one == clean) {
-                out.push(clean.to_string());
-            }
-        }
-        if out.is_empty() {
-            Ok(Value::Null)
-        } else {
-            Ok(json!(out))
-        }
     }
 
     fn set_usage(&self, key: &str, usage: &UsageKey, value: &Value, by: &str) -> Value {

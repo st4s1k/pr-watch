@@ -8,7 +8,6 @@ use prw_adapters::notify::HostNotifier;
 use prw_adapters::programs::HostPrograms;
 use prw_adapters::provider::HostProvider;
 use prw_adapters::session::sessionhost::SessionHost;
-use prw_adapters::slack::RestSlack;
 use prw_adapters::systemclock::SystemClock;
 use prw_adapters::tokens::HostTokens;
 use prw_core::cli::provider::Provider;
@@ -20,7 +19,6 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
-use prw_core::slack::Slack;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::tokens::Tokens;
 use prw_core::GitError;
@@ -41,7 +39,6 @@ pub struct Adapters {
     notifier: Arc<HostNotifier>,
     clock: Arc<SystemClock>,
     board: RestBoard,
-    slack: RestSlack,
     tokens: HostTokens,
 }
 
@@ -70,7 +67,6 @@ impl Adapters {
             notifier: Arc::new(HostNotifier),
             clock: Arc::new(SystemClock),
             board: RestBoard::new(state_dir),
-            slack: RestSlack::in_dir(state_dir),
             tokens: HostTokens::new(state_dir),
         }
     }
@@ -131,10 +127,6 @@ impl Adapters {
 
     pub fn board(&self) -> &dyn TicketBoard {
         &self.board
-    }
-
-    pub fn slack(&self) -> &dyn Slack {
-        &self.slack
     }
 
     pub fn tokens(&self) -> &dyn Tokens {

@@ -175,7 +175,6 @@ impl<'a> ReviewCard<'a> {
             auto_review: pr.auto_review.clone(),
             merge_after: pr.merge_after.clone(),
             stage,
-            slack_threads: Vec::new(),
         })
     }
 

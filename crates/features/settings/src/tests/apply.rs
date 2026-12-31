@@ -753,3 +753,32 @@ fn agy_use_credits_round_trips_through_set_part_and_apply_typed_without_touching
         .and_then(|path| fs::read(path).ok());
     assert_eq!(before, after);
 }
+
+#[test]
+fn leftover_slack_block_in_config_loads_validates_and_saves_cleanly() {
+    let state_dir = world(
+        "leftover-slack",
+        &json!({
+            "me": "me",
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "slack": {"on": true, "channels": ["#eng"], "interval": 300}
+        }),
+    );
+    assert_eq!(
+        prw_core::config::Settings::of(&state_dir).watched().len(),
+        1
+    );
+    assert!(
+        Apply::of(&state_dir)
+            .keep_typed(&saved(&state_dir), "test", None)
+            .ok
+    );
+    assert_eq!(
+        Apply::of(&state_dir).set("check_interval", &json!("120"), "test")["ok"],
+        json!(true)
+    );
+    assert_eq!(
+        Apply::of(&state_dir).set("slack.on", &json!("true"), "test")["errors"]["slack.on"],
+        json!("not a setting")
+    );
+}

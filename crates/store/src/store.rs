@@ -392,7 +392,7 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     Failure::from(why)
 }
 
-pub(crate) const STEPS: [&str; 30] = ["
+pub(crate) const STEPS: [&str; 31] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -545,6 +545,11 @@ CREATE TABLE slack_messages (channel TEXT NOT NULL, ts TEXT NOT NULL, thread TEX
 CREATE TABLE slack_cursors (channel TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, ts TEXT NOT NULL, read_at INTEGER NOT NULL);
 CREATE TABLE slack_links (kind TEXT NOT NULL, target TEXT NOT NULL, channel TEXT NOT NULL, ts TEXT NOT NULL, thread TEXT NOT NULL, PRIMARY KEY (kind, target, channel, ts));
 CREATE INDEX slack_links_target ON slack_links (kind, target);
+", "
+DROP INDEX IF EXISTS slack_links_target;
+DROP TABLE IF EXISTS slack_links;
+DROP TABLE IF EXISTS slack_cursors;
+DROP TABLE IF EXISTS slack_messages;
 "];
 
 pub const SCHEMA: usize = STEPS.len();

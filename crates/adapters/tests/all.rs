@@ -7,4 +7,3 @@ mod prchecks;
 mod programs;
 mod provider;
 mod signin;
-mod slack;

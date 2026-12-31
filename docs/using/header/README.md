@@ -26,15 +26,14 @@ The status at the left of the top bar says whether the watcher works. Look at it
 - The cards are what the last check read: back at the window they stay sharp, and a check that runs never greys
   them. When the check could read no repo, a red line over the list says why, with when the cards were last read.
 
-Click the status to see what the check did. While a check runs it says **Checking · step 2 of 4**. The status bar says **Checking…** at its left until the check answers; a check that fails says why there in red, until its **×** or until a check works.
+Click the status to see what the check did. While a check runs it says **Checking · step 2 of 3**. The status bar says **Checking…** at its left until the check answers; a check that fails says why there in red, until its **×** or until a check works.
 
 ![The status's panel open under the top bar: the check's steps, with what each did](header-check-steps.png)
 
-- Each check runs **Read GitHub**, **Act on each PR**, **Read Jira**, and **Read Slack** in that order.
+- Each check runs **Read GitHub**, **Act on each PR**, and **Read Jira** in that order.
   **Read GitHub** reads 6 repos at once with a bar per repo. **Act on each PR** lists each switch (Auto-rebase,
-  Reviews, Auto-merge, Auto-push) with what it did or waits for. **Read Jira** shows your tickets or **not set up**,
-  and **Read Slack** shows mentions and linked threads or **off**. A green dot is done, a blue dot is running, a ring
-  is waiting, and a red dot failed, with its seconds on the right.
+  Reviews, Auto-merge, Auto-push) with what it did or waits for. **Read Jira** shows your tickets or **not set up**.
+  A green dot is done, a blue dot is running, a ring is waiting, and a red dot failed, with its seconds on the right.
 - A rebase, a push or a session start goes on after the check ends. Its line says **started**, and the result comes in
   Recent. The next check reads that PR's facts and leaves the PR alone until the work ends.
 - Amber is what needs a look: a switch that waits, a repo whose read failed or ran far over the others.

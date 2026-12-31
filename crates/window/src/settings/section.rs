@@ -107,9 +107,9 @@ impl Section {
             }
             Section::Accounts => {
                 if cfg!(feature = "plus") {
-                    "github jira slack token sign in"
+                    "github jira token sign in"
                 } else {
-                    "github slack token sign in"
+                    "github token sign in"
                 }
             }
             Section::Claude => "claude antigravity sign in model effort skills hooks instructions",
@@ -170,16 +170,6 @@ pub enum SettingsAsk {
         email: String,
         token: String,
     },
-    TestSlack {
-        token: String,
-    },
-    SaveSlackToken {
-        token: String,
-    },
-    StartSlackPkce {
-        client_id: String,
-    },
-    CancelSlackPkce,
     SaveGithubToken {
         host: String,
         token: String,

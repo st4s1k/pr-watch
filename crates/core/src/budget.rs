@@ -19,12 +19,6 @@ pub const BUDGETS: &[Budget] = &[
         ms: 10_000.0,
     },
     Budget {
-        span: "slack.call",
-        words: "A Slack call",
-        limit: "10 s",
-        ms: 10_000.0,
-    },
-    Budget {
         span: "check.round",
         words: "A check round",
         limit: "2 min",

@@ -15,7 +15,6 @@ prw-answers.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
 prw-sessions.workspace = true
-prw-slack.workspace = true
 base64.workspace = true
 jsonschema.workspace = true
 prw-store.workspace = true

@@ -30,10 +30,7 @@ fn a_failure_after_the_round_ended_keeps_its_end_and_its_steps() {
         .iter()
         .map(|one| &one["summary"])
         .collect();
-    assert_eq!(
-        summaries,
-        [&json!("stopped"), &json!(""), &json!(""), &json!("")]
-    );
+    assert_eq!(summaries, [&json!("stopped"), &json!(""), &json!("")]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -129,58 +126,12 @@ fn a_check_reads_github_then_acts_on_each_pr_then_reads_jira() {
             .collect()
     };
     Steps::new(&dir).begin(clock::parse("2026-10-30T08:00:00Z").unwrap());
-    assert_eq!(
-        each("name"),
-        ["Read GitHub", "Act on each PR", "Read Jira", "Read Slack"]
-    );
-    assert_eq!(each("state"), ["running", "waiting", "waiting", "waiting"]);
+    assert_eq!(each("name"), ["Read GitHub", "Act on each PR", "Read Jira"]);
+    assert_eq!(each("state"), ["running", "waiting", "waiting"]);
     Steps::new(&dir).progressed(Progress::Read {
         repos: &[read_of(None)],
     });
-    assert_eq!(each("state"), ["done", "running", "waiting", "waiting"]);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn check_round_records_read_slack_step() {
-    let dir = StateDir::new(prw_types::fresh_dir("prw-slack-step"));
-    let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
-    Steps::new(&dir).begin(began);
-    let report = Report {
-        repos: 0,
-        calls: 0,
-        names: 0,
-        read: Vec::new(),
-        unread: Vec::new(),
-        seen: std::collections::HashSet::new(),
-        failed: Vec::new(),
-        slow: Vec::new(),
-        stuck: Vec::new(),
-        worked: Vec::new(),
-        prs: Vec::new(),
-        found: Vec::new(),
-        before: std::collections::HashMap::new(),
-        jira: prw_pr::check::JiraStep::skipped("not set up"),
-        slack: prw_pr::check::JiraStep {
-            state: "done",
-            summary: "2 channels, 3 messages".into(),
-            lines: Vec::new(),
-            seconds: 0.4,
-        },
-        main: Vec::new(),
-        gone_servers: Vec::new(),
-    };
-    Steps::new(&dir).finish(&report, &[], began + 5);
-    let shown = Steps::new(&dir).shown();
-    let slack_step = shown["steps"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|s| s["key"] == "slack")
-        .expect("slack step");
-    assert_eq!(slack_step["name"], "Read Slack");
-    assert_eq!(slack_step["state"], "done");
-    assert_eq!(slack_step["summary"], "2 channels, 3 messages");
+    assert_eq!(each("state"), ["done", "running", "waiting"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

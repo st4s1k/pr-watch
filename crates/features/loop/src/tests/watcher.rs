@@ -262,7 +262,6 @@ fn report_of(prs: Vec<(Answer, String)>) -> Report {
         found: Vec::new(),
         before: std::collections::HashMap::new(),
         jira: JiraStep::skipped(""),
-        slack: JiraStep::skipped("off"),
         main: Vec::new(),
         gone_servers: Vec::new(),
     }

@@ -166,34 +166,6 @@ const MERGED: &[Preset] = &[
     },
 ];
 
-const SLACK: &[Preset] = &[
-    Preset {
-        secs: 60,
-        label: "1 min",
-        words: "1 min between Slack reads",
-    },
-    Preset {
-        secs: 300,
-        label: "5 min",
-        words: "5 min between Slack reads",
-    },
-    Preset {
-        secs: 900,
-        label: "15 min",
-        words: "15 min between Slack reads",
-    },
-    Preset {
-        secs: 1800,
-        label: "30 min",
-        words: "30 min between Slack reads",
-    },
-    Preset {
-        secs: 3600,
-        label: "1 h",
-        words: "1 h between Slack reads",
-    },
-];
-
 pub struct Intervals;
 
 impl Intervals {
@@ -203,7 +175,6 @@ impl Intervals {
             "after" => AFTER,
             "wait" => WAIT,
             "update" => UPDATE,
-            "slack" => SLACK,
             _ => MERGED,
         }
     }

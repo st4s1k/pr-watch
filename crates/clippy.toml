@@ -11,7 +11,6 @@ disallowed-methods = [
     { path = "prw_adapters::gitcli::GitCli::find", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
     { path = "prw_adapters::jira::RestBoard::new", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
     { path = "prw_adapters::jira::RestBoard::with", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
-    { path = "prw_adapters::slack::RestSlack::with", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
     { path = "std::process::Command::new", reason = "programs start in core only" },
     { path = "std::process::Command::output", reason = "wait through process::run, it has a limit" },
     { path = "std::process::Command::status", reason = "wait through process::run, it has a limit" },

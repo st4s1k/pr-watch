@@ -1,23 +1,18 @@
 use super::*;
-use crate::store::{open, STEPS};
+use crate::store::open;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn schema_tables() -> BTreeSet<String> {
-    let mut found = BTreeSet::new();
-    for step in STEPS {
-        let mut rest = step;
-        while let Some((_, after)) = rest.split_once("CREATE TABLE ") {
-            let name = after
-                .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-                .next()
-                .unwrap_or("");
-            if !name.is_empty() {
-                found.insert(name.to_string());
-            }
-            rest = after;
-        }
-    }
-    found
+    let conn = open(std::path::Path::new(":memory:")).unwrap();
+    let names: Vec<String> = conn
+        .rx()
+        .query_map(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    names.into_iter().collect()
 }
 
 #[test]

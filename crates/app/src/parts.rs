@@ -9,7 +9,6 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
-use prw_core::slack::Slack;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::tokens::Tokens;
 use prw_types::clocks::Clock;
@@ -73,10 +72,6 @@ impl BackendParts for AppParts {
 
     fn board(&self) -> &dyn TicketBoard {
         self.adapters.board()
-    }
-
-    fn slack(&self) -> Option<&dyn Slack> {
-        Some(self.adapters.slack())
     }
 
     fn tokens(&self) -> &dyn Tokens {

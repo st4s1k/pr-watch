@@ -427,7 +427,6 @@ fn a_page() -> Slices {
         panel: Some(PanelAnswer::default()),
         errors: Some(ErrorsSlice::default()),
         ui: Some(Look::default()),
-        mentions: None,
         merged_source: Some(Arc::new(MergedSource {
             prs: vec![MergedFacts {
                 title: "Paint the harbor wall".into(),
@@ -691,69 +690,6 @@ async fn owed_slices_bypass_the_cache_for_merged_recent_and_history() {
 
         let my_prs = CardRoutes::my_prs_typed(&sd, &rt.registry, &*asked, Some(&rt)).unwrap();
         assert!(my_prs.band.card("orders#1").is_none());
-    })
-    .await
-    .unwrap();
-    world.end(runtime).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn slack_mentions_reads_live_after_mark_read() {
-    let world = World::build("slack-live-mentions");
-    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
-    fs::write(
-        world.state_dir.config(),
-        json!({
-            "repos": [{"repo": "acme/orders", "name": "orders"}],
-            "slack": {"on": true, "channels": ["build"], "interval": 300}
-        })
-        .to_string(),
-    )
-    .unwrap();
-    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
-    let runtime = world.runtime(&parts).await;
-    let (rt, here) = (Arc::clone(&runtime), world.clone());
-    tokio::task::spawn_blocking(move || {
-        let conn = store::open(&here.state_dir.db()).unwrap();
-        let cursor = prw_slack::kept::Cursor {
-            channel: "C0LIVE1".into(),
-            name: "build".into(),
-            kind: "public".into(),
-            ts: String::new(),
-            read_at: 1_766_300_000,
-        };
-        prw_slack::kept::Kept::on(&conn)
-            .save_batch(
-                &cursor,
-                &[prw_core::slack::Message {
-                    channel: "C0LIVE1".into(),
-                    ts: "1766300010.000000".into(),
-                    thread: String::new(),
-                    user: "U0TEST2".into(),
-                    text: "ping <@U0ME>".into(),
-                    replies: 0,
-                    link: "https://example.slack.com/archives/C0LIVE1/p1766300010000000".into(),
-                }],
-                "U0ME",
-                false,
-                1_766_300_000,
-            )
-            .unwrap();
-        drop(conn);
-
-        let before = crate::accountspress::AccountRoutes::slack_mentions_typed(&rt).unwrap();
-        assert_eq!(before.unread, 1);
-
-        crate::accountspress::AccountRoutes::slack_mark_read_typed(
-            &rt,
-            "C0LIVE1",
-            "1766300010.000000",
-        )
-        .unwrap();
-
-        let after = crate::accountspress::AccountRoutes::slack_mentions_typed(&rt).unwrap();
-        assert_eq!(after.unread, 0);
-        assert!(after.items.iter().all(|m| !m.unread));
     })
     .await
     .unwrap();

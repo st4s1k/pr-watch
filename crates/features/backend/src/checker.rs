@@ -568,15 +568,7 @@ impl Checker {
         #[cfg(not(feature = "plus"))]
         let jira = JiraStep::skipped("reviews-only edition");
         round.run(Place::After);
-        let slack = crate::slackslice::SlackSlice::poll_round(
-            round.conn,
-            &settings,
-            self.parts.slack(),
-            round.now,
-        );
-        let mut report = read.report(repos.len(), names, answers, jira);
-        report.slack = slack;
-        Ok(report)
+        Ok(read.report(repos.len(), names, answers, jira))
     }
 
     fn read(

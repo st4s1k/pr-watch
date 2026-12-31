@@ -11,7 +11,6 @@ pub mod notify;
 pub mod programs;
 pub mod provider;
 pub mod session;
-pub mod slack;
 pub mod systemclock;
 pub(crate) mod testenv;
 pub mod tokens;

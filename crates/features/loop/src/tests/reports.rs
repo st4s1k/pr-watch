@@ -32,7 +32,6 @@ pub(crate) fn one_pr(before: Picture, found: Picture) -> Report {
             lines: Vec::new(),
             seconds: 0.0,
         },
-        slack: prw_pr::check::JiraStep::skipped("off"),
         main: Vec::new(),
         gone_servers: Vec::new(),
     }

@@ -36,7 +36,6 @@ prw-push.workspace = true
 prw-rebase.workspace = true
 prw-sessions.workspace = true
 prw-settings.workspace = true
-prw-slack.workspace = true
 prw-tickets.workspace = true
 prw-updates.workspace = true
 prw-usage.workspace = true

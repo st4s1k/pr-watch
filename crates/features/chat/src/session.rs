@@ -325,8 +325,7 @@ impl<'a> ChatSession<'a> {
         }
         let messages = Chat::messages(conn, &self.chat.id, 0);
         let wait = Context::active_wait(conn, self.chat);
-        let slack = Context::slack_threads(conn, self.state_dir, self.chat);
-        let extra = format!("{}{wait}{slack}", origin.first);
+        let extra = format!("{}{wait}", origin.first);
         let words = Context::of(self.state_dir, self.chat).text(&extra, self.card, &messages);
         if quiet {
             FirstWords::giving_nothing(format!("{}{NO_REPLY}", words.text))

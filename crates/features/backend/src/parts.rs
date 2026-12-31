@@ -7,7 +7,6 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
-use prw_core::slack::Slack;
 use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::tokens::Tokens;
@@ -33,9 +32,6 @@ pub trait BackendParts: Send + Sync {
     fn sorting(&self) -> &Sorting;
     fn notifier(&self) -> &dyn Notifier;
     fn board(&self) -> &dyn TicketBoard;
-    fn slack(&self) -> Option<&dyn Slack> {
-        None
-    }
     fn tokens(&self) -> &dyn Tokens;
     fn watcher_clock(&self) -> Arc<dyn Clock>;
     fn watcher_notifier(&self) -> Arc<dyn Notifier>;
@@ -154,10 +150,6 @@ impl Tokens for NoTokens {
     }
 
     fn forget_jira(&self) -> Result<(), prw_core::process::Failed> {
-        Ok(())
-    }
-
-    fn forget_slack(&self) -> Result<(), prw_core::process::Failed> {
         Ok(())
     }
 }

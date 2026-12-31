@@ -89,7 +89,7 @@ pub const WHEN_BUSY: &[(&str, &str)] = &[
 const LIMIT: &str = "a whole number of 1 or more, or empty for no limit";
 const MINUTES: &str = "a whole number of minutes, 0 or more";
 
-pub static FIELDS: [Field; 25] = [
+pub static FIELDS: [Field; 24] = [
     pat(
         "label",
         pattern::LABEL,
@@ -180,7 +180,6 @@ pub static FIELDS: [Field; 25] = [
         pattern::ONE_OF_BUSY,
         "Ask each time, Pause, Add another worker or Wait at the front",
     ),
-    number("slack.interval", 60, false, "60 s or more"),
 ];
 
 pub fn field(key: &str) -> Option<&'static Field> {

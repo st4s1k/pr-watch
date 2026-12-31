@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Drop the Slack integration
+
+- **Changed** PR Watch drops its Slack integration and connects only to GitHub and Jira with pasted tokens.
+  It removes Slack from Settings › Accounts, the Mentions view, the Read Slack check step, and linked Slack threads.
+- **Changed** Existing databases upgrade to schema 31 and drop the unused Slack tables automatically.
+  PR Watch ignores any leftover `slack` key in `config.json` without error.
+
 ### Stop Windows and macOS release bundles leaking home folder paths
 
 - **Fixed** Windows release bundles no longer fail the leak check with builder home paths.

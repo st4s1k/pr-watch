@@ -38,7 +38,6 @@ pub mod rows;
 pub mod rules;
 pub mod rulesview;
 pub mod sectionview;
-pub mod slacklogin;
 pub mod switches;
 pub mod table;
 pub mod undo;
@@ -56,7 +55,3 @@ mod refworld;
 #[cfg(test)]
 #[path = "tests/standins.rs"]
 mod standins;
-
-#[cfg(test)]
-#[path = "tests/slack.rs"]
-mod slack_tests;

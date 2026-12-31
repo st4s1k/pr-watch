@@ -1006,118 +1006,28 @@ fn forget_item_succeeds_when_private_file_is_removed_and_store_is_unavailable() 
 }
 
 #[test]
-fn slack_oauth_record_and_plain_xoxp_round_trip_without_argv_leak() {
-    let s = testkit::Sandbox::answering(&json!([]));
-    let dir = prw_types::fresh_dir("prw-slack-kc");
-    let state = prw_types::statedir::StateDir::new(&dir);
-    let kc = Keychain::in_dir(&state);
+fn promote_private_files_drops_leftover_slack_file_without_promoting_to_github() {
+    let dir = temp_tokens_dir("leftover-slack-promote");
+    let files = super::file::PrivateFiles::in_dir(&dir);
+    files.write("slack", "xoxp-leftover-token").unwrap();
+    files.write("github.com", "ghp-real-token").unwrap();
 
-    let place = kc.put_slack("xoxp-plain-secret-123456").unwrap();
-    assert_eq!(place, TokenPlace::Store);
-    assert_eq!(kc.slack_place(), TokenPlace::Store);
-    assert_eq!(
-        kc.get_slack().unwrap().as_deref(),
-        Some("xoxp-plain-secret-123456")
-    );
-    for call in s.security_calls() {
-        assert!(
-            !call.join(" ").contains("xoxp-plain-secret-123456"),
-            "{call:?}"
-        );
-    }
-
-    let record = super::slack::SlackTokenRecord {
-        access_token: "xoxe.xoxp-1-access-secret".into(),
-        refresh_token: "xoxe-1-refresh-secret".into(),
-        expires_at: 1_800_000_000,
-        client_id: "1234.5678".into(),
-    };
-    let dbg = format!("{record:?}");
-    assert!(!dbg.contains("access-secret"), "{dbg}");
-    assert!(!dbg.contains("refresh-secret"), "{dbg}");
-    assert_eq!(kc.put_slack_record(&record).unwrap(), TokenPlace::Store);
-    let kept = kc.get_slack_record().unwrap().unwrap();
-    assert_eq!(kept.record, record);
-    assert_eq!(kept.place, TokenPlace::Store);
-    assert_eq!(
-        kc.get_slack().unwrap().as_deref(),
-        Some("xoxe.xoxp-1-access-secret")
-    );
-}
-
-#[test]
-fn slack_token_falls_back_to_private_file_and_promotes_to_slack_service() {
-    let dir = temp_tokens_dir("slack-promote");
-    let store = TokenStore::with_local_cache(
-        FakeSecretStore::new(StoreRule::FailAll("locked")),
-        Some(dir.clone()),
-    );
-    let place = store.put_slack("xoxp-file-token").unwrap();
-    assert_eq!(place, TokenPlace::File);
-    assert_eq!(store.slack_place(), TokenPlace::File);
-    assert_eq!(
-        store
-            .get_slack_record()
-            .unwrap()
-            .unwrap()
-            .record
-            .access_token,
-        "xoxp-file-token"
-    );
-    assert!(dir.join("slack").is_file());
-
-    store.store.set_rule(StoreRule::Working);
+    let store =
+        TokenStore::with_local_cache(FakeSecretStore::new(StoreRule::Working), Some(dir.clone()));
     store.promote_private_files();
-    assert!(!dir.join("slack").exists());
+
     assert_eq!(
         store.get_item("pr-watch-github", "slack", "slack").unwrap(),
         None
     );
-    let kept = store.get_slack_record().unwrap().unwrap();
-    assert_eq!(kept.place, TokenPlace::Store);
-    assert_eq!(kept.record.access_token, "xoxp-file-token");
-    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
-}
-
-#[test]
-fn forget_slack_leaves_github_and_jira_untouched() {
-    let dir = temp_tokens_dir("slack-forget");
-    let store =
-        TokenStore::with_local_cache(FakeSecretStore::new(StoreRule::Working), Some(dir.clone()));
-    store
-        .put_item("pr-watch-github", "github.com", "github.com", "ghp-keep")
-        .unwrap();
-    store.put_jira("me@example.test", "jira-keep").unwrap();
-    store.put_slack("xoxp-drop").unwrap();
-
-    store.forget_slack().unwrap();
-    assert_eq!(store.get_slack_record().unwrap(), None);
+    assert!(!dir.join("slack").exists());
     assert_eq!(
         store
             .get_item("pr-watch-github", "github.com", "github.com")
             .unwrap()
             .unwrap()
             .value,
-        "ghp-keep"
-    );
-    assert_eq!(
-        store.get_jira_owner_only().unwrap().unwrap().login.token,
-        "jira-keep"
-    );
-
-    store.put_slack("xoxp-stay").unwrap();
-    store
-        .forget_item("pr-watch-github", "github.com", "github.com")
-        .unwrap();
-    store.forget_jira_with_old(None).unwrap();
-    assert_eq!(
-        store
-            .get_slack_record()
-            .unwrap()
-            .unwrap()
-            .record
-            .access_token,
-        "xoxp-stay"
+        "ghp-real-token"
     );
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
 }

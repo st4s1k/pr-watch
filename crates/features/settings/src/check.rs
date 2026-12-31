@@ -200,30 +200,6 @@ impl Form {
             }
             self.clean.insert(name.into(), Value::Object(block));
         }
-        if let Some(raw_slack) = self.raw["slack"].as_object() {
-            if let Some(slack) = self.clean.get_mut("slack").and_then(Value::as_object_mut) {
-                if let Some(client_id) = raw_slack.get("client_id").and_then(Value::as_str) {
-                    let trimmed = client_id.trim();
-                    if !trimmed.is_empty() {
-                        slack.insert("client_id".into(), json!(trimmed));
-                    }
-                }
-                if let Some(text) = slack
-                    .get("channels")
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-                {
-                    let items: Vec<Value> = text
-                        .split([',', '\n'])
-                        .map(str::trim)
-                        .map(|entry| entry.strip_prefix('#').unwrap_or(entry).trim())
-                        .filter(|entry| !entry.is_empty())
-                        .map(|entry| json!(entry))
-                        .collect();
-                    slack.insert("channels".into(), Value::Array(items));
-                }
-            }
-        }
         let method = self.clean["auto_merge"]["method"].clone();
         self.check("auto_merge.method", &method);
     }

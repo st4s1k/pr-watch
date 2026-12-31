@@ -4591,7 +4591,6 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "serde_json",
- "sha2",
  "testkit",
  "thiserror 2.0.21",
  "tokio",
@@ -4669,7 +4668,6 @@ dependencies = [
  "prw-reviews",
  "prw-sessions",
  "prw-settings",
- "prw-slack",
  "prw-store",
  "prw-tickets",
  "prw-types",
@@ -4732,7 +4730,6 @@ dependencies = [
  "prw-answers",
  "prw-core",
  "prw-sessions",
- "prw-slack",
  "prw-store",
  "prw-types",
  "serde_json",
@@ -5113,16 +5110,6 @@ dependencies = [
  "sha2",
  "thiserror 2.0.21",
  "tracing",
-]
-
-[[package]]
-name = "prw-slack"
-version = "1.466.0"
-dependencies = [
- "prw-core",
- "prw-store",
- "prw-types",
- "rusqlite",
 ]
 
 [[package]]

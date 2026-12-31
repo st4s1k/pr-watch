@@ -58,7 +58,6 @@ pub mod runs;
 pub mod runtime;
 pub mod sessions;
 pub mod settingspress;
-pub mod slackslice;
 pub mod slices;
 pub mod slow;
 mod statecache;

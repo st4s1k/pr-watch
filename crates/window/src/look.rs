@@ -9,7 +9,6 @@ use crate::frames::Step;
 use crate::list::List;
 use crate::logspane::LogsPane;
 use crate::mainview::MainView;
-use crate::mentions::MentionsPane;
 use crate::pane::Pane;
 use crate::queuepane::QueuePane;
 use crate::recentpane::RecentPane;
@@ -217,7 +216,6 @@ impl Look<'_> {
             Pane::Welcome => self.welcome(ui),
             Pane::Errors => self.errors(ui),
             Pane::Tickets => self.tickets(ui),
-            Pane::Mentions => self.mentions(ui),
             Pane::Chat => self.chat(ui),
             Pane::Draft => self.draft(ui),
         }
@@ -234,16 +232,6 @@ impl Look<'_> {
     fn list(&mut self, ui: &mut Ui) {
         if let Some(action) = (List { state: self.state }).ui(ui) {
             self.asked.action = Some(action);
-        }
-    }
-
-    fn mentions(&mut self, ui: &mut Ui) {
-        if let Some(go) = (MentionsPane {
-            state: &self.state.mentions,
-        })
-        .ui(ui)
-        {
-            self.asked.mentions_go = Some(go);
         }
     }
 

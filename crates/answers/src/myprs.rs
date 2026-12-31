@@ -12,7 +12,6 @@ pub use crate::mineparts::{
     ReplyThread, ReviewFacts, ReviewFixed, ReviewSettled, Reviewers, SoftFold, Watch,
 };
 use crate::panel::PanelTone;
-use crate::slack::SlackThread;
 use crate::wire::NullDefault;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -450,8 +449,6 @@ pub struct Card {
     pub hand: Option<HandSteps>,
     pub ticket_claim: Option<TicketClaim>,
     pub reviewers: Option<Reviewers>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub slack_threads: Vec<SlackThread>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub needs: Option<bool>,
 }

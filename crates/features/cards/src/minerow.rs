@@ -219,7 +219,6 @@ impl<'a> Row<'a> {
             hand: pr.hand.clone(),
             ticket_claim: pr.ticket_claim.clone(),
             reviewers: pr.reviewers.clone(),
-            slack_threads: Vec::new(),
             needs: Some(self.needs()),
             key,
         }

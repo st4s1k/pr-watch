@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use prw_types::tokenplace::TokenPlace;
 use serde::{Deserialize, Serialize};
 
-use crate::slack::SlackAccount;
 use crate::wire::NullDefault;
 
 pub const PASTE_TOKEN_FIRST: &str = "Paste a token first.";
@@ -17,8 +16,6 @@ pub struct Accounts {
     pub github: GithubAccount,
     #[serde(deserialize_with = "NullDefault::read")]
     pub jira: JiraAccount,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub slack: SlackAccount,
     #[serde(deserialize_with = "NullDefault::read")]
     pub provider: ProviderAccounts,
 }

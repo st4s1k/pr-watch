@@ -192,10 +192,6 @@ impl<'a> Uninstall<'a> {
             Ok(()) => lines.push("Jira login: removed".into()),
             Err(why) => lines.push(format!("Jira login: not removed: {why}")),
         }
-        match self.tokens.forget_slack() {
-            Ok(()) => lines.push("Slack token: removed".into()),
-            Err(why) => lines.push(format!("Slack token: not removed: {why}")),
-        }
         lines
     }
 

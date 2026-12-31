@@ -18,7 +18,6 @@ use crate::errorslice::ErrorSlice;
 use crate::failedread::FailedRead;
 use crate::lookpress::LookPress;
 use crate::runtime::AppRuntime;
-use crate::slackslice::SlackSlice;
 
 pub struct SliceStore;
 
@@ -50,7 +49,7 @@ impl Sent {
                 Ok(built) => built,
                 Err(why) => return Err(FailedRead::new(found, why)),
             };
-        let mut my_prs = CardRoutes::my_prs_from(
+        let my_prs = CardRoutes::my_prs_from(
             &runtime.state_dir,
             &conn,
             runtime.parts.board(),
@@ -59,13 +58,7 @@ impl Sent {
             &state.my_prs,
             now,
         );
-        let mut review_band = ReviewBand::window(&state.header, &state.repos, now);
-        SlackSlice::attach_all(&conn, &mut my_prs, &mut review_band);
-        found.mentions = Some(SlackSlice::read(
-            &runtime.state_dir,
-            &conn,
-            runtime.parts.slack(),
-        ));
+        let review_band = ReviewBand::window(&state.header, &state.repos, now);
         let bands = Bands {
             reviews: &review_band.bands,
             mine: &my_prs.band,

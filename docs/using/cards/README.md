@@ -31,7 +31,7 @@ Each row has one state tag at most on the right of its title line. **Reviewing**
 No PR row draws them. They show in **Detail**, starting with review stages (**Queued**, **Review**, **Changes asked** or **Approved**, and **Merge**) and any running nine-step progress bar. A row of your own PRs shows its four steps (**Review**, **Fix**, **Push**, **Merge**) in **Detail** ([My PRs](../my-prs/README.md#a-card)). A part
 fills once its step is done, green; the running step is blue, the rest grey.
 
-In **Detail**, a PR in **Review requested** or **In review** leads with its review stages, verdict pill, action links, and open blockers. **Description**, **Reviewers**, **Settled**, and **Auto review** start folded until you expand them. A **Slack threads** fold also appears when linked Slack threads exist.
+In **Detail**, a PR in **Review requested** or **In review** leads with its review stages, verdict pill, action links, and open blockers. **Description**, **Reviewers**, **Settled**, and **Auto review** start folded until you expand them.
 
 - The result line says how the last review ended: *"Approved · c75bcf5 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. Findings are amber, *"Nothing found"* and *"Approved"* green. Stopped passes show the **Stopped** tag and `Try N stopped` lines in **Detail**.
 - A Comments-only PR says *"comments only"* here once with its rule on hover. With no review yet it reads *"Not reviewed yet · comments only"*.
@@ -50,7 +50,7 @@ In **Detail**, a PR in **Review requested** or **In review** leads with its revi
   a blue one is being reviewed, a red diamond waits for the author to fix, a hollow ring waits.
 - Line 2, grey: the repo, the number (a click opens the PR on GitHub), the author, how long ago it last moved ("48
   min"), and at most one blocker badge (**Conflict** or **CI failed**). Line counts and status notes sit on hover and in **Detail**. When a repo does not answer in time, the line ends with how old its cards are ("read 12 min ago").
-- In **Detail**: open blockers first, plus folds for description, reviewers, settled history, auto-review, and linked Slack threads when present.
+- In **Detail**: open blockers first, plus folds for description, reviewers, settled history, and auto-review.
 
 ## Stages
 
@@ -180,7 +180,7 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - When PR Watch cannot reach GitHub, a red cover with **Retry** sits over the list, as on My PRs. The last rows stay underneath.
 - Single-click on a row selects and tints it. Double-click or the row's **Detail** button shows its PR in the **Detail** panel on the right. Nothing opens under a row, also for a PR that needs you.
 - **Detail** takes the place of the **Review queue** panel. The **Review queue** button on the right bar brings the queue back. With nothing picked, **Detail** says *"Pick a pull request in PR reviews"*.
-- **Detail** shows the title, the repo and number link, the author, the size, and the row's tag. Under them come the review stages, action links, **Open blockers**, and any running session. **Description**, **Reviewers**, **Settled**, and **Auto review** sit below and start folded, followed by a **Slack threads** fold when linked threads exist.
+- **Detail** shows the title, the repo and number link, the author, the size, and the row's tag. Under them come the review stages, action links, **Open blockers**, and any running session. **Description**, **Reviewers**, **Settled**, and **Auto review** sit below and start folded.
 - The pills are **Stale main**, **Changes asked**, **Conflicts**, each failing check, **Checks running**, the base branch, and the level. Past three checks, **+N more** shows all and **Show less** folds them back.
 - The review line reads *"Approved · c75bcf5 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*.
 - **Approve** stands in the **Detail** of a **Ready to approve** PR. **Approve again** stands when a review dropped your prior approval. Both post your approval at that commit.

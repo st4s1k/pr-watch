@@ -56,7 +56,6 @@ impl Check for ThreeSteps {
             found: Vec::new(),
             before: HashMap::new(),
             jira: JiraStep::skipped("not set up"),
-            slack: JiraStep::skipped("off"),
             main: Vec::new(),
             gone_servers: Vec::new(),
         })
@@ -269,7 +268,6 @@ fn offline_check_triggers_rate_limit_probe_and_pauses() {
                 found: Vec::new(),
                 before: HashMap::new(),
                 jira: JiraStep::skipped(""),
-                slack: JiraStep::skipped("off"),
                 main: Vec::new(),
                 gone_servers: vec!["github.com".into()],
             })
@@ -356,7 +354,6 @@ fn lost_answer_triggers_rate_limit_probe_and_pauses() {
                 found: Vec::new(),
                 before: HashMap::new(),
                 jira: JiraStep::skipped(""),
-                slack: JiraStep::skipped("off"),
                 main: Vec::new(),
                 gone_servers: vec!["github.com".into()],
             })
@@ -709,7 +706,6 @@ fn round_pauses_only_on_network_flag_not_error_words() {
                 found: Vec::new(),
                 before: HashMap::new(),
                 jira: JiraStep::skipped(""),
-                slack: JiraStep::skipped("off"),
                 main: Vec::new(),
                 gone_servers: if self.network {
                     vec!["github.com".into()]
@@ -890,7 +886,6 @@ fn one_gone_server_of_two_runs_told_notifies_healthy_and_writes_no_errors_for_go
                 found: vec![pic],
                 before,
                 jira: JiraStep::skipped("not set up"),
-                slack: JiraStep::skipped("off"),
                 main: Vec::new(),
                 gone_servers: vec!["git.corp.test".into()],
             })
@@ -994,7 +989,6 @@ fn all_servers_gone_pauses_even_when_repo_text_says_took_over_8_s() {
                 found: Vec::new(),
                 before: HashMap::new(),
                 jira: JiraStep::skipped(""),
-                slack: JiraStep::skipped("off"),
                 main: Vec::new(),
                 gone_servers: vec!["git.corp.test".into(), "github.com".into()],
             })

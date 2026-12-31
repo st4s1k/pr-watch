@@ -17,7 +17,6 @@
     "keep_logs_days": "Days of log history to retain before rotation (default 7).",
     "phone_access": "Allow the local read-only web UI to be reached over your local network.",
     "jira_site": "Your Jira site URL, e.g. https://acme.atlassian.net. Save your email and API token in Settings › Accounts.",
-    "slack": "Read-only Slack polling: on (false by default), channels (channel names or IDs to watch), interval (seconds between reads, default 300, least 60).",
     "jira_team": "Your team's value in the Jira Team field; other teams' tickets are filed under _external/.",
     "tickets_dir": "Folder where ticket notes and drafts are stored.",
     "reference_repos": "Local git folders read at their latest main for architecture notes and contracts; your files and branches are never modified. Optional.",
@@ -76,11 +75,6 @@
   "phone_access": false,
   "jira_site": "",
   "jira_team": "",
-  "slack": {
-    "on": false,
-    "channels": [],
-    "interval": 300
-  },
   "tickets_dir": "~/tickets",
   "reference_repos": [],
   "review_level": "comments",

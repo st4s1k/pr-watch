@@ -8,7 +8,6 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
-use prw_core::slack::Slack;
 use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::tokens::TokenPlace;
@@ -28,7 +27,6 @@ pub struct Accounts<'a> {
     pub account: Result<&'a dyn GitHost, &'a str>,
     pub programs: &'a dyn Programs,
     pub board: &'a dyn TicketBoard,
-    pub slack: Option<&'a dyn Slack>,
 }
 
 impl<'a> Accounts<'a> {
@@ -45,14 +43,7 @@ impl<'a> Accounts<'a> {
             account,
             programs,
             board,
-            slack: None,
         }
-    }
-
-    #[must_use]
-    pub fn with_slack(mut self, slack: Option<&'a dyn Slack>) -> Self {
-        self.slack = slack;
-        self
     }
 
     pub fn answer(&self, sign_ins: &BTreeMap<String, Value>) -> Value {
@@ -109,7 +100,6 @@ impl<'a> Accounts<'a> {
             Err(SignedOut::Unread(fail)) => fail.to_string(),
             Ok(()) | Err(SignedOut::NothingSaved) => String::new(),
         };
-        let slack = self.slack_row(&raw);
         json!({
             "stamp": stamp,
             "github": {
@@ -124,48 +114,9 @@ impl<'a> Accounts<'a> {
                 "signedIn": jira_sign_in != Err(SignedOut::NothingSaved),
                 "unread": jira_unread,
             },
-            "slack": slack,
             "provider": {
                 "claude": claude,
                 "agy": agy,
-            },
-        })
-    }
-
-    fn slack_row(&self, raw: &Value) -> Value {
-        let slack_cfg = Settings::from(raw.clone()).slack();
-        let slack_place = self.slack.map_or(TokenPlace::None, Slack::token_place);
-        let slack_saved = slack_place != TokenPlace::None;
-        let pkce = self
-            .slack
-            .map_or_else(prw_core::slack::PkceInfo::default, Slack::pkce_info);
-        let (slack_signed_in, slack_user, slack_team, slack_unread) = if slack_saved {
-            match self.slack.map(Slack::who) {
-                Some(Ok(who)) => (true, who.user, who.team, String::new()),
-                Some(Err(why)) => (false, String::new(), String::new(), why.to_string()),
-                None => (false, String::new(), String::new(), String::new()),
-            }
-        } else {
-            (false, String::new(), String::new(), String::new())
-        };
-        let interval_choices =
-            crate::intervals::Intervals::choices("slack", &slack_cfg.interval.to_string());
-        json!({
-            "on": slack_cfg.on,
-            "channels": slack_cfg.channels,
-            "interval": slack_cfg.interval,
-            "intervalChoices": interval_choices,
-            "clientId": slack_cfg.client_id,
-            "tokenSaved": slack_saved,
-            "tokenPlace": slack_place,
-            "signedIn": slack_signed_in,
-            "user": slack_user,
-            "team": slack_team,
-            "unread": slack_unread,
-            "pkce": {
-                "running": pkce.running,
-                "url": pkce.url,
-                "error": pkce.error,
             },
         })
     }

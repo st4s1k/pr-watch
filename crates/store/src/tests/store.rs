@@ -868,3 +868,33 @@ fn repeated_open_on_existing_directory_tightens_once_and_does_not_reharden() {
         );
     }
 }
+
+#[test]
+fn the_app_s_open_drops_the_slack_tables_at_schema_31() {
+    let folder = Folder::new("drop-slack-31");
+    make_older(&folder, 30);
+    rusqlite::Connection::open(folder.db())
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO slack_messages (channel, ts, thread, user, text, replies, link, mention, unread, at)
+             VALUES ('C1', '1.0', '', 'U1', 'hi', 0, '', 1, 1, 1);
+             INSERT INTO slack_cursors (channel, name, kind, ts, read_at)
+             VALUES ('C1', 'eng', 'public', '1.0', 1);
+             INSERT INTO slack_links (kind, target, channel, ts, thread)
+             VALUES ('pr', 'acme/orders#1', 'C1', '1.0', '');",
+        )
+        .unwrap();
+
+    let conn = super::open_app_at(&folder.db()).unwrap();
+
+    assert_eq!(setting(&conn, "user_version"), 31);
+    let remaining: i64 = conn
+        .rx()
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name LIKE 'slack_%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(remaining, 0);
+}

@@ -412,40 +412,6 @@ impl Prw for BackendPrw {
         })
     }
 
-    fn test_slack(&self, token: String) -> Receiver<Result<String, String>> {
-        self.on_thread(move |rt| AccountRoutes::slack_test_typed(rt, &token).map_err(|r| r.words))
-    }
-
-    fn save_slack_token(&self, token: String) -> Receiver<Result<String, String>> {
-        self.on_thread(move |rt| {
-            AccountRoutes::slack_save_token_typed(rt, &token).map_err(|r| r.words)
-        })
-    }
-
-    fn start_slack_pkce(&self, client_id: String) -> Receiver<Result<String, String>> {
-        self.on_thread(move |rt| {
-            AccountRoutes::slack_start_pkce_typed(rt, &client_id).map_err(|r| r.words)
-        })
-    }
-
-    fn cancel_slack_pkce(&self) -> Receiver<Result<String, String>> {
-        self.on_thread(|rt| AccountRoutes::slack_cancel_pkce_typed(rt).map_err(|r| r.words))
-    }
-
-    fn mentions(&self) -> Receiver<Result<prw_answers::slack::MentionsAnswer, String>> {
-        self.on_thread(|rt| AccountRoutes::slack_mentions_typed(rt).map_err(|r| r.words))
-    }
-
-    fn mark_slack_read(
-        &self,
-        channel: String,
-        upto_ts: String,
-    ) -> Receiver<Result<String, String>> {
-        self.on_thread(move |rt| {
-            AccountRoutes::slack_mark_read_typed(rt, &channel, &upto_ts).map_err(|r| r.words)
-        })
-    }
-
     fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
         self.on_thread(|rt| {
             KeyRoutes::read_typed(&rt.state_dir)

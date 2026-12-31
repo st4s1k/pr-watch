@@ -14,7 +14,6 @@ use crate::reviews::{
 use crate::reviewspane::ReviewsGo;
 use crate::reviewstages::ReviewStages;
 use crate::running::{PrOf, Running};
-use crate::slackthreads::SlackThreadsView;
 use eframe::egui::{self, containers::Sides, Frame, Margin, RichText, ScrollArea, Stroke, Ui};
 use prw_types::AskFor;
 use prw_ui::spin::Spin;
@@ -266,9 +265,6 @@ impl ReviewDetail<'_> {
             if open {
                 SummaryFold::body(ui, |ui| self.auto_review(ui, card, go));
             }
-        }
-        if !card.slack_threads.is_empty() {
-            SlackThreadsView::show(ui, self.folds, &row.key, &card.slack_threads);
         }
     }
 

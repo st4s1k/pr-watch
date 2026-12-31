@@ -89,11 +89,9 @@ impl Sessions for Untouched {
 struct FakeTokens {
     github_calls: Mutex<Vec<String>>,
     jira_calls: Mutex<usize>,
-    slack_calls: Mutex<usize>,
     require_exists: Option<PathBuf>,
     fail_github: HashMap<String, String>,
     fail_jira: Option<String>,
-    fail_slack: Option<String>,
 }
 
 impl FakeTokens {
@@ -103,10 +101,6 @@ impl FakeTokens {
 
     fn jira_calls(&self) -> usize {
         *self.jira_calls.lock().unwrap()
-    }
-
-    fn slack_calls(&self) -> usize {
-        *self.slack_calls.lock().unwrap()
     }
 }
 
@@ -134,14 +128,6 @@ impl Tokens for FakeTokens {
         }
         *self.jira_calls.lock().unwrap() += 1;
         if let Some(why) = &self.fail_jira {
-            return Err(Failed::Said(why.clone()));
-        }
-        Ok(())
-    }
-
-    fn forget_slack(&self) -> Result<(), Failed> {
-        *self.slack_calls.lock().unwrap() += 1;
-        if let Some(why) = &self.fail_slack {
             return Err(Failed::Said(why.clone()));
         }
         Ok(())
@@ -1067,29 +1053,5 @@ fn non_macos_closing_omits_trash_and_login_item_wording() {
         assert!(!stays.contains("login item"), "{system:?}: {stays}");
         assert!(!stays.contains("Trash"), "{system:?}: {stays}");
     }
-    let _ = fs::remove_dir_all(home);
-}
-
-#[test]
-fn uninstall_forgets_slack_token_once() {
-    let (home, state) = home("uninstall-slack-token");
-    write_hosts_config(&state);
-    let tokens = FakeTokens::default();
-    let ask = Ask {
-        keep: false,
-        dry: false,
-        leave_app: true,
-    };
-
-    let done = Uninstall::new(&state, &NO_SESSIONS, &tokens, &ask)
-        .run()
-        .unwrap();
-
-    assert_eq!(tokens.slack_calls(), 1);
-    assert!(
-        done.lines.iter().any(|line| line == "Slack token: removed"),
-        "{:?}",
-        done.lines
-    );
     let _ = fs::remove_dir_all(home);
 }

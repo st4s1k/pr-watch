@@ -3,7 +3,6 @@ use prw_types::computer::Computer;
 use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 use prw_types::System;
-use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
@@ -211,14 +210,16 @@ impl Limits {
     }
 
     pub(crate) fn outside_read(&self, path: &str, cwd: &Path) -> Error {
-        let mut line = format!("{path} is outside your folders; read only inside them");
+        let line = format!("{path} is outside your folders; read only inside them");
         let expanded = expand(path);
         let resolved = resolve(&expanded, cwd);
         let home = Computer::user_dir().map(|home| home.to_string_lossy().into_owned());
         if kinds::has_word(self.kind, Word::Libfile) {
             if let Some(usage) = home.and_then(|home| (self.in_cache)(path, &home, cwd)) {
-                let _ = write!(line, "; it is in a package cache: {}", Binary::said(usage));
-                return Error::NoGap(line);
+                return Error::NoGap(format!(
+                    "{line}; it is in a package cache: {}",
+                    Binary::said(usage)
+                ));
             }
         }
         if is_under_skills(&expanded, &resolved, cwd) {
@@ -232,8 +233,7 @@ impl Limits {
         match (self.locate)(&resolved) {
             Some(Place::Ref(_)) => {
                 if let Some(tail) = self.ref_repo_line(path, cwd) {
-                    let _ = write!(line, "; {tail}");
-                    return Error::NoGap(line);
+                    return Error::NoGap(format!("{line}; {tail}"));
                 }
                 Error::Refused(line)
             }

@@ -1,5 +1,4 @@
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 use prw_core::cli::Cli;
 use prw_types::paths;
@@ -59,18 +58,17 @@ impl KindWords {
 
     pub fn block(&self) -> String {
         let binary = self.0.binary();
-        let mut text = String::from("Your words:\n");
+        let mut lines = vec![String::from("Your words:")];
         for word in spec(self.0).words {
             for form in word.forms {
                 let command = word.command(binary, form);
-                let _ = writeln!(text, "- `{command}`: {}", word.says_for(binary, form));
+                lines.push(format!("- `{command}`: {}", word.says_for(binary, form)));
             }
         }
-        text.push_str(prw_types::outside::RULE);
-        text.push('\n');
-        text.push_str(ENDING);
-        text.push('\n');
-        text
+        lines.push(prw_types::outside::RULE.to_string());
+        lines.push(ENDING.to_string());
+        lines.push(String::new());
+        lines.join("\n")
     }
 
     fn table(&self) -> Value {

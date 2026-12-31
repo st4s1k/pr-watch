@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Handle silent error drops in guard
+
+- **Changed** Nothing changes for you, only internal code. `crates/features/guard` now builds strings directly and uses `Peekable::next_if` instead of discarding 9 results with `let _ =`.
+
 ### Docs match the app: no terminal commands
 
 - **Changed** Nothing changes for you, only docs. Pages no longer tell you to run `bin/ticket-workflow`, which is

@@ -2,7 +2,6 @@ use prw_action::action::{GrepWords, Word, REFS_USAGE};
 use prw_action::wire::{Args, NO_WORDS};
 use prw_core::config::Settings;
 use prw_types::prkey::PrKey;
-use std::fmt::Write as _;
 
 use crate::keptoff::KeptOff;
 use crate::tools::ToolCall;
@@ -573,12 +572,11 @@ impl PrwCall<'_> {
                 "{bin} read {form} is under refs: {bin} read refs {part}"
             ));
         };
-        let mut line = format!("{repo} is your own repo. Read it in your checkout");
+        let line = format!("{repo} is your own repo. Read it in your checkout");
         if self.call.limits.spec.has_form(Word::Read, "code") {
-            let _ = write!(
-                line,
-                ", or run `{bin} read code {repo} <pattern>` or `{bin} read code {repo} show <path>`"
-            );
+            return Some(format!(
+                "{line}, or run `{bin} read code {repo} <pattern>` or `{bin} read code {repo} show <path>`"
+            ));
         }
         Some(line)
     }

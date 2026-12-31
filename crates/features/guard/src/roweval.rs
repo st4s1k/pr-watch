@@ -434,9 +434,9 @@ impl Row {
                         return Err(self.usage_error("sed backup suffix cannot cross folders"));
                     }
                     parsed.in_place_suffix = InPlaceSuffix::Explicit(ext);
-                } else if flag == "--in-place" {
-                } else if iter.peek().is_some_and(|next| next.text.is_empty()) {
-                    let _ = iter.next();
+                } else if flag == "--in-place"
+                    || iter.next_if(|next| next.text.is_empty()).is_some()
+                {
                 } else {
                     if iter.peek().is_some_and(|next| next.text.starts_with('-')) {
                         return Err(self.usage_error(

@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use prw_core::errorreport::DETAIL_MAX;
 use prw_core::redact::Redact;
@@ -124,25 +123,25 @@ impl WeekStats {
         }
         let more = self.total.saturating_sub(shown);
         if more > 0 {
-            let _ = write!(out, "\n\nand {more} more");
+            return format!("{out}\n\nand {more} more");
         }
         out
     }
 
     fn counts(&self) -> String {
-        let mut out = format!("Total: {}.", self.total);
+        let mut parts = vec![format!("Total: {}.", self.total)];
         if !self.reasons.is_empty() {
             let reasons: Vec<String> = self
                 .reasons
                 .iter()
                 .map(|(name, count)| format!("{name} {count}"))
                 .collect();
-            let _ = write!(out, " Reasons: {}.", reasons.join(", "));
+            parts.push(format!("Reasons: {}.", reasons.join(", ")));
         }
         if !self.missing.is_empty() {
-            let _ = write!(out, " Missing: {}.", self.missing_counts());
+            parts.push(format!("Missing: {}.", self.missing_counts()));
         }
-        out
+        parts.join(" ")
     }
 
     fn missing_counts(&self) -> String {
